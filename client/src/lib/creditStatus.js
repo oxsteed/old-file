@@ -74,6 +74,10 @@ const TRANSACTION_TYPE_TRANSLATION_KEYS = Object.freeze({
   sub_bank_payout: 'transactionSubBankPayout',
   sub_bank_payout_reversal: 'transactionSubBankPayoutReversal',
   sub_bank_load_reversal: 'transactionSubBankLoadReversal',
+  bonus_topup: 'transactionBonusTopup',
+  bonus_topup_reversal: 'transactionBonusTopupReversal',
+  station_float_draw: 'transactionStationFloatDraw',
+  station_float_repay: 'transactionStationFloatRepay',
 });
 
 export function creditStatusTranslationKey(status) {

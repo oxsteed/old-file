@@ -199,6 +199,14 @@
           "creditBalance": {
             "q": "Where do I see my Credit balance and statements?",
             "a": "Your Credit page shows your balance, and your statements show every Credit movement. Both need you to be signed in."
+          },
+          "cashback": {
+            "q": "How does OxSteed cashback work?",
+            "a": "You get 5% back in Bonus Credit on completed jobs, food and retail orders paid through OxSteed, up to one third of the commission OxSteed earned. Bonus Credit spends inside OxSteed only, applies first at checkout, and expires after 12 months without activity."
+          },
+          "stations": {
+            "q": "What is an OxSteed Station?",
+            "a": "A station is a local agent where you can put cash into OxSteed Credit at par, 100 cash for 100 Credit, or cash out within the posted band. The agent reads you a code, you confirm with your PIN on the webpage, and you keep your receipt. Never share your PIN with the agent."
           }
         }
       },
@@ -229,6 +237,7 @@
       "browseJobs": "Browse jobs",
       "credit": "OxSteed Credit",
       "statements": "Credit statements",
+      "cashbackStations": "Cashback and stations",
       "support": "Contact support",
       "settings": "Account settings",
       "privacy": "Privacy policy"
@@ -33616,6 +33625,7 @@
         "outside_lease_window": "Taken outside the offline window",
         "amount_differs_from_order": "Amount differs from the order total",
         "order_already_paid": "Order was already paid another way (possible double charge)",
+        "checkout_session_open": "Online checkout is still open for this order",
         "order_already_has_offline_card": "Order already has an offline card payment",
         "order_not_found": "Order not found for this store",
         "not_reported": "Register never reported this payment",
@@ -49512,6 +49522,14 @@
     "panelTitle": "Payment",
     "chooseRail": "Choose how to pay",
     "amountLine": "Price: {{amount}} ({{currency}})",
+    "cashbackPreview": "Earn {{amount}} in Bonus Credit when this job is completed and paid.",
+    "cashbackReceiptTitle": "Bonus Credit",
+    "cashbackPending": "{{amount}} in Bonus Credit is pending and becomes spendable on {{date}}.",
+    "cashbackVested": "{{amount}} in Bonus Credit from this job is ready to spend.",
+    "cashbackFoodPreview": "Earn {{amount}} in Bonus Credit when this order is completed and paid.",
+    "cashbackRetailPreview": "Earn {{amount}} in Bonus Credit when this order is paid.",
+    "cashbackOrderPending": "{{amount}} in Bonus Credit is pending and becomes spendable on {{date}}.",
+    "cashbackOrderVested": "{{amount}} in Bonus Credit from this order is ready to spend.",
     "rails": {
       "stripe": {
         "title": "Card (protected)",
@@ -55789,5 +55807,13 @@
     "errorGeneric": "The invitation could not be verified. Check the codes and try again, or start over.",
     "errorSignInRequired": "This email already has an OxSteed account. Sign in with the invited email, then return here to finish. Your codes are saved on this tab.",
     "errorRateLimited": "Too many attempts. Wait a while, then start over."
+  },
+  "bonusTender": {
+    "applyLine": "Use {{amount}} Bonus Credit",
+    "balanceLine": "Bonus balance: {{balance}}. Bonus Credit spends inside OxSteed only.",
+    "dueLine": "You pay {{amount}} now. The seller still receives the full amount.",
+    "summaryLine": "Bonus Credit applied",
+    "dueLabel": "Due now",
+    "payoutBoostLine": "Credit payout boost: payouts settled in OxSteed Credit earn 2% back in Bonus Credit. Bank and card payouts do not earn the boost."
   }
 }

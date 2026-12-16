@@ -264,12 +264,50 @@ describeDb('Group 4 rest: replacement handoff (184)', () => {
     expect(holds).toEqual(expect.arrayContaining([{ id: paymentHold.holdId, status: 'released' }, { id: collateralHold.holdId, status: 'released' }]));
     const { rows: [account] } = await pool.query('SELECT reserved_cents FROM oxsteed_credit_accounts WHERE id = $1', [creditFixture.walletId]);
     expect(account.reserved_cents).toBe('0');
-    const { rows: [p] } = await pool.query("SELECT status, payment_hold_status FROM payments WHERE job_id=$1 AND charge_model='platform_hold'", [jobId]);
-    expect(p).toEqual({ status: 'refunded', payment_hold_status: 'released' });
+    const { rows: [p] } = await pool.query("SELECT status, payment_hold_status, metadata FROM payments WHERE job_id=$1 AND charge_model='platform_hold'", [jobId]);
+    expect(p.status).toBe('refunded');
+    expect(p.payment_hold_status).toBe('released');
+    // Fix5: phase 3 stamps the verified-release marker so the
+    // cashback refund sweep never reads this pre-capture release
+    // as a captured refund.
+    expect(p.metadata).toMatchObject({
+      bonusLegRetiredVerified: true, bonusLegReleaseReason: 'handback',
+    });
+    // Fix7: canonical release key shared by every hold-release path
+    // (hand-back, no-show, rail switch, cancel, sweep), replacing the
+    // handback-specific key so cross-path replays cannot refund twice.
     expect(mockStripeRefundsCreate).toHaveBeenCalledWith(
       { payment_intent: 'pi_g4h_hold', reason: 'requested_by_customer' },
-      expect.objectContaining({ idempotencyKey: expect.stringContaining('payment-hold-handback-refund:') }));
+      expect.objectContaining({ idempotencyKey: expect.stringContaining('payment-hold-release:') }));
     const { rows: bids } = await pool.query('SELECT helper_id, status FROM bids WHERE job_id=$1', [jobId]);
     expect(Object.fromEntries(bids.map((b) => [b.helper_id, b.status]))[other]).toBe('pending');
+  });
+
+  test('fix4: pending platform-hold refund aborts hand-back, retry replays and reopens', async () => {
+    const jobId = await hiredJob();
+    await pool.query(`INSERT INTO payments (job_id, payer_id, payee_id, stripe_payment_intent_id, amount, currency, status, charge_model)
+      VALUES ($1,$2,$3,'pi_g4h_pending',50,'usd','authorized','platform_hold')`, [jobId, client, helper]);
+    mockStripeRefundsCreate.mockResolvedValueOnce({ id: 're_pending', status: 'pending' });
+    await expect(svc.handBack(helper, jobId, { reasonCode: 'illness' }))
+      .rejects.toMatchObject({ code: 'handback_refund_pending' });
+    const { rows: [jobAfter] } = await pool.query('SELECT status, assigned_helper_id FROM jobs WHERE id=$1', [jobId]);
+    expect(jobAfter.status).toBe('accepted');
+    expect(jobAfter.assigned_helper_id).toBe(helper);
+    const { rows: [payAfter] } = await pool.query(
+      "SELECT status FROM payments WHERE job_id=$1 AND charge_model='platform_hold'", [jobId]);
+    expect(payAfter.status).toBe('authorized');
+    // Fix5 MED: the scheduled start passes while the refund is
+    // pending; the initiated hand-back may still finish on retry
+    // instead of stranding accepted forever.
+    await pool.query(
+      "UPDATE jobs SET scheduled_time = NOW() - interval '1 hour' WHERE id = $1", [jobId]);
+    // Retry replays the same idempotency key; settled refund reopens.
+    mockStripeRefundsCreate.mockResolvedValueOnce({ id: 're_pending', status: 'succeeded' });
+    const out = await svc.handBack(helper, jobId, { reasonCode: 'illness' });
+    expect(out.jobId).toBe(jobId);
+    const { rows: [jobFinal] } = await pool.query('SELECT status FROM jobs WHERE id=$1', [jobId]);
+    expect(jobFinal.status).toBe('published');
+    const keys = mockStripeRefundsCreate.mock.calls.slice(-2).map((c) => c[1].idempotencyKey);
+    expect(keys[0]).toBe(keys[1]);
   });
 });

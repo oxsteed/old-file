@@ -89,13 +89,28 @@ async function feesFor(client, payment, amount) {
  * credit again, instead of feeing the discounted target, which would
  * silently move the discount back onto the helper.
  */
-async function netFeesFor(client, payment, target) {
+async function netFeesFor(client, payment, target, job = null) {
   const meta = parseJson(payment?.metadata);
   // Referral credit and a platform promo code (decision 2) are both funded
   // from the platform fee; preserve both.
   const appliedCredit = (cents(meta.applied_credit_cents ?? meta.appliedCreditCents) || 0)
     + (cents(meta.promo_discount_cents) || 0);
-  const gross = (cents(target) || 0) + appliedCredit;
+  // Bonus tender reduced the charge but not the fee (slice D): the
+  // gross fee base includes the bonus portion, and unlike referral
+  // credit the application fee is NOT reduced by it, because the
+  // platform tops the helper up separately at capture.
+  // Bind net tender (fix round 7), never the metadata stamp:
+  // a restore since intent creation shrinks the bonus share
+  // of the gross fee base exactly as it shrinks the top-up.
+  let bonusMinor = cents(meta.bonus_paid_minor) || 0;
+  if (job) {
+    const { bindNetJobBonus } = require('./jobBonusNet');
+    const bound = await bindNetJobBonus(client, {
+      job, currencyCode: String(payment?.currency || 'USD').toUpperCase(),
+    });
+    bonusMinor = bound.boundMinor;
+  }
+  const gross = (cents(target) || 0) + appliedCredit + bonusMinor;
   const fees = await feesFor(client, payment, gross);
   return {
     platform_fee_cents: Math.max(0, fees.platform_fee_cents - appliedCredit),
@@ -137,10 +152,27 @@ async function lockJob(client, jobId) {
 async function lockOpenPayment(client, jobId) {
   const { rows } = await client.query(
     `SELECT * FROM payments WHERE job_id = $1 AND status IN ('pending', 'authorized')
-      ORDER BY id DESC LIMIT 1 FOR UPDATE`,
+      ORDER BY id DESC FOR UPDATE`,
     [jobId]
   );
+  if (rows.length > 1) {
+    throw new AppError(
+      'This job has more than one open card payment; contact support before re-authorizing',
+      409, 'payment_ambiguous');
+  }
   return rows[0] || null;
+}
+
+// Fix round 9 MED (cancel vs reauthorize): reauthorization
+// binds net tender and mints or swaps a capturable leg. On a
+// cancelled or finished job that leg stands beside the cancel
+// restore. Only a hired, unfinished job may reauthorize.
+function assertJobLiveForReauthorization(job) {
+  if (!['accepted', 'in_progress'].includes(String(job?.status || ''))) {
+    throw new AppError(
+      'This job is no longer active, so its payment cannot be re-authorized',
+      409, 'payment_reauthorization_job_not_live');
+  }
 }
 
 function assertCustomer(job, user) {
@@ -238,17 +270,46 @@ async function startCardReauthorization({ jobId, user }) {
   const outcome = await withTransaction(pool, async (client) => {
     const job = await lockJob(client, jobId);
     assertCustomer(job, user);
+    assertJobLiveForReauthorization(job);
+    await require('./jobBonusNet').assertNoPendingBonusLeg(client, jobId, job);
     const payment = await lockOpenPayment(client, jobId);
     const requirement = requirementFrom(job, payment);
     if (!requirement?.card) throw new AppError('No payment authorization is needed for this job', 409, 'payment_reauthorization_not_required');
     if (!payment) throw new AppError('No open payment for this job', 409, 'payment_not_found');
-    const target = requirement.target_cents;
+    let target = requirement.target_cents;
+    // Net tender may have moved since the target was computed
+    // (restore after the change order): the customer owes the
+    // restored share in cash, so adjust the target and the
+    // payment stamps together under the job lock.
+    {
+      const { bindNetJobBonus, stripRetireMarkers } = require('./jobBonusNet');
+      const bound = await bindNetJobBonus(client, {
+        job, currencyCode: String(payment.currency || 'USD').toUpperCase(),
+      });
+      const metaBonus = cents(parseJson(payment.metadata).bonus_paid_minor) || 0;
+      const diff = metaBonus - bound.boundMinor;
+      if (diff !== 0) {
+        target += diff;
+        const nextMeta = {
+          ...stripRetireMarkers(payment.metadata),
+          bonus_paid_minor: bound.boundMinor,
+        };
+        await client.query(
+          `UPDATE payments SET metadata = $2::jsonb,
+                  pending_increase_cents = GREATEST(0, COALESCE(pending_increase_cents, 0) + $3),
+                  updated_at = NOW() WHERE id = $1`,
+          [payment.id, JSON.stringify(nextMeta), diff]);
+        payment.metadata = nextMeta;
+        payment.pending_increase_cents = Math.max(
+          0, (cents(payment.pending_increase_cents) || 0) + diff);
+      }
+    }
     if (!Number.isInteger(target) || target < 50 || target > MAX_PAYMENT_CENTS) {
       throw new AppError('The new amount cannot be authorized online. Contact support.', 409, 'payment_reauthorization_amount_invalid');
     }
     // P2-6-F09: net fees preserve the platform-funded discount through
     // re-pricing/replacement (fee the gross, subtract the applied credit).
-    const fees = await netFeesFor(client, payment, target);
+    const fees = await netFeesFor(client, payment, target, job);
     const model = chargeModel.modelOf(payment);
 
     if (requirement.card === 'intent_reprice_required') {
@@ -269,7 +330,7 @@ async function startCardReauthorization({ jobId, user }) {
       await stripe.paymentIntents.update(payment.stripe_payment_intent_id,
         model === 'platform_hold' ? { amount: target } : { amount: target, application_fee_amount: fees.application_fee_cents },
         chargeModel.requestOptions(payment, { idempotencyKey: `job-payment-reprice:${jobId}:${attempt}` }));
-      const meta = { ...parseJson(payment.metadata), authorized_amount_cents: target, discounted_amount_cents: target };
+      const meta = { ...require('./jobBonusNet').stripRetireMarkers(payment.metadata), authorized_amount_cents: target, discounted_amount_cents: target };
       await client.query(
         `UPDATE payments SET amount = $2, platform_fee = $3, capture_amount_cents = $4, pending_increase_cents = 0,
                 metadata = $5::jsonb, updated_at = NOW() WHERE id = $1`,
@@ -313,7 +374,10 @@ async function startCardReauthorization({ jobId, user }) {
                 WHERE id = $1 AND status = 'pending'`,
               [open.id]
             );
-            await cancelIntentQuietly(open.stripe_payment_intent_id, open.stripe_account_id, `job-payment-reauth-cancel:${open.id}`, chargeModel.modelOf(open));
+            const canceledOpen = await cancelIntentQuietly(open.stripe_payment_intent_id, open.stripe_account_id, `job-payment-reauth-cancel:${open.id}`, chargeModel.modelOf(open));
+            if (!canceledOpen && open.stripe_payment_intent_id) {
+              throw new AppError('The previous payment authorization could not be released; try again shortly', 409, 'payment_reauthorization_release_failed');
+            }
             openRetired = true;
           }
         }
@@ -327,7 +391,10 @@ async function startCardReauthorization({ jobId, user }) {
           `UPDATE job_payment_reauthorizations SET status = $2, failure_code = $3, updated_at = NOW() WHERE id = $1`,
           [open.id, fresh ? 'canceled' : 'expired', fresh ? 'superseded' : 'expired']
         );
-        await cancelIntentQuietly(open.stripe_payment_intent_id, open.stripe_account_id, `job-payment-reauth-cancel:${open.id}`, chargeModel.modelOf(open) === 'platform_hold' ? 'destination' : chargeModel.modelOf(open));
+        const canceledOpen = await cancelIntentQuietly(open.stripe_payment_intent_id, open.stripe_account_id, `job-payment-reauth-cancel:${open.id}`, chargeModel.modelOf(open) === 'platform_hold' ? 'destination' : chargeModel.modelOf(open));
+        if (!canceledOpen && open.stripe_payment_intent_id) {
+          throw new AppError('The previous payment authorization could not be released; try again shortly', 409, 'payment_reauthorization_release_failed');
+        }
       }
     }
 
@@ -391,6 +458,7 @@ async function finalizeAuthorizedInTransaction(client, attempt, intent, { job, p
   const model = chargeModel.modelOf(current);
   const capturable = cents(chargeModel.fundedAmount(intent, model));
   const usable = current.status === 'pending'
+    && ['accepted', 'in_progress'].includes(String(lockedJob?.status || ''))
     && lockedPayment && String(lockedPayment.id) === String(current.payment_id)
     && lockedPayment.status === 'authorized'
     && capturable >= cents(current.amount_cents);
@@ -403,14 +471,37 @@ async function finalizeAuthorizedInTransaction(client, attempt, intent, { job, p
     return { attempt: { ...current, status: 'canceled' }, cancelAfter: { intentId: intent.id, account: current.stripe_account_id, attemptId: current.id, key: `job-payment-reauth-cancel:${current.id}`, model } };
   }
   const amount = cents(current.amount_cents);
+  // Net tender must still match the stamp the attempt amount
+  // was sized against; a restore during the attempt window
+  // leaves the replacement charge short by the restored share.
+  // Refuse the swap (release the new hold) instead of settling
+  // short: a fresh attempt re-sizes against net.
+  {
+    const { bindNetJobBonus } = require('./jobBonusNet');
+    const bound = await bindNetJobBonus(client, {
+      job: lockedJob,
+      currencyCode: String(lockedPayment.currency || 'USD').toUpperCase(),
+    });
+    const metaBonus = cents(parseJson(lockedPayment.metadata).bonus_paid_minor) || 0;
+    if (bound.boundMinor !== metaBonus) {
+      await client.query(
+        `UPDATE job_payment_reauthorizations SET status = 'canceled', failure_code = 'bonus_tender_changed', updated_at = NOW() WHERE id = $1`,
+        [current.id]
+      );
+      return { attempt: { ...current, status: 'canceled' }, cancelAfter: { intentId: intent.id, account: current.stripe_account_id, attemptId: current.id, key: `job-payment-reauth-cancel:${current.id}`, model } };
+    }
+  }
   // P2-6-F09: keep the platform-funded discount through the replacement
   // authorization instead of re-feeing the discounted amount.
-  const fees = await netFeesFor(client, lockedPayment, amount);
+  const fees = await netFeesFor(client, lockedPayment, amount, lockedJob);
   const windowDays = await authWindowDays(client, lockedPayment);
   const meta = parseJson(lockedPayment.metadata);
   const superseded = Array.isArray(meta.superseded_payment_intent_ids) ? meta.superseded_payment_intent_ids : [];
   const nextMeta = {
-    ...meta,
+    // Retire markers never spread onto the replacement leg
+    // (fix round 7): a verified/pending marker on the live
+    // intent excluded it from earn and refund reconcile.
+    ...require('./jobBonusNet').stripRetireMarkers(meta),
     authorized_amount_cents: amount,
     discounted_amount_cents: amount,
     reauthorization_attempt_id: String(current.id),
@@ -521,6 +612,8 @@ async function authorizeWithCredit({ jobId, user, isImpersonated = false }) {
   return withTransaction(pool, async (client) => {
     const job = await lockJob(client, jobId);
     assertCustomer(job, user);
+    assertJobLiveForReauthorization(job);
+    await require('./jobBonusNet').assertNoPendingBonusLeg(client, jobId, job);
     const meta = parseJson(job.metadata);
     if (meta.creditAdjustmentRequired !== true) throw new AppError('No Credit authorization is needed for this job', 409, 'payment_reauthorization_not_required');
     const amount = cents(meta.creditAdjustmentAmountCents) ?? cents(job.job_value_cents);
@@ -618,7 +711,15 @@ async function expireStaleReauthorizations(limit = 100) {
     [Math.max(1, Math.min(Number(limit) || 100, 500))]
   );
   for (const attempt of rows) {
-    await cancelIntentQuietly(attempt.stripe_payment_intent_id, attempt.stripe_account_id, `job-payment-reauth-cancel:${attempt.id}`, chargeModel.modelOf(attempt) === 'platform_hold' ? 'destination' : chargeModel.modelOf(attempt));
+    const canceled = await cancelIntentQuietly(attempt.stripe_payment_intent_id, attempt.stripe_account_id, `job-payment-reauth-cancel:${attempt.id}`, chargeModel.modelOf(attempt) === 'platform_hold' ? 'destination' : chargeModel.modelOf(attempt));
+    if (!canceled && attempt.stripe_payment_intent_id) {
+      // Keep the attempt pending so the next sweep retries the
+      // cancel instead of stranding a capturable expired intent.
+      await pool.query(
+        `UPDATE job_payment_reauthorizations SET status = 'pending', failure_code = 'cancel_failed', updated_at = NOW() WHERE id = $1 AND status = 'expired'`,
+        [attempt.id]).catch(() => null);
+      continue;
+    }
     try {
       const { rows: jobRows } = await pool.query('SELECT status FROM jobs WHERE id = $1', [attempt.job_id]);
       if (!jobRows[0] || ['cancelled', 'completed', 'closed'].includes(String(jobRows[0].status))) continue;
@@ -641,7 +742,18 @@ async function supersedeOpenAttempts(client, jobId, reason = 'superseded') {
     [jobId, reason]
   );
   for (const attempt of rows) {
-    await cancelIntentQuietly(attempt.stripe_payment_intent_id, attempt.stripe_account_id, `job-payment-reauth-cancel:${attempt.id}`, chargeModel.modelOf(attempt) === 'platform_hold' ? 'destination' : chargeModel.modelOf(attempt));
+    const canceled = await cancelIntentQuietly(attempt.stripe_payment_intent_id, attempt.stripe_account_id, `job-payment-reauth-cancel:${attempt.id}`, chargeModel.modelOf(attempt) === 'platform_hold' ? 'destination' : chargeModel.modelOf(attempt));
+    if (!canceled && attempt.stripe_payment_intent_id) {
+      // Fix round 7 MED: a swallowed cancel failure inside the
+      // caller's transaction left a capturable replacement
+      // intent beside the new leg. Throw so the transaction
+      // rolls back and the caller retries; a cancel that
+      // succeeded before a later rollback is safe because
+      // startCardReauthorization supersedes a canceled intent.
+      throw new AppError(
+        'The previous payment authorization could not be released; try again shortly',
+        409, 'payment_reauthorization_release_failed');
+    }
   }
   return rows.length;
 }

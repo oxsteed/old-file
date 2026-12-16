@@ -137,7 +137,7 @@ describe('approved change order money', () => {
 
   test('decrease lowers the capture amount on an authorized card payment', async () => {
     const calls = wire({
-      job: { ...JOB, job_value_cents: 20000, metadata: {} },
+      job: { ...JOB, status: 'in_progress', job_value_cents: 20000, metadata: {} },
       payment: { id: 9, amount: '200.00', status: 'authorized', metadata: {} },
     });
     const { adjustment } = await applyApprovedChangeOrder({ query: mockQuery }, { agreement, changeOrder: co(-5000), actorId: 'cust-1' });
@@ -151,7 +151,7 @@ describe('approved change order money', () => {
 
   test('increase above the authorization is recorded for re-authorization, not over-captured', async () => {
     const calls = wire({
-      job: { ...JOB, job_value_cents: 20000, metadata: {} },
+      job: { ...JOB, status: 'in_progress', job_value_cents: 20000, metadata: {} },
       payment: { id: 9, amount: '200.00', status: 'authorized', metadata: {} },
     });
     const { adjustment } = await applyApprovedChangeOrder({ query: mockQuery }, { agreement, changeOrder: co(3000), actorId: 'cust-1' });
@@ -163,7 +163,7 @@ describe('approved change order money', () => {
 
   test('Credit collateral hold is replaced at the new price (fail-closed)', async () => {
     wire({
-      job: { ...JOB, job_value_cents: 20000, metadata: { creditCollateralHoldId: 5 } },
+      job: { ...JOB, status: 'in_progress', job_value_cents: 20000, metadata: { creditCollateralHoldId: 5 } },
       hold: { id: 5, status: 'active', amount_cents: 20000, customer_id: 'cust-1', partner_id: 3, reserve_id: 1 },
     });
     const { adjustment } = await applyApprovedChangeOrder({ query: mockQuery }, { agreement, changeOrder: co(1000), actorId: 'cust-1' });
@@ -171,20 +171,20 @@ describe('approved change order money', () => {
     expect(adjustment).toMatchObject({ credit_action: 'hold_replaced', credit_hold_id: 77 });
     spendWithCredit.mockRejectedValueOnce(new Error('insufficient credit'));
     wire({
-      job: { ...JOB, job_value_cents: 20000, metadata: { creditCollateralHoldId: 5 } },
+      job: { ...JOB, status: 'in_progress', job_value_cents: 20000, metadata: { creditCollateralHoldId: 5 } },
       hold: { id: 5, status: 'active', amount_cents: 20000, customer_id: 'cust-1', partner_id: 3, reserve_id: 1 },
     });
     await expect(applyApprovedChangeOrder({ query: mockQuery }, { agreement, changeOrder: co(1000), actorId: 'cust-1' })).rejects.toThrow('insufficient credit');
   });
 
   test('a change order cannot take the price to zero', async () => {
-    wire({ job: { ...JOB, job_value_cents: 1000, metadata: {} } });
+    wire({ job: { ...JOB, status: 'in_progress', job_value_cents: 1000, metadata: {} } });
     await expect(applyApprovedChangeOrder({ query: mockQuery }, { agreement, changeOrder: co(-1000), actorId: 'cust-1' }))
       .rejects.toMatchObject({ status: 422 });
   });
 
   test('without an agreed price the change order is refused', async () => {
-    wire({ job: { ...JOB, job_value_cents: null, job_value: null, metadata: {} } });
+    wire({ job: { ...JOB, status: 'in_progress', job_value_cents: null, job_value: null, metadata: {} } });
     await expect(applyApprovedChangeOrder({ query: mockQuery }, { agreement, changeOrder: co(500), actorId: 'cust-1' }))
       .rejects.toMatchObject({ code: 'change_order_no_agreed_price' });
   });

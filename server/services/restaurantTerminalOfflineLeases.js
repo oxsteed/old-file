@@ -15,7 +15,7 @@ const {withTransaction}=require('../utils/transaction');
 const terminal=require('./restaurantPosTerminalService');
 const offline=require('./restaurantTerminalOffline');
 const cardStoreForward=require('./cardStoreForward');
-const {reconcilePosOrderPayment}=require('./restaurantPosPaymentLedgerService');
+const {reconcilePosOrderPayment,loadFoodOrderPayable}=require('./restaurantPosPaymentLedgerService');
 
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const leaseHours=()=>Math.min(24,Math.max(1,Number(process.env.RESTAURANT_TERMINAL_OFFLINE_LEASE_HOURS)||12));
@@ -151,7 +151,25 @@ async function attach({ restaurantId, offlineId, fence = null }) {
     if(other){await flag(client,offlineId,'order_already_has_offline_card');return {payment:p,flagged:true};}
     const {rows:[activity]}=await client.query("SELECT COUNT(*)::int AS n FROM restaurant_pos_payments WHERE food_order_id=$1 AND status IN ('pending','recorded','captured')",[orderId]);
     if(activity.n||order.payment_status==='paid'){await flag(client,offlineId,'order_already_paid');return {payment:p,flagged:true};}
-    if(Number(order.total_cents)!==Number(p.amount_cents)){await flag(client,offlineId,'amount_differs_from_order');return {payment:p,flagged:true};}
+    // Fix7 H1/H3/H4: attach obeys the shared payable state. A live
+    // Checkout session, a settled/comped/cancelled order, or an
+    // amount differing from the cash due after net bonus goes to
+    // manager review instead of attaching as a collectable tender.
+    // Exactness is the pre-fix7 invariant (amount had to equal the
+    // gross total) rebased onto cash due: an offline lease collects
+    // the whole ticket, no second offline leg can follow (the
+    // activity and existing-permit checks above block it), and an
+    // under-amount may be the wrong ticket, so it stays reviewable
+    // rather than silently attaching as a partial tender.
+    const payable=await loadFoodOrderPayable(client,order);
+    if(payable.sessionOpen){await flag(client,offlineId,'checkout_session_open');return {payment:p,flagged:true};}
+    // Fix8 F1: an offline tender collected beside a pending bonus
+    // restore double-pays the bonus share; manager review instead.
+    if(payable.restorePendingMinor>0){await flag(client,offlineId,'bonus_restore_pending');return {payment:p,flagged:true};}
+    if(payable.alreadySettled||['cancelled','refunded'].includes(order.status)
+      ||['voided','refunded'].includes(order.pos_ticket_state)){
+      await flag(client,offlineId,'order_already_paid');return {payment:p,flagged:true};}
+    if(Number(p.amount_cents)!==payable.availableCents){await flag(client,offlineId,'amount_differs_from_order');return {payment:p,flagged:true};}
     const {rows:[permit]}=await client.query(`INSERT INTO restaurant_terminal_offline_permits(id,restaurant_id,location_id,device_id,food_order_id,shift_id,amount_cents,
       currency_code,provider_account_id,business_date,expires_at,created_by,policy_snapshot,lease_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
       [offlineId,restaurantId,p.location_id,lease.device_id,orderId,lease.shift_id,p.amount_cents,lease.currency_code,lease.provider_account_id,lease.business_date,
@@ -183,6 +201,8 @@ async function attach({ restaurantId, offlineId, fence = null }) {
       await runTx(client=>flag(client,offlineId,'manual_review_required'));
       return {...attachedState,attached:true,settled:false,held:true,flagged:true};
     }
+    if(settled?.order?.id)require('./foodCashbackService').hookFoodCashback(
+      settled.order.id,settled.order.payment_status==='refunded'?'refund':'earn');
     return {...attachedState,attached:true,settled:true,result:settled};
   }catch(error){
     if(!(error instanceof AppError))throw error;

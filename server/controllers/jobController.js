@@ -943,7 +943,13 @@ exports.assignHelper = async (req, res, next) => {
       });
     }
 
-    const result = await withTransaction(pool, async (client) => {
+    // Bonus tender spent inside the hire (its own transaction);
+    // if the hire rolls back after the spend, restore it in full
+    // so a failed hire never burns the customer's bonus.
+    let bonusSpent = null;
+    let result;
+    try {
+    result = await withTransaction(pool, async (client) => {
       // 1. Lock order is always jobs → bids (same as job edits, bid creation,
       //    and reconfirmation) so concurrent edit/accept cannot deadlock and an
       //    edit can never slip in between reading and accepting the terms.
@@ -1197,6 +1203,7 @@ exports.assignHelper = async (req, res, next) => {
         requestedRail,
         body: req.body,
         isImpersonated: Boolean(req.isImpersonated),
+        onBonusSpent: (spent) => { bonusSpent = spent; },
       });
 
       // 5. Auto-create a calendar appointment for the accepted job.
@@ -1320,15 +1327,35 @@ exports.assignHelper = async (req, res, next) => {
           client,
           participantRef: { type: 'helper', subjectId: String(bid.helper_id) },
           customerId: req.user.id,
-          amountCents: acceptedBid.amount_cents ?? Math.round(Number(acceptedBid.amount) * 100),
+          // Bonus tender already paid part of the price; collateral
+          // backs only the cash remainder the card will charge.
+          amountCents: Math.max(1, (acceptedBid.amount_cents ?? Math.round(Number(acceptedBid.amount) * 100))
+            - (railResult.bonusMinor || 0)),
           currency: railResult.currency || 'USD',
           surface: 'jobs',
           mode: 'hold',
           referenceType: 'job_escrow_collateral',
           referenceId: String(bid.job_id),
+          // Fix round 10 MED (handback phantom): scope the
+          // collateral key to the accepted bid, like the Credit
+          // payment hold key. The adapter's deterministic
+          // per-job key replayed against the RELEASED first-hire
+          // hold after a hand-back, so the replacement hire
+          // failed the replay-match check and rolled back; the
+          // terminal hold row still occupied the job's
+          // collateral identity. A bid row is accepted at most
+          // once, so the bid is a sound hire epoch, and a
+          // rolled-back hire leaves no hold behind to replay.
+          idempotencyKey: `credit-spend:jobs:job_escrow_collateral:${bid.job_id}:${bid_id}`,
           isImpersonated: Boolean(req.isImpersonated),
           metadata: { bidId: String(bid_id), jobTitle: bid.title },
         });
+        // Fail closed on a replayed terminal hold: the metadata
+        // pointer must never name collateral that reserves
+        // nothing.
+        if (!collateral.hold?.hold?.id || collateral.hold.hold.status !== 'active') {
+          throw new AppError('Credit collateral hold could not be placed', 409, 'credit_collateral_hold_invalid');
+        }
         await client.query(
           `UPDATE jobs SET metadata = COALESCE(metadata, '{}'::jsonb) || $2::jsonb
             WHERE id = $1`,
@@ -1353,8 +1380,19 @@ exports.assignHelper = async (req, res, next) => {
       const { rows: finalJobRows } = await client.query('SELECT * FROM jobs WHERE id = $1', [jobResult.rows[0].id]);
       const { emitDomainEvent, jobEventProps } = require('../growth/emit');
       await emitDomainEvent(client, 'job.assigned', jobEventProps(finalJobRows[0] || jobResult.rows[0]), { userId: req.user.id, req });
-      return { job: finalJobRows[0] || jobResult.rows[0], bid: acceptedBid, rejectedBids };
+      return { job: finalJobRows[0] || jobResult.rows[0], bid: acceptedBid, rejectedBids, bonusMinor: railResult.bonusMinor || 0 };
     }, 'assign_helper');
+    } catch (hireErr) {
+      if (bonusSpent?.amountMinor > 0) {
+        const bonusTender = require('../services/bonusTenderService');
+        await bonusTender.restoreBonusTenderFull({
+          userId: bonusSpent.userId, currencyCode: bonusSpent.currencyCode,
+          referenceType: 'job', referenceId: bonusSpent.jobId,
+          reason: 'hire_failed',
+        }).catch(() => null);
+      }
+      throw hireErr;
+    }
 
     const acceptedEtag = jobEtag(result.job);
     if (acceptedEtag) res.set('ETag', acceptedEtag);
@@ -1362,6 +1400,7 @@ exports.assignHelper = async (req, res, next) => {
       message: 'Bid accepted and helper assigned',
       job: serializeJob(result.job, { role: 'owner' }),
       bid: result.bid,
+      bonus_paid_minor: result.bonusMinor || 0,
     });
     // Growth Center attribution (decision 2): hiring a business's helper.
     attributePromotionJobHire(req, { helperUserId: result.bid.helper_id, jobId: result.job.id });
@@ -1935,6 +1974,34 @@ async function assertJobAttendanceForCompletion(client, jobId) {
 async function completeJobCore({ job, jobId, asClient, actorUserId = null, req = null }) {
   // Wrap all state changes in a transaction for atomicity
   return withJobTransaction(pool, async (client) => {
+    // Fix round 8 MED: canonical lock order job -> payment.
+    // Completion used to lock payments first and reach the job
+    // row later (markJobPayoutPaid, completion update), while
+    // hand-back, no-show and rail switch lock the job first and
+    // payments second: a settle racing a refund release could
+    // deadlock instead of serializing. Locking the job first
+    // makes the refund either land entirely before completion
+    // (capture then refuses the refunded hold) or wait for it.
+    const { rows: lockedJobRows } = await client.query(
+      'SELECT * FROM jobs WHERE id = $1 FOR UPDATE', [jobId]);
+    const lockedJob = lockedJobRows[0];
+    // Fix round 9 HIGH (cancel vs complete): the job lock was
+    // taken but the status was never re-read under it. A cancel
+    // that committed after the caller's in_progress snapshot
+    // (and before this lock) still captured or settled the
+    // escrow below, and only the final guarded UPDATE noticed,
+    // rolling back the database while the Stripe capture or
+    // transfer stood: the helper was paid on a cancelled job
+    // beside the cancel restore. Re-read the whole row under
+    // the lock and refuse before any money moves; every gate
+    // below (tier-3, rail, adjustment) reads the fresh row,
+    // never the caller snapshot. A pending price adjustment is
+    // refused here too, not only in the final UPDATE guard,
+    // for the same reason.
+    if (!lockedJob || lockedJob.status !== 'in_progress') {
+      throw new AppError('Job state changed during completion', 409, 'state_conflict');
+    }
+    assertNoPendingAdjustment(lockedJob);
     // Review P1-3-F14: the agreement and the job's money are linked through
     // change orders. A proposed-but-undecided change order means the agreed
     // price is in flux — completing (and capturing escrow) now could settle
@@ -1963,13 +2030,20 @@ async function completeJobCore({ job, jobId, asClient, actorUserId = null, req =
 
     // Tier-3 escrow: when the customer marks complete, capture authorized funds in the same transaction
     // so helpers get paid without a separate "Capture" step (and we roll back if Stripe fails).
-    if (asClient && isTier3EscrowJob(job)) {
+    if (asClient && isTier3EscrowJob(lockedJob)) {
       const { rows: payRows } = await client.query(
         `SELECT id, amount, stripe_payment_intent_id, stripe_account_id, status, capture_amount_cents, pending_increase_cents,
                 charge_model, destination_account_id, currency, metadata
-         FROM payments WHERE job_id = $1 AND status = 'authorized' FOR UPDATE`,
+         FROM payments WHERE job_id = $1 AND status = 'authorized' ORDER BY id FOR UPDATE`,
         [jobId],
       );
+      if (payRows.length > 1) {
+        // Two standing authorizations: capturing an arbitrary
+        // one strands the other capturable (fix round 7 MED).
+        throw new AppError(
+          'This job has more than one authorized payment; contact support before completing it',
+          409, 'payment_ambiguous');
+      }
       // Review P3-791: never complete an escrow job silently without its
       // capture. If the Connect webhook never marked the payment
       // authorized, reconcile from Stripe; otherwise refuse loudly.
@@ -2011,8 +2085,8 @@ async function completeJobCore({ job, jobId, asClient, actorUserId = null, req =
     // Credit rail: the Credit hold is the payment. The customer's
     // completion releases it to the helper (helper-marked completion is
     // released by the auto-release worker after the review window).
-    await paymentRails.assertCompletable(client, job);
-    if (asClient && paymentRails.railOf(job) === 'credit') {
+    await paymentRails.assertCompletable(client, lockedJob);
+    if (asClient && paymentRails.railOf(lockedJob) === 'credit') {
       const dispute = await client.query(
         `SELECT id FROM disputes WHERE job_id = $1 AND status IN ('open', 'under_review', 'in_progress')`,
         [jobId],
@@ -2020,8 +2094,7 @@ async function completeJobCore({ job, jobId, asClient, actorUserId = null, req =
       if (dispute.rows[0]) {
         throw new AppError('Cannot complete job while a payment dispute is open. Resolve the dispute first.', 409, 'dispute_open');
       }
-      const { rows: fullJob } = await client.query('SELECT * FROM jobs WHERE id = $1 FOR UPDATE', [jobId]);
-      await paymentRails.onComplete(client, fullJob[0], { actorUserId: actorUserId || job.client_id });
+      await paymentRails.onComplete(client, lockedJob, { actorUserId: actorUserId || lockedJob.client_id });
     }
 
     // Stamp the final price at completion so investor GMV (SUM of
@@ -2192,6 +2265,16 @@ async function afterJobCompleted(result, actorId) {
     }
   } catch (err) {
     logger.warn('Failed to complete linked bookings on job completion', { error: err.message });
+  }
+
+  // Credit cashback (D-2223): payer earns on the captured rail;
+  // a Credit hold still inside its review window earns at
+  // auto-release, and the cashback sweep backfills either path.
+  // Best-effort: an earn failure never breaks completion.
+  try {
+    await require('../services/jobCashbackService').earnForJob(result.id);
+  } catch (cashbackErr) {
+    logger.warn('Failed to earn job cashback (non-fatal)', { jobId: result.id, error: cashbackErr.message });
   }
 
   // Phase 5 — Credit Everywhere: release the Credit escrow collateral hold

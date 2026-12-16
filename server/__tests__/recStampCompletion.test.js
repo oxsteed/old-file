@@ -164,7 +164,7 @@ describe('captureAuthorizedPayment req forwarding', () => {
     route([
       [/FROM payments WHERE id/, { rows: [payment] }],
       [/FROM disputes/, { rows: [] }],
-      [/UPDATE payments/, { rows: [] }],
+      [/UPDATE payments/, { rows: [], rowCount: 1 }],
     ]);
   }
 

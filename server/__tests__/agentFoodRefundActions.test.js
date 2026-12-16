@@ -39,10 +39,6 @@ jest.mock('../services/oxsteedCreditService', () => ({
   ...jest.requireActual('../services/oxsteedCreditService'),
   refundCreditForReferenceInTransaction: jest.fn(),
 }));
-jest.mock('../services/restaurantPosPaymentLedgerService', () => ({
-  ...jest.requireActual('../services/restaurantPosPaymentLedgerService'),
-  recordWalletCreditRefundForOrder: jest.fn(),
-}));
 jest.mock('../services/auditService', () => ({
   ...jest.requireActual('../services/auditService'),
   logAdminAction: jest.fn(),
@@ -54,9 +50,6 @@ const {
 const {
   refundCreditForReferenceInTransaction,
 } = require('../services/oxsteedCreditService');
-const {
-  recordWalletCreditRefundForOrder,
-} = require('../services/restaurantPosPaymentLedgerService');
 const { logAdminAction } = require('../services/auditService');
 const { _clawBackFoodLoyaltyOnRefund } = require('../controllers/foodController');
 
@@ -122,6 +115,19 @@ function routeQueries({ order, grantRows = [GRANT_ROW] }) {
     if (text.includes('FROM food_orders') && text.trimStart().startsWith('SELECT')) {
       return { rows: order ? [order] : [], rowCount: order ? 1 : 0 };
     }
+    // Fix12 C: allocated-refund helper records the POS refund row
+    // through the real ledger insert (no tender rows in these
+    // fixtures, so the lump fallback records one unallocated row).
+    if (text.includes('INSERT INTO restaurant_pos_payments')) {
+      return {
+        rows: [{
+          id: 99, restaurant_id: params[0], food_order_id: params[1],
+          payment_type: 'refund', amount_cents: params[3] ?? params[2],
+          status: 'refunded', metadata: {},
+        }],
+        rowCount: 1,
+      };
+    }
     if (text.startsWith('UPDATE food_orders')) {
       const updated = {
         ...order,
@@ -136,14 +142,16 @@ function routeQueries({ order, grantRows = [GRANT_ROW] }) {
 }
 
 function updateCalls() {
-  return mockQuery.mock.calls.filter(([sql]) => String(sql).startsWith('UPDATE food_orders'));
+  // The agent status update only; POS reconcile (fix12 C refund
+  // recording) also updates food_orders with its summary stamp.
+  return mockQuery.mock.calls.filter(([sql]) => String(sql).startsWith('UPDATE food_orders')
+    && String(sql).includes('metadata = $3::jsonb'));
 }
 
 beforeEach(() => {
   resetMocks();
   jest.clearAllMocks();
   logAdminAction.mockResolvedValue(undefined);
-  recordWalletCreditRefundForOrder.mockResolvedValue({ payment: { id: 1 } });
 });
 
 describe('agent food refund route wiring', () => {
@@ -272,12 +280,11 @@ describe('restaurant_credit refunds', () => {
 
     // POS payment ledger mirrors the refund (same idempotency key as the
     // kitchen refund path, so the two paths dedupe).
-    expect(recordWalletCreditRefundForOrder).toHaveBeenCalledTimes(1);
-    expect(recordWalletCreditRefundForOrder.mock.calls[0][1]).toMatchObject({
-      orderId: 101,
-      amountCents: 1944,
-      idempotencyKey: 'food-order:101:wallet-credit-refund',
-    });
+    const posInserts = mockQuery.mock.calls
+      .filter(([sql]) => String(sql).includes('INSERT INTO restaurant_pos_payments'));
+    expect(posInserts).toHaveLength(1);
+    expect(posInserts[0][1]).toContain(1944);
+    expect(posInserts[0][1]).toContain('food-order:101:wallet-credit-refund');
 
     // Order row updated exactly once, transactionally.
     expect(updateCalls()).toHaveLength(1);
@@ -327,7 +334,9 @@ describe('restaurant_credit refunds', () => {
     // Fail closed: no order update, no audit row, no POS mirror.
     expect(updateCalls()).toHaveLength(0);
     expect(logAdminAction).not.toHaveBeenCalled();
-    expect(recordWalletCreditRefundForOrder).not.toHaveBeenCalled();
+    expect(mockQuery.mock.calls
+      .filter(([sql]) => String(sql).includes('INSERT INTO restaurant_pos_payments')))
+      .toHaveLength(0);
   });
 
   test('fails closed when the wallet service throws', async () => {
@@ -426,7 +435,9 @@ describe('manual-settlement payment methods', () => {
       // No money movement: neither credit path invoked.
       expect(refundWalletDebitForReference).not.toHaveBeenCalled();
       expect(refundCreditForReferenceInTransaction).not.toHaveBeenCalled();
-      expect(recordWalletCreditRefundForOrder).not.toHaveBeenCalled();
+      expect(mockQuery.mock.calls
+      .filter(([sql]) => String(sql).includes('INSERT INTO restaurant_pos_payments')))
+      .toHaveLength(0);
 
       // But the order IS marked refunded, with the operator note stamped.
       expect(updateCalls()).toHaveLength(1);

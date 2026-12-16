@@ -40,4 +40,38 @@ function remainingCents(totalCents, metadata) {
   return Math.max(0, total - readRefundedCents(metadata));
 }
 
-module.exports = { readRefundedCents, withRefundedCents, remainingCents };
+// Server-owned metadata keys (HIGH2): refund counters, bonus top-up
+// stamps, payment/settlement identifiers and pricing snapshots are
+// written only by server executors. A client-supplied copy on order
+// create (online or POS) would let the caller forge a refunded
+// counter (suppressing or inflating clawback), a top-up transfer id
+// (suppressing the real top-up / reversing someone else's transfer),
+// or a platform fee. Strip them from any client metadata before the
+// server stamps its own values; split children inherit the same
+// strip so a child ticket never carries the source's counters.
+const RESERVED_FOOD_ORDER_METADATA_KEYS = [
+  'refunded_cents', 'admin_refunded_cents', 'admin_refund_ids', 'agentRefund',
+  'bonusTopupTransferId', 'bonusTopupReversedMinor', 'bonusTopupReversalTargetMinor',
+  'bonusTopupAttemptAt', 'bonusTopupReversalAttemptAt', 'bonusTopupReversalAttemptTargetMinor',
+  'externalDisputeIds', 'cancelledTenderReconciledCents', 'cashbackSweepAttempts',
+  'platformFee', 'stripeCheckout', 'stripe_checkout',
+  'checkoutSessionId', 'checkoutUrl', 'paymentSessionId', 'cardPaymentIntentId',
+  'creditTransactionId', 'oxsteedCreditTransactionId', 'walletAccountId',
+  'walletLedgerEntryId', 'originalDebitEntryId', 'originalPaymentId',
+  'trackingToken', 'tracking_token', 'pickupCodeAttempts', 'creditKioskDeviceId',
+  'idempotency', 'idempotencyRequestFingerprint', 'clientOrderId', 'client_order_id',
+  'posDiscount', 'posDiscounts', 'promotion', 'loyaltyRedemption', 'pricing',
+  'splitFromOrderId', 'splitSeats',
+];
+
+function stripReservedFoodOrderMetadata(metadata) {
+  if (!metadata || typeof metadata !== 'object' || Array.isArray(metadata)) return {};
+  const next = { ...metadata };
+  for (const key of RESERVED_FOOD_ORDER_METADATA_KEYS) delete next[key];
+  return next;
+}
+
+module.exports = {
+  readRefundedCents, withRefundedCents, remainingCents,
+  RESERVED_FOOD_ORDER_METADATA_KEYS, stripReservedFoodOrderMetadata,
+};

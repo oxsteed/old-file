@@ -146,6 +146,7 @@ function PayoutMethodsSection() {
     <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5 space-y-4">
       <h2 className="text-lg font-semibold text-white">{t('helperPayouts.methods.title')}</h2>
       <p className="text-sm text-gray-400">{t('helperPayouts.methods.copy')}</p>
+      <p className="text-sm text-emerald-300">{t('bonusTender.payoutBoostLine')}</p>
       {notice && <p role="status" className="text-sm text-emerald-300">{notice}</p>}
       {error && (
         <p role="alert" className="text-sm text-red-300">

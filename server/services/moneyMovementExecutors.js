@@ -124,8 +124,21 @@ function registerMoneyMovementExecutors() {
   });
 
   // ── marketplace_refund: admin marketplace order refunds
-  registerMoneyMovementExecutor('marketplace_refund', async ({ payload, approverId }) => {
+  registerMoneyMovementExecutor('marketplace_refund', async ({ approval, payload, approverId }) => {
     const { processMarketplaceRefund } = require('./marketplaceRefundService');
+    // The approval row is the authority, not the payload alone:
+    // it must name this order and this maker, and the checker
+    // must differ from the maker. The service re-checks the
+    // approved total (cash plus bonus share) under the order
+    // lock before reserving or calling Stripe.
+    if (!payload.orderId
+      || String(approval?.reference_key || '') !== `order:${payload.orderId}`
+      || String(payload.makerAdminId || '') !== String(approval?.requested_by || '')
+      || String(approverId) === String(approval?.requested_by || '')) {
+      const err = new Error('Marketplace refund approval does not match this order');
+      err.status = 409; err.code = 'refund_approval_mismatch';
+      throw err;
+    }
     const result = await processMarketplaceRefund({
       orderId: payload.orderId,
       requestedAmountCents: payload.requestedAmountCents,
@@ -134,6 +147,19 @@ function registerMoneyMovementExecutors() {
       actorUserId: payload.makerAdminId,
       requestId: payload.requestId,
       skipDualApproval: true,
+      expectedRefund: {
+        cashAmountCents: payload.cashAmountCents,
+        bonusShareMinor: payload.bonusShareMinor,
+        bonusPaidMinor: payload.bonusPaidMinor,
+        alreadyRefundedCents: payload.alreadyRefundedCents,
+        totalApprovalCents: payload.totalApprovalCents,
+      },
+      approvalExecution: {
+        amountCents: Number(approval.amount_cents),
+        referenceKey: approval.reference_key,
+        requestedBy: approval.requested_by,
+        approverId,
+      },
     });
     try {
       await logAdminAction({
@@ -147,6 +173,8 @@ function registerMoneyMovementExecutors() {
         before: { status: 'pending_approval' },
         after: {
           refund_cents: Number(result.refund?.amount_cents),
+          bonus_share_minor: Number(result.bonusShareMinor || 0),
+          total_approved_cents: Number(result.totalApprovalCents || result.refund?.amount_cents),
           stripe_refund_id: result.refund?.provider_refund_id || null,
           requested_by: payload.makerAdminId,
           approved_by: approverId,
@@ -162,6 +190,8 @@ function registerMoneyMovementExecutors() {
     return {
       refundId: result.refund?.provider_refund_id || null,
       refundCents: Number(result.refund?.amount_cents),
+      bonusShareMinor: Number(result.bonusShareMinor || 0),
+      totalApprovalCents: Number(result.totalApprovalCents || result.refund?.amount_cents),
       orderId: payload.orderId,
     };
   });

@@ -1284,6 +1284,111 @@ const T = {
     title: { en: 'Compliance review remains open', es: 'La revisión de cumplimiento sigue abierta', fr: 'La vérification de conformité reste ouverte', ht: 'Revizyon konformite a toujou ouvè', ar: 'لا تزال مراجعة الامتثال مفتوحة' },
     body: { en: 'Your compliance review remains open while the case is investigated.', es: 'Tu revisión de cumplimiento sigue abierta mientras se investiga el caso.', fr: 'Votre vérification de conformité reste ouverte pendant l’enquête.', ht: 'Revizyon konformite ou toujou ouvè pandan y ap envestige ka a.', ar: 'لا تزال مراجعة الامتثال مفتوحة أثناء التحقيق في الحالة.' },
   },
+  // OxSteed Credit cashback (Bonus Credit). Amounts arrive preformatted
+  // in the recipient currency via data.params; spend-only wording is
+  // deliberate so nobody reads bonus as cashable balance.
+  credit_bonus_earned: {
+    title: { en: 'You earned Bonus Credit', es: 'Ganaste Crédito Bonus', fr: 'Vous avez gagné du Crédit Bonus', ht: 'Ou genyen Kredi Bonus', ar: 'لقد ربحت رصيدًا إضافيًا' },
+    body: {
+      en: 'You earned {amount} in Bonus Credit. It becomes spendable when it vests and can be used on OxSteed purchases.',
+      es: 'Ganaste {amount} en Crédito Bonus. Podrás gastarlo cuando se consolide, en compras dentro de OxSteed.',
+      fr: 'Vous avez gagné {amount} en Crédit Bonus. Il devient utilisable une fois acquis, pour vos achats sur OxSteed.',
+      ht: 'Ou genyen {amount} nan Kredi Bonus. Ou ap ka depanse l lè li vin disponib, nan acha sou OxSteed.',
+      ar: 'لقد ربحت {amount} من الرصيد الإضافي. يصبح قابلًا للإنفاق عند استحقاقه ويمكن استخدامه في مشتريات OxSteed.',
+    },
+  },
+  credit_bonus_vested: {
+    title: { en: 'Bonus Credit is ready to spend', es: 'Tu Crédito Bonus ya se puede gastar', fr: 'Votre Crédit Bonus est prêt à utiliser', ht: 'Kredi Bonus ou pare pou depanse', ar: 'الرصيد الإضافي جاهز للإنفاق' },
+    body: {
+      en: '{amount} in Bonus Credit is now spendable on OxSteed purchases. Bonus Credit is applied before your cashable balance.',
+      es: '{amount} en Crédito Bonus ya se puede gastar en compras dentro de OxSteed. El Crédito Bonus se aplica antes que tu saldo retirable.',
+      fr: '{amount} en Crédit Bonus est maintenant utilisable pour vos achats sur OxSteed. Le Crédit Bonus est appliqué avant votre solde retirable.',
+      ht: '{amount} nan Kredi Bonus disponib kounye a pou acha sou OxSteed. Yo aplike Kredi Bonus anvan balans ou ka retire a.',
+      ar: 'أصبح {amount} من الرصيد الإضافي قابلًا للإنفاق الآن في مشتريات OxSteed. يتم تطبيق الرصيد الإضافي قبل رصيدك القابل للسحب.',
+    },
+  },
+  credit_bonus_expiring: {
+    title: { en: 'Bonus Credit expiring soon', es: 'Tu Crédito Bonus vence pronto', fr: 'Votre Crédit Bonus expire bientôt', ht: 'Kredi Bonus ou prèt pou ekspire', ar: 'الرصيد الإضافي سينتهي قريبًا' },
+    body: {
+      en: 'You have {amount} in Bonus Credit expiring in {days} days. Use it on an OxSteed purchase or earn or spend Bonus Credit to keep it active.',
+      es: 'Tienes {amount} en Crédito Bonus que vence en {days} días. Úsalo en una compra en OxSteed, o gana o gasta Crédito Bonus para mantenerlo activo.',
+      fr: 'Vous avez {amount} en Crédit Bonus qui expire dans {days} jours. Utilisez-le pour un achat sur OxSteed, ou gagnez ou dépensez du Crédit Bonus pour le garder actif.',
+      ht: 'Ou gen {amount} nan Kredi Bonus k ap ekspire nan {days} jou. Itilize l nan yon acha sou OxSteed, oswa genyen oswa depanse Kredi Bonus pou kenbe l aktif.',
+      ar: 'لديك {amount} من الرصيد الإضافي سينتهي خلال {days} يومًا. استخدمه في عملية شراء على OxSteed أو اربح أو أنفق رصيدًا إضافيًا لإبقائه نشطًا.',
+    },
+  },
+  credit_bonus_clawed: {
+    title: { en: 'Bonus Credit adjusted', es: 'Crédito Bonus ajustado', fr: 'Crédit Bonus ajusté', ht: 'Kredi Bonus ajiste', ar: 'تم تعديل الرصيد الإضافي' },
+    body: {
+      en: '{amount} in Bonus Credit was removed because the purchase it came from was refunded or reversed. Open your OxSteed Credit wallet to see the details.',
+      es: 'Se retiraron {amount} en Crédito Bonus porque la compra de la que venía fue reembolsada o revertida. Abre tu billetera de OxSteed Credit para ver los detalles.',
+      fr: '{amount} en Crédit Bonus a été retiré parce que l’achat dont il venait a été remboursé ou annulé. Ouvrez votre portefeuille OxSteed Credit pour voir les détails.',
+      ht: 'Yo retire {amount} nan Kredi Bonus paske acha li te soti a te ranbouse oswa anile. Louvri bous OxSteed Credit ou pou wè detay yo.',
+      ar: 'تمت إزالة {amount} من الرصيد الإضافي لأن عملية الشراء التي جاء منها تم استردادها أو عكسها. افتح محفظة OxSteed Credit الخاصة بك لعرض التفاصيل.',
+    },
+  },
+  // Savings circle consent and money notices. The circle name (and
+  // payout amount) arrive preformatted via data.params.
+  credit_circle_invited: {
+    title: { en: 'Savings circle invitation', es: 'Invitación a un círculo de ahorro', fr: 'Invitation à un cercle d’épargne', ht: 'Envitasyon nan yon sèk epay', ar: 'دعوة إلى دائرة ادخار' },
+    body: {
+      en: 'You were invited to the savings circle {name}. Review the terms before you accept. No money moves until everyone accepts.',
+      es: 'Te invitaron al círculo de ahorro {name}. Revisa las condiciones antes de aceptar. No se mueve dinero hasta que todas las personas acepten.',
+      fr: 'Vous avez été invité au cercle d’épargne {name}. Lisez les conditions avant d’accepter. Aucun argent ne bouge avant que tout le monde accepte.',
+      ht: 'Yo envite ou nan sèk epay {name}. Li kondisyon yo anvan ou aksepte. Pa gen lajan k ap bouje toutotan tout moun pa aksepte.',
+      ar: 'تمت دعوتك إلى دائرة الادخار {name}. راجع الشروط قبل القبول. لا يتحرك أي مال حتى يقبل الجميع.',
+    },
+  },
+  credit_circle_accepted: {
+    title: { en: 'Savings circle invite accepted', es: 'Invitación al círculo aceptada', fr: 'Invitation au cercle acceptée', ht: 'Envitasyon sèk la aksepte', ar: 'تم قبول دعوة دائرة الادخار' },
+    body: {
+      en: 'A member accepted the savings circle {name}.',
+      es: 'Una persona aceptó el círculo de ahorro {name}.',
+      fr: 'Un membre a accepté le cercle d’épargne {name}.',
+      ht: 'Yon manm aksepte sèk epay {name}.',
+      ar: 'قبل أحد الأعضاء دائرة الادخار {name}.',
+    },
+  },
+  credit_circle_declined: {
+    title: { en: 'Savings circle invite declined', es: 'Invitación al círculo rechazada', fr: 'Invitation au cercle refusée', ht: 'Envitasyon sèk la refize', ar: 'تم رفض دعوة دائرة الادخار' },
+    body: {
+      en: 'A member declined the savings circle {name}. It cannot start. Cancel it and form a new circle if you still want one.',
+      es: 'Una persona rechazó el círculo de ahorro {name}. No puede empezar. Cancélalo y forma un círculo nuevo si aún quieres uno.',
+      fr: 'Un membre a refusé le cercle d’épargne {name}. Il ne peut pas commencer. Annulez-le et formez un nouveau cercle si vous en voulez toujours un.',
+      ht: 'Yon manm refize sèk epay {name}. Li pa ka kòmanse. Anile l epi fòme yon nouvo sèk si ou toujou vle youn.',
+      ar: 'رفض أحد الأعضاء دائرة الادخار {name}. لا يمكن أن تبدأ. ألغها وكوّن دائرة جديدة إذا كنت ما زلت تريد واحدة.',
+    },
+  },
+  credit_circle_activated: {
+    title: { en: 'Savings circle started', es: 'El círculo de ahorro empezó', fr: 'Le cercle d’épargne a commencé', ht: 'Sèk epay la kòmanse', ar: 'بدأت دائرة الادخار' },
+    body: {
+      en: 'Everyone accepted the savings circle {name}. It is now active.',
+      es: 'Todas las personas aceptaron el círculo de ahorro {name}. Ya está activo.',
+      fr: 'Tout le monde a accepté le cercle d’épargne {name}. Il est maintenant actif.',
+      ht: 'Tout moun aksepte sèk epay {name}. Li aktif kounye a.',
+      ar: 'قبل الجميع دائرة الادخار {name}. أصبحت نشطة الآن.',
+    },
+  },
+  credit_circle_payout: {
+    title: { en: 'Savings circle payout', es: 'Pago del círculo de ahorro', fr: 'Paiement du cercle d’épargne', ht: 'Peman sèk epay', ar: 'دفعة دائرة الادخار' },
+    body: {
+      en: 'You received {amount} from the savings circle {name}.',
+      es: 'Recibiste {amount} del círculo de ahorro {name}.',
+      fr: 'Vous avez reçu {amount} du cercle d’épargne {name}.',
+      ht: 'Ou resevwa {amount} nan sèk epay {name}.',
+      ar: 'استلمت {amount} من دائرة الادخار {name}.',
+    },
+  },
+  credit_circle_closed: {
+    title: { en: 'Savings circle closed', es: 'Círculo de ahorro cerrado', fr: 'Cercle d’épargne fermé', ht: 'Sèk epay la fèmen', ar: 'أُغلقت دائرة الادخار' },
+    body: {
+      en: 'The savings circle {name} closed. Any current-cycle contribution you made was refunded to your wallet.',
+      es: 'El círculo de ahorro {name} se cerró. Cualquier aporte del ciclo actual que hayas hecho se devolvió a tu billetera.',
+      fr: 'Le cercle d’épargne {name} est fermé. Toute contribution du cycle en cours que vous avez faite a été remboursée dans votre portefeuille.',
+      ht: 'Sèk epay {name} fèmen. Nenpòt kontribisyon sik aktyèl ou te fè yo remèt ou nan bous ou.',
+      ar: 'أُغلقت دائرة الادخار {name}. تم رد أي مساهمة في الدورة الحالية قمت بها إلى محفظتك.',
+    },
+  },
   // Monthly statement issuance (workstream 1). The body is intentionally free
   // of amounts, balances and digits: the email carries only an
   // authenticated link; figures live behind the login.

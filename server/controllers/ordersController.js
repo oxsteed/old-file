@@ -162,13 +162,20 @@ async function cancelOrder(req, res, next) {
       if (reconciled.paid) currentOrder.status = 'paid';
     }
     if (currentOrder.status === 'paid') {
-      if (!stripe) {
+      const bonusPaidMinor = Math.max(0, Number(currentOrder.bonus_paid_minor) || 0);
+      const chargeCents = Math.max(0, Number(currentOrder.total_cents || 0) - bonusPaidMinor);
+      if (!stripe && chargeCents > 0) {
         throw new AppError('Refunds are temporarily unavailable. Please contact support.', 503, 'refund_unavailable');
       }
 
       const refundResult = await processMarketplaceRefund({
         orderId,
-        requestedAmountCents: Number(currentOrder.total_cents || 0),
+        // Bonus tender: only the cash charge refunds through
+        // Stripe; the bonus share returns as bonus. A full-bonus
+        // order declares fullRefund for local settlement.
+        ...(chargeCents > 0
+          ? { requestedAmountCents: chargeCents }
+          : { fullRefund: true }),
         reason: String(req.body?.reason || 'Cancelled by customer').slice(0, 500),
         actorUserId: userId,
         requestId: req.get('Idempotency-Key') || req.body?.idempotencyKey || `customer-cancel-${orderId}`,
@@ -204,6 +211,13 @@ async function cancelOrder(req, res, next) {
       throw new AppError('Order state changed while cancelling.', 409, 'order_state_conflict');
     }
 
+    if (Math.max(0, Number(currentOrder.bonus_paid_minor) || 0) > 0) {
+      await require('../services/bonusTenderService').restoreBonusTenderFull({
+        userId, currencyCode: currentOrder.currency_code || 'USD',
+        referenceType: 'marketplace_order', referenceId: String(orderId),
+        reason: 'order_cancelled',
+      });
+    }
     logger.info('Order cancelled', { orderId, userId });
 
     res.json({
@@ -661,6 +675,9 @@ async function confirmDelivery(req, res, next) {
       // programs: the order is in the buyer's hands.
       await resolveOpenOrderDelays(client, { orderId, programId: null, resolution: 'resolved_by_delivery', userId });
       await client.query('COMMIT');
+      // Cashback earn backstop (slice C): earn fires at paid, this
+      // idempotent hook covers a missed paid hook.
+      require('../services/retailCashbackService').hookRetailCashback(orderId, 'earn');
       return res.json({ success: true, data: updated, alreadyConfirmed: Boolean(alreadyConfirmed) });
     } catch (err) {
       try { await client.query('ROLLBACK'); } catch {}

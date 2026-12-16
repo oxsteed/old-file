@@ -90,6 +90,8 @@ test('captures a valid customer Credit hold into a POS payment and receipt audit
       partner_id: 'partner-1',
       hold_restaurant_id: RESTAURANT_ID,
     }] })
+    // Fix12 C second-Credit-tender guard: no existing Credit tender.
+    .mockResolvedValueOnce({ rows: [] })
     .mockResolvedValueOnce({ rows: [] })
     .mockResolvedValueOnce({ rows: [] })
     .mockResolvedValueOnce({ rows: [{ id: 701, payment_type: 'oxsteed_credit', amount_cents: 300 }] })

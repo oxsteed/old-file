@@ -35,6 +35,7 @@ const { sendNotification } = require('./notificationService');
 const creditRail = require('./paymentRails/creditRail');
 const changeOrder = require('./jobChangeOrderFinance');
 const chargeModel = require('./stripeChargeModel');
+const { markerTrue, canonicalReleaseKey } = require('./jobBonusNet');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REASONS = ['schedule_conflict', 'illness', 'outside_skills', 'travel', 'other'];
@@ -45,18 +46,33 @@ const REASONS = ['schedule_conflict', 'illness', 'outside_skills', 'travel', 'ot
 // Stripe platform holds (money parked on the platform, not moved).
 async function classifyMoney(db, job) {
   const { rows: livePayments } = await db.query(
-    `SELECT id, charge_model, status, stripe_payment_intent_id FROM payments WHERE job_id = $1
-        AND status::text NOT IN ('failed', 'canceled', 'cancelled', 'refunded', 'expired')`, [job.id]);
+    `SELECT id, charge_model, status, stripe_payment_intent_id, metadata FROM payments WHERE job_id = $1
+        AND (status::text NOT IN ('failed', 'canceled', 'cancelled', 'refunded', 'expired')
+             OR COALESCE(metadata->>'bonusLegRetirePending', '') = 'true')
+      ORDER BY id FOR UPDATE`, [job.id]);
   const stripeAuthorized = [];
   for (const payment of livePayments) {
+    // Fix round 6 HIGH: a terminal row stamped retire-pending is
+    // an unverified rail-switch leg, still capturable at Stripe.
+    // Refuse until the pending-legs sweep verifies it; treating
+    // it as no money attached restored bonus beside it.
+    if (markerTrue(payment.metadata?.bonusLegRetirePending)
+        && !markerTrue(payment.metadata?.bonusLegRetiredVerified)) {
+      return { refuse: 'payment_retire_pending' };
+    }
     if (payment.charge_model === 'platform_hold' && payment.status === 'authorized') {
       stripeAuthorized.push(payment);
     } else {
       return { refuse: 'payment' };
     }
   }
+  // Fix round 10 MED (handback phantom): a captured leg beside a
+  // held leg must refuse, never hide behind whichever row an
+  // unordered LIMIT 1 happens to return. Captured sorts first.
   const { rows: [creditPayment] } = await db.query(
-    "SELECT id, status FROM job_credit_payments WHERE job_id = $1 AND status IN ('held', 'captured') LIMIT 1", [job.id]);
+    `SELECT id, status FROM job_credit_payments
+      WHERE job_id = $1 AND status IN ('held', 'captured')
+      ORDER BY (status = 'captured') DESC, id LIMIT 1`, [job.id]);
   if (creditPayment?.status === 'captured') return { refuse: 'credit_payment' };
   const collateralHoldId = job.metadata?.creditCollateralHoldId || null;
   const { rows: [o] } = await db.query(
@@ -83,7 +99,18 @@ async function loadAndCheckBasics(db, jobId, userId) {
   }
   const start = await startOf(db, job);
   if (start && new Date(start).getTime() <= Date.now()) {
-    throw new AppError('The job start time has passed; cancel or contact support instead', 409, 'handback_after_start');
+    // Fix round 5 MED: a hand-back whose platform-hold refund was
+    // initiated before the start (marker stamped in phase 2, which
+    // only runs after this check passed) may finish after the start
+    // once the async refund settles; otherwise the retryable 409
+    // strands the job accepted forever with the refund standing.
+    const { rows: [initiated] } = await db.query(
+      `SELECT 1 FROM payments WHERE job_id = $1 AND charge_model = 'platform_hold'
+         AND status = 'authorized'
+         AND COALESCE(metadata->>'handbackRefundInitiated', '') = 'true' LIMIT 1`, [job.id]);
+    if (!initiated) {
+      throw new AppError('The job start time has passed; cancel or contact support instead', 409, 'handback_after_start');
+    }
   }
   return job;
 }
@@ -96,6 +123,34 @@ async function checkAgreement(db, job, userId) {
 
 function refuseMoney(money) {
   throw new AppError('Money is already attached to this job; cancel or contact support instead', 409, 'handback_money_on_job', { money });
+}
+
+// Fix round 6 MED: phase 2 refund standing but phase 3 refused
+// leaves an authorized row inviting capture against refunded
+// money. Reconcile released rows to refunded/released, mirroring
+// jobNoShowService.
+async function reconcileReleasedPayments(payments) {
+  for (const payment of payments) {
+    try {
+      const { rowCount } = await pool.query(
+        `UPDATE payments
+            SET status = 'refunded', payment_hold_status = 'released',
+                refunded_at = COALESCE(refunded_at, NOW()),
+                metadata = (COALESCE(metadata, '{}'::jsonb)
+                  || '{"bonusLegRetiredVerified":true,"bonusLegReleaseReason":"handback"}'::jsonb)
+                  - 'bonusLegRetirePending' - 'handbackRefundInitiated',
+                updated_at = NOW()
+          WHERE id = $1 AND status = 'authorized'`, [payment.id]);
+      if (!rowCount) {
+        await pool.query(
+          `UPDATE payments SET metadata = COALESCE(metadata, '{}'::jsonb)
+                || '{"handbackReleaseStanding":true}'::jsonb, updated_at = NOW()
+            WHERE id = $1`, [payment.id]);
+      }
+    } catch (err) {
+      logger.error('job_handback.reconcile_failed', { paymentId: payment.id, error: err.message });
+    }
+  }
 }
 
 async function handBack(userId, jobId, body = {}) {
@@ -119,14 +174,53 @@ async function handBack(userId, jobId, body = {}) {
   // after a later failure replays the same refund instead of
   // double-refunding. If Stripe fails here nothing has changed: the job
   // is still hired and the hold is still in place.
+  const releasedPayments = [];
   if (plan.money.stripeAuthorized.length) {
     const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
-    for (const payment of plan.money.stripeAuthorized) {
-      await chargeModel.releaseIntent(stripe, {
-        intentId: payment.stripe_payment_intent_id,
-        model: 'platform_hold',
-        idempotencyKey: `payment-hold-handback-refund:${payment.id}`,
-      });
+    try {
+      // Stamp initiation before the Stripe call (own commit: it
+      // exempts the pending-refund retry from the after-start
+      // refusal above even if phase 2 then rolls back).
+      for (const payment of plan.money.stripeAuthorized) {
+        await pool.query(
+          `UPDATE payments
+              SET metadata = COALESCE(metadata, '{}'::jsonb)
+                    || '{"handbackRefundInitiated":true}'::jsonb,
+                  updated_at = NOW()
+            WHERE id = $1`, [payment.id]);
+      }
+      // Fix round 7 HIGH: phase 2 runs under the job lock with
+      // money re-classified, so a capture or second switch
+      // cannot land between classification and the refund.
+      // The canonical release key makes any replay of this
+      // refund (sweep, cancel, switch) the same Stripe refund.
+      await withTransaction(pool, async (db) => {
+        const job = await loadAndCheckBasics(db, jobId, userId);
+        const money = await classifyMoney(db, job);
+        if (money.refuse) refuseMoney(money.refuse);
+        for (const payment of money.stripeAuthorized) {
+          const released = await chargeModel.releaseIntent(stripe, {
+            intentId: payment.stripe_payment_intent_id,
+            model: 'platform_hold',
+            idempotencyKey: canonicalReleaseKey(payment.id),
+          });
+          if (released !== true) {
+            throw new AppError('The payment hold refund has not settled yet; try the hand-back again shortly',
+              409, 'handback_refund_pending');
+          }
+          await db.query(
+            `UPDATE payments
+                SET metadata = (COALESCE(metadata, '{}'::jsonb)
+                      || '{"bonusLegRetiredVerified":true,"bonusLegReleaseReason":"handback"}'::jsonb)
+                      - 'bonusLegRetirePending',
+                    updated_at = NOW()
+              WHERE id = $1`, [payment.id]);
+          releasedPayments.push(payment);
+        }
+      }, 'job_handback_release');
+    } catch (err) {
+      await reconcileReleasedPayments(releasedPayments);
+      throw err;
     }
   }
 
@@ -136,7 +230,9 @@ async function handBack(userId, jobId, body = {}) {
   // through (it refuses, after the Stripe refund above; that direction
   // is money-safe: the hold is back with the customer and the job stays
   // hired until the customer re-funds it).
-  const out = await withTransaction(pool, async (db) => {
+  let out;
+  try {
+  out = await withTransaction(pool, async (db) => {
     const job = await loadAndCheckBasics(db, jobId, userId);
     const money = await classifyMoney(db, job);
     if (money.refuse) refuseMoney(money.refuse);
@@ -153,7 +249,10 @@ async function handBack(userId, jobId, body = {}) {
     }
     for (const payment of money.stripeAuthorized) {
       await db.query(
-        `UPDATE payments SET status = 'refunded', payment_hold_status = 'released', refunded_at = NOW(), updated_at = NOW()
+        `UPDATE payments SET status = 'refunded', payment_hold_status = 'released', refunded_at = NOW(), updated_at = NOW(),
+                metadata = (COALESCE(metadata, '{}'::jsonb)
+                  || '{"bonusLegRetiredVerified":true,"bonusLegReleaseReason":"handback"}'::jsonb)
+                  - 'bonusLegRetirePending'
           WHERE id = $1 AND status = 'authorized'`,
         [payment.id]);
     }
@@ -165,12 +264,19 @@ async function handBack(userId, jobId, body = {}) {
         WHERE job_id = $1 AND helper_id = $2 AND status = 'accepted' FOR UPDATE`, [job.id, userId]);
     let reopened = 0;
     if (bid) {
-      await db.query("UPDATE bids SET status = 'withdrawn', updated_at = NOW() WHERE id = $1", [bid.id]);
+      // Fix round 10: compare the hire timestamp in SQL, before
+      // the withdraw update rewrites it. Round-tripping
+      // updated_at through a JS Date truncates microseconds, so
+      // the equality never matched a real hire and the bids this
+      // hire auto-rejected stayed rejected instead of reviving
+      // for the replacement hire.
       const r = await db.query(
         `UPDATE bids SET status = 'pending', updated_at = NOW()
-          WHERE job_id = $1 AND helper_id <> $2 AND status = 'rejected' AND updated_at = $3`,
-        [job.id, userId, bid.hired_at]);
+          WHERE job_id = $1 AND helper_id <> $2 AND status = 'rejected'
+            AND updated_at = (SELECT updated_at FROM bids WHERE id = $3)`,
+        [job.id, userId, bid.id]);
       reopened = r.rowCount;
+      await db.query("UPDATE bids SET status = 'withdrawn', updated_at = NOW() WHERE id = $1", [bid.id]);
     }
     const { rows: [appt] } = await db.query(
       `UPDATE appointments SET status = 'cancelled', cancelled_by = 'helper', cancelled_at = NOW(),
@@ -179,6 +285,13 @@ async function handBack(userId, jobId, body = {}) {
     await db.query(
       `UPDATE job_reschedule_proposals SET status = 'withdrawn', decided_by = $2, decided_at = NOW()
         WHERE job_id = $1 AND status = 'proposed'`, [job.id, userId]);
+    // Fix round 6 MED: clear the pending-refund initiation marker
+    // so a later hire cannot hand back after start on its strength.
+    await db.query(
+      `UPDATE payments SET metadata = COALESCE(metadata, '{}'::jsonb) - 'handbackRefundInitiated',
+              updated_at = NOW()
+        WHERE job_id = $1 AND COALESCE(metadata->>'handbackRefundInitiated', '') = 'true'`,
+      [job.id]);
     const { rowCount } = await db.query(
       `UPDATE jobs SET status = 'published', assigned_helper_id = NULL, payment_rail = NULL,
               payment_rail_locked_at = NULL, updated_at = NOW()
@@ -190,6 +303,10 @@ async function handBack(userId, jobId, body = {}) {
       [job.id, userId, bid?.id || null, appt?.id || null, reasonCode, note, reopened]);
     return { job, row };
   }, 'job_handback');
+  } catch (err) {
+    await reconcileReleasedPayments(releasedPayments);
+    throw err;
+  }
 
   try {
     await sendNotification({ userId: out.job.client_id, type: 'job_handed_back',

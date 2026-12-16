@@ -169,6 +169,41 @@ function TipSection({ job, currency }) {
 }
 
 /**
+ * Bonus Credit receipt for a completed job (payer only; the server
+ * 404s anyone else). Hides itself when nothing was earned or the
+ * bonus already left the pending/vested states.
+ */
+export function JobCashbackReceipt({ job }) {
+  const { t, i18n } = useTranslation();
+  const [receipt, setReceipt] = useState(null);
+  useEffect(() => {
+    let live = true;
+    api.get(`/payment-layers/jobs/${job.id}/cashback`)
+      .then(({ data }) => { if (live) setReceipt(data.cashback || null); })
+      .catch(() => { if (live) setReceipt(null); });
+    return () => { live = false; };
+  }, [job.id]);
+  if (!receipt) return null;
+  const fmt = (m) => formatMoney(Number(m), receipt.currency_code, i18n.language);
+  return (
+    <section className="border rounded-lg p-4 mt-4 text-sm" aria-labelledby="job-cashback-h" dir={i18n.dir?.()}>
+      <h2 id="job-cashback-h" className="text-lg font-semibold">{t('paymentRail.cashbackReceiptTitle')}</h2>
+      {receipt.pending_minor > 0 && (
+        <p>{t('paymentRail.cashbackPending', {
+          amount: fmt(receipt.pending_minor),
+          date: receipt.vest_at
+            ? new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium' }).format(new Date(receipt.vest_at))
+            : '',
+        })}</p>
+      )}
+      {receipt.vested_minor > 0 && (
+        <p>{t('paymentRail.cashbackVested', { amount: fmt(receipt.vested_minor) })}</p>
+      )}
+    </section>
+  );
+}
+
+/**
  * Job page panel for the payment layers. Renders nothing while the rail
  * engine is off.
  */

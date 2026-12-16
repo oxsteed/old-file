@@ -40,6 +40,7 @@ const logger = require('../utils/logger');
 const creditRail = require('./paymentRails/creditRail');
 const changeOrder = require('./jobChangeOrderFinance');
 const chargeModel = require('./stripeChargeModel');
+const { markerTrue, canonicalReleaseKey } = require('./jobBonusNet');
 
 // D-2135: grace after the scheduled start before a no-show can be
 // marked, mirroring the 15-minute arrival-late grace.
@@ -53,11 +54,21 @@ const RELEASABLE_MODELS = ['platform_hold', 'direct', 'destination'];
 // (cancel). Anything else live has moved or is moving: refuse.
 async function classifyMoney(db, job) {
   const { rows: livePayments } = await db.query(
-    `SELECT id, charge_model, status, stripe_payment_intent_id, stripe_account_id
+    `SELECT id, charge_model, status, stripe_payment_intent_id, stripe_account_id, metadata
        FROM payments WHERE job_id = $1
-        AND status::text NOT IN ('failed', 'canceled', 'cancelled', 'refunded', 'expired')`, [job.id]);
+        AND (status::text NOT IN ('failed', 'canceled', 'cancelled', 'refunded', 'expired')
+             OR COALESCE(metadata->>'bonusLegRetirePending', '') = 'true')
+      ORDER BY id FOR UPDATE`, [job.id]);
   const stripeAuthorized = [];
   for (const payment of livePayments) {
+    // Fix round 6 HIGH: a terminal row stamped retire-pending is
+    // an unverified rail-switch leg, still capturable at Stripe.
+    // Refuse until the pending-legs sweep verifies it; treating
+    // it as no money attached restored bonus beside it.
+    if (markerTrue(payment.metadata?.bonusLegRetirePending)
+        && !markerTrue(payment.metadata?.bonusLegRetiredVerified)) {
+      return { refuse: 'payment_retire_pending' };
+    }
     if (payment.status === 'authorized' && RELEASABLE_MODELS.includes(payment.charge_model)) {
       // A direct charge lives on the helper's connected account; without
       // the account id the authorization cannot be canceled, so it is
@@ -152,6 +163,9 @@ async function markPaymentsReleased(db, payments) {
       `UPDATE payments
           SET status = $2, payment_hold_status = 'released',
               refunded_at = CASE WHEN $2 = 'refunded' THEN NOW() ELSE refunded_at END,
+              metadata = (COALESCE(metadata, '{}'::jsonb)
+                || '{"bonusLegRetiredVerified":true,"bonusLegReleaseReason":"no_show"}'::jsonb)
+                - 'bonusLegRetirePending',
               updated_at = NOW()
         WHERE id = $1 AND status = 'authorized'`,
       [payment.id, releasedStatus(payment)]);
@@ -173,6 +187,9 @@ async function reconcileReleasedPayments(payments) {
           `UPDATE payments
               SET status = $2, payment_hold_status = 'released',
                   refunded_at = CASE WHEN $2 = 'refunded' THEN NOW() ELSE refunded_at END,
+                  metadata = (COALESCE(metadata, '{}'::jsonb)
+                    || '{"bonusLegRetiredVerified":true,"bonusLegReleaseReason":"no_show"}'::jsonb)
+                    - 'bonusLegRetirePending',
                   updated_at = NOW()
             WHERE id = $1 AND status = 'authorized'`,
           [payment.id, releasedStatus(payment)]);
@@ -216,22 +233,38 @@ async function closeAsNoShow({ jobId, reporterId, subjectId, reason, startGuard,
   const released = [];
   if (plan.money.stripeAuthorized.length) {
     const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
-    for (const payment of plan.money.stripeAuthorized) {
-      const ok = await chargeModel.releaseIntent(stripe, {
-        intentId: payment.stripe_payment_intent_id,
-        model: payment.charge_model,
-        stripeAccount: payment.stripe_account_id || undefined,
-        idempotencyKey: payment.charge_model === 'platform_hold'
-          ? `payment-hold-no-show-refund:${payment.id}`
-          : `payment-auth-no-show-cancel:${payment.id}`,
-      });
-      if (!ok) {
-        await reconcileReleasedPayments(released);
-        throw new AppError(
-          'The payment hold for this job could not be released, so it cannot be closed as a no-show. Contact support instead.',
-          409, 'no_show_money_attached', { money: 'payment_release_failed' });
-      }
-      released.push(payment);
+    try {
+      // Fix round 7 HIGH: phase 2 under the job lock, money
+      // re-classified, canonical release key on every path.
+      await withJobTransaction(pool, async (db) => {
+        const job = await loadJob(db, jobId, reporterId, subjectId);
+        const money = await classifyMoney(db, job);
+        if (money.refuse) refuseMoney(money.refuse);
+        for (const payment of money.stripeAuthorized) {
+          const ok = await chargeModel.releaseIntent(stripe, {
+            intentId: payment.stripe_payment_intent_id,
+            model: payment.charge_model,
+            stripeAccount: payment.stripe_account_id || undefined,
+            idempotencyKey: canonicalReleaseKey(payment.id),
+          });
+          if (!ok) {
+            throw new AppError(
+              'The payment hold for this job could not be released, so it cannot be closed as a no-show. Contact support instead.',
+              409, 'no_show_money_attached', { money: 'payment_release_failed' });
+          }
+          await db.query(
+            `UPDATE payments
+                SET metadata = (COALESCE(metadata, '{}'::jsonb)
+                      || '{"bonusLegRetiredVerified":true,"bonusLegReleaseReason":"no_show"}'::jsonb)
+                      - 'bonusLegRetirePending',
+                    updated_at = NOW()
+              WHERE id = $1`, [payment.id]);
+          released.push(payment);
+        }
+      }, 'job_no_show_release');
+    } catch (err) {
+      await reconcileReleasedPayments(released);
+      throw err;
     }
   }
 
@@ -239,8 +272,9 @@ async function closeAsNoShow({ jobId, reporterId, subjectId, reason, startGuard,
   // Re-validate under the lock: arrival or a capture between phases
   // refuses; the already-released Stripe rows are reconciled to the
   // truth on the way out (D-2137).
+  let closedJob;
   try {
-    return await withJobTransaction(pool, async (db) => {
+    closedJob = await withJobTransaction(pool, async (db) => {
       const job = await loadJob(db, jobId, reporterId, subjectId);
       const money = await classifyMoney(db, job);
       if (money.refuse) refuseMoney(money.refuse);
@@ -281,6 +315,34 @@ async function closeAsNoShow({ jobId, reporterId, subjectId, reason, startGuard,
     await reconcileReleasedPayments(released);
     throw err;
   }
+  // Fix round 5: bonus tender returns explicitly on no-show close.
+  // It previously returned only by accident, via the refund sweep
+  // misreading the release refund as a captured refund; that sweep
+  // now excludes release rows, and its 30-day window stranded the
+  // tender anyway. The cancelled/no-show sweep is the backstop.
+  try {
+    // Stamp-independent, allocation-currency restore (fix
+    // round 7): the stamp may already be cleared while tender
+    // allocations remain unrestored.
+    const legs = await require('./jobCashbackService').releaseJobMoneyLegs(jobId);
+    if (!legs.retired) {
+      logger.warn('Bonus tender restore on no-show withheld; money leg not retired', {
+        jobId, reason: legs.reason,
+      });
+      return closedJob;
+    }
+    const restored = await require('./jobBonusNet').restoreUnrestoredJobBonus(jobId, {
+      reason: 'job_no_show', lockJob: true, expectStatusIn: ['no_show'],
+    });
+    if (!restored) {
+      logger.warn('Bonus tender restore on no-show incomplete; sweep will retry', { jobId });
+    }
+  } catch (bonusErr) {
+    logger.warn('Bonus tender restore on no-show failed; sweep will retry', {
+      jobId, error: bonusErr.message,
+    });
+  }
+  return closedJob;
 }
 
 // startGuard: async () => { startAt, nowAt } supplied by the controller.

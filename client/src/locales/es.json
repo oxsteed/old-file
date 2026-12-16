@@ -199,6 +199,14 @@
           "creditBalance": {
             "q": "¿Dónde veo mi saldo y extractos de Credit?",
             "a": "Tu página de Credit muestra tu saldo y tus extractos muestran cada movimiento de Credit. Para ambas necesitas haber iniciado sesión."
+          },
+          "cashback": {
+            "q": "¿Cómo funciona el reembolso de OxSteed?",
+            "a": "Recibes un 5% en Crédito Bonus en trabajos, comida y compras completados y pagados a través de OxSteed, hasta un tercio de la comisión que ganó OxSteed. El Crédito Bonus solo se gasta dentro de OxSteed, se aplica primero al pagar y vence tras 12 meses sin actividad."
+          },
+          "stations": {
+            "q": "¿Qué es una estación OxSteed?",
+            "a": "Una estación es un agente local donde puedes ingresar efectivo a tu Crédito OxSteed a la par, 100 en efectivo por 100 de Crédito, o retirar efectivo dentro del margen publicado. El agente te lee un código, confirmas con tu PIN en la página web y guardas tu recibo. Nunca compartas tu PIN con el agente."
           }
         }
       },
@@ -229,6 +237,7 @@
       "browseJobs": "Ver trabajos",
       "credit": "OxSteed Credit",
       "statements": "Extractos de Credit",
+      "cashbackStations": "Reembolso y estaciones",
       "support": "Contactar soporte",
       "settings": "Configuración de cuenta",
       "privacy": "Política de privacidad"
@@ -33616,6 +33625,7 @@
         "outside_lease_window": "Tomado fuera del período sin conexión",
         "amount_differs_from_order": "El monto no coincide con el total del pedido",
         "order_already_paid": "El pedido ya se pagó de otra forma (posible cobro doble)",
+        "checkout_session_open": "El pago en línea de este pedido sigue abierto",
         "order_already_has_offline_card": "El pedido ya tiene un pago con tarjeta sin conexión",
         "order_not_found": "No se encontró el pedido en esta tienda",
         "not_reported": "La caja nunca reportó este pago",
@@ -49512,6 +49522,14 @@
     "panelTitle": "Pago",
     "chooseRail": "Elige cómo pagar",
     "amountLine": "Precio: {{amount}} ({{currency}})",
+    "cashbackPreview": "Gana {{amount}} en Crédito de Bonificación cuando este trabajo se complete y se pague.",
+    "cashbackReceiptTitle": "Crédito de Bonificación",
+    "cashbackPending": "{{amount}} en Crédito de Bonificación está pendiente y se podrá gastar el {{date}}.",
+    "cashbackVested": "{{amount}} en Crédito de Bonificación de este trabajo está listo para gastar.",
+    "cashbackFoodPreview": "Gana {{amount}} en Crédito de Bonificación cuando este pedido se complete y se pague.",
+    "cashbackRetailPreview": "Gana {{amount}} en Crédito de Bonificación cuando se pague este pedido.",
+    "cashbackOrderPending": "{{amount}} en Crédito de Bonificación está pendiente y estará disponible para gastar el {{date}}.",
+    "cashbackOrderVested": "{{amount}} en Crédito de Bonificación de este pedido está listo para gastar.",
     "rails": {
       "stripe": {
         "title": "Tarjeta (protegido)",
@@ -55789,5 +55807,13 @@
     "errorGeneric": "No se pudo verificar la invitación. Revisa los códigos e inténtalo de nuevo, o empieza de nuevo.",
     "errorSignInRequired": "Este correo ya tiene una cuenta de OxSteed. Inicia sesión con el correo invitado y vuelve aquí para terminar. Tus códigos están guardados en esta pestaña.",
     "errorRateLimited": "Demasiados intentos. Espera un poco y empieza de nuevo."
+  },
+  "bonusTender": {
+    "applyLine": "Usar {{amount}} de Crédito Bonus",
+    "balanceLine": "Saldo bonus: {{balance}}. El Crédito Bonus solo se gasta dentro de OxSteed.",
+    "dueLine": "Pagas {{amount}} ahora. El vendedor recibe el monto completo.",
+    "summaryLine": "Crédito Bonus aplicado",
+    "dueLabel": "A pagar ahora",
+    "payoutBoostLine": "Impulso de pago en Crédito: los pagos liquidados en Crédito OxSteed ganan 2% en Crédito Bonus. Los pagos por banco o tarjeta no ganan el impulso."
   }
 }

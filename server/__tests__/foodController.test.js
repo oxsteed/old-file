@@ -696,12 +696,14 @@ describe('food controller', () => {
       returnUrl: null,
       connectedAccountId: 'acct_123',
     })).rejects.toMatchObject({ status: 503, code: 'checkout_unavailable' });
-    expect(mockQuery).not.toHaveBeenCalled();
+    // Fix7: a read-only payable check runs before minting; no order
+    // write may happen when Stripe returns no usable URL.
+    expect(mockQuery.mock.calls.some(([sql]) => /UPDATE food_orders/.test(sql))).toBe(false);
   });
 
   test('recovers a legacy checkout session that stored only its ID', async () => {
     stripe.__mockInstance.checkout.sessions.retrieve.mockResolvedValueOnce({
-      id: 'cs_legacy',
+      id: 'cs_legacy', status: 'open', payment_status: 'unpaid',
       url: 'https://checkout.stripe.com/pay/cs_legacy',
     });
     const result = await ctrl._createFoodCheckoutSession({

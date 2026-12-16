@@ -66,8 +66,15 @@ async function cancelJobTransaction({ jobId, actorId, actorKind = 'auto', reason
     pool,
     async (client) => {
       // 1. Get the job
+      // Fix round 9 HIGH (cancel vs complete): lock the job row
+      // first (canonical order job, then payment) and decide on
+      // the fresh status. The unlocked read let a completion
+      // capture while this transaction computed fees from a
+      // stale in_progress snapshot; the guarded UPDATE below
+      // still backstops, but authorization, fee and escrow
+      // checks must see the same row the update will move.
       const jobResult = await client.query(
-        `SELECT * FROM jobs WHERE id = $1`,
+        `SELECT * FROM jobs WHERE id = $1 FOR UPDATE`,
         [jobId]
       );
 
@@ -465,6 +472,45 @@ async function finalizeJobCancellation(result) {
     logger.warn('Failed to send job cancellation socket notification', { jobId: result.job_id, error: socketErr.message });
   }
 
+  // Payment layers first (slice C): release a Credit payment
+  // hold / refund a platform-held charge and cancel any remaining
+  // authorization BEFORE the bonus tender restores. The old order
+  // restored first and released fire-and-forget after, so a
+  // still-capturable charge at total-minus-bonus could settle
+  // alongside the restored bonus. If the release cannot be
+  // verified the restore is withheld; the cancelled sweep retries
+  // the release and then restores.
+  let moneyLegsRetired = false;
+  try {
+    const legs = await require('./jobCashbackService').releaseJobMoneyLegs(result.job_id);
+    moneyLegsRetired = legs.retired === true;
+    if (!moneyLegsRetired) {
+      logger.warn('Job money leg not retired on cancel; bonus restore withheld for sweep', {
+        jobId: result.job_id, reason: legs.reason,
+      });
+    }
+  } catch (err) {
+    logger.warn('Failed to release payment-rail funds after cancellation', { jobId: result.job_id, error: err.message });
+  }
+
+  // Bonus tender restore (slice D): cancelling before capture
+  // returns the customer's spent bonus in full, once the money
+  // leg above is verified retired. The sweep is the backstop if
+  // this best-effort restore fails.
+  if (moneyLegsRetired) {
+    try {
+      // Stamp-independent, allocation-currency restore (fix
+      // round 7): a switch to offline cleared the stamp before
+      // its restore landed, and the stamp gate stranded it.
+      await require('./jobBonusNet').restoreUnrestoredJobBonus(result.job_id, {
+        reason: 'job_cancelled', lockJob: true,
+        expectStatusIn: ['cancelled'],
+      });
+    } catch (bonusErr) {
+      logger.warn('Bonus tender restore on cancel failed', { jobId: result.job_id, error: bonusErr.message });
+    }
+  }
+
   // Fire-and-forget: collect cancellation fee via Stripe (if applicable)
   if (result.fee_record_id && result.fee_charged_cents > 0) {
     try {
@@ -494,16 +540,6 @@ async function finalizeJobCancellation(result) {
     releaseJobCreditCollateral(result.job_id).catch((err) =>
       logger.warn('Failed to release job Credit collateral', { jobId: result.job_id, error: err.message })
     );
-  } catch (_) { /* non-fatal */ }
-
-  // Payment layers: release a Credit payment hold / refund a platform-held
-  // charge. Logged, retried by the next cancellation sweep if it fails.
-  try {
-    if (result.job_id) {
-      require('./paymentRails').onCancelled(result.job_id).catch((err) =>
-        logger.warn('Failed to release payment-rail funds after cancellation', { jobId: result.job_id, error: err.message })
-      );
-    }
   } catch (_) { /* non-fatal */ }
 
   logger.info('Job cancellation recorded', {

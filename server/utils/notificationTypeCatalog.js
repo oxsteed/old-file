@@ -436,6 +436,19 @@ const NOTIFICATION_TYPES = [
   { type: 'restaurant_temperature_breach', group: 'restaurant' },
   { type: 'credit_cashout_failed', group: 'credit' },
   { type: 'credit_cashout_paid', group: 'credit' },
+  // Cashback wiring: Bonus Credit earn/vest/expiry/clawback notices
+  // (services/creditBonusNotifications.js notify() fan-out).
+  { type: 'credit_bonus_earned', group: 'credit' },
+  { type: 'credit_bonus_vested', group: 'credit' },
+  { type: 'credit_bonus_expiring', group: 'credit' },
+  { type: 'credit_bonus_clawed', group: 'credit' },
+  // Savings circle consent and money notices (services/creditCircleNotifications.js).
+  { type: 'credit_circle_invited', group: 'credit' },
+  { type: 'credit_circle_accepted', group: 'credit' },
+  { type: 'credit_circle_declined', group: 'credit' },
+  { type: 'credit_circle_activated', group: 'credit' },
+  { type: 'credit_circle_payout', group: 'credit' },
+  { type: 'credit_circle_closed', group: 'credit' },
   // N15 (D-744): Invest money-event notices.
   { type: 'invest_distribution_paid', group: 'credit' },
   { type: 'invest_proceeds_released', group: 'credit' },

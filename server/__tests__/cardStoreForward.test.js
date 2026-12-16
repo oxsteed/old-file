@@ -17,9 +17,18 @@ jest.mock('../services/restaurantPosTerminalService', () => ({
   searchConnectedIntentByOfflineId: jest.fn(),
   resolveRestaurantConnectAccount: jest.fn(),
 }));
-jest.mock('../services/restaurantPosPaymentLedgerService', () => ({
-  reconcilePosOrderPayment: jest.fn(async () => ({ payment_status: 'requires_payment' })),
-}));
+jest.mock('../services/restaurantPosPaymentLedgerService', () => {
+  // Fix7: offline reconcile/attach gate on the shared payable state.
+  // Keep the real payable math (it reads through the fake client, whose
+  // empty aggregate rows read as zero POS activity) and mock only the
+  // ledger reconciliation write.
+  const actual = jest.requireActual('../services/restaurantPosPaymentLedgerService');
+  return {
+    reconcilePosOrderPayment: jest.fn(async () => ({ payment_status: 'requires_payment' })),
+    loadFoodOrderPayable: actual.loadFoodOrderPayable,
+    assertPosCollectable: actual.assertPosCollectable,
+  };
+});
 jest.mock('../services/scopeModel', () => ({ resolveRestaurantAccess: jest.fn() }));
 jest.mock('../services/permissionsService', () => ({ hasRestaurantPermission: jest.fn() }));
 jest.mock('../services/restaurantLocationAccessService', () => ({ getLocationScope: jest.fn() }));

@@ -40,7 +40,17 @@ export default function CreditCashbackStationsPage() {
   const [notice, setNotice] = useState('');
   const [assisted, setAssisted] = useState(false);
   const [session, setSession] = useState(null);
-  const [form, setForm] = useState({ name: '', countryCode: 'HT', amount: '', currencyCode: 'HTG', kind: 'cash_in' });
+  const [form, setForm] = useState({ name: '', countryCode: 'HT', amount: '', currencyCode: 'HTG', kind: 'cash_in', masterStationId: '' });
+  const [fxRates, setFxRates] = useState([]);
+  const [repay, setRepay] = useState({ amount: '', currencyCode: 'HTG' });
+  const [wholesale, setWholesale] = useState({ amount: '', currencyCode: 'HTG' });
+  const [circles, setCircles] = useState([]);
+  const [circleDetail, setCircleDetail] = useState(null);
+  const [circleForm, setCircleForm] = useState({ name: '', amount: '', currencyCode: 'HTG', cycleDays: '30' });
+  const [memberQuery, setMemberQuery] = useState('');
+  const [memberResults, setMemberResults] = useState([]);
+  const [selectedMembers, setSelectedMembers] = useState([]);
+  const [circleCreateKey, setCircleCreateKey] = useState(null);
   const [confirm, setConfirm] = useState(() => ({
     token: new URLSearchParams(window.location.search).get('t') || '',
     agentCode: '', pin: '', phone: '',
@@ -48,12 +58,14 @@ export default function CreditCashbackStationsPage() {
 
   const load = useCallback(async () => {
     try {
-      const [w, f, m] = await Promise.all([
+      const [w, f, m, fx, cs] = await Promise.all([
         api.get('/credit-cashback/wallet').then((r) => r.data).catch(() => null),
         api.get('/credit-cashback/stations/finder').then((r) => r.data.stations || []),
         api.get('/credit-cashback/stations/mine').then((r) => r.data.stations || []).catch(() => []),
+        api.get('/credit-cashback/stations/fx-rates').then((r) => r.data.rates || []).catch(() => []),
+        api.get('/credit-cashback/circles').then((r) => r.data.circles || []).catch(() => []),
       ]);
-      setWallet(w); setStations(f); setMine(m);
+      setWallet(w); setStations(f); setMine(m); setFxRates(fx); setCircles(cs);
     } catch { setError(t('cashback.error')); }
   }, [t]);
   useEffect(() => { load(); }, [load]);
@@ -69,6 +81,38 @@ export default function CreditCashbackStationsPage() {
     try { await fn(); setNotice(t('cashback.success')); await load(); }
     catch (e) { setError(e?.response?.data?.error || t('cashback.error')); }
   };
+
+  const bondLabel = (s) => t(`cashback.bond${{ collected: 'Collected', pending: 'Pending', released: 'Released', forfeited: 'Forfeited' }[s.bond_state] || 'Pending'}`);
+  const idem = () => (window.crypto?.randomUUID ? window.crypto.randomUUID() : `${Date.now()}-${Math.random()}`);
+
+  // Savings circles: invite, accept or decline, then contribute in
+  // roster order with the creator last. Terms are immutable once
+  // invitations are sent, so the detail view is the contract.
+  const circleStatusLabel = (status) => t(`cashback.circleStatus${{ forming: 'Forming', active: 'Active', paused: 'Paused', closed: 'Closed' }[status] || 'Forming'}`);
+  const circleMemberLabel = (status) => t(`cashback.circleMember${{ invited: 'Invited', active: 'Active', declined: 'Declined', left: 'Left' }[status] || 'Invited'}`);
+  const loadCircleDetail = async (circleId) => {
+    const r = await api.get(`/credit-cashback/circles/${circleId}`);
+    setCircleDetail(r.data);
+  };
+  const circleAction = (circleId, fn) => run(async () => {
+    await fn();
+    if (circleDetail?.circle?.id === circleId) await loadCircleDetail(circleId);
+  });
+  useEffect(() => {
+    const q = memberQuery.trim();
+    if (q.length < 2) { setMemberResults([]); return undefined; }
+    const timer = setTimeout(() => {
+      api.get('/credit-cashback/circles/member-search', { params: { q } })
+        .then((r) => setMemberResults((r.data.members || [])
+          .filter((m) => !selectedMembers.some((sel) => sel.id === m.id))))
+        .catch(() => setMemberResults([]));
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [memberQuery, selectedMembers]);
+  const invitedCircles = circles.filter((c) => c.my_status === 'invited' && c.status === 'forming');
+  const detailFirstRecipient = circleDetail
+    ? circleDetail.members.find((m) => String(m.user_id) === String(circleDetail.terms.firstRecipientUserId))
+    : null;
 
   return (
     <main className={`ox-page cashback-stations-page${assisted ? ' assisted' : ''}`}>
@@ -88,13 +132,22 @@ export default function CreditCashbackStationsPage() {
           <div key={b.currencyCode}>
             <strong>{money(b.spendableMinor, b.currencyCode, i18n.language)}</strong>
             {' '}{t('cashback.spendable')} · {t('cashback.pending')}: {money(b.pendingMinor, b.currencyCode, i18n.language)}
-            <div>{t('cashback.expiry')}</div>
+            <div>{b.expiryAt
+              ? t('cashback.expiryOn', { date: new Date(b.expiryAt).toLocaleDateString(i18n.language) })
+              : t('cashback.expiry')}</div>
           </div>
         ))}
         <h3>{t('cashback.history')}</h3>
         <ul>
           {(wallet?.history || []).map((h) => (
-            <li key={h.id}>{h.source} · {money(Number(h.amount_minor), h.currency_code, i18n.language)} · {h.status}</li>
+            <li key={h.id}>
+              {t(`cashback.source.${h.source}`, { defaultValue: t('cashback.source.cashback') })}
+              {' · '}{money(Number(h.amount_minor), h.currency_code, i18n.language)}
+              {' · '}{t(`cashback.status.${h.status}`, { defaultValue: t('cashback.status.pending') })}
+              {h.status === 'pending' && h.vest_at
+                ? ` · ${t('cashback.vestsOn', { date: new Date(h.vest_at).toLocaleDateString(i18n.language) })}`
+                : ''}
+            </li>
           ))}
         </ul>
       </section>
@@ -102,6 +155,15 @@ export default function CreditCashbackStationsPage() {
       <section aria-label={t('cashback.stations')}>
         <h2>{t('cashback.finder')}</h2>
         <p>{t('cashback.parNote')} {t('cashback.receiptNote')}</p>
+        <h3>{t('cashback.postedRates')}</h3>
+        {!fxRates.length && <p>{t('cashback.noPostedRates')}</p>}
+        <ul>
+          {fxRates.map((r) => (
+            <li key={`${r.baseCurrency}-${r.quoteCurrency}`}>
+              {t('cashback.fxRateLine', { base: r.baseCurrency, quote: r.quoteCurrency, rate: r.rateMicros / 1000000, spread: r.spreadBps })}
+            </li>
+          ))}
+        </ul>
         <ul>
           {stations.map((s) => (
             <li key={s.id}>
@@ -115,15 +177,68 @@ export default function CreditCashbackStationsPage() {
         </ul>
 
         <h3>{t('cashback.myStations')}</h3>
-        <ul>{mine.map((s) => <li key={s.id}>{s.name} · {s.tier} · {s.status}</li>)}</ul>
+        <ul>
+          {mine.map((s) => (
+            <li key={s.id}>
+              {s.name} · {s.tier} · {s.status} · {bondLabel(s)}
+              {Number(s.bond_collected_minor) > 0
+                ? ` · ${money(Number(s.bond_collected_minor), s.bond_currency, i18n.language)}` : ''}
+              {s.master_station_id && s.master_consent_state === 'pending'
+                ? ` · ${t('cashback.consentPending')}` : ''}
+              {(s.float_lines || []).length > 0 && (
+                <div>{t('cashback.floatLines')}: {(s.float_lines || []).map((line) => (
+                  <span key={line.id}>
+                    {line.currency_code} {t('cashback.floatDrawn', {
+                      drawn: money(Number(line.drawn_minor), line.currency_code, i18n.language),
+                      limit: money(Number(line.limit_minor), line.currency_code, i18n.language),
+                    })}{' '}
+                  </span>
+                ))}</div>
+              )}
+              {(s.sub_agents || []).length > 0 && (
+                <div>
+                  {t('cashback.subAgents')}:
+                  <ul>
+                    {(s.sub_agents || []).map((sub) => (
+                      <li key={sub.id}>
+                        {sub.name} · {sub.master_consent_state}
+                        {sub.master_consent_state === 'pending' && (
+                          <>
+                            {' '}<button type="button" onClick={() => run(async () => {
+                              await api.post(`/credit-cashback/stations/${sub.id}/master-consent`, { approve: true });
+                            })}>{t('cashback.approveSub')}</button>
+                            {' '}<button type="button" onClick={() => run(async () => {
+                              await api.post(`/credit-cashback/stations/${sub.id}/master-consent`, { approve: false });
+                            })}>{t('cashback.rejectSub')}</button>
+                          </>
+                        )}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>
         <form onSubmit={(e) => { e.preventDefault(); run(async () => {
-          await api.post('/credit-cashback/stations', { name: form.name, countryCode: form.countryCode });
+          await api.post('/credit-cashback/stations', {
+            name: form.name, countryCode: form.countryCode,
+            masterStationId: form.masterStationId || null,
+          });
         }); }}>
           <label>{t('cashback.stationName')}
             <input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} required />
           </label>
           <label>{t('cashback.country')}
             <input value={form.countryCode} maxLength={2} onChange={(e) => setForm({ ...form, countryCode: e.target.value.toUpperCase() })} required />
+          </label>
+          <label>{t('cashback.masterStation')}
+            <select value={form.masterStationId} onChange={(e) => setForm({ ...form, masterStationId: e.target.value })}>
+              <option value="">{t('cashback.noMaster')}</option>
+              {stations.filter((s) => s.tier === 'master').map((s) => (
+                <option key={s.id} value={s.id}>{s.name} · {s.country_code}</option>
+              ))}
+            </select>
           </label>
           <button type="submit">{t('cashback.registerStation')}</button>
         </form>
@@ -144,6 +259,38 @@ export default function CreditCashbackStationsPage() {
             </label>
             <button type="button" onClick={() => speak(`${form.amount} ${form.currencyCode}`)}>{t('cashback.speakAmount')}</button>
             <button type="submit">{t('cashback.createSession')}</button>
+          </form>
+        )}
+        {mine[0] && (
+          <form onSubmit={(e) => { e.preventDefault(); run(async () => {
+            await api.post(`/credit-cashback/stations/${mine[0].id}/float/repay`, {
+              amountMinor: toMinor(repay.amount, repay.currencyCode, i18n.language),
+              currencyCode: repay.currencyCode, idempotencyKey: idem(),
+            });
+          }); }}>
+            <label>{t('cashback.amount')}
+              <input inputMode="decimal" value={repay.amount} onChange={(e) => setRepay({ ...repay, amount: e.target.value })} required />
+            </label>
+            <label>{t('cashback.currency')}
+              <input value={repay.currencyCode} maxLength={3} onChange={(e) => setRepay({ ...repay, currencyCode: e.target.value.toUpperCase() })} required />
+            </label>
+            <button type="submit">{t('cashback.floatRepay')}</button>
+          </form>
+        )}
+        {mine[0]?.master_station_id && mine[0]?.master_consent_state === 'approved' && (
+          <form onSubmit={(e) => { e.preventDefault(); run(async () => {
+            await api.post(`/credit-cashback/stations/${mine[0].id}/master-wholesale`, {
+              amountMinor: toMinor(wholesale.amount, wholesale.currencyCode, i18n.language),
+              currencyCode: wholesale.currencyCode, idempotencyKey: idem(),
+            });
+          }); }}>
+            <label>{t('cashback.amount')}
+              <input inputMode="decimal" value={wholesale.amount} onChange={(e) => setWholesale({ ...wholesale, amount: e.target.value })} required />
+            </label>
+            <label>{t('cashback.currency')}
+              <input value={wholesale.currencyCode} maxLength={3} onChange={(e) => setWholesale({ ...wholesale, currencyCode: e.target.value.toUpperCase() })} required />
+            </label>
+            <button type="submit">{t('cashback.masterWholesale')}</button>
           </form>
         )}
         {session && (
@@ -171,6 +318,212 @@ export default function CreditCashbackStationsPage() {
           </label>
           <p>{t('cashback.pinWarning')}</p>
           <button type="submit">{t('cashback.confirm')}</button>
+        </form>
+      </section>
+      <section aria-label={t('cashback.circles')} className="circle-section">
+        <h2>{t('cashback.circles')}</h2>
+        <p>{t('cashback.circleSubtitle')}</p>
+
+        {invitedCircles.length > 0 && (
+          <>
+            <h3>{t('cashback.circleInvites')}</h3>
+            <ul className="circle-list">
+              {invitedCircles.map((c) => (
+                <li key={c.id} className="circle-card">
+                  <strong>{c.name}</strong>
+                  {' · '}{t('cashback.circleTermsLine', {
+                    amount: money(Number(c.contribution_minor), c.currency_code, i18n.language),
+                    days: c.cycle_days,
+                  })}
+                  {' · '}{t('cashback.circlePosition', { position: c.my_payout_order })}
+                  {c.invite_expires_at && (
+                    <div>{t('cashback.circleInviteExpires', {
+                      date: new Date(c.invite_expires_at).toLocaleDateString(i18n.language),
+                    })}</div>
+                  )}
+                  <div className="circle-actions">
+                    <button type="button" onClick={() => run(() => loadCircleDetail(c.id))}>
+                      {t('cashback.circleView')}
+                    </button>
+                    <button type="button" onClick={() => circleAction(c.id, () => api.post(`/credit-cashback/circles/${c.id}/accept`, {}))}>
+                      {t('cashback.circleAccept')}
+                    </button>
+                    <button type="button" onClick={() => circleAction(c.id, () => api.post(`/credit-cashback/circles/${c.id}/decline`, {}))}>
+                      {t('cashback.circleDecline')}
+                    </button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </>
+        )}
+
+        <h3>{t('cashback.circleMyCircles')}</h3>
+        {!circles.length && <p>{t('cashback.circleEmpty')}</p>}
+        <ul className="circle-list">
+          {circles.map((c) => (
+            <li key={c.id} className="circle-card">
+              <strong>{c.name}</strong>
+              {' · '}{circleStatusLabel(c.status)}
+              {' · '}{circleMemberLabel(c.my_status)}
+              {' · '}{t('cashback.circlePosition', { position: c.my_payout_order })}
+              {' · '}{t('cashback.circleCurrentCycle', { cycle: c.current_cycle })}
+              {' · '}{money(Number(c.contribution_minor), c.currency_code, i18n.language)}
+              {' '}
+              <button type="button" onClick={() => run(() => loadCircleDetail(c.id))}>
+                {t('cashback.circleView')}
+              </button>
+            </li>
+          ))}
+        </ul>
+
+        {circleDetail && (
+          <div className="circle-card circle-detail">
+            <h3>{circleDetail.circle.name}</h3>
+            <p>{circleStatusLabel(circleDetail.circle.status)}
+              {' · '}{t('cashback.circleCurrentCycle', { cycle: circleDetail.circle.current_cycle })}</p>
+            <h4>{t('cashback.circleTermsTitle')}</h4>
+            <ul>
+              <li>{t('cashback.circleTermsLine', {
+                amount: money(circleDetail.terms.contributionMinor, circleDetail.terms.currencyCode, i18n.language),
+                days: circleDetail.terms.cycleDays,
+              })}</li>
+              <li>{t('cashback.circlePot', {
+                amount: money(circleDetail.terms.potMinor, circleDetail.terms.currencyCode, i18n.language),
+              })}</li>
+              <li>{t('cashback.circleTotalCommitment', {
+                amount: money(circleDetail.terms.totalCommitmentMinor, circleDetail.terms.currencyCode, i18n.language),
+              })}</li>
+              {detailFirstRecipient && (
+                <li>{t('cashback.circleFirstRecipient', { name: detailFirstRecipient.display_name })}</li>
+              )}
+              <li>{t('cashback.circleCreatorLast')}</li>
+              <li>{t('cashback.circleDefaultRisk')}</li>
+              <li>{t('cashback.circleExitRules')}</li>
+              <li>{t('cashback.circleCloseRules')}</li>
+            </ul>
+            <h4>{t('cashback.circleRoster')}</h4>
+            <ol className="circle-roster">
+              {circleDetail.members.map((m) => (
+                <li key={m.user_id}>
+                  {m.display_name}
+                  {String(m.user_id) === String(circleDetail.circle.created_by)
+                    ? ` · ${t('cashback.circleCreator')}` : ''}
+                  {' · '}{circleMemberLabel(m.status)}
+                  {circleDetail.circle.status === 'active' && (
+                    <> {' · '}{m.contributed_current_cycle
+                      ? t('cashback.circleContributed')
+                      : t('cashback.circleNotContributed')}</>
+                  )}
+                </li>
+              ))}
+            </ol>
+            <div className="circle-actions">
+              {circleDetail.myStatus === 'invited' && circleDetail.circle.status === 'forming' && (
+                <>
+                  <button type="button" onClick={() => circleAction(circleDetail.circle.id, () => api.post(`/credit-cashback/circles/${circleDetail.circle.id}/accept`, {}))}>
+                    {t('cashback.circleAccept')}
+                  </button>
+                  <button type="button" onClick={() => circleAction(circleDetail.circle.id, () => api.post(`/credit-cashback/circles/${circleDetail.circle.id}/decline`, {}))}>
+                    {t('cashback.circleDecline')}
+                  </button>
+                </>
+              )}
+              {circleDetail.circle.status === 'active' && circleDetail.myStatus === 'active' && (
+                <>
+                  <button type="button" onClick={() => circleAction(circleDetail.circle.id, () => api.post(`/credit-cashback/circles/${circleDetail.circle.id}/contribute`, {
+                    idempotencyKey: idem(),
+                    expectedCycle: circleDetail.circle.current_cycle,
+                    expectedAmountMinor: Number(circleDetail.circle.contribution_minor),
+                  }))}>
+                    {t('cashback.circleContribute', {
+                      amount: money(Number(circleDetail.circle.contribution_minor), circleDetail.circle.currency_code, i18n.language),
+                    })}
+                  </button>
+                  <button type="button" onClick={() => circleAction(circleDetail.circle.id, () => api.post(`/credit-cashback/circles/${circleDetail.circle.id}/payout`, {
+                    expectedCycle: circleDetail.circle.current_cycle,
+                  }))}>
+                    {t('cashback.circlePayout')}
+                  </button>
+                </>
+              )}
+              {circleDetail.circle.status !== 'closed' && circleDetail.myStatus === 'active' && (
+                <button type="button" onClick={() => {
+                  if (!window.confirm(t('cashback.circleCloseConfirm'))) return;
+                  circleAction(circleDetail.circle.id, () => api.post(`/credit-cashback/circles/${circleDetail.circle.id}/close`, {}));
+                }}>
+                  {circleDetail.circle.status === 'forming'
+                    ? t('cashback.circleCancelForming')
+                    : t('cashback.circleClose')}
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+
+        <h3>{t('cashback.circleCreate')}</h3>
+        <form onSubmit={(e) => { e.preventDefault(); run(async () => {
+          const key = circleCreateKey || idem();
+          setCircleCreateKey(key);
+          await api.post('/credit-cashback/circles', {
+            name: circleForm.name,
+            contributionMinor: toMinor(circleForm.amount, circleForm.currencyCode, i18n.language),
+            currencyCode: circleForm.currencyCode,
+            cycleDays: Number(circleForm.cycleDays),
+            memberUserIds: selectedMembers.map((m) => m.id),
+            idempotencyKey: key,
+          });
+          setCircleCreateKey(null);
+          setSelectedMembers([]);
+          setMemberQuery('');
+          setCircleForm({ name: '', amount: '', currencyCode: circleForm.currencyCode, cycleDays: '30' });
+        }); }}>
+          <label>{t('cashback.circleName')}
+            <input value={circleForm.name} onChange={(e) => setCircleForm({ ...circleForm, name: e.target.value })} required />
+          </label>
+          <label>{t('cashback.circleContribution')}
+            <input inputMode="decimal" value={circleForm.amount} onChange={(e) => setCircleForm({ ...circleForm, amount: e.target.value })} required />
+          </label>
+          <label>{t('cashback.currency')}
+            <input value={circleForm.currencyCode} maxLength={3} onChange={(e) => setCircleForm({ ...circleForm, currencyCode: e.target.value.toUpperCase() })} required />
+          </label>
+          <label>{t('cashback.circleCycleDays')}
+            <input inputMode="numeric" value={circleForm.cycleDays} onChange={(e) => setCircleForm({ ...circleForm, cycleDays: e.target.value })} required />
+          </label>
+          <label>{t('cashback.circleMemberSearch')}
+            <input value={memberQuery} onChange={(e) => setMemberQuery(e.target.value)} />
+          </label>
+          <p>{t('cashback.circleMemberSearchHint')}</p>
+          {memberQuery.trim().length >= 2 && !memberResults.length && (
+            <p>{t('cashback.circleSearchNoResults')}</p>
+          )}
+          <ul className="circle-list">
+            {memberResults.map((m) => (
+              <li key={m.id}>
+                {m.displayName}{' '}
+                <button type="button" onClick={() => {
+                  setSelectedMembers([...selectedMembers, m]);
+                  setMemberResults(memberResults.filter((r) => r.id !== m.id));
+                }}>{t('cashback.circleAddMember')}</button>
+              </li>
+            ))}
+          </ul>
+          <h4>{t('cashback.circleSelectedMembers')}</h4>
+          {!selectedMembers.length && <p>{t('cashback.circleNeedMembers')}</p>}
+          <ol className="circle-roster">
+            {selectedMembers.map((m) => (
+              <li key={m.id}>
+                {m.displayName}{' '}
+                <button type="button" onClick={() => setSelectedMembers(selectedMembers.filter((sel) => sel.id !== m.id))}>
+                  {t('cashback.circleRemoveMember')}
+                </button>
+              </li>
+            ))}
+          </ol>
+          <p>{t('cashback.circleCreatorLast')} {t('cashback.circleExitRules')}</p>
+          <button type="submit" disabled={!selectedMembers.length}>
+            {t('cashback.circleCreateSubmit')}
+          </button>
         </form>
       </section>
     </main>

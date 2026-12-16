@@ -210,6 +210,19 @@ function orderPaymentMode(order) {
     || 'pay_at_restaurant';
 }
 
+// Fix10 C: settled counter cash still refundable on this order.
+// The ledger stamps cash-basis refundAvailableCents on every POS
+// reconcile; legacy summaries without it fall back to net paid so a
+// partially paid or cancelled ticket still offers its refund exit.
+function orderPosRefundAvailableCents(order) {
+  const summary = orderMetadata(order).posPaymentSummary;
+  if (!summary || typeof summary !== 'object') return 0;
+  const available = Number(summary.refundAvailableCents);
+  if (Number.isFinite(available)) return Math.max(0, available);
+  const netPaid = Number(summary.netPaidCents);
+  return Number.isFinite(netPaid) ? Math.max(0, netPaid) : 0;
+}
+
 function orderExternalPayment(order) {
   const metadata = orderMetadata(order);
   return metadata.externalPayment || metadata.external_payment || null;
@@ -485,7 +498,7 @@ function OrderDetailPanel({ t, order, onAdvance, onCancel, onMarkPaid, onSplit, 
       )}
 
       <div className="fd-order-detail-actions">
-        {order.payment_status !== 'paid' && <button type="button" className="fd-btn fd-btn-secondary" onClick={() => onMarkPaid(order)} data-track="ui.17b0c32a57.7">{orderExternalPayment(order) ? t('food.merchant.confirmPayment') : t('food.merchant.markPaid')}</button>}
+        {order.payment_status !== 'paid' && !['cancelled', 'refunded'].includes(order.status) && order.payment_status !== 'refunded' && <button type="button" className="fd-btn fd-btn-secondary" onClick={() => onMarkPaid(order)} data-track="ui.17b0c32a57.7">{orderExternalPayment(order) ? t('food.merchant.confirmPayment') : t('food.merchant.markPaid')}</button>}
         {NEXT_STATUS[order.status] && <button type="button" className="fd-btn" onClick={() => onAdvance(order)} data-track="ui.17b0c32a57.8">{t(`food.advance.${NEXT_STATUS[order.status]}`)}</button>}
         {['received', 'accepted', 'preparing'].includes(order.status) && <button type="button" className="fd-btn fd-btn-danger" onClick={() => onCancel(order)} data-track="ui.17b0c32a57.9">{t('food.common.cancel')}</button>}
         {/* POS ops: split/merge/refund/reprint for active orders */}
@@ -495,7 +508,8 @@ function OrderDetailPanel({ t, order, onAdvance, onCancel, onMarkPaid, onSplit, 
             <button type="button" className="fd-btn fd-btn-secondary" onClick={() => setShowMergeModal(true)} data-track="ui.17b0c32a57.11">{t('food.merchant.merge')}</button>
           </>
         )}
-        {['paid', 'partially_refunded'].includes(order.payment_status) && (
+        {(['paid', 'partially_refunded'].includes(order.payment_status)
+          || orderPosRefundAvailableCents(order) > 0) && (
           <button type="button" className="fd-btn fd-btn-secondary" onClick={() => setShowRefundModal(true)} data-track="ui.17b0c32a57.12">{t('food.merchant.refund')}</button>
         )}
         <button type="button" className="fd-btn fd-btn-secondary" onClick={() => window.print()} data-track="ui.17b0c32a57.13">{t('food.merchant.reprint')}</button>

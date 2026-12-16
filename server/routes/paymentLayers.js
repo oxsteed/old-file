@@ -16,6 +16,7 @@ router.put('/admin/country-policies/:code', requireSuperAdmin, ctrl.adminUpdateP
 router.get('/admin/payout-partners', requireAdmin, requirePermission('view_financials'), ctrl.adminListPartners);
 
 router.get('/jobs/:id/options', authenticate, ctrl.getPaymentOptions);
+router.get('/jobs/:id/cashback', authenticate, ctrl.getJobCashback);
 router.post('/jobs/:id/credit-quote', authenticate, rejectImpersonated, paymentsLimiter, ctrl.createCreditQuote);
 
 router.get('/jobs/:id/rail-switch', authenticate, ctrl.getRailSwitch);

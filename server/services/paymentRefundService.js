@@ -356,6 +356,23 @@ async function notifyRefundResult(result) {
   });
 }
 
+// Credit cashback clawback (D-2226): after a refund settles, claw
+// the job's bonus back by the cumulative refunded fraction and
+// restore bonus tender by the same fraction. Best-effort here: the
+// refund itself has already settled and must not fail on bonus
+// bookkeeping; the cashback sweep reconciles from the payments row
+// if this hook is missed.
+async function hookJobCashbackClawback(result) {
+  try {
+    if (result?.attempt?.status !== 'succeeded' || !result?.payment?.job_id) return;
+    await require('./jobCashbackService').reconcileJobRefund(result.payment.job_id);
+  } catch (err) {
+    require('../utils/logger').warn('[paymentRefund] job cashback clawback failed', {
+      jobId: result?.payment?.job_id, error: err.message,
+    });
+  }
+}
+
 async function processPaymentRefund(params) {
   const reservation = await reservePaymentRefund(params);
   if (reservation.attempt.status === 'succeeded') return { ...reservation, replay: true };
@@ -400,6 +417,7 @@ async function processPaymentRefund(params) {
   }
   const result = await settlePaymentRefund(reservation, providerResult);
   await notifyRefundResult(result);
+  await hookJobCashbackClawback(result);
   return result;
 }
 
@@ -429,6 +447,7 @@ async function reconcilePaymentRefundAttempt(reservation) {
   }
   const result = await settlePaymentRefund(reservation, providerResult);
   await notifyRefundResult(result);
+  await hookJobCashbackClawback(result);
   return result;
 }
 

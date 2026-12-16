@@ -30,8 +30,11 @@ describe('forceQueue on the named money rails', () => {
     for (const rel of CALL_SITES) {
       const source = read(rel);
       const calls = source.match(/requestMoneyMovementApproval\(/g) || [];
-      expect(calls.length).toBe(1);
-      expect(source).toMatch(/forceQueue: true/);
+      // marketplaceRefundService gates both the Stripe refund and
+      // the bonus-only refund (HIGH6); every call must force.
+      const expected = rel === 'services/marketplaceRefundService.js' ? 2 : 1;
+      expect(calls.length).toBe(expected);
+      expect((source.match(/forceQueue: true/g) || []).length).toBeGreaterThanOrEqual(expected);
     }
   });
 

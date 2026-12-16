@@ -18,13 +18,16 @@ beforeEach(() => resetMocks());
 test('own order returns order, items, and latest payment', async () => {
   const orderRow = { id: 42, customer_id: 7, total_cents: 2500, status: 'paid' };
   // Slice 6f (D-840/D-841): the buyer view also carries the derived
-  // fulfillment summary and the open supplier delays, so the endpoint
-  // now runs four queries (order, items, delays, payment) in order.
+  // fulfillment summary and the open supplier delays; cashback wiring
+  // adds the buyer-only Bonus Credit receipt (lots + earn event), so
+  // the endpoint now runs six queries in order.
   mockQuery
     .mockResolvedValueOnce({ rows: [orderRow] })
     .mockResolvedValueOnce({ rows: [{ id: 1, product_name: 'Widget', quantity: 2 }] })
     .mockResolvedValueOnce({ rows: [] })
-    .mockResolvedValueOnce({ rows: [{ payment_intent_id: 'pi_1', status: 'succeeded' }] });
+    .mockResolvedValueOnce({ rows: [{ payment_intent_id: 'pi_1', status: 'succeeded' }] })
+    .mockResolvedValueOnce({ rows: [] }) // cashback receipt lots
+    .mockResolvedValueOnce({ rows: [] }); // cashback earn event
   const res = mockRes();
   await controller.getMarketplaceOrder({ user: { id: 7 }, params: { orderId: '42' } }, res);
   expect(res.json).toHaveBeenCalledWith({
@@ -35,9 +38,12 @@ test('own order returns order, items, and latest payment', async () => {
       fulfillment: { status: 'none', fulfilled_quantity: 0, total_quantity: 2 },
       delays: [],
       payment: { payment_intent_id: 'pi_1', status: 'succeeded' },
+      cashback: null,
     },
   });
-  expect(mockQuery).toHaveBeenCalledTimes(4);
+  expect(mockQuery).toHaveBeenCalledTimes(6);
+  // The receipt lots lookup is scoped to this buyer.
+  expect(mockQuery.mock.calls[4][1]).toEqual(['42', 7]);
   const [orderSql, orderArgs] = mockQuery.mock.calls[0];
   expect(orderSql).toMatch(/WHERE id = \$1 AND customer_id = \$2/);
   expect(orderArgs).toEqual(['42', 7]);

@@ -25,10 +25,17 @@ const {
   reconcilePosOrderPayment,
   recordWalletCreditPaymentForOrder,
   recordWalletCreditRefundForOrder,
+  executeTenderRefundPortions,
+  loadFoodOrderPayable,
+  assertPosCollectable,
+  assertPosVoidable,
+  revalidateGenericPosRefundAmount,
+  assertPosWalletTenderCaptureAllowed,
+  assertPosCreditTenderCaptureAllowed,
+  hasLiveCheckoutSession,
 } = require('../services/restaurantPosPaymentLedgerService');
 const {
   debitFoodWallet,
-  refundFoodWallet,
 } = require('../services/foodWalletService');
 const {
   captureWalletHold,
@@ -41,9 +48,6 @@ const {
   assertFoodOrderPaidForHandoff,
   normalizeProofMethod,
 } = require('./restaurantRunnerController');
-const {
-  refundCreditInTransaction,
-} = require('../services/oxsteedCreditService');
 const { finalizeCreditSpendInTransaction } = require('../services/creditSpendAdapter');
 const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/storage');
 const { enqueueKitchenPrinterJobs, enqueueCourseChitJobs } = require('../services/restaurantKitchenPrinterService');
@@ -78,6 +82,7 @@ const {
   linkApproval,
 } = require('../services/restaurantStaffIdentityService');
 const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
+const { stripReservedFoodOrderMetadata } = require('../services/foodOrderRefundCounter');
 const { scheduleSupportMessageNotifications } = require('../services/supportNotificationService');
 const { getClientRequestId } = require('../utils/idempotency');
 const { notifyRefundIssued } = require('../services/refundNotification');
@@ -829,8 +834,32 @@ async function refundPosWalletCreditPayment(client, {
     [restaurantId, orderId]
   );
 
+  // Fix9 POS phantom: an online wallet row records the gross total
+  // while the wallet debit carried only the cash remainder. The
+  // wallet can only be credited back up to that cash debit; the
+  // bonus share returns as bonus through clawback, never as wallet
+  // cash beside it. Counter tender rows are already cash-basis.
+  const orderTotalCents = Math.max(0, Number(order?.total_cents || 0));
+  const orderBonusMinor = Math.min(orderTotalCents,
+    Math.max(0, Number(order?.bonus_paid_minor || 0)));
+  const originalCashDueCents = Math.max(0, orderTotalCents - orderBonusMinor);
+  for (const payment of walletPayments) {
+    const meta = payment.metadata && typeof payment.metadata === 'object'
+      ? payment.metadata : {};
+    const basis = meta.amountBasis === 'cash'
+      || meta.source === 'pos_restaurant_credit' ? 'cash' : 'gross';
+    const rowAmountCents = Math.max(0, Number(payment.amount_cents || 0));
+    const cashCapCents = basis === 'cash'
+      ? rowAmountCents
+      : (orderTotalCents > 0
+        ? Math.round((rowAmountCents * originalCashDueCents) / orderTotalCents)
+        : 0);
+    payment.cash_refundable_cents = Math.max(0, Math.min(
+      Number(payment.refundable_cents || 0),
+      cashCapCents - Math.max(0, Number(payment.refunded_amount_cents || 0))));
+  }
   const walletRefundableCents = walletPayments.reduce(
-    (sum, payment) => sum + Number(payment.refundable_cents || 0),
+    (sum, payment) => sum + Number(payment.cash_refundable_cents || 0),
     0
   );
   if (walletRefundableCents <= 0) return null;
@@ -849,43 +878,44 @@ async function refundPosWalletCreditPayment(client, {
   const baseIdempotencyKey = normalizeString(idempotencyKey, 160)
     || `pos-wallet-refund:${restaurantId}:${orderId}:${crypto.randomUUID()}`;
 
+  // Fix12 A: provider execution is the shared per-portion executor
+  // (also the admin refund path); keys and metadata below are the
+  // exact POS shapes. Online wallet rows predate the customerId
+  // stamp; the executor falls back to the order customer, while
+  // counter rows carry the tendering customer and win.
+  const plannedPortions = [];
   for (const original of walletPayments) {
     if (remainingCents <= 0) break;
-    const portionCents = Math.min(remainingCents, Number(original.refundable_cents || 0));
+    const portionCents = Math.min(remainingCents, Number(original.cash_refundable_cents || 0));
     if (portionCents <= 0) continue;
-    const customerId = normalizeString(original.wallet_customer_id, 80);
-    if (!customerId) {
-      throw new AppError(
-        'Original restaurant-credit payment is missing wallet customer metadata',
-        409,
-        'wallet_payment_metadata_missing'
-      );
-    }
-
-    const walletRefund = await refundFoodWallet(client, {
-      restaurantId,
-      customerId,
-      currencyCode,
-      amountCents: portionCents,
-      description: `POS refund for ${restaurant.display_name || 'restaurant'} order ${order.queue_number || order.id}`,
-      referenceType: 'food_order_refund',
-      referenceId: `${orderId}:${baseIdempotencyKey}:${original.id}`,
-      idempotencyKey: `wallet:${baseIdempotencyKey}:${original.id}`,
-      createdByUserId,
-      correlationId: baseIdempotencyKey,
-      actorType: 'restaurant_pos',
-      metadata: {
-        ...safeJson(requestMetadata),
-        source: 'pos_restaurant_credit_refund',
-        originalPosPaymentId: String(original.id),
-        originalWalletLedgerEntryId: normalizeString(original.wallet_ledger_entry_id, 120),
-        originalPaymentSessionId: normalizeString(original.payment_session_id, 120),
-        orderId: String(orderId),
-        shiftId,
-        reason: normalizeString(reason, 1000),
-        paymentContract: paymentContractMetadata(paymentContract, { source: 'pos_restaurant_credit_refund' }),
-      },
+    plannedPortions.push({ original, portionCents });
+    remainingCents -= portionCents;
+  }
+  if (remainingCents > 0) {
+    throw new AppError('Restaurant-credit refund could not be fully allocated', 409, 'wallet_refund_allocation_failed', {
+      remainingCents,
     });
+  }
+  const { portions: executedPortions } = await executeTenderRefundPortions(client, {
+    kind: 'wallet',
+    order,
+    restaurantId,
+    orderId,
+    currencyCode,
+    portions: plannedPortions,
+    expectedAmountCents: amountCents,
+    baseIdempotencyKey,
+    actorType: 'restaurant_pos',
+    source: 'pos_restaurant_credit_refund',
+    description: `POS refund for ${restaurant.display_name || 'restaurant'} order ${order.queue_number || order.id}`,
+    createdByUserId,
+    reason,
+    shiftId,
+    paymentContract: paymentContractMetadata(paymentContract),
+    requestMetadata: safeJson(requestMetadata),
+  });
+
+  for (const { original, portionCents, walletRefund } of executedPortions) {
 
     const walletRefundPayment = await recordWalletCreditRefundForOrder(client, {
       restaurantId,
@@ -938,14 +968,6 @@ async function refundPosWalletCreditPayment(client, {
         ? null
         : Number(walletRefund.entry.balance_after_cents),
       replayed: walletRefund.replayed === true,
-    });
-
-    remainingCents -= portionCents;
-  }
-
-  if (remainingCents > 0) {
-    throw new AppError('Restaurant-credit refund could not be fully allocated', 409, 'wallet_refund_allocation_failed', {
-      remainingCents,
     });
   }
 
@@ -1257,12 +1279,47 @@ async function assertMutablePosOrders(client, restaurantId, orders, locationScop
        FROM restaurant_pos_payments
       WHERE restaurant_id = $1
         AND food_order_id = ANY($2::bigint[])
-        AND payment_type <> 'refund'
-        AND status IN ('pending','recorded','captured')`,
+        AND status IN ('pending','recorded','captured','refunded')`,
     [restaurantId, orderIds]
   );
   if (Number(payments.payment_count || 0) > 0) {
     throw new AppError('Tickets with payment activity cannot be split or merged', 409, 'pos_ticket_has_payments');
+  }
+  // Fix7 H5: splitting or merging rewrites totals and moves lines,
+  // so it must never run beside a live money leg it cannot retire:
+  // net unrestored bonus tender, a live Checkout session, a card
+  // intent, or settled non-POS money. Refuse; the operator cancels
+  // or refunds through the money paths first.
+  for (const order of orders) {
+    if (hasLiveCheckoutSession(order) || order.stripe_payment_intent_id) {
+      throw new AppError(
+        'Tickets with an online payment session cannot be split or merged',
+        409, 'pos_ticket_has_online_payment');
+    }
+  }
+  if (orders.some((order) => Number(order.bonus_paid_minor || 0) > 0)) {
+    const { rows: allocRows } = await client.query(
+      `SELECT reference_id,
+              COALESCE(SUM(amount_minor - restored_minor), 0)::bigint AS net_minor,
+              COUNT(*)::int AS n
+         FROM credit_bonus_spend_allocations
+        WHERE reference_type = 'food_order'
+          AND reference_id = ANY($1::text[])
+        GROUP BY reference_id`,
+      [orderIds.map(String)]);
+    const netByOrder = new Map(allocRows.map((row) => [String(row.reference_id), row]));
+    for (const order of orders) {
+      if (Number(order.bonus_paid_minor || 0) <= 0) continue;
+      const alloc = netByOrder.get(String(order.id));
+      const netBonusMinor = alloc && Number(alloc.n) > 0
+        ? Number(alloc.net_minor || 0)
+        : Number(order.bonus_paid_minor || 0);
+      if (netBonusMinor > 0) {
+        throw new AppError(
+          'Tickets with bonus tender or settled payment cannot be split or merged',
+          409, 'pos_ticket_has_bonus_tender');
+      }
+    }
   }
 }
 
@@ -4842,7 +4899,8 @@ exports.createPosOrder = async (req, res, next) => {
       }
       const paymentStatus = 'unpaid';
       const metadata = {
-        ...safeJson(req.body.metadata),
+        // HIGH2: server-owned counters/stamps never come from the client.
+        ...stripReservedFoodOrderMetadata(safeJson(req.body.metadata)),
         pos: true,
         shiftId,
         clientOrderId,
@@ -4865,9 +4923,9 @@ exports.createPosOrder = async (req, res, next) => {
             service_fee_cents, delivery_fee_cents, tax_rate_bps, service_fee_bps,
             tip_cents, discount_cents, total_cents, currency_code, table_label, table_id, covers,
             queue_number, promised_at, notes, metadata, client_order_id, acting_staff_user_id, location_id,
-            kitchen_ticket_fired_at, tax_exempt, tax_exempt_reason, tax_rule_snapshot)
+            kitchen_ticket_fired_at, tax_exempt, tax_exempt_reason, tax_rule_snapshot, platform_fee_cents)
          VALUES ($1,$2,NULL,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,NOW() + ($23 || ' minutes')::interval,$24,$25,$26,$27,$28,
-            ${fireKitchenOnCreate ? 'NOW()' : 'NULL'},$29,$30,$31)
+            ${fireKitchenOnCreate ? 'NOW()' : 'NULL'},$29,$30,$31,0)
          RETURNING *`,
         [
           restaurantId,
@@ -5121,11 +5179,32 @@ exports.updatePosTicket = async (req, res, next) => {
           WHERE id = $5 AND restaurant_id = $6
             AND pos_ticket_state = ANY($7::varchar[])
             ${locationScope.mode === 'assigned' ? 'AND location_id = ANY($8::bigint[])' : ''}
-            AND ($1 <> 'voided' OR NOT EXISTS (
-              SELECT 1 FROM restaurant_pos_payments p
-               WHERE p.food_order_id = food_orders.id
-                 AND p.payment_type <> 'refund'
-                 AND p.status IN ('pending','recorded','captured')
+            AND ($1 <> 'voided' OR (
+              -- Fix7 H5: void refuses beside any money leg it cannot
+              -- retire (live session, card intent, net bonus tender,
+              -- settled or pending POS money); paid/comped routes to
+              -- refund. The refusal is diagnosed below for its code.
+              payment_status NOT IN ('paid','comped','partially_refunded','refunded')
+              AND stripe_payment_intent_id IS NULL
+              AND (COALESCE(metadata->>'checkoutSessionId',
+                            metadata->'stripeCheckout'->>'sessionId') IS NULL
+                   OR (CASE WHEN COALESCE(metadata->'stripeCheckout'->>'expiresAt', '')
+                                  ~ '^[0-9]{4}-[0-9]{2}-[0-9]{2}'
+                             THEN (metadata->'stripeCheckout'->>'expiresAt')::timestamptz
+                             ELSE created_at + INTERVAL '25 hours' END) <= NOW())
+              AND NOT (COALESCE(bonus_paid_minor, 0) > 0
+                       AND COALESCE((SELECT SUM(amount_minor - restored_minor)
+                                       FROM credit_bonus_spend_allocations a
+                                      WHERE a.reference_type = 'food_order'
+                                        AND a.reference_id = food_orders.id::text),
+                                    bonus_paid_minor) > 0)
+              AND NOT EXISTS (
+                SELECT 1 FROM restaurant_pos_payments p
+                 WHERE p.food_order_id = food_orders.id
+                   AND (p.status = 'pending'
+                        OR (p.payment_type <> 'refund'
+                            AND p.status IN ('recorded','captured')))
+              )
             ))
           RETURNING *`,
         [
@@ -5139,7 +5218,17 @@ exports.updatePosTicket = async (req, res, next) => {
           ...(locationScope.mode === 'assigned' ? [locationScope.location_ids] : []),
         ]
       );
-      if (!order) throw new AppError('Ticket transition is no longer allowed', 409, 'illegal_ticket_transition');
+      if (!order) {
+        if (ticketState === 'voided') {
+          const { rows: [voidTarget] } = await client.query(
+            'SELECT * FROM food_orders WHERE id = $1 AND restaurant_id = $2',
+            [orderId, restaurantId]);
+          if (voidTarget) {
+            assertPosVoidable(voidTarget, await loadFoodOrderPayable(client, voidTarget));
+          }
+        }
+        throw new AppError('Ticket transition is no longer allowed', 409, 'illegal_ticket_transition');
+      }
       // Phase 6 (gap 13): a ticket-state change may also (re)assign the
       // ticket to a real table, or clear it (tableId: null). Same validation
       // as order creation: the table must belong to this restaurant and to
@@ -5432,9 +5521,15 @@ exports.splitPosOrder = async (req, res, next) => {
       const queueNumber = await nextQueueNumber(client, restaurantId, restaurantTz?.timezone, new Date(), source.location_id || null);
       // A child is a new ticket, not a replay of the original checkout.
       // Copying clientOrderId violates the guest/customer retry indexes.
-      const childMetadata = { ...(source.metadata || {}), splitFromOrderId: source.id, ...(seatSplit ? { splitSeats: seatNumbers } : {}) };
-      delete childMetadata.clientOrderId;
-      delete childMetadata.client_order_id;
+      // Split child inherits the ticket's presentation metadata only:
+      // refund counters, top-up stamps, platform fee and tracking
+      // capability stay with the source ticket, so the child's earn
+      // base and refund fraction start clean (HIGH2/MED split).
+      const childMetadata = {
+        ...stripReservedFoodOrderMetadata(source.metadata || {}),
+        splitFromOrderId: source.id,
+        ...(seatSplit ? { splitSeats: seatNumbers } : {}),
+      };
       const { rows: [child] } = await client.query(
         `INSERT INTO food_orders
          (restaurant_id, business_id, customer_id, guest_name, guest_phone, guest_email,
@@ -5757,6 +5852,12 @@ async function recordPosOxsteedCreditPayment(client, {
     throw new AppError('This ticket is assigned to a different customer', 409, 'pos_customer_mismatch');
   }
 
+  // Fix12 C: one posted Credit purchase per food_order reference
+  // (migration 500); a second Credit tender collides at capture.
+  // Fail closed with a clear 409 before the hold finalizes, so
+  // no phantom tender records and the hold stays usable.
+  await assertPosCreditTenderCaptureAllowed(client, { orderId });
+
   const partnerId = String(hold.partner_id);
 
   const { rows: categoryRows } = await client.query(
@@ -5921,32 +6022,38 @@ async function refundPosOxsteedCreditPayment(client, {
   }
   let remainingCents = amountCents;
   const refunds = [];
+  const plannedPortions = [];
   for (const original of creditPayments) {
     if (remainingCents <= 0) break;
     const portionCents = Math.min(remainingCents, Number(original.refundable_cents || 0));
-    const transactionId = normalizeString(original.credit_transaction_id, 160);
-    if (!transactionId) throw new AppError('Original OxSteed Credit payment is missing its ledger transaction', 409, 'credit_pos_payment_metadata_missing');
-    const refund = await refundCreditInTransaction(client, {
-      purchaseTransactionId: transactionId,
-      amountCents: portionCents,
-      idempotencyKey: `pos-credit-refund:${idempotencyKey}:${original.id}`,
-      actorUserId: createdByUserId,
-      // The POS operator is recorded in metadata; the ledger actor remains a
-      // supported system actor for the customer-authorized Credit rail.
-      actorType: 'system',
-      reason,
-      correlationId: idempotencyKey,
-      requestIp: request.ip || null,
-      metadata: {
-        source: 'pos_oxsteed_credit_refund',
-        restaurantId,
-        orderId: String(orderId),
-        shiftId,
-        originalPaymentId: String(original.id),
-        paymentContract: paymentContractMetadata(paymentContract, { source: 'pos_oxsteed_credit_refund' }),
-      },
-    });
-    const refundTransactionId = refund.transaction?.id ? String(refund.transaction.id) : null;
+    plannedPortions.push({ original, portionCents });
+    remainingCents -= portionCents;
+  }
+  // Fix12 A: shared per-portion executor (also the admin refund
+  // path), exact POS key and metadata shapes. The POS operator is
+  // recorded in metadata; the ledger actor remains a supported
+  // system actor for the customer-authorized Credit rail.
+  const { portions: executedPortions } = await executeTenderRefundPortions(client, {
+    kind: 'oxsteed_credit',
+    order,
+    restaurantId,
+    orderId,
+    currencyCode,
+    portions: plannedPortions,
+    expectedAmountCents: amountCents,
+    baseIdempotencyKey: idempotencyKey,
+    actorType: 'system',
+    creditActorType: 'system',
+    source: 'pos_oxsteed_credit_refund',
+    creditSource: 'pos_oxsteed_credit_refund',
+    createdByUserId,
+    reason,
+    requestIp: request.ip || null,
+    shiftId,
+    paymentContract: paymentContractMetadata(paymentContract),
+    creditIdempotencyKey: (original) => `pos-credit-refund:${idempotencyKey}:${original.id}`,
+  });
+  for (const { original, portionCents, refundId: refundTransactionId } of executedPortions) {
     const { rows: [refundPayment] } = await client.query(
       `UPDATE restaurant_pos_payments
           SET refunded_amount_cents = LEAST(amount_cents, COALESCE(refunded_amount_cents, 0) + $1),
@@ -5982,7 +6089,6 @@ async function refundPosOxsteedCreditPayment(client, {
       ]
     );
     refunds.push({ payment: recordedRefund, originalPayment: refundPayment, transactionId: refundTransactionId, amountCents: portionCents });
-    remainingCents -= portionCents;
   }
   const reconciliation = await reconcilePosOrderPayment(client, orderId);
   if (reconciliation?.order) {
@@ -6132,11 +6238,28 @@ exports.recordPosPayment = async (req, res, next) => {
             WHERE restaurant_id = $1
               AND food_order_id = $2
               AND payment_type = 'refund'
-              AND (idempotency_key = $3 OR idempotency_key LIKE ($3 || ':%'))
+              AND (idempotency_key = $3 OR starts_with(idempotency_key, $3 || ':'))
             ORDER BY created_at ASC, id ASC`,
           [restaurantId, orderId, idempotencyKey]
         );
         if (replayedRefunds.length) {
+          // Fix9 MED: a failed or still-pending refund row is not a
+          // settled replay. Reporting it as replayed success would
+          // tell the operator money returned when it did not.
+          if (replayedRefunds.some((payment) => payment.status === 'pending')) {
+            throw new AppError(
+              'This refund is still pending with the payment processor',
+              409,
+              'refund_pending'
+            );
+          }
+          if (replayedRefunds.some((payment) => !['recorded', 'captured', 'refunded'].includes(payment.status))) {
+            throw new AppError(
+              'Idempotency-Key was already used for a refund that did not settle; retry with a new key',
+              409,
+              'idempotency_key_conflict'
+            );
+          }
           if (refundBlankAmount) {
             blankReplayCents = replayedRefunds.reduce((sum, payment) => sum + Number(payment.amount_cents || 0), 0);
           }
@@ -6170,7 +6293,8 @@ exports.recordPosPayment = async (req, res, next) => {
         if (existing) {
           if (Number(existing.food_order_id) !== orderId
             || existing.payment_type !== paymentType
-            || Number(existing.amount_cents) !== amountCents) {
+            || Number(existing.amount_cents) !== amountCents
+            || !['recorded', 'captured', 'refunded'].includes(existing.status)) {
             throw new AppError(
               'Idempotency-Key was already used for a different payment request',
               409,
@@ -6179,6 +6303,26 @@ exports.recordPosPayment = async (req, res, next) => {
           }
           const reconciliation = await reconcilePosOrderPayment(client, orderId);
           return { payment: existing, ...reconciliation, replayed: true };
+        }
+      }
+      // Fix7 H1/H3/H4/H8: one shared payable calculation under the
+      // order lock. It canonicalizes mode aliases, subtracts net
+      // unrestored bonus and every settled leg (POS and non-POS),
+      // refuses paid/comped orders, blocks beside a live Checkout
+      // session, and subtracts pending refunds from refund
+      // availability so a pending Terminal refund cannot be
+      // refunded again in cash.
+      const payable = await loadFoodOrderPayable(client, order);
+      if (paymentType !== 'refund') {
+        assertPosCollectable(order, payable, refundBlankAmount ? null : amountCents);
+      }
+      const availableCents = paymentType === 'refund'
+        ? payable.refundAvailableCents
+        : payable.availableCents;
+      if (refundBlankAmount) {
+        amountCents = blankReplayCents != null ? blankReplayCents : payable.refundAvailableCents;
+        if (amountCents < 1) {
+          throw new AppError('Nothing is left to refund on this order', 409, 'refund_exceeds_payment', { availableCents });
         }
       }
       // S-07: consume the manager-PIN approval for a refund that needed
@@ -6199,7 +6343,18 @@ exports.recordPosPayment = async (req, res, next) => {
           reasonCodes: paymentType === 'comp' ? POS_COMP_REASON_CODES : null,
         });
       }
-      if (['voided', 'refunded'].includes(order.pos_ticket_state) || order.status === 'cancelled') {
+      // Fix10 C: collection stays refused on a cancelled, voided, or
+      // refunded ticket, but a refund is the exit for settled counter
+      // money stranded by that state, not a new payment. The sweep
+      // withholds the bonus restore beside net POS money until this
+      // leg refunds, so refusing the refund stranded cash and bonus
+      // together. Refund availability above is cash-basis and capped
+      // under the order lock, wallet and Credit legs allocate against
+      // their original tenders below, and processor card money still
+      // routes to the card refund endpoint, so the exit cannot create
+      // or double-count money.
+      if (paymentType !== 'refund'
+        && (['voided', 'refunded'].includes(order.pos_ticket_state) || order.status === 'cancelled')) {
         throw new AppError('This ticket cannot accept payments', 409, 'ticket_not_payable');
       }
       // Managers may record payments without an open shift, or against
@@ -6207,28 +6362,6 @@ exports.recordPosPayment = async (req, res, next) => {
       // canManage=false makes requireOpenPosShift enforce ownership.
       if (shiftId) {
         await requireOpenPosShift(client, restaurantId, shiftId, req.user.id, isManager, locationScope);
-      }
-      const { rows: [ledger] } = await client.query(
-        `SELECT COALESCE(SUM(amount_cents) FILTER (
-                        WHERE payment_type <> 'refund' AND status IN ('recorded','captured')
-                      ), 0)::int AS paid_cents,
-                COALESCE(SUM(amount_cents) FILTER (
-                        WHERE payment_type = 'refund' AND status IN ('recorded','captured','refunded')
-                      ), 0)::int AS refunded_cents,
-                COALESCE(SUM(amount_cents) FILTER (WHERE payment_type<>'refund' AND status='pending'),0)::int AS reserved_cents
-           FROM restaurant_pos_payments
-          WHERE food_order_id = $1`,
-        [orderId]
-      );
-      const netPaidCents = Math.max(0, Number(ledger.paid_cents || 0) - Number(ledger.refunded_cents || 0));
-      const availableCents = paymentType === 'refund'
-        ? netPaidCents
-        : Math.max(0, Number(order.total_cents || 0) - netPaidCents - Number(ledger.reserved_cents || 0));
-      if (refundBlankAmount) {
-        amountCents = blankReplayCents != null ? blankReplayCents : netPaidCents;
-        if (amountCents < 1) {
-          throw new AppError('Nothing is left to refund on this order', 409, 'refund_exceeds_payment', { availableCents });
-        }
       }
       if (amountCents > availableCents) {
         throw new AppError(
@@ -6356,6 +6489,22 @@ exports.recordPosPayment = async (req, res, next) => {
             'card_payment_requires_processor_refund'
           );
         }
+        // Fix12 C: same guard for gift-card tenders. The generic
+        // refund recorded a cash row while the card balance was
+        // never restored; refuse beside an unrefunded gift tender
+        // and route to the gift-card refund endpoint. Once that
+        // leg is restored, the remaining cash leg exits here.
+        // Fix14: revalidate the amount after the guard locks the
+        // tenders; a gift refund that committed after the payable
+        // load above must shrink a blank refund to the cash leg
+        // and refuse an explicit amount that still counts it.
+        ({ amountCents } = await revalidateGenericPosRefundAmount(client, {
+          order,
+          restaurantId,
+          orderId,
+          amountCents,
+          blankAmount: refundBlankAmount,
+        }));
       }
 
       if (paymentType === 'wallet_credit') {
@@ -6397,6 +6546,16 @@ exports.recordPosPayment = async (req, res, next) => {
         // that invoke this controller without passing through the route.
         const walletPaymentIdempotencyKey = idempotencyKey
           || `wallet:${restaurantId}:${orderId}:${customerWallet.customer.id}:${amountCents}`;
+
+        // Fix12 C: a second same-customer wallet tender would
+        // replay the first food_order debit while recording a
+        // phantom refundable tender; fail closed before any
+        // hold capture or debit (the hold stays active).
+        await assertPosWalletTenderCaptureAllowed(client, {
+          restaurantId,
+          orderId,
+          customerId: customerWallet.customer.id,
+        });
 
         const walletLedger = customerRow.payment_session_wallet_hold_id
           ? await captureWalletHold(client, {
@@ -6456,6 +6615,8 @@ exports.recordPosPayment = async (req, res, next) => {
           createdByUserId: req.user.id,
           metadata: {
             source: 'pos_restaurant_credit',
+            // Fix9: a counter tender row records cash collected.
+            amountBasis: 'cash',
             paymentSessionId,
             shiftId,
             customerId: customerWallet.customer.id,
@@ -6637,6 +6798,8 @@ exports.recordPosPayment = async (req, res, next) => {
             } : {}),
             ...(paymentApproval ? { approvalId: paymentApproval.id } : {}),
             ...(compReasonCode ? { reasonCode: compReasonCode } : {}),
+            // Fix9: a manual refund row records cash handed back.
+            ...(paymentType === 'refund' ? { amountBasis: 'cash' } : {}),
             paymentContract: paymentContractMetadata(paymentContract, { source: 'manual_pos_payment' }),
           },
           idempotencyKey,
@@ -6690,6 +6853,11 @@ exports.recordPosPayment = async (req, res, next) => {
         actionUrl: null,
       }).catch(() => { /* helper already logged */ });
     }
+    // Cashback (slice C): a POS payment can make a completed ticket
+    // paid (earn, cash share excluded) or refund it (cumulative
+    // clawback). Best-effort; the sweep reconciles.
+    require('../services/foodCashbackService').hookFoodCashback(
+      orderId, paymentType === 'refund' ? 'refund' : 'earn');
     broadcastRestaurant(restaurant, 'food:pos:payment:recorded', result);
     // F-04: the deferred fire-on-pay creation broadcast: the KDS sees the
     // ticket only now that the kitchen ticket has actually fired.
@@ -6784,27 +6952,47 @@ exports.createPosCardIntent = async (req, res, next) => {
             'idempotency_key_conflict'
           );
         }
+        // Fix7 H1: a replay that would mint a fresh Stripe intent
+        // (no provider id yet) or hand back a pending reservation
+        // re-checks collectability; a captured replay is history.
+        if (existing.status === 'pending') {
+          const payable = await loadFoodOrderPayable(client, order);
+          try {
+            // This reservation itself is inside posPendingCents, so
+            // its own amount is not double-counted against it.
+            assertPosCollectable(order, {
+              ...payable,
+              availableCents: payable.availableCents + amountCents,
+            }, amountCents);
+          } catch (gateErr) {
+            // Fix8 F1: a reservation that can no longer collect (for
+            // example a bonus restore became pending after it was
+            // reserved) must not stay pending: the restore sweep
+            // withholds beside pending counter money, so a stranded
+            // reservation deadlocks both legs. Fail it in this
+            // transaction, commit, then surface the gate refusal,
+            // mirroring the capture path. A reservation already bound
+            // to a Stripe intent stays pending here: only the capture
+            // path may retire it, because it cancels the intent first.
+            if (!existing.provider_payment_intent_id) {
+              await client.query(
+                `UPDATE restaurant_pos_payments
+                  SET status = 'failed', note = COALESCE(note, $1), updated_at = NOW()
+                WHERE id = $2 AND status = 'pending'`,
+                [normalizeString(gateErr.message, 1000), existing.id]
+              );
+              await reconcilePosOrderPayment(client, orderId);
+            }
+            return { payment: existing, order, replayed: true, gateError: gateErr };
+          }
+        }
         return { payment: existing, order, replayed: true };
       }
-      if (['voided', 'refunded'].includes(order.pos_ticket_state) || order.status === 'cancelled') {
-        throw new AppError('This ticket cannot accept payments', 409, 'ticket_not_payable');
-      }
       await requireOpenPosShift(client, restaurantId, shiftId, req.user.id, canManagePos, locationScope);
-      const { rows: [ledger] } = await client.query(
-        `SELECT COALESCE(SUM(amount_cents) FILTER (
-                        WHERE payment_type <> 'refund' AND status IN ('pending','recorded','captured')
-                      ), 0)::int
-                  - COALESCE(SUM(amount_cents) FILTER (
-                        WHERE payment_type = 'refund' AND status IN ('recorded','captured','refunded')
-                      ), 0)::int AS committed_cents
-           FROM restaurant_pos_payments
-          WHERE food_order_id = $1`,
-        [orderId]
-      );
-      const remainingCents = Math.max(0, Number(order.total_cents || 0) - Number(ledger.committed_cents || 0));
-      if (amountCents > remainingCents) {
-        throw new AppError('Payment exceeds the remaining ticket balance', 409, 'payment_exceeds_balance', { remainingCents });
-      }
+      // Fix7 H1: Terminal collection obeys the same shared payable
+      // gate as manual POS (live session, net bonus, already paid).
+      const payable = await loadFoodOrderPayable(client, order);
+      assertPosCollectable(order, payable, amountCents);
       const { rows: [payment] } = await client.query(
         `INSERT INTO restaurant_pos_payments
            (restaurant_id, food_order_id, shift_id, payment_type, amount_cents, status,
@@ -6828,6 +7016,7 @@ exports.createPosCardIntent = async (req, res, next) => {
       await reconcilePosOrderPayment(client, orderId);
       return { payment, order, replayed: false };
     });
+    if (reservedPayment.gateError) throw reservedPayment.gateError;
     if (reservedPayment.replayed && reservedPayment.payment.provider_payment_intent_id) {
       return res.json({ payment: reservedPayment.payment, replayed: true });
     }
@@ -6850,9 +7039,9 @@ exports.createPosCardIntent = async (req, res, next) => {
           SET status = 'pending',
               provider_payment_intent_id = $1,
               reference = $1,
-              metadata = metadata || $2::jsonb,
+              metadata = COALESCE(metadata, '{}'::jsonb) || $2::jsonb,
               updated_at = NOW()
-        WHERE id = $3 AND restaurant_id = $4
+        WHERE id = $3 AND restaurant_id = $4 AND status = 'pending'
         RETURNING *`,
       [createdIntent.id, JSON.stringify({ stripeStatus: createdIntent.status }), reservedPayment.payment.id, restaurantId]
     );
@@ -6902,11 +7091,46 @@ exports.capturePosCardPayment = async (req, res, next) => {
       throw new AppError('Card payment is missing its processor reference', 409, 'payment_processor_reference_missing');
     }
     let offlinePermit;
+    const { rows: [captureOrder] } = await pool.query(
+      'SELECT * FROM food_orders WHERE id = $1 AND restaurant_id = $2',
+      [payment.food_order_id, restaurantId]
+    );
+    if (!captureOrder) throw new AppError('Order not found', 404, 'order_not_found');
     if(payment.provider_account_id){
       await assertRestaurantPermission(restaurant,req.user.id,['pos.manage']);
       const {rows:[permit]}=await pool.query('SELECT * FROM restaurant_terminal_offline_permits WHERE pos_payment_id=$1 AND restaurant_id=$2',[payment.id,restaurantId]);
       if(!permit||!['forwarded','captured'].includes(permit.status))throw new AppError('Review the offline card outcome before capture',409,'terminal_offline_reconciliation_required');
       offlinePermit=permit;
+    }
+    if (payment.status !== 'captured') {
+      if (payment.status !== 'pending') {
+        throw new AppError('This card payment can no longer be captured', 409, 'payment_not_capturable');
+      }
+      // Fix7 H1: capture re-checks the order. A ticket cancelled,
+      // refunded, comped, paid by another leg, or covered by a live
+      // Checkout session since the intent was reserved must not
+      // collect at the counter; cancel the intent instead.
+      try {
+        const payable = await loadFoodOrderPayable(pool, captureOrder);
+        assertPosCollectable(captureOrder, {
+          ...payable,
+          availableCents: payable.availableCents + Number(payment.amount_cents || 0),
+        }, Number(payment.amount_cents || 0));
+      } catch (gateErr) {
+        const cancelled = await posTerminal.cancelPaymentIntent(
+          payment.provider_payment_intent_id).catch(() => null);
+        if (cancelled?.status === 'canceled') {
+          await pool.query(
+            `UPDATE restaurant_pos_payments
+                SET status = 'failed', note = COALESCE(note, $1), updated_at = NOW()
+              WHERE id = $2 AND status = 'pending'`,
+            [normalizeString(gateErr.message, 1000), payment.id]
+          ).catch(() => {});
+          await withTransaction(pool, (client) => reconcilePosOrderPayment(
+            client, payment.food_order_id)).catch(() => {});
+        }
+        throw gateErr;
+      }
     }
     const intent = await posTerminal.capturePaymentIntent(
       payment.provider_payment_intent_id,
@@ -6915,18 +7139,28 @@ exports.capturePosCardPayment = async (req, res, next) => {
     );
     if(offlinePermit&&(intent.status!=='succeeded'||Number(intent.amount_received)!==Number(payment.amount_cents)||intent.metadata?.offlineId!==offlinePermit.id))
       throw new AppError('Captured result needs reconciliation',409,'terminal_offline_intent_mismatch');
+    // Fix9 MED: marking captured requires succeeded money for the
+    // exact amount and currency. Anything else leaves the row
+    // pending for the webhook; it is never settled on a hope.
+    if (intent.status !== 'succeeded'
+      || Number(intent.amount_received) !== Number(payment.amount_cents)
+      || String(intent.currency || '').toLowerCase()
+        !== String(captureOrder.currency_code || '').toLowerCase()) {
+      throw new AppError('Captured amount does not match the POS payment', 409, 'pos_payment_verification_failed');
+    }
     const result = await withTransaction(pool, async (client) => {
-      if(offlinePermit)await client.query('SELECT id FROM food_orders WHERE id=$1 FOR UPDATE',[payment.food_order_id]);
+      await client.query('SELECT id FROM food_orders WHERE id=$1 FOR UPDATE',[payment.food_order_id]);
       const { rows: [capturedPayment] } = await client.query(
         `UPDATE restaurant_pos_payments
             SET status = 'captured',
                 provider_charge_id = COALESCE($1, provider_charge_id),
-                metadata = metadata || $2::jsonb,
+                metadata = COALESCE(metadata, '{}'::jsonb) || $2::jsonb,
                 updated_at = NOW()
-          WHERE id = $3 AND restaurant_id = $4
+          WHERE id = $3 AND restaurant_id = $4 AND status IN ('pending','captured')
           RETURNING *`,
         [typeof intent.latest_charge === 'string' ? intent.latest_charge : null, JSON.stringify({ stripeStatus: intent.status }), payment.id, restaurantId]
       );
+      if (!capturedPayment) throw new AppError('This card payment can no longer be captured', 409, 'payment_not_capturable');
       if(offlinePermit)await client.query("UPDATE restaurant_terminal_offline_permits SET status='captured' WHERE id=$1",[offlinePermit.id]);
       const reconciliation = await reconcilePosOrderPayment(client, payment.food_order_id);
       if (reconciliation?.order) {
@@ -6949,6 +7183,9 @@ exports.capturePosCardPayment = async (req, res, next) => {
       return { payment: capturedPayment, ...reconciliation };
     });
     broadcastRestaurant(restaurant, 'food:pos:card:captured', result);
+    // Terminal capture can complete payment on a completed ticket;
+    // earn hook is idempotent and sweep-backed (fix7 MED).
+    require('../services/foodCashbackService').hookFoodCashback(payment.food_order_id, 'earn');
     // F-04: deferred fire-on-pay creation broadcast for card captures.
     if (result.kitchenTicketFired && result.order && !result.replayed) {
       broadcastRestaurant(restaurant, 'food:order:created', {
@@ -7072,23 +7309,30 @@ exports.refundPosCardPayment = async (req, res, next) => {
     const result = await withTransaction(pool, async (client) => {
       const refundStatus = refund.status === 'succeeded' ? 'refunded' : refund.status === 'failed' ? 'failed' : 'pending';
       const { rows: [refundPayment] } = await client.query(
+        // Monotonic (fix7 H8): refunded never regresses, and the
+        // original's refunded total recomputes from settled rows
+        // so a replay cannot increment it twice.
         `UPDATE restaurant_pos_payments
-            SET status = $1,
-                provider_refund_id = $2,
-                reference = $2,
-                metadata = metadata || $3::jsonb,
+            SET status = CASE WHEN status = 'refunded' THEN status ELSE $1 END,
+                provider_refund_id = COALESCE(provider_refund_id, $2),
+                reference = COALESCE(reference, $2),
+                metadata = COALESCE(metadata, '{}'::jsonb) || $3::jsonb,
                 updated_at = NOW()
           WHERE id = $4
           RETURNING *`,
         [refundStatus, refund.id, JSON.stringify({ stripeStatus: refund.status }), reservation.refundPayment.id]
       );
-      if (refundStatus === 'refunded') {
+      if (refundPayment?.status === 'refunded') {
         await client.query(
-          `UPDATE restaurant_pos_payments
-              SET refunded_amount_cents = refunded_amount_cents + $1,
+          `UPDATE restaurant_pos_payments original
+              SET refunded_amount_cents = LEAST(original.amount_cents, COALESCE((
+                    SELECT SUM(r.amount_cents) FROM restaurant_pos_payments r
+                     WHERE r.payment_type = 'refund' AND r.status = 'refunded'
+                       AND r.metadata->>'originalPaymentId' = original.id::text
+                  ), 0)),
                   updated_at = NOW()
-            WHERE id = $2`,
-          [amountCents, reservation.original.id]
+            WHERE original.id = $1`,
+          [reservation.original.id]
         );
       }
       const reconciliation = await reconcilePosOrderPayment(client, reservation.original.food_order_id);
@@ -7127,6 +7371,8 @@ exports.refundPosCardPayment = async (req, res, next) => {
       }).catch(() => { /* helper already logged */ });
     }
     broadcastRestaurant(restaurant, 'food:pos:card:refunded', result);
+    require('../services/foodCashbackService').hookFoodCashback(
+      reservation.original.food_order_id, 'refund');
     res.status(201).json(result);
   } catch (err) {
     if (reservation?.refundPayment?.id && !reservation.replayed) {
@@ -7148,19 +7394,34 @@ exports.getPosPaymentStatus = async (req, res, next) => {
     const paymentId = parsePositiveInt(req.params.paymentId);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
     const locationScope = await getLocationScope(restaurant, req.user.id);
-    const result = await withTransaction(pool, async (client) => {
-      const { rows: [payment] } = await client.query(
-        `SELECT * FROM restaurant_pos_payments
-          WHERE id = $1 AND restaurant_id = $2
-            ${locationScope.mode === 'assigned' ? 'AND location_id = ANY($3::bigint[])' : ''}`,
-        locationScope.mode === 'assigned'
-          ? [paymentId, restaurantId, locationScope.location_ids]
-          : [paymentId, restaurantId]
-      );
-      if (!payment) throw new AppError('POS payment not found', 404, 'pos_payment_not_found');
-      const reconciliation = await reconcilePosOrderPayment(client, payment.food_order_id);
-      return { payment, ...reconciliation };
-    });
+    // Fix7 H10: a status read never mutates. It reports the payment,
+    // the order as stored, and the shared payable calculation;
+    // reconciliation belongs to money-moving writes and webhooks.
+    const { rows: [payment] } = await pool.query(
+      `SELECT * FROM restaurant_pos_payments
+        WHERE id = $1 AND restaurant_id = $2
+          ${locationScope.mode === 'assigned' ? 'AND location_id = ANY($3::bigint[])' : ''}`,
+      locationScope.mode === 'assigned'
+        ? [paymentId, restaurantId, locationScope.location_ids]
+        : [paymentId, restaurantId]
+    );
+    if (!payment) throw new AppError('POS payment not found', 404, 'pos_payment_not_found');
+    const { rows: [order] } = await pool.query(
+      'SELECT * FROM food_orders WHERE id = $1 AND restaurant_id = $2',
+      [payment.food_order_id, restaurantId]
+    );
+    const payable = order ? await loadFoodOrderPayable(pool, order) : null;
+    const result = {
+      payment,
+      order: order || null,
+      payable,
+      totals: payable ? {
+        paid_cents: payable.posSettledCents,
+        refunded_cents: payable.posRefundedCents,
+        net_paid_cents: payable.posNetCents,
+        pending_cents: payable.posPendingCents,
+      } : null,
+    };
     res.json(result);
   } catch (err) {
     next(err);
@@ -10125,6 +10386,9 @@ exports.completeRunnerHandoff = async (req, res, next) => {
       }
       return { task, proof, order };
     }, 'restaurant_runner_handoff');
+    if (result.order) {
+      require('../services/foodCashbackService').hookFoodCashback(result.order.id, 'earn');
+    }
     broadcastRestaurant(restaurant, 'food:runner:handoff', result);
     res.status(201).json(result);
   } catch (err) {
@@ -10910,3 +11174,4 @@ exports.publicScreenDevice = publicDevice;
 exports._restaurantPermissionArea = restaurantPermissionArea;
 exports._RESTAURANT_PERMISSION_DENIALS = RESTAURANT_PERMISSION_DENIALS;
 exports._resolvePosTable = resolvePosTable;
+exports._assertMutablePosOrders = assertMutablePosOrders;

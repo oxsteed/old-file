@@ -99,6 +99,7 @@ function WalletPayoutsSection({ restaurantId, t, f, isOwner = false }) {
   return <section className="fd-wallet-payouts" aria-label={t('food.merchant.payouts.walletTitle', 'Wallet earnings')}>
     {confirmDialog}
     <h3>{t('food.merchant.payouts.walletTitle', 'Wallet earnings')}</h3><p className="fd-card-meta">{f('walletHint')}</p>
+    <p className="fd-card-meta">{t('bonusTender.payoutBoostLine')}</p>
     {loading ? <p role="status">{t('food.common.loading', 'Loading')}</p> : error ? <div className="fd-finance-notice fd-finance-error" role="alert"><p>{f('walletUnavailable')}</p><button className="fd-btn fd-btn-secondary" onClick={load} type="button" data-track="ui.374063ed56.1">{t('food.common.retry', 'Retry')}</button></div> : balance && <>
       <strong className="fd-payout-balance">{formatFoodMoney(balance.balanceCents, balance.currencyCode)}</strong>
       <form onSubmit={e => { e.preventDefault(); submitRequest(); }} data-track="ui.374063ed56.2" data-track-private>

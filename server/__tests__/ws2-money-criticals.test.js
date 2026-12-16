@@ -478,6 +478,10 @@ describe('H7 affiliate payout audit', () => {
 // ── H12: checkout idempotency ────────────────────────────────────────────────
 describe('H12 checkout idempotency', () => {
   test('resume replays an existing checkout session instead of calling Stripe', async () => {
+    stripeMock.checkout.sessions.retrieve = jest.fn().mockResolvedValue({
+      id: 'cs_existing', status: 'open', payment_status: 'unpaid',
+      url: 'https://checkout.stripe.com/pay/cs_existing',
+    });
     keyed(async (sql) => {
       if (sql.includes('FROM food_orders fo')) {
         return {

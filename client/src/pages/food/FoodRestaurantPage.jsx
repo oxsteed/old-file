@@ -55,6 +55,7 @@ import { FOOD_STATUS_KEYS } from './foodShared';
 import { notifyMoneyMoment } from '../../utils/pwaInstall';
 import { notifyPushMoment } from '../../utils/pushPrompt';
 import RestaurantMediaFeed from './components/RestaurantMediaFeed';
+import BonusTenderToggle from '../../components/BonusTenderToggle.jsx';
 import RequestCreditModal from './RequestCreditModal';
 import MediaProfilePreview from '../../components/media/MediaProfilePreview';
 import { recordView } from '../../hooks/useRecentlyViewed';
@@ -318,6 +319,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
   // Payment mode matches the backend restaurant payment contract:
   // pay_at_restaurant (default) | restaurant_credit (signed-in wallet holders).
   const [paymentMethod, setPaymentMethod] = useState('pay_at_restaurant');
+  const [bonus, setBonus] = useState({ useBonus: true, appliedMinor: 0 });
   const [paymentReference, setPaymentReference] = useState('');
   const [paymentNote, setPaymentNote] = useState('');
   // CC2: order-level notes for the kitchen (allergies, extra sauce).
@@ -1422,6 +1424,10 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
           } : {}),
           // CC7: the confirmed Stripe PaymentIntent for card orders.
           ...(paymentMethod === 'card' && stripePaymentIntentId ? { stripePaymentIntentId } : {}),
+          // Bonus tender (slice D): server caps by balance/total;
+          // card mode reserved at intent creation.
+          useBonus: bonus.useBonus,
+          bonusAmountMinor: bonus.useBonus && bonus.appliedMinor > 0 ? bonus.appliedMinor : undefined,
           ...(paymentMode === 'direct_payment' ? {
             externalPayment: externalPaymentSubmission,
             metadata: {
@@ -1506,6 +1512,8 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
       amountCents: displayTotalCents,
       currency,
       idempotencyKey: intentIdempotencyKey,
+      useBonus: bonus.useBonus,
+      bonusAmountMinor: bonus.useBonus && bonus.appliedMinor > 0 ? bonus.appliedMinor : undefined,
     }, intentIdempotencyKey);
     if (!intent?.clientSecret) {
       throw new Error('missing_client_secret');
@@ -1660,25 +1668,31 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
   const walletAvailableCents = Number(
     wallet?.availableBalanceCents ?? Math.max(0, walletBalanceCents - walletReservedCents)
   );
-  const walletCoversOrder = walletAvailableCents >= displayTotalCents;
+  // Bonus tender (slice D): wallet/Credit only need to cover the
+  // cash remainder after bonus, not the gross total.
+  const bonusAppliedCents = bonus.useBonus
+    && ['card', 'oxsteed_credit', 'restaurant_credit'].includes(paymentMethod)
+    ? Math.min(bonus.appliedMinor || 0, displayTotalCents) : 0;
+  const dueAfterBonusCents = Math.max(0, displayTotalCents - bonusAppliedCents);
+  const walletCoversOrder = walletAvailableCents >= dueAfterBonusCents;
   const oxsteedCreditBalanceCents = Number(oxsteedCreditAccount?.balanceCents || 0);
   const oxsteedCreditReservedCents = Number(oxsteedCreditAccount?.reservedCents || 0);
   const oxsteedCreditAvailableCents = Number(
     oxsteedCreditAccount?.availableBalanceCents
       ?? Math.max(0, oxsteedCreditBalanceCents - oxsteedCreditReservedCents)
   );
-  const oxsteedCreditCoversOrder = oxsteedCreditAvailableCents >= displayTotalCents;
+  const oxsteedCreditCoversOrder = oxsteedCreditAvailableCents >= dueAfterBonusCents;
   // Group 13, item 667 (D-365): remainder (order total minus Credit
   // applied) — the server value from eligibility when present, else the
   // same derivation from the account the page already holds.
   const oxsteedCreditRemainderCents = Number.isSafeInteger(oxsteedCreditEligibility?.remainderCents)
     ? Number(oxsteedCreditEligibility.remainderCents)
-    : Math.max(0, displayTotalCents - oxsteedCreditAvailableCents);
+    : Math.max(0, dueAfterBonusCents - oxsteedCreditAvailableCents);
   const oxsteedCreditMaxTransactionCents = oxsteedCreditPartner?.maxTransactionCents == null
     ? null
     : Number(oxsteedCreditPartner.maxTransactionCents);
   const oxsteedCreditExceedsTransactionLimit = Number.isFinite(oxsteedCreditMaxTransactionCents)
-    && displayTotalCents > oxsteedCreditMaxTransactionCents;
+    && dueAfterBonusCents > oxsteedCreditMaxTransactionCents;
   const oxsteedCreditPaymentIssue = oxsteedCreditEligibilityLoading
     ? 'Checking eligibility...'
     : oxsteedCreditEligibility && !oxsteedCreditEligibility.eligible
@@ -3436,6 +3450,20 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                         </div>
                       ))}
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 700, paddingTop: 10, borderTop: '1px solid #e2e8f0' }}><span style={{ color: '#0f172a' }}>{t('food.order.total')}</span><span style={{ color: '#0f172a' }}>{formatFoodMoney(displayTotalCents, currency)}{quoteLoading ? ' …' : ''}</span></div>
+                      {quote?.cashback_preview?.bonus_minor > 0 && (
+                        <div className="food-cashback-preview">
+                          {t('paymentRail.cashbackFoodPreview', { amount: formatFoodMoney(quote.cashback_preview.bonus_minor, quote.cashback_preview.currency_code || currency) })}
+                        </div>
+                      )}
+                      {user && ['card', 'oxsteed_credit', 'restaurant_credit'].includes(paymentMethod) && (
+                        <div className="food-bonus-tender">
+                          <BonusTenderToggle
+                            currency={currency}
+                            totalMinor={displayTotalCents}
+                            onChange={setBonus}
+                          />
+                        </div>
+                      )}
                     </div>
                     <p style={{ fontSize: 12, color: '#94a3b8', textAlign: 'center', marginBottom: 4 }}>
                       {['restaurant_credit', 'oxsteed_credit'].includes(paymentMethod)

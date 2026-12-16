@@ -33,7 +33,11 @@ test('charge refunds use cumulative monotonic amounts and only close fully refun
   const [sql, params] = client.query.mock.calls[0];
   expect(sql).toContain('GREATEST');
   expect(sql).toContain("CASE WHEN $1::numeric >= amount THEN 'refunded' ELSE status END");
-  expect(params).toEqual([4, 'ch_1', 'pi_1', 1000, 'usd']);
+  // Fix7: applyChargeRefund scales by the charge currency's exponent
+  // ($6 = 100 for USD) instead of hardcoding 100, so zero-decimal
+  // (JPY) and three-decimal (KWD) charges match their payments row.
+  expect(sql).toContain('ROUND(amount * $6::numeric) = $4');
+  expect(params).toEqual([4, 'ch_1', 'pi_1', 1000, 'usd', 100]);
 });
 
 test('webhook destination contracts have distinct secrets and bounded event lists', () => {

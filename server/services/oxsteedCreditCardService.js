@@ -57,6 +57,7 @@ const {
   formatTransaction,
 } = creditService;
 const { spendWithCreditInTransaction } = require('./creditSpendAdapter');
+const { isScopedIdempotencyKeySpelling } = require('./chatOxsteedCreditPayment');
 
 const ACTIVATION_CODE_TTL_MINUTES = 60 * 24 * 14; // 14 days to receive + activate a physical card
 const VIRTUAL_CREDENTIAL_BYTES = 24; // -> 32-char base64url token
@@ -1093,18 +1094,111 @@ async function adminListCards({ customerId, status, cardType, limit = 50, offset
 // customer is identified.
 // ---------------------------------------------------------------------------
 
-async function redeemCardAtPartner({ credential, pin, partnerId, amountCents, currencyCode = null, idempotencyKey, orderType, category, categories, menuItemId, menuItemIds, city, state, postalCode, country, referenceType = 'credit_kiosk_redemption', referenceId, correlationId, requestIp, description, actorType = 'kiosk', metadata = {} }) {
+// Kiosk redeem journal key scoping (fix12 B, key planting): the
+// journal idempotency namespace is global and the raw device key
+// was forwarded into it, so any device/customer could plant a
+// deterministic internal key (food-order:<id>:oxsteed-credit) or a
+// common device key and block or phantom-replay another device's
+// redemption. The journal key is scoped by device + partner +
+// customer and carries only sha256(redeem|device|partner|customer|
+// rawKey), mirroring fix10 station / fix11 boost scoping: the same
+// raw key executes independently per device, partner and customer,
+// and a crafted raw key spelling another operation's scoped key
+// hashes into a different key.
+function kioskRedeemJournalKey(deviceId, partnerId, customerId, rawKey) {
+  const digest = crypto.createHash('sha256')
+    .update(`redeem|${String(deviceId).toLowerCase()}|${String(partnerId).toLowerCase()}|${String(customerId).toLowerCase()}|${String(rawKey)}`)
+    .digest('hex');
+  return `kiosk-op:redeem:${digest}`;
+}
+
+async function kioskJournalRowByKey(client, idempotencyKey) {
+  const { rows } = await client.query(
+    `SELECT t.*, debit.customer_id AS debit_customer_id
+       FROM oxsteed_credit_transactions t
+       JOIN oxsteed_credit_accounts debit ON debit.id = t.debit_account_id
+      WHERE t.idempotency_key = $1
+      LIMIT 1`,
+    [idempotencyKey],
+  );
+  return rows[0] || null;
+}
+
+// 'ours' only when the row is verifiably this redemption: purchase,
+// credit_kiosk_redemption reference naming this device, this
+// customer on the debit side, this partner, this amount. Identity
+// match with a different amount is a conflict (the same operation
+// identity must never move a second, different amount); anything
+// else is another operation's row and is ignored, never a block.
+function classifyKioskRedeemJournal(row, { deviceId, partnerId, customerId, amountCents }) {
+  if (!row) return 'none';
+  if (row.transaction_type !== 'purchase' || row.reference_type !== 'credit_kiosk_redemption') return 'other';
+  if (String(row.reference_id) !== String(deviceId)) return 'other';
+  if (String(row.debit_customer_id).toLowerCase() !== String(customerId).toLowerCase()) return 'other';
+  if (String(row.partner_id).toLowerCase() !== String(partnerId).toLowerCase()) return 'other';
+  if (row.status !== 'posted') return 'conflict';
+  if (Number(row.amount_cents) !== Number(amountCents)) return 'conflict';
+  return 'ours';
+}
+
+async function redeemCardAtPartner({ credential, pin, partnerId, deviceId = null, amountCents, currencyCode = null, idempotencyKey, orderType, category, categories, menuItemId, menuItemIds, city, state, postalCode, country, referenceType = 'credit_kiosk_redemption', referenceId, correlationId, requestIp, description, actorType = 'kiosk', metadata = {} }) {
   const amount = parseAmountCents(amountCents);
   const normalizedIdempotencyKey = normalizeString(idempotencyKey, 160);
   if (!normalizedIdempotencyKey) throw new AppError('Idempotency-Key is required to redeem a card', 400, 'credit_idempotency_key_required');
   const normalizedPin = normalizeString(pin, 12);
   if (!normalizedPin) throw new AppError('A card PIN is required to redeem at the kiosk', 400, 'credit_card_pin_required');
+  // The device identity scopes the journal key; the controller
+  // passes it explicitly and referenceId carries it for older
+  // callers. No device identity, no redemption (fail closed).
+  const kioskDeviceId = deviceId ?? referenceId ?? null;
 
   return withPersistentPinFailures(() => withTransaction(pool, async (client) => {
     const card = await resolveCardByCredential(client, credential);
     await verifyCardPin(client, card, normalizedPin);
+    if (kioskDeviceId === null || kioskDeviceId === undefined || String(kioskDeviceId) === '') {
+      throw new AppError('Kiosk device identity is required to redeem a card', 400, 'credit_kiosk_device_required');
+    }
+    const scopedKey = kioskRedeemJournalKey(kioskDeviceId, partnerId, card.customer_id, normalizedIdempotencyKey);
+    const classifyArgs = {
+      deviceId: kioskDeviceId, partnerId, customerId: card.customer_id, amountCents: amount,
+    };
+    // Serialize same-raw-key operations so the legacy check and the
+    // scoped posting are atomic against other scoped writers.
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',
+      [`credit-raw-idem:${normalizedIdempotencyKey}`]);
+    const scopedRow = await kioskJournalRowByKey(client, scopedKey);
+    if (scopedRow) {
+      if (classifyKioskRedeemJournal(scopedRow, classifyArgs) !== 'ours') {
+        throw new AppError('Idempotency key already used for another transaction', 409, 'credit_idempotency_conflict');
+      }
+      return {
+        transaction: { ...formatTransaction(scopedRow, []), replayed: true },
+        replayed: true,
+        card: formatCard(card),
+      };
+    }
+    // A raw key spelling a scoped key is never a legacy row: the
+    // journal row under it is that scoped operation's, and
+    // classifying it here would let the crafted spelling block or
+    // replay against this redemption.
+    const legacyRow = isScopedIdempotencyKeySpelling(normalizedIdempotencyKey)
+      ? null
+      : await kioskJournalRowByKey(client, normalizedIdempotencyKey);
+    const legacyVerdict = classifyKioskRedeemJournal(legacyRow, classifyArgs);
+    if (legacyVerdict === 'conflict') {
+      throw new AppError('Idempotency key already used for another transaction', 409, 'credit_idempotency_conflict');
+    }
+    if (legacyVerdict === 'ours') {
+      return {
+        transaction: { ...formatTransaction(legacyRow, []), replayed: true },
+        replayed: true,
+        card: formatCard(card),
+      };
+    }
     // Credit redesign (D-799): the card's own daily and per-order-type
-    // limits gate the spend before any ledger movement.
+    // limits gate the spend before any ledger movement. Replays
+    // return above, before the limits, so a retry of a completed
+    // redemption still replays after the limit is reached.
     await assertCardSpendLimits(client, card, { amountCents: amount, orderType });
     // Resolve the partner to a restaurant participant for the adapter.
     // Kiosk redemptions are always at a restaurant partner.
@@ -1123,8 +1217,8 @@ async function redeemCardAtPartner({ credential, pin, partnerId, amountCents, cu
       currency: currencyCode,
       surface: 'card_kiosk',
       referenceType,
-      referenceId,
-      idempotencyKey: normalizedIdempotencyKey,
+      referenceId: referenceId ?? String(kioskDeviceId),
+      idempotencyKey: scopedKey,
       actorUserId: null,
       actorType,
       orderType,
@@ -1142,6 +1236,21 @@ async function redeemCardAtPartner({ credential, pin, partnerId, amountCents, cu
       metadata: { ...normalizeMetadata(metadata), cardId: card.id, redemptionMethod: 'card', cardLast4: card.credential_last4 },
     });
     const result = spendResult.purchase;
+    // A journal replay here means the scoped leg already posted
+    // without this transaction seeing it in the probe above, and a
+    // legacy leg landing while the scoped leg waited means the
+    // money already moved once: abort instead of double-debiting
+    // or stamping the card used beside a phantom replay.
+    if (result?.replayed || result?.transaction?.replayed) {
+      throw new AppError('Kiosk redemption journal already posted without a redemption record', 409, 'credit_journal_replay_without_record');
+    }
+    const legacyAfter = isScopedIdempotencyKeySpelling(normalizedIdempotencyKey)
+      ? null
+      : await kioskJournalRowByKey(client, normalizedIdempotencyKey);
+    const legacyAfterVerdict = classifyKioskRedeemJournal(legacyAfter, classifyArgs);
+    if (legacyAfterVerdict === 'ours' || legacyAfterVerdict === 'conflict') {
+      throw new AppError('Kiosk redemption journal already posted without a redemption record', 409, 'credit_journal_replay_without_record');
+    }
     await client.query(`UPDATE oxsteed_credit_cards SET last_used_at = NOW() WHERE id = $1`, [card.id]);
     return { ...result, card: formatCard({ ...card, last_used_at: new Date() }) };
   }, 'credit_card_redeem_at_partner'), { correlationId, requestIp });
@@ -1186,6 +1295,7 @@ module.exports = {
   listCustomerCards,
   adminListCards,
   redeemCardAtPartner,
+  kioskRedeemJournalKey,
   resolveCardIdentityByCredential,
   resolveCardByCredential,
   withPersistentPinFailures,

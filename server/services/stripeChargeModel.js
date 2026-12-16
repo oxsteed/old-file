@@ -78,18 +78,59 @@ async function releaseIntent(stripe, { intentId, model, stripeAccount, idempoten
   if (!intentId) return false;
   if (model === 'platform_hold') {
     if (typeof stripe.refunds?.create !== 'function') return false;
-    const refund = await stripe.refunds.create(
-      { payment_intent: intentId, reason: 'requested_by_customer' },
-      { idempotencyKey },
-    );
+    let refund;
+    try {
+      refund = await stripe.refunds.create(
+        { payment_intent: intentId, reason: 'requested_by_customer' },
+        { idempotencyKey },
+      );
+    } catch (err) {
+      // Fix round 7: every release path now uses the canonical
+      // payment-hold-release:<id> key. A leg already refunded
+      // under a legacy per-path key (hand-back / no-show /
+      // rail-switch / cancel) replays here as a fresh refund
+      // attempt; Stripe refusing because the charge is already
+      // fully refunded is verified proof the leg retired, not
+      // a failure to withhold on forever.
+      if (err?.code === 'charge_already_refunded'
+        || /already (been )?refunded/i.test(String(err?.message || ''))) {
+        return true;
+      }
+      throw err;
+    }
     if (!refund || typeof refund.id !== 'string' || !refund.id.trim()) {
       throw new Error('Stripe platform-hold refund did not return a refund id');
+    }
+    // Fix round 3 MED: an async refund can be pending/requires_action
+    // and still fail. Only a succeeded refund proves the leg retired;
+    // pending returns false so callers withhold and the sweep replays
+    // the same idempotency key until it settles.
+    if (refund.status && refund.status !== 'succeeded') {
+      if (['failed', 'canceled'].includes(refund.status)) {
+        throw new Error(`Stripe platform-hold refund ${refund.status}`);
+      }
+      return false;
     }
     return true;
   }
   if (typeof stripe.paymentIntents?.cancel !== 'function') return false;
   if (model === 'direct' && !stripeAccount) return false;
-  await stripe.paymentIntents.cancel(intentId, {}, stripeAccount ? { stripeAccount, idempotencyKey } : { idempotencyKey });
+  try {
+    await stripe.paymentIntents.cancel(intentId, {}, stripeAccount ? { stripeAccount, idempotencyKey } : { idempotencyKey });
+  } catch (err) {
+    // Already canceled is retired proof on a replay under the
+    // canonical key; verify by retrieve when available so a
+    // succeeded intent is never waved through as canceled.
+    if (err?.code !== 'payment_intent_unexpected_state'
+      && !/already canceled|cannot be canceled/i.test(String(err?.message || ''))) {
+      throw err;
+    }
+    if (typeof stripe.paymentIntents?.retrieve === 'function') {
+      const intent = await stripe.paymentIntents.retrieve(
+        intentId, stripeAccount ? { stripeAccount } : {});
+      if (intent?.status !== 'canceled') throw err;
+    }
+  }
   return true;
 }
 

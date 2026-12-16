@@ -154,11 +154,17 @@ describe('review W9: food pay_now orders', () => {
   beforeEach(() => resetMocks());
 
   test('P1-236: abandoned pay_now orders are cancelled after the grace window', async () => {
-    route([[/UPDATE food_orders/, { rows: [{ id: 5, restaurant_id: 1 }] }]]);
+    route([
+      [/SELECT id, restaurant_id.*FROM food_orders/s, { rows: [{ id: 5, restaurant_id: 1, metadata: {} }] }],
+      [/UPDATE food_orders/, { rows: [{ id: 5, restaurant_id: 1 }] }],
+    ]);
     const { cancelAbandonedPayNowOrders } = require('../services/foodAbandonedOrderSweeper');
     await expect(cancelAbandonedPayNowOrders({ query: mockQuery })).resolves.toEqual({ cancelled: 1, orderIds: [5] });
     const [sql, params] = mockQuery.mock.calls[0];
-    expect(sql).toMatch(/payment_status = 'requires_payment'/);
+    // Fix7 H6: unpaid pay_now orders abandon too, but counter money
+    // pending or net-collected blocks the cancel (and full restore).
+    expect(sql).toMatch(/payment_status IN \('requires_payment', 'unpaid'\)/);
+    expect(sql).toMatch(/restaurant_pos_payments pos/);
     expect(sql).toMatch(/'pay_now'/);
     expect(params).toEqual([25]);
   });

@@ -122,6 +122,53 @@ async function redeemGiftCard(client, {
     throw new AppError('Refund must reference the original redemption', 400, 'gift_card_original_ledger_required');
   }
   const codeHash = hashCode(normalizedCode);
+  // Fix14 gift race ordering: serialize against the generic POS
+  // refund, which holds the food order row lock and then locks
+  // the gift tenders before inserting its cash refund row. A
+  // gift refund that only locked the card could commit between
+  // the generic refund's payable load and its gift guard, so the
+  // guard passed on the restored leg while the amount still
+  // counted it and the leg exited twice. Lock order everywhere
+  // is order, then tender, then card (POS capture already locks
+  // order before card), so no cycle. The original redemption is
+  // immutable, so reading its order before the locks is safe;
+  // the card-scoped validation below still runs under the card
+  // lock.
+  const lockOrderIds = new Set();
+  if (foodOrderId) lockOrderIds.add(String(foodOrderId));
+  if (eventType === 'refund') {
+    const { rows: [originalRef] } = await client.query(
+      `SELECT id, delta_cents, food_order_id
+         FROM restaurant_gift_card_ledger
+        WHERE id = $1 AND restaurant_id = $2 AND event_type = 'redeem'`,
+      [originalLedgerId, restaurantId]
+    );
+    if (originalRef?.food_order_id) lockOrderIds.add(String(originalRef.food_order_id));
+  }
+  if (lockOrderIds.size) {
+    const orderIds = [...lockOrderIds].sort((a, b) => Number(a) - Number(b));
+    const { rows: lockedOrders } = await client.query(
+      `SELECT id FROM food_orders
+        WHERE restaurant_id = $1 AND id = ANY($2::bigint[])
+        ORDER BY id ASC
+        FOR UPDATE`,
+      [restaurantId, orderIds]
+    );
+    if (lockedOrders.length !== orderIds.length) {
+      throw new AppError('Order not found', 404, 'order_not_found');
+    }
+  }
+  if (eventType === 'refund') {
+    await client.query(
+      `SELECT id FROM restaurant_pos_payments
+        WHERE restaurant_id = $1
+          AND payment_type = 'gift_card'
+          AND metadata->>'giftCardLedgerId' = $2
+        ORDER BY id ASC
+        FOR UPDATE`,
+      [restaurantId, String(originalLedgerId)]
+    );
+  }
   const { rows: [replayed] } = await client.query(
     `SELECT l.*, c.*
        FROM restaurant_gift_card_ledger l

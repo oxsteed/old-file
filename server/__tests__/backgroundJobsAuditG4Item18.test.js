@@ -14,12 +14,13 @@
 // so it must keep bypassing the fenced path. A test below pins that.
 //
 // NOTE: the audit counted 11 inline crons (8 original + 3 new). The
-// file actually holds 16 non-translation inline crons: the audit's 11
+// file actually holds 18 non-translation inline crons: the audit's 11
 // plus the support-message cleanup, guest-chat retention, and support
 // conversation retention crons, which are the same bare-cron class in
 // the same file, plus the business-membership access-expiry sweep added
 // with scoped access expiry, plus the hourly learner-reminder delivery
-// sweep (G16-A2). All 16 are fenced here.
+// sweep (G16-A2), plus the monthly station volume-bonus cron
+// (credit cashback wiring). All 18 are fenced here.
 
 jest.mock('node-cron', () => {
   const scheduled = [];
@@ -77,6 +78,7 @@ const EXPECTED_CRONS = [
   { expression: '0 41 * * * *', jobName: 'promotion-account-link-expiry', ttlSeconds: 300, timezone: 'UTC' },
   { expression: '*/10 * * * * *', jobName: 'support-waiting', ttlSeconds: 60 },
   { expression: '*/15 * * * *', jobName: 'credit-bonus-vest-expiry', ttlSeconds: 600 },
+  { expression: '0 30 2 1 * *', jobName: 'credit-station-volume-bonus', ttlSeconds: 1800, timezone: 'UTC' },
   { expression: '25 * * * * *', jobName: 'support-sla-monitor', ttlSeconds: 60 },
   { expression: '35 * * * * *', jobName: 'support-email-outbox', ttlSeconds: 60 },
   { expression: '40 * * * * *', jobName: 'support-channel-delivery-recovery', ttlSeconds: 60 },
@@ -143,7 +145,7 @@ describe('Background-jobs audit, Oct 30 item 18: inline crons are fenced', () =>
     }
   });
 
-  test('all 17 inline crons register through the fenced path with distinct lock names', () => {
+  test('all 18 inline crons register through the fenced path with distinct lock names', () => {
     ({ workers } = startWorkers());
 
     expect(scheduleSpy).toHaveBeenCalledTimes(EXPECTED_CRONS.length);
