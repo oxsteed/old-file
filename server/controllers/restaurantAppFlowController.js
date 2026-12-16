@@ -25,6 +25,7 @@ const {
   reconcilePosOrderPayment,
   recordWalletCreditPaymentForOrder,
   recordWalletCreditRefundForOrder,
+  executeTenderRefundPortions,
   loadFoodOrderPayable,
   assertPosCollectable,
   assertPosVoidable,
@@ -32,7 +33,6 @@ const {
 } = require('../services/restaurantPosPaymentLedgerService');
 const {
   debitFoodWallet,
-  refundFoodWallet,
 } = require('../services/foodWalletService');
 const {
   captureWalletHold,
@@ -45,9 +45,6 @@ const {
   assertFoodOrderPaidForHandoff,
   normalizeProofMethod,
 } = require('./restaurantRunnerController');
-const {
-  refundCreditInTransaction,
-} = require('../services/oxsteedCreditService');
 const { finalizeCreditSpendInTransaction } = require('../services/creditSpendAdapter');
 const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/storage');
 const { enqueueKitchenPrinterJobs, enqueueCourseChitJobs } = require('../services/restaurantKitchenPrinterService');
@@ -878,47 +875,44 @@ async function refundPosWalletCreditPayment(client, {
   const baseIdempotencyKey = normalizeString(idempotencyKey, 160)
     || `pos-wallet-refund:${restaurantId}:${orderId}:${crypto.randomUUID()}`;
 
+  // Fix12 A: provider execution is the shared per-portion executor
+  // (also the admin refund path); keys and metadata below are the
+  // exact POS shapes. Online wallet rows predate the customerId
+  // stamp; the executor falls back to the order customer, while
+  // counter rows carry the tendering customer and win.
+  const plannedPortions = [];
   for (const original of walletPayments) {
     if (remainingCents <= 0) break;
     const portionCents = Math.min(remainingCents, Number(original.cash_refundable_cents || 0));
     if (portionCents <= 0) continue;
-    // Online wallet rows predate the customerId stamp; the order
-    // customer is the payer on that path. Counter rows always carry
-    // the tendering customer in metadata and win over the fallback.
-    const customerId = normalizeString(original.wallet_customer_id, 80)
-      || normalizeString(order?.customer_id, 80);
-    if (!customerId) {
-      throw new AppError(
-        'Original restaurant-credit payment is missing wallet customer metadata',
-        409,
-        'wallet_payment_metadata_missing'
-      );
-    }
-
-    const walletRefund = await refundFoodWallet(client, {
-      restaurantId,
-      customerId,
-      currencyCode,
-      amountCents: portionCents,
-      description: `POS refund for ${restaurant.display_name || 'restaurant'} order ${order.queue_number || order.id}`,
-      referenceType: 'food_order_refund',
-      referenceId: `${orderId}:${baseIdempotencyKey}:${original.id}`,
-      idempotencyKey: `wallet:${baseIdempotencyKey}:${original.id}`,
-      createdByUserId,
-      correlationId: baseIdempotencyKey,
-      actorType: 'restaurant_pos',
-      metadata: {
-        ...safeJson(requestMetadata),
-        source: 'pos_restaurant_credit_refund',
-        originalPosPaymentId: String(original.id),
-        originalWalletLedgerEntryId: normalizeString(original.wallet_ledger_entry_id, 120),
-        originalPaymentSessionId: normalizeString(original.payment_session_id, 120),
-        orderId: String(orderId),
-        shiftId,
-        reason: normalizeString(reason, 1000),
-        paymentContract: paymentContractMetadata(paymentContract, { source: 'pos_restaurant_credit_refund' }),
-      },
+    plannedPortions.push({ original, portionCents });
+    remainingCents -= portionCents;
+  }
+  if (remainingCents > 0) {
+    throw new AppError('Restaurant-credit refund could not be fully allocated', 409, 'wallet_refund_allocation_failed', {
+      remainingCents,
     });
+  }
+  const { portions: executedPortions } = await executeTenderRefundPortions(client, {
+    kind: 'wallet',
+    order,
+    restaurantId,
+    orderId,
+    currencyCode,
+    portions: plannedPortions,
+    expectedAmountCents: amountCents,
+    baseIdempotencyKey,
+    actorType: 'restaurant_pos',
+    source: 'pos_restaurant_credit_refund',
+    description: `POS refund for ${restaurant.display_name || 'restaurant'} order ${order.queue_number || order.id}`,
+    createdByUserId,
+    reason,
+    shiftId,
+    paymentContract: paymentContractMetadata(paymentContract),
+    requestMetadata: safeJson(requestMetadata),
+  });
+
+  for (const { original, portionCents, walletRefund } of executedPortions) {
 
     const walletRefundPayment = await recordWalletCreditRefundForOrder(client, {
       restaurantId,
@@ -971,14 +965,6 @@ async function refundPosWalletCreditPayment(client, {
         ? null
         : Number(walletRefund.entry.balance_after_cents),
       replayed: walletRefund.replayed === true,
-    });
-
-    remainingCents -= portionCents;
-  }
-
-  if (remainingCents > 0) {
-    throw new AppError('Restaurant-credit refund could not be fully allocated', 409, 'wallet_refund_allocation_failed', {
-      remainingCents,
     });
   }
 
@@ -6027,32 +6013,38 @@ async function refundPosOxsteedCreditPayment(client, {
   }
   let remainingCents = amountCents;
   const refunds = [];
+  const plannedPortions = [];
   for (const original of creditPayments) {
     if (remainingCents <= 0) break;
     const portionCents = Math.min(remainingCents, Number(original.refundable_cents || 0));
-    const transactionId = normalizeString(original.credit_transaction_id, 160);
-    if (!transactionId) throw new AppError('Original OxSteed Credit payment is missing its ledger transaction', 409, 'credit_pos_payment_metadata_missing');
-    const refund = await refundCreditInTransaction(client, {
-      purchaseTransactionId: transactionId,
-      amountCents: portionCents,
-      idempotencyKey: `pos-credit-refund:${idempotencyKey}:${original.id}`,
-      actorUserId: createdByUserId,
-      // The POS operator is recorded in metadata; the ledger actor remains a
-      // supported system actor for the customer-authorized Credit rail.
-      actorType: 'system',
-      reason,
-      correlationId: idempotencyKey,
-      requestIp: request.ip || null,
-      metadata: {
-        source: 'pos_oxsteed_credit_refund',
-        restaurantId,
-        orderId: String(orderId),
-        shiftId,
-        originalPaymentId: String(original.id),
-        paymentContract: paymentContractMetadata(paymentContract, { source: 'pos_oxsteed_credit_refund' }),
-      },
-    });
-    const refundTransactionId = refund.transaction?.id ? String(refund.transaction.id) : null;
+    plannedPortions.push({ original, portionCents });
+    remainingCents -= portionCents;
+  }
+  // Fix12 A: shared per-portion executor (also the admin refund
+  // path), exact POS key and metadata shapes. The POS operator is
+  // recorded in metadata; the ledger actor remains a supported
+  // system actor for the customer-authorized Credit rail.
+  const { portions: executedPortions } = await executeTenderRefundPortions(client, {
+    kind: 'oxsteed_credit',
+    order,
+    restaurantId,
+    orderId,
+    currencyCode,
+    portions: plannedPortions,
+    expectedAmountCents: amountCents,
+    baseIdempotencyKey: idempotencyKey,
+    actorType: 'system',
+    creditActorType: 'system',
+    source: 'pos_oxsteed_credit_refund',
+    creditSource: 'pos_oxsteed_credit_refund',
+    createdByUserId,
+    reason,
+    requestIp: request.ip || null,
+    shiftId,
+    paymentContract: paymentContractMetadata(paymentContract),
+    creditIdempotencyKey: (original) => `pos-credit-refund:${idempotencyKey}:${original.id}`,
+  });
+  for (const { original, portionCents, refundId: refundTransactionId } of executedPortions) {
     const { rows: [refundPayment] } = await client.query(
       `UPDATE restaurant_pos_payments
           SET refunded_amount_cents = LEAST(amount_cents, COALESCE(refunded_amount_cents, 0) + $1),
@@ -6088,7 +6080,6 @@ async function refundPosOxsteedCreditPayment(client, {
       ]
     );
     refunds.push({ payment: recordedRefund, originalPayment: refundPayment, transactionId: refundTransactionId, amountCents: portionCents });
-    remainingCents -= portionCents;
   }
   const reconciliation = await reconcilePosOrderPayment(client, orderId);
   if (reconciliation?.order) {
