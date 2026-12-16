@@ -401,15 +401,29 @@ async function onCancelled(jobId) {
   const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
   const chargeModel = require('../stripeChargeModel');
   for (const payment of held) {
-    const released = await chargeModel.releaseIntent(stripe, { intentId: payment.stripe_payment_intent_id, model: 'platform_hold', idempotencyKey: require('../jobBonusNet').canonicalReleaseKey(payment.id) });
-    if (!released) throw new Error('platform_hold refund not yet succeeded');
-    await pool.query(
-      `UPDATE payments SET status = 'refunded', payment_hold_status = 'released', refunded_at = NOW(), updated_at = NOW(),
-              metadata = (COALESCE(metadata, '{}'::jsonb)
-                || '{"bonusLegRetiredVerified":true}'::jsonb) - 'bonusLegRetirePending'
-        WHERE id = $1 AND status = 'authorized'`,
-      [payment.id]
-    );
+    // Fix round 8: refund under the payment row lock, the same
+    // lock settlePlatformHold takes before transferring. The
+    // unlocked refund could land between settle's refund-state
+    // check and its transfer, paying the helper from a hold
+    // the customer was just refunded. Re-check state under the
+    // lock: a row captured since the scan is settled money,
+    // never refunded here.
+    await withTransaction(pool, async (client) => {
+      const { rows } = await client.query(
+        'SELECT id, status, stripe_payment_intent_id FROM payments WHERE id = $1 FOR UPDATE',
+        [payment.id]);
+      const fresh = rows[0];
+      if (!fresh || fresh.status !== 'authorized') return;
+      const released = await chargeModel.releaseIntent(stripe, { intentId: fresh.stripe_payment_intent_id, model: 'platform_hold', idempotencyKey: require('../jobBonusNet').canonicalReleaseKey(fresh.id) });
+      if (!released) throw new Error('platform_hold refund not yet succeeded');
+      await client.query(
+        `UPDATE payments SET status = 'refunded', payment_hold_status = 'released', refunded_at = NOW(), updated_at = NOW(),
+                metadata = (COALESCE(metadata, '{}'::jsonb)
+                  || '{"bonusLegRetiredVerified":true}'::jsonb) - 'bonusLegRetirePending'
+          WHERE id = $1 AND status = 'authorized'`,
+        [fresh.id]
+      );
+    }, 'payment_rails_cancel_platform_hold');
   }
 }
 

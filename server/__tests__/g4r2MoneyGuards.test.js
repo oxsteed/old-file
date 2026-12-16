@@ -168,10 +168,13 @@ describe('G4R2-B2 amount/refund-aware derivation', () => {
 });
 
 describe('G4R2-B2 platform-hold writer guard', () => {
-  function fakeClient(updateRowCount) {
+  function fakeClient(updateRowCount, freshRow = null) {
     return {
       query: jest.fn(async (sql) => {
         if (/connect_accounts/.test(sql)) return { rows: [{ payouts_enabled: true }] };
+        if (/SELECT \* FROM payments WHERE id = \$1 FOR UPDATE/.test(sql)) {
+          return { rows: [freshRow || { ...paymentRow, status: 'authorized' }], rowCount: 1 };
+        }
         if (/UPDATE payments/.test(sql)) return { rows: [], rowCount: updateRowCount };
         return { rows: [], rowCount: 0 };
       }),
@@ -189,7 +192,8 @@ describe('G4R2-B2 platform-hold writer guard', () => {
       id: 'pi_1', status: 'succeeded', amount_received: 1000, amount: 1000,
       currency: 'usd', latest_charge: 'ch_1', metadata: {},
     });
-    const client = fakeClient(1);
+    const client = fakeClient(1,
+      { ...paymentRow, status: 'authorized', amount: 10, metadata: { platform_fee_cents: 1000 } });
     const out = await settlePlatformHold(client,
       { ...paymentRow, amount: 10, metadata: { platform_fee_cents: 1000 } });
     expect(out.transferId).toBeNull();
@@ -197,14 +201,18 @@ describe('G4R2-B2 platform-hold writer guard', () => {
     expect(client.query.mock.calls.some(([sql]) => /UPDATE jobs SET payout_status = 'paid'/.test(sql))).toBe(false);
   });
 
-  test('0-row guarded update does not mark the job paid even with a transfer', async () => {
+  test('0-row guarded update fails loud and does not mark the job paid even with a transfer', async () => {
     mockStripe.paymentIntents.retrieve.mockResolvedValue({
       id: 'pi_1', status: 'succeeded', amount_received: 10000, amount: 10000,
       currency: 'usd', latest_charge: 'ch_1', metadata: {},
     });
     mockStripe.transfers.create.mockResolvedValue({ id: 'tr_1' });
     const client = fakeClient(0);
-    await settlePlatformHold(client, paymentRow);
+    // Fix round 8: the row was locked and authorized, so a
+    // 0-row transition is a state move that must surface as a
+    // 409 for reconciliation, never a settle success.
+    await expect(settlePlatformHold(client, paymentRow))
+      .rejects.toMatchObject({ code: 'payment_hold_state_invalid', statusCode: 409 });
     expect(mockStripe.transfers.create).toHaveBeenCalled();
     expect(client.query.mock.calls.some(([sql]) => /UPDATE jobs SET payout_status = 'paid'/.test(sql))).toBe(false);
   });

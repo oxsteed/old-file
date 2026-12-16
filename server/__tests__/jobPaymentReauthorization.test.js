@@ -42,8 +42,9 @@ describe('completion and capture are blocked until re-authorized', () => {
 
   test('capture refuses a payment with an unfunded increase (both capture paths)', async () => {
     const row = { id: 9, status: 'authorized', amount: 180, stripe_payment_intent_id: 'pi_1', stripe_account_id: 'acct', pending_increase_cents: 2500 };
-    await expect(captureAuthorizedPaymentWithClient({ query: mockQuery }, row)).rejects.toMatchObject({ code: 'payment_reauthorization_required', statusCode: 409 });
     routeQueries(mockQuery, [[/FROM payments WHERE id = \$1/, { rows: [row] }]]);
+    await expect(captureAuthorizedPaymentWithClient({ query: mockQuery }, row)).rejects.toMatchObject({ code: 'payment_reauthorization_required', statusCode: 409 });
+    routeQueries(mockQuery, [[/FROM payments WHERE id = \$1/, { rows: [row] }], [/FROM disputes/, { rows: [] }]]);
     await expect(captureAuthorizedPayment({ paymentId: 9, amount: 180 })).rejects.toMatchObject({ code: 'payment_reauthorization_required' });
     expect(stripe.paymentIntents.capture).not.toHaveBeenCalled();
   });
@@ -52,7 +53,10 @@ describe('completion and capture are blocked until re-authorized', () => {
 describe('Tier-3 platform-held settlement', () => {
   test('fails closed when the helper Connect account cannot receive payouts', async () => {
     stripe.paymentIntents.retrieve.mockResolvedValueOnce({ id: 'pi_hold', status: 'succeeded', amount_received: 10000, currency: 'usd' });
-    routeQueries(mockQuery, [[/FROM connect_accounts WHERE stripe_account_id/, { rows: [{ payouts_enabled: false }] }]]);
+    routeQueries(mockQuery, [
+      [/SELECT \* FROM payments WHERE id = \$1 FOR UPDATE/, { rows: [{ id: 12, status: 'authorized', charge_model: 'platform_hold', stripe_payment_intent_id: 'pi_hold', destination_account_id: 'acct_helper', amount: 100, currency: 'usd', metadata: { platform_fee_cents: 1000 } }] }],
+      [/FROM connect_accounts WHERE stripe_account_id/, { rows: [{ payouts_enabled: false }] }],
+    ]);
 
     await expect(settlePlatformHold({ query: mockQuery }, {
       id: 12,
@@ -73,6 +77,7 @@ describe('Tier-3 platform-held settlement', () => {
       latest_charge: 'ch_hold', metadata: { platform_fee_cents: 1000, job_id: JOB_ID },
     });
     routeQueries(mockQuery, [
+      [/SELECT \* FROM payments WHERE id = \$1 FOR UPDATE/, { rows: [{ id: 13, status: 'authorized', charge_model: 'platform_hold', stripe_payment_intent_id: 'pi_hold', destination_account_id: 'acct_helper', amount: 100, currency: 'usd', metadata: { platform_fee_cents: 1000 } }] }],
       [/FROM connect_accounts/, { rows: [{ payouts_enabled: true }] }],
     ]);
 
@@ -96,6 +101,7 @@ describe('Tier-3 platform-held settlement', () => {
       latest_charge: 'ch_hold', metadata: { platform_fee_cents: 1000, job_id: JOB_ID },
     });
     routeQueries(mockQuery, [
+      [/SELECT \* FROM payments WHERE id = \$1 FOR UPDATE/, { rows: [{ id: 14, status: 'authorized', charge_model: 'platform_hold', stripe_payment_intent_id: 'pi_hold', destination_account_id: 'acct_helper', amount: 80, currency: 'usd', metadata: { platform_fee_cents: 1000 } }] }],
       [/FROM connect_accounts/, { rows: [{ payouts_enabled: true }] }],
     ]);
 

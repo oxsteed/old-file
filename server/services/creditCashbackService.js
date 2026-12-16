@@ -1009,7 +1009,7 @@ async function spendBonus({ userId, currencyCode, amountMinor, referenceType, re
 // Spends from before allocation tracking have no allocation rows;
 // those restore zero with reason 'no_spend_allocations' recorded
 // durably rather than inventing lots.
-async function restoreSpentBonus(input) {
+function parseRestoreInput(input) {
   const cur = currency(input.currencyCode);
   if (!input.userId || !input.idempotencyKey) fail('userId and idempotencyKey are required', 'bonus_restore_invalid');
   if (!input.referenceType || !input.referenceId) fail('A real purchase reference is required to restore Bonus Credit', 'bonus_restore_reference_required', 409);
@@ -1031,20 +1031,96 @@ async function restoreSpentBonus(input) {
     if (!Number.isFinite(f) || f < 0 || f > 1) fail('fraction must be 0..1', 'bonus_restore_fraction_invalid');
     fractionBps = Math.floor(f * 10000);
   }
+  return { cur, targetMinor, fractionBps };
+}
+
+// Idempotency-key lock plus prior-event replay, on the caller's
+// client. Returns the replay result or null.
+async function priorRestoreReplay(client, input) {
+  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`bonus-restore:${input.idempotencyKey}`]);
+  const prior = await client.query(
+    'SELECT * FROM credit_bonus_restore_events WHERE idempotency_key=$1', [input.idempotencyKey]);
+  if (!prior.rows[0]) return null;
+  const e = prior.rows[0];
+  return {
+    restoredMinor: Number(e.restored_minor),
+    cumulativeRestoredMinor: Number(e.cumulative_restored_minor),
+    targetRestoredMinor: Number(e.target_restored_minor),
+    reason: e.reason || undefined, replay: true, event: e,
+    allocations: (e.metadata || {}).allocations || [],
+  };
+}
+
+// Cumulative-target restore body. Caller has done the prior-event
+// check (and any job-row guard, in job -> reference lock order);
+// this takes the spend/restore reference lock, then allocation
+// and lot rows. Re-taking the reference lock on a client that
+// already holds it (bind path, fix round 8) is a no-op acquire
+// in the same transaction.
+async function restoreTargetOnClient(client, input, { cur, targetMinor, fractionBps }) {
+  // Serialize restores (and spends) for the same purchase so
+  // two concurrent partial refunds cannot both restore the
+  // same difference and a replay cannot read mid-restore.
+  await lockSpendRestoreRef(client, input.userId, cur, input.referenceType, input.referenceId);
+  const allocs = await loadAllocationsForRestore(client, {
+    userId: input.userId, cur,
+    referenceType: input.referenceType, referenceId: input.referenceId,
+  });
+  const totalSpent = allocs.reduce((sum, a) => sum + Number(a.amount_minor), 0);
+  const alreadyRestored = allocs.reduce((sum, a) => sum + Number(a.restored_minor), 0);
+  let target = targetMinor;
+  if (fractionBps != null) {
+    const byFraction = Math.floor((totalSpent * fractionBps) / 10000);
+    target = target == null ? byFraction : Math.min(target, byFraction);
+  }
+  const cappedTarget = Math.min(target, totalSpent);
+  const due = Math.max(0, cappedTarget - alreadyRestored);
+  const { restored, restoredAllocations } = await applyRestoreAllocations(client, {
+    userId: input.userId, cur, referenceType: input.referenceType,
+    referenceId: input.referenceId, allocs, due,
+    idempotencyKey: input.idempotencyKey,
+  });
+  const reason = allocs.length === 0 ? 'no_spend_allocations'
+    : target > totalSpent ? 'capped_at_spent'
+      : restored === 0 ? 'already_restored' : undefined;
+  if (restored > 0) await touchActivity(client, input.userId, cur);
+  const cumulativeRestoredMinor = alreadyRestored + restored;
+  const { rows: eventRows } = await client.query(
+    `INSERT INTO credit_bonus_restore_events
+       (user_id, currency_code, reference_type, reference_id, target_restored_minor,
+        restored_minor, cumulative_restored_minor, reason, idempotency_key, metadata)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb) RETURNING *`,
+    [input.userId, cur, input.referenceType, String(input.referenceId), cappedTarget,
+     restored, cumulativeRestoredMinor, reason || null, input.idempotencyKey,
+     JSON.stringify({ allocations: restoredAllocations, totalSpentMinor: totalSpent, requestedTargetMinor: target })]);
+  return {
+    restoredMinor: restored, cumulativeRestoredMinor,
+    targetRestoredMinor: cappedTarget, totalSpentMinor: totalSpent,
+    reason, allocations: restoredAllocations, event: eventRows[0],
+  };
+}
+
+// Restore inside the caller's transaction (fix round 8 slice B):
+// the job bonus bind holds the spend/restore reference lock while
+// it reads net tender, so its excess-cap restore must land on the
+// same client. Calling restoreSpentBonus there opened a second
+// transaction that waited on the bind's lock while the bind
+// waited on it. No hire-failed guard here: that guard must take
+// the job row before the reference lock, which only the
+// standalone path can order; in-transaction callers already hold
+// the job lock or are not hire-failed restores.
+async function restoreSpentBonusInTransaction(client, input) {
+  const parsed = parseRestoreInput(input);
+  const replay = await priorRestoreReplay(client, input);
+  if (replay) return replay;
+  return restoreTargetOnClient(client, input, parsed);
+}
+
+async function restoreSpentBonus(input) {
+  const parsed = parseRestoreInput(input);
   return withTransaction(pool, async (client) => {
-    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`bonus-restore:${input.idempotencyKey}`]);
-    const prior = await client.query(
-      'SELECT * FROM credit_bonus_restore_events WHERE idempotency_key=$1', [input.idempotencyKey]);
-    if (prior.rows[0]) {
-      const e = prior.rows[0];
-      return {
-        restoredMinor: Number(e.restored_minor),
-        cumulativeRestoredMinor: Number(e.cumulative_restored_minor),
-        targetRestoredMinor: Number(e.target_restored_minor),
-        reason: e.reason || undefined, replay: true, event: e,
-        allocations: (e.metadata || {}).allocations || [],
-      };
-    }
+    const replay = await priorRestoreReplay(client, input);
+    if (replay) return replay;
     // Stale hire-failed guard (fix round 2 HIGH): a failed hire
     // restores its tender from the hire catch block, but a
     // concurrent re-hire may already have re-bound the same
@@ -1076,46 +1152,7 @@ async function restoreSpentBonus(input) {
         };
       }
     }
-    // Serialize restores (and spends) for the same purchase so
-    // two concurrent partial refunds cannot both restore the
-    // same difference and a replay cannot read mid-restore.
-    await lockSpendRestoreRef(client, input.userId, cur, input.referenceType, input.referenceId);
-    const allocs = await loadAllocationsForRestore(client, {
-      userId: input.userId, cur,
-      referenceType: input.referenceType, referenceId: input.referenceId,
-    });
-    const totalSpent = allocs.reduce((sum, a) => sum + Number(a.amount_minor), 0);
-    const alreadyRestored = allocs.reduce((sum, a) => sum + Number(a.restored_minor), 0);
-    let target = targetMinor;
-    if (fractionBps != null) {
-      const byFraction = Math.floor((totalSpent * fractionBps) / 10000);
-      target = target == null ? byFraction : Math.min(target, byFraction);
-    }
-    const cappedTarget = Math.min(target, totalSpent);
-    const due = Math.max(0, cappedTarget - alreadyRestored);
-    const { restored, restoredAllocations } = await applyRestoreAllocations(client, {
-      userId: input.userId, cur, referenceType: input.referenceType,
-      referenceId: input.referenceId, allocs, due,
-      idempotencyKey: input.idempotencyKey,
-    });
-    const reason = allocs.length === 0 ? 'no_spend_allocations'
-      : target > totalSpent ? 'capped_at_spent'
-        : restored === 0 ? 'already_restored' : undefined;
-    if (restored > 0) await touchActivity(client, input.userId, cur);
-    const cumulativeRestoredMinor = alreadyRestored + restored;
-    const { rows: eventRows } = await client.query(
-      `INSERT INTO credit_bonus_restore_events
-         (user_id, currency_code, reference_type, reference_id, target_restored_minor,
-          restored_minor, cumulative_restored_minor, reason, idempotency_key, metadata)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb) RETURNING *`,
-      [input.userId, cur, input.referenceType, String(input.referenceId), cappedTarget,
-       restored, cumulativeRestoredMinor, reason || null, input.idempotencyKey,
-       JSON.stringify({ allocations: restoredAllocations, totalSpentMinor: totalSpent, requestedTargetMinor: target })]);
-    return {
-      restoredMinor: restored, cumulativeRestoredMinor,
-      targetRestoredMinor: cappedTarget, totalSpentMinor: totalSpent,
-      reason, allocations: restoredAllocations, event: eventRows[0],
-    };
+    return restoreTargetOnClient(client, input, parsed);
   }, 'bonus_restore');
 }
 
@@ -1431,7 +1468,8 @@ async function adminReport() {
 module.exports = {
   DEFAULTS, computeBonus, eligibleBase, allocateSpend, tierFor, capForCurrency,
   getConfig, setConfig, preview, earn, vestDue, adjustForRefund,
-  bonusBalance, spendBonus, restoreSpentBonus, payoutBoost, expirySweep, forfeit,
+  bonusBalance, spendBonus, restoreSpentBonus, restoreSpentBonusInTransaction,
+  lockSpendRestoreRef, spendRestoreLockKey, payoutBoost, expirySweep, forfeit,
   walletSummary, reconciliation, adminReport, trailingSpend,
   assertEnabled, walletMove, journalKey, assertJournalPosted, validateConfigValue, createBoost, adjustBoost, closeBoost, fillNegativeOffset,
 };
