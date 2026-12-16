@@ -22,12 +22,24 @@ function minor(v, name) {
   return n;
 }
 function sha256(s) { return crypto.createHash('sha256').update(String(s)).digest('hex'); }
-// Station idempotency (HIGH9): the station transaction key column is
-// VARCHAR(200) while journal keys cap at 160. Keys are stored in full
-// here and hashed in full for the journal (cashback.journalKey), so
-// long keys sharing a prefix can never collide into a journal replay
-// that still credits inventory or drawn float. Overlong keys fail
-// closed instead of dying on the column width mid-transaction.
+// Station idempotency (HIGH9, fix10 MED2 key planting): the station
+// transaction key column is VARCHAR(200) UNIQUE across every station,
+// kind and owner, and internal system rows share it
+// (station-internal:session/reversal/volume-bonus keys). Storing the
+// raw user-supplied key there let any station owner plant a
+// predictable/common key (no entropy is required; deterministic
+// date+sequence keys are plausible API/POS client keys) or the fully
+// predictable legacy volume-bonus:<stationId>:<period>:<currency>
+// key (station ids are public via the finder) with a 1-minor buy and
+// block the victim operation with a 409 / unique violation forever.
+// User keys are therefore never stored or journaled raw: both the
+// stored key and the journal key are scoped by station+kind and carry
+// only sha256(kind|stationId|rawKey), so the same raw key executes
+// independently per station and per kind, a crafted raw key cannot
+// spell an internal or another operation's key, and long keys sharing
+// a prefix can never collide into a journal replay that still credits
+// inventory or drawn float. Overlong keys fail closed instead of
+// dying on the column width mid-transaction.
 function assertIdempotencyKey(idempotencyKey) {
   if (!idempotencyKey) fail('idempotencyKey is required', 'station_idempotency_required');
   const key = String(idempotencyKey).trim();
@@ -35,21 +47,52 @@ function assertIdempotencyKey(idempotencyKey) {
   if (key.length > 200) fail('idempotencyKey is too long', 'station_idempotency_too_long');
   return key;
 }
-// Serialize same-key station operations and return the prior station
-// transaction, validating it is the same operation. A key reused for
-// a different kind, station, amount or currency is a conflict, never
-// a silent replay of a different money movement.
-async function priorStationTx(client, { idempotencyKey, kind, stationId, amountMinor, currencyCode }) {
-  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`station-idem:${idempotencyKey}`]);
+const STATION_OP_JOURNAL_PREFIX = {
+  wholesale_buy: 'station-wholesale',
+  float_draw: 'station-float-draw',
+  float_repay: 'station-float-repay',
+  master_wholesale: 'station-master-wholesale',
+};
+function stationOpKeys(kind, stationId, rawKey) {
+  // UUIDs are case-insensitive in Postgres: normalize so a retry that
+  // spells the station id in another case still hits the same scoped
+  // key instead of moving money twice.
+  const sid = String(stationId).toLowerCase();
+  const digest = sha256(`${kind}|${sid}|${rawKey}`);
+  return {
+    stored: `station-op:${kind}:${sid}:${digest}`,
+    journal: `${STATION_OP_JOURNAL_PREFIX[kind]}:${sid}:${digest}`,
+  };
+}
+// Serialize same-raw-key station operations and return the prior
+// station transaction for THIS station+kind, validating amount and
+// currency. The advisory lock stays on the raw key so a mixed-version
+// deploy still serializes against a legacy writer storing the raw
+// key. Legacy rows (pre-fix, raw key stored) replay only for their
+// own station+kind: a legacy row belonging to another station or
+// kind (including a planted one) is ignored, never a conflict, so
+// planting cannot block the scoped operation. Callers must verify
+// station ownership BEFORE calling this, so a non-owner who knows a
+// key gets 403, never another station's replay row.
+async function priorStationTx(client, { rawKey, keys, kind, stationId, amountMinor, currencyCode }) {
+  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`station-idem:${rawKey}`]);
   const prior = await client.query(
-    'SELECT * FROM credit_station_transactions WHERE idempotency_key=$1', [idempotencyKey]);
-  const row = prior.rows[0];
-  if (!row) return null;
-  if (row.kind !== kind || String(row.station_id) !== String(stationId)
-      || Number(row.amount_minor) !== Number(amountMinor) || row.currency_code !== currencyCode) {
-    fail('Idempotency key already used for another transaction', 'station_idempotency_conflict', 409);
+    `SELECT * FROM credit_station_transactions WHERE idempotency_key IN ($1,$2)
+      ORDER BY (idempotency_key = $1) DESC`,
+    [keys.stored, rawKey]);
+  const sid = String(stationId).toLowerCase();
+  for (const row of prior.rows) {
+    const scoped = row.idempotency_key === keys.stored;
+    if (!scoped && (row.kind !== kind || String(row.station_id).toLowerCase() !== sid)) {
+      continue; // legacy row of another station/kind: not ours, no block
+    }
+    if (row.kind !== kind || String(row.station_id).toLowerCase() !== sid
+        || Number(row.amount_minor) !== Number(amountMinor) || row.currency_code !== currencyCode) {
+      fail('Idempotency key already used for another transaction', 'station_idempotency_conflict', 409);
+    }
+    return row;
   }
-  return row;
+  return null;
 }
 // A journal replay with no prior station transaction (checked above,
 // under the advisory lock) means the journal leg already posted for
@@ -669,12 +712,13 @@ async function buyInventory({ stationId, ownerUserId, amountMinor, currencyCode,
   const cfg = await cashback.assertEnabled();
   const cur = currency(currencyCode); const amount = minor(amountMinor, 'amountMinor');
   const idem = assertIdempotencyKey(idempotencyKey);
+  const keys = stationOpKeys('wholesale_buy', stationId, idem);
   return withTransaction(pool, async (client) => {
-    const prior = await priorStationTx(client,
-      { idempotencyKey: idem, kind: 'wholesale_buy', stationId, amountMinor: amount, currencyCode: cur });
-    if (prior) return { replay: true, transaction: prior };
     const station = await getStation(client, stationId, true);
     if (String(station.owner_user_id) !== String(ownerUserId)) fail('Not your station', 'station_forbidden', 403);
+    const prior = await priorStationTx(client,
+      { rawKey: idem, keys, kind: 'wholesale_buy', stationId, amountMinor: amount, currencyCode: cur });
+    if (prior) return { replay: true, transaction: prior };
     if (station.status !== 'active') fail('Station is not active', 'station_inactive', 409);
     let discountBps = cfg.station_wholesale_discount_bps ?? 300;
     if (station.country_code === 'HT') {
@@ -687,7 +731,7 @@ async function buyInventory({ stationId, ownerUserId, amountMinor, currencyCode,
     }
     const price = wholesalePrice({ amountMinor: amount, discountBps });
     assertJournalPosted(await cashback.walletMove(client, { fromUserId: ownerUserId, amountMinor: price, currencyCode: cur,
-      idempotencyKey: `station-wholesale:${idem}`, referenceType: 'station_wholesale', referenceId: stationId,
+      idempotencyKey: keys.journal, referenceType: 'station_wholesale', referenceId: stationId,
       reason: 'Station wholesale inventory purchase' }));
     await inventoryRow(client, stationId, cur);
     await client.query('UPDATE credit_station_inventory SET balance_minor = balance_minor + $3, updated_at=NOW() WHERE station_id=$1 AND currency_code=$2',
@@ -695,7 +739,7 @@ async function buyInventory({ stationId, ownerUserId, amountMinor, currencyCode,
     const { rows } = await client.query(
       `INSERT INTO credit_station_transactions (station_id, kind, amount_minor, fee_minor, currency_code, idempotency_key, metadata)
        VALUES ($1,'wholesale_buy',$2,$3,$4,$5,$6::jsonb) RETURNING *`,
-      [stationId, amount, amount - price, cur, idem, JSON.stringify({ priceMinor: price, discountBps })]);
+      [stationId, amount, amount - price, cur, keys.stored, JSON.stringify({ priceMinor: price, discountBps })]);
     return { transaction: rows[0], priceMinor: price, discountBps };
   }, 'station_wholesale');
 }
@@ -952,7 +996,7 @@ async function confirmSession(input) {
          (station_id, customer_user_id, kind, amount_minor, fee_minor, currency_code, idempotency_key, metadata)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb) RETURNING *`,
       [session.station_id, customerUserId, session.kind, amount, amount - cashMinor, session.currency_code,
-       `station-session:${session.id}`, JSON.stringify({ cashMinor, provisional: Boolean(provisional && !provisional.verified_at) })]);
+       `station-internal:session:${session.id}`, JSON.stringify({ cashMinor, provisional: Boolean(provisional && !provisional.verified_at) })]);
     // Wallet movement is atomic with session completion: cash-in loads
     // the customer from treasury against station inventory; cash-out
     // debits the customer to treasury and credits inventory. Inventory
@@ -1142,7 +1186,7 @@ async function reverseSameDay({ transactionId, actorUserId }) {
     const ins = await client.query(
       `INSERT INTO credit_station_transactions (station_id, customer_user_id, kind, amount_minor, currency_code, idempotency_key, reversal_of)
        VALUES ($1,$2,'reversal',$3,$4,$5,$6) RETURNING *`,
-      [tx.station_id, tx.customer_user_id, tx.amount_minor, tx.currency_code, `reversal:${tx.id}`, tx.id]);
+      [tx.station_id, tx.customer_user_id, tx.amount_minor, tx.currency_code, `station-internal:reversal:${tx.id}`, tx.id]);
     return { reversal: ins.rows[0] };
   }, 'station_reverse');
 }
@@ -1339,12 +1383,13 @@ async function drawFloat({ stationId, ownerUserId, amountMinor, currencyCode, id
   await cashback.assertEnabled();
   const cur = currency(currencyCode); const amount = minor(amountMinor, 'amountMinor');
   const idem = assertIdempotencyKey(idempotencyKey);
+  const keys = stationOpKeys('float_draw', stationId, idem);
   return withTransaction(pool, async (client) => {
-    const prior = await priorStationTx(client,
-      { idempotencyKey: idem, kind: 'float_draw', stationId, amountMinor: amount, currencyCode: cur });
-    if (prior) return { replay: true, transaction: prior };
     const station = await getStation(client, stationId, true);
     if (String(station.owner_user_id) !== String(ownerUserId)) fail('Not your station', 'station_forbidden', 403);
+    const prior = await priorStationTx(client,
+      { rawKey: idem, keys, kind: 'float_draw', stationId, amountMinor: amount, currencyCode: cur });
+    if (prior) return { replay: true, transaction: prior };
     if (station.status !== 'active') fail('Station is not active', 'station_inactive', 409);
     assertBondCollected(station);
     const line = await client.query(
@@ -1362,7 +1407,7 @@ async function drawFloat({ stationId, ownerUserId, amountMinor, currencyCode, id
     }
     await backfillLineLiability(client, station, line.rows[0]);
     assertJournalPosted(await floatJournal(client, { stationId, ownerUserId, amountMinor: amount, currencyCode: cur,
-      idempotencyKey: `station-float-draw:${idem}`, draw: true }));
+      idempotencyKey: keys.journal, draw: true }));
     await client.query(
       'UPDATE credit_station_float_lines SET drawn_minor = drawn_minor + $2, liability_posted_minor = liability_posted_minor + $2 WHERE id=$1',
       [line.rows[0].id, amount]);
@@ -1371,7 +1416,7 @@ async function drawFloat({ stationId, ownerUserId, amountMinor, currencyCode, id
     const { rows } = await client.query(
       `INSERT INTO credit_station_transactions (station_id, kind, amount_minor, currency_code, idempotency_key, metadata)
        VALUES ($1,'float_draw',$2,$3,$4,$5::jsonb) RETURNING *`,
-      [stationId, amount, cur, idem, JSON.stringify({ floatLineId: line.rows[0].id })]);
+      [stationId, amount, cur, keys.stored, JSON.stringify({ floatLineId: line.rows[0].id })]);
     return { transaction: rows[0] };
   }, 'station_float_draw');
 }
@@ -1382,12 +1427,13 @@ async function repayFloat({ stationId, ownerUserId, amountMinor, currencyCode, i
   await cashback.assertEnabled();
   const cur = currency(currencyCode); const amount = minor(amountMinor, 'amountMinor');
   const idem = assertIdempotencyKey(idempotencyKey);
+  const keys = stationOpKeys('float_repay', stationId, idem);
   return withTransaction(pool, async (client) => {
-    const prior = await priorStationTx(client,
-      { idempotencyKey: idem, kind: 'float_repay', stationId, amountMinor: amount, currencyCode: cur });
-    if (prior) return { replay: true, transaction: prior };
     const station = await getStation(client, stationId, true);
     if (String(station.owner_user_id) !== String(ownerUserId)) fail('Not your station', 'station_forbidden', 403);
+    const prior = await priorStationTx(client,
+      { rawKey: idem, keys, kind: 'float_repay', stationId, amountMinor: amount, currencyCode: cur });
+    if (prior) return { replay: true, transaction: prior };
     const lines = await client.query(
       `SELECT * FROM credit_station_float_lines WHERE station_id=$1 AND currency_code=$2
         AND status IN ('active','frozen') ORDER BY created_at FOR UPDATE`,
@@ -1402,7 +1448,7 @@ async function repayFloat({ stationId, ownerUserId, amountMinor, currencyCode, i
     }
     await backfillLineLiability(client, station, line.rows[0]);
     assertJournalPosted(await floatJournal(client, { stationId, ownerUserId, amountMinor: amount, currencyCode: cur,
-      idempotencyKey: `station-float-repay:${idem}`, draw: false }));
+      idempotencyKey: keys.journal, draw: false }));
     await client.query('UPDATE credit_station_inventory SET balance_minor = balance_minor - $3, updated_at=NOW() WHERE station_id=$1 AND currency_code=$2',
       [stationId, cur, amount]);
     const upd = await client.query(
@@ -1417,7 +1463,7 @@ async function repayFloat({ stationId, ownerUserId, amountMinor, currencyCode, i
     const { rows } = await client.query(
       `INSERT INTO credit_station_transactions (station_id, kind, amount_minor, currency_code, idempotency_key, metadata)
        VALUES ($1,'float_repay',$2,$3,$4,$5::jsonb) RETURNING *`,
-      [stationId, amount, cur, idem, JSON.stringify({ floatLineId: line.rows[0].id })]);
+      [stationId, amount, cur, keys.stored, JSON.stringify({ floatLineId: line.rows[0].id })]);
     return { transaction: rows[0], floatLine: upd.rows[0] };
   }, 'station_float_repay');
 }
@@ -1455,12 +1501,13 @@ async function masterWholesale({ stationId, ownerUserId, amountMinor, currencyCo
   const cfg = await cashback.assertEnabled();
   const cur = currency(currencyCode); const amount = minor(amountMinor, 'amountMinor');
   const idem = assertIdempotencyKey(idempotencyKey);
+  const keys = stationOpKeys('master_wholesale', stationId, idem);
   return withTransaction(pool, async (client) => {
-    const prior = await priorStationTx(client,
-      { idempotencyKey: idem, kind: 'master_wholesale', stationId, amountMinor: amount, currencyCode: cur });
-    if (prior) return { replay: true, transaction: prior };
     const sub = await getStation(client, stationId, true);
     if (String(sub.owner_user_id) !== String(ownerUserId)) fail('Not your station', 'station_forbidden', 403);
+    const prior = await priorStationTx(client,
+      { rawKey: idem, keys, kind: 'master_wholesale', stationId, amountMinor: amount, currencyCode: cur });
+    if (prior) return { replay: true, transaction: prior };
     if (sub.status !== 'active') fail('Station is not active', 'station_inactive', 409);
     if (!sub.master_station_id || sub.master_consent_state !== 'approved') {
       fail('Master consent is required before wholesale', 'station_master_consent_required', 409);
@@ -1484,7 +1531,7 @@ async function masterWholesale({ stationId, ownerUserId, amountMinor, currencyCo
     }
     assertJournalPosted(await cashback.walletMove(client, { fromUserId: sub.owner_user_id, toUserId: master.owner_user_id,
       amountMinor: price, currencyCode: cur,
-      idempotencyKey: `station-master-wholesale:${idem}`,
+      idempotencyKey: keys.journal,
       referenceType: 'station_master_wholesale', referenceId: stationId,
       reason: 'Master-agent wholesale inventory purchase' }));
     await client.query('UPDATE credit_station_inventory SET balance_minor = balance_minor - $3, updated_at=NOW() WHERE station_id=$1 AND currency_code=$2',
@@ -1495,7 +1542,7 @@ async function masterWholesale({ stationId, ownerUserId, amountMinor, currencyCo
     const { rows } = await client.query(
       `INSERT INTO credit_station_transactions (station_id, kind, amount_minor, fee_minor, currency_code, idempotency_key, metadata)
        VALUES ($1,'master_wholesale',$2,$3,$4,$5,$6::jsonb) RETURNING *`,
-      [stationId, amount, amount - price, cur, idem,
+      [stationId, amount, amount - price, cur, keys.stored,
        JSON.stringify({ masterStationId: master.id, priceMinor: price, discountBps })]);
     return { transaction: rows[0], priceMinor: price, discountBps };
   }, 'station_master_wholesale');
@@ -1856,7 +1903,7 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
             `INSERT INTO credit_station_transactions (station_id, kind, amount_minor, currency_code, idempotency_key, metadata)
              VALUES ($1,'volume_bonus',$2,$3,$4,$5::jsonb)`,
             [st.stationId, liveBonus, group.currencyCode,
-             `volume-bonus:${st.stationId}:${periodKey}:${group.currencyCode}`,
+             `station-internal:volume-bonus:${st.stationId}:${periodKey}:${group.currencyCode}`,
              JSON.stringify({ periodMonth: periodKey, volumeMinor: liveRemaining,
                rateBps: ownHeld ? Number(ownHeld.rate_bps) : bps })]);
           return ins.rows[0];
@@ -2664,31 +2711,56 @@ async function closeCircle({ circleId, actorUserId }) {
 
 // Diaspora payer: topup row and wallet transfer commit atomically;
 // the unique idempotency key arbitrates races, replay returns the row.
+// Same key-planting class as the station operations (fix10 MED2): the
+// raw user key was globally unique across senders, so one sender could
+// plant a predictable key and block another sender's top-up with a
+// 409. Stored and journal keys are scoped by sender and hashed;
+// legacy raw rows replay only for their own sender and block nobody
+// else.
 async function diasporaTopup({ senderUserId, recipientUserId, amountMinor, currencyCode, purpose, idempotencyKey }) {
   await cashback.assertEnabled();
   const cur = currency(currencyCode); const amount = minor(amountMinor, 'amountMinor');
   if (!idempotencyKey) fail('idempotencyKey is required', 'diaspora_idempotency_required');
-  if (String(idempotencyKey).length > 200) fail('idempotencyKey is too long', 'diaspora_idempotency_too_long');
+  const rawKey = String(idempotencyKey);
+  if (rawKey.length > 200) fail('idempotencyKey is too long', 'diaspora_idempotency_too_long');
   if (String(senderUserId) === String(recipientUserId)) fail('Cannot top up yourself', 'diaspora_same_user', 409);
+  const digest = sha256(`${senderUserId}|${rawKey}`);
+  const storedKey = `diaspora-op:${senderUserId}:${digest}`;
+  const validatePrior = (row) => {
+    if (String(row.recipient_user_id) !== String(recipientUserId)
+        || Number(row.amount_minor) !== amount || row.currency_code !== cur) {
+      fail('Idempotency key already used for another top-up', 'diaspora_idempotency_conflict', 409);
+    }
+    return { replay: true, topup: row };
+  };
   return withTransaction(pool, async (client) => {
+    const prior = await client.query(
+      'SELECT * FROM credit_diaspora_topups WHERE idempotency_key IN ($1,$2)',
+      [storedKey, rawKey]);
+    for (const row of prior.rows) {
+      if (row.idempotency_key !== storedKey
+          && String(row.sender_user_id) !== String(senderUserId)) {
+        continue; // legacy row of another sender: not ours, no block
+      }
+      return validatePrior(row);
+    }
     const ins = await client.query(
       `INSERT INTO credit_diaspora_topups (sender_user_id, recipient_user_id, amount_minor, currency_code, purpose, idempotency_key)
        VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (idempotency_key) DO NOTHING RETURNING *`,
-      [senderUserId, recipientUserId, amount, cur, purpose || 'family', idempotencyKey]);
+      [senderUserId, recipientUserId, amount, cur, purpose || 'family', storedKey]);
     if (!ins.rows[0]) {
-      const prior = await client.query('SELECT * FROM credit_diaspora_topups WHERE idempotency_key=$1', [idempotencyKey]);
-      const row = prior.rows[0];
-      if (!row || String(row.sender_user_id) !== String(senderUserId)
-          || String(row.recipient_user_id) !== String(recipientUserId)
-          || Number(row.amount_minor) !== amount || row.currency_code !== cur) {
+      // Lost a same-sender race: the scoped row is the prior top-up.
+      const raced = await client.query(
+        'SELECT * FROM credit_diaspora_topups WHERE idempotency_key=$1', [storedKey]);
+      if (!raced.rows[0]) {
         fail('Idempotency key already used for another top-up', 'diaspora_idempotency_conflict', 409);
       }
-      return { replay: true, topup: row };
+      return validatePrior(raced.rows[0]);
     }
     const credit = require('./oxsteedCreditService');
     await credit.transferCreditInTransaction(client, {
       senderCustomerId: senderUserId, recipientCustomerId: recipientUserId, amountCents: amount,
-      currencyCode: cur, idempotencyKey: `diaspora:${idempotencyKey}`, actorUserId: senderUserId,
+      currencyCode: cur, idempotencyKey: `diaspora:${senderUserId}:${digest}`, actorUserId: senderUserId,
       referenceType: 'diaspora_topup', referenceId: ins.rows[0].id, description: 'Diaspora top-up',
     });
     return { topup: ins.rows[0] };
