@@ -153,6 +153,11 @@ export default function CreditCashbackStationsAdmin() {
               {line.currency_code} · {t('cashback.floatDrawn', {
                 drawn: Number(line.drawn_minor), limit: Number(line.limit_minor),
               })} · {line.status}
+              {line.status === 'frozen' && (
+                <button type="button" onClick={() => run(async () => {
+                  await api.post(`/credit-cashback/admin/stations/${line.station_id}/float/unfreeze`, {});
+                })}>{t('cashback.unfreezeFloatLines')}</button>
+              )}
             </li>
           ))}
         </ul>
@@ -165,6 +170,9 @@ export default function CreditCashbackStationsAdmin() {
             onChange={(e) => setFloatForm({ ...floatForm, currencyCode: e.target.value.toUpperCase() })} required />
         </label>
         <button type="submit">{t('cashback.createFloatLine')}</button>
+        <button type="button" onClick={() => run(async () => {
+          await api.post('/credit-cashback/admin/float-liability-backfill', {});
+        })}>{t('cashback.backfillFloatLiability')}</button>
       </form>
 
       <div>

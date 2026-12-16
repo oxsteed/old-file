@@ -1,7 +1,7 @@
 'use strict';
 // Credit cashback + Stations pure money math (spec 2026-12-15).
 const { computeBonus, eligibleBase, allocateSpend, tierFor, journalKey } = require('../services/creditCashbackService');
-const { wholesalePrice, cashOutCash, hashPin, verifyPinHash, convertMinor } = require('../services/creditStationsService');
+const { wholesalePrice, cashOutCash, hashPin, verifyPinHash, convertMinor, amlCapsMinor } = require('../services/creditStationsService');
 
 describe('cashback rate cap', () => {
   test('full 5% when commission is 15% or more', () => {
@@ -116,5 +116,33 @@ describe('journal idempotency keys (HIGH9)', () => {
     expect(b.length).toBeLessThanOrEqual(160);
     // Deterministic: the same full key always replays itself.
     expect(journalKey(`${shared}-alpha`)).toBe(a);
+  });
+});
+
+describe('crafted hashed journal keys and station AML caps (fix round 2 slice A)', () => {
+  const crypto = require('crypto');
+  test('short key spelling the hashed form cannot collide with the long key', () => {
+    const longKey = `circle-contrib:${'k'.repeat(170)}`;
+    const hashed = journalKey(longKey);
+    expect(hashed).toMatch(/^circle-contrib:h:[0-9a-f]{64}$/);
+    // The crafted short key is exactly that hashed spelling.
+    const crafted = `circle-contrib:h:${crypto.createHash('sha256').update(longKey).digest('hex')}`;
+    expect(crafted).toBe(hashed);
+    expect(journalKey(crafted)).not.toBe(hashed);
+    // Deterministic for its own replay, distinct from the long key.
+    expect(journalKey(crafted)).toBe(journalKey(crafted));
+    expect(journalKey(`h:${'a'.repeat(64)}`)).not.toBe(`h:${'a'.repeat(64)}`);
+  });
+  test('AML caps are exponent-scaled per currency, map entry wins', () => {
+    // Starter scalar 200000 USD-minor: 2,000 major in every exponent.
+    expect(amlCapsMinor({}, { tier: 'starter', currencyCode: 'USD' }).stationCap).toBe(200000);
+    expect(amlCapsMinor({}, { tier: 'starter', currencyCode: 'JPY' }).stationCap).toBe(2000);
+    expect(amlCapsMinor({}, { tier: 'starter', currencyCode: 'KWD' }).stationCap).toBe(2000000);
+    expect(amlCapsMinor({}, { tier: 'starter', currencyCode: 'HTG' }).stationCap).toBe(200000);
+    expect(amlCapsMinor({}, { tier: 'starter', currencyCode: 'JPY', pinWeb: true }).customerCap).toBe(500);
+    const cfg = { station_tier_daily_caps_by_currency_minor: { starter: { JPY: 5000 } },
+      station_customer_daily_caps_minor: { JPY: 7000 } };
+    expect(amlCapsMinor(cfg, { tier: 'starter', currencyCode: 'JPY' }))
+      .toEqual({ stationCap: 5000, customerCap: 7000 });
   });
 });

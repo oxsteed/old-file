@@ -3704,6 +3704,8 @@
     "suspendReason": "سبب الإيقاف",
     "floatLimit": "حد التمويل المؤقت",
     "createFloatLine": "إنشاء خط تمويل مؤقت",
+    "unfreezeFloatLines": "إلغاء تجميد خطوط التمويل المؤقت",
+    "backfillFloatLiability": "استكمال التزام التمويل المؤقت",
     "releaseBond": "الإفراج عن الكفالة",
     "forfeitBond": "مصادرة الكفالة",
     "forfeitReason": "سبب المصادرة (مطلوب)",

@@ -3704,6 +3704,8 @@
     "suspendReason": "Rezon sispansyon an",
     "floatLimit": "Limit float la",
     "createFloatLine": "Kreye liy float la",
+    "unfreezeFloatLines": "Debloke liy float yo",
+    "backfillFloatLiability": "Konplete responsablite float la",
     "releaseBond": "Lage kosyon an",
     "forfeitBond": "Konfiske kosyon an",
     "forfeitReason": "Rezon konfiskasyon an (obligatwa)",

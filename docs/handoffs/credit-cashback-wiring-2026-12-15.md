@@ -59,7 +59,7 @@ exact head is the full-suite and client build gate.
    there until a real commission is charged and persisted; merchant
    boosts carry those verticals meanwhile. Flippable by setting a real
    fee (FOOD_CARD_FEE_BPS) or adding a retail application fee.
-2. Volume bonus default 50 bps uncapped monthly (D-2240 flippable).
+2. Volume bonus default 50 bps with shipped default cap 500 major units per owner/currency/month; config NULL means that default, never uncapped (D-2247, period order D-2248).
 3. Bond reduction rule drawn+limits, stricter than max (D-2236).
 4. FX: an admin must post real HTG/USD rates before conversion or
    cross-currency float works; absent rate fails closed (D-2238).
@@ -86,14 +86,28 @@ durable retry outcomes, split-ticket metadata, job commission prorate,
 restore-lot claw lineage, terminal zero replay D-2243, top-up reversal
 locks, legacy rail impersonated/currency, change-order below bonus
 refused, abandon/cancel completable guards, concurrent food intent,
-preview excludes bonus-paid portion, currency-aware caps, legacy float
+preview excludes bonus-paid portion, currency-aware velocity/boost caps (station AML caps were still currency-blind then; fixed D-2248), legacy float
 liability backfill (migration 20261216180000, auto on draw/repay,
 sweep exported, no admin route yet), FX margin freeze on rate move.
 Parked: refund.created/updated not separately applied (charge.refunded
 cumulative authoritative); proportional bonus split on unpaid POS split;
 partial bonus-only retail refunds 409; change-order partial bonus
-restore refused instead; float backfill admin route/worker wiring;
-volume rows with NULL customer (legacy inserts only); master-wholesale
+restore refused instead; volume rows with NULL customer (legacy inserts only); master-wholesale
 colliding-key dedicated DB test (shared helper tested via buy/draw/repay).
 Open decisions unchanged except volume cap default above; D-2243..D-2246
 recorded.
+
+## Second re-review fix round 2, slice A (station/volume/journal)
+
+Quality over speed, money fails closed. Volume bonus periods must
+run in chronological order per owner/currency: an earlier period
+run after a later one pays nothing and reports
+station_volume_period_out_of_order. Crafted short keys spelling
+the hashed journal form are hashed again and cannot replay a long
+key's leg; circle and boost wallet legs abort on journal replay
+with no matching record. Station AML daily caps are currency-aware
+per currency (exponent-scaled scalars, per-currency map overrides).
+Margin-frozen float lines reopen automatically when limits fit the
+bond again, plus an audited admin unfreeze. Legacy float liability
+backfill runs in the 15-minute credit worker and an admin route.
+Decision D-2248.

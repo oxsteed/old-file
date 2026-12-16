@@ -3704,6 +3704,8 @@
     "suspendReason": "Suspension reason",
     "floatLimit": "Float limit",
     "createFloatLine": "Create float line",
+    "unfreezeFloatLines": "Unfreeze float lines",
+    "backfillFloatLiability": "Backfill float liability",
     "releaseBond": "Release bond",
     "forfeitBond": "Forfeit bond",
     "forfeitReason": "Forfeit reason (required)",

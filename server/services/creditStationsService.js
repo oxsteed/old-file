@@ -158,15 +158,17 @@ async function setFxRate({ baseCurrency, quoteCurrency, rateMicros, spreadBps = 
           AND s.bond_currency = $2 AND s.bond_state = 'collected'
         ORDER BY s.id`, [base, quote]);
     const floatMarginBreaches = [];
+    const floatMarginUnfrozen = [];
     for (const row of affected.rows) {
       const station = await getStation(client, row.id, true);
       const check = await checkFloatMargin(client, station, 'fx_rate_change');
       if (check.breach) floatMarginBreaches.push(station.id);
+      if (check.unfroze > 0) floatMarginUnfrozen.push(station.id);
     }
     const r = rows[0];
     return { baseCurrency: r.base_currency, quoteCurrency: r.quote_currency,
       rateMicros: Number(r.rate_micros), spreadBps: r.spread_bps, updatedAt: r.updated_at,
-      floatMarginBreaches };
+      floatMarginBreaches, floatMarginUnfrozen };
   }, 'station_fx_rate_set');
 }
 async function fxQuote({ amountMinor, fromCurrency, toCurrency }) {
@@ -296,7 +298,7 @@ async function floatExposureInBondCurrency(client, station) {
 // freeze and an AML flag records why; drawn float stays owed and
 // repayable. Returns { breach, froze }.
 async function checkFloatMargin(client, station, source) {
-  if (station.bond_state !== 'collected') return { breach: false, froze: 0 };
+  if (station.bond_state !== 'collected') return { breach: false, froze: 0, unfroze: 0 };
   let exposure = null;
   try {
     exposure = await floatExposureInBondCurrency(client, station);
@@ -304,7 +306,31 @@ async function checkFloatMargin(client, station, source) {
     if (!err || err.code !== 'station_fx_rate_missing') throw err;
   }
   const bond = Number(station.bond_collected_minor);
-  if (exposure && exposure.limits <= bond) return { breach: false, froze: 0 };
+  if (exposure && exposure.limits <= bond) {
+    // Margin is proven again (rate moved back inside the band, bond
+    // raised, or limits repaid): frozen lines reopen automatically
+    // instead of staying frozen forever with no path back. A frozen
+    // line whose currency already has an active line stays frozen
+    // (one active line per station and currency); the audit flag
+    // records what reopened and why.
+    const unfrozen = await client.query(
+      `UPDATE credit_station_float_lines f SET status='active'
+        WHERE f.station_id=$1 AND f.status='frozen'
+          AND NOT EXISTS (SELECT 1 FROM credit_station_float_lines a
+                           WHERE a.station_id=f.station_id
+                             AND a.currency_code=f.currency_code
+                             AND a.status='active')
+        RETURNING f.id`, [station.id]);
+    if (unfrozen.rows.length > 0) {
+      await client.query(
+        'INSERT INTO credit_station_aml_flags (station_id, reason_code, detail) VALUES ($1,$2,$3::jsonb)',
+        [station.id, 'float_margin_restored',
+         JSON.stringify({ source, bondMinor: bond, bondCurrency: station.bond_currency,
+           limitsInBondMinor: exposure.limits, drawnInBondMinor: exposure.drawn,
+           unfrozenLineIds: unfrozen.rows.map((r) => r.id) })]);
+    }
+    return { breach: false, froze: 0, unfroze: unfrozen.rows.length };
+  }
   const frozen = await client.query(
     `UPDATE credit_station_float_lines SET status='frozen'
       WHERE station_id=$1 AND status='active' RETURNING id`, [station.id]);
@@ -316,7 +342,42 @@ async function checkFloatMargin(client, station, source) {
          limitsInBondMinor: exposure ? exposure.limits : null,
          drawnInBondMinor: exposure ? exposure.drawn : null })]);
   }
-  return { breach: true, froze: frozen.rows.length };
+  return { breach: true, froze: frozen.rows.length, unfroze: 0 };
+}
+// Admin unfreeze for margin-frozen float lines: the manual path
+// beside the automatic reopen in checkFloatMargin. Fails closed
+// unless the bond is collected and total limits, FX-converted into
+// the bond currency, provably fit inside it. Audited with the
+// admin id; a line whose currency already has an active line
+// stays frozen and is reported, never silently merged.
+async function unfreezeFloatLines({ stationId, adminUserId }) {
+  return withTransaction(pool, async (client) => {
+    const station = await getStation(client, stationId, true);
+    assertBondCollected(station);
+    const exposure = await floatExposureInBondCurrency(client, station);
+    if (exposure.limits > Number(station.bond_collected_minor)) {
+      fail('Float limits still exceed the collected bond', 'station_float_exceeds_bond', 409);
+    }
+    const unfrozen = await client.query(
+      `UPDATE credit_station_float_lines f SET status='active'
+        WHERE f.station_id=$1 AND f.status='frozen'
+          AND NOT EXISTS (SELECT 1 FROM credit_station_float_lines a
+                           WHERE a.station_id=f.station_id
+                             AND a.currency_code=f.currency_code
+                             AND a.status='active')
+        RETURNING *`, [stationId]);
+    const stillFrozen = await client.query(
+      `SELECT id, currency_code FROM credit_station_float_lines
+        WHERE station_id=$1 AND status='frozen' ORDER BY created_at`, [stationId]);
+    await client.query(
+      'INSERT INTO credit_station_aml_flags (station_id, reason_code, detail) VALUES ($1,$2,$3::jsonb)',
+      [stationId, 'float_lines_unfrozen_by_admin',
+       JSON.stringify({ adminUserId, bondMinor: Number(station.bond_collected_minor),
+         bondCurrency: station.bond_currency, limitsInBondMinor: exposure.limits,
+         unfrozenLineIds: unfrozen.rows.map((r) => r.id),
+         stillFrozenLineIds: stillFrozen.rows.map((r) => r.id) })]);
+    return { unfrozen: unfrozen.rows, stillFrozen: stillFrozen.rows };
+  }, 'station_float_unfreeze');
 }
 function assertBondCollected(station) {
   if (station.bond_state !== 'collected' || Number(station.bond_collected_minor) <= 0
@@ -363,18 +424,18 @@ async function adminVerifyStation({ stationId, adminUserId, trainingCompleted, b
     // for a legacy pending bond.
     if (bondMinor != null && bond > collected) {
       // Collect the delta (full amount for a pending legacy bond).
-      await cashback.walletMove(client, { fromUserId: station.owner_user_id,
+      assertJournalPosted(await cashback.walletMove(client, { fromUserId: station.owner_user_id,
         amountMinor: bond - collected, currencyCode: nextBondCurrency,
         idempotencyKey: `station-bond-collect:${station.id}:${seq}`,
         referenceType: 'station_bond', referenceId: station.id,
-        reason: 'Station bond collected into escrow' });
+        reason: 'Station bond collected into escrow' }));
       nextCollected = bond; nextState = 'collected';
     } else if (bondMinor != null && bond < collected) {
-      await cashback.walletMove(client, { toUserId: station.owner_user_id,
+      assertJournalPosted(await cashback.walletMove(client, { toUserId: station.owner_user_id,
         amountMinor: collected - bond, currencyCode: nextBondCurrency,
         idempotencyKey: `station-bond-refund:${station.id}:${seq}`,
         referenceType: 'station_bond', referenceId: station.id,
-        reason: bond === 0 ? 'Station bond released' : 'Station bond excess refunded' });
+        reason: bond === 0 ? 'Station bond released' : 'Station bond excess refunded' }));
       nextCollected = bond;
       nextState = bond === 0 ? 'released' : 'collected';
     } else if (bondMinor != null && bond > 0 && bond === collected && nextState !== 'collected') {
@@ -410,6 +471,10 @@ async function adminVerifyStation({ stationId, adminUserId, trainingCompleted, b
        WHERE id=$1 RETURNING *`,
       [stationId, adminUserId, Boolean(trainingCompleted), bond, nextBondCurrency,
        nextCollected, nextState, bondChanged, nextTier, Boolean(identityVerified)]);
+    // A bond raise can restore margin: reopen margin-frozen lines
+    // in the same transaction (checkFloatMargin audits the reopen
+    // and still freezes on a proven or unverifiable breach).
+    if (bondChanged) await checkFloatMargin(client, rows[0], 'bond_change');
     return rows[0];
   }, 'station_admin_verify');
 }
@@ -427,11 +492,11 @@ async function releaseBond({ stationId, adminUserId }) {
     const collected = Number(station.bond_collected_minor);
     const seq = Number(station.bond_collection_seq) + 1;
     if (collected > 0) {
-      await cashback.walletMove(client, { toUserId: station.owner_user_id,
+      assertJournalPosted(await cashback.walletMove(client, { toUserId: station.owner_user_id,
         amountMinor: collected, currencyCode: station.bond_currency,
         idempotencyKey: `station-bond-refund:${station.id}:${seq}`,
         referenceType: 'station_bond', referenceId: station.id,
-        reason: 'Station bond released by admin' });
+        reason: 'Station bond released by admin' }));
     }
     await client.query(
       `UPDATE credit_station_float_lines SET status='closed'
@@ -576,9 +641,43 @@ async function amlFlag(stationId, customerUserId, reasonCode, detail) {
   await pool.query('INSERT INTO credit_station_aml_flags (station_id, customer_user_id, reason_code, detail) VALUES ($1,$2,$3,$4::jsonb)',
     [stationId, customerUserId || null, reasonCode, JSON.stringify(detail || {})]).catch(() => {});
 }
-async function amlCheck(client, { station, customerUserId, amountMinor, currencyCode, cfg, pinWeb = false }) {
+// Station AML daily caps are currency-aware, per currency: the
+// scalar config values and tier defaults are USD-minor denominated
+// and exponent-scaled (a 200000 starter cap is 2,000.00 USD,
+// 2,000 JPY, 2,000.000 KWD, never a flat minor count), and a
+// per-currency map entry in that currency's own minor units wins
+// over the scaled scalar. Usage is summed per currency, so a cap
+// in one currency never silently authorizes the same minor count
+// in a currency where it is worth far more. Cross-currency
+// aggregation would need a posted FX rate for every pair and is
+// deliberately not invented here.
+function amlCapsMinor(cfg, { tier, currencyCode, pinWeb = false }) {
   const tierCaps = cfg.station_tier_daily_caps_minor || TIER_DAILY_CAP;
-  const cap = Math.min(tierCaps[station.tier] || TIER_DAILY_CAP.starter, cfg.station_aml_daily_cap_minor ?? Number.MAX_SAFE_INTEGER);
+  const tierCap = cashback.capForCurrency({
+    scalarValue: tierCaps[tier] ?? TIER_DAILY_CAP.starter,
+    mapValue: (cfg.station_tier_daily_caps_by_currency_minor || {})[tier] || null,
+    currencyCode,
+  });
+  const amlCap = cashback.capForCurrency({
+    scalarValue: cfg.station_aml_daily_cap_minor ?? null,
+    mapValue: cfg.station_aml_daily_caps_minor || null, currencyCode,
+  });
+  const stationCap = Math.min(
+    tierCap ?? Number.MAX_SAFE_INTEGER, amlCap ?? Number.MAX_SAFE_INTEGER);
+  const customerCap = cashback.capForCurrency({
+    scalarValue: pinWeb
+      ? (cfg.station_pin_web_daily_cap_minor ?? 50000)
+      : (cfg.station_customer_daily_cap_minor ?? 200000),
+    mapValue: (pinWeb
+      ? cfg.station_pin_web_daily_caps_minor
+      : cfg.station_customer_daily_caps_minor) || null,
+    currencyCode,
+  });
+  return { stationCap, customerCap };
+}
+async function amlCheck(client, { station, customerUserId, amountMinor, currencyCode, cfg, pinWeb = false }) {
+  const { stationCap: cap, customerCap } = amlCapsMinor(cfg,
+    { tier: station.tier, currencyCode, pinWeb });
   const { rows } = await client.query(
     `SELECT COALESCE(SUM(amount_minor),0)::bigint AS total FROM credit_station_transactions
       WHERE station_id=$1 AND currency_code=$2 AND kind IN ('cash_in','cash_out') AND status='completed' AND created_at >= date_trunc('day', NOW())`,
@@ -593,9 +692,6 @@ async function amlCheck(client, { station, customerUserId, amountMinor, currency
       `SELECT COALESCE(SUM(amount_minor),0)::bigint AS total FROM credit_station_transactions
         WHERE customer_user_id=$1 AND currency_code=$2 AND kind IN ('cash_in','cash_out') AND status='completed' AND created_at >= date_trunc('day', NOW())`,
       [customerUserId, currencyCode]);
-    const customerCap = pinWeb
-      ? (cfg.station_pin_web_daily_cap_minor ?? 50000)
-      : (cfg.station_customer_daily_cap_minor ?? 200000);
     if (Number(cust.rows[0].total) + amountMinor > customerCap) {
       const err = new AppError('Customer daily station limit reached', 409, 'station_customer_daily_limit');
       err.amlFlag = { stationId: station.id, customerUserId, reasonCode: 'customer_daily_cap', detail: { cap: customerCap, amountMinor, currencyCode, pinWeb } };
@@ -766,13 +862,13 @@ async function confirmSession(input) {
       if (Number(inv.balance_minor - inv.reserved_minor) < amount) fail('Station inventory is insufficient', 'station_inventory_insufficient', 409);
       await client.query('UPDATE credit_station_inventory SET balance_minor = balance_minor - $3, updated_at=NOW() WHERE station_id=$1 AND currency_code=$2',
         [session.station_id, session.currency_code, amount]);
-      await cashback.walletMove(client, { toUserId: customerUserId, amountMinor: amount, currencyCode: session.currency_code,
+      assertJournalPosted(await cashback.walletMove(client, { toUserId: customerUserId, amountMinor: amount, currencyCode: session.currency_code,
         idempotencyKey: `station-cash-in:${session.id}`, referenceType: 'station_transaction', referenceId: ins.rows[0].id,
-        reason: 'Station cash-in at par' });
+        reason: 'Station cash-in at par' }));
     } else {
-      await cashback.walletMove(client, { fromUserId: customerUserId, amountMinor: amount, currencyCode: session.currency_code,
+      assertJournalPosted(await cashback.walletMove(client, { fromUserId: customerUserId, amountMinor: amount, currencyCode: session.currency_code,
         idempotencyKey: `station-cash-out:${session.id}`, referenceType: 'station_transaction', referenceId: ins.rows[0].id,
-        reason: 'Station cash-out' });
+        reason: 'Station cash-out' }));
       await client.query('UPDATE credit_station_inventory SET balance_minor = balance_minor + $3, updated_at=NOW() WHERE station_id=$1 AND currency_code=$2',
         [session.station_id, session.currency_code, amount]);
     }
@@ -933,11 +1029,11 @@ async function reverseSameDay({ transactionId, actorUserId }) {
     // Wallet leg mirrors the original: cash-in reversal debits the
     // customer back to treasury; cash-out reversal reloads them.
     if (tx.kind === 'cash_in') {
-      await cashback.walletMove(client, { fromUserId: tx.customer_user_id, amountMinor: amount, currencyCode: tx.currency_code,
-        idempotencyKey: `station-reversal:${tx.id}`, referenceType: 'station_reversal', referenceId: tx.id, reason: 'Station cash-in reversal' });
+      assertJournalPosted(await cashback.walletMove(client, { fromUserId: tx.customer_user_id, amountMinor: amount, currencyCode: tx.currency_code,
+        idempotencyKey: `station-reversal:${tx.id}`, referenceType: 'station_reversal', referenceId: tx.id, reason: 'Station cash-in reversal' }));
     } else if (tx.kind === 'cash_out') {
-      await cashback.walletMove(client, { toUserId: tx.customer_user_id, amountMinor: amount, currencyCode: tx.currency_code,
-        idempotencyKey: `station-reversal:${tx.id}`, referenceType: 'station_reversal', referenceId: tx.id, reason: 'Station cash-out reversal' });
+      assertJournalPosted(await cashback.walletMove(client, { toUserId: tx.customer_user_id, amountMinor: amount, currencyCode: tx.currency_code,
+        idempotencyKey: `station-reversal:${tx.id}`, referenceType: 'station_reversal', referenceId: tx.id, reason: 'Station cash-out reversal' }));
     } else {
       fail('Only cash-in and cash-out transactions reverse this way', 'station_reversal_invalid', 409);
     }
@@ -1076,6 +1172,11 @@ async function backfillLineLiability(client, station, line) {
   }
   const shortfall = drawn - posted;
   if (shortfall <= 0) return 0;
+  // A replay here is the one safe journal replay in this file: the
+  // deterministic system key can only have posted this exact
+  // shortfall for this line, so marking it posted reconciles the
+  // journal instead of crediting anything new. No user-supplied
+  // key reaches this prefix.
   await floatJournal(client, { stationId: station.id, ownerUserId: station.owner_user_id,
     amountMinor: shortfall, currencyCode: line.currency_code,
     idempotencyKey: `station-float-liability-backfill:${line.id}:${posted}:${drawn}`, draw: true });
@@ -1308,6 +1409,16 @@ async function masterWholesale({ stationId, ownerUserId, amountMinor, currencyCo
 // Unique (station, month, currency) makes reruns replays, never
 // double pay; already-paid volume/bonus for the owner counts against
 // both remaining eligibility and the cap on a rerun.
+// Period order is part of the accounting: a later period's payment
+// already consumed cumulative eligibility that includes earlier
+// months, so running an earlier period after a later one for the
+// same owner/currency would pay the same cumulative volume twice
+// (cash-in, cash-out, cash-in across months). Such a group is
+// refused with station_volume_period_out_of_order and pays
+// nothing; periods must run in chronological order per owner and
+// currency. The per-owner advisory lock no longer includes the
+// period, so concurrent runs of different periods serialize and
+// the later-period check re-runs under that lock.
 const VOLUME_BONUS_DEFAULT_CAP_MAJOR = 500;
 function volumeBonusCapMinor(cfg, currencyCode) {
   if (cfg.station_volume_bonus_monthly_cap_minor != null) {
@@ -1372,6 +1483,12 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
   const { rows: paidStationRows } = await pool.query(
     `SELECT station_id, currency_code FROM credit_station_volume_bonuses
       WHERE period_month = $1::date`, [periodKey]);
+  const { rows: laterPaidRows } = await pool.query(
+    `SELECT DISTINCT s.owner_user_id, b.currency_code
+       FROM credit_station_volume_bonuses b
+       JOIN credit_stations s ON s.id = b.station_id
+      WHERE b.period_month > $1::date`, [periodKey]);
+  const laterPaid = new Set(laterPaidRows.map((r) => `${r.owner_user_id}:${r.currency_code}`));
   const paidStations = new Set(paidStationRows.map((r) => `${r.station_id}:${r.currency_code}`));
 
   const ownerKey = (ownerId, cur) => `${ownerId}:${cur}`;
@@ -1395,6 +1512,11 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
   const errors = [];
   for (const group of groups.values()) {
     const k = ownerKey(group.ownerUserId, group.currencyCode);
+    if (laterPaid.has(k)) {
+      errors.push({ ownerUserId: group.ownerUserId, currencyCode: group.currencyCode,
+        code: 'station_volume_period_out_of_order' });
+      continue;
+    }
     const prior = bonused.get(k);
     // Remaining eligible volume: cumulative net (cash-out/reversal
     // months offset) minus volume already bonused in the window,
@@ -1417,7 +1539,14 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
           // Serialize per owner/currency/period so concurrent runs
           // cannot both spend the same eligibility or cap room.
           await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',
-            [`station-volume-bonus:${group.ownerUserId}:${group.currencyCode}:${periodKey}`]);
+            [`station-volume-bonus:${group.ownerUserId}:${group.currencyCode}`]);
+          const later = await client.query(
+            `SELECT 1 FROM credit_station_volume_bonuses b
+               JOIN credit_stations s ON s.id = b.station_id
+              WHERE s.owner_user_id = $1 AND b.currency_code = $2
+                AND b.period_month > $3::date LIMIT 1`,
+            [group.ownerUserId, group.currencyCode, periodKey]);
+          if (later.rows[0]) return { outOfOrder: true };
           const already = await client.query(
             `SELECT COALESCE(SUM(b.bonus_minor),0)::bigint AS paid_bonus,
                     COALESCE(SUM(b.volume_minor),0)::bigint AS paid_volume
@@ -1467,6 +1596,11 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
         errors.push({ stationId: st.stationId, currencyCode: group.currencyCode, code: err.code || 'volume_bonus_failed' });
         continue;
       }
+      if (result && result.outOfOrder) {
+        errors.push({ ownerUserId: group.ownerUserId, currencyCode: group.currencyCode,
+          code: 'station_volume_period_out_of_order' });
+        break;
+      }
       if (result) {
         paid.push(result);
         remainingVolume -= Number(result.volume_minor);
@@ -1508,20 +1642,28 @@ async function createCircle({ name, currencyCode, contributionMinor, cycleDays, 
 async function circleContribute({ circleId, userId, idempotencyKey }) {
   await cashback.assertEnabled();
   if (!idempotencyKey) fail('idempotencyKey is required', 'circle_idempotency_required');
+  if (String(idempotencyKey).length > 200) fail('idempotencyKey is too long', 'circle_idempotency_too_long');
   return withTransaction(pool, async (client) => {
     const circle = await client.query('SELECT * FROM credit_savings_circles WHERE id=$1 FOR UPDATE', [circleId]);
     if (!circle.rows[0] || circle.rows[0].status !== 'active') fail('Circle is not active', 'circle_inactive', 409);
     const member = await client.query('SELECT * FROM credit_savings_circle_members WHERE circle_id=$1 AND user_id=$2 AND status=$3', [circleId, userId, 'active']);
     if (!member.rows[0]) fail('Not a circle member', 'circle_forbidden', 403);
     const prior = await client.query('SELECT * FROM credit_savings_circle_entries WHERE idempotency_key=$1', [idempotencyKey]);
-    if (prior.rows[0]) return { replay: true, entry: prior.rows[0] };
+    if (prior.rows[0]) {
+      const row = prior.rows[0];
+      if (String(row.circle_id) !== String(circleId) || String(row.user_id) !== String(userId)
+          || row.kind !== 'contribution') {
+        fail('Idempotency key already used for another entry', 'circle_idempotency_conflict', 409);
+      }
+      return { replay: true, entry: row };
+    }
     const dup = await client.query(
       `SELECT * FROM credit_savings_circle_entries WHERE circle_id=$1 AND cycle=$2 AND user_id=$3 AND kind='contribution'`,
       [circleId, circle.rows[0].current_cycle, userId]);
     if (dup.rows[0]) return { replay: true, entry: dup.rows[0] };
-    await cashback.walletMove(client, { fromUserId: userId, amountMinor: Number(circle.rows[0].contribution_minor),
+    assertJournalPosted(await cashback.walletMove(client, { fromUserId: userId, amountMinor: Number(circle.rows[0].contribution_minor),
       currencyCode: circle.rows[0].currency_code, idempotencyKey: `circle-contrib:${idempotencyKey}`,
-      referenceType: 'savings_circle', referenceId: circleId, reason: 'Savings circle contribution' });
+      referenceType: 'savings_circle', referenceId: circleId, reason: 'Savings circle contribution' }));
     const { rows } = await client.query(
       `INSERT INTO credit_savings_circle_entries (circle_id, user_id, kind, cycle, amount_minor, idempotency_key)
        VALUES ($1,$2,'contribution',$3,$4,$5) RETURNING *`,
@@ -1567,9 +1709,9 @@ async function circlePayout({ circleId, actorUserId }) {
     const amount = Number(contribs.rows[0].total);
     const expected = Number(c.contribution_minor) * members.rows.length;
     if (amount !== expected) fail('Circle pot does not match member contributions', 'circle_pot_mismatch', 409);
-    await cashback.walletMove(client, { toUserId: next.user_id, amountMinor: amount, currencyCode: c.currency_code,
+    assertJournalPosted(await cashback.walletMove(client, { toUserId: next.user_id, amountMinor: amount, currencyCode: c.currency_code,
       idempotencyKey: `circle-payout-load:${circleId}:${c.current_cycle}`,
-      referenceType: 'savings_circle', referenceId: circleId, reason: 'Savings circle rotating payout' });
+      referenceType: 'savings_circle', referenceId: circleId, reason: 'Savings circle rotating payout' }));
     const { rows } = await client.query(
       `INSERT INTO credit_savings_circle_entries (circle_id, user_id, kind, cycle, amount_minor, idempotency_key)
        VALUES ($1,$2,'payout',$3,$4,$5) RETURNING *`,
@@ -1585,6 +1727,7 @@ async function diasporaTopup({ senderUserId, recipientUserId, amountMinor, curre
   await cashback.assertEnabled();
   const cur = currency(currencyCode); const amount = minor(amountMinor, 'amountMinor');
   if (!idempotencyKey) fail('idempotencyKey is required', 'diaspora_idempotency_required');
+  if (String(idempotencyKey).length > 200) fail('idempotencyKey is too long', 'diaspora_idempotency_too_long');
   if (String(senderUserId) === String(recipientUserId)) fail('Cannot top up yourself', 'diaspora_same_user', 409);
   return withTransaction(pool, async (client) => {
     const ins = await client.query(
@@ -1593,7 +1736,13 @@ async function diasporaTopup({ senderUserId, recipientUserId, amountMinor, curre
       [senderUserId, recipientUserId, amount, cur, purpose || 'family', idempotencyKey]);
     if (!ins.rows[0]) {
       const prior = await client.query('SELECT * FROM credit_diaspora_topups WHERE idempotency_key=$1', [idempotencyKey]);
-      return { replay: true, topup: prior.rows[0] };
+      const row = prior.rows[0];
+      if (!row || String(row.sender_user_id) !== String(senderUserId)
+          || String(row.recipient_user_id) !== String(recipientUserId)
+          || Number(row.amount_minor) !== amount || row.currency_code !== cur) {
+        fail('Idempotency key already used for another top-up', 'diaspora_idempotency_conflict', 409);
+      }
+      return { replay: true, topup: row };
     }
     const credit = require('./oxsteedCreditService');
     await credit.transferCreditInTransaction(client, {
@@ -1633,6 +1782,6 @@ module.exports = {
   expireReservations, cancelReservation, amlFlag, verifyPin,
   releaseBond, forfeitBond, masterConsent, subAgents, masterWholesale,
   runVolumeBonuses, volumeBonusReport, listFxRates, setFxRate, fxQuote,
-  backfillLegacyFloatLiability,
+  backfillLegacyFloatLiability, unfreezeFloatLines, amlCapsMinor,
   convertMinor,
 };

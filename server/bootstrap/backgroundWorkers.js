@@ -340,6 +340,15 @@ class BackgroundWorkers {
         await require('../services/foodCashbackService').sweepFoodCashback();
         await require('../services/retailCashbackService').sweepRetailCashback();
         await require('../services/creditStationsService').expireReservations();
+        // Legacy float liability backfill: posts any drawn float the
+        // journal does not yet carry. Idempotent per line; failures
+        // are reported in the result, never silently skipped, and
+        // draw/repay also backfill their own line inline.
+        const backfill = await require('../services/creditStationsService')
+          .backfillLegacyFloatLiability();
+        if (backfill.errors.length > 0) {
+          this.log.warn('Float liability backfill incomplete', { errors: backfill.errors });
+        }
       }, { ttlSeconds: 600 });
       // Station volume bonus (slice E): monthly, on the 1st, pays the
       // previous month's net cash-in bonus. Unique (station, month,

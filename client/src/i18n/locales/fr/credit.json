@@ -3704,6 +3704,8 @@
     "suspendReason": "Motif de suspension",
     "floatLimit": "Limite de flottant",
     "createFloatLine": "Créer une ligne de flottant",
+    "unfreezeFloatLines": "Dégeler les lignes de flottant",
+    "backfillFloatLiability": "Compléter le passif de flottant",
     "releaseBond": "Libérer la caution",
     "forfeitBond": "Confisquer la caution",
     "forfeitReason": "Motif de confiscation (obligatoire)",

@@ -713,4 +713,184 @@ describeDb('credit stations follow-ups (slice E)', () => {
       }).catch(() => {});
     }
   });
+
+  test('fix2A: volume bonus out-of-order period pays nothing twice', async () => {
+    const rows = await pool.query(
+      `INSERT INTO users (email, password_hash, first_name, last_name, role)
+       VALUES ($1,'x','Order','Test','customer') RETURNING id`,
+      [`${tag}-order-owner@example.invalid`]);
+    const orderOwnerId = rows.rows[0].id;
+    const station = await activeStation(orderOwnerId, 'VolumeOrder');
+    const monthKey = (back) => {
+      const d = new Date();
+      d.setUTCDate(1);
+      d.setUTCMonth(d.getUTCMonth() - back);
+      return d.toISOString().slice(0, 7);
+    };
+    const insertTx = async (period, kind, amount, key) => pool.query(
+      `INSERT INTO credit_station_transactions
+         (station_id, kind, amount_minor, currency_code, status, idempotency_key, created_at)
+       VALUES ($1,$2,$3,'CAD','completed',$4,$5)`,
+      [station.id, kind, amount, `${tag}-${key}`, `${period}-15T12:00:00Z`]);
+    // Cash-in, cash-out, cash-in: cumulative net is 100000, not 200000.
+    await insertTx(monthKey(3), 'cash_in', 100000, 'order-in-1');
+    await insertTx(monthKey(2), 'cash_out', 100000, 'order-out');
+    await insertTx(monthKey(1), 'cash_in', 100000, 'order-in-2');
+    await cashback.setConfig({ key: 'station_volume_bonus_monthly_cap_minor', value: null, actorUserId: adminId });
+    const later = await stations.runVolumeBonuses({ periodMonth: monthKey(1) });
+    const mineLater = later.paid.filter((b) => b.station_id === station.id);
+    expect(mineLater).toHaveLength(1);
+    expect(Number(mineLater[0].bonus_minor)).toBe(500);
+    const walletAfterLater = await walletBalance(orderOwnerId, 'CAD');
+    const earlier = await stations.runVolumeBonuses({ periodMonth: monthKey(3) });
+    expect(earlier.paid.filter((b) => b.station_id === station.id)).toHaveLength(0);
+    expect(earlier.errors).toContainEqual(expect.objectContaining({
+      ownerUserId: orderOwnerId, currencyCode: 'CAD',
+      code: 'station_volume_period_out_of_order',
+    }));
+    expect(await walletBalance(orderOwnerId, 'CAD')).toBe(walletAfterLater);
+  });
+
+  test('fix2A: crafted hashed key circle contribution actually debits', async () => {
+    const crypto = require('crypto');
+    await seedWallet(customerId, 10000, 'CAD', 'seed-crafted-circle');
+    await seedWallet(ownerId, 10000, 'CAD', 'seed-crafted-circle-owner');
+    const circle = await stations.createCircle({
+      name: `${tag} crafted`, currencyCode: 'CAD', contributionMinor: 1000,
+      createdBy: customerId, memberUserIds: [ownerId],
+    });
+    const longKey = `${tag}-${'k'.repeat(160)}`;
+    await stations.circleContribute({ circleId: circle.id, userId: customerId, idempotencyKey: longKey });
+    await stations.circleContribute({ circleId: circle.id, userId: ownerId, idempotencyKey: `${tag}-crafted-peer` });
+    await stations.circlePayout({ circleId: circle.id, actorUserId: customerId });
+    const crafted = `h:${crypto.createHash('sha256').update(`circle-contrib:${longKey}`).digest('hex')}`;
+    const before = await walletBalance(customerId, 'CAD');
+    const entry = await stations.circleContribute({
+      circleId: circle.id, userId: customerId, idempotencyKey: crafted,
+    });
+    expect(entry.entry.cycle).toBe(2);
+    // The phantom path recorded the entry with no debit; the debit
+    // must post now.
+    expect(await walletBalance(customerId, 'CAD')).toBe(before - 1000);
+    const replay = await stations.circleContribute({
+      circleId: circle.id, userId: customerId, idempotencyKey: crafted,
+    });
+    expect(replay.replay).toBe(true);
+    expect(await walletBalance(customerId, 'CAD')).toBe(before - 1000);
+  });
+
+  test('fix2A: crafted hashed key boost increase actually debits', async () => {
+    const crypto = require('crypto');
+    const biz = await pool.query(
+      `INSERT INTO businesses (user_id, business_name) VALUES ($1,$2) RETURNING id`,
+      [ownerId, `${tag} crafted shop`]);
+    await seedWallet(ownerId, 50000, 'CAD', 'seed-crafted-boost');
+    const boost = await cashback.createBoost({
+      businessId: biz.rows[0].id, ownerUserId: ownerId, rateBps: 100,
+      currencyCode: 'CAD', budgetMinor: 1000, idempotencyKey: `${tag}-crafted-boost-create`,
+    });
+    const longKey = `${tag}-${'b'.repeat(160)}`;
+    let before = await walletBalance(ownerId, 'CAD');
+    await cashback.adjustBoost({
+      boostId: boost.id, ownerUserId: ownerId, budgetMinor: 2000, idempotencyKey: longKey,
+    });
+    expect(await walletBalance(ownerId, 'CAD')).toBe(before - 1000);
+    // Decrease refunds for real, then the crafted spelling of the
+    // long increase key must debit again, not replay the first leg.
+    await cashback.adjustBoost({
+      boostId: boost.id, ownerUserId: ownerId, budgetMinor: 1000,
+      idempotencyKey: `${tag}-crafted-boost-down`,
+    });
+    const crafted = `h:${crypto.createHash('sha256').update(`boost-fund:${longKey}`).digest('hex')}`;
+    before = await walletBalance(ownerId, 'CAD');
+    const adjusted = await cashback.adjustBoost({
+      boostId: boost.id, ownerUserId: ownerId, budgetMinor: 2000, idempotencyKey: crafted,
+    });
+    expect(Number(adjusted.budget_minor)).toBe(2000);
+    expect(await walletBalance(ownerId, 'CAD')).toBe(before - 1000);
+  });
+
+  test('fix2A: station AML cap is currency-aware (JPY exponent)', async () => {
+    const station = await activeStation(ownerId, 'AmlJpy');
+    await seedWallet(ownerId, 100000, 'JPY', 'seed-aml-jpy');
+    await stations.buyInventory({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 50000,
+      currencyCode: 'JPY', idempotencyKey: `${tag}-inv-aml-jpy`,
+    });
+    await stations.setPin({ userId: customerId, pin: '1234' });
+    // Starter cap scalar 200000 USD-minor is 2000 JPY, not 200000 JPY.
+    const session = await stations.createSession({
+      stationId: station.id, ownerUserId: ownerId, kind: 'cash_in',
+      amountMinor: 3000, currencyCode: 'JPY',
+    });
+    await expect(stations.confirmSession({
+      token: session.token, agentCode: session.agentCode,
+      customerUserId: customerId, pin: '1234',
+    })).rejects.toMatchObject({ code: 'station_daily_limit' });
+  });
+
+  test('fix2A: margin freeze auto-unfreezes in band, admin unfreeze audited', async () => {
+    const rows = await pool.query(
+      `INSERT INTO users (email, password_hash, first_name, last_name, role)
+       VALUES ($1,'x','Unfreeze','Test','customer') RETURNING id`,
+      [`${tag}-unfreeze-owner@example.invalid`]);
+    const unfreezeOwnerId = rows.rows[0].id;
+    const station = await activeStation(unfreezeOwnerId, 'FxUnfreeze');
+    await seedWallet(unfreezeOwnerId, 50000, 'CAD', 'seed-unfreeze');
+    await stations.setFxRate({
+      baseCurrency: 'EUR', quoteCurrency: 'CAD', rateMicros: 1000000, spreadBps: 0, adminUserId: adminId,
+    });
+    try {
+      await stations.adminVerifyStation({
+        stationId: station.id, adminUserId: adminId, bondMinor: 10000, bondCurrency: 'CAD', tier: 'station',
+      });
+      const line = await stations.floatLine({
+        stationId: station.id, currencyCode: 'EUR', limitMinor: 9000, adminUserId: adminId,
+      });
+      const lineStatus = async () => (await pool.query(
+        'SELECT status FROM credit_station_float_lines WHERE id=$1', [line.id])).rows[0].status;
+      await stations.setFxRate({
+        baseCurrency: 'EUR', quoteCurrency: 'CAD', rateMicros: 2000000, spreadBps: 0, adminUserId: adminId,
+      });
+      expect(await lineStatus()).toBe('frozen');
+      // Admin unfreeze while the breach stands fails closed.
+      await expect(stations.unfreezeFloatLines({ stationId: station.id, adminUserId: adminId }))
+        .rejects.toMatchObject({ code: 'station_float_exceeds_bond' });
+      expect(await lineStatus()).toBe('frozen');
+      // Rate returns inside the band: automatic reopen with audit.
+      const restored = await stations.setFxRate({
+        baseCurrency: 'EUR', quoteCurrency: 'CAD', rateMicros: 1000000, spreadBps: 0, adminUserId: adminId,
+      });
+      expect(restored.floatMarginUnfrozen).toContain(station.id);
+      expect(await lineStatus()).toBe('active');
+      const drawn = await stations.drawFloat({
+        stationId: station.id, ownerUserId: unfreezeOwnerId, amountMinor: 100,
+        currencyCode: 'EUR', idempotencyKey: `${tag}-unfreeze-draw`,
+      });
+      expect(drawn.transaction.kind).toBe('float_draw');
+      // Freeze again, restore the rate out of band of the checker
+      // (direct row update), then the admin path reopens it.
+      await stations.setFxRate({
+        baseCurrency: 'EUR', quoteCurrency: 'CAD', rateMicros: 2000000, spreadBps: 0, adminUserId: adminId,
+      });
+      expect(await lineStatus()).toBe('frozen');
+      await pool.query(
+        `UPDATE credit_station_fx_rates SET rate_micros=1000000
+          WHERE base_currency='EUR' AND quote_currency='CAD'`);
+      const manual = await stations.unfreezeFloatLines({ stationId: station.id, adminUserId: adminId });
+      expect(manual.unfrozen.map((l) => l.id)).toContain(line.id);
+      expect(await lineStatus()).toBe('active');
+      const flags = await pool.query(
+        `SELECT reason_code FROM credit_station_aml_flags
+          WHERE station_id=$1 AND reason_code IN ('float_margin_restored','float_lines_unfrozen_by_admin')`,
+        [station.id]);
+      expect(flags.rows.map((f) => f.reason_code).sort())
+        .toEqual(['float_lines_unfrozen_by_admin', 'float_margin_restored']);
+    } finally {
+      await stations.setFxRate({
+        baseCurrency: 'EUR', quoteCurrency: 'CAD', rateMicros: 1100000, spreadBps: 0, adminUserId: adminId,
+      }).catch(() => {});
+    }
+  });
+
 });

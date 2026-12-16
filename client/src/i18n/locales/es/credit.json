@@ -3704,6 +3704,8 @@
     "suspendReason": "Motivo de suspensión",
     "floatLimit": "Límite de flotación",
     "createFloatLine": "Crear línea de flotación",
+    "unfreezeFloatLines": "Descongelar líneas de flotación",
+    "backfillFloatLiability": "Completar el pasivo de flotación",
     "releaseBond": "Liberar fianza",
     "forfeitBond": "Confiscar fianza",
     "forfeitReason": "Motivo de confiscación (obligatorio)",

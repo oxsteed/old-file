@@ -22,6 +22,15 @@ const DEFAULTS = {
   // per-currency entry wins over the scaled scalar.
   payout_boost_monthly_caps_minor: null,
   velocity_daily_caps_minor: null,
+  // Station AML daily caps: per-currency minor-unit maps. The legacy
+  // scalars (station_aml_daily_cap_minor, station_customer_daily_
+  // cap_minor, station_pin_web_daily_cap_minor and the tier caps) are
+  // USD-minor denominated and exponent-scaled per currency, exactly
+  // like the velocity/boost caps above; a map entry wins.
+  station_aml_daily_caps_minor: null,
+  station_customer_daily_caps_minor: null,
+  station_pin_web_daily_caps_minor: null,
+  station_tier_daily_caps_by_currency_minor: null,
   // Jobs bonus stays pending through the dispute/review window
   // (72h helper-completion confirm / Credit auto-release), D-2224.
   vest_delay_days_jobs: 3,
@@ -142,11 +151,24 @@ function validateConfigValue(key, value) {
       || !Number.isSafeInteger(t.headline_bps) || t.headline_bps < 0 || t.headline_bps > 10000)) fail('loyalty_tiers invalid', 'bonus_config_invalid');
     return;
   }
-  if (key === 'velocity_daily_caps_minor' || key === 'payout_boost_monthly_caps_minor') {
+  if (key === 'velocity_daily_caps_minor' || key === 'payout_boost_monthly_caps_minor'
+    || key === 'station_aml_daily_caps_minor' || key === 'station_customer_daily_caps_minor'
+    || key === 'station_pin_web_daily_caps_minor') {
     if (value === null) return;
     if (!value || typeof value !== 'object' || Array.isArray(value)
       || Object.entries(value).some(([cur, v]) => !/^[A-Z]{3}$/.test(cur)
         || !Number.isSafeInteger(v) || v < 0 || v > 1000000000)) {
+      fail(`${key} invalid`, 'bonus_config_invalid');
+    }
+    return;
+  }
+  if (key === 'station_tier_daily_caps_by_currency_minor') {
+    if (value === null) return;
+    if (!value || typeof value !== 'object' || Array.isArray(value)
+      || Object.entries(value).some(([tier, caps]) => !['starter', 'station', 'master'].includes(tier)
+        || !caps || typeof caps !== 'object' || Array.isArray(caps)
+        || Object.entries(caps).some(([cur, v]) => !/^[A-Z]{3}$/.test(cur)
+          || !Number.isSafeInteger(v) || v < 0 || v > 1000000000))) {
       fail(`${key} invalid`, 'bonus_config_invalid');
     }
     return;
@@ -174,12 +196,31 @@ async function assertEnabled(client = pool) {
 // differing anywhere never share a journal key. Every caller that
 // derives a journal key from a user-supplied idempotency key must go
 // through this helper (walletMove below, station float journal).
+const HASHED_JOURNAL_KEY = /^[^:]{0,40}:h:[0-9a-f]{64}$|^h:[0-9a-f]{64}$/;
 function journalKey(key) {
   const full = String(key);
-  if (full.length <= 160) return full;
+  // A short user-supplied key that literally spells the hashed form
+  // (prefix:h:sha256-of-a-long-key) must never collide with that
+  // long key's journal leg: hash it again so the crafted spelling
+  // lands in a different journal key and the debit actually posts.
+  // Only the exact hashed shape is transformed; ordinary short keys
+  // pass through so existing replays keep working.
+  if (full.length <= 160 && !HASHED_JOURNAL_KEY.test(full)) return full;
   const hash = crypto.createHash('sha256').update(full).digest('hex');
   const prefix = full.split(':')[0].slice(0, 40);
   return prefix ? `${prefix}:h:${hash}` : `h:${hash}`;
+}
+// A journal replay in a caller that has no prior record of its own
+// (boost fund/adjust/close, circle contribution) means the money
+// leg already posted for some other operation: abort rather than
+// record budget/contribution against money that did not move in
+// this transaction. Callers with a prior record validate and
+// return that record before ever reaching walletMove.
+function assertJournalPosted(result) {
+  if (result && (result.replayed || (result.transaction && result.transaction.replayed))) {
+    fail('Journal leg already posted without a matching record',
+      'bonus_journal_replay_without_record', 409);
+  }
 }
 
 // One balanced journal leg inside the caller's transaction. Exactly one
@@ -1077,9 +1118,9 @@ async function createBoost({ businessId, ownerUserId, rateBps, currencyCode, bud
       `INSERT INTO credit_merchant_boosts (business_id, owner_user_id, rate_bps, currency_code, budget_minor, funded_minor, starts_at, ends_at)
        VALUES ($1,$2,$3,$4,$5,$5,COALESCE($6,NOW()),$7) RETURNING *`,
       [businessId, ownerUserId, rateBps, cur, budget, startsAt || null, endsAt || null]);
-    await walletMove(client, { fromUserId: ownerUserId, amountMinor: budget, currencyCode: cur,
+    assertJournalPosted(await walletMove(client, { fromUserId: ownerUserId, amountMinor: budget, currencyCode: cur,
       idempotencyKey: `boost-fund:${idempotencyKey}`, referenceType: 'merchant_boost', referenceId: rows[0].id,
-      reason: 'Merchant boost budget funding' });
+      reason: 'Merchant boost budget funding' }));
     return rows[0];
   }, 'merchant_boost_create');
 }
@@ -1096,13 +1137,13 @@ async function adjustBoost({ boostId, ownerUserId, status, budgetMinor, idempote
       const delta = budget - Number(boost.budget_minor);
       if (delta > 0) {
         await assertEnabled(client);
-        await walletMove(client, { fromUserId: ownerUserId, amountMinor: delta, currencyCode: boost.currency_code,
+        assertJournalPosted(await walletMove(client, { fromUserId: ownerUserId, amountMinor: delta, currencyCode: boost.currency_code,
           idempotencyKey: `boost-fund:${idempotencyKey || boostId + ':' + budget}`, referenceType: 'merchant_boost', referenceId: boostId,
-          reason: 'Merchant boost budget increase' });
+          reason: 'Merchant boost budget increase' }));
       } else if (delta < 0) {
-        await walletMove(client, { toUserId: ownerUserId, amountMinor: -delta, currencyCode: boost.currency_code,
+        assertJournalPosted(await walletMove(client, { toUserId: ownerUserId, amountMinor: -delta, currencyCode: boost.currency_code,
           idempotencyKey: `boost-refund:${idempotencyKey || boostId + ':' + budget}`, referenceType: 'merchant_boost', referenceId: boostId,
-          reason: 'Merchant boost budget decrease refund' });
+          reason: 'Merchant boost budget decrease refund' }));
       }
     }
     const upd = await client.query(
@@ -1120,9 +1161,9 @@ async function closeBoost({ boostId, ownerUserId, idempotencyKey }) {
     if (Number(boost.held_minor) > 0) fail('Boost has held funds pending vesting', 'boost_held_pending', 409);
     const refund = Number(boost.funded_minor) - Number(boost.spent_minor);
     if (refund > 0) {
-      await walletMove(client, { toUserId: ownerUserId, amountMinor: refund, currencyCode: boost.currency_code,
+      assertJournalPosted(await walletMove(client, { toUserId: ownerUserId, amountMinor: refund, currencyCode: boost.currency_code,
         idempotencyKey: `boost-close:${idempotencyKey || boostId}`, referenceType: 'merchant_boost', referenceId: boostId,
-        reason: 'Merchant boost close refund' });
+        reason: 'Merchant boost close refund' }));
     }
     const upd = await client.query(
       `UPDATE credit_merchant_boosts SET status='ended', budget_minor=spent_minor, funded_minor=spent_minor, updated_at=NOW()
@@ -1191,5 +1232,5 @@ module.exports = {
   getConfig, setConfig, preview, earn, vestDue, adjustForRefund,
   bonusBalance, spendBonus, restoreSpentBonus, payoutBoost, expirySweep, forfeit,
   walletSummary, reconciliation, adminReport, trailingSpend,
-  assertEnabled, walletMove, journalKey, validateConfigValue, createBoost, adjustBoost, closeBoost, fillNegativeOffset,
+  assertEnabled, walletMove, journalKey, assertJournalPosted, validateConfigValue, createBoost, adjustBoost, closeBoost, fillNegativeOffset,
 };

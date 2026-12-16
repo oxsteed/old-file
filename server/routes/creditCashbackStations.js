@@ -187,6 +187,11 @@ router.post('/admin/stations/:id/bond/release', requireAdmin, requirePermission(
 router.post('/admin/stations/:id/bond/forfeit', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
   wrap(async (req, res) => res.json({ station: await stations.forfeitBond({
     stationId: req.params.id, adminUserId: uid(req), reason: req.body.reason }) })));
+router.post('/admin/stations/:id/float/unfreeze', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
+  wrap(async (req, res) => res.json(await stations.unfreezeFloatLines({
+    stationId: req.params.id, adminUserId: uid(req) }))));
+router.post('/admin/float-liability-backfill', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
+  wrap(async (req, res) => res.json(await stations.backfillLegacyFloatLiability())));
 router.post('/admin/volume-bonuses/run', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
   wrap(async (req, res) => res.json(await stations.runVolumeBonuses({
     periodMonth: req.body.periodMonth || null }))));
