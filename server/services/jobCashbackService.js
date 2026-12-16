@@ -168,13 +168,16 @@ function releaseRefundSql(alias) {
       OR (${alias}.status = 'refunded'
         AND COALESCE(${alias}.refunded_amount, 0) >= ${alias}.amount
         AND ${alias}.refunded_at IS NOT NULL
-        AND (EXISTS (SELECT 1 FROM job_handbacks h
+        AND (COALESCE(${alias}.metadata->>'canceledBy', '') = 'rail_switch'
+          OR EXISTS (SELECT 1 FROM job_handbacks h
                       WHERE h.job_id = ${alias}.job_id
+                        AND ${alias}.created_at <= h.created_at
                         AND ${alias}.refunded_at BETWEEN h.created_at - INTERVAL '1 hour'
                                                       AND h.created_at + INTERVAL '1 hour')
           OR EXISTS (SELECT 1 FROM jobs nj
                       WHERE nj.id = ${alias}.job_id AND nj.status = 'no_show'
                         AND nj.no_show_at IS NOT NULL
+                        AND ${alias}.created_at <= nj.no_show_at
                         AND ${alias}.refunded_at BETWEEN nj.no_show_at - INTERVAL '1 hour'
                                                       AND nj.no_show_at + INTERVAL '1 hour')))))`;
 }
@@ -456,6 +459,9 @@ async function reconcileJobRefund(jobId) {
        AND (COALESCE(p.refunded_amount, 0) > 0 OR p.dispute_status = 'lost')
        AND NOT (${releaseRefundSql('p')}
                 AND COALESCE(p.dispute_status, '') <> 'lost')
+       AND NOT EXISTS (SELECT 1 FROM payments newer
+                        WHERE newer.job_id = p.job_id AND newer.id > p.id
+                          AND newer.status IN ('captured', 'succeeded', 'paid', 'completed'))
       ORDER BY p.id DESC LIMIT 1`, [jobId]);
   const payment = rows[0];
   if (!payment) return { skipped: 'no_refund' };
@@ -488,8 +494,13 @@ async function reconcileJobRefund(jobId) {
 // cancels and Stripe-verifies any remaining authorization, and
 // refuses when money already captured (that is a refund-fraction
 // restore, never a full one) or anything is unverifiable.
-async function releaseJobMoneyLegs(jobId, { stripeClient = null } = {}) {
-  try {
+async function releaseJobMoneyLegs(jobId, { stripeClient = null, verifyPendingOnly = false } = {}) {
+  // Fix round 6 HIGH: the pending-legs sweep runs on live jobs
+  // (rail switch replacement leg already placed). Cancel mode
+  // released the NEW Credit hold / platform hold beside the old
+  // unverified leg. Verify-pending-only touches only payments
+  // carrying the pending marker and never the replacement leg.
+  if (!verifyPendingOnly) try {
     await require('./paymentRails').onCancelled(jobId);
   } catch (err) {
     logger.warn('[jobCashback] rail release failed; bonus restore withheld', {
@@ -497,8 +508,8 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null } = {}) {
     });
     return { retired: false, reason: 'rail_release_failed' };
   }
-  let creditRows;
-  try {
+  let creditRows = [];
+  if (!verifyPendingOnly) try {
     ({ rows: creditRows } = await pool.query(
       `SELECT status FROM job_credit_payments
         WHERE job_id = $1 AND status IN ('held', 'captured') LIMIT 1`,
@@ -528,6 +539,11 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null } = {}) {
   }
   const chargeModel = require('./stripeChargeModel');
   for (const payment of payments) {
+    if (verifyPendingOnly) {
+      const m = payment.metadata && typeof payment.metadata === 'object' ? payment.metadata : {};
+      if (m.bonusLegRetirePending !== true && m.canceledBy !== 'rail_switch') continue;
+      if (m.bonusLegRetiredVerified === true) continue;
+    }
     const meta0 = payment.metadata && typeof payment.metadata === 'object'
       ? payment.metadata : {};
     // A platform-hold leg refunded by a verified release is retired,
@@ -589,8 +605,8 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null } = {}) {
       await pool.query(
         `UPDATE payments
             SET status = 'canceled', payment_hold_status = 'released',
-                metadata = COALESCE(metadata, '{}'::jsonb)
-                  || '{"bonusLegRetiredVerified":true}'::jsonb
+                metadata = (COALESCE(metadata, '{}'::jsonb)
+                  || '{"bonusLegRetiredVerified":true}'::jsonb)
                   - 'bonusLegRetirePending',
                 updated_at = NOW()
           WHERE id = $1 AND status = $2`,
@@ -631,8 +647,8 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null } = {}) {
     await pool.query(
       `UPDATE payments
           SET status = $2, payment_hold_status = 'released', updated_at = NOW(),
-              metadata = COALESCE(metadata, '{}'::jsonb)
-                || '{"bonusLegRetiredVerified":true}'::jsonb
+              metadata = (COALESCE(metadata, '{}'::jsonb)
+                || '{"bonusLegRetiredVerified":true}'::jsonb)
                 - 'bonusLegRetirePending'
         WHERE id = $1 AND status = $3`,
       [payment.id, model === 'platform_hold' ? 'refunded' : 'canceled', payment.status],
@@ -702,7 +718,10 @@ async function sweepJobCashback({ limit = 100, stripeClient = null } = {}) {
       userId: row.client_id, currencyCode: row.currency,
       referenceType: 'job', referenceId: String(row.id),
       reason: row.status === 'no_show' ? 'job_no_show' : 'job_cancelled_sweep',
-    }).then((restored) => { if (restored) restoredCancelled += 1; })
+    }).then((restored) => {
+      if (restored) restoredCancelled += 1;
+      else { failed += 1; logger.warn('[jobCashback] cancelled restore returned null; sweep will retry', { jobId: row.id }); }
+    })
       .catch((err) => logger.warn('[jobCashback] cancelled restore sweep failed', { jobId: row.id, error: err.message }));
   }
   // Rail-switch-to-offline restores that were withheld because the
@@ -755,7 +774,7 @@ async function sweepJobCashback({ limit = 100, stripeClient = null } = {}) {
       ORDER BY ${attemptOrder('j', 'pendingLegs')} LIMIT $1`, [limit]).catch(() => ({ rows: [] }));
   await stampSweepAttempts(pendingLegs.map((r) => r.id), 'pendingLegs');
   for (const row of pendingLegs) {
-    const legs = await releaseJobMoneyLegs(row.id, { stripeClient });
+    const legs = await releaseJobMoneyLegs(row.id, { stripeClient, verifyPendingOnly: true });
     if (!legs.retired) failed += 1;
   }
   // HIGH8: unrestored tender allocations and unreversed top-ups

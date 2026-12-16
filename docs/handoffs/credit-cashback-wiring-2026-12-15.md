@@ -283,3 +283,39 @@ paid cannot top up already-paid stations or reallocate to a rowless
 earlier sibling without double-spending eligibility; bind side
 effects still precede some later hire validation, money-safe but not
 atomic in presentation. Earlier parks stand.
+
+## Fix round 6 (head cabe0528a re-review)
+
+Quality and long-term stability over speed. Money fails closed.
+Food session race fixed: conditional stamp on still-payable
+order, expire-on-lose without returning the URL, non-open/paid
+mint rejected, session expiry stamped; customer cancel locks
+the row and merges the counter delta; POS refuses beside an
+open session and available subtracts bonus/Stripe-paid;
+abandoned sweep excludes POS-paid; payment_failed identity and
+transition guards; connected-account food session events route
+to paid/expired/async handlers; top-up allocation check.
+Job retire gate fixed: pending-leg sweep verify-pending-only
+(replacement leg untouched), classify surfaces retire-pending
+terminal legs, no-show restore gated, stamped re-hire refuses
+while pending, replacement intent binds net unrestored tender,
+no_show/closed terminal guard, superseded refund excluded,
+legacy inference bounded and rail-switch arm added, hand-back
+marker cleared and phase-3 refusal reconciles. Marker deletion
+parenthesized (precedence bug: it never cleared before).
+Circles fixed: rotation by fewest payouts past round one,
+expectedCycle/expectedAmountMinor binding, member terms view,
+close with current-cycle refunds (creator/admin anytime,
+member after deadline), create validation. D-2252.
+Regression suite creditWiringFix6.db (4 tests: 7-cycle
+rotation + payout replay, deadline close refund, pending-leg
+verify-only with replacement hold held, superseded refund).
+
+Parked honestly: paid-after-cancel automatic refund queue
+(earlier park stands; mint-after-restore is now prevented, a
+session paid before retire still needs reconciliation);
+circle invite/consent acceptance and creator-first position
+policy (close/refund is the exit, consent UX is a product
+follow-up); POS partial-then-session remainder settlement is
+refused beside an open session rather than netted; earlier
+parks stand.

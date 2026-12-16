@@ -372,11 +372,18 @@ async function applyFoodOrderPaymentState(client, {
   const { rows } = await client.query(
     `UPDATE food_orders
         SET payment_status = $1,
-            stripe_payment_intent_id = COALESCE($2, stripe_payment_intent_id),
+            stripe_payment_intent_id = CASE
+              WHEN $1 = 'failed' THEN stripe_payment_intent_id
+              ELSE COALESCE($2, stripe_payment_intent_id) END,
             updated_at = NOW()
       WHERE id = $3::bigint
         -- P3-890: a late/out-of-order unpaid session never undoes a payment.
         AND NOT ($1 IN ('requires_payment', 'unpaid') AND payment_status IN ('paid', 'refunded'))
+        -- Fix round 6 HIGH: out-of-order payment_failed for an
+        -- earlier attempt never downgrades a paid/refunded order,
+        -- and a late succeeded never resurrects a refunded one.
+        AND NOT ($1 = 'failed' AND payment_status NOT IN ('unpaid', 'requires_payment'))
+        AND NOT ($1 = 'paid' AND payment_status IN ('refunded', 'partially_refunded'))
       RETURNING *`,
     [paymentStatus, stripePaymentIntentId, orderId]
   );
@@ -1717,6 +1724,19 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
           foodOrderId = orderRows[0]?.id || null;
         }
         if (foodOrderId) {
+          // Fix round 6 HIGH: a failed intent that is not the
+          // order's stamped intent is a superseded attempt; it
+          // must not fail the order the replacement paid.
+          const { rows: stampedRows } = await db.query(
+            'SELECT stripe_payment_intent_id FROM food_orders WHERE id = $1::bigint',
+            [foodOrderId]).catch(() => ({ rows: [] }));
+          const stampedIntent = stampedRows[0]?.stripe_payment_intent_id || null;
+          if (stampedIntent && String(stampedIntent) !== String(pi.id)) {
+            logger.info('[webhook] ignoring payment_failed for superseded food intent', {
+              foodOrderId, paymentIntentId: pi.id,
+            });
+            break;
+          }
           let failedFoodOrder = null;
           await withTransaction(db, async (client) => {
             const updated = await applyFoodOrderPaymentState(client, {
@@ -2873,6 +2893,50 @@ exports.applyInstantPayoutWebhookEvent = applyInstantPayoutWebhookEvent;
 
 async function handleConnectedCheckoutEvent(event) {
   const session = event.data?.object || {};
+  // Fix round 6 HIGH: pay_now sessions mint on the restaurant's
+  // connected account, so their lifecycle events land here, not
+  // on the platform destination. Route food sessions through
+  // the same handlers; expiry/async-failure restore no longer
+  // waits for the abandoned sweep.
+  const foodOrderId = extractFoodOrderId(session.metadata);
+  if (foodOrderId && session.metadata?.qr_payment !== 'true') {
+    const { rows } = await db.query(
+      `SELECT metadata->'stripeCheckout'->>'connectedAccountId' AS acct
+         FROM food_orders WHERE id = $1::bigint`, [foodOrderId]).catch(() => ({ rows: [] }));
+    const stampedAcct = rows[0]?.acct || null;
+    if (stampedAcct && event.account && String(stampedAcct) !== String(event.account)) {
+      logger.warn('[webhook] connected food session account mismatch; ignoring', {
+        eventId: event.id, foodOrderId,
+      });
+      return 'ignored';
+    }
+    switch (event.type) {
+      case 'checkout.session.completed':
+      case 'checkout.session.async_payment_succeeded': {
+        const paymentStatus = session.payment_status === 'paid' ? 'paid' : 'requires_payment';
+        await withTransaction(db, async (client) => {
+          await applyFoodOrderPaymentState(client, {
+            orderId: foodOrderId,
+            paymentStatus,
+            stripePaymentIntentId: typeof session.payment_intent === 'string'
+              ? session.payment_intent
+              : session.payment_intent?.id || null,
+            providerAmountCents: session.amount_total,
+            providerCurrency: session.currency,
+          });
+        });
+        return 'food_paid';
+      }
+      case 'checkout.session.async_payment_failed':
+        await applyCheckoutSessionNotPaid(session, 'failed');
+        return 'food_failed';
+      case 'checkout.session.expired':
+        await applyCheckoutSessionNotPaid(session, 'expired');
+        return 'food_expired';
+      default:
+        return 'ignored';
+    }
+  }
   if (session.metadata?.qr_payment !== 'true') {
     logger.info('[webhook] Ignoring non-QR connected-account checkout event', { eventId: event.id, eventType: event.type });
     return 'ignored';

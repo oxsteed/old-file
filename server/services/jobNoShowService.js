@@ -53,11 +53,21 @@ const RELEASABLE_MODELS = ['platform_hold', 'direct', 'destination'];
 // (cancel). Anything else live has moved or is moving: refuse.
 async function classifyMoney(db, job) {
   const { rows: livePayments } = await db.query(
-    `SELECT id, charge_model, status, stripe_payment_intent_id, stripe_account_id
+    `SELECT id, charge_model, status, stripe_payment_intent_id, stripe_account_id, metadata
        FROM payments WHERE job_id = $1
-        AND status::text NOT IN ('failed', 'canceled', 'cancelled', 'refunded', 'expired')`, [job.id]);
+        AND (status::text NOT IN ('failed', 'canceled', 'cancelled', 'refunded', 'expired')
+             OR COALESCE(metadata->>'bonusLegRetirePending', '') = 'true')`, [job.id]);
   const stripeAuthorized = [];
   for (const payment of livePayments) {
+    // Fix round 6 HIGH: a terminal row stamped retire-pending is
+    // an unverified rail-switch leg, still capturable at Stripe.
+    // Refuse until the pending-legs sweep verifies it; treating
+    // it as no money attached restored bonus beside it.
+    if ((payment.metadata?.bonusLegRetirePending === true
+        || payment.metadata?.bonusLegRetirePending === 'true')
+        && payment.metadata?.bonusLegRetiredVerified !== true) {
+      return { refuse: 'payment_retire_pending' };
+    }
     if (payment.status === 'authorized' && RELEASABLE_MODELS.includes(payment.charge_model)) {
       // A direct charge lives on the helper's connected account; without
       // the account id the authorization cannot be canceled, so it is
@@ -152,8 +162,8 @@ async function markPaymentsReleased(db, payments) {
       `UPDATE payments
           SET status = $2, payment_hold_status = 'released',
               refunded_at = CASE WHEN $2 = 'refunded' THEN NOW() ELSE refunded_at END,
-              metadata = COALESCE(metadata, '{}'::jsonb)
-                || '{"bonusLegRetiredVerified":true,"bonusLegReleaseReason":"no_show"}'::jsonb
+              metadata = (COALESCE(metadata, '{}'::jsonb)
+                || '{"bonusLegRetiredVerified":true,"bonusLegReleaseReason":"no_show"}'::jsonb)
                 - 'bonusLegRetirePending',
               updated_at = NOW()
         WHERE id = $1 AND status = 'authorized'`,
@@ -176,8 +186,8 @@ async function reconcileReleasedPayments(payments) {
           `UPDATE payments
               SET status = $2, payment_hold_status = 'released',
                   refunded_at = CASE WHEN $2 = 'refunded' THEN NOW() ELSE refunded_at END,
-                  metadata = COALESCE(metadata, '{}'::jsonb)
-                    || '{"bonusLegRetiredVerified":true,"bonusLegReleaseReason":"no_show"}'::jsonb
+                  metadata = (COALESCE(metadata, '{}'::jsonb)
+                    || '{"bonusLegRetiredVerified":true,"bonusLegReleaseReason":"no_show"}'::jsonb)
                     - 'bonusLegRetirePending',
                   updated_at = NOW()
             WHERE id = $1 AND status = 'authorized'`,
@@ -243,8 +253,8 @@ async function closeAsNoShow({ jobId, reporterId, subjectId, reason, startGuard,
       // pre-capture release as a captured refund.
       await pool.query(
         `UPDATE payments
-            SET metadata = COALESCE(metadata, '{}'::jsonb)
-                  || '{"bonusLegRetiredVerified":true,"bonusLegReleaseReason":"no_show"}'::jsonb
+            SET metadata = (COALESCE(metadata, '{}'::jsonb)
+                  || '{"bonusLegRetiredVerified":true,"bonusLegReleaseReason":"no_show"}'::jsonb)
                   - 'bonusLegRetirePending',
                 updated_at = NOW()
           WHERE id = $1`, [payment.id]);
@@ -308,11 +318,24 @@ async function closeAsNoShow({ jobId, reporterId, subjectId, reason, startGuard,
     const { rows: bonusRows } = await pool.query(
       'SELECT client_id, bonus_paid_minor, settlement_currency FROM jobs WHERE id = $1', [jobId]);
     if (Number(bonusRows[0]?.bonus_paid_minor) > 0) {
-      await require('./bonusTenderService').restoreBonusTenderFull({
+      // Fix round 6 HIGH: explicit restore must pass the same
+      // retire gate as the sweep; an unverified rail-switch leg
+      // withholds the restore for sweep retry.
+      const legs = await require('./jobCashbackService').releaseJobMoneyLegs(jobId);
+      if (!legs.retired) {
+        logger.warn('Bonus tender restore on no-show withheld; money leg not retired', {
+          jobId, reason: legs.reason,
+        });
+        return closedJob;
+      }
+      const restored = await require('./bonusTenderService').restoreBonusTenderFull({
         userId: bonusRows[0].client_id,
         currencyCode: bonusRows[0].settlement_currency || 'USD',
         referenceType: 'job', referenceId: String(jobId), reason: 'job_no_show',
       });
+      if (!restored) {
+        logger.warn('Bonus tender restore on no-show returned null; sweep will retry', { jobId });
+      }
     }
   } catch (bonusErr) {
     logger.warn('Bonus tender restore on no-show failed; sweep will retry', {

@@ -491,6 +491,21 @@ async function ensureFoodStripeTopUp(orderId, { stripeClient = null } = {}) {
     if (!['paid', 'partially_refunded'].includes(order.payment_status) && !refundedPartial) {
       return { skipped: order.payment_status === 'refunded' ? 'fully_refunded' : 'not_paid' };
     }
+    // Fix round 6 MED: never top up bonus the customer already
+    // holds again. Net unrestored tender must cover the kept
+    // share (bonus minus the refund reversal target).
+    const { rows: allocRows } = await client.query(
+      `SELECT COALESCE(SUM(amount_minor - restored_minor), 0)::bigint AS net
+         FROM credit_bonus_spend_allocations
+        WHERE reference_type = 'food_order' AND reference_id = $1`,
+      [String(order.id)]);
+    const netTender = Math.max(0, Number(allocRows[0]?.net) || 0);
+    if (netTender < bonus - reversalTarget) {
+      logger.error('[foodCashback] bonus tender already restored; top-up withheld', {
+        orderId: order.id, bonus, netTender, reversalTarget,
+      });
+      return { skipped: 'bonus_restored' };
+    }
     const { rows: acctRows } = await client.query(
       `SELECT rca.stripe_account_id
          FROM food_restaurants fr

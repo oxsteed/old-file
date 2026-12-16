@@ -180,6 +180,11 @@ async function cancelAbandonedPayNowOrders(db = pool, { hours = ABANDONED_PAY_NO
         AND payment_status = 'requires_payment'
         AND COALESCE(metadata->>'paymentMode', '') = 'pay_now'
         AND created_at < NOW() - ($1::int * INTERVAL '1 hour')
+        AND NOT EXISTS (
+          SELECT 1 FROM restaurant_pos_payments pos
+           WHERE pos.food_order_id = food_orders.id
+             AND pos.payment_type <> 'refund'
+             AND pos.status IN ('recorded', 'captured'))
       ORDER BY (metadata->>'abandonedSweepAttemptAt') NULLS FIRST, id LIMIT 200`,
     [effectiveHours]
   );

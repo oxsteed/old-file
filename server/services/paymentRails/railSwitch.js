@@ -260,8 +260,8 @@ async function respondToSwitch({ jobId, requestId, user, accept, offlineAck = fa
         // before restoring (fix round 3 HIGH).
         await pool.query(
           `UPDATE payments
-              SET metadata = COALESCE(metadata, '{}'::jsonb)
-                    || '{"bonusLegRetiredVerified":true}'::jsonb
+              SET metadata = (COALESCE(metadata, '{}'::jsonb)
+                    || '{"bonusLegRetiredVerified":true}'::jsonb)
                     - 'bonusLegRetirePending',
                   updated_at = NOW()
             WHERE id = $1`,

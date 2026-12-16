@@ -1898,6 +1898,10 @@ async function createFoodCheckoutSession({
   if (!sessionId || !sessionCheckoutUrl) {
     throw new AppError('Payment checkout is temporarily unavailable', 503, 'checkout_unavailable');
   }
+  if ((session?.status && session.status !== 'open')
+      || session?.payment_status === 'paid') {
+    throw new AppError('This checkout session is no longer payable; place a new order', 409, 'checkout_session_not_payable');
+  }
 
   const { rows: [updatedOrder] } = await pool.query(
     `UPDATE food_orders
@@ -1915,13 +1919,17 @@ async function createFoodCheckoutSession({
                 json_build_object(
                   'connectedAccountId', $4::text,
                   'sessionId', $2::text,
-                  'checkoutUrl', $5::text
+                  'checkoutUrl', $5::text,
+                  'expiresAt', $6::text
                 )
               ),
               true
             ),
             updated_at = NOW()
       WHERE id = $3
+        AND status <> 'cancelled'
+        AND payment_status IN ('unpaid', 'requires_payment')
+        AND COALESCE(metadata->>'checkoutSessionId', '') IN ('', $2)
       RETURNING *`,
     [
       typeof session.payment_intent === 'string' ? session.payment_intent : null,
@@ -1929,11 +1937,29 @@ async function createFoodCheckoutSession({
       order.id,
       stripeAccountId || null,
       sessionCheckoutUrl,
+      session.expires_at ? new Date(session.expires_at * 1000).toISOString() : null,
     ]
   );
 
+  if (!updatedOrder) {
+    // Fix round 6 HIGH: cancel/abandon/expiry won the race while
+    // Stripe minted. The bonus may already be restored; expire
+    // the just-minted discounted session and never hand back
+    // its URL. A retry replays the same session by idempotency
+    // key and expires again until Stripe verifies.
+    try {
+      await stripe.checkout.sessions.expire(
+        sessionId,
+        stripeAccountId ? { stripeAccount: stripeAccountId } : undefined);
+    } catch (err) {
+      logger.error('[food] minted session for non-payable order could not be expired', {
+        orderId: order.id, checkoutSessionId: sessionId, error: err?.message || 'unknown_error',
+      });
+    }
+    throw new AppError('This order can no longer be paid; place a new order', 409, 'order_not_payable');
+  }
   return {
-    order: updatedOrder || order,
+    order: updatedOrder,
     payment: {
       mode: 'hosted_checkout',
       status: 'requires_payment',
@@ -6594,6 +6620,16 @@ exports.completeCheckout = async (req, res, next) => {
       logger.error('[food] checkout session paid for a cancelled order; refund reconciliation required', {
         orderId: order.id, checkoutSessionId: sessionId,
       });
+    } else if (session.payment_status === 'paid'
+        && (Number(session.amount_total) !== Number(order.total_cents || 0)
+              - Math.max(0, Number(order.bonus_paid_minor) || 0)
+            || String(session.currency || '').toLowerCase()
+              !== String(order.currency_code || '').toLowerCase()
+            || (order.metadata?.checkoutSessionId
+              && String(order.metadata.checkoutSessionId) !== String(sessionId)))) {
+      logger.error('[food] checkout paid amount/session mismatch; refund reconciliation required', {
+        orderId: order.id, checkoutSessionId: sessionId,
+      });
     } else if (session.payment_status === 'paid') {
       const paymentIntentId = typeof session.payment_intent === 'string'
         ? session.payment_intent
@@ -8760,7 +8796,7 @@ async function customerCancelRefundCents(client, order) {
 
 async function findCustomerFoodOrder(client, orderId, userId, trackingToken) {
   const { rows } = await client.query(
-    `SELECT * FROM food_orders WHERE id = $1`,
+    `SELECT * FROM food_orders WHERE id = $1 FOR UPDATE`,
     [orderId]
   );
   const order = rows[0];
@@ -9013,9 +9049,13 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
       // reconciliation) see the cumulative refund instead of
       // refunding or keeping bonus against money already returned.
       // The executors above refund the order total.
+      // Fix round 6 HIGH: merge only the counter delta into the
+      // live metadata; overwriting the stale blob erased a
+      // concurrently stamped checkoutSessionId and the retire
+      // gate then restored bonus beside a payable session.
       const cancelMetadata = refundExecuted
-        ? withRefundedCents(order.metadata, refundCents)
-        : order.metadata;
+        ? { refunded_cents: refundCents, admin_refunded_cents: refundCents }
+        : {};
       const { rows: [updated] } = await client.query(
         `UPDATE food_orders
             SET status = 'cancelled',
@@ -9025,9 +9065,9 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
                   WHEN $2 THEN 'refunded'
                   ELSE payment_status
                 END,
-                metadata = $3::jsonb,
+                metadata = COALESCE(metadata, '{}'::jsonb) || $3::jsonb,
                 updated_at = NOW()
-          WHERE id = $1
+          WHERE id = $1 AND status <> 'cancelled'
           RETURNING *`,
         [order.id, refundExecuted, JSON.stringify(cancelMetadata || {})]
       );

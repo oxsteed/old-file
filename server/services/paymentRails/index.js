@@ -122,6 +122,22 @@ async function bindExistingJobBonus(client, { job, customerId, currency, amountM
     'SELECT bonus_paid_minor, settlement_currency FROM jobs WHERE id = $1', [job.id]);
   const existing = Math.max(0, Number(rows[0]?.bonus_paid_minor) || 0);
   if (existing <= 0) return null;
+  // Fix round 6 HIGH: a stamped re-hire must not restore (or
+  // re-bind beside) an unverified rail-switch leg still
+  // capturable at Stripe. Client-scoped check inside the hire
+  // transaction; the pending-legs sweep verifies and clears it.
+  const { rows: payTbl } = await client.query(
+    `SELECT to_regclass('payments') AS t`);
+  const { rows: pendingRows } = payTbl[0]?.t ? await client.query(
+    `SELECT 1 FROM payments
+      WHERE job_id = $1
+        AND COALESCE(metadata->>'bonusLegRetirePending', '') = 'true'
+        AND COALESCE(metadata->>'bonusLegRetiredVerified', '') <> 'true'
+      LIMIT 1`, [job.id]) : { rows: [] };
+  if (pendingRows.length) {
+    throw new AppError('A prior payment leg for this job is still being retired; try again shortly',
+      409, 'bonus_leg_retire_pending');
+  }
   const bonusTender = require('../bonusTenderService');
   const existingCurrency = String(rows[0]?.settlement_currency || currency || 'USD').toUpperCase();
   const { useBonus, requestedMinor } = bonusTender.parseBonusRequest(body || {});
@@ -388,8 +404,8 @@ async function onCancelled(jobId) {
     if (!released) throw new Error('platform_hold refund not yet succeeded');
     await pool.query(
       `UPDATE payments SET status = 'refunded', payment_hold_status = 'released', refunded_at = NOW(), updated_at = NOW(),
-              metadata = COALESCE(metadata, '{}'::jsonb)
-                || '{"bonusLegRetiredVerified":true}'::jsonb - 'bonusLegRetirePending'
+              metadata = (COALESCE(metadata, '{}'::jsonb)
+                || '{"bonusLegRetiredVerified":true}'::jsonb) - 'bonusLegRetirePending'
         WHERE id = $1 AND status = 'authorized'`,
       [payment.id]
     );

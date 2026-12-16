@@ -6229,9 +6229,35 @@ exports.recordPosPayment = async (req, res, next) => {
         [orderId]
       );
       const netPaidCents = Math.max(0, Number(ledger.paid_cents || 0) - Number(ledger.refunded_cents || 0));
+      // Fix round 6 HIGH: POS and a live Checkout session must
+      // not double-pay one order. Bonus already pays part of
+      // the total, a Stripe-paid order has nothing left at the
+      // counter, and an open stamped session blocks counter
+      // settlement until it expires or is retired.
+      const orderMeta = safeJson(order.metadata) || {};
+      const posPaymentMode = orderMeta.paymentMode || orderMeta.payment_mode || null;
+      if (paymentType !== 'refund'
+          && ['pay_now', 'card'].includes(posPaymentMode)
+          && (orderMeta.checkoutSessionId || orderMeta.stripeCheckout?.sessionId)) {
+        const expiresAt = orderMeta.stripeCheckout?.expiresAt
+          ? new Date(orderMeta.stripeCheckout.expiresAt).getTime()
+          : (order.created_at ? new Date(order.created_at).getTime() + 25 * 3600000 : 0);
+        if (expiresAt > Date.now()) {
+          throw new AppError(
+            'This order has an open online checkout session; it must expire or be cancelled before counter payment',
+            409, 'checkout_session_open');
+        }
+      }
+      const stripePaidCents = ['paid', 'partially_refunded'].includes(order.payment_status)
+        && ['pay_now', 'card'].includes(posPaymentMode)
+        ? Math.max(0, Number(order.total_cents || 0)
+            - Math.max(0, Number(order.bonus_paid_minor) || 0))
+        : 0;
       const availableCents = paymentType === 'refund'
         ? netPaidCents
-        : Math.max(0, Number(order.total_cents || 0) - netPaidCents - Number(ledger.reserved_cents || 0));
+        : Math.max(0, Number(order.total_cents || 0)
+            - Math.max(0, Number(order.bonus_paid_minor) || 0)
+            - stripePaidCents - netPaidCents - Number(ledger.reserved_cents || 0));
       if (refundBlankAmount) {
         amountCents = blankReplayCents != null ? blankReplayCents : netPaidCents;
         if (amountCents < 1) {

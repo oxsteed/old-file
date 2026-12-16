@@ -462,10 +462,13 @@ describeDb('credit wiring fix round 2 slice B', () => {
     await pool.query(
       `INSERT INTO job_handbacks (job_id, helper_id, reason_code)
        VALUES ($1,$2,'travel')`, [jobId, helper]);
+    // fix6: the release leg predates the hand-back record; a
+    // replacement leg created after it is not inferred a release.
     await pool.query(
       `INSERT INTO payments (job_id, payer_id, payee_id, stripe_payment_intent_id,
-              amount, currency, status, charge_model, refunded_amount, refunded_at, metadata)
-       VALUES ($1,$2,$3,$4,100,'usd','refunded','platform_hold',100,NOW(),'{}'::jsonb)`,
+              amount, currency, status, charge_model, refunded_amount, refunded_at, metadata, created_at)
+       VALUES ($1,$2,$3,$4,100,'usd','refunded','platform_hold',100,NOW(),'{}'::jsonb,
+               NOW() - INTERVAL '10 minutes')`,
       [jobId, client, helper, `pi_fix5_legacy_${tag}`]);
     await pool.query(
       `UPDATE jobs SET status='completed', assigned_helper_id=$2, payment_rail='offline',

@@ -318,6 +318,8 @@ describe('HIGH4/5/7/8 food sweep strands and progress', () => {
         return { rows: [row], rowCount: 1 };
       }],
       [/FROM food_restaurants fr/, { rows: [{ stripe_account_id: 'acct_rest' }], rowCount: 1 }],
+      // fix6: net unrestored tender covers the kept prep-fee share.
+      [/credit_bonus_spend_allocations/, { rows: [{ net: 400 }], rowCount: 1 }],
     ]);
     const { ensureFoodStripeTopUp } = require('../services/foodCashbackService');
     const r = await ensureFoodStripeTopUp(55);

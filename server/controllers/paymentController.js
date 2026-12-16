@@ -337,7 +337,7 @@ exports.createPaymentIntent = async (req, res, next) => {
     }
     // P3-1-F13: no payment intents on terminal jobs. Capturing on a
     // completed or cancelled job would move money outside the job lifecycle.
-    if (['completed', 'cancelled'].includes(job.rows[0].status)) {
+    if (['completed', 'cancelled', 'no_show', 'closed'].includes(job.rows[0].status)) {
       throw new AppError('Payments cannot be created for completed or cancelled jobs', 409, 'job_not_payable');
     }
     if (!job.rows[0].job_value) {
@@ -412,10 +412,35 @@ exports.createPaymentIntent = async (req, res, next) => {
       // reduced by bonus (the platform tops the helper up at
       // capture). Referral/promo discounts then fund from the fee
       // exactly as before, on the remainder.
+      // Fix round 6 HIGH: bind only net unrestored tender. A
+      // refund reconcile may have restored the stamp in full;
+      // discounting by the stale stamp gave the customer the
+      // restored bonus plus the discount, and capture topped up
+      // the bonus a second time. Rewrite the stamp to the bound
+      // amount so capture/earn see the same truth.
+      let netBonusMinor = Math.max(0, Number(job.rows[0].bonus_paid_minor) || 0);
+      if (netBonusMinor > 0) {
+        const { rows: tblRows } = await client.query(
+          `SELECT to_regclass('credit_bonus_spend_allocations') AS t`);
+        if (tblRows[0]?.t) {
+          const { rows: allocRows } = await client.query(
+            `SELECT COALESCE(SUM(amount_minor - restored_minor), 0)::bigint AS net
+               FROM credit_bonus_spend_allocations
+              WHERE user_id = $1 AND reference_type = 'job' AND reference_id = $2`,
+            [req.user.id, String(job_id)]);
+          netBonusMinor = Math.max(0, Number(allocRows[0]?.net) || 0);
+        }
+      }
       const bonusPaidMinor = Math.min(
-        Math.max(0, Number(job.rows[0].bonus_paid_minor) || 0),
+        netBonusMinor,
         Math.max(0, rawJobValueCents - 50),
       );
+      if (bonusPaidMinor !== Math.max(0, Number(job.rows[0].bonus_paid_minor) || 0)) {
+        await client.query(
+          `UPDATE jobs SET bonus_paid_minor = $2::bigint,
+                  bonus_spend_reference = CASE WHEN $2::bigint > 0 THEN bonus_spend_reference ELSE NULL END
+            WHERE id = $1`, [job_id, bonusPaidMinor]);
+      }
       const cashJobValueCents = rawJobValueCents - bonusPaidMinor;
       let discount = applyPlatformFundedDiscount({
         rawJobValueCents: cashJobValueCents,

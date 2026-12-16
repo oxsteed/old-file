@@ -147,11 +147,21 @@ router.post('/stations/:id/master-wholesale', rejectImpersonated, wrap(async (re
 router.post('/circles', rejectImpersonated, wrap(async (req, res) => res.status(201).json({
   circle: await stations.createCircle({ ...req.body, createdBy: uid(req) }),
 })));
+router.get('/circles/:id', wrap(async (req, res) => res.json(await stations.getCircle({
+  circleId: req.params.id, userId: uid(req),
+}))));
 router.post('/circles/:id/contribute', rejectImpersonated, wrap(async (req, res) => res.json(await stations.circleContribute({
   circleId: req.params.id, userId: uid(req), idempotencyKey: req.body.idempotencyKey || req.get('Idempotency-Key'),
+  expectedCycle: req.body.expectedCycle ?? null,
+  expectedAmountMinor: req.body.expectedAmountMinor ?? null,
 }))));
 router.post('/circles/:id/payout', rejectImpersonated, wrap(async (req, res) =>
-  res.json(await stations.circlePayout({ circleId: req.params.id, actorUserId: uid(req) }))));
+  res.json(await stations.circlePayout({
+    circleId: req.params.id, actorUserId: uid(req),
+    expectedCycle: req.body?.expectedCycle ?? null,
+  }))));
+router.post('/circles/:id/close', rejectImpersonated, wrap(async (req, res) =>
+  res.json(await stations.closeCircle({ circleId: req.params.id, actorUserId: uid(req) }))));
 router.post('/diaspora-topups', rejectImpersonated, wrap(async (req, res) => res.json(await stations.diasporaTopup({
   senderUserId: uid(req), recipientUserId: req.body.recipientUserId, amountMinor: req.body.amountMinor,
   currencyCode: req.body.currencyCode, purpose: req.body.purpose,
