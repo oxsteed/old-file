@@ -1,0 +1,100 @@
+'use strict';
+// OxSteed Logistics parcel API (approved spec 2026-12-15, section 17).
+// Mounted at /api/parcels. Station plus person is the address;
+// drivers never carry cash, so no route accepts a cash mode.
+// Public tracking returns status and custody timeline only.
+const router = require('express').Router();
+const { authenticate } = require('../middleware/auth');
+const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
+const { rejectImpersonated } = require('../middleware/rejectImpersonated');
+const { strictLimiter, authenticatedLimiter } = require('../middleware/rateLimiter');
+const logistics = require('../services/oxsteedLogisticsService');
+
+const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+const uid = (req) => req.user && req.user.id;
+const isAdmin = (req) => Boolean(req.user
+  && ['admin', 'super_admin'].includes(req.user.role));
+router.use((req, res, next) => { res.set('Cache-Control', 'no-store'); next(); });
+
+router.get('/track/:trackingCode', strictLimiter, wrap(async (req, res) =>
+  res.json(await logistics.trackPublic({ trackingCode: req.params.trackingCode }))));
+
+router.use(authenticate);
+router.use(authenticatedLimiter);
+
+router.get('/stations', wrap(async (req, res) =>
+  res.json(await logistics.listStations({ countryCode: req.query.country }))));
+router.post('/quote', wrap(async (req, res) =>
+  res.json({ quote: await logistics.quote(req.body || {}) })));
+router.post('/shipments', rejectImpersonated, wrap(async (req, res) =>
+  res.status(201).json(await logistics.createShipment({
+    ...(req.body || {}), senderUserId: uid(req),
+    idempotencyKey: (req.body && req.body.idempotencyKey) || req.get('Idempotency-Key'),
+  }))));
+router.get('/shipments/mine', wrap(async (req, res) =>
+  res.json(await logistics.listMine({ userId: uid(req) }))));
+router.get('/shipments/:id', wrap(async (req, res) =>
+  res.json(await logistics.getShipment({
+    shipmentId: req.params.id, userId: uid(req), isAdmin: isAdmin(req),
+  }))));
+const action = (path, fn) => router.post(path, rejectImpersonated, wrap(async (req, res) =>
+  res.json(await fn({
+    ...(req.body || {}), shipmentId: req.params.id,
+    userId: uid(req), isAdmin: isAdmin(req),
+  }))));
+action('/shipments/:id/recipient-consent', logistics.recipientConsent);
+action('/shipments/:id/sender-consent', logistics.senderConsent);
+router.post('/shipments/:id/pickup-code', rejectImpersonated, strictLimiter,
+  wrap(async (req, res) => res.json(await logistics.issuePickupCode({
+    shipmentId: req.params.id, userId: uid(req),
+  }))));
+action('/shipments/:id/intake', logistics.intake);
+action('/shipments/:id/driver-accept', logistics.driverAccept);
+action('/shipments/:id/arrive', logistics.arriveDest);
+action('/shipments/:id/out-for-delivery', logistics.outForDelivery);
+action('/shipments/:id/confirm-handoff', logistics.confirmHandoff);
+action('/shipments/:id/exception', logistics.markException);
+action('/shipments/:id/resume-exception', logistics.resumeException);
+action('/shipments/:id/return', logistics.returnShipment);
+action('/shipments/:id/deliver', logistics.deliver);
+action('/shipments/:id/pay-storage', logistics.payStorageFee);
+action('/shipments/:id/cancel', logistics.cancel);
+router.post('/shipments/:id/claims', rejectImpersonated, wrap(async (req, res) =>
+  res.status(201).json(await logistics.openClaim({
+    ...(req.body || {}), shipmentId: req.params.id, userId: uid(req),
+  }))));
+
+router.post('/driver/register', rejectImpersonated, wrap(async (req, res) =>
+  res.json(await logistics.registerDriver({
+    ...(req.body || {}), userId: uid(req),
+    idempotencyKey: (req.body && req.body.idempotencyKey)
+      || req.get('Idempotency-Key') || null,
+  }))));
+router.get('/driver/offers', wrap(async (req, res) =>
+  res.json(await logistics.driverOffers({ userId: uid(req) }))));
+
+const admin = [requireAdmin, requirePermission('manage_operations')];
+router.get('/admin/overview', ...admin, wrap(async (req, res) =>
+  res.json(await logistics.adminOverview())));
+router.put('/admin/config', ...admin, rejectImpersonated, wrap(async (req, res) =>
+  res.json({ config: await logistics.setConfig({
+    key: req.body.key, value: req.body.value, actorUserId: uid(req),
+  }) })));
+router.post('/admin/shipments/:id/confirm-prepaid', ...admin, rejectImpersonated,
+  wrap(async (req, res) => res.json(await logistics.confirmPrepaidFunding({
+    shipmentId: req.params.id, adminUserId: uid(req),
+    partnerReference: req.body.partnerReference,
+    amountMinor: req.body.amountMinor,
+  }))));
+router.post('/admin/shipments/:id/resolve-escrow', ...admin, rejectImpersonated,
+  wrap(async (req, res) => res.json(await logistics.resolveEscrow({
+    shipmentId: req.params.id, adminUserId: uid(req),
+    note: req.body && req.body.note,
+  }))));
+router.post('/admin/claims/:id/decide', ...admin, rejectImpersonated, wrap(async (req, res) =>
+  res.json(await logistics.decideClaim({
+    claimId: req.params.id, adminUserId: uid(req),
+    approve: Boolean(req.body.approve), note: req.body.note,
+  }))));
+
+module.exports = router;
