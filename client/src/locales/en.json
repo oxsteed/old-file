@@ -40957,6 +40957,8 @@
     "orders": "Orders",
     "orgChart": "Org Chart",
     "oxsteedCredit": "OxSteed Credit",
+    "oxsteedVerify": "OxSteed Verify",
+    "oxsteedLogistics": "OxSteed Logistics parcels",
     "oxsteedCreditBackfill": "Credit backfill",
     "currencyQuotes": "Currency quotes",
     "payments": "Payments",
@@ -47728,7 +47730,9 @@
       "helperDashboard": "Helper dashboard",
       "network": "Network",
       "activity": "Activity",
-      "discover": "Discover"
+      "discover": "Discover",
+      "parcels": "Parcels",
+      "verifyIdentity": "My OxSteed identity"
     },
     "actions": {
       "newBooking": "Book a helper",
@@ -47755,7 +47759,9 @@
       "newQuote": "request quote estimate price",
       "orderFood": "delivery restaurant eat meal",
       "openWallet": "money balance credit funds",
-      "getSupport": "help contact ticket assistance"
+      "getSupport": "help contact ticket assistance",
+      "parcels": "parcel package shipping station tracking driver send",
+      "verifyIdentity": "identity oxsteed id pins recovery credentials"
     }
   },
   "priceGuide": {
@@ -55962,6 +55968,8 @@
     "actualWeightKg": "Actual weight in kilograms",
     "actionConfirmHandoff": "Confirm handoff",
     "pendingHandoff": "handoff waiting for the other custodian",
+    "stationOwnerDriverNote": "Station owners cannot drive parcels for their own station. Another driver must carry them so each handoff is confirmed by the other custodian.",
+    "pendingHandoffSelfRemedy": "You started this handoff, so the other custodian must confirm it. If you are both the station owner and the driver, contact support so an admin can confirm it.",
     "actionException": "Flag exception",
     "actionResume": "Resume parcel",
     "actionReturn": "Return parcel",
@@ -56039,6 +56047,22 @@
     "adminApprove": "Approve",
     "adminReject": "Reject",
     "adminTenants": "Verify tenants",
+    "adminTenantKeys": "Tenant keys",
+    "adminNoTenantKeys": "No tenant keys yet.",
+    "adminRevokeKey": "Revoke key",
+    "adminRevokeKeyConfirm": "Revoke the {{prefix}} key for {{tenant}}? Calls using it will stop working right away.",
+    "adminKeyRevoked": "revoked",
+    "adminKeyActive": "active",
+    "adminKeyLastUsed": "last used {{date}}",
+    "adminKeyNeverUsed": "never used",
+    "adminIdentities": "Identities",
+    "adminNoIdentities": "No identities yet.",
+    "adminIdentityStatus": "Identity status",
+    "adminIdentityStatus_active": "active",
+    "adminIdentityStatus_suspended": "suspended",
+    "adminIdentityStatus_revoked": "revoked",
+    "adminIdentityStatusConfirm": "Set {{id}} to {{status}}? Suspended or revoked identities lose their credentials right away.",
+    "adminSetIdentityStatus": "Set status",
     "adminTenantName": "Tenant name",
     "adminCreateTenant": "Create tenant",
     "adminIssueKey": "Issue API key",

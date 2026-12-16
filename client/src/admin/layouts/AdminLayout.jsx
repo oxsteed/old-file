@@ -145,6 +145,11 @@ export const REGULAR_NAV = [
   { group: 'operations', tabKey: 'licenses', to: routePath('licenses'), icon: FileText, labelKey: 'adminNav.licenses', grant: adminRoute('licenses').grant },
   { group: 'operations', tabKey: 'countryAccess', to: routePath('countryAccess'), icon: Globe, labelKey: 'adminNav.countryAccess', grant: adminRoute('countryAccess').grant },
   { group: 'operations', tabKey: 'logistics', to: routePath('logistics'),            icon: Truck,              labelKey: 'adminNav.logisticsOps'   , grant: adminRoute('logistics').grant },
+  // Verify and Logistics admin pages were routed and grant-guarded
+  // (manage_operations) but in no nav, so they were URL-only. The nav
+  // entry also feeds the admin command palette with the same grant.
+  { group: 'operations', tabKey: 'oxsteedVerify', to: routePath('oxsteedVerify'), icon: Fingerprint, labelKey: 'adminNav.oxsteedVerify', grant: adminRoute('oxsteedVerify').grant },
+  { group: 'operations', tabKey: 'oxsteedLogistics', to: routePath('oxsteedLogistics'), icon: Package, labelKey: 'adminNav.oxsteedLogistics', grant: adminRoute('oxsteedLogistics').grant },
   { group: 'learn', tabKey: 'learnSubmissions', to: routePath('learnSubmissions'),    icon: BookOpen,           labelKey: 'adminNav.learnSubmissions', grant: adminRoute('learnSubmissions').grant},
   { group: 'learn', tabKey: 'learnProductLinks', to: routePath('learnProductLinks'), icon: Link2,              labelKey: 'adminNav.learnProductLinks', grant: adminRoute('learnProductLinks').grant},
   { group: 'learn', tabKey: 'learnAiSuggestions', to: routePath('learnAiSuggestions'), icon: Sparkles,          labelKey: 'adminNav.learnAiSuggestions', grant: adminRoute('learnAiSuggestions').grant},

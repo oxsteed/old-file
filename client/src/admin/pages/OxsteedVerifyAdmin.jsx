@@ -17,6 +17,7 @@ export default function OxsteedVerifyAdmin() {
   const [recovery, setRecovery] = useState([]);
   const [note, setNote] = useState('');
   const [stationId, setStationId] = useState('');
+  const [identityStatus, setIdentityStatus] = useState({});
 
   const load = useCallback(async () => {
     try {
@@ -197,6 +198,78 @@ export default function OxsteedVerifyAdmin() {
                   </button>
                 </li>
               ))}
+            </ul>
+            <h3>{t('oxsteedVerify.adminTenantKeys')}</h3>
+            {(overview.tenantKeys || []).length === 0 && (
+              <p>{t('oxsteedVerify.adminNoTenantKeys')}</p>)}
+            <ul className="verify-list">
+              {(overview.tenantKeys || []).map((key) => (
+                <li key={key.id}>
+                  <span>{key.tenant_name} · {key.key_prefix}
+                    {' · '}{(key.scopes || []).join(', ')}
+                    {' · '}{key.revoked_at
+                      ? t('oxsteedVerify.adminKeyRevoked')
+                      : t('oxsteedVerify.adminKeyActive')}
+                    {' · '}{key.last_used_at
+                      ? t('oxsteedVerify.adminKeyLastUsed', {
+                        date: new Date(key.last_used_at).toLocaleDateString(),
+                      })
+                      : t('oxsteedVerify.adminKeyNeverUsed')}</span>
+                  {!key.revoked_at && (
+                    <button type="button" onClick={() => {
+                      if (!window.confirm(t('oxsteedVerify.adminRevokeKeyConfirm', {
+                        tenant: key.tenant_name, prefix: key.key_prefix,
+                      }))) return;
+                      run(() => api.post(
+                        `/verify/admin/tenant-keys/${key.id}/revoke`, {}));
+                    }}>
+                      {t('oxsteedVerify.adminRevokeKey')}
+                    </button>)}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="verify-card">
+            <h2>{t('oxsteedVerify.adminIdentities')}</h2>
+            {(overview.identities || []).length === 0 && (
+              <p>{t('oxsteedVerify.adminNoIdentities')}</p>)}
+            <ul className="verify-list">
+              {(overview.identities || []).map((identity) => {
+                const next = identityStatus[identity.id] || identity.status;
+                return (
+                  <li key={identity.id}>
+                    <span>{identity.oxsteed_id}
+                      {' · '}{t(`oxsteedVerify.tier${identity.tier}`)}
+                      {' · '}{t(`oxsteedVerify.adminIdentityStatus_${identity.status}`)}</span>
+                    <span className="verify-actions">
+                      <label>{t('oxsteedVerify.adminIdentityStatus')}
+                        <select value={next}
+                          onChange={(e) => setIdentityStatus(
+                            (p) => ({ ...p, [identity.id]: e.target.value }))}>
+                          {['active', 'suspended', 'revoked'].map((status) => (
+                            <option key={status} value={status}>
+                              {t(`oxsteedVerify.adminIdentityStatus_${status}`)}
+                            </option>))}
+                        </select>
+                      </label>
+                      <button type="button" disabled={next === identity.status}
+                        onClick={() => {
+                          if (!window.confirm(
+                            t('oxsteedVerify.adminIdentityStatusConfirm', {
+                              id: identity.oxsteed_id,
+                              status: t(`oxsteedVerify.adminIdentityStatus_${next}`),
+                            }))) return;
+                          run(() => api.post(
+                            `/verify/admin/identities/${identity.id}/status`,
+                            { status: next }));
+                        }}>
+                        {t('oxsteedVerify.adminSetIdentityStatus')}
+                      </button>
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         </>

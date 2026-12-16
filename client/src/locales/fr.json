@@ -40957,6 +40957,8 @@
     "orders": "Commandes",
     "orgChart": "Organigramme",
     "oxsteedCredit": "Crédit OxSteed",
+    "oxsteedVerify": "OxSteed Verify",
+    "oxsteedLogistics": "Colis OxSteed Logistics",
     "oxsteedCreditBackfill": "Backfill de crédit",
     "currencyQuotes": "Cours de change",
     "payments": "Paiements",
@@ -47728,7 +47730,9 @@
       "helperDashboard": "Tableau de bord aidant",
       "network": "Réseau",
       "activity": "Activité",
-      "discover": "Découvrir"
+      "discover": "Découvrir",
+      "parcels": "Colis",
+      "verifyIdentity": "Mon identité OxSteed"
     },
     "actions": {
       "newBooking": "Réserver un aidant",
@@ -47755,7 +47759,9 @@
       "newQuote": "demander devis estimation prix",
       "orderFood": "livraison restaurant manger repas",
       "openWallet": "argent solde crédit fonds",
-      "getSupport": "aide contact ticket assistance"
+      "getSupport": "aide contact ticket assistance",
+      "parcels": "colis paquet envoi station suivi chauffeur envoyer",
+      "verifyIdentity": "identité oxsteed id codes récupération identifiants"
     }
   },
   "priceGuide": {
@@ -55962,6 +55968,8 @@
     "actualWeightKg": "Poids réel en kilogrammes",
     "actionConfirmHandoff": "Confirmer la remise",
     "pendingHandoff": "remise en attente de l autre gardien",
+    "stationOwnerDriverNote": "Les propriétaires de station ne peuvent pas transporter les colis de leur propre station. Un autre chauffeur doit les porter pour que chaque remise soit confirmée par l autre gardien.",
+    "pendingHandoffSelfRemedy": "Vous avez commencé cette remise, donc l autre gardien doit la confirmer. Si vous êtes à la fois propriétaire de la station et chauffeur, contactez le support pour qu un administrateur la confirme.",
     "actionException": "Signaler une exception",
     "actionResume": "Reprendre le colis",
     "actionReturn": "Retourner le colis",
@@ -56039,6 +56047,22 @@
     "adminApprove": "Approuver",
     "adminReject": "Rejeter",
     "adminTenants": "Clients Verify",
+    "adminTenantKeys": "Clés clients",
+    "adminNoTenantKeys": "Aucune clé client pour le moment.",
+    "adminRevokeKey": "Révoquer la clé",
+    "adminRevokeKeyConfirm": "Révoquer la clé {{prefix}} de {{tenant}} ? Les appels qui l utilisent cesseront tout de suite.",
+    "adminKeyRevoked": "révoquée",
+    "adminKeyActive": "active",
+    "adminKeyLastUsed": "dernier usage {{date}}",
+    "adminKeyNeverUsed": "jamais utilisée",
+    "adminIdentities": "Identités",
+    "adminNoIdentities": "Aucune identité pour le moment.",
+    "adminIdentityStatus": "Statut de l identité",
+    "adminIdentityStatus_active": "active",
+    "adminIdentityStatus_suspended": "suspendue",
+    "adminIdentityStatus_revoked": "révoquée",
+    "adminIdentityStatusConfirm": "Mettre {{id}} à {{status}} ? Les identités suspendues ou révoquées perdent leurs identifiants tout de suite.",
+    "adminSetIdentityStatus": "Définir le statut",
     "adminTenantName": "Nom du client",
     "adminCreateTenant": "Créer le client",
     "adminIssueKey": "Émettre une clé API",

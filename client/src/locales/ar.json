@@ -41072,6 +41072,8 @@
     "orders": "الطلبات",
     "orgChart": "الهيكل التنظيمي",
     "oxsteedCredit": "رصيد أوكسيد",
+    "oxsteedVerify": "OxSteed Verify",
+    "oxsteedLogistics": "طرود OxSteed Logistics",
     "oxsteedCreditBackfill": "إعادة تعبئة الائتمان",
     "currencyQuotes": "عروض أسعار العملات",
     "payments": "المدفوعات",
@@ -47846,7 +47848,9 @@
       "helperDashboard": "لوحة المساعد",
       "network": "الشبكة",
       "activity": "النشاط",
-      "discover": "اكتشف"
+      "discover": "اكتشف",
+      "parcels": "الطرود",
+      "verifyIdentity": "هوية OxSteed الخاصة بي"
     },
     "actions": {
       "newBooking": "احجز مساعداً",
@@ -47873,7 +47877,9 @@
       "newQuote": "اطلب عرض سعر تقدير سعر",
       "orderFood": "توصيل مطعم أكل وجبة",
       "openWallet": "مال رصيد ائتمان أموال",
-      "getSupport": "مساعدة اتصال تذكرة دعم"
+      "getSupport": "مساعدة اتصال تذكرة دعم",
+      "parcels": "طرد شحن محطة تتبع سائق إرسال",
+      "verifyIdentity": "هوية oxsteed أرقام سرية استرداد بيانات اعتماد"
     }
   },
   "priceGuide": {
@@ -56080,6 +56086,8 @@
     "actualWeightKg": "الوزن الفعلي بالكيلوغرام",
     "actionConfirmHandoff": "تأكيد التسليم",
     "pendingHandoff": "التسليم بانتظار الحارس الآخر",
+    "stationOwnerDriverNote": "لا يمكن لأصحاب المحطات نقل طرود محطتهم الخاصة. يجب أن ينقلها سائق آخر حتى يؤكد الحارس الآخر كل تسليم.",
+    "pendingHandoffSelfRemedy": "لقد بدأت هذا التسليم، لذا يجب أن يؤكده الحارس الآخر. إذا كنت صاحب المحطة والسائق معا، فاتصل بالدعم حتى يؤكده مسؤول.",
     "actionException": "الإبلاغ عن استثناء",
     "actionResume": "استئناف الطرد",
     "actionReturn": "إرجاع الطرد",
@@ -56157,6 +56165,22 @@
     "adminApprove": "اعتماد",
     "adminReject": "رفض",
     "adminTenants": "عملاء Verify",
+    "adminTenantKeys": "مفاتيح العملاء",
+    "adminNoTenantKeys": "لا توجد مفاتيح عملاء بعد.",
+    "adminRevokeKey": "إلغاء المفتاح",
+    "adminRevokeKeyConfirm": "إلغاء مفتاح {{prefix}} الخاص بـ {{tenant}}؟ ستتوقف المكالمات التي تستخدمه فورا.",
+    "adminKeyRevoked": "ملغى",
+    "adminKeyActive": "نشط",
+    "adminKeyLastUsed": "آخر استخدام {{date}}",
+    "adminKeyNeverUsed": "لم يستخدم أبدا",
+    "adminIdentities": "الهويات",
+    "adminNoIdentities": "لا توجد هويات بعد.",
+    "adminIdentityStatus": "حالة الهوية",
+    "adminIdentityStatus_active": "نشطة",
+    "adminIdentityStatus_suspended": "موقوفة",
+    "adminIdentityStatus_revoked": "ملغاة",
+    "adminIdentityStatusConfirm": "تعيين {{id}} إلى {{status}}؟ تفقد الهويات الموقوفة أو الملغاة بيانات اعتمادها فورا.",
+    "adminSetIdentityStatus": "تعيين الحالة",
     "adminTenantName": "اسم العميل",
     "adminCreateTenant": "إنشاء عميل",
     "adminIssueKey": "إصدار مفتاح API",
