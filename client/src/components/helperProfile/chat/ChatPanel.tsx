@@ -42,6 +42,7 @@ import api from '../../../api/axios';
 import { useAuth } from '../../../context/AuthContext';
 import useDestructiveConfirm from '../../../admin/hooks/useDestructiveConfirm';
 import { useSocket } from '../../../hooks/useSocket';
+import { useCapabilities } from '../../../hooks/useCapabilities';
 import { useGuestProfileChatSocket } from '../../../hooks/useGuestProfileChatSocket.js';
 import {
   readGuestContact,
@@ -94,7 +95,7 @@ const UnavailableState: React.FC<{ destination: ChatDestination; helperName: str
   destination, helperName,
 }) => {
   const { t } = useTranslation();
-  const name = isProviderChatDestination(destination) ? helperName : t('helperProfile.chat.oxsteedAssistantLabel');
+  const name = isProviderChatDestination(destination) ? helperName : t('helperProfile.chat.oxsteedSupportPlain');
   return (
     <div className="flex-1 flex flex-col items-center justify-center gap-3 px-6 text-center py-10">
       <div className="w-12 h-12 rounded-full bg-gray-800 flex items-center justify-center">
@@ -158,7 +159,7 @@ const DestinationContextBanner: React.FC<{
 };
 
 // ── Sign-in prompt (shown to unauthenticated users when helper is live) ───────
-const SignInPrompt: React.FC<{ helperName: string }> = ({ helperName }) => {
+const SignInPrompt: React.FC<{ helperName: string; aiAvailable?: boolean }> = ({ helperName, aiAvailable = false }) => {
   const { t } = useTranslation();
   return (
     <div className="mx-4 my-3 p-3 bg-orange-500/10 border border-orange-500/30 rounded-xl flex items-start gap-2.5">
@@ -167,7 +168,7 @@ const SignInPrompt: React.FC<{ helperName: string }> = ({ helperName }) => {
         <p className="text-xs text-orange-200 leading-relaxed">
           <span className="font-semibold">{t('messages.helperIsOnline', { name: helperName })}</span>{' '}
           <Link to="/login" className="underline hover:text-orange-100">{t('auth.signIn') || 'Sign in'}</Link>{' '}
-          {t('messages.signInForReal')}
+          {aiAvailable ? t('messages.signInForReal') : t('messages.signInForRealPlain', { name: helperName })}
         </p>
       </div>
     </div>
@@ -594,8 +595,17 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
     onExpired: handleGuestSocketExpired,
   });
 
+  // Item 13 (D-2263): AI surfaces exist only while the server has just
+  // verified the provider healthy. Otherwise the helper destination is
+  // plain message mode for the human and the OxSteed destination is gone.
+  const { isAvailable: capabilityAvailable } = useCapabilities();
+  const aiAvailable = capabilityAvailable('aiSupport');
+  const effectiveHelperStatus = !aiAvailable && session.helperStatus === 'ai_assistant'
+    ? 'message_mode' : session.helperStatus;
+  const effectiveOxsteedStatus = !aiAvailable && session.oxsteedStatus === 'ai_assistant'
+    ? 'offline' : session.oxsteedStatus;
   const currentStatus =
-    isProviderChatDestination(session.destination) ? session.helperStatus : session.oxsteedStatus;
+    isProviderChatDestination(session.destination) ? effectiveHelperStatus : effectiveOxsteedStatus;
   const liveProviderChat = isProviderChatDestination(session.destination) && currentStatus === 'live';
   const showConnectionWarning = liveProviderChat && (isGuest ? Boolean(verifiedGuestSession) : Boolean(user));
   const realtimeConnectionState = isGuest ? guestConnectionState : userConnectionState;
@@ -613,6 +623,12 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       onDestinationChange(resolved);
     }
   }, [onDestinationChange, businessId]);
+
+  useEffect(() => {
+    if (!aiAvailable && !isProviderChatDestination(session.destination)) {
+      handleDestinationChange(businessId ? 'business' : 'helper');
+    }
+  }, [aiAvailable, session.destination, businessId, handleDestinationChange]);
 
   // Sync external destination prop
   useEffect(() => {
@@ -840,7 +856,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         };
     setSession(prev => ({
       ...prev,
-      typing: { authorType: isProviderChatDestination(session.destination) ? 'helper_ai' : 'oxsteed_ai', authorLabel: t('helperProfile.chat.aiAssistant') },
+      typing: { authorType: isProviderChatDestination(session.destination) ? 'helper_ai' : 'oxsteed_ai', authorLabel: aiAvailable ? t('helperProfile.chat.aiAssistant') : helperName },
       timeline: retryMessage
         ? prev.timeline.map(item => item.itemType === 'message' && item.id === retryMessage.id ? userMsg : item)
         : [...prev.timeline, userMsg],
@@ -955,7 +971,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               id:        `evt-${Date.now()}-offline`,
               itemType:  'system',
               eventType: 'message_queued',
-              content:   t('helperProfile.messenger.guestOfflineAi', { name: helperName }),
+              content:   aiAvailable ? t('helperProfile.messenger.guestOfflineAi', { name: helperName }) : t('helperProfile.messenger.guestOfflinePlain', { name: helperName }),
               timestamp: new Date().toISOString(),
             } as TimelineEvent);
           }
@@ -996,7 +1012,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
     }
   }, [
     helperId, businessId, session, user, helperName, sending, t, isGuest,
-    guestName, guestEmail, guestContactSaved, applyAiFailureRouting, allowLiveChat,
+    guestName, guestEmail, guestContactSaved, applyAiFailureRouting, allowLiveChat, aiAvailable,
     updateMessageDeliveryStatus, clearUnreadMessages, threadId,
   ]);
 
@@ -1053,17 +1069,13 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   // Propose / schedule / quote-accept may force-open the picker even if the toggle is hidden.
   const mountAvailabilityPicker = availabilityPickerAllowed
     || (showAvailability && Boolean(businessId || helperId));
-  // Helper/business destination always keeps AI messaging available when offline.
-  // OxSteed destination may still surface an offline wall (rare).
+  // Helper/business destination keeps messaging available when offline:
+  // with AI verified it answers, without it the message waits for the
+  // human (message mode). OxSteed destination may surface an offline wall.
   const showOfflineWall = isOffline && !guestWritesAlways && !isProviderChatDestination(session.destination);
-  const composerStatus =
-    isProviderChatDestination(session.destination)
-      ? 'ai_assistant'
-      : guestWritesAlways
-        ? 'ai_assistant'
-        : isOffline
-          ? 'offline'
-          : 'ai_assistant';
+  const composerStatus = isProviderChatDestination(session.destination) && currentStatus === 'offline'
+    ? 'message_mode'
+    : currentStatus;
 
   const displayTimeline = React.useMemo(() => {
     const msgs = session.timeline.filter((item) => {
@@ -1075,13 +1087,15 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       id: 'welcome-msg',
       itemType: 'message',
       authorType: isProviderChatDestination(session.destination) ? 'helper_ai' : 'oxsteed_ai',
-      content: isProviderChatDestination(session.destination)
-        ? t('messages.helperAiWelcome', { name: helperName })
-        : t('messages.oxsteedAiWelcome'),
+      content: !aiAvailable
+        ? t('messages.helperWelcomePlain', { name: helperName })
+        : isProviderChatDestination(session.destination)
+          ? t('messages.helperAiWelcome', { name: helperName })
+          : t('messages.oxsteedAiWelcome'),
       timestamp: new Date().toISOString(),
     };
     return [welcome];
-  }, [session.timeline, session.destination, helperName, t]);
+  }, [session.timeline, session.destination, helperName, t, aiAvailable]);
 
   // Whether to show the close button - always show it when variant is 'modal',
   // even if onClose is undefined (fall back to a no-op so the button is never invisible)
@@ -1379,8 +1393,9 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         <ChatDestinationDropdown
           destination={session.destination}
           helperName={helperName}
-          helperStatus={session.helperStatus}
-          oxsteedStatus={session.oxsteedStatus}
+          helperStatus={effectiveHelperStatus}
+          oxsteedStatus={effectiveOxsteedStatus}
+          aiAvailable={aiAvailable}
           allowLiveChat={allowLiveChat}
           onChange={handleDestinationChange}
         />
@@ -1439,6 +1454,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       </div>
 
       {/* ── Context banner (when OxSteed selected) ─────────── */}
+      {aiAvailable && (
       <DestinationContextBanner
         destination={session.destination}
         helperName={helperName}
@@ -1446,6 +1462,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         businessId={businessId}
         timeline={session.timeline}
       />
+      )}
 
       {/* ── Bidirectional routing notices (AI ↔ human) ── */}
       {routingNotice?.kind === 'ai_to_helper' && (
@@ -1453,10 +1470,10 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
           className="mx-4 my-2 p-3 rounded-xl border border-amber-600/40 bg-amber-950/40 text-amber-100 text-xs"
           role="status"
         >
-          {t('helperProfile.chat.aiUnavailableConnecting', { name: helperName })}
+          {aiAvailable ? t('helperProfile.chat.aiUnavailableConnecting', { name: helperName }) : t('messages.messageSentWaiting', { name: helperName })}
         </div>
       )}
-      {routingNotice?.kind === 'fallback_to_ai' && isProviderChatDestination(session.destination) && (
+      {aiAvailable && routingNotice?.kind === 'fallback_to_ai' && isProviderChatDestination(session.destination) && (
         <div
           className="mx-4 my-2 p-3 rounded-xl border border-sky-700/50 bg-sky-950/40 text-sky-100 text-xs flex items-start justify-between gap-2"
           role="status"
@@ -1530,7 +1547,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
 
       {/* ── Sign-in prompt when helper is live but user isn't auth'd ── */}
       {helperIsLive && !user && isProviderChatDestination(session.destination) && !isGuest && (
-        <SignInPrompt helperName={helperName} />
+        <SignInPrompt helperName={helperName} aiAvailable={aiAvailable} />
       )}
 
       {isGuest && isProviderChatDestination(session.destination) && !isDockMode && (
@@ -2167,7 +2184,7 @@ const textMsg = buildSlotRequestMessage({
             ? t('messages.guestFooterNote')
             : helperIsLive && user
             ? t('messages.helperWillReceive', { name: helperName })
-            : t('messages.aiMonitored')}
+            : aiAvailable ? t('messages.aiMonitored') : t('messages.monitoredPlain')}
         </p>
       </div>
       )}

@@ -6,6 +6,7 @@ import PageShell from '../components/PageShell';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { ACCESS_CHANGED_EVENT } from '../hooks/useAccessProjection';
+import { useCapabilities } from '../hooks/useCapabilities';
 const ROLE_LABEL_KEYS = {
   manager: 'businessHub.roleManager',
   representative: 'businessHub.roleRepresentative',
@@ -395,6 +396,9 @@ export default function BusinessHubPage() {
 
 function BusinessHubInner() {
   const { t } = useTranslation();
+  // Item 13: the AI knowledge tab exists only while AI is verified available.
+  const { isAvailable: capabilityAvailable } = useCapabilities();
+  const aiAvailable = capabilityAvailable('aiSupport');
   const { t: accessT } = useTranslation('common');
   const { user } = useAuth();
   const storageKey = accountWorkspaceStorageKey(user?.id);
@@ -457,7 +461,7 @@ function BusinessHubInner() {
     || (!currentBiz?.business_kind && currentBiz?.business_mode === 'food');
 
   const financeTabIds = ['analytics', 'invoices', 'tax', 'goals'];
-  const contentTabIds = ['services', 'gallery', 'policies', 'faqs', 'skills', 'ai'];
+  const contentTabIds = ['services', 'gallery', 'policies', 'faqs', 'skills', ...(aiAvailable ? ['ai'] : [])];
   const tabAliases = {
     hours: 'calendar',
     appointments: 'calendar',
@@ -2277,7 +2281,7 @@ function BusinessHubInner() {
               />
             )}
 
-            {tab === 'ai' && canEditBizProfile && bizId && (
+            {tab === 'ai' && aiAvailable && canEditBizProfile && bizId && (
               <AIKnowledgeTab profileType="business" profileId={bizId} />
             )}
 
