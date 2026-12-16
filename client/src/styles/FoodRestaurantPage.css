@@ -244,3 +244,5 @@ html.dark .rp-root [style*="background: rgb(255, 248, 237)"] {
 .rp-confirmed-row { display: flex; gap: 10px; width: 100%; }
 .rp-confirmed-note { font-size: 13px; color: #64748b; text-align: center; line-height: 1.6; }
 .rp-track-link { color: var(--rp-accent); font-weight: 600; }
+.food-cashback-preview { font-size: 13px; color: #15803d; padding-top: 8px; }
+.food-bonus-tender { padding-top: 10px; }

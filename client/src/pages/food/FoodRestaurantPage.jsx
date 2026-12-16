@@ -3451,12 +3451,12 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                       ))}
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 700, paddingTop: 10, borderTop: '1px solid #e2e8f0' }}><span style={{ color: '#0f172a' }}>{t('food.order.total')}</span><span style={{ color: '#0f172a' }}>{formatFoodMoney(displayTotalCents, currency)}{quoteLoading ? ' …' : ''}</span></div>
                       {quote?.cashback_preview?.bonus_minor > 0 && (
-                        <div style={{ fontSize: 13, color: '#15803d', paddingTop: 8 }}>
+                        <div className="food-cashback-preview">
                           {t('paymentRail.cashbackFoodPreview', { amount: formatFoodMoney(quote.cashback_preview.bonus_minor, quote.cashback_preview.currency_code || currency) })}
                         </div>
                       )}
                       {user && ['card', 'oxsteed_credit', 'restaurant_credit'].includes(paymentMethod) && (
-                        <div style={{ paddingTop: 10 }}>
+                        <div className="food-bonus-tender">
                           <BonusTenderToggle
                             currency={currency}
                             totalMinor={displayTotalCents}
