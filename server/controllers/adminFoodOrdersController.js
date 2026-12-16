@@ -9,6 +9,10 @@ const stripe = process.env.STRIPE_SECRET_KEY
   ? require('stripe')(process.env.STRIPE_SECRET_KEY)
   : null;
 const { refundWalletDebitForReference } = require('../services/foodWalletService');
+const {
+  recordWalletCreditRefundForOrder,
+  reconcilePosOrderPayment,
+} = require('../services/restaurantPosPaymentLedgerService');
 const { refundCreditForReferenceInTransaction } = require('../services/oxsteedCreditService');
 const { notifyRefundIssued } = require('../services/refundNotification');
 
@@ -257,6 +261,7 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
           provider: 'wallet',
           refund_id: walletRefund.entry?.id != null ? String(walletRefund.entry.id) : null,
           amount: walletRefund.amountCents,
+          walletRefund,
         };
       } else if (mode === 'oxsteed_credit') {
         // ADM-044: OxSteed Credit orders are refunded through the credit
@@ -312,6 +317,57 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
       });
     }
 
+    // Fix10 C: record the POS refund row like the kitchen,
+    // customer, and agent refunds, after the provider-replay check
+    // above so a replayed refund writes nothing. Without the row
+    // the POS ledger still showed the returned cash as refundable,
+    // so the cancelled-ticket POS exit could credit it a second
+    // time, and a later POS refund of the remainder could not be
+    // told apart from this leg for bonus restore.
+    if (refundResult.provider === 'wallet' && refundResult.walletRefund) {
+      const walletRefund = refundResult.walletRefund;
+      await recordWalletCreditRefundForOrder(client, {
+        restaurantId: order.restaurant_id,
+        orderId: order.id,
+        amountCents: Number(walletRefund.amountCents || cashRefundAmount),
+        currencyCode: order.currency_code || 'USD',
+        walletAccountId: walletRefund.account?.id || walletRefund.entry?.account_id || null,
+        walletRefundLedgerEntryId: walletRefund.entry?.id || null,
+        walletOriginalLedgerEntryId: walletRefund.entry?.metadata?.originalDebitEntryId || null,
+        walletBalanceAfterCents: walletRefund.entry?.balance_after_cents ?? null,
+        idempotencyKey: `${idempotencyKey}:pos-wallet-refund`,
+        createdByUserId: req.user.id,
+        metadata: { adminRefund: true, refundReason: trimmedReason },
+      });
+    } else if (refundResult.provider === 'oxsteed_credit') {
+      await client.query(
+        `INSERT INTO restaurant_pos_payments
+           (restaurant_id, food_order_id, payment_type, amount_cents, status,
+            provider, reference, note, metadata, idempotency_key, created_by, location_id)
+         VALUES ($1,$2,'refund',$3,'refunded','oxsteed_credit',$4,$5,$6::jsonb,$7,$8,$9)
+         ON CONFLICT (restaurant_id, idempotency_key) WHERE idempotency_key IS NOT NULL
+         DO NOTHING`,
+        [
+          order.restaurant_id,
+          order.id,
+          cashRefundAmount,
+          refundResult.refund_id ? `credit-refund:${refundResult.refund_id}` : `food-order:${order.id}`,
+          'Admin refund to OxSteed Credit',
+          JSON.stringify({
+            source: 'oxsteed_credit',
+            amountBasis: 'cash',
+            adminRefund: true,
+            creditTransactionId: refundResult.refund_id,
+            currencyCode: order.currency_code || 'USD',
+          }),
+          `${idempotencyKey}:pos-credit-refund`,
+          req.user.id,
+          order.location_id ?? null,
+        ]
+      );
+      await reconcilePosOrderPayment(client, order.id);
+    }
+
     // Update order payment status from the cumulative refunded total.
     // ADM-003: 'partially_refunded' is now a legal payment_status (migration 832).
     const cumulativeRefundedCents = alreadyRefundedCents + refundAmount;
@@ -323,7 +379,12 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
       nextMetadata.admin_refund_ids = [...recordedRefundIds, String(refundResult.refund_id)].slice(-100);
     }
     await client.query(
-      `UPDATE food_orders SET payment_status = $1, metadata = $2::jsonb, updated_at = NOW() WHERE id = $3`,
+      // Merge over live metadata: the POS reconcile above stamps
+      // posPaymentSummary in this transaction, and overwriting with
+      // the stale blob would erase it.
+      `UPDATE food_orders SET payment_status = $1,
+              metadata = COALESCE(metadata, '{}'::jsonb) || $2::jsonb,
+              updated_at = NOW() WHERE id = $3`,
       [newStatus, JSON.stringify(nextMetadata), orderId]
     );
 

@@ -59,7 +59,18 @@ function orderFixture(overrides = {}) {
 
 // Route mock pool queries by SQL shape.
 function routeQueries({ order }) {
-  mockQuery.mockImplementation((sql) => {
+  mockQuery.mockImplementation((sql, params) => {
+    // Fix10 C: admin wallet/Credit refunds record a POS refund row
+    // and reconcile; answer those ledger queries by shape.
+    if (/INSERT INTO restaurant_pos_payments/.test(sql)) {
+      return Promise.resolve({ rows: [{ id: 7001, payment_type: 'refund', amount_cents: params?.[4] ?? params?.[2] }] });
+    }
+    if (/AS paid_cents|AS settled_cents/.test(sql)) {
+      return Promise.resolve({ rows: [{ paid_cents: 0, settled_cents: 0, refunded_cents: 2500, pending_payments: 0, pending_cents: 0, pending_refund_cents: 0 }] });
+    }
+    if (/SELECT location_id FROM food_orders/.test(sql)) {
+      return Promise.resolve({ rows: [{ location_id: null }] });
+    }
     if (/FROM food_orders/.test(sql)) return Promise.resolve({ rows: [order] });
     if (/UPDATE food_orders SET payment_status/.test(sql)) {
       return Promise.resolve({ rows: [{ ...order, payment_status: 'refunded' }] });
@@ -170,5 +181,9 @@ describe('admin food order refunds (P2-1-F14)', () => {
     expect(refundWalletDebitForReference).toHaveBeenCalledTimes(1);
     expect(refundCreditForReferenceInTransaction).not.toHaveBeenCalled();
     expect(statusUpdates()).toHaveLength(1);
+    // Fix10 C: the POS ledger carries the refund row, so the
+    // counter exit cannot credit the same cash a second time.
+    const posInserts = mockQuery.mock.calls.filter(([sql]) => /INSERT INTO restaurant_pos_payments/.test(sql));
+    expect(posInserts).toHaveLength(1);
   });
 });

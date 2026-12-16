@@ -6343,7 +6343,18 @@ exports.recordPosPayment = async (req, res, next) => {
           reasonCodes: paymentType === 'comp' ? POS_COMP_REASON_CODES : null,
         });
       }
-      if (['voided', 'refunded'].includes(order.pos_ticket_state) || order.status === 'cancelled') {
+      // Fix10 C: collection stays refused on a cancelled, voided, or
+      // refunded ticket, but a refund is the exit for settled counter
+      // money stranded by that state, not a new payment. The sweep
+      // withholds the bonus restore beside net POS money until this
+      // leg refunds, so refusing the refund stranded cash and bonus
+      // together. Refund availability above is cash-basis and capped
+      // under the order lock, wallet and Credit legs allocate against
+      // their original tenders below, and processor card money still
+      // routes to the card refund endpoint, so the exit cannot create
+      // or double-count money.
+      if (paymentType !== 'refund'
+        && (['voided', 'refunded'].includes(order.pos_ticket_state) || order.status === 'cancelled')) {
         throw new AppError('This ticket cannot accept payments', 409, 'ticket_not_payable');
       }
       // Managers may record payments without an open shift, or against
