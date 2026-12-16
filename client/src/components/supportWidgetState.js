@@ -50,3 +50,24 @@ export function isFocusInside(panel, target, activeElement = globalThis.document
   const node = target && target !== globalThis.document?.body ? target : activeElement;
   return Boolean(node) && panel.contains(node);
 }
+
+/** Item 12: the support conversation also lives at a full-page route. */
+export const SUPPORT_CHAT_PATH = '/support/chat';
+
+export function isSupportChatPath(pathname) {
+  return pathname === SUPPORT_CHAT_PATH || pathname === `${SUPPORT_CHAT_PATH}/`;
+}
+
+/**
+ * Where the full page's back control goes: the page the panel was expanded
+ * from when it is a same-site path, otherwise home. Anything else (absolute
+ * URLs, protocol-relative URLs, non-strings, the chat page itself) falls
+ * back so a crafted history state can never send the user off-site.
+ */
+export function supportChatBackTarget(state) {
+  const from = state?.from;
+  if (typeof from !== 'string') return '/';
+  if (!from.startsWith('/') || from.startsWith('//') || from.includes('\\')) return '/';
+  if (isSupportChatPath(from.split(/[?#]/)[0])) return '/';
+  return from;
+}

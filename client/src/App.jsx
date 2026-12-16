@@ -285,6 +285,7 @@ const RestaurantSupportCasePage = lazyWithRetry(() => import('./pages/Restaurant
 const RestaurantSupportCasesPage = lazyWithRetry(() => import('./pages/RestaurantSupportCases'));
 const RestaurantMerchantSupportPage = lazyWithRetry(() => import('./pages/RestaurantMerchantSupport'));
 const SupportEscalationPage = lazyWithRetry(() => import('./pages/SupportEscalationPage'));
+const SupportChatPage = lazyWithRetry(() => import('./pages/SupportChatPage'));
 const SupportAgentPortalPage = lazyWithRetry(() => import('./pages/SupportAgentPortalPage'));
 const SupportAgentWorkspacePage = lazyWithRetry(() => import('./pages/SupportAgentWorkspacePage'));
 const StatusPage = lazyWithRetry(() => import('./pages/StatusPage'));
@@ -564,7 +565,8 @@ export default function App() {
   function SupportWidgetGate() {
     const { pathname } = useLocation();
     const isMediaPage = /^\/media(?:\/|$)/.test(pathname);
-    if (isMediaPage) return null;
+    // Item 12: the full page is the chat; no floating panel over it.
+    if (isMediaPage || pathname === '/support/chat' || pathname === '/support/chat/') return null;
     return <SupportWidget />;
   }
 
@@ -809,6 +811,8 @@ export default function App() {
 
                     {/* ── Support & Help ───────────────────────────────────── */}
                     <Route path="/support"                element={<Navigate to="/support/escalation" replace />} />
+                    {/* Item 12: full-page support chat, same conversation as the panel. */}
+                    <Route path="/support/chat"           element={<Guarded><RouteErrorBoundary><SupportChatPage /></RouteErrorBoundary></Guarded>} />
                     <Route path="/support/escalation"     element={<Guarded><SupportEscalationPage /></Guarded>} />
                     <Route path="/support/my-tickets/:ticketId" element={<Guarded><ProtectedRoute><RouteErrorBoundary><SupportTicketDetailPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* G18R-A6: my callback requests; the contacted notice links here. */}

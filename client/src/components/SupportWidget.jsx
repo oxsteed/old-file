@@ -19,10 +19,13 @@ import {
 import { createMessageRequestId } from '../lib/messageRequestId';
 import {
   SUPPORT_CHAT_MAX_IMAGE_BYTES,
+  SUPPORT_CHAT_PATH,
   formatTicketNumberForCopy,
   isFocusInside,
+  isSupportChatPath,
   prepareRetry,
   sendErrorMessageKey,
+  supportChatBackTarget,
 } from './supportWidgetState';
 import {
   FEEDBACK_REASONS,
@@ -249,7 +252,11 @@ function exportTranscript(messages, locale, labels) {
 }
 
 // ── Main widget ───────────────────────────────────────────────────────────────
-function AISupportWidget({ storageScope, signedIn, initialRequest }) {
+// Item 12: one conversation, two surfaces. The panel (default) and the
+// full page at /support/chat share this component, the per-user history
+// key and the server thread, so expanding never starts a new chat.
+function AISupportWidget({ storageScope, signedIn, initialRequest, variant = 'panel' }) {
+  const isPage = variant === 'page';
   const storageKey = chatHistoryKey(storageScope);
   const location = useLocation();
   const isMediaPage = /^\/media(?:\/|$)/.test(location.pathname);
@@ -263,10 +270,10 @@ function AISupportWidget({ storageScope, signedIn, initialRequest }) {
     ? { role: 'assistant', content: t('supportWidget.welcomeBack'), ts: new Date().toISOString() }
     : { role: 'assistant', content: t('supportWidget.aiGreeting'), ts: new Date().toISOString() };
 
-  const [open,         setOpen]         = useState(Boolean(initialRequest));
+  const [open,         setOpen]         = useState(isPage || Boolean(initialRequest));
   const [minimized,    setMinimized]    = useState(false);
   const [messages,     setMessages]     = useState(() => existingHistory || [initialMsg]);
-  const [input,        setInput]        = useState('');
+  const [input,        setInput]        = useState(() => (typeof location.state?.supportDraft === 'string' ? location.state.supportDraft : ''));
   const [loading,      setLoading]      = useState(false);
   const [copied,       setCopied]       = useState(null);
   const [unread,       setUnread]       = useState(0);
@@ -400,7 +407,7 @@ function markProactiveDismissed() {
   // 7. Proactive trigger on /post-job and /helpers after 45 seconds
   useEffect(() => {
     const path = location.pathname;
-    if (isHelperPublicProfilePath(path)) return;
+    if (isPage || isHelperPublicProfilePath(path)) return;
     const isMatch = PROACTIVE_PATHS.some(p => path.startsWith(p));
     if (!isMatch || proactiveTriggered.current || open || isProactiveDismissed()) return;
 
@@ -497,7 +504,7 @@ function markProactiveDismissed() {
   // it fills the composer only when the user has not already typed something.
   useEffect(() => {
     const handler = (event) => {
-      if (isHelperPublicProfilePath(window.location.pathname)) return;
+      if (!isPage && isHelperPublicProfilePath(window.location.pathname)) return;
       const prefill = event?.detail?.prefill;
       if (typeof prefill === 'string' && prefill.trim()) {
         setInput((prev) => (prev && prev.trim() ? prev : prefill));
@@ -542,19 +549,19 @@ function markProactiveDismissed() {
   const panelRef = useRef(null);
   useEffect(() => {
     const handler = (e) => {
-      if (e.key === 'Escape' && open && isFocusInside(panelRef.current, e.target)) {
+      if (!isPage && e.key === 'Escape' && open && isFocusInside(panelRef.current, e.target)) {
         markProactiveDismissed();
         setOpen(false);
         return;
       }
       // Item 8: Tab and Shift+Tab stay inside the open dialog.
-      if (e.key === 'Tab' && open && !minimized && isFocusInside(panelRef.current, e.target)) {
+      if (!isPage && e.key === 'Tab' && open && !minimized && isFocusInside(panelRef.current, e.target)) {
         trapFocus(e, focusableWithin(panelRef.current), document.activeElement);
       }
     };
     document.addEventListener('keydown', handler);
     return () => document.removeEventListener('keydown', handler);
-  }, [open, minimized]);
+  }, [open, minimized, isPage]);
 
   // Item 8: focus returns to whatever opened the chat (usually the FAB).
   const returnFocusRef = useRef(null);
@@ -598,6 +605,21 @@ function markProactiveDismissed() {
     }
     navigate('/support/escalation', { state: escalationState() });
   }, [navigate, location.pathname, escalationState]);
+
+  // Item 12: expand the panel into the full page (and back) without losing
+  // the conversation. History is flushed to the shared per-user key first;
+  // the unsent draft rides in route state both ways.
+  const handleExpandToFullPage = useCallback(() => {
+    saveHistory(storageKey, messages);
+    navigate(SUPPORT_CHAT_PATH, {
+      state: { from: `${location.pathname}${location.search}`, supportDraft: input },
+    });
+  }, [storageKey, messages, navigate, location.pathname, location.search, input]);
+
+  const handleBackFromFullPage = useCallback(() => {
+    saveHistory(storageKey, messages);
+    navigate(supportChatBackTarget(location.state), { state: { supportDraft: input } });
+  }, [storageKey, messages, navigate, location.state, input]);
 
   // Gap #8: one-click handoff that carries the transcript. Signed-in users
   // get a ticket instantly; guests fall back to the escalation page.
@@ -882,9 +904,9 @@ function markProactiveDismissed() {
   const showSuggestions = messages.length <= 1 && !loading;
 
   // 6. Mobile full-screen vs desktop popup layout
-  const isFullScreen = isMobile && open;
+  const isFullScreen = !isPage && isMobile && open;
 
-  if (hideOnHelperProfile) return null;
+  if (!isPage && (hideOnHelperProfile || isSupportChatPath(location.pathname))) return null;
 
   return (
     <>
@@ -892,7 +914,7 @@ function markProactiveDismissed() {
         Mobile/PWA M20: no bottom utilities here. The offset lives in
         PwaExperience.css (.fixed[data-pwa-support-launcher], 5.5rem), which
         beats any Tailwind bottom class on specificity. */}
-      {(!open || !isMobile) && (
+      {!isPage && (!open || !isMobile) && (
         <SupportLauncher
           yieldToPage={!open}
           onClick={() => { setOpen(true); setMinimized(false); setUnread(0); }}
@@ -912,33 +934,53 @@ function markProactiveDismissed() {
       )}
 
       {/* ── Chat panel ── */}
-      {open && (
+      {(isPage || open) && (
         <div
-          className={(isMediaPage ? 'media-support-panel ' : '') + (isFullScreen
-            ? 'fixed inset-0 z-[55]'
-            : 'fixed inset-0 z-[45] flex items-end justify-end p-4 sm:p-6 pointer-events-none'
-          )}
-          onClick={isFullScreen ? undefined : (e => { if (e.target === e.currentTarget) { markProactiveDismissed(); setOpen(false); } })}
+          className={isPage
+            ? 'flex justify-center w-full h-dvh bg-gray-950'
+            : (isMediaPage ? 'media-support-panel ' : '') + (isFullScreen
+              ? 'fixed inset-0 z-[55]'
+              : 'fixed inset-0 z-[45] flex items-end justify-end p-4 sm:p-6 pointer-events-none'
+            )}
+          onClick={isPage || isFullScreen ? undefined : (e => { if (e.target === e.currentTarget) { markProactiveDismissed(); setOpen(false); } })}
         >
           <div
             ref={panelRef}
-            // Item 8: a labelled modal dialog with a focus trap.
-            role="dialog"
-            aria-modal="true"
+            // Item 8: the panel is a labelled modal dialog with a focus
+            // trap. Item 12: the full page is a plain labelled region.
+            role={isPage ? 'region' : 'dialog'}
+            aria-modal={isPage ? undefined : 'true'}
             aria-labelledby="support-widget-title"
             // Focusable container: a click on non-interactive chat content
             // keeps focus inside the widget, so Escape still closes it.
             tabIndex={-1}
-            className={isFullScreen
+            className={isPage
+              // Centered column on desktop, full width on mobile. The
+              // gray-900/gray-950 surfaces remap in light mode (index.css),
+              // so the page follows the site theme like the panel does.
+              ? 'w-full max-w-[760px] h-full bg-gray-900 sm:border-x border-gray-800 flex flex-col focus:outline-none'
+              : isFullScreen
               ? 'w-full h-full bg-gray-900 flex flex-col focus:outline-none'
               : 'pointer-events-auto bg-gray-900 border border-gray-700 rounded-2xl shadow-2xl w-full max-w-sm flex flex-col transition-all focus:outline-none'
             }
-            style={isFullScreen ? {} : { maxHeight: minimized ? 'auto' : '82vh' }}
+            style={isPage || isFullScreen ? {} : { maxHeight: minimized ? 'auto' : '82vh' }}
           >
             {/* Header */}
-            <div className={`flex items-center justify-between px-4 py-3 border-b border-gray-800 flex-shrink-0 ${isFullScreen ? '' : 'rounded-t-2xl bg-gray-900'}`}>
-              <div className="flex items-center gap-2">
-                <div className="relative">
+            <div className={`flex items-center justify-between gap-2 px-4 py-3 border-b border-gray-800 flex-shrink-0 ${isPage || isFullScreen ? '' : 'rounded-t-2xl bg-gray-900'}`}>
+              <div className="flex items-center gap-2 min-w-0">
+                {isPage && (
+                  <button
+                    type="button"
+                    onClick={handleBackFromFullPage}
+                    className="flex items-center gap-1.5 flex-shrink-0 px-3 py-1.5 rounded-full border border-orange-500/50 bg-orange-500/10 text-orange-400 text-xs font-semibold transition hover:bg-orange-500/20 active:scale-95"
+                  >
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="rtl:-scale-x-100" aria-hidden="true">
+                      <polyline points="15 18 9 12 15 6"/>
+                    </svg>
+                    {t('supportWidget.backFromFullPage')}
+                  </button>
+                )}
+                <div className={`relative flex-shrink-0 ${isPage ? 'hidden sm:block' : ''}`}>
                   <div className="w-8 h-8 bg-orange-500/20 rounded-full flex items-center justify-center">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-orange-400">
                       <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
@@ -947,13 +989,30 @@ function markProactiveDismissed() {
                   <span className="absolute -bottom-0.5 -end-0.5 w-2.5 h-2.5 rounded-full bg-green-400 border-2 border-gray-900"/>
                 </div>
                 <div>
-                  <p id="support-widget-title" className="font-semibold text-white text-sm leading-none">{t('supportWidget.assistantTitle')}</p>
-                  <p className="text-[10px] text-green-400 mt-0.5">{t('supportWidget.assistantStatus')}</p>
+                  <p id="support-widget-title" className="font-semibold text-white text-sm leading-none truncate">{t('supportWidget.assistantTitle')}</p>
+                  <p className="text-[10px] text-green-400 mt-0.5 truncate">{t('supportWidget.assistantStatus')}</p>
                 </div>
               </div>
 
-              <div className="flex items-center gap-1">
-                {/* Keep the human-support path visually distinct from the AI assistant. */}
+              <div className="flex items-center gap-1 flex-shrink-0">
+                {isPage && (
+                  <>
+                    <span className="hidden md:inline-flex px-2.5 py-1 rounded-full bg-gray-800 text-[11px] text-gray-500 me-1">
+                      <bdi dir="ltr">{displayRoute(SUPPORT_CHAT_PATH, siteHost())}</bdi>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => handleChatEscalation()}
+                      disabled={escalating}
+                      className="px-3 py-1.5 rounded-full border border-gray-700 text-xs font-semibold text-gray-300 transition hover:border-orange-500/50 hover:text-orange-400 active:scale-95 disabled:opacity-50"
+                    >
+                      {escalating ? t('supportWidget.escalating') : t('supportWidget.escalateSpecialist')}
+                    </button>
+                  </>
+                )}
+                {/* Keep the human-support path visually distinct from the AI assistant.
+                    On the full page the labelled escalate button covers this. */}
+                {!isPage && (
                 <button
                   onClick={() => handleEscalate()}
                   title={t('supportWidget.contactHuman')}
@@ -965,6 +1024,7 @@ function markProactiveDismissed() {
                     <circle cx="12" cy="7" r="4"/>
                   </svg>
                 </button>
+                )}
 
                 {/* 10. Export transcript */}
                 {messages.length > 1 && (
@@ -999,8 +1059,26 @@ function markProactiveDismissed() {
                   </button>
                 )}
 
-                {/* Minimize (desktop only) */}
-                {!isMobile && (
+                {/* Item 12: expand into the full page, beside minimize/close. */}
+                {!isPage && (
+                  <button
+                    type="button"
+                    onClick={handleExpandToFullPage}
+                    title={t('supportWidget.openFullPage')}
+                    className="p-1.5 text-gray-500 hover:text-orange-400 transition rounded-lg hover:bg-gray-800"
+                    aria-label={t('supportWidget.openFullPage')}
+                  >
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                      <polyline points="15 3 21 3 21 9"/>
+                      <polyline points="9 21 3 21 3 15"/>
+                      <line x1="21" y1="3" x2="14" y2="10"/>
+                      <line x1="3" y1="21" x2="10" y2="14"/>
+                    </svg>
+                  </button>
+                )}
+
+                {/* Minimize (desktop only, panel only) */}
+                {!isPage && !isMobile && (
                   <button
                     onClick={() => setMinimized(m => !m)}
                     title={minimized ? t('supportWidget.expand') : t('supportWidget.minimize')}
@@ -1016,7 +1094,8 @@ function markProactiveDismissed() {
                   </button>
                 )}
 
-                {/* Close */}
+                {/* Close (panel only; the full page exits via Back) */}
+                {!isPage && (
                 <button
                   onClick={() => { markProactiveDismissed(); setOpen(false); }}
                   className="p-1.5 text-gray-500 hover:text-white transition rounded-lg hover:bg-gray-800"
@@ -1027,6 +1106,7 @@ function markProactiveDismissed() {
                     <line x1="6" y1="6" x2="18" y2="18"/>
                   </svg>
                 </button>
+                )}
               </div>
             </div>
 
@@ -1042,7 +1122,7 @@ function markProactiveDismissed() {
                   aria-relevant="additions"
                   aria-label={t('supportWidget.messageLog')}
                   className="flex-1 overflow-y-auto px-4 py-3 space-y-4"
-                  style={isFullScreen ? {} : { minHeight: '260px', maxHeight: '52vh' }}
+                  style={isPage || isFullScreen ? {} : { minHeight: '260px', maxHeight: '52vh' }}
                 >
                   {messages.map((m, i) => (
                     <div key={i} className={`flex items-end gap-2 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
@@ -1373,6 +1453,24 @@ function markProactiveDismissed() {
                   </div>
                 )}
 
+                {/* Item 12: escalate to a specialist from either surface;
+                    the same conversation is carried into the handoff. */}
+                {messages.length > 1 && (
+                  <div className="px-4 pt-2 flex-shrink-0">
+                    <div className="flex items-center justify-between gap-3 px-3.5 py-2.5 rounded-xl bg-orange-500/10 border border-orange-500/40">
+                      <p className="text-xs text-gray-300 leading-relaxed">{t('supportWidget.escalateSpecialistHint')}</p>
+                      <button
+                        type="button"
+                        onClick={() => handleChatEscalation()}
+                        disabled={escalating}
+                        className="flex-shrink-0 px-3 py-1.5 bg-action hover:bg-action-hover text-on-action rounded-full text-xs font-semibold transition active:scale-95 disabled:opacity-50"
+                      >
+                        {escalating ? t('supportWidget.escalating') : t('supportWidget.escalateSpecialist')}
+                      </button>
+                    </div>
+                  </div>
+                )}
+
                 {/* Input composer */}
                 <form onSubmit={handleSubmit} className="flex items-end gap-2 px-4 py-3 border-t border-gray-800 flex-shrink-0">
                   <input
@@ -1480,7 +1578,8 @@ function markProactiveDismissed() {
   );
 }
 
-export default function SupportWidget({initialRequest}) {
+export default function SupportWidget({initialRequest, variant = 'panel'}) {
+  const isPage = variant === 'page';
   const navigate = useNavigate();
   const { pathname } = useLocation();
   const isMediaPage = /^\/media(?:\/|$)/.test(pathname);
@@ -1495,6 +1594,30 @@ export default function SupportWidget({initialRequest}) {
 
   if (loading) return null;
   if (!isAvailable('aiSupport')) {
+    // AI unavailable: no AI surface on either variant. The full page offers
+    // the human path in page form instead of a floating button.
+    if (isPage) {
+      return (
+        <div className="flex justify-center w-full h-dvh bg-gray-950">
+          <div className="w-full max-w-[760px] h-full bg-gray-900 sm:border-x border-gray-800 flex flex-col items-center justify-center gap-4 px-6 text-center">
+            <button
+              type="button"
+              onClick={() => navigate(supportChatBackTarget(location.state))}
+              className="px-3 py-1.5 rounded-full border border-orange-500/50 bg-orange-500/10 text-orange-400 text-xs font-semibold transition hover:bg-orange-500/20 active:scale-95"
+            >
+              {t('supportWidget.backFromFullPage')}
+            </button>
+            <button
+              type="button"
+              onClick={() => navigate('/support/escalation')}
+              className="px-5 py-3 min-h-[44px] rounded-full bg-action hover:bg-action-hover text-on-action text-sm font-semibold transition active:scale-95"
+            >
+              {t('supportWidget.talkToHuman')}
+            </button>
+          </div>
+        </div>
+      );
+    }
     return (
       <SupportLauncher
         type="button"
@@ -1511,5 +1634,5 @@ export default function SupportWidget({initialRequest}) {
   // user's key. Keying by scope remounts the widget on login/logout.
   if (authLoading) return null;
   const scope = chatStorageScope(user);
-  return <AISupportWidget key={scope} storageScope={scope} initialRequest={initialRequest} signedIn={Boolean(user)} />;
+  return <AISupportWidget key={scope} storageScope={scope} initialRequest={initialRequest} signedIn={Boolean(user)} variant={variant} />;
 }
