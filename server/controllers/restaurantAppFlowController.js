@@ -8316,6 +8316,9 @@ exports.getKitchenFeed = async (req, res, next) => {
       params.push(feedLocationIds);
       locationFilter = `AND fo.location_id = ANY($${params.length}::bigint[])`;
     }
+    // G8-5: item modifiers ride the feed as an array of names, the
+    // shape FoodKitchenPage renders and the POS/printer feeds already
+    // send; without this the KDS showed no modifiers at all.
     const { rows: orders } = await pool.query(
       `SELECT fo.id, fo.restaurant_id, fo.business_id, fo.order_source, fo.location_id,
               (SELECT rl.name FROM restaurant_locations rl WHERE rl.id = fo.location_id) AS location_name,
@@ -8339,7 +8342,10 @@ exports.getKitchenFeed = async (req, res, next) => {
                 'delayReason', foi.delay_reason,
                 'targetPrepSeconds', foi.target_prep_seconds,
                 'elapsedPrepSeconds', GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (NOW() - COALESCE(foi.kitchen_started_at, fo.created_at))))::int),
-                'specialInstructions', foi.special_instructions
+                'specialInstructions', foi.special_instructions,
+                'modifiers', COALESCE((SELECT json_agg(m.modifier_name ORDER BY m.id)
+                                         FROM food_order_item_modifiers m
+                                        WHERE m.order_item_id = foi.id), '[]'::json)
               ) ORDER BY foi.course_number, foi.id) FILTER (WHERE foi.id IS NOT NULL), '[]') AS items
          FROM food_orders fo
          LEFT JOIN food_order_items foi
