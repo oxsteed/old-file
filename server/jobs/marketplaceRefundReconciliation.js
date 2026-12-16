@@ -27,7 +27,14 @@ async function runMarketplaceRefundReconciliation({ limit = BATCH_SIZE } = {}) {
     // reservation, and a still-pending approval excludes it from
     // reconciliation entirely. Executing either would move money
     // no second admin approved. The service re-checks the same
-    // linkage before any provider call.
+    // linkage before any provider call. A refile after rejection
+    // reuses the payload requestId (only the approval idempotency
+    // key is suffixed), so the LATEST matching approval decides:
+    // a rejected approval with a newer matching approval (the
+    // refile, higher BIGSERIAL id) neither cancels nor excludes
+    // the reservation, or an approved-executed refile whose
+    // executor crashed before the provider refund ID landed
+    // would strand with the approval consumed.
     await fence.db.query(
       `UPDATE marketplace_transaction_refunds r
           SET status = 'canceled', updated_at = CURRENT_TIMESTAMP
@@ -38,7 +45,14 @@ async function runMarketplaceRefundReconciliation({ limit = BATCH_SIZE } = {}) {
                AND a.status = 'rejected'
                AND a.payload->>'orderId' = r.order_id::text
                AND r.idempotency_key = 'marketplace:' || r.order_id::text
-                     || ':' || (a.payload->>'requestId'))`
+                     || ':' || (a.payload->>'requestId')
+               AND NOT EXISTS (
+                 SELECT 1 FROM money_movement_approvals n
+                  WHERE n.movement_type = 'marketplace_refund'
+                    AND n.payload->>'orderId' = r.order_id::text
+                    AND r.idempotency_key = 'marketplace:' || r.order_id::text
+                          || ':' || (n.payload->>'requestId')
+                    AND n.id > a.id))`
     );
     const pending = await fence.db.query(
       `SELECT r.*, o.id AS order_id, o.status AS order_status,
@@ -57,7 +71,14 @@ async function runMarketplaceRefundReconciliation({ limit = BATCH_SIZE } = {}) {
                AND a.status <> 'executed'
                AND a.payload->>'orderId' = r.order_id::text
                AND r.idempotency_key = 'marketplace:' || r.order_id::text
-                     || ':' || (a.payload->>'requestId'))
+                     || ':' || (a.payload->>'requestId')
+               AND NOT EXISTS (
+                 SELECT 1 FROM money_movement_approvals n
+                  WHERE n.movement_type = 'marketplace_refund'
+                    AND n.payload->>'orderId' = r.order_id::text
+                    AND r.idempotency_key = 'marketplace:' || r.order_id::text
+                          || ':' || (n.payload->>'requestId')
+                    AND n.id > a.id))
         ORDER BY r.updated_at ASC, r.id ASC
         LIMIT $1`,
       [boundedLimit]
