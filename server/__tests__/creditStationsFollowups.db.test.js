@@ -275,7 +275,7 @@ describeDb('credit stations follow-ups (slice E)', () => {
     expect(lines.rows[0].status).toBe('closed');
   });
 
-  test('self-transaction blocked, reservation own hold credited, mismatch refused, reversed excluded from caps', async () => {
+  test('self-transaction blocked, reservation own hold credited, mismatch refused, reversed counts gross in caps', async () => {
     const station = await activeStation(ownerId, 'SelfReserve');
     await stations.buyInventory({
       stationId: station.id, ownerUserId: ownerId, amountMinor: 20000,
@@ -322,7 +322,8 @@ describeDb('credit stations follow-ups (slice E)', () => {
     expect(await walletBalance(customerId, 'CAD')).toBe(custBefore + 20000);
     expect((await inventory(station.id, 'CAD')).reserved).toBe(0);
 
-    // A reversed transaction today does not consume the daily cap.
+    // Fix round 3: a reversed transaction today DOES consume the
+    // daily cap gross, so reversal cycling cannot uncap throughput.
     await pool.query(
       `INSERT INTO credit_station_transactions
          (station_id, customer_user_id, kind, amount_minor, currency_code, status, idempotency_key)
@@ -336,10 +337,9 @@ describeDb('credit stations follow-ups (slice E)', () => {
       stationId: station.id, ownerUserId: ownerId, kind: 'cash_in',
       amountMinor: 5000, currencyCode: 'CAD',
     });
-    const ok = await stations.confirmSession({
-      token: s.token, agentCode: s.agentCode, customerUserId: customerId, pin: '1234',
-    });
-    expect(ok.transaction.amount_minor).toBeTruthy();
+    await expect(stations.confirmSession({
+      token: s.token, customerUserId: customerId, pin: '1234',
+    })).rejects.toThrow(/daily limit/i);
 
     // Legacy self-transaction reverses on a single confirmation.
     const legacy = await pool.query(
