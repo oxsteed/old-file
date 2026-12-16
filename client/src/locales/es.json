@@ -55929,6 +55929,27 @@
     "adminEvents": "Eventos de verificación, últimos 30 días",
     "adminCapabilities": "Capacidades del servidor",
     "adminNoReview": "No hay revisiones pendientes.",
-    "keyShownOnce": "Copia esta clave ahora. Se muestra una vez; solo se guarda su hash."
+    "keyShownOnce": "Copia esta clave ahora. Se muestra una vez; solo se guarda su hash.",
+    "pinTitle": "PIN de recuperación",
+    "pinBody": "Crea un PIN para que rostro más PIN pueda restaurar tu cuenta tras perder el teléfono o la SIM. Confirma con tu contraseña actual.",
+    "pinLabel": "PIN de recuperación (4 a 8 dígitos)",
+    "currentPassword": "Contraseña actual",
+    "totpCode": "Código del autenticador (si está activado)",
+    "setPin": "Crear PIN de recuperación",
+    "tier3Title": "Nivel 3 agente y comerciante",
+    "tier3Body": "El Nivel 3 requiere Nivel 2 más verificación de estación o negocio, fianza y capacitación. Un administrador revisa la evidencia.",
+    "evidenceKind": "Tipo de evidencia",
+    "evidenceBusiness": "Negocio",
+    "evidenceStation": "Estación",
+    "evidenceRef": "Referencia de evidencia",
+    "stationId": "ID de estación",
+    "bondAttested": "Fianza confirmada",
+    "trainingAttested": "Capacitación confirmada",
+    "requestTier3": "Solicitar revisión de Nivel 3",
+    "myRecovery": "Solicitudes de recuperación",
+    "awaitingYou": "Esperando tu decisión",
+    "decisionNote": "Nota de decisión",
+    "adminRecovery": "Cola de recuperación",
+    "adminNoRecovery": "No hay solicitudes de recuperación pendientes."
   }
 }

@@ -344,3 +344,46 @@ users, aid and microfinance, banks, telecom, government last; per-check
 pricing with assisted premium; printed QR card yes first free;
 government events never registry or gallery in contract; residency
 plain, Haiti when possible, keys OxSteed day one.
+
+## 18. Hardening addendum (PR #1048 review, D-2271)
+
+Face evidence is accepted only with a trusted adapter attestation:
+HMAC-signed by the licensed model integration, binding purpose,
+subject, model, liveness verdict, and the exact embedding hash,
+with a short expiry and a single-use nonce. No adapter secret or
+model allowlist configured means face enrollment, face match,
+tenant dedup, and recovery face evidence fail closed; a
+self-asserted embedding and liveness flag mint nothing. Operator
+values: VERIFY_FACE_ADAPTER_SECRET (32+ characters, shared only
+with the adapter) and VERIFY_FACE_ADAPTER_MODELS
+("model-id:dimensions,...").
+
+Replacing an established template requires a match against the old
+template plus fresh step-up, and revokes live credentials; without
+a match the old template stands. Borderline and duplicate
+enrollments store a pending template only; review approval
+promotes it, rejection deletes only the pending row. Dedup scans
+serialize on a scope lock, compare only the same model and
+dimension, and treat incomparable templates as review, never
+clear. Tenant dedup is populated by tenant dedup enrollment
+(hashed subject reference, tenant-attested consent reference) into
+the tenant scope the check scans.
+
+Tier attestation consent is per use: one grant naming one tenant
+answers one attestation inside its expiry and is then consumed.
+Unknown ID, inactive identity, and missing consent answer the
+same not_attested verdict. Idempotent replay returns the stored
+verdict, tier, and price; the same key with a different request is
+a conflict. Recovery requests answer identically whether or not
+the OxSteed ID is real, record the method evidence (face match
+plus PIN, face match plus designated trusted person, or station
+procedure with station and note), and approval rebinds the
+identity to the requester and revokes live credentials. Tier 2
+requires document-check consent, an active template, and a fresh
+provider verdict with a session reference; legacy verified flags
+are not evidence. Tier 3 requires recorded station or business
+evidence with bond and training attested, decided with a note.
+Credential claims carry OxSteed ID, tier, and entity only; the
+self-asserted display name is not a claim until a verified-name
+source exists, and a credential whose tier claim went stale after
+a downgrade verifies as tier_downgraded online.

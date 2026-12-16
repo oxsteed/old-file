@@ -10,6 +10,7 @@ const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { strictLimiter, authenticatedLimiter } = require('../middleware/rateLimiter');
 const verify = require('../services/oxsteedVerifyService');
+const { requireSensitiveReauth } = require('../middleware/requireSensitiveReauth');
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const uid = (req) => req.user && req.user.id;
@@ -37,6 +38,22 @@ router.post('/tenant/dedup-check', strictLimiter, tenantAuth, wrap(async (req, r
   verify.rejectRawImages(req.body);
   return res.json(await verify.tenantDedupCheck({
     tenant: req.verifyTenant, embedding: req.body.embedding,
+    modelId: req.body.modelId, livenessVerdict: req.body.livenessVerdict,
+    attestation: req.body.attestation,
+    currencyCode: req.body.currencyCode || 'USD',
+    idempotencyKey: req.body.idempotencyKey || req.get('Idempotency-Key'),
+  }));
+}));
+// Tenant dedup enrollment populates the tenant scope the check
+// scans: hashed subject reference, tenant-attested consent
+// reference, trusted adapter attestation. Verdicts only back.
+router.post('/tenant/dedup-enroll', strictLimiter, tenantAuth, wrap(async (req, res) => {
+  verify.rejectRawImages(req.body);
+  return res.json(await verify.tenantDedupEnroll({
+    tenant: req.verifyTenant, subjectRef: req.body.subjectRef,
+    consentRef: req.body.consentRef, embedding: req.body.embedding,
+    modelId: req.body.modelId, livenessVerdict: req.body.livenessVerdict,
+    attestation: req.body.attestation,
     currencyCode: req.body.currencyCode || 'USD',
     idempotencyKey: req.body.idempotencyKey || req.get('Idempotency-Key'),
   }));
@@ -52,9 +69,9 @@ router.post('/enroll', rejectImpersonated, wrap(async (req, res) =>
     userId: uid(req), dateOfBirth: req.body.dateOfBirth,
     displayName: req.body.displayName || null,
     countryCode: req.body.countryCode || null,
-    enrolledVia: req.body.enrolledVia || 'self',
-    stationId: req.body.stationId || null,
-    entityType: req.body.entityType || 'person',
+    // Self-serve enrollment is self only; assisted and sponsored
+    // claims ride enrollment sessions, not caller assertion.
+    enrolledVia: 'self', stationId: null, entityType: 'person',
   }))));
 router.post('/consent', rejectImpersonated, wrap(async (req, res) =>
   res.json(await verify.grantConsent({
@@ -68,16 +85,32 @@ router.post('/embeddings/delete', rejectImpersonated, wrap(async (req, res) =>
 
 // Face enrollment and one-to-one match. Embedding vectors only; the
 // licensed model adapter produces them, raw images never enter here.
-router.post('/face/enroll', rejectImpersonated, wrap(async (req, res) => {
+// Replacing an established template requires fresh step-up proof;
+// first enrollment does not. The service re-checks under lock, so a
+// template created between this check and the write still refuses.
+const templateReplaceStepUp = wrap(async (req, res, next) => {
+  if (await verify.hasFaceTemplate(uid(req))) {
+    return requireSensitiveReauth(req, res, next);
+  }
+  return next();
+});
+router.post('/face/enroll', strictLimiter, rejectImpersonated, templateReplaceStepUp,
+  wrap(async (req, res) => {
+    verify.rejectRawImages(req.body);
+    return res.json(await verify.enrollEmbedding({
+      userId: uid(req), embedding: req.body.embedding,
+      modelId: req.body.modelId, livenessVerdict: req.body.livenessVerdict,
+      attestation: req.body.attestation,
+      stepUpVerified: Boolean(req.sensitiveReauthAt),
+    }));
+  }));
+router.post('/face/match', strictLimiter, rejectImpersonated, wrap(async (req, res) => {
   verify.rejectRawImages(req.body);
-  return res.json(await verify.enrollEmbedding({
+  return res.json(await verify.faceMatch({
     userId: uid(req), embedding: req.body.embedding,
     modelId: req.body.modelId, livenessVerdict: req.body.livenessVerdict,
+    attestation: req.body.attestation,
   }));
-}));
-router.post('/face/match', rejectImpersonated, wrap(async (req, res) => {
-  verify.rejectRawImages(req.body);
-  return res.json(await verify.faceMatch({ userId: uid(req), embedding: req.body.embedding }));
 }));
 router.post('/document-tier', rejectImpersonated, wrap(async (req, res) =>
   res.json(await verify.documentTierUpgrade({ userId: uid(req) }))));
@@ -99,13 +132,22 @@ router.post('/trusted-persons', rejectImpersonated, wrap(async (req, res) =>
   res.json(await verify.addTrustedPerson({
     userId: uid(req), trustedOxsteedId: req.body.trustedOxsteedId,
   }))));
-router.post('/recovery', rejectImpersonated, wrap(async (req, res) =>
-  res.json(await verify.requestRecovery({
-    requesterUserId: uid(req), oxsteedId: req.body.oxsteedId, method: req.body.method,
+router.post('/recovery-pin', strictLimiter, rejectImpersonated, requireSensitiveReauth,
+  wrap(async (req, res) => res.json(await verify.setRecoveryPin({
+    userId: uid(req), pin: req.body.pin,
   }))));
+router.post('/recovery', strictLimiter, rejectImpersonated, wrap(async (req, res) => {
+  verify.rejectRawImages(req.body);
+  return res.json(await verify.requestRecovery({
+    requesterUserId: uid(req), oxsteedId: req.body.oxsteedId, method: req.body.method,
+    embedding: req.body.embedding || null, modelId: req.body.modelId || null,
+    livenessVerdict: req.body.livenessVerdict || 'pass',
+    attestation: req.body.attestation || null, pin: req.body.pin || null,
+  }));
+}));
 router.get('/recovery', wrap(async (req, res) =>
   res.json({ requests: await verify.myRecoveryRequests(uid(req)) })));
-router.post('/recovery/:id/trusted-decide', rejectImpersonated, wrap(async (req, res) =>
+router.post('/recovery/:id/trusted-decide', strictLimiter, rejectImpersonated, requireSensitiveReauth, wrap(async (req, res) =>
   res.json(await verify.decideRecovery({
     recoveryId: req.params.id, deciderUserId: uid(req),
     approve: Boolean(req.body.approve), viaTrustedPerson: true,
@@ -120,6 +162,10 @@ router.post('/enrollment-sessions/:id/complete', rejectImpersonated, wrap(async 
   res.json(await verify.completeEnrollmentSession({
     sessionId: req.params.id, userId: uid(req),
   }))));
+router.get('/enrollment-sessions/:id', wrap(async (req, res) =>
+  res.json({ session: await verify.getEnrollmentSession({
+    sessionId: req.params.id, userId: uid(req),
+  }) })));
 
 // Admin: verdicts and scores only, tenant management, config without
 // deploy, kill switches per product.
@@ -141,10 +187,13 @@ router.post('/admin/identities/:id/status', ...admin, rejectImpersonated, wrap(a
   res.json(await verify.adminSetIdentityStatus({
     identityId: req.params.id, status: req.body.status, actorUserId: uid(req),
   }))));
+router.get('/admin/recovery', ...admin, wrap(async (req, res) =>
+  res.json({ items: await verify.adminRecoveryQueue() })));
 router.post('/admin/recovery/:id/decide', ...admin, rejectImpersonated, wrap(async (req, res) =>
   res.json(await verify.decideRecovery({
     recoveryId: req.params.id, deciderUserId: uid(req),
     approve: Boolean(req.body.approve), viaTrustedPerson: false,
+    stationId: req.body.stationId || null, note: req.body.note || null,
   }))));
 router.post('/admin/tenants', ...admin, rejectImpersonated, wrap(async (req, res) =>
   res.status(201).json({ tenant: await verify.createTenant({

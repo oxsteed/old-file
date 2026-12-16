@@ -1,18 +1,26 @@
 'use strict';
-// OxSteed Verify service (approved spec 2026-12-15, section 17).
+// OxSteed Verify service (approved spec 2026-12-15, section 17;
+// hardened in the PR #1048 review fix, decisions D-2271).
 // Quality and long-term stability over speed. Identity fails closed:
 // uncertain match means review or refusal with an explained path,
 // never a guess. No function here returns an embedding, a face, a
 // document image, or a candidate identity. Deduplication answers
 // duplicate, review, or clear inside one named purpose scope; it
-// cannot answer who a face is.
+// cannot answer who a face is. Face evidence is accepted only with
+// a trusted adapter attestation (see verifyCrypto): a self-asserted
+// embedding and liveness flag mint nothing.
 const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
 const { AppError } = require('../middleware/errorHandler');
+const { isDiditVerificationFresh } = require('../utils/diditGate');
 const vc = require('./verifyCrypto');
 
 function fail(msg, code, status = 400) { throw new AppError(msg, status, code); }
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const isUuid = (v) => typeof v === 'string' && UUID_RE.test(v);
 
+const PRICING_PRODUCTS = ['document_check', 'liveness_face_match', 'dedup_check',
+  'dedup_enroll', 'tier_attestation', 'assisted_enrollment'];
 const CONFIG_DEFAULTS = {
   enrollment_enabled: true,
   dedup_enabled: true,
@@ -28,10 +36,12 @@ const CONFIG_DEFAULTS = {
   didit_retention: 'shortest_delete_with_session',
   tier0_monthly_ceiling_htg_minor: 1500000,
   dedup_scan_limit: 200000,
+  consent_ttl_days: 30,
   pricing: {
     document_check: { USD: 33, HTG: 4500 },
     liveness_face_match: { USD: 25, HTG: 3400 },
     dedup_check: { USD: 20, HTG: 2700 },
+    dedup_enroll: { USD: 20, HTG: 2700 },
     tier_attestation: { USD: 10, HTG: 1400 },
     assisted_enrollment: { USD: 150, HTG: 20000 },
   },
@@ -39,24 +49,65 @@ const CONFIG_DEFAULTS = {
 };
 const CONSENT_PURPOSES = ['face_dedup', 'face_match', 'document_check', 'tier_attestation', 'assisted_enrollment'];
 const FACE_PURPOSES = ['face_dedup', 'face_match'];
+const LOCALES = ['en', 'es', 'fr', 'ht', 'ar'];
+const DUMMY_PIN_HASH = vc.hashPin('00000000');
 
 async function getConfig(client = pool) {
   const { rows } = await client.query('SELECT key, value FROM verify_config');
   const cfg = { ...CONFIG_DEFAULTS };
-  for (const r of rows) cfg[r.key] = r.value;
+  for (const r of rows) if (r.key in CONFIG_DEFAULTS) cfg[r.key] = r.value;
+  // A malformed threshold table in the database must fail closed,
+  // never silently widen what counts as clear.
+  for (const key of ['dedup_match_threshold', 'dedup_review_threshold', 'face_match_threshold']) {
+    if (typeof cfg[key] !== 'number' || !(cfg[key] >= 0 && cfg[key] <= 1)) {
+      fail('Verify threshold configuration is invalid', 'verify_config_invalid', 503);
+    }
+  }
+  if (cfg.dedup_review_threshold > cfg.dedup_match_threshold) {
+    fail('Verify dedup thresholds are inverted', 'verify_config_invalid', 503);
+  }
   return cfg;
+}
+function validatePricing(value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false;
+  for (const product of PRICING_PRODUCTS) {
+    const entry = value[product];
+    if (!entry || typeof entry !== 'object') return false;
+    for (const currency of ['USD', 'HTG']) {
+      if (!Number.isSafeInteger(entry[currency]) || entry[currency] < 0) return false;
+    }
+    if (Object.keys(entry).some((k) => !['USD', 'HTG'].includes(k))) return false;
+  }
+  return Object.keys(value).every((k) => PRICING_PRODUCTS.includes(k));
 }
 async function setConfig({ key, value, actorUserId }) {
   if (!(key in CONFIG_DEFAULTS)) fail('Unknown verify config key', 'verify_config_key_invalid');
+  const bad = () => fail(`${key} value is invalid`, 'verify_config_value_invalid');
   const expected = typeof CONFIG_DEFAULTS[key];
-  if (expected === 'boolean' && typeof value !== 'boolean') {
-    fail(`${key} must be a boolean`, 'verify_config_value_invalid');
-  }
-  if (expected === 'number' && (typeof value !== 'number' || !Number.isFinite(value) || value < 0)) {
-    fail(`${key} must be a non-negative number`, 'verify_config_value_invalid');
-  }
-  if (key.endsWith('_threshold') && value > 1) {
-    fail(`${key} must be between 0 and 1`, 'verify_config_value_invalid');
+  if (expected === 'boolean' && typeof value !== 'boolean') bad();
+  if (key.endsWith('_threshold')) {
+    if (typeof value !== 'number' || !(value >= 0 && value <= 1)) bad();
+    const cfg = await getConfig();
+    const next = { ...cfg, [key]: value };
+    if (next.dedup_review_threshold > next.dedup_match_threshold) {
+      fail('dedup_review_threshold cannot exceed dedup_match_threshold', 'verify_config_value_invalid');
+    }
+  } else if (expected === 'number') {
+    const ranges = {
+      credential_ttl_days: [1, 365], printed_card_price_minor: [0, 1000000000],
+      tier0_monthly_ceiling_htg_minor: [0, Number.MAX_SAFE_INTEGER],
+      dedup_scan_limit: [100, 1000000], consent_ttl_days: [1, 90],
+    };
+    const [lo, hi] = ranges[key] || [0, Number.MAX_SAFE_INTEGER];
+    if (!Number.isSafeInteger(value) || value < lo || value > hi) bad();
+  } else if (key === 'pricing') {
+    if (!validatePricing(value)) bad();
+  } else if (key === 'embedding_retention') {
+    if (value !== 'account_life_plus_legal_minimum') bad();
+  } else if (key === 'didit_retention') {
+    if (value !== 'shortest_delete_with_session') bad();
+  } else if (key === 'policy_version') {
+    if (typeof value !== 'string' || !value.trim() || value.length > 40) bad();
   }
   await pool.query(
     `INSERT INTO verify_config(key, value, updated_by) VALUES ($1,$2::jsonb,$3)
@@ -77,6 +128,7 @@ function publicIdentity(row) {
     id: row.id, oxsteedId: row.oxsteed_id, entityType: row.entity_type,
     tier: row.tier, status: row.status, displayName: row.display_name,
     countryCode: row.country_code, enrolledVia: row.enrolled_via,
+    recoveryPinSet: Boolean(row.recovery_pin_hash),
     createdAt: row.created_at, updatedAt: row.updated_at,
     notGovernmentId: true,
   };
@@ -92,20 +144,51 @@ async function requireIdentity(client, userId, lock = false) {
   if (identity.status !== 'active') fail('This identity is not active', 'verify_identity_inactive', 403);
   return identity;
 }
+// Serialize a named scope inside the caller's transaction. Dedup
+// scan-then-insert without this lock lets two concurrent enrollments
+// of the same face both read clear and both store a template.
+async function advisoryLock(client, key) {
+  await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [key]);
+}
+const dedupScopeLock = (client, tenantId) =>
+  advisoryLock(client, `verify:dedup:${tenantId || 'oxsteed'}`);
+// Single-use adapter nonces: a captured attestation replayed inside
+// its expiry window is refused, not re-honored.
+async function consumeNonce(client, verified) {
+  const { rowCount } = await client.query(
+    `INSERT INTO verify_adapter_nonces(nonce_hash, purpose, expires_at)
+     VALUES ($1,$2,$3) ON CONFLICT (nonce_hash) DO NOTHING`,
+    [vc.sha256(verified.nonce), verified.purpose || 'face', verified.expiresAt]);
+  if (!rowCount) fail('Face attestation has already been used', 'verify_face_attestation_replay', 403);
+}
+async function requireActiveStation(client, stationId) {
+  if (!isUuid(stationId)) fail('stationId is invalid', 'verify_station_invalid');
+  const { rows } = await client.query(
+    'SELECT id, owner_user_id, status FROM credit_stations WHERE id=$1', [stationId]);
+  if (!rows[0] || rows[0].status !== 'active') {
+    fail('Station is not active', 'verify_station_not_active', 409);
+  }
+  return rows[0];
+}
 async function recordTierEvent(client, identity, toTier, evidence, actorUserId) {
+  // Lock the identity row first so concurrent tier changes cannot
+  // fork the hash chain or record from a stale tier.
+  const { rows: locked } = await client.query(
+    'SELECT tier FROM verify_identities WHERE id=$1 FOR UPDATE', [identity.id]);
+  const fromTier = locked[0] ? locked[0].tier : identity.tier;
   const { rows } = await client.query(
     `SELECT event_hash FROM verify_tier_events WHERE identity_id=$1
      ORDER BY created_at DESC, id DESC LIMIT 1`, [identity.id]);
   const prevHash = rows[0] ? rows[0].event_hash : null;
   const eventHash = vc.sha256(JSON.stringify({
-    identityId: identity.id, from: identity.tier, to: toTier,
+    identityId: identity.id, from: fromTier, to: toTier,
     evidence, actorUserId: actorUserId || null, prevHash,
     at: new Date().toISOString(),
   }));
   await client.query(
     `INSERT INTO verify_tier_events(identity_id, from_tier, to_tier, evidence, actor_user_id, prev_hash, event_hash)
      VALUES ($1,$2,$3,$4::jsonb,$5,$6,$7)`,
-    [identity.id, identity.tier, toTier, JSON.stringify(evidence || {}), actorUserId || null, prevHash, eventHash]);
+    [identity.id, fromTier, toTier, JSON.stringify(evidence || {}), actorUserId || null, prevHash, eventHash]);
   await client.query(
     'UPDATE verify_identities SET tier=$1, updated_at=now() WHERE id=$2', [toTier, identity.id]);
   identity.tier = toTier;
@@ -128,6 +211,10 @@ async function enroll({ userId, dateOfBirth, displayName = null, countryCode = n
     fail('Business, station, and circle OxSteed IDs are issued through their own verification, not self-enrollment',
       'verify_entity_type_not_self_serve', 403);
   }
+  // Assisted and sponsored enrollment are claims about a real station
+  // flow; a caller cannot self-assert them without an active station.
+  if (enrolledVia !== 'self') await requireActiveStation(pool, stationId);
+  else if (stationId) await requireActiveStation(pool, stationId);
   const cc = countryCode ? String(countryCode).toUpperCase() : null;
   if (cc && !/^[A-Z]{2}$/.test(cc)) fail('countryCode must be two letters', 'verify_country_invalid');
   const existing = await identityForUser(pool, userId);
@@ -154,7 +241,7 @@ async function enroll({ userId, dateOfBirth, displayName = null, countryCode = n
       if (err && err.code === '23505') {
         const raced = await identityForUser(pool, userId);
         if (raced) return { identity: publicIdentity(raced), alreadyEnrolled: true };
-        continue; // OxSteed ID collision: mint another.
+        continue;
       }
       throw err;
     }
@@ -167,6 +254,9 @@ async function getMyIdentity(userId) {
   const cfg = await getConfig();
   const capabilities = {
     embeddingConfigured: vc.embeddingKeyConfigured(),
+    faceAdapterConfigured: vc.faceAdapterConfigured(),
+    faceEnrollmentAvailable: Boolean(cfg.dedup_enabled)
+      && vc.embeddingKeyConfigured() && vc.faceAdapterConfigured(),
     credentialConfigured: vc.credentialKeysConfigured(),
     diditConfigured: Boolean(process.env.DIDIT_API_KEY),
     enrollmentEnabled: Boolean(cfg.enrollment_enabled),
@@ -177,13 +267,16 @@ async function getMyIdentity(userId) {
   };
   if (!identity) return { identity: null, capabilities };
   const [consents, credentials, tierEvents, trusted] = await Promise.all([
-    pool.query(`SELECT id, purpose, locale, policy_version, granted_at, revoked_at, evidence
+    pool.query(`SELECT id, purpose, locale, policy_version, granted_at, revoked_at,
+                       consumed_at, expires_at, evidence->>'tenantId' AS tenant_id
                 FROM verify_consent_receipts WHERE identity_id=$1 ORDER BY granted_at DESC`, [identity.id]),
     pool.query(`SELECT id, kind, claims, issued_at, expires_at, revoked_at, printed_free
                 FROM verify_credentials WHERE identity_id=$1 ORDER BY issued_at DESC LIMIT 50`, [identity.id]),
     pool.query(`SELECT from_tier, to_tier, evidence, event_hash, created_at
                 FROM verify_tier_events WHERE identity_id=$1 ORDER BY created_at DESC LIMIT 50`, [identity.id]),
-    pool.query(`SELECT trusted_user_id, created_at FROM verify_trusted_persons WHERE identity_id=$1`, [identity.id]),
+    pool.query(`SELECT i.oxsteed_id, t.created_at FROM verify_trusted_persons t
+                JOIN verify_identities i ON i.user_id=t.trusted_user_id
+                WHERE t.identity_id=$1`, [identity.id]),
   ]);
   return {
     identity: publicIdentity(identity), capabilities,
@@ -193,33 +286,54 @@ async function getMyIdentity(userId) {
 }
 
 // ── Consent ─────────────────────────────────────────────────────────
+// Consent is per purpose and, for tier attestation, per use: one
+// grant naming one tenant answers exactly one attestation inside its
+// expiry, then it is consumed. Evidence is server-shaped; a caller
+// cannot stuff arbitrary claims into a receipt.
 async function activeConsent(client, identityId, purpose) {
   const { rows } = await client.query(
     `SELECT * FROM verify_consent_receipts
      WHERE identity_id=$1 AND purpose=$2 AND revoked_at IS NULL
+       AND consumed_at IS NULL AND (expires_at IS NULL OR expires_at > now())
      ORDER BY granted_at DESC LIMIT 1`, [identityId, purpose]);
   return rows[0] || null;
 }
 async function grantConsent({ userId, purpose, locale = 'en', evidence = {} }) {
   if (!CONSENT_PURPOSES.includes(purpose)) fail('Unknown consent purpose', 'verify_consent_purpose_invalid');
+  if (!LOCALES.includes(locale)) fail('locale is invalid', 'verify_locale_invalid');
   const cfg = await getConfig();
+  const cleanEvidence = {};
+  let expiresAt = null;
+  if (purpose === 'tier_attestation' || (purpose === 'assisted_enrollment' && evidence && evidence.tenantId)) {
+    const tenantId = evidence && evidence.tenantId;
+    if (!isUuid(tenantId)) fail('Consent must name the tenant it is for', 'verify_consent_tenant_required');
+    const { rows } = await pool.query(
+      'SELECT id FROM verify_tenants WHERE id=$1 AND status=\'active\'', [tenantId]);
+    if (!rows[0]) fail('Consent tenant is not an active Verify tenant', 'verify_consent_tenant_invalid', 404);
+    cleanEvidence.tenantId = tenantId;
+  }
+  if (purpose === 'tier_attestation') {
+    expiresAt = new Date(Date.now() + Number(cfg.consent_ttl_days || 30) * 86400000);
+  }
   return withTransaction(pool, async (client) => {
     const identity = await requireIdentity(client, userId, true);
     const existing = await activeConsent(client, identity.id, purpose);
     if (existing && purpose !== 'tier_attestation') return { consent: existing, alreadyGranted: true };
     const { rows } = await client.query(
-      `INSERT INTO verify_consent_receipts(identity_id, purpose, locale, policy_version, evidence)
-       VALUES ($1,$2,$3,$4,$5::jsonb) RETURNING *`,
-      [identity.id, purpose, String(locale).slice(0, 10), cfg.policy_version,
-        JSON.stringify(evidence || {})]);
+      `INSERT INTO verify_consent_receipts(identity_id, purpose, locale, policy_version, evidence, expires_at)
+       VALUES ($1,$2,$3,$4,$5::jsonb,$6) RETURNING *`,
+      [identity.id, purpose, locale, cfg.policy_version,
+        JSON.stringify(cleanEvidence), expiresAt]);
     await audit(client, { actorUserId: userId, identityId: identity.id, action: 'consent_granted', detail: { purpose } });
     return { consent: rows[0], alreadyGranted: false };
   }, 'verify_consent_grant');
 }
-async function wipeEmbeddings(client, identity, scope, actorUserId) {
+async function wipeEmbeddings(client, identity, scope, actorUserId, { pendingOnly = false } = {}) {
   const { rows } = await client.query(
     `UPDATE verify_embeddings SET ciphertext=NULL, iv=NULL, auth_tag=NULL, deleted_at=now()
-     WHERE identity_id=$1 AND deleted_at IS NULL RETURNING id`, [identity.id]);
+     WHERE identity_id=$1 AND deleted_at IS NULL
+       AND ($2::boolean = false OR purpose='face_dedup_pending') RETURNING id`,
+    [identity.id, pendingOnly]);
   const receiptHash = vc.sha256(JSON.stringify({
     identityId: identity.id, scope, count: rows.length, at: new Date().toISOString(),
   }));
@@ -227,32 +341,36 @@ async function wipeEmbeddings(client, identity, scope, actorUserId) {
     `INSERT INTO verify_deletion_receipts(identity_id, scope, deleted_count, receipt_hash)
      VALUES ($1,$2,$3,$4) RETURNING *`,
     [identity.id, scope, rows.length, receiptHash]);
-  // Face gone means the tier face earned goes with it, and every live
-  // credential is revoked so a stale QR cannot keep proving tier.
-  if (identity.tier >= 1) {
-    await recordTierEvent(client, identity, 0, { kind: 'face_revoked', scope }, actorUserId);
+  if (!pendingOnly) {
+    // Face gone means the tier face earned goes with it, and every
+    // live credential is revoked so a stale QR cannot keep proving
+    // tier. A pending-only wipe (review rejection) touches neither:
+    // the established template and tier were never in question.
+    if (identity.tier >= 1) {
+      await recordTierEvent(client, identity, 0, { kind: 'face_revoked', scope }, actorUserId);
+    }
+    await client.query(
+      `UPDATE verify_credentials SET revoked_at=now(), revoke_reason='face_revoked'
+       WHERE identity_id=$1 AND revoked_at IS NULL`, [identity.id]);
   }
-  await client.query(
-    `UPDATE verify_credentials SET revoked_at=now(), revoke_reason='face_revoked'
-     WHERE identity_id=$1 AND revoked_at IS NULL`, [identity.id]);
   await audit(client, {
     actorUserId, identityId: identity.id, action: 'embeddings_deleted',
     detail: { scope, count: rows.length },
   });
   return receipt[0];
 }
-async function revokeConsent({ userId, purpose }) {
+async function revokeConsent({ userId, purpose, tenantId = null }) {
   if (!CONSENT_PURPOSES.includes(purpose)) fail('Unknown consent purpose', 'verify_consent_purpose_invalid');
+  if (tenantId && !isUuid(tenantId)) fail('tenantId is invalid', 'verify_consent_tenant_invalid');
   return withTransaction(pool, async (client) => {
     const identity = await requireIdentity(client, userId, true);
     const { rowCount } = await client.query(
       `UPDATE verify_consent_receipts SET revoked_at=now()
-       WHERE identity_id=$1 AND purpose=$2 AND revoked_at IS NULL`, [identity.id, purpose]);
+       WHERE identity_id=$1 AND purpose=$2 AND revoked_at IS NULL
+         AND ($3::uuid IS NULL OR evidence->>'tenantId' = $3::text)`,
+      [identity.id, purpose, tenantId]);
     let deletionReceipt = null;
     if (FACE_PURPOSES.includes(purpose)) {
-      // Revoking either face purpose deletes the template. Keeping a
-      // template for the other purpose after a face revocation would
-      // break the promise the consent screen made.
       await client.query(
         `UPDATE verify_consent_receipts SET revoked_at=now()
          WHERE identity_id=$1 AND purpose = ANY($2) AND revoked_at IS NULL`,
@@ -284,131 +402,240 @@ function rejectRawImages(body) {
     }
   }
 }
-async function dedupScan(client, { vector, tenantId = null, excludeIdentityId = null, cfg }) {
+// Compare only like with like. A stored template from another model
+// or dimension is incomparable, and incomparable never reads as
+// clear: it forces review, because switching models must not become
+// a duplicate-enrollment bypass.
+async function dedupScan(client, { vector, modelId, tenantId = null,
+  excludeIdentityId = null, excludeSubjectRefHash = null, cfg }) {
+  const limit = Number(cfg.dedup_scan_limit || 200000);
   const { rows } = await client.query(
-    `SELECT identity_id, ciphertext, iv, auth_tag, dimensions FROM verify_embeddings
+    `SELECT identity_id, subject_ref_hash, model_id, ciphertext, iv, auth_tag, dimensions
+     FROM verify_embeddings
      WHERE purpose='face_dedup' AND deleted_at IS NULL
        AND tenant_id IS NOT DISTINCT FROM $1
-       AND ($2::uuid IS NULL OR identity_id <> $2)`,
-    [tenantId, excludeIdentityId]);
-  if (rows.length > (cfg.dedup_scan_limit || 200000)) {
-    // Linear decrypt-and-compare is the honest v1. Past the cap the
-    // check refuses rather than silently sampling; an ANN index over
-    // encrypted-at-rest vectors is the named scale follow-up.
+       AND ($2::uuid IS NULL OR identity_id IS DISTINCT FROM $2)
+       AND ($3::text IS NULL OR subject_ref_hash IS DISTINCT FROM $3)
+     ORDER BY created_at, id LIMIT $4`,
+    [tenantId, excludeIdentityId, excludeSubjectRefHash, limit + 1]);
+  if (rows.length > limit) {
     fail('Deduplication scope is beyond the safe scan limit; manual review required',
       'verify_dedup_scope_too_large', 503);
   }
+  const derivedKey = vc.scopeKey(tenantId);
   let best = null;
-  let mismatched = 0;
+  let incomparable = 0;
   for (const row of rows) {
-    if (row.dimensions !== vector.length) { mismatched += 1; continue; }
+    if (row.model_id !== modelId || row.dimensions !== vector.length) {
+      incomparable += 1;
+      continue;
+    }
     let stored;
     try {
-      stored = vc.decryptEmbedding(row, tenantId);
+      stored = vc.decryptEmbedding(row, tenantId, derivedKey);
     } catch (err) {
       if (err instanceof AppError) throw err;
-      // Wrong or rotated key: refuse the check, never guess a verdict.
       fail('Stored face templates cannot be read with the configured key',
         'verify_embedding_unreadable', 503);
     }
     const score = vc.cosineSimilarity(vector, stored);
     if (score !== null && (best === null || score > best)) best = score;
   }
-  return { bestScore: best, scanned: rows.length, mismatched };
+  return { bestScore: best, scanned: rows.length, incomparable };
 }
-async function enrollEmbedding({ userId, embedding, modelId, livenessVerdict }) {
+function verdictFromScan({ bestScore, incomparable }, cfg) {
+  if (bestScore !== null && bestScore >= cfg.dedup_match_threshold) return 'duplicate';
+  if ((bestScore !== null && bestScore >= cfg.dedup_review_threshold) || incomparable > 0) return 'review';
+  return 'clear';
+}
+async function storeTemplate(client, { identityId = null, tenantId = null,
+  subjectRefHash = null, consentRefHash = null, purpose, modelId, encrypted }) {
+  if (subjectRefHash) {
+    await client.query(
+      `INSERT INTO verify_embeddings
+         (identity_id, tenant_id, subject_ref_hash, consent_ref_hash, purpose,
+          model_id, dimensions, ciphertext, iv, auth_tag, key_version)
+       VALUES (NULL,$1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+       ON CONFLICT (tenant_id, subject_ref_hash, purpose)
+         WHERE subject_ref_hash IS NOT NULL AND deleted_at IS NULL
+       DO UPDATE SET model_id=EXCLUDED.model_id, dimensions=EXCLUDED.dimensions,
+         ciphertext=EXCLUDED.ciphertext, iv=EXCLUDED.iv, auth_tag=EXCLUDED.auth_tag,
+         consent_ref_hash=EXCLUDED.consent_ref_hash`,
+      [tenantId, subjectRefHash, consentRefHash, purpose, modelId,
+        encrypted.dimensions, encrypted.ciphertext, encrypted.iv,
+        encrypted.authTag, encrypted.keyVersion]);
+    return;
+  }
+  await client.query(
+    `INSERT INTO verify_embeddings
+       (identity_id, tenant_id, purpose, model_id, dimensions, ciphertext, iv, auth_tag, key_version)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9)
+     ON CONFLICT (identity_id, purpose, (COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000'::uuid)))
+       WHERE deleted_at IS NULL
+     DO UPDATE SET model_id=EXCLUDED.model_id, dimensions=EXCLUDED.dimensions,
+       ciphertext=EXCLUDED.ciphertext, iv=EXCLUDED.iv, auth_tag=EXCLUDED.auth_tag`,
+    [identityId, tenantId, purpose, modelId, encrypted.dimensions,
+      encrypted.ciphertext, encrypted.iv, encrypted.authTag, encrypted.keyVersion]);
+}
+async function supersedePendingReviews(client, { identityId = null, tenantId = null, subjectRefHash = null }) {
+  await client.query(
+    `UPDATE verify_review_queue
+     SET status='rejected', decided_at=now(), decision_note='superseded'
+     WHERE status='pending' AND kind IN ('dedup_borderline','dedup_duplicate')
+       AND identity_id IS NOT DISTINCT FROM $1
+       AND tenant_id IS NOT DISTINCT FROM $2
+       AND subject_ref_hash IS NOT DISTINCT FROM $3`,
+    [identityId, tenantId, subjectRefHash]);
+}
+async function activeTemplate(client, { identityId = null, tenantId = null, subjectRefHash = null }) {
+  const { rows } = await client.query(
+    `SELECT * FROM verify_embeddings
+     WHERE purpose='face_dedup' AND deleted_at IS NULL
+       AND identity_id IS NOT DISTINCT FROM $1
+       AND tenant_id IS NOT DISTINCT FROM $2
+       AND subject_ref_hash IS NOT DISTINCT FROM $3 LIMIT 1`,
+    [identityId, tenantId, subjectRefHash]);
+  return rows[0] || null;
+}
+// Replacing an established template is an identity-continuity event,
+// not an update. The new face must match the old template and the
+// holder must step up; on replacement every live credential is
+// revoked so nothing signed against the old template keeps proving
+// tier. Without a match the old template stands untouched.
+function assertTemplateReplacement({ existing, vector, modelId, tenantId, cfg, stepUpVerified }) {
+  if (!existing) return false;
+  if (!stepUpVerified) {
+    fail('Replacing your face template requires confirming your password or authenticator code first',
+      'verify_template_replace_stepup_required', 403);
+  }
+  if (existing.model_id !== modelId || existing.dimensions !== vector.length) {
+    fail('Your enrolled template uses a different face model and cannot prove continuity. Revoke face consent and enroll again, or visit a station.',
+      'verify_template_model_mismatch', 409);
+  }
+  const score = vc.cosineSimilarity(vector, vc.decryptEmbedding(existing, tenantId));
+  if (score === null || score < cfg.face_match_threshold) {
+    fail('This face does not match your enrolled template, so the enrolled template was kept. Use account recovery or visit a station for help.',
+      'verify_template_replace_no_match', 409);
+  }
+  return true;
+}
+async function hasFaceTemplate(userId) {
+  const identity = await identityForUser(pool, userId);
+  if (!identity) return false;
+  return Boolean(await activeTemplate(pool, { identityId: identity.id }));
+}
+async function enrollEmbedding({ userId, embedding, modelId, livenessVerdict,
+  attestation, stepUpVerified = false }) {
   const cfg = await getConfig();
   if (!cfg.dedup_enabled) fail('Face deduplication is currently off', 'verify_dedup_disabled', 503);
-  if (livenessVerdict !== 'pass') {
-    fail('A passing liveness verdict is required before face enrollment', 'verify_liveness_required');
-  }
-  if (!modelId) fail('modelId is required', 'verify_model_required');
+  const verified = vc.verifyAdapterAttestation({
+    attestation, purpose: 'face_enroll', subject: userId,
+    embedding, modelId, livenessVerdict,
+  });
+  verified.purpose = 'face_enroll';
   const vector = vc.validateEmbedding(embedding);
-  // Encrypt first: a missing key fails closed before any DB write.
   const encrypted = vc.encryptEmbedding(vector, null);
   const outcome = await withTransaction(pool, async (client) => {
+    await dedupScopeLock(client, null);
+    await consumeNonce(client, verified);
     const identity = await requireIdentity(client, userId, true);
     const consent = await activeConsent(client, identity.id, 'face_dedup');
     if (!consent) fail('Face consent is required before enrollment', 'verify_consent_required', 403);
-    const { bestScore, scanned, mismatched } = await dedupScan(client, {
-      vector, tenantId: null, excludeIdentityId: identity.id, cfg,
+    const existing = await activeTemplate(client, { identityId: identity.id });
+    const replacing = assertTemplateReplacement({
+      existing, vector, modelId: verified.modelId, tenantId: null, cfg, stepUpVerified,
     });
-    // Templates from another model version cannot be compared; that
-    // uncertainty goes to review instead of reading as clear.
-    const verdict = mismatched > 0 && bestScore === null ? 'review' : vc.dedupVerdict(bestScore, {
-      matchThreshold: cfg.dedup_match_threshold, reviewThreshold: cfg.dedup_review_threshold,
+    const scan = await dedupScan(client, {
+      vector, modelId: verified.modelId, tenantId: null,
+      excludeIdentityId: identity.id, cfg,
     });
+    const verdict = verdictFromScan(scan, cfg);
     await audit(client, {
       actorUserId: userId, identityId: identity.id, action: 'dedup_checked',
-      detail: { verdict, scanned },
+      detail: { verdict, scanned: scan.scanned, incomparable: scan.incomparable },
     });
-    if (verdict === 'duplicate') {
-      await client.query(
-        `INSERT INTO verify_review_queue(identity_id, kind, verdict, score)
-         VALUES ($1,'dedup_borderline','duplicate',$2)`, [identity.id, bestScore]);
-      // Commit the queue entry and audit first, refuse after. A
-      // throw inside the transaction would roll back the evidence.
-      return { duplicate: true };
-    }
-    await client.query(
-      `INSERT INTO verify_embeddings
-         (identity_id, tenant_id, purpose, model_id, dimensions, ciphertext, iv, auth_tag, key_version)
-       VALUES ($1,NULL,'face_dedup',$2,$3,$4,$5,$6,$7)
-       ON CONFLICT (identity_id, purpose, (COALESCE(tenant_id, '00000000-0000-0000-0000-000000000000'::uuid)))
-         WHERE deleted_at IS NULL
-       DO UPDATE SET model_id=EXCLUDED.model_id, dimensions=EXCLUDED.dimensions,
-         ciphertext=EXCLUDED.ciphertext, iv=EXCLUDED.iv, auth_tag=EXCLUDED.auth_tag`,
-      [identity.id, String(modelId).slice(0, 120), encrypted.dimensions,
-        encrypted.ciphertext, encrypted.iv, encrypted.authTag, encrypted.keyVersion]);
-    if (verdict === 'review') {
+    if (verdict !== 'clear') {
+      // Borderline and duplicate faces are stored pending only. The
+      // active template, tier, and credentials do not move until a
+      // reviewer approves; rejection deletes only the pending row.
+      await supersedePendingReviews(client, { identityId: identity.id });
+      await storeTemplate(client, {
+        identityId: identity.id, purpose: 'face_dedup_pending',
+        modelId: verified.modelId, encrypted,
+      });
       const { rows } = await client.query(
-        `INSERT INTO verify_review_queue(identity_id, kind, verdict, score)
-         VALUES ($1,'dedup_borderline','review',$2) RETURNING id`, [identity.id, bestScore]);
-      return { verdict, tier: identity.tier, reviewId: rows[0].id };
+        `INSERT INTO verify_review_queue(identity_id, kind, verdict, score, evidence)
+         VALUES ($1,$2,$3,$4,$5::jsonb) RETURNING id`,
+        [identity.id, verdict === 'duplicate' ? 'dedup_duplicate' : 'dedup_borderline',
+          verdict, scan.bestScore,
+          JSON.stringify({ modelId: verified.modelId, adapterId: verified.adapterId,
+            scanned: scan.scanned, incomparable: scan.incomparable, replacing })]);
+      return { verdict, tier: identity.tier, reviewId: rows[0].id, duplicate: verdict === 'duplicate' };
+    }
+    await supersedePendingReviews(client, { identityId: identity.id });
+    await client.query(
+      `UPDATE verify_embeddings SET ciphertext=NULL, iv=NULL, auth_tag=NULL, deleted_at=now()
+       WHERE identity_id=$1 AND purpose='face_dedup_pending' AND deleted_at IS NULL`,
+      [identity.id]);
+    await storeTemplate(client, {
+      identityId: identity.id, purpose: 'face_dedup',
+      modelId: verified.modelId, encrypted,
+    });
+    if (replacing) {
+      await client.query(
+        `UPDATE verify_credentials SET revoked_at=now(), revoke_reason='template_replaced'
+         WHERE identity_id=$1 AND revoked_at IS NULL`, [identity.id]);
     }
     if (identity.tier < 1) {
       await recordTierEvent(client, identity, 1,
-        { kind: 'face_dedup_clear', modelId: String(modelId).slice(0, 120) }, userId);
+        { kind: 'face_dedup_clear', modelId: verified.modelId, adapterId: verified.adapterId }, userId);
     }
-    return { verdict, tier: identity.tier };
+    return { verdict, tier: identity.tier, replaced: replacing };
   }, 'verify_enroll_embedding');
   if (outcome.duplicate) {
-    // Never reveal which enrollment matched, or that a specific
-    // person exists. Explained path: recovery or station procedure.
     fail('This face appears to be enrolled already. Use account recovery or visit a station for help.',
       'verify_duplicate_face', 409);
   }
   return outcome;
 }
-async function faceMatch({ userId, embedding }) {
+async function faceMatch({ userId, embedding, modelId, livenessVerdict = 'pass', attestation }) {
   const cfg = await getConfig();
-  const vector = vc.validateEmbedding(embedding);
-  const identity = await requireIdentity(pool, userId);
-  const consent = await activeConsent(pool, identity.id, 'face_match')
-    || await activeConsent(pool, identity.id, 'face_dedup');
-  if (!consent) fail('Face consent is required', 'verify_consent_required', 403);
-  const { rows } = await pool.query(
-    `SELECT ciphertext, iv, auth_tag, dimensions FROM verify_embeddings
-     WHERE identity_id=$1 AND purpose='face_dedup' AND tenant_id IS NULL AND deleted_at IS NULL`,
-    [identity.id]);
-  if (!rows[0]) fail('No enrolled face template for this identity', 'verify_embedding_missing', 404);
-  // One-to-one against the caller's own template only. There is no
-  // one-to-many identification path in this service.
-  const score = rows[0].dimensions === vector.length
-    ? vc.cosineSimilarity(vector, vc.decryptEmbedding(rows[0], null)) : null;
-  const verdict = score !== null && score >= cfg.face_match_threshold ? 'match' : 'no_match';
-  await audit(pool, {
-    actorUserId: userId, identityId: identity.id, action: 'face_match_checked',
-    detail: { verdict },
+  const verified = vc.verifyAdapterAttestation({
+    attestation, purpose: 'face_match', subject: userId,
+    embedding, modelId, livenessVerdict,
   });
-  return { verdict, score: score === null ? null : Number(score.toFixed(4)) };
+  verified.purpose = 'face_match';
+  const vector = vc.validateEmbedding(embedding);
+  return withTransaction(pool, async (client) => {
+    await consumeNonce(client, verified);
+    const identity = await requireIdentity(client, userId);
+    // Purpose separation: dedup consent does not silently authorize
+    // match checks. Each purpose is granted on its own receipt.
+    const consent = await activeConsent(client, identity.id, 'face_match');
+    if (!consent) fail('Face match consent is required', 'verify_consent_required', 403);
+    const template = await activeTemplate(client, { identityId: identity.id });
+    if (!template) fail('No enrolled face template for this identity', 'verify_embedding_missing', 404);
+    if (template.model_id !== verified.modelId || template.dimensions !== vector.length) {
+      fail('Face model does not match the enrolled template model', 'verify_template_model_mismatch', 409);
+    }
+    const score = vc.cosineSimilarity(vector, vc.decryptEmbedding(template, null));
+    const verdict = score !== null && score >= cfg.face_match_threshold ? 'match' : 'no_match';
+    await audit(client, {
+      actorUserId: userId, identityId: identity.id, action: 'face_match_checked',
+      detail: { verdict },
+    });
+    // Verdict only. An exact score is a hill-climbing oracle against
+    // the stored template.
+    return { verdict };
+  }, 'verify_face_match');
 }
 
 // ── Tier 2 via the Didit bridge ─────────────────────────────────────
-// Didit stays the document-check bridge at shortest retention with
-// template delete-with-session (operator console setting, named in
-// config), replaced at Haitian document parity. Only the verdict is
-// read here; no document data crosses into Verify tables.
+// Evidence, not a flag: Tier 2 requires an active document-check
+// consent, an active face template (Tier 1), and a fresh provider
+// verdict (didit_status verified inside the two-year window with a
+// session reference). Legacy identity_verified / id_verified booleans
+// are super-admin-flippable labels and prove nothing here.
 async function documentTierUpgrade({ userId }) {
   return withTransaction(pool, async (client) => {
     const identity = await requireIdentity(client, userId, true);
@@ -416,30 +643,44 @@ async function documentTierUpgrade({ userId }) {
       fail('Reach Tier 1 (unique person) before document verification', 'verify_tier_order');
     }
     if (identity.tier >= 2) return { tier: identity.tier, alreadyDocumented: true };
+    const consent = await activeConsent(client, identity.id, 'document_check');
+    if (!consent) fail('Document-check consent is required before Tier 2', 'verify_consent_required', 403);
+    const template = await activeTemplate(client, { identityId: identity.id });
+    if (!template) fail('An active face template is required before Tier 2', 'verify_embedding_missing', 409);
     const { rows } = await client.query(
-      'SELECT didit_status, didit_verified_at, identity_verified, id_verified FROM users WHERE id=$1',
+      'SELECT didit_status, didit_verified_at, didit_session_id FROM users WHERE id=$1',
       [userId]);
     const u = rows[0] || {};
-    const documented = Boolean(u.identity_verified || u.id_verified
-      || (u.didit_verified_at && String(u.didit_status || '').toLowerCase() === 'approved'));
+    const documented = String(u.didit_status || '').toLowerCase() === 'verified'
+      && isDiditVerificationFresh(u.didit_verified_at)
+      && Boolean(u.didit_session_id);
     if (!documented) {
-      fail('No approved document check on file yet. Complete document verification first.',
+      fail('No fresh approved document check on file yet. Complete document verification first.',
         'verify_document_not_approved', 409);
     }
     await recordTierEvent(client, identity, 2,
-      { kind: 'document_verified', provider: 'didit_bridge', retention: 'shortest_delete_with_session' },
+      { kind: 'document_verified', provider: 'didit_bridge',
+        retention: 'shortest_delete_with_session',
+        diditSessionHash: vc.sha256(u.didit_session_id),
+        verifiedAt: new Date(u.didit_verified_at).toISOString(),
+        consentReceiptId: consent.id },
       userId);
+    await audit(client, { actorUserId: userId, identityId: identity.id, action: 'tier2_documented', detail: {} });
     return { tier: identity.tier, alreadyDocumented: false };
   }, 'verify_document_tier');
 }
 
 // ── Credentials ─────────────────────────────────────────────────────
+// Claims carry only what evidence proves: OxSteed ID, tier, entity.
+// The display name is self-asserted at enrollment, so it is not a
+// credential claim until a verified-name source exists.
 async function issueCredential({ userId, kind = 'qr', stationId = null }) {
   const cfg = await getConfig();
   if (!cfg.credential_issuance_enabled) fail('Credential issuance is currently off', 'verify_credential_disabled', 503);
   if (!['qr', 'wallet_apple', 'wallet_google', 'printed_card'].includes(kind)) {
     fail('Unknown credential kind', 'verify_credential_kind_invalid');
   }
+  if (stationId) await requireActiveStation(pool, stationId);
   return withTransaction(pool, async (client) => {
     const identity = await requireIdentity(client, userId, true);
     let printedFree = false;
@@ -450,23 +691,31 @@ async function issueCredential({ userId, kind = 'qr', stationId = null }) {
          WHERE identity_id=$1 AND kind='printed_card'`, [identity.id]);
       printedFree = Boolean(cfg.printed_card_first_free) && rows[0].n === 0;
       priceMinor = printedFree ? 0 : Number(cfg.printed_card_price_minor || 0);
+      if (priceMinor > 0) {
+        // No payment leg exists for a paid reprint; issuing it free
+        // while quoting a price would be a silent money decision.
+        fail('A paid printed card reprint is not available yet. Visit a station for help.',
+          'verify_printed_card_payment_required', 402);
+      }
     }
     const ttlDays = Number(cfg.credential_ttl_days || 90);
     const expiresAt = new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000);
     const claims = {
-      iss: 'oxsteed-verify', sub: identity.oxsteed_id,
-      name: identity.tier >= 2 ? (identity.display_name || null) : null,
-      tier: identity.tier,
-      entity: identity.entity_type, kind, notGovernmentId: true,
+      iss: 'oxsteed-verify', sub: identity.oxsteed_id, name: null,
+      tier: identity.tier, entity: identity.entity_type, kind,
+      notGovernmentId: true, iat: new Date().toISOString(),
       exp: expiresAt.toISOString(),
     };
+    // Reissue rotates: the prior credential of this kind dies, so a
+    // lost QR or card cannot keep proving tier beside its replacement.
+    await client.query(
+      `UPDATE verify_credentials SET revoked_at=now(), revoke_reason='rotated'
+       WHERE identity_id=$1 AND kind=$2 AND revoked_at IS NULL`, [identity.id, kind]);
     const { rows } = await client.query(
       `INSERT INTO verify_credentials(identity_id, kind, claims, expires_at, printed_free, station_id)
        VALUES ($1,$2,$3::jsonb,$4,$5,$6) RETURNING *`,
       [identity.id, kind, JSON.stringify(claims), expiresAt, printedFree, stationId]);
     const credential = rows[0];
-    // Sign after insert so the jti is real; a missing signing key
-    // fails closed and rolls the row back with the transaction.
     const token = vc.signCredential({ ...claims, jti: credential.id });
     await audit(client, {
       actorUserId: userId, identityId: identity.id, action: 'credential_issued',
@@ -478,20 +727,15 @@ async function issueCredential({ userId, kind = 'qr', stationId = null }) {
         printedFree, priceMinor,
       },
       token,
-      // Wallet pass payload: the signed QR token plus minimized
-      // fields. Native Apple .pkpass and Google Wallet JWT signing
-      // need operator pass certificates and are parked honestly;
-      // nothing here pretends to be a finished wallet file.
       walletPass: kind.startsWith('wallet') ? {
         format: kind, oxsteedId: identity.oxsteed_id, tier: identity.tier,
-        displayName: identity.display_name || null, qrToken: token,
-        notGovernmentId: true, expiresAt: credential.expires_at,
+        qrToken: token, notGovernmentId: true,
+        expiresAt: credential.expires_at,
         nativePassFile: 'pending_operator_pass_certificates',
       } : null,
       printedCard: kind === 'printed_card' ? {
         oxsteedId: identity.oxsteed_id, tier: identity.tier,
-        displayName: identity.display_name || null, qrToken: token,
-        notGovernmentId: true, printedFree, priceMinor,
+        qrToken: token, notGovernmentId: true, printedFree, priceMinor,
       } : null,
     };
   }, 'verify_issue_credential');
@@ -499,20 +743,36 @@ async function issueCredential({ userId, kind = 'qr', stationId = null }) {
 async function verifyCredential({ token }) {
   const offline = vc.verifyCredentialToken(token);
   if (!offline.valid) return { valid: false, reason: offline.reason, offlineChecked: true };
-  const { jti } = offline.payload;
+  const p = offline.payload;
+  if (!isUuid(p.jti) || !vc.isValidOxsteedId(p.sub) || !p.exp
+    || !Number.isInteger(p.tier) || p.tier < 0 || p.tier > 3 || !p.kind) {
+    return { valid: false, reason: 'malformed_claims', offlineChecked: true };
+  }
   const { rows } = await pool.query(
-    `SELECT c.revoked_at, c.expires_at, i.status, i.tier AS current_tier
+    `SELECT c.revoked_at, c.expires_at, c.kind, i.status, i.tier AS current_tier, i.oxsteed_id
      FROM verify_credentials c JOIN verify_identities i ON i.id=c.identity_id
-     WHERE c.id=$1`, [jti]);
-  if (!rows[0]) return { valid: false, reason: 'unknown_credential', offlineChecked: true };
-  if (rows[0].revoked_at) return { valid: false, reason: 'revoked', offlineChecked: true, onlineChecked: true };
-  if (rows[0].status !== 'active') return { valid: false, reason: 'identity_inactive', onlineChecked: true };
+     WHERE c.id=$1`, [p.jti]);
+  if (!rows[0]) return { valid: false, reason: 'unknown_credential', offlineChecked: true, onlineChecked: true };
+  const row = rows[0];
+  if (row.oxsteed_id !== p.sub || row.kind !== p.kind
+    || new Date(row.expires_at).getTime() !== new Date(p.exp).getTime()) {
+    return { valid: false, reason: 'claims_mismatch', onlineChecked: true };
+  }
+  if (row.revoked_at) return { valid: false, reason: 'revoked', offlineChecked: true, onlineChecked: true };
+  if (row.status !== 'active') return { valid: false, reason: 'identity_inactive', onlineChecked: true };
+  if (row.current_tier < p.tier) {
+    // The signed tier claim is stale after a downgrade. Reporting
+    // valid beside a lower current tier invites relying parties to
+    // trust the claim they scanned.
+    return { valid: false, reason: 'tier_downgraded', onlineChecked: true, currentTier: row.current_tier };
+  }
   return {
     valid: true, onlineChecked: true, offlineChecked: true,
-    claims: offline.payload, currentTier: rows[0].current_tier,
+    claims: p, currentTier: row.current_tier,
   };
 }
 async function revokeCredential({ userId, credentialId, actorUserId = null }) {
+  if (!isUuid(credentialId)) fail('Credential not found or already revoked', 'verify_credential_not_found', 404);
   const { rowCount } = await pool.query(
     `UPDATE verify_credentials c SET revoked_at=now(), revoke_reason='revoked_by_holder'
      FROM verify_identities i
@@ -530,58 +790,137 @@ async function addTrustedPerson({ userId, trustedOxsteedId }) {
   return withTransaction(pool, async (client) => {
     const identity = await requireIdentity(client, userId, true);
     const { rows } = await client.query(
-      'SELECT user_id FROM verify_identities WHERE oxsteed_id=$1 AND status=\'active\'',
+      'SELECT user_id, tier FROM verify_identities WHERE oxsteed_id=$1 AND status=\'active\'',
       [parsed.oxsteedId]);
     if (!rows[0]) fail('No active identity with that OxSteed ID', 'verify_id_not_found', 404);
     if (rows[0].user_id === userId) fail('You cannot designate yourself', 'verify_trusted_self');
+    if (rows[0].tier < 1) {
+      fail('A trusted person must complete face verification first', 'verify_trusted_unverified', 409);
+    }
+    const { rows: count } = await client.query(
+      'SELECT COUNT(*)::int AS n FROM verify_trusted_persons WHERE identity_id=$1', [identity.id]);
+    if (count[0].n >= 3) fail('At most three trusted persons can be designated', 'verify_trusted_limit', 409);
     await client.query(
       `INSERT INTO verify_trusted_persons(identity_id, trusted_user_id) VALUES ($1,$2)
        ON CONFLICT DO NOTHING`, [identity.id, rows[0].user_id]);
+    await audit(client, { actorUserId: userId, identityId: identity.id, action: 'trusted_person_added', detail: {} });
     return { added: true };
   }, 'verify_trusted_add');
 }
-async function requestRecovery({ requesterUserId, oxsteedId, method }) {
+async function setRecoveryPin({ userId, pin }) {
+  if (!/^\d{4,8}$/.test(String(pin || ''))) {
+    fail('Recovery PIN must be 4 to 8 digits', 'verify_pin_invalid');
+  }
+  return withTransaction(pool, async (client) => {
+    const identity = await requireIdentity(client, userId, true);
+    await client.query(
+      'UPDATE verify_identities SET recovery_pin_hash=$1, recovery_pin_set_at=now() WHERE id=$2',
+      [vc.hashPin(pin), identity.id]);
+    await audit(client, { actorUserId: userId, identityId: identity.id, action: 'recovery_pin_set', detail: {} });
+    return { set: true };
+  }, 'verify_recovery_pin_set');
+}
+// Recovery is restorative and non-oracle. Every well-formed request
+// gets the identical accepted answer and creates a request row,
+// whether or not the OxSteed ID is real, has a trusted person, or is
+// over the pending cap; existence is learned by nobody from the
+// response or from the requester's own list. Approval requires the
+// method's evidence, recorded at request time: face match plus PIN,
+// face match plus the designated trusted person's confirmation, or
+// an in-person station procedure decided by an admin with a station
+// and a note. Approval rebinds the identity to the requester's
+// account and revokes every live credential.
+async function requestRecovery({ requesterUserId, oxsteedId, method,
+  embedding = null, modelId = null, livenessVerdict = 'pass',
+  attestation = null, pin = null }) {
   const parsed = vc.parseOxsteedId(oxsteedId);
   if (!parsed) fail('That OxSteed ID is not valid. Check the digits and try again.', 'verify_id_invalid');
   if (!['face_pin', 'trusted_person', 'station_procedure'].includes(method)) {
     fail('Unknown recovery method', 'verify_recovery_method_invalid');
   }
-  const { rows } = await pool.query(
-    'SELECT * FROM verify_identities WHERE oxsteed_id=$1', [parsed.oxsteedId]);
-  const identity = rows[0];
-  // Same answer whether or not the ID exists, so recovery cannot be
-  // used to probe which OxSteed IDs are real.
-  if (!identity || identity.status !== 'active') {
-    return { accepted: true, status: 'pending_review' };
+  const cfg = await getConfig();
+  let verified = null;
+  let vector = null;
+  if (embedding && attestation) {
+    verified = vc.verifyAdapterAttestation({
+      attestation, purpose: 'recovery_face', subject: parsed.oxsteedId,
+      embedding, modelId, livenessVerdict,
+    });
+    verified.purpose = 'recovery_face';
+    vector = vc.validateEmbedding(embedding);
   }
-  let trustedUserId = null;
-  if (method === 'trusted_person') {
-    const { rows: trusted } = await pool.query(
-      'SELECT trusted_user_id FROM verify_trusted_persons WHERE identity_id=$1 LIMIT 1',
-      [identity.id]);
-    if (!trusted[0]) {
-      fail('No trusted person is designated for this identity. Use a station procedure.',
-        'verify_recovery_no_trusted', 409);
+  const targetHash = vc.sha256(parsed.oxsteedId);
+  await withTransaction(pool, async (client) => {
+    await advisoryLock(client, `verify:recovery:${targetHash}`);
+    if (verified) await consumeNonce(client, verified);
+    const { rows } = await client.query(
+      'SELECT * FROM verify_identities WHERE oxsteed_id=$1', [parsed.oxsteedId]);
+    const identity = rows[0] && rows[0].status === 'active' ? rows[0] : null;
+    const evidence = {
+      faceMatch: false, pinVerified: false,
+      trustedDesignated: false, stationProcedure: false,
+    };
+    let trustedUserId = null;
+    if (identity && vector) {
+      const template = await activeTemplate(client, { identityId: identity.id });
+      if (template && template.model_id === verified.modelId
+        && template.dimensions === vector.length) {
+        const score = vc.cosineSimilarity(vector, vc.decryptEmbedding(template, null));
+        evidence.faceMatch = Boolean(score !== null && score >= cfg.face_match_threshold);
+      }
     }
-    trustedUserId = trusted[0].trusted_user_id;
-  }
-  const { rows: pending } = await pool.query(
-    `SELECT COUNT(*)::int AS n FROM verify_recovery_requests
-     WHERE identity_id=$1 AND status='pending' AND expires_at > now()`, [identity.id]);
-  if (pending[0].n >= 3) {
-    return { accepted: true, status: 'pending_review' };
-  }
-  const { rows: created } = await pool.query(
-    `INSERT INTO verify_recovery_requests(identity_id, method, trusted_user_id, expires_at)
-     VALUES ($1,$2,$3, now() + INTERVAL '72 hours') RETURNING id, status, expires_at`,
-    [identity.id, method, trustedUserId]);
-  await audit(pool, {
-    actorUserId: requesterUserId, identityId: identity.id,
-    action: 'recovery_requested', detail: { method },
-  });
-  return { accepted: true, recovery: created[0] };
+    if (method === 'face_pin' && pin) {
+      evidence.pinPresented = true;
+      if (identity && identity.recovery_pin_hash) {
+        const { rows: failures } = await client.query(
+          `SELECT COUNT(*)::int AS n FROM verify_recovery_requests
+           WHERE identity_id=$1 AND method='face_pin' AND created_at > now() - INTERVAL '24 hours'
+             AND (evidence->>'pinPresented')::boolean = true
+             AND (evidence->>'pinVerified')::boolean = false`, [identity.id]);
+        // PIN lockout persists across requests; five failed PIN
+        // presentations in a day stop PIN verification, never the
+        // uniform accepted answer.
+        evidence.pinVerified = failures[0].n < 5 && vc.verifyPin(pin, identity.recovery_pin_hash);
+      } else {
+        // Dummy verification so response timing does not reveal
+        // whether the identity or its PIN exists.
+        vc.verifyPin(pin, DUMMY_PIN_HASH);
+      }
+    }
+    if (identity && method === 'trusted_person') {
+      const { rows: trusted } = await client.query(
+        'SELECT trusted_user_id FROM verify_trusted_persons WHERE identity_id=$1 LIMIT 1',
+        [identity.id]);
+      if (trusted[0]) {
+        trustedUserId = trusted[0].trusted_user_id;
+        evidence.trustedDesignated = true;
+      }
+    }
+    const { rows: pending } = await client.query(
+      `SELECT COUNT(*)::int AS n FROM verify_recovery_requests
+       WHERE target_id_hash=$1 AND status='pending' AND expires_at > now()`, [targetHash]);
+    const { rows: mine } = await client.query(
+      `SELECT COUNT(*)::int AS n FROM verify_recovery_requests
+       WHERE requester_user_id=$1 AND status='pending' AND expires_at > now()`,
+      [requesterUserId]);
+    const capped = pending[0].n >= 3 || mine[0].n >= 5;
+    await client.query(
+      `INSERT INTO verify_recovery_requests
+         (identity_id, requester_user_id, target_id_hash, method, trusted_user_id,
+          evidence, status, expires_at)
+       VALUES ($1,$2,$3,$4,$5,$6::jsonb,$7, now() + INTERVAL '72 hours')`,
+      [identity ? identity.id : null, requesterUserId, targetHash, method,
+        trustedUserId, JSON.stringify(evidence), capped ? 'expired' : 'pending']);
+    await audit(client, {
+      actorUserId: requesterUserId, identityId: identity ? identity.id : null,
+      action: 'recovery_requested', detail: { method },
+    });
+  }, 'verify_recovery_request');
+  return { accepted: true, status: 'pending_review' };
 }
-async function decideRecovery({ recoveryId, deciderUserId, approve, viaTrustedPerson = false }) {
+async function decideRecovery({ recoveryId, deciderUserId, approve,
+  viaTrustedPerson = false, stationId = null, note = null }) {
+  if (!isUuid(recoveryId)) fail('Recovery request not found', 'verify_recovery_not_found', 404);
   return withTransaction(pool, async (client) => {
     const { rows } = await client.query(
       'SELECT * FROM verify_recovery_requests WHERE id=$1 FOR UPDATE', [recoveryId]);
@@ -591,39 +930,127 @@ async function decideRecovery({ recoveryId, deciderUserId, approve, viaTrustedPe
     if (new Date(recovery.expires_at).getTime() <= Date.now()) {
       await client.query(
         "UPDATE verify_recovery_requests SET status='expired' WHERE id=$1", [recoveryId]);
-      fail('Recovery request has expired', 'verify_recovery_expired', 409);
+      return { status: 'expired' };
     }
-    if (viaTrustedPerson && recovery.trusted_user_id !== deciderUserId) {
-      fail('Only the designated trusted person can decide this recovery', 'verify_recovery_forbidden', 403);
+    if (viaTrustedPerson) {
+      let designated = recovery.trusted_user_id === deciderUserId;
+      if (!designated && recovery.identity_id) {
+        const { rows: trusted } = await client.query(
+          `SELECT 1 FROM verify_trusted_persons
+           WHERE identity_id=$1 AND trusted_user_id=$2`,
+          [recovery.identity_id, deciderUserId]);
+        designated = Boolean(trusted[0]);
+      }
+      if (!designated) {
+        fail('Only a designated trusted person can decide this recovery', 'verify_recovery_forbidden', 403);
+      }
     }
+    if (!approve) {
+      await client.query(
+        `UPDATE verify_recovery_requests
+         SET status='rejected', decided_by=$1, decided_at=now() WHERE id=$2`,
+        [deciderUserId, recoveryId]);
+      await audit(client, {
+        actorUserId: deciderUserId, identityId: recovery.identity_id,
+        action: 'recovery_rejected', detail: { recoveryId, viaTrustedPerson },
+      });
+      return { status: 'rejected' };
+    }
+    // Approval is where evidence is enforced. The requester can
+    // never approve their own recovery, including when they are the
+    // designated trusted person.
+    if (recovery.requester_user_id && recovery.requester_user_id === deciderUserId) {
+      fail('The recovery requester cannot approve their own recovery', 'verify_recovery_self_approve', 403);
+    }
+    if (!recovery.identity_id || !recovery.requester_user_id) {
+      fail('Recovery evidence is insufficient to approve', 'verify_recovery_evidence_insufficient', 409);
+    }
+    const evidence = recovery.evidence || {};
+    if (recovery.method === 'face_pin') {
+      if (viaTrustedPerson || !evidence.faceMatch || !evidence.pinVerified) {
+        fail('Face match plus PIN evidence is required to approve this recovery',
+          'verify_recovery_evidence_insufficient', 409);
+      }
+    } else if (recovery.method === 'trusted_person') {
+      if (!viaTrustedPerson || !evidence.faceMatch || !evidence.trustedDesignated) {
+        fail('Face match plus trusted-person confirmation is required to approve this recovery',
+          'verify_recovery_evidence_insufficient', 409);
+      }
+    } else if (recovery.method === 'station_procedure') {
+      if (viaTrustedPerson || !stationId || !note || !String(note).trim()) {
+        fail('Station procedure approval requires an active station and a decision note',
+          'verify_recovery_evidence_insufficient', 409);
+      }
+      await requireActiveStation(client, stationId);
+    }
+    const { rows: identities } = await client.query(
+      'SELECT * FROM verify_identities WHERE id=$1 FOR UPDATE', [recovery.identity_id]);
+    const identity = identities[0];
+    if (!identity || identity.status !== 'active') {
+      fail('Recovery evidence is insufficient to approve', 'verify_recovery_evidence_insufficient', 409);
+    }
+    if (identity.user_id !== recovery.requester_user_id) {
+      const conflict = await identityForUser(client, recovery.requester_user_id, true);
+      if (conflict) {
+        fail('The requester already holds an OxSteed identity; account merge needs admin handling',
+          'verify_recovery_identity_conflict', 409);
+      }
+    }
+    const decisionEvidence = {
+      ...evidence, stationProcedure: recovery.method === 'station_procedure',
+      stationId: stationId || null,
+      decisionNote: note ? String(note).slice(0, 500) : null,
+    };
     await client.query(
       `UPDATE verify_recovery_requests
-       SET status=$1, decided_by=$2, decided_at=now() WHERE id=$3`,
-      [approve ? 'approved' : 'rejected', deciderUserId, recoveryId]);
-    if (approve) {
-      // Old credentials and passes die on reissue; the person proves
-      // continuity again before anything new is signed.
-      await client.query(
-        `UPDATE verify_credentials SET revoked_at=now(), revoke_reason='recovery_reissue'
-         WHERE identity_id=$1 AND revoked_at IS NULL`, [recovery.identity_id]);
-    }
+       SET status='approved', decided_by=$1, decided_at=now(), evidence=$2::jsonb
+       WHERE id=$3`,
+      [deciderUserId, JSON.stringify(decisionEvidence), recoveryId]);
+    // Restorative effect: the identity moves to the requester's
+    // account. Old credentials die, trusted designations reset, and
+    // a PIN proven in face-plus-PIN recovery is kept while other
+    // methods clear it for re-setting under the restored account.
+    await client.query(
+      `UPDATE verify_identities
+       SET user_id=$1, updated_at=now(),
+           recovery_pin_hash = CASE WHEN $3 THEN recovery_pin_hash ELSE NULL END,
+           recovery_pin_set_at = CASE WHEN $3 THEN recovery_pin_set_at ELSE NULL END
+       WHERE id=$2`,
+      [recovery.requester_user_id, identity.id, recovery.method === 'face_pin']);
+    await client.query(
+      `UPDATE verify_credentials SET revoked_at=now(), revoke_reason='recovery_reissue'
+       WHERE identity_id=$1 AND revoked_at IS NULL`, [identity.id]);
+    await client.query(
+      'DELETE FROM verify_trusted_persons WHERE identity_id=$1', [identity.id]);
     await audit(client, {
-      actorUserId: deciderUserId, identityId: recovery.identity_id,
-      action: approve ? 'recovery_approved' : 'recovery_rejected',
-      detail: { recoveryId, viaTrustedPerson },
+      actorUserId: deciderUserId, identityId: identity.id,
+      action: 'recovery_approved',
+      detail: { recoveryId, method: recovery.method, viaTrustedPerson },
     });
-    return { status: approve ? 'approved' : 'rejected' };
+    return { status: 'approved', oxsteedId: identity.oxsteed_id, tier: identity.tier };
   }, 'verify_recovery_decide');
 }
 async function myRecoveryRequests(userId) {
   const identity = await identityForUser(pool, userId);
   const { rows } = await pool.query(
     `SELECT r.id, r.method, r.status, r.expires_at, r.created_at,
-            (r.trusted_user_id = $1) AS awaiting_me
+            (r.trusted_user_id = $1) AS awaiting_me,
+            (r.requester_user_id = $1) AS requested_by_me
      FROM verify_recovery_requests r
-     WHERE r.trusted_user_id=$1 OR ($2::uuid IS NOT NULL AND r.identity_id=$2)
+     WHERE r.trusted_user_id=$1 OR r.requester_user_id=$1
+        OR ($2::uuid IS NOT NULL AND r.identity_id=$2)
      ORDER BY r.created_at DESC LIMIT 50`,
     [userId, identity ? identity.id : null]);
+  return rows;
+}
+async function adminRecoveryQueue() {
+  const { rows } = await pool.query(
+    `SELECT r.id, r.method, r.status, r.evidence, r.expires_at, r.created_at,
+            i.oxsteed_id, i.tier, u.email AS requester_email
+     FROM verify_recovery_requests r
+     LEFT JOIN verify_identities i ON i.id=r.identity_id
+     LEFT JOIN users u ON u.id=r.requester_user_id
+     WHERE r.status='pending' ORDER BY r.created_at ASC LIMIT 200`);
   return rows;
 }
 
@@ -632,16 +1059,27 @@ async function startEnrollmentSession({ userId, kind, stationId = null, tenantId
   if (!['self', 'assisted', 'diaspora_sponsor'].includes(kind)) {
     fail('Unknown enrollment session kind', 'verify_session_kind_invalid');
   }
-  if (kind === 'assisted' && !stationId) {
-    fail('Assisted enrollment needs a station', 'verify_session_station_required');
+  if (kind === 'assisted') await requireActiveStation(pool, stationId);
+  else if (stationId) await requireActiveStation(pool, stationId);
+  if (tenantId) {
+    if (!isUuid(tenantId)) fail('tenantId is invalid', 'verify_tenant_invalid');
+    const { rows } = await pool.query(
+      'SELECT id FROM verify_tenants WHERE id=$1 AND status=\'active\'', [tenantId]);
+    if (!rows[0]) fail('Tenant is not active', 'verify_tenant_not_active', 409);
   }
+  const { rows: active } = await pool.query(
+    `SELECT COUNT(*)::int AS n FROM verify_enrollment_sessions
+     WHERE created_by_user_id=$1 AND status='started' AND expires_at > now()`, [userId]);
+  if (active[0].n >= 5) fail('Too many open enrollment sessions', 'verify_session_limit', 409);
   const { rows } = await pool.query(
-    `INSERT INTO verify_enrollment_sessions(kind, station_id, sponsor_user_id, tenant_id, expires_at)
-     VALUES ($1,$2,$3,$4, now() + INTERVAL '24 hours') RETURNING *`,
-    [kind, stationId, kind === 'diaspora_sponsor' ? userId : null, tenantId]);
+    `INSERT INTO verify_enrollment_sessions
+       (kind, station_id, sponsor_user_id, created_by_user_id, tenant_id, expires_at)
+     VALUES ($1,$2,$3,$4,$5, now() + INTERVAL '24 hours') RETURNING *`,
+    [kind, stationId, kind === 'diaspora_sponsor' ? userId : null, userId, tenantId]);
   return rows[0];
 }
 async function completeEnrollmentSession({ sessionId, userId }) {
+  if (!isUuid(sessionId)) fail('Enrollment session not found', 'verify_session_not_found', 404);
   return withTransaction(pool, async (client) => {
     const { rows } = await client.query(
       'SELECT * FROM verify_enrollment_sessions WHERE id=$1 FOR UPDATE', [sessionId]);
@@ -651,55 +1089,108 @@ async function completeEnrollmentSession({ sessionId, userId }) {
     if (new Date(session.expires_at).getTime() <= Date.now()) {
       await client.query(
         "UPDATE verify_enrollment_sessions SET status='expired' WHERE id=$1", [sessionId]);
-      fail('Enrollment session has expired', 'verify_session_expired', 409);
+      return { status: 'expired' };
+    }
+    if (session.kind === 'self' && session.created_by_user_id
+      && session.created_by_user_id !== userId) {
+      fail('This enrollment session belongs to another account', 'verify_session_forbidden', 403);
     }
     const identity = await requireIdentity(client, userId, true);
     await client.query(
       `UPDATE verify_enrollment_sessions
        SET status='completed', identity_id=$1, completed_at=now() WHERE id=$2`,
       [identity.id, sessionId]);
-    // Assisted enrollment is priced per successful unique enrollment.
-    // The event records the price; settlement is the tenant billing
-    // leg, never a silent money movement here.
+    // Assisted enrollment is priced per successful unique enrollment
+    // that happened inside the session. A pre-existing Tier 1
+    // identity completing a fresh session bills nobody.
     let event = null;
     if (session.tenant_id && identity.tier >= 1) {
-      event = await recordTenantEvent(client, {
-        tenantId: session.tenant_id, identityId: identity.id,
-        product: 'assisted_enrollment', verdict: 'enrolled',
-        tierAnswer: identity.tier, currencyCode: 'USD',
-        idempotencyKey: `assisted:${sessionId}`,
-      });
+      const { rows: fresh } = await client.query(
+        `SELECT 1 FROM verify_embeddings
+         WHERE identity_id=$1 AND purpose='face_dedup' AND deleted_at IS NULL
+           AND created_at >= $2 LIMIT 1`,
+        [identity.id, session.created_at]);
+      const enrolledInSession = new Date(identity.created_at).getTime()
+        >= new Date(session.created_at).getTime() - 60000;
+      if (fresh[0] && enrolledInSession) {
+        const recorded = await recordTenantEvent(client, {
+          tenantId: session.tenant_id, identityId: identity.id,
+          product: 'assisted_enrollment', verdict: 'enrolled',
+          tierAnswer: identity.tier, currencyCode: 'USD',
+          idempotencyKey: `assisted:${sessionId}`,
+          requestHash: vc.sha256(`assisted:${sessionId}`),
+        });
+        event = recorded.event;
+      }
     }
-    // Sponsor sees tier reached, never documents or face.
     return { status: 'completed', tier: identity.tier, event };
   }, 'verify_session_complete');
+}
+async function getEnrollmentSession({ sessionId, userId }) {
+  if (!isUuid(sessionId)) fail('Enrollment session not found', 'verify_session_not_found', 404);
+  const { rows } = await pool.query(
+    `SELECT s.id, s.kind, s.status, s.expires_at, s.created_at, s.completed_at,
+            s.created_by_user_id, s.sponsor_user_id, i.user_id AS identity_user_id, i.tier
+     FROM verify_enrollment_sessions s
+     LEFT JOIN verify_identities i ON i.id=s.identity_id WHERE s.id=$1`, [sessionId]);
+  const session = rows[0];
+  if (!session || ![session.created_by_user_id, session.sponsor_user_id,
+    session.identity_user_id].includes(userId)) {
+    fail('Enrollment session not found', 'verify_session_not_found', 404);
+  }
+  // Sponsor and agent see status and tier reached, never documents
+  // or face.
+  return {
+    id: session.id, kind: session.kind, status: session.status,
+    tier: session.tier, expiresAt: session.expires_at,
+    createdAt: session.created_at, completedAt: session.completed_at,
+  };
 }
 
 // ── Tenants and the external verification service ───────────────────
 async function createTenant({ name, pricing = {}, retentionDays = 30, actorUserId }) {
   if (!name || !String(name).trim()) fail('Tenant name is required', 'verify_tenant_name_required');
+  if (pricing && (typeof pricing !== 'object' || Array.isArray(pricing))) {
+    fail('Tenant pricing is invalid', 'verify_tenant_pricing_invalid');
+  }
+  for (const [product, entry] of Object.entries(pricing || {})) {
+    if (!PRICING_PRODUCTS.includes(product) || !entry || typeof entry !== 'object'
+      || Object.entries(entry).some(([currency, amount]) =>
+        !['USD', 'HTG'].includes(currency) || !Number.isSafeInteger(amount) || amount < 0)) {
+      fail('Tenant pricing is invalid', 'verify_tenant_pricing_invalid');
+    }
+  }
+  if (!Number.isSafeInteger(Number(retentionDays)) || Number(retentionDays) < 0
+    || Number(retentionDays) > 3650) {
+    fail('retentionDays is invalid', 'verify_tenant_retention_invalid');
+  }
   const { rows } = await pool.query(
     `INSERT INTO verify_tenants(name, pricing, retention_days, created_by)
      VALUES ($1,$2::jsonb,$3,$4) RETURNING *`,
     [String(name).trim().slice(0, 160), JSON.stringify(pricing || {}),
-      Math.max(0, Math.min(3650, Number(retentionDays) || 30)), actorUserId || null]);
+      Number(retentionDays), actorUserId || null]);
   await audit(pool, { actorUserId, tenantId: rows[0].id, action: 'tenant_created', detail: { name: rows[0].name } });
   return rows[0];
 }
 async function issueTenantKey({ tenantId, scopes = [], actorUserId }) {
-  const allowed = ['tier_attestation', 'dedup_check', 'document_check', 'liveness_face_match', 'assisted_enrollment'];
+  const allowed = ['tier_attestation', 'dedup_check', 'dedup_enroll', 'document_check', 'liveness_face_match', 'assisted_enrollment'];
   const clean = (Array.isArray(scopes) ? scopes : []).filter((s) => allowed.includes(s));
   if (!clean.length) fail('At least one valid scope is required', 'verify_tenant_scope_required');
+  if (!isUuid(tenantId)) fail('Tenant not found', 'verify_tenant_not_found', 404);
+  const { rows: tenants } = await pool.query(
+    'SELECT id, status FROM verify_tenants WHERE id=$1', [tenantId]);
+  if (!tenants[0]) fail('Tenant not found', 'verify_tenant_not_found', 404);
+  if (tenants[0].status !== 'active') fail('Tenant is suspended', 'verify_tenant_suspended', 403);
   const { key, keyPrefix, keyHash } = vc.generateTenantKey();
   const { rows } = await pool.query(
     `INSERT INTO verify_tenant_keys(tenant_id, key_prefix, key_hash, scopes)
      VALUES ($1,$2,$3,$4) RETURNING id, key_prefix, scopes, created_at`,
     [tenantId, keyPrefix, keyHash, clean]);
   await audit(pool, { actorUserId, tenantId, action: 'tenant_key_issued', detail: { scopes: clean } });
-  // Shown once. Only the hash is stored.
   return { ...rows[0], key };
 }
 async function revokeTenantKey({ keyId, actorUserId }) {
+  if (!isUuid(keyId)) fail('Tenant key not found or already revoked', 'verify_tenant_key_not_found', 404);
   const { rows } = await pool.query(
     `UPDATE verify_tenant_keys SET revoked_at=now() WHERE id=$1 AND revoked_at IS NULL
      RETURNING tenant_id`, [keyId]);
@@ -721,16 +1212,49 @@ async function authenticateTenantKey(rawKey) {
 function priceFor(cfg, tenant, product, currencyCode) {
   const tenantPrice = tenant && tenant.pricing && tenant.pricing[product]
     && tenant.pricing[product][currencyCode];
-  if (Number.isSafeInteger(tenantPrice)) return tenantPrice;
+  if (tenantPrice !== undefined) {
+    if (!Number.isSafeInteger(tenantPrice) || tenantPrice < 0) {
+      fail('Tenant pricing is invalid', 'verify_price_invalid', 503);
+    }
+    return tenantPrice;
+  }
   const base = cfg.pricing && cfg.pricing[product] && cfg.pricing[product][currencyCode];
-  if (!Number.isSafeInteger(base)) {
+  if (!Number.isSafeInteger(base) || base < 0) {
     fail(`No ${currencyCode} price configured for ${product}`, 'verify_price_missing', 503);
   }
   return base;
 }
+function validateTenantCall({ currencyCode, idempotencyKey }) {
+  if (!['USD', 'HTG'].includes(currencyCode)) {
+    fail('currencyCode must be USD or HTG', 'verify_currency_invalid');
+  }
+  if (idempotencyKey !== null && idempotencyKey !== undefined
+    && (typeof idempotencyKey !== 'string' || !idempotencyKey
+      || idempotencyKey.length > 200)) {
+    fail('idempotencyKey is invalid', 'verify_idempotency_key_invalid');
+  }
+}
+// Idempotency binds a key to one exact request fingerprint. Replay
+// returns the stored verdict, tier, and price; it never recomputes
+// against current consent, tier, or dedup state, and the same key
+// carrying a different request is a conflict, not a second answer.
+async function findIdempotentEvent(client, { tenantId, idempotencyKey, product, requestHash }) {
+  if (!idempotencyKey) return null;
+  await advisoryLock(client, `verify:idem:${tenantId}:${idempotencyKey}`);
+  const { rows } = await client.query(
+    'SELECT * FROM verify_events WHERE tenant_id=$1 AND idempotency_key=$2',
+    [tenantId, idempotencyKey]);
+  const existing = rows[0] || null;
+  if (existing && (existing.product !== product
+    || (existing.request_hash && requestHash && existing.request_hash !== requestHash))) {
+    fail('Idempotency key was already used for a different request',
+      'verify_idempotency_conflict', 409);
+  }
+  return existing;
+}
 async function recordTenantEvent(client, { tenantId, identityId = null, product, verdict,
   score = null, tierAnswer = null, currencyCode = 'USD', consentReceiptId = null,
-  idempotencyKey = null }) {
+  idempotencyKey = null, requestHash = null }) {
   const cfg = await getConfig(client);
   let tenant = null;
   if (tenantId) {
@@ -741,84 +1265,234 @@ async function recordTenantEvent(client, { tenantId, identityId = null, product,
   const { rows } = await client.query(
     `INSERT INTO verify_events
        (tenant_id, identity_id, product, verdict, score, tier_answer,
-        price_minor, currency_code, consent_receipt_id, idempotency_key)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
+        price_minor, currency_code, consent_receipt_id, idempotency_key, request_hash)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
      ON CONFLICT (tenant_id, idempotency_key)
        WHERE tenant_id IS NOT NULL AND idempotency_key IS NOT NULL
-     DO UPDATE SET verdict=verify_events.verdict
-     RETURNING *`,
+     DO NOTHING RETURNING *`,
     [tenantId, identityId, product, verdict, score, tierAnswer,
-      priceMinor, currencyCode, consentReceiptId, idempotencyKey]);
-  return rows[0];
+      priceMinor, currencyCode, consentReceiptId, idempotencyKey, requestHash]);
+  if (rows[0]) return { event: rows[0], replayed: false };
+  const existing = await findIdempotentEvent(client, {
+    tenantId, idempotencyKey, product, requestHash,
+  });
+  if (!existing) fail('Verification event could not be recorded', 'verify_event_failed', 503);
+  return { event: existing, replayed: true };
 }
+function storedEventAnswer(event, extra = {}) {
+  return {
+    verdict: event.verdict, tier: event.tier_answer,
+    eventId: event.id, priceMinor: Number(event.price_minor),
+    currencyCode: event.currency_code, replayed: true, ...extra,
+  };
+}
+// Tier attestation consent is per use and existence-blind: unknown
+// ID, inactive identity, and missing or consumed consent all answer
+// the same not_attested verdict at the same price. A tenant learns
+// a tier only when the person granted that tenant a fresh receipt,
+// and that receipt is consumed by the answer it authorized.
 async function tenantTierAttestation({ tenant, oxsteedId, currencyCode = 'USD', idempotencyKey = null }) {
   const cfg = await getConfig();
   if (!cfg.external_api_enabled) fail('Verify external API is currently off', 'verify_external_disabled', 503);
   if (!tenant.scopes.includes('tier_attestation')) fail('Key lacks tier_attestation scope', 'verify_scope_missing', 403);
+  validateTenantCall({ currencyCode, idempotencyKey });
   const parsed = vc.parseOxsteedId(oxsteedId);
   if (!parsed) fail('That OxSteed ID is not valid', 'verify_id_invalid');
-  const { rows } = await pool.query(
-    'SELECT * FROM verify_identities WHERE oxsteed_id=$1', [parsed.oxsteedId]);
-  const identity = rows[0];
-  if (!identity || identity.status !== 'active') {
-    const event = await recordTenantEvent(pool, {
-      tenantId: tenant.id, product: 'tier_attestation', verdict: 'not_found',
-      currencyCode, idempotencyKey,
+  const requestHash = vc.sha256(JSON.stringify({
+    product: 'tier_attestation', oxsteedId: parsed.oxsteedId, currencyCode,
+  }));
+  return withTransaction(pool, async (client) => {
+    const replay = await findIdempotentEvent(client, {
+      tenantId: tenant.id, idempotencyKey, product: 'tier_attestation', requestHash,
     });
-    return { verdict: 'not_found', tier: null, eventId: event.id, priceMinor: Number(event.price_minor) };
-  }
-  // Consent per use, naming this tenant. No consent, no answer,
-  // and the refusal itself is the recorded event.
-  const { rows: consents } = await pool.query(
-    `SELECT * FROM verify_consent_receipts
-     WHERE identity_id=$1 AND purpose='tier_attestation' AND revoked_at IS NULL
-       AND evidence->>'tenantId' = $2
-     ORDER BY granted_at DESC LIMIT 1`, [identity.id, tenant.id]);
-  if (!consents[0]) {
-    const event = await recordTenantEvent(pool, {
+    if (replay) {
+      return storedEventAnswer(replay,
+        replay.verdict === 'attested' ? { oxsteedId: parsed.oxsteedId } : {});
+    }
+    const { rows } = await client.query(
+      'SELECT * FROM verify_identities WHERE oxsteed_id=$1', [parsed.oxsteedId]);
+    const identity = rows[0] && rows[0].status === 'active' ? rows[0] : null;
+    let consent = null;
+    if (identity) {
+      const consumed = await client.query(
+        `UPDATE verify_consent_receipts SET consumed_at=now()
+         WHERE id = (SELECT id FROM verify_consent_receipts
+                     WHERE identity_id=$1 AND purpose='tier_attestation'
+                       AND revoked_at IS NULL AND consumed_at IS NULL
+                       AND (expires_at IS NULL OR expires_at > now())
+                       AND evidence->>'tenantId' = $2
+                     ORDER BY granted_at DESC LIMIT 1)
+         RETURNING id`, [identity.id, tenant.id]);
+      consent = consumed.rows[0] || null;
+    }
+    if (!identity || !consent) {
+      const { event } = await recordTenantEvent(client, {
+        tenantId: tenant.id, identityId: identity ? identity.id : null,
+        product: 'tier_attestation', verdict: 'not_attested',
+        currencyCode, idempotencyKey, requestHash,
+      });
+      return {
+        verdict: 'not_attested', tier: null, eventId: event.id,
+        priceMinor: Number(event.price_minor), currencyCode,
+      };
+    }
+    const { event } = await recordTenantEvent(client, {
       tenantId: tenant.id, identityId: identity.id, product: 'tier_attestation',
-      verdict: 'consent_required', currencyCode, idempotencyKey,
+      verdict: 'attested', tierAnswer: identity.tier, currencyCode,
+      consentReceiptId: consent.id, idempotencyKey, requestHash,
     });
-    return { verdict: 'consent_required', tier: null, eventId: event.id, priceMinor: Number(event.price_minor) };
-  }
-  const event = await recordTenantEvent(pool, {
-    tenantId: tenant.id, identityId: identity.id, product: 'tier_attestation',
-    verdict: 'attested', tierAnswer: identity.tier, currencyCode,
-    consentReceiptId: consents[0].id, idempotencyKey,
-  });
-  await audit(pool, { tenantId: tenant.id, identityId: identity.id, action: 'tier_attested', detail: { tier: identity.tier } });
-  return {
-    verdict: 'attested', tier: identity.tier, oxsteedId: identity.oxsteed_id,
-    eventId: event.id, priceMinor: Number(event.price_minor), currencyCode,
-  };
+    await audit(client, { tenantId: tenant.id, identityId: identity.id, action: 'tier_attested', detail: { tier: identity.tier } });
+    return {
+      verdict: 'attested', tier: identity.tier, oxsteedId: identity.oxsteed_id,
+      eventId: event.id, priceMinor: Number(event.price_minor), currencyCode,
+    };
+  }, 'verify_tenant_attestation');
 }
-async function tenantDedupCheck({ tenant, embedding, currencyCode = 'USD', idempotencyKey = null }) {
+// Tenant dedup is populated by tenant dedup enrollment below: the
+// tenant enrolls its own subjects (hashed reference, tenant-attested
+// consent reference) into its scope, and checks scan that scope.
+// Scopes never leak into each other or into the OxSteed scope.
+async function tenantDedupCheck({ tenant, embedding, modelId, livenessVerdict = 'pass',
+  attestation, currencyCode = 'USD', idempotencyKey = null }) {
   const cfg = await getConfig();
   if (!cfg.external_api_enabled) fail('Verify external API is currently off', 'verify_external_disabled', 503);
   if (!tenant.scopes.includes('dedup_check')) fail('Key lacks dedup_check scope', 'verify_scope_missing', 403);
+  validateTenantCall({ currencyCode, idempotencyKey });
+  const verified = vc.verifyAdapterAttestation({
+    attestation, purpose: 'tenant_dedup', subject: tenant.id,
+    embedding, modelId, livenessVerdict,
+  });
+  verified.purpose = 'tenant_dedup';
   const vector = vc.validateEmbedding(embedding);
-  // Tenant scope only: one customer's enrollments never leak into
-  // another customer's answers.
-  const { bestScore, scanned } = await dedupScan(pool, { vector, tenantId: tenant.id, cfg });
-  const verdict = vc.dedupVerdict(bestScore, {
-    matchThreshold: cfg.dedup_match_threshold, reviewThreshold: cfg.dedup_review_threshold,
+  const requestHash = vc.sha256(JSON.stringify({
+    product: 'dedup_check', modelId: verified.modelId,
+    embeddingHash: vc.embeddingHash(vector), currencyCode,
+  }));
+  return withTransaction(pool, async (client) => {
+    const replay = await findIdempotentEvent(client, {
+      tenantId: tenant.id, idempotencyKey, product: 'dedup_check', requestHash,
+    });
+    if (replay) return storedEventAnswer(replay);
+    await dedupScopeLock(client, tenant.id);
+    await consumeNonce(client, verified);
+    const scan = await dedupScan(client, {
+      vector, modelId: verified.modelId, tenantId: tenant.id, cfg,
+    });
+    const verdict = verdictFromScan(scan, cfg);
+    const { event } = await recordTenantEvent(client, {
+      tenantId: tenant.id, product: 'dedup_check', verdict,
+      score: scan.bestScore === null ? null : Number(scan.bestScore.toFixed(4)),
+      currencyCode, idempotencyKey, requestHash,
+    });
+    await audit(client, { tenantId: tenant.id, action: 'tenant_dedup_checked', detail: { verdict, scanned: scan.scanned } });
+    return { verdict, eventId: event.id, priceMinor: Number(event.price_minor), currencyCode };
+  }, 'verify_tenant_dedup_check');
+}
+async function tenantDedupEnroll({ tenant, subjectRef, consentRef, embedding, modelId,
+  livenessVerdict = 'pass', attestation,
+  currencyCode = 'USD', idempotencyKey = null }) {
+  const cfg = await getConfig();
+  if (!cfg.external_api_enabled) fail('Verify external API is currently off', 'verify_external_disabled', 503);
+  if (!tenant.scopes.includes('dedup_check') && !tenant.scopes.includes('dedup_enroll')) {
+    fail('Key lacks dedup scope', 'verify_scope_missing', 403);
+  }
+  validateTenantCall({ currencyCode, idempotencyKey });
+  if (!subjectRef || String(subjectRef).length > 200) {
+    fail('subjectRef is required', 'verify_subject_ref_required');
+  }
+  if (!consentRef || String(consentRef).length > 500) {
+    fail('A consent reference from the tenant is required for dedup enrollment',
+      'verify_consent_ref_required');
+  }
+  const subjectRefHash = vc.sha256(`${tenant.id}:${subjectRef}`);
+  const verified = vc.verifyAdapterAttestation({
+    attestation, purpose: 'tenant_dedup_enroll',
+    subject: `${tenant.id}:${subjectRefHash}`,
+    embedding, modelId, livenessVerdict,
   });
-  const event = await recordTenantEvent(pool, {
-    tenantId: tenant.id, product: 'dedup_check',
-    verdict: verdict === 'duplicate' ? 'duplicate' : verdict === 'review' ? 'review' : 'clear',
-    score: bestScore === null ? null : Number(bestScore.toFixed(4)),
-    currencyCode, idempotencyKey,
-  });
-  await audit(pool, { tenantId: tenant.id, action: 'tenant_dedup_checked', detail: { verdict, scanned } });
-  // Verdict only. No score band detail beyond the verdict, no identity.
-  return { verdict: event.verdict, eventId: event.id, priceMinor: Number(event.price_minor), currencyCode };
+  verified.purpose = 'tenant_dedup_enroll';
+  const vector = vc.validateEmbedding(embedding);
+  const encrypted = vc.encryptEmbedding(vector, tenant.id);
+  const requestHash = vc.sha256(JSON.stringify({
+    product: 'dedup_enroll', subjectRefHash, modelId: verified.modelId,
+    embeddingHash: vc.embeddingHash(vector), currencyCode,
+  }));
+  return withTransaction(pool, async (client) => {
+    const replay = await findIdempotentEvent(client, {
+      tenantId: tenant.id, idempotencyKey, product: 'dedup_enroll', requestHash,
+    });
+    if (replay) return storedEventAnswer(replay);
+    await dedupScopeLock(client, tenant.id);
+    await consumeNonce(client, verified);
+    const existing = await activeTemplate(client, {
+      tenantId: tenant.id, subjectRefHash,
+    });
+    const replacing = assertTemplateReplacement({
+      existing, vector, modelId: verified.modelId, tenantId: tenant.id,
+      // The tenant key plus a match against the subject's own
+      // template is the replacement authority in tenant scope.
+      cfg, stepUpVerified: true,
+    });
+    const scan = await dedupScan(client, {
+      vector, modelId: verified.modelId, tenantId: tenant.id,
+      excludeSubjectRefHash: subjectRefHash, cfg,
+    });
+    const verdict = verdictFromScan(scan, cfg);
+    if (verdict !== 'clear') {
+      await supersedePendingReviews(client, { tenantId: tenant.id, subjectRefHash });
+      await storeTemplate(client, {
+        tenantId: tenant.id, subjectRefHash,
+        consentRefHash: vc.sha256(String(consentRef)),
+        purpose: 'face_dedup_pending', modelId: verified.modelId, encrypted,
+      });
+      const { rows } = await client.query(
+        `INSERT INTO verify_review_queue(tenant_id, subject_ref_hash, kind, verdict, score, evidence)
+         VALUES ($1,$2,$3,$4,$5,$6::jsonb) RETURNING id`,
+        [tenant.id, subjectRefHash,
+          verdict === 'duplicate' ? 'dedup_duplicate' : 'dedup_borderline',
+          verdict, scan.bestScore,
+          JSON.stringify({ modelId: verified.modelId, adapterId: verified.adapterId,
+            scanned: scan.scanned, incomparable: scan.incomparable, replacing })]);
+      const { event } = await recordTenantEvent(client, {
+        tenantId: tenant.id, product: 'dedup_enroll', verdict,
+        score: scan.bestScore === null ? null : Number(scan.bestScore.toFixed(4)),
+        currencyCode, idempotencyKey, requestHash,
+      });
+      return {
+        verdict, reviewId: rows[0].id, eventId: event.id,
+        priceMinor: Number(event.price_minor), currencyCode,
+      };
+    }
+    await supersedePendingReviews(client, { tenantId: tenant.id, subjectRefHash });
+    await client.query(
+      `UPDATE verify_embeddings SET ciphertext=NULL, iv=NULL, auth_tag=NULL, deleted_at=now()
+       WHERE tenant_id=$1 AND subject_ref_hash=$2
+         AND purpose='face_dedup_pending' AND deleted_at IS NULL`,
+      [tenant.id, subjectRefHash]);
+    await storeTemplate(client, {
+      tenantId: tenant.id, subjectRefHash,
+      consentRefHash: vc.sha256(String(consentRef)),
+      purpose: 'face_dedup', modelId: verified.modelId, encrypted,
+    });
+    const { event } = await recordTenantEvent(client, {
+      tenantId: tenant.id, product: 'dedup_enroll', verdict,
+      score: scan.bestScore === null ? null : Number(scan.bestScore.toFixed(4)),
+      currencyCode, idempotencyKey, requestHash,
+    });
+    await audit(client, { tenantId: tenant.id, action: 'tenant_dedup_enrolled', detail: { verdict, replacing } });
+    return {
+      verdict, replaced: replacing, eventId: event.id,
+      priceMinor: Number(event.price_minor), currencyCode,
+    };
+  }, 'verify_tenant_dedup_enroll');
 }
 
 // ── Admin ───────────────────────────────────────────────────────────
 async function adminOverview() {
-  const [tiers, review, events, tenants, deletions, revocations] = await Promise.all([
+  const [tiers, review, recovery, events, tenants, deletions, revocations] = await Promise.all([
     pool.query(`SELECT tier, status, COUNT(*)::int AS n FROM verify_identities GROUP BY tier, status ORDER BY tier`),
     pool.query(`SELECT COUNT(*)::int AS n FROM verify_review_queue WHERE status='pending'`),
+    pool.query(`SELECT COUNT(*)::int AS n FROM verify_recovery_requests WHERE status='pending'`),
     pool.query(`SELECT product, verdict, COUNT(*)::int AS n, COALESCE(SUM(price_minor),0)::bigint AS price_minor
                 FROM verify_events WHERE created_at >= now() - INTERVAL '30 days'
                 GROUP BY product, verdict ORDER BY product, verdict`),
@@ -833,10 +1507,12 @@ async function adminOverview() {
   ]);
   return {
     tiers: tiers.rows, pendingReview: review.rows[0].n,
+    pendingRecovery: recovery.rows[0].n,
     events30d: events.rows, tenants: tenants.rows,
     deletions30d: deletions.rows[0].n, consentRevocations30d: revocations.rows[0].n,
     capabilities: {
       embeddingConfigured: vc.embeddingKeyConfigured(),
+      faceAdapterConfigured: vc.faceAdapterConfigured(),
       credentialConfigured: vc.credentialKeysConfigured(),
       diditConfigured: Boolean(process.env.DIDIT_API_KEY),
     },
@@ -844,48 +1520,151 @@ async function adminOverview() {
   };
 }
 async function adminReviewQueue() {
-  // Verdicts and scores only, by schema design.
   const { rows } = await pool.query(
-    `SELECT q.id, q.kind, q.verdict, q.score, q.status, q.created_at,
-            i.oxsteed_id, i.tier
+    `SELECT q.id, q.kind, q.verdict, q.score, q.status, q.evidence, q.created_at,
+            i.oxsteed_id, i.tier, t.name AS tenant_name
      FROM verify_review_queue q
      LEFT JOIN verify_identities i ON i.id=q.identity_id
+     LEFT JOIN verify_tenants t ON t.id=q.tenant_id
      WHERE q.status='pending' ORDER BY q.created_at ASC LIMIT 200`);
-  return rows;
+  // Evidence references stay server-side; the queue shows the shape
+  // of the evidence, not the reference itself.
+  return rows.map((row) => ({
+    ...row,
+    evidence: row.evidence ? {
+      kind: row.evidence.kind || null,
+      modelId: row.evidence.modelId || null,
+      bondAttested: row.evidence.bondAttested === true,
+      trainingAttested: row.evidence.trainingAttested === true,
+      incomparable: row.evidence.incomparable || 0,
+    } : {},
+  }));
 }
+// Review decisions mean exactly what they do:
+//   dedup approve  promotes the pending template to active (revoking
+//                  credentials if it replaces one) and grants Tier 1
+//                  to an OxSteed identity below it. No pending
+//                  template, no approval; the item stays pending.
+//   dedup reject   deletes only the pending template. Established
+//                  template, tier, and credentials do not move.
+//   tier3 approve  requires Tier 2, recorded station or business
+//                  evidence with bond and training attested, and a
+//                  decision note. Anything missing leaves the item
+//                  pending with an explained refusal.
+//   other kinds    have no producer; approval is refused honestly
+//                  instead of marking a no-op approved.
 async function adminDecideReview({ reviewId, actorUserId, approve, note = null }) {
+  if (!isUuid(reviewId)) fail('Review item not found', 'verify_review_not_found', 404);
+  const cleanNote = note ? String(note).slice(0, 500) : null;
   return withTransaction(pool, async (client) => {
     const { rows } = await client.query(
       'SELECT * FROM verify_review_queue WHERE id=$1 FOR UPDATE', [reviewId]);
     const item = rows[0];
     if (!item) fail('Review item not found', 'verify_review_not_found', 404);
     if (item.status !== 'pending') fail('Review item already decided', 'verify_review_decided', 409);
-    await client.query(
-      `UPDATE verify_review_queue SET status=$1, decided_by=$2, decided_at=now(), decision_note=$3
-       WHERE id=$4`,
-      [approve ? 'approved' : 'rejected', actorUserId, note ? String(note).slice(0, 500) : null, reviewId]);
-    if (item.identity_id) {
+    const isDedup = ['dedup_borderline', 'dedup_duplicate'].includes(item.kind);
+    if (approve && item.kind === 'dedup_duplicate' && !cleanNote) {
+      fail('Approving a duplicate requires a decision note', 'verify_review_note_required', 409);
+    }
+    if (approve && item.kind === 'tier3' && !cleanNote) {
+      fail('Approving Tier 3 requires a decision note', 'verify_review_note_required', 409);
+    }
+    if (approve && !isDedup && item.kind !== 'tier3') {
+      fail('This review kind has no approval path yet', 'verify_review_kind_unsupported', 409);
+    }
+    if (isDedup) {
+      if (!item.identity_id && (!item.tenant_id || !item.subject_ref_hash)) {
+        fail('Review item has no subject to decide on', 'verify_review_subject_missing', 409);
+      }
+      await dedupScopeLock(client, item.tenant_id || null);
+      const pendingWhere = item.identity_id
+        ? ['identity_id=$1', [item.identity_id]]
+        : ['tenant_id=$1 AND subject_ref_hash=$2', [item.tenant_id, item.subject_ref_hash]];
+      if (approve) {
+        const { rows: pending } = await client.query(
+          `SELECT id FROM verify_embeddings
+           WHERE ${pendingWhere[0]} AND purpose='face_dedup_pending' AND deleted_at IS NULL`,
+          pendingWhere[1]);
+        if (!pending[0]) {
+          fail('No pending template exists for this review item', 'verify_review_pending_missing', 409);
+        }
+        const existing = item.identity_id
+          ? await activeTemplate(client, { identityId: item.identity_id })
+          : await activeTemplate(client, {
+            tenantId: item.tenant_id, subjectRefHash: item.subject_ref_hash,
+          });
+        if (existing) {
+          await client.query(
+            `UPDATE verify_embeddings
+             SET ciphertext=NULL, iv=NULL, auth_tag=NULL, deleted_at=now()
+             WHERE id=$1`, [existing.id]);
+        }
+        await client.query(
+          `UPDATE verify_embeddings SET purpose='face_dedup' WHERE id=$1`, [pending[0].id]);
+        if (item.identity_id) {
+          const { rows: ids } = await client.query(
+            'SELECT * FROM verify_identities WHERE id=$1 FOR UPDATE', [item.identity_id]);
+          const identity = ids[0];
+          if (identity) {
+            if (existing) {
+              await client.query(
+                `UPDATE verify_credentials SET revoked_at=now(), revoke_reason='template_replaced'
+                 WHERE identity_id=$1 AND revoked_at IS NULL`, [identity.id]);
+            }
+            if (identity.tier < 1 && identity.status === 'active') {
+              await recordTierEvent(client, identity, 1,
+                { kind: 'dedup_review_approved', reviewId, verdict: item.verdict }, actorUserId);
+            }
+          }
+        }
+      } else {
+        await client.query(
+          `UPDATE verify_embeddings
+           SET ciphertext=NULL, iv=NULL, auth_tag=NULL, deleted_at=now()
+           WHERE ${pendingWhere[0]} AND purpose='face_dedup_pending' AND deleted_at IS NULL`,
+          pendingWhere[1]);
+      }
+    }
+    if (item.kind === 'tier3' && approve) {
+      const evidence = item.evidence || {};
       const { rows: ids } = await client.query(
         'SELECT * FROM verify_identities WHERE id=$1 FOR UPDATE', [item.identity_id]);
       const identity = ids[0];
-      if (identity && item.kind === 'dedup_borderline') {
-        const { rows: stored } = await client.query(
-          `SELECT 1 FROM verify_embeddings WHERE identity_id=$1 AND deleted_at IS NULL LIMIT 1`,
-          [identity.id]);
-        if (approve && identity.tier < 1 && stored[0]) {
-          await recordTierEvent(client, identity, 1,
-            { kind: 'dedup_review_approved', reviewId }, actorUserId);
-        } else if (!approve) {
-          await wipeEmbeddings(client, identity, 'dedup_review_rejected', actorUserId);
+      if (!identity || identity.status !== 'active' || identity.tier !== 2) {
+        fail('Tier 3 approval requires an active Tier 2 identity', 'verify_tier_order', 409);
+      }
+      if (!['station', 'business'].includes(evidence.kind)
+        || evidence.bondAttested !== true || evidence.trainingAttested !== true
+        || !evidence.evidenceRef) {
+        fail('Tier 3 evidence is incomplete: station or business verification, bond, and training are required',
+          'verify_tier3_evidence_incomplete', 409);
+      }
+      if (evidence.kind === 'station') {
+        const station = await requireActiveStation(client, evidence.stationId);
+        if (station.owner_user_id !== identity.user_id) {
+          fail('Tier 3 station evidence does not belong to this identity',
+            'verify_tier3_evidence_incomplete', 409);
         }
       }
-      if (identity && item.kind === 'tier3' && approve && identity.tier === 2) {
-        await recordTierEvent(client, identity, 3,
-          { kind: 'tier3_review_approved', reviewId }, actorUserId);
+      const template = await activeTemplate(client, { identityId: identity.id });
+      const { rows: docEvents } = await client.query(
+        `SELECT 1 FROM verify_tier_events
+         WHERE identity_id=$1 AND to_tier=2 AND evidence->>'kind'='document_verified' LIMIT 1`,
+        [identity.id]);
+      if (!template || !docEvents[0]) {
+        fail('Tier 3 requires an active face template and a documented Tier 2 event',
+          'verify_tier3_evidence_incomplete', 409);
       }
+      await recordTierEvent(client, identity, 3,
+        { kind: 'tier3_review_approved', reviewId, evidenceKind: evidence.kind,
+          evidenceRefHash: vc.sha256(String(evidence.evidenceRef)) }, actorUserId);
     }
+    await client.query(
+      `UPDATE verify_review_queue SET status=$1, decided_by=$2, decided_at=now(), decision_note=$3
+       WHERE id=$4`,
+      [approve ? 'approved' : 'rejected', actorUserId, cleanNote, reviewId]);
     await audit(client, {
-      actorUserId, identityId: item.identity_id,
+      actorUserId, identityId: item.identity_id, tenantId: item.tenant_id,
       action: approve ? 'review_approved' : 'review_rejected',
       detail: { reviewId, kind: item.kind },
     });
@@ -896,6 +1675,7 @@ async function adminSetIdentityStatus({ identityId, status, actorUserId }) {
   if (!['active', 'suspended', 'revoked'].includes(status)) {
     fail('Unknown identity status', 'verify_status_invalid');
   }
+  if (!isUuid(identityId)) fail('Identity not found', 'verify_identity_not_found', 404);
   return withTransaction(pool, async (client) => {
     const { rows } = await client.query(
       'SELECT * FROM verify_identities WHERE id=$1 FOR UPDATE', [identityId]);
@@ -911,25 +1691,61 @@ async function adminSetIdentityStatus({ identityId, status, actorUserId }) {
     return { status };
   }, 'verify_identity_status');
 }
-async function adminRequestTier3({ userId }) {
+// Tier 3 is agent and merchant standing: Tier 2 plus station or
+// business verification, bond, and training (spec section 3). The
+// request records that evidence; an admin decides on it with a note.
+// One pending request per identity.
+async function requestTier3({ userId, evidence = {} }) {
   const identity = await requireIdentity(pool, userId);
   if (identity.tier < 2) fail('Tier 3 requires Tier 2 first', 'verify_tier_order');
   if (identity.tier >= 3) return { tier: 3, alreadyTier3: true };
-  const { rows } = await pool.query(
-    `INSERT INTO verify_review_queue(identity_id, kind, verdict)
-     VALUES ($1,'tier3','requested') RETURNING id`, [identity.id]);
-  return { tier: identity.tier, reviewId: rows[0].id };
+  const clean = {
+    kind: evidence.kind,
+    stationId: evidence.stationId || null,
+    evidenceRef: evidence.evidenceRef ? String(evidence.evidenceRef).slice(0, 200) : null,
+    bondAttested: evidence.bondAttested === true,
+    trainingAttested: evidence.trainingAttested === true,
+  };
+  if (!['station', 'business'].includes(clean.kind) || !clean.evidenceRef
+    || !clean.bondAttested || !clean.trainingAttested) {
+    fail('Tier 3 requires station or business evidence with bond and training attested',
+      'verify_tier3_evidence_incomplete', 409);
+  }
+  if (clean.kind === 'station') {
+    const station = await requireActiveStation(pool, clean.stationId);
+    if (station.owner_user_id !== userId) {
+      fail('Tier 3 station evidence must be a station you operate',
+        'verify_tier3_evidence_incomplete', 409);
+    }
+  }
+  return withTransaction(pool, async (client) => {
+    await advisoryLock(client, `verify:tier3:${identity.id}`);
+    const { rows: pending } = await client.query(
+      `SELECT id FROM verify_review_queue
+       WHERE identity_id=$1 AND kind='tier3' AND status='pending' LIMIT 1`, [identity.id]);
+    if (pending[0]) {
+      return { tier: identity.tier, reviewId: pending[0].id, alreadyRequested: true };
+    }
+    const { rows } = await client.query(
+      `INSERT INTO verify_review_queue(identity_id, kind, verdict, evidence)
+       VALUES ($1,'tier3','requested',$2::jsonb) RETURNING id`,
+      [identity.id, JSON.stringify(clean)]);
+    await audit(client, { actorUserId: userId, identityId: identity.id, action: 'tier3_requested', detail: { kind: clean.kind } });
+    return { tier: identity.tier, reviewId: rows[0].id, alreadyRequested: false };
+  }, 'verify_tier3_request');
 }
 
 module.exports = {
   CONFIG_DEFAULTS, CONSENT_PURPOSES, getConfig, setConfig, enroll,
   getMyIdentity, grantConsent, revokeConsent, deleteMyEmbeddings,
-  rejectRawImages, enrollEmbedding, faceMatch, documentTierUpgrade,
-  issueCredential, verifyCredential, revokeCredential, addTrustedPerson,
-  requestRecovery, decideRecovery, myRecoveryRequests,
-  startEnrollmentSession, completeEnrollmentSession, createTenant,
+  rejectRawImages, enrollEmbedding, faceMatch, hasFaceTemplate,
+  documentTierUpgrade, issueCredential, verifyCredential, revokeCredential,
+  addTrustedPerson, setRecoveryPin, requestRecovery, decideRecovery,
+  myRecoveryRequests, adminRecoveryQueue, startEnrollmentSession,
+  completeEnrollmentSession, getEnrollmentSession, createTenant,
   issueTenantKey, revokeTenantKey, authenticateTenantKey,
-  tenantTierAttestation, tenantDedupCheck, adminOverview,
-  adminReviewQueue, adminDecideReview, adminSetIdentityStatus,
-  adminRequestTier3, publicIdentity,
+  tenantTierAttestation, tenantDedupCheck, tenantDedupEnroll,
+  adminOverview, adminReviewQueue, adminDecideReview,
+  adminSetIdentityStatus, requestTier3, adminRequestTier3: requestTier3,
+  publicIdentity,
 };

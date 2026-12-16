@@ -55929,6 +55929,27 @@
     "adminEvents": "Événements de vérification, 30 derniers jours",
     "adminCapabilities": "Capacités du serveur",
     "adminNoReview": "Aucune révision en attente.",
-    "keyShownOnce": "Copiez cette clé maintenant. Elle n'est montrée qu'une fois ; seul son hachage est stocké."
+    "keyShownOnce": "Copiez cette clé maintenant. Elle n'est montrée qu'une fois ; seul son hachage est stocké.",
+    "pinTitle": "Code PIN de récupération",
+    "pinBody": "Définissez un code PIN pour que visage plus PIN puisse restaurer votre compte après la perte du téléphone ou de la SIM. Confirmez avec votre mot de passe actuel.",
+    "pinLabel": "Code PIN de récupération (4 à 8 chiffres)",
+    "currentPassword": "Mot de passe actuel",
+    "totpCode": "Code authentificateur (si activé)",
+    "setPin": "Définir le code PIN",
+    "tier3Title": "Niveau 3 agent et commerçant",
+    "tier3Body": "Le niveau 3 exige le niveau 2 plus une vérification de station ou d’entreprise, une caution et une formation. Un administrateur examine les preuves.",
+    "evidenceKind": "Type de preuve",
+    "evidenceBusiness": "Entreprise",
+    "evidenceStation": "Station",
+    "evidenceRef": "Référence de preuve",
+    "stationId": "ID de station",
+    "bondAttested": "Caution attestée",
+    "trainingAttested": "Formation attestée",
+    "requestTier3": "Demander la revue niveau 3",
+    "myRecovery": "Demandes de récupération",
+    "awaitingYou": "En attente de votre décision",
+    "decisionNote": "Note de décision",
+    "adminRecovery": "File de récupération",
+    "adminNoRecovery": "Aucune demande de récupération en attente."
   }
 }

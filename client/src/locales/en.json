@@ -55929,6 +55929,27 @@
     "adminEvents": "Verification events, last 30 days",
     "adminCapabilities": "Server capabilities",
     "adminNoReview": "No pending review items.",
-    "keyShownOnce": "Copy this key now. It is shown once; only its hash is stored."
+    "keyShownOnce": "Copy this key now. It is shown once; only its hash is stored.",
+    "pinTitle": "Recovery PIN",
+    "pinBody": "Set a PIN so face plus PIN can restore your account after phone or SIM loss. Confirm with your current password.",
+    "pinLabel": "Recovery PIN (4 to 8 digits)",
+    "currentPassword": "Current password",
+    "totpCode": "Authenticator code (if enabled)",
+    "setPin": "Set recovery PIN",
+    "tier3Title": "Tier 3 agent and merchant",
+    "tier3Body": "Tier 3 needs Tier 2 plus station or business verification, bond, and training. An admin reviews the evidence.",
+    "evidenceKind": "Evidence kind",
+    "evidenceBusiness": "Business",
+    "evidenceStation": "Station",
+    "evidenceRef": "Evidence reference",
+    "stationId": "Station ID",
+    "bondAttested": "Bond attested",
+    "trainingAttested": "Training attested",
+    "requestTier3": "Request Tier 3 review",
+    "myRecovery": "Recovery requests",
+    "awaitingYou": "Awaiting your decision",
+    "decisionNote": "Decision note",
+    "adminRecovery": "Recovery queue",
+    "adminNoRecovery": "No pending recovery requests."
   }
 }

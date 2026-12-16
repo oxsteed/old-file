@@ -55929,6 +55929,27 @@
     "adminEvents": "Evènman verifikasyon, 30 dènye jou",
     "adminCapabilities": "Kapasite sèvè a",
     "adminNoReview": "Pa gen revizyon k ap tann.",
-    "keyShownOnce": "Kopye kle sa a kounye a. Yo montre li yon sèl fwa; se sèlman achaj li yo sere."
+    "keyShownOnce": "Kopye kle sa a kounye a. Yo montre li yon sèl fwa; se sèlman achaj li yo sere.",
+    "pinTitle": "PIN rekiperasyon",
+    "pinBody": "Mete yon PIN pou figi plis PIN ka retabli kont ou apre ou pèdi telefòn oswa SIM. Konfime ak modpas aktyèl ou.",
+    "pinLabel": "PIN rekiperasyon (4 a 8 chif)",
+    "currentPassword": "Modpas aktyèl",
+    "totpCode": "Kòd otantifikatè (si li aktive)",
+    "setPin": "Mete PIN rekiperasyon",
+    "tier3Title": "Nivo 3 ajan ak komèsan",
+    "tier3Body": "Nivo 3 mande Nivo 2 plis verifikasyon estasyon oswa biznis, kosyon, ak fòmasyon. Yon administratè revize prèv yo.",
+    "evidenceKind": "Kalite prèv",
+    "evidenceBusiness": "Biznis",
+    "evidenceStation": "Estasyon",
+    "evidenceRef": "Referans prèv",
+    "stationId": "ID estasyon",
+    "bondAttested": "Kosyon konfime",
+    "trainingAttested": "Fòmasyon konfime",
+    "requestTier3": "Mande revizyon Nivo 3",
+    "myRecovery": "Demann rekiperasyon",
+    "awaitingYou": "L ap tann desizyon ou",
+    "decisionNote": "Nòt desizyon",
+    "adminRecovery": "Ke rekiperasyon",
+    "adminNoRecovery": "Pa gen demann rekiperasyon k ap tann."
   }
 }

@@ -14,14 +14,18 @@ export default function OxsteedVerifyAdmin() {
   const [notice, setNotice] = useState('');
   const [tenantName, setTenantName] = useState('');
   const [issuedKey, setIssuedKey] = useState('');
+  const [recovery, setRecovery] = useState([]);
+  const [note, setNote] = useState('');
+  const [stationId, setStationId] = useState('');
 
   const load = useCallback(async () => {
     try {
-      const [o, q] = await Promise.all([
+      const [o, q, rec] = await Promise.all([
         api.get('/verify/admin/overview').then((r) => r.data),
         api.get('/verify/admin/review-queue').then((r) => r.data.items || []),
+        api.get('/verify/admin/recovery').then((r) => r.data.items || []),
       ]);
-      setOverview(o); setQueue(q);
+      setOverview(o); setQueue(q); setRecovery(rec);
     } catch { setError(t('oxsteedVerify.error')); }
   }, [t]);
   useEffect(() => { load(); }, [load]);
@@ -44,7 +48,16 @@ export default function OxsteedVerifyAdmin() {
       {overview && (
         <>
           <section className="verify-card">
-            <p>{t('oxsteedVerify.adminPendingReview')}: {overview.pendingReview}</p>
+            <p>{t('oxsteedVerify.adminPendingReview')}: {overview.pendingReview}
+              {' · '}{t('oxsteedVerify.adminRecovery')}: {overview.pendingRecovery || 0}</p>
+            <div className="verify-form">
+              <label>{t('oxsteedVerify.decisionNote')}
+                <input value={note} onChange={(e) => setNote(e.target.value)} />
+              </label>
+              <label>{t('oxsteedVerify.stationId')}
+                <input value={stationId} onChange={(e) => setStationId(e.target.value)} />
+              </label>
+            </div>
             <ul className="verify-list">
               {(overview.tiers || []).map((row) => (
                 <li key={`${row.tier}-${row.status}`}>
@@ -82,14 +95,44 @@ export default function OxsteedVerifyAdmin() {
                 <li key={item.id}>
                   <span>{item.kind} · {item.verdict}
                     {item.score !== null && item.score !== undefined ? ` · ${item.score}` : ''}
-                    {item.oxsteed_id ? ` · ${item.oxsteed_id}` : ''}</span>
+                    {item.oxsteed_id ? ` · ${item.oxsteed_id}` : ''}
+                    {item.tenant_name ? ` · ${item.tenant_name}` : ''}
+                    {item.evidence?.kind ? ` · ${item.evidence.kind}` : ''}</span>
                   <span className="verify-actions">
                     <button type="button" onClick={() => run(() => api.post(
-                      `/verify/admin/review-queue/${item.id}/decide`, { approve: true }))}>
+                      `/verify/admin/review-queue/${item.id}/decide`, { approve: true, note }))}>
                       {t('oxsteedVerify.adminApprove')}
                     </button>
                     <button type="button" onClick={() => run(() => api.post(
-                      `/verify/admin/review-queue/${item.id}/decide`, { approve: false }))}>
+                      `/verify/admin/review-queue/${item.id}/decide`, { approve: false, note }))}>
+                      {t('oxsteedVerify.adminReject')}
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="verify-card">
+            <h2>{t('oxsteedVerify.adminRecovery')}</h2>
+            {recovery.length === 0 && <p>{t('oxsteedVerify.adminNoRecovery')}</p>}
+            <ul className="verify-list">
+              {recovery.map((item) => (
+                <li key={item.id}>
+                  <span>{item.method}
+                    {item.oxsteed_id ? ` · ${item.oxsteed_id}` : ''}
+                    {item.requester_email ? ` · ${item.requester_email}` : ''}
+                    {item.evidence?.faceMatch ? ' · face' : ''}
+                    {item.evidence?.pinVerified ? ' · PIN' : ''}</span>
+                  <span className="verify-actions">
+                    <button type="button" onClick={() => run(() => api.post(
+                      `/verify/admin/recovery/${item.id}/decide`,
+                      { approve: true, note, stationId: stationId || null }))}>
+                      {t('oxsteedVerify.adminApprove')}
+                    </button>
+                    <button type="button" onClick={() => run(() => api.post(
+                      `/verify/admin/recovery/${item.id}/decide`,
+                      { approve: false, note }))}>
                       {t('oxsteedVerify.adminReject')}
                     </button>
                   </span>
@@ -134,7 +177,7 @@ export default function OxsteedVerifyAdmin() {
                   <span>{tenant.name} · {tenant.status} · {tenant.active_keys}</span>
                   <button type="button" onClick={() => run(async () => {
                     const res = await api.post(`/verify/admin/tenants/${tenant.id}/keys`, {
-                      scopes: ['tier_attestation', 'dedup_check'],
+                      scopes: ['tier_attestation', 'dedup_check', 'dedup_enroll'],
                     });
                     setIssuedKey(res.data.key);
                   })}>

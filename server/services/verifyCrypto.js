@@ -128,9 +128,9 @@ function encryptEmbedding(vector, tenantId = null) {
     keyVersion: 1,
   };
 }
-function decryptEmbedding(row, tenantId = null) {
+function decryptEmbedding(row, tenantId = null, derivedKey = null) {
   const decipher = crypto.createDecipheriv(
-    'aes-256-gcm', scopeKey(tenantId), Buffer.from(row.iv, 'base64'));
+    'aes-256-gcm', derivedKey || scopeKey(tenantId), Buffer.from(row.iv, 'base64'));
   decipher.setAuthTag(Buffer.from(row.auth_tag || row.authTag, 'base64'));
   const plain = Buffer.concat([
     decipher.update(Buffer.from(row.ciphertext, 'base64')), decipher.final(),
@@ -227,11 +227,149 @@ function generateTenantKey() {
   return { key, keyPrefix: key.slice(0, 12), keyHash: sha256(key) };
 }
 function hashTenantKey(key) { return sha256(String(key || '')); }
+// ── Trusted face adapter attestation ────────────────────────────────
+// A raw embedding plus a self-asserted liveness flag proves nothing:
+// any authenticated caller can invent a random vector, pass dedup,
+// and mint Tier 1. Face enrollment, face match, tenant dedup, and
+// recovery face evidence therefore require an attestation signed by
+// the trusted adapter (the licensed model integration) with a shared
+// secret only that adapter and this server hold. No secret or no
+// model allowlist configured means face paths fail closed with 503;
+// there is no unsigned fallback. The attestation binds purpose,
+// subject, model, liveness verdict, the exact embedding hash, a
+// short expiry, and a single-use nonce (replay is refused by the
+// service layer nonce table).
+function adapterSecret() {
+  const secret = process.env.VERIFY_FACE_ADAPTER_SECRET || '';
+  if (secret.length < 32) {
+    fail('Trusted face adapter is not configured; face verification is unavailable',
+      'verify_face_adapter_not_configured', 503);
+  }
+  return secret;
+}
+function adapterModels() {
+  // VERIFY_FACE_ADAPTER_MODELS="model-a:512,model-b:256". The
+  // dimension is part of the trust decision: a vector from another
+  // model, or the right model at the wrong dimension, is not
+  // comparable and must never read as clear.
+  const raw = process.env.VERIFY_FACE_ADAPTER_MODELS || '';
+  const models = new Map();
+  for (const part of raw.split(',').map((s) => s.trim()).filter(Boolean)) {
+    const idx = part.lastIndexOf(':');
+    if (idx <= 0) continue;
+    const modelId = part.slice(0, idx).trim();
+    const dimensions = Number(part.slice(idx + 1));
+    if (modelId && Number.isInteger(dimensions) && dimensions >= 8 && dimensions <= 4096) {
+      models.set(modelId, dimensions);
+    }
+  }
+  return models;
+}
+function faceAdapterConfigured() {
+  try { adapterSecret(); } catch { return false; }
+  return adapterModels().size > 0;
+}
+function embeddingHash(vector) {
+  const v = validateEmbedding(vector);
+  return crypto.createHash('sha256')
+    .update(Buffer.from(v.buffer, v.byteOffset, v.byteLength)).digest('hex');
+}
+function attestationCanonical(a) {
+  return JSON.stringify({
+    adapterId: a.adapterId, purpose: a.purpose, subject: a.subject,
+    modelId: a.modelId, livenessVerdict: a.livenessVerdict,
+    embeddingHash: a.embeddingHash, issuedAt: a.issuedAt,
+    expiresAt: a.expiresAt, nonce: a.nonce,
+  });
+}
+// Adapter-side only. No route calls this; it exists so the licensed
+// model integration (and tests) mint attestations in one canonical
+// shape instead of reimplementing the signing string.
+function signAdapterAttestation({ adapterId = 'face-adapter', purpose, subject,
+  modelId, livenessVerdict = 'pass', embedding, ttlSeconds = 300 }) {
+  const now = Date.now();
+  const attestation = {
+    adapterId, purpose, subject: String(subject), modelId,
+    livenessVerdict, embeddingHash: embeddingHash(embedding),
+    issuedAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + ttlSeconds * 1000).toISOString(),
+    nonce: crypto.randomBytes(24).toString('base64url'),
+  };
+  attestation.signature = crypto.createHmac('sha256', adapterSecret())
+    .update(attestationCanonical(attestation)).digest('hex');
+  return attestation;
+}
+function verifyAdapterAttestation({ attestation, purpose, subject, embedding,
+  modelId, livenessVerdict = 'pass', now = new Date() }) {
+  const secret = adapterSecret();
+  const models = adapterModels();
+  if (!models.size) {
+    fail('Trusted face adapter model allowlist is not configured; face verification is unavailable',
+      'verify_face_adapter_not_configured', 503);
+  }
+  const vector = validateEmbedding(embedding);
+  const invalid = (msg) => fail(msg, 'verify_face_attestation_invalid', 403);
+  if (!modelId || !models.has(String(modelId))) {
+    fail('Face model is not on the trusted adapter allowlist', 'verify_face_model_not_allowed', 403);
+  }
+  if (models.get(String(modelId)) !== vector.length) {
+    fail('Embedding dimension does not match the trusted model', 'verify_face_model_dimension_mismatch', 403);
+  }
+  if (livenessVerdict !== 'pass') {
+    fail('A passing liveness verdict from the trusted adapter is required', 'verify_liveness_required');
+  }
+  const a = attestation || {};
+  for (const field of ['adapterId', 'purpose', 'subject', 'modelId', 'livenessVerdict',
+    'embeddingHash', 'issuedAt', 'expiresAt', 'nonce', 'signature']) {
+    if (typeof a[field] !== 'string' || !a[field]) invalid('Face attestation is incomplete');
+  }
+  if (a.purpose !== purpose) invalid('Face attestation purpose does not match this check');
+  if (a.subject !== String(subject)) invalid('Face attestation subject does not match this check');
+  if (a.modelId !== String(modelId)) invalid('Face attestation model does not match');
+  if (a.livenessVerdict !== 'pass') invalid('Face attestation liveness did not pass');
+  if (a.embeddingHash !== embeddingHash(vector)) invalid('Face attestation does not bind this embedding');
+  if (a.nonce.length < 16 || a.nonce.length > 128) invalid('Face attestation nonce is invalid');
+  const issued = new Date(a.issuedAt).getTime();
+  const expires = new Date(a.expiresAt).getTime();
+  if (!Number.isFinite(issued) || !Number.isFinite(expires)
+    || expires <= now.getTime() || issued > now.getTime() + 60000
+    || expires - issued > 10 * 60 * 1000) {
+    invalid('Face attestation is expired or not yet valid');
+  }
+  const expected = crypto.createHmac('sha256', secret)
+    .update(attestationCanonical(a)).digest();
+  const given = Buffer.from(a.signature, 'hex');
+  if (given.length !== expected.length || !crypto.timingSafeEqual(given, expected)) {
+    invalid('Face attestation signature is invalid');
+  }
+  return { adapterId: a.adapterId, modelId: a.modelId, nonce: a.nonce, expiresAt: a.expiresAt };
+}
+
+// ── Recovery PIN ────────────────────────────────────────────────────
+// Scrypt hash only; the PIN itself is never stored or logged. Face
+// plus PIN recovery checks both factors against evidence recorded at
+// request time, never an agent code or SMS alone.
+function hashPin(pin) {
+  const salt = crypto.randomBytes(16);
+  const hash = crypto.scryptSync(String(pin), salt, 32);
+  return `scrypt:${salt.toString('base64')}:${hash.toString('base64')}`;
+}
+function verifyPin(pin, stored) {
+  const parts = String(stored || '').split(':');
+  if (parts.length !== 3 || parts[0] !== 'scrypt') return false;
+  try {
+    const expected = Buffer.from(parts[2], 'base64');
+    const given = crypto.scryptSync(String(pin), Buffer.from(parts[1], 'base64'), expected.length);
+    return given.length === expected.length && crypto.timingSafeEqual(given, expected);
+  } catch { return false; }
+}
 
 module.exports = {
   ENTITY_PREFIX, formatOxsteedId, generateOxsteedId, parseOxsteedId,
   isValidOxsteedId, ageGate, embeddingKeyConfigured, validateEmbedding,
   encryptEmbedding, decryptEmbedding, cosineSimilarity, dedupVerdict,
   credentialKeysConfigured, signCredential, verifyCredentialToken,
-  generateTenantKey, hashTenantKey, sha256,
+  generateTenantKey, hashTenantKey, sha256, faceAdapterConfigured,
+  signAdapterAttestation, verifyAdapterAttestation, embeddingHash,
+  hashPin, verifyPin, scopeKey,
 };

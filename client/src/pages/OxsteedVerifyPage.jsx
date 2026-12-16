@@ -21,11 +21,19 @@ export default function OxsteedVerifyPage() {
   const [verifyResult, setVerifyResult] = useState(null);
   const [trustedId, setTrustedId] = useState('');
   const [recovery, setRecovery] = useState({ oxsteedId: '', method: 'trusted_person' });
+  const [recoveryRequests, setRecoveryRequests] = useState([]);
+  const [pinForm, setPinForm] = useState({ pin: '', currentPassword: '', totpCode: '' });
+  const [tier3, setTier3] = useState({
+    kind: 'business', evidenceRef: '', stationId: '',
+    bondAttested: false, trainingAttested: false,
+  });
 
   const load = useCallback(async () => {
     try {
       const res = await api.get('/verify/me');
       setData(res.data);
+      const rec = await api.get('/verify/recovery').catch(() => null);
+      setRecoveryRequests(rec?.data?.requests || []);
     } catch { setError(t('oxsteedVerify.error')); }
   }, [t]);
   useEffect(() => { load(); }, [load]);
@@ -108,9 +116,10 @@ export default function OxsteedVerifyPage() {
             <p>{t('oxsteedVerify.consentBody')}</p>
             <div className="verify-actions">
               {!faceConsent && (
-                <button type="button" onClick={() => run(
-                  () => api.post('/verify/consent', { purpose: 'face_dedup', locale: i18n.language }),
-                  t('oxsteedVerify.consentTitle'))}>
+                <button type="button" onClick={() => run(async () => {
+                  await api.post('/verify/consent', { purpose: 'face_dedup', locale: i18n.language });
+                  await api.post('/verify/consent', { purpose: 'face_match', locale: i18n.language });
+                }, t('oxsteedVerify.consentTitle'))}>
                   {t('oxsteedVerify.grant')}
                 </button>
               )}
@@ -128,12 +137,15 @@ export default function OxsteedVerifyPage() {
               )}
             </div>
             <h3>{t('oxsteedVerify.faceTitle')}</h3>
-            <p>{capabilities.embeddingConfigured
+            <p>{capabilities.faceEnrollmentAvailable
               ? t('oxsteedVerify.faceBody') : t('oxsteedVerify.faceUnavailable')}</p>
             <h3>{t('oxsteedVerify.documentTitle')}</h3>
             <p>{t('oxsteedVerify.documentBody')}</p>
             <div className="verify-actions">
-              <button type="button" onClick={() => run(() => api.post('/verify/document-tier', {}))}>
+              <button type="button" onClick={() => run(async () => {
+                await api.post('/verify/consent', { purpose: 'document_check', locale: i18n.language });
+                await api.post('/verify/document-tier', {});
+              })}>
                 {t('oxsteedVerify.documentButton')}
               </button>
             </div>
@@ -187,6 +199,71 @@ export default function OxsteedVerifyPage() {
           </section>
 
           <section className="verify-card">
+            <h2>{t('oxsteedVerify.pinTitle')}</h2>
+            <p>{t('oxsteedVerify.pinBody')}</p>
+            <form className="verify-form" onSubmit={(e) => {
+              e.preventDefault();
+              run(() => api.post('/verify/recovery-pin', pinForm));
+            }}
+            >
+              <label>{t('oxsteedVerify.pinLabel')}
+                <input type="password" inputMode="numeric" required value={pinForm.pin}
+                  onChange={(e) => setPinForm({ ...pinForm, pin: e.target.value })} />
+              </label>
+              <label>{t('oxsteedVerify.currentPassword')}
+                <input type="password" required value={pinForm.currentPassword}
+                  onChange={(e) => setPinForm({ ...pinForm, currentPassword: e.target.value })} />
+              </label>
+              <label>{t('oxsteedVerify.totpCode')}
+                <input inputMode="numeric" value={pinForm.totpCode}
+                  onChange={(e) => setPinForm({ ...pinForm, totpCode: e.target.value })} />
+              </label>
+              <button type="submit">{t('oxsteedVerify.setPin')}</button>
+            </form>
+          </section>
+
+          {identity.tier >= 2 && (
+            <section className="verify-card">
+              <h2>{t('oxsteedVerify.tier3Title')}</h2>
+              <p>{t('oxsteedVerify.tier3Body')}</p>
+              <form className="verify-form" onSubmit={(e) => {
+                e.preventDefault();
+                run(() => api.post('/verify/tier3/request', { evidence: tier3 }));
+              }}
+              >
+                <label>{t('oxsteedVerify.evidenceKind')}
+                  <select value={tier3.kind}
+                    onChange={(e) => setTier3({ ...tier3, kind: e.target.value })}>
+                    <option value="business">{t('oxsteedVerify.evidenceBusiness')}</option>
+                    <option value="station">{t('oxsteedVerify.evidenceStation')}</option>
+                  </select>
+                </label>
+                <label>{t('oxsteedVerify.evidenceRef')}
+                  <input required value={tier3.evidenceRef}
+                    onChange={(e) => setTier3({ ...tier3, evidenceRef: e.target.value })} />
+                </label>
+                {tier3.kind === 'station' && (
+                  <label>{t('oxsteedVerify.stationId')}
+                    <input required value={tier3.stationId}
+                      onChange={(e) => setTier3({ ...tier3, stationId: e.target.value })} />
+                  </label>
+                )}
+                <label>
+                  <input type="checkbox" checked={tier3.bondAttested}
+                    onChange={(e) => setTier3({ ...tier3, bondAttested: e.target.checked })} />
+                  {' '}{t('oxsteedVerify.bondAttested')}
+                </label>
+                <label>
+                  <input type="checkbox" checked={tier3.trainingAttested}
+                    onChange={(e) => setTier3({ ...tier3, trainingAttested: e.target.checked })} />
+                  {' '}{t('oxsteedVerify.trainingAttested')}
+                </label>
+                <button type="submit">{t('oxsteedVerify.requestTier3')}</button>
+              </form>
+            </section>
+          )}
+
+          <section className="verify-card">
             <h2>{t('oxsteedVerify.trustedTitle')}</h2>
             <p>{t('oxsteedVerify.trustedBody')}</p>
             <form className="verify-form" onSubmit={(e) => {
@@ -227,6 +304,34 @@ export default function OxsteedVerifyPage() {
           <button type="submit">{t('oxsteedVerify.requestRecovery')}</button>
         </form>
       </section>
+
+      {recoveryRequests.length > 0 && (
+        <section className="verify-card">
+          <h2>{t('oxsteedVerify.myRecovery')}</h2>
+          <ul className="verify-list">
+            {recoveryRequests.map((r) => (
+              <li key={r.id}>
+                <span>{r.method} · {r.status}
+                  {r.awaiting_me ? ` · ${t('oxsteedVerify.awaitingYou')}` : ''}</span>
+                {r.awaiting_me && r.status === 'pending' && (
+                  <span className="verify-actions">
+                    <button type="button" onClick={() => run(() => api.post(
+                      `/verify/recovery/${r.id}/trusted-decide`,
+                      { approve: true, currentPassword: pinForm.currentPassword, totpCode: pinForm.totpCode }))}>
+                      {t('oxsteedVerify.adminApprove')}
+                    </button>
+                    <button type="button" onClick={() => run(() => api.post(
+                      `/verify/recovery/${r.id}/trusted-decide`,
+                      { approve: false, currentPassword: pinForm.currentPassword, totpCode: pinForm.totpCode }))}>
+                      {t('oxsteedVerify.adminReject')}
+                    </button>
+                  </span>
+                )}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
 
       <section className="verify-card">
         <h2>{t('oxsteedVerify.verifyTitle')}</h2>

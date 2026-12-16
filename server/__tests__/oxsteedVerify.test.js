@@ -13,6 +13,8 @@ beforeAll(() => {
     privateKey.export({ type: 'pkcs8', format: 'pem' });
   process.env.VERIFY_CREDENTIAL_PUBLIC_KEY_PEM =
     publicKey.export({ type: 'spki', format: 'pem' });
+  process.env.VERIFY_FACE_ADAPTER_SECRET = 'test-adapter-secret-at-least-32-chars!!';
+  process.env.VERIFY_FACE_ADAPTER_MODELS = 'test-model:64,other-model:32';
 });
 afterAll(() => { process.env = OLD_ENV; });
 
@@ -132,5 +134,54 @@ describe('tenant keys', () => {
     expect(keyHash).toBe(vc.hashTenantKey(key));
     expect(keyHash).not.toContain(key.slice(4, 20));
     expect(key.startsWith(keyPrefix)).toBe(true);
+  });
+});
+
+describe('trusted face adapter attestation', () => {
+  const vector = Array.from({ length: 64 }, (_, i) => Math.cos(i) / 8);
+  const base = {
+    purpose: 'face_enroll', subject: 'user-1', modelId: 'test-model',
+    livenessVerdict: 'pass', embedding: vector,
+  };
+  test('signed attestation verifies and binds purpose, subject, embedding', () => {
+    const attestation = vc.signAdapterAttestation(base);
+    expect(vc.faceAdapterConfigured()).toBe(true);
+    expect(vc.verifyAdapterAttestation({ attestation, ...base }).adapterId)
+      .toBe('face-adapter');
+    expect(() => vc.verifyAdapterAttestation({
+      attestation, ...base, subject: 'user-2',
+    })).toThrow(/subject/);
+    expect(() => vc.verifyAdapterAttestation({
+      attestation, ...base, purpose: 'face_match',
+    })).toThrow(/purpose/);
+    const other = Array.from({ length: 64 }, (_, i) => Math.sin(i) / 8);
+    expect(() => vc.verifyAdapterAttestation({
+      attestation, ...base, embedding: other,
+    })).toThrow(/embedding/);
+    const forged = { ...attestation, signature: 'ab'.repeat(32) };
+    expect(() => vc.verifyAdapterAttestation({ attestation: forged, ...base }))
+      .toThrow(/signature/);
+  });
+  test('unconfigured adapter and unlisted model fail closed', () => {
+    const attestation = vc.signAdapterAttestation(base);
+    expect(() => vc.verifyAdapterAttestation({
+      attestation, ...base, modelId: 'rogue-model',
+    })).toThrow(/allowlist/);
+    expect(() => vc.verifyAdapterAttestation({
+      attestation, ...base, modelId: 'other-model',
+    })).toThrow(/dimension/);
+    const saved = process.env.VERIFY_FACE_ADAPTER_SECRET;
+    delete process.env.VERIFY_FACE_ADAPTER_SECRET;
+    expect(vc.faceAdapterConfigured()).toBe(false);
+    expect(() => vc.verifyAdapterAttestation({ attestation, ...base }))
+      .toThrow(/not configured/);
+    process.env.VERIFY_FACE_ADAPTER_SECRET = saved;
+  });
+  test('recovery PIN hashes and verifies without storing the PIN', () => {
+    const stored = vc.hashPin('4821');
+    expect(stored).not.toContain('4821');
+    expect(vc.verifyPin('4821', stored)).toBe(true);
+    expect(vc.verifyPin('0000', stored)).toBe(false);
+    expect(vc.verifyPin('4821', 'garbage')).toBe(false);
   });
 });
