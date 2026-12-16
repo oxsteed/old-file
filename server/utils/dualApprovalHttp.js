@@ -10,9 +10,31 @@
  * 409 so the client cannot mistake a dead request for a live one.
  */
 
+function refundBreakdownOf(approval) {
+  // Fix12 C: a queued refund's amountCents is the total value
+  // returned (cash plus bonus restored at par); without the
+  // breakdown the maker/checker surface cannot tell the cash leg
+  // from the bonus share. The pins already ride the approval
+  // payload; surface them verbatim, never relabel cash as total.
+  let payload = approval?.payload;
+  if (typeof payload === 'string') {
+    try { payload = JSON.parse(payload); } catch { payload = null; }
+  }
+  if (!payload || typeof payload !== 'object') return {};
+  const breakdown = {};
+  for (const field of ['cashAmountCents', 'bonusShareMinor', 'totalApprovalCents']) {
+    const value = Number(payload[field]);
+    if (payload[field] != null && Number.isSafeInteger(value) && value >= 0) {
+      breakdown[field] = value;
+    }
+  }
+  return breakdown;
+}
+
 function sanitizeApproval(approval) {
   if (!approval) return null;
   return {
+    ...refundBreakdownOf(approval),
     id: approval.id,
     movementType: approval.movement_type,
     referenceKey: approval.reference_key,

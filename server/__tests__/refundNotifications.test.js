@@ -63,21 +63,41 @@ describe('notifyRefundIssued', () => {
   });
 });
 
+
+// Route by SQL, not call sequence (fix round 8 lesson): the
+// refund path locks and re-reads rows, so sequence mocks break
+// whenever a lock re-read is added.
+function marketplaceRefundRoutes({ existingRefund = null } = {}) {
+  const order = { id: 42, customer_id: 'customer-42', status: 'paid', total_cents: 1000, bonus_paid_minor: 0, currency_code: 'USD' };
+  const tx = { id: 9, order_id: 42, payment_intent_id: 'pi_42', amount_cents: 1000, currency: 'usd', status: 'succeeded', refunded_amount_cents: 0 };
+  const refund = { id: 7, order_id: 42, transaction_id: 9, payment_intent_id: 'pi_42', amount_cents: 400, reason: 'Damaged item', idempotency_key: 'marketplace:42:partial-refund-42', status: 'pending', actor_user_id: 3 };
+  mockQuery.mockImplementation(async (sql) => {
+    const text = String(sql);
+    if (/FROM marketplace_orders o[\s\S]*LEFT JOIN marketplace_transactions/.test(text)) {
+      return { rows: [{ ...order, transaction_id: 9, amount_cents: 1000, payment_intent_id: 'pi_42', currency: 'usd' }] };
+    }
+    if (/INSERT INTO marketplace_transaction_refunds/.test(text)) return { rows: [refund] };
+    if (/UPDATE marketplace_transaction_refunds/.test(text)) {
+      return { rows: [{ ...refund, status: 'succeeded', provider_refund_id: 're_42' }] };
+    }
+    if (/FROM marketplace_transaction_refunds/.test(text)) {
+      return { rows: existingRefund ? [existingRefund] : (text.includes('WHERE id =') ? [refund] : []) };
+    }
+    if (/UPDATE marketplace_transactions/.test(text)) {
+      return { rows: [{ ...tx, refunded_amount_cents: 400 }] };
+    }
+    if (/FROM marketplace_transactions/.test(text)) return { rows: [tx] };
+    if (/UPDATE marketplace_orders/.test(text)) return { rows: [order] };
+    if (/FROM marketplace_orders/.test(text)) return { rows: [order] };
+    return { rows: [] };
+  });
+}
+
 describe('marketplace refunds notify the customer', () => {
   const { processMarketplaceRefund } = require('../services/marketplaceRefundService');
 
   test('a settled refund emits a refund notification to the order customer', async () => {
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: 42, customer_id: 'customer-42', status: 'paid' }] })
-      .mockResolvedValueOnce({ rows: [{ id: 9, order_id: 42, payment_intent_id: 'pi_42', amount_cents: 1000, currency: 'usd', status: 'succeeded', refunded_amount_cents: 0 }] })
-      .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ id: 7, order_id: 42, transaction_id: 9, payment_intent_id: 'pi_42', amount_cents: 400, reason: 'Damaged item', idempotency_key: 'marketplace:42:partial-refund-42', status: 'pending', actor_user_id: 3 }] })
-      .mockResolvedValueOnce({ rows: [{ id: 7, order_id: 42, transaction_id: 9, payment_intent_id: 'pi_42', amount_cents: 400, reason: 'Damaged item', idempotency_key: 'marketplace:42:partial-refund-42', status: 'pending', actor_user_id: 3 }] })
-      .mockResolvedValueOnce({ rows: [{ id: 9, amount_cents: 1000, refunded_amount_cents: 0, currency: 'usd', status: 'succeeded' }] })
-      .mockResolvedValueOnce({ rows: [{ id: 7, amount_cents: 400, status: 'succeeded', provider_refund_id: 're_42' }] })
-      .mockResolvedValueOnce({ rows: [{ id: 9, amount_cents: 1000, refunded_amount_cents: 400, status: 'succeeded' }] })
-      .mockResolvedValueOnce({ rows: [{ id: 42, customer_id: 'customer-42', status: 'paid' }] })
-      .mockResolvedValueOnce({ rows: [] });
+    marketplaceRefundRoutes();
     stripe.refunds.create.mockResolvedValueOnce({
       id: 're_42', payment_intent: 'pi_42', amount: 400, currency: 'usd', status: 'succeeded',
     });
@@ -99,10 +119,9 @@ describe('marketplace refunds notify the customer', () => {
   });
 
   test('a replayed refund does not notify twice', async () => {
-    mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: 42, customer_id: 'customer-42', status: 'paid' }] })
-      .mockResolvedValueOnce({ rows: [{ id: 9, order_id: 42, payment_intent_id: 'pi_42', amount_cents: 1000, currency: 'usd', status: 'succeeded', refunded_amount_cents: 0 }] })
-      .mockResolvedValueOnce({ rows: [{ id: 7, order_id: 42, transaction_id: 9, payment_intent_id: 'pi_42', amount_cents: 400, reason: 'x', idempotency_key: 'marketplace:42:partial-1', status: 'succeeded', actor_user_id: 3 }] });
+    marketplaceRefundRoutes({
+      existingRefund: { id: 7, order_id: 42, transaction_id: 9, payment_intent_id: 'pi_42', amount_cents: 400, reason: 'x', idempotency_key: 'marketplace:42:partial-1', status: 'succeeded', actor_user_id: 3 },
+    });
 
     const result = await processMarketplaceRefund({
       orderId: 42,

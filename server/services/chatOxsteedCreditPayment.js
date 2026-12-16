@@ -7,6 +7,8 @@
  * Ledger moves call oxsteedCreditService — never invent a second ledger here.
  */
 
+const crypto = require('crypto');
+
 const MAX_AMOUNT_CENTS = 1000000000;
 const PAYMENT_REQ_STATUSES = new Set(['open', 'paid', 'cancelled', 'refunded', 'expired']);
 const CREDIT_PAY_METHOD = 'oxsteed_credit';
@@ -394,6 +396,87 @@ function assertMembershipForCustomerPay(userId, conv) {
   return { ok: true };
 }
 
+// Chat idempotency key scoping (fix12 B, key planting): the journal
+// idempotency namespace is global, and chat pay/refund forwarded the
+// raw user key into it, so any payer could plant a deterministic
+// internal key (food-order:<id>:oxsteed-credit, a victim refund key,
+// another operation's key) and block or phantom-replay the victim
+// operation forever. Payment requests and tips shared the
+// (requested_by, raw key) namespace across kinds, and the request
+// message dedupe hashed only conversation+raw. User keys are
+// therefore never stored or journaled raw: every stored/journal key
+// is scoped by kind + owner + entity and carries only
+// sha256(kind|owner|entity|rawKey), mirroring fix10 station and
+// fix11 boost scoping. The same raw key executes independently per
+// payer/provider, conversation/purchase and kind; a crafted raw key
+// (including the exact scoped spelling) hashes into a different key
+// and can never collide. UUIDs are lowercased so a retry spelling
+// an id in another case still dedupes instead of moving money twice.
+function sha256Hex(value) {
+  return crypto.createHash('sha256').update(String(value)).digest('hex');
+}
+function scopedDigest(kind, ownerId, entityId, rawKey) {
+  return sha256Hex(
+    `${kind}|${String(ownerId).toLowerCase()}|${String(entityId).toLowerCase()}|${String(rawKey)}`,
+  );
+}
+function chatPayJournalKey(payerId, conversationId, rawKey) {
+  return `chat-op:pay:${scopedDigest('pay', payerId, conversationId, rawKey)}`;
+}
+function chatRefundJournalKey(providerId, purchaseTxnId, rawKey) {
+  return `chat-op:refund:${scopedDigest('refund', providerId, purchaseTxnId, rawKey)}`;
+}
+// kind is 'payment' or 'tip'; entityId is the conversation id, or
+// the guest session id for a guest-inquiry payment request.
+function chatRequestStoredKey(kind, userId, entityId, rawKey) {
+  return `chat-req:${kind}:${scopedDigest(kind, userId, entityId, rawKey)}`;
+}
+function deriveUuidFromDigest(digest) {
+  const bytes = Buffer.from(digest, 'hex');
+  bytes[6] = (bytes[6] & 0x0f) | 0x50;
+  bytes[8] = (bytes[8] & 0x3f) | 0x80;
+  const hex = bytes.toString('hex');
+  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
+}
+// Message dedupe ids bind kind + user + entity + raw key, so a tip
+// and a payment request (or two users) reusing one raw key in one
+// conversation still post two distinct cards.
+function chatRequestMessageClientId(kind, userId, entityId, rawKey) {
+  return deriveUuidFromDigest(sha256Hex(
+    `chat-req-message|${kind}|${String(userId).toLowerCase()}|${String(entityId).toLowerCase()}|${String(rawKey)}`,
+  ));
+}
+function chatPayMessageClientId(payerId, conversationId, rawKey) {
+  return deriveUuidFromDigest(sha256Hex(
+    `chat-op-message|pay|${String(payerId).toLowerCase()}|${String(conversationId).toLowerCase()}|${String(rawKey)}`,
+  ));
+}
+function chatRefundMessageClientId(providerId, purchaseTxnId, rawKey) {
+  return deriveUuidFromDigest(sha256Hex(
+    `chat-op-message|refund|${String(providerId).toLowerCase()}|${String(purchaseTxnId).toLowerCase()}|${String(rawKey)}`,
+  ));
+}
+// Pre-fix payment-request message id: sha256(scope:rawKey) with
+// scope = conversationId or `guest:<guestSessionId>`. A legacy row
+// whose message was never linked is repaired under this id so the
+// repair dedupes against the original message instead of posting a
+// second card.
+function legacyChatRequestMessageClientId(scope, rawKey) {
+  return deriveUuidFromDigest(sha256Hex(`${scope}:${rawKey}`));
+}
+// A raw key that spells a scoped/internal key shape is never a
+// legacy row: the journal row under it belongs to the scoped
+// operation that minted it, and treating it as legacy would let a
+// crafted spelling block (amount-mismatch conflict) or replay
+// against this operation. Legacy checks skip such raw keys; the
+// scoped key derived from them still dedupes retries. Tradeoff: a
+// pre-fix operation whose raw key itself spelled a scoped shape
+// will not legacy-replay across the deploy.
+function isScopedIdempotencyKeySpelling(rawKey) {
+  return /^(chat-op|kiosk-op|station-op|boost-op|chat-req|station-wholesale|station-float-draw|station-float-repay|station-master-wholesale|boost-fund|boost-refund|boost-close):/.test(String(rawKey))
+    || /^h:[0-9a-f]{64}$/.test(String(rawKey));
+}
+
 module.exports = {
   MAX_AMOUNT_CENTS,
   PAYMENT_REQ_STATUSES,
@@ -420,4 +503,12 @@ module.exports = {
   toPublicCreditRefundCard,
   encodeField,
   decodeField,
+  chatPayJournalKey,
+  chatRefundJournalKey,
+  chatRequestStoredKey,
+  chatRequestMessageClientId,
+  chatPayMessageClientId,
+  chatRefundMessageClientId,
+  legacyChatRequestMessageClientId,
+  isScopedIdempotencyKeySpelling,
 };

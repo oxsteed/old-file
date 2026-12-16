@@ -23,7 +23,11 @@ const {
   buildPaymentRequestMarker,
   buildPaymentRequestShareContent,
   toPublicPaymentRequestCard,
+  chatRequestStoredKey,
+  chatRequestMessageClientId,
 } = require('../services/chatOxsteedCreditPayment');
+const { findChatRequestReplay } = require('../services/chatCreditIdempotency');
+const { AppError } = require('../middleware/errorHandler');
 const { paymentRequestExpiresAt } = require('../services/chatPaymentRequestExpiry');
 const { enqueueConversationMessageNotifications } = require('../services/messageNotificationService');
 // D-1636: contact.verified reuses the same 2-year Didit freshness rule the
@@ -477,20 +481,37 @@ async function requestTip(req, res, next) {
     }
 
     const senderName = `${req.user.first_name || ''} ${req.user.last_name || ''}`.trim() || 'Customer';
-    const idempotencyKey = normalized.idempotencyKey
+    const rawKey = normalized.idempotencyKey
       || `tip-${conversationId}-${crypto.randomUUID()}`;
+    // Fix12 B: stored key scoped by kind + user + conversation, so
+    // a payment request reusing this raw key stays independent and
+    // a legacy raw row replays only on a full match.
+    const idempotencyKey = chatRequestStoredKey('tip', userId, conversationId, rawKey);
 
     if (normalized.idempotencyKey) {
-      const { rows } = await pool.query(
-        `SELECT * FROM chat_payment_requests
-          WHERE requested_by = $1 AND idempotency_key = $2 AND request_type = 'tip' LIMIT 1`,
-        [userId, normalized.idempotencyKey],
-      );
-      if (rows[0]) {
-        return res.json({
-          paymentRequest: publicPaymentRequestWithRefund(rows[0], {}),
-          replayed: true,
+      try {
+        const prior = await findChatRequestReplay(pool, {
+          kind: 'tip',
+          userId,
+          conversationId,
+          guestSessionId: null,
+          amountCents: normalized.amountCents,
+          currency: normalized.currency,
+          quoteKind: null,
+          quoteId: null,
+          rawKey,
         });
+        if (prior) {
+          return res.json({
+            paymentRequest: publicPaymentRequestWithRefund(prior.row, {}),
+            replayed: true,
+          });
+        }
+      } catch (err) {
+        if (err instanceof AppError || err?.isOperational) {
+          return bad(res, err.status || err.statusCode || 409, err.message, err.code || 'chat_idempotency_conflict');
+        }
+        throw err;
       }
     }
 
@@ -516,12 +537,30 @@ async function requestTip(req, res, next) {
       ],
     );
     let payReq = rows[0] || null;
+    let replayed = false;
     if (!payReq) {
-      const { rows: replay } = await pool.query(
-        `SELECT * FROM chat_payment_requests WHERE requested_by = $1 AND idempotency_key = $2 LIMIT 1`,
-        [userId, idempotencyKey],
-      );
-      payReq = replay[0] || null;
+      // Concurrent scoped insert won the race: replay only after
+      // payload validation (same-key different amount 409s).
+      try {
+        const prior = await findChatRequestReplay(pool, {
+          kind: 'tip',
+          userId,
+          conversationId,
+          guestSessionId: null,
+          amountCents: normalized.amountCents,
+          currency: normalized.currency,
+          quoteKind: null,
+          quoteId: null,
+          rawKey,
+        });
+        payReq = prior?.row || null;
+        replayed = Boolean(payReq);
+      } catch (err) {
+        if (err instanceof AppError || err?.isOperational) {
+          return bad(res, err.status || err.statusCode || 409, err.message, err.code || 'chat_idempotency_conflict');
+        }
+        throw err;
+      }
     }
     if (!payReq) throw new Error('Failed to create tip payment request');
 
@@ -541,9 +580,9 @@ async function requestTip(req, res, next) {
       memo: payReq.memo,
       preface: 'Tip added',
     });
-    // messages.client_message_id is UUID-typed: reuse the payment request
-    // id (unique per conversation, deterministic on replay).
-    const clientMessageId = String(payReq.id);
+    // Message dedupe binds kind + user + conversation + raw key, so
+    // a payment request reusing the raw key posts its own card.
+    const clientMessageId = chatRequestMessageClientId('tip', userId, conversationId, rawKey);
     const { rows: msgRows } = await pool.query(
       `INSERT INTO messages (conversation_id, sender_id, content, message_type, client_message_id)
        VALUES ($1, $2, $3, 'text', $4)
@@ -553,6 +592,7 @@ async function requestTip(req, res, next) {
       [conversationId, userId, content, clientMessageId],
     );
     let message = msgRows[0] || null;
+    const messageInserted = Boolean(message);
     if (!message) {
       const { rows: replay } = await pool.query(
         'SELECT * FROM messages WHERE conversation_id = $1 AND client_message_id = $2',
@@ -565,6 +605,8 @@ async function requestTip(req, res, next) {
         'UPDATE chat_payment_requests SET message_id = $1, updated_at = NOW() WHERE id = $2 AND message_id IS NULL',
         [String(message.id), payReq.id],
       );
+    }
+    if (message && messageInserted) {
       await pool.query(
         'UPDATE conversations SET last_message_at = NOW(), updated_at = NOW() WHERE id = $1',
         [conversationId],
@@ -582,11 +624,11 @@ async function requestTip(req, res, next) {
       }
     }
 
-    return res.status(201).json({
+    return res.status(replayed ? 200 : 201).json({
       paymentRequest: publicPaymentRequestWithRefund({ ...payReq, message_id: message?.id || payReq.message_id }, {}),
       message,
       marker,
-      replayed: false,
+      replayed,
     });
   } catch (err) {
     next(err);

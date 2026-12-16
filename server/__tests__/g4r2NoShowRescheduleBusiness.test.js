@@ -65,9 +65,12 @@ describe('G4R2-B3 no-show authorized direct/destination release', () => {
     const out = await markNoShow({ jobId: JOB, reporterId: CLIENT, reason: 'absent', startGuard: pastGuard });
     expect(out.status).toBe('no_show');
     expect(out.no_show_subject_id).toBe(HELPER);
+    // Fix7: canonical release key shared by every hold-release path
+    // (see jobBonusNet.canonicalReleaseKey), not a no-show-specific
+    // key, so cross-path replays cannot double-release.
     expect(chargeModel.releaseIntent).toHaveBeenCalledWith(expect.anything(), expect.objectContaining({
       intentId: 'pi_1', model: 'direct', stripeAccount: 'acct_1',
-      idempotencyKey: 'payment-auth-no-show-cancel:9',
+      idempotencyKey: 'payment-hold-release:9',
     }));
     const payUpdate = calls.find((c) => /UPDATE payments/.test(c.sql) && /payment_hold_status/.test(c.sql));
     expect(payUpdate.params[1]).toBe('canceled');

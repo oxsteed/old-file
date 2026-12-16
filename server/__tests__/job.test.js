@@ -504,22 +504,27 @@ describe('POST /api/jobs/:id/complete', () => {
       email: 'h@test.com',
       role: 'helper',
     };
-    mockAuth(
-      helperUser,
-      {
-        rows: [{
-          id: 10,
-          client_id: 1,
-          assigned_helper_id: 2,
-          status: 'in_progress',
-          job_type: 'one_time',
-          job_type_label: 'One-Time',
-        }],
-      },
-      { rows: [] }, // no proposed work-agreement change order
-      { rows: [{ location_address: null, attendance_confirmed_at: null, arrived_at: null }] }, // D-472 gate: no site, exempt
-      { rows: [{ id: 10, status: 'completed', client_id: 1, assigned_helper_id: 2 }] },
-    );
+    // Fix round 8: completion locks the job row first (canonical
+    // job -> payment order), so route by SQL instead of a blind
+    // once-queue the lock query would shift by one.
+    routeQueries(mockQuery, [
+      [/FROM users u/, { rows: [helperUser] }],
+      [/SELECT \* FROM jobs WHERE id = \$1 FOR UPDATE/, { rows: [{ id: 10, client_id: 1, assigned_helper_id: 2, status: 'in_progress', job_type: 'one_time', transaction_mode: 'guided_protected', metadata: {} }] }],
+      [/FROM work_agreement_change_orders/, { rows: [] }], // no proposed change order
+      // D-472 gate: no site, exempt
+      [/SELECT location_address, attendance_confirmed_at, arrived_at FROM jobs/,
+        { rows: [{ location_address: null, attendance_confirmed_at: null, arrived_at: null }] }],
+      [/UPDATE jobs SET\s+status = 'completed'/,
+        { rows: [{ id: 10, status: 'completed', client_id: 1, assigned_helper_id: 2 }], rowCount: 1 }],
+      [/FROM jobs/, { rows: [{
+        id: 10,
+        client_id: 1,
+        assigned_helper_id: 2,
+        status: 'in_progress',
+        job_type: 'one_time',
+        job_type_label: 'One-Time',
+      }] }],
+    ]);
     const res = await auth(
       request(buildApp()).post('/api/jobs/10/complete').send({}),
       TOKEN_HELPER,
@@ -537,44 +542,79 @@ describe('POST /api/jobs/:id/complete', () => {
       charges: { data: [{ id: 'ch_job_complete' }] },
       amount_received: 10000,
     });
+    // Fix round 8: completion locks job -> payment and capture
+    // re-reads the payment FOR UPDATE, refusing refunded holds
+    // and refund attempts before Stripe. Route each real query:
+    // the locked row is the same authorized direct-charge row
+    // the authorized lookup returns, the refund-attempt table
+    // exists (migration 597) with no attempts, and the guarded
+    // capture UPDATE matches exactly one row.
+    const authorizedPayment = {
+      id: 5, job_id: 10, amount: 100, currency: 'usd',
+      stripe_payment_intent_id: 'pi_t3', stripe_account_id: 'acct_x',
+      destination_account_id: null, status: 'authorized',
+      charge_model: 'direct', capture_amount_cents: null,
+      pending_increase_cents: 0, refunded_amount: 0,
+      payment_hold_status: null, metadata: {},
+    };
     const calls = routeQueries(mockQuery, [
       [/FROM users u/, { rows: [MOCK_USER_CUSTOMER] }],
+      [/SELECT \* FROM jobs WHERE id = \$1 FOR UPDATE/, { rows: [{ id: 10, client_id: 1, assigned_helper_id: 2, status: 'in_progress', job_type: 'one_time', transaction_mode: 'guided_protected', metadata: {} }] }],
+      [/FROM work_agreement_change_orders/, { rows: [] }],
+      [/SELECT location_address, attendance_confirmed_at, arrived_at FROM jobs/,
+        { rows: [{ location_address: null, attendance_confirmed_at: null, arrived_at: null }] }],
+      [/FROM payments WHERE job_id = \$1 AND status = 'authorized'/,
+        { rows: [authorizedPayment] }],
+      [/SELECT \* FROM payments WHERE id = \$1 FOR UPDATE/,
+        { rows: [authorizedPayment] }],
+      [/to_regclass\('payment_refund_attempts'\)/,
+        { rows: [{ t: 'payment_refund_attempts' }] }],
+      [/FROM payment_refund_attempts/, { rows: [] }],
+      [/FROM disputes/, { rows: [] }],
+      [/UPDATE payments\s+SET status = \$1/, { rows: [], rowCount: 1 }],
+      [/UPDATE jobs SET payout_status/, { rows: [], rowCount: 1 }],
+      [/INSERT INTO admin_audit_log/, { rows: [], rowCount: 1 }],
+      [/UPDATE jobs SET\s+status = 'completed'/,
+        { rows: [{ id: 10, status: 'completed', client_id: 1, assigned_helper_id: 2 }], rowCount: 1 }],
       [/FROM jobs/, { rows: [{ id: 10, client_id: 1, assigned_helper_id: 2,
         status: 'in_progress', job_type: 'one_time', job_type_label: 'One-Time',
         transaction_mode: 'guided_protected' }] }],
-      [/FROM payments WHERE job_id = \$1 AND status = 'authorized'/, { rows: [{
-        id: 5, job_id: 10, amount: 100, stripe_payment_intent_id: 'pi_t3',
-        stripe_account_id: 'acct_x', status: 'authorized',
-      }] }],
-      [/UPDATE jobs SET/, { rows: [{ id: 10, status: 'completed', client_id: 1, assigned_helper_id: 2 }] }],
     ]);
     const res = await auth(request(buildApp()).post('/api/jobs/10/complete').send({}));
     expect(res.status).toBe(200);
     expect(stripe.paymentIntents.capture).toHaveBeenCalled();
     expect(res.body.job.status).toBe('completed');
     expect(calls.some(c => /INSERT INTO admin_audit_log/.test(c.sql))).toBe(true);
+    // Canonical lock order: job row before payment row.
+    const jobLockIdx = calls.findIndex(c => /SELECT \* FROM jobs WHERE id = \$1 FOR UPDATE/.test(c.sql));
+    const payLockIdx = calls.findIndex(c => /SELECT \* FROM payments WHERE id = \$1 FOR UPDATE/.test(c.sql));
+    expect(jobLockIdx).toBeGreaterThanOrEqual(0);
+    expect(payLockIdx).toBeGreaterThan(jobLockIdx);
   });
 
   test('tier-looking labels alone do not trigger escrow capture (fail closed)', async () => {
     stripe.paymentIntents.capture.mockClear();
-    mockAuth(
-      MOCK_USER_CUSTOMER,
-      {
-        rows: [{
-          id: 10,
-          client_id: 1,
-          assigned_helper_id: 2,
-          status: 'in_progress',
-          // Legacy substring bait: must NOT count as tier-3 without the enum.
-          job_type: 'tier3_escrow',
-          job_type_label: 'Escrow Protected',
-          transaction_mode: 'direct',
-        }],
-      },
-      { rows: [] }, // no proposed work-agreement change order
-      { rows: [{ location_address: null, attendance_confirmed_at: null, arrived_at: null }] }, // D-472 gate: no site, exempt
-      { rows: [{ id: 10, status: 'completed', client_id: 1, assigned_helper_id: 2 }] },
-    );
+    // Routed by SQL for the same fix-round-8 job lock as above;
+    // the lock must not turn a non-tier-3 job into a capture.
+    routeQueries(mockQuery, [
+      [/FROM users u/, { rows: [MOCK_USER_CUSTOMER] }],
+      [/SELECT \* FROM jobs WHERE id = \$1 FOR UPDATE/, { rows: [{ id: 10, client_id: 1, assigned_helper_id: 2, status: 'in_progress', job_type: 'tier3_escrow', job_type_label: 'Escrow Protected', transaction_mode: 'direct', metadata: {} }] }],
+      [/FROM work_agreement_change_orders/, { rows: [] }], // no proposed change order
+      [/SELECT location_address, attendance_confirmed_at, arrived_at FROM jobs/,
+        { rows: [{ location_address: null, attendance_confirmed_at: null, arrived_at: null }] }],
+      [/UPDATE jobs SET\s+status = 'completed'/,
+        { rows: [{ id: 10, status: 'completed', client_id: 1, assigned_helper_id: 2 }], rowCount: 1 }],
+      [/FROM jobs/, { rows: [{
+        id: 10,
+        client_id: 1,
+        assigned_helper_id: 2,
+        status: 'in_progress',
+        // Legacy substring bait: must NOT count as tier-3 without the enum.
+        job_type: 'tier3_escrow',
+        job_type_label: 'Escrow Protected',
+        transaction_mode: 'direct',
+      }] }],
+    ]);
     const res = await auth(request(buildApp()).post('/api/jobs/10/complete').send({}));
     expect(res.status).toBe(200);
     expect(res.body.job.status).toBe('completed');

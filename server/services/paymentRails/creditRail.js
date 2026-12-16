@@ -210,7 +210,7 @@ async function placePaymentHold(client, { job, bid, customer, amountMinor, settl
 }
 
 /** A change order replaced the hold (jobChangeOrderFinance). */
-async function supersedePaymentHold(client, { jobId, oldHoldId, newHoldId, amountMinor, currency }) {
+async function supersedePaymentHold(client, { jobId, oldHoldId, newHoldId, amountMinor, currency, platformFeeMinor = null }) {
   const { rows } = await client.query(
     `UPDATE job_credit_payments SET status = 'superseded', released_at = NOW(), updated_at = NOW()
       WHERE job_id = $1 AND credit_hold_id = $2 AND status = 'held' RETURNING *`,
@@ -223,15 +223,21 @@ async function supersedePaymentHold(client, { jobId, oldHoldId, newHoldId, amoun
        (job_id, customer_id, helper_id, credit_hold_id, amount_minor, currency, settlement_amount_minor,
         settlement_currency, platform_fee_minor)
      VALUES ($1, $2, $3, $4, $5, $6, $5, $6, $7)`,
-    [jobId, prev.customer_id, prev.helper_id, newHoldId, amountMinor, currency, prev.platform_fee_minor]
+    [jobId, prev.customer_id, prev.helper_id, newHoldId, amountMinor, currency,
+      platformFeeMinor == null ? prev.platform_fee_minor : platformFeeMinor]
   );
 }
 
-async function activePayment(client, jobId) {
+async function heldPayments(client, jobId) {
   const { rows } = await client.query(
-    `SELECT * FROM job_credit_payments WHERE job_id = $1 AND status = 'held' FOR UPDATE`,
+    `SELECT * FROM job_credit_payments WHERE job_id = $1 AND status = 'held' ORDER BY id FOR UPDATE`,
     [jobId]
   );
+  return rows;
+}
+
+async function activePayment(client, jobId) {
+  const rows = await heldPayments(client, jobId);
   return rows[0] || null;
 }
 
@@ -240,7 +246,11 @@ async function activePayment(client, jobId) {
  * platform fee. Idempotent through the hold capture key.
  */
 async function capturePayment(client, { job, actorUserId }) {
-  const payment = await activePayment(client, job.id);
+  const held = await heldPayments(client, job.id);
+  if (held.length > 1) {
+    throw new AppError('This job has more than one held Credit payment; contact support before completing it', 409, 'credit_payment_ambiguous');
+  }
+  const payment = held[0] || null;
   if (!payment) throw new AppError('No Credit payment is held for this job', 409, 'credit_payment_missing');
   const amount = Number(job.job_value_cents) || Number(payment.amount_minor);
   const finalAmount = Math.min(amount, Number(payment.amount_minor));
@@ -255,7 +265,47 @@ async function capturePayment(client, { job, actorUserId }) {
     referenceId: String(job.id),
     description: 'Job payment captured',
   });
-  const fee = Math.min(finalAmount, Number(job.platform_fee_cents ?? payment.platform_fee_minor) || 0);
+  // Bonus tender (slice D): the hold captured only the cash
+  // remainder. Top the bonus portion up from platform treasury
+  // into the same partner_payable account the capture credited, so
+  // helper payout and platform fee settle on the full job value.
+  // Idempotent per job; a missing service admin fails the capture
+  // closed instead of shorting the helper.
+  // Bind net, never the gross stamp (fix round 7): tender a
+  // refund reconcile already restored must not top up again.
+  // The top-up also caps at the settled gross share: a partial
+  // capture (job value below the hold) tops up only the bonus
+  // share of what actually settled.
+  const { bindNetJobBonus } = require('../jobBonusNet');
+  const grossTarget = Math.min(
+    Number(job.job_value_cents) || (finalAmount + Math.max(0, Number(job.bonus_paid_minor) || 0)),
+    finalAmount + Math.max(0, Number(job.bonus_paid_minor) || 0));
+  const bound = await bindNetJobBonus(client, {
+    job, currencyCode: payment.currency,
+    capMinor: Math.max(0, grossTarget - finalAmount),
+  });
+  const bonusMinor = bound.boundMinor;
+  if (bonusMinor > 0) {
+    const { rows: holdRows } = await client.query(
+      'SELECT partner_id FROM oxsteed_credit_holds WHERE id = $1', [payment.credit_hold_id]);
+    if (!holdRows[0]?.partner_id) throw new AppError('Credit hold partner could not be verified for bonus settlement', 409, 'bonus_topup_partner_missing');
+    await require('../bonusTenderService').topUpCreditAccount(client, {
+      accountType: 'partner_payable', partnerId: holdRows[0].partner_id,
+      amountMinor: bonusMinor, currencyCode: payment.currency,
+      idempotencyKey: `bonus-topup:job:${job.id}`,
+      referenceType: 'job', referenceId: String(job.id),
+      reason: 'Bonus Credit tender settlement for job',
+    });
+  }
+  // Fee precedence (fix round 7 MED): the fee stamped on the
+  // payment at hold placement (recomputed on supersede) is the
+  // Credit-rail fee; jobs.platform_fee_cents may still carry a
+  // stale Stripe-era fee after a rail switch.
+  const stampedFee = Number(payment.platform_fee_minor);
+  const fee = Math.min(finalAmount + bonusMinor,
+    (Number.isSafeInteger(stampedFee) && stampedFee > 0
+      ? stampedFee
+      : Number(job.platform_fee_cents) || 0));
   if (fee > 0) await postPlatformFee(client, { job, payment, fee });
   const updated = await client.query(
     `UPDATE job_credit_payments SET status = 'captured', captured_at = NOW(), platform_fee_minor = $2, updated_at = NOW() WHERE id = $1 AND status = 'held'`,
@@ -266,11 +316,11 @@ async function capturePayment(client, { job, actorUserId }) {
   // captured and the helper net is positive; a partial capture derives
   // amount-aware with its residual earned.
   if (updated.rowCount > 0 && finalAmount >= Number(payment.amount_minor)
-    && finalAmount - fee > 0) {
+    && finalAmount + bonusMinor - fee > 0) {
     await markJobPayoutPaid(client, job.id);
   }
   logger.info('credit_rail.captured', { jobId: job.id, amount: finalAmount, fee });
-  return { capture, amount: finalAmount, fee };
+  return { capture, amount: finalAmount, fee, bonusMinor };
 }
 
 async function postPlatformFee(client, { job, payment, fee }) {
@@ -299,13 +349,18 @@ async function postPlatformFee(client, { job, payment, fee }) {
 
 /** Cancellation / rail switch: release the hold back to the customer. */
 async function releasePayment(client, { job, reason }) {
-  const payment = await activePayment(client, job.id);
-  if (!payment) return { released: false };
-  await lazy().changeOrder.releaseCollateralHold(client, payment.credit_hold_id, job.id, reason);
-  await client.query(
-    `UPDATE job_credit_payments SET status = 'released', released_at = NOW(), updated_at = NOW() WHERE id = $1`,
-    [payment.id]
-  );
+  const held = await heldPayments(client, job.id);
+  if (!held.length) return { released: false };
+  // Release every held leg exactly once (status transition in
+  // releaseCollateralHold is the guard); releasing only the
+  // first stranded a second hold's reservation forever.
+  for (const payment of held) {
+    await lazy().changeOrder.releaseCollateralHold(client, payment.credit_hold_id, job.id, reason);
+    await client.query(
+      `UPDATE job_credit_payments SET status = 'released', released_at = NOW(), updated_at = NOW() WHERE id = $1 AND status = 'held'`,
+      [payment.id]
+    );
+  }
   await client.query(
     `UPDATE jobs SET metadata = COALESCE(metadata, '{}'::jsonb) - 'creditPaymentHoldId' - 'creditPaymentKey' WHERE id = $1`,
     [job.id]
@@ -325,5 +380,6 @@ module.exports = {
   capturePayment,
   releasePayment,
   activePayment,
+  heldPayments,
   feeFromTotal,
 };

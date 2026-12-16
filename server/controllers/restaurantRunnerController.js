@@ -489,6 +489,9 @@ exports.updateTaskStatus = async (req, res, next) => {
       return { task, completedOrder };
     }, 'restaurant_runner_status_update');
     emitDeliveryHandoff(restaurantId, result.completedOrder);
+    if (result.completedOrder) {
+      require('../services/foodCashbackService').hookFoodCashback(result.completedOrder.id, 'earn');
+    }
     // P2-8-F08: wire the dead per-type order_shipped SMS for delivery orders.
     if (status === 'Picked up' && result.task?.task_type === 'Delivery' && result.task?.food_order_id) {
       notifyOrderPickedUpSms(result.task.food_order_id);
@@ -582,6 +585,9 @@ exports.logProof = async (req, res, next) => {
       return { proof, task: updatedTask, order: null };
     });
     emitDeliveryHandoff(restaurantId, result.order);
+    if (result.order) {
+      require('../services/foodCashbackService').hookFoodCashback(result.order.id, 'earn');
+    }
     res.status(201).json(result);
   } catch (err) {
     next(err);

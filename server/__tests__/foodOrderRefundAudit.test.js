@@ -32,13 +32,6 @@ jest.mock('../services/foodWalletService', () => {
     refundWalletDebitForReference: jest.fn(),
   };
 });
-jest.mock('../services/restaurantPosPaymentLedgerService', () => {
-  const actual = jest.requireActual('../services/restaurantPosPaymentLedgerService');
-  return {
-    ...actual,
-    recordWalletCreditRefundForOrder: jest.fn().mockResolvedValue({ payment: { id: 900 } }),
-  };
-});
 jest.mock('../services/foodWalletAuditService', () => ({
   logFoodWalletOperatorAudit: jest.fn().mockResolvedValue({ id: 1234 }),
 }));
@@ -104,6 +97,12 @@ function baseMocks(orderRow) {
     if (sql.includes('FROM food_restaurants')) return { rows: [restaurantRow()] };
     if (sql.includes('previous_status')) return { rows: [orderRow] };
     if (sql.includes('INSERT INTO restaurant_kitchen_events')) return { rows: [{ id: 55 }] };
+    // Fix12 C: allocated-refund helper records the POS refund row
+    // through the real ledger insert; no tender rows here, so the
+    // lump fallback records one unallocated row.
+    if (sql.includes('INSERT INTO restaurant_pos_payments')) {
+      return { rows: [{ id: 900, payment_type: 'refund', amount_cents: 2500, metadata: {} }] };
+    }
     return { rows: [], rowCount: 0 };
   });
 }

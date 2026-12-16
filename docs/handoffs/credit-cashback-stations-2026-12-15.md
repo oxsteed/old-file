@@ -89,7 +89,7 @@ URL; transaction mock unmocked so journal legs are real):
    remaining.
 Mediums: negative offset filled by future bonus with balanced journal;
 BRH ceiling all currencies via FX conversion (fail closed without a
-rate), verified_at admin path, currency-aware AML/tier caps, PIN-web
+rate), verified_at admin path, AML/tier caps (currency-blind scalars then; currency-aware per currency since D-2248), PIN-web
 daily cap enforced; reservations expire/release/fulfil/cancel; config
 validation ranges and headline lowering; spend route removed until
 vertical settlement wiring (service requires a real purchase

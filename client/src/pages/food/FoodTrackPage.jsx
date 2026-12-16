@@ -3,6 +3,7 @@ import React, { useEffect, useState, useCallback } from 'react';
 import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import axios from 'axios';
+import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import { subscribeRestaurantDisplay } from '../../api/restaurantDisplaySocket';
 import { deleteFoodOrderReview, submitFoodOrderReview, updateFoodOrderReview } from '../../api/food';
@@ -17,6 +18,7 @@ export default function FoodTrackPage() {
   const { t, i18n } = useTranslation();
   const { token } = useParams();
   const [order, setOrder] = useState(null);
+  const [cashback, setCashback] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
 
@@ -36,6 +38,16 @@ export default function FoodTrackPage() {
   const refreshActive = useCallback(() => { if (document.visibilityState !== 'hidden' && active) return load(); }, [load, active]);
   useAppResume(refreshActive, active);
   useEffect(() => { load(); }, [load]);
+  // Bonus Credit receipt: payer-only endpoint, so a guest tracking
+  // link simply gets nothing back and the line stays hidden.
+  useEffect(() => {
+    if (!order?.id) return undefined;
+    let cancelled = false;
+    api.get(`/food/orders/${order.id}/cashback`)
+      .then((r) => { if (!cancelled) setCashback(r.data?.cashback || null); })
+      .catch(() => { if (!cancelled) setCashback(null); });
+    return () => { cancelled = true; };
+  }, [order?.id, order?.status]);
   useEffect(() => {
     if (!active) return undefined;
     const interval = setInterval(refreshActive, 30000);
@@ -212,6 +224,21 @@ export default function FoodTrackPage() {
                 <div className="food-track-total">
                   <strong>{t('food.track.total', 'Total')}: {formatTrackedMoney(order.total_cents, order.currency_code, i18n.resolvedLanguage)}</strong>
                 </div>
+                {cashback?.pending_minor > 0 && (
+                  <p className="food-track-cashback">
+                    {t('paymentRail.cashbackOrderPending', {
+                      amount: formatTrackedMoney(cashback.pending_minor, cashback.currency_code || order.currency_code, i18n.resolvedLanguage),
+                      date: cashback.vest_at ? new Date(cashback.vest_at).toLocaleDateString(i18n.resolvedLanguage) : '',
+                    })}
+                  </p>
+                )}
+                {cashback?.vested_minor > 0 && (
+                  <p className="food-track-cashback">
+                    {t('paymentRail.cashbackOrderVested', {
+                      amount: formatTrackedMoney(cashback.vested_minor, cashback.currency_code || order.currency_code, i18n.resolvedLanguage),
+                    })}
+                  </p>
+                )}
               </div>
             )}
             {order.status === 'completed' && (

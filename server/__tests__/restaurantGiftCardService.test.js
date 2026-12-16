@@ -17,6 +17,8 @@ describe('restaurant gift-card value service', () => {
     const client = {
       query: jest.fn(async (sql, params) => {
         calls.push({ sql, params });
+        if (/FROM food_orders/.test(sql)) return { rows: [{ id: 88 }] };
+        if (/FROM restaurant_pos_payments/.test(sql)) return { rows: [] };
         if (/SELECT l\.\*, c\.\*/.test(sql)) return { rows: [] };
         if (/SELECT \* FROM restaurant_gift_cards/.test(sql)) return { rows: [{
           id: 5, restaurant_id: 2, code_last4: '6789', delivery_type: 'e_gift',
@@ -45,6 +47,8 @@ describe('restaurant gift-card value service', () => {
   test('refund requires and caps against the original redemption', async () => {
     const client = {
       query: jest.fn(async (sql) => {
+        if (/FROM food_orders/.test(sql)) return { rows: [{ id: 88 }] };
+        if (/FROM restaurant_pos_payments/.test(sql)) return { rows: [] };
         if (/SELECT l\.\*, c\.\*/.test(sql)) return { rows: [] };
         if (/SELECT \* FROM restaurant_gift_cards/.test(sql)) return { rows: [{
           id: 5, restaurant_id: 2, product_id: 9, code_last4: '6789', delivery_type: 'e_gift',
@@ -74,6 +78,8 @@ describe('restaurant gift-card value service', () => {
   test('refund rejects an amount above the remaining original redemption', async () => {
     const client = {
       query: jest.fn(async (sql) => {
+        if (/FROM food_orders/.test(sql)) return { rows: [{ id: 88 }] };
+        if (/FROM restaurant_pos_payments/.test(sql)) return { rows: [] };
         if (/SELECT l\.\*, c\.\*/.test(sql)) return { rows: [] };
         if (/SELECT \* FROM restaurant_gift_cards/.test(sql)) return { rows: [{
           id: 5, restaurant_id: 2, code_last4: '6789', currency_code: 'USD',

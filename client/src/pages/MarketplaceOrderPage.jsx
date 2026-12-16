@@ -46,6 +46,7 @@ export default function MarketplaceOrderPage() {
   const [confirming, setConfirming] = useState(false);
   const [confirmError, setConfirmError] = useState('');
   const [payment, setPayment] = useState(null);
+  const [cashback, setCashback] = useState(null);
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const [notFound, setNotFound] = useState(false);
@@ -120,7 +121,7 @@ export default function MarketplaceOrderPage() {
   }
 
   const currency = payment?.currency || 'USD';
-  const money = (cents) => fmtCents(cents, currency, i18n.language);
+  const money = (cents, cur) => fmtCents(cents, cur || currency, i18n.language);
   const date = (value) => fmtDate(value, i18n.language);
   const statusLabel = (status) => (ORDER_STATUSES.includes(status)
     ? t(`lifePages.order.statuses.${status}`)
@@ -206,6 +207,7 @@ export default function MarketplaceOrderPage() {
         setFulfillment(r.data?.data?.fulfillment || null);
         setDelays(Array.isArray(r.data?.data?.delays) ? r.data.data.delays : []);
         setPayment(r.data?.data?.payment || null);
+        setCashback(r.data?.data?.cashback || null);
         loadReturns();
       })
       .catch((err) => {
@@ -273,6 +275,19 @@ export default function MarketplaceOrderPage() {
                 <div className="flex justify-between text-base font-bold pt-2 border-t" style={{ borderColor: 'var(--color-border, #1f2937)' }}>
                   <span>{t('lifePages.order.total')}</span><span>{money(order.total_cents)}</span>
                 </div>
+                {cashback?.pending_minor > 0 && (
+                  <div className="text-sm text-green-700 dark:text-green-300">
+                    {t('paymentRail.cashbackOrderPending', {
+                      amount: money(cashback.pending_minor, cashback.currency_code),
+                      date: cashback.vest_at ? date(cashback.vest_at) : '',
+                    })}
+                  </div>
+                )}
+                {cashback?.vested_minor > 0 && (
+                  <div className="text-sm text-green-700 dark:text-green-300">
+                    {t('paymentRail.cashbackOrderVested', { amount: money(cashback.vested_minor, cashback.currency_code) })}
+                  </div>
+                )}
               </div>
             </section>
 

@@ -5,6 +5,7 @@ jest.mock('../controllers/paymentLayersController', () => {
   return {
     getConfig: handler,
     getPaymentOptions: handler,
+    getJobCashback: handler,
     createCreditQuote: handler,
     getRailSwitch: handler,
     requestRailSwitch: handler,

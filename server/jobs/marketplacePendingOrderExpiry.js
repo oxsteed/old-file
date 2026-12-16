@@ -73,13 +73,20 @@ async function runMarketplacePendingOrderExpiry({ stripe = null } = {}) {
                 SET status = 'cancelled', refund_reason = 'Checkout expired',
                     updated_at = CURRENT_TIMESTAMP
               WHERE id = $1 AND status = 'pending'
-              RETURNING id`,
+              RETURNING id, customer_id, bonus_paid_minor`,
             [row.id]
           );
           if (!cancelled.length) return false;
           await releaseStockForOrder(client, row.id);
-          return true;
+          return cancelled[0];
         });
+        if (moved && Math.max(0, Number(moved.bonus_paid_minor) || 0) > 0) {
+          await require('../services/bonusTenderService').restoreBonusTenderFull({
+            userId: moved.customer_id, currencyCode: 'USD',
+            referenceType: 'marketplace_order', referenceId: String(row.id),
+            reason: 'checkout_expired',
+          });
+        }
         if (moved) {
           expired += 1;
           progressed += 1;

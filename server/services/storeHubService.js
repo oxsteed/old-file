@@ -348,11 +348,11 @@ async function replayOneSale(client, { sale, restaurant, timezone, actorUserId }
        (restaurant_id, business_id, location_id, order_source, fulfillment_type,
         status, payment_status, pos_ticket_state, kitchen_stage,
         subtotal_cents, tax_cents, tip_cents, discount_cents, total_cents,
-        currency_code, queue_number, client_order_id, metadata)
+        currency_code, queue_number, client_order_id, metadata, platform_fee_cents)
      VALUES ($1,$2,$3,'counter','pickup',
              'completed','paid','closed','new',
              $4,$5,$6,$7,$8,
-             $9,$10,$11,$12)
+             $9,$10,$11,$12,0)
      ON CONFLICT (restaurant_id, client_order_id) WHERE client_order_id IS NOT NULL
      DO NOTHING
      RETURNING id`,

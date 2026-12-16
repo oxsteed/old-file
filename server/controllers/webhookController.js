@@ -17,6 +17,8 @@ const {
   applyStripePaymentIntent,
   applyStripeRefund,
   applyStripeChargeRefund,
+  loadFoodOrderPayable,
+  computeFoodOrderPayable,
 } = require('../services/restaurantPosPaymentLedgerService');
 const { releaseInventoryForOrder } = require('../services/restaurantInventoryOrderService');
 const socketService = require('../services/socketService');
@@ -324,6 +326,32 @@ function emitFoodOrderUpdate(order) {
   }
 }
 
+
+// Fix7 H9: Terminal intents carry food_order_id metadata, which
+// used to route a partial counter capture (or a decline) into the
+// whole-order paid/failed handlers. POS metadata, or a card_present
+// Terminal intent, routes to the POS ledger only; the global
+// reconcile there decides paid from total coverage.
+function isPosIntentMetadata(metadata) {
+  return Boolean(metadata?.pos_payment_id || metadata?.offlineId
+    || metadata?.pos_refund_payment_id);
+}
+async function applyPosIntentWebhookIfPos(event, pi) {
+  if (!pi?.id) return false;
+  const isPos = isPosIntentMetadata(pi.metadata)
+    || (Array.isArray(pi.payment_method_types)
+      && pi.payment_method_types.includes('card_present'));
+  if (!isPos) return false;
+  const result = await withTransaction(db, (client) => applyStripePaymentIntent(
+    client, pi, event.account || null));
+  if (result?.order?.id) {
+    require('../services/foodCashbackService').hookFoodCashback(
+      result.order.id,
+      result.order.payment_status === 'refunded' ? 'refund' : 'earn');
+  }
+  return true;
+}
+
 async function applyFoodOrderPaymentState(client, {
   orderId,
   paymentStatus,
@@ -336,18 +364,86 @@ async function applyFoodOrderPaymentState(client, {
   // domain events fire only on a real transition (a single payment fires
   // both checkout.session.completed and payment_intent.succeeded).
   const { rows: priorRows } = await client.query(
-    `SELECT payment_status, total_cents, currency_code
-       FROM food_orders WHERE id = $1::bigint FOR UPDATE`,
+    `SELECT payment_status, total_cents, currency_code, fo.id, fo.status,
+            fo.metadata, fo.bonus_paid_minor, fo.refunded_amount_cents,
+            fo.pos_ticket_state, fo.created_at,
+            COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                       WHERE pos.food_order_id = fo.id AND pos.payment_type <> 'refund'
+                         AND pos.status IN ('recorded','captured')), 0)::bigint AS pos_settled_cents,
+            COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                       WHERE pos.food_order_id = fo.id AND pos.payment_type = 'refund'
+                         AND pos.status IN ('recorded','captured','refunded')), 0)::bigint AS pos_refunded_cents,
+            COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                       WHERE pos.food_order_id = fo.id AND pos.payment_type <> 'refund'
+                         AND pos.status = 'pending'), 0)::bigint AS pos_pending_cents,
+            COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                       WHERE pos.food_order_id = fo.id AND pos.payment_type = 'refund'
+                         AND pos.status = 'pending'), 0)::bigint AS pos_pending_refund_cents,
+            (SELECT COUNT(*)::int FROM credit_bonus_spend_allocations a
+              WHERE a.reference_type = 'food_order' AND a.reference_id = fo.id::text) AS alloc_count,
+            COALESCE((SELECT SUM(amount_minor - restored_minor)
+                        FROM credit_bonus_spend_allocations a
+                       WHERE a.reference_type = 'food_order'
+                         AND a.reference_id = fo.id::text), 0)::bigint AS alloc_net_minor
+       FROM food_orders fo WHERE fo.id = $1::bigint FOR UPDATE`,
     [orderId]
   );
+  const priorPayable = priorRows[0] ? computeFoodOrderPayable({
+    order: priorRows[0],
+    posTotals: {
+      settledCents: Number(priorRows[0].pos_settled_cents || 0),
+      refundedCents: Number(priorRows[0].pos_refunded_cents || 0),
+      pendingCents: Number(priorRows[0].pos_pending_cents || 0),
+      pendingRefundCents: Number(priorRows[0].pos_pending_refund_cents || 0),
+    },
+    bonusAllocations: {
+      count: Number(priorRows[0].alloc_count || 0),
+      netMinor: Number(priorRows[0].alloc_net_minor || 0),
+    },
+  }) : null;
   const priorPaymentStatus = priorRows[0]?.payment_status || null;
+  if (paymentStatus === 'paid' && priorRows[0]?.status === 'cancelled') {
+    // Slice C: money landed on a cancelled order (paid in the
+    // window before cancel retired the session). Never mark it
+    // paid or top up the bonus portion; the bonus restore stays
+    // withheld and this needs refund reconciliation, logged
+    // loudly instead of silently settling a cancelled order.
+    logger.error('[webhook] food checkout paid for a cancelled order; refund reconciliation required', {
+      orderId,
+    });
+    return null;
+  }
+  if (paymentStatus === 'failed' && priorRows[0]) {
+    // Fix7 H6/H9: a failed online leg never fails an order that
+    // counter money is already settling.
+    const payable = priorPayable;
+    if (payable?.hasPosBlocker) {
+      logger.warn('[webhook] food payment failed beside POS activity; order not failed', {
+        orderId, posPendingCents: payable.posPendingCents, posNetCents: payable.posNetCents,
+      });
+      return null;
+    }
+  }
   if (paymentStatus === 'paid') {
-    const expectedAmountCents = Number(priorRows[0]?.total_cents);
+    // Bonus tender: Stripe carried only the cash remainder. Accept
+    // the net-bonus amount a session minted after a restore
+    // carries, and the gross-bonus amount an older session carries.
+    const payable = priorPayable;
+    if (payable?.hasPosBlocker) {
+      logger.error('[webhook] food checkout paid beside POS activity; refund reconciliation required', {
+        orderId, posPendingCents: payable.posPendingCents, posNetCents: payable.posNetCents,
+      });
+    }
+    const expectedAmounts = new Set([
+      Number(priorRows[0]?.total_cents)
+        - Math.max(0, Number(priorRows[0]?.bonus_paid_minor) || 0),
+      ...(payable ? [payable.cashDueCents] : []),
+    ]);
     const receivedAmountCents = Number(providerAmountCents);
     const expectedCurrency = String(priorRows[0]?.currency_code || '').toLowerCase();
     const receivedCurrency = String(providerCurrency || '').toLowerCase();
-    if (!Number.isSafeInteger(expectedAmountCents) || expectedAmountCents <= 0
-        || !Number.isSafeInteger(receivedAmountCents) || receivedAmountCents !== expectedAmountCents
+    if (![...expectedAmounts].some((amount) => Number.isSafeInteger(amount) && amount > 0)
+        || !Number.isSafeInteger(receivedAmountCents) || !expectedAmounts.has(receivedAmountCents)
         || !expectedCurrency || receivedCurrency !== expectedCurrency) {
       throw new AppError(
         'The Stripe food-order payment does not match the order total or currency',
@@ -359,11 +455,18 @@ async function applyFoodOrderPaymentState(client, {
   const { rows } = await client.query(
     `UPDATE food_orders
         SET payment_status = $1,
-            stripe_payment_intent_id = COALESCE($2, stripe_payment_intent_id),
+            stripe_payment_intent_id = CASE
+              WHEN $1 = 'failed' THEN stripe_payment_intent_id
+              ELSE COALESCE($2, stripe_payment_intent_id) END,
             updated_at = NOW()
       WHERE id = $3::bigint
         -- P3-890: a late/out-of-order unpaid session never undoes a payment.
         AND NOT ($1 IN ('requires_payment', 'unpaid') AND payment_status IN ('paid', 'refunded'))
+        -- Fix round 6 HIGH: out-of-order payment_failed for an
+        -- earlier attempt never downgrades a paid/refunded order,
+        -- and a late succeeded never resurrects a refunded one.
+        AND NOT ($1 = 'failed' AND payment_status NOT IN ('unpaid', 'requires_payment'))
+        AND NOT ($1 = 'paid' AND payment_status IN ('refunded', 'partially_refunded'))
       RETURNING *`,
     [paymentStatus, stripePaymentIntentId, orderId]
   );
@@ -386,6 +489,16 @@ async function applyFoodOrderPaymentState(client, {
     }
   }
   if (order) emitFoodOrderUpdate(order);
+  // Bonus top-up (slice D): fire after this transaction commits;
+  // the cashback sweep retries paid orders missing the stamp.
+  if (order && order.payment_status === 'paid'
+    && Math.max(0, Number(order.bonus_paid_minor) || 0) > 0) {
+    Promise.resolve()
+      .then(() => require('../services/foodCashbackService').ensureFoodStripeTopUp(order.id))
+      .catch((err) => logger.warn('[Stripe] food bonus top-up failed; sweep will retry', {
+        orderId: order.id, error: err.message,
+      }));
+  }
   return order;
 }
 
@@ -1330,6 +1443,7 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
       case 'payment_intent.amount_capturable_updated': {
         // Authorization succeeded - PaymentIntent is ready to capture after job completion.
         const pi = event.data.object;
+        if (await applyPosIntentWebhookIfPos(event, pi)) break;
         // Change-order re-authorization: swap the job payment onto this intent.
         if (await jobPaymentReauth.applyReauthorizationWebhook(event.type, pi)) break;
         const jobId = pi.metadata?.job_id;
@@ -1339,13 +1453,25 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
         await withTransaction(db, async (client) => {
           if (jobId) {
             const { rows: candidateRows } = await client.query(
-              `SELECT id, payer_id, amount, currency, capture_amount_cents, metadata
+              `SELECT id, payer_id, amount, currency, capture_amount_cents, metadata, status
                  FROM payments
                 WHERE stripe_payment_intent_id = $1
                 FOR UPDATE`,
               [pi.id]
             );
             const candidate = candidateRows[0];
+            // Fix round 7 HIGH: a delayed amount_capturable event
+            // must never resurrect a canceled/refunded/captured
+            // leg. Only a pending/processing row may transition
+            // to authorized; terminal rows are proof the leg
+            // already retired or settled.
+            if (candidate && candidate.status
+              && !['pending', 'processing'].includes(candidate.status)) {
+              logger.warn('[Stripe] amount_capturable for non-pending payment ignored', {
+                intentId: pi.id, paymentId: candidate.id, status: candidate.status,
+              });
+              return;
+            }
             if (candidate) {
               const expectedMinor = captureCents(candidate.amount, candidate.capture_amount_cents, candidate.currency);
               const receivedMinor = Number(pi.amount_capturable ?? pi.amount);
@@ -1384,7 +1510,7 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
                  authorization_expires_at = NOW() + make_interval(days => COALESCE(
                    (SELECT card_auth_window_days FROM payment_country_policies WHERE country_code = p.fee_country), 7)),
                  updated_at = NOW()
-               WHERE stripe_payment_intent_id = $1 AND status != 'captured'
+               WHERE stripe_payment_intent_id = $1 AND status IN ('pending', 'processing')
                RETURNING id, payer_id, metadata`,
               [pi.id]
             );
@@ -1454,6 +1580,7 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
           break;
         }
         const pi = event.data.object;
+        if (await applyPosIntentWebhookIfPos(event, pi)) break;
         // Change-order re-authorization on a platform-held (charge-now) payment.
         if (await jobPaymentReauth.applyReauthorizationWebhook(event.type, pi)) break;
         // Charge-now + platform hold (local methods, jobs > 5 days out): the
@@ -1625,6 +1752,8 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
           }));
           if (marketplaceSettlement?.order) {
             logger.info(`[Stripe] PaymentIntent ${pi.id} succeeded - order ${orderId} marked as paid`);
+            // Cashback earn at paid (slice C); idempotent, sweep-backed.
+            require('../services/retailCashbackService').hookRetailCashback(orderId, 'earn');
             if (marketplaceSettlement.transitioned) {
               const cartId = marketplaceSettlement.order.cart_id;
               if (cartId) {
@@ -1675,6 +1804,7 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
         }
         // Authorization or capture failed.
         const pi = event.data.object;
+        if (await applyPosIntentWebhookIfPos(event, pi)) break;
         // A declined change-order re-authorization leaves the original
         // authorization untouched; the customer can retry.
         if (await jobPaymentReauth.applyReauthorizationWebhook(event.type, pi)) break;
@@ -1692,6 +1822,19 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
           foodOrderId = orderRows[0]?.id || null;
         }
         if (foodOrderId) {
+          // Fix round 6 HIGH: a failed intent that is not the
+          // order's stamped intent is a superseded attempt; it
+          // must not fail the order the replacement paid.
+          const { rows: stampedRows } = await db.query(
+            'SELECT stripe_payment_intent_id FROM food_orders WHERE id = $1::bigint',
+            [foodOrderId]).catch(() => ({ rows: [] }));
+          const stampedIntent = stampedRows[0]?.stripe_payment_intent_id || null;
+          if (stampedIntent && String(stampedIntent) !== String(pi.id)) {
+            logger.info('[webhook] ignoring payment_failed for superseded food intent', {
+              foodOrderId, paymentIntentId: pi.id,
+            });
+            break;
+          }
           let failedFoodOrder = null;
           await withTransaction(db, async (client) => {
             const updated = await applyFoodOrderPaymentState(client, {
@@ -1799,6 +1942,7 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
           break;
         }
         const pi = event.data.object;
+        if (await applyPosIntentWebhookIfPos(event, pi)) break;
         if (await jobPaymentReauth.applyReauthorizationWebhook(event.type, pi)) break;
         if (await paymentRailWebhooks.applyTipIntent(event.type, pi)) break;
         await withTransaction(db, (client) => applyStripePaymentIntent(client, pi, event.account || null));
@@ -1837,7 +1981,11 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
       case 'refund.updated':
       case 'refund.failed': {
         const refund = event.data.object;
-        await withTransaction(db, (client) => applyStripeRefund(client, refund, event.account || null));
+        const posRefund = await withTransaction(db, (client) => applyStripeRefund(
+          client, refund, event.account || null));
+        if (posRefund?.order?.id) {
+          require('../services/foodCashbackService').hookFoodCashback(posRefund.order.id, 'refund');
+        }
         break;
       }
 
@@ -1851,7 +1999,17 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
         // payment or food-order state mutation. A malformed connected-account
         // event must not mark an order refunded before the POS ledger rejects
         // it on amount, currency, or provider identity.
-        await withTransaction(db, (client) => applyStripeChargeRefund(client, charge, event.account || null));
+        const posChargeRefund = await withTransaction(db, (client) => applyStripeChargeRefund(
+          client, charge, event.account || null));
+        if (posChargeRefund?.order?.id) {
+          // Fix7 H9: a Terminal charge refund reconciles in the POS
+          // ledger only. It must not mark the whole order refunded
+          // or run the external-session gross conversion; clawback
+          // reconciles from the POS refund rows.
+          require('../services/foodCashbackService').hookFoodCashback(
+            posChargeRefund.order.id, 'refund');
+          break;
+        }
         if (piId) {
           await withTransaction(db, client => applyChargeRefund(client, charge));
           logger.info(`[Stripe] Charge refunded for PaymentIntent ${piId}`);
@@ -1868,6 +2026,23 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
         if (await lenderStripeWebhooks.applyLenderRefundWebhook(charge)) {
           logger.info('[Stripe] Lender funding refund reconciled', { paymentIntentId: piId || null });
         }
+        // External refunds (Stripe dashboard/API, outside OxSteed)
+        // claw food/retail bonus back (MED): stamp the cumulative
+        // refunded total on whichever order this charge belongs to
+        // and reconcile. Internal refunds already stamped it, so
+        // this is a no-op for them. A stamp failure throws so
+        // Stripe retries instead of the clawback being lost.
+        await require('../services/foodCashbackService').applyExternalStripeFoodRefund({
+          foodOrderId, paymentIntentId: piId || null,
+          chargeAmountMinor: Number(charge.amount) || 0,
+          amountRefundedMinor: refundedCents,
+          currencyCode: charge.currency || null,
+        });
+        await require('../services/retailCashbackService').applyExternalStripeRetailRefund({
+          paymentIntentId: piId || null,
+          amountRefundedMinor: refundedCents,
+          currencyCode: charge.currency || null,
+        });
         break;
       }
 
@@ -1925,7 +2100,35 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
         // the retries themselves keep failing.
         if (event.type === 'charge.dispute.closed' && dispute?.status === 'lost') {
           try {
-            await recordLostDisputeFinancials(dispute, event.account);
+            const lost = await recordLostDisputeFinancials(dispute, event.account);
+            // Credit cashback clawback (D-2226): a lost chargeback
+            // claws the job bonus back by the disputed fraction.
+            // Best-effort; the cashback sweep reconciles from the
+            // payments row if this is missed.
+            if (lost?.payment?.job_id) {
+              await require('../services/jobCashbackService')
+                .reconcileJobRefund(lost.payment.job_id)
+                .catch((clawErr) => logger.warn('[Stripe] job cashback chargeback clawback failed', {
+                  jobId: lost.payment.job_id, error: clawErr.message,
+                }));
+            }
+            // Lost disputes on food/retail charges claw bonus back
+            // too (MED external disputes), counted once per dispute
+            // id. A stamp failure throws into the retry path above.
+            const disputePiId = stripeObjectId(dispute?.payment_intent);
+            await require('../services/foodCashbackService').applyExternalStripeFoodDispute({
+              foodOrderId: extractFoodOrderId(dispute?.metadata),
+              paymentIntentId: disputePiId || null,
+              disputeId: dispute?.id,
+              disputeAmountMinor: Number(dispute?.amount) || 0,
+              currencyCode: dispute?.currency || null,
+            });
+            await require('../services/retailCashbackService').applyExternalStripeRetailDispute({
+              paymentIntentId: disputePiId || null,
+              disputeId: dispute?.id,
+              disputeAmountMinor: Number(dispute?.amount) || 0,
+              currencyCode: dispute?.currency || null,
+            });
           } catch (err) {
             logger.error('[Stripe] Failed to record lost-dispute financials', {
               disputeId: dispute?.id,
@@ -2603,25 +2806,132 @@ exports.verifyDiditSignatureV2 = (body, signature, timestamp, secret) =>
 async function applyCheckoutSessionNotPaid(session, outcome) {
   if (!session?.id) return { food: 0, qr: 0 };
   let food = 0;
+  let failedOrder = null;
+  let foodError = null;
   const foodOrderId = extractFoodOrderId(session.metadata);
   if (foodOrderId) {
+    // Fix7 H6: expiry beside counter money neither fails the order
+    // nor restores bonus in full. The POS leg owns settlement now;
+    // refunding or failing it reopens the restore sweep.
+    // Fail closed: if the counter-money state cannot be read, throw
+    // for Stripe redelivery rather than failing the order and
+    // restoring bonus beside unknown POS activity.
+    const { rows: posOrderRows } = await db.query(
+      'SELECT * FROM food_orders WHERE id = $1::bigint', [foodOrderId]
+    );
+    if (posOrderRows[0]) {
+      const payable = await loadFoodOrderPayable(db, posOrderRows[0]);
+      if (payable?.hasPosBlocker) {
+        logger.warn('[food] checkout session ended beside POS activity; order and bonus left to POS settlement', {
+          orderId: foodOrderId,
+          posPendingCents: payable.posPendingCents,
+          posNetCents: payable.posNetCents,
+        });
+        const { rowCount: qrBlocked } = await db.query(
+          `UPDATE qr_payments SET status = $2
+            WHERE stripe_checkout_session_id = $1 AND status = 'pending'`,
+          [session.id, outcome === 'failed' ? 'failed' : 'expired']
+        );
+        return { food: 0, qr: qrBlocked, posBlocked: true };
+      }
+    }
     await withTransaction(db, async (client) => {
+      // Slice C: only the order's own stamped session may fail it
+      // and restore its bonus. A stale or mismatched session event
+      // must never restore bonus while the stamped session is
+      // still payable at total-minus-bonus.
       const { rows } = await client.query(
         `UPDATE food_orders
             SET payment_status = 'failed', updated_at = NOW()
-          WHERE id = $1::bigint AND payment_status IN ('unpaid', 'requires_payment')
+          WHERE id = $1::bigint
+            AND status NOT IN ('cancelled', 'completed')
+            AND ((payment_status IN ('unpaid', 'requires_payment')
+                  AND (COALESCE(metadata->>'checkoutSessionId',
+                                metadata->'stripeCheckout'->>'sessionId') IS NULL
+                       OR COALESCE(metadata->>'checkoutSessionId',
+                                   metadata->'stripeCheckout'->>'sessionId') = $2))
+                 -- Fix round 4 (webhook strand): redelivery re-drives
+                 -- an already-failed order when the stamped session
+                 -- matches, so a withheld restore is retryable
+                 -- instead of stranded past Stripe's retry horizon.
+                 OR (payment_status = 'failed'
+                     AND COALESCE(metadata->>'checkoutSessionId',
+                                  metadata->'stripeCheckout'->>'sessionId') = $2))
+            -- Fix8 F1: the POS-blocker check above runs unlocked, so a
+            -- counter collection can commit between it and this flip.
+            -- Re-checking inside the UPDATE (which locks the order row
+            -- against the collection transaction) makes fail-plus-full-
+            -- restore atomic against POS settlement: beside counter
+            -- money the flip matches no row, no restore runs, and the
+            -- POS leg owns settlement, exactly as the pre-check intends.
+          AND COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                         WHERE pos.food_order_id = food_orders.id
+                           AND pos.payment_type <> 'refund' AND pos.status = 'pending'), 0) = 0
+          AND COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                         WHERE pos.food_order_id = food_orders.id
+                           AND pos.payment_type <> 'refund'
+                           AND pos.status IN ('recorded','captured')), 0)
+              <= COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                            WHERE pos.food_order_id = food_orders.id
+                              AND pos.payment_type = 'refund'
+                              AND pos.status IN ('recorded','captured','refunded')), 0)
           RETURNING *`,
-        [foodOrderId]
+        [foodOrderId, session.id]
       );
       food = rows.length;
       if (rows[0]) emitFoodOrderUpdate(rows[0]);
+      failedOrder = rows[0] || null;
     });
+    // Bonus tender returns in full only once the money leg can
+    // never collect. An expired session proves that; an async
+    // payment failure does not (complete-unpaid intent may still
+    // land), so it goes through the retire gate first and the
+    // restore is withheld on paid/unverifiable (fix round 3 MED).
+    let legRetired = outcome !== 'failed';
+    if (!legRetired && failedOrder) {
+      const { retireFoodCheckoutSession } = require('../services/foodAbandonedOrderSweeper');
+      const retired = await retireFoodCheckoutSession(
+        { ...failedOrder, stripe_payment_intent_id: session.payment_intent?.id || session.payment_intent || failedOrder.stripe_payment_intent_id },
+        stripe);
+      legRetired = retired.retired === true;
+      if (!legRetired) {
+        logger.error('[food] async payment failed but money leg not retired; bonus restore withheld', {
+          orderId: failedOrder.id, reason: retired.reason, paid: retired.paid,
+        });
+        // Unverifiable: throw so Stripe redelivers and the restore
+        // re-drives (the failed-payment sweep is the backstop once
+        // retries exhaust). Paid: never restore and never throw;
+        // the succeeded webhook owns flipping the order to paid.
+        if (!retired.paid && Math.max(0, Number(failedOrder.bonus_paid_minor) || 0) > 0) {
+          // Fix round 5 MED: record, do not throw yet; the QR leg
+          // of this session must settle first or a permanently
+          // unverifiable food leg blocks it on every redelivery.
+          foodError = new Error(`async payment failed money leg unverifiable for food order ${failedOrder.id}: ${retired.reason}`);
+        }
+      }
+    }
+    if (legRetired && failedOrder && Math.max(0, Number(failedOrder.bonus_paid_minor) || 0) > 0
+      && failedOrder.customer_id) {
+      const restored = await require('../services/bonusTenderService').restoreBonusTenderFull({
+        userId: failedOrder.customer_id,
+        currencyCode: failedOrder.currency_code || 'USD',
+        referenceType: 'food_order', referenceId: String(failedOrder.id),
+        reason: 'checkout_session_not_paid',
+      });
+      if (!restored) {
+        // restoreBonusTenderFull swallows errors into null; a null
+        // here stranded the bonus silently (fix round 4). Record
+        // for Stripe redelivery after the QR leg; sweep backstops.
+        foodError = new Error(`bonus tender restore failed for food order ${failedOrder.id}`);
+      }
+    }
   }
   const { rowCount: qr } = await db.query(
     `UPDATE qr_payments SET status = $2
       WHERE stripe_checkout_session_id = $1 AND status = 'pending'`,
     [session.id, outcome === 'failed' ? 'failed' : 'expired']
   );
+  if (foodError) throw foodError;
   return { food, qr };
 }
 exports.applyCheckoutSessionNotPaid = applyCheckoutSessionNotPaid;
@@ -2739,6 +3049,50 @@ exports.applyInstantPayoutWebhookEvent = applyInstantPayoutWebhookEvent;
 
 async function handleConnectedCheckoutEvent(event) {
   const session = event.data?.object || {};
+  // Fix round 6 HIGH: pay_now sessions mint on the restaurant's
+  // connected account, so their lifecycle events land here, not
+  // on the platform destination. Route food sessions through
+  // the same handlers; expiry/async-failure restore no longer
+  // waits for the abandoned sweep.
+  const foodOrderId = extractFoodOrderId(session.metadata);
+  if (foodOrderId && session.metadata?.qr_payment !== 'true') {
+    const { rows } = await db.query(
+      `SELECT metadata->'stripeCheckout'->>'connectedAccountId' AS acct
+         FROM food_orders WHERE id = $1::bigint`, [foodOrderId]).catch(() => ({ rows: [] }));
+    const stampedAcct = rows[0]?.acct || null;
+    if (stampedAcct && event.account && String(stampedAcct) !== String(event.account)) {
+      logger.warn('[webhook] connected food session account mismatch; ignoring', {
+        eventId: event.id, foodOrderId,
+      });
+      return 'ignored';
+    }
+    switch (event.type) {
+      case 'checkout.session.completed':
+      case 'checkout.session.async_payment_succeeded': {
+        const paymentStatus = session.payment_status === 'paid' ? 'paid' : 'requires_payment';
+        await withTransaction(db, async (client) => {
+          await applyFoodOrderPaymentState(client, {
+            orderId: foodOrderId,
+            paymentStatus,
+            stripePaymentIntentId: typeof session.payment_intent === 'string'
+              ? session.payment_intent
+              : session.payment_intent?.id || null,
+            providerAmountCents: session.amount_total,
+            providerCurrency: session.currency,
+          });
+        });
+        return 'food_paid';
+      }
+      case 'checkout.session.async_payment_failed':
+        await applyCheckoutSessionNotPaid(session, 'failed');
+        return 'food_failed';
+      case 'checkout.session.expired':
+        await applyCheckoutSessionNotPaid(session, 'expired');
+        return 'food_expired';
+      default:
+        return 'ignored';
+    }
+  }
   if (session.metadata?.qr_payment !== 'true') {
     logger.info('[webhook] Ignoring non-QR connected-account checkout event', { eventId: event.id, eventType: event.type });
     return 'ignored';

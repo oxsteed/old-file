@@ -34,69 +34,159 @@ function providerStatus(refund) {
   return 'pending';
 }
 
-async function reserveRefund({ orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId }) {
+// Only a paid order may refund, mixed or bonus-only. The old
+// blacklist (cancelled/refunded) let a pending order with a
+// succeeded charge refund, then settle tried pending -> refunded
+// which the state-integrity trigger rejects AFTER Stripe moved
+// the money, stranding the reservation in reconciliation.
+const REFUNDABLE_STATUSES = ['paid', 'processing', 'completed'];
+
+function fractionBps(cumulativeMinor, originalMinor) {
+  if (!(originalMinor > 0) || !(cumulativeMinor > 0)) return 0;
+  return Math.min(10000, Math.floor((cumulativeMinor * 10000) / originalMinor));
+}
+
+// Plan a cash-leg refund under the order and transaction locks:
+// validates the status whitelist and pins every value the dual
+// approval checker is approving. The bonus share is the exact
+// restore the refund reconcile will perform for this increment
+// (cumulative fraction of the spend allocations, capped at the
+// unrestored remainder), so the approval amount is the total
+// value returned to the buyer: cash to the card plus bonus
+// restored at par. Approving the cash leg alone understated a
+// mixed refund by the whole bonus share.
+async function planRefundOnClient(client, { orderId, requestedAmountCents, fullRefund }) {
+  const orderResult = await client.query(
+    `SELECT id, customer_id, status, refund_reason, total_cents,
+            bonus_paid_minor, currency_code
+       FROM marketplace_orders
+      WHERE id = $1
+      FOR UPDATE`,
+    [orderId]
+  );
+  if (!orderResult.rows.length) throw new AppError('Order not found', 404, 'order_not_found');
+  const order = orderResult.rows[0];
+  if (!REFUNDABLE_STATUSES.includes(order.status)) {
+    throw new AppError('Order is not refundable in its current state', 409, 'order_not_refundable');
+  }
+
+  const transactionResult = await client.query(
+    `SELECT *
+       FROM marketplace_transactions
+      WHERE order_id = $1
+      ORDER BY created_at DESC, id DESC
+      LIMIT 1
+      FOR UPDATE`,
+    [orderId]
+  );
+  if (!transactionResult.rows.length) {
+    throw new AppError('No payment transaction found for refund', 400, 'payment_not_found');
+  }
+  const transaction = transactionResult.rows[0];
+  if (transaction.status !== 'succeeded' || !transaction.payment_intent_id) {
+    throw new AppError('Payment is not in a refundable state', 409, 'payment_not_refundable');
+  }
+
+  const alreadyRefunded = Number(transaction.refunded_amount_cents || 0);
+  const remaining = Number(transaction.amount_cents) - alreadyRefunded;
+  // ADM-009: fail closed on ambiguous refund amounts. A cleared amount
+  // input serializes as NaN -> null over JSON; null must never silently
+  // mean "refund everything". An explicit amount in cents is required,
+  // unless the caller explicitly declares fullRefund: true. Supplying
+  // both is ambiguous and rejected.
+  let amountCents;
+  if (requestedAmountCents == null) {
+    if (fullRefund !== true) {
+      throw new AppError(
+        'Refund amount is required. Provide an explicit amount in cents, or set fullRefund: true for a full refund of the remaining balance.',
+        400,
+        'invalid_refund_amount'
+      );
+    }
+    amountCents = remaining;
+  } else {
+    if (fullRefund === true) {
+      throw new AppError(
+        'Ambiguous refund request: provide either an explicit amount or fullRefund: true, not both.',
+        400,
+        'invalid_refund_amount'
+      );
+    }
+    amountCents = cents(requestedAmountCents);
+  }
+  if (!amountCents || !Number.isSafeInteger(Number(transaction.amount_cents)) || amountCents > remaining) {
+    throw new AppError('Refund amount must be a positive whole-cent amount no greater than the remaining payment', 400, 'invalid_refund_amount');
+  }
+
+  const bonusPaidMinor = Math.max(0, Number(order.bonus_paid_minor) || 0);
+  const currencyCode = String(transaction.currency || 'USD').toUpperCase();
+  // Bonus restores at par in the order currency; a cash leg in a
+  // different currency cannot be summed with it for approval.
+  if (bonusPaidMinor > 0 && order.currency_code
+    && String(order.currency_code).toUpperCase() !== currencyCode) {
+    throw new AppError('Order bonus and payment currencies do not match', 409, 'refund_currency_mismatch');
+  }
+  let bonusShareMinor = 0;
+  if (bonusPaidMinor > 0) {
+    const alloc = await client.query(
+      `SELECT COALESCE(SUM(amount_minor), 0)::bigint AS spent_minor,
+              COALESCE(SUM(restored_minor), 0)::bigint AS restored_minor
+         FROM credit_bonus_spend_allocations
+        WHERE reference_type = 'marketplace_order' AND reference_id = $1`,
+      [String(orderId)]
+    );
+    const spentMinor = Math.max(0, Number(alloc.rows[0]?.spent_minor) || 0);
+    const restoredMinor = Math.max(0, Number(alloc.rows[0]?.restored_minor) || 0);
+    const bpsAfter = fractionBps(alreadyRefunded + amountCents, Number(transaction.amount_cents));
+    const targetAfter = Math.floor((spentMinor * bpsAfter) / 10000);
+    bonusShareMinor = Math.max(0, targetAfter - restoredMinor);
+  }
+  return {
+    order, transaction, amountCents, alreadyRefunded, bonusPaidMinor,
+    bonusShareMinor, totalApprovalCents: amountCents + bonusShareMinor,
+    currencyCode,
+  };
+}
+
+// The approval pins the exact state it was queued against. Any
+// drift between queue and execution (another partial refund, a
+// bonus restore, a different total than the checker approved)
+// refuses execution; the maker refiles against current state.
+function assertRefundPins(plan, expectedRefund, approvalExecution) {
+  const pins = expectedRefund || {};
+  const mismatch = (pinned, actual) => pinned != null && Number(pinned) !== Number(actual);
+  if (mismatch(pins.cashAmountCents, plan.amountCents)
+    || mismatch(pins.alreadyRefundedCents, plan.alreadyRefunded)
+    || mismatch(pins.bonusPaidMinor, plan.bonusPaidMinor)
+    || mismatch(pins.bonusShareMinor, plan.bonusShareMinor)
+    || mismatch(pins.totalApprovalCents, plan.totalApprovalCents)
+    || (approvalExecution && Number(approvalExecution.amountCents) !== plan.totalApprovalCents)) {
+    throw new AppError(
+      'Order refund state changed since approval was requested; refile the refund',
+      409, 'refund_state_changed_since_approval');
+  }
+}
+
+function assertApprovalExecution(orderId, approvalExecution) {
+  if (!approvalExecution) return;
+  if (String(approvalExecution.referenceKey || '') !== `order:${orderId}`
+    || !approvalExecution.requestedBy || !approvalExecution.approverId
+    || String(approvalExecution.requestedBy) === String(approvalExecution.approverId)) {
+    throw new AppError('Refund approval does not match this order', 409, 'refund_approval_mismatch');
+  }
+}
+
+async function reserveRefund({ orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId, expectedRefund, approvalExecution }) {
+  assertApprovalExecution(orderId, approvalExecution);
   return withTransaction(pool, async (client) => {
-    const orderResult = await client.query(
-      `SELECT id, customer_id, status, refund_reason
-         FROM marketplace_orders
-        WHERE id = $1
-        FOR UPDATE`,
-      [orderId]
-    );
-    if (!orderResult.rows.length) throw new AppError('Order not found', 404, 'order_not_found');
-    const order = orderResult.rows[0];
-    if (['cancelled', 'refunded'].includes(order.status)) {
-      throw new AppError('Order is not refundable in its current state', 409, 'order_not_refundable');
-    }
-
-    const transactionResult = await client.query(
-      `SELECT *
-         FROM marketplace_transactions
-        WHERE order_id = $1
-        ORDER BY created_at DESC, id DESC
-        LIMIT 1
-        FOR UPDATE`,
-      [orderId]
-    );
-    if (!transactionResult.rows.length) {
-      throw new AppError('No payment transaction found for refund', 400, 'payment_not_found');
-    }
-    const transaction = transactionResult.rows[0];
-    if (transaction.status !== 'succeeded' || !transaction.payment_intent_id) {
-      throw new AppError('Payment is not in a refundable state', 409, 'payment_not_refundable');
-    }
-
-    const alreadyRefunded = Number(transaction.refunded_amount_cents || 0);
-    const remaining = Number(transaction.amount_cents) - alreadyRefunded;
-    // ADM-009: fail closed on ambiguous refund amounts. A cleared amount
-    // input serializes as NaN -> null over JSON; null must never silently
-    // mean "refund everything". An explicit amount in cents is required,
-    // unless the caller explicitly declares fullRefund: true. Supplying
-    // both is ambiguous and rejected.
-    let amountCents;
-    if (requestedAmountCents == null) {
-      if (fullRefund !== true) {
-        throw new AppError(
-          'Refund amount is required. Provide an explicit amount in cents, or set fullRefund: true for a full refund of the remaining balance.',
-          400,
-          'invalid_refund_amount'
-        );
-      }
-      amountCents = remaining;
-    } else {
-      if (fullRefund === true) {
-        throw new AppError(
-          'Ambiguous refund request: provide either an explicit amount or fullRefund: true, not both.',
-          400,
-          'invalid_refund_amount'
-        );
-      }
-      amountCents = cents(requestedAmountCents);
-    }
-    if (!amountCents || !Number.isSafeInteger(Number(transaction.amount_cents)) || amountCents > remaining) {
-      throw new AppError('Refund amount must be a positive whole-cent amount no greater than the remaining payment', 400, 'invalid_refund_amount');
-    }
-    const idempotencyKey = stableIdempotencyKey(orderId, amountCents, requestId);
+    // Serialize on the order row before reading any refund state,
+    // and replay a settled reservation even when the order has
+    // since reached refunded: an executor retry after a crash
+    // between settle and the approval flip must replay, not 409.
+    const orderLock = await client.query(
+      'SELECT id FROM marketplace_orders WHERE id = $1 FOR UPDATE', [orderId]);
+    if (!orderLock.rows.length) throw new AppError('Order not found', 404, 'order_not_found');
+    const idempotencyKey = stableIdempotencyKey(orderId, requestedAmountCents, requestId);
     const existingResult = await client.query(
       `SELECT *
          FROM marketplace_transaction_refunds
@@ -104,12 +194,24 @@ async function reserveRefund({ orderId, requestedAmountCents, fullRefund, reason
         FOR UPDATE`,
       [idempotencyKey]
     );
-    if (existingResult.rows.length) {
-      const existing = existingResult.rows[0];
-      if (Number(existing.amount_cents) !== amountCents || Number(existing.transaction_id) !== Number(transaction.id)) {
+    const existing = existingResult.rows[0] || null;
+    if (existing && Number(existing.order_id) !== Number(orderId)) {
+      throw new AppError('Refund request ID was already used for different payment details', 409, 'refund_idempotency_conflict');
+    }
+    if (existing && existing.status === 'succeeded') {
+      const txResult = await client.query(
+        'SELECT * FROM marketplace_transactions WHERE id = $1', [existing.transaction_id]);
+      return { order: orderLock.rows[0], transaction: txResult.rows[0] || {}, refund: existing, replay: true };
+    }
+
+    const plan = await planRefundOnClient(client, { orderId, requestedAmountCents, fullRefund });
+    assertRefundPins(plan, expectedRefund, approvalExecution);
+    if (existing) {
+      if (Number(existing.amount_cents) !== plan.amountCents
+        || Number(existing.transaction_id) !== Number(plan.transaction.id)) {
         throw new AppError('Refund request ID was already used for different payment details', 409, 'refund_idempotency_conflict');
       }
-      return { order, transaction, refund: existing, replay: true };
+      return { ...plan, refund: existing, replay: true };
     }
 
     const inserted = await client.query(
@@ -117,9 +219,9 @@ async function reserveRefund({ orderId, requestedAmountCents, fullRefund, reason
         (order_id, transaction_id, payment_intent_id, amount_cents, reason, idempotency_key, actor_user_id)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING *`,
-      [orderId, transaction.id, transaction.payment_intent_id, amountCents, String(reason).trim().slice(0, 1000), idempotencyKey, actorUserId || null]
+      [orderId, plan.transaction.id, plan.transaction.payment_intent_id, plan.amountCents, String(reason).trim().slice(0, 1000), idempotencyKey, actorUserId || null]
     );
-    return { order, transaction, refund: inserted.rows[0], replay: false };
+    return { ...plan, refund: inserted.rows[0], replay: false };
   }, 'marketplace_refund_reservation');
 }
 
@@ -259,7 +361,7 @@ async function notifyAffiliateVoid(result) {
   }));
 }
 
-async function notifyMarketplaceRefundSucceeded(result) {
+async function notifyMarketplaceRefundSucceeded(result, breakdown = null) {
   const refund = result?.refund;
   const order = result?.order;
   if (!refund || refund.status !== 'succeeded' || result.replay) return;
@@ -274,6 +376,12 @@ async function notifyMarketplaceRefundSucceeded(result) {
     referenceId: order?.id,
     refundId: refund.provider_refund_id,
     actionUrl: order?.id != null ? `/orders/${order.id}` : null,
+    cashAmountCents: breakdown?.cashAmountCents
+      ?? Number(refund.amount_cents),
+    bonusShareMinor: breakdown?.bonusShareMinor ?? result?.bonusShareMinor ?? 0,
+    totalApprovalCents: breakdown?.totalApprovalCents
+      ?? result?.totalApprovalCents
+      ?? Number(refund.amount_cents) + (breakdown?.bonusShareMinor ?? result?.bonusShareMinor ?? 0),
   }).catch((err) => logger.warn('[marketplaceRefund] refund notification failed', {
     orderId: order?.id,
     error: err.message,
@@ -323,31 +431,258 @@ async function notifyReturnRefundResolved(result) {
   }
 }
 
-async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId, dualApproval, skipDualApproval }) {
-  if (!reason || !String(reason).trim()) throw new AppError('Refund reason required', 400, 'refund_reason_required');
-  if (!stripe) throw new AppError('Refunds are temporarily unavailable. Please contact support.', 503, 'refund_unavailable');
-  const reservation = await reserveRefund({ orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId });
-  if (reservation.refund.status === 'succeeded') {
-    return { ...reservation, replay: true };
+
+/**
+ * Full refund of an order paid entirely with Bonus Credit. There
+ * is no provider charge to reverse, so settlement is local and
+ * atomic: order refunded, stock restocked, affiliate voided,
+ * return resolved, then bonus restored and earn clawed back in
+ * full. Partial refunds of bonus-only orders are parked (named):
+ * the bonus restore is cumulative-fraction based and a partial
+ * gross amount has no cash leg to anchor the fraction yet.
+ *
+ * HIGH6: bonus is money. This path goes through the same dual
+ * approval gate as a Stripe refund (amount = the bonus value,
+ * not the zero cash charge), and the order status is checked
+ * against a refundable whitelist under the row lock, with the
+ * bonus-only invariants re-verified on the locked transaction,
+ * so a pending/cancelled order or a raced state change can
+ * never settle as a refund.
+ */
+const BONUS_ONLY_REFUNDABLE_STATUSES = REFUNDABLE_STATUSES;
+
+async function probeBonusOnlyOrder(orderId) {
+  const { rows } = await pool.query(
+    `SELECT o.id, o.customer_id, o.status, o.total_cents, o.bonus_paid_minor,
+            o.currency_code,
+            mt.id AS transaction_id, mt.amount_cents, mt.payment_intent_id, mt.currency
+       FROM marketplace_orders o
+       LEFT JOIN marketplace_transactions mt ON mt.order_id = o.id
+      WHERE o.id = $1
+      ORDER BY mt.created_at DESC, mt.id DESC LIMIT 1`,
+    [orderId],
+  );
+  const row = rows[0] || null;
+  if (!row) return null;
+  const isBonusOnly = Number(row.amount_cents) === 0
+    && String(row.payment_intent_id || '').startsWith('bonus:')
+    && Math.max(0, Number(row.bonus_paid_minor) || 0) > 0;
+  return isBonusOnly ? row : null;
+}
+
+function bonusOnlyCurrency(row) {
+  return String(row.currency_code || row.currency || 'USD').toUpperCase();
+}
+
+// Post-commit aftermath, idempotent by construction (cumulative
+// clawback + cumulative restore): run on the fresh settle AND on
+// replay, so a process death between the local settlement and
+// the bonus restore is healed by the next refund call instead
+// of stranding the customer's bonus forever.
+async function reconcileBonusOnlyAftermath(row, orderId) {
+  const cashback = require('./creditCashbackService');
+  await cashback.adjustForRefund({
+    referenceType: 'marketplace_order', referenceId: String(orderId),
+    refundFractionBps: 10000, reason: 'refund',
+  }).catch((err) => logger.warn('[marketplaceRefund] bonus-only earn clawback failed', {
+    orderId, error: err.message,
+  }));
+  await require('./bonusTenderService').restoreBonusTenderFull({
+    userId: row.customer_id, currencyCode: bonusOnlyCurrency(row),
+    referenceType: 'marketplace_order', referenceId: String(orderId),
+    reason: 'bonus_only_refund',
+  });
+}
+
+async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId, dualApproval, skipDualApproval, expectedRefund, approvalExecution }) {
+  assertApprovalExecution(orderId, approvalExecution);
+  const row = await probeBonusOnlyOrder(orderId);
+  if (!row) return null;
+  if (row.status === 'refunded') {
+    await reconcileBonusOnlyAftermath(row, orderId);
+    return {
+      order: row, transaction: { id: row.transaction_id, amount_cents: 0, currency: row.currency },
+      refund: { id: null, status: 'succeeded', amount_cents: 0, provider_refund_id: null },
+      replay: true,
+    };
   }
-  // ADM-016: dual approval for every money movement (forceQueue). The gate
-  // runs after the reservation (which pins the exact amount) but before any
-  // provider call, so a queued movement never touches Stripe until a second
-  // admin approves it. The executor re-runs this function with
-  // skipDualApproval and replays the same reservation idempotently.
+  if (!BONUS_ONLY_REFUNDABLE_STATUSES.includes(row.status)) {
+    throw new AppError('Order is not refundable in its current state', 409, 'order_not_refundable');
+  }
+  const totalCents = Math.max(0, Number(row.total_cents) || 0);
+  if (fullRefund !== true
+    && !(Number.isSafeInteger(requestedAmountCents) && requestedAmountCents >= totalCents)) {
+    throw new AppError(
+      'Partial refunds of bonus-only orders are not supported yet; refund the full order or contact support.',
+      409, 'bonus_only_partial_refund_unsupported');
+  }
+  // Dual approval (ADM-016) applies to bonus money exactly as to
+  // cash: queue before any local settlement, amount pinned to
+  // the bonus value being returned. The executor re-runs with
+  // skipDualApproval and settles idempotently.
   if (dualApproval && !skipDualApproval) {
     const { requestMoneyMovementApproval } = require('./dualApprovalService');
     const gate = await requestMoneyMovementApproval({
       movementType: dualApproval.movementType,
       forceQueue: true,
       referenceKey: dualApproval.referenceKey,
-      amountCents: Number(reservation.refund.amount_cents),
-      currencyCode: reservation.transaction.currency || 'USD',
+      amountCents: Math.max(0, Number(row.bonus_paid_minor) || 0),
+      currencyCode: bonusOnlyCurrency(row),
       requestedBy: dualApproval.requestedBy,
       idempotencyKey: dualApproval.idempotencyKey,
-      payload: dualApproval.payload,
+      payload: {
+        ...dualApproval.payload, orderId,
+        cashAmountCents: 0,
+        bonusShareMinor: Math.max(0, Number(row.bonus_paid_minor) || 0),
+        bonusPaidMinor: Math.max(0, Number(row.bonus_paid_minor) || 0),
+        alreadyRefundedCents: 0,
+        totalApprovalCents: Math.max(0, Number(row.bonus_paid_minor) || 0),
+      },
     });
-    if (gate.queued) return { ...reservation, dualApproval: gate };
+    if (gate.queued) {
+      return {
+        order: row,
+        transaction: { id: row.transaction_id, amount_cents: 0, currency: row.currency || 'usd' },
+        refund: { id: null, status: 'pending', amount_cents: 0, provider_refund_id: null },
+        replay: false, dualApproval: gate,
+      };
+    }
+  }
+  const result = await withTransaction(pool, async (client) => {
+    const locked = await client.query(
+      'SELECT * FROM marketplace_orders WHERE id = $1 FOR UPDATE', [orderId]);
+    const order = locked.rows[0];
+    if (!order) throw new AppError('Order not found', 404, 'order_not_found');
+    if (order.status === 'refunded') return { order, replay: true };
+    // Status whitelist under the lock: the probe above is stale
+    // by the time we settle, and only a paid/processing/completed
+    // order may move to refunded.
+    if (!BONUS_ONLY_REFUNDABLE_STATUSES.includes(order.status)) {
+      throw new AppError('Order is not refundable in its current state', 409, 'order_not_refundable');
+    }
+    const lockedTx = await client.query(
+      'SELECT * FROM marketplace_transactions WHERE id = $1 FOR UPDATE', [row.transaction_id]);
+    const tx = lockedTx.rows[0];
+    if (!tx || Number(tx.order_id) !== Number(orderId)
+      || Number(tx.amount_cents) !== 0
+      || !String(tx.payment_intent_id || '').startsWith('bonus:')
+      || Math.max(0, Number(order.bonus_paid_minor) || 0) <= 0) {
+      throw new AppError('Order is not a bonus-only order', 409, 'order_not_bonus_only');
+    }
+    // Execution re-checks the approved total under the lock: the
+    // bonus stamp the checker approved is the bonus restored.
+    assertRefundPins({
+      amountCents: 0, alreadyRefunded: 0,
+      bonusPaidMinor: Math.max(0, Number(order.bonus_paid_minor) || 0),
+      bonusShareMinor: Math.max(0, Number(order.bonus_paid_minor) || 0),
+      totalApprovalCents: Math.max(0, Number(order.bonus_paid_minor) || 0),
+    }, expectedRefund, approvalExecution);
+    const updatedOrder = await client.query(
+      `UPDATE marketplace_orders
+          SET status = 'refunded', refund_reason = $2,
+              refunded_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
+        WHERE id = $1 AND status = ANY($3::text[]) RETURNING *`,
+      [orderId, String(reason).trim().slice(0, 1000), BONUS_ONLY_REFUNDABLE_STATUSES],
+    );
+    if (!updatedOrder.rows.length) {
+      throw new AppError('Order is not refundable in its current state', 409, 'order_not_refundable');
+    }
+    await client.query(
+      `UPDATE marketplace_transactions
+          SET status = 'refunded', last_refund_at = CURRENT_TIMESTAMP,
+              updated_at = CURRENT_TIMESTAMP
+        WHERE id = $1`,
+      [row.transaction_id],
+    );
+    const { voidClaimedCommissionsForRefund } = require('./affiliatePayoutVoidOnRefund');
+    const affiliateVoid = await voidClaimedCommissionsForRefund(client, orderId);
+    const { restockStockForOrder } = require('./marketplaceStock');
+    await restockStockForOrder(client, orderId);
+    const { markReturnRefunded } = require('./affiliateSupplierReturns');
+    const returnRefunded = await markReturnRefunded(client, {
+      orderId, actorId: actorUserId || null,
+    });
+    await client.query(
+      `INSERT INTO order_action_log (order_id, action_type, action_details, performed_by)
+       VALUES ($1, 'refunded', $2, $3)`,
+      [orderId, JSON.stringify({
+        refundAmountCents: 0, bonusPaidMinor: Number(order.bonus_paid_minor),
+        reason: String(reason).trim().slice(0, 1000), bonusOnly: true,
+      }), actorUserId || null],
+    );
+    return { order: updatedOrder.rows[0], affiliateVoid, returnRefunded, replay: false };
+  }, 'marketplace_bonus_refund_settlement');
+  await reconcileBonusOnlyAftermath(
+    { ...row, customer_id: result.order?.customer_id || row.customer_id }, orderId);
+  return {
+    ...result,
+    transaction: { id: row.transaction_id, amount_cents: 0, currency: row.currency || 'usd' },
+    refund: {
+      id: null, status: 'succeeded', amount_cents: 0, provider_refund_id: null,
+    },
+  };
+}
+
+async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId, dualApproval, skipDualApproval, expectedRefund, approvalExecution }) {
+  if (!reason || !String(reason).trim()) throw new AppError('Refund reason required', 400, 'refund_reason_required');
+  assertApprovalExecution(orderId, approvalExecution);
+  // Bonus-only orders (slice D) never touched Stripe: settle
+  // locally, restore the bonus in full, restock, void affiliate.
+  const bonusOnly = await settleBonusOnlyRefund({
+    orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId,
+    dualApproval, skipDualApproval, expectedRefund, approvalExecution,
+  });
+  if (bonusOnly) return bonusOnly;
+  if (!stripe) throw new AppError('Refunds are temporarily unavailable. Please contact support.', 503, 'refund_unavailable');
+  // ADM-016: dual approval for every money movement (forceQueue).
+  // The plan is computed under the order lock WITHOUT inserting a
+  // refund reservation: a pending reservation is indistinguishable
+  // from a crashed execution, so the reconciliation sweep executed
+  // queued-but-unapproved refunds (and rejected ones) on its next
+  // pass. Nothing durable exists for the sweep to execute until
+  // the executor reserves after a second admin approves. The
+  // approval amount is the total value returned, cash plus the
+  // bonus share restored at par, pinned in the payload and
+  // re-checked under lock at execution.
+  if (dualApproval && !skipDualApproval) {
+    const plan = await withTransaction(pool, (client) => planRefundOnClient(client, {
+      orderId, requestedAmountCents, fullRefund,
+    }), 'marketplace_refund_plan');
+    const { requestMoneyMovementApproval } = require('./dualApprovalService');
+    const gate = await requestMoneyMovementApproval({
+      movementType: dualApproval.movementType,
+      forceQueue: true,
+      referenceKey: dualApproval.referenceKey,
+      amountCents: plan.totalApprovalCents,
+      currencyCode: plan.currencyCode,
+      requestedBy: dualApproval.requestedBy,
+      idempotencyKey: dualApproval.idempotencyKey,
+      payload: {
+        ...dualApproval.payload, orderId,
+        cashAmountCents: plan.amountCents,
+        bonusShareMinor: plan.bonusShareMinor,
+        bonusPaidMinor: plan.bonusPaidMinor,
+        alreadyRefundedCents: plan.alreadyRefunded,
+        totalApprovalCents: plan.totalApprovalCents,
+        orderStatus: plan.order.status,
+      },
+    });
+    if (gate.queued) {
+      return {
+        order: plan.order, transaction: plan.transaction,
+        refund: { id: null, status: 'pending', amount_cents: plan.amountCents, provider_refund_id: null },
+        bonusShareMinor: plan.bonusShareMinor,
+        totalApprovalCents: plan.totalApprovalCents,
+        replay: !!gate.replay, dualApproval: gate,
+      };
+    }
+  }
+  const reservation = await reserveRefund({
+    orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId,
+    expectedRefund, approvalExecution,
+  });
+  if (reservation.refund.status === 'succeeded') {
+    return { ...reservation, replay: true };
   }
 
   let providerRefund;
@@ -366,10 +701,54 @@ async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRef
     throw new AppError('Refund provider result requires reconciliation before retry', 503, 'refund_reconciliation_required');
   }
   const result = await settleRefund(reservation, providerRefund);
-  await notifyMarketplaceRefundSucceeded(result);
+  // Cashback clawback by cumulative refunded fraction (slice C);
+  // best-effort, the sweep reconciles from the transaction.
+  require('./retailCashbackService').hookRetailCashback(orderId, 'refund');
+  await notifyMarketplaceRefundSucceeded(result, {
+    cashAmountCents: Number(reservation.refund.amount_cents),
+    bonusShareMinor: reservation.bonusShareMinor || 0,
+    totalApprovalCents: reservation.totalApprovalCents
+      || Number(reservation.refund.amount_cents),
+  });
   await notifyAffiliateVoid(result);
   await notifyReturnRefundResolved(result);
-  return result;
+  return {
+    ...result,
+    bonusShareMinor: reservation.bonusShareMinor || 0,
+    totalApprovalCents: reservation.totalApprovalCents
+      || Number(reservation.refund.amount_cents),
+  };
+}
+
+// Defense in depth for reservations queued before the queue path
+// stopped inserting them (and any future writer that reserves
+// before approval): a reservation whose marketplace_refund
+// approval has not executed must never move money through
+// reconciliation, whether the checker has not decided yet or
+// rejected it. A refile after rejection reuses the payload
+// requestId (only the approval idempotency key is suffixed), so
+// the LATEST matching approval decides: an executed refile wins
+// over the rejected history it superseded, while a genuinely
+// pending or rejected latest approval still blocks. Approval ids
+// are BIGSERIAL, so the refile inserted after the rejection
+// always carries the higher id. Once a provider refund exists
+// the money already moved and settlement accounting must proceed.
+async function assertNoPendingDualApproval(reservation) {
+  if (reservation.refund.provider_refund_id) return;
+  const { rows } = await pool.query(
+    `SELECT id, status FROM money_movement_approvals
+      WHERE movement_type = 'marketplace_refund'
+        AND payload->>'orderId' = $1
+        AND $2 = 'marketplace:' || $1 || ':' || (payload->>'requestId')
+      ORDER BY id DESC
+      LIMIT 1`,
+    [String(reservation.order.id), reservation.refund.idempotency_key]
+  );
+  if (rows.length && rows[0].status !== 'executed') {
+    throw new AppError(
+      'Refund is awaiting dual approval and cannot be reconciled yet',
+      409, 'refund_dual_approval_pending');
+  }
 }
 
 async function reconcileMarketplaceRefundReservation(reservation) {
@@ -377,6 +756,7 @@ async function reconcileMarketplaceRefundReservation(reservation) {
     throw new AppError('Refund reservation is incomplete', 503, 'refund_reconciliation_required');
   }
   if (reservation.refund.status === 'succeeded') return { ...reservation, replay: true };
+  await assertNoPendingDualApproval(reservation);
   if (!stripe) throw new AppError('Refunds are temporarily unavailable. Please contact support.', 503, 'refund_unavailable');
   let providerRefund;
   try {
@@ -391,7 +771,13 @@ async function reconcileMarketplaceRefundReservation(reservation) {
     throw new AppError('Refund provider result requires reconciliation before retry', 503, 'refund_reconciliation_required');
   }
   const result = await settleRefund(reservation, providerRefund);
-  await notifyMarketplaceRefundSucceeded(result);
+  require('./retailCashbackService').hookRetailCashback(reservation.order.id, 'refund');
+  await notifyMarketplaceRefundSucceeded(result, {
+    cashAmountCents: Number(reservation.refund.amount_cents),
+    bonusShareMinor: reservation.bonusShareMinor || 0,
+    totalApprovalCents: reservation.totalApprovalCents
+      || Number(reservation.refund.amount_cents),
+  });
   await notifyAffiliateVoid(result);
   await notifyReturnRefundResolved(result);
   return result;
@@ -403,5 +789,6 @@ module.exports = {
   reserveRefund,
   settleRefund,
   notifyReturnRefundResolved,
+  notifyMarketplaceRefundSucceeded,
   stableIdempotencyKey,
 };

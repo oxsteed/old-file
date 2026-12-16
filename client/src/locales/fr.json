@@ -199,6 +199,14 @@
           "creditBalance": {
             "q": "Où voir mon solde et mes relevés Credit ?",
             "a": "Votre page Credit montre votre solde, et vos relevés montrent chaque mouvement de Credit. Les deux exigent que vous soyez connecté."
+          },
+          "cashback": {
+            "q": "Comment fonctionne le cashback OxSteed ?",
+            "a": "Vous récupérez 5 % en Crédit Bonus sur les travaux, repas et achats terminés et payés via OxSteed, jusqu’à un tiers de la commission gagnée par OxSteed. Le Crédit Bonus se dépense uniquement sur OxSteed, s’applique en premier au paiement et expire après 12 mois sans activité."
+          },
+          "stations": {
+            "q": "Qu’est-ce qu’une station OxSteed ?",
+            "a": "Une station est un agent local où vous pouvez déposer des espèces sur votre Crédit OxSteed au pair, 100 en espèces pour 100 de Crédit, ou retirer des espèces dans la marge affichée. L’agent vous lit un code, vous confirmez avec votre code PIN sur la page web et vous gardez votre reçu. Ne partagez jamais votre code PIN avec l’agent."
           }
         }
       },
@@ -229,6 +237,7 @@
       "browseJobs": "Parcourir les offres",
       "credit": "OxSteed Credit",
       "statements": "Relevés Credit",
+      "cashbackStations": "Cashback et stations",
       "support": "Contacter le support",
       "settings": "Paramètres du compte",
       "privacy": "Politique de confidentialité"
@@ -33616,6 +33625,7 @@
         "outside_lease_window": "Pris en dehors de la période hors ligne",
         "amount_differs_from_order": "Le montant diffère du total de la commande",
         "order_already_paid": "Commande déjà payée autrement (double débit possible)",
+        "checkout_session_open": "Le paiement en ligne de cette commande est encore ouvert",
         "order_already_has_offline_card": "La commande a déjà un paiement par carte hors ligne",
         "order_not_found": "Commande introuvable pour ce magasin",
         "not_reported": "La caisse n'a jamais remonté ce paiement",
@@ -49512,6 +49522,14 @@
     "panelTitle": "Paiement",
     "chooseRail": "Choisissez comment payer",
     "amountLine": "Prix : {{amount}} ({{currency}})",
+    "cashbackPreview": "Gagnez {{amount}} en Crédit Bonus lorsque ce travail sera terminé et payé.",
+    "cashbackReceiptTitle": "Crédit Bonus",
+    "cashbackPending": "{{amount}} en Crédit Bonus est en attente et deviendra utilisable le {{date}}.",
+    "cashbackVested": "{{amount}} en Crédit Bonus de ce travail est prêt à être dépensé.",
+    "cashbackFoodPreview": "Gagnez {{amount}} en Crédit Bonus lorsque cette commande est terminée et payée.",
+    "cashbackRetailPreview": "Gagnez {{amount}} en Crédit Bonus lorsque cette commande est payée.",
+    "cashbackOrderPending": "{{amount}} en Crédit Bonus est en attente et deviendra dépensable le {{date}}.",
+    "cashbackOrderVested": "{{amount}} en Crédit Bonus de cette commande est prêt à être dépensé.",
     "rails": {
       "stripe": {
         "title": "Carte (protégé)",
@@ -55789,5 +55807,13 @@
     "errorGeneric": "L'invitation n'a pas pu être vérifiée. Vérifiez les codes et réessayez, ou recommencez.",
     "errorSignInRequired": "Cet e-mail a déjà un compte OxSteed. Connectez-vous avec l'e-mail invité, puis revenez ici pour terminer. Vos codes sont enregistrés dans cet onglet.",
     "errorRateLimited": "Trop de tentatives. Attendez un peu, puis recommencez."
+  },
+  "bonusTender": {
+    "applyLine": "Utiliser {{amount}} de Crédit Bonus",
+    "balanceLine": "Solde bonus : {{balance}}. Le Crédit Bonus se dépense uniquement dans OxSteed.",
+    "dueLine": "Vous payez {{amount}} maintenant. Le vendeur reçoit le montant complet.",
+    "summaryLine": "Crédit Bonus appliqué",
+    "dueLabel": "À payer maintenant",
+    "payoutBoostLine": "Bonus de versement en Crédit : les versements réglés en Crédit OxSteed rapportent 2 % en Crédit Bonus. Les versements par banque ou carte ne rapportent pas ce bonus."
   }
 }

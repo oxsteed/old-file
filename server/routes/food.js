@@ -75,6 +75,7 @@ router.post('/restaurants/:restaurantId/orders/quote', optionalAuth, scopeExempt
 router.get('/my/restaurants', authenticate, ctrl.listMyRestaurants);
 router.get('/my/orders', authenticate, ctrl.listMyOrders);
 router.get('/orders/:orderId', authenticate, ctrl.getOrder);
+router.get('/orders/:orderId/cashback', authenticate, ctrl.getOrderCashback);
 router.get('/customer/profile', authenticate, ctrl.getCustomerProfile);
 router.patch('/customer/profile', authenticate, ctrl.updateCustomerProfile);
 // P3-9-F01: customer-facing loyalty balance (view points / redeem at checkout).

@@ -326,10 +326,36 @@ class BackgroundWorkers {
 
       this.scheduleFencedCron('*/15 * * * *', 'credit-bonus-vest-expiry', async () => {
         const cashback = require('../services/creditCashbackService');
-        await cashback.vestDue();
-        await cashback.expirySweep();
+        const bonusNotify = require('../services/creditBonusNotifications');
+        const vested = await cashback.vestDue();
+        // Best-effort notices; delivery keys make a rerun replay.
+        await bonusNotify.notifyVest(vested.lots);
+        const expiry = await cashback.expirySweep();
+        await bonusNotify.notifyExpiryWarnings(expiry.warnings);
+        // Jobs vertical reconciliation (D-2223/D-2226): earn for
+        // captured completions whose hook never ran, claw back
+        // refunds/chargebacks whose hook was missed. Idempotent.
+        await require('../services/jobCashbackService').sweepJobCashback();
+        // Food + retail reconciliation (slice C, D-2228/D-2229).
+        await require('../services/foodCashbackService').sweepFoodCashback();
+        await require('../services/retailCashbackService').sweepRetailCashback();
         await require('../services/creditStationsService').expireReservations();
+        // Legacy float liability backfill: posts any drawn float the
+        // journal does not yet carry. Idempotent per line; failures
+        // are reported in the result, never silently skipped, and
+        // draw/repay also backfill their own line inline.
+        const backfill = await require('../services/creditStationsService')
+          .backfillLegacyFloatLiability();
+        if (backfill.errors.length > 0) {
+          this.log.warn('Float liability backfill incomplete', { errors: backfill.errors });
+        }
       }, { ttlSeconds: 600 });
+      // Station volume bonus (slice E): monthly, on the 1st, pays the
+      // previous month's net cash-in bonus. Unique (station, month,
+      // currency) makes a rerun a replay, never a double pay.
+      this.scheduleFencedCron('0 30 2 1 * *', 'credit-station-volume-bonus', async () => {
+        await require('../services/creditStationsService').runVolumeBonusesCatchUp();
+      }, { ttlSeconds: 1800, timezone: 'UTC' });
       this.scheduleFencedCron('25 * * * * *', 'support-sla-monitor', () =>
         runSupportSlaMonitor().catch((error) => {
           this.log.error('Support SLA monitor failed', { error: error.message });

@@ -30,6 +30,9 @@ test('cancels an orphaned marketplace intent and order when transaction recordin
         is_active: true, is_available: true,
         affiliate_url: null, business_product_id: null, source_business_id: null,
       }] }) // items
+      .mockResolvedValueOnce({ rows: [] }) // bonus config (slice D quote)
+      .mockResolvedValueOnce({ rows: [{ vested: 0, pending: 0 }] }) // bonus balance lots
+      .mockResolvedValueOnce({ rows: [] }) // bonus account
       .mockResolvedValueOnce({ rows: [] }) // advisory lock
       .mockResolvedValueOnce({ rows: [] }) // reusable pending order
       .mockResolvedValueOnce({ rows: [{ id: 77, cart_id: 'cart-1', status: 'pending' }] }) // order
@@ -70,6 +73,9 @@ test('fails closed and cancels the order when Stripe omits the client secret', a
         is_active: true, is_available: true,
         affiliate_url: null, business_product_id: null, source_business_id: null,
       }] }) // items
+      .mockResolvedValueOnce({ rows: [] }) // bonus config (slice D quote)
+      .mockResolvedValueOnce({ rows: [{ vested: 0, pending: 0 }] }) // bonus balance lots
+      .mockResolvedValueOnce({ rows: [] }) // bonus account
       .mockResolvedValueOnce({ rows: [] }) // advisory lock
       .mockResolvedValueOnce({ rows: [] }) // reusable pending order
       .mockResolvedValueOnce({ rows: [{ id: 78, cart_id: 'cart-1', status: 'pending' }] }) // order
@@ -110,6 +116,9 @@ test('rejects a reusable marketplace payment row without a client secret', async
         is_active: true, is_available: true,
         affiliate_url: null, business_product_id: null, source_business_id: null,
       }] }) // items
+      .mockResolvedValueOnce({ rows: [] }) // bonus config (slice D quote)
+      .mockResolvedValueOnce({ rows: [{ vested: 0, pending: 0 }] }) // bonus balance lots
+      .mockResolvedValueOnce({ rows: [] }) // bonus account
       .mockResolvedValueOnce({ rows: [] }) // advisory lock
       .mockResolvedValueOnce({ rows: [{ id: 79, payment_intent_id: 'pi-replay', client_secret: null }] }) // reusable order
       .mockResolvedValueOnce({ rows: [] }) // retire transaction
@@ -144,6 +153,9 @@ test('snapshots the cart-helper referrer program onto the order line at checkout
       is_active: true, is_available: true, source: 'homedepot',
       affiliate_url: 'https://homedepot.example/widget', business_product_id: null, source_business_id: null,
     }] }) // items
+    .mockResolvedValueOnce({ rows: [] }) // bonus config (slice D quote)
+    .mockResolvedValueOnce({ rows: [{ vested: 0, pending: 0 }] }) // bonus balance lots
+    .mockResolvedValueOnce({ rows: [] }) // bonus account
     .mockResolvedValueOnce({ rows: [] }) // advisory lock
     .mockResolvedValueOnce({ rows: [] }) // reusable pending order
     .mockResolvedValueOnce({ rows: [{ id: 80, cart_id: 'cart-1', status: 'pending' }] }) // order
@@ -178,6 +190,9 @@ test('snapshots NULL when no referrer attribution exists', async () => {
       is_active: true, is_available: true, source: 'homedepot',
       affiliate_url: 'https://homedepot.example/widget', business_product_id: null, source_business_id: null,
     }] }) // items
+    .mockResolvedValueOnce({ rows: [] }) // bonus config (slice D quote)
+    .mockResolvedValueOnce({ rows: [{ vested: 0, pending: 0 }] }) // bonus balance lots
+    .mockResolvedValueOnce({ rows: [] }) // bonus account
     .mockResolvedValueOnce({ rows: [] }) // advisory lock
     .mockResolvedValueOnce({ rows: [] }) // reusable pending order
     .mockResolvedValueOnce({ rows: [{ id: 81, cart_id: 'cart-1', status: 'pending' }] }) // order

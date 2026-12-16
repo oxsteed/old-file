@@ -22,6 +22,38 @@ async function runMarketplaceRefundReconciliation({ limit = BATCH_SIZE } = {}) {
   await withFencedJobLock(JOB_NAME, async (fence) => {
     fence.assertActive(); // E03: abort the run if the job lease was lost
     result.locked = true;
+    // Reservations queued for dual approval before the queue path
+    // stopped inserting them: a rejected approval cancels the
+    // reservation, and a still-pending approval excludes it from
+    // reconciliation entirely. Executing either would move money
+    // no second admin approved. The service re-checks the same
+    // linkage before any provider call. A refile after rejection
+    // reuses the payload requestId (only the approval idempotency
+    // key is suffixed), so the LATEST matching approval decides:
+    // a rejected approval with a newer matching approval (the
+    // refile, higher BIGSERIAL id) neither cancels nor excludes
+    // the reservation, or an approved-executed refile whose
+    // executor crashed before the provider refund ID landed
+    // would strand with the approval consumed.
+    await fence.db.query(
+      `UPDATE marketplace_transaction_refunds r
+          SET status = 'canceled', updated_at = CURRENT_TIMESTAMP
+        WHERE r.status = 'pending' AND r.provider_refund_id IS NULL
+          AND EXISTS (
+            SELECT 1 FROM money_movement_approvals a
+             WHERE a.movement_type = 'marketplace_refund'
+               AND a.status = 'rejected'
+               AND a.payload->>'orderId' = r.order_id::text
+               AND r.idempotency_key = 'marketplace:' || r.order_id::text
+                     || ':' || (a.payload->>'requestId')
+               AND NOT EXISTS (
+                 SELECT 1 FROM money_movement_approvals n
+                  WHERE n.movement_type = 'marketplace_refund'
+                    AND n.payload->>'orderId' = r.order_id::text
+                    AND r.idempotency_key = 'marketplace:' || r.order_id::text
+                          || ':' || (n.payload->>'requestId')
+                    AND n.id > a.id))`
+    );
     const pending = await fence.db.query(
       `SELECT r.*, o.id AS order_id, o.status AS order_status,
               t.payment_intent_id AS transaction_payment_intent_id,
@@ -33,6 +65,20 @@ async function runMarketplaceRefundReconciliation({ limit = BATCH_SIZE } = {}) {
          JOIN marketplace_transactions t ON t.id = r.transaction_id
         WHERE r.status = 'pending'
           AND r.updated_at < CURRENT_TIMESTAMP - INTERVAL '30 seconds'
+          AND NOT EXISTS (
+            SELECT 1 FROM money_movement_approvals a
+             WHERE a.movement_type = 'marketplace_refund'
+               AND a.status <> 'executed'
+               AND a.payload->>'orderId' = r.order_id::text
+               AND r.idempotency_key = 'marketplace:' || r.order_id::text
+                     || ':' || (a.payload->>'requestId')
+               AND NOT EXISTS (
+                 SELECT 1 FROM money_movement_approvals n
+                  WHERE n.movement_type = 'marketplace_refund'
+                    AND n.payload->>'orderId' = r.order_id::text
+                    AND r.idempotency_key = 'marketplace:' || r.order_id::text
+                          || ':' || (n.payload->>'requestId')
+                    AND n.id > a.id))
         ORDER BY r.updated_at ASC, r.id ASC
         LIMIT $1`,
       [boundedLimit]
@@ -63,6 +109,7 @@ async function runMarketplaceRefundReconciliation({ limit = BATCH_SIZE } = {}) {
         await reconcileMarketplaceRefundReservation(reservation);
         result.settled += 1;
       } catch (error) {
+        if (error.code === 'refund_dual_approval_pending') continue;
         result.failed += 1;
         const attempts = (Number(row.reconciliation_attempts) || 0) + 1;
         const errorMessage = String(error.message || 'Reconciliation failed').slice(0, 1000);

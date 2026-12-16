@@ -2708,6 +2708,14 @@
     "panelTitle": "الدفع",
     "chooseRail": "اختر طريقة الدفع",
     "amountLine": "السعر: {{amount}} ({{currency}})",
+    "cashbackPreview": "اكسب {{amount}} من رصيد المكافآت عند اكتمال هذه المهمة ودفعها.",
+    "cashbackReceiptTitle": "رصيد المكافآت",
+    "cashbackPending": "{{amount}} من رصيد المكافآت قيد الانتظار وسيصبح قابلاً للإنفاق في {{date}}.",
+    "cashbackVested": "{{amount}} من رصيد المكافآت من هذه المهمة جاهز للإنفاق.",
+    "cashbackFoodPreview": "اكسب {{amount}} من رصيد المكافآت عند اكتمال هذا الطلب ودفعه.",
+    "cashbackRetailPreview": "اكسب {{amount}} من رصيد المكافآت عند دفع هذا الطلب.",
+    "cashbackOrderPending": "{{amount}} من رصيد المكافآت قيد الانتظار وسيصبح قابلاً للإنفاق في {{date}}.",
+    "cashbackOrderVested": "{{amount}} من رصيد المكافآت من هذا الطلب جاهز للإنفاق.",
     "rails": {
       "stripe": {
         "title": "بطاقة (محمي)",

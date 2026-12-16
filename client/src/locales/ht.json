@@ -199,6 +199,14 @@
           "creditBalance": {
             "q": "Ki kote mwen wè balans Credit mwen ak deklarasyon mwen yo?",
             "a": "Paj Credit ou montre balans ou, epi deklarasyon ou yo montre chak mouvman Credit. Tou de mande pou ou konekte."
+          },
+          "cashback": {
+            "q": "Kijan cashback OxSteed la mache?",
+            "a": "Ou resevwa 5% tounen an Kredi Bonis sou travay, manje ak acha ki fini epi peye atravè OxSteed, jiska yon tyè komisyon OxSteed te touche a. Kredi Bonis la depanse sèlman anndan OxSteed, li aplike an premye lè w ap peye, epi li ekspire apre 12 mwa san aktivite."
+          },
+          "stations": {
+            "q": "Kisa yon Estasyon OxSteed ye?",
+            "a": "Yon estasyon se yon ajan lokal kote ou ka mete lajan kach nan Kredi OxSteed ou a par, 100 kach pou 100 Kredi, oswa retire kach nan limit ki afiche a. Ajan an li yon kòd ba ou, ou konfime ak PIN ou sou paj wèb la, epi ou kenbe resi ou. Pa janm pataje PIN ou ak ajan an."
           }
         }
       },
@@ -229,6 +237,7 @@
       "browseJobs": "Gade travay yo",
       "credit": "OxSteed Credit",
       "statements": "Deklarasyon Credit",
+      "cashbackStations": "Cashback ak estasyon yo",
       "support": "Kontakte sipò",
       "settings": "Paramèt kont",
       "privacy": "Politik konfidansyalite"
@@ -33616,6 +33625,7 @@
         "outside_lease_window": "Pran andeyò peryòd san entènèt la",
         "amount_differs_from_order": "Montan an pa menm ak total kòmand lan",
         "order_already_paid": "Kòmand lan te deja peye yon lòt jan (posib doub chaj)",
+        "checkout_session_open": "Peman sou entènèt kòmand sa a toujou louvri",
         "order_already_has_offline_card": "Kòmand lan deja gen yon peman kat san entènèt",
         "order_not_found": "Nou pa jwenn kòmand lan pou magazen sa a",
         "not_reported": "Kès la pa janm rapòte peman sa a",
@@ -49512,6 +49522,14 @@
     "panelTitle": "Peman",
     "chooseRail": "Chwazi kijan pou peye",
     "amountLine": "Pri: {{amount}} ({{currency}})",
+    "cashbackPreview": "Genyen {{amount}} nan Kredi Bonis lè travay sa a fini epi yo peye l.",
+    "cashbackReceiptTitle": "Kredi Bonis",
+    "cashbackPending": "{{amount}} nan Kredi Bonis an atant epi w ap ka depanse l {{date}}.",
+    "cashbackVested": "{{amount}} nan Kredi Bonis travay sa a pare pou w depanse.",
+    "cashbackFoodPreview": "Genyen {{amount}} nan Kredi Bonis lè kòmand sa a fini epi peye.",
+    "cashbackRetailPreview": "Genyen {{amount}} nan Kredi Bonis lè kòmand sa a peye.",
+    "cashbackOrderPending": "{{amount}} nan Kredi Bonis an atant epi l ap disponib pou depanse {{date}}.",
+    "cashbackOrderVested": "{{amount}} nan Kredi Bonis kòmand sa a pare pou w depanse.",
     "rails": {
       "stripe": {
         "title": "Kat (pwoteje)",
@@ -55789,5 +55807,13 @@
     "errorGeneric": "Nou pa t ka verifye envitasyon an. Tcheke kòd yo epi eseye ankò, oswa rekòmanse.",
     "errorSignInRequired": "Imèl sa a deja gen yon kont OxSteed. Konekte ak imèl envite a, epi retounen isit la pou fini. Kòd ou yo sove nan onglet sa a.",
     "errorRateLimited": "Twòp tantativ. Tann yon ti moman, epi rekòmanse."
+  },
+  "bonusTender": {
+    "applyLine": "Itilize {{amount}} Kredi Bonis",
+    "balanceLine": "Balans bonis: {{balance}}. Kredi Bonis depanse sèlman andedan OxSteed.",
+    "dueLine": "Ou peye {{amount}} kounye a. Vandè a resevwa tout montan an.",
+    "summaryLine": "Kredi Bonis aplike",
+    "dueLabel": "Pou peye kounye a",
+    "payoutBoostLine": "Bonis peman an Kredi: peman ki regle an Kredi OxSteed genyen 2% an Kredi Bonis. Peman labank oswa kat pa genyen bonis la."
   }
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
 import { formatMoney } from '../shared/money.js';
+import BonusTenderToggle from './BonusTenderToggle.jsx';
 
 const RAIL_ORDER = ['stripe', 'credit', 'offline'];
 
@@ -18,6 +19,7 @@ export default function PaymentRailChooser({ bid, options, helperPolicies, onCha
   const [quote, setQuote] = useState(null);
   const [quoting, setQuoting] = useState(false);
   const [quoteError, setQuoteError] = useState('');
+  const [bonus, setBonus] = useState({ useBonus: true, appliedMinor: 0 });
   const currency = options?.settlement_currency || 'USD';
   const amount = formatMoney(Number(options?.amount_minor ?? bid?.amount_cents), currency, i18n.language);
   const entry = rails.find((r) => r.rail === rail) || null;
@@ -36,9 +38,15 @@ export default function PaymentRailChooser({ bid, options, helperPolicies, onCha
         offline_ack: rail === 'offline' ? offlineAck : undefined,
         fx_quote_id: creditPayment && quote?.fx ? quote.quote_id : undefined,
         credit_quote_id: creditPayment && quote?.fx ? quote.credit_quote_id : undefined,
+        // Bonus tender (slice D): default on, opt-out here; the
+        // server caps by balance and total. Offline pays in
+        // person and never tenders.
+        useBonus: rail === 'offline' ? false : bonus.useBonus,
+        bonusAmountMinor: rail !== 'offline' && bonus.useBonus && bonus.appliedMinor > 0
+          ? bonus.appliedMinor : undefined,
       },
     });
-  }, [rail, offlineAck, quote, quoteExpired, entry, onChange]);
+  }, [rail, offlineAck, quote, quoteExpired, entry, onChange, bonus]);
 
   const getQuote = async () => {
     setQuoting(true);
@@ -81,6 +89,21 @@ export default function PaymentRailChooser({ bid, options, helperPolicies, onCha
                 {!r.available && r.reason && (
                   <span className="block text-xs mt-1 text-red-700 dark:text-red-300">{t(`paymentRail.reasons.${r.reason}`, { defaultValue: t('paymentRail.unavailable') })}</span>
                 )}
+                {selected && r.available && (() => {
+                  // Cashback preview from the server fee math; credit
+                  // collateral settles on the card rail, so it shows
+                  // the card preview. Absent or zero hides the line.
+                  const previewRail = r.rail === 'credit' && r.mode === 'collateral' ? 'stripe' : r.rail;
+                  const preview = options?.cashback_preview?.rails?.[previewRail];
+                  if (!preview || !(preview.bonus_minor > 0)) return null;
+                  return (
+                    <span className="block text-xs mt-1">
+                      {t('paymentRail.cashbackPreview', {
+                        amount: formatMoney(preview.bonus_minor, options.cashback_preview.currency_code || currency, i18n.language),
+                      })}
+                    </span>
+                  );
+                })()}
               </span>
             </label>
 
@@ -124,6 +147,13 @@ export default function PaymentRailChooser({ bid, options, helperPolicies, onCha
           </div>
         );
       })}
+      {rail && rail !== 'offline' && (
+        <BonusTenderToggle
+          currency={currency}
+          totalMinor={Number(options?.amount_minor ?? bid?.amount_cents) || 0}
+          onChange={setBonus}
+        />
+      )}
       {!firstAvailable && <p role="alert" className="text-sm text-red-700">{t('paymentRail.noRails')}</p>}
     </fieldset>
   );

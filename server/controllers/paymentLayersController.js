@@ -49,7 +49,29 @@ exports.getPaymentOptions = wrap(async (req, res) => {
   const { job, bid } = await loadCustomerJobAndBid(req.params.id, req.query.bid_id, req.user);
   const parties = await paymentRails.loadParties(pool, { customerId: job.client_id, helperId: bid.helper_id });
   const options = await railPolicy.railOptions(pool, { job, amountMinor: Number(bid.amount_cents), ...parties });
-  res.json({ ...options, amount_minor: Number(bid.amount_cents) });
+  // Cashback preview (D-2223): real fee math per rail, absent when
+  // nothing would earn (offline, related party, kill switch) so the
+  // chooser hides the line instead of promising zero.
+  let cashbackPreview = null;
+  try {
+    const policy = await railPolicy.getCountryPolicy(pool, options.country);
+    cashbackPreview = await require('../services/jobCashbackService').previewForHire({
+      userId: req.user.id, helperId: bid.helper_id,
+      amountMinor: Number(bid.amount_cents),
+      currencyCode: options.settlement_currency, policy,
+    });
+  } catch { cashbackPreview = null; }
+  res.json({ ...options, amount_minor: Number(bid.amount_cents), cashback_preview: cashbackPreview });
+});
+
+/** GET /jobs/:id/cashback — payer-only Bonus Credit receipt for the job. */
+exports.getJobCashback = wrap(async (req, res) => {
+  const { rows } = await pool.query('SELECT id, client_id FROM jobs WHERE id = $1 AND deleted_at IS NULL', [req.params.id]);
+  if (!rows[0] || String(rows[0].client_id) !== String(req.user.id)) {
+    throw new AppError('Job not found', 404, 'job_not_found');
+  }
+  const receipt = await require('../services/jobCashbackService').receiptForJob(req.params.id, req.user.id);
+  res.json({ cashback: receipt });
 });
 
 /** POST /jobs/:id/credit-quote {bid_id} — FX estimate for paying with Credit (#4, #4b). */

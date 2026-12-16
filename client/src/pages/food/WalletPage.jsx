@@ -23,6 +23,7 @@ import {
   getTopupCurrency,
 } from '../../api/oxsteedCredit';
 import toast from 'react-hot-toast';
+import api from '../../api/axios';
 import './OxsteedCreditPage.css';
 import { formatCreditMinorUnits } from '../../lib/creditCurrency';
 import { formatCreditDateTime } from '../../lib/creditDateTime';
@@ -56,6 +57,7 @@ export default function WalletPage() {
   const [detailsOpen, setDetailsOpen] = useState(false);
   const [railStatus, setRailStatus] = useState(null);
   const [restaurantWalletCount, setRestaurantWalletCount] = useState(null);
+  const [bonusBalances, setBonusBalances] = useState([]);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -107,6 +109,21 @@ export default function WalletPage() {
     load();
     return () => { loadRequestRef.current += 1; };
   }, [load]);
+
+  useEffect(() => {
+    let cancelled = false;
+    api.get('/credit-cashback/wallet')
+      .then((r) => r.data)
+      .then((data) => {
+        if (!cancelled && data?.config?.enabled !== false) {
+          setBonusBalances((data?.balances || []).filter(
+            (b) => Number(b.spendableMinor) > 0 || Number(b.pendingMinor) > 0,
+          ));
+        }
+      })
+      .catch(() => {});
+    return () => { cancelled = true; };
+  }, []);
 
   useAppResume(() => load({quiet:true}));
 
@@ -172,6 +189,13 @@ export default function WalletPage() {
                   </>
                 )}
               </div>
+              {bonusBalances.length > 0 && (
+                <div className="ox-credit-balance-card">
+                  <div className="ox-credit-balance-top"><span className="ox-credit-wallet-icon"><WalletCards size={23} /></span><div><span>{t('cashback.bonusBalance')}</span><strong>{money(Number(bonusBalances[0].spendableMinor) || 0, bonusBalances[0].currencyCode)}</strong></div></div>
+                  <p className="ox-credit-panel-copy">{t('cashback.walletSummaryLine', { pending: money(Number(bonusBalances[0].pendingMinor) || 0, bonusBalances[0].currencyCode) })}</p>
+                  <Link to="/oxsteed-credit/cashback-stations" className="ox-credit-detail-link">{t('cashback.viewCashback')} <ArrowUpRight size={14} /></Link>
+                </div>
+              )}
               <div className="ox-credit-balance-card ox-credit-balance-card--restaurant">
                 <div className="ox-credit-balance-top"><span className="ox-credit-wallet-icon"><Store size={23} /></span><div><span>{t('restaurantWalletsTitle')}</span><strong>{restaurantWalletCount == null ? '—' : t('walletsCount', { count: restaurantWalletCount })}</strong></div></div>
                 <p className="ox-credit-panel-copy">{t('restaurantCreditCardCopy')}</p>

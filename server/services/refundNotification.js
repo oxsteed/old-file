@@ -26,6 +26,13 @@ async function notifyRefundIssued({
   referenceId = null,
   refundId = null,
   actionUrl = null,
+  // Fix12 C: server half of the refund breakdown. amountCents
+  // stays the cash leg exactly as before (no locale copy change,
+  // cash is never relabeled as the total); the breakdown fields
+  // ride the data payload for surfaces that render them.
+  cashAmountCents = null,
+  bonusShareMinor = null,
+  totalApprovalCents = null,
 }) {
   if (!userId) return { notified: false, reason: 'no_recipient' };
   try {
@@ -38,6 +45,12 @@ async function notifyRefundIssued({
         surface,
         reference_id: referenceId != null ? String(referenceId) : null,
         refund_id: refundId != null ? String(refundId) : null,
+        ...(cashAmountCents != null
+          ? { cashAmountCents: Number(cashAmountCents) } : {}),
+        ...(bonusShareMinor != null
+          ? { bonusShareMinor: Number(bonusShareMinor) } : {}),
+        ...(totalApprovalCents != null
+          ? { totalApprovalCents: Number(totalApprovalCents) } : {}),
       },
       action_url: actionUrl,
       idempotencyKey: idempotencyKey || `refund-issued:${surface || 'unknown'}:${referenceId || 'unknown'}`,
