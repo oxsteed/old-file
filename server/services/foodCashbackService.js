@@ -495,12 +495,13 @@ async function ensureFoodStripeTopUp(orderId, { stripeClient = null } = {}) {
     // holds again. Net unrestored tender must cover the kept
     // share (bonus minus the refund reversal target).
     const { rows: allocRows } = await client.query(
-      `SELECT COALESCE(SUM(amount_minor - restored_minor), 0)::bigint AS net
+      `SELECT COALESCE(SUM(amount_minor - restored_minor), 0)::bigint AS net,
+              COUNT(*)::int AS n
          FROM credit_bonus_spend_allocations
         WHERE reference_type = 'food_order' AND reference_id = $1`,
       [String(order.id)]);
     const netTender = Math.max(0, Number(allocRows[0]?.net) || 0);
-    if (netTender < bonus - reversalTarget) {
+    if (Number(allocRows[0]?.n) > 0 && netTender < bonus - reversalTarget) {
       logger.error('[foodCashback] bonus tender already restored; top-up withheld', {
         orderId: order.id, bonus, netTender, reversalTarget,
       });
