@@ -17,7 +17,6 @@ export default function OxsteedParcelsPage() {
   const { t, i18n } = useTranslation();
   const [stations, setStations] = useState([]);
   const [mine, setMine] = useState([]);
-  const [viewerId, setViewerId] = useState(null);
   const [offers, setOffers] = useState([]);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
@@ -49,7 +48,7 @@ export default function OxsteedParcelsPage() {
         api.get('/parcels/stations').then((r) => r.data.stations || []),
         api.get('/parcels/shipments/mine').then((r) => r.data),
       ]);
-      setStations(st); setMine(my.shipments || []); setViewerId(my.userId || null);
+      setStations(st); setMine(my.shipments || []);
       const off = await api.get('/parcels/driver/offers').catch(() => null);
       setOffers(off?.data?.offers || []);
     } catch { setError(t('oxsteedParcels.error')); }
@@ -335,7 +334,7 @@ export default function OxsteedParcelsPage() {
                           ? Math.round(Number(actualWeights[s.id]) * 1000) : null,
                       }))}>{t('oxsteedParcels.actionIntake')}</button>
                   </>)}
-                {s.pending_handoff && s.pending_handoff_by !== viewerId
+                {s.pending_handoff && !s.pending_handoff_by_me
                   && has('driver', 'origin_station', 'dest_station') && (
                   <button type="button" disabled={busy} onClick={() => run(
                     () => api.post(`/parcels/shipments/${s.id}/confirm-handoff`, {}))}>

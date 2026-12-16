@@ -163,3 +163,31 @@ describe('prohibited category variants and config bounds', () => {
       .rejects.toMatchObject({ code: 'parcel_config_invalid' });
   });
 });
+
+describe('pending handoff privacy', () => {
+  const row = {
+    id: 'shipment-1', tracking_code: 'OX1', status: 'dropped_off',
+    service_type: 'station_station', currency: 'USD', weight_grams: 1000,
+    total_minor: 1000, declared_value_minor: 0, insurance_minor: 0,
+    sender_paid_minor: 1000, recipient_fee_minor: 0,
+    prepaid_funded_minor: 0, driver_bond_hold_minor: 0,
+    storage_fee_paid_minor: 0, payment_mode: 'credit_escrow',
+    pending_handoff: 'dispatch', pending_handoff_by: 'driver-user-id',
+    sender_user_id: 'sender-user-id', recipient_phone: '+50900000000',
+  };
+  test('custodian sees a boolean, never the initiator account id', () => {
+    const initiator = svc.presentShipment(row, cfg, ['driver'], 'driver-user-id');
+    expect(initiator.pending_handoff_by).toBeUndefined();
+    expect(initiator.pending_handoff_by_me).toBe(true);
+    const receiver = svc.presentShipment(
+      row, cfg, ['origin_station'], 'origin-user-id');
+    expect(receiver.pending_handoff_by).toBeUndefined();
+    expect(receiver.pending_handoff_by_me).toBe(false);
+    expect(JSON.stringify(receiver)).not.toContain('driver-user-id');
+  });
+  test('privileged views also carry only the boolean', () => {
+    const sender = svc.presentShipment(row, cfg, ['sender'], 'sender-user-id');
+    expect(sender.pending_handoff_by).toBeUndefined();
+    expect(sender.pending_handoff_by_me).toBe(false);
+  });
+});

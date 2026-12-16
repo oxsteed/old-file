@@ -541,6 +541,19 @@ describeDb('oxsteed logistics parcels', () => {
     await svc.intake({
       shipmentId: shipment.id, userId: originOwner, actualWeightGrams: 5000,
     });
+    // The premium was inside the verified original total, so it
+    // reaches the pool at intake even though the reweigh transport
+    // top-up is still unpaid.
+    const poolEntry = async (shipmentId) => {
+      const { rows } = await pool.query(
+        `SELECT COALESCE(SUM(amount_minor),0) AS total
+           FROM logistics_escrow_entries
+          WHERE shipment_id = $1 AND kind = 'insurance_pool'`,
+        [shipmentId]);
+      return Number(rows[0].total);
+    };
+    expect(quote.insuranceMinor).toBeGreaterThan(0);
+    expect(await poolEntry(shipment.id)).toBe(quote.insuranceMinor);
     const prepaidView = await svc.getShipment({
       shipmentId: shipment.id, userId: sender,
     });
@@ -559,10 +572,22 @@ describeDb('oxsteed logistics parcels', () => {
       partnerReference: 'PARTNER-REWEIGH',
       amountMinor: 3 * quote.perKgMinor,
     });
+    // Verifying the top-up must not credit the premium twice.
+    expect(await poolEntry(shipment.id)).toBe(quote.insuranceMinor);
     const accepted = await svc.driverAccept({
       shipmentId: shipment.id, userId: driver,
     });
     expect(accepted.shipment.pending_handoff).toBe('dispatch');
+    // Handoff initiator privacy: a boolean for the viewer, never
+    // the initiator account id, for initiator or receiver.
+    expect(accepted.shipment.pending_handoff_by).toBeUndefined();
+    expect(accepted.shipment.pending_handoff_by_me).toBe(true);
+    const originView = await svc.getShipment({
+      shipmentId: shipment.id, userId: originOwner,
+    });
+    expect(originView.shipment.pending_handoff_by).toBeUndefined();
+    expect(originView.shipment.pending_handoff_by_me).toBe(false);
+    expect(JSON.stringify(originView.shipment)).not.toContain(driver);
     expect(await balance(sender)).toBe(senderBefore);
     // Partner never tops up: the parcel exits at origin instead of
     // stranding, refund owed to the partner minus retained premium.
@@ -574,9 +599,33 @@ describeDb('oxsteed logistics parcels', () => {
       partnerReference: 'PARTNER-STRAND',
       amountMinor: second.quote.totalMinor,
     });
+    const poolBalance = async () => {
+      const { rows } = await pool.query(
+        `SELECT COALESCE(SUM(amount_minor) FILTER
+                  (WHERE kind = 'insurance_pool'),0)
+              - COALESCE(SUM(amount_minor) FILTER
+                  (WHERE kind = 'claim_payout'),0) AS balance
+           FROM logistics_escrow_entries WHERE currency = 'EUR'`);
+      return Number(rows[0].balance);
+    };
+    const poolBeforeSecond = await poolBalance();
     await svc.intake({
       shipmentId: second.shipment.id, userId: originOwner,
       actualWeightGrams: 5000,
+    });
+    expect(await poolEntry(second.shipment.id))
+      .toBe(second.quote.insuranceMinor);
+    expect(await poolBalance())
+      .toBe(poolBeforeSecond + second.quote.insuranceMinor);
+    // Cover is live in custody before the top-up: a claim opens
+    // against the collected premium, then denial frees the exit.
+    const { claim } = await svc.openClaim({
+      shipmentId: second.shipment.id, userId: sender, kind: 'damage',
+      amountMinor: second.quote.insuranceMinor,
+      evidence: 'crushed at origin intake',
+    });
+    await svc.decideClaim({
+      claimId: claim.id, adminUserId: admin, approve: false,
     });
     const cancelled = await svc.cancel({
       shipmentId: second.shipment.id, userId: sender,
@@ -590,6 +639,12 @@ describeDb('oxsteed logistics parcels', () => {
       [second.shipment.id]);
     expect(Number(refunds.rows[0].total))
       .toBe(second.quote.totalMinor - second.quote.insuranceMinor);
+    // Cancel retains the premium and the pool keeps exactly that
+    // one credit: refund withheld and pool balance agree.
+    expect(await poolEntry(second.shipment.id))
+      .toBe(second.quote.insuranceMinor);
+    expect(await poolBalance())
+      .toBe(poolBeforeSecond + second.quote.insuranceMinor);
   });
 
   test('escrow exit: returned and paid-loss refund the funder of record', async () => {

@@ -408,3 +408,17 @@ with the premium actually collected for that parcel. Storage fees
 close on terminal status. Custodian views are scoped to their
 custody stage, with money, phone, partner reference, and party
 account ids never shown to drivers or stations.
+
+## 21. Fix round 3 receipt (2026-12-16, decision D-2282, PR #1051 re-review)
+A prepaid parcel reweighed heavier at origin had its insurance
+premium withheld from the pool until the transport top-up verified,
+even though the premium was inside the already verified original
+total: cover was dead in custody, and a cancel retaining the
+premium credited the pool nothing, so the withheld refund and the
+pool balance disagreed. The premium now reaches the pool at intake
+for sender and prepaid parcels alike, verifying a top-up credits it
+no second time, and every escrow exit that retains a premium posts
+the idempotent pool entry so retained money and pool balance always
+agree exactly once. Custodian and party views no longer expose
+pending_handoff_by as an account id; the viewer gets only the
+pending_handoff_by_me boolean the confirm action needs.
