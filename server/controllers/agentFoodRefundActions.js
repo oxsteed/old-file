@@ -254,7 +254,8 @@ async function executeAgentFoodRefund(client, { req, orderId, reason, requestIde
             reason,
             metadata: { agentRefund: true, refundReason: reason.slice(0, 500) },
             extraMetadata: { agentRefund: true },
-            fallback: async () => {
+            // Fix13: fallback amount is leg-scoped by the helper.
+            fallback: async (fallbackAmountCents) => {
               if (!order.customer_id) {
                 throw new AppError(
                   'This restaurant-credit order has no customer wallet to re-credit; settle it manually',
@@ -266,7 +267,7 @@ async function executeAgentFoodRefund(client, { req, orderId, reason, requestIde
                 restaurantId: order.restaurant_id,
                 customerId: order.customer_id,
                 currencyCode,
-                amountCents: cashRemainderCents,
+                amountCents: fallbackAmountCents,
                 orderReferenceId: String(order.id),
                 description: `Agent refund for food order #${order.id}`,
                 createdByUserId: req.user?.id || null,
@@ -359,11 +360,11 @@ async function executeAgentFoodRefund(client, { req, orderId, reason, requestIde
             requestIp: req.ip || null,
             metadata: { agentRefund: true, refundReason: reason.slice(0, 500) },
             extraMetadata: { agentRefund: true },
-            fallback: async () => {
+            fallback: async (fallbackAmountCents) => {
               const refundResult = await refundCreditForReferenceInTransaction(client, {
                 referenceType: 'food_order',
                 referenceId: String(order.id),
-                amountCents: cashRemainderCents,
+                amountCents: fallbackAmountCents,
                 // Shared with the kitchen order-status refund path: if the kitchen
                 // already refunded this order, the journal replays instead of
                 // double-crediting.
@@ -381,7 +382,7 @@ async function executeAgentFoodRefund(client, { req, orderId, reason, requestIde
               });
               return {
                 refunded: true,
-                amountCents: cashRemainderCents,
+                amountCents: fallbackAmountCents,
                 refundId: refundResult?.transaction?.id != null
                   ? String(refundResult.transaction.id) : null,
                 creditTransactionId: refundResult?.transaction?.id || null,

@@ -6221,7 +6221,8 @@ exports.updateOrderStatus = async (req, res, next) => {
             createdByUserId: req.user?.id || null,
             reason: 'order_status_transition',
             metadata: { orderStatus: status, refundReason: 'order_status_transition' },
-            fallback: async () => {
+            // Fix13: fallback amount is leg-scoped by the helper.
+            fallback: async (fallbackAmountCents) => {
               if (!order.customer_id) {
                 return { refunded: false, reason: 'no_customer', amountCents: 0, entry: null, account: null };
               }
@@ -6229,7 +6230,7 @@ exports.updateOrderStatus = async (req, res, next) => {
                 restaurantId,
                 customerId: order.customer_id,
                 currencyCode: normalizeCurrency(order.currency_code),
-                amountCents: kitchenCashRemainderCents,
+                amountCents: fallbackAmountCents,
                 orderReferenceId: String(order.id),
                 description: `Refund for order #${order.queue_number || order.id}`,
                 createdByUserId: req.user?.id || null,
@@ -6324,11 +6325,11 @@ exports.updateOrderStatus = async (req, res, next) => {
             reason: `Order ${status}`,
             requestIp: req.ip || null,
             metadata: { orderStatus: status, refundReason: 'order_status_transition' },
-            fallback: async () => {
+            fallback: async (fallbackAmountCents) => {
               const refundResult = await refundCreditForReferenceInTransaction(client, {
                 referenceType: 'food_order',
                 referenceId: String(order.id),
-                amountCents: kitchenCashRemainderCents,
+                amountCents: fallbackAmountCents,
                 idempotencyKey: `food-order:${order.id}:oxsteed-credit-refund`,
                 actorUserId: req.user?.id || null,
                 actorType: 'restaurant_staff',
@@ -6339,7 +6340,7 @@ exports.updateOrderStatus = async (req, res, next) => {
               });
               return {
                 refunded: true,
-                amountCents: kitchenCashRemainderCents,
+                amountCents: fallbackAmountCents,
                 refundId: refundResult.transaction?.id != null
                   ? String(refundResult.transaction.id) : null,
                 creditTransactionId: refundResult.transaction?.id || null,
@@ -9111,7 +9112,7 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
             createdByUserId: req.user?.id || null,
             reason: 'customer_cancel',
             metadata: { orderStatus: 'cancelled', refundReason: 'customer_cancel' },
-            fallback: async () => {
+            fallback: async (fallbackAmountCents) => {
               if (!order.customer_id) {
                 return { refunded: false, reason: 'no_customer', amountCents: 0, entry: null, account: null };
               }
@@ -9119,7 +9120,7 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
                 restaurantId: order.restaurant_id,
                 customerId: order.customer_id,
                 currencyCode: normalizeCurrency(order.currency_code),
-                amountCents: cashRefundCents,
+                amountCents: fallbackAmountCents,
                 orderReferenceId: String(order.id),
                 description: `Refund for cancelled order #${order.queue_number || order.id}`,
                 createdByUserId: req.user?.id || null,
@@ -9192,11 +9193,11 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
             reason: 'Order cancelled by customer',
             requestIp: req.ip || null,
             metadata: { orderStatus: 'cancelled', refundReason: 'customer_cancel' },
-            fallback: async () => {
+            fallback: async (fallbackAmountCents) => {
               const refundResult = await refundCreditForReferenceInTransaction(client, {
                 referenceType: 'food_order',
                 referenceId: String(order.id),
-                amountCents: cashRefundCents,
+                amountCents: fallbackAmountCents,
                 idempotencyKey: `food-order:${order.id}:oxsteed-credit-refund`,
                 actorUserId: req.user?.id || null,
                 actorType: 'customer',
@@ -9207,7 +9208,7 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
               });
               return {
                 refunded: true,
-                amountCents: cashRefundCents,
+                amountCents: fallbackAmountCents,
                 refundId: refundResult?.transaction?.id != null
                   ? String(refundResult.transaction.id) : null,
                 creditTransactionId: refundResult?.transaction?.id || null,

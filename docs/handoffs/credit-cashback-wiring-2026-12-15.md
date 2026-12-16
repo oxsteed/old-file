@@ -640,3 +640,41 @@ Emile's call; explicit volume cap minor applied flat across
 currencies not exponent-scaled, flagged not pinned; tiny
 partial 0bps, wallet reporting gross, comp policy stand.
 Earlier parks stand.
+
+## Fix round 13 (head 576491cd2 re-review)
+
+Quality and long-term stability over speed. Money fails closed.
+Gift double exit cap: the fix12 guard refused the generic POS
+refund beside an unrefunded gift tender and passed once the
+gift-card endpoint restored the card, but that endpoint writes
+no POS refund row, so refund availability still counted the
+gift leg and the generic refund could hand it back in cash a
+second time. loadFoodOrderPayable now aggregates gift-ledger
+refunds linked by originalLedgerId per gift tender (capped at
+the tender, net of POS rows already allocated to it) and
+computeFoodOrderPayable subtracts them from refund
+availability; only the remaining cash leg exits generically.
+Credit fallback leg scope: beside a mixed tender the allocated
+refund fallback refunded the whole remainder through one
+provider leg, stranding agent, kitchen, and customer cancels
+on the Credit purchase or wallet debit cap when executor
+pre-validation failed on tender metadata. The fallback now
+receives this kind's leg balance (planned portions on executor
+failure, zero with no provider call when the leg already
+exited at the POS, whole amount only for the no-tender online
+shape), all six call sites use the scoped amount, and a
+fallback returning more than the leg fails closed. LOW
+wording: parked list corrected below; the gift endpoint still
+writes no POS row by design, the cap is the guard, and the
+fallback is leg-scoped, not an unallocated whole-remainder leg.
+Tests creditWiringFix13 7 unit plus 1 DB real SQL; fix12C unit
+and DB, agentFoodRefundActions, foodOrderRefundAudit green.
+D-2260 recorded.
+
+Parked honestly: gift-card auto-recredit inside the generic
+refund stays a policy call (operator still exits the gift leg
+through the gift-card endpoint first); a legacy generic refund
+row already recorded against a gift leg is indistinguishable
+from a cash partial, so availability fails closed rather than
+re-crediting; multi-tender same-kind capture and POS raw-key
+namespace follow-ups stand. Earlier parks stand.
