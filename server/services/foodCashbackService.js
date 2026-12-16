@@ -1248,7 +1248,7 @@ async function previewForQuote({
   bonusPaidMinor = null, body = null,
 }) {
   if (!userId) return null;
-  const canonical = MODE_ALIASES[mode] || null;
+  const canonical = canonicalFoodPaymentMode({ metadata: { paymentMode: mode } });
   if (!canonical || CASH_MODES.has(canonical)) return null;
   if (await isRelatedParty(pool, userId, businessId)) return null;
   // Bonus tender never earns: the preview base excludes the bonus
