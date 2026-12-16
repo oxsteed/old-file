@@ -211,9 +211,30 @@ function computeFoodOrderPayable({ order, posTotals = {}, bonusAllocations = nul
   const availableCents = alreadySettled
     ? 0
     : Math.min(cashDueCents, Math.max(0,
-      cashDueCents - posCashNetCents - compSettledCents
+      // A refund row for a non-POS leg (kitchen card refund, admin
+      // wallet or Credit refund) makes POS cash net negative; that
+      // leg's kept share is already in nonPosSettledCashCents or
+      // the refund counter, so a negative net must never inflate
+      // what can be collected again.
+      cashDueCents - Math.max(0, posCashNetCents) - compSettledCents
         - posPendingCents - nonPosSettledCashCents));
-  const refundAvailableCents = Math.max(0, posCashNetCents - posPendingRefundCents);
+  // Fix10 C: an admin wallet or Credit refund stamps the gross
+  // counter but writes no POS refund row, so POS net alone still
+  // shows the returned cash as refundable and a blank POS refund
+  // would credit it a second time. The counter excess over POS
+  // refund evidence is money already returned on those two modes;
+  // its cash share leaves refund availability. Card and cash modes
+  // are excluded: their counter can belong to a separate leg (a
+  // card charge, or an agent manual-settlement mark with no money
+  // moved) while the counter tender still needs its own exit.
+  const counterExcessGrossCents = ['restaurant_credit', 'oxsteed_credit'].includes(mode)
+    ? Math.max(0, refundedCounterCents - posRefundedGrossCents)
+    : 0;
+  const counterExcessCashCents = counterExcessGrossCents > 0 && totalCents > 0
+    ? Math.round((counterExcessGrossCents * originalCashDueCents) / totalCents)
+    : 0;
+  const refundAvailableCents = Math.max(0,
+    posCashNetCents - posPendingRefundCents - counterExcessCashCents);
   return {
     mode,
     paymentStatus,
@@ -245,6 +266,7 @@ function computeFoodOrderPayable({ order, posTotals = {}, bonusAllocations = nul
     alreadySettled,
     availableCents,
     refundAvailableCents,
+    counterExcessCashCents,
     // POS activity that blocks session mint/resume and bonus restore:
     // money pending or net-collected at the counter.
     hasPosBlocker: posPendingCents > 0 || posNetCents > 0,
@@ -740,6 +762,11 @@ async function reconcilePosOrderPayment(client, orderId) {
                 'pendingPayments', $6::int,
                 'availableCents', $7::int,
                 'cashDueCents', $8::int,
+                -- Fix10 C: cash-basis refund availability so the
+                -- merchant surface can offer the refund exit on a
+                -- cancelled or partially paid ticket exactly when
+                -- settled cash remains, never for comp coverage.
+                'refundAvailableCents', $9::int,
                 'paymentStatus', $1,
                 'updatedAt', NOW()
               )
@@ -756,6 +783,7 @@ async function reconcilePosOrderPayment(client, orderId) {
       Number(totals.pending_payments || 0),
       payable.availableCents,
       payable.cashDueCents,
+      payable.refundAvailableCents,
     ]
   );
   if (nextPaymentStatus === 'paid') {

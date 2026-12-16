@@ -58,8 +58,17 @@ function makeOrder(overrides = {}) {
 
 function mockDbForOrder(order) {
   const seen = { sql: [] };
-  mockQuery.mockImplementation(async (sql) => {
+  mockQuery.mockImplementation(async (sql, params) => {
     seen.sql.push(sql);
+    // Fix10 C: admin wallet/Credit refunds record a POS refund row
+    // and reconcile the POS ledger in the same transaction.
+    if (/INSERT INTO restaurant_pos_payments/.test(sql)) {
+      return { rows: [{ id: 7001, payment_type: 'refund', amount_cents: params?.[4] ?? params?.[2] }] };
+    }
+    if (/AS paid_cents|AS settled_cents/.test(sql)) {
+      return { rows: [{ paid_cents: 0, settled_cents: 0, refunded_cents: 400, pending_payments: 0, pending_cents: 0, pending_refund_cents: 0 }] };
+    }
+    if (/SELECT location_id FROM food_orders/.test(sql)) return { rows: [{ location_id: null }] };
     if (/FOR UPDATE/.test(sql)) return { rows: [order] };
     // Finding 39 pre-read: plain SELECT before step-up verification.
     if (/^SELECT total_cents, metadata, payment_status FROM food_orders/.test(sql)) return { rows: [order] };
@@ -137,7 +146,7 @@ describe('admin refundFoodOrder (audit fixes)', () => {
     await refundFoodOrder(req, res);
     expect(res.statusCode).toBe(200);
     expect(refundWalletDebitForReference.mock.calls[0][1].correlationId).toBe('admin-food-refund:7:400:400');
-    const updateCall = mockQuery.mock.calls.find(([q]) => /^UPDATE food_orders/.test(q));
+    const updateCall = mockQuery.mock.calls.find(([q]) => /UPDATE food_orders SET payment_status/.test(q));
     const meta = JSON.parse(updateCall[1][1]);
     expect(meta.admin_refunded_cents).toBe(800);
     expect(meta.admin_refund_ids).toEqual(['98', '99']);
@@ -178,7 +187,7 @@ describe('admin refundFoodOrder (audit fixes)', () => {
     // ADM-031: the order row is locked inside the transaction.
     expect(seen.sql.some((s) => /FOR UPDATE/.test(s))).toBe(true);
     // Cumulative tracking is stamped into metadata.
-    const updateCall = mockQuery.mock.calls.find(([s]) => /^UPDATE food_orders/.test(s));
+    const updateCall = mockQuery.mock.calls.find(([s]) => /UPDATE food_orders SET payment_status/.test(s));
     expect(updateCall[1][0]).toBe('partially_refunded');
     expect(JSON.parse(updateCall[1][1]).admin_refunded_cents).toBe(400);
   });

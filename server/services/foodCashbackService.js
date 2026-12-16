@@ -627,9 +627,41 @@ async function reconcileFoodRefund(orderId) {
   // but it refunds the whole order. Gross-equivalent conversion
   // makes the claw/restore fraction reach 100 percent.
   const posRefundedGrossCents = await loadPosRefundedGrossCents(pool, order);
-  const cumulative = Math.min(totalCents, Math.max(
+  let cumulative = Math.min(totalCents, Math.max(
     readRefundedCents(order.metadata), posRefundedGrossCents));
   if (cumulative <= 0) return { skipped: 'no_refund' };
+  if (order.status === 'cancelled') {
+    const payable = await loadFoodOrderPayable(pool, order);
+    if (payable.posPendingCents > 0) {
+      // Fix10 C: a pending counter tender may still capture beside
+      // the settled refund. Restoring bonus now double-counts if it
+      // lands; withhold the whole reconcile (the sweep already did,
+      // the refund hook did not) until the tender settles or fails,
+      // then the cancelled scan or a later refund hook re-runs this.
+      logger.warn('[foodCashback] cancelled order has pending POS tender; refund reconcile withheld', {
+        orderId: order.id, posPendingCents: payable.posPendingCents,
+      });
+      return { skipped: 'pos_pending', posPendingCents: payable.posPendingCents };
+    }
+    // Fix10 C: a partial counter tender refunded in full leaves the
+    // restaurant keeping nothing, so the whole bonus tender returns,
+    // not only the refund fraction. The fraction alone stranded the
+    // never-paid share once the reconciled stamp excluded the order
+    // from the cancelled scan. Fail closed on every other kept-money
+    // signal: cash net, comp coverage, non-POS settled cash, a
+    // pending refund, or a refund counter beyond the POS refund
+    // evidence (a prep-fee or card executor kept a share) all keep
+    // the ordinary fraction.
+    if (payable.posSettledCashCents > 0
+      && payable.posCashNetCents === 0
+      && payable.posPendingRefundCents === 0
+      && payable.compSettledCents === 0
+      && payable.nonPosSettledCashCents === 0
+      && posRefundedGrossCents > 0
+      && readRefundedCents(order.metadata) <= posRefundedGrossCents) {
+      cumulative = totalCents;
+    }
+  }
   return clawbackForFoodOrder({
     orderId: order.id, cumulativeRefundedCents: cumulative, totalCents,
     currencyCode: money.normalizeCurrency(String(order.currency_code || '').toUpperCase()) || 'USD',
@@ -969,20 +1001,37 @@ async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
          -- must compare gross to gross; comparing it to the raw
          -- cash sum stranded incremental POS refunds whose raw
          -- total still sat under the earlier gross stamp.
-         SELECT COALESCE(SUM(amount_cents),0) AS refunded_cents,
+         SELECT COALESCE(SUM(amount_cents) FILTER (
+                  WHERE payment_type = 'refund'
+                    AND status IN ('recorded','captured','refunded')),0) AS refunded_cents,
+                COALESCE(SUM(amount_cents) FILTER (
+                  WHERE payment_type <> 'refund'
+                    AND status IN ('recorded','captured')),0) AS settled_cents,
+                COALESCE(SUM(amount_cents) FILTER (
+                  WHERE payment_type <> 'refund'
+                    AND status IN ('recorded','captured')),0)
+                - COALESCE(SUM(amount_cents) FILTER (
+                  WHERE payment_type = 'refund'
+                    AND status IN ('recorded','captured','refunded')),0) AS pos_net_cents,
+                COALESCE(SUM(amount_cents) FILTER (
+                  WHERE payment_type <> 'refund' AND status = 'pending'),0) AS pending_cents,
+                COALESCE(SUM(amount_cents) FILTER (
+                  WHERE payment_type = 'refund' AND status = 'pending'),0) AS pending_refund_cents,
+                COALESCE(SUM(amount_cents) FILTER (
+                  WHERE payment_type = 'comp'
+                    AND status IN ('recorded','captured')),0) AS comp_cents,
                 LEAST(COALESCE(fo.total_cents, 0),
-                  COALESCE(SUM(amount_cents) FILTER (WHERE provider = 'food_wallet' AND COALESCE(metadata->>'amountBasis', '') <> 'cash'),0)
+                  COALESCE(SUM(amount_cents) FILTER (WHERE payment_type = 'refund' AND status IN ('recorded','captured','refunded') AND provider = 'food_wallet' AND COALESCE(metadata->>'amountBasis', '') <> 'cash'),0)
                   + CASE
-                      WHEN COALESCE(SUM(amount_cents) FILTER (WHERE provider IS DISTINCT FROM 'food_wallet' OR COALESCE(metadata->>'amountBasis', '') = 'cash'),0) <= 0 THEN 0
+                      WHEN COALESCE(SUM(amount_cents) FILTER (WHERE payment_type = 'refund' AND status IN ('recorded','captured','refunded') AND (provider IS DISTINCT FROM 'food_wallet' OR COALESCE(metadata->>'amountBasis', '') = 'cash')),0) <= 0 THEN 0
                       WHEN fo.total_cents - LEAST(COALESCE(fo.total_cents,0), COALESCE(fo.bonus_paid_minor,0)) > 0
-                        THEN ROUND(COALESCE(SUM(amount_cents) FILTER (WHERE provider IS DISTINCT FROM 'food_wallet' OR COALESCE(metadata->>'amountBasis', '') = 'cash'),0)::numeric
+                        THEN ROUND(COALESCE(SUM(amount_cents) FILTER (WHERE payment_type = 'refund' AND status IN ('recorded','captured','refunded') AND (provider IS DISTINCT FROM 'food_wallet' OR COALESCE(metadata->>'amountBasis', '') = 'cash')),0)::numeric
                                    * fo.total_cents
                                    / (fo.total_cents - LEAST(fo.total_cents, COALESCE(fo.bonus_paid_minor,0))))
                       ELSE COALESCE(fo.total_cents, 0)
                     END) AS gross_refunded_cents
            FROM restaurant_pos_payments
-          WHERE food_order_id = fo.id AND payment_type = 'refund'
-            AND status IN ('recorded','captured','refunded')
+          WHERE food_order_id = fo.id
        ) pos ON TRUE
       WHERE fo.status = 'cancelled' AND COALESCE(fo.bonus_paid_minor, 0) > 0
         AND fo.customer_id IS NOT NULL
@@ -992,7 +1041,18 @@ async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
         AND NOT (GREATEST(${refundedCounterSql('fo')}, COALESCE(pos.gross_refunded_cents, 0)) > 0
           AND (CASE WHEN COALESCE(fo.metadata->>'cancelledTenderReconciledCents', '') ~ '^[0-9]+$'
                      THEN (fo.metadata->>'cancelledTenderReconciledCents')::bigint ELSE 0 END)
-              >= GREATEST(${refundedCounterSql('fo')}, COALESCE(pos.gross_refunded_cents, 0)))
+              >= GREATEST(${refundedCounterSql('fo')}, COALESCE(pos.gross_refunded_cents, 0))
+          -- Fix10 C healing: a partial tender refunded in full was
+          -- stamped at its refund fraction with the never-paid bonus
+          -- share still unrestored. That row must re-enter the scan
+          -- so reconcile can restore the remainder in full. Every
+          -- kept-money signal closes the exception again.
+          AND NOT (COALESCE(pos.settled_cents, 0) > 0
+            AND COALESCE(pos.pos_net_cents, 1) = 0
+            AND COALESCE(pos.pending_cents, 0) = 0
+            AND COALESCE(pos.pending_refund_cents, 0) = 0
+            AND COALESCE(pos.comp_cents, 0) = 0
+            AND ${refundedCounterSql('fo')} <= COALESCE(pos.gross_refunded_cents, 0)))
       ORDER BY ${attemptOrder('fo', 'cancelled')} LIMIT $1`, [limit]);
   await stampSweepAttempts(cancelled.map((r) => r.id), 'cancelled');
   for (const row of cancelled) {
@@ -1028,7 +1088,9 @@ async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
         }
         const result = await reconcileFoodRefund(row.id);
         if (result.restored && result.restored.restoredMinor > 0) restoredCancelled += 1;
-        if (result.restoreOk === false || result.reversalOk === false) {
+        if (result.skipped || result.restoreOk === false || result.reversalOk === false) {
+          // A withheld reconcile (pending tender landed between the
+          // payable read and here) must never stamp done.
           failed += 1;
           continue;
         }
@@ -1060,7 +1122,12 @@ async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
                 || jsonb_build_object('cancelledTenderReconciledCents', $2::bigint),
                   updated_at = NOW()
             WHERE id = $1`,
-          [row.id, Math.min(refundedCents, totalCents || refundedCents)]);
+          // A full restore (partial tender all returned, fix10 C)
+          // stamps the whole total so the scan exclusion matches
+          // the restored allocations, not the refund fraction.
+          [row.id, bps >= 10000 && totalCents > 0
+            ? totalCents
+            : Math.min(refundedCents, totalCents || refundedCents)]);
       } else if (['unpaid', 'requires_payment', 'failed'].includes(row.payment_status)) {
         if (payable.hasPosBlocker) {
           // Fix7 H6: no full restore beside live counter money.
