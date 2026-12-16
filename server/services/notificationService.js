@@ -557,6 +557,10 @@ exports.sendNotification = async ({
       // (non-transactional: respects the email toggle). Earned and
       // clawed stay in-app/push only to avoid mail on every order.
       'credit_bonus_vested', 'credit_bonus_expiring',
+      // Savings circles: an invite needs an answer and payout/close
+      // move money, so they email (non-transactional: respects the
+      // email toggle). Accept/decline/activated stay in-app/push.
+      'credit_circle_invited', 'credit_circle_payout', 'credit_circle_closed',
       // Slice C item 14 (RC-21, D-1178): settlement approve/pay mail the
       // partner the same way as the cash-out settlements — in-app always,
       // email when the recipient allows it (non-transactional: respects

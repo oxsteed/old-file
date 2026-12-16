@@ -143,13 +143,28 @@ router.post('/stations/:id/master-wholesale', rejectImpersonated, wrap(async (re
     currencyCode: req.body.currencyCode,
     idempotencyKey: req.body.idempotencyKey || req.get('Idempotency-Key') }))));
 
-// Savings circles + diaspora
+// Savings circles + diaspora. Circles form by invitation: creating
+// one invites the roster, nobody is enrolled until they accept, and
+// the circle activates only on unanimous acceptance.
 router.post('/circles', rejectImpersonated, wrap(async (req, res) => res.status(201).json({
-  circle: await stations.createCircle({ ...req.body, createdBy: uid(req) }),
+  circle: await stations.createCircle({
+    ...req.body, createdBy: uid(req),
+    idempotencyKey: req.body.idempotencyKey || req.get('Idempotency-Key'),
+  }),
 })));
+router.get('/circles', wrap(async (req, res) =>
+  res.json({ circles: await stations.listMyCircles({ userId: uid(req) }) })));
+router.get('/circles/member-search', wrap(async (req, res) =>
+  res.json({ members: await stations.searchCircleMembers({
+    requesterId: uid(req), query: req.query.q || '',
+  }) })));
 router.get('/circles/:id', wrap(async (req, res) => res.json(await stations.getCircle({
   circleId: req.params.id, userId: uid(req),
 }))));
+router.post('/circles/:id/accept', rejectImpersonated, wrap(async (req, res) =>
+  res.json(await stations.acceptCircleInvite({ circleId: req.params.id, userId: uid(req) }))));
+router.post('/circles/:id/decline', rejectImpersonated, wrap(async (req, res) =>
+  res.json(await stations.declineCircleInvite({ circleId: req.params.id, userId: uid(req) }))));
 router.post('/circles/:id/contribute', rejectImpersonated, wrap(async (req, res) => res.json(await stations.circleContribute({
   circleId: req.params.id, userId: uid(req), idempotencyKey: req.body.idempotencyKey || req.get('Idempotency-Key'),
   expectedCycle: req.body.expectedCycle ?? null,

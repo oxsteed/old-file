@@ -389,8 +389,9 @@ describeDb('credit stations follow-ups (slice E)', () => {
     await seedWallet(ownerId, 10000, 'CAD', 'seed-circle-owner');
     const circle = await stations.createCircle({
       name: `${tag} sol`, currencyCode: 'CAD', contributionMinor: 1000,
-      createdBy: customerId, memberUserIds: [ownerId],
+      createdBy: customerId, memberUserIds: [ownerId], idempotencyKey: `${tag}-sol-create`,
     });
+    await stations.acceptCircleInvite({ circleId: circle.id, userId: ownerId });
     await stations.circleContribute({ circleId: circle.id, userId: customerId, idempotencyKey: `${tag}-cc1` });
     await stations.circleContribute({ circleId: circle.id, userId: ownerId, idempotencyKey: `${tag}-cc2` });
     await expect(stations.circlePayout({ circleId: circle.id, actorUserId: strangerId }))
@@ -757,8 +758,9 @@ describeDb('credit stations follow-ups (slice E)', () => {
     await seedWallet(ownerId, 10000, 'CAD', 'seed-crafted-circle-owner');
     const circle = await stations.createCircle({
       name: `${tag} crafted`, currencyCode: 'CAD', contributionMinor: 1000,
-      createdBy: customerId, memberUserIds: [ownerId],
+      createdBy: customerId, memberUserIds: [ownerId], idempotencyKey: `${tag}-crafted-create`,
     });
+    await stations.acceptCircleInvite({ circleId: circle.id, userId: ownerId });
     const longKey = `${tag}-${'k'.repeat(160)}`;
     await stations.circleContribute({ circleId: circle.id, userId: customerId, idempotencyKey: longKey });
     await stations.circleContribute({ circleId: circle.id, userId: ownerId, idempotencyKey: `${tag}-crafted-peer` });

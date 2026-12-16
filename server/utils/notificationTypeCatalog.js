@@ -442,6 +442,13 @@ const NOTIFICATION_TYPES = [
   { type: 'credit_bonus_vested', group: 'credit' },
   { type: 'credit_bonus_expiring', group: 'credit' },
   { type: 'credit_bonus_clawed', group: 'credit' },
+  // Savings circle consent and money notices (services/creditCircleNotifications.js).
+  { type: 'credit_circle_invited', group: 'credit' },
+  { type: 'credit_circle_accepted', group: 'credit' },
+  { type: 'credit_circle_declined', group: 'credit' },
+  { type: 'credit_circle_activated', group: 'credit' },
+  { type: 'credit_circle_payout', group: 'credit' },
+  { type: 'credit_circle_closed', group: 'credit' },
   // N15 (D-744): Invest money-event notices.
   { type: 'invest_distribution_paid', group: 'credit' },
   { type: 'invest_proceeds_released', group: 'credit' },

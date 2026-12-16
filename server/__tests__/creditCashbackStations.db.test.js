@@ -314,10 +314,15 @@ describeDb('credit cashback and stations', () => {
     await seedWallet(agentId, 10000, 'HTG', 'seed-circle-agent');
     const circle = await stations.createCircle({
       name: `${tag} sol`, currencyCode: 'HTG', contributionMinor: 1000,
-      createdBy: userId, memberUserIds: [agentId],
+      createdBy: userId, memberUserIds: [agentId], idempotencyKey: `${tag}-sol-create`,
     });
+    // Consent model: the invitee accepts before anyone contributes,
+    // and the creator takes the last payout position.
+    expect(circle.status).toBe('forming');
+    await stations.acceptCircleInvite({ circleId: circle.id, userId: agentId });
     await expect(stations.createCircle({
       name: `${tag} solo`, currencyCode: 'HTG', contributionMinor: 1000, createdBy: userId,
+      idempotencyKey: `${tag}-solo-create`,
     })).rejects.toMatchObject({ code: 'circle_members_required' });
     await expect(stations.circlePayout({ circleId: circle.id, actorUserId: userId }))
       .rejects.toMatchObject({ code: 'circle_cycle_incomplete' });
@@ -329,8 +334,9 @@ describeDb('credit cashback and stations', () => {
     await stations.circleContribute({ circleId: circle.id, userId: agentId, idempotencyKey: `${tag}-c2` });
     const payout = await stations.circlePayout({ circleId: circle.id, actorUserId: userId });
     expect(payout.amountMinor).toBe(2000);
-    expect(String(payout.recipientUserId)).toBe(String(userId));
-    expect(await walletBalance(userId, 'HTG')).toBe(userBefore + 1000);
+    // Creator-last: the first pot goes to the invitee, not the creator.
+    expect(String(payout.recipientUserId)).toBe(String(agentId));
+    expect(await walletBalance(userId, 'HTG')).toBe(userBefore - 1000);
   });
 
   test('kill switch gates stations, circles, diaspora, boost creation', async () => {
@@ -341,7 +347,8 @@ describeDb('credit cashback and stations', () => {
         stationId: station.id, ownerUserId: agentId, kind: 'cash_in', amountMinor: 100, currencyCode: 'HTG',
       })).rejects.toMatchObject({ code: 'bonus_disabled' });
       await expect(stations.createCircle({
-        name: 'x', currencyCode: 'HTG', contributionMinor: 100, createdBy: userId, memberUserIds: [agentId],
+        name: 'x', currencyCode: 'HTG', contributionMinor: 100, createdBy: userId,
+        memberUserIds: [agentId], idempotencyKey: `${tag}-circle-off`,
       })).rejects.toMatchObject({ code: 'bonus_disabled' });
       await expect(stations.diasporaTopup({
         senderUserId: userId, recipientUserId: agentId, amountMinor: 100, currencyCode: 'HTG',
