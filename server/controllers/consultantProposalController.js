@@ -161,6 +161,33 @@ async function loadReferral(client, requestId) {
   return referral || null;
 }
 
+// 2026-12-16 consultant slice: every proposal write locks the referral
+// row first, then the proposal row, inside its transaction, and
+// re-verifies assignment and status against the locked rows. The
+// pre-transaction reads only shape the early 403/404 responses; they
+// are never the authority, so a reassignment, a conflict declaration,
+// or an eligibility revocation landing between the read and the write
+// cannot be raced past. Lock order (referral, then proposal, then
+// profile/grant inside the eligibility gate) matches the admin
+// reassignment path, so the writers serialize instead of deadlocking.
+async function lockReferral(client, requestId) {
+  const { rows: [referral] } = await client.query(
+    `SELECT id, user_id, email, first_name, last_name, business_name,
+            consultant_assigned_id, consultant_assignment_status
+       FROM consulting_requests WHERE id = $1 FOR UPDATE`,
+    [requestId],
+  );
+  return referral || null;
+}
+
+async function lockProposal(client, proposalId, requestId) {
+  const { rows: [proposal] } = await client.query(
+    `SELECT * FROM consulting_engagement_proposals WHERE id = $1 AND request_id = $2 FOR UPDATE`,
+    [proposalId, requestId],
+  );
+  return proposal || null;
+}
+
 async function loadProposalWithItems(client, proposalId, requestId) {
   const { rows: [proposal] } = await client.query(
     `SELECT * FROM consulting_engagement_proposals WHERE id = $1 AND request_id = $2`,
@@ -478,12 +505,35 @@ exports.updateProposal = async (req, res) => {
     }
 
     await withTransaction(db, async (client) => {
-      await client.query(
+      // Draft-edit race: the status check above ran outside the
+      // transaction, so a concurrent send could land between it and
+      // this write, and the item delete/reinsert below would then
+      // rewrite a sent proposal's deliverables. Lock and re-verify
+      // first; a proposal that is no longer this consultant's draft
+      // throws before any item is touched.
+      const lockedReferral = await lockReferral(client, requestId);
+      if (!lockedReferral
+        || String(lockedReferral.consultant_assigned_id) !== String(req.user.id)) {
+        throw new TxnConflict(403, { error: 'Only the assigned consultant edits a proposal.' });
+      }
+      const locked = await lockProposal(client, proposalId, requestId);
+      if (!locked) throw new TxnConflict(404, { error: 'Proposal not found.' });
+      if (String(locked.consultant_id) !== String(req.user.id)) {
+        throw new TxnConflict(403, { error: 'Only the assigned consultant edits a proposal.' });
+      }
+      if (locked.status !== 'draft') {
+        throw new TxnConflict(409, { error: 'Only a draft proposal can be edited. Send a new version instead.' });
+      }
+      const { rows: updatedRows } = await client.query(
         `UPDATE consulting_engagement_proposals
             SET title = $1, scope_summary = $2, price_cents = $3, currency = $4, updated_at = NOW()
-          WHERE id = $5 AND status = 'draft'`,
+          WHERE id = $5 AND status = 'draft'
+          RETURNING id`,
         [cleanTitle, cleanScope?.trim() || null, price.value, cleanCurrency, proposalId],
       );
+      if (updatedRows.length === 0) {
+        throw new TxnConflict(409, { error: 'Only a draft proposal can be edited. Send a new version instead.' });
+      }
       await client.query(`DELETE FROM consulting_proposal_deliverables WHERE proposal_id = $1`, [proposalId]);
       await client.query(`DELETE FROM consulting_proposal_exclusions WHERE proposal_id = $1`, [proposalId]);
       for (const item of cleanDeliverables.value) {
@@ -506,6 +556,7 @@ exports.updateProposal = async (req, res) => {
     const full = await loadProposalWithItems(db, proposalId, requestId);
     return res.json({ proposal: full });
   } catch (err) {
+    if (err instanceof TxnConflict) return res.status(err.status).json(err.body);
     logger.error('updateProposal error', { err });
     return res.status(500).json({ error: 'Failed to update proposal.' });
   }
@@ -530,42 +581,64 @@ exports.sendProposal = async (req, res) => {
     if (isAdmin(req) || String(referral.consultant_assigned_id) !== String(req.user.id)) {
       return res.status(403).json({ error: 'Only the assigned consultant sends a proposal.' });
     }
-    if (!PROPOSABLE_STATUSES.has(referral.consultant_assignment_status)) {
-      return res.status(409).json({ error: 'Referral is closed to new proposals.' });
-    }
-    // D-2065: a conflict declaration is mandatory before forward
-    // progress; no declaration blocks exactly like an open conflict.
-    const conflictGate = await requireClearConflictDeclaration(db, requestId, req.user.id);
-    if (!conflictGate.ok) {
-      return res.status(409).json({ error: conflictGate.code, message: conflictGate.error });
-    }
-    // F13: sending is a forward, money-facing move, so approval and
-    // the paying-client grant are rechecked here like booking does. A
-    // consultant whose approval or grant was revoked after assignment
-    // cannot put new terms in front of the client.
-    const eligibility = await checkConsultantEligibility(db, req.user.id);
-    if (!eligibility.eligible) {
-      return res.status(409).json({
-        error: 'This consultant is not eligible to send a proposal.',
-        code: eligibility.code,
-      });
-    }
-    const existing = await loadProposalWithItems(db, proposalId, requestId);
-    if (!existing) return res.status(404).json({ error: 'Proposal not found.' });
-    if (existing.status !== 'draft') {
-      return res.status(409).json({ error: 'Only a draft proposal can be sent.' });
-    }
-    if (!existing.scope_summary || !existing.scope_summary.trim()) {
-      return res.status(400).json({ error: 'A scope summary is required before sending.' });
-    }
-    if (existing.price_cents === null || existing.price_cents === undefined) {
-      return res.status(400).json({ error: 'A price is required before sending.' });
-    }
-    if (!existing.deliverables || existing.deliverables.length === 0) {
-      return res.status(400).json({ error: 'At least one deliverable is required before sending.' });
-    }
-
+    // Every gate below runs inside the transaction against locked
+    // rows (2026-12-16 consultant slice): the conflict declaration and
+    // the eligibility recheck used to run on the pool before the
+    // transaction, so a conflict declared, a grant revoked, or a
+    // reassignment landing in between was raced past, and the referral
+    // update itself carried no status guard at all.
     const sent = await withTransaction(db, async (client) => {
+      const lockedReferral = await lockReferral(client, requestId);
+      if (!lockedReferral
+        || String(lockedReferral.consultant_assigned_id) !== String(req.user.id)) {
+        throw new TxnConflict(403, { error: 'Only the assigned consultant sends a proposal.' });
+      }
+      if (!PROPOSABLE_STATUSES.has(lockedReferral.consultant_assignment_status)) {
+        throw new TxnConflict(409, { error: 'Referral is closed to new proposals.' });
+      }
+      // D-2065: a conflict declaration is mandatory before forward
+      // progress; no declaration blocks exactly like an open conflict.
+      const conflictGate = await requireClearConflictDeclaration(client, requestId, req.user.id);
+      if (!conflictGate.ok) {
+        throw new TxnConflict(409, { error: conflictGate.code, message: conflictGate.error });
+      }
+      // F13: sending is a forward, money-facing move, so approval and
+      // the paying-client grant are rechecked here like booking does.
+      // A consultant whose approval or grant was revoked after
+      // assignment cannot put new terms in front of the client. The
+      // profile and grant rows are locked through the send.
+      const eligibility = await checkConsultantEligibility(client, req.user.id, {
+        lockProfile: true,
+        lockGrant: true,
+      });
+      if (!eligibility.eligible) {
+        throw new TxnConflict(409, {
+          error: 'This consultant is not eligible to send a proposal.',
+          code: eligibility.code,
+        });
+      }
+      const locked = await lockProposal(client, proposalId, requestId);
+      if (!locked) throw new TxnConflict(404, { error: 'Proposal not found.' });
+      if (String(locked.consultant_id) !== String(req.user.id)) {
+        throw new TxnConflict(403, { error: 'Only the assigned consultant sends a proposal.' });
+      }
+      if (locked.status !== 'draft') {
+        throw new TxnConflict(409, { error: 'Only a draft proposal can be sent.' });
+      }
+      if (!locked.scope_summary || !locked.scope_summary.trim()) {
+        throw new TxnConflict(400, { error: 'A scope summary is required before sending.' });
+      }
+      if (locked.price_cents === null || locked.price_cents === undefined) {
+        throw new TxnConflict(400, { error: 'A price is required before sending.' });
+      }
+      const { rows: deliverableRows } = await client.query(
+        `SELECT id FROM consulting_proposal_deliverables WHERE proposal_id = $1 LIMIT 1`,
+        [proposalId],
+      );
+      if (deliverableRows.length === 0) {
+        throw new TxnConflict(400, { error: 'At least one deliverable is required before sending.' });
+      }
+
       await client.query(
         `UPDATE consulting_engagement_proposals
             SET status = 'superseded', updated_at = NOW()
@@ -584,25 +657,30 @@ exports.sendProposal = async (req, res) => {
         // rolls it back instead of committing a supersede with no send.
         throw new TxnConflict(409, { error: 'Proposal is no longer a draft.' });
       }
-      await client.query(
+      const { rows: moved } = await client.query(
         `UPDATE consulting_requests
             SET consultant_assignment_status = 'proposal_sent', updated_at = NOW()
-          WHERE id = $1`,
-        [requestId],
+          WHERE id = $1 AND consultant_assigned_id = $2
+            AND consultant_assignment_status = $3
+          RETURNING id`,
+        [requestId, req.user.id, lockedReferral.consultant_assignment_status],
       );
-      return updated;
+      if (moved.length === 0) {
+        throw new TxnConflict(409, { error: 'Referral changed. Please reload.' });
+      }
+      return { proposal: updated, referral: lockedReferral };
     }, 'send_consulting_proposal');
 
     const full = await loadProposalWithItems(db, proposalId, requestId);
     await notifyProposalParty({
-      userId: referral.user_id,
+      userId: sent.referral.user_id,
       type: 'consulting_proposal_sent',
       data: { request_id: requestId, proposal_id: proposalId, version: full.version },
       actionUrl: clientActionUrl(),
       idempotencyKey: `consulting-proposal-sent:${proposalId}`,
     });
     await emailProposalClient(
-      referral,
+      sent.referral,
       'Your engagement proposal is ready to review',
       `Your consultant sent an engagement proposal (version ${full.version}) for your business-launch inquiry. Review the scope, deliverables, and price, then approve it or ask for changes.`,
       [
@@ -646,24 +724,95 @@ exports.approveProposal = async (req, res) => {
         code: 'proposal_version_mismatch',
       });
     }
-    // A conflict declared after the proposal was sent blocks approval:
-    // engaging the referral is the forward move the conflict gate
-    // exists to stop. Fail closed on the declared state.
-    if (referral.consultant_assigned_id) {
-      const conflictGate = await requireClearConflictDeclaration(db, requestId, referral.consultant_assigned_id);
-      if (!conflictGate.ok) {
-        return res.status(409).json({ error: conflictGate.code, message: conflictGate.error });
-      }
-    }
-
+    // The gates that can change under the client run inside the
+    // transaction against locked rows (2026-12-16 consultant slice):
+    // the conflict check used to run on the pool before the
+    // transaction and eligibility was never rechecked at approval at
+    // all, so a conflict declared, a grant revoked, or a reassignment
+    // landing in between engaged a consultant who should have been
+    // stopped. Approval is the forward, money-facing move, so the
+    // assigned consultant must still be eligible here, exactly as at
+    // send.
     const approved = await withTransaction(db, async (client) => {
+      const lockedReferral = await lockReferral(client, requestId);
+      if (!lockedReferral) throw new TxnConflict(404, { error: 'Referral not found.' });
+      // Re-verify the decision authority against the locked referral:
+      // a reassignment must not turn the approver into the assigned
+      // consultant deciding their own proposal.
+      if (lockedReferral.consultant_assigned_id
+        && String(lockedReferral.consultant_assigned_id) === String(req.user.id)) {
+        throw new TxnConflict(403, {
+          error: 'The assigned consultant cannot approve their own proposal.',
+          code: 'proposal_self_decision',
+        });
+      }
+      if (!isActualClientOwner(req, lockedReferral)) {
+        if (!isAdmin(req)) {
+          throw new TxnConflict(403, { error: 'Only the client approves a proposal.' });
+        }
+        if (isImpersonatedRequest(req)) {
+          throw new TxnConflict(403, {
+            error: 'Impersonated sessions cannot perform this action.',
+            code: 'impersonation_blocked',
+          });
+        }
+        if (req.user.role !== 'super_admin'
+          && !(await hasGlobalGrant(req.user.id, 'manage_operations'))) {
+          throw new TxnConflict(403, {
+            error: "Permission 'manage_operations' required to decide a proposal for a client.",
+            code: 'manage_operations_required',
+          });
+        }
+      }
+      const locked = await lockProposal(client, proposalId, requestId);
+      if (!locked) throw new TxnConflict(404, { error: 'Proposal not found.' });
+      if (locked.status !== 'sent') {
+        throw new TxnConflict(409, { error: 'Only a sent proposal can be approved.' });
+      }
+      if (versionMismatch(req, locked)) {
+        throw new TxnConflict(409, {
+          error: 'This proposal changed since you loaded it. Please reload and review the current version.',
+          code: 'proposal_version_mismatch',
+        });
+      }
+      if (lockedReferral.consultant_assignment_status !== 'proposal_sent') {
+        throw new TxnConflict(409, { error: 'Referral changed. Please reload.' });
+      }
+      // The sent terms must belong to the currently assigned
+      // consultant; a proposal left behind by a prior consultant is
+      // never approvable into an engagement with someone else.
+      if (!lockedReferral.consultant_assigned_id
+        || String(locked.consultant_id) !== String(lockedReferral.consultant_assigned_id)) {
+        throw new TxnConflict(409, { error: 'Referral changed. Please reload.' });
+      }
+      // A conflict declared after the proposal was sent blocks
+      // approval: engaging the referral is the forward move the
+      // conflict gate exists to stop. Fail closed on the declared
+      // state, read on the transaction client.
+      const conflictGate = await requireClearConflictDeclaration(
+        client, requestId, lockedReferral.consultant_assigned_id,
+      );
+      if (!conflictGate.ok) {
+        throw new TxnConflict(409, { error: conflictGate.code, message: conflictGate.error });
+      }
+      const eligibility = await checkConsultantEligibility(
+        client, lockedReferral.consultant_assigned_id,
+        { lockProfile: true, lockGrant: true },
+      );
+      if (!eligibility.eligible) {
+        throw new TxnConflict(409, {
+          error: 'This consultant is not eligible to be engaged on this proposal.',
+          code: eligibility.code,
+        });
+      }
+
       const { rows: [updated] } = await client.query(
         `UPDATE consulting_engagement_proposals
             SET status = 'approved', decided_by = $1, decided_at = NOW(),
                 decision_reason = $2, updated_at = NOW()
           WHERE id = $3 AND status = 'sent' AND version = $4
           RETURNING *`,
-        [req.user.id, (req.body?.reason || '').trim() || null, proposalId, existing.version],
+        [req.user.id, (req.body?.reason || '').trim() || null, proposalId, locked.version],
       );
       if (!updated) {
         throw new TxnConflict(409, { error: 'Proposal is no longer open.' });
@@ -672,8 +821,9 @@ exports.approveProposal = async (req, res) => {
         `UPDATE consulting_requests
             SET consultant_assignment_status = 'engaged', updated_at = NOW()
           WHERE id = $1 AND consultant_assignment_status = 'proposal_sent'
+            AND consultant_assigned_id = $2
           RETURNING id`,
-        [requestId],
+        [requestId, lockedReferral.consultant_assigned_id],
       );
       if (moved.length === 0) {
         // The approval above already ran in this transaction. Throwing
@@ -681,12 +831,12 @@ exports.approveProposal = async (req, res) => {
         // once the referral state is sorted out.
         throw new TxnConflict(409, { error: 'Referral changed. Please reload.' });
       }
-      return updated;
+      return { proposal: updated, referral: lockedReferral };
     }, 'approve_consulting_proposal');
 
     const full = await loadProposalWithItems(db, proposalId, requestId);
     await notifyProposalParty({
-      userId: referral.consultant_assigned_id,
+      userId: approved.referral.consultant_assigned_id,
       type: 'consulting_proposal_approved',
       data: { request_id: requestId, proposal_id: proposalId, version: full.version },
       actionUrl: consultantActionUrl(),

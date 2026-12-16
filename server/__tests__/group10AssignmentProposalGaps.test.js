@@ -251,7 +251,7 @@ describe('assignConsultant self-assign and explicit cut floor', () => {
     mockQuery.mockImplementation(async (sql) => {
       const text = String(sql);
       if (text.includes('FROM consulting_requests WHERE id = $1 FOR UPDATE')) {
-        return { rows: [{ id: REQUEST_ID, package_price: 1500, first_name: 'Client', last_name: 'Fixture', operating_country: 'US', operating_state: 'OH', package_selected: 'launch' }] };
+        return { rows: [{ id: REQUEST_ID, package_price: 1500, consultant_assignment_status: 'unassigned', consultant_assigned_id: null, first_name: 'Client', last_name: 'Fixture', operating_country: 'US', operating_state: 'OH', package_selected: 'launch' }] };
       }
       if (text.includes('FROM consultant_contractor_profiles')) return { rows: [approvedProfile] };
       if (text.includes('COUNT(*)::int AS active_referrals')) return { rows: [{ active_referrals: 0 }] };
@@ -295,8 +295,8 @@ describe('proposal draft leak and approval gates', () => {
     id: REQUEST_ID, user_id: CLIENT_ID, email: 'client@example.invalid',
     consultant_assigned_id: CONSULTANT_ID, consultant_assignment_status: 'proposal_sent',
   };
-  const draft = { id: 2, request_id: REQUEST_ID, version: 2, status: 'draft', title: 'Draft terms', price_cents: 99900, currency: 'USD', scope_summary: 'draft scope' };
-  const sent = { id: 1, request_id: REQUEST_ID, version: 1, status: 'sent', title: 'Sent terms', price_cents: 50000, currency: 'USD', scope_summary: 'sent scope' };
+  const draft = { id: 2, request_id: REQUEST_ID, consultant_id: CONSULTANT_ID, version: 2, status: 'draft', title: 'Draft terms', price_cents: 99900, currency: 'USD', scope_summary: 'draft scope' };
+  const sent = { id: 1, request_id: REQUEST_ID, consultant_id: CONSULTANT_ID, version: 1, status: 'sent', title: 'Sent terms', price_cents: 50000, currency: 'USD', scope_summary: 'sent scope' };
 
   function routeProposals({ conflict = false, referralMoved = true } = {}) {
     mockQuery.mockImplementation(async (sql, params) => {
