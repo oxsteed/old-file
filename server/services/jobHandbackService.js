@@ -35,6 +35,7 @@ const { sendNotification } = require('./notificationService');
 const creditRail = require('./paymentRails/creditRail');
 const changeOrder = require('./jobChangeOrderFinance');
 const chargeModel = require('./stripeChargeModel');
+const { markerTrue, canonicalReleaseKey } = require('./jobBonusNet');
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const REASONS = ['schedule_conflict', 'illness', 'outside_skills', 'travel', 'other'];
@@ -47,16 +48,16 @@ async function classifyMoney(db, job) {
   const { rows: livePayments } = await db.query(
     `SELECT id, charge_model, status, stripe_payment_intent_id, metadata FROM payments WHERE job_id = $1
         AND (status::text NOT IN ('failed', 'canceled', 'cancelled', 'refunded', 'expired')
-             OR COALESCE(metadata->>'bonusLegRetirePending', '') = 'true')`, [job.id]);
+             OR COALESCE(metadata->>'bonusLegRetirePending', '') = 'true')
+      ORDER BY id FOR UPDATE`, [job.id]);
   const stripeAuthorized = [];
   for (const payment of livePayments) {
     // Fix round 6 HIGH: a terminal row stamped retire-pending is
     // an unverified rail-switch leg, still capturable at Stripe.
     // Refuse until the pending-legs sweep verifies it; treating
     // it as no money attached restored bonus beside it.
-    if ((payment.metadata?.bonusLegRetirePending === true
-        || payment.metadata?.bonusLegRetirePending === 'true')
-        && payment.metadata?.bonusLegRetiredVerified !== true) {
+    if (markerTrue(payment.metadata?.bonusLegRetirePending)
+        && !markerTrue(payment.metadata?.bonusLegRetiredVerified)) {
       return { refuse: 'payment_retire_pending' };
     }
     if (payment.charge_model === 'platform_hold' && payment.status === 'authorized') {
@@ -172,50 +173,47 @@ async function handBack(userId, jobId, body = {}) {
   if (plan.money.stripeAuthorized.length) {
     const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
     try {
-    for (const payment of plan.money.stripeAuthorized) {
-      // Stamp initiation before the Stripe call: it exempts the
-      // pending-refund retry from the after-start refusal above.
-      await pool.query(
-        `UPDATE payments
-            SET metadata = COALESCE(metadata, '{}'::jsonb)
-                  || '{"handbackRefundInitiated":true}'::jsonb,
-                updated_at = NOW()
-          WHERE id = $1`, [payment.id]);
-      const released = await chargeModel.releaseIntent(stripe, {
-        intentId: payment.stripe_payment_intent_id,
-        model: 'platform_hold',
-        idempotencyKey: `payment-hold-handback-refund:${payment.id}`,
-      });
-      // Fix round 4 (handback double charge): an async refund still
-      // pending/requires_action is NOT retired. Reopening and
-      // stamping refunded here let the customer hire and pay a
-      // replacement while the original refund could still fail,
-      // with no sweep replaying this key. Abort retryable: the job
-      // stays hired, the payment stays authorized, and a retry
-      // replays the same idempotency key.
-      if (released !== true) {
-        throw new AppError('The payment hold refund has not settled yet; try the hand-back again shortly',
-          409, 'handback_refund_pending');
+      // Stamp initiation before the Stripe call (own commit: it
+      // exempts the pending-refund retry from the after-start
+      // refusal above even if phase 2 then rolls back).
+      for (const payment of plan.money.stripeAuthorized) {
+        await pool.query(
+          `UPDATE payments
+              SET metadata = COALESCE(metadata, '{}'::jsonb)
+                    || '{"handbackRefundInitiated":true}'::jsonb,
+                  updated_at = NOW()
+            WHERE id = $1`, [payment.id]);
       }
-      // Fix round 5 HIGH: mark the verified release immediately, by
-      // payment id, not only in phase 3. The charge.refunded webhook
-      // stamps refunded_amount in full and may terminalize the row
-      // before phase 3 (which then sees no authorized row to stamp);
-      // without the marker the cashback refund sweep treated this
-      // pre-capture release as a captured refund and restored the
-      // bound bonus tender beside the re-hire discount.
-      await pool.query(
-        `UPDATE payments
-            SET metadata = (COALESCE(metadata, '{}'::jsonb)
-                  || '{"bonusLegRetiredVerified":true,"bonusLegReleaseReason":"handback"}'::jsonb)
-                  - 'bonusLegRetirePending',
-                updated_at = NOW()
-          WHERE id = $1`, [payment.id]);
-      releasedPayments.push(payment);
-    }
+      // Fix round 7 HIGH: phase 2 runs under the job lock with
+      // money re-classified, so a capture or second switch
+      // cannot land between classification and the refund.
+      // The canonical release key makes any replay of this
+      // refund (sweep, cancel, switch) the same Stripe refund.
+      await withTransaction(pool, async (db) => {
+        const job = await loadAndCheckBasics(db, jobId, userId);
+        const money = await classifyMoney(db, job);
+        if (money.refuse) refuseMoney(money.refuse);
+        for (const payment of money.stripeAuthorized) {
+          const released = await chargeModel.releaseIntent(stripe, {
+            intentId: payment.stripe_payment_intent_id,
+            model: 'platform_hold',
+            idempotencyKey: canonicalReleaseKey(payment.id),
+          });
+          if (released !== true) {
+            throw new AppError('The payment hold refund has not settled yet; try the hand-back again shortly',
+              409, 'handback_refund_pending');
+          }
+          await db.query(
+            `UPDATE payments
+                SET metadata = (COALESCE(metadata, '{}'::jsonb)
+                      || '{"bonusLegRetiredVerified":true,"bonusLegReleaseReason":"handback"}'::jsonb)
+                      - 'bonusLegRetirePending',
+                    updated_at = NOW()
+              WHERE id = $1`, [payment.id]);
+          releasedPayments.push(payment);
+        }
+      }, 'job_handback_release');
     } catch (err) {
-      // Partial release: rows already refunded reconcile to truth;
-      // a pending refund (released !== true) is not in the list.
       await reconcileReleasedPayments(releasedPayments);
       throw err;
     }

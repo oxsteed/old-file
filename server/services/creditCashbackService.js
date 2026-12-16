@@ -896,6 +896,15 @@ async function spendBonus({ userId, currencyCode, amountMinor, referenceType, re
       // We deliberately do not re-debit the restored portion:
       // the reference was unwound, and silently re-spending on a
       // retry could bind bonus to terms the customer changed.
+      // Parked (fix round 7 slice B decision): a fresh spend on
+      // the same reference after a FULL restore therefore
+      // replays zero. Versioning the spend key by epoch would
+      // also require epoch-scoping every cumulative restore
+      // target and restore-event key across all verticals;
+      // until that lands as its own change, the money-safe
+      // outcome stands: the customer holds the restored bonus
+      // and the new leg charges full cash, never a double
+      // discount. Revisit with epoch-scoped restore semantics.
       //
       // Re-cap (fix round 2 HIGH): the replay is also capped at
       // the amount the caller is binding NOW (amountMinor, the

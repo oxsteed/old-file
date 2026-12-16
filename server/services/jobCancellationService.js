@@ -492,15 +492,12 @@ async function finalizeJobCancellation(result) {
   // this best-effort restore fails.
   if (moneyLegsRetired) {
     try {
-      const { rows: bonusRows } = await pool.query(
-        'SELECT client_id, bonus_paid_minor, settlement_currency FROM jobs WHERE id = $1', [result.job_id]);
-      if (Number(bonusRows[0]?.bonus_paid_minor) > 0) {
-        await require('./bonusTenderService').restoreBonusTenderFull({
-          userId: bonusRows[0].client_id,
-          currencyCode: bonusRows[0].settlement_currency || 'USD',
-          referenceType: 'job', referenceId: String(result.job_id), reason: 'job_cancelled',
-        });
-      }
+      // Stamp-independent, allocation-currency restore (fix
+      // round 7): a switch to offline cleared the stamp before
+      // its restore landed, and the stamp gate stranded it.
+      await require('./jobBonusNet').restoreUnrestoredJobBonus(result.job_id, {
+        reason: 'job_cancelled',
+      });
     } catch (bonusErr) {
       logger.warn('Bonus tender restore on cancel failed', { jobId: result.job_id, error: bonusErr.message });
     }

@@ -1989,9 +1989,16 @@ async function completeJobCore({ job, jobId, asClient, actorUserId = null, req =
       const { rows: payRows } = await client.query(
         `SELECT id, amount, stripe_payment_intent_id, stripe_account_id, status, capture_amount_cents, pending_increase_cents,
                 charge_model, destination_account_id, currency, metadata
-         FROM payments WHERE job_id = $1 AND status = 'authorized' FOR UPDATE`,
+         FROM payments WHERE job_id = $1 AND status = 'authorized' ORDER BY id FOR UPDATE`,
         [jobId],
       );
+      if (payRows.length > 1) {
+        // Two standing authorizations: capturing an arbitrary
+        // one strands the other capturable (fix round 7 MED).
+        throw new AppError(
+          'This job has more than one authorized payment; contact support before completing it',
+          409, 'payment_ambiguous');
+      }
       // Review P3-791: never complete an escrow job silently without its
       // capture. If the Connect webhook never marked the payment
       // authorized, reconcile from Stripe; otherwise refuse loudly.

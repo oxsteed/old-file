@@ -105,10 +105,21 @@ async function replaceCreditCollateral(client, { job, amountCents, reason, idemp
   // Bonus tender already paid part of the price (slice D): the
   // replacement hold backs only the cash remainder of the new
   // value, or capture would pay the bonus portion twice (hold
-  // capture plus treasury top-up).
-  const bonusMinor = currency === String(job.settlement_currency || 'USD').toUpperCase()
-    ? Math.max(0, Number(job.bonus_paid_minor) || 0) : 0;
-  const holdAmountCents = Math.max(1, amountCents - bonusMinor);
+  // capture plus treasury top-up). Bind NET unrestored tender
+  // in the hold currency (fix round 7), never the gross stamp,
+  // and refuse a hold at/below the tender instead of placing a
+  // 1-unit hold that settles almost nothing.
+  const { bindNetJobBonus } = require('./jobBonusNet');
+  const bound = await bindNetJobBonus(client, {
+    job, currencyCode: currency, capMinor: amountCents,
+  });
+  const bonusMinor = bound.boundMinor;
+  const holdAmountCents = amountCents - bonusMinor;
+  if (holdAmountCents < 1) {
+    throw new AppError(
+      'Bonus Credit already covers the new job price; cancel and re-hire at the new price instead.',
+      409, 'change_order_below_bonus_tender');
+  }
   const hold = await spendWithCredit({
     client,
     participantRef: { type: 'helper', subjectId: String(helperId || job.assigned_helper_id) },
@@ -131,7 +142,19 @@ async function replaceCreditCollateral(client, { job, amountCents, reason, idemp
     [job.id, JSON.stringify({ [spec.metaKey]: newHoldId, [spec.keyKey]: hold.idempotencyKey })]
   );
   if (kind === 'payment') {
-    await require('./paymentRails/creditRail').supersedePaymentHold(client, { jobId: job.id, oldHoldId, newHoldId, amountMinor: holdAmountCents, currency });
+    // Recompute the Credit-rail fee on the new gross value;
+    // carrying the previous payment's fee forward left capture
+    // posting a stale fee after every change order.
+    const railPolicy = require('./paymentRailPolicy');
+    const policy = await railPolicy.getCountryPolicy(
+      client, job.location_country_code || job.location_country);
+    const fees = railPolicy.computeFees({
+      amountMinor: amountCents, currency, policy, rail: 'credit',
+    });
+    await require('./paymentRails/creditRail').supersedePaymentHold(client, {
+      jobId: job.id, oldHoldId, newHoldId, amountMinor: holdAmountCents, currency,
+      platformFeeMinor: fees.platform_fee_minor,
+    });
   }
   return { holdId: newHoldId };
 }
@@ -145,6 +168,11 @@ async function applyApprovedChangeOrder(client, { agreement, changeOrder, actorI
   const { rows: jobRows } = await client.query('SELECT * FROM jobs WHERE id = $1 FOR UPDATE', [agreement.job_id]);
   const job = jobRows[0];
   if (!job) throw new AppError('Job not found', 404, 'job_not_found');
+  // A retire-pending leg or pending rail-switch restore must
+  // settle before repricing (fix round 7): repricing the
+  // replacement leg beside an unverified old leg strands the
+  // tender behind both.
+  await require('./jobBonusNet').assertNoPendingBonusLeg(client, job.id, job);
 
   const adjustment = { price_change_cents: delta, payment_action: 'none', credit_action: 'none' };
   if (delta === 0) {
@@ -173,7 +201,11 @@ async function applyApprovedChangeOrder(client, { agreement, changeOrder, actorI
   // bonus restore and a zero/negative cash leg that no verified
   // settlement path exists for. Fail closed; the parties can
   // cancel and re-hire at the new price instead.
-  const bonusPaidMinor = Math.max(0, Number(job.bonus_paid_minor) || 0);
+  const { bindNetJobBonus } = require('./jobBonusNet');
+  const boundBonus = await bindNetJobBonus(client, {
+    job, currencyCode: jobCurrency(job), capMinor: newValueCents,
+  });
+  const bonusPaidMinor = boundBonus.boundMinor;
   if (bonusPaidMinor > 0 && newValueCents <= bonusPaidMinor) {
     throw new AppError(
       'A change order cannot reduce the job price to or below the Bonus Credit already applied. Cancel and re-hire at the new price instead.',
@@ -217,7 +249,14 @@ async function applyApprovedChangeOrder(client, { agreement, changeOrder, actorI
     // capture target is the new price minus every non-cash leg
     // (applied credit, promo and bonus), or capture plus the
     // bonus top-up would pay the bonus portion twice.
-    const paymentBonusMinor = cents(meta.bonus_paid_minor) ?? bonusPaidMinor;
+    // Net bound tender, not the payment metadata stamp: a
+    // restore since intent creation means the customer owes
+    // that share in cash on the new target.
+    const paymentBound = await bindNetJobBonus(client, {
+      job, currencyCode: String(payment.currency || jobCurrency(job)).toUpperCase(),
+      capMinor: newValueCents,
+    });
+    const paymentBonusMinor = paymentBound.boundMinor;
     // Fix round 3 MED: price at/below bonus+promo+applied credit
     // would write a zero capture target (Stripe error or helper
     // paid nothing, bonus never restored). Fail closed like the
@@ -229,7 +268,13 @@ async function applyApprovedChangeOrder(client, { agreement, changeOrder, actorI
         { priceChangeCents: 'change_order_below_non_cash' });
     }
     const targetCents = newValueCents - appliedCredit - promoDiscount - paymentBonusMinor;
-    const nextMeta = { ...meta, authorized_amount_cents: authorizedCents, last_change_order_id: changeOrder.id };
+    const { stripRetireMarkers } = require('./jobBonusNet');
+    const nextMeta = {
+      ...stripRetireMarkers(meta),
+      authorized_amount_cents: authorizedCents,
+      last_change_order_id: changeOrder.id,
+      bonus_paid_minor: paymentBonusMinor,
+    };
     if (payment.status === 'pending') {
       // Not yet authorized: the intent must be re-priced before confirmation.
       adjustment.payment_action = 'intent_reprice_required';

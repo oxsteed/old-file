@@ -84,7 +84,7 @@ describe('releaseJobMoneyLegs rail-switch canceled intent', () => {
     expect(stripe.paymentIntents.retrieve).not.toHaveBeenCalled();
   });
 
-  test('platform-hold canceled replays refund under the rail-switch key', async () => {
+  test('platform-hold canceled replays refund under the canonical release key', async () => {
     routePayment({
       ...canceledRailPayment({ canceledBy: 'rail_switch', bonusLegRetirePending: true }),
       charge_model: 'platform_hold',
@@ -97,7 +97,7 @@ describe('releaseJobMoneyLegs rail-switch canceled intent', () => {
       .resolves.toMatchObject({ retired: true });
     expect(stripe.refunds.create).toHaveBeenCalledWith(
       { payment_intent: 'pi_77', reason: 'requested_by_customer' },
-      { idempotencyKey: 'rail-switch-release:77' },
+      { idempotencyKey: 'payment-hold-release:77' },
     );
   });
 });

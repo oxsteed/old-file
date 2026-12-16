@@ -119,31 +119,33 @@ async function bindExistingJobBonus(client, { job, customerId, currency, amountM
         AND NOT attisdropped`);
   if (!colRows[0] || colRows[0].n < 3) return null;
   const { rows } = await client.query(
-    'SELECT bonus_paid_minor, settlement_currency FROM jobs WHERE id = $1', [job.id]);
-  const existing = Math.max(0, Number(rows[0]?.bonus_paid_minor) || 0);
+    'SELECT bonus_paid_minor, settlement_currency, metadata, client_id FROM jobs WHERE id = $1', [job.id]);
+  // Fix round 7 MED: the pending-leg gate runs regardless of
+  // the stamp. An unstamped hire (switch to offline cleared
+  // the stamp, restore pending) re-bound or charged full cash
+  // beside a still-capturable leg exactly like a stamped one.
+  const { assertNoPendingBonusLeg, unrestoredAllocations } = require('../jobBonusNet');
+  await assertNoPendingBonusLeg(client, job.id, rows[0]);
+  const stamp = Math.max(0, Number(rows[0]?.bonus_paid_minor) || 0);
+  const groups = (await unrestoredAllocations(client, job.id))
+    .filter((g) => String(g.userId) === String(customerId));
+  const netGroup = groups.find((g) => g.netMinor > 0);
+  // Stranded tender (stamp cleared, allocations unrestored)
+  // binds net; a stamp with no allocations binds zero and
+  // clears, never discounting by unverifiable tender.
+  const existing = Math.max(stamp, netGroup?.netMinor || 0);
   if (existing <= 0) return null;
-  // Fix round 6 HIGH: a stamped re-hire must not restore (or
-  // re-bind beside) an unverified rail-switch leg still
-  // capturable at Stripe. Client-scoped check inside the hire
-  // transaction; the pending-legs sweep verifies and clears it.
-  const { rows: payTbl } = await client.query(
-    `SELECT to_regclass('payments') AS t`);
-  const { rows: pendingRows } = payTbl[0]?.t ? await client.query(
-    `SELECT 1 FROM payments
-      WHERE job_id = $1
-        AND COALESCE(metadata->>'bonusLegRetirePending', '') = 'true'
-        AND COALESCE(metadata->>'bonusLegRetiredVerified', '') <> 'true'
-      LIMIT 1`, [job.id]) : { rows: [] };
-  if (pendingRows.length) {
-    throw new AppError('A prior payment leg for this job is still being retired; try again shortly',
-      409, 'bonus_leg_retire_pending');
-  }
   const bonusTender = require('../bonusTenderService');
-  const existingCurrency = String(rows[0]?.settlement_currency || currency || 'USD').toUpperCase();
+  const existingCurrency = netGroup?.currencyCode
+    || String(rows[0]?.settlement_currency || currency || 'USD').toUpperCase();
+  const netInCurrency = groups
+    .filter((g) => g.currencyCode === existingCurrency)
+    .reduce((sum, g) => sum + g.netMinor, 0);
+  const capBase = groups.length ? netInCurrency : stamp;
   const { useBonus, requestedMinor } = bonusTender.parseBonusRequest(body || {});
-  const cap = Math.min(existing,
+  const cap = Math.min(capBase,
     Math.max(0, amountMinor - Math.max(0, minChargeMinor || 0)),
-    requestedMinor == null ? existing : requestedMinor);
+    requestedMinor == null ? capBase : requestedMinor);
   let bound = 0;
   let bindDisabled = false;
   if (eligible && useBonus && cap > 0 && existingCurrency === String(currency).toUpperCase()) {
@@ -173,9 +175,8 @@ async function bindExistingJobBonus(client, { job, customerId, currency, amountM
     }
   }
   if (bindDisabled || !(eligible && useBonus && cap > 0 && existingCurrency === String(currency).toUpperCase())) {
-    const restored = await bonusTender.restoreBonusTenderFull({
-      userId: customerId, currencyCode: existingCurrency,
-      referenceType: 'job', referenceId: String(job.id),
+    const { restoreUnrestoredJobBonus } = require('../jobBonusNet');
+    const restored = await restoreUnrestoredJobBonus(job.id, {
       reason: 'job_rehire_ineligible',
     });
     if (!restored) {
@@ -400,7 +401,7 @@ async function onCancelled(jobId) {
   const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
   const chargeModel = require('../stripeChargeModel');
   for (const payment of held) {
-    const released = await chargeModel.releaseIntent(stripe, { intentId: payment.stripe_payment_intent_id, model: 'platform_hold', idempotencyKey: `payment-hold-cancel-refund:${payment.id}` });
+    const released = await chargeModel.releaseIntent(stripe, { intentId: payment.stripe_payment_intent_id, model: 'platform_hold', idempotencyKey: require('../jobBonusNet').canonicalReleaseKey(payment.id) });
     if (!released) throw new Error('platform_hold refund not yet succeeded');
     await pool.query(
       `UPDATE payments SET status = 'refunded', payment_hold_status = 'released', refunded_at = NOW(), updated_at = NOW(),

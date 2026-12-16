@@ -163,7 +163,10 @@ describe('POST /api/payments/intent', () => {
     const connectRow = { rows: [{ stripe_account_id: 'acct_x', charges_enabled: true, payouts_enabled: true, onboarding_complete: true }] };
     const txTail = [
       { rows: [] },                 // advisory lock
+      jobRow,                       // job FOR UPDATE (fix round 7 gate)
+      { rows: [{ t: null }] },      // pending-leg table check
       { rows: [{ balance_cents: 0 }] }, // customer credit balance
+      { rows: [{ t: null }] },      // allocations table check (net bind)
       { rows: [] },                 // existing payment check
       { rows: [{ attempt_count: 0 }] }, // payment attempt count
       { rows: [{ id: 1 }] },        // INSERT payment RETURNING id
@@ -194,7 +197,10 @@ describe('POST /api/payments/intent', () => {
       { rows: [{ stripe_account_id: 'acct_x', charges_enabled: true, payouts_enabled: true, onboarding_complete: true }] }, // connect
       { rowCount: 0 },                                                                             // sync helper_profiles from connect_accounts
       { rows: [] },                                                                                // advisory lock
-      { rows: [{ balance_cents: 0 }] },                                                           // customer credit balance
+      { rows: [{ id: 10, client_id: 1, job_value: 100, assigned_helper_id: 2, title: 'Job' }] }, // job FOR UPDATE
+      { rows: [{ t: null }] }, // pending-leg table check
+{ rows: [{ balance_cents: 0 }] },                                                           // customer credit balance
+      { rows: [{ t: null }] }, // allocations table check (net bind)
       { rows: [] },                                                                                // existing payment check
       { rows: [{ attempt_count: 0 }] },                                                           // payment attempt count
       { rows: [{ id: 1 }] }                                                                          // INSERT payment RETURNING id
@@ -219,7 +225,10 @@ describe('POST /api/payments/intent', () => {
       { rows: [{ stripe_account_id: 'acct_x', charges_enabled: true, payouts_enabled: true, onboarding_complete: true }] },
       { rowCount: 0 },
       { rows: [] },
+      { rows: [{ id: 12, client_id: 1, job_value: 100, assigned_helper_id: 2, title: 'Job' }] },
+      { rows: [{ t: null }] },
       { rows: [{ balance_cents: 0 }] },
+      { rows: [{ t: null }] },
       { rows: [] },
       { rows: [{ attempt_count: 0 }] },
     );
@@ -242,7 +251,10 @@ describe('POST /api/payments/intent', () => {
       { rows: [{ stripe_account_id: 'acct_x', charges_enabled: true, payouts_enabled: true, onboarding_complete: true }] },
       { rowCount: 0 },
       { rows: [] },
+      { rows: [{ id: 13, client_id: 1, job_value: 100, assigned_helper_id: 2, title: 'Job' }] },
+      { rows: [{ t: null }] },
       { rows: [{ balance_cents: 0 }] },
+      { rows: [{ t: null }] },
       { rows: [{ id: 7, status: 'pending', stripe_payment_intent_id: 'pi_replay_bad', stripe_account_id: 'acct_x', charge_model: 'direct' }] },
       { rows: [] },
     );
@@ -268,7 +280,10 @@ describe('POST /api/payments/intent', () => {
       { rows: [{ stripe_account_id: 'acct_x', charges_enabled: true, payouts_enabled: true, onboarding_complete: true }] },
       { rowCount: 0 },
       { rows: [] },                 // advisory lock
-      { rows: [{ balance_cents: 500 }] }, // $5 referral credit
+      { rows: [{ id: 10, client_id: 1, job_value: 100, assigned_helper_id: 2, title: 'Job' }] }, // job FOR UPDATE
+      { rows: [{ t: null }] }, // pending-leg table check
+{ rows: [{ balance_cents: 500 }] }, // $5 referral credit
+      { rows: [{ t: null }] }, // allocations table check (net bind)
       { rows: [] },                 // existing payment check
       { rows: [{ attempt_count: 0 }] },
       { rows: [{ id: 2 }] }

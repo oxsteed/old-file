@@ -17,6 +17,10 @@ const offlineRail = require('./offlineRail');
 const chargeModel = require('../stripeChargeModel');
 const { enqueueJobEvent, EVENT_TYPES } = require('../jobEventOutbox');
 const { railOf, loadParties } = require('./index');
+const {
+  markerTrue, parseMeta, canonicalReleaseKey, bindNetJobBonus,
+  assertNoPendingBonusLeg, unrestoredAllocations,
+} = require('../jobBonusNet');
 
 const SWITCH_TTL_HOURS = 48;
 const SWITCHABLE_STATUSES = new Set(['accepted']);
@@ -42,6 +46,73 @@ function view(row) {
   return {
     id: String(row.id), from_rail: row.from_rail, to_rail: row.to_rail, status: row.status,
     requested_by: String(row.requested_by), expires_at: row.expires_at, created_at: row.created_at,
+  };
+}
+
+// Fix round 7 HIGH: classify every money leg under the job lock
+// before unwinding. The old unwind only canceled open Stripe
+// rows and released a held Credit payment: a captured Stripe or
+// Credit leg, a confirmed offline payment, or a second held leg
+// was silently left standing beside the new rail, and the
+// Credit collateral hold was never released at all. Money that
+// already moved refuses the switch; releasable legs are
+// returned for the unwind. Exactly-once collateral release is
+// the caller's, under this same lock.
+async function classifySwitchMoney(client, job) {
+  const { rows: payments } = await client.query(
+    `SELECT * FROM payments WHERE job_id = $1 ORDER BY id FOR UPDATE`, [job.id]);
+  const releasable = [];
+  for (const payment of payments) {
+    const meta = parseMeta(payment.metadata);
+    const terminal = ['canceled', 'cancelled', 'failed', 'expired'].includes(payment.status);
+    if (terminal && !markerTrue(meta.bonusLegRetirePending)) continue;
+    if (payment.status === 'refunded' && !payment.captured_at
+      && (markerTrue(meta.bonusLegRetiredVerified)
+        || payment.charge_model === 'platform_hold')) continue;
+    if (['captured', 'succeeded', 'paid', 'completed', 'partially_refunded',
+      'disputed'].includes(payment.status)
+      || Number(payment.refunded_amount || 0) > 0
+      || payment.captured_at) {
+      throw new AppError(
+        'Money has already moved for this job, so the payment method cannot change',
+        409, 'rail_switch_money_moved');
+    }
+    if (['pending', 'authorized', 'requires_payment_method',
+      'requires_confirmation', 'requires_action', 'processing'].includes(payment.status)) {
+      releasable.push(payment);
+      continue;
+    }
+    throw new AppError(
+      'Money has already moved for this job, so the payment method cannot change',
+      409, 'rail_switch_money_moved');
+  }
+  const { rows: creditPayments } = await client.query(
+    `SELECT * FROM job_credit_payments WHERE job_id = $1
+      AND status IN ('held', 'captured') ORDER BY id FOR UPDATE`, [job.id]);
+  if (creditPayments.some((p) => p.status === 'captured')) {
+    throw new AppError(
+      'Money has already moved for this job, so the payment method cannot change',
+      409, 'rail_switch_money_moved');
+  }
+  if (creditPayments.length > 1) {
+    throw new AppError(
+      'This job has more than one held Credit payment; contact support before changing the payment method',
+      409, 'rail_switch_money_ambiguous');
+  }
+  const { rows: offline } = await client.query(
+    `SELECT 1 FROM offline_payment_confirmations WHERE job_id = $1
+      AND (customer_confirmed_at IS NOT NULL OR helper_confirmed_at IS NOT NULL)
+      LIMIT 1`, [job.id]);
+  if (offline.length) {
+    throw new AppError(
+      'An offline payment was already confirmed for this job, so the payment method cannot change',
+      409, 'rail_switch_money_moved');
+  }
+  const jobMeta = parseMeta(job.metadata);
+  return {
+    releasable,
+    creditHeld: creditPayments[0] || null,
+    collateralHoldId: jobMeta.creditCollateralHoldId || null,
   };
 }
 
@@ -81,6 +152,9 @@ async function requestSwitch({ jobId, user, toRail, offlineAck = false }) {
     const from = railOf(job);
     if (!railPolicy.RAILS.includes(toRail) || toRail === from) {
       throw new AppError('Choose a different payment method', 400, 'payment_rail_invalid', { payment_rail: 'invalid' });
+    }
+    if (!Number.isSafeInteger(Number(job.job_value_cents)) || Number(job.job_value_cents) <= 0) {
+      throw new AppError('This job has no agreed price to switch payment for', 409, 'rail_switch_amount_invalid');
     }
     const parties = await loadParties(client, { customerId: job.client_id, helperId: job.assigned_helper_id });
     const options = await railPolicy.railOptions(client, { job, amountMinor: Number(job.job_value_cents), ...parties });
@@ -141,8 +215,19 @@ async function respondToSwitch({ jobId, requestId, user, accept, offlineAck = fa
       throw new AppError('The payment method can only change before work starts', 409, 'rail_switch_after_start');
     }
     if (railOf(job) !== request.from_rail) throw new AppError('The payment method already changed', 409, 'rail_switch_stale');
-    const parties = await loadParties(client, { customerId: job.client_id, helperId: job.assigned_helper_id });
+    // Fix round 7 HIGH: a second switch while the first switch's
+    // Stripe leg is retire-pending or its bonus restore is
+    // pending either restores the bonus beside a capturable leg
+    // (Stripe->Credit pending ->Offline) or strands it behind
+    // the replacement leg (Stripe->Offline pending ->Stripe).
+    // Refuse retryable under the job lock; the sweep verifies.
+    await assertNoPendingBonusLeg(client, job.id, job);
     const amountMinor = Number(job.job_value_cents);
+    if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) {
+      throw new AppError('This job has no agreed price to switch payment for', 409, 'rail_switch_amount_invalid');
+    }
+    const money = await classifySwitchMoney(client, job);
+    const parties = await loadParties(client, { customerId: job.client_id, helperId: job.assigned_helper_id });
     const options = await railPolicy.railOptions(client, { job, amountMinor, ...parties });
     const entry = railPolicy.assertRailAvailable(options, request.to_rail);
     if (request.to_rail === 'offline' && entry.requires_offline_ack && offlineAck !== true) {
@@ -151,30 +236,44 @@ async function respondToSwitch({ jobId, requestId, user, accept, offlineAck = fa
     if (request.to_rail === 'credit' && role !== 'customer' && entry.mode === 'payment') {
       throw new AppError('Only the customer can move this job to OxSteed Credit', 403, 'rail_switch_customer_only');
     }
+    const effective = request.to_rail === 'credit' && entry.mode !== 'payment'
+      ? 'stripe' : request.to_rail;
 
-    // Unwind the old rail.
-    if (request.from_rail === 'credit') {
-      await creditRail.releasePayment(client, { job, reason: 'rail_switch' });
-    }
-    if (request.from_rail === 'stripe') {
-      const { rows: payments } = await client.query(
-        `SELECT * FROM payments WHERE job_id = $1
-          AND status IN ('pending', 'authorized', 'requires_payment_method',
-                         'requires_confirmation', 'requires_action', 'processing')
-          FOR UPDATE`,
-        [job.id]
-      );
-      for (const payment of payments) {
-        released.push(payment);
-        await client.query(
-          `UPDATE payments SET status = 'canceled', payment_hold_status = 'released', updated_at = NOW(),
-                  metadata = COALESCE(metadata, '{}'::jsonb)
-                    || '{"canceledBy":"rail_switch","bonusLegRetirePending":true}'::jsonb
-                    - 'bonusLegRetiredVerified'
-            WHERE id = $1`,
-          [payment.id]
-        );
+    // Bind net tender before sizing the new leg (fix round 7):
+    // the gross stamp may already have been restored in part.
+    // Offline binds nothing; its restore below returns the net.
+    let boundBonusMinor = 0;
+    if (effective === 'credit') {
+      const bound = await bindNetJobBonus(client, {
+        job, currencyCode: options.settlement_currency, capMinor: amountMinor,
+      });
+      boundBonusMinor = bound.boundMinor;
+      if (amountMinor - boundBonusMinor < 1) {
+        throw new AppError(
+          'Bonus Credit already covers this job price; cancel and re-hire instead of switching payment method',
+          409, 'rail_switch_below_bonus_tender');
       }
+    }
+
+    // Unwind the old rail, whatever it was: releasable Stripe
+    // legs are stamped retire-pending (parenthesized: jsonb ||
+    // binds looser than -, so the unparenthesized form never
+    // actually deleted the verified marker), a held Credit
+    // payment releases, and collateral releases exactly once
+    // unless the job lands on Stripe, where it carries as the
+    // escrow backing it already was.
+    for (const payment of money.releasable) {
+      released.push(payment);
+      await client.query(
+        `UPDATE payments SET status = 'canceled', payment_hold_status = 'released', updated_at = NOW(),
+                metadata = (COALESCE(metadata, '{}'::jsonb)
+                  || '{"canceledBy":"rail_switch","bonusLegRetirePending":true}'::jsonb)
+                  - 'bonusLegRetiredVerified' - 'bonusLegReleaseReason'
+          WHERE id = $1`,
+        [payment.id]
+      );
+    }
+    if (money.releasable.length) {
       await client.query(
         `UPDATE jobs SET transaction_mode = CASE WHEN transaction_mode = 'guided_protected' THEN 'direct' ELSE transaction_mode END,
                 escrow_status = 'none'
@@ -182,28 +281,47 @@ async function respondToSwitch({ jobId, requestId, user, accept, offlineAck = fa
         [job.id]
       );
     }
+    if (money.creditHeld) {
+      await creditRail.releasePayment(client, { job, reason: 'rail_switch' });
+    }
+    if (money.collateralHoldId && effective !== 'stripe') {
+      const { releaseCollateralHold } = require('../jobChangeOrderFinance');
+      await releaseCollateralHold(client, money.collateralHoldId, job.id, 'rail_switch');
+      await client.query(
+        `UPDATE jobs SET metadata = COALESCE(metadata, '{}'::jsonb)
+           - 'creditCollateralHoldId' - 'creditCollateralKey' WHERE id = $1`,
+        [job.id]);
+    }
+    // Open reauthorization attempts target the old leg; supersede
+    // them inside this transaction (a failed Stripe cancel
+    // throws and rolls the switch back, never leaving a
+    // capturable replacement intent beside the new rail).
+    await require('../jobPaymentReauthorizationService')
+      .supersedeOpenAttempts(client, job.id, 'rail_switch');
 
     // Set up the new rail.
-    let effective = request.to_rail;
-    if (request.to_rail === 'credit' && entry.mode === 'payment') {
+    if (effective === 'credit') {
+      const policy = await railPolicy.getCountryPolicy(client, options.country);
+      const fees = railPolicy.computeFees({
+        amountMinor, currency: options.settlement_currency, policy, rail: 'credit',
+      });
       await creditRail.placePaymentHold(client, {
         job, bid: { id: `switch-${request.id}`, helper_id: job.assigned_helper_id }, customer: parties.customer,
         // Bonus tender already paid part of the price; the Credit
-        // hold backs only the cash remainder (slice D).
-        amountMinor: Math.max(1, amountMinor - (Number(job.bonus_paid_minor) || 0)),
+        // hold backs only the cash remainder (slice D), bound net.
+        amountMinor: amountMinor - boundBonusMinor,
         settlementCurrency: options.settlement_currency, fxQuoteId, creditQuoteId,
-        platformFeeMinor: Number(job.platform_fee_cents) || 0, isImpersonated,
+        platformFeeMinor: fees.platform_fee_minor, isImpersonated,
       });
-    } else if (request.to_rail === 'credit') {
-      effective = 'stripe';
     } else if (request.to_rail === 'offline') {
-      // Offline pays in person: spent bonus cannot settle there, so
-      // it is restored in full after commit and the stamp cleared.
-      if (Number(job.bonus_paid_minor) > 0) {
-        bonusRestore = {
-          userId: job.client_id, currencyCode: job.settlement_currency || options.settlement_currency || 'USD',
-          jobId: job.id,
-        };
+      // Offline pays in person: spent bonus cannot settle there,
+      // so it is restored in full after commit and the stamp
+      // cleared. Stamp-independent: unrestored allocations are
+      // the trigger, currency derived from them.
+      const groups = (await unrestoredAllocations(client, job.id))
+        .filter((g) => g.netMinor > 0);
+      if (groups.length || Number(job.bonus_paid_minor) > 0) {
+        bonusRestore = { jobId: job.id };
         await client.query(
           'UPDATE jobs SET bonus_paid_minor = NULL, bonus_spend_reference = NULL WHERE id = $1', [job.id]);
       }
@@ -243,7 +361,7 @@ async function respondToSwitch({ jobId, requestId, user, accept, offlineAck = fa
           intentId: payment.stripe_payment_intent_id,
           model: chargeModel.modelOf(payment),
           stripeAccount: payment.stripe_account_id,
-          idempotencyKey: `rail-switch-release:${payment.id}`,
+          idempotencyKey: canonicalReleaseKey(payment.id),
         });
         if (!ok) throw new Error('release_unavailable');
         if (chargeModel.modelOf(payment) !== 'platform_hold'
@@ -276,14 +394,14 @@ async function respondToSwitch({ jobId, requestId, user, accept, offlineAck = fa
     }
   }
   if (bonusRestore) {
-    let restored = null;
+    let restored = false;
     if (moneyLegsRetired) {
-      restored = await require('../bonusTenderService').restoreBonusTenderFull({
-        userId: bonusRestore.userId, currencyCode: bonusRestore.currencyCode,
-        referenceType: 'job', referenceId: String(bonusRestore.jobId), reason: 'rail_switch_offline',
+      const { restoreUnrestoredJobBonus } = require('../jobBonusNet');
+      restored = await restoreUnrestoredJobBonus(bonusRestore.jobId, {
+        reason: 'rail_switch_offline',
       }).catch((err) => {
         require('../../utils/logger').warn('rail_switch.bonus_restore_failed', { jobId: bonusRestore.jobId, error: err.message });
-        return null;
+        return false;
       });
     }
     if (!restored) {
@@ -293,9 +411,7 @@ async function respondToSwitch({ jobId, requestId, user, accept, offlineAck = fa
               || jsonb_build_object('bonusRestorePendingRailSwitch', $2::jsonb),
                 updated_at = NOW()
           WHERE id = $1`,
-        [bonusRestore.jobId, JSON.stringify({
-          userId: bonusRestore.userId, currencyCode: bonusRestore.currencyCode,
-        })],
+        [bonusRestore.jobId, JSON.stringify({ reason: 'rail_switch_offline' })],
       ).catch((err) => require('../../utils/logger').warn('rail_switch.bonus_restore_stamp_failed', {
         jobId: bonusRestore.jobId, error: err.message,
       }));
