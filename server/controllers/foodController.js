@@ -4823,6 +4823,10 @@ exports.createOrder = async (req, res, next) => {
               orderSource,
               fulfillmentType,
               clientOrderId: clientOrderId || null,
+              // Fix9: this row records the gross total; the wallet
+              // debit above carried only the cash remainder.
+              amountBasis: 'gross',
+              customerId: req.user.id,
             },
           });
           if (bonusPaidMinor > 0) {

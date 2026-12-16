@@ -122,9 +122,14 @@ async function capturePaymentIntent(paymentIntentId, idempotencyKey, accountId =
     throw error;
   }
   const captured = await client.paymentIntents.capture(paymentIntentId, {}, { idempotencyKey,...(accountId?{stripeAccount:accountId}:{}) });
-  if (!captured || captured.id !== paymentIntentId) {
-    const error = new Error('Captured PaymentIntent identity could not be verified');
+  // Fix9 MED: only a succeeded intent is settled money. A capture
+  // response still processing (or back at requires_payment_method)
+  // must never be recorded as captured; the row stays pending and
+  // the webhook settles or fails it when Stripe decides.
+  if (!captured || captured.id !== paymentIntentId || captured.status !== 'succeeded') {
+    const error = new Error('Captured PaymentIntent could not be verified as succeeded');
     error.code = 'payment_capture_verification_failed';
+    error.statusCode = 409;
     throw error;
   }
   return captured;

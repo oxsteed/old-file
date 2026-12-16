@@ -30,6 +30,14 @@ function normalizeString(value, max = 255) {
 // restore pays the customer twice: once in the reduced cash due,
 // once when the bonus lands back in their account. Collection
 // resumes at the recomputed balance once the restore settles.
+// Fix9 POS phantom: the online restaurant-credit row records the
+// gross total while the wallet debit carried only the cash
+// remainder, and a POS wallet tender row records cash. Treating the
+// gross row as cash made a full POS refund credit the wallet the
+// gross total beside the bonus restore, creating the bonus share.
+// Wallet rows therefore carry metadata.amountBasis ('gross' or
+// 'cash'; legacy rows infer from source), refund availability is
+// cash-basis, and comp tender is coverage, never refundable cash.
 // ---------------------------------------------------------------------------
 
 const FOOD_PAYMENT_MODE_ALIASES = {
@@ -114,6 +122,28 @@ function computeFoodOrderPayable({ order, posTotals = {}, bonusAllocations = nul
   const posPendingCents = nonNegInt(posTotals.pendingCents);
   const posPendingRefundCents = nonNegInt(posTotals.pendingRefundCents);
   const posNetCents = Math.max(0, posSettledCents - posRefundedCents);
+  // Fix9 cash basis: gross wallet rows convert to their cash share
+  // (the wallet debit never carried the bonus share), comp rows are
+  // coverage with no cash behind them, and every other settled row
+  // is cash or stored value actually collected. Refund rows split
+  // the same way: basis-cash refunds are cash, legacy gross wallet
+  // refunds convert down to their cash share.
+  const cashShareOfGross = (amountCents) => (totalCents > 0 && amountCents > 0
+    ? Math.round((amountCents * originalCashDueCents) / totalCents)
+    : 0);
+  const grossWalletSettledCents = Math.min(posSettledCents,
+    nonNegInt(posTotals.grossWalletSettledCents));
+  const compSettledCents = Math.min(posSettledCents - grossWalletSettledCents,
+    nonNegInt(posTotals.compSettledCents));
+  const grossRefundSplitCents = nonNegInt(posTotals.grossRefundCents);
+  const cashRefundSplitCents = posTotals.cashRefundCents != null
+    ? nonNegInt(posTotals.cashRefundCents)
+    : Math.max(0, posRefundedCents - grossRefundSplitCents);
+  const posSettledCashCents = posSettledCents - grossWalletSettledCents
+    - compSettledCents + cashShareOfGross(grossWalletSettledCents);
+  const posRefundedCashCents = cashRefundSplitCents
+    + cashShareOfGross(grossRefundSplitCents);
+  const posCashNetCents = posSettledCashCents - posRefundedCashCents;
 
   const mode = canonicalFoodPaymentMode(order);
   const paymentStatus = order?.payment_status || 'unpaid';
@@ -174,11 +204,16 @@ function computeFoodOrderPayable({ order, posTotals = {}, bonusAllocations = nul
   const sessionOpen = hasLiveCheckoutSession(order, nowMs);
   const alreadySettled = ['paid', 'comped', 'refunded'].includes(paymentStatus);
   // Pending POS tenders reserve balance; pending refunds do not free
-  // it until the money actually returns (H8).
+  // it until the money actually returns (H8). Coverage is cash net
+  // plus comp coverage; the gross wallet row never covers more
+  // than the cash debit behind it (fix9), and availability never
+  // exceeds the cash due even beside a legacy over-refund row.
   const availableCents = alreadySettled
     ? 0
-    : Math.max(0, cashDueCents - posNetCents - posPendingCents - nonPosSettledCashCents);
-  const refundAvailableCents = Math.max(0, posNetCents - posPendingRefundCents);
+    : Math.min(cashDueCents, Math.max(0,
+      cashDueCents - posCashNetCents - compSettledCents
+        - posPendingCents - nonPosSettledCashCents));
+  const refundAvailableCents = Math.max(0, posCashNetCents - posPendingRefundCents);
   return {
     mode,
     paymentStatus,
@@ -194,6 +229,11 @@ function computeFoodOrderPayable({ order, posTotals = {}, bonusAllocations = nul
     posPendingCents,
     posPendingRefundCents,
     posNetCents,
+    grossWalletSettledCents,
+    compSettledCents,
+    posSettledCashCents,
+    posRefundedCashCents,
+    posCashNetCents,
     nonPosSettledCashCents,
     refundedCounterCents,
     refundedGrossCents,
@@ -233,12 +273,25 @@ async function loadFoodOrderPayable(client, order, { nowMs } = {}) {
                     WHERE payment_type = 'refund'
                       AND status IN ('recorded','captured','refunded')
                       AND provider = 'food_wallet'
+                      AND COALESCE(metadata->>'amountBasis', '') <> 'cash'
                   ), 0)::bigint AS gross_refund_cents,
             COALESCE(SUM(amount_cents) FILTER (
                     WHERE payment_type = 'refund'
                       AND status IN ('recorded','captured','refunded')
-                      AND provider IS DISTINCT FROM 'food_wallet'
-                  ), 0)::bigint AS cash_refund_cents
+                      AND (provider IS DISTINCT FROM 'food_wallet'
+                           OR COALESCE(metadata->>'amountBasis', '') = 'cash')
+                  ), 0)::bigint AS cash_refund_cents,
+            COALESCE(SUM(amount_cents) FILTER (
+                    WHERE payment_type <> 'refund'
+                      AND status IN ('recorded','captured')
+                      AND provider = 'food_wallet'
+                      AND COALESCE(metadata->>'amountBasis', '') <> 'cash'
+                      AND COALESCE(metadata->>'source', '') <> 'pos_restaurant_credit'
+                  ), 0)::bigint AS gross_wallet_settled_cents,
+            COALESCE(SUM(amount_cents) FILTER (
+                    WHERE payment_type = 'comp'
+                      AND status IN ('recorded','captured')
+                  ), 0)::bigint AS comp_settled_cents
        FROM restaurant_pos_payments
       WHERE food_order_id = $1`,
     [orderId]
@@ -272,6 +325,8 @@ async function loadFoodOrderPayable(client, order, { nowMs } = {}) {
       pendingRefundCents: Number(pos.pending_refund_cents || 0),
       grossRefundCents: Number(pos.gross_refund_cents || 0),
       cashRefundCents: Number(pos.cash_refund_cents ?? pos.refunded_cents ?? 0),
+      grossWalletSettledCents: Number(pos.gross_wallet_settled_cents || 0),
+      compSettledCents: Number(pos.comp_settled_cents || 0),
     },
     bonusAllocations,
     nowMs,
@@ -365,8 +420,9 @@ function assertSessionMintable(order, payable) {
 
 // Gross-equivalent cumulative refund from POS refund rows (H8). Cash
 // refunds return cash, so their gross share scales by total over the
-// original cash due; restaurant-credit refunds are recorded gross
-// (the online wallet row carries the full total) and count as-is.
+// original cash due; only legacy gross-basis wallet refund rows
+// count as-is. New wallet refund rows are basis cash (fix9): the
+// wallet credit they record is the cash share, never the gross.
 function grossRefundedFromPosRefunds({ order, cashRefundCents = 0, grossRefundCents = 0 }) {
   const totalCents = nonNegInt(order?.total_cents);
   const bonusPaidMinor = Math.min(totalCents, nonNegInt(order?.bonus_paid_minor));
@@ -385,9 +441,11 @@ async function loadPosRefundedGrossCents(client, order) {
   const { rows } = await client.query(
     `SELECT COALESCE(SUM(amount_cents) FILTER (
                     WHERE provider = 'food_wallet'
+                      AND COALESCE(metadata->>'amountBasis', '') <> 'cash'
                   ), 0)::bigint AS gross_refund_cents,
             COALESCE(SUM(amount_cents) FILTER (
                     WHERE provider IS DISTINCT FROM 'food_wallet'
+                       OR COALESCE(metadata->>'amountBasis', '') = 'cash'
                   ), 0)::bigint AS cash_refund_cents
        FROM restaurant_pos_payments
       WHERE food_order_id = $1 AND payment_type = 'refund'
@@ -547,12 +605,25 @@ async function reconcilePosOrderPayment(client, orderId) {
                     WHERE payment_type = 'refund'
                       AND status IN ('recorded','captured','refunded')
                       AND provider = 'food_wallet'
+                      AND COALESCE(metadata->>'amountBasis', '') <> 'cash'
                   ), 0)::int AS gross_refund_cents,
             COALESCE(SUM(amount_cents) FILTER (
                     WHERE payment_type = 'refund'
                       AND status IN ('recorded','captured','refunded')
-                      AND provider IS DISTINCT FROM 'food_wallet'
-                  ), 0)::int AS cash_refund_cents
+                      AND (provider IS DISTINCT FROM 'food_wallet'
+                           OR COALESCE(metadata->>'amountBasis', '') = 'cash')
+                  ), 0)::int AS cash_refund_cents,
+            COALESCE(SUM(amount_cents) FILTER (
+                    WHERE payment_type <> 'refund'
+                      AND status IN ('recorded','captured')
+                      AND provider = 'food_wallet'
+                      AND COALESCE(metadata->>'amountBasis', '') <> 'cash'
+                      AND COALESCE(metadata->>'source', '') <> 'pos_restaurant_credit'
+                  ), 0)::int AS gross_wallet_settled_cents,
+            COALESCE(SUM(amount_cents) FILTER (
+                    WHERE payment_type = 'comp'
+                      AND status IN ('recorded','captured')
+                  ), 0)::int AS comp_settled_cents
        FROM restaurant_pos_payments
       WHERE food_order_id = $1`,
     [orderId]
@@ -595,16 +666,21 @@ async function reconcilePosOrderPayment(client, orderId) {
       pendingRefundCents: Number(totals.pending_refund_cents || 0),
       grossRefundCents: Number(totals.gross_refund_cents || 0),
       cashRefundCents: Number(totals.cash_refund_cents ?? refundedCents),
+      grossWalletSettledCents: Number(totals.gross_wallet_settled_cents || 0),
+      compSettledCents: Number(totals.comp_settled_cents || 0),
     },
     bonusAllocations,
   });
   const priorStatus = order.payment_status || 'unpaid';
+  // Coverage is cash net plus comp coverage (fix9): the gross
+  // wallet row alone never proves the cash due was collected.
+  const coverageCents = payable.posCashNetCents + payable.compSettledCents;
   const coversCashDue = payable.totalCents === 0
     ? true
     : payable.cashDueCents > 0
-      ? netPaidCents + payable.nonPosSettledCashCents >= payable.cashDueCents
-        && (netPaidCents > 0 || payable.nonPosSettledCashCents > 0)
-      : netPaidCents > 0;
+      ? coverageCents + payable.nonPosSettledCashCents >= payable.cashDueCents
+        && (coverageCents > 0 || payable.nonPosSettledCashCents > 0)
+      : coverageCents > 0;
   const grossRefundedCents = Math.max(
     payable.refundedCounterCents,
     grossRefundedFromPosRefunds({
@@ -775,6 +851,11 @@ async function recordWalletCreditPaymentForOrder(client, {
       ? null
       : Number(walletBalanceAfterCents),
     ...metadata,
+    // Fix9: online rows record the gross total, POS tender rows
+    // record cash collected. Stamp the basis so payable math never
+    // has to guess which money the row represents.
+    amountBasis: metadata.amountBasis === 'cash'
+      || metadata.source === 'pos_restaurant_credit' ? 'cash' : 'gross',
   };
   const { payment } = await insertOrReplayWalletPosPayment(client, {
     restaurantId,
@@ -832,6 +913,9 @@ async function recordWalletCreditRefundForOrder(client, {
       ? null
       : Number(walletBalanceAfterCents),
     ...metadata,
+    // Fix9: every wallet refund executor credits the cash share;
+    // the bonus share returns as bonus, never as wallet cash.
+    amountBasis: metadata.amountBasis === 'gross' ? 'gross' : 'cash',
   };
   const { payment } = await insertOrReplayWalletPosPayment(client, {
     restaurantId,
