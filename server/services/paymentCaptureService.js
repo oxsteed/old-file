@@ -368,6 +368,56 @@ async function bonusTopUpTransfer(paymentSnapshot, capturedMinor, { client = nul
   }, 'bonus_topup_transfer');
 }
 
+
+// Fix12 C: a captured direct/destination leg whose bonus top-up
+// never stamped (crash, or a webhook marked it captured first)
+// finishes the top-up on replay instead of replaying the helper
+// short. Beside a cancelled or no-show job that top-up must NOT
+// be created: the cancel restore returns the bonus tender to the
+// customer, and topping the helper up beside it pays the bonus
+// twice. The replay still succeeds (money already captured is
+// reported, never moved again); the skip stamps ops metadata and
+// logs loudly so reconciliation can see why no transfer exists.
+async function replayBonusTopUp(client, payment, capturedMinor, jobStatus) {
+  const meta = paymentMeta(payment);
+  if (chargeModel.modelOf(payment) === 'platform_hold'
+    || bonusPaidOf(payment) <= 0 || meta.bonusTopupTransferId) {
+    return null;
+  }
+  if (['cancelled', 'no_show'].includes(String(jobStatus || ''))) {
+    const skipReason = jobStatus === 'no_show' ? 'job_no_show' : 'job_cancelled';
+    if (meta.bonusTopupSkippedReason !== skipReason) {
+      await client.query(
+        `UPDATE payments
+            SET metadata = COALESCE(metadata, '{}'::jsonb)
+                  || jsonb_build_object(
+                       'bonusTopupSkippedReason', $2::text,
+                       'bonusTopupSkippedAt', $3::text),
+                updated_at = NOW()
+          WHERE id = $1 AND status = 'captured'`,
+        [payment.id, skipReason, new Date().toISOString()]);
+    }
+    logger.error('Bonus top-up skipped on capture replay beside a cancelled/no-show job', {
+      paymentId: payment.id,
+      jobId: payment.job_id || null,
+      jobStatus,
+      bonusPaidMinor: bonusPaidOf(payment),
+    });
+    return null;
+  }
+  const topupId = await bonusTopUpTransfer(payment, capturedMinor, { client });
+  if (topupId) {
+    await client.query(
+      `UPDATE payments
+          SET metadata = COALESCE(metadata, '{}'::jsonb)
+                || jsonb_build_object('bonusTopupTransferId', $2::text),
+              updated_at = NOW()
+        WHERE id = $1 AND status = 'captured'`,
+      [payment.id, topupId]);
+  }
+  return topupId;
+}
+
 function captureCents(amount, captureAmountCents, currency = 'USD') {
   const fromAmount = Math.round(Number(amount) * (10 ** currencyExponent(currency)));
   const ceiling = captureAmountCents === null || captureAmountCents === undefined ? null : Number(captureAmountCents);
@@ -407,28 +457,11 @@ async function captureAuthorizedPayment({ paymentId, jobId, amount, actorUserId 
     }
     const replay = settledReplay(payment);
     if (replay) {
-      // Captured direct/destination leg whose bonus top-up never
-      // stamped (crash or webhook marked it captured first):
-      // finish the top-up idempotently instead of replaying the
-      // helper short. Platform holds replay only when the
-      // settle itself is proven (settledReplay gate).
-      const meta = paymentMeta(payment);
-      if (chargeModel.modelOf(payment) !== 'platform_hold'
-        && bonusPaidOf(payment) > 0 && !meta.bonusTopupTransferId) {
-        const topupId = await bonusTopUpTransfer(
-          payment, captureCents(amount ?? payment.amount, payment.capture_amount_cents, payment.currency),
-          { client });
-        if (topupId) {
-          await client.query(
-            `UPDATE payments
-                SET metadata = COALESCE(metadata, '{}'::jsonb)
-                      || jsonb_build_object('bonusTopupTransferId', $2::text),
-                    updated_at = NOW()
-              WHERE id = $1 AND status = 'captured'`,
-            [payment.id, topupId]);
-          replay.transferId = topupId;
-        }
-      }
+      const topupId = await replayBonusTopUp(
+        client, payment,
+        captureCents(amount ?? payment.amount, payment.capture_amount_cents, payment.currency),
+        jobStatus);
+      if (topupId) replay.transferId = topupId;
       return { replay };
     }
     assertJobPayableForCapture(jobStatus);
@@ -553,23 +586,10 @@ async function captureAuthorizedPaymentWithClient(client, paymentRow, { actorUse
   const fresh = await lockPaymentRow(client, paymentRow.id);
   const replay = settledReplay(fresh);
   if (replay) {
-    const meta = paymentMeta(fresh);
-    if (chargeModel.modelOf(fresh) !== 'platform_hold'
-      && bonusPaidOf(fresh) > 0 && !meta.bonusTopupTransferId) {
-      const topupId = await bonusTopUpTransfer(
-        fresh, captureCents(fresh.amount, fresh.capture_amount_cents, fresh.currency),
-        { client });
-      if (topupId) {
-        await client.query(
-          `UPDATE payments
-              SET metadata = COALESCE(metadata, '{}'::jsonb)
-                    || jsonb_build_object('bonusTopupTransferId', $2::text),
-                  updated_at = NOW()
-            WHERE id = $1 AND status = 'captured'`,
-          [fresh.id, topupId]);
-        replay.transferId = topupId;
-      }
-    }
+    await replayBonusTopUp(
+      client, fresh,
+      captureCents(fresh.amount, fresh.capture_amount_cents, fresh.currency),
+      await jobStatusForCapture(client, fresh.job_id));
     return { paymentId: fresh.id, chargeId: replay.chargeId, replay: true };
   }
   assertJobPayableForCapture(await jobStatusForCapture(client, fresh.job_id));

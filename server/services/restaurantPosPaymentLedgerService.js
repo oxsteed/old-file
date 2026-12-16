@@ -1,6 +1,7 @@
 'use strict';
 
 const { AppError } = require('../middleware/errorHandler');
+const logger = require('../utils/logger');
 
 function normalizeString(value, max = 255) {
   if (value === undefined || value === null) return null;
@@ -139,8 +140,17 @@ function computeFoodOrderPayable({ order, posTotals = {}, bonusAllocations = nul
   // is cash or stored value actually collected. Refund rows split
   // the same way: basis-cash refunds are cash, legacy gross wallet
   // refunds convert down to their cash share.
+  // Fix12 C: the settled side keeps round (a gross wallet row is
+  // the whole total, so its cash share is exact); the refund side
+  // floors, matching cashPortionOfGrossRefund's cumulative floor.
+  // Rounding the refunded share up overstated cash already
+  // returned by a cent on a .5+ fraction and understated what
+  // remains settled/refundable.
   const cashShareOfGross = (amountCents) => (totalCents > 0 && amountCents > 0
     ? Math.round((amountCents * originalCashDueCents) / totalCents)
+    : 0);
+  const cashShareOfGrossRefund = (amountCents) => (totalCents > 0 && amountCents > 0
+    ? Math.floor((amountCents * originalCashDueCents) / totalCents)
     : 0);
   const grossWalletSettledCents = Math.min(posSettledCents,
     nonNegInt(posTotals.grossWalletSettledCents));
@@ -153,7 +163,7 @@ function computeFoodOrderPayable({ order, posTotals = {}, bonusAllocations = nul
   const posSettledCashCents = posSettledCents - grossWalletSettledCents
     - compSettledCents + cashShareOfGross(grossWalletSettledCents);
   const posRefundedCashCents = cashRefundSplitCents
-    + cashShareOfGross(grossRefundSplitCents);
+    + cashShareOfGrossRefund(grossRefundSplitCents);
   const posCashNetCents = posSettledCashCents - posRefundedCashCents;
 
   const mode = canonicalFoodPaymentMode(order);
@@ -170,7 +180,7 @@ function computeFoodOrderPayable({ order, posTotals = {}, bonusAllocations = nul
     && ['paid', 'partially_refunded'].includes(paymentStatus)) {
     const refundedCashCents = totalCents > 0 && refundedCounterCents > 0
       ? Math.min(originalCashDueCents,
-        Math.round((refundedCounterCents * originalCashDueCents) / totalCents))
+        Math.floor((refundedCounterCents * originalCashDueCents) / totalCents))
       : 0;
     nonPosSettledCashCents = Math.max(0, originalCashDueCents - refundedCashCents);
   }
@@ -1039,6 +1049,11 @@ function adminTenderCashRefundableCents(order, tender, kind) {
   const totalCents = nonNegInt(order?.total_cents);
   const bonusPaidMinor = Math.min(totalCents, nonNegInt(order?.bonus_paid_minor));
   const originalCashDueCents = Math.max(0, totalCents - bonusPaidMinor);
+  // Fix12 C audit: this cap stays round, unlike the refund-share
+  // floors above. It caps one tender row (the gross online row is
+  // the whole total, exact) and refundPosWalletCreditPayment uses
+  // the identical round cap; flooring here alone would strand a
+  // cent the POS executor would still refund.
   const cashCapCents = totalCents > 0
     ? Math.round((rowAmountCents * originalCashDueCents) / totalCents)
     : 0;
@@ -1047,7 +1062,7 @@ function adminTenderCashRefundableCents(order, tender, kind) {
     cashCapCents - alreadyRefundedCents));
 }
 
-async function planAdminPosRefundAllocation(client, { order, kind, amountCents }) {
+async function planAdminPosRefundAllocation(client, { order, kind, amountCents, allowLegScope = false }) {
   const spec = ADMIN_POS_TENDER_KINDS[kind];
   if (!spec) {
     throw new AppError('Unknown admin refund tender kind', 409, 'admin_pos_refund_allocation_failed');
@@ -1077,13 +1092,25 @@ async function planAdminPosRefundAllocation(client, { order, kind, amountCents }
     remainingCents -= portionCents;
   }
   if (remainingCents > 0) {
+    // Fix12 C: agent/kitchen/customer-cancel refunds state the
+    // whole remainder, but beside a mixed tender only this kind's
+    // leg may exit through this provider; the other leg exits
+    // sequentially at the POS. Leg-scope plans the refundable
+    // balance of this kind instead of refusing (admin keeps the
+    // fail-closed refusal: its amount is operator-chosen).
+    if (allowLegScope && refundableCents > 0 && portions.length) {
+      return {
+        portions, refundableCents, legScoped: true,
+        requestedAmountCents: amountCents,
+      };
+    }
     throw new AppError(
       'Admin refund exceeds the refundable balance of the original POS tender; refund through the POS instead',
       409,
       'admin_pos_refund_allocation_failed',
       { amountCents, refundableCents });
   }
-  return { portions, refundableCents };
+  return { portions, refundableCents, legScoped: false };
 }
 
 // Verified OxSteed Credit POS refund insert (fix11 A). The admin
@@ -1418,6 +1445,7 @@ async function recordAdminPosRefund(client, {
   wallet = {},
   creditTransactionId = null,
   providerResults = null,
+  portionKeySuffix = 'always',
 }) {
   const portions = plan?.portions?.length
     ? plan.portions
@@ -1441,8 +1469,12 @@ async function recordAdminPosRefund(client, {
   for (const { original, portionCents } of portions) {
     // Unconditional suffix when an original tender exists (fix12 A):
     // a single-portion row keyed bare collided with the no-tender
-    // shape and with a later split of the same leg.
+    // shape and with a later split of the same leg. Fix12 C paths
+    // (agent/kitchen/customer) keep their historical bare key for a
+    // single portion so the three paths dedupe on one row, and
+    // suffix only when the leg splits across tenders.
     const portionKey = original
+      && (portionKeySuffix === 'always' || portions.length > 1)
       ? `${idempotencyKey}:${original.id}`
       : idempotencyKey;
     const portionMetadata = {
@@ -1507,6 +1539,335 @@ async function recordAdminPosRefund(client, {
   // not, so reconcile once here like the pre-fix10 admin path did.
   if (kind !== 'wallet') await reconcilePosOrderPayment(client, order.id);
   return { payments };
+}
+
+// ---------------------------------------------------------------------------
+// Allocated wallet/Credit refund for agent, kitchen, and
+// customer-cancel paths (fix12 C). Quality and long-term stability
+// over speed; money fails closed.
+//
+// Those paths refunded the whole remainder as one lump against the
+// latest debit / Credit purchase and recorded it unallocated (or,
+// for Credit, not at all): refunded_amount_cents on the original
+// tenders stayed zero, so the POS cap still saw the returned cash
+// as refundable and a cancelled-ticket POS exit could credit it a
+// second time. This helper plans the tender allocation first and
+// executes per portion through the fix12 A executor, then records
+// one refund row per portion. Beside a mixed tender the amount
+// leg-scopes to this kind's refundable balance; the other leg
+// exits sequentially at the POS, exactly like an admin leg.
+//
+// Unlike the admin path, a cancel must never strand on an
+// allocation failure: when tenders cannot cover the leg (legacy
+// rows, a tender already fully exited at the POS, missing tender
+// metadata the executor pre-validates), the caller's historical
+// lump leg runs instead, its result records as one unallocated
+// row, and the fallback logs loudly for ops. The lump leg keeps
+// its own provider caps (original debit / purchase), so the
+// fallback cannot create money; it only preserves today's exit.
+//
+// Idempotency keys keep the historical shapes so the three paths
+// dedupe: food-order:<id>:wallet-credit-refund for the wallet POS
+// row, food-order:<id>:oxsteed-credit-refund for the Credit
+// journal and its POS row. A leg split across tenders suffixes
+// each portion with the original tender id. The wallet ledger key
+// additionally carries the portion amount: the historical lump
+// keys differed per path and a partial-then-remainder refund must
+// not replay-mismatch against the first leg.
+// ---------------------------------------------------------------------------
+
+const ALLOCATED_REFUND_FALLBACK_CODES = new Set([
+  'admin_pos_refund_allocation_failed',
+  'wallet_payment_metadata_missing',
+  'credit_pos_payment_metadata_missing',
+]);
+
+async function executeAllocatedTenderRefund(client, {
+  order,
+  kind,
+  amountCents,
+  grossAmountCents = null,
+  currencyCode,
+  baseIdempotencyKey,
+  actorType,
+  walletActorType = actorType,
+  creditActorType = actorType,
+  source,
+  description = null,
+  createdByUserId = null,
+  reason = null,
+  requestIp = null,
+  metadata = {},
+  extraMetadata = {},
+  fallback,
+}) {
+  if (!Number.isSafeInteger(amountCents) || amountCents <= 0) {
+    throw new AppError('Allocated refund amount is invalid', 409,
+      'admin_pos_refund_allocation_failed');
+  }
+  // Gross equivalent of the leg that actually exits, for the
+  // shared refund counter: stamping the whole remainder beside a
+  // leg-scoped exit makes the counter excess swallow the cash
+  // leg's POS refund availability. Proportional to the cash leg;
+  // exact when there is no bonus tender.
+  const grossLegOf = (legCashCents) => {
+    if (grossAmountCents == null) return null;
+    if (legCashCents >= amountCents) return grossAmountCents;
+    return Math.min(grossAmountCents,
+      Math.round((grossAmountCents * legCashCents) / amountCents));
+  };
+  let plan = null;
+  let fallbackReason = null;
+  try {
+    plan = await planAdminPosRefundAllocation(client, {
+      order, kind, amountCents, allowLegScope: true,
+    });
+  } catch (err) {
+    if (!ALLOCATED_REFUND_FALLBACK_CODES.has(err?.code)) throw err;
+    fallbackReason = err.code;
+  }
+  if (plan?.portions?.length) {
+    const legAmountCents = plan.portions
+      .reduce((sum, portion) => sum + portion.portionCents, 0);
+    const multiPortion = plan.portions.length > 1;
+    let executed;
+    try {
+      executed = await executeTenderRefundPortions(client, {
+        kind,
+        order,
+        restaurantId: order.restaurant_id,
+        orderId: order.id,
+        currencyCode,
+        portions: plan.portions,
+        expectedAmountCents: legAmountCents,
+        baseIdempotencyKey,
+        actorType: walletActorType,
+        creditActorType,
+        source,
+        creditSource: source,
+        description,
+        createdByUserId,
+        reason,
+        requestIp,
+        extraMetadata,
+        walletIdempotencyKey: (original) => {
+          const portionCents = plan.portions
+            .find((portion) => String(portion.original.id) === String(original.id))
+            ?.portionCents;
+          return multiPortion
+            ? `${baseIdempotencyKey}:${original.id}:${portionCents}`
+            : `${baseIdempotencyKey}:${legAmountCents}`;
+        },
+        creditIdempotencyKey: (original) => (multiPortion
+          ? `${baseIdempotencyKey}:${original.id}`
+          : baseIdempotencyKey),
+      });
+    } catch (err) {
+      // Pre-validation failures move no money, so the lump leg may
+      // still run. Anything else may have moved a portion; the
+      // caller's transaction rolls back and the error surfaces.
+      if (!ALLOCATED_REFUND_FALLBACK_CODES.has(err?.code)) throw err;
+      fallbackReason = err.code;
+      plan = null;
+    }
+    if (plan) {
+      const recorded = await recordAdminPosRefund(client, {
+        order,
+        kind,
+        amountCents: legAmountCents,
+        plan,
+        idempotencyKey: baseIdempotencyKey,
+        createdByUserId,
+        metadata,
+        providerResults: executed.providerResults,
+        portionKeySuffix: 'multi',
+      });
+      return {
+        allocated: true,
+        legScoped: Boolean(plan.legScoped),
+        refunded: true,
+        amountCents: legAmountCents,
+        grossLegCents: grossLegOf(legAmountCents),
+        requestedAmountCents: amountCents,
+        portions: executed.portions,
+        payments: recorded.payments,
+        payment: recorded.payments[0] || null,
+        refundId: executed.portions[0]?.refundId || null,
+        fallbackReason: null,
+      };
+    }
+  } else if (plan && !plan.portions) {
+    fallbackReason = fallbackReason || 'no_pos_tender';
+  }
+  // No tender, uncoverable tender, or unexecutable portions: run
+  // the caller's historical lump leg and record its result as one
+  // unallocated row under the same bare key.
+  const fallbackResult = await fallback();
+  const fallbackAmountCents = Math.max(0,
+    Math.round(Number(fallbackResult?.amountCents || 0)));
+  let payments = [];
+  if (fallbackResult?.refunded !== false && fallbackAmountCents > 0) {
+    const recorded = await recordAdminPosRefund(client, {
+      order,
+      kind,
+      amountCents: fallbackAmountCents,
+      plan: { portions: null },
+      idempotencyKey: baseIdempotencyKey,
+      createdByUserId,
+      metadata: { ...metadata, allocationFallback: fallbackReason },
+      wallet: fallbackResult.wallet || {},
+      creditTransactionId: fallbackResult.creditTransactionId || null,
+      portionKeySuffix: 'multi',
+    });
+    payments = recorded.payments;
+  }
+  if (fallbackReason && fallbackReason !== 'no_pos_tender') {
+    logger.error('Allocated tender refund fell back to the unallocated lump leg', {
+      orderId: order.id,
+      restaurantId: order.restaurant_id,
+      kind,
+      amountCents,
+      fallbackAmountCents,
+      fallbackReason,
+      refunded: fallbackResult?.refunded !== false,
+    });
+  }
+  return {
+    allocated: false,
+    legScoped: false,
+    refunded: fallbackResult?.refunded !== false,
+    amountCents: fallbackAmountCents,
+    grossLegCents: grossLegOf(fallbackAmountCents),
+    requestedAmountCents: amountCents,
+    portions: [],
+    payments,
+    payment: payments[0] || null,
+    refundId: fallbackResult?.refundId || null,
+    fallbackReason,
+    fallbackResult,
+  };
+}
+
+// ---------------------------------------------------------------------------
+// POS capture guards (fix12 C). Quality and long-term stability
+// over speed; money fails closed.
+//
+// Gift-card generic refund: the generic (ledger-only) POS refund
+// fell through beside a gift-card tender and recorded a cash row
+// while the card balance was never restored. Mirror the
+// processor-card guard: refuse while a gift-card tender is still
+// unrefunded and route the operator to the gift-card refund
+// endpoint (POST /restaurants/:id/gift-cards/refund, which needs
+// the tender metadata giftCardId / giftCardLedgerId). A gift
+// refund through that endpoint writes no POS row, so the guard
+// nets gift-ledger refunds linked by originalLedgerId; once the
+// card leg is restored, the remaining cash leg may exit here.
+// Auto-recredit of gift tenders inside the generic refund stays
+// parked (policy call).
+// ---------------------------------------------------------------------------
+
+async function assertNoUnrefundedGiftCardTender(client, { restaurantId, orderId }) {
+  const { rows } = await client.query(
+    `SELECT p.id, p.amount_cents,
+            COALESCE(p.refunded_amount_cents, 0) AS refunded_amount_cents,
+            p.metadata->>'giftCardId' AS gift_card_id,
+            p.metadata->>'giftCardLedgerId' AS gift_card_ledger_id,
+            COALESCE((
+              SELECT SUM(ABS(l.delta_cents))
+                FROM restaurant_gift_card_ledger l
+               WHERE l.restaurant_id = p.restaurant_id
+                 AND l.event_type = 'refund'
+                 AND l.metadata->>'originalLedgerId'
+                     = p.metadata->>'giftCardLedgerId'
+            ), 0) AS gift_refunded_cents
+       FROM restaurant_pos_payments p
+      WHERE p.restaurant_id = $1
+        AND p.food_order_id = $2
+        AND p.payment_type = 'gift_card'
+        AND p.status IN ('recorded','captured')
+      ORDER BY p.created_at ASC, p.id ASC
+      FOR UPDATE`,
+    [restaurantId, orderId]
+  );
+  const unrefunded = rows
+    .map((row) => ({
+      paymentId: String(row.id),
+      giftCardId: row.gift_card_id || null,
+      giftCardLedgerId: row.gift_card_ledger_id || null,
+      unrefundedCents: Math.max(0,
+        Number(row.amount_cents || 0)
+        - Number(row.refunded_amount_cents || 0)
+        - Number(row.gift_refunded_cents || 0)),
+    }))
+    .filter((row) => row.unrefundedCents > 0);
+  if (unrefunded.length) {
+    throw new AppError(
+      'This order has gift-card payments. Refund them through the gift-card refund endpoint, not the generic refund.',
+      409,
+      'gift_card_payment_requires_gift_card_refund',
+      { giftCardTenders: unrefunded });
+  }
+  return unrefunded;
+}
+
+// Second same-kind POS tender capture (fix12 C, parked full
+// multi-tender capture). The wallet ledger dedupes a second debit
+// carrying the identical food_order/<orderId> reference on the
+// same account: an equal-amount second tender replays the first
+// debit while its tender row still records, an under-debit with a
+// phantom refundable tender; a different amount replay-mismatches
+// 409. OxSteed Credit migration 500 allows one posted purchase
+// per food_order reference, so a second Credit tender collides at
+// capture. Tender-scoped references would break every reader
+// keyed on food_order/<orderId> (refund-by-reference, cashback
+// earn/restore lookups, location reconciliation, customer
+// activity order parsing), so until that shape is built, capture
+// fails closed with a clear 409 and no tender row records. A
+// wallet tender by a different customer is a different account
+// and still captures; an idempotent replay of the first tender
+// returns before these guards in the POS handler.
+async function assertPosWalletTenderCaptureAllowed(client, {
+  restaurantId, orderId, customerId,
+}) {
+  const { rows } = await client.query(
+    `SELECT l.id
+       FROM food_customer_wallet_ledger l
+       JOIN food_customer_wallet_accounts a ON a.id = l.account_id
+      WHERE a.restaurant_id = $1
+        AND a.customer_id = $2
+        AND l.entry_type = 'debit'
+        AND l.reference_type = 'food_order'
+        AND l.reference_id = $3
+      LIMIT 1`,
+    [restaurantId, customerId, String(orderId)]
+  );
+  if (rows.length) {
+    throw new AppError(
+      'This customer already paid part of this ticket with restaurant credit. Combine restaurant credit into one tender, or use a different tender type for the remainder.',
+      409,
+      'pos_wallet_second_tender_unsupported',
+      { orderId: String(orderId) });
+  }
+}
+
+async function assertPosCreditTenderCaptureAllowed(client, { orderId }) {
+  const { rows } = await client.query(
+    `SELECT id
+       FROM oxsteed_credit_transactions
+      WHERE transaction_type = 'purchase'
+        AND status = 'posted'
+        AND reference_type = 'food_order'
+        AND reference_id = $1
+      LIMIT 1`,
+    [String(orderId)]
+  );
+  if (rows.length) {
+    throw new AppError(
+      'This ticket already has an OxSteed Credit payment. Combine OxSteed Credit into one tender, or use a different tender type for the remainder.',
+      409,
+      'pos_credit_second_tender_unsupported',
+      { orderId: String(orderId) });
+  }
 }
 
 // Settled POS tenders with a refundable balance (fix12 A Stripe
@@ -1854,5 +2215,9 @@ module.exports = {
   executeTenderRefundPortions,
   loadSettledPosTendersWithRefundableBalance,
   recordAdminPosRefund,
+  executeAllocatedTenderRefund,
+  assertNoUnrefundedGiftCardTender,
+  assertPosWalletTenderCaptureAllowed,
+  assertPosCreditTenderCaptureAllowed,
   insertOrReplayOxsteedCreditPosRefund,
 };
