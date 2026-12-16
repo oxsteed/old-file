@@ -393,3 +393,18 @@ conflict on payload mismatch, and station intake reweighs with
 sender top-up or refund before custody. Both stations with known
 coordinates are required so distance pricing is honest; merchant
 pickup without a station and landmark-only pricing are parked.
+
+## 20. Fix round 2 receipt (2026-12-16, decision D-2281, PR #1051 re-review)
+Reweigh increases no longer debit the sender at intake: the exact
+top-up is recorded due, the sender consents to that amount, and
+dispatch stays blocked until funded; an unfunded reweigh at origin
+can cancel rather than strand, for prepaid parcels as well as
+sender escrow. Driver bond registration is serialized per driver
+and idempotent under concurrency and replay. Returned and
+paid-loss parcels exit escrow through a non-party admin resolution
+refunding the funder of record with the collected premium retained
+by the pool; paid loss is terminal lost. Claims require insurance
+with the premium actually collected for that parcel. Storage fees
+close on terminal status. Custodian views are scoped to their
+custody stage, with money, phone, partner reference, and party
+account ids never shown to drivers or stations.

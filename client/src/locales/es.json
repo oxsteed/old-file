@@ -55970,7 +55970,12 @@
     "bondCurrency": "Moneda de la fianza",
     "requiredBond": "fianza reservada {{bond}}",
     "adminPrepaidTitle": "Paquetes prepagados esperando fondos verificados",
-    "adminConfirmPrepaid": "Verificar fondos recibidos"
+    "adminConfirmPrepaid": "Verificar fondos recibidos",
+    "status_lost": "Perdido",
+    "actionSenderConsent": "Acepto pagar {{fee}} por el nuevo peso",
+    "reweighDue": "Pago por nuevo peso pendiente: {{fee}}",
+    "adminEscrowExitTitle": "Depósito en espera de resolución",
+    "adminResolveEscrow": "Resolver reembolso del depósito"
   },
   "oxsteedVerify": {
     "title": "OxSteed Verify",

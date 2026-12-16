@@ -413,16 +413,52 @@ describeDb('oxsteed logistics parcels', () => {
     expect(done.shipment.status).toBe('delivered');
   });
 
-  test('exception resumes only to its stage; reweigh tops up sender hold', async () => {
+  test('exception resumes only to its stage; reweigh needs sender consent', async () => {
     const { shipment, quote } = await create('exception-reweigh');
     const senderBefore = await balance(sender);
-    // Declared 2 kg, actual 5 kg at intake: sender hold tops up.
+    // Declared 2 kg, actual 5 kg at intake: the exact top-up is
+    // recorded due, nobody is debited on the station's say-so, and
+    // dispatch is blocked until the sender consents to that amount.
     const intaked = await svc.intake({
       shipmentId: shipment.id, userId: originOwner, actualWeightGrams: 5000,
     });
     expect(intaked.shipment.weight_grams).toBe(5000);
-    expect(intaked.shipment.total_minor)
+    // Origin station does not see parcel money (stage privacy).
+    expect(intaked.shipment.total_minor).toBeUndefined();
+    expect(await balance(sender)).toBe(senderBefore);
+    const senderView = await svc.getShipment({
+      shipmentId: shipment.id, userId: sender,
+    });
+    expect(senderView.shipment.total_minor)
       .toBe(quote.totalMinor + 3 * quote.perKgMinor);
+    expect(senderView.shipment.sender_reweigh_due_minor)
+      .toBe(3 * quote.perKgMinor);
+    const offers = await svc.driverOffers({ userId: driver });
+    expect(offers.offers.some((o) => o.id === shipment.id)).toBe(false);
+    await expect(svc.driverAccept({ shipmentId: shipment.id, userId: driver }))
+      .rejects.toMatchObject({ code: 'parcel_sender_consent_required' });
+    await expect(svc.senderConsent({
+      shipmentId: shipment.id, userId: recipient,
+      expectedAmountMinor: 3 * quote.perKgMinor,
+    })).rejects.toMatchObject({ code: 'parcel_forbidden' });
+    await expect(svc.senderConsent({
+      shipmentId: shipment.id, userId: sender, expectedAmountMinor: 1,
+    })).rejects.toMatchObject({
+      code: 'parcel_sender_consent_amount_mismatch',
+    });
+    expect(await balance(sender)).toBe(senderBefore);
+    await svc.senderConsent({
+      shipmentId: shipment.id, userId: sender,
+      expectedAmountMinor: 3 * quote.perKgMinor,
+    });
+    expect(await balance(sender))
+      .toBe(senderBefore - 3 * quote.perKgMinor);
+    // Consent replay debits nothing twice.
+    const replay = await svc.senderConsent({
+      shipmentId: shipment.id, userId: sender,
+      expectedAmountMinor: 3 * quote.perKgMinor,
+    });
+    expect(replay.replayed).toBe(true);
     expect(await balance(sender))
       .toBe(senderBefore - 3 * quote.perKgMinor);
     await svc.driverAccept({ shipmentId: shipment.id, userId: driver });
@@ -462,5 +498,270 @@ describeDb('oxsteed logistics parcels', () => {
     await expect(svc.registerDriver({
       userId: driver, vehicleType: 'moto', bondMinor: 0, bondCurrency: 'EUR',
     })).rejects.toMatchObject({ code: 'parcel_bond_reserved' });
+  });
+
+  test('bond registration is serialized and idempotent under concurrency', async () => {
+    const { rows } = await pool.query(
+      `INSERT INTO users (email, password_hash, first_name, last_name, role)
+       VALUES ($1,'x','Bond','Test','customer') RETURNING id`,
+      [`${tag}-bond-driver@example.invalid`]);
+    const bondDriver = rows[0].id;
+    await seed(bondDriver, 50000, 'seed-bond-driver');
+    const before = await balance(bondDriver);
+    const key = `${tag}-bond-register-1`;
+    const results = await Promise.all([0, 1, 2].map(() => svc.registerDriver({
+      userId: bondDriver, vehicleType: 'moto', bondMinor: 20000,
+      bondCurrency: 'EUR', idempotencyKey: key,
+    })));
+    expect(results.every((r) => r.driver.bond_minor === 20000)).toBe(true);
+    // One debit for three concurrent first registrations.
+    expect(await balance(bondDriver)).toBe(before - 20000);
+    const replay = await svc.registerDriver({
+      userId: bondDriver, vehicleType: 'moto', bondMinor: 20000,
+      bondCurrency: 'EUR', idempotencyKey: key,
+    });
+    expect(replay.replayed).toBe(true);
+    expect(await balance(bondDriver)).toBe(before - 20000);
+    await expect(svc.registerDriver({
+      userId: bondDriver, vehicleType: 'moto', bondMinor: 21000,
+      bondCurrency: 'EUR', idempotencyKey: key,
+    })).rejects.toMatchObject({ code: 'parcel_idempotency_conflict' });
+    expect(await balance(bondDriver)).toBe(before - 20000);
+  });
+
+  test('prepaid reweigh top-up verifies exact, or cancels at origin', async () => {
+    const senderBefore = await balance(sender);
+    const { shipment, quote } = await create('prepaid-reweigh', {
+      paymentMode: 'prepaid_partner', partnerReference: 'PARTNER-REWEIGH',
+    });
+    await svc.confirmPrepaidFunding({
+      shipmentId: shipment.id, adminUserId: admin,
+      partnerReference: 'PARTNER-REWEIGH', amountMinor: quote.totalMinor,
+    });
+    await svc.intake({
+      shipmentId: shipment.id, userId: originOwner, actualWeightGrams: 5000,
+    });
+    const prepaidView = await svc.getShipment({
+      shipmentId: shipment.id, userId: sender,
+    });
+    expect(prepaidView.shipment.total_minor)
+      .toBe(quote.totalMinor + 3 * quote.perKgMinor);
+    // Dispatch blocked until the partner top-up is verified exact.
+    await expect(svc.driverAccept({ shipmentId: shipment.id, userId: driver }))
+      .rejects.toMatchObject({ code: 'parcel_prepaid_unfunded' });
+    await expect(svc.confirmPrepaidFunding({
+      shipmentId: shipment.id, adminUserId: admin,
+      partnerReference: 'PARTNER-REWEIGH',
+      amountMinor: 3 * quote.perKgMinor - 1,
+    })).rejects.toMatchObject({ code: 'parcel_prepaid_amount_mismatch' });
+    await svc.confirmPrepaidFunding({
+      shipmentId: shipment.id, adminUserId: admin,
+      partnerReference: 'PARTNER-REWEIGH',
+      amountMinor: 3 * quote.perKgMinor,
+    });
+    const accepted = await svc.driverAccept({
+      shipmentId: shipment.id, userId: driver,
+    });
+    expect(accepted.shipment.pending_handoff).toBe('dispatch');
+    expect(await balance(sender)).toBe(senderBefore);
+    // Partner never tops up: the parcel exits at origin instead of
+    // stranding, refund owed to the partner minus retained premium.
+    const second = await create('prepaid-reweigh-cancel', {
+      paymentMode: 'prepaid_partner', partnerReference: 'PARTNER-STRAND',
+    });
+    await svc.confirmPrepaidFunding({
+      shipmentId: second.shipment.id, adminUserId: admin,
+      partnerReference: 'PARTNER-STRAND',
+      amountMinor: second.quote.totalMinor,
+    });
+    await svc.intake({
+      shipmentId: second.shipment.id, userId: originOwner,
+      actualWeightGrams: 5000,
+    });
+    const cancelled = await svc.cancel({
+      shipmentId: second.shipment.id, userId: sender,
+    });
+    expect(cancelled.shipment.status).toBe('cancelled');
+    expect(await balance(sender)).toBe(senderBefore);
+    const refunds = await pool.query(
+      `SELECT COALESCE(SUM(amount_minor),0) AS total
+         FROM logistics_escrow_entries
+        WHERE shipment_id = $1 AND kind = 'partner_refund'`,
+      [second.shipment.id]);
+    expect(Number(refunds.rows[0].total))
+      .toBe(second.quote.totalMinor - second.quote.insuranceMinor);
+  });
+
+  test('escrow exit: returned and paid-loss refund the funder of record', async () => {
+    // Returned sender escrow: non-party admin resolves, premium
+    // stays in the pool, replay pays nothing twice.
+    const first = await create('exit-returned');
+    await svc.intake({ shipmentId: first.shipment.id, userId: originOwner });
+    await svc.returnShipment({
+      shipmentId: first.shipment.id, userId: originOwner,
+      note: 'recipient unreachable',
+    });
+    await expect(svc.resolveEscrow({
+      shipmentId: first.shipment.id, adminUserId: sender,
+    })).rejects.toMatchObject({ code: 'parcel_self_approve_forbidden' });
+    const senderBefore = await balance(sender);
+    const resolved = await svc.resolveEscrow({
+      shipmentId: first.shipment.id, adminUserId: admin,
+    });
+    expect(resolved.shipment.escrow_state).toBe('refunded');
+    expect(resolved.senderRefundMinor)
+      .toBe(first.quote.totalMinor - first.quote.insuranceMinor);
+    expect(await balance(sender)).toBe(senderBefore + resolved.senderRefundMinor);
+    const replay = await svc.resolveEscrow({
+      shipmentId: first.shipment.id, adminUserId: admin,
+    });
+    expect(replay.replayed).toBe(true);
+    expect(await balance(sender)).toBe(senderBefore + resolved.senderRefundMinor);
+    // Returned prepaid: partner refund recorded, sender never minted.
+    const second = await create('exit-prepaid', {
+      paymentMode: 'prepaid_partner', partnerReference: 'PARTNER-EXIT',
+    });
+    await svc.confirmPrepaidFunding({
+      shipmentId: second.shipment.id, adminUserId: admin,
+      partnerReference: 'PARTNER-EXIT', amountMinor: second.quote.totalMinor,
+    });
+    await svc.intake({ shipmentId: second.shipment.id, userId: originOwner });
+    await svc.returnShipment({
+      shipmentId: second.shipment.id, userId: originOwner, note: 'refused',
+    });
+    const senderBefore2 = await balance(sender);
+    const resolved2 = await svc.resolveEscrow({
+      shipmentId: second.shipment.id, adminUserId: admin,
+    });
+    expect(resolved2.partnerRefundMinor)
+      .toBe(second.quote.totalMinor - second.quote.insuranceMinor);
+    expect(await balance(sender)).toBe(senderBefore2);
+    // Paid loss closes custody as lost, then escrow exits the same way.
+    const third = await create('exit-loss', { declaredValueMinor: 100000 });
+    await svc.intake({ shipmentId: third.shipment.id, userId: originOwner });
+    const { claim } = await svc.openClaim({
+      shipmentId: third.shipment.id, userId: sender, kind: 'loss',
+      amountMinor: 100, evidence: 'custody chain ends at origin',
+    });
+    await svc.decideClaim({
+      claimId: claim.id, adminUserId: admin, approve: true,
+    });
+    const lostView = await svc.getShipment({
+      shipmentId: third.shipment.id, userId: sender,
+    });
+    expect(lostView.shipment.status).toBe('lost');
+    expect(lostView.shipment.escrow_state).toBe('disputed');
+    const overview = await svc.adminOverview();
+    expect(overview.escrowExitQueue.some(
+      (r) => r.id === third.shipment.id)).toBe(true);
+    const senderBefore3 = await balance(sender);
+    const resolved3 = await svc.resolveEscrow({
+      shipmentId: third.shipment.id, adminUserId: admin,
+    });
+    expect(resolved3.senderRefundMinor)
+      .toBe(third.quote.totalMinor - third.quote.insuranceMinor);
+    expect(await balance(sender)).toBe(senderBefore3 + resolved3.senderRefundMinor);
+  });
+
+  test('uninsured parcels have no claim on the pool', async () => {
+    const uninsured = await create('uninsured', { insurance: false });
+    expect(uninsured.quote.insuranceMinor).toBe(0);
+    await svc.intake({ shipmentId: uninsured.shipment.id, userId: originOwner });
+    await expect(svc.openClaim({
+      shipmentId: uninsured.shipment.id, userId: sender, kind: 'loss',
+      amountMinor: 100, evidence: 'gone',
+    })).rejects.toMatchObject({ code: 'parcel_claim_uninsured' });
+    // Recipient-paid premium is collected only at pickup, so a loss
+    // before pickup was never insured either.
+    const recipientInsured = await create('uninsured-recipient', {
+      paymentMode: 'recipient_credit', recipientFeeKeys: ['insurance'],
+    });
+    await svc.recipientConsent({
+      shipmentId: recipientInsured.shipment.id, userId: recipient,
+      expectedAmountMinor: recipientInsured.quote.insuranceMinor,
+    });
+    await svc.intake({
+      shipmentId: recipientInsured.shipment.id, userId: originOwner,
+    });
+    await expect(svc.openClaim({
+      shipmentId: recipientInsured.shipment.id, userId: sender,
+      kind: 'loss', amountMinor: 100, evidence: 'gone',
+    })).rejects.toMatchObject({ code: 'parcel_claim_uninsured' });
+  });
+
+  test('storage clock closes on terminal status', async () => {
+    const { shipment } = await create('storage-terminal');
+    await toDest(shipment.id);
+    await pool.query(
+      `UPDATE logistics_shipments
+          SET arrived_dest_at = NOW() - INTERVAL '20 days' WHERE id = $1`,
+      [shipment.id]);
+    const dueView = await svc.getShipment({
+      shipmentId: shipment.id, userId: recipient,
+    });
+    expect(dueView.shipment.storage_fee_due_minor).toBeGreaterThan(0);
+    await svc.returnShipment({
+      shipmentId: shipment.id, userId: destOwner, note: 'never picked up',
+    });
+    const closedView = await svc.getShipment({
+      shipmentId: shipment.id, userId: recipient,
+    });
+    expect(closedView.shipment.storage_fee_due_minor).toBe(0);
+    const recipientBefore = await balance(recipient);
+    await expect(svc.payStorageFee({
+      shipmentId: shipment.id, userId: recipient,
+    })).rejects.toMatchObject({ code: 'parcel_transition_invalid' });
+    expect(await balance(recipient)).toBe(recipientBefore);
+  });
+
+  test('custody privacy is scoped by stage', async () => {
+    const { shipment } = await create('privacy', {
+      landmarkNote: 'blue gate by the market',
+    });
+    // Destination station before arrival: tracking stub only.
+    const destView = await svc.getShipment({
+      shipmentId: shipment.id, userId: destOwner,
+    });
+    expect(destView.shipment.recipient_name).toBeUndefined();
+    expect(destView.shipment.recipient_phone).toBeUndefined();
+    expect(destView.shipment.landmark_note).toBeUndefined();
+    expect(destView.shipment.declared_value_minor).toBeUndefined();
+    expect(destView.shipment.total_minor).toBeUndefined();
+    expect(destView.shipment.price_breakdown).toBeUndefined();
+    expect(destView.shipment.sender_user_id).toBeUndefined();
+    expect(destView.escrow).toEqual([]);
+    // Origin station at intake stage: contents for safety, no money
+    // or recipient contact details.
+    const originView = await svc.getShipment({
+      shipmentId: shipment.id, userId: originOwner,
+    });
+    expect(originView.shipment.contents_category).toBe('general');
+    expect(originView.shipment.recipient_phone).toBeUndefined();
+    expect(originView.shipment.recipient_name).toBeUndefined();
+    expect(originView.shipment.total_minor).toBeUndefined();
+    expect(originView.shipment.partner_reference).toBeUndefined();
+    await svc.intake({ shipmentId: shipment.id, userId: originOwner });
+    await svc.driverAccept({ shipmentId: shipment.id, userId: driver });
+    const driverView = await svc.getShipment({
+      shipmentId: shipment.id, userId: driver,
+    });
+    expect(driverView.shipment.declared_value_minor).toBe(10000);
+    expect(driverView.shipment.recipient_phone).toBeUndefined();
+    expect(driverView.shipment.recipient_name).toBeUndefined();
+    expect(driverView.shipment.total_minor).toBeUndefined();
+    expect(driverView.escrow).toEqual([]);
+    await svc.confirmHandoff({ shipmentId: shipment.id, userId: originOwner });
+    // Origin stage has passed after dispatch: back to a stub.
+    const originAfter = await svc.getShipment({
+      shipmentId: shipment.id, userId: originOwner,
+    });
+    expect(originAfter.shipment.contents_category).toBeUndefined();
+    expect(originAfter.shipment.recipient_name).toBeUndefined();
+    // Sender still sees the whole parcel and ledger.
+    const senderView = await svc.getShipment({
+      shipmentId: shipment.id, userId: sender,
+    });
+    expect(senderView.shipment.recipient_phone).toBe('+50900000000');
+    expect(senderView.escrow.length).toBeGreaterThan(0);
   });
 });

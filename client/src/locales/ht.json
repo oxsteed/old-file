@@ -55970,7 +55970,12 @@
     "bondCurrency": "Lajan garanti a",
     "requiredBond": "garanti rezève {{bond}}",
     "adminPrepaidTitle": "Koli yo peye davans k ap tann lajan verifye",
-    "adminConfirmPrepaid": "Verifye lajan an resevwa"
+    "adminConfirmPrepaid": "Verifye lajan an resevwa",
+    "status_lost": "Pèdi",
+    "actionSenderConsent": "Mwen dakò peye {{fee}} pou nouvo pwa a",
+    "reweighDue": "Peman nouvo pwa ki dwe: {{fee}}",
+    "adminEscrowExitTitle": "Eskwo k ap tann rezolisyon",
+    "adminResolveEscrow": "Rezoud ranbousman eskwo a"
   },
   "oxsteedVerify": {
     "title": "OxSteed Verify",

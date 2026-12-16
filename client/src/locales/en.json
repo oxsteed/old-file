@@ -55970,7 +55970,12 @@
     "bondCurrency": "Bond currency",
     "requiredBond": "bond reserved {{bond}}",
     "adminPrepaidTitle": "Prepaid parcels awaiting verified funding",
-    "adminConfirmPrepaid": "Verify funding received"
+    "adminConfirmPrepaid": "Verify funding received",
+    "status_lost": "Lost",
+    "actionSenderConsent": "I agree to pay {{fee}} reweigh top-up",
+    "reweighDue": "Reweigh top-up due: {{fee}}",
+    "adminEscrowExitTitle": "Escrow awaiting resolution",
+    "adminResolveEscrow": "Resolve escrow refund"
   },
   "oxsteedVerify": {
     "title": "OxSteed Verify",

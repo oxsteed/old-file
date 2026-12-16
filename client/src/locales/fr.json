@@ -55970,7 +55970,12 @@
     "bondCurrency": "Devise de la caution",
     "requiredBond": "caution réservée {{bond}}",
     "adminPrepaidTitle": "Colis prépayés en attente de fonds vérifiés",
-    "adminConfirmPrepaid": "Vérifier les fonds reçus"
+    "adminConfirmPrepaid": "Vérifier les fonds reçus",
+    "status_lost": "Perdu",
+    "actionSenderConsent": "J'accepte de payer {{fee}} pour le nouveau poids",
+    "reweighDue": "Supplément de nouveau poids dû : {{fee}}",
+    "adminEscrowExitTitle": "Séquestre en attente de résolution",
+    "adminResolveEscrow": "Résoudre le remboursement du séquestre"
   },
   "oxsteedVerify": {
     "title": "OxSteed Verify",

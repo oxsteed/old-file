@@ -43,6 +43,7 @@ const action = (path, fn) => router.post(path, rejectImpersonated, wrap(async (r
     userId: uid(req), isAdmin: isAdmin(req),
   }))));
 action('/shipments/:id/recipient-consent', logistics.recipientConsent);
+action('/shipments/:id/sender-consent', logistics.senderConsent);
 router.post('/shipments/:id/pickup-code', rejectImpersonated, strictLimiter,
   wrap(async (req, res) => res.json(await logistics.issuePickupCode({
     shipmentId: req.params.id, userId: uid(req),
@@ -64,7 +65,11 @@ router.post('/shipments/:id/claims', rejectImpersonated, wrap(async (req, res) =
   }))));
 
 router.post('/driver/register', rejectImpersonated, wrap(async (req, res) =>
-  res.json(await logistics.registerDriver({ ...(req.body || {}), userId: uid(req) }))));
+  res.json(await logistics.registerDriver({
+    ...(req.body || {}), userId: uid(req),
+    idempotencyKey: (req.body && req.body.idempotencyKey)
+      || req.get('Idempotency-Key') || null,
+  }))));
 router.get('/driver/offers', wrap(async (req, res) =>
   res.json(await logistics.driverOffers({ userId: uid(req) }))));
 
@@ -80,6 +85,11 @@ router.post('/admin/shipments/:id/confirm-prepaid', ...admin, rejectImpersonated
     shipmentId: req.params.id, adminUserId: uid(req),
     partnerReference: req.body.partnerReference,
     amountMinor: req.body.amountMinor,
+  }))));
+router.post('/admin/shipments/:id/resolve-escrow', ...admin, rejectImpersonated,
+  wrap(async (req, res) => res.json(await logistics.resolveEscrow({
+    shipmentId: req.params.id, adminUserId: uid(req),
+    note: req.body && req.body.note,
   }))));
 router.post('/admin/claims/:id/decide', ...admin, rejectImpersonated, wrap(async (req, res) =>
   res.json(await logistics.decideClaim({

@@ -80,6 +80,12 @@ describe('storage window (seven days free, then posted fee)', () => {
     expect(svc.storageFeeMinor(cfg,
       { ...shipment, status: 'delivered' }, new Date('2027-01-01T00:00:00Z'))).toBe(0);
   });
+  test('returned, cancelled, and lost parcels owe no storage', () => {
+    for (const status of ['returned', 'cancelled', 'lost']) {
+      expect(svc.storageFeeMinor(cfg,
+        { ...shipment, status }, new Date('2027-01-01T00:00:00Z'))).toBe(0);
+    }
+  });
 });
 
 describe('driver bond tiers by declared value', () => {
@@ -105,6 +111,7 @@ describe('custody state machine', () => {
     // Exception is never a shortcut forward to a later stage.
     expect(svc.TRANSITIONS.exception).toEqual(['returned', 'cancelled']);
     expect(svc.TRANSITIONS.created).not.toContain('exception');
+    expect(svc.TRANSITIONS.lost).toEqual([]);
     expect(svc.TRANSITIONS.out_for_delivery).toContain('delivered');
   });
   test('haversine distance between stations', () => {

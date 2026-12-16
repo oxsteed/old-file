@@ -33,6 +33,7 @@ export default function OxsteedParcelsPage() {
   const [exceptionNote, setExceptionNote] = useState('');
   const [bond, setBond] = useState({ amount: '0', currency: 'USD' });
   const idempotencyRef = useRef(null);
+  const bondIdempotencyRef = useRef(null);
   const [form, setForm] = useState({
     recipientName: '', recipientPhone: '', originStationId: '',
     destStationId: '', weightKg: '1', declaredValue: '0',
@@ -280,7 +281,10 @@ export default function OxsteedParcelsPage() {
           {mine.map((s) => (
             <li key={s.id}>
               <span>{s.tracking_code} · {t(`oxsteedParcels.status_${s.status}`)}
-                {' '}· {money(s.total_minor, s.currency)}
+                {s.total_minor != null && (<>{' '}· {money(s.total_minor, s.currency)}</>)}
+                {s.sender_reweigh_due_minor > 0 && (
+                  <> · {t('oxsteedParcels.reweighDue', {
+                    fee: money(s.sender_reweigh_due_minor, s.currency) })}</>)}
                 {s.recipient_fee_minor > 0 && (
                   <> · {t('oxsteedParcels.recipientFeeDue', {
                     fee: money(s.recipient_fee_minor, s.currency) })}</>)}
@@ -295,7 +299,7 @@ export default function OxsteedParcelsPage() {
                 {(() => {
                   const roles = s.roles || [];
                   const has = (...r) => r.some((x) => roles.includes(x));
-                  const terminal = ['delivered', 'returned', 'cancelled'].includes(s.status);
+                  const terminal = ['delivered', 'returned', 'cancelled', 'lost'].includes(s.status);
                   return (<>
                 {has('recipient') && s.payment_mode === 'recipient_credit'
                   && !s.recipient_consent_at && !terminal && (
@@ -304,6 +308,12 @@ export default function OxsteedParcelsPage() {
                       { expectedAmountMinor: s.recipient_fee_minor }))}>
                     {t('oxsteedParcels.actionConsent', {
                       fee: money(s.recipient_fee_minor, s.currency) })}</button>)}
+                {has('sender') && s.sender_reweigh_due_minor > 0 && !terminal && (
+                  <button type="button" disabled={busy} onClick={() => run(
+                    () => api.post(`/parcels/shipments/${s.id}/sender-consent`,
+                      { expectedAmountMinor: s.sender_reweigh_due_minor }))}>
+                    {t('oxsteedParcels.actionSenderConsent', {
+                      fee: money(s.sender_reweigh_due_minor, s.currency) })}</button>)}
                 {has('recipient') && !terminal && (
                   <button type="button" disabled={busy} onClick={() => run(async () => {
                     const res = await api.post(`/parcels/shipments/${s.id}/pickup-code`, {});
@@ -375,7 +385,11 @@ export default function OxsteedParcelsPage() {
                         { note: exceptionNote }))}>
                       {t('oxsteedParcels.actionReturn')}</button>
                   </>)}
-                {has('sender') && s.status === 'created' && (
+                {has('sender') && (s.status === 'created'
+                  || (s.status === 'dropped_off'
+                    && (s.sender_reweigh_due_minor > 0
+                      || (s.payment_mode === 'prepaid_partner'
+                        && s.prepaid_funded_minor < s.total_minor)))) && (
                   <button type="button" disabled={busy} onClick={() => run(
                     () => api.post(`/parcels/shipments/${s.id}/cancel`, {}))}>
                     {t('oxsteedParcels.actionCancel')}</button>)}
@@ -394,20 +408,27 @@ export default function OxsteedParcelsPage() {
         <div className="verify-form">
           <label>{t('oxsteedParcels.bondAmount')}
             <input type="number" min="0" step="1" value={bond.amount}
-              onChange={(e) => setBond((b) => ({ ...b, amount: e.target.value }))} /></label>
+              onChange={(e) => { bondIdempotencyRef.current = null; setBond((b) => ({ ...b, amount: e.target.value })); }} /></label>
           <label>{t('oxsteedParcels.bondCurrency')}
             <select value={bond.currency}
-              onChange={(e) => setBond((b) => ({ ...b, currency: e.target.value }))}>
+              onChange={(e) => { bondIdempotencyRef.current = null; setBond((b) => ({ ...b, currency: e.target.value })); }}>
               {CURRENCIES.map((c) => <option key={c} value={c}>{c}</option>)}
             </select></label>
         </div>
         <div className="verify-actions">
-          <button type="button" disabled={busy} onClick={() => run(
-            () => api.post('/parcels/driver/register', {
+          <button type="button" disabled={busy} onClick={() => run(async () => {
+            if (!bondIdempotencyRef.current) {
+              bondIdempotencyRef.current = window.crypto?.randomUUID
+                ? window.crypto.randomUUID() : `bond-${Date.now()}`;
+            }
+            await api.post('/parcels/driver/register', {
               vehicleType: 'moto',
               bondMinor: Math.max(0, Math.round(Number(bond.amount || 0) * 100)),
               bondCurrency: bond.currency,
-            }))}>
+              idempotencyKey: bondIdempotencyRef.current,
+            });
+            bondIdempotencyRef.current = null;
+          })}>
             {t('oxsteedParcels.driverRegister')}</button>
         </div>
         <ul className="verify-list">

@@ -56088,7 +56088,12 @@
     "bondCurrency": "عملة الضمان",
     "requiredBond": "الضمان المحجوز {{bond}}",
     "adminPrepaidTitle": "الطرود المدفوعة مسبقا بانتظار التمويل الموثق",
-    "adminConfirmPrepaid": "التحقق من استلام التمويل"
+    "adminConfirmPrepaid": "التحقق من استلام التمويل",
+    "status_lost": "مفقود",
+    "actionSenderConsent": "أوافق على دفع {{fee}} مقابل إعادة الوزن",
+    "reweighDue": "مبلغ إعادة الوزن المستحق: {{fee}}",
+    "adminEscrowExitTitle": "الضمان بانتظار التسوية",
+    "adminResolveEscrow": "تسوية استرداد الضمان"
   },
   "oxsteedVerify": {
     "title": "OxSteed Verify",

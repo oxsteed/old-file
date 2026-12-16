@@ -98,6 +98,23 @@ export default function OxsteedLogisticsAdmin() {
             </ul>
           </section>
           <section className="verify-card">
+            <h2>{t('oxsteedParcels.adminEscrowExitTitle')}</h2>
+            {(data.escrowExitQueue || []).length === 0
+              && <p>{t('oxsteedParcels.adminNone')}</p>}
+            <ul className="verify-list">
+              {(data.escrowExitQueue || []).map((s) => (
+                <li key={s.id}>
+                  <span>{s.tracking_code} · {t(`oxsteedParcels.status_${s.status}`)}
+                    {' '}· {s.refundable_minor} {s.currency}</span>
+                  <button type="button" disabled={busy} onClick={() => run(
+                    () => api.post(
+                      `/parcels/admin/shipments/${s.id}/resolve-escrow`, {}))}>
+                    {t('oxsteedParcels.adminResolveEscrow')}</button>
+                </li>
+              ))}
+            </ul>
+          </section>
+          <section className="verify-card">
             <h2>{t('oxsteedParcels.adminExceptions')}</h2>
             {data.exceptions.length === 0 && <p>{t('oxsteedParcels.adminNone')}</p>}
             <ul className="verify-list">
