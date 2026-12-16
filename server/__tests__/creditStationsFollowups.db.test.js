@@ -338,7 +338,7 @@ describeDb('credit stations follow-ups (slice E)', () => {
       amountMinor: 5000, currencyCode: 'CAD',
     });
     await expect(stations.confirmSession({
-      token: s.token, customerUserId: customerId, pin: '1234',
+      token: s.token, agentCode: s.agentCode, customerUserId: customerId, pin: '1234',
     })).rejects.toThrow(/daily limit/i);
 
     // Legacy self-transaction reverses on a single confirmation.

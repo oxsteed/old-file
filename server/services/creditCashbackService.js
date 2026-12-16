@@ -599,6 +599,15 @@ async function adjustForRefund({ referenceType, referenceId, refundFractionBps =
         ORDER BY id FOR UPDATE`,
       [referenceType, String(referenceId)]);
     let clawed = 0; let offset = 0; const details = [];
+    // Restore lots carry the spent share of a dead original lot;
+    // the original's terminal claw must not take that share again.
+    const restoredByOriginal = new Map();
+    for (const r of rows) {
+      if (r.source === 'restore' && r.metadata?.restoredFromLotId) {
+        const k = String(r.metadata.restoredFromLotId);
+        restoredByOriginal.set(k, (restoredByOriginal.get(k) || 0) + Number(r.amount_minor));
+      }
+    }
     for (const lot of rows) {
       const amount = Number(lot.amount_minor);
       const target = Math.floor((amount * bps) / 10000);
@@ -631,8 +640,10 @@ async function adjustForRefund({ referenceType, referenceId, refundFractionBps =
       const terminalRemaining = ['expired', 'forfeited'].includes(lot.status)
         ? Math.max(0, Math.floor(Number(meta.expiredMinor ?? meta.forfeitedMinor) || 0))
         : 0;
+      const restoredShare = terminalRemaining > 0 || ['expired', 'forfeited'].includes(lot.status)
+        ? (restoredByOriginal.get(String(lot.id)) || 0) : 0;
       const due = Math.max(0,
-        Math.min(target, amount - terminalRemaining) - alreadyAdjusted);
+        Math.min(target, amount - terminalRemaining - restoredShare) - alreadyAdjusted);
       if (due <= 0) continue;
       const fromRemaining = Math.min(due, Number(lot.remaining_minor));
       const shortfall = due - fromRemaining;
