@@ -155,3 +155,43 @@ persists relies on same-key retry; cross-currency AML aggregation
 not invented (per-currency caps, D-2248). Earlier parks stand:
 partial bonus-only retail refunds 409, change-order partial bonus
 restore refused, proportional bonus split on unpaid POS split.
+
+## Fix round 3 (head 06a6a4760 re-review: 1 HIGH, MED1 unfreeze, MED2-8)
+
+Quality over speed, money fails closed. HIGH fixed: rail switch
+stamped payments canceled before Stripe verification and the sweep
+skipped canceled rows, restoring bonus against a still-capturable
+authorization. Now bonusLegRetirePending stamps in the switch
+transaction for every released leg (bonus or not, full live-status
+set), bonusLegRetiredVerified only after verification, and
+releaseJobMoneyLegs Stripe-verifies unverified canceled/refunded
+rows before restore (verify-first, succeeded refuses, platform-hold
+refund replayed under its original key with succeeded status
+required, unknown statuses and live-without-intent fail closed).
+Pending-leg and rail-pending sweeps rotate and never abort the batch.
+Regression tests creditWiringFix3 (6) plus duplicate-frozen DB test.
+
+MED1 unfreeze deadlock fixed: one reopen per currency, superseded
+undrawn frozen lines closed, drawn frozen never bypassed or closed,
+frozen_reason migration 20261216190000 (only margin auto-reopens).
+MED fixed: volume unclosed-period refusal, suspended/forfeited/drawn
+hold, chronological catch-up worker, AML gross reversed legs,
+async-payment-failed retire gate, completeCheckout conditional
+update, abandoned sweep rotation, cancelled stamp only on proven
+restore/reversal, POS effective refund in top-up ensure/scan,
+retail refund grouping per order, expired/forfeited spent-share
+claw, hashed restore keys, global lot-id lock order, top-up attempt
+stamp fail-closed with effective stamp, platform-hold refund status
+in settlement, bonusTopUpLock destroy-on-unlock-failure with bounded
+queue/timeouts, change-order zero capture target refusal. D-2249.
+
+Parked honestly (corrected): paid-cancelled / succeeded-no-order
+legs still have no durable reconciliation queue or automatic refund
+executor (restore withheld, loud log, sweep retry); food card
+reserve with no persisted intent row has no allocation backstop
+scan; food refund scan has no proven-done marker and can consume
+slots for 30 days; Stripe top-up attempt does not pin destination
+and adopted transfer/reversal verification plus pagination-exhausted
+manual queue are not built; a volume period earlier than an already
+paid later period remains out-of-order refused (catch-up prevents
+new occurrences, no admin override invented). Earlier parks stand.
