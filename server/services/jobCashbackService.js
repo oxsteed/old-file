@@ -63,11 +63,18 @@ function stripeEarnInputs({ job, payment }) {
   const captureCap = intOrNull(payment.capture_amount_cents);
   const capturedMinor = captureCap ? Math.min(amountMinor, captureCap) : amountMinor;
   const meta = payment.metadata && typeof payment.metadata === 'object' ? payment.metadata : {};
-  const commissionMinor = Math.min(capturedMinor + (intOrNull(job.bonus_paid_minor) || 0),
-    intOrNull(meta.platform_fee_cents)
+  const fullCommissionMinor = intOrNull(meta.platform_fee_cents)
     ?? majorToMinor(payment.platform_fee, currencyCode)
     ?? intOrNull(job.platform_fee_cents)
-    ?? 0);
+    ?? 0;
+  // Partial capture keeps only the captured share of the fee:
+  // prorate commission by captured/authorized cash so the bonus
+  // cap (commission/3) never mints against fee the platform did
+  // not actually keep. The bonus portion settles in full via
+  // top-up, so it is not part of the proration denominator.
+  const commissionMinor = amountMinor > 0 && capturedMinor < amountMinor
+    ? Math.floor((fullCommissionMinor * capturedMinor) / amountMinor)
+    : Math.min(capturedMinor + (intOrNull(job.bonus_paid_minor) || 0), fullCommissionMinor);
   const bonusPaidMinor = intOrNull(job.bonus_paid_minor) || 0;
   return {
     rail: 'stripe', currencyCode, capturedMinor, commissionMinor, bonusPaidMinor,
@@ -82,8 +89,17 @@ function creditEarnInputs({ job, payment }) {
   const holdMinor = intOrNull(payment.amount_minor) || 0;
   const jobValueMinor = intOrNull(job.job_value_cents);
   const capturedMinor = Math.min(jobValueMinor || holdMinor, holdMinor);
-  const commissionMinor = Math.min(capturedMinor + (intOrNull(job.bonus_paid_minor) || 0), intOrNull(payment.platform_fee_minor) || 0);
   const bonusPaidMinor = intOrNull(job.bonus_paid_minor) || 0;
+  const fullCommissionMinor = intOrNull(payment.platform_fee_minor) || 0;
+  // Partial capture: gross settled is captured cash plus the
+  // bonus top-up; when that is below the job value, only that
+  // share of the stamped fee was kept, so prorate. A hold that
+  // is short only because bonus paid the rest settles gross in
+  // full and keeps the whole fee.
+  const grossSettledMinor = capturedMinor + bonusPaidMinor;
+  const commissionMinor = jobValueMinor && grossSettledMinor < jobValueMinor
+    ? Math.floor((fullCommissionMinor * grossSettledMinor) / jobValueMinor)
+    : Math.min(grossSettledMinor, fullCommissionMinor);
   return {
     rail: 'credit', currencyCode, capturedMinor, commissionMinor, bonusPaidMinor,
     // The hold captured only the cash remainder; the bonus portion
@@ -159,16 +175,18 @@ async function earnForJob(jobId, { notify = true } = {}) {
   };
   let outcome;
   let inputs = null;
+  let relatedParty = false;
   if (facts.creditPayment) {
     inputs = creditEarnInputs({ job, payment: facts.creditPayment });
   } else if (facts.stripePayment) {
     inputs = stripeEarnInputs({ job, payment: facts.stripePayment });
   }
   if (inputs) {
-    const [relatedParty, merchantBusinessId] = await Promise.all([
+    const [related, merchantBusinessId] = await Promise.all([
       isRelatedParty(pool, job.client_id, job.assigned_helper_id),
       helperBusinessId(pool, job.assigned_helper_id),
     ]);
+    relatedParty = related;
     outcome = await cashback.earn({
       ...base, currencyCode: inputs.currencyCode,
       eligibleBaseMinor: inputs.eligibleBaseMinor,
@@ -191,7 +209,7 @@ async function earnForJob(jobId, { notify = true } = {}) {
     // permanently block the real earn on replay.
     return { skipped: 'not_captured' };
   }
-  if (notify && outcome.totalMinor > 0) {
+  if (notify && outcome.totalMinor > 0 && !outcome.replay) {
     await bonusNotify.notifyEarn({
       userId: job.client_id, currencyCode: inputs.currencyCode,
       totalMinor: outcome.totalMinor, idempotencyKey: base.idempotencyKey,
@@ -210,8 +228,9 @@ async function earnForJob(jobId, { notify = true } = {}) {
       payoutMinor: inputs.helperNetMinor, referenceType: 'job',
       referenceId: String(job.id),
       idempotencyKey: `payout-boost:job:${job.id}`, isPayroll: false,
+      relatedParty, vertical: 'jobs',
     });
-    if (notify && boost.boosted && boost.bonusMinor > 0) {
+    if (notify && boost.boosted && boost.bonusMinor > 0 && !boost.replay) {
       await bonusNotify.notifyEarn({
         userId: job.assigned_helper_id, currencyCode: inputs.currencyCode,
         totalMinor: boost.bonusMinor,
@@ -453,7 +472,32 @@ async function sweepJobCashback({ limit = 100 } = {}) {
       logger.warn('[jobCashback] sweep clawback failed', { jobId: id, error: err.message });
     }
   }
-  return { scanned: due.length, earned, zero, refundScanned: refunded.length, clawed, failed, restoredCancelled };
+  // Payout-boost durable retry: completed Credit-captured jobs
+  // whose boost hook died before recording an outcome (no boost
+  // earn event) re-run; earn replays, boost issues or records
+  // its terminal zero (related party / disabled / cap).
+  let boostRetried = 0;
+  const { rows: boostDue } = await pool.query(
+    `SELECT j.id FROM jobs j
+      WHERE j.status IN ('completed', 'closed')
+        AND j.completed_at >= NOW() - make_interval(days => $1)
+        AND EXISTS (SELECT 1 FROM credit_bonus_earn_events e
+                     WHERE e.idempotency_key = 'cashback:job:' || j.id::text)
+        AND NOT EXISTS (SELECT 1 FROM credit_bonus_earn_events b
+                         WHERE b.idempotency_key = 'payout-boost:job:' || j.id::text)
+        AND EXISTS (SELECT 1 FROM job_credit_payments cp
+                     WHERE cp.job_id = j.id AND cp.status = 'captured')
+      ORDER BY j.completed_at LIMIT $2`, [EARN_WINDOW_DAYS, limit]).catch(() => ({ rows: [] }));
+  for (const { id } of boostDue) {
+    try {
+      const result = await earnForJob(id);
+      if (result.boost) boostRetried += 1;
+    } catch (err) {
+      failed += 1;
+      logger.warn('[jobCashback] boost retry failed', { jobId: id, error: err.message });
+    }
+  }
+  return { scanned: due.length, earned, zero, refundScanned: refunded.length, clawed, failed, restoredCancelled, boostRetried };
 }
 
 /**

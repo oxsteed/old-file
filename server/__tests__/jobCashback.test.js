@@ -28,7 +28,7 @@ describe('stripe earn inputs', () => {
     expect(r.eligibleBaseMinor).toBe(8000);
     expect(r.commissionMinor).toBe(1500);
   });
-  test('capture ceiling caps captured and commission', () => {
+  test('capture ceiling caps captured and prorates commission', () => {
     const r = stripeEarnInputs({
       job: {},
       payment: {
@@ -37,7 +37,8 @@ describe('stripe earn inputs', () => {
       },
     });
     expect(r.capturedMinor).toBe(4000);
-    expect(r.commissionMinor).toBe(1500);
+    // Only 40% captured, so only 40% of the fee was kept.
+    expect(r.commissionMinor).toBe(600);
   });
   test('capture ceiling of 0 or null means no ceiling', () => {
     for (const capture_amount_cents of [0, null, undefined]) {
@@ -80,6 +81,18 @@ describe('credit earn inputs', () => {
       capturedMinor: 7000, commissionMinor: 1200,
       eligibleBaseMinor: 7000, helperNetMinor: 6800,
     });
+  });
+});
+
+describe('credit partial capture', () => {
+  test('gross settled below job value prorates commission', () => {
+    const r = creditEarnInputs({
+      job: { job_value_cents: 10000, bonus_paid_minor: 1000 },
+      payment: { amount_minor: 4000, currency: 'USD', platform_fee_minor: 1500 },
+    });
+    // Gross settled 5000 of 10000: half the fee kept.
+    expect(r.commissionMinor).toBe(750);
+    expect(r.helperNetMinor).toBe(4250);
   });
 });
 

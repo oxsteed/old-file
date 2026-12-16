@@ -167,6 +167,19 @@ async function applyApprovedChangeOrder(client, { agreement, changeOrder, actorI
     throw new AppError('This job has no agreed price to change.', 409, 'change_order_no_agreed_price');
   }
   const newValueCents = baseCents + delta;
+  // Repricing at or below the bonus already spent on this job is
+  // parked (D-2235): the cash charge/hold is already reduced by
+  // the bonus, so a price at or under it would need a partial
+  // bonus restore and a zero/negative cash leg that no verified
+  // settlement path exists for. Fail closed; the parties can
+  // cancel and re-hire at the new price instead.
+  const bonusPaidMinor = Math.max(0, Number(job.bonus_paid_minor) || 0);
+  if (bonusPaidMinor > 0 && newValueCents <= bonusPaidMinor) {
+    throw new AppError(
+      'A change order cannot reduce the job price to or below the Bonus Credit already applied. Cancel and re-hire at the new price instead.',
+      409, 'change_order_below_bonus_tender',
+      { priceChangeCents: 'change_order_below_bonus_tender' });
+  }
   if (newValueCents <= 0) {
     throw new AppError('A change order cannot reduce the job price to zero or below.', 422, 'validation_failed',
       { priceChangeCents: 'change_order_invalid_total' });
@@ -194,7 +207,12 @@ async function applyApprovedChangeOrder(client, { agreement, changeOrder, actorI
     const appliedCredit = cents(meta.appliedCreditCents) || 0;
     const scale = 10 ** currencyExponent(payment.currency);
     const authorizedCents = cents(meta.authorized_amount_cents) ?? Math.round(Number(payment.amount) * scale);
-    const targetCents = Math.max(0, newValueCents - appliedCredit);
+    // The authorized charge is already net of bonus tender; the
+    // capture target is the new price minus every non-cash leg
+    // (applied credit and bonus), or capture plus the bonus
+    // top-up would pay the bonus portion twice.
+    const paymentBonusMinor = cents(meta.bonus_paid_minor) ?? bonusPaidMinor;
+    const targetCents = Math.max(0, newValueCents - appliedCredit - paymentBonusMinor);
     const nextMeta = { ...meta, authorized_amount_cents: authorizedCents, last_change_order_id: changeOrder.id };
     if (payment.status === 'pending') {
       // Not yet authorized: the intent must be re-priced before confirmation.

@@ -100,6 +100,19 @@ function foodEarnInputs({ order, cashPaidCents = 0 }) {
   };
 }
 
+// Payout-boost base for a Credit-settled food order: the settled
+// amount the restaurant actually earned on, excluding tax and tip
+// (pass-through money the restaurant holds for the state/staff,
+// never its payout) and excluding the bonus tender portion (the
+// platform funded it; boosting it would boost our own top-up).
+function foodBoostBaseMinor(order) {
+  return Math.max(0,
+    (intOrNull(order.total_cents) || 0)
+    - (intOrNull(order.tax_cents) || 0)
+    - (intOrNull(order.tip_cents) || 0)
+    - (intOrNull(order.bonus_paid_minor) || 0));
+}
+
 async function posCashPaidCents(client, orderId) {
   const { rows } = await client.query(
     `SELECT COALESCE(SUM(amount_cents),0)::bigint AS cash_cents
@@ -183,21 +196,22 @@ async function earnForFoodOrder(orderId, { notify = true } = {}) {
   // settlement is an oxsteed_credit order, whose earnings settle
   // into the restaurant's sub-bank Credit account at payment; at
   // completion those earnings are kept, so the business owner gets
-  // the 2% Credit payout boost on the settled net (total minus
-  // bonus tender, which the platform funded). Refund clawback
+  // the 2% Credit payout boost on the settled net excluding tax,
+  // tip and the bonus tender portion. Refund clawback
   // adjusts this lot with the payer lots via the shared reference.
   let boost = null;
   if (inputs.mode === 'oxsteed_credit' && order.business_id && !relatedParty) {
     const { rows: owners } = await pool.query(
       'SELECT user_id FROM businesses WHERE id = $1', [order.business_id]);
     const ownerId = owners[0]?.user_id || null;
-    const settledMinor = Math.max(0, inputs.totalCents - (intOrNull(order.bonus_paid_minor) || 0));
+    const settledMinor = foodBoostBaseMinor(order);
     if (ownerId && settledMinor > 0) {
       boost = await cashback.payoutBoost({
         userId: ownerId, currencyCode: inputs.currencyCode,
         payoutMinor: settledMinor, referenceType: 'food_order',
         referenceId: String(order.id),
         idempotencyKey: `payout-boost:food_order:${order.id}`, isPayroll: false,
+        relatedParty, vertical: 'food',
       });
       if (notify && boost.boosted && boost.bonusMinor > 0 && !boost.replay) {
         await bonusNotify.notifyEarn({
@@ -673,7 +687,7 @@ async function sweepFoodCashback({ limit = 100 } = {}) {
   let restoredIntents = 0; let toppedUp = 0; let restoredCancelled = 0;
   const { rows: staleIntents } = await pool.query(
     `SELECT i.id, i.restaurant_id, i.customer_id, i.idempotency_key,
-            i.bonus_paid_minor, i.currency_code
+            i.bonus_paid_minor, i.currency_code, i.stripe_payment_intent_id
        FROM food_card_payment_intents i
       WHERE COALESCE(i.bonus_paid_minor, 0) > 0 AND i.status = 'created'
         AND i.created_at < NOW() - make_interval(hours => 2)
@@ -681,6 +695,37 @@ async function sweepFoodCashback({ limit = 100 } = {}) {
                          WHERE o.stripe_payment_intent_id = i.stripe_payment_intent_id)
       ORDER BY i.id LIMIT $1`, [limit]).catch(() => ({ rows: [] }));
   for (const row of staleIntents) {
+    // HIGH4: age alone never proves abandonment. A PaymentIntent
+    // in requires_payment_method/confirmation/action, processing,
+    // requires_capture or succeeded is still completable (or
+    // already paid), and restoring its bonus reserve would let
+    // the customer pay the reduced charge AND hold the bonus
+    // again. Only a Stripe-verified canceled intent restores;
+    // anything unverifiable is left for the next sweep, money
+    // fails closed.
+    let intentStatus = null;
+    try {
+      const Stripe = require('stripe');
+      if (!process.env.STRIPE_SECRET_KEY) throw new Error('stripe_not_configured');
+      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+      const intent = await stripe.paymentIntents.retrieve(row.stripe_payment_intent_id);
+      intentStatus = intent?.status || null;
+    } catch (err) {
+      failed += 1;
+      logger.warn('[foodCashback] stale intent status unverifiable; not restoring', {
+        intentId: row.id, error: err.message,
+      });
+      continue;
+    }
+    if (intentStatus !== 'canceled') continue;
+    // Claim the row atomically before restoring so a concurrent
+    // order creation / second sweep cannot also act on it; a
+    // failed restore hands the claim back for the next sweep.
+    const { rows: claimed } = await pool.query(
+      `UPDATE food_card_payment_intents SET status = 'expired', updated_at = NOW()
+        WHERE id = $1 AND status = 'created' RETURNING id`,
+      [row.id]).catch(() => ({ rows: [] }));
+    if (!claimed.length) continue;
     const restored = await tender.restoreBonusTenderFull({
       userId: row.customer_id, currencyCode: row.currency_code,
       referenceType: 'food_card_intent',
@@ -689,8 +734,10 @@ async function sweepFoodCashback({ limit = 100 } = {}) {
     });
     if (restored) {
       restoredIntents += 1;
+    } else {
       await pool.query(
-        `UPDATE food_card_payment_intents SET status = 'expired', updated_at = NOW() WHERE id = $1`,
+        `UPDATE food_card_payment_intents SET status = 'created', updated_at = NOW()
+          WHERE id = $1 AND status = 'expired'`,
         [row.id]).catch(() => null);
     }
   }
@@ -767,9 +814,34 @@ async function sweepFoodCashback({ limit = 100 } = {}) {
       logger.warn('[foodCashback] cancelled restore sweep failed', { orderId: row.id, error: err.message });
     }
   }
+  // Payout-boost durable retry: a completed Credit-settled order
+  // whose boost hook died before recording an outcome (no boost
+  // earn event) is re-run; earn replays and the boost issues or
+  // records its terminal zero. Recorded zeros are not retried.
+  let boostRetried = 0;
+  const { rows: boostDue } = await pool.query(
+    `SELECT fo.id FROM food_orders fo
+      WHERE (fo.status = 'completed'
+          OR (fo.status = 'refunded' AND fo.completed_at IS NOT NULL))
+        AND fo.completed_at >= NOW() - make_interval(days => $1)
+        AND COALESCE(fo.metadata->>'restaurantPaymentMode', fo.metadata->>'paymentMode') = 'oxsteed_credit'
+        AND EXISTS (SELECT 1 FROM credit_bonus_earn_events e
+                     WHERE e.idempotency_key = 'cashback:food_order:' || fo.id::text)
+        AND NOT EXISTS (SELECT 1 FROM credit_bonus_earn_events b
+                         WHERE b.idempotency_key = 'payout-boost:food_order:' || fo.id::text)
+      ORDER BY fo.completed_at LIMIT $2`, [EARN_WINDOW_DAYS, limit]).catch(() => ({ rows: [] }));
+  for (const { id } of boostDue) {
+    try {
+      const result = await earnForFoodOrder(id);
+      if (result.boost) boostRetried += 1;
+    } catch (err) {
+      failed += 1;
+      logger.warn('[foodCashback] boost retry failed', { orderId: id, error: err.message });
+    }
+  }
   return {
     scanned: due.length, earned, zero, refundScanned: refunded.length,
-    clawed, failed, restoredIntents, toppedUp, restoredCancelled,
+    clawed, failed, restoredIntents, toppedUp, restoredCancelled, boostRetried,
   };
 }
 
@@ -877,7 +949,7 @@ function hookFoodCashback(orderId, action = 'earn') {
 }
 
 module.exports = {
-  EARN_WINDOW_DAYS, canonicalMode, foodEarnInputs, vestAtFor, cardFeeBps,
+  EARN_WINDOW_DAYS, canonicalMode, foodEarnInputs, foodBoostBaseMinor, vestAtFor, cardFeeBps,
   isRelatedParty, earnForFoodOrder, clawbackForFoodOrder, reconcileFoodRefund,
   sweepFoodCashback, previewForQuote, receiptForFoodOrder, hookFoodCashback,
   ensureFoodStripeTopUp, reverseFoodBonusTopUp,

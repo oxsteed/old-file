@@ -116,9 +116,21 @@ async function applyAcceptance(client, { job, bid, customerId, paymentMethod, re
     // bonus tender applies exactly as on the stripe rail (offline
     // stays cash, no tender). Currency mirrors the bid.
     let bonusMinor = 0;
-    const legacyCurrency = String(bid.currency_code || 'USD').trim().toUpperCase();
+    // Currency truth is the job's settlement currency; a bid in
+    // any other currency fails closed exactly as on the rail
+    // engine path, instead of spending bonus in the bid's
+    // currency against a charge in the job's.
+    const money = require('../../validation/money');
+    const legacyCurrency = money.normalizeCurrency(job.settlement_currency)
+      || money.normalizeCurrency(job.currency_code) || 'USD';
+    if (bid.currency_code
+      && money.normalizeCurrency(String(bid.currency_code)) !== legacyCurrency) {
+      throw new AppError('The bid currency does not match the job currency', 409, 'bid_currency_mismatch', { currency_code: 'bid_currency_mismatch' });
+    }
     const legacyAmount = Number(bid.amount_cents);
-    if (rail !== 'offline' && Number.isSafeInteger(legacyAmount) && legacyAmount > 0) {
+    // An impersonated session never spends the customer's bonus,
+    // on the legacy path exactly as on the rail engine path.
+    if (rail !== 'offline' && !isImpersonated && Number.isSafeInteger(legacyAmount) && legacyAmount > 0) {
       bonusMinor = await spendJobBonusTender({
         job, customerId, currency: legacyCurrency, amountMinor: legacyAmount,
         minChargeMinor: 50, body, onBonusSpent,

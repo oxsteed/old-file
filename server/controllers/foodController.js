@@ -1745,6 +1745,13 @@ async function createFoodCheckoutSession({
     throw new AppError('Stripe payments are not configured', 503, 'stripe_not_configured');
   }
   const stripeAccountId = normalizeString(connectedAccountId, 255);
+  // A cancelled/failed order already restored its bonus tender;
+  // minting or replaying a payable session for it would charge
+  // total-minus-bonus while the customer holds the bonus again.
+  if (order.status === 'cancelled'
+    || (order.payment_status && !['requires_payment', 'unpaid'].includes(order.payment_status))) {
+    throw new AppError('This order can no longer be paid; place a new order', 409, 'order_not_payable');
+  }
 
   const checkoutUrl = (value) => {
     const normalized = normalizeString(value, 2048);
@@ -1761,6 +1768,31 @@ async function createFoodCheckoutSession({
         || order.metadata?.stripe_checkout?.checkoutUrl
         || order.metadata?.checkoutUrl
     );
+    // Verify the stamped session is still open and unpaid before
+    // replaying its URL: an expired/completed session must never
+    // be handed back as a payable checkout (its bonus reserve
+    // may already have been restored on expiry).
+    {
+      let existingSession = null;
+      try {
+        existingSession = await stripe.checkout.sessions.retrieve(
+          existingSessionId,
+          stripeAccountId ? { stripeAccount: stripeAccountId } : undefined
+        );
+      } catch (err) {
+        logger.warn('Existing food checkout session could not be verified', {
+          orderId: order.id,
+          checkoutSessionId: existingSessionId,
+          error: err?.message || 'unknown_error',
+        });
+        throw new AppError('Payment checkout is temporarily unavailable', 503, 'checkout_unavailable');
+      }
+      if (existingSession?.status !== 'open'
+        || existingSession?.payment_status === 'paid') {
+        throw new AppError('This checkout session is no longer payable; place a new order', 409, 'checkout_session_not_payable');
+      }
+      if (!existingCheckoutUrl) existingCheckoutUrl = checkoutUrl(existingSession?.url);
+    }
     if (!existingCheckoutUrl) {
       try {
         const existingSession = await stripe.checkout.sessions.retrieve(
@@ -4225,7 +4257,8 @@ exports.createOrder = async (req, res, next) => {
         // the reserved bonus, and the gross the reserve was quoted
         // on must still be this order's total.
         const { rows: bindingRows } = await client.query(
-          `SELECT gross_amount_cents, bonus_paid_minor, amount_cents
+          `SELECT id, customer_id, idempotency_key, status,
+                  gross_amount_cents, bonus_paid_minor, amount_cents
              FROM food_card_payment_intents
             WHERE restaurant_id = $1 AND stripe_payment_intent_id = $2
             ORDER BY id LIMIT 1 FOR UPDATE`,
@@ -4233,6 +4266,33 @@ exports.createOrder = async (req, res, next) => {
         );
         const binding = bindingRows[0] || null;
         bonusPaidMinor = Math.max(0, Number(binding?.bonus_paid_minor) || 0);
+        if (bonusPaidMinor > 0) {
+          // HIGH4: the reduced charge is only honest while the
+          // bonus reserve is still fully held for this customer.
+          // A reserve already restored (stale-intent sweep, intent
+          // failure) or bound to someone else must not discount
+          // this order a second time; fail closed and let the
+          // customer start checkout again (the card charge itself
+          // is refundable through support, never double-counted).
+          if (!binding || binding.status !== 'created'
+            || !binding.customer_id
+            || String(binding.customer_id) !== String(req.user?.id || '')) {
+            throw new AppError('The bonus reserve for this card payment is no longer held; start checkout again', 409, 'bonus_reserve_restored');
+          }
+          const { rows: allocRows } = await client.query(
+            `SELECT amount_minor, restored_minor
+               FROM credit_bonus_spend_allocations
+              WHERE user_id = $1 AND reference_type = 'food_card_intent'
+                AND reference_id = $2
+              ORDER BY id FOR UPDATE`,
+            [binding.customer_id, `${restaurantId}:${binding.idempotency_key}`]
+          );
+          const unrestoredMinor = allocRows.reduce(
+            (sum, a) => sum + Number(a.amount_minor) - Number(a.restored_minor), 0);
+          if (unrestoredMinor !== bonusPaidMinor) {
+            throw new AppError('The bonus reserve for this card payment is no longer held; start checkout again', 409, 'bonus_reserve_restored');
+          }
+        }
         if (binding?.gross_amount_cents != null && Number(binding.gross_amount_cents) !== total) {
           throw new AppError('The card payment amount does not match the order total', 402, 'card_payment_amount_mismatch');
         }
@@ -4613,6 +4673,7 @@ exports.createOrder = async (req, res, next) => {
             userId: req.user.id,
             fromType: 'food_card_intent', fromId: `${restaurantId}:${reserveKey}`,
             toType: 'food_order', toId: String(created.id),
+            expectedMinor: bonusPaidMinor,
           });
         }
       } else if (bonusQuoteMinor > 0) {
@@ -5047,6 +5108,22 @@ exports.createCardPaymentIntent = async (req, res, next) => {
   // at order creation, restored if the intent never becomes an
   // order (failure here, abandonment sweep later).
   let bonusReserve = null;
+  // Per-(restaurant,key) serialization: two concurrent creates
+  // with the same idempotency key must not both spend/restore the
+  // bonus reserve (the loser's failure path would restore the
+  // winner's live reserve). Try-lock only: a racer fails closed
+  // with 409 and the client retries into the reuse path.
+  let intentLockClient = null;
+  let intentLockKey = null;
+  const releaseIntentLock = async () => {
+    if (!intentLockClient) return;
+    const client = intentLockClient;
+    intentLockClient = null;
+    try {
+      await client.query('SELECT pg_advisory_unlock(hashtext($1))', [intentLockKey]);
+    } catch (_) { /* connection release below drops the lock */ }
+    client.release();
+  };
   try {
     const restaurantId = parsePositiveInt(req.body.restaurantId || req.body.restaurant_id);
     if (!restaurantId) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
@@ -5123,18 +5200,41 @@ exports.createCardPaymentIntent = async (req, res, next) => {
       );
     }
 
+    intentLockKey = `food-card-intent:${restaurantId}:${idempotencyKey}`;
+    intentLockClient = await pool.connect();
+    const { rows: lockRows } = await intentLockClient.query(
+      'SELECT pg_try_advisory_lock(hashtext($1)) AS locked', [intentLockKey]);
+    if (!lockRows[0]?.locked) {
+      await releaseIntentLock();
+      throw new AppError('This card payment is already being started; retry in a moment', 409, 'card_payment_intent_in_progress');
+    }
     // Idempotent reuse: the same (restaurant, idempotencyKey) pair resolves to
     // the original PaymentIntent instead of authorizing a second charge. A key
     // reused with different payment terms is a client bug: fail closed.
     const { rows: existingIntents } = await pool.query(
       `SELECT stripe_payment_intent_id, amount_cents, currency_code, status,
-              gross_amount_cents, bonus_paid_minor
+              gross_amount_cents, bonus_paid_minor, customer_id
          FROM food_card_payment_intents
         WHERE restaurant_id = $1 AND idempotency_key = $2`,
       [restaurantId, idempotencyKey]
     );
     if (existingIntents[0]) {
       const existing = existingIntents[0];
+      // The client secret is a payment credential: only the
+      // customer the intent was minted for may resume it. A
+      // guest-minted intent (no customer) carries no bonus
+      // reserve and may be resumed by its guest holder of the
+      // idempotency key; a bonus-bound intent always has an owner.
+      if (existing.customer_id
+        && String(existing.customer_id) !== String(req.user?.id || '')) {
+        throw new AppError('This idempotency key was already used with different payment terms', 409, 'card_payment_idempotency_conflict');
+      }
+      if (existing.status && existing.status !== 'created') {
+        // Expired/failed intents already restored any bonus
+        // reserve; handing the secret back would let the reduced
+        // charge complete against restored bonus.
+        throw new AppError('This card payment is no longer payable; start checkout again', 409, 'card_payment_not_payable');
+      }
       const existingGross = Number(existing.gross_amount_cents ?? existing.amount_cents);
       const existingBonus = Math.max(0, Number(existing.bonus_paid_minor) || 0);
       const tenderRequest = require('../services/bonusTenderService').parseBonusRequest(req.body);
@@ -5158,9 +5258,9 @@ exports.createCardPaymentIntent = async (req, res, next) => {
             WHERE restaurant_id = $1 AND idempotency_key = $2`,
           [restaurantId, idempotencyKey],
         );
-        if (existingBonus > 0 && req.user?.id) {
+        if (existingBonus > 0 && existing.customer_id) {
           await require('../services/bonusTenderService').restoreBonusTenderFull({
-            userId: req.user.id, currencyCode: currency,
+            userId: existing.customer_id, currencyCode: currency,
             referenceType: 'food_card_intent',
             referenceId: `${restaurantId}:${idempotencyKey}`,
             reason: 'card_intent_unusable',
@@ -5168,6 +5268,7 @@ exports.createCardPaymentIntent = async (req, res, next) => {
         }
         throw err;
       }
+      await releaseIntentLock();
       return res.json({
         clientSecret: usable.clientSecret,
         paymentIntentId: usable.id,
@@ -5312,6 +5413,7 @@ exports.createCardPaymentIntent = async (req, res, next) => {
       }
     }
     const responseUsable = usableFoodPaymentIntent(responseIntent);
+    await releaseIntentLock();
     res.status(201).json({
       clientSecret: responseUsable.clientSecret,
       paymentIntentId: responseUsable.id,
@@ -5329,6 +5431,7 @@ exports.createCardPaymentIntent = async (req, res, next) => {
         reason: 'card_intent_failed',
       });
     }
+    await releaseIntentLock();
     next(err);
   }
 };
@@ -6358,6 +6461,14 @@ exports.resumeFoodCheckoutSession = async (req, res, next) => {
     }
     if (order.payment_status === 'paid') {
       throw new AppError('This order is already paid', 409, 'order_already_paid');
+    }
+    // Abandon/cancel already restored any bonus tender on this
+    // order; resuming checkout would charge total-minus-bonus
+    // while the customer holds the bonus again. Only a live,
+    // still-unpaid order may resume.
+    if (order.status === 'cancelled'
+      || !['requires_payment', 'unpaid'].includes(order.payment_status)) {
+      throw new AppError('This order can no longer be paid; place a new order', 409, 'order_not_payable');
     }
     const { rows: itemRows } = await pool.query(
       `SELECT foi.quantity, foi.item_name AS name

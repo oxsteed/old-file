@@ -98,8 +98,11 @@ function referenceLabel(referenceType, referenceId) {
 // Idempotent per reference: a retried checkout replays the first
 // spend instead of debiting twice. A replay whose amount differs
 // from the quote means the first attempt already bound this
-// reference; the caller must use the replayed amount (it is what
-// the allocations hold), never the fresh quote.
+// reference; the caller must use the replayed amount, never the
+// fresh quote. HIGH3: the replayed amount is the NET live tender
+// (gross minus any restore already given back), so a checkout
+// retried after an abandon/refund restore charges the customer
+// for the restored share instead of discounting it twice.
 async function spendBonusTender({ userId, currencyCode, amountMinor, referenceType, referenceId }) {
   if (!amountMinor || amountMinor <= 0) return { spentMinor: 0, replay: false };
   const result = await cashback.spendBonus({
@@ -107,7 +110,12 @@ async function spendBonusTender({ userId, currencyCode, amountMinor, referenceTy
     referenceId: String(referenceId),
     idempotencyKey: spendKey(referenceType, referenceId),
   });
-  return { spentMinor: result.spentMinor, replay: Boolean(result.replay), allocations: result.allocations };
+  return {
+    spentMinor: result.spentMinor, replay: Boolean(result.replay),
+    grossSpentMinor: result.grossSpentMinor ?? result.spentMinor,
+    restoredMinor: result.restoredMinor ?? 0,
+    allocations: result.allocations,
+  };
 }
 
 // Restore the whole tender spent on a reference (abandoned or
@@ -136,7 +144,30 @@ async function restoreBonusTenderFull({ userId, currencyCode, referenceType, ref
 // card intent -> food order). Allocations and the spend ledger
 // legs move together so refund restore, which keys on the order
 // reference, finds the exact lots. Runs on the caller's client.
-async function rebindBonusSpendReference(client, { userId, fromType, fromId, toType, toId }) {
+async function rebindBonusSpendReference(client, { userId, fromType, fromId, toType, toId, expectedMinor = null }) {
+  // HIGH4: the reserve being rebound must still be fully
+  // unrestored. If a sweep/abandon restore already returned part
+  // of it, binding the gross bonus to the order would discount
+  // the charge by bonus the customer holds again. Lock the
+  // allocations and fail closed on any shortfall; the caller's
+  // transaction rolls the order back.
+  const { rows: heldRows } = await client.query(
+    `SELECT amount_minor, restored_minor
+       FROM credit_bonus_spend_allocations
+      WHERE user_id = $1 AND reference_type = $2 AND reference_id = $3
+      ORDER BY id FOR UPDATE`,
+    [userId, fromType, String(fromId)],
+  );
+  const held = [{
+    unrestored_minor: heldRows.reduce((sum, r) => sum + Number(r.amount_minor) - Number(r.restored_minor), 0),
+    gross_minor: heldRows.reduce((sum, r) => sum + Number(r.amount_minor), 0),
+  }];
+  const unrestoredMinor = Number(held[0]?.unrestored_minor || 0);
+  if (expectedMinor != null && unrestoredMinor !== Number(expectedMinor)) {
+    throw new AppError(
+      'Bonus reserve for this payment was already restored; start checkout again',
+      409, 'bonus_reserve_restored');
+  }
   const allocs = await client.query(
     `UPDATE credit_bonus_spend_allocations
         SET reference_type = $2, reference_id = $3, updated_at = NOW()
@@ -151,7 +182,7 @@ async function rebindBonusSpendReference(client, { userId, fromType, fromId, toT
         AND reason_code IN ('bonus_spend', 'bonus_spend_settlement')`,
     [userId, toType, String(toId), fromType, String(fromId)],
   );
-  return { rebound: allocs.rowCount };
+  return { rebound: allocs.rowCount, unrestoredMinor, grossMinor: Number(held[0]?.gross_minor || 0) };
 }
 
 // Cash portion of a gross refund on an order that paid part bonus:

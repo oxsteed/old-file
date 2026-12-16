@@ -332,10 +332,21 @@ async function notifyReturnRefundResolved(result) {
  * full. Partial refunds of bonus-only orders are parked (named):
  * the bonus restore is cumulative-fraction based and a partial
  * gross amount has no cash leg to anchor the fraction yet.
+ *
+ * HIGH6: bonus is money. This path goes through the same dual
+ * approval gate as a Stripe refund (amount = the bonus value,
+ * not the zero cash charge), and the order status is checked
+ * against a refundable whitelist under the row lock, with the
+ * bonus-only invariants re-verified on the locked transaction,
+ * so a pending/cancelled order or a raced state change can
+ * never settle as a refund.
  */
-async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId }) {
+const BONUS_ONLY_REFUNDABLE_STATUSES = ['paid', 'processing', 'completed'];
+
+async function probeBonusOnlyOrder(orderId) {
   const { rows } = await pool.query(
     `SELECT o.id, o.customer_id, o.status, o.total_cents, o.bonus_paid_minor,
+            o.currency_code,
             mt.id AS transaction_id, mt.amount_cents, mt.payment_intent_id, mt.currency
        FROM marketplace_orders o
        LEFT JOIN marketplace_transactions mt ON mt.order_id = o.id
@@ -343,20 +354,50 @@ async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund
       ORDER BY mt.created_at DESC, mt.id DESC LIMIT 1`,
     [orderId],
   );
-  const row = rows[0];
+  const row = rows[0] || null;
   if (!row) return null;
   const isBonusOnly = Number(row.amount_cents) === 0
     && String(row.payment_intent_id || '').startsWith('bonus:')
     && Math.max(0, Number(row.bonus_paid_minor) || 0) > 0;
-  if (!isBonusOnly) return null;
+  return isBonusOnly ? row : null;
+}
+
+function bonusOnlyCurrency(row) {
+  return String(row.currency_code || row.currency || 'USD').toUpperCase();
+}
+
+// Post-commit aftermath, idempotent by construction (cumulative
+// clawback + cumulative restore): run on the fresh settle AND on
+// replay, so a process death between the local settlement and
+// the bonus restore is healed by the next refund call instead
+// of stranding the customer's bonus forever.
+async function reconcileBonusOnlyAftermath(row, orderId) {
+  const cashback = require('./creditCashbackService');
+  await cashback.adjustForRefund({
+    referenceType: 'marketplace_order', referenceId: String(orderId),
+    refundFractionBps: 10000, reason: 'refund',
+  }).catch((err) => logger.warn('[marketplaceRefund] bonus-only earn clawback failed', {
+    orderId, error: err.message,
+  }));
+  await require('./bonusTenderService').restoreBonusTenderFull({
+    userId: row.customer_id, currencyCode: bonusOnlyCurrency(row),
+    referenceType: 'marketplace_order', referenceId: String(orderId),
+    reason: 'bonus_only_refund',
+  });
+}
+
+async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId, dualApproval, skipDualApproval }) {
+  const row = await probeBonusOnlyOrder(orderId);
+  if (!row) return null;
   if (row.status === 'refunded') {
+    await reconcileBonusOnlyAftermath(row, orderId);
     return {
       order: row, transaction: { id: row.transaction_id, amount_cents: 0, currency: row.currency },
       refund: { id: null, status: 'succeeded', amount_cents: 0, provider_refund_id: null },
       replay: true,
     };
   }
-  if (['cancelled'].includes(row.status)) {
+  if (!BONUS_ONLY_REFUNDABLE_STATUSES.includes(row.status)) {
     throw new AppError('Order is not refundable in its current state', 409, 'order_not_refundable');
   }
   const totalCents = Math.max(0, Number(row.total_cents) || 0);
@@ -366,18 +407,62 @@ async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund
       'Partial refunds of bonus-only orders are not supported yet; refund the full order or contact support.',
       409, 'bonus_only_partial_refund_unsupported');
   }
+  // Dual approval (ADM-016) applies to bonus money exactly as to
+  // cash: queue before any local settlement, amount pinned to
+  // the bonus value being returned. The executor re-runs with
+  // skipDualApproval and settles idempotently.
+  if (dualApproval && !skipDualApproval) {
+    const { requestMoneyMovementApproval } = require('./dualApprovalService');
+    const gate = await requestMoneyMovementApproval({
+      movementType: dualApproval.movementType,
+      forceQueue: true,
+      referenceKey: dualApproval.referenceKey,
+      amountCents: Math.max(0, Number(row.bonus_paid_minor) || 0),
+      currencyCode: bonusOnlyCurrency(row),
+      requestedBy: dualApproval.requestedBy,
+      idempotencyKey: dualApproval.idempotencyKey,
+      payload: dualApproval.payload,
+    });
+    if (gate.queued) {
+      return {
+        order: row,
+        transaction: { id: row.transaction_id, amount_cents: 0, currency: row.currency || 'usd' },
+        refund: { id: null, status: 'pending', amount_cents: 0, provider_refund_id: null },
+        replay: false, dualApproval: gate,
+      };
+    }
+  }
   const result = await withTransaction(pool, async (client) => {
     const locked = await client.query(
       'SELECT * FROM marketplace_orders WHERE id = $1 FOR UPDATE', [orderId]);
     const order = locked.rows[0];
+    if (!order) throw new AppError('Order not found', 404, 'order_not_found');
     if (order.status === 'refunded') return { order, replay: true };
+    // Status whitelist under the lock: the probe above is stale
+    // by the time we settle, and only a paid/processing/completed
+    // order may move to refunded.
+    if (!BONUS_ONLY_REFUNDABLE_STATUSES.includes(order.status)) {
+      throw new AppError('Order is not refundable in its current state', 409, 'order_not_refundable');
+    }
+    const lockedTx = await client.query(
+      'SELECT * FROM marketplace_transactions WHERE id = $1 FOR UPDATE', [row.transaction_id]);
+    const tx = lockedTx.rows[0];
+    if (!tx || Number(tx.order_id) !== Number(orderId)
+      || Number(tx.amount_cents) !== 0
+      || !String(tx.payment_intent_id || '').startsWith('bonus:')
+      || Math.max(0, Number(order.bonus_paid_minor) || 0) <= 0) {
+      throw new AppError('Order is not a bonus-only order', 409, 'order_not_bonus_only');
+    }
     const updatedOrder = await client.query(
       `UPDATE marketplace_orders
           SET status = 'refunded', refund_reason = $2,
               refunded_at = CURRENT_TIMESTAMP, updated_at = CURRENT_TIMESTAMP
-        WHERE id = $1 RETURNING *`,
-      [orderId, String(reason).trim().slice(0, 1000)],
+        WHERE id = $1 AND status = ANY($3::text[]) RETURNING *`,
+      [orderId, String(reason).trim().slice(0, 1000), BONUS_ONLY_REFUNDABLE_STATUSES],
     );
+    if (!updatedOrder.rows.length) {
+      throw new AppError('Order is not refundable in its current state', 409, 'order_not_refundable');
+    }
     await client.query(
       `UPDATE marketplace_transactions
           SET status = 'refunded', last_refund_at = CURRENT_TIMESTAMP,
@@ -397,26 +482,14 @@ async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund
       `INSERT INTO order_action_log (order_id, action_type, action_details, performed_by)
        VALUES ($1, 'refunded', $2, $3)`,
       [orderId, JSON.stringify({
-        refundAmountCents: 0, bonusPaidMinor: Number(row.bonus_paid_minor),
+        refundAmountCents: 0, bonusPaidMinor: Number(order.bonus_paid_minor),
         reason: String(reason).trim().slice(0, 1000), bonusOnly: true,
       }), actorUserId || null],
     );
     return { order: updatedOrder.rows[0], affiliateVoid, returnRefunded, replay: false };
   }, 'marketplace_bonus_refund_settlement');
-  if (!result.replay) {
-    const cashback = require('./creditCashbackService');
-    await cashback.adjustForRefund({
-      referenceType: 'marketplace_order', referenceId: String(orderId),
-      refundFractionBps: 10000, reason: 'refund',
-    }).catch((err) => logger.warn('[marketplaceRefund] bonus-only earn clawback failed', {
-      orderId, error: err.message,
-    }));
-    await require('./bonusTenderService').restoreBonusTenderFull({
-      userId: row.customer_id, currencyCode: 'USD',
-      referenceType: 'marketplace_order', referenceId: String(orderId),
-      reason: 'bonus_only_refund',
-    });
-  }
+  await reconcileBonusOnlyAftermath(
+    { ...row, customer_id: result.order?.customer_id || row.customer_id }, orderId);
   return {
     ...result,
     transaction: { id: row.transaction_id, amount_cents: 0, currency: row.currency || 'usd' },
@@ -432,6 +505,7 @@ async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRef
   // locally, restore the bonus in full, restock, void affiliate.
   const bonusOnly = await settleBonusOnlyRefund({
     orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId,
+    dualApproval, skipDualApproval,
   });
   if (bonusOnly) return bonusOnly;
   if (!stripe) throw new AppError('Refunds are temporarily unavailable. Please contact support.', 503, 'refund_unavailable');

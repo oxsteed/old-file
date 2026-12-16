@@ -701,7 +701,7 @@ describe('food controller', () => {
 
   test('recovers a legacy checkout session that stored only its ID', async () => {
     stripe.__mockInstance.checkout.sessions.retrieve.mockResolvedValueOnce({
-      id: 'cs_legacy',
+      id: 'cs_legacy', status: 'open', payment_status: 'unpaid',
       url: 'https://checkout.stripe.com/pay/cs_legacy',
     });
     const result = await ctrl._createFoodCheckoutSession({

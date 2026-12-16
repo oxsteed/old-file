@@ -121,6 +121,8 @@ describe('card payment intent', () => {
   beforeEach(() => {
     intentStore = [];
     mockQuery.mockImplementation(async (sql, params) => {
+      if (/pg_try_advisory_lock/.test(sql)) return { rows: [{ locked: true }], rowCount: 1 };
+      if (/pg_advisory_unlock/.test(sql)) return { rows: [{ pg_advisory_unlock: true }], rowCount: 1 };
       if (/FROM food_card_payment_intents/.test(sql)) {
         const rows = intentStore.filter(
           (row) => row.restaurant_id === params[0] && row.idempotency_key === params[1]

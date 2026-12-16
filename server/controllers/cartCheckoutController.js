@@ -85,6 +85,42 @@ function requirePaymentIntentHandoff(paymentIntent) {
   return { id, clientSecret, status };
 }
 
+// Retiring a pending order (terms changed, unusable intent,
+// checkout error) may only cancel the order and restore its
+// bonus tender once the PaymentIntent is VERIFIED canceled at
+// Stripe. A swallowed cancel failure left a completable intent
+// carrying the bonus-reduced charge while the bonus was handed
+// back: pay the reduced charge and keep the bonus. A succeeded
+// intent is a paid order, never a retire candidate. Anything
+// unverifiable throws and leaves order + reserve untouched for
+// the expiry reconcile (D-2214).
+async function cancelIntentVerified(paymentIntentId) {
+  if (!paymentIntentId) return true;
+  if (!stripe?.paymentIntents?.cancel) {
+    throw new AppError('Payment processor is unavailable; try again shortly', 503, 'payment_intent_unavailable');
+  }
+  let intent;
+  try {
+    intent = await stripe.paymentIntents.cancel(paymentIntentId);
+  } catch (err) {
+    // Cancel refuses a succeeded intent; verify what it is
+    // before deciding this order may retire.
+    let current = null;
+    try {
+      current = await stripe.paymentIntents.retrieve(paymentIntentId);
+    } catch (_) { /* unverifiable below */ }
+    if (current?.status === 'canceled') return true;
+    if (current?.status === 'succeeded') {
+      throw new AppError('This order has already been paid', 409, 'order_already_paid');
+    }
+    throw new AppError('The previous payment could not be cancelled; try again shortly', 503, 'payment_intent_cancel_unverified');
+  }
+  if (intent?.status !== 'canceled') {
+    throw new AppError('The previous payment could not be cancelled; try again shortly', 503, 'payment_intent_cancel_unverified');
+  }
+  return true;
+}
+
 async function getCheckoutSession(req, res) {
   try {
     const { cartId } = req.params;
@@ -367,17 +403,19 @@ async function createPaymentIntent(req, res) {
       // Tender terms changed (opt-out toggled or balance moved):
       // retire the stale pending order, restore its bonus, and
       // mint a fresh intent on the new terms.
-      if (reuse.payment_intent_id && typeof stripe?.paymentIntents?.cancel === 'function') {
-        await stripe.paymentIntents.cancel(reuse.payment_intent_id).catch(() => null);
-      }
-      await withTransaction(pool, async (client) => {
+      await cancelIntentVerified(reuse.payment_intent_id);
+      const retired = await withTransaction(pool, async (client) => {
         const { rows: cancelled } = await client.query(
           `UPDATE marketplace_orders SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
             WHERE id = $1 AND status = 'pending' RETURNING id`,
           [reuse.id],
         );
         if (cancelled.length) await releaseStockForOrder(client, reuse.id);
+        return cancelled.length > 0;
       });
+      if (!retired) {
+        throw new AppError('Order state changed while retiring checkout', 409, 'order_state_conflict');
+      }
       if (Math.max(0, Number(reuse.bonus_paid_minor) || 0) > 0) {
         await bonusTender.restoreBonusTenderFull({
           userId, currencyCode: 'USD',
@@ -387,12 +425,7 @@ async function createPaymentIntent(req, res) {
       }
     } else if (reuse) {
       if (!reuse.payment_intent_id || !reuse.client_secret) {
-        if (reuse.payment_intent_id && typeof stripe?.paymentIntents?.cancel === 'function') {
-          await stripe.paymentIntents.cancel(reuse.payment_intent_id).catch((cancelError) => logger.warn('Failed to cancel unusable marketplace replay intent', {
-            paymentIntentId: reuse.payment_intent_id,
-            error: cancelError.message,
-          }));
-        }
+        await cancelIntentVerified(reuse.payment_intent_id);
         await pool.query(
           `UPDATE marketplace_transactions
               SET status = 'canceled', updated_at = CURRENT_TIMESTAMP
@@ -400,7 +433,7 @@ async function createPaymentIntent(req, res) {
               AND status IN ('requires_payment_method', 'requires_confirmation', 'requires_action')`,
           [reuse.id, reuse.payment_intent_id],
         );
-        await withTransaction(pool, async (client) => {
+        const retired = await withTransaction(pool, async (client) => {
           const { rows: cancelled } = await client.query(
             `UPDATE marketplace_orders
                 SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
@@ -409,8 +442,9 @@ async function createPaymentIntent(req, res) {
             [reuse.id],
           );
           if (cancelled.length) await releaseStockForOrder(client, reuse.id);
+          return cancelled.length > 0;
         });
-        if (bonusPaidMinor > 0) {
+        if (retired && bonusPaidMinor > 0) {
           await bonusTender.restoreBonusTenderFull({
             userId, currencyCode: 'USD',
             referenceType: 'marketplace_order', referenceId: String(reuse.id),
@@ -651,18 +685,22 @@ async function createPaymentIntent(req, res) {
     // key is derived from its id. If Stripe succeeds but recording the local
     // transaction fails, compensate the external intent and close the local
     // order so retries cannot strand a chargeable, ownerless payment.
-    if (paymentIntent?.id && typeof stripe?.paymentIntents?.cancel === 'function') {
+    let intentRetired = !paymentIntent?.id;
+    if (paymentIntent?.id) {
       try {
-        await stripe.paymentIntents.cancel(paymentIntent.id);
+        intentRetired = await cancelIntentVerified(paymentIntent.id);
       } catch (cancelError) {
-        logger.error('Failed to cancel orphaned marketplace PaymentIntent', {
+        // Money may still be completable on this intent: leave
+        // the order pending and the bonus reserve held. The
+        // pending-order expiry reconcile (D-2214) settles it.
+        logger.error('Failed to cancel orphaned marketplace PaymentIntent; leaving order pending', {
           orderId: order?.id,
           paymentIntentId: paymentIntent.id,
           error: cancelError.message,
         });
       }
     }
-    if (order?.id) {
+    if (order?.id && intentRetired) {
       const cancelledOrder = await withTransaction(pool, async (client) => {
         const { rows: cancelled } = await client.query(
           `UPDATE marketplace_orders
@@ -1095,5 +1133,6 @@ module.exports = {
   confirmPayment,
   getMarketplaceOrder,
   parseFulfillment,
+  cancelIntentVerified,
   processAffiliateCommissions,
 };
