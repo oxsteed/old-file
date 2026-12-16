@@ -111,9 +111,13 @@ async function spendBonusTender({ userId, currencyCode, amountMinor, referenceTy
     idempotencyKey: spendKey(referenceType, referenceId),
   });
   return {
+    // A replay is re-capped at amountMinor (the fresh quote
+    // against the current total) inside spendBonus; any excess
+    // over the cap was restored in that transaction.
     spentMinor: result.spentMinor, replay: Boolean(result.replay),
     grossSpentMinor: result.grossSpentMinor ?? result.spentMinor,
     restoredMinor: result.restoredMinor ?? 0,
+    excessRestoredMinor: result.excessRestoredMinor ?? 0,
     allocations: result.allocations,
   };
 }
@@ -130,6 +134,10 @@ async function restoreBonusTenderFull({ userId, currencyCode, referenceType, ref
     return await cashback.restoreSpentBonus({
       userId, currencyCode, fractionBps: 10000,
       referenceType, referenceId: String(referenceId),
+      // Reason rides along so a stale hire_failed restore can be
+      // recognized and skipped when a re-hire already re-bound
+      // the tender (creditCashbackService guard).
+      reason,
       idempotencyKey: `restore:${referenceType}:${referenceId}:10000:${reason}`,
     });
   } catch (err) {

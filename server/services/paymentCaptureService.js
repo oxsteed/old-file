@@ -383,6 +383,26 @@ async function reconcileJobAuthorizationFromStripe(client, jobId) {
  * fee) tied to the original charge, and refunds anything a change order
  * removed. Idempotent per payment row.
  */
+
+// Commission prorate on the real capture path (fix round 2
+// MED): a reduced final amount (change-order decrease) keeps
+// only the settled share of the stamped fee, bonus or not.
+// Taking the full stamped fee on a partial settlement over-kept
+// commission and underpaid the helper. With bonus tender the
+// settled gross share is (final + bonusShare) / (charged +
+// bonusPaid); at a full settlement that is exactly the stamped
+// fee. Pure, exported for unit tests.
+function platformHoldFeeMinor({ charged, finalAmount, bonusPaid, bonusShare, stampedFeeMinor }) {
+  const stampedFee = Math.max(0, Number(stampedFeeMinor) || 0);
+  const grossAmount = finalAmount + bonusShare;
+  if (bonusPaid > 0) {
+    return Math.min(grossAmount, charged + bonusPaid > 0
+      ? Math.floor((stampedFee * grossAmount) / (charged + bonusPaid)) : stampedFee);
+  }
+  const feeRatio = charged > 0 ? stampedFee / charged : 0;
+  return Math.min(finalAmount, Math.round(finalAmount * feeRatio));
+}
+
 async function settlePlatformHold(client, paymentRow) {
   if (!paymentRow.destination_account_id) throw new Error('Platform-held payment has no helper account');
   // Tier-3 platform-held payments are released with a Stripe Transfer. Keep
@@ -419,10 +439,10 @@ async function settlePlatformHold(client, paymentRow) {
   const bonusPaid = Math.max(0, Number(meta.bonus_paid_minor) || 0);
   const bonusShare = charged > 0 ? Math.floor(bonusPaid * Math.min(1, finalAmount / charged)) : 0;
   const grossAmount = finalAmount + bonusShare;
-  const feeRatio = charged > 0 ? Number(meta.platform_fee_cents ?? 0) / charged : 0;
-  const fee = bonusPaid > 0
-    ? Math.min(grossAmount, Math.max(0, Number(meta.platform_fee_cents) || 0))
-    : Math.min(finalAmount, Math.round(finalAmount * feeRatio));
+  const fee = platformHoldFeeMinor({
+    charged, finalAmount, bonusPaid, bonusShare,
+    stampedFeeMinor: meta.platform_fee_cents,
+  });
   const chargeId = typeof pi.latest_charge === 'string' ? pi.latest_charge : pi.latest_charge?.id || pi.charges?.data?.[0]?.id || null;
   if (finalAmount < charged) {
     const holdRefund = await stripe.refunds.create(
@@ -488,4 +508,4 @@ async function settlePlatformHold(client, paymentRow) {
   return { paymentId: paymentRow.id, chargeId, transferId };
 }
 
-module.exports = { settlePlatformHold, captureAuthorizedPayment, captureAuthorizedPaymentWithClient, captureCents, assertNoPendingIncrease, assertNoOpenDispute, DISPUTE_BLOCKING_STATUSES, reconcileJobAuthorizationFromStripe };
+module.exports = { platformHoldFeeMinor, settlePlatformHold, captureAuthorizedPayment, captureAuthorizedPaymentWithClient, captureCents, assertNoPendingIncrease, assertNoOpenDispute, DISPUTE_BLOCKING_STATUSES, reconcileJobAuthorizationFromStripe };

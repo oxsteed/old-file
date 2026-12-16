@@ -46,6 +46,38 @@ function fractionBps(cumulativeMinor, originalMinor) {
   if (orig <= 0 || cum <= 0) return 0;
   return Math.min(10000, Math.floor((cum * 10000) / orig));
 }
+// Sweep progress (fix round 2): scans stamp attempted rows and
+// order least-recently-attempted first, so a row that stays
+// eligible forever rotates to the back instead of starving
+// every row past the first batch. Refund attempts stamp the
+// transaction metadata (orders carry no metadata column) and
+// never touch updated_at, so the 30-day window still expires
+// rows honestly; earn/cancelled attempts touch the order
+// updated_at, which no retail scan window keys on.
+async function stampRefundAttempts(orderIds) {
+  if (!orderIds.length) return;
+  await pool.query(
+    `UPDATE marketplace_transactions
+        SET metadata = (CASE WHEN jsonb_typeof(COALESCE(metadata, '{}'::jsonb)) = 'object'
+                             THEN COALESCE(metadata, '{}'::jsonb) ELSE '{}'::jsonb END)
+          || jsonb_build_object('cashbackSweepAttempts',
+               COALESCE(metadata->'cashbackSweepAttempts', '{}'::jsonb)
+               || jsonb_build_object('refund',
+                    to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')))
+      WHERE order_id = ANY($1::bigint[])`,
+    [orderIds.map(String)]).catch((err) => {
+    logger.warn('[retailCashback] sweep attempt stamp failed', { error: err.message });
+  });
+}
+async function touchOrderAttempts(orderIds) {
+  if (!orderIds.length) return;
+  await pool.query(
+    'UPDATE marketplace_orders SET updated_at = NOW() WHERE id = ANY($1::bigint[])',
+    [orderIds.map(String)]).catch((err) => {
+    logger.warn('[retailCashback] sweep attempt touch failed', { error: err.message });
+  });
+}
+
 function vestAtFor(paidAt, cfg) {
   const days = Number.isSafeInteger(cfg?.vest_delay_days_retail) ? cfg.vest_delay_days_retail : 14;
   const base = paidAt ? new Date(paidAt) : new Date();
@@ -315,10 +347,14 @@ async function sweepRetailCashback({ limit = 100 } = {}) {
     `SELECT mo.id FROM marketplace_orders mo
       WHERE mo.status IN ('paid', 'processing', 'completed', 'refunded')
         AND COALESCE(mo.completed_at, mo.created_at) >= NOW() - make_interval(days => $1)
+        AND EXISTS (SELECT 1 FROM marketplace_transactions mt
+                     WHERE mt.order_id = mo.id
+                       AND mt.status IN ('succeeded', 'refunded'))
         AND NOT EXISTS (
           SELECT 1 FROM credit_bonus_earn_events e
            WHERE e.idempotency_key = 'cashback:marketplace_order:' || mo.id::text)
-      ORDER BY mo.completed_at NULLS LAST, mo.id LIMIT $2`, [EARN_WINDOW_DAYS, limit]);
+      ORDER BY mo.updated_at, mo.id LIMIT $2`, [EARN_WINDOW_DAYS, limit]);
+  await touchOrderAttempts(due.map((r) => r.id));
   let earned = 0; let zero = 0; let failed = 0;
   for (const { id } of due) {
     try {
@@ -333,7 +369,7 @@ async function sweepRetailCashback({ limit = 100 } = {}) {
   // HIGH8: unrestored tender allocations scan too, not only live
   // earn lots; a bonus-only refunded order (zero charge) counts.
   const { rows: refunded } = await pool.query(
-    `SELECT DISTINCT mt.order_id AS id FROM marketplace_transactions mt
+    `SELECT mt.order_id AS id FROM marketplace_transactions mt
       JOIN marketplace_orders mo ON mo.id = mt.order_id
       WHERE mt.updated_at >= NOW() - make_interval(days => $1)
         AND (COALESCE(mt.refunded_amount_cents, 0) > 0
@@ -345,7 +381,10 @@ async function sweepRetailCashback({ limit = 100 } = {}) {
                       WHERE a.reference_type = 'marketplace_order'
                         AND a.reference_id = mt.order_id::text
                         AND a.restored_minor < a.amount_minor))
-      ORDER BY mt.order_id LIMIT $2`, [EARN_WINDOW_DAYS, limit]);
+      GROUP BY mt.order_id, mt.metadata
+      ORDER BY (mt.metadata->'cashbackSweepAttempts'->>'refund') NULLS FIRST, mt.order_id
+      LIMIT $2`, [EARN_WINDOW_DAYS, limit]);
+  await stampRefundAttempts(refunded.map((r) => r.id));
   let clawed = 0;
   for (const { id } of refunded) {
     try {
@@ -360,16 +399,20 @@ async function sweepRetailCashback({ limit = 100 } = {}) {
   // bonus restore in full (missed cancel/expiry hooks).
   let restoredCancelled = 0;
   const { rows: cancelled } = await pool.query(
-    `SELECT id, customer_id FROM marketplace_orders
+    `SELECT id, customer_id, currency_code FROM marketplace_orders
       WHERE status = 'cancelled' AND COALESCE(bonus_paid_minor, 0) > 0
         AND EXISTS (SELECT 1 FROM credit_bonus_spend_allocations a
                      WHERE a.reference_type = 'marketplace_order'
                        AND a.reference_id = marketplace_orders.id::text
                        AND a.restored_minor < a.amount_minor)
-      ORDER BY id LIMIT $1`, [limit]);
+      ORDER BY updated_at, id LIMIT $1`, [limit]);
+  await touchOrderAttempts(cancelled.map((r) => r.id));
   for (const row of cancelled) {
+    // The order's own currency: hardcoding USD restored zero on
+    // every non-USD order and stranded it in this scan forever.
     const restored = await require('./bonusTenderService').restoreBonusTenderFull({
-      userId: row.customer_id, currencyCode: 'USD',
+      userId: row.customer_id,
+      currencyCode: money.normalizeCurrency(String(row.currency_code || '').toUpperCase()) || 'USD',
       referenceType: 'marketplace_order', referenceId: String(row.id),
       reason: 'order_cancelled_sweep',
     });

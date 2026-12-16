@@ -204,15 +204,21 @@ async function applyApprovedChangeOrder(client, { agreement, changeOrder, actorI
   const payment = payRows[0];
   if (payment) {
     const meta = parseJson(payment.metadata);
-    const appliedCredit = cents(meta.appliedCreditCents) || 0;
+    const appliedCredit = cents(meta.applied_credit_cents ?? meta.appliedCreditCents) || 0;
+    // A platform promo code is funded from the fee exactly like
+    // applied referral credit (decision 2): the authorized
+    // charge is net of it, so the capture target must subtract
+    // it too, or a change order re-charges the promo discount
+    // to the customer (fix round 2 MED).
+    const promoDiscount = cents(meta.promo_discount_cents) || 0;
     const scale = 10 ** currencyExponent(payment.currency);
     const authorizedCents = cents(meta.authorized_amount_cents) ?? Math.round(Number(payment.amount) * scale);
     // The authorized charge is already net of bonus tender; the
     // capture target is the new price minus every non-cash leg
-    // (applied credit and bonus), or capture plus the bonus
-    // top-up would pay the bonus portion twice.
+    // (applied credit, promo and bonus), or capture plus the
+    // bonus top-up would pay the bonus portion twice.
     const paymentBonusMinor = cents(meta.bonus_paid_minor) ?? bonusPaidMinor;
-    const targetCents = Math.max(0, newValueCents - appliedCredit - paymentBonusMinor);
+    const targetCents = Math.max(0, newValueCents - appliedCredit - promoDiscount - paymentBonusMinor);
     const nextMeta = { ...meta, authorized_amount_cents: authorizedCents, last_change_order_id: changeOrder.id };
     if (payment.status === 'pending') {
       // Not yet authorized: the intent must be re-priced before confirmation.

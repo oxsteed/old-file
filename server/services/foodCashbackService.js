@@ -65,6 +65,41 @@ function vestAtFor(completedAt, cfg) {
   const base = completedAt ? new Date(completedAt) : new Date();
   return new Date(base.getTime() + days * 86400000);
 }
+// Sweep progress (fix round 2): every scan stamps the rows it
+// attempts in order metadata and orders least-recently-attempted
+// first, so a row that stays eligible forever (prep-fee share
+// unrestored, a withheld paid cancel with no counter, a missing
+// connected account) rotates to the back instead of starving
+// every row past the first batch. The stamp does not touch
+// updated_at, so the 30-day scan windows still expire rows
+// honestly. Stamp before processing: a crash mid-batch still
+// made progress.
+async function stampSweepAttempts(ids, scan) {
+  if (!ids.length) return;
+  await pool.query(
+    `UPDATE food_orders
+        SET metadata = (CASE WHEN jsonb_typeof(COALESCE(metadata, '{}'::jsonb)) = 'object'
+                             THEN COALESCE(metadata, '{}'::jsonb) ELSE '{}'::jsonb END)
+          || jsonb_build_object('cashbackSweepAttempts',
+               COALESCE(metadata->'cashbackSweepAttempts', '{}'::jsonb)
+               || jsonb_build_object($2::text,
+                    to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')))
+      WHERE id = ANY($1::bigint[])`,
+    [ids.map(String), scan]).catch((err) => {
+    logger.warn('[foodCashback] sweep attempt stamp failed', { scan, error: err.message });
+  });
+}
+function attemptOrder(alias, scan) {
+  return `(${alias}.metadata->'cashbackSweepAttempts'->>'${scan}') NULLS FIRST, ${alias}.id`;
+}
+// Refund counter as a SQL expression: canonical and legacy admin
+// keys, whichever is larger (mirrors readRefundedCents).
+function refundedCounterSql(alias) {
+  const key = (k) => `(CASE WHEN COALESCE(${alias}.metadata->>'${k}', '') ~ '^[0-9]+$'
+                            THEN (${alias}.metadata->>'${k}')::bigint ELSE 0 END)`;
+  return `GREATEST(${key('refunded_cents')}, ${key('admin_refunded_cents')})`;
+}
+
 function cardFeeBps() {
   return Math.max(0, Math.min(10000, Number(process.env.FOOD_CARD_FEE_BPS ?? 0) || 0));
 }
@@ -414,11 +449,22 @@ async function ensureFoodStripeTopUp(orderId, { stripeClient = null } = {}) {
     }
     const mode = canonicalMode(order);
     if (!['card', 'pay_now'].includes(mode)) return { skipped: 'not_stripe_mode' };
-    if (order.payment_status === 'refunded'
-      || (totalCents > 0 && refundedCents >= totalCents)) {
+    // Prep-fee cancels stamp payment_status 'refunded' with a
+    // PARTIAL counter (the restaurant kept the fee). Skipping on
+    // status alone stranded the restaurant's bonus share of the
+    // kept fee forever (fix round 2): only a counter that
+    // reaches the total is a full refund. A refunded status
+    // with a partial counter tops up and immediately reverses
+    // the refunded share below; a refunded status with NO
+    // counter fails closed, because the kept share is unproven.
+    if (totalCents > 0 && refundedCents >= totalCents) {
       return { skipped: 'fully_refunded' };
     }
-    if (!['paid', 'partially_refunded'].includes(order.payment_status)) return { skipped: 'not_paid' };
+    const refundedPartial = order.payment_status === 'refunded'
+      && refundedCents > 0 && refundedCents < totalCents;
+    if (!['paid', 'partially_refunded'].includes(order.payment_status) && !refundedPartial) {
+      return { skipped: order.payment_status === 'refunded' ? 'fully_refunded' : 'not_paid' };
+    }
     const { rows: acctRows } = await pool.query(
       `SELECT rca.stripe_account_id
          FROM food_restaurants fr
@@ -635,7 +681,8 @@ async function sweepFoodCashback({ limit = 100 } = {}) {
         AND NOT EXISTS (
           SELECT 1 FROM credit_bonus_earn_events e
            WHERE e.idempotency_key = 'cashback:food_order:' || fo.id::text)
-      ORDER BY fo.completed_at LIMIT $2`, [EARN_WINDOW_DAYS, limit]);
+      ORDER BY ${attemptOrder('fo', 'earn')}, fo.completed_at LIMIT $2`, [EARN_WINDOW_DAYS, limit]);
+  await stampSweepAttempts(due.map((r) => r.id), 'earn');
   let earned = 0; let zero = 0; let failed = 0;
   for (const { id } of due) {
     try {
@@ -652,7 +699,7 @@ async function sweepFoodCashback({ limit = 100 } = {}) {
   // or whose lots are spent/cancelled still owes the customer
   // their bonus tender back and the restaurant a top-up reversal.
   const { rows: refunded } = await pool.query(
-    `SELECT DISTINCT fo.id FROM food_orders fo
+    `SELECT fo.id FROM food_orders fo
       WHERE fo.updated_at >= NOW() - make_interval(days => $1)
         AND (EXISTS (SELECT 1 FROM credit_bonus_lots l
                      WHERE l.reference_type = 'food_order' AND l.reference_id = fo.id::text
@@ -661,14 +708,13 @@ async function sweepFoodCashback({ limit = 100 } = {}) {
                       WHERE a.reference_type = 'food_order' AND a.reference_id = fo.id::text
                         AND a.restored_minor < a.amount_minor)
           OR COALESCE(fo.bonus_paid_minor, 0) > 0)
-        AND ((CASE WHEN COALESCE(fo.metadata->>'refunded_cents', '') ~ '^[0-9]+$'
-                    THEN (fo.metadata->>'refunded_cents')::bigint ELSE 0 END) > 0
-          OR (CASE WHEN COALESCE(fo.metadata->>'admin_refunded_cents', '') ~ '^[0-9]+$'
-                    THEN (fo.metadata->>'admin_refunded_cents')::bigint ELSE 0 END) > 0
+        AND (${refundedCounterSql('fo')} > 0
           OR EXISTS (SELECT 1 FROM restaurant_pos_payments p
                       WHERE p.food_order_id = fo.id AND p.payment_type = 'refund'
                         AND p.status IN ('recorded','captured','refunded')))
-      ORDER BY fo.id LIMIT $2`, [EARN_WINDOW_DAYS, limit]);
+      GROUP BY fo.id
+      ORDER BY ${attemptOrder('fo', 'refund')} LIMIT $2`, [EARN_WINDOW_DAYS, limit]);
+  await stampSweepAttempts(refunded.map((r) => r.id), 'refund');
   let clawed = 0;
   for (const { id } of refunded) {
     try {
@@ -687,13 +733,14 @@ async function sweepFoodCashback({ limit = 100 } = {}) {
   let restoredIntents = 0; let toppedUp = 0; let restoredCancelled = 0;
   const { rows: staleIntents } = await pool.query(
     `SELECT i.id, i.restaurant_id, i.customer_id, i.idempotency_key,
-            i.bonus_paid_minor, i.currency_code, i.stripe_payment_intent_id
+            i.bonus_paid_minor, i.currency_code, i.stripe_payment_intent_id,
+            i.created_at
        FROM food_card_payment_intents i
       WHERE COALESCE(i.bonus_paid_minor, 0) > 0 AND i.status = 'created'
         AND i.created_at < NOW() - make_interval(hours => 2)
         AND NOT EXISTS (SELECT 1 FROM food_orders o
                          WHERE o.stripe_payment_intent_id = i.stripe_payment_intent_id)
-      ORDER BY i.id LIMIT $1`, [limit]).catch(() => ({ rows: [] }));
+      ORDER BY i.updated_at, i.id LIMIT $1`, [limit]).catch(() => ({ rows: [] }));
   for (const row of staleIntents) {
     // HIGH4: age alone never proves abandonment. A PaymentIntent
     // in requires_payment_method/confirmation/action, processing,
@@ -710,14 +757,40 @@ async function sweepFoodCashback({ limit = 100 } = {}) {
       const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
       const intent = await stripe.paymentIntents.retrieve(row.stripe_payment_intent_id);
       intentStatus = intent?.status || null;
+      // Liveness (fix round 2 HIGH4 partial): an intent nobody
+      // ever cancels strands its bonus reserve forever. After
+      // 24 hours with no order, a still-unpaid intent in a
+      // cancelable state is canceled by the sweep itself, which
+      // makes abandonment provable instead of assumed; the
+      // customer restarts checkout and the reserve restores.
+      // processing / requires_capture / succeeded are never
+      // canceled here: money may already be moving. The 24h
+      // bound is flippable; session expiry in the controller
+      // may shorten it, never lengthen the strand.
+      const ageMs = Date.now() - new Date(row.created_at).getTime();
+      if (intentStatus !== 'canceled' && ageMs > 24 * 3600000
+        && ['requires_payment_method', 'requires_confirmation', 'requires_action']
+          .includes(intentStatus)) {
+        const canceled = await stripe.paymentIntents.cancel(row.stripe_payment_intent_id);
+        intentStatus = canceled?.status || null;
+      }
     } catch (err) {
       failed += 1;
       logger.warn('[foodCashback] stale intent status unverifiable; not restoring', {
         intentId: row.id, error: err.message,
       });
+      // Attempt stamp: rotate unverifiable rows to the back.
+      await pool.query(
+        `UPDATE food_card_payment_intents SET updated_at = NOW() WHERE id = $1 AND status = 'created'`,
+        [row.id]).catch(() => null);
       continue;
     }
-    if (intentStatus !== 'canceled') continue;
+    if (intentStatus !== 'canceled') {
+      await pool.query(
+        `UPDATE food_card_payment_intents SET updated_at = NOW() WHERE id = $1 AND status = 'created'`,
+        [row.id]).catch(() => null);
+      continue;
+    }
     // Claim the row atomically before restoring so a concurrent
     // order creation / second sweep cannot also act on it; a
     // failed restore hands the claim back for the next sweep.
@@ -742,12 +815,16 @@ async function sweepFoodCashback({ limit = 100 } = {}) {
     }
   }
   const { rows: missingTopUps } = await pool.query(
-    `SELECT id FROM food_orders
-      WHERE COALESCE(bonus_paid_minor, 0) > 0
-        AND payment_status IN ('paid', 'partially_refunded')
-        AND metadata->>'bonusTopupTransferId' IS NULL
-        AND COALESCE(metadata->>'restaurantPaymentMode', metadata->>'paymentMode') IN ('card', 'pay_now')
-      ORDER BY id LIMIT $1`, [limit]);
+    `SELECT id FROM food_orders fo
+      WHERE COALESCE(fo.bonus_paid_minor, 0) > 0
+        AND (fo.payment_status IN ('paid', 'partially_refunded')
+          OR (fo.payment_status = 'refunded'
+            AND ${refundedCounterSql('fo')} > 0
+            AND ${refundedCounterSql('fo')} < fo.total_cents))
+        AND fo.metadata->>'bonusTopupTransferId' IS NULL
+        AND COALESCE(fo.metadata->>'restaurantPaymentMode', fo.metadata->>'paymentMode') IN ('card', 'pay_now')
+      ORDER BY ${attemptOrder('fo', 'topup')} LIMIT $1`, [limit]);
+  await stampSweepAttempts(missingTopUps.map((r) => r.id), 'topup');
   for (const { id } of missingTopUps) {
     try {
       const result = await ensureFoodStripeTopUp(id);
@@ -760,32 +837,47 @@ async function sweepFoodCashback({ limit = 100 } = {}) {
   // HIGH5: a cancelled order restores tender by its refund
   // counter, not in full. A prep-fee cancel refunded total-fee, so
   // only that fraction of the bonus returns; the fee share stays
-  // spent. Full restore is only for never-paid cancels (no money
-  // moved) and full-counter refunds. A paid cancel with no counter
+  // spent. Full restore is only for never-paid cancels (unpaid,
+  // requires_payment, or a failed payment: no money moved) and
+  // full-counter refunds. A paid cancel with no counter
   // fails closed (logged, left for the refund scan / operators)
   // rather than returning bonus against cash the restaurant kept.
   // Partial-counter cancels reconcile here too (the refund scan's
   // 30-day window may have passed); a reconciled-cents stamp keeps
   // prep-fee orders, whose fee share stays unrestored forever,
   // from starving the scan.
+  // Strand cases (fix round 2): the effective refund is the
+  // largest of the canonical counter, the legacy admin-only
+  // counter, and settled POS refund payments. Keying only on
+  // refunded_cents stranded POS-refund-only and admin-only
+  // cancels in the withheld branch forever, and the reconciled
+  // stamp never excluded them, so they also starved the scan.
   const { rows: cancelled } = await pool.query(
-    `SELECT id, customer_id, currency_code, total_cents, payment_status, metadata
-       FROM food_orders
-      WHERE status = 'cancelled' AND COALESCE(bonus_paid_minor, 0) > 0
-        AND customer_id IS NOT NULL
+    `SELECT fo.id, fo.customer_id, fo.currency_code, fo.total_cents,
+            fo.payment_status, fo.metadata,
+            COALESCE(pos.refunded_cents, 0)::bigint AS pos_refunded_cents
+       FROM food_orders fo
+       LEFT JOIN LATERAL (
+         SELECT COALESCE(SUM(amount_cents),0) AS refunded_cents
+           FROM restaurant_pos_payments
+          WHERE food_order_id = fo.id AND payment_type = 'refund'
+            AND status IN ('recorded','captured','refunded')
+       ) pos ON TRUE
+      WHERE fo.status = 'cancelled' AND COALESCE(fo.bonus_paid_minor, 0) > 0
+        AND fo.customer_id IS NOT NULL
         AND EXISTS (SELECT 1 FROM credit_bonus_spend_allocations a
-                     WHERE a.reference_type = 'food_order' AND a.reference_id = food_orders.id::text
+                     WHERE a.reference_type = 'food_order' AND a.reference_id = fo.id::text
                        AND a.restored_minor < a.amount_minor)
-        AND NOT ((CASE WHEN COALESCE(metadata->>'refunded_cents', '') ~ '^[0-9]+$'
-                        THEN (metadata->>'refunded_cents')::bigint ELSE 0 END) > 0
-          AND (CASE WHEN COALESCE(metadata->>'cancelledTenderReconciledCents', '') ~ '^[0-9]+$'
-                     THEN (metadata->>'cancelledTenderReconciledCents')::bigint ELSE 0 END)
-              >= (CASE WHEN COALESCE(metadata->>'refunded_cents', '') ~ '^[0-9]+$'
-                        THEN (metadata->>'refunded_cents')::bigint ELSE 0 END))
-      ORDER BY id LIMIT $1`, [limit]);
+        AND NOT (GREATEST(${refundedCounterSql('fo')}, COALESCE(pos.refunded_cents, 0)) > 0
+          AND (CASE WHEN COALESCE(fo.metadata->>'cancelledTenderReconciledCents', '') ~ '^[0-9]+$'
+                     THEN (fo.metadata->>'cancelledTenderReconciledCents')::bigint ELSE 0 END)
+              >= GREATEST(${refundedCounterSql('fo')}, COALESCE(pos.refunded_cents, 0)))
+      ORDER BY ${attemptOrder('fo', 'cancelled')} LIMIT $1`, [limit]);
+  await stampSweepAttempts(cancelled.map((r) => r.id), 'cancelled');
   for (const row of cancelled) {
     const totalCents = intOrNull(row.total_cents) || 0;
-    const refundedCents = readRefundedCents(row.metadata);
+    const refundedCents = Math.max(
+      readRefundedCents(row.metadata), Number(row.pos_refunded_cents) || 0);
     try {
       if (refundedCents > 0) {
         const result = await reconcileFoodRefund(row.id);
@@ -797,7 +889,7 @@ async function sweepFoodCashback({ limit = 100 } = {}) {
                   updated_at = NOW()
             WHERE id = $1`,
           [row.id, Math.min(refundedCents, totalCents || refundedCents)]);
-      } else if (['unpaid', 'requires_payment'].includes(row.payment_status)) {
+      } else if (['unpaid', 'requires_payment', 'failed'].includes(row.payment_status)) {
         const restored = await tender.restoreBonusTenderFull({
           userId: row.customer_id, currencyCode: row.currency_code,
           referenceType: 'food_order', referenceId: String(row.id),
@@ -829,7 +921,8 @@ async function sweepFoodCashback({ limit = 100 } = {}) {
                      WHERE e.idempotency_key = 'cashback:food_order:' || fo.id::text)
         AND NOT EXISTS (SELECT 1 FROM credit_bonus_earn_events b
                          WHERE b.idempotency_key = 'payout-boost:food_order:' || fo.id::text)
-      ORDER BY fo.completed_at LIMIT $2`, [EARN_WINDOW_DAYS, limit]).catch(() => ({ rows: [] }));
+      ORDER BY ${attemptOrder('fo', 'boost')}, fo.completed_at LIMIT $2`, [EARN_WINDOW_DAYS, limit]).catch(() => ({ rows: [] }));
+  await stampSweepAttempts(boostDue.map((r) => r.id), 'boost');
   for (const { id } of boostDue) {
     try {
       const result = await earnForFoodOrder(id);

@@ -46,7 +46,7 @@ describe('HIGH3: restored spend replay returns net live tender', () => {
         }],
         rowCount: 1,
       }],
-      [/FROM credit_bonus_spend_allocations WHERE spend_idempotency_key/,
+      [/FROM credit_bonus_spend_allocations a[\s\S]*JOIN credit_bonus_lots/,
         { rows: allocs, rowCount: allocs.length }],
     ]);
   }
@@ -98,7 +98,7 @@ describe('HIGH4: stale card-intent sweep only restores canceled intents', () => 
       [/UPDATE food_card_payment_intents SET status = 'expired'/,
         { rows: [{ id: staleRow.id }], rowCount: 1 }],
       [/bonus_paid_minor, 0\) > 0[\s\S]*bonusTopupTransferId/, { rows: [], rowCount: 0 }],
-      [/status = 'cancelled' AND COALESCE\(bonus_paid_minor/, { rows: [], rowCount: 0 }],
+      [/fo\.status = 'cancelled' AND COALESCE\(fo\.bonus_paid_minor/, { rows: [], rowCount: 0 }],
       [/payout-boost:food_order/, { rows: [], rowCount: 0 }],
     ]);
   }

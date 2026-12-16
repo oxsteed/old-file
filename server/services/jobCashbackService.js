@@ -47,6 +47,33 @@ function fractionBps(cumulativeMinor, originalMinor) {
   if (orig <= 0 || cum <= 0) return 0;
   return Math.min(10000, Math.floor((cum * 10000) / orig));
 }
+// Sweep progress (fix round 2): every scan stamps the rows it
+// attempts and orders least-recently-attempted first, so a row
+// that stays eligible forever (prep-fee share unrestored, a
+// withheld restore, a failing hook) rotates to the back instead
+// of starving every row past the first batch. The stamp does
+// not touch updated_at, so the 30-day scan windows still expire
+// rows honestly. Stamp before processing: a crash mid-batch
+// still made progress.
+async function stampSweepAttempts(ids, scan) {
+  if (!ids.length) return;
+  await pool.query(
+    `UPDATE jobs
+        SET metadata = (CASE WHEN jsonb_typeof(COALESCE(metadata, '{}'::jsonb)) = 'object'
+                             THEN COALESCE(metadata, '{}'::jsonb) ELSE '{}'::jsonb END)
+          || jsonb_build_object('cashbackSweepAttempts',
+               COALESCE(metadata->'cashbackSweepAttempts', '{}'::jsonb)
+               || jsonb_build_object($2::text,
+                    to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')))
+      WHERE id = ANY($1::uuid[])`,
+    [ids.map(String), scan]).catch((err) => {
+    logger.warn('[jobCashback] sweep attempt stamp failed', { scan, error: err.message });
+  });
+}
+function attemptOrder(alias, scan) {
+  return `(${alias}.metadata->'cashbackSweepAttempts'->>'${scan}') NULLS FIRST, ${alias}.id`;
+}
+
 function vestAtFor(completedAt, cfg) {
   const days = Number.isSafeInteger(cfg?.vest_delay_days_jobs) ? cfg.vest_delay_days_jobs : 3;
   const base = completedAt ? new Date(completedAt) : new Date();
@@ -72,8 +99,18 @@ function stripeEarnInputs({ job, payment }) {
   // cap (commission/3) never mints against fee the platform did
   // not actually keep. The bonus portion settles in full via
   // top-up, so it is not part of the proration denominator.
-  const commissionMinor = amountMinor > 0 && capturedMinor < amountMinor
-    ? Math.floor((fullCommissionMinor * capturedMinor) / amountMinor)
+  //
+  // Real capture path (fix round 2 MED): a change-order decrease
+  // rewrites payments.amount down to the capture target and
+  // stamps the original authorization in
+  // metadata.authorized_amount_cents, so captured == amount and
+  // prorating against amount alone never fires; the full
+  // original fee would mint bonus against fee the platform
+  // refunded away. The denominator is therefore the larger of
+  // the row amount and the stamped authorized amount.
+  const authorizedMinor = Math.max(amountMinor, intOrNull(meta.authorized_amount_cents) || 0);
+  const commissionMinor = authorizedMinor > 0 && capturedMinor < authorizedMinor
+    ? Math.floor((fullCommissionMinor * capturedMinor) / authorizedMinor)
     : Math.min(capturedMinor + (intOrNull(job.bonus_paid_minor) || 0), fullCommissionMinor);
   const bonusPaidMinor = intOrNull(job.bonus_paid_minor) || 0;
   return {
@@ -416,7 +453,8 @@ async function sweepJobCashback({ limit = 100 } = {}) {
           OR EXISTS (SELECT 1 FROM payments p
                       WHERE p.job_id = j.id
                         AND p.status IN ('captured', 'refunded', 'disputed')))
-      ORDER BY j.completed_at LIMIT $2`, [EARN_WINDOW_DAYS, limit]);
+      ORDER BY ${attemptOrder('j', 'earn')}, j.completed_at LIMIT $2`, [EARN_WINDOW_DAYS, limit]);
+  await stampSweepAttempts(due.map((r) => r.id), 'earn');
   let earned = 0; let zero = 0; let failed = 0;
   for (const { id } of due) {
     try {
@@ -437,7 +475,8 @@ async function sweepJobCashback({ limit = 100 } = {}) {
         AND EXISTS (SELECT 1 FROM credit_bonus_spend_allocations a
                      WHERE a.reference_type = 'job' AND a.reference_id = j.id::text
                        AND a.restored_minor < a.amount_minor)
-      ORDER BY j.id LIMIT $1`, [limit]);
+      ORDER BY ${attemptOrder('j', 'cancelled')} LIMIT $1`, [limit]);
+  await stampSweepAttempts(cancelled.map((r) => r.id), 'cancelled');
   let restoredCancelled = 0;
   for (const row of cancelled) {
     await require('./bonusTenderService').restoreBonusTenderFull({
@@ -449,7 +488,7 @@ async function sweepJobCashback({ limit = 100 } = {}) {
   // HIGH8: unrestored tender allocations and unreversed top-ups
   // scan too, not only live earn lots.
   const { rows: refunded } = await pool.query(
-    `SELECT DISTINCT p.job_id AS id FROM payments p
+    `SELECT p.job_id AS id FROM payments p
       JOIN jobs j ON j.id = p.job_id
       WHERE p.job_id IS NOT NULL
         AND (COALESCE(p.refunded_amount, 0) > 0 OR p.dispute_status = 'lost')
@@ -461,7 +500,9 @@ async function sweepJobCashback({ limit = 100 } = {}) {
                       WHERE a.reference_type = 'job' AND a.reference_id = p.job_id::text
                         AND a.restored_minor < a.amount_minor)
           OR COALESCE(j.bonus_paid_minor, 0) > 0)
-      ORDER BY p.job_id LIMIT $2`, [EARN_WINDOW_DAYS, limit]);
+      GROUP BY p.job_id, j.id, j.metadata
+      ORDER BY ${attemptOrder('j', 'refund')} LIMIT $2`, [EARN_WINDOW_DAYS, limit]);
+  await stampSweepAttempts(refunded.map((r) => r.id), 'refund');
   let clawed = 0;
   for (const { id } of refunded) {
     try {
@@ -487,7 +528,8 @@ async function sweepJobCashback({ limit = 100 } = {}) {
                          WHERE b.idempotency_key = 'payout-boost:job:' || j.id::text)
         AND EXISTS (SELECT 1 FROM job_credit_payments cp
                      WHERE cp.job_id = j.id AND cp.status = 'captured')
-      ORDER BY j.completed_at LIMIT $2`, [EARN_WINDOW_DAYS, limit]).catch(() => ({ rows: [] }));
+      ORDER BY ${attemptOrder('j', 'boost')}, j.completed_at LIMIT $2`, [EARN_WINDOW_DAYS, limit]).catch(() => ({ rows: [] }));
+  await stampSweepAttempts(boostDue.map((r) => r.id), 'boost');
   for (const { id } of boostDue) {
     try {
       const result = await earnForJob(id);

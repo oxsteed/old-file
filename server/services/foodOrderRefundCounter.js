@@ -52,7 +52,8 @@ function remainingCents(totalCents, metadata) {
 const RESERVED_FOOD_ORDER_METADATA_KEYS = [
   'refunded_cents', 'admin_refunded_cents', 'admin_refund_ids', 'agentRefund',
   'bonusTopupTransferId', 'bonusTopupReversedMinor', 'bonusTopupReversalTargetMinor',
-  'externalDisputeIds', 'cancelledTenderReconciledCents', 'platformFee', 'stripeCheckout', 'stripe_checkout',
+  'externalDisputeIds', 'cancelledTenderReconciledCents', 'cashbackSweepAttempts',
+  'platformFee', 'stripeCheckout', 'stripe_checkout',
   'checkoutSessionId', 'checkoutUrl', 'paymentSessionId', 'cardPaymentIntentId',
   'creditTransactionId', 'oxsteedCreditTransactionId', 'walletAccountId',
   'walletLedgerEntryId', 'originalDebitEntryId', 'originalPaymentId',

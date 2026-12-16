@@ -446,6 +446,15 @@ async function earn(input) {
       mapValue: cfg.velocity_daily_caps_minor, currencyCode: cur,
     });
     if (velocityCapMinor != null && bonusMinor > 0) {
+      // Serialize velocity accounting per user/currency (fix
+      // round 2 MED): the same-key lock above does not stop two
+      // concurrent earns under different keys from both reading
+      // the same daily total and both issuing past the cap.
+      // Held to transaction end, so the second earn sums the
+      // first earn's committed lot. Only taken when a cap is
+      // configured, so uncapped earns stay parallel.
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',
+        [`bonus-velocity:${input.userId}:${cur}`]);
       const { rows } = await client.query(
         `SELECT COALESCE(SUM(amount_minor),0)::bigint AS total FROM credit_bonus_lots
           WHERE user_id=$1 AND currency_code=$2 AND source='cashback' AND created_at >= date_trunc('day', NOW())`,
@@ -595,7 +604,16 @@ async function adjustForRefund({ referenceType, referenceId, refundFractionBps =
       const target = Math.floor((amount * bps) / 10000);
       const meta = lot.metadata || {};
       let alreadyAdjusted = Math.max(0, Math.floor(Number(meta.clawedMinor) || 0));
-      if (alreadyAdjusted <= 0 && target > 0) {
+      if (target > 0) {
+        // Cumulative cap across claw paths (fix round 2 MED):
+        // already-clawed is the max of the metadata record
+        // (which includes any inherited offset on a restore lot)
+        // and the ledger claw legs, capped at the lot amount
+        // below, so no combination of partial claw, expiry and
+        // restore-lot lineage can claw more than the lot holds.
+        // Expired/forfeited lots are excluded from the selection
+        // above, so their terminal remaining is never re-clawed
+        // as offset either.
         const { rows: ledgerRows } = await client.query(
           `SELECT COALESCE(SUM(amount_minor),0)::bigint AS total
              FROM credit_bonus_ledger
@@ -675,6 +693,144 @@ async function bonusBalance(client, userId, currencyCode) {
   };
 }
 
+// Shared spend/restore serialization (fix round 2 HIGH): spend
+// (fresh and replay) and restore for one purchase reference take
+// the same advisory lock, in the same order (own idempotency-key
+// lock first, then this reference lock, then allocation/lot rows).
+// A replay therefore never reads restored_minor while a restore
+// for the same reference is mid-flight, and a restore never walks
+// allocations a replay is re-binding. The lock is transaction
+// scoped; the stale hire-failed restore that lands after a
+// successful re-hire is stopped separately by the job-row guard in
+// restoreSpentBonus, which serializes against the whole hire
+// transaction instead of only the spend transaction.
+function spendRestoreLockKey(userId, cur, referenceType, referenceId) {
+  return `bonus-restore-ref:${userId}:${cur}:${referenceType}:${referenceId}`;
+}
+async function lockSpendRestoreRef(client, userId, cur, referenceType, referenceId) {
+  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',
+    [spendRestoreLockKey(userId, cur, referenceType, referenceId)]);
+}
+
+// Allocations for one purchase reference joined to their lots,
+// locked in allocation order. Caller must hold the reference lock.
+async function loadAllocationsForRestore(client, {
+  userId, cur, referenceType, referenceId, spendIdempotencyKey = null,
+}) {
+  const { rows } = await client.query(
+    `SELECT a.*, l.status AS lot_status, l.remaining_minor AS lot_remaining_minor,
+            l.amount_minor AS lot_amount_minor, l.metadata AS lot_metadata, l.source AS lot_source,
+            l.reference_type AS lot_reference_type, l.reference_id AS lot_reference_id
+       FROM credit_bonus_spend_allocations a
+       JOIN credit_bonus_lots l ON l.id = a.lot_id
+      WHERE a.user_id=$1 AND a.currency_code=$2 AND a.reference_type=$3 AND a.reference_id=$4
+        AND ($5::text IS NULL OR a.spend_idempotency_key = $5)
+      ORDER BY a.id FOR UPDATE OF a, l`,
+    [userId, cur, referenceType, String(referenceId), spendIdempotencyKey]);
+  return rows;
+}
+
+// Re-credit up to `due` of unrestored allocation amount, exact
+// lots in spend order; a dead original lot lands in a new vested
+// restore lot carrying the earn reference. Shared by
+// restoreSpentBonus and by the spend-replay excess cap, so both
+// paths restore identically inside their own transaction.
+async function applyRestoreAllocations(client, {
+  userId, cur, referenceType, referenceId, allocs, due, idempotencyKey,
+}) {
+  const restoredAllocations = [];
+  let restored = 0;
+  let left = due;
+  for (const alloc of allocs) {
+    if (left <= 0) break;
+    const unrestored = Number(alloc.amount_minor) - Number(alloc.restored_minor);
+    if (unrestored <= 0) continue;
+    const give = Math.min(left, unrestored);
+    let restoredLotId = alloc.lot_id;
+    if (alloc.lot_status === 'vested') {
+      // Re-credit the exact lot. remaining + give can never exceed
+      // the lot amount (give <= spent from this lot not yet
+      // restored); the guard fails closed if that invariant broke.
+      const upd = await client.query(
+        `UPDATE credit_bonus_lots
+            SET remaining_minor = remaining_minor + $2,
+                metadata = metadata || $3::jsonb, updated_at = NOW()
+          WHERE id = $1 AND remaining_minor + $2 <= amount_minor
+          RETURNING remaining_minor`,
+        [alloc.lot_id, give, JSON.stringify({
+          spentMinor: Math.max(0, Number((alloc.lot_metadata || {}).spentMinor || 0) - give),
+        })]);
+      if (!upd.rows[0]) fail('Bonus lot restore would exceed the lot amount', 'bonus_restore_exceeds_lot', 409);
+    } else {
+      // Expired, forfeited or cancelled original: new vested
+      // restore lot. It carries the ORIGINAL lot's earn reference
+      // (and boostId), not the spend reference, so a later refund
+      // of the earn transaction claws the restored bonus back via
+      // adjustForRefund instead of it surviving in a lot no claw
+      // path can see. The spend reference stays in metadata and
+      // on the allocation, which is what restore accounting keys
+      // on. Lots with no earn reference keep the spend reference.
+      //
+      // Inherited claw (fix round 2 MED): a partial earn-refund
+      // claw that landed while this bonus was spent recorded its
+      // spent share as offsetMinor on the original lot. That
+      // share was already clawed once, so the restore lot starts
+      // with clawedMinor/offsetMinor at the inherited offset and
+      // a later full claw takes only the difference; without
+      // this, partial claw 50 (offset) + expiry + restore 100 +
+      // full claw 100 clawed 150 on a 100 lot. Only the offset
+      // share inherits, never the from-remaining share: that
+      // share came out of unspent remaining and is not part of
+      // the restored amount. Sibling restore lots from the same
+      // original share one inherited budget, capped at the
+      // original offset, so splitting a restore cannot multiply
+      // the inheritance.
+      const origOffset = Math.max(0, Math.floor(Number((alloc.lot_metadata || {}).offsetMinor) || 0));
+      let inherited = 0;
+      if (origOffset > 0) {
+        const { rows: sib } = await client.query(
+          `SELECT COALESCE(SUM((metadata->>'inheritedOffsetMinor')::bigint),0)::bigint AS total
+             FROM credit_bonus_lots
+            WHERE source='restore' AND metadata->>'restoredFromLotId' = $1
+              AND COALESCE(metadata->>'inheritedOffsetMinor', '') ~ '^[0-9]+$'`,
+          [String(alloc.lot_id)]);
+        inherited = Math.min(give, Math.max(0, origOffset - Number(sib[0]?.total || 0)));
+      }
+      const ins = await client.query(
+        `INSERT INTO credit_bonus_lots
+           (user_id, currency_code, source, status, amount_minor, remaining_minor,
+            reference_type, reference_id, idempotency_key, vest_at, vested_at, metadata)
+         VALUES ($1,$2,'restore','vested',$3,$3,$4,$5,$6,NOW(),NOW(),$7::jsonb) RETURNING id`,
+        [userId, cur, give,
+         alloc.lot_reference_type || referenceType,
+         alloc.lot_reference_id || String(referenceId),
+         `${String(idempotencyKey).slice(0, 140)}:restore-lot:${alloc.id}`,
+         JSON.stringify({
+           restoredFromLotId: alloc.lot_id, allocationId: alloc.id,
+           originalLotStatus: alloc.lot_status,
+           spendReferenceType: referenceType,
+           spendReferenceId: String(referenceId),
+           clawedMinor: inherited, offsetMinor: inherited,
+           inheritedOffsetMinor: inherited,
+           ...((alloc.lot_metadata || {}).boostId
+             ? { boostId: alloc.lot_metadata.boostId } : {}),
+         })]);
+      restoredLotId = ins.rows[0].id;
+    }
+    await client.query(
+      'UPDATE credit_bonus_spend_allocations SET restored_minor = restored_minor + $2, updated_at=NOW() WHERE id=$1',
+      [alloc.id, give]);
+    alloc.restored_minor = Number(alloc.restored_minor) + give;
+    // Balanced reversal of the spend settlement leg.
+    await ledger(client, { account: 'bonus_expense_platform', side: 'debit', amount: give, currencyCode: cur, userId, lotId: restoredLotId, reason: 'bonus_spend_restore', refType: referenceType, refId: String(referenceId), idem: `restore:${String(idempotencyKey).slice(0, 160)}:${alloc.id}` });
+    await ledger(client, { account: 'bonus_liability', side: 'credit', amount: give, currencyCode: cur, userId, lotId: restoredLotId, reason: 'bonus_spend_restore', refType: referenceType, refId: String(referenceId), idem: `restore:${String(idempotencyKey).slice(0, 160)}:${alloc.id}` });
+    restoredAllocations.push({ allocationId: alloc.id, lotId: alloc.lot_id, restoredLotId, amountMinor: give });
+    restored += give;
+    left -= give;
+  }
+  return { restored, restoredAllocations };
+}
+
 // Spend bonus as tender (bonus first). Caller settles merchant in full;
 // this debits bonus liability only. Idempotent. Every lot consumed
 // writes a credit_bonus_spend_allocations row so a later refund can
@@ -687,6 +843,9 @@ async function spendBonus({ userId, currencyCode, amountMinor, referenceType, re
   await assertEnabled();
   return withTransaction(pool, async (client) => {
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`bonus-spend:${idempotencyKey}`]);
+    // Serialize against restores of this reference before reading
+    // any allocation state (fix round 2 HIGH).
+    await lockSpendRestoreRef(client, userId, cur, referenceType, referenceId);
     const prior = await client.query('SELECT * FROM credit_bonus_ledger WHERE idempotency_key=$1 AND account_name=$2', [`spend:${idempotencyKey}`, 'bonus_liability']);
     if (prior.rows[0]) {
       // A replay binds to the original spender/currency/reference;
@@ -699,11 +858,11 @@ async function spendBonus({ userId, currencyCode, amountMinor, referenceType, re
         || String(priorRow.reference_id || '') !== String(referenceId)) {
         fail('Bonus spend idempotency key was already used for a different purchase', 'bonus_spend_idempotency_conflict', 409);
       }
-      const allocs = await client.query(
-        'SELECT lot_id, amount_minor, restored_minor FROM credit_bonus_spend_allocations WHERE spend_idempotency_key=$1 ORDER BY id',
-        [idempotencyKey]);
+      const allocs = await loadAllocationsForRestore(client, {
+        userId, cur, referenceType, referenceId, spendIdempotencyKey: idempotencyKey,
+      });
       const grossMinor = Number(priorRow.amount_minor);
-      const restoredMinor = allocs.rows.reduce(
+      let restoredMinor = allocs.reduce(
         (sum, a) => sum + Math.max(0, Number(a.restored_minor) || 0), 0);
       // HIGH3: a replay returns the NET live tender (gross minus
       // what a refund/abandon restore already gave back), never
@@ -715,10 +874,45 @@ async function spendBonus({ userId, currencyCode, amountMinor, referenceType, re
       // We deliberately do not re-debit the restored portion:
       // the reference was unwound, and silently re-spending on a
       // retry could bind bonus to terms the customer changed.
+      //
+      // Re-cap (fix round 2 HIGH): the replay is also capped at
+      // the amount the caller is binding NOW (amountMinor, the
+      // fresh quote against the current bid/total). A re-hire at
+      // a lower bid must never bind the original larger tender:
+      // bonus_paid_minor would exceed the price and the cash leg
+      // would go negative. The excess over the cap is restored
+      // in this same transaction, so it is neither stranded
+      // spent nor discounting the new terms; a later full
+      // restore then returns only the capped live share.
+      const netMinor = Math.max(0, grossMinor - restoredMinor);
+      const cappedMinor = Math.min(netMinor, amount);
+      let excessRestoredMinor = 0;
+      if (netMinor > cappedMinor) {
+        const excess = netMinor - cappedMinor;
+        const applied = await applyRestoreAllocations(client, {
+          userId, cur, referenceType, referenceId, allocs,
+          due: excess, idempotencyKey: `replay-excess:${idempotencyKey}:${restoredMinor + excess}`,
+        });
+        excessRestoredMinor = applied.restored;
+        if (excessRestoredMinor !== excess) {
+          fail('Bonus replay excess could not be restored', 'bonus_replay_excess_restore_failed', 409);
+        }
+        restoredMinor += excessRestoredMinor;
+        await touchActivity(client, userId, cur);
+        await client.query(
+          `INSERT INTO credit_bonus_restore_events
+             (user_id, currency_code, reference_type, reference_id, target_restored_minor,
+              restored_minor, cumulative_restored_minor, reason, idempotency_key, metadata)
+           VALUES ($1,$2,$3,$4,$5,$6,$5,'replay_excess_cap',$7,$8::jsonb)
+           ON CONFLICT (idempotency_key) DO NOTHING`,
+          [userId, cur, referenceType, String(referenceId), restoredMinor,
+           excessRestoredMinor, journalKey(`restore-excess:${idempotencyKey}:${restoredMinor}`),
+           JSON.stringify({ allocations: applied.restoredAllocations, cappedMinor })]);
+      }
       return {
-        spentMinor: Math.max(0, grossMinor - restoredMinor),
-        grossSpentMinor: grossMinor, restoredMinor, replay: true,
-        allocations: allocs.rows.map((a) => ({
+        spentMinor: cappedMinor,
+        grossSpentMinor: grossMinor, restoredMinor, excessRestoredMinor, replay: true,
+        allocations: allocs.map((a) => ({
           lotId: a.lot_id, amountMinor: Number(a.amount_minor), restoredMinor: Number(a.restored_minor),
         })),
       };
@@ -815,19 +1009,45 @@ async function restoreSpentBonus(input) {
         allocations: (e.metadata || {}).allocations || [],
       };
     }
-    // Serialize restores for the same purchase so two concurrent
-    // partial refunds cannot both restore the same difference.
-    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',
-      [`bonus-restore-ref:${input.userId}:${cur}:${input.referenceType}:${input.referenceId}`]);
-    const { rows: allocs } = await client.query(
-      `SELECT a.*, l.status AS lot_status, l.remaining_minor AS lot_remaining_minor,
-              l.amount_minor AS lot_amount_minor, l.metadata AS lot_metadata, l.source AS lot_source,
-              l.reference_type AS lot_reference_type, l.reference_id AS lot_reference_id
-         FROM credit_bonus_spend_allocations a
-         JOIN credit_bonus_lots l ON l.id = a.lot_id
-        WHERE a.user_id=$1 AND a.currency_code=$2 AND a.reference_type=$3 AND a.reference_id=$4
-        ORDER BY a.id FOR UPDATE OF a, l`,
-      [input.userId, cur, input.referenceType, String(input.referenceId)]);
+    // Stale hire-failed guard (fix round 2 HIGH): a failed hire
+    // restores its tender from the hire catch block, but a
+    // concurrent re-hire may already have re-bound the same
+    // spend (replay net) and committed bonus_paid_minor on the
+    // job. Restoring then would hand the bonus back while the
+    // job keeps the discount: a double-spend. Lock the job row
+    // BEFORE the reference lock (the hire transaction holds the
+    // job row while it spends, so this serializes against the
+    // whole hire, not only the spend transaction, and the lock
+    // order job -> reference matches the hire path, so no
+    // deadlock cycle). If the job is live with bonus bound,
+    // this restore is stale: skip WITHOUT recording a restore
+    // event, so a later genuine failure/cancel restore under
+    // the same key still executes. A cancelled/open job, or a
+    // live job with no bonus bound, restores normally.
+    if (input.reason === 'hire_failed' && input.referenceType === 'job'
+      && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+        .test(String(input.referenceId))) {
+      const { rows: jobRows } = await client.query(
+        'SELECT status::text AS status, bonus_paid_minor FROM jobs WHERE id=$1::uuid FOR UPDATE',
+        [String(input.referenceId)]);
+      const job = jobRows[0];
+      if (job && Number(job.bonus_paid_minor) > 0
+        && ['accepted', 'in_progress', 'completed', 'closed'].includes(job.status)) {
+        return {
+          restoredMinor: 0, cumulativeRestoredMinor: null,
+          targetRestoredMinor: null, reason: 'stale_hire_restore_bound',
+          skipped: true, allocations: [],
+        };
+      }
+    }
+    // Serialize restores (and spends) for the same purchase so
+    // two concurrent partial refunds cannot both restore the
+    // same difference and a replay cannot read mid-restore.
+    await lockSpendRestoreRef(client, input.userId, cur, input.referenceType, input.referenceId);
+    const allocs = await loadAllocationsForRestore(client, {
+      userId: input.userId, cur,
+      referenceType: input.referenceType, referenceId: input.referenceId,
+    });
     const totalSpent = allocs.reduce((sum, a) => sum + Number(a.amount_minor), 0);
     const alreadyRestored = allocs.reduce((sum, a) => sum + Number(a.restored_minor), 0);
     let target = targetMinor;
@@ -836,67 +1056,12 @@ async function restoreSpentBonus(input) {
       target = target == null ? byFraction : Math.min(target, byFraction);
     }
     const cappedTarget = Math.min(target, totalSpent);
-    let due = Math.max(0, cappedTarget - alreadyRestored);
-    const restoredAllocations = [];
-    let restored = 0;
-    for (const alloc of allocs) {
-      if (due <= 0) break;
-      const unrestored = Number(alloc.amount_minor) - Number(alloc.restored_minor);
-      if (unrestored <= 0) continue;
-      const give = Math.min(due, unrestored);
-      let restoredLotId = alloc.lot_id;
-      if (alloc.lot_status === 'vested') {
-        // Re-credit the exact lot. remaining + give can never exceed
-        // the lot amount (give <= spent from this lot not yet
-        // restored); the guard fails closed if that invariant broke.
-        const upd = await client.query(
-          `UPDATE credit_bonus_lots
-              SET remaining_minor = remaining_minor + $2,
-                  metadata = metadata || $3::jsonb, updated_at = NOW()
-            WHERE id = $1 AND remaining_minor + $2 <= amount_minor
-            RETURNING remaining_minor`,
-          [alloc.lot_id, give, JSON.stringify({
-            spentMinor: Math.max(0, Number((alloc.lot_metadata || {}).spentMinor || 0) - give),
-          })]);
-        if (!upd.rows[0]) fail('Bonus lot restore would exceed the lot amount', 'bonus_restore_exceeds_lot', 409);
-      } else {
-        // Expired, forfeited or cancelled original: new vested
-        // restore lot. It carries the ORIGINAL lot's earn reference
-        // (and boostId), not the spend reference, so a later refund
-        // of the earn transaction claws the restored bonus back via
-        // adjustForRefund instead of it surviving in a lot no claw
-        // path can see. The spend reference stays in metadata and
-        // on the allocation, which is what restore accounting keys
-        // on. Lots with no earn reference keep the spend reference.
-        const ins = await client.query(
-          `INSERT INTO credit_bonus_lots
-             (user_id, currency_code, source, status, amount_minor, remaining_minor,
-              reference_type, reference_id, idempotency_key, vest_at, vested_at, metadata)
-           VALUES ($1,$2,'restore','vested',$3,$3,$4,$5,$6,NOW(),NOW(),$7::jsonb) RETURNING id`,
-          [input.userId, cur, give,
-           alloc.lot_reference_type || input.referenceType,
-           alloc.lot_reference_id || String(input.referenceId),
-           `${String(input.idempotencyKey).slice(0, 140)}:restore-lot:${alloc.id}`,
-           JSON.stringify({
-             restoredFromLotId: alloc.lot_id, allocationId: alloc.id,
-             originalLotStatus: alloc.lot_status,
-             spendReferenceType: input.referenceType,
-             spendReferenceId: String(input.referenceId),
-             ...((alloc.lot_metadata || {}).boostId
-               ? { boostId: alloc.lot_metadata.boostId } : {}),
-           })]);
-        restoredLotId = ins.rows[0].id;
-      }
-      await client.query(
-        'UPDATE credit_bonus_spend_allocations SET restored_minor = restored_minor + $2, updated_at=NOW() WHERE id=$1',
-        [alloc.id, give]);
-      // Balanced reversal of the spend settlement leg.
-      await ledger(client, { account: 'bonus_expense_platform', side: 'debit', amount: give, currencyCode: cur, userId: input.userId, lotId: restoredLotId, reason: 'bonus_spend_restore', refType: input.referenceType, refId: String(input.referenceId), idem: `restore:${String(input.idempotencyKey).slice(0, 160)}:${alloc.id}` });
-      await ledger(client, { account: 'bonus_liability', side: 'credit', amount: give, currencyCode: cur, userId: input.userId, lotId: restoredLotId, reason: 'bonus_spend_restore', refType: input.referenceType, refId: String(input.referenceId), idem: `restore:${String(input.idempotencyKey).slice(0, 160)}:${alloc.id}` });
-      restoredAllocations.push({ allocationId: alloc.id, lotId: alloc.lot_id, restoredLotId, amountMinor: give });
-      restored += give;
-      due -= give;
-    }
+    const due = Math.max(0, cappedTarget - alreadyRestored);
+    const { restored, restoredAllocations } = await applyRestoreAllocations(client, {
+      userId: input.userId, cur, referenceType: input.referenceType,
+      referenceId: input.referenceId, allocs, due,
+      idempotencyKey: input.idempotencyKey,
+    });
     const reason = allocs.length === 0 ? 'no_spend_allocations'
       : target > totalSpent ? 'capped_at_spent'
         : restored === 0 ? 'already_restored' : undefined;
@@ -1032,7 +1197,7 @@ async function expirySweep({ now = new Date(), limit = 500 } = {}) {
         `SELECT * FROM credit_bonus_lots WHERE user_id=$1 AND currency_code=$2 AND status IN ('pending','vested') AND remaining_minor>0 FOR UPDATE`,
         [acct.user_id, acct.currency_code]);
       for (const lot of lots.rows) {
-        await client.query(`UPDATE credit_bonus_lots SET status='forfeited', remaining_minor=0, updated_at=NOW() WHERE id=$1`, [lot.id]);
+        await client.query(`UPDATE credit_bonus_lots SET status='forfeited', remaining_minor=0, metadata = metadata || jsonb_build_object('forfeitedMinor', $2::bigint), updated_at=NOW() WHERE id=$1`, [lot.id, Number(lot.remaining_minor)]);
         await ledger(client, { account: lot.status === 'pending' ? 'bonus_pending' : 'bonus_liability', side: 'debit', amount: Number(lot.remaining_minor), currencyCode: acct.currency_code, userId: acct.user_id, lotId: lot.id, reason: 'bonus_forfeit_account_closure', idem: `forfeit:${lot.id}` });
         await ledger(client, { account: 'bonus_breakage', side: 'credit', amount: Number(lot.remaining_minor), currencyCode: acct.currency_code, userId: acct.user_id, lotId: lot.id, reason: 'bonus_forfeit_account_closure', idem: `forfeit:${lot.id}` });
         forfeited += Number(lot.remaining_minor);
@@ -1060,7 +1225,7 @@ async function expirySweep({ now = new Date(), limit = 500 } = {}) {
           `SELECT * FROM credit_bonus_lots WHERE user_id=$1 AND currency_code=$2 AND status='vested' AND remaining_minor>0 FOR UPDATE`,
           [acct.user_id, acct.currency_code]);
         for (const lot of lots.rows) {
-          await client.query(`UPDATE credit_bonus_lots SET status='expired', remaining_minor=0, updated_at=NOW() WHERE id=$1`, [lot.id]);
+          await client.query(`UPDATE credit_bonus_lots SET status='expired', remaining_minor=0, metadata = metadata || jsonb_build_object('expiredMinor', $2::bigint), updated_at=NOW() WHERE id=$1`, [lot.id, Number(lot.remaining_minor)]);
           await ledger(client, { account: 'bonus_liability', side: 'debit', amount: Number(lot.remaining_minor), currencyCode: acct.currency_code, userId: acct.user_id, lotId: lot.id, reason: 'bonus_expiry', idem: `expiry:${lot.id}` });
           await ledger(client, { account: 'bonus_breakage', side: 'credit', amount: Number(lot.remaining_minor), currencyCode: acct.currency_code, userId: acct.user_id, lotId: lot.id, reason: 'bonus_expiry', idem: `expiry:${lot.id}` });
           expired += Number(lot.remaining_minor);
@@ -1092,7 +1257,7 @@ async function forfeit({ userId, currencyCode, reason = 'account_closure' }) {
       [userId, cur]);
     let total = 0;
     for (const lot of lots.rows) {
-      await client.query(`UPDATE credit_bonus_lots SET status='forfeited', remaining_minor=0, updated_at=NOW() WHERE id=$1`, [lot.id]);
+      await client.query(`UPDATE credit_bonus_lots SET status='forfeited', remaining_minor=0, metadata = metadata || jsonb_build_object('forfeitedMinor', $2::bigint), updated_at=NOW() WHERE id=$1`, [lot.id, Number(lot.remaining_minor)]);
       await ledger(client, { account: lot.status === 'pending' ? 'bonus_pending' : 'bonus_liability', side: 'debit', amount: Number(lot.remaining_minor), currencyCode: cur, userId, lotId: lot.id, reason: `bonus_forfeit_${reason}`, idem: `forfeit:${lot.id}` });
       await ledger(client, { account: 'bonus_breakage', side: 'credit', amount: Number(lot.remaining_minor), currencyCode: cur, userId, lotId: lot.id, reason: `bonus_forfeit_${reason}`, idem: `forfeit:${lot.id}` });
       total += Number(lot.remaining_minor);
