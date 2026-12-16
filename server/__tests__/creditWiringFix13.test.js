@@ -114,7 +114,7 @@ describe('credit fallback leg scope (fix13)', () => {
     expect(fallback).toHaveBeenCalledTimes(1);
     expect(fallback).toHaveBeenCalledWith(4000);
     expect(result).toMatchObject({
-      allocated: false, legScoped: true, refunded: true,
+      allocated: true, legScoped: true, refunded: true,
       amountCents: 4000, grossLegCents: 4000,
       fallbackReason: 'credit_pos_payment_metadata_missing',
     });

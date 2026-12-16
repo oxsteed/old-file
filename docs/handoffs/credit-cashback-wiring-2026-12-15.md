@@ -678,3 +678,44 @@ row already recorded against a gift leg is indistinguishable
 from a cash partial, so availability fails closed rather than
 re-crediting; multi-tender same-kind capture and POS raw-key
 namespace follow-ups stand. Earlier parks stand.
+
+## Fix round 14 (head 95a431cbc re-review)
+
+Quality and long-term stability over speed. Money fails closed.
+Gift race ordering: the generic POS refund capped its amount
+against payable loaded under the order lock, then ran the
+wallet/Credit executors and the gift guard; a gift-card refund
+committing in between (it locked only the card) made the guard
+pass while the amount still counted the gift leg, so the leg
+exited twice. The gift refund now locks order, then tender,
+then card (the order every POS path already takes), and the
+generic refund revalidates its amount after the guard locks
+the tenders: a blank refund shrinks to the cash leg, an
+explicit amount counting the restored leg refuses 409.
+Fallback allocated recording: when executor pre-validation
+refused planned portions (missing tender metadata), the
+leg-scoped fallback recorded one unallocated row and
+refunded_amount_cents stayed zero, so the POS cap could
+re-credit the returned leg. The fallback now records allocated
+FIFO across the planned portions, capped at the amount that
+actually exited, with the lump provider identity stamped per
+portion row; no-tender shapes keep the unallocated row.
+Zero-leg align: a leg that already exited at the POS reports
+legAlreadyExited; agent wallet no longer strands on it, kitchen
+wallet/Credit stamp zero additional gross and report zero
+moved now (never the order total), customer Credit aligns with
+customer wallet (no refund claim, cash leg exits at the POS),
+and zero-amount refund notifications no longer fire.
+Tests creditWiringFix14 7 unit plus 2 DB real-SQL interleavings
+(gift refund blocks behind the generic order lock, cash exits
+once; fallback allocated, repeat zero leg, cash remains);
+fix13, fix12C unit and DB, agentFoodRefundActions,
+foodOrderRefundAudit, gift-card service/controller green
+(80 targeted). D-2261 recorded.
+
+Parked honestly: gift-card auto-recredit inside the generic
+refund and the gift endpoint writing no POS row stand from
+fix13; a pre-fix14 unallocated fallback row already recorded
+under the bare key can replay-conflict against allocated
+recording and fails closed for ops rather than double-counting
+the tender cap. Earlier parks stand.

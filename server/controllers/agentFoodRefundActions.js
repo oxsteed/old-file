@@ -297,10 +297,13 @@ async function executeAgentFoodRefund(client, { req, orderId, reason, requestIde
             },
           })
           : { refunded: true, amountCents: 0, portions: [], fallbackResult: null };
-        if (!allocated.refunded) {
+        if (!allocated.refunded && !allocated.legAlreadyExited) {
           // Fail closed: refundWalletDebitForReference reports (rather than
           // throws) when the original debit is missing. Never mark the order
-          // refunded when no money moved.
+          // refunded when no money moved. Fix14 zero-leg align: a
+          // leg that already exited at the POS is not a failure;
+          // proceed amount zero like the Credit path, stamp zero
+          // additional gross, and the cash leg exits at the POS.
           throw new AppError(
             allocated.fallbackResult?.reason === 'debit_not_found'
               ? 'No restaurant-credit debit was found for this order, so nothing was re-credited'
@@ -525,7 +528,8 @@ async function notifyAgentFoodRefund(result, orderId) {
     // P3-3-F07: the customer learns their refund was issued (in-app + email).
     // Only for kinds that actually moved money (not 'manual'); best-effort so
     // a notification outage never blocks the settled refund response.
-    if (!result.replayed && result.money.kind !== 'manual' && result.order?.customer_id) {
+    if (!result.replayed && result.money.kind !== 'manual'
+      && result.money.amountCents > 0 && result.order?.customer_id) {
       notifyRefundIssued({
         userId: result.order.customer_id,
         idempotencyKey: `agent-food-refund:${orderId}:${result.money.kind}:issued`,

@@ -6261,13 +6261,18 @@ exports.updateOrderStatus = async (req, res, next) => {
         const firstAccount = allocated.portions?.[0]?.walletRefund?.account
           || allocated.fallbackResult?.account || null;
         walletRefund = allocated.refunded ? firstEntry : null;
-        if (allocated.refunded) {
+        // Fix14 zero-leg align: already exited at the POS stamps
+        // zero additional gross and reports zero moved now, like
+        // the Credit path; the cash leg exits at the POS.
+        if (allocated.refunded || allocated.legAlreadyExited) {
           kitchenRefundSucceeded = true;
           kitchenRefundGrossCents = allocated.grossLegCents ?? kitchenRemainderCents;
         }
         payment = buildWalletPaymentResponse({
           status: 'refunded',
-          amountCents: allocated.amountCents || Number(order.total_cents || 0),
+          amountCents: allocated.legScoped
+            ? allocated.amountCents
+            : (allocated.amountCents || Number(order.total_cents || 0)),
           currencyCode: normalizeCurrency(order.currency_code),
           walletResult: firstAccount ? { account: firstAccount, entry: firstEntry } : null,
           ledgerEntry: firstEntry,
@@ -6354,12 +6359,19 @@ exports.updateOrderStatus = async (req, res, next) => {
           || allocated.portions?.some((portion) => portion.creditRefund?.replayed));
         payment = buildOxsteedCreditPaymentResponse({
           status: 'refunded',
-          amountCents: Number(order.total_cents),
+          // Fix14 zero-leg align: a leg-scoped exit reports the
+          // leg that moved now (zero when it already exited at
+          // the POS), never the whole order total.
+          amountCents: allocated.legScoped
+            ? allocated.amountCents
+            : Number(order.total_cents),
           currencyCode: normalizeCurrency(order.currency_code),
           transaction: allocated.portions?.[0]?.creditRefund?.transaction
             || allocated.fallbackResult?.transaction || null,
           replayed,
-          reason: replayed ? 'idempotent_refund_replay' : 'order_status_transition',
+          reason: allocated.legAlreadyExited
+            ? 'leg_already_exited'
+            : (replayed ? 'idempotent_refund_replay' : 'order_status_transition'),
         });
         kitchenRefundSucceeded = true;
         kitchenRefundGrossCents = allocated.grossLegCents ?? kitchenRemainderCents;
@@ -6548,7 +6560,8 @@ exports.updateOrderStatus = async (req, res, next) => {
       // settled and the response must not wait on notification delivery.
       const refundPosted = Boolean(transitionResult.walletRefund)
         || (transitionResult.payment?.status === 'refunded'
-          && transitionResult.payment?.mode !== 'wallet_credit');
+          && transitionResult.payment?.mode !== 'wallet_credit'
+          && Number(transitionResult.payment?.amountCents ?? order.total_cents ?? 0) > 0);
       if (refundPosted && order.customer_id) {
         notifyRefundIssued({
           userId: order.customer_id,
@@ -9216,8 +9229,14 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
             },
           });
           refundGrossLegCents = allocated.grossLegCents ?? refundCents;
+          // Fix14 zero-leg align with the wallet path: a leg
+          // that already exited at the POS moves no money now,
+          // so the cancel does not claim a refund or flip
+          // payment_status; the cash leg exits at the POS.
+          if (!allocated.legAlreadyExited) refundMethod = 'oxsteed_credit';
+        } else {
+          refundMethod = 'oxsteed_credit';
         }
-        refundMethod = 'oxsteed_credit';
       } else if (refundCents > 0 && ['pay_now', 'card'].includes(paymentMode)) {
         // Fail closed: a paid card order with no recorded intent cannot be
         // refunded through this path, so do not cancel it as refunded.

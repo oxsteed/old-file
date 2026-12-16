@@ -29,7 +29,7 @@ const {
   loadFoodOrderPayable,
   assertPosCollectable,
   assertPosVoidable,
-  assertNoUnrefundedGiftCardTender,
+  revalidateGenericPosRefundAmount,
   assertPosWalletTenderCaptureAllowed,
   assertPosCreditTenderCaptureAllowed,
   hasLiveCheckoutSession,
@@ -6494,7 +6494,17 @@ exports.recordPosPayment = async (req, res, next) => {
         // never restored; refuse beside an unrefunded gift tender
         // and route to the gift-card refund endpoint. Once that
         // leg is restored, the remaining cash leg exits here.
-        await assertNoUnrefundedGiftCardTender(client, { restaurantId, orderId });
+        // Fix14: revalidate the amount after the guard locks the
+        // tenders; a gift refund that committed after the payable
+        // load above must shrink a blank refund to the cash leg
+        // and refuse an explicit amount that still counts it.
+        ({ amountCents } = await revalidateGenericPosRefundAmount(client, {
+          order,
+          restaurantId,
+          orderId,
+          amountCents,
+          blankAmount: refundBlankAmount,
+        }));
       }
 
       if (paymentType === 'wallet_credit') {

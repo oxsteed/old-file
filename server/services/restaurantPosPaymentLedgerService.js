@@ -1602,6 +1602,18 @@ async function recordAdminPosRefund(client, {
 // leg keeps its own provider caps (original debit / purchase),
 // so the fallback cannot create money; it only preserves today's
 // exit for this leg, the other leg exits sequentially at the POS.
+// Fix14: when the plan found tenders but executor pre-validation
+// refused them (missing tender metadata), the fallback result
+// records ALLOCATED against the planned portions (FIFO, capped
+// at the amount that actually exited) instead of one unallocated
+// row: the unallocated row left refunded_amount_cents at zero,
+// so the POS cap still saw the returned leg as refundable and a
+// cancelled-ticket POS exit could credit it a second time. The
+// lump provider identity stamps each portion row; the total is
+// what the cap reads. A zero leg (already exited at the POS)
+// reports legAlreadyExited so every caller aligns: proceed with
+// the cancel/status, stamp zero additional gross, report zero
+// moved now, never strand on a leg that already returned.
 //
 // Idempotency keys keep the historical shapes so the three paths
 // dedupe: food-order:<id>:wallet-credit-refund for the wallet POS
@@ -1655,6 +1667,9 @@ async function executeAllocatedTenderRefund(client, {
   };
   let plan = null;
   let fallbackReason = null;
+  // Fix14: portions the plan found, retained for allocated
+  // fallback recording when executor pre-validation refuses.
+  let fallbackPlan = null;
   // Fix13 leg scope for the fallback lump leg (see header). The
   // no-tender online shape keeps the whole amount; a plan that
   // found tenders scopes to what this kind can still return.
@@ -1714,6 +1729,7 @@ async function executeAllocatedTenderRefund(client, {
       if (!ALLOCATED_REFUND_FALLBACK_CODES.has(err?.code)) throw err;
       fallbackReason = err.code;
       fallbackLegCents = legAmountCents;
+      fallbackPlan = plan;
       plan = null;
     }
     if (plan) {
@@ -1731,6 +1747,7 @@ async function executeAllocatedTenderRefund(client, {
       return {
         allocated: true,
         legScoped: Boolean(plan.legScoped),
+        legAlreadyExited: false,
         refunded: true,
         amountCents: legAmountCents,
         grossLegCents: grossLegOf(legAmountCents),
@@ -1749,8 +1766,9 @@ async function executeAllocatedTenderRefund(client, {
   // the caller's historical lump leg, leg-scoped, and record its
   // result as one unallocated row under the same bare key. A
   // zero leg already exited at the POS: no provider call, no
-  // row, refunded stays false so callers keep their existing
-  // no-money-moved handling and the cash leg exits at the POS.
+  // row, refunded stays false (no money moved now) and
+  // legAlreadyExited tells callers to proceed and stamp zero
+  // instead of stranding; the cash leg exits at the POS.
   const fallbackResult = fallbackLegCents > 0
     ? await fallback(fallbackLegCents)
     : { refunded: false, reason: 'leg_already_exited', amountCents: 0 };
@@ -1764,12 +1782,32 @@ async function executeAllocatedTenderRefund(client, {
       { amountCents, fallbackLegCents, fallbackAmountCents });
   }
   let payments = [];
+  // Fix14 allocated fallback recording (see header): allocate the
+  // amount that actually exited FIFO across the planned portions
+  // so refunded_amount_cents increments and the POS cap cannot
+  // re-credit this leg. No plan (no tender / uncoverable) keeps
+  // the single unallocated row.
+  let recordedPortions = [];
   if (fallbackResult?.refunded !== false && fallbackAmountCents > 0) {
+    if (fallbackPlan?.portions?.length) {
+      let remainingCents = fallbackAmountCents;
+      for (const portion of fallbackPlan.portions) {
+        if (remainingCents <= 0) break;
+        const portionCents = Math.min(remainingCents, portion.portionCents);
+        if (portionCents > 0) {
+          recordedPortions.push({ original: portion.original, portionCents });
+          remainingCents -= portionCents;
+        }
+      }
+      if (remainingCents > 0) recordedPortions = [];
+    }
     const recorded = await recordAdminPosRefund(client, {
       order,
       kind,
       amountCents: fallbackAmountCents,
-      plan: { portions: null },
+      plan: recordedPortions.length
+        ? { portions: recordedPortions }
+        : { portions: null },
       idempotencyKey: baseIdempotencyKey,
       createdByUserId,
       metadata: { ...metadata, allocationFallback: fallbackReason },
@@ -1780,7 +1818,7 @@ async function executeAllocatedTenderRefund(client, {
     payments = recorded.payments;
   }
   if (fallbackReason && fallbackReason !== 'no_pos_tender') {
-    logger.error('Allocated tender refund fell back to the unallocated lump leg', {
+    logger.error('Allocated tender refund fell back to the lump leg', {
       orderId: order.id,
       restaurantId: order.restaurant_id,
       kind,
@@ -1788,17 +1826,20 @@ async function executeAllocatedTenderRefund(client, {
       fallbackLegCents,
       fallbackAmountCents,
       fallbackReason,
+      allocatedRecording: recordedPortions.length > 0,
       refunded: fallbackResult?.refunded !== false,
     });
   }
   return {
-    allocated: false,
+    allocated: recordedPortions.length > 0,
     legScoped: fallbackLegCents < amountCents,
+    legAlreadyExited: fallbackLegCents === 0,
     refunded: fallbackResult?.refunded !== false,
     amountCents: fallbackAmountCents,
     grossLegCents: grossLegOf(fallbackAmountCents),
     requestedAmountCents: amountCents,
     portions: [],
+    recordedPortions,
     payments,
     payment: payments[0] || null,
     refundId: fallbackResult?.refundId || null,
@@ -1869,6 +1910,38 @@ async function assertNoUnrefundedGiftCardTender(client, { restaurantId, orderId 
       { giftCardTenders: unrefunded });
   }
   return unrefunded;
+}
+
+// Generic POS refund amount revalidation (fix14 gift race
+// ordering). The POS handler caps the amount against payable
+// loaded under the order lock, then runs the wallet/Credit
+// executors and the processor/gift guards before inserting the
+// cash refund row. A gift-card refund committing between the
+// payable load and the gift guard made the guard pass while the
+// amount still counted the gift leg, so the generic refund
+// handed the restored leg back in cash a second time. The gift
+// refund now serializes on the order and tender locks (see
+// restaurantGiftCardService), and this revalidation is the
+// second line: after the gift guard locks the tenders, reload
+// payable and re-cap. A blank refund shrinks to what remains
+// refundable; an explicit amount above it fails closed.
+async function revalidateGenericPosRefundAmount(client, {
+  order, restaurantId, orderId, amountCents, blankAmount = false,
+}) {
+  await assertNoUnrefundedGiftCardTender(client, { restaurantId, orderId });
+  const payable = await loadFoodOrderPayable(client, order);
+  const availableCents = payable.refundAvailableCents;
+  if (amountCents <= availableCents) return { amountCents, payable };
+  if (blankAmount && availableCents >= 1) {
+    return { amountCents: availableCents, payable };
+  }
+  throw new AppError(
+    availableCents < 1
+      ? 'Nothing is left to refund on this order'
+      : 'Refund exceeds the paid balance',
+    409,
+    'refund_exceeds_payment',
+    { availableCents });
 }
 
 // Second same-kind POS tender capture (fix12 C, parked full
@@ -2278,6 +2351,7 @@ module.exports = {
   recordAdminPosRefund,
   executeAllocatedTenderRefund,
   assertNoUnrefundedGiftCardTender,
+  revalidateGenericPosRefundAmount,
   assertPosWalletTenderCaptureAllowed,
   assertPosCreditTenderCaptureAllowed,
   insertOrReplayOxsteedCreditPosRefund,
