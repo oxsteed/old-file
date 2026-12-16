@@ -48,6 +48,16 @@ async function getConfig(client = pool) {
 }
 async function setConfig({ key, value, actorUserId }) {
   if (!(key in CONFIG_DEFAULTS)) fail('Unknown verify config key', 'verify_config_key_invalid');
+  const expected = typeof CONFIG_DEFAULTS[key];
+  if (expected === 'boolean' && typeof value !== 'boolean') {
+    fail(`${key} must be a boolean`, 'verify_config_value_invalid');
+  }
+  if (expected === 'number' && (typeof value !== 'number' || !Number.isFinite(value) || value < 0)) {
+    fail(`${key} must be a non-negative number`, 'verify_config_value_invalid');
+  }
+  if (key.endsWith('_threshold') && value > 1) {
+    fail(`${key} must be between 0 and 1`, 'verify_config_value_invalid');
+  }
   await pool.query(
     `INSERT INTO verify_config(key, value, updated_by) VALUES ($1,$2::jsonb,$3)
      ON CONFLICT (key) DO UPDATE SET value=EXCLUDED.value, updated_by=EXCLUDED.updated_by, updated_at=now()`,
@@ -113,6 +123,10 @@ async function enroll({ userId, dateOfBirth, displayName = null, countryCode = n
   const { birthYear } = vc.ageGate(dateOfBirth);
   if (!['self', 'assisted', 'diaspora_sponsor'].includes(enrolledVia)) {
     fail('enrolledVia is invalid', 'verify_enrolled_via_invalid');
+  }
+  if (entityType !== 'person') {
+    fail('Business, station, and circle OxSteed IDs are issued through their own verification, not self-enrollment',
+      'verify_entity_type_not_self_serve', 403);
   }
   const cc = countryCode ? String(countryCode).toUpperCase() : null;
   if (cc && !/^[A-Z]{2}$/.test(cc)) fail('countryCode must be two letters', 'verify_country_invalid');
@@ -285,8 +299,9 @@ async function dedupScan(client, { vector, tenantId = null, excludeIdentityId = 
       'verify_dedup_scope_too_large', 503);
   }
   let best = null;
+  let mismatched = 0;
   for (const row of rows) {
-    if (row.dimensions !== vector.length) continue;
+    if (row.dimensions !== vector.length) { mismatched += 1; continue; }
     let stored;
     try {
       stored = vc.decryptEmbedding(row, tenantId);
@@ -299,7 +314,7 @@ async function dedupScan(client, { vector, tenantId = null, excludeIdentityId = 
     const score = vc.cosineSimilarity(vector, stored);
     if (score !== null && (best === null || score > best)) best = score;
   }
-  return { bestScore: best, scanned: rows.length };
+  return { bestScore: best, scanned: rows.length, mismatched };
 }
 async function enrollEmbedding({ userId, embedding, modelId, livenessVerdict }) {
   const cfg = await getConfig();
@@ -315,10 +330,12 @@ async function enrollEmbedding({ userId, embedding, modelId, livenessVerdict }) 
     const identity = await requireIdentity(client, userId, true);
     const consent = await activeConsent(client, identity.id, 'face_dedup');
     if (!consent) fail('Face consent is required before enrollment', 'verify_consent_required', 403);
-    const { bestScore, scanned } = await dedupScan(client, {
+    const { bestScore, scanned, mismatched } = await dedupScan(client, {
       vector, tenantId: null, excludeIdentityId: identity.id, cfg,
     });
-    const verdict = vc.dedupVerdict(bestScore, {
+    // Templates from another model version cannot be compared; that
+    // uncertainty goes to review instead of reading as clear.
+    const verdict = mismatched > 0 && bestScore === null ? 'review' : vc.dedupVerdict(bestScore, {
       matchThreshold: cfg.dedup_match_threshold, reviewThreshold: cfg.dedup_review_threshold,
     });
     await audit(client, {
@@ -438,7 +455,8 @@ async function issueCredential({ userId, kind = 'qr', stationId = null }) {
     const expiresAt = new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000);
     const claims = {
       iss: 'oxsteed-verify', sub: identity.oxsteed_id,
-      name: identity.display_name || null, tier: identity.tier,
+      name: identity.tier >= 2 ? (identity.display_name || null) : null,
+      tier: identity.tier,
       entity: identity.entity_type, kind, notGovernmentId: true,
       exp: expiresAt.toISOString(),
     };
@@ -546,6 +564,12 @@ async function requestRecovery({ requesterUserId, oxsteedId, method }) {
         'verify_recovery_no_trusted', 409);
     }
     trustedUserId = trusted[0].trusted_user_id;
+  }
+  const { rows: pending } = await pool.query(
+    `SELECT COUNT(*)::int AS n FROM verify_recovery_requests
+     WHERE identity_id=$1 AND status='pending' AND expires_at > now()`, [identity.id]);
+  if (pending[0].n >= 3) {
+    return { accepted: true, status: 'pending_review' };
   }
   const { rows: created } = await pool.query(
     `INSERT INTO verify_recovery_requests(identity_id, method, trusted_user_id, expires_at)
@@ -845,7 +869,10 @@ async function adminDecideReview({ reviewId, actorUserId, approve, note = null }
         'SELECT * FROM verify_identities WHERE id=$1 FOR UPDATE', [item.identity_id]);
       const identity = ids[0];
       if (identity && item.kind === 'dedup_borderline') {
-        if (approve && identity.tier < 1) {
+        const { rows: stored } = await client.query(
+          `SELECT 1 FROM verify_embeddings WHERE identity_id=$1 AND deleted_at IS NULL LIMIT 1`,
+          [identity.id]);
+        if (approve && identity.tier < 1 && stored[0]) {
           await recordTierEvent(client, identity, 1,
             { kind: 'dedup_review_approved', reviewId }, actorUserId);
         } else if (!approve) {
