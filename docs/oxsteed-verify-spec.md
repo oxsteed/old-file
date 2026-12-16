@@ -387,3 +387,18 @@ Credential claims carry OxSteed ID, tier, and entity only; the
 self-asserted display name is not a claim until a verified-name
 source exists, and a credential whose tier claim went stale after
 a downgrade verifies as tier_downgraded online.
+
+## 19. Review fix round 2 addendum (PR #1048 head 78d180c9e, D-2272)
+
+The Tier 3 request route carries the caller's evidence to the
+service, pinned by a route test; enrollment-session and
+consent-revoke routes carry tenantId. The admin review queue shows
+the deciding admin the evidence under validation. Dedup approval
+rescans the pending template against the active scope and refuses
+an unnoted escalation to duplicate. Tenant dedup replay answers
+from the stored event before adapter attestation, and the enroll
+fingerprint binds the consent reference. Dedup enrollment requires
+the dedup_enroll scope. The recovery form collects the PIN, states
+where face evidence is recorded, and trusted-person decisions carry
+their own credential fields. Station-procedure recovery approval
+must come from the operator of the station that ran it.

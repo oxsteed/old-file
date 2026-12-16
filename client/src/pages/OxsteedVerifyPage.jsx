@@ -20,7 +20,8 @@ export default function OxsteedVerifyPage() {
   const [verifyToken, setVerifyToken] = useState('');
   const [verifyResult, setVerifyResult] = useState(null);
   const [trustedId, setTrustedId] = useState('');
-  const [recovery, setRecovery] = useState({ oxsteedId: '', method: 'trusted_person' });
+  const [recovery, setRecovery] = useState({ oxsteedId: '', method: 'trusted_person', pin: '' });
+  const [decideCred, setDecideCred] = useState({ currentPassword: '', totpCode: '' });
   const [recoveryRequests, setRecoveryRequests] = useState([]);
   const [pinForm, setPinForm] = useState({ pin: '', currentPassword: '', totpCode: '' });
   const [tier3, setTier3] = useState({
@@ -286,7 +287,10 @@ export default function OxsteedVerifyPage() {
         <p>{t('oxsteedVerify.recoveryBody')}</p>
         <form className="verify-form" onSubmit={(e) => {
           e.preventDefault();
-          run(() => api.post('/verify/recovery', recovery));
+          run(() => api.post('/verify/recovery', {
+            oxsteedId: recovery.oxsteedId, method: recovery.method,
+            pin: recovery.method === 'face_pin' ? recovery.pin : null,
+          }));
         }}
         >
           <label>{t('oxsteedVerify.yourId')}
@@ -301,6 +305,15 @@ export default function OxsteedVerifyPage() {
               <option value="station_procedure">{t('oxsteedVerify.methodStation')}</option>
             </select>
           </label>
+          {recovery.method === 'face_pin' && (
+            <label>{t('oxsteedVerify.pinLabel')}
+              <input type="password" inputMode="numeric" required value={recovery.pin}
+                onChange={(e) => setRecovery({ ...recovery, pin: e.target.value })} />
+            </label>
+          )}
+          {recovery.method !== 'station_procedure' && (
+            <p>{t('oxsteedVerify.recoveryFaceNote')}</p>
+          )}
           <button type="submit">{t('oxsteedVerify.requestRecovery')}</button>
         </form>
       </section>
@@ -308,6 +321,18 @@ export default function OxsteedVerifyPage() {
       {recoveryRequests.length > 0 && (
         <section className="verify-card">
           <h2>{t('oxsteedVerify.myRecovery')}</h2>
+          {recoveryRequests.some((r) => r.awaiting_me && r.status === 'pending') && (
+            <div className="verify-form">
+              <label>{t('oxsteedVerify.currentPassword')}
+                <input type="password" required value={decideCred.currentPassword}
+                  onChange={(e) => setDecideCred({ ...decideCred, currentPassword: e.target.value })} />
+              </label>
+              <label>{t('oxsteedVerify.totpCode')}
+                <input inputMode="numeric" value={decideCred.totpCode}
+                  onChange={(e) => setDecideCred({ ...decideCred, totpCode: e.target.value })} />
+              </label>
+            </div>
+          )}
           <ul className="verify-list">
             {recoveryRequests.map((r) => (
               <li key={r.id}>
@@ -317,12 +342,12 @@ export default function OxsteedVerifyPage() {
                   <span className="verify-actions">
                     <button type="button" onClick={() => run(() => api.post(
                       `/verify/recovery/${r.id}/trusted-decide`,
-                      { approve: true, currentPassword: pinForm.currentPassword, totpCode: pinForm.totpCode }))}>
+                      { approve: true, currentPassword: decideCred.currentPassword, totpCode: decideCred.totpCode }))}>
                       {t('oxsteedVerify.adminApprove')}
                     </button>
                     <button type="button" onClick={() => run(() => api.post(
                       `/verify/recovery/${r.id}/trusted-decide`,
-                      { approve: false, currentPassword: pinForm.currentPassword, totpCode: pinForm.totpCode }))}>
+                      { approve: false, currentPassword: decideCred.currentPassword, totpCode: decideCred.totpCode }))}>
                       {t('oxsteedVerify.adminReject')}
                     </button>
                   </span>

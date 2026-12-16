@@ -55899,6 +55899,7 @@
     "addTrusted": "Add trusted person",
     "recoveryTitle": "Account recovery",
     "recoveryBody": "Lost phone, lost SIM, or no documents: recover with face plus PIN, a trusted person, or a station procedure. Never an agent code alone, never SMS alone.",
+    "recoveryFaceNote": "Face evidence is recorded by the trusted face check at a station or in the assisted flow. This form records your request and PIN; approval still needs that face evidence.",
     "methodFacePin": "Face plus PIN",
     "methodTrusted": "Trusted person",
     "methodStation": "Station procedure",

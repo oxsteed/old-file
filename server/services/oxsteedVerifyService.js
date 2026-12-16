@@ -981,7 +981,14 @@ async function decideRecovery({ recoveryId, deciderUserId, approve,
         fail('Station procedure approval requires an active station and a decision note',
           'verify_recovery_evidence_insufficient', 409);
       }
-      await requireActiveStation(client, stationId);
+      const station = await requireActiveStation(client, stationId);
+      // The decider is bound to the station whose in-person
+      // procedure they attest: citing another operator's station
+      // proves nothing about a procedure the decider ran.
+      if (station.owner_user_id !== deciderUserId) {
+        fail('Station procedure approval must come from the operator of the station that ran it',
+          'verify_recovery_station_decider_mismatch', 403);
+      }
     }
     const { rows: identities } = await client.query(
       'SELECT * FROM verify_identities WHERE id=$1 FOR UPDATE', [recovery.identity_id]);
@@ -1358,21 +1365,25 @@ async function tenantDedupCheck({ tenant, embedding, modelId, livenessVerdict = 
   if (!cfg.external_api_enabled) fail('Verify external API is currently off', 'verify_external_disabled', 503);
   if (!tenant.scopes.includes('dedup_check')) fail('Key lacks dedup_check scope', 'verify_scope_missing', 403);
   validateTenantCall({ currencyCode, idempotencyKey });
-  const verified = vc.verifyAdapterAttestation({
-    attestation, purpose: 'tenant_dedup', subject: tenant.id,
-    embedding, modelId, livenessVerdict,
-  });
-  verified.purpose = 'tenant_dedup';
   const vector = vc.validateEmbedding(embedding);
   const requestHash = vc.sha256(JSON.stringify({
-    product: 'dedup_check', modelId: verified.modelId,
+    product: 'dedup_check', modelId: modelId ? String(modelId) : null,
     embeddingHash: vc.embeddingHash(vector), currencyCode,
   }));
   return withTransaction(pool, async (client) => {
+    // Replay before attestation: a stored verdict answers a retry
+    // even after the short-lived adapter attestation expired. The
+    // fingerprint binds the exact request, so replay cannot be
+    // used to ask a new question.
     const replay = await findIdempotentEvent(client, {
       tenantId: tenant.id, idempotencyKey, product: 'dedup_check', requestHash,
     });
     if (replay) return storedEventAnswer(replay);
+    const verified = vc.verifyAdapterAttestation({
+      attestation, purpose: 'tenant_dedup', subject: tenant.id,
+      embedding, modelId, livenessVerdict,
+    });
+    verified.purpose = 'tenant_dedup';
     await dedupScopeLock(client, tenant.id);
     await consumeNonce(client, verified);
     const scan = await dedupScan(client, {
@@ -1393,8 +1404,10 @@ async function tenantDedupEnroll({ tenant, subjectRef, consentRef, embedding, mo
   currencyCode = 'USD', idempotencyKey = null }) {
   const cfg = await getConfig();
   if (!cfg.external_api_enabled) fail('Verify external API is currently off', 'verify_external_disabled', 503);
-  if (!tenant.scopes.includes('dedup_check') && !tenant.scopes.includes('dedup_enroll')) {
-    fail('Key lacks dedup scope', 'verify_scope_missing', 403);
+  // Enrollment writes a template into the tenant scope; a
+  // check-only key must not gain that write by scope overlap.
+  if (!tenant.scopes.includes('dedup_enroll')) {
+    fail('Key lacks dedup_enroll scope', 'verify_scope_missing', 403);
   }
   validateTenantCall({ currencyCode, idempotencyKey });
   if (!subjectRef || String(subjectRef).length > 200) {
@@ -1405,23 +1418,29 @@ async function tenantDedupEnroll({ tenant, subjectRef, consentRef, embedding, mo
       'verify_consent_ref_required');
   }
   const subjectRefHash = vc.sha256(`${tenant.id}:${subjectRef}`);
-  const verified = vc.verifyAdapterAttestation({
-    attestation, purpose: 'tenant_dedup_enroll',
-    subject: `${tenant.id}:${subjectRefHash}`,
-    embedding, modelId, livenessVerdict,
-  });
-  verified.purpose = 'tenant_dedup_enroll';
+  const consentRefHash = vc.sha256(String(consentRef));
   const vector = vc.validateEmbedding(embedding);
-  const encrypted = vc.encryptEmbedding(vector, tenant.id);
+  // The consent reference is part of the request fingerprint: the
+  // same key carrying a different consent reference is a different
+  // request and conflicts, never a silent replay.
   const requestHash = vc.sha256(JSON.stringify({
-    product: 'dedup_enroll', subjectRefHash, modelId: verified.modelId,
+    product: 'dedup_enroll', subjectRefHash, consentRefHash,
+    modelId: modelId ? String(modelId) : null,
     embeddingHash: vc.embeddingHash(vector), currencyCode,
   }));
   return withTransaction(pool, async (client) => {
+    // Replay before attestation, as in dedup check.
     const replay = await findIdempotentEvent(client, {
       tenantId: tenant.id, idempotencyKey, product: 'dedup_enroll', requestHash,
     });
     if (replay) return storedEventAnswer(replay);
+    const verified = vc.verifyAdapterAttestation({
+      attestation, purpose: 'tenant_dedup_enroll',
+      subject: `${tenant.id}:${subjectRefHash}`,
+      embedding, modelId, livenessVerdict,
+    });
+    verified.purpose = 'tenant_dedup_enroll';
+    const encrypted = vc.encryptEmbedding(vector, tenant.id);
     await dedupScopeLock(client, tenant.id);
     await consumeNonce(client, verified);
     const existing = await activeTemplate(client, {
@@ -1442,7 +1461,7 @@ async function tenantDedupEnroll({ tenant, subjectRef, consentRef, embedding, mo
       await supersedePendingReviews(client, { tenantId: tenant.id, subjectRefHash });
       await storeTemplate(client, {
         tenantId: tenant.id, subjectRefHash,
-        consentRefHash: vc.sha256(String(consentRef)),
+        consentRefHash,
         purpose: 'face_dedup_pending', modelId: verified.modelId, encrypted,
       });
       const { rows } = await client.query(
@@ -1471,7 +1490,7 @@ async function tenantDedupEnroll({ tenant, subjectRef, consentRef, embedding, mo
       [tenant.id, subjectRefHash]);
     await storeTemplate(client, {
       tenantId: tenant.id, subjectRefHash,
-      consentRefHash: vc.sha256(String(consentRef)),
+      consentRefHash,
       purpose: 'face_dedup', modelId: verified.modelId, encrypted,
     });
     const { event } = await recordTenantEvent(client, {
@@ -1527,16 +1546,23 @@ async function adminReviewQueue() {
      LEFT JOIN verify_identities i ON i.id=q.identity_id
      LEFT JOIN verify_tenants t ON t.id=q.tenant_id
      WHERE q.status='pending' ORDER BY q.created_at ASC LIMIT 200`);
-  // Evidence references stay server-side; the queue shows the shape
-  // of the evidence, not the reference itself.
+  // The deciding admin must see the evidence they are validating:
+  // Tier 3 evidence reference and station, bond and training
+  // attestations, dedup model and scan shape. This queue is
+  // admin-only (manage_operations); no embedding or candidate
+  // identity is ever in evidence.
   return rows.map((row) => ({
     ...row,
     evidence: row.evidence ? {
       kind: row.evidence.kind || null,
+      evidenceRef: row.evidence.evidenceRef || null,
+      stationId: row.evidence.stationId || null,
       modelId: row.evidence.modelId || null,
       bondAttested: row.evidence.bondAttested === true,
       trainingAttested: row.evidence.trainingAttested === true,
       incomparable: row.evidence.incomparable || 0,
+      scanned: row.evidence.scanned ?? null,
+      replacing: row.evidence.replacing === true,
     } : {},
   }));
 }
@@ -1582,11 +1608,30 @@ async function adminDecideReview({ reviewId, actorUserId, approve, note = null }
         : ['tenant_id=$1 AND subject_ref_hash=$2', [item.tenant_id, item.subject_ref_hash]];
       if (approve) {
         const { rows: pending } = await client.query(
-          `SELECT id FROM verify_embeddings
+          `SELECT * FROM verify_embeddings
            WHERE ${pendingWhere[0]} AND purpose='face_dedup_pending' AND deleted_at IS NULL`,
           pendingWhere[1]);
         if (!pending[0]) {
           fail('No pending template exists for this review item', 'verify_review_pending_missing', 409);
+        }
+        // Rescan at approval: the scope moved since the request.
+        // A face that enrolled clear while this item sat pending
+        // makes the pending template a duplicate now, and promoting
+        // it silently would mint two active templates for one face.
+        // Escalation to duplicate needs the same noted override a
+        // duplicate item needs; the item stays pending without it.
+        const cfg = await getConfig(client);
+        const pendingVector = vc.decryptEmbedding(pending[0], item.tenant_id || null);
+        const rescan = await dedupScan(client, {
+          vector: pendingVector, modelId: pending[0].model_id,
+          tenantId: item.tenant_id || null,
+          excludeIdentityId: item.identity_id || null,
+          excludeSubjectRefHash: item.subject_ref_hash || null, cfg,
+        });
+        const rescanVerdict = verdictFromScan(rescan, cfg);
+        if (rescanVerdict === 'duplicate' && item.kind !== 'dedup_duplicate' && !cleanNote) {
+          fail('Rescan at approval now finds a duplicate enrollment; approving requires a decision note',
+            'verify_review_rescan_duplicate', 409);
         }
         const existing = item.identity_id
           ? await activeTemplate(client, { identityId: item.identity_id })
@@ -1699,14 +1744,17 @@ async function requestTier3({ userId, evidence = {} }) {
   const identity = await requireIdentity(pool, userId);
   if (identity.tier < 2) fail('Tier 3 requires Tier 2 first', 'verify_tier_order');
   if (identity.tier >= 3) return { tier: 3, alreadyTier3: true };
+  const evidenceRef = evidence.evidenceRef ? String(evidence.evidenceRef).trim() : '';
   const clean = {
     kind: evidence.kind,
-    stationId: evidence.stationId || null,
-    evidenceRef: evidence.evidenceRef ? String(evidence.evidenceRef).slice(0, 200) : null,
+    stationId: evidence.kind === 'station' ? (evidence.stationId || null) : null,
+    evidenceRef: evidenceRef ? evidenceRef.slice(0, 200) : null,
     bondAttested: evidence.bondAttested === true,
     trainingAttested: evidence.trainingAttested === true,
   };
   if (!['station', 'business'].includes(clean.kind) || !clean.evidenceRef
+    || clean.evidenceRef.length < 3
+    || (clean.kind === 'station' && !isUuid(clean.stationId))
     || !clean.bondAttested || !clean.trainingAttested) {
     fail('Tier 3 requires station or business evidence with bond and training attested',
       'verify_tier3_evidence_incomplete', 409);

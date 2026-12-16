@@ -55899,6 +55899,7 @@
     "addTrusted": "Ajoute moun konfyans la",
     "recoveryTitle": "Rekiperasyon kont",
     "recoveryBody": "Telefòn pèdi, SIM pèdi, oswa san dokiman: rekipere ak figi plis PIN, yon moun konfyans, oswa pwosedi nan estasyon. Pa janm kòd ajan sèlman, pa janm SMS sèlman.",
+    "recoveryFaceNote": "Prèv figi a anrejistre pa verifikasyon figi konfyans nan yon estasyon oswa nan pwosesis asistans lan. Fòmilè sa a anrejistre demann ou ak PIN ou; apwobasyon an toujou bezwen prèv figi sa a.",
     "methodFacePin": "Figi plis PIN",
     "methodTrusted": "Moun konfyans",
     "methodStation": "Pwosedi nan estasyon",

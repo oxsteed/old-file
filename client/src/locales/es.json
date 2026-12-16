@@ -55899,6 +55899,7 @@
     "addTrusted": "Añadir persona de confianza",
     "recoveryTitle": "Recuperación de cuenta",
     "recoveryBody": "Teléfono perdido, SIM perdida o sin documentos: recupera con rostro más PIN, una persona de confianza o un procedimiento en estación. Nunca solo un código de agente, nunca solo SMS.",
+    "recoveryFaceNote": "La evidencia facial la registra la verificación facial de confianza en una estación o en el flujo asistido. Este formulario registra su solicitud y su PIN; la aprobación aún necesita esa evidencia facial.",
     "methodFacePin": "Rostro más PIN",
     "methodTrusted": "Persona de confianza",
     "methodStation": "Procedimiento en estación",

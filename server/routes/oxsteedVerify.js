@@ -79,7 +79,10 @@ router.post('/consent', rejectImpersonated, wrap(async (req, res) =>
     locale: req.body.locale || 'en', evidence: req.body.evidence || {},
   }))));
 router.post('/consent/revoke', rejectImpersonated, wrap(async (req, res) =>
-  res.json(await verify.revokeConsent({ userId: uid(req), purpose: req.body.purpose }))));
+  res.json(await verify.revokeConsent({
+    userId: uid(req), purpose: req.body.purpose,
+    tenantId: req.body.tenantId || null,
+  }))));
 router.post('/embeddings/delete', rejectImpersonated, wrap(async (req, res) =>
   res.json(await verify.deleteMyEmbeddings({ userId: uid(req) }))));
 
@@ -115,7 +118,9 @@ router.post('/face/match', strictLimiter, rejectImpersonated, wrap(async (req, r
 router.post('/document-tier', rejectImpersonated, wrap(async (req, res) =>
   res.json(await verify.documentTierUpgrade({ userId: uid(req) }))));
 router.post('/tier3/request', rejectImpersonated, wrap(async (req, res) =>
-  res.json(await verify.adminRequestTier3({ userId: uid(req) }))));
+  res.json(await verify.requestTier3({
+    userId: uid(req), evidence: req.body.evidence || {},
+  }))));
 
 // Credentials: QR, wallet pass payload, printed card.
 router.post('/credentials', rejectImpersonated, wrap(async (req, res) =>
@@ -157,6 +162,7 @@ router.post('/recovery/:id/trusted-decide', strictLimiter, rejectImpersonated, r
 router.post('/enrollment-sessions', rejectImpersonated, wrap(async (req, res) =>
   res.status(201).json({ session: await verify.startEnrollmentSession({
     userId: uid(req), kind: req.body.kind, stationId: req.body.stationId || null,
+    tenantId: req.body.tenantId || null,
   }) })));
 router.post('/enrollment-sessions/:id/complete', rejectImpersonated, wrap(async (req, res) =>
   res.json(await verify.completeEnrollmentSession({

@@ -223,7 +223,7 @@ describeDb('oxsteed verify', () => {
   test('tenant attestation is per-use, existence-blind, and replay returns stored verdict', async () => {
     const tenant = await verify.createTenant({ name: `${tag} bank`, actorUserId: admin });
     const issued = await verify.issueTenantKey({
-      tenantId: tenant.id, scopes: ['tier_attestation', 'dedup_check'], actorUserId: admin,
+      tenantId: tenant.id, scopes: ['tier_attestation', 'dedup_check', 'dedup_enroll'], actorUserId: admin,
     });
     const auth = await verify.authenticateTenantKey(issued.key);
     const mine = await verify.getMyIdentity(alice);
@@ -284,6 +284,19 @@ describeDb('oxsteed verify', () => {
         idempotencyKey: key,
       });
     expect((await check(vec(1), `${tag}-d0`)).verdict).toBe('clear');
+    // A check-only key cannot write templates into the tenant scope.
+    const checkOnly = await verify.issueTenantKey({
+      tenantId: tenant.id, scopes: ['dedup_check'], actorUserId: admin,
+    });
+    const checkOnlyAuth = await verify.authenticateTenantKey(checkOnly.key);
+    await expect(verify.tenantDedupEnroll({
+      tenant: checkOnlyAuth, subjectRef: 'subject-x', consentRef: `${tag}-consent-x`,
+      embedding: vec(5), modelId: 'test-model',
+      attestation: attest('tenant_dedup_enroll',
+        `${tenant.id}:${vc.sha256(`${tenant.id}:subject-x`)}`, vec(5)),
+      idempotencyKey: `${tag}-ex`,
+    })).rejects.toMatchObject({ code: 'verify_scope_missing' });
+    await verify.revokeTenantKey({ keyId: checkOnly.id, actorUserId: admin });
     expect(await enrollSubject('subject-1', vec(1), `${tag}-e1`))
       .toMatchObject({ verdict: 'clear', priceMinor: 20 });
     expect((await check(vec(1), `${tag}-d1`)).verdict).toBe('duplicate');
@@ -294,6 +307,28 @@ describeDb('oxsteed verify', () => {
       reviewId: dupEnroll.reviewId, actorUserId: admin, approve: false, note: 'confirmed duplicate',
     });
     expect((await check(vec(1), `${tag}-d2`)).verdict).toBe('duplicate');
+    // Replay answers from the stored event before attestation is
+    // checked: an expired or garbage attestation on a retry of the
+    // same request still returns the stored verdict.
+    const replayCheck = await verify.tenantDedupCheck({
+      tenant: auth, embedding: vec(1), modelId: 'test-model',
+      attestation: { garbage: true }, idempotencyKey: `${tag}-d1`,
+    });
+    expect(replayCheck).toMatchObject({ verdict: 'duplicate', replayed: true });
+    const replayEnroll = await verify.tenantDedupEnroll({
+      tenant: auth, subjectRef: 'subject-1',
+      consentRef: `${tag}-consent-subject-1`,
+      embedding: vec(1), modelId: 'test-model',
+      attestation: { garbage: true }, idempotencyKey: `${tag}-e1`,
+    });
+    expect(replayEnroll).toMatchObject({ verdict: 'clear', replayed: true });
+    // Same key with a different consent reference is a different
+    // request: conflict, never a silent replay.
+    await expect(verify.tenantDedupEnroll({
+      tenant: auth, subjectRef: 'subject-1', consentRef: `${tag}-consent-other`,
+      embedding: vec(1), modelId: 'test-model',
+      attestation: { garbage: true }, idempotencyKey: `${tag}-e1`,
+    })).rejects.toMatchObject({ code: 'verify_idempotency_conflict' });
     // A different model is incomparable and goes to review, never clear.
     const reviewEnroll = await enrollSubject('subject-3', vec(3).slice(0, 32), `${tag}-e3`, 'other-model');
     expect(reviewEnroll.verdict).toBe('review');
@@ -334,6 +369,13 @@ describeDb('oxsteed verify', () => {
     const requested = await verify.requestTier3({ userId: alice, evidence });
     const again = await verify.requestTier3({ userId: alice, evidence });
     expect(again).toMatchObject({ reviewId: requested.reviewId, alreadyRequested: true });
+    // The deciding admin sees the evidence being validated.
+    const tier3Item = (await verify.adminReviewQueue())
+      .find((q) => q.id === requested.reviewId);
+    expect(tier3Item.evidence).toMatchObject({
+      kind: 'business', evidenceRef: `${tag}-business-license`,
+      bondAttested: true, trainingAttested: true,
+    });
     await expect(verify.adminDecideReview({
       reviewId: requested.reviewId, actorUserId: admin, approve: true,
     })).rejects.toMatchObject({ code: 'verify_review_note_required' });
@@ -478,8 +520,14 @@ describeDb('oxsteed verify', () => {
     const { rows: stations } = await pool.query(
       `INSERT INTO credit_stations(owner_user_id, name, country_code, status)
        VALUES ($1,$2,'HT','active') RETURNING id`, [ivan, `${tag} station`]);
-    const stationDecided = await verify.decideRecovery({
+    // Citing another operator's station proves nothing: the decider
+    // must operate the station that ran the procedure.
+    await expect(verify.decideRecovery({
       recoveryId: row.id, deciderUserId: admin, approve: true, viaTrustedPerson: false,
+      stationId: stations[0].id, note: 'in-person check with two documents',
+    })).rejects.toMatchObject({ code: 'verify_recovery_station_decider_mismatch' });
+    const stationDecided = await verify.decideRecovery({
+      recoveryId: row.id, deciderUserId: ivan, approve: true, viaTrustedPerson: false,
       stationId: stations[0].id, note: 'in-person check with two documents',
     });
     expect(stationDecided.status).toBe('approved');
@@ -522,6 +570,43 @@ describeDb('oxsteed verify', () => {
     expect(Number(done.event.price_minor)).toBe(150);
     const view = await verify.getEnrollmentSession({ sessionId: fresh.id, userId: admin });
     expect(view).toMatchObject({ status: 'completed', tier: 1 });
+  });
+
+  test('pending dedup approval rescans: escalation to duplicate needs a note', async () => {
+    const tenant = await verify.createTenant({ name: `${tag} rescan`, actorUserId: admin });
+    const issued = await verify.issueTenantKey({
+      tenantId: tenant.id, scopes: ['dedup_enroll'], actorUserId: admin,
+    });
+    const auth = await verify.authenticateTenantKey(issued.key);
+    const enrollSubject = (subjectRef, embedding, key) => verify.tenantDedupEnroll({
+      tenant: auth, subjectRef, consentRef: `${tag}-consent-${subjectRef}`,
+      embedding, modelId: 'test-model',
+      attestation: attest('tenant_dedup_enroll',
+        `${tenant.id}:${vc.sha256(`${tenant.id}:${subjectRef}`)}`, embedding),
+      idempotencyKey: key,
+    });
+    expect((await enrollSubject('base', vec(210), `${tag}-r0`)).verdict).toBe('clear');
+    // Borderline blend against the base template: both subjects sit
+    // pending as review, neither scanned against the other pending.
+    const blend = vec(210).map((v, i) => 0.55 * v + 0.835 * vec(211)[i]);
+    const first = await enrollSubject('pend-a', blend, `${tag}-r1`);
+    const second = await enrollSubject('pend-b', blend, `${tag}-r2`);
+    expect(first.verdict).toBe('review');
+    expect(second.verdict).toBe('review');
+    // Approving one promotes it; approving the identical other now
+    // rescans as duplicate and refuses without a noted override.
+    await verify.adminDecideReview({
+      reviewId: second.reviewId, actorUserId: admin, approve: true,
+    });
+    await expect(verify.adminDecideReview({
+      reviewId: first.reviewId, actorUserId: admin, approve: true,
+    })).rejects.toMatchObject({ code: 'verify_review_rescan_duplicate' });
+    const overridden = await verify.adminDecideReview({
+      reviewId: first.reviewId, actorUserId: admin, approve: true,
+      note: 'same person re-enrolled, verified in person',
+    });
+    expect(overridden.status).toBe('approved');
+    await verify.revokeTenantKey({ keyId: issued.id, actorUserId: admin });
   });
 
   test('raw biometric payloads are rejected outright', () => {
