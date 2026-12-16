@@ -1336,9 +1336,26 @@ exports.assignHelper = async (req, res, next) => {
           mode: 'hold',
           referenceType: 'job_escrow_collateral',
           referenceId: String(bid.job_id),
+          // Fix round 10 MED (handback phantom): scope the
+          // collateral key to the accepted bid, like the Credit
+          // payment hold key. The adapter's deterministic
+          // per-job key replayed against the RELEASED first-hire
+          // hold after a hand-back, so the replacement hire
+          // failed the replay-match check and rolled back; the
+          // terminal hold row still occupied the job's
+          // collateral identity. A bid row is accepted at most
+          // once, so the bid is a sound hire epoch, and a
+          // rolled-back hire leaves no hold behind to replay.
+          idempotencyKey: `credit-spend:jobs:job_escrow_collateral:${bid.job_id}:${bid_id}`,
           isImpersonated: Boolean(req.isImpersonated),
           metadata: { bidId: String(bid_id), jobTitle: bid.title },
         });
+        // Fail closed on a replayed terminal hold: the metadata
+        // pointer must never name collateral that reserves
+        // nothing.
+        if (!collateral.hold?.hold?.id || collateral.hold.hold.status !== 'active') {
+          throw new AppError('Credit collateral hold could not be placed', 409, 'credit_collateral_hold_invalid');
+        }
         await client.query(
           `UPDATE jobs SET metadata = COALESCE(metadata, '{}'::jsonb) || $2::jsonb
             WHERE id = $1`,

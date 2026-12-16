@@ -66,8 +66,13 @@ async function classifyMoney(db, job) {
       return { refuse: 'payment' };
     }
   }
+  // Fix round 10 MED (handback phantom): a captured leg beside a
+  // held leg must refuse, never hide behind whichever row an
+  // unordered LIMIT 1 happens to return. Captured sorts first.
   const { rows: [creditPayment] } = await db.query(
-    "SELECT id, status FROM job_credit_payments WHERE job_id = $1 AND status IN ('held', 'captured') LIMIT 1", [job.id]);
+    `SELECT id, status FROM job_credit_payments
+      WHERE job_id = $1 AND status IN ('held', 'captured')
+      ORDER BY (status = 'captured') DESC, id LIMIT 1`, [job.id]);
   if (creditPayment?.status === 'captured') return { refuse: 'credit_payment' };
   const collateralHoldId = job.metadata?.creditCollateralHoldId || null;
   const { rows: [o] } = await db.query(
@@ -259,12 +264,19 @@ async function handBack(userId, jobId, body = {}) {
         WHERE job_id = $1 AND helper_id = $2 AND status = 'accepted' FOR UPDATE`, [job.id, userId]);
     let reopened = 0;
     if (bid) {
-      await db.query("UPDATE bids SET status = 'withdrawn', updated_at = NOW() WHERE id = $1", [bid.id]);
+      // Fix round 10: compare the hire timestamp in SQL, before
+      // the withdraw update rewrites it. Round-tripping
+      // updated_at through a JS Date truncates microseconds, so
+      // the equality never matched a real hire and the bids this
+      // hire auto-rejected stayed rejected instead of reviving
+      // for the replacement hire.
       const r = await db.query(
         `UPDATE bids SET status = 'pending', updated_at = NOW()
-          WHERE job_id = $1 AND helper_id <> $2 AND status = 'rejected' AND updated_at = $3`,
-        [job.id, userId, bid.hired_at]);
+          WHERE job_id = $1 AND helper_id <> $2 AND status = 'rejected'
+            AND updated_at = (SELECT updated_at FROM bids WHERE id = $3)`,
+        [job.id, userId, bid.id]);
       reopened = r.rowCount;
+      await db.query("UPDATE bids SET status = 'withdrawn', updated_at = NOW() WHERE id = $1", [bid.id]);
     }
     const { rows: [appt] } = await db.query(
       `UPDATE appointments SET status = 'cancelled', cancelled_by = 'helper', cancelled_at = NOW(),
