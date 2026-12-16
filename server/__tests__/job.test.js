@@ -509,7 +509,7 @@ describe('POST /api/jobs/:id/complete', () => {
     // once-queue the lock query would shift by one.
     routeQueries(mockQuery, [
       [/FROM users u/, { rows: [helperUser] }],
-      [/SELECT id FROM jobs WHERE id = \$1 FOR UPDATE/, { rows: [{ id: 10 }] }],
+      [/SELECT \* FROM jobs WHERE id = \$1 FOR UPDATE/, { rows: [{ id: 10, client_id: 1, assigned_helper_id: 2, status: 'in_progress', job_type: 'one_time', transaction_mode: 'guided_protected', metadata: {} }] }],
       [/FROM work_agreement_change_orders/, { rows: [] }], // no proposed change order
       // D-472 gate: no site, exempt
       [/SELECT location_address, attendance_confirmed_at, arrived_at FROM jobs/,
@@ -559,7 +559,7 @@ describe('POST /api/jobs/:id/complete', () => {
     };
     const calls = routeQueries(mockQuery, [
       [/FROM users u/, { rows: [MOCK_USER_CUSTOMER] }],
-      [/SELECT id FROM jobs WHERE id = \$1 FOR UPDATE/, { rows: [{ id: 10 }] }],
+      [/SELECT \* FROM jobs WHERE id = \$1 FOR UPDATE/, { rows: [{ id: 10, client_id: 1, assigned_helper_id: 2, status: 'in_progress', job_type: 'one_time', transaction_mode: 'guided_protected', metadata: {} }] }],
       [/FROM work_agreement_change_orders/, { rows: [] }],
       [/SELECT location_address, attendance_confirmed_at, arrived_at FROM jobs/,
         { rows: [{ location_address: null, attendance_confirmed_at: null, arrived_at: null }] }],
@@ -586,7 +586,7 @@ describe('POST /api/jobs/:id/complete', () => {
     expect(res.body.job.status).toBe('completed');
     expect(calls.some(c => /INSERT INTO admin_audit_log/.test(c.sql))).toBe(true);
     // Canonical lock order: job row before payment row.
-    const jobLockIdx = calls.findIndex(c => /SELECT id FROM jobs WHERE id = \$1 FOR UPDATE/.test(c.sql));
+    const jobLockIdx = calls.findIndex(c => /SELECT \* FROM jobs WHERE id = \$1 FOR UPDATE/.test(c.sql));
     const payLockIdx = calls.findIndex(c => /SELECT \* FROM payments WHERE id = \$1 FOR UPDATE/.test(c.sql));
     expect(jobLockIdx).toBeGreaterThanOrEqual(0);
     expect(payLockIdx).toBeGreaterThan(jobLockIdx);
@@ -598,7 +598,7 @@ describe('POST /api/jobs/:id/complete', () => {
     // the lock must not turn a non-tier-3 job into a capture.
     routeQueries(mockQuery, [
       [/FROM users u/, { rows: [MOCK_USER_CUSTOMER] }],
-      [/SELECT id FROM jobs WHERE id = \$1 FOR UPDATE/, { rows: [{ id: 10 }] }],
+      [/SELECT \* FROM jobs WHERE id = \$1 FOR UPDATE/, { rows: [{ id: 10, client_id: 1, assigned_helper_id: 2, status: 'in_progress', job_type: 'tier3_escrow', job_type_label: 'Escrow Protected', transaction_mode: 'direct', metadata: {} }] }],
       [/FROM work_agreement_change_orders/, { rows: [] }], // no proposed change order
       [/SELECT location_address, attendance_confirmed_at, arrived_at FROM jobs/,
         { rows: [{ location_address: null, attendance_confirmed_at: null, arrived_at: null }] }],

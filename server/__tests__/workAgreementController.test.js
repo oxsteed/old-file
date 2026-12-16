@@ -368,7 +368,7 @@ describe('change orders', () => {
       [/FROM work_agreements/, { rows: [agreementRow({ status: 'active' })] }],
       [/FROM work_agreement_change_orders WHERE id = \$1::uuid AND agreement_id = \$2::uuid FOR UPDATE/, { rows: [coRow()] }],
       [/UPDATE work_agreement_change_orders\s+SET status = \$2/, { rows: [coRow({ status: 'approved' })] }],
-      [/SELECT \* FROM jobs WHERE id = \$1 FOR UPDATE/, { rows: [{ id: JOB_ID, client_id: CUSTOMER_ID, job_value_cents: 10000, version: 3, revision: 1, metadata: {} }] }],
+      [/SELECT \* FROM jobs WHERE id = \$1 FOR UPDATE/, { rows: [{ id: JOB_ID, client_id: CUSTOMER_ID, status: 'in_progress', job_value_cents: 10000, version: 3, revision: 1, metadata: {} }] }],
       [/FROM payments WHERE job_id/, { rows: [] }],
       [/SELECT version, revision FROM jobs/, { rows: [{ version: 4, revision: 1 }] }],
     ]);
