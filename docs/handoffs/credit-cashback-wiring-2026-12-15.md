@@ -408,3 +408,68 @@ POS-settled pay_now double-subtract in availableCents
 unlocked net read safe by spend-replay cap; reverseJobBonusTopUp
 cumulative under per-job lock; creditRail captured replay
 ergonomics. Earlier parks stand.
+
+## Fix round 9 (head 55e14e986 re-review)
+
+Quality and long-term stability over speed. Money fails closed.
+HIGH1 food POS phantom: online wallet POS rows recorded gross
+while the wallet debited only the cash remainder, so refund
+availability included the bonus share and a full POS refund
+plus bonus restore created phantom money; comp tender likewise
+had cash refund availability. Wallet rows now carry explicit
+amountBasis (gross online, cash counter and refund rows, legacy
+inferred), payable and refund math is cash-basis, comp is
+coverage never refundable cash, wallet refund caps at the cash
+debit behind each row. Terminal capture requires succeeded
+plus exact amount and currency; partial comp leaves earn base;
+refund replay honesty and starts_with prefix lookup.
+Tests creditWiringFix9A 11/11 (9 failed pre-fix).
+HIGH2 jobs restore after bind: rail-switch pending marker now
+stamps inside the switch transaction and clears only after
+restore lands; refund reconcile restore and top-up reversal
+run under the job lock with live-replacement recheck; full
+restores take opt-in job lock with status or offline re-read
+held while restores land (cancel finalize, no-show, cancelled
+sweep, rail-switch). HIGH3 cancel vs complete: completion
+re-reads the job under lock and refuses non-in_progress and
+pending price adjustments before money moves; direct capture
+refuses cancelled or no-show jobs before Stripe, proven
+replays return prior result; cancel locks first and decides
+on fresh status. MEDs: change-order, reauthorization, and
+Credit auto-release refuse or recheck on non-live jobs.
+Tests creditWiringFix9B.db 7/7 interleavings.
+HIGH4 retail mixed refund dual approval: queue path reserved
+a pending refund row before approval, and the reconciliation
+sweep executed it with no approval check, including rejected
+refunds; approval amount pinned to the cash leg only while
+bonus share also restored. Queue now plans under locks with
+no reservation inserted, approval total is cash plus exact
+bonus share at par with pins, execution re-checks pins,
+reference, maker, and distinct checker under lock, sweep
+excludes and cancels reservations tied to non-executed or
+rejected approvals, reconcile itself refuses pending dual
+approval. Status whitelist paid/processing/completed applies
+to cash and mixed refunds; settled replay returns before the
+whitelist; currency mismatch fails closed. MEDs: executor
+payload trust, cancel bonus restore currency, SQL-routed
+mocks. Tests creditWiringFix9C 11/11 (10 failed pre-fix).
+D-2256: dual approval for mixed refunds is evaluated and
+pinned on total value returned including bonus at par, and
+no executable reservation exists before approval.
+
+Parked honestly: gift-card tender refunded as generic cash
+and gift-card ledger replay match checks (policy); offline
+lease over-limit settle before manager accept (existing
+design); wallet reporting gross beside cash refunded
+(report-only); admin partial refunds write no POS row
+(ledger completeness); top-up reversal target from job stamp
+can under-reverse after partial refund and rebind; capture
+bind excess tender stranded on completed jobs absent refund
+(fail-closed); earn-lot claw beside live replacement applies
+while restore withholds; job-lock nested pool clients under
+concurrent reconcile bursts; refund notification and maker UI
+state cash leg only while checker sees total; tiny partial
+refunds floor to 0 bps until cumulative fraction crosses;
+second queued approval on same state refuses on pin drift
+and refiles; legacy cash-only queued approvals refuse at
+execution and refile at true total. Earlier parks stand.
