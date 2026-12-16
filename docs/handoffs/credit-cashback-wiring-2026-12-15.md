@@ -473,3 +473,67 @@ refunds floor to 0 bps until cumulative fraction crosses;
 second queued approval on same state refuses on pin drift
 and refiles; legacy cash-only queued approvals refuse at
 execution and refile at true total. Earlier parks stand.
+
+## Fix round 10 (head 7238ff292 re-review, MED1-5)
+
+Quality and long-term stability over speed. Money fails closed.
+MED1 handback phantom: hire-time escrow collateral used the
+deterministic per-job spend key with no hire epoch, so after a
+hand-back released the hold the replacement hire replayed the
+terminal hold and rolled back, leaving the reopened job
+unhireable on the Stripe rail. Collateral key is now scoped to
+the accepted bid and the returned hold must be active before
+its pointer stamps. Auto-rejected bid revival compared a
+microsecond timestamp through a JS Date and never matched a
+real hire; it now compares in SQL. Captured Credit leg beside
+a held leg refuses hand-back deterministically.
+MED2 station key planting: user-supplied station idempotency
+keys were stored raw in a global unique column, so a planted
+deterministic key (including the predictable volume-bonus
+internal key, station ids being public) blocked another
+station or broke its volume run. Stored and journal keys are
+now scoped by kind and station with the raw key hashed;
+ownership verifies before replay lookup; internal keys moved
+to a station-internal namespace; legacy raw rows replay only
+for their own station and kind and block nobody else.
+Diaspora top-up keys scoped by sender the same way.
+MED3 cancelled POS exit: POS refund creation refused on
+cancelled orders, stranding settled counter cash and the
+bonus restore withheld beside it. Refund is now the exit on
+cancelled and voided or refunded tickets while collection
+still refuses; partial tender refunded in full restores the
+full bonus; pending tender blocks restore on every path;
+merchant Refund shows whenever cash-basis refund is
+available and Mark Paid hides on cancelled or refunded.
+MED4 admin refund double-count (parked in fix9 as ledger
+completeness, severity understated): admin wallet and Credit
+refunds stamped the counter with no POS row, leaving POS
+refund availability able to credit the same cash again.
+Admin refunds now record POS refund rows and payable math
+caps availability by counter-refunded cash not represented
+in POS rows for legacy stamps.
+MED5 retail refile history: a rejected approval poisoned
+reconciliation of a later approved and executed refile with
+the same requestId. Latest matching approval now wins in
+the sweep cancel, sweep exclusion, and pending-approval
+gate; rejected-only and pending tails still block.
+D-2257: station and diaspora idempotency keys are scoped to
+their owner entity and kind, internal station keys are not
+plantable through user keys, and a cancelled POS ticket's
+refund exit is always available for settled cash while
+collection stays refused.
+
+Parked honestly: merchant-boost journal key planting class
+outside station scope; diaspora mixed-version deploy race
+on legacy keys; mixed-leg aggregate POS accounting cannot
+always distinguish admin or card legs from POS tender, and
+legacy admin-first refunds can under-restore bonus on a
+later POS remainder; comp-plus-cash cancelled partial
+restores fraction only; capture replay can create a missing
+bonus top-up transfer beside a cancelled or no-show job
+(gate top-up creation on job status is the next candidate);
+comp gross-fraction asymmetry needs a policy call on
+whether standing comp counts as value returned; collateral
+pointer naming a captured hold and soft-deleted published
+job after hand-back strand rather than create money.
+Earlier parks stand.
