@@ -33625,6 +33625,7 @@
         "outside_lease_window": "Tomado fuera del período sin conexión",
         "amount_differs_from_order": "El monto no coincide con el total del pedido",
         "order_already_paid": "El pedido ya se pagó de otra forma (posible cobro doble)",
+        "checkout_session_open": "El pago en línea de este pedido sigue abierto",
         "order_already_has_offline_card": "El pedido ya tiene un pago con tarjeta sin conexión",
         "order_not_found": "No se encontró el pedido en esta tienda",
         "not_reported": "La caja nunca reportó este pago",

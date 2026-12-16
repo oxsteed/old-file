@@ -33625,6 +33625,7 @@
         "outside_lease_window": "Pris en dehors de la période hors ligne",
         "amount_differs_from_order": "Le montant diffère du total de la commande",
         "order_already_paid": "Commande déjà payée autrement (double débit possible)",
+        "checkout_session_open": "Le paiement en ligne de cette commande est encore ouvert",
         "order_already_has_offline_card": "La commande a déjà un paiement par carte hors ligne",
         "order_not_found": "Commande introuvable pour ce magasin",
         "not_reported": "La caisse n'a jamais remonté ce paiement",

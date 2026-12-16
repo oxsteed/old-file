@@ -9,7 +9,7 @@ import api from '../../api/axios';
 import { apiErrorMessage } from './foodShared';
 
 const REASONS = ['over_transaction_limit', 'over_lease_budget', 'outside_lease_window', 'amount_differs_from_order',
-  'order_already_paid', 'order_already_has_offline_card', 'order_not_found'];
+  'order_already_paid', 'order_already_has_offline_card', 'order_not_found', 'checkout_session_open'];
 
 export default function RestaurantOfflineCardQueue({ restaurant }) {
   const { t, i18n } = useTranslation();

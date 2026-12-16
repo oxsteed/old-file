@@ -149,6 +149,8 @@ const creditCards = require('../services/oxsteedCreditCardService');
 const {
   recordWalletCreditPaymentForOrder,
   recordWalletCreditRefundForOrder,
+  loadFoodOrderPayable,
+  assertSessionMintable,
 } = require('../services/restaurantPosPaymentLedgerService');
 const {
   evaluateOperatingHours,
@@ -1763,6 +1765,11 @@ async function createFoodCheckoutSession({
     || (order.payment_status && !['requires_payment', 'unpaid'].includes(order.payment_status))) {
     throw new AppError('This order can no longer be paid; place a new order', 409, 'order_not_payable');
   }
+  // Fix7 H2/H4: minting, resuming, or replaying a session beside
+  // counter money would double-collect, and the session charges the
+  // cash due after NET unrestored bonus, never the gross stamp.
+  const payable = await loadFoodOrderPayable(pool, order);
+  assertSessionMintable(order, payable);
 
   const checkoutUrl = (value) => {
     const normalized = normalizeString(value, 2048);
@@ -1841,8 +1848,7 @@ async function createFoodCheckoutSession({
       currency: String(order.currency_code || 'USD').toLowerCase(),
       // Bonus tender: hosted checkout charges only the cash
       // remainder; the bonus portion tops up by transfer once paid.
-      unit_amount: Math.max(0, Number(order.total_cents || 0)
-        - Math.max(0, Number(order.bonus_paid_minor) || 0)),
+      unit_amount: payable.cashDueCents,
       product_data: {
         name: `Restaurant order #${order.queue_number}`,
         description: orderItems
@@ -1930,6 +1936,17 @@ async function createFoodCheckoutSession({
         AND status <> 'cancelled'
         AND payment_status IN ('unpaid', 'requires_payment')
         AND COALESCE(metadata->>'checkoutSessionId', '') IN ('', $2)
+        AND COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                       WHERE pos.food_order_id = food_orders.id
+                         AND pos.payment_type <> 'refund' AND pos.status = 'pending'), 0) = 0
+        AND COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                       WHERE pos.food_order_id = food_orders.id
+                         AND pos.payment_type <> 'refund'
+                         AND pos.status IN ('recorded','captured')), 0)
+            <= COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                          WHERE pos.food_order_id = food_orders.id
+                            AND pos.payment_type = 'refund'
+                            AND pos.status IN ('recorded','captured','refunded')), 0)
       RETURNING *`,
     [
       typeof session.payment_intent === 'string' ? session.payment_intent : null,
@@ -6611,6 +6628,11 @@ exports.completeCheckout = async (req, res, next) => {
     }
 
     let updatedOrder = order;
+    const completePayable = await loadFoodOrderPayable(pool, order).catch(() => null);
+    const expectedSessionAmounts = new Set([
+      Number(order.total_cents || 0) - Math.max(0, Number(order.bonus_paid_minor) || 0),
+      ...(completePayable ? [completePayable.cashDueCents] : []),
+    ]);
     if (session.payment_status === 'paid' && order.status === 'cancelled') {
       // Money landed on a cancelled order (the session was paid in
       // the window before cancel retired it). Never mark it paid
@@ -6621,8 +6643,7 @@ exports.completeCheckout = async (req, res, next) => {
         orderId: order.id, checkoutSessionId: sessionId,
       });
     } else if (session.payment_status === 'paid'
-        && (Number(session.amount_total) !== Number(order.total_cents || 0)
-              - Math.max(0, Number(order.bonus_paid_minor) || 0)
+        && (!expectedSessionAmounts.has(Number(session.amount_total))
             || String(session.currency || '').toLowerCase()
               !== String(order.currency_code || '').toLowerCase()
             || (order.metadata?.checkoutSessionId

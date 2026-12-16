@@ -176,15 +176,24 @@ async function cancelAbandonedPayNowOrders(db = pool, { hours = ABANDONED_PAY_NO
     `SELECT id, restaurant_id, customer_id, currency_code, bonus_paid_minor, metadata,
             stripe_payment_intent_id
        FROM food_orders
-      WHERE status = 'received'
-        AND payment_status = 'requires_payment'
-        AND COALESCE(metadata->>'paymentMode', '') = 'pay_now'
+      WHERE status IN ('received', 'accepted')
+        AND payment_status IN ('requires_payment', 'unpaid')
+        AND COALESCE(metadata->>'restaurantPaymentMode', metadata->>'paymentMode',
+                     metadata->>'payment_mode', '') = 'pay_now'
         AND created_at < NOW() - ($1::int * INTERVAL '1 hour')
-        AND NOT EXISTS (
-          SELECT 1 FROM restaurant_pos_payments pos
-           WHERE pos.food_order_id = food_orders.id
-             AND pos.payment_type <> 'refund'
-             AND pos.status IN ('recorded', 'captured'))
+        -- Fix7 H6: counter money pending or net-collected blocks
+        -- the abandon cancel and its full bonus restore.
+        AND COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                       WHERE pos.food_order_id = food_orders.id
+                         AND pos.payment_type <> 'refund' AND pos.status = 'pending'), 0) = 0
+        AND COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                       WHERE pos.food_order_id = food_orders.id
+                         AND pos.payment_type <> 'refund'
+                         AND pos.status IN ('recorded','captured')), 0)
+            <= COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                          WHERE pos.food_order_id = food_orders.id
+                            AND pos.payment_type = 'refund'
+                            AND pos.status IN ('recorded','captured','refunded')), 0)
       ORDER BY (metadata->>'abandonedSweepAttemptAt') NULLS FIRST, id LIMIT 200`,
     [effectiveHours]
   );
@@ -207,9 +216,21 @@ async function cancelAbandonedPayNowOrders(db = pool, { hours = ABANDONED_PAY_NO
               payment_status = 'failed',
               metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('cancelReason', 'payment_abandoned'),
               updated_at = NOW()
-        WHERE id = $1 AND status = 'received'
-          AND payment_status = 'requires_payment'
-          AND COALESCE(metadata->>'paymentMode', '') = 'pay_now'
+        WHERE id = $1 AND status IN ('received', 'accepted')
+          AND payment_status IN ('requires_payment', 'unpaid')
+          AND COALESCE(metadata->>'restaurantPaymentMode', metadata->>'paymentMode',
+                       metadata->>'payment_mode', '') = 'pay_now'
+          AND COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                         WHERE pos.food_order_id = food_orders.id
+                           AND pos.payment_type <> 'refund' AND pos.status = 'pending'), 0) = 0
+          AND COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                         WHERE pos.food_order_id = food_orders.id
+                           AND pos.payment_type <> 'refund'
+                           AND pos.status IN ('recorded','captured')), 0)
+              <= COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                            WHERE pos.food_order_id = food_orders.id
+                              AND pos.payment_type = 'refund'
+                              AND pos.status IN ('recorded','captured','refunded')), 0)
         RETURNING id, restaurant_id, customer_id, currency_code, bonus_paid_minor`,
       [row.id]
     );

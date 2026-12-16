@@ -8,6 +8,310 @@ function normalizeString(value, max = 255) {
   return trimmed ? trimmed.slice(0, max) : null;
 }
 
+// ---------------------------------------------------------------------------
+// Shared food-order payable calculation (fix7 slice A). Quality and
+// long-term stability over speed; money fails closed. Every surface that
+// can collect, refund, split, void, restore bonus, or mint a Checkout
+// session for a food order must agree on what is still owed, so the math
+// lives here once and callers load it under the order row lock.
+//
+// Gross vs cash: bonus tender pays part of the gross total, so the cash
+// due is total minus the NET unrestored bonus allocation. Bonus already
+// restored to the customer no longer discounts anything (H4). POS rows
+// are cash amounts, except the online restaurant-credit row, which
+// records the gross total; coverage is therefore clamped, never summed
+// past the total. A paid or comped order has nothing left to collect at
+// the counter whatever the mode alias says (H3), and a live stamped
+// Checkout session blocks counter collection until it expires (H1).
+// ---------------------------------------------------------------------------
+
+const FOOD_PAYMENT_MODE_ALIASES = {
+  pay_at_counter: 'pay_at_restaurant',
+  pay_at_restaurant: 'pay_at_restaurant',
+  pay_at_restaurant_counter: 'pay_at_restaurant',
+  wallet_credit: 'restaurant_credit',
+  restaurant_credit: 'restaurant_credit',
+  oxsteed_credit: 'oxsteed_credit',
+  oxsteedcredit: 'oxsteed_credit',
+  credit: 'oxsteed_credit',
+  pay_now: 'pay_now',
+  card: 'card',
+  direct: 'direct_payment',
+  direct_payment: 'direct_payment',
+  off_platform: 'direct_payment',
+};
+// Modes whose cash leg settles outside the POS ledger (hosted session,
+// online card, online Credit). Restaurant credit records a POS row, so
+// it is deliberately absent: its row already counts in POS totals.
+const NON_POS_PREPAID_MODES = new Set(['pay_now', 'card', 'oxsteed_credit']);
+
+function orderMetadata(order) {
+  return order?.metadata && typeof order.metadata === 'object' ? order.metadata : {};
+}
+
+function canonicalFoodPaymentMode(order) {
+  const meta = orderMetadata(order);
+  const raw = meta.restaurantPaymentMode || meta.paymentMode || meta.payment_mode || null;
+  return raw ? (FOOD_PAYMENT_MODE_ALIASES[String(raw).trim().toLowerCase()] || null) : null;
+}
+
+function checkoutSessionOf(order) {
+  const meta = orderMetadata(order);
+  const sessionId = meta.checkoutSessionId
+    || meta.stripeCheckout?.sessionId
+    || meta.stripe_checkout?.sessionId
+    || null;
+  if (!sessionId) return null;
+  const expiresRaw = meta.stripeCheckout?.expiresAt || meta.stripe_checkout?.expiresAt || null;
+  let expiresAtMs = expiresRaw ? new Date(expiresRaw).getTime() : NaN;
+  if (!Number.isFinite(expiresAtMs)) {
+    // Stripe Checkout sessions live at most 24h; the 25h fallback from
+    // order creation can only over-block, never under-block. With no
+    // creation stamp either, the session is treated as live forever
+    // (fail closed) until an operator retires it.
+    const createdMs = order?.created_at ? new Date(order.created_at).getTime() : NaN;
+    expiresAtMs = Number.isFinite(createdMs) ? createdMs + 25 * 3600000 : Infinity;
+  }
+  return { sessionId: String(sessionId), expiresAtMs };
+}
+
+function hasLiveCheckoutSession(order, nowMs = Date.now()) {
+  const session = checkoutSessionOf(order);
+  return Boolean(session && session.expiresAtMs > nowMs);
+}
+
+function nonNegInt(value) {
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n > 0 ? n : 0;
+}
+
+// Pure payable math. posTotals and bonusAllocations are the aggregates
+// loadFoodOrderPayable reads; tests drive this directly.
+function computeFoodOrderPayable({ order, posTotals = {}, bonusAllocations = null, nowMs = Date.now() }) {
+  const totalCents = nonNegInt(order?.total_cents);
+  const bonusPaidMinor = Math.min(totalCents, nonNegInt(order?.bonus_paid_minor));
+  const allocationCount = bonusAllocations ? nonNegInt(bonusAllocations.count) : 0;
+  // Net unrestored tender discounts the cash due. With no allocation
+  // rows the legacy stamp is the only evidence and still discounts;
+  // once allocations exist they are authoritative, so a restored
+  // bonus stops discounting even though bonus_paid_minor stays gross.
+  const netBonusMinor = allocationCount > 0
+    ? Math.min(bonusPaidMinor || totalCents, nonNegInt(bonusAllocations.netMinor))
+    : bonusPaidMinor;
+  const restoredBonusMinor = Math.max(0, bonusPaidMinor - netBonusMinor);
+  const cashDueCents = Math.max(0, totalCents - netBonusMinor);
+  const originalCashDueCents = Math.max(0, totalCents - bonusPaidMinor);
+
+  const posSettledCents = nonNegInt(posTotals.settledCents);
+  const posRefundedCents = nonNegInt(posTotals.refundedCents);
+  const posPendingCents = nonNegInt(posTotals.pendingCents);
+  const posPendingRefundCents = nonNegInt(posTotals.pendingRefundCents);
+  const posNetCents = Math.max(0, posSettledCents - posRefundedCents);
+
+  const mode = canonicalFoodPaymentMode(order);
+  const paymentStatus = order?.payment_status || 'unpaid';
+  const meta = orderMetadata(order);
+  const refundedCounterCents = Math.min(totalCents, Math.max(
+    nonNegInt(meta.refunded_cents), nonNegInt(meta.admin_refunded_cents)));
+  // Cash settled outside the POS ledger, net of the refunded share.
+  // Only a prepaid mode in a paid-like state proves it; the gross
+  // refund counter converts back to its cash share of the original
+  // charge (the charge carried only the cash remainder).
+  let nonPosSettledCashCents = 0;
+  if (NON_POS_PREPAID_MODES.has(mode)
+    && ['paid', 'partially_refunded'].includes(paymentStatus)) {
+    const refundedCashCents = totalCents > 0 && refundedCounterCents > 0
+      ? Math.min(originalCashDueCents,
+        Math.round((refundedCounterCents * originalCashDueCents) / totalCents))
+      : 0;
+    nonPosSettledCashCents = Math.max(0, originalCashDueCents - refundedCashCents);
+  }
+
+  const sessionOpen = hasLiveCheckoutSession(order, nowMs);
+  const alreadySettled = ['paid', 'comped', 'refunded'].includes(paymentStatus);
+  // Pending POS tenders reserve balance; pending refunds do not free
+  // it until the money actually returns (H8).
+  const availableCents = alreadySettled
+    ? 0
+    : Math.max(0, cashDueCents - posNetCents - posPendingCents - nonPosSettledCashCents);
+  const refundAvailableCents = Math.max(0, posNetCents - posPendingRefundCents);
+  return {
+    mode,
+    paymentStatus,
+    totalCents,
+    bonusPaidMinor,
+    netBonusMinor,
+    restoredBonusMinor,
+    allocationCount,
+    cashDueCents,
+    originalCashDueCents,
+    posSettledCents,
+    posRefundedCents,
+    posPendingCents,
+    posPendingRefundCents,
+    posNetCents,
+    nonPosSettledCashCents,
+    refundedCounterCents,
+    sessionOpen,
+    alreadySettled,
+    availableCents,
+    refundAvailableCents,
+    // POS activity that blocks session mint/resume and bonus restore:
+    // money pending or net-collected at the counter.
+    hasPosBlocker: posPendingCents > 0 || posNetCents > 0,
+  };
+}
+
+// Load POS aggregates and bonus allocations for one order. The caller
+// holds the order row lock when the result gates a write. Tolerates
+// empty mock rows so unit fixtures without these tables read as zero.
+async function loadFoodOrderPayable(client, order, { nowMs } = {}) {
+  const orderId = order?.id;
+  const { rows: posRows } = await client.query(
+    `SELECT COALESCE(SUM(amount_cents) FILTER (
+                    WHERE payment_type <> 'refund' AND status IN ('recorded','captured')
+                  ), 0)::bigint AS settled_cents,
+            COALESCE(SUM(amount_cents) FILTER (
+                    WHERE payment_type = 'refund' AND status IN ('recorded','captured','refunded')
+                  ), 0)::bigint AS refunded_cents,
+            COALESCE(SUM(amount_cents) FILTER (
+                    WHERE payment_type <> 'refund' AND status = 'pending'
+                  ), 0)::bigint AS pending_cents,
+            COALESCE(SUM(amount_cents) FILTER (
+                    WHERE payment_type = 'refund' AND status = 'pending'
+                  ), 0)::bigint AS pending_refund_cents
+       FROM restaurant_pos_payments
+      WHERE food_order_id = $1`,
+    [orderId]
+  );
+  const pos = posRows[0] || {};
+  let bonusAllocations = null;
+  if (nonNegInt(order?.bonus_paid_minor) > 0) {
+    const { rows: allocRows } = await client.query(
+      `SELECT COUNT(*)::int AS n,
+              COALESCE(SUM(amount_minor - restored_minor), 0)::bigint AS net_minor
+         FROM credit_bonus_spend_allocations
+        WHERE reference_type = 'food_order' AND reference_id = $1`,
+      [String(orderId)]
+    );
+    const alloc = allocRows[0] || {};
+    bonusAllocations = { count: Number(alloc.n || 0), netMinor: Number(alloc.net_minor || 0) };
+  }
+  return computeFoodOrderPayable({
+    order,
+    posTotals: {
+      settledCents: Number(pos.settled_cents ?? pos.paid_cents ?? 0),
+      refundedCents: Number(pos.refunded_cents || 0),
+      pendingCents: Number(pos.pending_cents ?? pos.reserved_cents ?? 0),
+      pendingRefundCents: Number(pos.pending_refund_cents || 0),
+    },
+    bonusAllocations,
+    nowMs,
+  });
+}
+
+// Gate a new counter collection (manual, Terminal, offline) against
+// the shared payable state. Throws typed 409s; returns the payable.
+function assertPosCollectable(order, payable, amountCents) {
+  if (['voided', 'refunded'].includes(order?.pos_ticket_state)
+    || ['cancelled', 'refunded'].includes(order?.status)) {
+    throw new AppError('This ticket cannot accept payments', 409, 'ticket_not_payable');
+  }
+  if (payable.sessionOpen) {
+    throw new AppError(
+      'This order has an open online checkout session; it must expire or be cancelled before counter payment',
+      409, 'checkout_session_open');
+  }
+  if (payable.alreadySettled || payable.availableCents <= 0) {
+    throw new AppError('This order is already paid', 409, 'order_already_paid', {
+      availableCents: payable.availableCents,
+    });
+  }
+  if (amountCents != null && Number(amountCents) > payable.availableCents) {
+    throw new AppError('Payment exceeds the remaining ticket balance', 409, 'payment_exceeds_balance', {
+      availableCents: payable.availableCents,
+      remainingCents: payable.availableCents,
+    });
+  }
+  return payable;
+}
+
+// Gate voiding a ticket (H5): paid money routes to refund, and a
+// live session, card intent, net bonus, or pending counter tender
+// refuses the void outright.
+function assertPosVoidable(order, payable) {
+  if (['paid', 'comped', 'partially_refunded', 'refunded'].includes(order?.payment_status)
+    || payable.posNetCents > 0 || payable.nonPosSettledCashCents > 0) {
+    throw new AppError(
+      'Paid tickets must be refunded before they can be voided',
+      409, 'paid_ticket_requires_refund');
+  }
+  if (payable.sessionOpen || order?.stripe_payment_intent_id
+    || payable.netBonusMinor > 0 || payable.posPendingCents > 0
+    || payable.posPendingRefundCents > 0) {
+    throw new AppError(
+      'This ticket has an online payment session or bonus tender; cancel it through the order flow instead of voiding',
+      409, 'pos_ticket_has_online_payment');
+  }
+  return payable;
+}
+
+// Gate minting, resuming, or replaying a hosted Checkout session: any
+// POS money pending or net-collected means the session amount (the
+// whole cash remainder) would double-collect (H2). Refusal is the
+// only safe answer; netting a session against counter tenders is not
+// attempted anywhere.
+function assertSessionMintable(order, payable) {
+  if (payable.hasPosBlocker) {
+    throw new AppError(
+      'This order already has counter payment activity; online checkout cannot be resumed',
+      409, 'pos_payment_activity_blocks_checkout', {
+        posPendingCents: payable.posPendingCents,
+        posNetCents: payable.posNetCents,
+      });
+  }
+  return payable;
+}
+
+// Gross-equivalent cumulative refund from POS refund rows (H8). Cash
+// refunds return cash, so their gross share scales by total over the
+// original cash due; restaurant-credit refunds are recorded gross
+// (the online wallet row carries the full total) and count as-is.
+function grossRefundedFromPosRefunds({ order, cashRefundCents = 0, grossRefundCents = 0 }) {
+  const totalCents = nonNegInt(order?.total_cents);
+  const bonusPaidMinor = Math.min(totalCents, nonNegInt(order?.bonus_paid_minor));
+  const originalCashDueCents = Math.max(0, totalCents - bonusPaidMinor);
+  const cash = nonNegInt(cashRefundCents);
+  const gross = nonNegInt(grossRefundCents);
+  const cashGross = cash > 0
+    ? (originalCashDueCents > 0
+      ? Math.round((cash * totalCents) / originalCashDueCents)
+      : totalCents)
+    : 0;
+  return Math.min(totalCents, gross + cashGross);
+}
+
+async function loadPosRefundedGrossCents(client, order) {
+  const { rows } = await client.query(
+    `SELECT COALESCE(SUM(amount_cents) FILTER (
+                    WHERE provider = 'food_wallet'
+                  ), 0)::bigint AS gross_refund_cents,
+            COALESCE(SUM(amount_cents) FILTER (
+                    WHERE provider IS DISTINCT FROM 'food_wallet'
+                  ), 0)::bigint AS cash_refund_cents
+       FROM restaurant_pos_payments
+      WHERE food_order_id = $1 AND payment_type = 'refund'
+        AND status IN ('recorded','captured','refunded')`,
+    [order.id]
+  );
+  const row = rows[0] || {};
+  return grossRefundedFromPosRefunds({
+    order,
+    cashRefundCents: Number(row.cash_refund_cents || 0),
+    grossRefundCents: Number(row.gross_refund_cents || 0),
+  });
+}
+
 function assertPosPaymentReplayMatches(existing, {
   orderId,
   amountCents,
@@ -135,30 +439,110 @@ async function reconcilePosOrderPayment(client, orderId) {
     [orderId]
   );
   if (!order) return null;
-  const { rows: [totals] } = await client.query(
+  const { rows: [totalsRow] } = await client.query(
     `SELECT COALESCE(SUM(amount_cents) FILTER (
                     WHERE payment_type <> 'refund' AND status IN ('recorded','captured')
                   ), 0)::int AS paid_cents,
             COALESCE(SUM(amount_cents) FILTER (
                     WHERE payment_type = 'refund' AND status IN ('recorded','captured','refunded')
                   ), 0)::int AS refunded_cents,
-            COUNT(*) FILTER (WHERE payment_type <> 'refund' AND status = 'pending')::int AS pending_payments
+            COUNT(*) FILTER (WHERE payment_type <> 'refund' AND status = 'pending')::int AS pending_payments,
+            COALESCE(SUM(amount_cents) FILTER (
+                    WHERE payment_type <> 'refund' AND status = 'pending'
+                  ), 0)::int AS pending_cents,
+            COALESCE(SUM(amount_cents) FILTER (
+                    WHERE payment_type = 'refund' AND status = 'pending'
+                  ), 0)::int AS pending_refund_cents,
+            COALESCE(SUM(amount_cents) FILTER (
+                    WHERE payment_type = 'refund'
+                      AND status IN ('recorded','captured','refunded')
+                      AND provider = 'food_wallet'
+                  ), 0)::int AS gross_refund_cents,
+            COALESCE(SUM(amount_cents) FILTER (
+                    WHERE payment_type = 'refund'
+                      AND status IN ('recorded','captured','refunded')
+                      AND provider IS DISTINCT FROM 'food_wallet'
+                  ), 0)::int AS cash_refund_cents
        FROM restaurant_pos_payments
       WHERE food_order_id = $1`,
     [orderId]
   );
+  const totals = totalsRow || {};
   const paidCents = Number(totals.paid_cents || 0);
   const refundedCents = Number(totals.refunded_cents || 0);
   const netPaidCents = Math.max(0, paidCents - refundedCents);
-  const nextPaymentStatus = paidCents > 0 && refundedCents >= paidCents
-    ? 'refunded'
-    : netPaidCents >= Number(order.total_cents || 0)
-      ? 'paid'
-      : Number(totals.pending_payments || 0) > 0
-        ? 'requires_payment'
-        : netPaidCents > 0
-          ? 'requires_payment'
-          : 'unpaid';
+  // Global monotonic reconcile (H4/H10): the paid threshold is the
+  // cash due (total minus net unrestored bonus), not the gross total,
+  // and POS rows alone never downgrade a paid, comped, or refunded
+  // order whose money settled outside this ledger. Refund evidence
+  // can move paid to partially_refunded or refunded, and a re-pay
+  // that covers the cash due again moves partially_refunded back to
+  // paid; nothing else moves a settled order backwards.
+  let bonusAllocations = null;
+  if (nonNegInt(order.bonus_paid_minor) > 0) {
+    const { rows: allocRows } = await client.query(
+      `SELECT COUNT(*)::int AS n,
+              COALESCE(SUM(amount_minor - restored_minor), 0)::bigint AS net_minor
+         FROM credit_bonus_spend_allocations
+        WHERE reference_type = 'food_order' AND reference_id = $1`,
+      [String(orderId)]);
+    const alloc = allocRows[0] || {};
+    bonusAllocations = { count: Number(alloc.n || 0), netMinor: Number(alloc.net_minor || 0) };
+  }
+  const payable = computeFoodOrderPayable({
+    order,
+    posTotals: {
+      settledCents: paidCents,
+      refundedCents,
+      pendingCents: Number(totals.pending_cents || 0),
+      pendingRefundCents: Number(totals.pending_refund_cents || 0),
+    },
+    bonusAllocations,
+  });
+  const priorStatus = order.payment_status || 'unpaid';
+  const coversCashDue = payable.totalCents === 0
+    ? true
+    : payable.cashDueCents > 0
+      ? netPaidCents + payable.nonPosSettledCashCents >= payable.cashDueCents
+        && (netPaidCents > 0 || payable.nonPosSettledCashCents > 0)
+      : netPaidCents > 0;
+  const grossRefundedCents = Math.max(
+    payable.refundedCounterCents,
+    grossRefundedFromPosRefunds({
+      order,
+      cashRefundCents: Number(totals.cash_refund_cents ?? refundedCents),
+      grossRefundCents: Number(totals.gross_refund_cents || 0),
+    }));
+  let nextPaymentStatus;
+  if (priorStatus === 'comped') {
+    nextPaymentStatus = 'comped';
+  } else if (coversCashDue && grossRefundedCents < payable.totalCents) {
+    nextPaymentStatus = 'paid';
+  } else if (payable.totalCents > 0 && grossRefundedCents >= payable.totalCents
+    && (paidCents > 0 || refundedCents > 0 || ['paid', 'partially_refunded', 'refunded'].includes(priorStatus))) {
+    nextPaymentStatus = 'refunded';
+  } else if (paidCents > 0 && refundedCents >= paidCents && payable.nonPosSettledCashCents <= 0) {
+    nextPaymentStatus = 'refunded';
+  } else if (refundedCents > 0 || grossRefundedCents > 0) {
+    nextPaymentStatus = ['paid', 'partially_refunded'].includes(priorStatus) || paidCents > 0
+      ? 'partially_refunded'
+      : priorStatus;
+  } else if (['paid', 'refunded', 'partially_refunded'].includes(priorStatus)) {
+    // No POS refund evidence: a settled order stays settled even
+    // when this ledger has no rows for it (online Credit, hosted
+    // session, comp). This is the read-mutates downgrade H10 kills.
+    nextPaymentStatus = priorStatus;
+  } else if (Number(totals.pending_payments || 0) > 0 || netPaidCents > 0) {
+    nextPaymentStatus = 'requires_payment';
+  } else {
+    nextPaymentStatus = priorStatus === 'failed' ? 'failed' : 'unpaid';
+  }
+  if (['cancelled', 'refunded'].includes(order.status)
+    && nextPaymentStatus === 'paid' && priorStatus !== 'paid') {
+    // Money captured against a cancelled order is a refund
+    // reconciliation case, never a resurrection to paid.
+    nextPaymentStatus = priorStatus;
+  }
   const { rows: [updatedOrder] } = await client.query(
     // The $1::text cast is load-bearing: $1 is also a jsonb_build_object
     // value below, and Postgres otherwise deduces it as both varchar
@@ -172,13 +556,15 @@ async function reconcilePosOrderPayment(client, orderId) {
               ELSE pos_ticket_state
             END,
             refunded_at = CASE WHEN $1 = 'refunded' THEN COALESCE(refunded_at, NOW()) ELSE refunded_at END,
-            metadata = metadata || jsonb_build_object(
+            metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(
               'posPaymentSummary',
               jsonb_build_object(
                 'paidCents', $3::int,
                 'refundedCents', $4::int,
                 'netPaidCents', $5::int,
                 'pendingPayments', $6::int,
+                'availableCents', $7::int,
+                'cashDueCents', $8::int,
                 'paymentStatus', $1,
                 'updatedAt', NOW()
               )
@@ -193,6 +579,8 @@ async function reconcilePosOrderPayment(client, orderId) {
       refundedCents,
       netPaidCents,
       Number(totals.pending_payments || 0),
+      payable.availableCents,
+      payable.cashDueCents,
     ]
   );
   if (nextPaymentStatus === 'paid') {
@@ -255,6 +643,7 @@ async function reconcilePosOrderPayment(client, orderId) {
   return {
     order: kitchenTicket?.order || updatedOrder,
     totals: { ...totals, net_paid_cents: netPaidCents },
+    payable,
     ...(kitchenTicket ? { kitchenTicketFired: kitchenTicket.fired, kitchenTicketJobs: kitchenTicket.jobs } : {}),
   };
 }
@@ -389,7 +778,12 @@ async function applyStripePaymentIntent(client, intent, providerAccountId = null
     [intent.id]
   );
   if (!existingPayment) return null;
-  const providerAmount = Number(intent.amount_received ?? intent.amount);
+  // H9: amount_received is 0 until capture, so a requires_capture
+  // authorization validates against the authorized amount; only a
+  // succeeded intent validates against what was received.
+  const providerAmount = intent.status === 'succeeded'
+    ? Number(intent.amount_received ?? intent.amount)
+    : Number(intent.amount_capturable ?? intent.amount);
   const providerCurrency = typeof intent.currency === 'string' ? intent.currency.toLowerCase() : '';
   const expectedCurrency = String(existingPayment.order_currency || '').toLowerCase();
   if (!Number.isSafeInteger(providerAmount)
@@ -404,7 +798,7 @@ async function applyStripePaymentIntent(client, intent, providerAccountId = null
         SET status = CASE WHEN status = 'captured' THEN status ELSE $1 END,
             provider_charge_id = COALESCE($2, provider_charge_id),
             note = CASE WHEN $1 = 'failed' THEN COALESCE($3, note) ELSE note END,
-            metadata = metadata || $4::jsonb,
+            metadata = COALESCE(metadata, '{}'::jsonb) || $4::jsonb,
             updated_at = NOW()
       WHERE id = $5
       RETURNING *`,
@@ -450,7 +844,33 @@ async function applyStripeRefund(client, refund, providerAccountId = null) {
              FOR UPDATE`,
       params: [refund.id],
     };
-  const { rows: [existingRefund] } = await client.query(lookup.sql, lookup.params);
+  let { rows: [existingRefund] } = await client.query(lookup.sql, lookup.params);
+  if (!existingRefund) {
+    // H8: a refund event without our metadata still matches the
+    // pending local refund for the same intent and amount before
+    // anyone inserts a second row beside it.
+    const refundIntentId = typeof refund.payment_intent === 'string'
+      ? refund.payment_intent
+      : refund.payment_intent?.id || null;
+    if (refundIntentId && Number.isSafeInteger(Number(refund.amount))) {
+      const { rows: [pendingMatch] } = await client.query(
+        `SELECT p.*, fo.currency_code AS order_currency
+           FROM restaurant_pos_payments p
+           JOIN food_orders fo ON fo.id = p.food_order_id
+          WHERE p.payment_type = 'refund'
+            AND p.provider = 'stripe_terminal'
+            AND p.provider_payment_intent_id = $1
+            AND p.amount_cents = $2
+            AND p.status = 'pending'
+            AND p.provider_refund_id IS NULL
+          ORDER BY p.id
+          LIMIT 1
+          FOR UPDATE`,
+        [refundIntentId, Number(refund.amount)]
+      );
+      existingRefund = pendingMatch || null;
+    }
+  }
   if (!existingRefund) return null;
   const originalPaymentId = Number(existingRefund.metadata?.originalPaymentId || refund.metadata?.pos_payment_id) || null;
   let originalPayment = null;
@@ -482,11 +902,13 @@ async function applyStripeRefund(client, refund, providerAccountId = null) {
     throw new AppError('Stripe POS refund does not match the local refund record', 409, 'pos_refund_verification_failed');
   }
   const { rows: [payment] } = await client.query(
+    // Monotonic (H8): a refunded row never regresses to pending or
+    // failed on an out-of-order event; the money already returned.
     `UPDATE restaurant_pos_payments
-        SET status = $1,
-            provider_refund_id = $2,
-            reference = $2,
-            metadata = metadata || $3::jsonb,
+        SET status = CASE WHEN status = 'refunded' THEN status ELSE $1 END,
+            provider_refund_id = COALESCE(provider_refund_id, $2),
+            reference = COALESCE(reference, $2),
+            metadata = COALESCE(metadata, '{}'::jsonb) || $3::jsonb,
             updated_at = NOW()
       WHERE id = $4
       RETURNING *`,
@@ -542,7 +964,7 @@ async function applyStripeChargeRefund(client, charge, providerAccountId = null)
       || (original.provider_account_id && providerAccountId !== original.provider_account_id)) {
     throw new AppError('Stripe POS refund does not match the local payment record', 409, 'pos_refund_verification_failed');
   }
-  const { rows: [totals] } = await client.query(
+  const { rows: [totalsRow] } = await client.query(
     `SELECT COALESCE(SUM(amount_cents), 0)::int AS recorded_refund_cents
        FROM restaurant_pos_payments
       WHERE payment_type = 'refund'
@@ -550,7 +972,55 @@ async function applyStripeChargeRefund(client, charge, providerAccountId = null)
         AND metadata->>'originalPaymentId' = $1::text`,
     [original.id]
   );
-  const missingCents = Math.max(0, refundedAmount - Number(totals.recorded_refund_cents || 0));
+  const totals = totalsRow || {};
+  let recordedRefundCents = Number(totals.recorded_refund_cents || 0);
+  let pendingRefundCents = 0;
+  // H8: charge.refunded can land before refund.updated. Match the
+  // pending local refund rows first and promote them; inserting a
+  // reconciled row beside a pending one double-counts the refund
+  // when the pending row later settles. A pending row larger than
+  // the remaining refunded total is left pending for its own event
+  // (fail closed, no partial promotion invented here).
+  if (recordedRefundCents < refundedAmount) {
+    const { rows: pendingRefunds } = await client.query(
+      `SELECT id, amount_cents, provider_refund_id
+         FROM restaurant_pos_payments
+        WHERE payment_type = 'refund'
+          AND status = 'pending'
+          AND metadata->>'originalPaymentId' = $1::text
+        ORDER BY id
+        FOR UPDATE`,
+      [original.id]
+    );
+    const chargeRefunds = Array.isArray(charge.refunds?.data) ? charge.refunds.data : [];
+    for (const pending of pendingRefunds) {
+      const amount = Number(pending.amount_cents || 0);
+      if (amount <= 0) continue;
+      if (recordedRefundCents + amount > refundedAmount) {
+        pendingRefundCents += amount;
+        continue;
+      }
+      const providerRefund = chargeRefunds.find((entry) => Number(entry?.amount) === amount);
+      await client.query(
+        `UPDATE restaurant_pos_payments
+            SET status = 'refunded',
+                provider_refund_id = COALESCE(provider_refund_id, $2),
+                reference = COALESCE(reference, $2),
+                metadata = COALESCE(metadata, '{}'::jsonb) || $3::jsonb,
+                updated_at = NOW()
+          WHERE id = $1 AND status = 'pending'`,
+        [
+          pending.id,
+          providerRefund?.id || pending.provider_refund_id || null,
+          JSON.stringify({ stripeStatus: 'succeeded', reconciledFromChargeRefund: true }),
+        ]
+      );
+      recordedRefundCents += amount;
+    }
+  }
+  // Only the share no pending local row can explain is inserted;
+  // the rest waits for refund.updated instead of duplicating.
+  const missingCents = Math.max(0, refundedAmount - recordedRefundCents - pendingRefundCents);
   if (missingCents > 0) {
     await client.query(
       `INSERT INTO restaurant_pos_payments
@@ -575,7 +1045,9 @@ async function applyStripeChargeRefund(client, charge, providerAccountId = null)
   }
   await client.query(
     `UPDATE restaurant_pos_payments
-        SET refunded_amount_cents = LEAST(amount_cents, $1), updated_at = NOW()
+        SET refunded_amount_cents = LEAST(amount_cents,
+              GREATEST(COALESCE(refunded_amount_cents, 0), $1)),
+            updated_at = NOW()
       WHERE id = $2`,
     [refundedAmount, original.id]
   );
@@ -590,4 +1062,14 @@ module.exports = {
   applyStripePaymentIntent,
   applyStripeRefund,
   applyStripeChargeRefund,
+  canonicalFoodPaymentMode,
+  checkoutSessionOf,
+  hasLiveCheckoutSession,
+  computeFoodOrderPayable,
+  loadFoodOrderPayable,
+  assertPosCollectable,
+  assertPosVoidable,
+  assertSessionMintable,
+  grossRefundedFromPosRefunds,
+  loadPosRefundedGrossCents,
 };

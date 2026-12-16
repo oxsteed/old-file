@@ -30,18 +30,27 @@ const money = require('../validation/money');
 const cashback = require('./creditCashbackService');
 const bonusNotify = require('./creditBonusNotifications');
 const { readRefundedCents, withRefundedCents } = require('./foodOrderRefundCounter');
+const {
+  loadFoodOrderPayable,
+  loadPosRefundedGrossCents,
+} = require('./restaurantPosPaymentLedgerService');
 
 const EARN_WINDOW_DAYS = 30;
 const CASH_MODES = new Set(['pay_at_restaurant', 'direct_payment']);
 const MODE_ALIASES = {
   pay_at_counter: 'pay_at_restaurant',
   pay_at_restaurant: 'pay_at_restaurant',
+  pay_at_restaurant_counter: 'pay_at_restaurant',
   wallet_credit: 'restaurant_credit',
   restaurant_credit: 'restaurant_credit',
   oxsteed_credit: 'oxsteed_credit',
+  oxsteedCredit: 'oxsteed_credit',
+  credit: 'oxsteed_credit',
   pay_now: 'pay_now',
   card: 'card',
+  direct: 'direct_payment',
   direct_payment: 'direct_payment',
+  off_platform: 'direct_payment',
 };
 
 function intOrNull(v) {
@@ -106,14 +115,19 @@ function cardFeeBps() {
 
 // Pure earn-input derivation, exported for unit tests. cashPaidCents
 // is the settled POS cash share of the order total.
-function foodEarnInputs({ order, cashPaidCents = 0 }) {
+function foodEarnInputs({ order, cashPaidCents = 0, netBonusMinor = null, compPaidCents = 0 }) {
   const currencyCode = money.normalizeCurrency(String(order.currency_code || '').toUpperCase()) || 'USD';
   const mode = canonicalMode(order);
   const totalCents = intOrNull(order.total_cents) || 0;
+  // Net unrestored tender leaves the base; bonus already restored
+  // to the customer is not tender on this order any more (H4).
+  const bonusMinor = netBonusMinor == null
+    ? (intOrNull(order.bonus_paid_minor) || 0)
+    : Math.max(0, Math.floor(Number(netBonusMinor) || 0));
   const baseBeforeCash = Math.max(0,
     (intOrNull(order.subtotal_cents) || 0)
     - (intOrNull(order.discount_cents) || 0)
-    - (intOrNull(order.bonus_paid_minor) || 0));
+    - bonusMinor);
   const cash = Math.min(totalCents, intOrNull(cashPaidCents) || 0);
   // The cash share of the eligible base leaves the base; a fully
   // cash-paid ticket is a cash order, whatever the mode says.
@@ -124,7 +138,9 @@ function foodEarnInputs({ order, cashPaidCents = 0 }) {
   const commissionMinor = platformFeeCents == null
     ? 0 : Math.min(totalCents, platformFeeCents);
   let zeroReason = null;
-  if (order.payment_status === 'comped') zeroReason = 'comped';
+  if (order.payment_status === 'comped'
+    || (totalCents > 0 && (intOrNull(compPaidCents) || 0) >= totalCents - bonusMinor
+      && (intOrNull(compPaidCents) || 0) > 0)) zeroReason = 'comped';
   else if (CASH_MODES.has(mode)) zeroReason = 'cash_paid';
   else if (totalCents > 0 && cash >= totalCents) zeroReason = 'cash_paid';
   return {
@@ -140,21 +156,43 @@ function foodEarnInputs({ order, cashPaidCents = 0 }) {
 // (pass-through money the restaurant holds for the state/staff,
 // never its payout) and excluding the bonus tender portion (the
 // platform funded it; boosting it would boost our own top-up).
-function foodBoostBaseMinor(order) {
+function foodBoostBaseMinor(order, netBonusMinor = null) {
   return Math.max(0,
     (intOrNull(order.total_cents) || 0)
     - (intOrNull(order.tax_cents) || 0)
     - (intOrNull(order.tip_cents) || 0)
-    - (intOrNull(order.bonus_paid_minor) || 0));
+    - (netBonusMinor == null
+      ? (intOrNull(order.bonus_paid_minor) || 0)
+      : Math.max(0, Math.floor(Number(netBonusMinor) || 0))));
 }
 
+// Net cash-like POS share for earn (fix7 MED): cash and external
+// tenders settled, minus refunds linked to those tenders. A refund
+// with no original link reduces the cash share pro-rata by staying
+// in the refund total the caller reconciles separately; comp tenders
+// are reported apart so a fully comped ticket earns zero as comped.
 async function posCashPaidCents(client, orderId) {
   const { rows } = await client.query(
-    `SELECT COALESCE(SUM(amount_cents),0)::bigint AS cash_cents
+    `SELECT COALESCE(SUM(amount_cents) FILTER (
+                    WHERE payment_type IN ('cash','external')
+                      AND status IN ('recorded','captured')),0)::bigint AS cash_cents,
+            COALESCE(SUM(amount_cents) FILTER (
+                    WHERE payment_type = 'comp'
+                      AND status IN ('recorded','captured')),0)::bigint AS comp_cents,
+            COALESCE((SELECT SUM(r.amount_cents)
+                        FROM restaurant_pos_payments r
+                        JOIN restaurant_pos_payments orig
+                          ON orig.id::text = r.metadata->>'originalPaymentId'
+                       WHERE r.food_order_id = $1 AND r.payment_type = 'refund'
+                         AND r.status IN ('recorded','captured','refunded')
+                         AND orig.payment_type IN ('cash','external')),0)::bigint AS cash_refunded_cents
        FROM restaurant_pos_payments
-      WHERE food_order_id = $1 AND payment_type = 'cash'
-        AND status IN ('recorded','captured')`, [orderId]);
-  return Number(rows[0]?.cash_cents || 0);
+      WHERE food_order_id = $1`, [orderId]);
+  const row = rows[0] || {};
+  return {
+    cashPaidCents: Math.max(0, Number(row.cash_cents || 0) - Number(row.cash_refunded_cents || 0)),
+    compPaidCents: Number(row.comp_cents || 0),
+  };
 }
 
 // Related party: the customer owns the restaurant's business or is
@@ -192,8 +230,12 @@ async function earnForFoodOrder(orderId, { notify = true } = {}) {
   if (!['paid', 'partially_refunded', 'refunded', 'comped'].includes(order.payment_status)) {
     return { skipped: 'not_paid' };
   }
-  const cashPaidCents = await posCashPaidCents(pool, order.id);
-  const inputs = foodEarnInputs({ order, cashPaidCents });
+  const { cashPaidCents, compPaidCents } = await posCashPaidCents(pool, order.id);
+  const payable = await loadFoodOrderPayable(pool, order).catch(() => null);
+  const inputs = foodEarnInputs({
+    order, cashPaidCents, compPaidCents,
+    netBonusMinor: payable ? payable.netBonusMinor : null,
+  });
   const cfg = await cashback.getConfig();
   const base = {
     userId: order.customer_id, vertical: 'food',
@@ -239,7 +281,7 @@ async function earnForFoodOrder(orderId, { notify = true } = {}) {
     const { rows: owners } = await pool.query(
       'SELECT user_id FROM businesses WHERE id = $1', [order.business_id]);
     const ownerId = owners[0]?.user_id || null;
-    const settledMinor = foodBoostBaseMinor(order);
+    const settledMinor = foodBoostBaseMinor(order, payable ? payable.netBonusMinor : null);
     if (ownerId && settledMinor > 0) {
       boost = await cashback.payoutBoost({
         userId: ownerId, currencyCode: inputs.currencyCode,
@@ -453,17 +495,11 @@ async function ensureFoodStripeTopUp(orderId, { stripeClient = null } = {}) {
     if (bonus <= 0) return { skipped: 'no_bonus' };
     const meta = orderMeta(order);
     const totalCents = intOrNull(order.total_cents) || 0;
-    const posRows = await client.query(
-      `SELECT COALESCE(SUM(amount_cents),0)::bigint AS refunded_cents
-         FROM restaurant_pos_payments
-        WHERE food_order_id = $1 AND payment_type = 'refund'
-          AND status IN ('recorded','captured','refunded')`, [order.id]);
-    // Fix round 4 (POS fail open): no catch-to-zero here. A failed
-    // POS refund read must throw so ensure retries; defaulting to
-    // zero transferred the full bonus share of refunded money to
-    // the restaurant with no reversal.
-    const refundedCents = Math.max(
-      readRefundedCents(meta), Number(posRows.rows[0]?.refunded_cents) || 0);
+    // Fix7 H8: POS refunds are cash amounts; convert to the gross
+    // equivalent before comparing with the gross total. No
+    // catch-to-zero: a failed read throws so ensure retries.
+    const posRefundedGrossCents = await loadPosRefundedGrossCents(client, order);
+    const refundedCents = Math.max(readRefundedCents(meta), posRefundedGrossCents);
     const counterTarget = totalCents > 0 && refundedCents > 0
       ? Math.floor((bonus * Math.min(totalCents, refundedCents)) / totalCents) : 0;
     const reversalTarget = Math.max(metaMinor(meta, 'bonusTopupReversalTargetMinor'), counterTarget);
@@ -581,13 +617,12 @@ async function reconcileFoodRefund(orderId) {
   if (!order) return { skipped: 'order_not_found' };
   const totalCents = intOrNull(order.total_cents) || 0;
   if (totalCents <= 0) return { skipped: 'no_total' };
-  const { rows: posRows } = await pool.query(
-    `SELECT COALESCE(SUM(amount_cents),0)::bigint AS refunded_cents
-       FROM restaurant_pos_payments
-      WHERE food_order_id = $1 AND payment_type = 'refund'
-        AND status IN ('recorded','captured','refunded')`, [orderId]);
+  // Fix7 H8: a full cash refund returns only the cash remainder,
+  // but it refunds the whole order. Gross-equivalent conversion
+  // makes the claw/restore fraction reach 100 percent.
+  const posRefundedGrossCents = await loadPosRefundedGrossCents(pool, order);
   const cumulative = Math.min(totalCents, Math.max(
-    readRefundedCents(order.metadata), Number(posRows[0]?.refunded_cents || 0)));
+    readRefundedCents(order.metadata), posRefundedGrossCents));
   if (cumulative <= 0) return { skipped: 'no_refund' };
   return clawbackForFoodOrder({
     orderId: order.id, cumulativeRefundedCents: cumulative, totalCents,
@@ -915,6 +950,7 @@ async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
   // stamp never excluded them, so they also starved the scan.
   const { rows: cancelled } = await pool.query(
     `SELECT fo.id, fo.customer_id, fo.currency_code, fo.total_cents,
+            fo.bonus_paid_minor, fo.created_at,
             fo.payment_status, fo.metadata, fo.stripe_payment_intent_id,
             COALESCE(pos.refunded_cents, 0)::bigint AS pos_refunded_cents
        FROM food_orders fo
@@ -937,16 +973,61 @@ async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
   await stampSweepAttempts(cancelled.map((r) => r.id), 'cancelled');
   for (const row of cancelled) {
     const totalCents = intOrNull(row.total_cents) || 0;
-    const refundedCents = Math.max(
-      readRefundedCents(row.metadata), Number(row.pos_refunded_cents) || 0);
     try {
+      // Fix7 H7: retire the money leg FIRST, whatever the refund
+      // counter says. A partial-refund cancel with a still-payable
+      // session stranded the remainder and left the session
+      // collectable at total-minus-bonus beside the restored share.
+      const { retireFoodCheckoutSession } = require('./foodAbandonedOrderSweeper');
+      const retired = await retireFoodCheckoutSession(row, stripeClient);
+      if (!retired.retired) {
+        failed += 1;
+        logger.warn('[foodCashback] cancelled order money leg not retired; tender restore withheld', {
+          orderId: row.id, reason: retired.reason, paid: retired.paid,
+        });
+        continue;
+      }
+      const payable = await loadFoodOrderPayable(pool, row);
+      const refundedCents = Math.max(
+        readRefundedCents(row.metadata),
+        await loadPosRefundedGrossCents(pool, row));
       if (refundedCents > 0) {
+        if (payable.posPendingCents > 0) {
+          // A pending counter tender may still capture; restoring
+          // beside it double-counts. Withhold until it settles or
+          // fails, then the fraction restore runs.
+          failed += 1;
+          logger.warn('[foodCashback] cancelled order has pending POS tender; tender restore withheld', {
+            orderId: row.id, posPendingCents: payable.posPendingCents,
+          });
+          continue;
+        }
         const result = await reconcileFoodRefund(row.id);
         if (result.restored && result.restored.restoredMinor > 0) restoredCancelled += 1;
         if (result.restoreOk === false || result.reversalOk === false) {
-          // Never stamp reconciled over a failed restore/reversal:
-          // rotation retries instead of stranding past the window.
           failed += 1;
+          continue;
+        }
+        // Stamp done only when allocations actually match the
+        // refund fraction; a short restore rotates and retries
+        // instead of stranding the remainder past the scan.
+        const { rows: allocRows } = await pool.query(
+          `SELECT COALESCE(SUM(amount_minor),0)::bigint AS amount_minor,
+                  COALESCE(SUM(restored_minor),0)::bigint AS restored_minor
+             FROM credit_bonus_spend_allocations
+            WHERE reference_type = 'food_order' AND reference_id = $1`,
+          [String(row.id)]);
+        const allocAmount = Number(allocRows[0]?.amount_minor || 0);
+        const allocRestored = Number(allocRows[0]?.restored_minor || 0);
+        const bps = result.fractionBps != null
+          ? result.fractionBps
+          : fractionBps(refundedCents, totalCents);
+        const expectedRestored = Math.floor((allocAmount * Math.min(10000, bps)) / 10000);
+        if (allocAmount > 0 && allocRestored < expectedRestored) {
+          failed += 1;
+          logger.warn('[foodCashback] cancelled tender restore short of refund fraction; not stamping done', {
+            orderId: row.id, allocAmount, allocRestored, expectedRestored,
+          });
           continue;
         }
         await pool.query(
@@ -957,18 +1038,13 @@ async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
             WHERE id = $1`,
           [row.id, Math.min(refundedCents, totalCents || refundedCents)]);
       } else if (['unpaid', 'requires_payment', 'failed'].includes(row.payment_status)) {
-        // Slice C HIGH: a cancelled unpaid order may still carry a
-        // payable Checkout session at total-minus-bonus (customer
-        // cancel never expired it). Expire/cancel the money leg
-        // and verify at Stripe BEFORE restoring; if it cannot be
-        // retired, withhold the restore and retry next sweep. A
-        // session that turns out paid is never restored against.
-        const { retireFoodCheckoutSession } = require('./foodAbandonedOrderSweeper');
-        const retired = await retireFoodCheckoutSession(row, stripeClient);
-        if (!retired.retired) {
+        if (payable.hasPosBlocker) {
+          // Fix7 H6: no full restore beside live counter money.
+          // The POS leg must refund or fail first; then this scan
+          // restores in full.
           failed += 1;
-          logger.warn('[foodCashback] cancelled order money leg not retired; tender restore withheld', {
-            orderId: row.id, reason: retired.reason, paid: retired.paid,
+          logger.warn('[foodCashback] cancelled unpaid order has POS activity; tender restore withheld', {
+            orderId: row.id, posPendingCents: payable.posPendingCents, posNetCents: payable.posNetCents,
           });
           continue;
         }
@@ -1023,6 +1099,14 @@ async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
         failed += 1;
         logger.warn('[foodCashback] failed order money leg not retired; tender restore withheld', {
           orderId: row.id, reason: retired.reason, paid: retired.paid,
+        });
+        continue;
+      }
+      const payable = await loadFoodOrderPayable(pool, row);
+      if (payable.hasPosBlocker) {
+        failed += 1;
+        logger.warn('[foodCashback] failed order has POS activity; tender restore withheld', {
+          orderId: row.id, posPendingCents: payable.posPendingCents, posNetCents: payable.posNetCents,
         });
         continue;
       }
@@ -1173,6 +1257,13 @@ async function restoreCancelledUnpaidFoodOrder(orderId, { stripeClient = null } 
     return { skipped: 'no_bonus' };
   }
   if (readRefundedCents(order.metadata) > 0) return { skipped: 'refund_counter' };
+  const payable = await loadFoodOrderPayable(pool, order);
+  if (payable.hasPosBlocker) {
+    logger.warn('[foodCashback] cancelled order has POS activity; tender restore withheld', {
+      orderId, posPendingCents: payable.posPendingCents, posNetCents: payable.posNetCents,
+    });
+    return { skipped: 'pos_activity', posPendingCents: payable.posPendingCents, posNetCents: payable.posNetCents };
+  }
   const { retireFoodCheckoutSession } = require('./foodAbandonedOrderSweeper');
   const retired = await retireFoodCheckoutSession(order, stripeClient);
   if (!retired.retired) {

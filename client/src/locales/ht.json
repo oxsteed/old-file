@@ -33625,6 +33625,7 @@
         "outside_lease_window": "Pran andeyò peryòd san entènèt la",
         "amount_differs_from_order": "Montan an pa menm ak total kòmand lan",
         "order_already_paid": "Kòmand lan te deja peye yon lòt jan (posib doub chaj)",
+        "checkout_session_open": "Peman sou entènèt kòmand sa a toujou louvri",
         "order_already_has_offline_card": "Kòmand lan deja gen yon peman kat san entènèt",
         "order_not_found": "Nou pa jwenn kòmand lan pou magazen sa a",
         "not_reported": "Kès la pa janm rapòte peman sa a",

@@ -17,6 +17,8 @@ const {
   applyStripePaymentIntent,
   applyStripeRefund,
   applyStripeChargeRefund,
+  loadFoodOrderPayable,
+  computeFoodOrderPayable,
 } = require('../services/restaurantPosPaymentLedgerService');
 const { releaseInventoryForOrder } = require('../services/restaurantInventoryOrderService');
 const socketService = require('../services/socketService');
@@ -324,6 +326,32 @@ function emitFoodOrderUpdate(order) {
   }
 }
 
+
+// Fix7 H9: Terminal intents carry food_order_id metadata, which
+// used to route a partial counter capture (or a decline) into the
+// whole-order paid/failed handlers. POS metadata, or a card_present
+// Terminal intent, routes to the POS ledger only; the global
+// reconcile there decides paid from total coverage.
+function isPosIntentMetadata(metadata) {
+  return Boolean(metadata?.pos_payment_id || metadata?.offlineId
+    || metadata?.pos_refund_payment_id);
+}
+async function applyPosIntentWebhookIfPos(event, pi) {
+  if (!pi?.id) return false;
+  const isPos = isPosIntentMetadata(pi.metadata)
+    || (Array.isArray(pi.payment_method_types)
+      && pi.payment_method_types.includes('card_present'));
+  if (!isPos) return false;
+  const result = await withTransaction(db, (client) => applyStripePaymentIntent(
+    client, pi, event.account || null));
+  if (result?.order?.id) {
+    require('../services/foodCashbackService').hookFoodCashback(
+      result.order.id,
+      result.order.payment_status === 'refunded' ? 'refund' : 'earn');
+  }
+  return true;
+}
+
 async function applyFoodOrderPaymentState(client, {
   orderId,
   paymentStatus,
@@ -336,10 +364,43 @@ async function applyFoodOrderPaymentState(client, {
   // domain events fire only on a real transition (a single payment fires
   // both checkout.session.completed and payment_intent.succeeded).
   const { rows: priorRows } = await client.query(
-    `SELECT payment_status, total_cents, currency_code, bonus_paid_minor, status
-       FROM food_orders WHERE id = $1::bigint FOR UPDATE`,
+    `SELECT payment_status, total_cents, currency_code, fo.id, fo.status,
+            fo.metadata, fo.bonus_paid_minor, fo.refunded_amount_cents,
+            fo.pos_ticket_state, fo.created_at,
+            COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                       WHERE pos.food_order_id = fo.id AND pos.payment_type <> 'refund'
+                         AND pos.status IN ('recorded','captured')), 0)::bigint AS pos_settled_cents,
+            COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                       WHERE pos.food_order_id = fo.id AND pos.payment_type = 'refund'
+                         AND pos.status IN ('recorded','captured','refunded')), 0)::bigint AS pos_refunded_cents,
+            COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                       WHERE pos.food_order_id = fo.id AND pos.payment_type <> 'refund'
+                         AND pos.status = 'pending'), 0)::bigint AS pos_pending_cents,
+            COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                       WHERE pos.food_order_id = fo.id AND pos.payment_type = 'refund'
+                         AND pos.status = 'pending'), 0)::bigint AS pos_pending_refund_cents,
+            (SELECT COUNT(*)::int FROM credit_bonus_spend_allocations a
+              WHERE a.reference_type = 'food_order' AND a.reference_id = fo.id::text) AS alloc_count,
+            COALESCE((SELECT SUM(amount_minor - restored_minor)
+                        FROM credit_bonus_spend_allocations a
+                       WHERE a.reference_type = 'food_order'
+                         AND a.reference_id = fo.id::text), 0)::bigint AS alloc_net_minor
+       FROM food_orders fo WHERE fo.id = $1::bigint FOR UPDATE`,
     [orderId]
   );
+  const priorPayable = priorRows[0] ? computeFoodOrderPayable({
+    order: priorRows[0],
+    posTotals: {
+      settledCents: Number(priorRows[0].pos_settled_cents || 0),
+      refundedCents: Number(priorRows[0].pos_refunded_cents || 0),
+      pendingCents: Number(priorRows[0].pos_pending_cents || 0),
+      pendingRefundCents: Number(priorRows[0].pos_pending_refund_cents || 0),
+    },
+    bonusAllocations: {
+      count: Number(priorRows[0].alloc_count || 0),
+      netMinor: Number(priorRows[0].alloc_net_minor || 0),
+    },
+  }) : null;
   const priorPaymentStatus = priorRows[0]?.payment_status || null;
   if (paymentStatus === 'paid' && priorRows[0]?.status === 'cancelled') {
     // Slice C: money landed on a cancelled order (paid in the
@@ -352,15 +413,37 @@ async function applyFoodOrderPaymentState(client, {
     });
     return null;
   }
+  if (paymentStatus === 'failed' && priorRows[0]) {
+    // Fix7 H6/H9: a failed online leg never fails an order that
+    // counter money is already settling.
+    const payable = priorPayable;
+    if (payable?.hasPosBlocker) {
+      logger.warn('[webhook] food payment failed beside POS activity; order not failed', {
+        orderId, posPendingCents: payable.posPendingCents, posNetCents: payable.posNetCents,
+      });
+      return null;
+    }
+  }
   if (paymentStatus === 'paid') {
-    // Bonus tender: Stripe carried only the cash remainder.
-    const expectedAmountCents = Number(priorRows[0]?.total_cents)
-      - Math.max(0, Number(priorRows[0]?.bonus_paid_minor) || 0);
+    // Bonus tender: Stripe carried only the cash remainder. Accept
+    // the net-bonus amount a session minted after a restore
+    // carries, and the gross-bonus amount an older session carries.
+    const payable = priorPayable;
+    if (payable?.hasPosBlocker) {
+      logger.error('[webhook] food checkout paid beside POS activity; refund reconciliation required', {
+        orderId, posPendingCents: payable.posPendingCents, posNetCents: payable.posNetCents,
+      });
+    }
+    const expectedAmounts = new Set([
+      Number(priorRows[0]?.total_cents)
+        - Math.max(0, Number(priorRows[0]?.bonus_paid_minor) || 0),
+      ...(payable ? [payable.cashDueCents] : []),
+    ]);
     const receivedAmountCents = Number(providerAmountCents);
     const expectedCurrency = String(priorRows[0]?.currency_code || '').toLowerCase();
     const receivedCurrency = String(providerCurrency || '').toLowerCase();
-    if (!Number.isSafeInteger(expectedAmountCents) || expectedAmountCents <= 0
-        || !Number.isSafeInteger(receivedAmountCents) || receivedAmountCents !== expectedAmountCents
+    if (![...expectedAmounts].some((amount) => Number.isSafeInteger(amount) && amount > 0)
+        || !Number.isSafeInteger(receivedAmountCents) || !expectedAmounts.has(receivedAmountCents)
         || !expectedCurrency || receivedCurrency !== expectedCurrency) {
       throw new AppError(
         'The Stripe food-order payment does not match the order total or currency',
@@ -1360,6 +1443,7 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
       case 'payment_intent.amount_capturable_updated': {
         // Authorization succeeded - PaymentIntent is ready to capture after job completion.
         const pi = event.data.object;
+        if (await applyPosIntentWebhookIfPos(event, pi)) break;
         // Change-order re-authorization: swap the job payment onto this intent.
         if (await jobPaymentReauth.applyReauthorizationWebhook(event.type, pi)) break;
         const jobId = pi.metadata?.job_id;
@@ -1484,6 +1568,7 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
           break;
         }
         const pi = event.data.object;
+        if (await applyPosIntentWebhookIfPos(event, pi)) break;
         // Change-order re-authorization on a platform-held (charge-now) payment.
         if (await jobPaymentReauth.applyReauthorizationWebhook(event.type, pi)) break;
         // Charge-now + platform hold (local methods, jobs > 5 days out): the
@@ -1707,6 +1792,7 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
         }
         // Authorization or capture failed.
         const pi = event.data.object;
+        if (await applyPosIntentWebhookIfPos(event, pi)) break;
         // A declined change-order re-authorization leaves the original
         // authorization untouched; the customer can retry.
         if (await jobPaymentReauth.applyReauthorizationWebhook(event.type, pi)) break;
@@ -1844,6 +1930,7 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
           break;
         }
         const pi = event.data.object;
+        if (await applyPosIntentWebhookIfPos(event, pi)) break;
         if (await jobPaymentReauth.applyReauthorizationWebhook(event.type, pi)) break;
         if (await paymentRailWebhooks.applyTipIntent(event.type, pi)) break;
         await withTransaction(db, (client) => applyStripePaymentIntent(client, pi, event.account || null));
@@ -1882,7 +1969,11 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
       case 'refund.updated':
       case 'refund.failed': {
         const refund = event.data.object;
-        await withTransaction(db, (client) => applyStripeRefund(client, refund, event.account || null));
+        const posRefund = await withTransaction(db, (client) => applyStripeRefund(
+          client, refund, event.account || null));
+        if (posRefund?.order?.id) {
+          require('../services/foodCashbackService').hookFoodCashback(posRefund.order.id, 'refund');
+        }
         break;
       }
 
@@ -1896,7 +1987,17 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
         // payment or food-order state mutation. A malformed connected-account
         // event must not mark an order refunded before the POS ledger rejects
         // it on amount, currency, or provider identity.
-        await withTransaction(db, (client) => applyStripeChargeRefund(client, charge, event.account || null));
+        const posChargeRefund = await withTransaction(db, (client) => applyStripeChargeRefund(
+          client, charge, event.account || null));
+        if (posChargeRefund?.order?.id) {
+          // Fix7 H9: a Terminal charge refund reconciles in the POS
+          // ledger only. It must not mark the whole order refunded
+          // or run the external-session gross conversion; clawback
+          // reconciles from the POS refund rows.
+          require('../services/foodCashbackService').hookFoodCashback(
+            posChargeRefund.order.id, 'refund');
+          break;
+        }
         if (piId) {
           await withTransaction(db, client => applyChargeRefund(client, charge));
           logger.info(`[Stripe] Charge refunded for PaymentIntent ${piId}`);
@@ -2697,6 +2798,28 @@ async function applyCheckoutSessionNotPaid(session, outcome) {
   let foodError = null;
   const foodOrderId = extractFoodOrderId(session.metadata);
   if (foodOrderId) {
+    // Fix7 H6: expiry beside counter money neither fails the order
+    // nor restores bonus in full. The POS leg owns settlement now;
+    // refunding or failing it reopens the restore sweep.
+    const { rows: posOrderRows } = await db.query(
+      'SELECT * FROM food_orders WHERE id = $1::bigint', [foodOrderId]
+    ).catch(() => ({ rows: [] }));
+    if (posOrderRows[0]) {
+      const payable = await loadFoodOrderPayable(db, posOrderRows[0]).catch(() => null);
+      if (payable?.hasPosBlocker) {
+        logger.warn('[food] checkout session ended beside POS activity; order and bonus left to POS settlement', {
+          orderId: foodOrderId,
+          posPendingCents: payable.posPendingCents,
+          posNetCents: payable.posNetCents,
+        });
+        const { rowCount: qrBlocked } = await db.query(
+          `UPDATE qr_payments SET status = $2
+            WHERE stripe_checkout_session_id = $1 AND status = 'pending'`,
+          [session.id, outcome === 'failed' ? 'failed' : 'expired']
+        );
+        return { food: 0, qr: qrBlocked, posBlocked: true };
+      }
+    }
     await withTransaction(db, async (client) => {
       // Slice C: only the order's own stamped session may fail it
       // and restore its bonus. A stale or mismatched session event
