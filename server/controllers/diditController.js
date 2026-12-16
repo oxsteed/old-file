@@ -3,6 +3,15 @@ const { encrypt, decrypt } = require('../utils/encryption');
 const { AppError } = require('../middleware/errorHandler');
 // server/controllers/diditController.js
 // Didit identity verification: session creation, status and skip.
+//
+// OxSteed Verify bridge rule (approved spec 2026-12-15 section 17):
+// Didit is a bridge, never the permanent rail. The workflow behind
+// DIDIT_WORKFLOW_ID must be configured in the Didit console at the
+// shortest retention window with face template delete-with-session;
+// retention is a workflow setting, not a session-create field, so no
+// invented payload field is sent here. Verify reads only the verdict
+// for Tier 2 and stores no document data. Replace the bridge when
+// Verify reaches accuracy parity on Haitian documents.
 
 const pool = require('../db');
 const logger = require('../utils/logger');

@@ -861,6 +861,10 @@ app.use('/api/food', foodRoutes);
 app.use('/api/promotion-analytics', promotionAnalyticsRoutes);
 app.use('/api/oxsteed-credit', oxsteedCreditRoutes);
 app.use('/api/credit-cashback', require('./routes/creditCashbackStations'));
+// OxSteed Verify identity rail (approved spec 2026-12-15): tiers,
+// consent, encrypted embeddings, deduplication, user-held credentials,
+// tenant verification events. Verdicts only, never biometric data.
+app.use('/api/verify', require('./routes/oxsteedVerify'));
 // Credit Everywhere Phase 1: self-serve participant apply. Any
 // authenticated user (business owner, helper) can apply; the customer
 // role gate on the main credit router does not apply here.
