@@ -12,6 +12,8 @@ const { refundWalletDebitForReference } = require('../services/foodWalletService
 const {
   canonicalFoodPaymentMode,
   planAdminPosRefundAllocation,
+  executeTenderRefundPortions,
+  loadSettledPosTendersWithRefundableBalance,
   recordAdminPosRefund,
 } = require('../services/restaurantPosPaymentLedgerService');
 const { refundCreditForReferenceInTransaction } = require('../services/oxsteedCreditService');
@@ -192,22 +194,43 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
     // happens with nothing refunded instead of recording an
     // unallocated remainder the POS could credit a second time.
     // Online orders with no POS tender plan as a single row.
+    // Fix12 A: the plan no longer requires order.customer_id for
+    // wallet orders; a counter tender paid by someone else refunds
+    // that person per portion, and only the no-tender online
+    // fallback needs the order customer.
     const refundMode = canonicalFoodPaymentMode(order);
     let adminPosPlan = null;
     if (cashRefundAmount > 0 && !order.stripe_payment_intent_id
-      && ((refundMode === 'restaurant_credit' && order.customer_id)
-        || refundMode === 'oxsteed_credit')) {
+      && (refundMode === 'restaurant_credit' || refundMode === 'oxsteed_credit')) {
       adminPosPlan = await planAdminPosRefundAllocation(client, {
         order,
         kind: refundMode === 'restaurant_credit' ? 'wallet' : 'oxsteed_credit',
         amountCents: cashRefundAmount,
       });
     }
+    const plannedPortions = adminPosPlan?.portions?.length ? adminPosPlan.portions : null;
 
     // Route by payment method.
     if (cashRefundAmount <= 0) {
-      refundResult = { provider: 'bonus', refund_id: null, amount: 0 };
+      refundResult = {
+        provider: 'bonus', refund_id: null, amount: 0,
+        portions: [{ originalPaymentId: null, amountCents: 0, refundId: null }],
+      };
     } else if (order.stripe_payment_intent_id) {
+      // Fix12 A: a Stripe intent beside settled POS tenders is a
+      // mixed-tender ticket, and the admin amount is one provider
+      // leg. Refunding it as a lump against the intent would leave
+      // the POS tenders refundable a second time with no POS row
+      // recording this exit, so fail closed and direct the operator
+      // to the sequential POS/card exits. A single-intent order with
+      // no settled POS tender is untouched.
+      const refundableTenders = await loadSettledPosTendersWithRefundableBalance(client, order);
+      if (refundableTenders.length) {
+        throw refundError(409, {
+          error: 'This order has settled POS tenders beside its Stripe payment; refund each leg through the POS or card refund instead',
+          code: 'admin_refund_pos_tender_present',
+        });
+      }
       // Card payment: Stripe refund.
       const connectedAccountId = order.metadata?.stripeCheckout?.connectedAccountId
         || order.metadata?.stripe_checkout?.connectedAccountId;
@@ -239,13 +262,51 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
           code: 'stripe_refund_invalid',
         });
       }
-      refundResult = { provider: 'stripe', refund_id: refundId, amount: refundAmountCents };
+      refundResult = {
+        provider: 'stripe', refund_id: refundId, amount: refundAmountCents,
+        portions: [{ originalPaymentId: null, amountCents: refundAmountCents, refundId }],
+      };
     } else {
       const mode = refundMode;
-      if (mode === 'restaurant_credit' && order.customer_id) {
-        // Restaurant wallet credit: reverse the ledger debit. ADM-029: the
-        // requested partial amount is honored (not the full original debit);
-        // cumulative refunds are capped at the original debit.
+      if (mode === 'restaurant_credit' && plannedPortions) {
+        // Fix12 A: execute per original tender portion through the
+        // shared executor, crediting each tendering customer, never
+        // one lump against the latest debit. The executor
+        // pre-validates every portion's customer before any money
+        // moves and fails closed 409 when one is unresolvable.
+        const executed = await executeTenderRefundPortions(client, {
+          kind: 'wallet',
+          order,
+          restaurantId: order.restaurant_id,
+          orderId: order.id,
+          currencyCode: order.currency_code || 'USD',
+          portions: plannedPortions,
+          expectedAmountCents: cashRefundAmount,
+          baseIdempotencyKey: idempotencyKey,
+          actorType: 'admin',
+          source: 'admin_restaurant_credit_refund',
+          description: `Admin refund for order #${order.queue_number || order.id}: ${trimmedReason}`,
+          createdByUserId: req.user.id,
+          reason: trimmedReason,
+          extraMetadata: { adminRefund: true },
+        });
+        refundResult = {
+          provider: 'wallet',
+          refund_id: executed.portions[0]?.refundId || null,
+          amount: cashRefundAmount,
+          portions: executed.portions.map((portion) => ({
+            originalPaymentId: String(portion.original.id),
+            amountCents: portion.portionCents,
+            refundId: portion.refundId,
+            customerId: portion.customerId,
+          })),
+          providerResults: executed.providerResults,
+        };
+      } else if (mode === 'restaurant_credit' && order.customer_id) {
+        // No POS tender (online wallet order): reverse the ledger
+        // debit as one leg. ADM-029: the requested partial amount is
+        // honored (not the full original debit); cumulative refunds
+        // are capped at the original debit.
         const walletRefund = await refundWalletDebitForReference(client, {
           restaurantId: order.restaurant_id,
           customerId: order.customer_id,
@@ -273,31 +334,80 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
           refund_id: walletRefund.entry?.id != null ? String(walletRefund.entry.id) : null,
           amount: walletRefund.amountCents,
           walletRefund,
+          portions: [{
+            originalPaymentId: null,
+            amountCents: cashRefundAmount,
+            refundId: walletRefund.entry?.id != null ? String(walletRefund.entry.id) : null,
+            customerId: order.customer_id,
+          }],
         };
       } else if (mode === 'oxsteed_credit') {
         // ADM-044: OxSteed Credit orders are refunded through the credit
         // journal, not the restaurant-wallet ledger. Cumulative refunds are
         // capped at the original purchase by the credit service; any throw
         // rolls the transaction back and the order is NOT marked refunded.
+        // Fix12 A: with POS tenders, each portion refunds its own
+        // original purchase through the shared executor (a missing
+        // purchase id pre-validates 409 with zero provider calls);
+        // the no-tender online shape keeps the reference lump.
         try {
-          const creditRefund = await refundCreditForReferenceInTransaction(client, {
-            referenceType: 'food_order',
-            referenceId: String(order.id),
-            amountCents: cashRefundAmount,
-            // Shared with the kitchen/agent refund paths so the two dedupe.
-            idempotencyKey: `${idempotencyKey}:oxsteed-credit`,
-            actorUserId: req.user.id,
-            actorType: 'admin',
-            reason: trimmedReason,
-            correlationId: idempotencyKey,
-            requestIp: req.ip || null,
-            metadata: { orderId: order.id, adminRefund: true },
-          });
-          refundResult = {
-            provider: 'oxsteed_credit',
-            refund_id: creditRefund?.transaction?.id != null ? String(creditRefund.transaction.id) : null,
-            amount: cashRefundAmount,
-          };
+          if (plannedPortions) {
+            const executed = await executeTenderRefundPortions(client, {
+              kind: 'oxsteed_credit',
+              order,
+              restaurantId: order.restaurant_id,
+              orderId: order.id,
+              currencyCode: order.currency_code || 'USD',
+              portions: plannedPortions,
+              expectedAmountCents: cashRefundAmount,
+              baseIdempotencyKey: idempotencyKey,
+              actorType: 'admin',
+              creditActorType: 'admin',
+              source: 'admin_oxsteed_credit_refund',
+              creditSource: 'admin_oxsteed_credit_refund',
+              createdByUserId: req.user.id,
+              reason: trimmedReason,
+              requestIp: req.ip || null,
+              extraMetadata: { adminRefund: true },
+              creditIdempotencyKey: (original) => `${idempotencyKey}:oxsteed-credit:${original.id}`,
+            });
+            refundResult = {
+              provider: 'oxsteed_credit',
+              refund_id: executed.portions[0]?.refundId || null,
+              amount: cashRefundAmount,
+              portions: executed.portions.map((portion) => ({
+                originalPaymentId: String(portion.original.id),
+                amountCents: portion.portionCents,
+                refundId: portion.refundId,
+                purchaseTransactionId: portion.purchaseTransactionId,
+              })),
+              providerResults: executed.providerResults,
+            };
+          } else {
+            const creditRefund = await refundCreditForReferenceInTransaction(client, {
+              referenceType: 'food_order',
+              referenceId: String(order.id),
+              amountCents: cashRefundAmount,
+              // Shared with the kitchen/agent refund paths so the two dedupe.
+              idempotencyKey: `${idempotencyKey}:oxsteed-credit`,
+              actorUserId: req.user.id,
+              actorType: 'admin',
+              reason: trimmedReason,
+              correlationId: idempotencyKey,
+              requestIp: req.ip || null,
+              metadata: { orderId: order.id, adminRefund: true },
+            });
+            refundResult = {
+              provider: 'oxsteed_credit',
+              refund_id: creditRefund?.transaction?.id != null ? String(creditRefund.transaction.id) : null,
+              amount: cashRefundAmount,
+              portions: [{
+                originalPaymentId: null,
+                amountCents: cashRefundAmount,
+                refundId: creditRefund?.transaction?.id != null ? String(creditRefund.transaction.id) : null,
+              }],
+            };
+          }
         } catch (creditErr) {
           logger.error('Admin OxSteed credit refund failed', { orderId, error: creditErr.message });
           const status = Number.isSafeInteger(creditErr.statusCode) ? creditErr.statusCode : 502;
@@ -317,11 +427,18 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
     // F-14: never book the same provider refund twice. If the provider
     // handed back a refund this order already recorded (an idempotent
     // replay), fail closed instead of adding it to the refunded total.
+    // Fix12 A: the check is per portion, and two portions handing
+    // back the same provider identity is a replay shape too.
     const recordedRefundIds = Array.isArray(order.metadata?.admin_refund_ids)
       ? order.metadata.admin_refund_ids.map(String)
       : [];
-    if (refundResult.refund_id && recordedRefundIds.includes(String(refundResult.refund_id))) {
-      logger.error('Admin refund returned an already-recorded refund id', { orderId, refundId: refundResult.refund_id });
+    const portionRefundIds = (refundResult.portions || [])
+      .map((portion) => portion.refundId)
+      .filter((refundId) => refundId !== null && refundId !== undefined && refundId !== '')
+      .map(String);
+    if (new Set(portionRefundIds).size !== portionRefundIds.length
+      || portionRefundIds.some((refundId) => recordedRefundIds.includes(refundId))) {
+      logger.error('Admin refund returned an already-recorded refund id', { orderId, refundIds: portionRefundIds });
       throw refundError(409, {
         error: 'The payment provider returned a refund that is already recorded for this order',
         code: 'food_refund_replayed',
@@ -339,14 +456,19 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
     // the provider refund, so the original tender rows carry the
     // refunded amount and originalPaymentId, and every refund row
     // insert is verified against a planted idempotency key.
-    if (refundResult.provider === 'wallet' && refundResult.walletRefund) {
-      const walletRefund = refundResult.walletRefund;
-      const walletCashCents = Number(walletRefund.amountCents || cashRefundAmount);
-      if (walletCashCents !== cashRefundAmount) {
-        throw refundError(409, {
-          error: 'Wallet refund amount does not match the planned POS allocation',
-          code: 'admin_pos_refund_allocation_failed',
-        });
+    // Fix12 A: each portion row is stamped with its own provider
+    // result; the lump wallet/credit identity is only the
+    // no-tender fallback.
+    if (refundResult.provider === 'wallet') {
+      const walletRefund = refundResult.walletRefund || null;
+      if (walletRefund) {
+        const walletCashCents = Number(walletRefund.amountCents || cashRefundAmount);
+        if (walletCashCents !== cashRefundAmount) {
+          throw refundError(409, {
+            error: 'Wallet refund amount does not match the planned POS allocation',
+            code: 'admin_pos_refund_allocation_failed',
+          });
+        }
       }
       await recordAdminPosRefund(client, {
         order,
@@ -356,12 +478,13 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
         idempotencyKey: `${idempotencyKey}:pos-wallet-refund`,
         createdByUserId: req.user.id,
         metadata: { adminRefund: true, refundReason: trimmedReason },
-        wallet: {
+        providerResults: refundResult.providerResults || null,
+        wallet: walletRefund ? {
           accountId: walletRefund.account?.id || walletRefund.entry?.account_id || null,
           refundLedgerEntryId: walletRefund.entry?.id || null,
           originalLedgerEntryId: walletRefund.entry?.metadata?.originalDebitEntryId || null,
           balanceAfterCents: walletRefund.entry?.balance_after_cents ?? null,
-        },
+        } : {},
       });
     } else if (refundResult.provider === 'oxsteed_credit') {
       await recordAdminPosRefund(client, {
@@ -372,7 +495,8 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
         idempotencyKey: `${idempotencyKey}:pos-credit-refund`,
         createdByUserId: req.user.id,
         metadata: { adminRefund: true },
-        creditTransactionId: refundResult.refund_id,
+        providerResults: refundResult.providerResults || null,
+        creditTransactionId: refundResult.providerResults ? null : refundResult.refund_id,
       });
     }
 
@@ -383,8 +507,8 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
     // Shared counter (finding 3): stamp both keys so the agent and
     // kitchen paths read the same cumulative total.
     const nextMetadata = withRefundedCents(order.metadata, cumulativeRefundedCents);
-    if (refundResult.refund_id) {
-      nextMetadata.admin_refund_ids = [...recordedRefundIds, String(refundResult.refund_id)].slice(-100);
+    if (portionRefundIds.length) {
+      nextMetadata.admin_refund_ids = [...recordedRefundIds, ...portionRefundIds].slice(-100);
     }
     await client.query(
       // Merge over live metadata: the POS reconcile above stamps
@@ -422,6 +546,11 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
         reason: trimmedReason,
         provider: refundResult.provider,
         refund_id: refundResult.refund_id || null,
+        portions: (refundResult.portions || []).map((portion) => ({
+          original_payment_id: portion.originalPaymentId || null,
+          amount_cents: portion.amountCents,
+          refund_id: portion.refundId || null,
+        })),
         previous_status: order.payment_status,
         new_status: newStatus,
       }), req.impersonatedBy || null]
@@ -436,7 +565,7 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
     });
     // P3-3-F07: the customer learns the admin-issued refund went through
     // (in-app + email). Best-effort: the refund is settled.
-    const result = { ok: true, order_id: orderId, amount_cents: refundAmount, provider: refundResult.provider, new_status: newStatus };
+    const result = { ok: true, order_id: orderId, amount_cents: refundAmount, provider: refundResult.provider, new_status: newStatus, portions: refundResult.portions || [] };
     Object.defineProperty(result, 'afterCommit', { value: async () => {
     // Cashback clawback by the cumulative refunded fraction (slice
     // C); best-effort, the sweep reconciles from the counter.

@@ -61,6 +61,8 @@ jest.mock('../services/foodWalletService', () => ({
 jest.mock('../services/oxsteedCreditService', () => ({
   ...jest.requireActual('../services/oxsteedCreditService'),
   refundCreditForReferenceInTransaction: jest.fn(),
+  // Fix12 A: tender portions execute per original purchase.
+  refundCreditInTransaction: jest.fn(),
 }));
 jest.mock('../controllers/foodController', () => ({
   _clawBackFoodLoyaltyOnRefund: jest.fn().mockResolvedValue(null),
@@ -79,7 +81,7 @@ const {
   refundWalletDebitForReference,
   refundFoodWallet,
 } = require('../services/foodWalletService');
-const { refundCreditForReferenceInTransaction } = require('../services/oxsteedCreditService');
+const { refundCreditForReferenceInTransaction, refundCreditInTransaction } = require('../services/oxsteedCreditService');
 
 const USER = '00000000-0000-4000-8000-000000000123';
 const ADMIN = '00000000-0000-4000-8000-000000000999';
@@ -360,6 +362,7 @@ beforeEach(() => {
   refundWalletDebitForReference.mockReset();
   refundFoodWallet.mockReset();
   refundCreditForReferenceInTransaction.mockReset();
+  refundCreditInTransaction.mockReset();
 });
 
 describe('mode column readers (item 1)', () => {
@@ -500,21 +503,31 @@ describe('admin allocate tender (item 3)', () => {
         { payment_type: 'cash', amount_cents: 5000 },
       ],
     });
-    refundWalletDebitForReference.mockResolvedValue({
-      refunded: true, entry: { id: 501, metadata: {} }, account: { id: 55 },
-      amountCents: 5000, cumulativeRefundedCents: 5000,
+    // Fix12 A: the wallet leg executes per tender portion, not as
+    // one lump against the latest debit.
+    refundFoodWallet.mockResolvedValue({
+      account: { id: 55 }, entry: { id: 501, balance_after_cents: 5000 }, replayed: false,
     });
     const result = await adminRefund(5000);
     expect(result.provider).toBe('wallet');
+    expect(refundWalletDebitForReference).not.toHaveBeenCalled();
+    expect(refundFoodWallet).toHaveBeenCalledTimes(1);
+    expect(refundFoodWallet.mock.calls[0][1]).toMatchObject({
+      customerId: USER, amountCents: 5000,
+      idempotencyKey: `wallet:admin-food-refund:${ORDER_ID}:0:5000:900`,
+    });
     const walletTender = state.payments.find((p) => p.payment_type === 'wallet_credit');
     expect(walletTender.refunded_amount_cents).toBe(5000);
     const adminRefundRow = state.payments.find((p) => p.payment_type === 'refund');
     expect(adminRefundRow.amount_cents).toBe(5000);
     expect(adminRefundRow.metadata.originalPaymentId).toBe(String(walletTender.id));
+    expect(adminRefundRow.metadata.walletRefundLedgerEntryId).toBe('501');
+    expect(adminRefundRow.idempotency_key).toContain(`:${walletTender.id}`);
     expect(state.order.payment_status).toBe('partially_refunded');
 
     // Later POS blank refund is the cash leg only, handed back as a
     // generic refund; the wallet is never credited twice.
+    refundFoodWallet.mockClear();
     const res = await request(buildApp())
       .post(`/api/restaurants/${RESTAURANT_ID}/pos/orders/${ORDER_ID}/refund`)
       .set('Idempotency-Key', 'fix11a-mixed-pos-cash')
@@ -546,14 +559,14 @@ describe('admin allocate tender (item 3)', () => {
       }],
       alloc: { n: 1, net_minor: 2000, amount_minor: 2000, restored_minor: 0 },
     });
-    refundWalletDebitForReference.mockResolvedValue({
-      refunded: true, entry: { id: 502, metadata: {} }, account: { id: 55 },
-      amountCents: 4000, cumulativeRefundedCents: 4000,
+    refundFoodWallet.mockResolvedValue({
+      account: { id: 55 }, entry: { id: 502, balance_after_cents: 4000 }, replayed: false,
     });
     // Gross partial 5000 of 10000 with 2000 bonus moves 4000 cash.
     const result = await adminRefund(5000);
     expect(result.provider).toBe('wallet');
-    expect(refundWalletDebitForReference.mock.calls[0][1].amountCents).toBe(4000);
+    expect(refundWalletDebitForReference).not.toHaveBeenCalled();
+    expect(refundFoodWallet.mock.calls[0][1].amountCents).toBe(4000);
     const tender = state.payments.find((p) => p.payment_type === 'wallet_credit');
     expect(tender.refunded_amount_cents).toBe(4000);
     const refundRow = state.payments.find((p) => p.payment_type === 'refund');
@@ -576,11 +589,23 @@ describe('admin allocate tender (item 3)', () => {
         { payment_type: 'cash', amount_cents: 4000 },
       ],
     });
-    refundWalletDebitForReference.mockResolvedValue({
-      refunded: true, entry: { id: 503, metadata: {} }, account: { id: 55 },
-      amountCents: 5000, cumulativeRefundedCents: 5000,
-    });
-    await adminRefund(5000);
+    // Fix12 A: two provider entries, one per tender portion, each
+    // stamped on its own refund row (previously one lump entry was
+    // stamped on both rows).
+    let nextEntryId = 503;
+    refundFoodWallet.mockImplementation(async () => ({
+      account: { id: 55 },
+      entry: { id: nextEntryId++, balance_after_cents: 0 },
+      replayed: false,
+    }));
+    const result = await adminRefund(5000);
+    expect(refundWalletDebitForReference).not.toHaveBeenCalled();
+    expect(refundFoodWallet.mock.calls.map((c) => c[1].amountCents)).toEqual([3000, 2000]);
+    expect(refundFoodWallet.mock.calls.map((c) => c[1].idempotencyKey)).toEqual([
+      `wallet:admin-food-refund:${ORDER_ID}:0:5000:900`,
+      `wallet:admin-food-refund:${ORDER_ID}:0:5000:901`,
+    ]);
+    expect(result.portions.map((portion) => portion.refundId)).toEqual(['503', '504']);
     const tenders = state.payments.filter((p) => p.payment_type === 'wallet_credit');
     expect(tenders.map((p) => p.refunded_amount_cents)).toEqual([3000, 2000]);
     const rows = state.payments.filter((p) => p.payment_type === 'refund');
@@ -589,6 +614,8 @@ describe('admin allocate tender (item 3)', () => {
       .toEqual(tenders.map((p) => String(p.id)));
     expect(rows[0].idempotency_key).toContain(`:${tenders[0].id}`);
     expect(rows[1].idempotency_key).toContain(`:${tenders[1].id}`);
+    expect(rows.map((r) => r.metadata.walletRefundLedgerEntryId)).toEqual(['503', '504']);
+    expect(state.order.metadata.admin_refund_ids).toEqual(['503', '504']);
   });
 
   test('mixed Credit + cash: admin Credit refund allocates against the Credit tender', async () => {
@@ -602,9 +629,15 @@ describe('admin allocate tender (item 3)', () => {
         { payment_type: 'cash', amount_cents: 5000 },
       ],
     });
-    refundCreditForReferenceInTransaction.mockResolvedValue({ transaction: { id: 'txn-refund' } });
+    refundCreditInTransaction.mockResolvedValue({ transaction: { id: 'txn-refund' } });
     const result = await adminRefund(5000);
     expect(result.provider).toBe('oxsteed_credit');
+    expect(refundCreditForReferenceInTransaction).not.toHaveBeenCalled();
+    expect(refundCreditInTransaction).toHaveBeenCalledTimes(1);
+    expect(refundCreditInTransaction.mock.calls[0][1]).toMatchObject({
+      purchaseTransactionId: 'txn-orig', amountCents: 5000,
+      idempotencyKey: `admin-food-refund:${ORDER_ID}:0:5000:oxsteed-credit:900`,
+    });
     const tender = state.payments.find((p) => p.payment_type === 'oxsteed_credit');
     expect(tender.refunded_amount_cents).toBe(5000);
     const refundRow = state.payments.find((p) => p.payment_type === 'refund');
@@ -646,6 +679,7 @@ describe('admin allocate tender (item 3)', () => {
     });
     // No provider money moved and no refund row was recorded.
     expect(refundWalletDebitForReference).not.toHaveBeenCalled();
+    expect(refundFoodWallet).not.toHaveBeenCalled();
     expect(state.payments.filter((p) => p.payment_type === 'refund')).toHaveLength(0);
     expect(state.payments[0].refunded_amount_cents).toBe(0);
     expect(state.order.payment_status).toBe('paid');
