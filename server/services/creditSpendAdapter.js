@@ -238,9 +238,17 @@ async function spendWithCreditInTransaction(client, args) {
   // 5. Resolve participant → partner. The resolved participant id is
   // threaded into the purchase so the agreement lookup can gate on the
   // exact enrolled participant (not just the restaurant participant).
-  // A card presented for a food order uses the restaurant's existing
-  // in-store acceptance policy. Keep amount-only redemptions separate.
-  const participantSurface = normalizedSurface === 'card_kiosk_order' ? 'food_pos' : normalizedSurface;
+  // A card presented at the restaurant kiosk (food order or
+  // amount-only redemption) uses the restaurant's existing in-store
+  // acceptance policy. Fix12 B: 'card_kiosk' is not a grantable
+  // participant surface (the allowed_surfaces check constraint has
+  // no such value and this slice ships no migration), so gating
+  // amount-only redemption on it made every redemption fail closed
+  // with credit_surface_not_allowed. Both kiosk surfaces gate on
+  // food_pos until a card_kiosk surface is added by migration.
+  const participantSurface = ['card_kiosk', 'card_kiosk_order'].includes(normalizedSurface)
+    ? 'food_pos'
+    : normalizedSurface;
   const { partnerId, participant } = await resolveSpendParticipant(client, participantRef, participantSurface);
 
   // 6. Rail + freeze gates (fail closed).

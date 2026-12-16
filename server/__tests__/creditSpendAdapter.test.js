@@ -91,8 +91,17 @@ describe('surface/mode matrix', () => {
         referenceType: 'food_order',
         metadata: expect.objectContaining({ creditSpendSurface: 'card_kiosk_order' }),
       }));
+      // Fix12 B: amount-only kiosk redemption gates on the same
+      // food_pos permission. 'card_kiosk' is not a grantable
+      // participant surface (allowed_surfaces check constraint), so
+      // gating on it made every redemption fail closed; a separate
+      // card_kiosk surface needs a migration plus enrollment grant.
       await expect(adapter.spendWithCreditInTransaction(client, { ...args, surface: 'card_kiosk' }))
-        .rejects.toMatchObject({ code: 'credit_surface_not_allowed' });
+        .resolves.toMatchObject({ mode: 'debit', surface: 'card_kiosk' });
+      expect(purchase).toHaveBeenLastCalledWith(client, expect.objectContaining({
+        surface: 'food_pos',
+        metadata: expect.objectContaining({ creditSpendSurface: 'card_kiosk' }),
+      }));
     } finally {
       purchase.mockRestore();
       rail.mockRestore();

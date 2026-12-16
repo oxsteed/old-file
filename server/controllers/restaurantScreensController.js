@@ -295,11 +295,26 @@ exports.acceptTicket = handler(async (req, res) => {
   req.screenTicket = ticket;
   req.screenApprovedTotal = req.body.approvedTotalCents;
   req.screenApprovedFingerprint = req.body.approvedFingerprint;
+  // Fix12 B: wrap the ticket attempt UUID with the importing
+  // device id under the reserved screen-kiosk prefix, so a guest
+  // order planted with the raw UUID cannot block or replay the
+  // counter order. Staff-imported tickets have no device and wrap
+  // under the ticket segment; the legacy raw fallback in
+  // createOrder still replays a pre-fix order on fingerprint match.
+  const ticketAttemptKey = creditKiosk.screenOrderKey(
+    ticket.device_id || "ticket",
+    String(ticket.id),
+  );
+  req.screenKioskOrder = {
+    deviceId: ticket.device_id || "ticket",
+    attemptId: String(ticket.id).toLowerCase(),
+    attemptKey: ticketAttemptKey,
+  };
   req.body = {
     ...ticket.payload,
     orderSource: "kiosk",
     paymentMode: "pay_at_counter",
-    client_order_id: ticket.id,
+    client_order_id: ticketAttemptKey,
   };
   req.headers["idempotency-key"] = req.body.client_order_id;
   try {
@@ -377,11 +392,27 @@ exports.createOrder = handler(async (req, res) => {
     req.screenExpectedTotal < 0
   )
     throw new AppError("Quote required", 400, "validation_failed");
+  // Fix12 B: wrap the device attempt UUID with the trusted device
+  // id under the reserved screen-kiosk prefix. The raw UUID lived
+  // in the guest NULL-customer namespace, where a guest-planted
+  // order could block or replay the device order (tracking token
+  // included). The trusted marker is set here only.
+  const headerAttemptId = req.get("Idempotency-Key");
+  const bodyAttemptId = req.body.client_order_id || req.body.clientOrderId;
+  if (headerAttemptId && bodyAttemptId && String(headerAttemptId) !== String(bodyAttemptId)) {
+    throw new AppError("Idempotency-Key does not match clientOrderId", 400, "food_order_idempotency_conflict");
+  }
+  const attemptId = String(bodyAttemptId || headerAttemptId || "").trim().toLowerCase();
+  const attemptKey = creditKiosk.screenOrderKey(scope.device.id, attemptId);
+  req.screenKioskOrder = { deviceId: scope.device.id, attemptId, attemptKey };
   req.body = {
     ...req.body,
     orderSource: "kiosk",
     paymentMode: "pay_at_counter",
+    client_order_id: attemptKey,
   };
+  delete req.body.clientOrderId;
+  req.headers["idempotency-key"] = attemptKey;
   await food.createOrder(req, res, (error) => {
     throw error;
   });

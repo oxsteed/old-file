@@ -631,10 +631,12 @@ function assertFoodOrderIdempotencyMatch(order, fingerprint, clientOrderId) {
   );
 }
 
-function buildFoodOrderIdempotencyLookup({ restaurantId, customerId, clientOrderId, kioskCheckout }) {
-  if (kioskCheckout) {
+function buildFoodOrderIdempotencyLookup({ restaurantId, customerId, clientOrderId, kioskCheckout, screenKioskOrder }) {
+  if (kioskCheckout || screenKioskOrder) {
     // The key already contains the trusted device ID. Scope replays across
-    // customers so the same kiosk attempt cannot charge a different card.
+    // customers so the same kiosk attempt cannot charge a different card,
+    // and so a guest order planted with the raw attempt UUID (the guest
+    // NULL-customer namespace) can never replay the device order.
     return {
       text: `SELECT * FROM food_orders
             WHERE restaurant_id = $1 AND metadata->>'clientOrderId' = $2
@@ -660,6 +662,49 @@ function buildFoodOrderIdempotencyLookup({ restaurantId, customerId, clientOrder
           LIMIT 1`,
     values: [restaurantId, clientOrderId],
   };
+}
+
+// Resolve a prior order for this idempotency key, or null. A hit
+// under the scoped/customer/guest key must fingerprint-match or it
+// is a 409 conflict. Counter-kiosk legacy fallback (fix12 B): a
+// pre-fix device order stored the raw attempt UUID in the guest
+// namespace; it replays only on an exact fingerprint match, so a
+// guest-planted order with that UUID and a different cart is
+// ignored and the device creates its own wrapped order instead of
+// being blocked or handed the planted order's tracking token.
+async function findExistingFoodOrderForIdempotency(client, {
+  restaurantId, customerId, clientOrderId, kioskCheckout, screenKioskOrder, fingerprint,
+}) {
+  const lookup = buildFoodOrderIdempotencyLookup({
+    restaurantId, customerId, clientOrderId, kioskCheckout, screenKioskOrder,
+  });
+  const { rows } = await client.query(lookup.text, lookup.values);
+  if (rows[0]) {
+    assertFoodOrderIdempotencyMatch(rows[0], fingerprint, clientOrderId);
+    return rows[0];
+  }
+  if (screenKioskOrder?.attemptId) {
+    const { rows: legacyRows } = await client.query(
+      `SELECT * FROM food_orders
+        WHERE restaurant_id = $1
+          AND customer_id IS NULL
+          AND metadata->>'clientOrderId' = $2
+        LIMIT 1`,
+      [restaurantId, screenKioskOrder.attemptId],
+    );
+    const legacy = legacyRows[0];
+    if (legacy) {
+      const idempotency = legacy.metadata?.idempotency;
+      const recordedFingerprint = idempotency?.requestFingerprint
+        || legacy.metadata?.idempotencyRequestFingerprint;
+      if (recordedFingerprint
+        && Number(idempotency?.version) >= 2
+        && recordedFingerprint === fingerprint) {
+        return legacy;
+      }
+    }
+  }
+  return null;
 }
 
 function normalizeFoodPaymentMode(value) {
@@ -3665,7 +3710,9 @@ exports.createOrder = async (req, res, next) => {
     if (headerClientOrderId && bodyClientOrderId && headerClientOrderId !== bodyClientOrderId) {
       throw new AppError('Idempotency-Key does not match clientOrderId', 400, 'food_order_idempotency_conflict');
     }
-    const clientOrderId = kioskCheckout?.attemptKey || headerClientOrderId || bodyClientOrderId;
+    const screenKioskOrder = req.screenKioskOrder;
+    const clientOrderId = kioskCheckout?.attemptKey || screenKioskOrder?.attemptKey
+      || headerClientOrderId || bodyClientOrderId;
     // H12: every food order needs a client-supplied idempotency key, not just
     // stored-value modes. Without it, retried pay_now checkouts can create
     // duplicate orders and duplicate Stripe sessions.
@@ -3673,6 +3720,12 @@ exports.createOrder = async (req, res, next) => {
       throw new AppError('Idempotency-Key is required for food orders', 400, 'food_order_idempotency_required');
     }
     if (!kioskCheckout && clientOrderId.startsWith(creditKiosk.ORDER_KEY_PREFIX)) {
+      throw new AppError('Invalid order idempotency key', 400, 'food_order_idempotency_conflict');
+    }
+    // Fix12 B: the screen-kiosk prefix is reserved for the paired
+    // counter-kiosk path, exactly like credit-kiosk above. A guest
+    // or customer spelling it would plant a device order's key.
+    if (!screenKioskOrder && clientOrderId.startsWith(creditKiosk.SCREEN_ORDER_KEY_PREFIX)) {
       throw new AppError('Invalid order idempotency key', 400, 'food_order_idempotency_conflict');
     }
     const requestFingerprint = clientOrderId
@@ -3707,21 +3760,21 @@ exports.createOrder = async (req, res, next) => {
         req.screenTicket=review;
       }
       if (clientOrderId) {
-        const lookup = buildFoodOrderIdempotencyLookup({
+        const existingOrder = await findExistingFoodOrderForIdempotency(client, {
           restaurantId,
           customerId: orderCustomerId,
           clientOrderId,
           kioskCheckout,
+          screenKioskOrder,
+          fingerprint: idempotencyFingerprint,
         });
-        const { rows: existingOrders } = await client.query(lookup.text, lookup.values);
-        if (existingOrders[0]) {
-          assertFoodOrderIdempotencyMatch(existingOrders[0], idempotencyFingerprint, clientOrderId);
-          storeMenu.pinnedLocation(existingOrders[0].location_id, req.screenLocationId);
+        if (existingOrder) {
+          storeMenu.pinnedLocation(existingOrder.location_id, req.screenLocationId);
           const { rows: restaurants } = await client.query(
             `SELECT * FROM food_restaurants WHERE id = $1`,
             [restaurantId]
           );
-          const existing = existingOrders[0];
+          const existing = existingOrder;
           if(req.screenTicket){
             if(String(existing.location_id||'')!==String(req.screenTicket.location_id||''))throw new AppError('Existing order belongs to another location',409,'screen_location_mismatch');
             await client.query("UPDATE restaurant_screen_tickets SET status='accepted',order_id=$2,conflict_code=NULL,updated_at=NOW() WHERE id=$1",[req.screenTicket.id,existing.id]);
@@ -3778,17 +3831,17 @@ exports.createOrder = async (req, res, next) => {
       // before the insert (see below), which is what makes concurrent
       // offline retries replay cleanly.
       if (clientOrderId) {
-        const lookup = buildFoodOrderIdempotencyLookup({
+        const existingOrder = await findExistingFoodOrderForIdempotency(client, {
           restaurantId,
           customerId: orderCustomerId,
           clientOrderId,
           kioskCheckout,
+          screenKioskOrder,
+          fingerprint: idempotencyFingerprint,
         });
-        const { rows: existingOrders } = await client.query(lookup.text, lookup.values);
-        if (existingOrders[0]) {
-          assertFoodOrderIdempotencyMatch(existingOrders[0], idempotencyFingerprint, clientOrderId);
-          storeMenu.pinnedLocation(existingOrders[0].location_id, req.screenLocationId);
-          const existing = existingOrders[0];
+        if (existingOrder) {
+          storeMenu.pinnedLocation(existingOrder.location_id, req.screenLocationId);
+          const existing = existingOrder;
           if(req.screenTicket){
             if(String(existing.location_id||'')!==String(req.screenTicket.location_id||''))throw new AppError('Existing order belongs to another location',409,'screen_location_mismatch');
             await client.query("UPDATE restaurant_screen_tickets SET status='accepted',order_id=$2,conflict_code=NULL,updated_at=NOW() WHERE id=$1",[req.screenTicket.id,existing.id]);
@@ -4549,17 +4602,17 @@ exports.createOrder = async (req, res, next) => {
         [restaurantId]
       );
       if (clientOrderId) {
-        const lookup = buildFoodOrderIdempotencyLookup({
+        const existingOrder = await findExistingFoodOrderForIdempotency(client, {
           restaurantId,
           customerId: orderCustomerId,
           clientOrderId,
           kioskCheckout,
+          screenKioskOrder,
+          fingerprint: idempotencyFingerprint,
         });
-        const { rows: existingOrders } = await client.query(lookup.text, lookup.values);
-        if (existingOrders[0]) {
-          assertFoodOrderIdempotencyMatch(existingOrders[0], idempotencyFingerprint, clientOrderId);
-          storeMenu.pinnedLocation(existingOrders[0].location_id, req.screenLocationId);
-          const existing = existingOrders[0];
+        if (existingOrder) {
+          storeMenu.pinnedLocation(existingOrder.location_id, req.screenLocationId);
+          const existing = existingOrder;
           if (req.screenTicket) {
             if (String(existing.location_id || '') !== String(req.screenTicket.location_id || '')) throw new AppError('Existing order belongs to another location', 409, 'screen_location_mismatch');
             await client.query("UPDATE restaurant_screen_tickets SET status='accepted',order_id=$2,conflict_code=NULL,updated_at=NOW() WHERE id=$1", [req.screenTicket.id, existing.id]);
