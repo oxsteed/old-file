@@ -2797,5 +2797,6 @@ module.exports = {
   releaseBond, forfeitBond, masterConsent, subAgents, masterWholesale,
   runVolumeBonuses, runVolumeBonusesCatchUp, volumeBonusReport, listFxRates, setFxRate, fxQuote,
   backfillLegacyFloatLiability, unfreezeFloatLines, amlCapsMinor,
+  amlCheck, provisionalMonthlyUsedHtg, volumeBonusCapMinor,
   convertMinor,
 };
