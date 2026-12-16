@@ -893,4 +893,54 @@ describeDb('credit stations follow-ups (slice E)', () => {
     }
   });
 
+  test('fix3: duplicate frozen lines unfreeze one, close superseded, no deadlock', async () => {
+    const rows = await pool.query(
+      `INSERT INTO users (email, password_hash, first_name, last_name, role)
+       VALUES ($1,'x','DupFreeze','Test','customer') RETURNING id`,
+      [`${tag}-dupfreeze-owner@example.invalid`]);
+    const dupOwnerId = rows.rows[0].id;
+    const station = await activeStation(dupOwnerId, 'DupFreeze');
+    await seedWallet(dupOwnerId, 50000, 'CAD', 'seed-dupfreeze');
+    await stations.adminVerifyStation({
+      stationId: station.id, adminUserId: adminId, bondMinor: 10000, bondCurrency: 'CAD', tier: 'station',
+    });
+    const line = await stations.floatLine({
+      stationId: station.id, currencyCode: 'CAD', limitMinor: 4000, adminUserId: adminId,
+    });
+    // Two extra frozen undrawn lines in the same currency (freeze,
+    // re-grant, freeze again history): bulk unfreeze used to abort
+    // on the one-active unique index and strand every path.
+    await pool.query(
+      `UPDATE credit_station_float_lines SET status='frozen' WHERE id=$1`, [line.id]);
+    const extra = await pool.query(
+      `INSERT INTO credit_station_float_lines (station_id, currency_code, limit_minor, status)
+       VALUES ($1,'CAD',3000,'frozen'), ($1,'CAD',2000,'frozen') RETURNING id`,
+      [station.id]);
+    const manual = await stations.unfreezeFloatLines({ stationId: station.id, adminUserId: adminId });
+    expect(manual.unfrozen).toHaveLength(1);
+    expect(manual.unfrozen[0].id).toBe(line.id);
+    expect(manual.closedSuperseded.sort()).toEqual(extra.rows.map((r) => r.id).sort());
+    const statuses = await pool.query(
+      `SELECT status, COUNT(*)::int AS n FROM credit_station_float_lines
+        WHERE station_id=$1 GROUP BY status`, [station.id]);
+    expect(Object.fromEntries(statuses.rows.map((r) => [r.status, r.n])))
+      .toEqual({ active: 1, closed: 2 });
+    // New line beside a drawn frozen line refuses; undrawn frozen
+    // is superseded by the new grant instead of deadlocking.
+    await pool.query(
+      `UPDATE credit_station_float_lines SET status='frozen', drawn_minor=100 WHERE id=$1`, [line.id]);
+    await expect(stations.floatLine({
+      stationId: station.id, currencyCode: 'CAD', limitMinor: 1000, adminUserId: adminId,
+    })).rejects.toMatchObject({ code: 'station_float_line_frozen_drawn' });
+    await pool.query(
+      `UPDATE credit_station_float_lines SET drawn_minor=0 WHERE id=$1`, [line.id]);
+    const replacement = await stations.floatLine({
+      stationId: station.id, currencyCode: 'CAD', limitMinor: 5000, adminUserId: adminId,
+    });
+    expect(replacement.status).toBe('active');
+    const old = await pool.query(
+      'SELECT status FROM credit_station_float_lines WHERE id=$1', [line.id]);
+    expect(old.rows[0].status).toBe('closed');
+  });
+
 });
