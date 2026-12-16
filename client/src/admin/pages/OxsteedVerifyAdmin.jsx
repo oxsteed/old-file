@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import '../../pages/OxsteedVerifyPage.css';
+import useDestructiveConfirm from '../hooks/useDestructiveConfirm';
 
 // OxSteed Verify admin (approved spec 2026-12-15). Review queue
 // carries verdicts and scores only; there is no gallery to browse
@@ -18,6 +19,7 @@ export default function OxsteedVerifyAdmin() {
   const [note, setNote] = useState('');
   const [stationId, setStationId] = useState('');
   const [identityStatus, setIdentityStatus] = useState({});
+  const { confirmDestructive, dialog } = useDestructiveConfirm();
 
   const load = useCallback(async () => {
     try {
@@ -43,6 +45,7 @@ export default function OxsteedVerifyAdmin() {
   return (
     <main className="oxsteed-verify-admin">
       <h1>{t('oxsteedVerify.adminTitle')}</h1>
+      {dialog}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {!overview && <p>{t('oxsteedVerify.loading')}</p>}
@@ -216,9 +219,13 @@ export default function OxsteedVerifyAdmin() {
                       })
                       : t('oxsteedVerify.adminKeyNeverUsed')}</span>
                   {!key.revoked_at && (
-                    <button type="button" onClick={() => {
-                      if (!window.confirm(t('oxsteedVerify.adminRevokeKeyConfirm', {
-                        tenant: key.tenant_name, prefix: key.key_prefix,
+                    <button type="button" onClick={async () => {
+                      if (!(await confirmDestructive({
+                        title: t('oxsteedVerify.adminRevokeKey'),
+                        description: t('oxsteedVerify.adminRevokeKeyConfirm', {
+                          tenant: key.tenant_name, prefix: key.key_prefix,
+                        }),
+                        confirmLabel: t('oxsteedVerify.adminRevokeKey'),
                       }))) return;
                       run(() => api.post(
                         `/verify/admin/tenant-keys/${key.id}/revoke`, {}));
@@ -254,12 +261,15 @@ export default function OxsteedVerifyAdmin() {
                         </select>
                       </label>
                       <button type="button" disabled={next === identity.status}
-                        onClick={() => {
-                          if (!window.confirm(
-                            t('oxsteedVerify.adminIdentityStatusConfirm', {
+                        onClick={async () => {
+                          if (!(await confirmDestructive({
+                            title: t('oxsteedVerify.adminSetIdentityStatus'),
+                            description: t('oxsteedVerify.adminIdentityStatusConfirm', {
                               id: identity.oxsteed_id,
                               status: t(`oxsteedVerify.adminIdentityStatus_${next}`),
-                            }))) return;
+                            }),
+                            confirmLabel: t('oxsteedVerify.adminSetIdentityStatus'),
+                          }))) return;
                           run(() => api.post(
                             `/verify/admin/identities/${identity.id}/status`,
                             { status: next }));
