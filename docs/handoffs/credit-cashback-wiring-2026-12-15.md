@@ -64,3 +64,36 @@ exact head is the full-suite and client build gate.
 4. FX: an admin must post real HTG/USD rates before conversion or
    cross-currency float works; absent rate fails closed (D-2238).
 5. Vest delays jobs 3d, food 1d, retail 14d in config (flippable).
+
+## Second-pass fix round (head 5cb7cbdb5 review, 10 HIGH)
+
+Quality over speed, money fails closed. All 10 HIGH fixed with
+regression tests: (1) adjustForRefund cumulative recorded claw/offset,
+replay idempotent incl merchant escrow; (2) reserved food/POS metadata
+stripped at create; (3) restored spend replays net live tender only;
+(4) stale intent sweep restores Stripe-verified canceled only, order
+creation verifies intent/allocation; (5) cancelled-food sweep respects
+prep-fee refund counter; (6) bonus-only marketplace refund dual
+approval + status whitelist; (7) food top-up reversal order-independent
+cumulative; (8) refund sweeps scan unrestored allocations; (9) station
+idempotency keys hashed past 160 chars, replay without prior station
+transaction aborts; (10) volume bonus net of cash-out/reversals,
+related/provisional excluded, per-owner aggregate, default cap 500
+major units (NULL no longer uncapped, supersedes D-2240 cap wording).
+MED fixed: external Stripe refund/dispute claw food/retail, payout
+boost related-party/vertical gates and food base excl tax/tip, boost
+durable retry outcomes, split-ticket metadata, job commission prorate,
+restore-lot claw lineage, terminal zero replay D-2243, top-up reversal
+locks, legacy rail impersonated/currency, change-order below bonus
+refused, abandon/cancel completable guards, concurrent food intent,
+preview excludes bonus-paid portion, currency-aware caps, legacy float
+liability backfill (migration 20261216180000, auto on draw/repay,
+sweep exported, no admin route yet), FX margin freeze on rate move.
+Parked: refund.created/updated not separately applied (charge.refunded
+cumulative authoritative); proportional bonus split on unpaid POS split;
+partial bonus-only retail refunds 409; change-order partial bonus
+restore refused instead; float backfill admin route/worker wiring;
+volume rows with NULL customer (legacy inserts only); master-wholesale
+colliding-key dedicated DB test (shared helper tested via buy/draw/repay).
+Open decisions unchanged except volume cap default above; D-2243..D-2246
+recorded.
