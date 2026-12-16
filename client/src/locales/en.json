@@ -33625,6 +33625,7 @@
         "outside_lease_window": "Taken outside the offline window",
         "amount_differs_from_order": "Amount differs from the order total",
         "order_already_paid": "Order was already paid another way (possible double charge)",
+        "checkout_session_open": "Online checkout is still open for this order",
         "order_already_has_offline_card": "Order already has an offline card payment",
         "order_not_found": "Order not found for this store",
         "not_reported": "Register never reported this payment",
