@@ -2,6 +2,7 @@
 
 const { mockQuery, resetMocks } = require('./setup');
 const { currentConsentRows } = require('./helpers/currentConsents');
+const { routeQueries } = require('./helpers/sqlRouter');
 
 jest.mock('../utils/feeCalculator', () => {
   const actual = jest.requireActual('../utils/feeCalculator');
@@ -324,21 +325,52 @@ describe('POST /api/payments/capture', () => {
     expect(res.status).toBe(404);
   });
 
+  // Fix round 8: capture re-reads the payment FOR UPDATE and
+  // refuses refunded holds / refund attempts before Stripe, and
+  // the guarded capture UPDATE must match one row. Route by SQL
+  // so the lock and refund-attempt queries get faithful answers
+  // (the attempt table exists, migration 597, with no attempts)
+  // instead of shifting a blind once-queue. The API-layer dispute
+  // check (status IN (...)) and the capture service's fresh check
+  // (status = ANY(...), P3-1-F08) are distinct queries.
+  function mockCaptureRoutes({ serviceDisputeRows = [] } = {}) {
+    const authorizedPayment = {
+      id: 5, job_id: 10, amount: 100, currency: 'usd',
+      stripe_payment_intent_id: 'pi_test123', stripe_account_id: 'acct_x',
+      destination_account_id: null, status: 'authorized',
+      charge_model: 'direct', capture_amount_cents: null,
+      pending_increase_cents: 0, refunded_amount: 0,
+      payment_hold_status: null, metadata: {},
+    };
+    return routeQueries(mockQuery, [
+      [/FROM users u/, { rows: [MOCK_AUTH_USER] }],
+      [/FROM user_consents/, { rows: currentConsentRows() }],
+      [/SELECT \* FROM jobs WHERE id = \$1/,
+        { rows: [{ id: 10, status: 'completed', assigned_helper_id: 2, title: 'Fence repair', client_id: 1 }] }],
+      [/SELECT \* FROM payments WHERE job_id = \$1 AND status IN/,
+        { rows: [authorizedPayment] }], // payment (controller, FOR UPDATE)
+      [/FROM disputes WHERE job_id = \$1 AND status IN/, { rows: [] }], // API layer
+      [/SELECT id, job_id FROM payments WHERE id = \$1/,
+        { rows: [{ id: 5, job_id: 10 }] }], // capture pre-read (lock ordering)
+      [/SELECT \* FROM payments WHERE id = \$1 FOR UPDATE/,
+        { rows: [authorizedPayment] }], // locked fresh row (fix round 8)
+      [/to_regclass\('payment_refund_attempts'\)/,
+        { rows: [{ t: 'payment_refund_attempts' }] }],
+      [/FROM payment_refund_attempts/, { rows: [] }],
+      [/FROM disputes WHERE job_id = \$1 AND status = ANY/,
+        { rows: serviceDisputeRows }], // fresh check before Stripe (P3-1-F08)
+      [/UPDATE payments\s+SET status = \$1/, { rows: [], rowCount: 1 }],
+      [/UPDATE jobs SET payout_status/, { rows: [], rowCount: 1 }],
+      [/INSERT INTO admin_audit_log/, { rows: [], rowCount: 1 }],
+    ]);
+  }
+
   test('captures payment synchronously and returns 200 by default', async () => {
     stripe.paymentIntents.capture.mockResolvedValueOnce({
       charges: { data: [{ id: 'ch_test1' }] },
       amount_received: 10000,
     });
-    mockPaymentAuth(
-      { rows: [{ id: 10, status: 'completed', assigned_helper_id: 2, title: 'Fence repair', client_id: 1 }] }, // job
-      { rows: [] }, // BEGIN (tx)
-      { rows: [{ id: 5, stripe_payment_intent_id: 'pi_test123', stripe_account_id: 'acct_x', amount: 100, status: 'authorized' }] }, // payment (controller)
-      { rows: [] }, // dispute check
-      { rows: [] }, // COMMIT (tx)
-      { rows: [{ id: 5, job_id: 10, stripe_payment_intent_id: 'pi_test123', stripe_account_id: 'acct_x', amount: 100, status: 'authorized' }] }, // payment (capture service)
-      { rows: [] }, // fresh dispute check before Stripe capture (P3-1-F08)
-      { rows: [] }, // UPDATE inside withTransaction mock
-    );
+    const calls = mockCaptureRoutes();
     const res = await auth(
       request(buildApp()).post('/api/payments/capture').send({ job_id: 10 })
     );
@@ -347,6 +379,15 @@ describe('POST /api/payments/capture', () => {
     expect(res.body.payment_id).toBe(5);
     expect(res.body.job_id).toBe(10);
     expect(stripe.paymentIntents.capture).toHaveBeenCalled();
+    // The refund gate ran on the locked row before Stripe: lock
+    // read precedes the refund-attempt check, which precedes the
+    // guarded capture UPDATE.
+    const lockIdx = calls.findIndex(c => /SELECT \* FROM payments WHERE id = \$1 FOR UPDATE/.test(c.sql));
+    const attemptIdx = calls.findIndex(c => /FROM payment_refund_attempts/.test(c.sql));
+    const updateIdx = calls.findIndex(c => /UPDATE payments\s+SET status = \$1/.test(c.sql));
+    expect(lockIdx).toBeGreaterThanOrEqual(0);
+    expect(attemptIdx).toBeGreaterThan(lockIdx);
+    expect(updateIdx).toBeGreaterThan(attemptIdx);
   });
 
   test('queues capture and returns 202 when PAYMENT_CAPTURE_ASYNC=true and a worker process runs', async () => {
@@ -369,20 +410,16 @@ describe('POST /api/payments/capture', () => {
   });
 
   test('blocks capture when a dispute opens after the API-layer check (P3-1-F08)', async () => {
-    mockPaymentAuth(
-      { rows: [{ id: 10, status: 'completed', assigned_helper_id: 2, title: 'Fence repair', client_id: 1 }] }, // job
-      { rows: [] }, // BEGIN (tx)
-      { rows: [{ id: 5, stripe_payment_intent_id: 'pi_test123', stripe_account_id: 'acct_x', amount: 100, status: 'authorized' }] }, // payment (controller)
-      { rows: [] }, // dispute check (API layer: none yet)
-      { rows: [] }, // COMMIT (tx)
-      { rows: [{ id: 5, job_id: 10, stripe_payment_intent_id: 'pi_test123', stripe_account_id: 'acct_x', amount: 100, status: 'authorized' }] }, // payment (capture service)
-      { rows: [{ id: 9 }] }, // fresh dispute check: dispute opened in the gap
-    );
+    // API-layer check sees no dispute; the capture service's
+    // fresh check (after the fix-round-8 locked re-read of a
+    // legitimate authorized hold) sees the one opened in the
+    // gap, so the dispute error surfaces, not a hold-state error.
+    mockCaptureRoutes({ serviceDisputeRows: [{ id: 9 }] });
     const res = await auth(
       request(buildApp()).post('/api/payments/capture').send({ job_id: 10 })
     );
     expect(res.status).toBe(409);
-    expect(res.body.code || res.body.error).toMatch(/dispute/i);
+    expect(res.body.code).toBe('dispute_open');
     expect(stripe.paymentIntents.capture).not.toHaveBeenCalled();
   });
 });
