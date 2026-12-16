@@ -216,12 +216,16 @@ describe('G4R-B2 no-show arrival guard and money disposition', () => {
     expect(creditRail.releasePayment).toHaveBeenCalledWith(expect.anything(),
       expect.objectContaining({ reason: 'job_no_show' }));
   });
-  test('authorized Stripe platform hold is refunded with a no-show idempotency key', async () => {
+  test('authorized Stripe platform hold is refunded with the canonical release idempotency key', async () => {
     routeQueries({ livePayments: [{ id: 9, charge_model: 'platform_hold', status: 'authorized', stripe_payment_intent_id: 'pi_1' }] });
     const out = await markNoShow({ jobId: JOB, reporterId: HELPER, reason: 'customer absent', startGuard });
     expect(out.status).toBe('no_show');
+    // Fix7: one canonical release key for every path that releases a
+    // job payment hold (hand-back, no-show, rail switch, cancel,
+    // sweep). Per-path keys let a replay under a different key
+    // refund twice past Stripe's idempotency horizon.
     expect(chargeModel.releaseIntent).toHaveBeenCalledWith(expect.anything(),
-      expect.objectContaining({ intentId: 'pi_1', idempotencyKey: 'payment-hold-no-show-refund:9' }));
+      expect.objectContaining({ intentId: 'pi_1', idempotencyKey: 'payment-hold-release:9' }));
   });
   test('captured money refuses the no-show instead of stranding', async () => {
     routeQueries({ creditRow: { id: 7, status: 'captured' } });
