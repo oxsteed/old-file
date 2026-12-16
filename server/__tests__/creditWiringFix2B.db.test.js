@@ -374,4 +374,140 @@ describeDb('credit wiring fix round 2 slice B', () => {
     expect(rows[0].bonus_spend_reference).toBeNull();
     expect(await spendable(client)).toBe(800);
   });
+
+  test('fix5: hand-back release refund never restores bound tender, both sweep timings', async () => {
+    const client = await mkUser();
+    const helper = await mkUser();
+    const jobId = await mkJob(client, helper);
+    await earnBonus(client, 800, `${tag}-fix5-handback-earn`);
+    await cashback.spendBonus({
+      userId: client, currencyCode: 'USD', amountMinor: 800,
+      referenceType: 'job', referenceId: String(jobId),
+      idempotencyKey: `bonus-tender:job:${jobId}`,
+    });
+    await pool.query(
+      `UPDATE jobs SET status='published', assigned_helper_id=NULL,
+              bonus_paid_minor=800, bonus_spend_reference=$2 WHERE id=$1`,
+      [jobId, `job/${jobId}`]);
+    // Hand-back released the platform hold; the charge.refunded
+    // webhook stamped refunded_amount in full on the release row.
+    await pool.query(
+      `INSERT INTO payments (job_id, payer_id, payee_id, stripe_payment_intent_id,
+              amount, currency, status, charge_model, refunded_amount, refunded_at, metadata)
+       VALUES ($1,$2,$3,$4,92,'usd','refunded','platform_hold',92,NOW(),$5::jsonb)`,
+      [jobId, client, helper, `pi_fix5_handback_${tag}`,
+       JSON.stringify({ bonusLegRetiredVerified: true, bonusLegReleaseReason: 'handback' })]);
+    const jobCashback = require('../services/jobCashbackService');
+    const restoredAlloc = async () => Number((await pool.query(
+      `SELECT COALESCE(SUM(restored_minor),0)::bigint AS r
+         FROM credit_bonus_spend_allocations
+        WHERE reference_type='job' AND reference_id=$1`, [String(jobId)])).rows[0].r);
+    // Timing A: sweep before re-hire must leave the tender bound.
+    await jobCashback.sweepJobCashback({ limit: 1000 });
+    expect(await restoredAlloc()).toBe(0);
+    expect(await spendable(client)).toBe(0);
+    // Re-hire binds the stamp; cash leg is bid minus bonus.
+    const rails = require('../services/paymentRails');
+    const bound = await rails.applyAcceptance(pool, {
+      job: { id: jobId, settlement_currency: 'USD', currency_code: 'USD' },
+      bid: { helper_id: helper, amount_cents: 10000, currency_code: 'USD' },
+      customerId: client, paymentMethod: 'oxsteed', body: {},
+    });
+    expect(bound.bonusMinor).toBe(800);
+    // Timing B: sweep after re-hire must not hand the bonus back
+    // beside the discount (the fix5 HIGH double benefit).
+    await jobCashback.sweepJobCashback({ limit: 1000 });
+    expect(await restoredAlloc()).toBe(0);
+    expect(await spendable(client)).toBe(0);
+    // Completion earns on the replacement captured payment; the
+    // post-earn reconcile must not claw it via the old release row.
+    await pool.query(
+      `UPDATE jobs SET status='completed', assigned_helper_id=$2,
+              completed_at=NOW() WHERE id=$1`, [jobId, helper]);
+    const { rows: [captured] } = await pool.query(
+      `INSERT INTO payments (job_id, payer_id, payee_id, stripe_payment_intent_id,
+              amount, currency, status, charge_model, captured_at, metadata)
+       VALUES ($1,$2,$3,$4,92,'usd','captured','platform_hold',NOW(),$5::jsonb)
+       RETURNING id`,
+      [jobId, client, helper, `pi_fix5_captured_${tag}`,
+       JSON.stringify({ platform_fee_cents: 1500 })]);
+    const earn = await jobCashback.earnForJob(jobId);
+    expect(earn.bonusMinor).toBe(460);
+    await jobCashback.sweepJobCashback({ limit: 1000 });
+    const lot = await pool.query(
+      `SELECT COALESCE(SUM(remaining_minor),0)::bigint AS r FROM credit_bonus_lots
+        WHERE reference_type='job' AND reference_id=$1 AND source='cashback'`,
+      [String(jobId)]);
+    expect(Number(lot.rows[0].r)).toBe(460);
+    expect(await restoredAlloc()).toBe(0);
+    // A genuine captured-then-refunded payment still claws the earn
+    // and restores the tender in full.
+    await pool.query(
+      `UPDATE payments SET status='refunded', refunded_amount=92,
+              refunded_at=NOW(), updated_at=NOW() WHERE id=$1`, [captured.id]);
+    await jobCashback.sweepJobCashback({ limit: 1000 });
+    expect(await restoredAlloc()).toBe(800);
+    expect(await spendable(client)).toBe(800);
+    const lotAfter = await pool.query(
+      `SELECT COALESCE(SUM(remaining_minor),0)::bigint AS r FROM credit_bonus_lots
+        WHERE reference_type='job' AND reference_id=$1 AND source='cashback'`,
+      [String(jobId)]);
+    expect(Number(lotAfter.rows[0].r)).toBe(0);
+  });
+
+  test('fix5: legacy unmarked hand-back release excluded, offline re-hire earns zero', async () => {
+    const client = await mkUser();
+    const helper = await mkUser();
+    const jobId = await mkJob(client, helper);
+    await pool.query(
+      `INSERT INTO job_handbacks (job_id, helper_id, reason_code)
+       VALUES ($1,$2,'travel')`, [jobId, helper]);
+    await pool.query(
+      `INSERT INTO payments (job_id, payer_id, payee_id, stripe_payment_intent_id,
+              amount, currency, status, charge_model, refunded_amount, refunded_at, metadata)
+       VALUES ($1,$2,$3,$4,100,'usd','refunded','platform_hold',100,NOW(),'{}'::jsonb)`,
+      [jobId, client, helper, `pi_fix5_legacy_${tag}`]);
+    await pool.query(
+      `UPDATE jobs SET status='completed', assigned_helper_id=$2, payment_rail='offline',
+              completed_at=NOW() WHERE id=$1`, [jobId, helper]);
+    const jobCashback = require('../services/jobCashbackService');
+    const reconcile = await jobCashback.reconcileJobRefund(jobId);
+    expect(reconcile.skipped).toBe('no_refund');
+    const earn = await jobCashback.earnForJob(jobId);
+    expect(earn.bonusMinor || 0).toBe(0);
+    expect(earn.reason).toBe('cash_paid');
+  });
+
+  test('fix5 MED: kill switch paused stamped re-hire restores and proceeds', async () => {
+    const client = await mkUser();
+    const helper = await mkUser();
+    const jobId = await mkJob(client, helper);
+    await earnBonus(client, 800, `${tag}-fix5-killswitch-earn`);
+    await cashback.spendBonus({
+      userId: client, currencyCode: 'USD', amountMinor: 800,
+      referenceType: 'job', referenceId: String(jobId),
+      idempotencyKey: `bonus-tender:job:${jobId}`,
+    });
+    await pool.query(
+      `UPDATE jobs SET status='published', assigned_helper_id=NULL,
+              bonus_paid_minor=800, bonus_spend_reference=$2 WHERE id=$1`,
+      [jobId, `job/${jobId}`]);
+    await cashback.setConfig({ key: 'enabled', value: false, actorUserId: null });
+    try {
+      const rails = require('../services/paymentRails');
+      const bound = await rails.applyAcceptance(pool, {
+        job: { id: jobId, settlement_currency: 'USD', currency_code: 'USD' },
+        bid: { helper_id: helper, amount_cents: 10000, currency_code: 'USD' },
+        customerId: client, paymentMethod: 'oxsteed', body: {},
+      });
+      expect(bound.bonusMinor).toBe(0);
+      const rows = (await pool.query(
+        'SELECT bonus_paid_minor, bonus_spend_reference FROM jobs WHERE id=$1', [jobId])).rows;
+      expect(Number(rows[0].bonus_paid_minor)).toBe(0);
+      expect(rows[0].bonus_spend_reference).toBeNull();
+      expect(await spendable(client)).toBe(800);
+    } finally {
+      await cashback.setConfig({ key: 'enabled', value: true, actorUserId: null });
+    }
+  });
 });

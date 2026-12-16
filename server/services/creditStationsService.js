@@ -285,10 +285,11 @@ async function registerStation(input) {
 // line reopenFrozenLines would pick) plus the drawn debt of every
 // non-winner line: debt is never deduped away, so an undrawn winner
 // beside a fully drawn duplicate still counts both. With no eligible
-// winner (auto path, only forfeit/legacy freezes) exposure is the
-// drawn debt alone. autoOnly mirrors the auto-reopen eligibility so
-// checkFloatMargin never proves margin on a line it cannot reopen.
-async function floatExposureInBondCurrency(client, station, { autoOnly = false } = {}) {
+// winner (only forfeit/legacy freezes, unless countAllFrozen on the
+// manual unfreeze path) exposure is the drawn debt alone, so margin
+// never proves on a line it cannot reopen and an undrawn forfeit
+// limit cannot deadlock other currencies (fix round 5).
+async function floatExposureInBondCurrency(client, station, { autoOnly = false, countAllFrozen = false } = {}) {
   const { rows } = await client.query(
     `SELECT currency_code, status, frozen_reason, limit_minor, drawn_minor
        FROM credit_station_float_lines
@@ -303,15 +304,28 @@ async function floatExposureInBondCurrency(client, station, { autoOnly = false }
   let limits = 0; let drawn = 0;
   for (const [cur, lines] of byCurrency) {
     const drawnTotal = lines.reduce((sum, l) => sum + Number(l.drawn_minor), 0);
+    // Fix round 5 MED: a forfeit/legacy frozen line cannot reopen
+    // without explicit admin unfreeze, and that unfreeze re-proves
+    // exposure counting its limit then. Counting its undrawn limit
+    // in draw / new-line / bond math deadlocked every other
+    // currency while margin (autoOnly) proved fine. Only the
+    // manual unfreeze path (countAllFrozen) counts it; margin
+    // freezes count everywhere because they auto-reopen.
     const winner = lines.find((l) => l.status === 'active')
-      || lines.find((l) => !autoOnly || l.frozen_reason === 'margin')
+      || lines.find((l) => countAllFrozen || l.frozen_reason === 'margin')
       || null;
     const effective = winner
       ? Math.max(Number(winner.limit_minor), Number(winner.drawn_minor))
         + (drawnTotal - Number(winner.drawn_minor))
       : drawnTotal;
-    limits += await convertOrFail(client, effective, cur, station.bond_currency, { ceil: true });
-    drawn += await convertOrFail(client, drawnTotal, cur, station.bond_currency, { ceil: true });
+    // Zero converts to zero in any currency; demanding an FX rate
+    // for it froze active lines as unverifiable (fix round 5 MED).
+    if (effective > 0) {
+      limits += await convertOrFail(client, effective, cur, station.bond_currency, { ceil: true });
+    }
+    if (drawnTotal > 0) {
+      drawn += await convertOrFail(client, drawnTotal, cur, station.bond_currency, { ceil: true });
+    }
   }
   return { limits, drawn };
 }
@@ -440,7 +454,7 @@ async function unfreezeFloatLines({ stationId, adminUserId }) {
     const station = await getStation(client, stationId, true);
     assertBondCollected(station);
     await closeSupersededFrozenLines(client, stationId);
-    const exposure = await floatExposureInBondCurrency(client, station);
+    const exposure = await floatExposureInBondCurrency(client, station, { countAllFrozen: true });
     if (exposure.limits > Number(station.bond_collected_minor)) {
       fail('Float limits still exceed the collected bond', 'station_float_exceeds_bond', 409);
     }
@@ -1589,22 +1603,25 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
        FROM credit_station_volume_bonuses b
        JOIN credit_stations s ON s.id = b.station_id
       WHERE b.period_month >= $2::date AND b.period_month <= $1::date
+        AND b.status IN ('paid', 'held')
       GROUP BY s.owner_user_id, b.currency_code`, [periodKey, windowStart]);
   const { rows: paidStationRows } = await pool.query(
-    `SELECT station_id, currency_code, status, volume_minor, bonus_minor
-       FROM credit_station_volume_bonuses
-      WHERE period_month = $1::date`, [periodKey]);
+    `SELECT b.station_id, b.currency_code, b.status, b.volume_minor, b.bonus_minor,
+            b.rate_bps, s.owner_user_id
+       FROM credit_station_volume_bonuses b
+       JOIN credit_stations s ON s.id = b.station_id
+      WHERE b.period_month = $1::date`, [periodKey]);
   const { rows: laterPaidRows } = await pool.query(
     `SELECT DISTINCT s.owner_user_id, b.currency_code
        FROM credit_station_volume_bonuses b
        JOIN credit_stations s ON s.id = b.station_id
-      WHERE b.period_month > $1::date`, [periodKey]);
+      WHERE b.period_month > $1::date AND b.status IN ('paid', 'held')`, [periodKey]);
   const laterPaid = new Set(laterPaidRows.map((r) => `${r.owner_user_id}:${r.currency_code}`));
   const paidStations = new Set(paidStationRows.filter((r) => r.status === 'paid')
     .map((r) => `${r.station_id}:${r.currency_code}`));
   // Fix round 4 (volume hold forfeit): a held row is a durable
   // entitlement snapshot. Its volume/bonus already count in the
-  // status-blind sums above, reserving eligibility and cap room, so
+  // paid/held sums above, reserving eligibility and cap room, so
   // a later period cannot double-spend it and the held period can
   // still pay after later periods have paid.
   const heldStations = new Map(paidStationRows.filter((r) => r.status === 'held')
@@ -1625,6 +1642,32 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
       groups.set(k, { ownerUserId: r.owner_user_id, currencyCode: r.currency_code, stations: [] });
     }
     groups.get(k).stations.push({ stationId: r.station_id, net: Number(r.volume) });
+  }
+  // Fix round 5 (held stranding): a held station whose period net
+  // shrank to no row at all (full reversal, related-party
+  // reclassification) was never grouped, never visited, and its
+  // reservation suppressed later eligibility forever while catch-up
+  // reran the period silently. Seed every held row into its group.
+  for (const r of heldStations.values()) {
+    const k = ownerKey(r.owner_user_id, r.currency_code);
+    if (!groups.has(k)) {
+      groups.set(k, { ownerUserId: r.owner_user_id, currencyCode: r.currency_code, stations: [] });
+    }
+    const group = groups.get(k);
+    if (!group.stations.some((st) => String(st.stationId) === String(r.station_id))) {
+      group.stations.push({ stationId: r.station_id, net: 0 });
+    }
+  }
+  for (const group of groups.values()) {
+    // Held rows first: their reservation already consumed remaining
+    // eligibility/cap in the sums above, and a shrink/void must free
+    // that room before a rowless sibling is judged exhausted in the
+    // same run (fix round 5). Station id breaks ties deterministically.
+    group.stations.sort((a, b) => {
+      const aHeld = heldStations.has(`${a.stationId}:${group.currencyCode}`) ? 0 : 1;
+      const bHeld = heldStations.has(`${b.stationId}:${group.currencyCode}`) ? 0 : 1;
+      return aHeld - bHeld || String(a.stationId).localeCompare(String(b.stationId));
+    });
   }
 
   const paid = [];
@@ -1650,12 +1693,13 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
       - Number(prior ? prior.paid_this_period : 0));
     for (const st of group.stations) {
       const heldRow = heldStations.get(`${st.stationId}:${group.currencyCode}`) || null;
-      if (!heldRow && (remainingVolume <= 0 || capRoom <= 0)) break;
+      if (!heldRow && (remainingVolume <= 0 || capRoom <= 0)) continue;
       if (paidStations.has(`${st.stationId}:${group.currencyCode}`)) continue;
       if (!heldRow && st.net <= 0) continue;
       if (!heldRow && laterPaid.has(k)) continue; // rowless earlier period beside a held sibling
-      // Held stations pay their snapshot exactly; eligibility and cap
-      // were reserved when the held row was written.
+      // Held stations pay at most their snapshot; eligibility and cap
+      // were reserved when the held row was written, and the inner
+      // transaction revalidates against current net (fix round 5).
       const volume = heldRow ? Number(heldRow.volume_minor) : Math.min(st.net, remainingVolume);
       const bonus = heldRow ? Number(heldRow.bonus_minor)
         : Math.min(Math.floor((volume * bps) / 10000), capRoom);
@@ -1672,14 +1716,14 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
               WHERE station_id = $1 AND period_month = $2::date AND currency_code = $3
               FOR UPDATE`,
             [st.stationId, periodKey, group.currencyCode]);
-          if (own.rows[0] && own.rows[0].status === 'paid') return null; // replay
+          if (own.rows[0] && (own.rows[0].status === 'paid' || own.rows[0].status === 'void')) return null; // replay
           const ownHeld = own.rows[0] && own.rows[0].status === 'held' ? own.rows[0] : null;
           if (!ownHeld) {
             const later = await client.query(
               `SELECT 1 FROM credit_station_volume_bonuses b
                  JOIN credit_stations s ON s.id = b.station_id
                 WHERE s.owner_user_id = $1 AND b.currency_code = $2
-                  AND b.period_month > $3::date LIMIT 1`,
+                  AND b.period_month > $3::date AND b.status IN ('paid', 'held') LIMIT 1`,
               [group.ownerUserId, group.currencyCode, periodKey]);
             if (later.rows[0]) return { outOfOrder: true };
           }
@@ -1689,23 +1733,74 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
                FROM credit_station_volume_bonuses b
                JOIN credit_stations s ON s.id = b.station_id
               WHERE s.owner_user_id = $1 AND b.currency_code = $2
-                AND b.period_month >= $3::date AND b.period_month <= $4::date`,
+                AND b.period_month >= $3::date AND b.period_month <= $4::date
+                AND b.status IN ('paid', 'held')`,
             [group.ownerUserId, group.currencyCode, windowStart, periodKey]);
           const paidThisPeriod = await client.query(
             `SELECT COALESCE(SUM(b.bonus_minor),0)::bigint AS paid_bonus
                FROM credit_station_volume_bonuses b
                JOIN credit_stations s ON s.id = b.station_id
-              WHERE s.owner_user_id = $1 AND b.currency_code = $2 AND b.period_month = $3::date`,
+              WHERE s.owner_user_id = $1 AND b.currency_code = $2 AND b.period_month = $3::date
+                AND b.status IN ('paid', 'held')`,
             [group.ownerUserId, group.currencyCode, periodKey]);
           // Re-derive eligibility/cap under the lock; a concurrent
           // run may have consumed them since the snapshot above.
-          const liveRemaining = ownHeld ? Number(ownHeld.volume_minor)
-            : Math.max(0, Math.min(volume,
-              (cumulativeNet.get(k) || 0) - Number(already.rows[0].paid_volume)));
+          let liveRemaining;
+          let liveBonus;
           const liveCapRoom = Math.max(0, volumeBonusCapMinor(cfg, group.currencyCode)
             - Number(paidThisPeriod.rows[0].paid_bonus));
-          const liveBonus = ownHeld ? Number(ownHeld.bonus_minor)
-            : Math.min(Math.floor((liveRemaining * bps) / 10000), liveCapRoom);
+          if (ownHeld) {
+            // Fix round 5 (held reversal): the snapshot is a ceiling,
+            // not a promise against volume that no longer exists. A
+            // reversal (support/manual, month-boundary timezone edge)
+            // or related-party reclassification after the held row
+            // was written shrinks current period net and cumulative
+            // eligibility; paying the snapshot blindly bonused
+            // reversed volume. Revalidate fresh under the lock:
+            // allowed is the snapshot capped at the station's
+            // current period net and at cumulative net minus other
+            // bonused volume. Later-period cash-outs do not shrink
+            // it (the reservation already blocked re-earning), and
+            // an unchanged net pays the exact snapshot.
+            const freshPeriod = await client.query(netVolumeSql(true), [periodKey, periodEnd]);
+            const freshCumulative = await client.query(netVolumeSql(false), [windowStart, periodEnd]);
+            const stationNet = freshPeriod.rows
+              .filter((r) => String(r.station_id) === String(st.stationId)
+                && r.currency_code === group.currencyCode)
+              .reduce((sum, r) => sum + Number(r.volume), 0);
+            const ownerCumulative = freshCumulative.rows
+              .filter((r) => String(r.owner_user_id) === String(group.ownerUserId)
+                && r.currency_code === group.currencyCode)
+              .reduce((sum, r) => sum + Number(r.volume), 0);
+            const otherBonused = Number(already.rows[0].paid_volume) - Number(ownHeld.volume_minor);
+            liveRemaining = Math.min(Number(ownHeld.volume_minor),
+              Math.max(0, stationNet), Math.max(0, ownerCumulative - otherBonused));
+            liveBonus = Math.min(Number(ownHeld.bonus_minor),
+              Math.floor((liveRemaining * Number(ownHeld.rate_bps)) / 10000));
+            if (liveRemaining <= 0 || liveBonus <= 0) {
+              // Void, never delete: audit snapshot stays, reservation
+              // frees (void excluded from every sum), catch-up stops
+              // rerunning a dead entitlement silently.
+              await client.query(
+                `UPDATE credit_station_volume_bonuses
+                    SET status = 'void', held_reason = 'station_volume_held_void_shrunk'
+                  WHERE id = $1 AND status = 'held'`, [ownHeld.id]);
+              return { void: 'station_volume_held_void_shrunk',
+                volumeMinor: 0, bonusMinor: 0 };
+            }
+            if (liveRemaining !== Number(ownHeld.volume_minor)
+              || liveBonus !== Number(ownHeld.bonus_minor)) {
+              await client.query(
+                `UPDATE credit_station_volume_bonuses
+                    SET volume_minor = $2, bonus_minor = $3
+                  WHERE id = $1 AND status = 'held'`,
+                [ownHeld.id, liveRemaining, liveBonus]);
+            }
+          } else {
+            liveRemaining = Math.max(0, Math.min(volume,
+              (cumulativeNet.get(k) || 0) - Number(already.rows[0].paid_volume)));
+            liveBonus = Math.min(Math.floor((liveRemaining * bps) / 10000), liveCapRoom);
+          }
           if (liveRemaining <= 0 || liveBonus <= 0) return null;
           const stationRow = await getStation(client, st.stationId, true);
           const drawnRows = await client.query(
@@ -1735,13 +1830,15 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
                  ON CONFLICT (station_id, period_month, currency_code) DO NOTHING`,
                 [st.stationId, periodKey, group.currencyCode, liveRemaining, liveBonus, bps, heldCode]);
             }
-            return { held: heldCode };
+            return { held: heldCode, volumeMinor: liveRemaining, bonusMinor: liveBonus };
           }
           const ins = ownHeld
             ? await client.query(
               `UPDATE credit_station_volume_bonuses
-                  SET status = 'paid', held_reason = NULL
-                WHERE id = $1 AND status = 'held' RETURNING *`, [ownHeld.id])
+                  SET status = 'paid', held_reason = NULL,
+                      volume_minor = $2, bonus_minor = $3
+                WHERE id = $1 AND status = 'held' RETURNING *`,
+              [ownHeld.id, liveRemaining, liveBonus])
             : await client.query(
               `INSERT INTO credit_station_volume_bonuses
                  (station_id, period_month, currency_code, volume_minor, bonus_minor, rate_bps)
@@ -1760,7 +1857,8 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
              VALUES ($1,'volume_bonus',$2,$3,$4,$5::jsonb)`,
             [st.stationId, liveBonus, group.currencyCode,
              `volume-bonus:${st.stationId}:${periodKey}:${group.currencyCode}`,
-             JSON.stringify({ periodMonth: periodKey, volumeMinor: liveRemaining, rateBps: bps })]);
+             JSON.stringify({ periodMonth: periodKey, volumeMinor: liveRemaining,
+               rateBps: ownHeld ? Number(ownHeld.rate_bps) : bps })]);
           return ins.rows[0];
         }, 'station_volume_bonus');
       } catch (err) {
@@ -1769,19 +1867,45 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
         errors.push({ stationId: st.stationId, currencyCode: group.currencyCode, code: err.code || 'volume_bonus_failed' });
         continue;
       }
+      if (result && result.void) {
+        errors.push({ stationId: st.stationId, currencyCode: group.currencyCode, code: result.void });
+        // Freed reservation is consumable by a rowless sibling in
+        // this same period/run (inner sums re-derive fresh); a
+        // later period already paid against it cannot top up, and
+        // rowless siblings stay blocked when laterPaid (fail-closed,
+        // no double-spend of eligibility the later period consumed).
+        if (heldRow) {
+          remainingVolume += Number(heldRow.volume_minor);
+          capRoom += Number(heldRow.bonus_minor);
+        }
+        continue;
+      }
       if (result && result.held) {
         errors.push({ stationId: st.stationId, currencyCode: group.currencyCode, code: result.held });
+        if (heldRow) {
+          remainingVolume += Number(heldRow.volume_minor) - Number(result.volumeMinor || 0);
+          capRoom += Number(heldRow.bonus_minor) - Number(result.bonusMinor || 0);
+        }
         continue;
       }
       if (result && result.outOfOrder) {
         errors.push({ ownerUserId: group.ownerUserId, currencyCode: group.currencyCode,
           code: 'station_volume_period_out_of_order' });
-        break;
+        continue;
       }
       if (result) {
         paid.push(result);
-        remainingVolume -= Number(result.volume_minor);
-        capRoom -= Number(result.bonus_minor);
+        if (heldRow) {
+          // Reservation already deducted from remaining/cap in the
+          // paid/held sums; only the shrink frees room. Subtracting
+          // the full held payment again starved siblings by sort
+          // order (fix round 5 MED).
+          remainingVolume += Number(heldRow.volume_minor) - Number(result.volume_minor);
+          capRoom += Number(heldRow.bonus_minor) - Number(result.bonus_minor);
+        } else {
+          remainingVolume -= Number(result.volume_minor);
+          capRoom -= Number(result.bonus_minor);
+        }
       }
     }
   }

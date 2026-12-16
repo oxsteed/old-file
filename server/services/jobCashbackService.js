@@ -150,6 +150,35 @@ function isOfflineJob(job) {
   return job.payment_rail === 'offline' || job.payment_method === 'off_platform';
 }
 
+// Fix round 5 HIGH (handback sweep double restore): a platform-hold
+// leg refunded by a verified pre-capture release (hand-back, no-show,
+// cancel, rail switch) is NOT a refund of captured job money. The
+// charge.refunded webhook still stamps refunded_amount in full, so
+// without this exclusion the refund sweep / post-earn reconcile
+// restored the bound bonus tender beside the re-hire discount and
+// clawed the replacement earn. The marker is stamped at release
+// time; the legacy inference covers rows released before the marker
+// existed (full refund, never captured, refunded within an hour of
+// the hand-back / no-show record). A genuine captured-then-refunded
+// payment (captured_at set) and an unmarked admin refund of a live
+// hold still reconcile normally.
+function releaseRefundSql(alias) {
+  return `(${alias}.charge_model = 'platform_hold' AND ${alias}.captured_at IS NULL
+    AND (COALESCE(${alias}.metadata->>'bonusLegRetiredVerified', '') = 'true'
+      OR (${alias}.status = 'refunded'
+        AND COALESCE(${alias}.refunded_amount, 0) >= ${alias}.amount
+        AND ${alias}.refunded_at IS NOT NULL
+        AND (EXISTS (SELECT 1 FROM job_handbacks h
+                      WHERE h.job_id = ${alias}.job_id
+                        AND ${alias}.refunded_at BETWEEN h.created_at - INTERVAL '1 hour'
+                                                      AND h.created_at + INTERVAL '1 hour')
+          OR EXISTS (SELECT 1 FROM jobs nj
+                      WHERE nj.id = ${alias}.job_id AND nj.status = 'no_show'
+                        AND nj.no_show_at IS NOT NULL
+                        AND ${alias}.refunded_at BETWEEN nj.no_show_at - INTERVAL '1 hour'
+                                                      AND nj.no_show_at + INTERVAL '1 hour')))))`;
+}
+
 async function loadJobFacts(client, jobId) {
   const { rows } = await client.query('SELECT * FROM jobs WHERE id = $1', [jobId]);
   const job = rows[0];
@@ -158,9 +187,10 @@ async function loadJobFacts(client, jobId) {
     `SELECT * FROM job_credit_payments WHERE job_id = $1 AND status = 'captured'
       ORDER BY captured_at DESC NULLS LAST, id DESC LIMIT 1`, [jobId]);
   const stripe = await client.query(
-    `SELECT * FROM payments WHERE job_id = $1
-       AND status IN ('captured', 'refunded', 'disputed')
-      ORDER BY id DESC LIMIT 1`, [jobId]);
+    `SELECT * FROM payments p WHERE p.job_id = $1
+       AND p.status IN ('captured', 'refunded', 'disputed')
+       AND NOT ${releaseRefundSql('p')}
+      ORDER BY p.id DESC LIMIT 1`, [jobId]);
   return { job, creditPayment: credit.rows[0] || null, stripePayment: stripe.rows[0] || null };
 }
 
@@ -422,9 +452,11 @@ async function reverseJobBonusTopUpLocked(client, jobId, bps, stripeClient = nul
  */
 async function reconcileJobRefund(jobId) {
   const { rows } = await pool.query(
-    `SELECT * FROM payments WHERE job_id = $1
-       AND (COALESCE(refunded_amount, 0) > 0 OR dispute_status = 'lost')
-      ORDER BY id DESC LIMIT 1`, [jobId]);
+    `SELECT * FROM payments p WHERE p.job_id = $1
+       AND (COALESCE(p.refunded_amount, 0) > 0 OR p.dispute_status = 'lost')
+       AND NOT (${releaseRefundSql('p')}
+                AND COALESCE(p.dispute_status, '') <> 'lost')
+      ORDER BY p.id DESC LIMIT 1`, [jobId]);
   const payment = rows[0];
   if (!payment) return { skipped: 'no_refund' };
   const currencyCode = money.normalizeCurrency(String(payment.currency || '').toUpperCase()) || 'USD';
@@ -483,9 +515,10 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null } = {}) {
   let payments;
   try {
     ({ rows: payments } = await pool.query(
-      `SELECT id, status, stripe_payment_intent_id, stripe_account_id,
-              destination_account_id, charge_model, refunded_amount, metadata
-         FROM payments WHERE job_id = $1 ORDER BY id`,
+      `SELECT p.id, p.status, p.stripe_payment_intent_id, p.stripe_account_id,
+              p.destination_account_id, p.charge_model, p.refunded_amount, p.metadata,
+              ${releaseRefundSql('p')} AS is_release_refund
+         FROM payments p WHERE p.job_id = $1 ORDER BY p.id`,
       [jobId]));
   } catch (err) {
     logger.warn('[jobCashback] payment leg check failed; bonus restore withheld', {
@@ -498,9 +531,12 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null } = {}) {
     const meta0 = payment.metadata && typeof payment.metadata === 'object'
       ? payment.metadata : {};
     // A platform-hold leg refunded by a verified release is retired,
-    // not a captured-then-refunded fraction restore.
-    if (payment.status === 'refunded' && meta0.bonusLegRetiredVerified === true
-      && Number(payment.refunded_amount || 0) === 0) continue;
+    // not a captured-then-refunded fraction restore. Fix round 5:
+    // the webhook stamps refunded_amount in full on release refunds,
+    // so the old refunded_amount = 0 condition stranded every
+    // cancel-after-re-hire / rail-offline restore once it landed.
+    if (payment.is_release_refund === true
+      || (payment.status === 'refunded' && meta0.bonusLegRetiredVerified === true)) continue;
     if (['captured', 'disputed', 'succeeded', 'paid', 'completed',
       'partially_refunded'].includes(payment.status)
       || Number(payment.refunded_amount || 0) > 0) {
@@ -625,7 +661,8 @@ async function sweepJobCashback({ limit = 100, stripeClient = null } = {}) {
                       WHERE cp.job_id = j.id AND cp.status = 'captured')
           OR EXISTS (SELECT 1 FROM payments p
                       WHERE p.job_id = j.id
-                        AND p.status IN ('captured', 'refunded', 'disputed')))
+                        AND p.status IN ('captured', 'refunded', 'disputed')
+                        AND NOT ${releaseRefundSql('p')}))
       ORDER BY ${attemptOrder('j', 'earn')}, j.completed_at LIMIT $2`, [EARN_WINDOW_DAYS, limit]);
   await stampSweepAttempts(due.map((r) => r.id), 'earn');
   let earned = 0; let zero = 0; let failed = 0;
@@ -642,9 +679,10 @@ async function sweepJobCashback({ limit = 100, stripeClient = null } = {}) {
   // Cancelled jobs restore tender in full (cancel before capture);
   // backstop for a missed finalize hook.
   const { rows: cancelled } = await pool.query(
-    `SELECT j.id, j.client_id, COALESCE(j.settlement_currency, 'USD') AS currency
+    `SELECT j.id, j.client_id, j.status,
+            COALESCE(j.settlement_currency, 'USD') AS currency
        FROM jobs j
-      WHERE j.status = 'cancelled' AND COALESCE(j.bonus_paid_minor, 0) > 0
+      WHERE j.status IN ('cancelled', 'no_show') AND COALESCE(j.bonus_paid_minor, 0) > 0
         AND EXISTS (SELECT 1 FROM credit_bonus_spend_allocations a
                      WHERE a.reference_type = 'job' AND a.reference_id = j.id::text
                        AND a.restored_minor < a.amount_minor)
@@ -662,7 +700,8 @@ async function sweepJobCashback({ limit = 100, stripeClient = null } = {}) {
     }
     await require('./bonusTenderService').restoreBonusTenderFull({
       userId: row.client_id, currencyCode: row.currency,
-      referenceType: 'job', referenceId: String(row.id), reason: 'job_cancelled_sweep',
+      referenceType: 'job', referenceId: String(row.id),
+      reason: row.status === 'no_show' ? 'job_no_show' : 'job_cancelled_sweep',
     }).then((restored) => { if (restored) restoredCancelled += 1; })
       .catch((err) => logger.warn('[jobCashback] cancelled restore sweep failed', { jobId: row.id, error: err.message }));
   }
@@ -726,6 +765,8 @@ async function sweepJobCashback({ limit = 100, stripeClient = null } = {}) {
       JOIN jobs j ON j.id = p.job_id
       WHERE p.job_id IS NOT NULL
         AND (COALESCE(p.refunded_amount, 0) > 0 OR p.dispute_status = 'lost')
+        AND NOT (${releaseRefundSql('p')}
+                 AND COALESCE(p.dispute_status, '') <> 'lost')
         AND p.updated_at >= NOW() - make_interval(days => $1)
         AND (EXISTS (SELECT 1 FROM credit_bonus_lots l
                      WHERE l.reference_type = 'job' AND l.reference_id = p.job_id::text

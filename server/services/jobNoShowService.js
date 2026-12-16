@@ -152,6 +152,9 @@ async function markPaymentsReleased(db, payments) {
       `UPDATE payments
           SET status = $2, payment_hold_status = 'released',
               refunded_at = CASE WHEN $2 = 'refunded' THEN NOW() ELSE refunded_at END,
+              metadata = COALESCE(metadata, '{}'::jsonb)
+                || '{"bonusLegRetiredVerified":true,"bonusLegReleaseReason":"no_show"}'::jsonb
+                - 'bonusLegRetirePending',
               updated_at = NOW()
         WHERE id = $1 AND status = 'authorized'`,
       [payment.id, releasedStatus(payment)]);
@@ -173,6 +176,9 @@ async function reconcileReleasedPayments(payments) {
           `UPDATE payments
               SET status = $2, payment_hold_status = 'released',
                   refunded_at = CASE WHEN $2 = 'refunded' THEN NOW() ELSE refunded_at END,
+                  metadata = COALESCE(metadata, '{}'::jsonb)
+                    || '{"bonusLegRetiredVerified":true,"bonusLegReleaseReason":"no_show"}'::jsonb
+                    - 'bonusLegRetirePending',
                   updated_at = NOW()
             WHERE id = $1 AND status = 'authorized'`,
           [payment.id, releasedStatus(payment)]);
@@ -231,6 +237,17 @@ async function closeAsNoShow({ jobId, reporterId, subjectId, reason, startGuard,
           'The payment hold for this job could not be released, so it cannot be closed as a no-show. Contact support instead.',
           409, 'no_show_money_attached', { money: 'payment_release_failed' });
       }
+      // Fix round 5 HIGH: mark the verified release immediately
+      // (see jobHandbackService); the webhook stamps refunded_amount
+      // in full and the cashback sweep must not read this
+      // pre-capture release as a captured refund.
+      await pool.query(
+        `UPDATE payments
+            SET metadata = COALESCE(metadata, '{}'::jsonb)
+                  || '{"bonusLegRetiredVerified":true,"bonusLegReleaseReason":"no_show"}'::jsonb
+                  - 'bonusLegRetirePending',
+                updated_at = NOW()
+          WHERE id = $1`, [payment.id]);
       released.push(payment);
     }
   }
@@ -239,8 +256,9 @@ async function closeAsNoShow({ jobId, reporterId, subjectId, reason, startGuard,
   // Re-validate under the lock: arrival or a capture between phases
   // refuses; the already-released Stripe rows are reconciled to the
   // truth on the way out (D-2137).
+  let closedJob;
   try {
-    return await withJobTransaction(pool, async (db) => {
+    closedJob = await withJobTransaction(pool, async (db) => {
       const job = await loadJob(db, jobId, reporterId, subjectId);
       const money = await classifyMoney(db, job);
       if (money.refuse) refuseMoney(money.refuse);
@@ -281,6 +299,27 @@ async function closeAsNoShow({ jobId, reporterId, subjectId, reason, startGuard,
     await reconcileReleasedPayments(released);
     throw err;
   }
+  // Fix round 5: bonus tender returns explicitly on no-show close.
+  // It previously returned only by accident, via the refund sweep
+  // misreading the release refund as a captured refund; that sweep
+  // now excludes release rows, and its 30-day window stranded the
+  // tender anyway. The cancelled/no-show sweep is the backstop.
+  try {
+    const { rows: bonusRows } = await pool.query(
+      'SELECT client_id, bonus_paid_minor, settlement_currency FROM jobs WHERE id = $1', [jobId]);
+    if (Number(bonusRows[0]?.bonus_paid_minor) > 0) {
+      await require('./bonusTenderService').restoreBonusTenderFull({
+        userId: bonusRows[0].client_id,
+        currencyCode: bonusRows[0].settlement_currency || 'USD',
+        referenceType: 'job', referenceId: String(jobId), reason: 'job_no_show',
+      });
+    }
+  } catch (bonusErr) {
+    logger.warn('Bonus tender restore on no-show failed; sweep will retry', {
+      jobId, error: bonusErr.message,
+    });
+  }
+  return closedJob;
 }
 
 // startGuard: async () => { startAt, nowAt } supplied by the controller.

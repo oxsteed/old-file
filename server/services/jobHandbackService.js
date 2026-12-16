@@ -83,7 +83,17 @@ async function loadAndCheckBasics(db, jobId, userId) {
   }
   const start = await startOf(db, job);
   if (start && new Date(start).getTime() <= Date.now()) {
-    throw new AppError('The job start time has passed; cancel or contact support instead', 409, 'handback_after_start');
+    // Fix round 5 MED: a hand-back whose platform-hold refund was
+    // initiated before the start (marker stamped in phase 2, which
+    // only runs after this check passed) may finish after the start
+    // once the async refund settles; otherwise the retryable 409
+    // strands the job accepted forever with the refund standing.
+    const { rows: [initiated] } = await db.query(
+      `SELECT 1 FROM payments WHERE job_id = $1 AND charge_model = 'platform_hold'
+         AND COALESCE(metadata->>'handbackRefundInitiated', '') = 'true' LIMIT 1`, [job.id]);
+    if (!initiated) {
+      throw new AppError('The job start time has passed; cancel or contact support instead', 409, 'handback_after_start');
+    }
   }
   return job;
 }
@@ -122,6 +132,14 @@ async function handBack(userId, jobId, body = {}) {
   if (plan.money.stripeAuthorized.length) {
     const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
     for (const payment of plan.money.stripeAuthorized) {
+      // Stamp initiation before the Stripe call: it exempts the
+      // pending-refund retry from the after-start refusal above.
+      await pool.query(
+        `UPDATE payments
+            SET metadata = COALESCE(metadata, '{}'::jsonb)
+                  || '{"handbackRefundInitiated":true}'::jsonb,
+                updated_at = NOW()
+          WHERE id = $1`, [payment.id]);
       const released = await chargeModel.releaseIntent(stripe, {
         intentId: payment.stripe_payment_intent_id,
         model: 'platform_hold',
@@ -138,6 +156,20 @@ async function handBack(userId, jobId, body = {}) {
         throw new AppError('The payment hold refund has not settled yet; try the hand-back again shortly',
           409, 'handback_refund_pending');
       }
+      // Fix round 5 HIGH: mark the verified release immediately, by
+      // payment id, not only in phase 3. The charge.refunded webhook
+      // stamps refunded_amount in full and may terminalize the row
+      // before phase 3 (which then sees no authorized row to stamp);
+      // without the marker the cashback refund sweep treated this
+      // pre-capture release as a captured refund and restored the
+      // bound bonus tender beside the re-hire discount.
+      await pool.query(
+        `UPDATE payments
+            SET metadata = COALESCE(metadata, '{}'::jsonb)
+                  || '{"bonusLegRetiredVerified":true,"bonusLegReleaseReason":"handback"}'::jsonb
+                  - 'bonusLegRetirePending',
+                updated_at = NOW()
+          WHERE id = $1`, [payment.id]);
     }
   }
 
@@ -164,7 +196,10 @@ async function handBack(userId, jobId, body = {}) {
     }
     for (const payment of money.stripeAuthorized) {
       await db.query(
-        `UPDATE payments SET status = 'refunded', payment_hold_status = 'released', refunded_at = NOW(), updated_at = NOW()
+        `UPDATE payments SET status = 'refunded', payment_hold_status = 'released', refunded_at = NOW(), updated_at = NOW(),
+                metadata = COALESCE(metadata, '{}'::jsonb)
+                  || '{"bonusLegRetiredVerified":true,"bonusLegReleaseReason":"handback"}'::jsonb
+                  - 'bonusLegRetirePending'
           WHERE id = $1 AND status = 'authorized'`,
         [payment.id]);
     }

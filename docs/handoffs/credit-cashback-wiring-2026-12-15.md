@@ -224,3 +224,62 @@ entitlements have no forfeiture deadline while a station never
 clears; completed-order async failure is excluded from the webhook
 update and the failed scan (complete-unpaid override path, needs a
 deliberate decision). Earlier parks stand.
+
+## Fix round 5 (head 391994b02 re-review)
+
+Quality and long-term stability over speed, money fails closed.
+HIGH handback sweep double restore fixed: a verified pre-capture
+platform-hold release (hand-back, no-show, cancel, rail switch) is
+marked bonusLegRetiredVerified immediately at release and again in
+hand-back phase 3, and release refunds are excluded from refund
+reconcile, the refund sweep, earn source selection, the earn sweep,
+and releaseJobMoneyLegs fraction restore. Legacy unmarked hand-back
+and no-show releases are inferred narrowly (platform_hold, never
+captured, full refund, refunded within one hour of the hand-back or
+no-show record) in the runtime predicate and backfilled by migration
+20261216210000. A genuine captured-then-refunded payment and a lost
+dispute still reconcile. No-show close now restores bonus tender
+explicitly, with the cancelled/no-show sweep as backstop, instead of
+relying on the sweep misreading the release refund. Regression tests
+cover sweep before re-hire, sweep after re-hire, post-earn sweep,
+genuine captured refund, and legacy offline re-hire earning zero.
+
+Volume held reversal and stranding fixed: held groups seed from held
+rows even when current period net has no row, held stations process
+before rowless siblings, exhausted-sibling and out-of-order breaks
+became continues, and held payment no longer double-subtracts the
+reservation from sibling eligibility or cap. Under the per-owner
+lock a held snapshot revalidates against current station period net
+and cumulative owner eligibility; partial reversal or related-party
+reclassification shrinks volume and bonus at the held rate, full
+shrink voids the row with station_volume_held_void_shrunk instead of
+deleting it, and void is excluded from every eligibility, cap, and
+later-period sum so the reservation frees. Tests cover reversal
+before held creation, partial reversal after held creation, full
+reversal voiding a held-only group and freeing a later period, an
+exhausted sibling beside a held station, and a void freeing a
+lower-sorted sibling in the same run.
+
+MED fixed: a hand-back refund initiated before scheduled start may
+finish on retry after start instead of stranding accepted; forfeit
+and legacy undrawn frozen float limits count only on manual
+unfreeze, while drawn debt and margin freezes still count, and zero
+foreign-currency exposure needs no FX rate; cashback kill-switch
+paused stamped re-hire restores and clears the stamp and proceeds at
+full cash; the checkout-not-paid webhook settles the QR leg before
+throwing a recorded food restore error for Stripe redelivery;
+acceptance schema guard probes all three bonus columns; held volume
+audit metadata records the held rate. D-2251.
+
+Parked honestly: rows already damaged by a pre-fix release-restore
+need an ops audit and a deliberate repair decision, with no automatic
+clawback of bonus a customer may have re-spent; reconcile reads only
+the latest refunded payment row, so split refunds across rows can
+under-claw; applyChargeRefund can overwrite payment_hold_status
+released to refunded; the failed-payment scan can retry paid-leg
+orders as ops noise; the forfeit relabel backfill cannot safely
+identify rebonded stations; a held reduction after a later period
+paid cannot top up already-paid stations or reallocate to a rowless
+earlier sibling without double-spending eligibility; bind side
+effects still precede some later hire validation, money-safe but not
+atomic in presentation. Earlier parks stand.

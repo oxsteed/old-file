@@ -1074,4 +1074,204 @@ describeDb('credit stations follow-ups (slice E)', () => {
     expect(replay.paid.filter((b) => b.station_id === stationA.id)).toHaveLength(0);
     expect(await walletBalance(heldOwnerId, 'CAD')).toBe(walletBefore + 500);
   });
+
+  test('fix5: held volume revalidates reversal both timings, full shrink voids and frees', async () => {
+    const mkOwner = async (name) => (await pool.query(
+      `INSERT INTO users (email, password_hash, first_name, last_name, role)
+       VALUES ($1,'x',$2,'Test','customer') RETURNING id`,
+      [`${tag}-${name}@example.invalid`, name])).rows[0].id;
+    const monthKey = (back) => {
+      const d = new Date();
+      d.setUTCDate(1);
+      d.setUTCMonth(d.getUTCMonth() - back);
+      return d.toISOString().slice(0, 7);
+    };
+    const insertTx = async (stationId, period, amount, key, status = 'completed') => (await pool.query(
+      `INSERT INTO credit_station_transactions
+         (station_id, kind, amount_minor, currency_code, status, idempotency_key, created_at)
+       VALUES ($1,'cash_in',$2,'CAD',$3,$4,$5) RETURNING id`,
+      [stationId, amount, status, `${tag}-${key}`, `${period}-15T12:00:00Z`])).rows[0].id;
+    await cashback.setConfig({ key: 'station_volume_bonus_monthly_cap_minor', value: null, actorUserId: adminId });
+
+    // Timing 1: reversal before held creation nets out; no held row.
+    const owner1 = await mkOwner('fix5vol1');
+    const station1 = await activeStation(owner1, 'Fix5VolBefore');
+    await insertTx(station1.id, monthKey(3), 100000, 'fix5-before', 'reversed');
+    await stations.suspendStation({ stationId: station1.id, reason: 'fix5 test' });
+    await stations.runVolumeBonuses({ periodMonth: monthKey(3) });
+    const rows1 = await pool.query(
+      'SELECT status FROM credit_station_volume_bonuses WHERE station_id=$1', [station1.id]);
+    expect(rows1.rows).toHaveLength(0);
+
+    // Timing 2 partial: reversal after held creation shrinks the
+    // snapshot; only surviving volume pays.
+    const owner2 = await mkOwner('fix5vol2');
+    const station2 = await activeStation(owner2, 'Fix5VolPartial');
+    await insertTx(station2.id, monthKey(3), 100000, 'fix5-partial-a');
+    const tx2 = await insertTx(station2.id, monthKey(3), 100000, 'fix5-partial-b');
+    await stations.suspendStation({ stationId: station2.id, reason: 'fix5 test' });
+    await stations.runVolumeBonuses({ periodMonth: monthKey(3) });
+    let held = await pool.query(
+      'SELECT status, volume_minor, bonus_minor FROM credit_station_volume_bonuses WHERE station_id=$1',
+      [station2.id]);
+    expect(held.rows[0].status).toBe('held');
+    expect(Number(held.rows[0].bonus_minor)).toBe(1000);
+    await pool.query("UPDATE credit_station_transactions SET status='reversed' WHERE id=$1", [tx2]);
+    await pool.query("UPDATE credit_stations SET status='active' WHERE id=$1", [station2.id]);
+    const wallet2 = await walletBalance(owner2, 'CAD');
+    const rerun2 = await stations.runVolumeBonuses({ periodMonth: monthKey(3) });
+    const paid2 = rerun2.paid.filter((b) => b.station_id === station2.id);
+    expect(paid2).toHaveLength(1);
+    expect(Number(paid2[0].volume_minor)).toBe(100000);
+    expect(Number(paid2[0].bonus_minor)).toBe(500);
+    expect(await walletBalance(owner2, 'CAD')).toBe(wallet2 + 500);
+
+    // Timing 2 full: held-only group (no period rows left) voids,
+    // frees eligibility, and a later period pays its own volume.
+    const owner3 = await mkOwner('fix5vol3');
+    const station3 = await activeStation(owner3, 'Fix5VolFull');
+    const tx3 = await insertTx(station3.id, monthKey(3), 100000, 'fix5-full');
+    await stations.suspendStation({ stationId: station3.id, reason: 'fix5 test' });
+    await stations.runVolumeBonuses({ periodMonth: monthKey(3) });
+    held = await pool.query(
+      'SELECT status FROM credit_station_volume_bonuses WHERE station_id=$1', [station3.id]);
+    expect(held.rows[0].status).toBe('held');
+    await pool.query("UPDATE credit_station_transactions SET status='reversed' WHERE id=$1", [tx3]);
+    await pool.query("UPDATE credit_stations SET status='active' WHERE id=$1", [station3.id]);
+    const wallet3 = await walletBalance(owner3, 'CAD');
+    const rerun3 = await stations.runVolumeBonuses({ periodMonth: monthKey(3) });
+    expect(rerun3.paid.filter((b) => b.station_id === station3.id)).toHaveLength(0);
+    expect(rerun3.errors).toContainEqual(expect.objectContaining({
+      stationId: station3.id, code: 'station_volume_held_void_shrunk',
+    }));
+    held = await pool.query(
+      'SELECT status, held_reason FROM credit_station_volume_bonuses WHERE station_id=$1',
+      [station3.id]);
+    expect(held.rows[0]).toMatchObject({
+      status: 'void', held_reason: 'station_volume_held_void_shrunk',
+    });
+    expect(await walletBalance(owner3, 'CAD')).toBe(wallet3);
+    await insertTx(station3.id, monthKey(1), 100000, 'fix5-later');
+    const later = await stations.runVolumeBonuses({ periodMonth: monthKey(1) });
+    const paidLater = later.paid.filter((b) => b.station_id === station3.id);
+    expect(paidLater).toHaveLength(1);
+    expect(Number(paidLater[0].bonus_minor)).toBe(500);
+  });
+
+  test('fix5: exhausted sibling does not skip held station sorted after it', async () => {
+    const owner = (await pool.query(
+      `INSERT INTO users (email, password_hash, first_name, last_name, role)
+       VALUES ($1,'x','Fix5Break','Test','customer') RETURNING id`,
+      [`${tag}-fix5break@example.invalid`])).rows[0].id;
+    const d = new Date(); d.setUTCDate(1); d.setUTCMonth(d.getUTCMonth() - 2);
+    const period = d.toISOString().slice(0, 7);
+    const prefix = Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, '0');
+    const siblingId = `${prefix}-0000-4000-8000-00000000f501`;
+    const heldId = `${prefix}-0000-4000-8000-00000000f502`;
+    for (const [id, name, status] of [
+      [siblingId, 'Fix5Sibling', 'active'], [heldId, 'Fix5Held', 'suspended'],
+    ]) {
+      await pool.query(
+        `INSERT INTO credit_stations (id, owner_user_id, name, country_code, status, tier, bond_currency)
+         VALUES ($1,$2,$3,'US',$4,'starter','CAD')`,
+        [id, owner, `${tag} ${name}`, status]);
+    }
+    const insertTx = (stationId, key) => pool.query(
+      `INSERT INTO credit_station_transactions
+         (station_id, kind, amount_minor, currency_code, status, idempotency_key, created_at)
+       VALUES ($1,'cash_in',100000,'CAD','completed',$2,$3)`,
+      [stationId, `${tag}-${key}`, `${period}-15T12:00:00Z`]);
+    await cashback.setConfig({ key: 'station_volume_bonus_monthly_cap_minor', value: 500, actorUserId: adminId });
+    try {
+      await insertTx(heldId, 'fix5-break-held');
+      await stations.runVolumeBonuses({ periodMonth: period });
+      const held = await pool.query(
+        'SELECT status, bonus_minor FROM credit_station_volume_bonuses WHERE station_id=$1', [heldId]);
+      expect(held.rows[0].status).toBe('held');
+      // Sibling volume arrives after the held reservation consumed
+      // the whole monthly cap; capRoom is 0 on rerun.
+      await insertTx(siblingId, 'fix5-break-sibling');
+      await pool.query("UPDATE credit_stations SET status='active' WHERE id=$1", [heldId]);
+      const rerun = await stations.runVolumeBonuses({ periodMonth: period });
+      const paidHeld = rerun.paid.filter((b) => b.station_id === heldId);
+      expect(paidHeld).toHaveLength(1);
+      expect(Number(paidHeld[0].bonus_minor)).toBe(500);
+
+      // Void variant: held reservation consumed the cap, then its
+      // volume reversed. Held-first ordering frees the reservation
+      // before the lower-sorted rowless sibling is judged, so the
+      // sibling pays in the same run instead of stranding.
+      const owner2 = (await pool.query(
+        `INSERT INTO users (email, password_hash, first_name, last_name, role)
+         VALUES ($1,'x','Fix5VoidSibling','Test','customer') RETURNING id`,
+        [`${tag}-fix5voidsibling@example.invalid`])).rows[0].id;
+      const prefix2 = Math.floor(Math.random() * 0xffffffff).toString(16).padStart(8, '0');
+      const sibling2Id = `${prefix2}-0000-4000-8000-00000000f501`;
+      const held2Id = `${prefix2}-0000-4000-8000-00000000f502`;
+      for (const [id, name, status] of [
+        [sibling2Id, 'Fix5VoidSibling', 'active'], [held2Id, 'Fix5VoidHeld', 'suspended'],
+      ]) {
+        await pool.query(
+          `INSERT INTO credit_stations (id, owner_user_id, name, country_code, status, tier, bond_currency)
+           VALUES ($1,$2,$3,'US',$4,'starter','CAD')`,
+          [id, owner2, `${tag} ${name}`, status]);
+      }
+      const heldTx = (await pool.query(
+        `INSERT INTO credit_station_transactions
+           (station_id, kind, amount_minor, currency_code, status, idempotency_key, created_at)
+         VALUES ($1,'cash_in',100000,'CAD','completed',$2,$3) RETURNING id`,
+        [held2Id, `${tag}-fix5-void-held`, `${period}-15T12:00:00Z`])).rows[0].id;
+      await stations.runVolumeBonuses({ periodMonth: period });
+      await pool.query(
+        `INSERT INTO credit_station_transactions
+           (station_id, kind, amount_minor, currency_code, status, idempotency_key, created_at)
+         VALUES ($1,'cash_in',100000,'CAD','completed',$2,$3)`,
+        [sibling2Id, `${tag}-fix5-void-sibling`, `${period}-15T12:00:00Z`]);
+      await pool.query("UPDATE credit_station_transactions SET status='reversed' WHERE id=$1", [heldTx]);
+      await pool.query("UPDATE credit_stations SET status='active' WHERE id=$1", [held2Id]);
+      const rerun2 = await stations.runVolumeBonuses({ periodMonth: period });
+      expect(rerun2.errors).toContainEqual(expect.objectContaining({
+        stationId: held2Id, code: 'station_volume_held_void_shrunk',
+      }));
+      const paidSibling = rerun2.paid.filter((b) => b.station_id === sibling2Id);
+      expect(paidSibling).toHaveLength(1);
+      expect(Number(paidSibling[0].bonus_minor)).toBe(500);
+    } finally {
+      await cashback.setConfig({ key: 'station_volume_bonus_monthly_cap_minor', value: null, actorUserId: adminId });
+    }
+  });
+
+  test('fix5 MED: forfeit undrawn foreign limit does not deadlock draw, unfreeze still counts it', async () => {
+    const owner = (await pool.query(
+      `INSERT INTO users (email, password_hash, first_name, last_name, role)
+       VALUES ($1,'x','Fix5Exposure','Test','customer') RETURNING id`,
+      [`${tag}-fix5exposure@example.invalid`])).rows[0].id;
+    const station = await activeStation(owner, 'Fix5Exposure');
+    await seedWallet(owner, 50000, 'CAD', 'seed-fix5exposure');
+    await stations.adminVerifyStation({
+      stationId: station.id, adminUserId: adminId, bondMinor: 10000, bondCurrency: 'CAD', tier: 'station',
+    });
+    await stations.floatLine({
+      stationId: station.id, currencyCode: 'CAD', limitMinor: 4000, adminUserId: adminId,
+    });
+    await pool.query(
+      `INSERT INTO credit_station_float_lines
+         (station_id, currency_code, limit_minor, drawn_minor, status, frozen_reason)
+       VALUES ($1,'EUR',100000,0,'frozen','forfeit')`, [station.id]);
+    await pool.query(`DELETE FROM credit_station_fx_rates WHERE base_currency='EUR' AND quote_currency='CAD'`);
+    // Zero drawn/effective EUR exposure needs no FX rate and the
+    // forfeit undrawn limit does not block the CAD draw.
+    const drawn = await stations.drawFloat({
+      stationId: station.id, ownerUserId: owner, amountMinor: 1000,
+      currencyCode: 'CAD', idempotencyKey: `${tag}-fix5-draw`,
+    });
+    expect(drawn.transaction.kind).toBe('float_draw');
+    // Manual unfreeze is the path that would reopen the forfeit
+    // line, so it still counts its full limit.
+    await stations.setFxRate({
+      baseCurrency: 'EUR', quoteCurrency: 'CAD', rateMicros: 1100000, spreadBps: 0, adminUserId: adminId,
+    });
+    await expect(stations.unfreezeFloatLines({ stationId: station.id, adminUserId: adminId }))
+      .rejects.toMatchObject({ code: 'station_float_exceeds_bond' });
+  });
 });

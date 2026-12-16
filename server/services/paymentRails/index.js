@@ -113,10 +113,11 @@ async function bindExistingJobBonus(client, { job, customerId, currency, amountM
   // (and a caught undefined-column error would abort the hire
   // transaction anyway). Production runs the migration first.
   const { rows: colRows } = await client.query(
-    `SELECT 1 FROM pg_attribute
-      WHERE attrelid = to_regclass('jobs') AND attname = 'bonus_paid_minor'
-        AND NOT attisdropped LIMIT 1`);
-  if (!colRows[0]) return null;
+    `SELECT COUNT(*)::int AS n FROM pg_attribute
+      WHERE attrelid = to_regclass('jobs')
+        AND attname IN ('bonus_paid_minor', 'bonus_spend_reference', 'settlement_currency')
+        AND NOT attisdropped`);
+  if (!colRows[0] || colRows[0].n < 3) return null;
   const { rows } = await client.query(
     'SELECT bonus_paid_minor, settlement_currency FROM jobs WHERE id = $1', [job.id]);
   const existing = Math.max(0, Number(rows[0]?.bonus_paid_minor) || 0);
@@ -128,20 +129,34 @@ async function bindExistingJobBonus(client, { job, customerId, currency, amountM
     Math.max(0, amountMinor - Math.max(0, minChargeMinor || 0)),
     requestedMinor == null ? existing : requestedMinor);
   let bound = 0;
+  let bindDisabled = false;
   if (eligible && useBonus && cap > 0 && existingCurrency === String(currency).toUpperCase()) {
-    const spent = await bonusTender.spendBonusTender({
-      userId: customerId, currencyCode: currency, amountMinor: cap,
-      referenceType: 'job', referenceId: job.id,
-    });
+    let spent;
+    try {
+      spent = await bonusTender.spendBonusTender({
+        userId: customerId, currencyCode: currency, amountMinor: cap,
+        referenceType: 'job', referenceId: job.id,
+      });
+    } catch (err) {
+      // Fix round 5 MED: with the cashback kill switch paused the
+      // replay bind threw 503 and rolled back every stamped
+      // re-hire, while unstamped hires succeeded. Restore is not
+      // gated by the switch, so fall through to restore-and-clear
+      // and let the hire proceed at full cash.
+      if (!err || err.code !== 'bonus_disabled') throw err;
+      bindDisabled = true;
+      spent = { spentMinor: 0 };
+    }
     bound = spent.spentMinor;
-    if (bound < cap) {
+    if (!bindDisabled && bound < cap) {
       // Net live tender below the cap means part was already
       // restored; binding less is correct, never top up the gap.
       logger.warn('payment_rails.rehire_bonus_net_below_stamp', {
         jobId: job.id, stampMinor: existing, capMinor: cap, boundMinor: bound,
       });
     }
-  } else {
+  }
+  if (bindDisabled || !(eligible && useBonus && cap > 0 && existingCurrency === String(currency).toUpperCase())) {
     const restored = await bonusTender.restoreBonusTenderFull({
       userId: customerId, currencyCode: existingCurrency,
       referenceType: 'job', referenceId: String(job.id),

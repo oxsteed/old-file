@@ -16,7 +16,7 @@ function routePayment(payment) {
   mockQuery.mockImplementation(async (sql) => {
     const text = String(sql);
     if (/FROM job_credit_payments/.test(text)) return { rows: [], rowCount: 0 };
-    if (/FROM payments WHERE job_id/.test(text)) return { rows: [payment], rowCount: 1 };
+    if (/FROM payments( p)? WHERE (p\.)?job_id/.test(text)) return { rows: [payment], rowCount: 1 };
     return { rows: [], rowCount: 1 };
   });
 }

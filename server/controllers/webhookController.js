@@ -2674,6 +2674,7 @@ async function applyCheckoutSessionNotPaid(session, outcome) {
   if (!session?.id) return { food: 0, qr: 0 };
   let food = 0;
   let failedOrder = null;
+  let foodError = null;
   const foodOrderId = extractFoodOrderId(session.metadata);
   if (foodOrderId) {
     await withTransaction(db, async (client) => {
@@ -2726,7 +2727,10 @@ async function applyCheckoutSessionNotPaid(session, outcome) {
         // retries exhaust). Paid: never restore and never throw;
         // the succeeded webhook owns flipping the order to paid.
         if (!retired.paid && Math.max(0, Number(failedOrder.bonus_paid_minor) || 0) > 0) {
-          throw new Error(`async payment failed money leg unverifiable for food order ${failedOrder.id}: ${retired.reason}`);
+          // Fix round 5 MED: record, do not throw yet; the QR leg
+          // of this session must settle first or a permanently
+          // unverifiable food leg blocks it on every redelivery.
+          foodError = new Error(`async payment failed money leg unverifiable for food order ${failedOrder.id}: ${retired.reason}`);
         }
       }
     }
@@ -2740,9 +2744,9 @@ async function applyCheckoutSessionNotPaid(session, outcome) {
       });
       if (!restored) {
         // restoreBonusTenderFull swallows errors into null; a null
-        // here stranded the bonus silently (fix round 4). Throw
-        // for Stripe redelivery; the sweep backstops.
-        throw new Error(`bonus tender restore failed for food order ${failedOrder.id}`);
+        // here stranded the bonus silently (fix round 4). Record
+        // for Stripe redelivery after the QR leg; sweep backstops.
+        foodError = new Error(`bonus tender restore failed for food order ${failedOrder.id}`);
       }
     }
   }
@@ -2751,6 +2755,7 @@ async function applyCheckoutSessionNotPaid(session, outcome) {
       WHERE stripe_checkout_session_id = $1 AND status = 'pending'`,
     [session.id, outcome === 'failed' ? 'failed' : 'expired']
   );
+  if (foodError) throw foodError;
   return { food, qr };
 }
 exports.applyCheckoutSessionNotPaid = applyCheckoutSessionNotPaid;
