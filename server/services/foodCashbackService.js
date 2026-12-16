@@ -130,10 +130,16 @@ function foodEarnInputs({ order, cashPaidCents = 0, netBonusMinor = null, compPa
     - bonusMinor);
   const cash = Math.min(totalCents, intOrNull(cashPaidCents) || 0);
   // The cash share of the eligible base leaves the base; a fully
-  // cash-paid ticket is a cash order, whatever the mode says.
+  // cash-paid ticket is a cash order, whatever the mode says. The
+  // comp share leaves too (fix9 MED): no money settled behind a
+  // comp tender, so a partially comped ticket earns only on the
+  // share somebody actually paid for.
+  const comp = Math.min(totalCents, intOrNull(compPaidCents) || 0);
   const cashBaseShare = totalCents > 0 && cash > 0
     ? Math.floor((baseBeforeCash * cash) / totalCents) : 0;
-  const eligibleBaseMinor = Math.max(0, baseBeforeCash - cashBaseShare);
+  const compBaseShare = totalCents > 0 && comp > 0
+    ? Math.floor((baseBeforeCash * comp) / totalCents) : 0;
+  const eligibleBaseMinor = Math.max(0, baseBeforeCash - cashBaseShare - compBaseShare);
   const platformFeeCents = intOrNull(order.platform_fee_cents);
   const commissionMinor = platformFeeCents == null
     ? 0 : Math.min(totalCents, platformFeeCents);
@@ -956,19 +962,20 @@ async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
        FROM food_orders fo
        LEFT JOIN LATERAL (
          -- Gross-equivalent POS refund (H8), mirroring
-         -- loadPosRefundedGrossCents: food_wallet rows are gross,
-         -- cash rows scale by total over the original cash due.
+         -- loadPosRefundedGrossCents: legacy gross-basis wallet
+         -- rows count as-is, cash-basis rows scale by total over
+         -- the original cash due (fix9).
          -- The reconciled stamp below is gross, so the exclusion
          -- must compare gross to gross; comparing it to the raw
          -- cash sum stranded incremental POS refunds whose raw
          -- total still sat under the earlier gross stamp.
          SELECT COALESCE(SUM(amount_cents),0) AS refunded_cents,
                 LEAST(COALESCE(fo.total_cents, 0),
-                  COALESCE(SUM(amount_cents) FILTER (WHERE provider = 'food_wallet'),0)
+                  COALESCE(SUM(amount_cents) FILTER (WHERE provider = 'food_wallet' AND COALESCE(metadata->>'amountBasis', '') <> 'cash'),0)
                   + CASE
-                      WHEN COALESCE(SUM(amount_cents) FILTER (WHERE provider IS DISTINCT FROM 'food_wallet'),0) <= 0 THEN 0
+                      WHEN COALESCE(SUM(amount_cents) FILTER (WHERE provider IS DISTINCT FROM 'food_wallet' OR COALESCE(metadata->>'amountBasis', '') = 'cash'),0) <= 0 THEN 0
                       WHEN fo.total_cents - LEAST(COALESCE(fo.total_cents,0), COALESCE(fo.bonus_paid_minor,0)) > 0
-                        THEN ROUND(COALESCE(SUM(amount_cents) FILTER (WHERE provider IS DISTINCT FROM 'food_wallet'),0)::numeric
+                        THEN ROUND(COALESCE(SUM(amount_cents) FILTER (WHERE provider IS DISTINCT FROM 'food_wallet' OR COALESCE(metadata->>'amountBasis', '') = 'cash'),0)::numeric
                                    * fo.total_cents
                                    / (fo.total_cents - LEAST(fo.total_cents, COALESCE(fo.bonus_paid_minor,0))))
                       ELSE COALESCE(fo.total_cents, 0)

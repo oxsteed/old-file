@@ -834,8 +834,32 @@ async function refundPosWalletCreditPayment(client, {
     [restaurantId, orderId]
   );
 
+  // Fix9 POS phantom: an online wallet row records the gross total
+  // while the wallet debit carried only the cash remainder. The
+  // wallet can only be credited back up to that cash debit; the
+  // bonus share returns as bonus through clawback, never as wallet
+  // cash beside it. Counter tender rows are already cash-basis.
+  const orderTotalCents = Math.max(0, Number(order?.total_cents || 0));
+  const orderBonusMinor = Math.min(orderTotalCents,
+    Math.max(0, Number(order?.bonus_paid_minor || 0)));
+  const originalCashDueCents = Math.max(0, orderTotalCents - orderBonusMinor);
+  for (const payment of walletPayments) {
+    const meta = payment.metadata && typeof payment.metadata === 'object'
+      ? payment.metadata : {};
+    const basis = meta.amountBasis === 'cash'
+      || meta.source === 'pos_restaurant_credit' ? 'cash' : 'gross';
+    const rowAmountCents = Math.max(0, Number(payment.amount_cents || 0));
+    const cashCapCents = basis === 'cash'
+      ? rowAmountCents
+      : (orderTotalCents > 0
+        ? Math.round((rowAmountCents * originalCashDueCents) / orderTotalCents)
+        : 0);
+    payment.cash_refundable_cents = Math.max(0, Math.min(
+      Number(payment.refundable_cents || 0),
+      cashCapCents - Math.max(0, Number(payment.refunded_amount_cents || 0))));
+  }
   const walletRefundableCents = walletPayments.reduce(
-    (sum, payment) => sum + Number(payment.refundable_cents || 0),
+    (sum, payment) => sum + Number(payment.cash_refundable_cents || 0),
     0
   );
   if (walletRefundableCents <= 0) return null;
@@ -856,9 +880,13 @@ async function refundPosWalletCreditPayment(client, {
 
   for (const original of walletPayments) {
     if (remainingCents <= 0) break;
-    const portionCents = Math.min(remainingCents, Number(original.refundable_cents || 0));
+    const portionCents = Math.min(remainingCents, Number(original.cash_refundable_cents || 0));
     if (portionCents <= 0) continue;
-    const customerId = normalizeString(original.wallet_customer_id, 80);
+    // Online wallet rows predate the customerId stamp; the order
+    // customer is the payer on that path. Counter rows always carry
+    // the tendering customer in metadata and win over the fallback.
+    const customerId = normalizeString(original.wallet_customer_id, 80)
+      || normalizeString(order?.customer_id, 80);
     if (!customerId) {
       throw new AppError(
         'Original restaurant-credit payment is missing wallet customer metadata',
@@ -6210,11 +6238,28 @@ exports.recordPosPayment = async (req, res, next) => {
             WHERE restaurant_id = $1
               AND food_order_id = $2
               AND payment_type = 'refund'
-              AND (idempotency_key = $3 OR idempotency_key LIKE ($3 || ':%'))
+              AND (idempotency_key = $3 OR starts_with(idempotency_key, $3 || ':'))
             ORDER BY created_at ASC, id ASC`,
           [restaurantId, orderId, idempotencyKey]
         );
         if (replayedRefunds.length) {
+          // Fix9 MED: a failed or still-pending refund row is not a
+          // settled replay. Reporting it as replayed success would
+          // tell the operator money returned when it did not.
+          if (replayedRefunds.some((payment) => payment.status === 'pending')) {
+            throw new AppError(
+              'This refund is still pending with the payment processor',
+              409,
+              'refund_pending'
+            );
+          }
+          if (replayedRefunds.some((payment) => !['recorded', 'captured', 'refunded'].includes(payment.status))) {
+            throw new AppError(
+              'Idempotency-Key was already used for a refund that did not settle; retry with a new key',
+              409,
+              'idempotency_key_conflict'
+            );
+          }
           if (refundBlankAmount) {
             blankReplayCents = replayedRefunds.reduce((sum, payment) => sum + Number(payment.amount_cents || 0), 0);
           }
@@ -6248,7 +6293,8 @@ exports.recordPosPayment = async (req, res, next) => {
         if (existing) {
           if (Number(existing.food_order_id) !== orderId
             || existing.payment_type !== paymentType
-            || Number(existing.amount_cents) !== amountCents) {
+            || Number(existing.amount_cents) !== amountCents
+            || !['recorded', 'captured', 'refunded'].includes(existing.status)) {
             throw new AppError(
               'Idempotency-Key was already used for a different payment request',
               409,
@@ -6532,6 +6578,8 @@ exports.recordPosPayment = async (req, res, next) => {
           createdByUserId: req.user.id,
           metadata: {
             source: 'pos_restaurant_credit',
+            // Fix9: a counter tender row records cash collected.
+            amountBasis: 'cash',
             paymentSessionId,
             shiftId,
             customerId: customerWallet.customer.id,
@@ -6713,6 +6761,8 @@ exports.recordPosPayment = async (req, res, next) => {
             } : {}),
             ...(paymentApproval ? { approvalId: paymentApproval.id } : {}),
             ...(compReasonCode ? { reasonCode: compReasonCode } : {}),
+            // Fix9: a manual refund row records cash handed back.
+            ...(paymentType === 'refund' ? { amountBasis: 'cash' } : {}),
             paymentContract: paymentContractMetadata(paymentContract, { source: 'manual_pos_payment' }),
           },
           idempotencyKey,
@@ -7004,6 +7054,11 @@ exports.capturePosCardPayment = async (req, res, next) => {
       throw new AppError('Card payment is missing its processor reference', 409, 'payment_processor_reference_missing');
     }
     let offlinePermit;
+    const { rows: [captureOrder] } = await pool.query(
+      'SELECT * FROM food_orders WHERE id = $1 AND restaurant_id = $2',
+      [payment.food_order_id, restaurantId]
+    );
+    if (!captureOrder) throw new AppError('Order not found', 404, 'order_not_found');
     if(payment.provider_account_id){
       await assertRestaurantPermission(restaurant,req.user.id,['pos.manage']);
       const {rows:[permit]}=await pool.query('SELECT * FROM restaurant_terminal_offline_permits WHERE pos_payment_id=$1 AND restaurant_id=$2',[payment.id,restaurantId]);
@@ -7018,11 +7073,6 @@ exports.capturePosCardPayment = async (req, res, next) => {
       // refunded, comped, paid by another leg, or covered by a live
       // Checkout session since the intent was reserved must not
       // collect at the counter; cancel the intent instead.
-      const { rows: [captureOrder] } = await pool.query(
-        'SELECT * FROM food_orders WHERE id = $1 AND restaurant_id = $2',
-        [payment.food_order_id, restaurantId]
-      );
-      if (!captureOrder) throw new AppError('Order not found', 404, 'order_not_found');
       try {
         const payable = await loadFoodOrderPayable(pool, captureOrder);
         assertPosCollectable(captureOrder, {
@@ -7052,8 +7102,13 @@ exports.capturePosCardPayment = async (req, res, next) => {
     );
     if(offlinePermit&&(intent.status!=='succeeded'||Number(intent.amount_received)!==Number(payment.amount_cents)||intent.metadata?.offlineId!==offlinePermit.id))
       throw new AppError('Captured result needs reconciliation',409,'terminal_offline_intent_mismatch');
-    if (intent.status === 'succeeded'
-      && Number(intent.amount_received) !== Number(payment.amount_cents)) {
+    // Fix9 MED: marking captured requires succeeded money for the
+    // exact amount and currency. Anything else leaves the row
+    // pending for the webhook; it is never settled on a hope.
+    if (intent.status !== 'succeeded'
+      || Number(intent.amount_received) !== Number(payment.amount_cents)
+      || String(intent.currency || '').toLowerCase()
+        !== String(captureOrder.currency_code || '').toLowerCase()) {
       throw new AppError('Captured amount does not match the POS payment', 409, 'pos_payment_verification_failed');
     }
     const result = await withTransaction(pool, async (client) => {
