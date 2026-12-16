@@ -344,4 +344,24 @@ describe('HIGH4/5/7/8 food sweep strands and progress', () => {
     const r = await ensureFoodStripeTopUp(56);
     expect(r.skipped).toBe('fully_refunded');
   });
+
+  test('fix4: POS refund read failure fails closed, no top-up transfer', async () => {
+    const order = {
+      id: 57, restaurant_id: 3, bonus_paid_minor: 2000, total_cents: 10000,
+      currency_code: 'USD', payment_status: 'paid',
+      metadata: { restaurantPaymentMode: 'card' },
+    };
+    stripeMock.transfers = {
+      create: jest.fn().mockResolvedValue({ id: 'tr_57' }),
+      createReversal: jest.fn().mockResolvedValue({ id: 'trr_57' }),
+    };
+    route([
+      [/pg_advisory_lock|pg_advisory_unlock/, { rows: [], rowCount: 1 }],
+      [/SELECT \* FROM food_orders WHERE id = \$1/, { rows: [order], rowCount: 1 }],
+      [/FROM restaurant_pos_payments/, () => { throw new Error('pos read down'); }],
+    ]);
+    const { ensureFoodStripeTopUp } = require('../services/foodCashbackService');
+    await expect(ensureFoodStripeTopUp(57)).rejects.toThrow('pos read down');
+    expect(stripeMock.transfers.create).not.toHaveBeenCalled();
+  });
 });

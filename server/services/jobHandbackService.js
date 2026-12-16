@@ -122,11 +122,22 @@ async function handBack(userId, jobId, body = {}) {
   if (plan.money.stripeAuthorized.length) {
     const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
     for (const payment of plan.money.stripeAuthorized) {
-      await chargeModel.releaseIntent(stripe, {
+      const released = await chargeModel.releaseIntent(stripe, {
         intentId: payment.stripe_payment_intent_id,
         model: 'platform_hold',
         idempotencyKey: `payment-hold-handback-refund:${payment.id}`,
       });
+      // Fix round 4 (handback double charge): an async refund still
+      // pending/requires_action is NOT retired. Reopening and
+      // stamping refunded here let the customer hire and pay a
+      // replacement while the original refund could still fail,
+      // with no sweep replaying this key. Abort retryable: the job
+      // stays hired, the payment stays authorized, and a retry
+      // replays the same idempotency key.
+      if (released !== true) {
+        throw new AppError('The payment hold refund has not settled yet; try the hand-back again shortly',
+          409, 'handback_refund_pending');
+      }
     }
   }
 

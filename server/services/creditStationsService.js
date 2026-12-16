@@ -275,20 +275,43 @@ async function registerStation(input) {
      input.territory || null, Boolean(input.discreetBranding), identityVerifiedAt]);
   return rows[0];
 }
-// Total float exposure (active limits, drawn) converted into the bond
-// currency, ceil, FX fail closed. Bond collateral math never guesses
-// a rate and never understates the obligation.
-async function floatExposureInBondCurrency(client, station) {
+// Total float exposure converted into the bond currency, ceil, FX
+// fail closed. Bond collateral math never guesses a rate and never
+// understates the obligation. Fix round 4 (exposure dedup): only one
+// line per currency can ever be active, so summing every duplicate
+// limit double-counted unreachable headroom and deadlocked margin,
+// draw, and unfreeze. Per currency the effective limit is the winner
+// line's limit (active line, else the drawn-first eligible frozen
+// line reopenFrozenLines would pick) plus the drawn debt of every
+// non-winner line: debt is never deduped away, so an undrawn winner
+// beside a fully drawn duplicate still counts both. With no eligible
+// winner (auto path, only forfeit/legacy freezes) exposure is the
+// drawn debt alone. autoOnly mirrors the auto-reopen eligibility so
+// checkFloatMargin never proves margin on a line it cannot reopen.
+async function floatExposureInBondCurrency(client, station, { autoOnly = false } = {}) {
   const { rows } = await client.query(
-    `SELECT currency_code, COALESCE(SUM(limit_minor),0)::bigint AS limits,
-            COALESCE(SUM(drawn_minor),0)::bigint AS drawn
+    `SELECT currency_code, status, frozen_reason, limit_minor, drawn_minor
        FROM credit_station_float_lines
-      WHERE station_id=$1 AND status IN ('active','frozen') GROUP BY currency_code`,
+      WHERE station_id=$1 AND status IN ('active','frozen')
+      ORDER BY currency_code, drawn_minor DESC, created_at, id`,
     [station.id]);
-  let limits = 0; let drawn = 0;
+  const byCurrency = new Map();
   for (const r of rows) {
-    limits += await convertOrFail(client, Number(r.limits), r.currency_code, station.bond_currency, { ceil: true });
-    drawn += await convertOrFail(client, Number(r.drawn), r.currency_code, station.bond_currency, { ceil: true });
+    if (!byCurrency.has(r.currency_code)) byCurrency.set(r.currency_code, []);
+    byCurrency.get(r.currency_code).push(r);
+  }
+  let limits = 0; let drawn = 0;
+  for (const [cur, lines] of byCurrency) {
+    const drawnTotal = lines.reduce((sum, l) => sum + Number(l.drawn_minor), 0);
+    const winner = lines.find((l) => l.status === 'active')
+      || lines.find((l) => !autoOnly || l.frozen_reason === 'margin')
+      || null;
+    const effective = winner
+      ? Math.max(Number(winner.limit_minor), Number(winner.drawn_minor))
+        + (drawnTotal - Number(winner.drawn_minor))
+      : drawnTotal;
+    limits += await convertOrFail(client, effective, cur, station.bond_currency, { ceil: true });
+    drawn += await convertOrFail(client, drawnTotal, cur, station.bond_currency, { ceil: true });
   }
   return { limits, drawn };
 }
@@ -316,17 +339,28 @@ async function closeSupersededFrozenLines(client, stationId) {
 }
 async function reopenFrozenLines(client, stationId, { autoOnly = false } = {}) {
   const closedIds = await closeSupersededFrozenLines(client, stationId);
+  // Fix round 4 (unfreeze drawn duplicate): seed currencies that
+  // already have an active line, so a drawn frozen duplicate beside
+  // it stays frozen and is reported instead of violating the
+  // one-active-line unique index and aborting the transaction.
+  // Drawn lines reopen before undrawn duplicates so the debt line
+  // is the one that becomes active.
+  const { rows: activeRows } = await client.query(
+    `SELECT DISTINCT currency_code FROM credit_station_float_lines
+      WHERE station_id=$1 AND status='active'`, [stationId]);
   const { rows: frozen } = await client.query(
     `SELECT * FROM credit_station_float_lines
-      WHERE station_id=$1 AND status='frozen' ORDER BY created_at, id FOR UPDATE`,
+      WHERE station_id=$1 AND status='frozen'
+      ORDER BY drawn_minor DESC, created_at, id FOR UPDATE`,
     [stationId]);
   const unfrozen = [];
-  const seenCurrency = new Set();
+  const seenCurrency = new Set(activeRows.map((r) => r.currency_code));
   for (const line of frozen) {
     if (autoOnly && line.frozen_reason !== 'margin') {
       // Forfeit/legacy freezes never auto-resurrect on a fresh bond;
-      // explicit admin unfreeze only (fix round 3 MED).
-      seenCurrency.add(line.currency_code);
+      // explicit admin unfreeze only (fix round 3 MED). They neither
+      // block a margin duplicate in the same currency nor get closed
+      // by the auto pass.
       continue;
     }
     if (!seenCurrency.has(line.currency_code)) {
@@ -335,7 +369,7 @@ async function reopenFrozenLines(client, stationId, { autoOnly = false } = {}) {
         `UPDATE credit_station_float_lines SET status='active', frozen_reason=NULL
           WHERE id=$1 AND status='frozen' RETURNING *`, [line.id]);
       if (upd.rows[0]) unfrozen.push(upd.rows[0]);
-    } else if (Number(line.drawn_minor) === 0) {
+    } else if (Number(line.drawn_minor) === 0 && !autoOnly) {
       await client.query(
         `UPDATE credit_station_float_lines SET status='closed' WHERE id=$1`, [line.id]);
       closedIds.push(line.id);
@@ -357,7 +391,7 @@ async function checkFloatMargin(client, station, source) {
   await closeSupersededFrozenLines(client, station.id);
   let exposure = null;
   try {
-    exposure = await floatExposureInBondCurrency(client, station);
+    exposure = await floatExposureInBondCurrency(client, station, { autoOnly: true });
   } catch (err) {
     if (!err || err.code !== 'station_fx_rate_missing') throw err;
   }
@@ -460,8 +494,11 @@ async function adminVerifyStation({ stationId, adminUserId, trainingCompleted, b
     let nextState = station.bond_state;
     if (bond < Number(station.bond_minor)) {
       const exposure = await floatExposureInBondCurrency(client, { ...station, bond_currency: nextBondCurrency });
-      if (bond < exposure.drawn + exposure.limits) {
-        fail('Bond cannot drop below drawn float plus active limits', 'station_bond_below_float', 409);
+      // Effective limits already include non-winner drawn debt
+      // (fix round 4 exposure dedup); adding drawn again would
+      // double-count it.
+      if (bond < exposure.limits) {
+        fail('Bond cannot drop below float exposure', 'station_bond_below_float', 409);
       }
     }
     // Bond money moves only when the admin explicitly sets the bond in
@@ -569,8 +606,11 @@ async function forfeitBond({ stationId, adminUserId, reason }) {
     }
     const collected = Number(station.bond_collected_minor);
     await client.query(
+      // Fix round 4 (forfeit relabel): already-frozen margin/legacy
+      // lines relabel to 'forfeit' too, or a fresh bond would
+      // auto-reopen them past the explicit admin unfreeze gate.
       `UPDATE credit_station_float_lines SET status='frozen', frozen_reason='forfeit'
-        WHERE station_id=$1 AND status='active'`, [stationId]);
+        WHERE station_id=$1 AND status IN ('active','frozen')`, [stationId]);
     const { rows } = await client.query(
       `UPDATE credit_stations SET bond_minor=0, bond_collected_minor=0,
          bond_forfeited_minor=bond_forfeited_minor+$2, bond_state='forfeited',
@@ -1551,7 +1591,8 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
       WHERE b.period_month >= $2::date AND b.period_month <= $1::date
       GROUP BY s.owner_user_id, b.currency_code`, [periodKey, windowStart]);
   const { rows: paidStationRows } = await pool.query(
-    `SELECT station_id, currency_code FROM credit_station_volume_bonuses
+    `SELECT station_id, currency_code, status, volume_minor, bonus_minor
+       FROM credit_station_volume_bonuses
       WHERE period_month = $1::date`, [periodKey]);
   const { rows: laterPaidRows } = await pool.query(
     `SELECT DISTINCT s.owner_user_id, b.currency_code
@@ -1559,7 +1600,15 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
        JOIN credit_stations s ON s.id = b.station_id
       WHERE b.period_month > $1::date`, [periodKey]);
   const laterPaid = new Set(laterPaidRows.map((r) => `${r.owner_user_id}:${r.currency_code}`));
-  const paidStations = new Set(paidStationRows.map((r) => `${r.station_id}:${r.currency_code}`));
+  const paidStations = new Set(paidStationRows.filter((r) => r.status === 'paid')
+    .map((r) => `${r.station_id}:${r.currency_code}`));
+  // Fix round 4 (volume hold forfeit): a held row is a durable
+  // entitlement snapshot. Its volume/bonus already count in the
+  // status-blind sums above, reserving eligibility and cap room, so
+  // a later period cannot double-spend it and the held period can
+  // still pay after later periods have paid.
+  const heldStations = new Map(paidStationRows.filter((r) => r.status === 'held')
+    .map((r) => [`${r.station_id}:${r.currency_code}`, r]));
 
   const ownerKey = (ownerId, cur) => `${ownerId}:${cur}`;
   const cumulativeNet = new Map();
@@ -1582,7 +1631,9 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
   const errors = [];
   for (const group of groups.values()) {
     const k = ownerKey(group.ownerUserId, group.currencyCode);
-    if (laterPaid.has(k)) {
+    const groupHasHeld = group.stations.some(
+      (st) => heldStations.has(`${st.stationId}:${group.currencyCode}`));
+    if (laterPaid.has(k) && !groupHasHeld) {
       errors.push({ ownerUserId: group.ownerUserId, currencyCode: group.currencyCode,
         code: 'station_volume_period_out_of_order' });
       continue;
@@ -1598,10 +1649,16 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
     let capRoom = Math.max(0, volumeBonusCapMinor(cfg, group.currencyCode)
       - Number(prior ? prior.paid_this_period : 0));
     for (const st of group.stations) {
-      if (remainingVolume <= 0 || capRoom <= 0) break;
-      if (st.net <= 0 || paidStations.has(`${st.stationId}:${group.currencyCode}`)) continue;
-      const volume = Math.min(st.net, remainingVolume);
-      const bonus = Math.min(Math.floor((volume * bps) / 10000), capRoom);
+      const heldRow = heldStations.get(`${st.stationId}:${group.currencyCode}`) || null;
+      if (!heldRow && (remainingVolume <= 0 || capRoom <= 0)) break;
+      if (paidStations.has(`${st.stationId}:${group.currencyCode}`)) continue;
+      if (!heldRow && st.net <= 0) continue;
+      if (!heldRow && laterPaid.has(k)) continue; // rowless earlier period beside a held sibling
+      // Held stations pay their snapshot exactly; eligibility and cap
+      // were reserved when the held row was written.
+      const volume = heldRow ? Number(heldRow.volume_minor) : Math.min(st.net, remainingVolume);
+      const bonus = heldRow ? Number(heldRow.bonus_minor)
+        : Math.min(Math.floor((volume * bps) / 10000), capRoom);
       if (bonus <= 0) continue;
       let result;
       try {
@@ -1610,13 +1667,22 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
           // cannot both spend the same eligibility or cap room.
           await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',
             [`station-volume-bonus:${group.ownerUserId}:${group.currencyCode}`]);
-          const later = await client.query(
-            `SELECT 1 FROM credit_station_volume_bonuses b
-               JOIN credit_stations s ON s.id = b.station_id
-              WHERE s.owner_user_id = $1 AND b.currency_code = $2
-                AND b.period_month > $3::date LIMIT 1`,
-            [group.ownerUserId, group.currencyCode, periodKey]);
-          if (later.rows[0]) return { outOfOrder: true };
+          const own = await client.query(
+            `SELECT * FROM credit_station_volume_bonuses
+              WHERE station_id = $1 AND period_month = $2::date AND currency_code = $3
+              FOR UPDATE`,
+            [st.stationId, periodKey, group.currencyCode]);
+          if (own.rows[0] && own.rows[0].status === 'paid') return null; // replay
+          const ownHeld = own.rows[0] && own.rows[0].status === 'held' ? own.rows[0] : null;
+          if (!ownHeld) {
+            const later = await client.query(
+              `SELECT 1 FROM credit_station_volume_bonuses b
+                 JOIN credit_stations s ON s.id = b.station_id
+                WHERE s.owner_user_id = $1 AND b.currency_code = $2
+                  AND b.period_month > $3::date LIMIT 1`,
+              [group.ownerUserId, group.currencyCode, periodKey]);
+            if (later.rows[0]) return { outOfOrder: true };
+          }
           const already = await client.query(
             `SELECT COALESCE(SUM(b.bonus_minor),0)::bigint AS paid_bonus,
                     COALESCE(SUM(b.volume_minor),0)::bigint AS paid_volume
@@ -1633,11 +1699,13 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
             [group.ownerUserId, group.currencyCode, periodKey]);
           // Re-derive eligibility/cap under the lock; a concurrent
           // run may have consumed them since the snapshot above.
-          const liveRemaining = Math.max(0, Math.min(volume,
-            (cumulativeNet.get(k) || 0) - Number(already.rows[0].paid_volume)));
+          const liveRemaining = ownHeld ? Number(ownHeld.volume_minor)
+            : Math.max(0, Math.min(volume,
+              (cumulativeNet.get(k) || 0) - Number(already.rows[0].paid_volume)));
           const liveCapRoom = Math.max(0, volumeBonusCapMinor(cfg, group.currencyCode)
             - Number(paidThisPeriod.rows[0].paid_bonus));
-          const liveBonus = Math.min(Math.floor((liveRemaining * bps) / 10000), liveCapRoom);
+          const liveBonus = ownHeld ? Number(ownHeld.bonus_minor)
+            : Math.min(Math.floor((liveRemaining * bps) / 10000), liveCapRoom);
           if (liveRemaining <= 0 || liveBonus <= 0) return null;
           const stationRow = await getStation(client, st.stationId, true);
           const drawnRows = await client.query(
@@ -1646,19 +1714,40 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
               WHERE station_id=$1 AND status IN ('active','frozen')`, [st.stationId]);
           if (stationRow.status === 'suspended' || stationRow.bond_state === 'forfeited'
             || Number(drawnRows.rows[0].drawn) > 0) {
-            // Held, not paid and not forfeited: no bonus row is
-            // written, so a later run pays once the hold clears.
-            return { held: stationRow.status === 'suspended'
+            // Held, not paid and not forfeited (fix round 4): write
+            // the durable held entitlement snapshot so later periods
+            // reserve against it and this period pays once the hold
+            // clears, even after later periods paid or the catch-up
+            // window passed. No wallet leg until paid.
+            const heldCode = stationRow.status === 'suspended'
               ? 'station_volume_held_suspended'
               : stationRow.bond_state === 'forfeited'
-                ? 'station_volume_held_forfeited' : 'station_volume_held_float_drawn' };
+                ? 'station_volume_held_forfeited' : 'station_volume_held_float_drawn';
+            if (ownHeld) {
+              await client.query(
+                `UPDATE credit_station_volume_bonuses SET held_reason = $2 WHERE id = $1`,
+                [ownHeld.id, heldCode]);
+            } else {
+              await client.query(
+                `INSERT INTO credit_station_volume_bonuses
+                   (station_id, period_month, currency_code, volume_minor, bonus_minor, rate_bps, status, held_reason)
+                 VALUES ($1,$2::date,$3,$4,$5,$6,'held',$7)
+                 ON CONFLICT (station_id, period_month, currency_code) DO NOTHING`,
+                [st.stationId, periodKey, group.currencyCode, liveRemaining, liveBonus, bps, heldCode]);
+            }
+            return { held: heldCode };
           }
-          const ins = await client.query(
-            `INSERT INTO credit_station_volume_bonuses
-               (station_id, period_month, currency_code, volume_minor, bonus_minor, rate_bps)
-             VALUES ($1,$2::date,$3,$4,$5,$6)
-             ON CONFLICT (station_id, period_month, currency_code) DO NOTHING RETURNING *`,
-            [st.stationId, periodKey, group.currencyCode, liveRemaining, liveBonus, bps]);
+          const ins = ownHeld
+            ? await client.query(
+              `UPDATE credit_station_volume_bonuses
+                  SET status = 'paid', held_reason = NULL
+                WHERE id = $1 AND status = 'held' RETURNING *`, [ownHeld.id])
+            : await client.query(
+              `INSERT INTO credit_station_volume_bonuses
+                 (station_id, period_month, currency_code, volume_minor, bonus_minor, rate_bps)
+               VALUES ($1,$2::date,$3,$4,$5,$6)
+               ON CONFLICT (station_id, period_month, currency_code) DO NOTHING RETURNING *`,
+              [st.stationId, periodKey, group.currencyCode, liveRemaining, liveBonus, bps]);
           if (!ins.rows[0]) return null; // already paid: replay
           const station = stationRow;
           assertJournalPosted(await cashback.walletMove(client, { toUserId: station.owner_user_id,
@@ -1707,9 +1796,18 @@ async function runVolumeBonuses({ periodMonth = null } = {}) {
 async function runVolumeBonusesCatchUp({ months = 13 } = {}) {
   const results = [];
   const now = new Date();
+  const periods = new Set();
   for (let back = months; back >= 1; back -= 1) {
     const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - back, 1));
-    const periodMonth = d.toISOString().slice(0, 7);
+    periods.add(d.toISOString().slice(0, 7));
+  }
+  // Held entitlements pay when they clear regardless of age; a hold
+  // older than the trailing window must not forfeit (fix round 4).
+  const { rows: heldPeriods } = await pool.query(
+    `SELECT DISTINCT to_char(period_month, 'YYYY-MM') AS period
+       FROM credit_station_volume_bonuses WHERE status = 'held'`);
+  for (const r of heldPeriods) periods.add(r.period);
+  for (const periodMonth of [...periods].sort()) {
     results.push(await runVolumeBonuses({ periodMonth }));
   }
   return results;

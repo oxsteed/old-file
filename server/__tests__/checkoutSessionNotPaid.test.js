@@ -35,3 +35,23 @@ test('webhook routes async outcomes and never downgrades a paid order', () => {
   expect(src).toMatch(/case 'checkout\.session\.expired':/);
   expect(src).toMatch(/NOT \(\$1 IN \('requires_payment', 'unpaid'\) AND payment_status IN \('paid', 'refunded'\)\)/);
 });
+
+test('fix4: async failure with unverifiable leg and bonus throws for redelivery, re-drive clause present', async () => {
+  const stripe = require('stripe');
+  stripe.__mockInstance.checkout.sessions.retrieve.mockResolvedValue({
+    id: 'cs_9', status: 'complete', payment_status: 'unpaid',
+  });
+  mockQuery.mockResolvedValueOnce({
+    rows: [{
+      id: 9, payment_status: 'failed', bonus_paid_minor: 500, customer_id: 'cust-9',
+      currency_code: 'USD', metadata: { checkoutSessionId: 'cs_9' },
+      stripe_payment_intent_id: 'pi_9',
+    }],
+    rowCount: 1,
+  });
+  await expect(webhook.applyCheckoutSessionNotPaid(
+    { id: 'cs_9', metadata: { food_order_id: '9' }, payment_intent: 'pi_9' }, 'failed'))
+    .rejects.toThrow(/unverifiable/);
+  const [foodSql] = mockQuery.mock.calls[0];
+  expect(foodSql).toMatch(/payment_status = 'failed'/);
+});

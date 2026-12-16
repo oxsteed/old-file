@@ -91,6 +91,66 @@ async function spendJobBonusTender({ job, customerId, currency, amountMinor, min
   return spent.spentMinor;
 }
 
+// Fix round 4 (handback double charge, bonus leg): a hand-back keeps
+// the bonus tender bound to the job (cash leg released, stamp kept),
+// so a re-hire must re-bind that exact spend. The old quote-first
+// path returned 0 when the post-spend balance was exhausted or the
+// customer opted out, never replayed the spend, and left the stale
+// stamp in place: the new cash leg charged in full and capture then
+// topped up the stale bonus again. When a stamp exists, force the
+// spend replay capped at the stamp (excess restores inside
+// spendBonus) and always overwrite the stamp with the bound amount.
+// Ineligible re-hire (offline, FX-converted, impersonated, opt-out,
+// currency change, bid at/below the minimum charge) restores the
+// tender in full and clears the stamp; the prior cash leg was
+// already retired at hand-back, so restoring cannot double-pay.
+// No onBonusSpent rollback registration: the spend predates this
+// acceptance, and a rolled-back acceptance must leave it bound.
+// Returns null when no stamp exists (normal quote path).
+async function bindExistingJobBonus(client, { job, customerId, currency, amountMinor, minChargeMinor, body, eligible }) {
+  const { rows } = await client.query(
+    'SELECT bonus_paid_minor, settlement_currency FROM jobs WHERE id = $1', [job.id]);
+  const existing = Math.max(0, Number(rows[0]?.bonus_paid_minor) || 0);
+  if (existing <= 0) return null;
+  const bonusTender = require('../bonusTenderService');
+  const existingCurrency = String(rows[0]?.settlement_currency || currency || 'USD').toUpperCase();
+  const { useBonus, requestedMinor } = bonusTender.parseBonusRequest(body || {});
+  const cap = Math.min(existing,
+    Math.max(0, amountMinor - Math.max(0, minChargeMinor || 0)),
+    requestedMinor == null ? existing : requestedMinor);
+  let bound = 0;
+  if (eligible && useBonus && cap > 0 && existingCurrency === String(currency).toUpperCase()) {
+    const spent = await bonusTender.spendBonusTender({
+      userId: customerId, currencyCode: currency, amountMinor: cap,
+      referenceType: 'job', referenceId: job.id,
+    });
+    bound = spent.spentMinor;
+    if (bound < cap) {
+      // Net live tender below the cap means part was already
+      // restored; binding less is correct, never top up the gap.
+      logger.warn('payment_rails.rehire_bonus_net_below_stamp', {
+        jobId: job.id, stampMinor: existing, capMinor: cap, boundMinor: bound,
+      });
+    }
+  } else {
+    const restored = await bonusTender.restoreBonusTenderFull({
+      userId: customerId, currencyCode: existingCurrency,
+      referenceType: 'job', referenceId: String(job.id),
+      reason: 'job_rehire_ineligible',
+    });
+    if (!restored) {
+      throw new AppError('Bonus tender could not be restored for this re-hire', 409, 'bonus_restore_failed');
+    }
+  }
+  await client.query(
+    `UPDATE jobs SET bonus_paid_minor = $2::bigint,
+            bonus_spend_reference = CASE WHEN $2::bigint > 0 THEN $3 ELSE NULL END
+      WHERE id = $1`,
+    [job.id, bound, `job/${job.id}`],
+  );
+  return bound;
+}
+
 /**
  * Inside assignHelper's transaction, after the job row moved to accepted.
  * Returns { rail, currency, skipLegacyFinancials, skipLegacyCollateral }.
@@ -129,8 +189,18 @@ async function applyAcceptance(client, { job, bid, customerId, paymentMethod, re
     }
     const legacyAmount = Number(bid.amount_cents);
     // An impersonated session never spends the customer's bonus,
-    // on the legacy path exactly as on the rail engine path.
-    if (rail !== 'offline' && !isImpersonated && Number.isSafeInteger(legacyAmount) && legacyAmount > 0) {
+    // on the legacy path exactly as on the rail engine path. A
+    // hand-back stamp re-binds or restores first (fix round 4).
+    const legacyEligible = rail !== 'offline' && !isImpersonated
+      && Number.isSafeInteger(legacyAmount) && legacyAmount > 0;
+    const legacyBound = await bindExistingJobBonus(client, {
+      job, customerId, currency: legacyCurrency,
+      amountMinor: Number.isSafeInteger(legacyAmount) ? legacyAmount : 0,
+      minChargeMinor: 50, body, eligible: legacyEligible,
+    });
+    if (legacyBound != null) {
+      bonusMinor = legacyBound;
+    } else if (legacyEligible) {
       bonusMinor = await spendJobBonusTender({
         job, customerId, currency: legacyCurrency, amountMinor: legacyAmount,
         minChargeMinor: 50, body, onBonusSpent,
@@ -195,11 +265,17 @@ async function applyAcceptance(client, { job, bid, customerId, paymentMethod, re
   // the quote itself carries the bonus reduction (D-2235).
   const fxConversion = creditPaymentRail
     && String(parties.customer?.preferred_currency || 'USD').trim().toUpperCase() !== currency;
-  if (rail !== 'offline' && !isImpersonated && !fxConversion) {
-    const creditPayment = creditPaymentRail;
+  const tenderEligible = rail !== 'offline' && !isImpersonated && !fxConversion;
+  const boundExisting = await bindExistingJobBonus(client, {
+    job, customerId, currency, amountMinor,
+    minChargeMinor: creditPaymentRail ? 1 : 50, body, eligible: tenderEligible,
+  });
+  if (boundExisting != null) {
+    result.bonusMinor = boundExisting;
+  } else if (tenderEligible) {
     result.bonusMinor = await spendJobBonusTender({
       job, customerId, currency, amountMinor,
-      minChargeMinor: creditPayment ? 1 : 50, body, onBonusSpent,
+      minChargeMinor: creditPaymentRail ? 1 : 50, body, onBonusSpent,
     });
     if (result.bonusMinor > 0) {
       await client.query(

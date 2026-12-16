@@ -943,4 +943,135 @@ describeDb('credit stations follow-ups (slice E)', () => {
     expect(old.rows[0].status).toBe('closed');
   });
 
+
+  test('fix4: drawn frozen duplicate beside active unfreezes clean, exposure deduped', async () => {
+    const rows = await pool.query(
+      `INSERT INTO users (email, password_hash, first_name, last_name, role)
+       VALUES ($1,'x','DrawnDup','Test','customer') RETURNING id`,
+      [`${tag}-drawndup-owner@example.invalid`]);
+    const dupOwnerId = rows.rows[0].id;
+    const station = await activeStation(dupOwnerId, 'DrawnDup');
+    await seedWallet(dupOwnerId, 50000, 'CAD', 'seed-drawndup');
+    // Bond 5000: active limit 4000 + frozen drawn duplicate
+    // 3000/100. Summed limits read 7000 and deadlocked everything;
+    // effective exposure is 4000 + 100 drawn = 4100.
+    await stations.adminVerifyStation({
+      stationId: station.id, adminUserId: adminId, bondMinor: 5000, bondCurrency: 'CAD', tier: 'station',
+    });
+    const line = await stations.floatLine({
+      stationId: station.id, currencyCode: 'CAD', limitMinor: 4000, adminUserId: adminId,
+    });
+    const dup = await pool.query(
+      `INSERT INTO credit_station_float_lines
+         (station_id, currency_code, limit_minor, drawn_minor, status, frozen_reason)
+       VALUES ($1,'CAD',3000,100,'frozen','legacy') RETURNING id`, [station.id]);
+    // Admin unfreeze resolves (pre-fix: unique-index 23505 abort),
+    // duplicate stays frozen and is reported.
+    const manual = await stations.unfreezeFloatLines({ stationId: station.id, adminUserId: adminId });
+    expect(manual.unfrozen).toHaveLength(0);
+    expect(manual.stillFrozen.map((r) => r.id)).toContain(dup.rows[0].id);
+    // Draw on the active line is not blocked by deduped exposure.
+    const drawn = await stations.drawFloat({
+      stationId: station.id, ownerUserId: dupOwnerId, amountMinor: 500,
+      currencyCode: 'CAD', idempotencyKey: `${tag}-drawndup-draw`,
+    });
+    expect(drawn.transaction).toBeTruthy();
+    // Debt is never deduped away: duplicate drawn in full makes
+    // effective exposure 4000 + 3000 = 7000 > bond, draw blocks.
+    await pool.query(
+      `UPDATE credit_station_float_lines SET drawn_minor=3000 WHERE id=$1`, [dup.rows[0].id]);
+    await expect(stations.drawFloat({
+      stationId: station.id, ownerUserId: dupOwnerId, amountMinor: 100,
+      currencyCode: 'CAD', idempotencyKey: `${tag}-drawndup-draw-2`,
+    })).rejects.toMatchObject({ code: 'station_float_exceeds_bond' });
+    expect(line.id).toBeTruthy();
+  });
+
+  test('fix4: forfeit relabels margin-frozen lines, fresh bond cannot auto-reopen', async () => {
+    const rows = await pool.query(
+      `INSERT INTO users (email, password_hash, first_name, last_name, role)
+       VALUES ($1,'x','ForfeitRelabel','Test','customer') RETURNING id`,
+      [`${tag}-forfeitrelabel-owner@example.invalid`]);
+    const relabelOwnerId = rows.rows[0].id;
+    const station = await activeStation(relabelOwnerId, 'ForfeitRelabel');
+    await seedWallet(relabelOwnerId, 50000, 'CAD', 'seed-forfeitrelabel');
+    await stations.adminVerifyStation({
+      stationId: station.id, adminUserId: adminId, bondMinor: 10000, bondCurrency: 'CAD', tier: 'station',
+    });
+    const line = await stations.floatLine({
+      stationId: station.id, currencyCode: 'CAD', limitMinor: 4000, adminUserId: adminId,
+    });
+    await pool.query(
+      `UPDATE credit_station_float_lines SET status='frozen', frozen_reason='margin' WHERE id=$1`,
+      [line.id]);
+    await stations.forfeitBond({ stationId: station.id, adminUserId: adminId, reason: 'proven loss' });
+    const after = await pool.query(
+      'SELECT status, frozen_reason FROM credit_station_float_lines WHERE id=$1', [line.id]);
+    expect(after.rows[0]).toMatchObject({ status: 'frozen', frozen_reason: 'forfeit' });
+    // Fresh bond covering the limit must not auto-reopen a forfeit
+    // freeze; explicit admin unfreeze is the only path.
+    await stations.adminVerifyStation({
+      stationId: station.id, adminUserId: adminId, bondMinor: 10000, bondCurrency: 'CAD', tier: 'station',
+    });
+    const still = await pool.query(
+      'SELECT status FROM credit_station_float_lines WHERE id=$1', [line.id]);
+    expect(still.rows[0].status).toBe('frozen');
+    const manual = await stations.unfreezeFloatLines({ stationId: station.id, adminUserId: adminId });
+    expect(manual.unfrozen.map((r) => r.id)).toContain(line.id);
+  });
+
+  test('fix4: held volume bonus pays after later period, reservation prevents double-pay', async () => {
+    const rows = await pool.query(
+      `INSERT INTO users (email, password_hash, first_name, last_name, role)
+       VALUES ($1,'x','HeldVolume','Test','customer') RETURNING id`,
+      [`${tag}-heldvolume-owner@example.invalid`]);
+    const heldOwnerId = rows.rows[0].id;
+    const stationA = await activeStation(heldOwnerId, 'HeldVolumeA');
+    const stationB = await activeStation(heldOwnerId, 'HeldVolumeB');
+    const monthKey = (back) => {
+      const d = new Date();
+      d.setUTCDate(1);
+      d.setUTCMonth(d.getUTCMonth() - back);
+      return d.toISOString().slice(0, 7);
+    };
+    const insertTx = async (stationId, period, amount, key) => pool.query(
+      `INSERT INTO credit_station_transactions
+         (station_id, kind, amount_minor, currency_code, status, idempotency_key, created_at)
+       VALUES ($1,'cash_in',$2,'CAD','completed',$3,$4)`,
+      [stationId, amount, `${tag}-${key}`, `${period}-15T12:00:00Z`]);
+    await insertTx(stationA.id, monthKey(3), 100000, 'held-in-a');
+    await insertTx(stationB.id, monthKey(1), 100000, 'held-in-b');
+    await cashback.setConfig({ key: 'station_volume_bonus_monthly_cap_minor', value: null, actorUserId: adminId });
+    await stations.suspendStation({ stationId: stationA.id, reason: 'fix4 test' });
+    const heldRun = await stations.runVolumeBonuses({ periodMonth: monthKey(3) });
+    expect(heldRun.paid.filter((b) => b.station_id === stationA.id)).toHaveLength(0);
+    expect(heldRun.errors).toContainEqual(expect.objectContaining({
+      stationId: stationA.id, code: 'station_volume_held_suspended',
+    }));
+    const heldRow = await pool.query(
+      `SELECT status, volume_minor, bonus_minor FROM credit_station_volume_bonuses
+        WHERE station_id=$1`, [stationA.id]);
+    expect(heldRow.rows[0].status).toBe('held');
+    expect(Number(heldRow.rows[0].bonus_minor)).toBe(500);
+    // Later period pays the sibling only on its own volume: the
+    // held reservation consumed station A's cumulative eligibility.
+    const later = await stations.runVolumeBonuses({ periodMonth: monthKey(1) });
+    const mineLater = later.paid.filter((b) => b.station_id === stationB.id);
+    expect(mineLater).toHaveLength(1);
+    expect(Number(mineLater[0].bonus_minor)).toBe(500);
+    // Hold clears; the earlier held period pays its snapshot even
+    // though a later period already paid (pre-fix: out-of-order
+    // forever, earned bonus forfeited).
+    await pool.query(`UPDATE credit_stations SET status='active' WHERE id=$1`, [stationA.id]);
+    const walletBefore = await walletBalance(heldOwnerId, 'CAD');
+    const rerun = await stations.runVolumeBonuses({ periodMonth: monthKey(3) });
+    const mineHeld = rerun.paid.filter((b) => b.station_id === stationA.id);
+    expect(mineHeld).toHaveLength(1);
+    expect(Number(mineHeld[0].bonus_minor)).toBe(500);
+    expect(mineHeld[0].status).toBe('paid');
+    expect(await walletBalance(heldOwnerId, 'CAD')).toBe(walletBefore + 500);
+    const replay = await stations.runVolumeBonuses({ periodMonth: monthKey(3) });
+    expect(replay.paid.filter((b) => b.station_id === stationA.id)).toHaveLength(0);
+    expect(await walletBalance(heldOwnerId, 'CAD')).toBe(walletBefore + 500);
+  });
 });

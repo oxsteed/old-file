@@ -457,8 +457,11 @@ async function ensureFoodStripeTopUp(orderId, { stripeClient = null } = {}) {
       `SELECT COALESCE(SUM(amount_cents),0)::bigint AS refunded_cents
          FROM restaurant_pos_payments
         WHERE food_order_id = $1 AND payment_type = 'refund'
-          AND status IN ('recorded','captured','refunded')`, [order.id])
-      .catch(() => ({ rows: [{ refunded_cents: 0 }] }));
+          AND status IN ('recorded','captured','refunded')`, [order.id]);
+    // Fix round 4 (POS fail open): no catch-to-zero here. A failed
+    // POS refund read must throw so ensure retries; defaulting to
+    // zero transferred the full bonus share of refunded money to
+    // the restaurant with no reversal.
     const refundedCents = Math.max(
       readRefundedCents(meta), Number(posRows.rows[0]?.refunded_cents) || 0);
     const counterTarget = totalCents > 0 && refundedCents > 0
@@ -969,6 +972,56 @@ async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
       logger.warn('[foodCashback] cancelled restore sweep failed', { orderId: row.id, error: err.message });
     }
   }
+  // Fix round 4 (async failed scan / webhook strand): an
+  // async_payment_failed order whose restore was withheld by the
+  // retire gate is payment_status='failed' and NOT cancelled, so
+  // it fell out of every scan predicate (cancelled needs status
+  // cancelled, abandoned needs requires_payment) and webhook
+  // redelivery could not re-drive it. This scan keys on the
+  // failed state plus unrestored allocations, retire-then-restore
+  // with the webhook's own reason so idempotency makes the two
+  // paths replay-safe against each other. No date window, like
+  // the cancelled scan; attempt rotation prevents starvation.
+  let restoredFailed = 0;
+  const { rows: failedOrders } = await pool.query(
+    `SELECT fo.id, fo.customer_id, fo.currency_code, fo.metadata,
+            fo.stripe_payment_intent_id
+       FROM food_orders fo
+      WHERE fo.payment_status = 'failed'
+        AND fo.status NOT IN ('cancelled', 'completed')
+        AND COALESCE(fo.bonus_paid_minor, 0) > 0
+        AND fo.customer_id IS NOT NULL
+        AND EXISTS (SELECT 1 FROM credit_bonus_spend_allocations a
+                     WHERE a.reference_type = 'food_order' AND a.reference_id = fo.id::text
+                       AND a.restored_minor < a.amount_minor)
+      ORDER BY ${attemptOrder('fo', 'failedPayment')} LIMIT $1`, [limit]);
+  await stampSweepAttempts(failedOrders.map((r) => r.id), 'failedPayment');
+  for (const row of failedOrders) {
+    try {
+      const { retireFoodCheckoutSession } = require('./foodAbandonedOrderSweeper');
+      const retired = await retireFoodCheckoutSession(row, stripeClient);
+      if (!retired.retired) {
+        // Paid leg: never restore; the succeeded webhook flips the
+        // order to paid and it leaves this scan. Unverifiable:
+        // withhold and rotate.
+        failed += 1;
+        logger.warn('[foodCashback] failed order money leg not retired; tender restore withheld', {
+          orderId: row.id, reason: retired.reason, paid: retired.paid,
+        });
+        continue;
+      }
+      const restored = await tender.restoreBonusTenderFull({
+        userId: row.customer_id, currencyCode: row.currency_code,
+        referenceType: 'food_order', referenceId: String(row.id),
+        reason: 'checkout_session_not_paid',
+      });
+      if (!restored) { failed += 1; continue; }
+      if (restored.restoredMinor > 0) restoredFailed += 1;
+    } catch (err) {
+      failed += 1;
+      logger.warn('[foodCashback] failed-payment restore sweep failed', { orderId: row.id, error: err.message });
+    }
+  }
   // Payout-boost durable retry: a completed Credit-settled order
   // whose boost hook died before recording an outcome (no boost
   // earn event) is re-run; earn replays and the boost issues or
@@ -997,7 +1050,7 @@ async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
   }
   return {
     scanned: due.length, earned, zero, refundScanned: refunded.length,
-    clawed, failed, restoredIntents, toppedUp, restoredCancelled, boostRetried,
+    clawed, failed, restoredIntents, toppedUp, restoredCancelled, restoredFailed, boostRetried,
   };
 }
 

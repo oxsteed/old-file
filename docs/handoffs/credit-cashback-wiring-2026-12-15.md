@@ -195,3 +195,32 @@ and adopted transfer/reversal verification plus pagination-exhausted
 manual queue are not built; a volume period earlier than an already
 paid later period remains out-of-order refused (catch-up prevents
 new occurrences, no admin override invented). Earlier parks stand.
+
+## Fix round 4 (head 36e798055 re-review)
+
+Quality over speed, money fails closed. Handback double charge:
+pending platform-hold refund aborts hand-back retryable (job stays
+hired, payment stays authorized, same idempotency key on retry);
+hand-back bonus stamp re-binds by forced replay on re-hire at any
+quote including zero/opt-out, ineligible re-hire restores and clears
+the stamp. Unfreeze drawn duplicate: active currencies seeded,
+drawn-first reopen, duplicate stays frozen and reported, no
+unique-index abort. Exposure dedup: winner limit plus non-winner
+drawn debt per currency; bond reduction compares against effective
+limits only. Forfeit relabel: already-frozen lines relabel to
+forfeit in-transaction plus migration 20261216200000 backfill.
+Volume hold forfeit: durable held entitlement rows reserve
+eligibility/cap and pay their snapshot after later periods;
+catch-up scans held periods of any age. Async failed scan and
+webhook strand: failed-payment sweep scan retire-then-restore with
+webhook-reason idempotency, webhook re-drives failed orders and
+throws on unverifiable leg / null restore. POS fail open: top-up
+POS refund read throws instead of defaulting to zero. D-2250.
+
+Parked honestly: paid-leg async failure still relies on the
+succeeded webhook flipping the order paid (no durable paid
+reconciliation queue, earlier park stands); held volume
+entitlements have no forfeiture deadline while a station never
+clears; completed-order async failure is excluded from the webhook
+update and the failed scan (complete-unpaid override path, needs a
+deliberate decision). Earlier parks stand.

@@ -272,4 +272,27 @@ describeDb('Group 4 rest: replacement handoff (184)', () => {
     const { rows: bids } = await pool.query('SELECT helper_id, status FROM bids WHERE job_id=$1', [jobId]);
     expect(Object.fromEntries(bids.map((b) => [b.helper_id, b.status]))[other]).toBe('pending');
   });
+
+  test('fix4: pending platform-hold refund aborts hand-back, retry replays and reopens', async () => {
+    const jobId = await hiredJob();
+    await pool.query(`INSERT INTO payments (job_id, payer_id, payee_id, stripe_payment_intent_id, amount, currency, status, charge_model)
+      VALUES ($1,$2,$3,'pi_g4h_pending',50,'usd','authorized','platform_hold')`, [jobId, client, helper]);
+    mockStripeRefundsCreate.mockResolvedValueOnce({ id: 're_pending', status: 'pending' });
+    await expect(svc.handBack(helper, jobId, { reasonCode: 'illness' }))
+      .rejects.toMatchObject({ code: 'handback_refund_pending' });
+    const { rows: [jobAfter] } = await pool.query('SELECT status, assigned_helper_id FROM jobs WHERE id=$1', [jobId]);
+    expect(jobAfter.status).toBe('accepted');
+    expect(jobAfter.assigned_helper_id).toBe(helper);
+    const { rows: [payAfter] } = await pool.query(
+      "SELECT status FROM payments WHERE job_id=$1 AND charge_model='platform_hold'", [jobId]);
+    expect(payAfter.status).toBe('authorized');
+    // Retry replays the same idempotency key; settled refund reopens.
+    mockStripeRefundsCreate.mockResolvedValueOnce({ id: 're_pending', status: 'succeeded' });
+    const out = await svc.handBack(helper, jobId, { reasonCode: 'illness' });
+    expect(out.jobId).toBe(jobId);
+    const { rows: [jobFinal] } = await pool.query('SELECT status FROM jobs WHERE id=$1', [jobId]);
+    expect(jobFinal.status).toBe('published');
+    const keys = mockStripeRefundsCreate.mock.calls.slice(-2).map((c) => c[1].idempotencyKey);
+    expect(keys[0]).toBe(keys[1]);
+  });
 });

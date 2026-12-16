@@ -2684,12 +2684,20 @@ async function applyCheckoutSessionNotPaid(session, outcome) {
       const { rows } = await client.query(
         `UPDATE food_orders
             SET payment_status = 'failed', updated_at = NOW()
-          WHERE id = $1::bigint AND payment_status IN ('unpaid', 'requires_payment')
+          WHERE id = $1::bigint
             AND status NOT IN ('cancelled', 'completed')
-            AND (COALESCE(metadata->>'checkoutSessionId',
-                          metadata->'stripeCheckout'->>'sessionId') IS NULL
-                 OR COALESCE(metadata->>'checkoutSessionId',
-                             metadata->'stripeCheckout'->>'sessionId') = $2)
+            AND ((payment_status IN ('unpaid', 'requires_payment')
+                  AND (COALESCE(metadata->>'checkoutSessionId',
+                                metadata->'stripeCheckout'->>'sessionId') IS NULL
+                       OR COALESCE(metadata->>'checkoutSessionId',
+                                   metadata->'stripeCheckout'->>'sessionId') = $2))
+                 -- Fix round 4 (webhook strand): redelivery re-drives
+                 -- an already-failed order when the stamped session
+                 -- matches, so a withheld restore is retryable
+                 -- instead of stranded past Stripe's retry horizon.
+                 OR (payment_status = 'failed'
+                     AND COALESCE(metadata->>'checkoutSessionId',
+                                  metadata->'stripeCheckout'->>'sessionId') = $2))
           RETURNING *`,
         [foodOrderId, session.id]
       );
@@ -2713,16 +2721,29 @@ async function applyCheckoutSessionNotPaid(session, outcome) {
         logger.error('[food] async payment failed but money leg not retired; bonus restore withheld', {
           orderId: failedOrder.id, reason: retired.reason, paid: retired.paid,
         });
+        // Unverifiable: throw so Stripe redelivers and the restore
+        // re-drives (the failed-payment sweep is the backstop once
+        // retries exhaust). Paid: never restore and never throw;
+        // the succeeded webhook owns flipping the order to paid.
+        if (!retired.paid && Math.max(0, Number(failedOrder.bonus_paid_minor) || 0) > 0) {
+          throw new Error(`async payment failed money leg unverifiable for food order ${failedOrder.id}: ${retired.reason}`);
+        }
       }
     }
     if (legRetired && failedOrder && Math.max(0, Number(failedOrder.bonus_paid_minor) || 0) > 0
       && failedOrder.customer_id) {
-      await require('../services/bonusTenderService').restoreBonusTenderFull({
+      const restored = await require('../services/bonusTenderService').restoreBonusTenderFull({
         userId: failedOrder.customer_id,
         currencyCode: failedOrder.currency_code || 'USD',
         referenceType: 'food_order', referenceId: String(failedOrder.id),
         reason: 'checkout_session_not_paid',
       });
+      if (!restored) {
+        // restoreBonusTenderFull swallows errors into null; a null
+        // here stranded the bonus silently (fix round 4). Throw
+        // for Stripe redelivery; the sweep backstops.
+        throw new Error(`bonus tender restore failed for food order ${failedOrder.id}`);
+      }
     }
   }
   const { rowCount: qr } = await db.query(

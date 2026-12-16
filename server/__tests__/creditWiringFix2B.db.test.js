@@ -275,4 +275,103 @@ describeDb('credit wiring fix round 2 slice B', () => {
          FROM food_orders WHERE id=$1`, [posOnly.orderId]);
     expect(stamped[0].attempt).toBeTruthy();
   });
+
+  test('fix4: async-failed non-cancelled order restores via failed-payment scan', async () => {
+    const owner = await mkUser();
+    const { rows: biz } = await pool.query(
+      'INSERT INTO businesses (user_id, business_name) VALUES ($1,$2) RETURNING id',
+      [owner, `${tag} biz4`]);
+    const { rows: rest } = await pool.query(
+      `INSERT INTO food_restaurants (business_id, owner_user_id, display_name)
+       VALUES ($1,$2,$3) RETURNING id`,
+      [biz[0].id, owner, `${tag} grill4`]);
+    const customer = await mkUser();
+    seq += 1;
+    const { rows } = await pool.query(
+      `INSERT INTO food_orders
+         (restaurant_id, business_id, customer_id, status, payment_status,
+          subtotal_cents, discount_cents, total_cents, currency_code,
+          platform_fee_cents, bonus_paid_minor, metadata, queue_number,
+          stripe_payment_intent_id)
+       VALUES ($1,$2,$3,'received','failed',10000,0,10000,'USD',0,500,$4::jsonb,$5,$6)
+       RETURNING id`,
+      [rest[0].id, biz[0].id, customer,
+       JSON.stringify({ restaurantPaymentMode: 'pay_now', checkoutSessionId: `cs_fix4_failed_${tag}` }),
+       9000 + seq, `pi_fix4_failed_${tag}`]);
+    const orderId = rows[0].id;
+    await earnBonus(customer, 500, `${tag}-food-earn-failed-${orderId}`);
+    await cashback.spendBonus({
+      userId: customer, currencyCode: 'USD', amountMinor: 500,
+      referenceType: 'food_order', referenceId: String(orderId),
+      idempotencyKey: `bonus-tender:food_order:${orderId}`,
+    });
+    const restoredOf = async () => {
+      const { rows: r } = await pool.query(
+        `SELECT COALESCE(SUM(restored_minor),0)::bigint AS restored
+           FROM credit_bonus_spend_allocations
+          WHERE reference_type='food_order' AND reference_id=$1`, [String(orderId)]);
+      return Number(r[0].restored);
+    };
+    const stripeWith = (intentStatus) => ({
+      checkout: { sessions: { retrieve: jest.fn().mockResolvedValue({
+        id: `cs_fix4_failed_${tag}`, status: 'complete', payment_status: 'unpaid',
+      }) } },
+      paymentIntents: {
+        retrieve: jest.fn().mockResolvedValue({ id: `pi_fix4_failed_${tag}`, status: intentStatus }),
+        cancel: jest.fn().mockResolvedValue({ id: `pi_fix4_failed_${tag}`, status: 'canceled' }),
+      },
+    });
+    // Intent still processing: restore withheld, bonus stays spent.
+    await foodCashback.sweepFoodCashback({ limit: 1000, stripeClient: stripeWith('processing') });
+    expect(await restoredOf()).toBe(0);
+    // Intent canceled: verified retired, full restore executes.
+    const sweep = await foodCashback.sweepFoodCashback({ limit: 1000, stripeClient: stripeWith('canceled') });
+    expect(sweep.restoredFailed).toBeGreaterThanOrEqual(1);
+    expect(await restoredOf()).toBe(500);
+    // Replay is a no-op.
+    await foodCashback.sweepFoodCashback({ limit: 1000, stripeClient: stripeWith('canceled') });
+    expect(await restoredOf()).toBe(500);
+  });
+
+  test('fix4: hand-back stamp re-binds on re-hire at zero quote, offline re-hire restores', async () => {
+    const client = await mkUser();
+    const helper = await mkUser();
+    const jobId = await mkJob(client, helper);
+    await earnBonus(client, 800, `${tag}-handback-earn`);
+    await cashback.spendBonus({
+      userId: client, currencyCode: 'USD', amountMinor: 800,
+      referenceType: 'job', referenceId: String(jobId),
+      idempotencyKey: `bonus-tender:job:${jobId}`,
+    });
+    expect(await spendable(client)).toBe(0);
+    await pool.query(
+      `UPDATE jobs SET status='published', assigned_helper_id=NULL,
+              bonus_paid_minor=800, bonus_spend_reference=$2 WHERE id=$1`,
+      [jobId, `job/${jobId}`]);
+    const rails = require('../services/paymentRails');
+    const job = { id: jobId, settlement_currency: 'USD', currency_code: 'USD' };
+    const bid = { helper_id: helper, amount_cents: 10000, currency_code: 'USD' };
+    // Quote is zero (balance exhausted by the bound spend); the
+    // stamp must still bind in full, not strand beside a full
+    // cash leg that capture would top up a second time.
+    const bound = await rails.applyAcceptance(pool, {
+      job, bid, customerId: client, paymentMethod: 'oxsteed', body: {},
+    });
+    expect(bound.bonusMinor).toBe(800);
+    let rows = (await pool.query(
+      'SELECT bonus_paid_minor FROM jobs WHERE id=$1', [jobId])).rows;
+    expect(Number(rows[0].bonus_paid_minor)).toBe(800);
+    expect(await spendable(client)).toBe(0);
+    // Offline re-hire cannot carry tender: restore in full, clear
+    // the stamp, customer pays cash with their bonus back.
+    const offline = await rails.applyAcceptance(pool, {
+      job, bid, customerId: client, paymentMethod: 'off_platform', body: {},
+    });
+    expect(offline.bonusMinor).toBe(0);
+    rows = (await pool.query(
+      'SELECT bonus_paid_minor, bonus_spend_reference FROM jobs WHERE id=$1', [jobId])).rows;
+    expect(Number(rows[0].bonus_paid_minor)).toBe(0);
+    expect(rows[0].bonus_spend_reference).toBeNull();
+    expect(await spendable(client)).toBe(800);
+  });
 });
