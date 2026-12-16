@@ -255,7 +255,26 @@ async function capturePayment(client, { job, actorUserId }) {
     referenceId: String(job.id),
     description: 'Job payment captured',
   });
-  const fee = Math.min(finalAmount, Number(job.platform_fee_cents ?? payment.platform_fee_minor) || 0);
+  // Bonus tender (slice D): the hold captured only the cash
+  // remainder. Top the bonus portion up from platform treasury
+  // into the same partner_payable account the capture credited, so
+  // helper payout and platform fee settle on the full job value.
+  // Idempotent per job; a missing service admin fails the capture
+  // closed instead of shorting the helper.
+  const bonusMinor = Math.max(0, Number(job.bonus_paid_minor) || 0);
+  if (bonusMinor > 0) {
+    const { rows: holdRows } = await client.query(
+      'SELECT partner_id FROM oxsteed_credit_holds WHERE id = $1', [payment.credit_hold_id]);
+    if (!holdRows[0]?.partner_id) throw new AppError('Credit hold partner could not be verified for bonus settlement', 409, 'bonus_topup_partner_missing');
+    await require('../bonusTenderService').topUpCreditAccount(client, {
+      accountType: 'partner_payable', partnerId: holdRows[0].partner_id,
+      amountMinor: bonusMinor, currencyCode: payment.currency,
+      idempotencyKey: `bonus-topup:job:${job.id}`,
+      referenceType: 'job', referenceId: String(job.id),
+      reason: 'Bonus Credit tender settlement for job',
+    });
+  }
+  const fee = Math.min(finalAmount + bonusMinor, Number(job.platform_fee_cents ?? payment.platform_fee_minor) || 0);
   if (fee > 0) await postPlatformFee(client, { job, payment, fee });
   const updated = await client.query(
     `UPDATE job_credit_payments SET status = 'captured', captured_at = NOW(), platform_fee_minor = $2, updated_at = NOW() WHERE id = $1 AND status = 'held'`,
@@ -266,11 +285,11 @@ async function capturePayment(client, { job, actorUserId }) {
   // captured and the helper net is positive; a partial capture derives
   // amount-aware with its residual earned.
   if (updated.rowCount > 0 && finalAmount >= Number(payment.amount_minor)
-    && finalAmount - fee > 0) {
+    && finalAmount + bonusMinor - fee > 0) {
     await markJobPayoutPaid(client, job.id);
   }
   logger.info('credit_rail.captured', { jobId: job.id, amount: finalAmount, fee });
-  return { capture, amount: finalAmount, fee };
+  return { capture, amount: finalAmount, fee, bonusMinor };
 }
 
 async function postPlatformFee(client, { job, payment, fee }) {

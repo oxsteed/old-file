@@ -943,7 +943,13 @@ exports.assignHelper = async (req, res, next) => {
       });
     }
 
-    const result = await withTransaction(pool, async (client) => {
+    // Bonus tender spent inside the hire (its own transaction);
+    // if the hire rolls back after the spend, restore it in full
+    // so a failed hire never burns the customer's bonus.
+    let bonusSpent = null;
+    let result;
+    try {
+    result = await withTransaction(pool, async (client) => {
       // 1. Lock order is always jobs → bids (same as job edits, bid creation,
       //    and reconfirmation) so concurrent edit/accept cannot deadlock and an
       //    edit can never slip in between reading and accepting the terms.
@@ -1197,6 +1203,7 @@ exports.assignHelper = async (req, res, next) => {
         requestedRail,
         body: req.body,
         isImpersonated: Boolean(req.isImpersonated),
+        onBonusSpent: (spent) => { bonusSpent = spent; },
       });
 
       // 5. Auto-create a calendar appointment for the accepted job.
@@ -1320,7 +1327,10 @@ exports.assignHelper = async (req, res, next) => {
           client,
           participantRef: { type: 'helper', subjectId: String(bid.helper_id) },
           customerId: req.user.id,
-          amountCents: acceptedBid.amount_cents ?? Math.round(Number(acceptedBid.amount) * 100),
+          // Bonus tender already paid part of the price; collateral
+          // backs only the cash remainder the card will charge.
+          amountCents: Math.max(1, (acceptedBid.amount_cents ?? Math.round(Number(acceptedBid.amount) * 100))
+            - (railResult.bonusMinor || 0)),
           currency: railResult.currency || 'USD',
           surface: 'jobs',
           mode: 'hold',
@@ -1353,8 +1363,19 @@ exports.assignHelper = async (req, res, next) => {
       const { rows: finalJobRows } = await client.query('SELECT * FROM jobs WHERE id = $1', [jobResult.rows[0].id]);
       const { emitDomainEvent, jobEventProps } = require('../growth/emit');
       await emitDomainEvent(client, 'job.assigned', jobEventProps(finalJobRows[0] || jobResult.rows[0]), { userId: req.user.id, req });
-      return { job: finalJobRows[0] || jobResult.rows[0], bid: acceptedBid, rejectedBids };
+      return { job: finalJobRows[0] || jobResult.rows[0], bid: acceptedBid, rejectedBids, bonusMinor: railResult.bonusMinor || 0 };
     }, 'assign_helper');
+    } catch (hireErr) {
+      if (bonusSpent?.amountMinor > 0) {
+        const bonusTender = require('../services/bonusTenderService');
+        await bonusTender.restoreBonusTenderFull({
+          userId: bonusSpent.userId, currencyCode: bonusSpent.currencyCode,
+          referenceType: 'job', referenceId: bonusSpent.jobId,
+          reason: 'hire_failed',
+        }).catch(() => null);
+      }
+      throw hireErr;
+    }
 
     const acceptedEtag = jobEtag(result.job);
     if (acceptedEtag) res.set('ETag', acceptedEtag);
@@ -1362,6 +1383,7 @@ exports.assignHelper = async (req, res, next) => {
       message: 'Bid accepted and helper assigned',
       job: serializeJob(result.job, { role: 'owner' }),
       bid: result.bid,
+      bonus_paid_minor: result.bonusMinor || 0,
     });
     // Growth Center attribution (decision 2): hiring a business's helper.
     attributePromotionJobHire(req, { helperUserId: result.bid.helper_id, jobId: result.job.id });

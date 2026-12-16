@@ -3667,6 +3667,23 @@
     "receiptNote": "Un client sans reçu n'a pas effectué de transaction.",
     "sessionCode": "Code de transaction",
     "phone": "Numéro de téléphone (nouveaux clients)",
-    "pinWarning": "Ne partagez jamais votre code PIN avec l'agent."
+    "pinWarning": "Ne partagez jamais votre code PIN avec l'agent.",
+    "expiryOn": "Expire le {{date}} sans activité",
+    "vestsOn": "utilisable le {{date}}",
+    "walletSummaryLine": "En attente : {{pending}}. Le Crédit Bonus s applique en premier au paiement.",
+    "viewCashback": "Voir le cashback et les stations",
+    "source": {
+        "cashback": "Cashback",
+        "merchant_boost": "Bonus du commerçant",
+        "payout_boost": "Bonus de versement en Crédit",
+        "restore": "Bonus retourné"
+    },
+    "status": {
+        "pending": "En attente",
+        "vested": "Utilisable",
+        "expired": "Expiré",
+        "forfeited": "Perdu",
+        "cancelled": "Annulé"
+    }
   }
 }

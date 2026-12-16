@@ -22,9 +22,19 @@ async function cancelAbandonedPayNowOrders(db = pool, { hours = ABANDONED_PAY_NO
         AND payment_status = 'requires_payment'
         AND COALESCE(metadata->>'paymentMode', '') = 'pay_now'
         AND created_at < NOW() - ($1::int * INTERVAL '1 hour')
-      RETURNING id, restaurant_id`,
+      RETURNING id, restaurant_id, customer_id, currency_code, bonus_paid_minor`,
     [hours]
   );
+  // Bonus tender on abandoned orders returns in full (slice D).
+  for (const row of rows) {
+    if (Math.max(0, Number(row.bonus_paid_minor) || 0) > 0 && row.customer_id) {
+      await require('./bonusTenderService').restoreBonusTenderFull({
+        userId: row.customer_id, currencyCode: row.currency_code || 'USD',
+        referenceType: 'food_order', referenceId: String(row.id),
+        reason: 'pay_now_abandoned',
+      });
+    }
+  }
   if (rows.length) logger.info('Cancelled abandoned pay_now food orders', { count: rows.length });
   return { cancelled: rows.length, orderIds: rows.map((r) => r.id) };
 }

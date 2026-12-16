@@ -336,13 +336,15 @@ async function applyFoodOrderPaymentState(client, {
   // domain events fire only on a real transition (a single payment fires
   // both checkout.session.completed and payment_intent.succeeded).
   const { rows: priorRows } = await client.query(
-    `SELECT payment_status, total_cents, currency_code
+    `SELECT payment_status, total_cents, currency_code, bonus_paid_minor
        FROM food_orders WHERE id = $1::bigint FOR UPDATE`,
     [orderId]
   );
   const priorPaymentStatus = priorRows[0]?.payment_status || null;
   if (paymentStatus === 'paid') {
-    const expectedAmountCents = Number(priorRows[0]?.total_cents);
+    // Bonus tender: Stripe carried only the cash remainder.
+    const expectedAmountCents = Number(priorRows[0]?.total_cents)
+      - Math.max(0, Number(priorRows[0]?.bonus_paid_minor) || 0);
     const receivedAmountCents = Number(providerAmountCents);
     const expectedCurrency = String(priorRows[0]?.currency_code || '').toLowerCase();
     const receivedCurrency = String(providerCurrency || '').toLowerCase();
@@ -386,6 +388,16 @@ async function applyFoodOrderPaymentState(client, {
     }
   }
   if (order) emitFoodOrderUpdate(order);
+  // Bonus top-up (slice D): fire after this transaction commits;
+  // the cashback sweep retries paid orders missing the stamp.
+  if (order && order.payment_status === 'paid'
+    && Math.max(0, Number(order.bonus_paid_minor) || 0) > 0) {
+    Promise.resolve()
+      .then(() => require('../services/foodCashbackService').ensureFoodStripeTopUp(order.id))
+      .catch((err) => logger.warn('[Stripe] food bonus top-up failed; sweep will retry', {
+        orderId: order.id, error: err.message,
+      }));
+  }
   return order;
 }
 
@@ -2616,6 +2628,7 @@ exports.verifyDiditSignatureV2 = (body, signature, timestamp, secret) =>
 async function applyCheckoutSessionNotPaid(session, outcome) {
   if (!session?.id) return { food: 0, qr: 0 };
   let food = 0;
+  let failedOrder = null;
   const foodOrderId = extractFoodOrderId(session.metadata);
   if (foodOrderId) {
     await withTransaction(db, async (client) => {
@@ -2628,7 +2641,18 @@ async function applyCheckoutSessionNotPaid(session, outcome) {
       );
       food = rows.length;
       if (rows[0]) emitFoodOrderUpdate(rows[0]);
+      failedOrder = rows[0] || null;
     });
+    // Bonus tender on an unpaid session returns in full.
+    if (failedOrder && Math.max(0, Number(failedOrder.bonus_paid_minor) || 0) > 0
+      && failedOrder.customer_id) {
+      await require('../services/bonusTenderService').restoreBonusTenderFull({
+        userId: failedOrder.customer_id,
+        currencyCode: failedOrder.currency_code || 'USD',
+        referenceType: 'food_order', referenceId: String(failedOrder.id),
+        reason: 'checkout_session_not_paid',
+      });
+    }
   }
   const { rowCount: qr } = await db.query(
     `UPDATE qr_payments SET status = $2

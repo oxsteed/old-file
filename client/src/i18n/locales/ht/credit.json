@@ -3667,6 +3667,23 @@
     "receiptNote": "Yon kliyan san resi pa fè tranzaksyon.",
     "sessionCode": "Kòd tranzaksyon",
     "phone": "Nimewo telefòn (nouvo kliyan)",
-    "pinWarning": "Pa janm pataje PIN ou ak ajan an."
+    "pinWarning": "Pa janm pataje PIN ou ak ajan an.",
+    "expiryOn": "Li ekspire {{date}} san aktivite",
+    "vestsOn": "disponib {{date}}",
+    "walletSummaryLine": "An atant: {{pending}}. Kredi Bonis aplike an premye lè w ap peye.",
+    "viewCashback": "Gade cashback ak estasyon yo",
+    "source": {
+        "cashback": "Cashback",
+        "merchant_boost": "Bonis machann",
+        "payout_boost": "Bonis peman an Kredi",
+        "restore": "Bonis retounen"
+    },
+    "status": {
+        "pending": "An atant",
+        "vested": "Disponib",
+        "expired": "Ekspire",
+        "forfeited": "Pèdi",
+        "cancelled": "Anile"
+    }
   }
 }

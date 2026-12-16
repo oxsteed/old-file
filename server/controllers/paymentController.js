@@ -406,8 +406,19 @@ exports.createPaymentIntent = async (req, res, next) => {
       // the platform never goes negative funding a discount), and the
       // customer charge never drops below the $0.50 Stripe minimum.
       const fees = await stripeRail.feesFor(client, plan, rawJobValueCents);
+      // Bonus tender (slice D): spent at hire, stamped on the job.
+      // Bonus pays first, so the card charge starts from the cash
+      // remainder; fees stay gross and the application fee is not
+      // reduced by bonus (the platform tops the helper up at
+      // capture). Referral/promo discounts then fund from the fee
+      // exactly as before, on the remainder.
+      const bonusPaidMinor = Math.min(
+        Math.max(0, Number(job.rows[0].bonus_paid_minor) || 0),
+        Math.max(0, rawJobValueCents - 50),
+      );
+      const cashJobValueCents = rawJobValueCents - bonusPaidMinor;
       let discount = applyPlatformFundedDiscount({
-        rawJobValueCents,
+        rawJobValueCents: cashJobValueCents,
         availableCreditCents,
         platformFeeCents: fees.platform_fee_cents,
         applicationFeeCents: fees.application_fee_cents,
@@ -490,7 +501,7 @@ exports.createPaymentIntent = async (req, res, next) => {
       // below the Stripe minimum. The reservation shares this transaction.
       const promoCode = req.body.promo_code || req.body.promoCode;
       if (promoCode) {
-        const fundable = Math.min(fees.platform_fee_cents, fees.application_fee_cents, Math.max(0, rawJobValueCents - 50));
+        const fundable = Math.min(fees.platform_fee_cents, fees.application_fee_cents, Math.max(0, cashJobValueCents - 50));
         try {
           promoReservation = await promoRedemption.reservePromo(client, {
             code: promoCode, userId: req.user.id, surface: 'job', referenceId: job_id,
@@ -503,7 +514,7 @@ exports.createPaymentIntent = async (req, res, next) => {
         }
         promoDiscountCents = promoReservation.discountCents;
         const afterPromo = applyPlatformFundedDiscount({
-          rawJobValueCents: rawJobValueCents - promoDiscountCents,
+          rawJobValueCents: cashJobValueCents - promoDiscountCents,
           availableCreditCents,
           platformFeeCents: fees.platform_fee_cents - promoDiscountCents,
           applicationFeeCents: fees.application_fee_cents - promoDiscountCents,
@@ -532,7 +543,8 @@ exports.createPaymentIntent = async (req, res, next) => {
           // kept alongside for audit.
           platform_fee_cents: discount.applicationFeeCents.toString(),
           gross_platform_fee_cents: fees.platform_fee_cents.toString(),
-          ...(promoDiscountCents > 0 ? { promo_discount_cents: String(promoDiscountCents), promo_redemption_id: String(promoReservation.redemption.id) } : {})
+          ...(promoDiscountCents > 0 ? { promo_discount_cents: String(promoDiscountCents), promo_redemption_id: String(promoReservation.redemption.id) } : {}),
+          ...(bonusPaidMinor > 0 ? { bonus_paid_minor: String(bonusPaidMinor) } : {})
         }
       });
       if (plan.model === 'direct' && !plan.feeCountry) delete built.params.metadata.charge_model;
@@ -570,7 +582,8 @@ exports.createPaymentIntent = async (req, res, next) => {
           applied_credit_cents: appliedCreditCents,
           promo_discount_cents: promoDiscountCents,
           promo_redemption_id: promoReservation ? String(promoReservation.redemption.id) : null,
-          promo_funded_by: promoDiscountCents > 0 ? 'platform' : null
+          promo_funded_by: promoDiscountCents > 0 ? 'platform' : null,
+          bonus_paid_minor: bonusPaidMinor,
         }), plan.currency.toLowerCase(), plan.model, plan.model === 'direct' ? null : freshConnect.stripe_account_id, plan.feeCountry]));
         // Audit fix: payment starts as 'pending', not 'authorized'. The
         // webhook (payment_intent.amount_capturable_updated) marks it
@@ -650,7 +663,8 @@ exports.createPaymentIntent = async (req, res, next) => {
         appliedCreditCents,
         jobValueCents,
         promoDiscountCents,
-        promoLimited: Boolean(promoReservation?.limited)
+        promoLimited: Boolean(promoReservation?.limited),
+        bonusPaidMinor,
       };
     }, 'payment_create_intent');
     if (intentResult.replay) {
@@ -669,6 +683,7 @@ exports.createPaymentIntent = async (req, res, next) => {
       applied_credit_cents: appliedCreditCents,
       applied_credit_dollars: (appliedCreditCents / 100).toFixed(2),
       promo_discount_cents: intentResult.promoDiscountCents || 0,
+      bonus_paid_minor: intentResult.bonusPaidMinor || 0,
       promo_limited: Boolean(intentResult.promoLimited),
       amount_cents: intentResult.jobValueCents,
       gross_amount_cents: rawJobValueCents

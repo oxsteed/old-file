@@ -70,6 +70,27 @@ async function helperStripePayoutReady(client, helperId) {
   return requirementSatisfied('payout_setup', evidence, 'helper.offer_services');
 }
 
+// Quote + spend the job bonus tender. Returns the amount actually
+// spent (a replayed spend binds its original amount). A balance
+// race between quote and spend fails the hire closed rather than
+// silently charging the customer more than the checkout showed.
+async function spendJobBonusTender({ job, customerId, currency, amountMinor, minChargeMinor, body, onBonusSpent }) {
+  const bonusTender = require('../bonusTenderService');
+  const quote = await bonusTender.quoteBonusTender({
+    userId: customerId, currencyCode: currency, totalMinor: amountMinor,
+    vertical: 'jobs', body, minChargeMinor,
+  });
+  if (quote.bonusMinor <= 0) return 0;
+  const spent = await bonusTender.spendBonusTender({
+    userId: customerId, currencyCode: currency, amountMinor: quote.bonusMinor,
+    referenceType: 'job', referenceId: job.id,
+  });
+  if (spent.spentMinor > 0 && onBonusSpent) {
+    onBonusSpent({ userId: customerId, currencyCode: currency, amountMinor: spent.spentMinor, jobId: job.id });
+  }
+  return spent.spentMinor;
+}
+
 /**
  * Inside assignHelper's transaction, after the job row moved to accepted.
  * Returns { rail, currency, skipLegacyFinancials, skipLegacyCollateral }.
@@ -88,11 +109,29 @@ async function helperStripePayoutReady(client, helperId) {
  * and there is no Credit-payment hold machinery at accept time, so the
  * legacy rail is recorded unchanged.
  */
-async function applyAcceptance(client, { job, bid, customerId, paymentMethod, requestedRail = null, body = {}, isImpersonated = false }) {
+async function applyAcceptance(client, { job, bid, customerId, paymentMethod, requestedRail = null, body = {}, isImpersonated = false, onBonusSpent = null }) {
   let rail = requestedRail || legacyRailFor(paymentMethod);
   if (!flags.isEnabled('PAYMENT_RAILS')) {
+    // Legacy mode: the money still moves by Stripe intent later, so
+    // bonus tender applies exactly as on the stripe rail (offline
+    // stays cash, no tender). Currency mirrors the bid.
+    let bonusMinor = 0;
+    const legacyCurrency = String(bid.currency_code || 'USD').trim().toUpperCase();
+    const legacyAmount = Number(bid.amount_cents);
+    if (rail !== 'offline' && Number.isSafeInteger(legacyAmount) && legacyAmount > 0) {
+      bonusMinor = await spendJobBonusTender({
+        job, customerId, currency: legacyCurrency, amountMinor: legacyAmount,
+        minChargeMinor: 50, body, onBonusSpent,
+      });
+      if (bonusMinor > 0) {
+        await client.query(
+          `UPDATE jobs SET bonus_paid_minor = $2, bonus_spend_reference = $3 WHERE id = $1`,
+          [job.id, bonusMinor, `job/${job.id}`],
+        );
+      }
+    }
     await client.query('UPDATE jobs SET payment_rail = $2 WHERE id = $1', [job.id, rail]);
-    return { rail, currency: 'USD', skipLegacyFinancials: false, skipLegacyCollateral: false, legacy: true };
+    return { rail, currency: legacyCurrency, bonusMinor, skipLegacyFinancials: false, skipLegacyCollateral: false, legacy: true };
   }
   const amountMinor = Number(bid.amount_cents);
   if (!Number.isSafeInteger(amountMinor) || amountMinor <= 0) {
@@ -124,7 +163,39 @@ async function applyAcceptance(client, { job, bid, customerId, paymentMethod, re
   const country = options.country;
   const policy = await railPolicy.getCountryPolicy(client, country);
   let effectiveRail = rail;
-  const result = { rail, currency, skipLegacyFinancials: false, skipLegacyCollateral: false, legacy: false };
+  const result = { rail, currency, bonusMinor: 0, skipLegacyFinancials: false, skipLegacyCollateral: false, legacy: false };
+
+  // Bonus tender (slice D, D-2232): bonus spends first on platform
+  // rails, default on with UI opt-out, capped at the spendable
+  // balance and at the bid minus a minimum real charge/hold. The
+  // Credit hold and the later Stripe charge are reduced by the
+  // bonus portion; job financials, platform fee and helper payout
+  // stay at the full bid amount and settlement tops the bonus
+  // portion up (creditRail.capturePayment / paymentCaptureService).
+  // Offline is cash: no tender. The spend runs in its own
+  // transaction (spendBonus locks lots, never the job row); if the
+  // hire transaction later rolls back, assignHelper restores it via
+  // onBonusSpent. An impersonated session never spends bonus.
+  const creditPaymentRail = rail === 'credit' && entry.mode === 'payment';
+  // An FX-converted Credit payment quotes conversion for the full
+  // bid; reducing the hold after conversion would strand converted
+  // Credit and misstate the quote. Tender parks on that path until
+  // the quote itself carries the bonus reduction (D-2235).
+  const fxConversion = creditPaymentRail
+    && String(parties.customer?.preferred_currency || 'USD').trim().toUpperCase() !== currency;
+  if (rail !== 'offline' && !isImpersonated && !fxConversion) {
+    const creditPayment = creditPaymentRail;
+    result.bonusMinor = await spendJobBonusTender({
+      job, customerId, currency, amountMinor,
+      minChargeMinor: creditPayment ? 1 : 50, body, onBonusSpent,
+    });
+    if (result.bonusMinor > 0) {
+      await client.query(
+        `UPDATE jobs SET bonus_paid_minor = $2, bonus_spend_reference = $3 WHERE id = $1`,
+        [job.id, result.bonusMinor, `job/${job.id}`],
+      );
+    }
+  }
 
   if (rail === 'offline') {
     if (entry.requires_offline_ack && body.offline_ack !== true) {
@@ -135,7 +206,8 @@ async function applyAcceptance(client, { job, bid, customerId, paymentMethod, re
     const { setFinancialsMinor } = require('../../models/jobModel');
     const fin = await setFinancialsMinor(job.id, amountMinor, { currency, country, rail: 'credit' }, client);
     await creditRail.placePaymentHold(client, {
-      job, bid, customer: parties.customer, amountMinor, settlementCurrency: currency,
+      job, bid, customer: parties.customer,
+      amountMinor: amountMinor - result.bonusMinor, settlementCurrency: currency,
       fxQuoteId: body.fx_quote_id || null, creditQuoteId: body.credit_quote_id || null,
       platformFeeMinor: fin.platform_fee_cents, isImpersonated,
     });

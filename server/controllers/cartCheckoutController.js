@@ -155,11 +155,30 @@ async function getCheckoutSession(req, res) {
       logger.warn('[checkout] cashback session preview failed', { error: previewErr.message });
     }
 
+    // Bonus tender quote (slice D): default-on applied amount for
+    // the estimated total; the intent re-quotes authoritatively.
+    let bonusTender = null;
+    try {
+      const quote = await require('../services/bonusTenderService').quoteBonusTender({
+        userId, currencyCode: 'USD', totalMinor: total, vertical: 'retail', body: {},
+      });
+      if (quote.enabled && quote.spendableMinor > 0) {
+        bonusTender = {
+          currency_code: 'USD',
+          spendable_minor: quote.spendableMinor,
+          applied_minor: quote.bonusMinor,
+        };
+      }
+    } catch (quoteErr) {
+      logger.warn('[checkout] bonus tender quote failed', { error: quoteErr.message });
+    }
+
     res.json({
       success: true,
       data: {
         cartId,
         cashback_preview: cashbackPreview,
+        bonus_tender: bonusTender,
         // Carts are USD-only today; the currency rides with the amounts
         // so the client never has to assume it (M19).
         currency: 'USD',
@@ -188,8 +207,8 @@ async function getCheckoutSession(req, res) {
 async function createPaymentIntent(req, res) {
   let order = null;
   let paymentIntent = null;
+  let bonusSpentMinor = 0;
   try {
-    validateStripe();
     const { cartId: bodyCartId, email, discountCode, referralLinkCode } = req.body;
     const fulfillment = parseFulfillment(req.body);
     if (fulfillment.error) return sendValidationError(res, fulfillment.error);
@@ -288,6 +307,27 @@ async function createPaymentIntent(req, res) {
 
     if (total <= 0) return sendError(res, 400, 'Invalid order total');
 
+    // Bonus tender (slice D): default-on, opt-out in the UI,
+    // capped by spendable balance and total. The seller settles
+    // from order totals, so reducing the platform-held charge
+    // leaves the platform funding the bonus portion. A leftover
+    // charge under the Stripe minimum caps the tender instead,
+    // unless bonus covers the whole total (zero-charge path).
+    const bonusTender = require('../services/bonusTenderService');
+    let bonusPaidMinor = 0;
+    if (!req.isImpersonated) {
+      const quote = await bonusTender.quoteBonusTender({
+        userId, currencyCode: 'USD', totalMinor: total,
+        vertical: 'retail', body: req.body,
+      });
+      bonusPaidMinor = quote.bonusMinor;
+      const chargeAfterBonus = total - bonusPaidMinor;
+      if (chargeAfterBonus > 0 && chargeAfterBonus < 50) {
+        bonusPaidMinor = total > 50 ? total - 50 : 0;
+      }
+    }
+    const chargeTotal = total - bonusPaidMinor;
+
     // Cashback preview for the intent response (see session).
     let cashbackPreview = null;
     try {
@@ -308,7 +348,7 @@ async function createPaymentIntent(req, res) {
     const reuse = await withTransaction(pool, async (client) => {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`marketplace-cart-checkout:${cartId}`]);
       const { rows } = await client.query(
-        `SELECT o.id, mt.payment_intent_id, mt.client_secret
+        `SELECT o.id, o.bonus_paid_minor, mt.payment_intent_id, mt.client_secret
            FROM marketplace_orders o
            JOIN marketplace_transactions mt ON mt.order_id = o.id
           WHERE o.cart_id = $1 AND o.customer_id = $2 AND o.status = 'pending'
@@ -321,7 +361,29 @@ async function createPaymentIntent(req, res) {
       );
       return rows[0] || null;
     });
-    if (reuse) {
+    if (reuse && Math.max(0, Number(reuse.bonus_paid_minor) || 0) !== bonusPaidMinor) {
+      // Tender terms changed (opt-out toggled or balance moved):
+      // retire the stale pending order, restore its bonus, and
+      // mint a fresh intent on the new terms.
+      if (reuse.payment_intent_id && typeof stripe?.paymentIntents?.cancel === 'function') {
+        await stripe.paymentIntents.cancel(reuse.payment_intent_id).catch(() => null);
+      }
+      await withTransaction(pool, async (client) => {
+        const { rows: cancelled } = await client.query(
+          `UPDATE marketplace_orders SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
+            WHERE id = $1 AND status = 'pending' RETURNING id`,
+          [reuse.id],
+        );
+        if (cancelled.length) await releaseStockForOrder(client, reuse.id);
+      });
+      if (Math.max(0, Number(reuse.bonus_paid_minor) || 0) > 0) {
+        await bonusTender.restoreBonusTenderFull({
+          userId, currencyCode: 'USD',
+          referenceType: 'marketplace_order', referenceId: String(reuse.id),
+          reason: 'checkout_terms_changed',
+        });
+      }
+    } else if (reuse) {
       if (!reuse.payment_intent_id || !reuse.client_secret) {
         if (reuse.payment_intent_id && typeof stripe?.paymentIntents?.cancel === 'function') {
           await stripe.paymentIntents.cancel(reuse.payment_intent_id).catch((cancelError) => logger.warn('Failed to cancel unusable marketplace replay intent', {
@@ -346,6 +408,13 @@ async function createPaymentIntent(req, res) {
           );
           if (cancelled.length) await releaseStockForOrder(client, reuse.id);
         });
+        if (bonusPaidMinor > 0) {
+          await bonusTender.restoreBonusTenderFull({
+            userId, currencyCode: 'USD',
+            referenceType: 'marketplace_order', referenceId: String(reuse.id),
+            reason: 'checkout_intent_unusable',
+          });
+        }
         return sendError(
           res,
           503,
@@ -360,6 +429,8 @@ async function createPaymentIntent(req, res) {
           clientSecret: reuse.client_secret,
           paymentIntentId: reuse.payment_intent_id,
           total,
+          charge_total: chargeTotal,
+          bonus_paid_minor: bonusPaidMinor,
           subtotal,
           tax,
           shipping,
@@ -384,12 +455,13 @@ async function createPaymentIntent(req, res) {
          (customer_id, cart_id, total_cents, subtotal_cents, tax_cents, shipping_cents,
           discount_cents, status, shipping_address, fulfillment_method,
           pickup_code, pickup_window_start, pickup_window_end,
-          platform_fee_cents, currency_code)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 0, 'USD')
+          platform_fee_cents, currency_code, bonus_paid_minor, bonus_spend_reference)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 0, 'USD', $14, $15)
          RETURNING *`,
         [userId, cartId, total, subtotal, tax, shipping, discountCents, 'pending',
          JSON.stringify(shippingAddress || {}), fulfillment.method, pickupCode,
-         fulfillment.pickupWindowStart, fulfillment.pickupWindowEnd]
+         fulfillment.pickupWindowStart, fulfillment.pickupWindowEnd,
+         bonusPaidMinor > 0 ? bonusPaidMinor : null, null]
       );
 
       const orderId = orderResult.rows[0].id;
@@ -433,29 +505,120 @@ async function createPaymentIntent(req, res) {
       // conditional update refuses oversell atomically; a refusal
       // rolls the whole order back and surfaces as out_of_stock.
       await reserveStockForOrder(client, orderId, lineItems);
+      if (bonusPaidMinor > 0) {
+        await client.query(
+          'UPDATE marketplace_orders SET bonus_spend_reference = $2 WHERE id = $1',
+          [orderId, `marketplace_order/${orderId}`],
+        );
+      }
 
       return orderResult.rows[0];
     });
 
-    // Create Stripe PaymentIntent
+    // Spend the tender against the order (reserve semantics: any
+    // failure below restores in full; abandonment/expiry/cancel
+    // restore through their own paths and the sweep).
+    if (bonusPaidMinor > 0) {
+      const spent = await bonusTender.spendBonusTender({
+        userId, currencyCode: 'USD', amountMinor: bonusPaidMinor,
+        referenceType: 'marketplace_order', referenceId: String(order.id),
+      });
+      bonusSpentMinor = spent.spentMinor;
+      if (bonusSpentMinor !== bonusPaidMinor) {
+        throw new AppError('Bonus balance changed; review your order again', 409, 'bonus_tender_changed');
+      }
+    }
+
+    if (chargeTotal <= 0) {
+      // Full-bonus order: no Stripe intent exists to confirm, so
+      // the order settles paid here, stock commits, and the earn
+      // base already excludes the bonus portion.
+      await withTransaction(pool, async (client) => {
+        await client.query(
+          `INSERT INTO marketplace_transactions
+             (order_id, payment_intent_id, amount_cents, currency, status, client_secret, completed_at)
+           VALUES ($1, $2, 0, 'usd', 'succeeded', NULL, CURRENT_TIMESTAMP)`,
+          [order.id, `bonus:${order.id}`],
+        );
+        const transitioned = await client.query(
+          `UPDATE marketplace_orders
+              SET status = 'paid', updated_at = CURRENT_TIMESTAMP, completed_at = CURRENT_TIMESTAMP
+            WHERE id = $1 AND status = 'pending' RETURNING id`,
+          [order.id],
+        );
+        if (!transitioned.rows.length) {
+          throw new AppError('Order state changed while settling bonus payment', 409, 'order_state_conflict');
+        }
+        await commitStockForOrder(client, order.id);
+        const { emitDomainEvent, commerceEventProps } = require('../growth/emit');
+        await emitDomainEvent(client, 'marketplace.order_paid', commerceEventProps({
+          id: order.id, amount_minor: 0, currency: 'USD',
+        }), { userId, req });
+      }, 'marketplace_bonus_order_paid');
+      if (cartId) {
+        await pool.query('DELETE FROM shopping_cart_items WHERE cart_id = $1', [cartId]);
+      }
+      await processAffiliateCommissions(order.id, userId);
+      await logAdminAction({
+        adminId: userId,
+        action: 'marketplace_order_paid',
+        targetType: 'marketplace_order',
+        targetId: String(order.id),
+        description: `Marketplace order ${order.id} paid in full with Bonus Credit (${bonusPaidMinor} USD minor)`,
+        before: { status: 'pending' },
+        after: { status: 'paid', amount_cents: 0, bonus_paid_minor: bonusPaidMinor, currency: 'usd' },
+        throwOnError: true,
+        req,
+      });
+      require('../services/retailCashbackService').hookRetailCashback(order.id, 'earn');
+      setImmediate(async () => {
+        await sendOrderConfirmationEmail(order.id);
+        await sendPaymentReceivedEmail(order.id);
+      });
+      return res.json({
+        success: true,
+        data: {
+          orderId: order.id,
+          paidByBonus: true,
+          status: 'paid',
+          total,
+          charge_total: 0,
+          bonus_paid_minor: bonusPaidMinor,
+          subtotal,
+          tax,
+          shipping,
+          discount: discountCents,
+          cashback_preview: cashbackPreview,
+          fulfillmentMethod: fulfillment.method,
+          pickupCode: order.pickup_code || null,
+          currency: 'USD',
+          email,
+        },
+      });
+    }
+
+    validateStripe();
+    // Create Stripe PaymentIntent for the cash remainder only.
     paymentIntent = await stripe.paymentIntents.create({
-      amount: total,
+      amount: chargeTotal,
       currency: 'usd',
       receipt_email: email,
       metadata: {
         orderId: order.id.toString(),
         cartId: cartId.toString(),
-        userId: userId.toString()
+        userId: userId.toString(),
+        ...(bonusPaidMinor > 0 ? { bonus_paid_minor: String(bonusPaidMinor) } : {})
       }
     }, { idempotencyKey: `marketplace-order-pi:${order.id}` });
     const validatedPaymentIntent = requirePaymentIntentHandoff(paymentIntent);
 
-    // Store transaction record
+    // Store transaction record (amount is the cash charge; refund
+    // caps and earn reconcile key on it).
     await pool.query(
       `INSERT INTO marketplace_transactions
        (order_id, payment_intent_id, amount_cents, currency, status, client_secret)
        VALUES ($1, $2, $3, $4, $5, $6)`,
-      [order.id, validatedPaymentIntent.id, total, 'usd', validatedPaymentIntent.status, validatedPaymentIntent.clientSecret]
+      [order.id, validatedPaymentIntent.id, chargeTotal, 'usd', validatedPaymentIntent.status, validatedPaymentIntent.clientSecret]
     );
 
     res.json({
@@ -465,6 +628,8 @@ async function createPaymentIntent(req, res) {
         clientSecret: validatedPaymentIntent.clientSecret,
         paymentIntentId: validatedPaymentIntent.id,
         total,
+        charge_total: chargeTotal,
+        bonus_paid_minor: bonusPaidMinor,
         subtotal,
         tax,
         shipping,
@@ -496,7 +661,7 @@ async function createPaymentIntent(req, res) {
       }
     }
     if (order?.id) {
-      await withTransaction(pool, async (client) => {
+      const cancelledOrder = await withTransaction(pool, async (client) => {
         const { rows: cancelled } = await client.query(
           `UPDATE marketplace_orders
               SET status = 'cancelled', updated_at = CURRENT_TIMESTAMP
@@ -505,10 +670,21 @@ async function createPaymentIntent(req, res) {
           [order.id]
         );
         if (cancelled.length) await releaseStockForOrder(client, order.id);
-      }).catch((cancelError) => logger.error('Failed to cancel marketplace order after checkout error', {
-        orderId: order.id,
-        error: cancelError.message,
-      }));
+        return cancelled.length > 0;
+      }).catch((cancelError) => {
+        logger.error('Failed to cancel marketplace order after checkout error', {
+          orderId: order.id,
+          error: cancelError.message,
+        });
+        return false;
+      });
+      if (cancelledOrder && bonusSpentMinor > 0) {
+        await require('../services/bonusTenderService').restoreBonusTenderFull({
+          userId: req.user.id, currencyCode: 'USD',
+          referenceType: 'marketplace_order', referenceId: String(order.id),
+          reason: 'checkout_intent_failed',
+        });
+      }
     }
     if (error instanceof OutOfStockError) {
       return sendError(res, 409, error.message, error.code);

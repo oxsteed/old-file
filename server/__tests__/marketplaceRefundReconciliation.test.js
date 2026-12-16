@@ -23,6 +23,7 @@ test('uses a stable refund key and rejects malformed caller keys', () => {
 
 test('reserves, settles, and records a partial refund without marking the order fully refunded', async () => {
   mockQuery
+    .mockResolvedValueOnce({ rows: [{ id: 42, status: 'paid', total_cents: 1000, bonus_paid_minor: 0, transaction_id: 9, amount_cents: 1000, payment_intent_id: 'pi_42', currency: 'usd' }] }) // bonus-only probe (slice D): not bonus-only
     .mockResolvedValueOnce({ rows: [{ id: 42, status: 'paid' }] })
     .mockResolvedValueOnce({ rows: [{ id: 9, order_id: 42, payment_intent_id: 'pi_42', amount_cents: 1000, currency: 'usd', status: 'succeeded', refunded_amount_cents: 0 }] })
     .mockResolvedValueOnce({ rows: [] })

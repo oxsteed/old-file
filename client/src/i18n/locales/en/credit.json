@@ -3667,6 +3667,23 @@
     "receiptNote": "A customer without a receipt has not transacted.",
     "sessionCode": "Transaction code",
     "phone": "Phone number (new customers)",
-    "pinWarning": "Never share your PIN with the agent."
+    "pinWarning": "Never share your PIN with the agent.",
+    "expiryOn": "Expires on {{date}} without activity",
+    "vestsOn": "spendable on {{date}}",
+    "walletSummaryLine": "Pending: {{pending}}. Bonus Credit applies first at checkout.",
+    "viewCashback": "View cashback and stations",
+    "source": {
+        "cashback": "Cashback",
+        "merchant_boost": "Merchant boost",
+        "payout_boost": "Credit payout boost",
+        "restore": "Bonus returned"
+    },
+    "status": {
+        "pending": "Pending",
+        "vested": "Spendable",
+        "expired": "Expired",
+        "forfeited": "Forfeited",
+        "cancelled": "Cancelled"
+    }
   }
 }

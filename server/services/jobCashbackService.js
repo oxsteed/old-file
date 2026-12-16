@@ -9,9 +9,9 @@
 // Earn inputs per rail:
 //   Stripe: payments.amount is already the discounted charge (promo
 //     and applied referral credit were funded out of the platform
-//     fee before the intent was created), so the captured amount IS
-//     the eligible base before bonus tender; subtracting promo or
-//     applied credit again would double-count. Commission is the
+//     fee, and bonus tender reduced the charge at hire), so the
+//     captured amount IS the eligible base; subtracting any of them
+//     again would double-count. Commission is the
 //     net fee in payments.metadata.platform_fee_cents (promo and
 //     applied-credit adjusted), falling back to payments.platform_fee
 //     then jobs.platform_fee_cents.
@@ -63,15 +63,18 @@ function stripeEarnInputs({ job, payment }) {
   const captureCap = intOrNull(payment.capture_amount_cents);
   const capturedMinor = captureCap ? Math.min(amountMinor, captureCap) : amountMinor;
   const meta = payment.metadata && typeof payment.metadata === 'object' ? payment.metadata : {};
-  const commissionMinor = Math.min(capturedMinor,
+  const commissionMinor = Math.min(capturedMinor + (intOrNull(job.bonus_paid_minor) || 0),
     intOrNull(meta.platform_fee_cents)
     ?? majorToMinor(payment.platform_fee, currencyCode)
     ?? intOrNull(job.platform_fee_cents)
     ?? 0);
   const bonusPaidMinor = intOrNull(job.bonus_paid_minor) || 0;
   return {
-    rail: 'stripe', currencyCode, capturedMinor, commissionMinor,
-    eligibleBaseMinor: Math.max(0, capturedMinor - bonusPaidMinor),
+    rail: 'stripe', currencyCode, capturedMinor, commissionMinor, bonusPaidMinor,
+    // The captured charge is already the cash remainder after bonus
+    // tender (and fee-funded promo/referral discounts), so it IS
+    // the eligible base; subtracting bonus again would double-count.
+    eligibleBaseMinor: capturedMinor,
   };
 }
 function creditEarnInputs({ job, payment }) {
@@ -79,12 +82,15 @@ function creditEarnInputs({ job, payment }) {
   const holdMinor = intOrNull(payment.amount_minor) || 0;
   const jobValueMinor = intOrNull(job.job_value_cents);
   const capturedMinor = Math.min(jobValueMinor || holdMinor, holdMinor);
-  const commissionMinor = Math.min(capturedMinor, intOrNull(payment.platform_fee_minor) || 0);
+  const commissionMinor = Math.min(capturedMinor + (intOrNull(job.bonus_paid_minor) || 0), intOrNull(payment.platform_fee_minor) || 0);
   const bonusPaidMinor = intOrNull(job.bonus_paid_minor) || 0;
   return {
-    rail: 'credit', currencyCode, capturedMinor, commissionMinor,
-    eligibleBaseMinor: Math.max(0, capturedMinor - bonusPaidMinor),
-    helperNetMinor: Math.max(0, capturedMinor - commissionMinor),
+    rail: 'credit', currencyCode, capturedMinor, commissionMinor, bonusPaidMinor,
+    // The hold captured only the cash remainder; the bonus portion
+    // was topped up to the helper, so helper net is gross minus
+    // fee and the eligible base is the cash remainder itself.
+    eligibleBaseMinor: capturedMinor,
+    helperNetMinor: Math.max(0, capturedMinor + bonusPaidMinor - commissionMinor),
   };
 }
 function isOfflineJob(job) {
@@ -250,6 +256,14 @@ async function clawbackForJob({ jobId, cumulativeRefundedMinor, originalMinor, c
     logger.warn('[jobCashback] bonus tender restore failed', { jobId, error: err.message });
     return null;
   });
+  // Reverse the settlement top-up by the same cumulative fraction
+  // (slice D): the helper keeps only the un-refunded share of the
+  // bonus portion. Stripe transfers reverse cumulatively; Credit
+  // top-ups journal back from partner_payable. Best-effort here,
+  // the sweep reconciles again from the payments row.
+  await reverseJobBonusTopUp(jobId, bps).catch((err) => {
+    logger.warn('[jobCashback] bonus top-up reversal failed', { jobId, error: err.message });
+  });
   const byUser = new Map();
   for (const d of adjusted.details || []) {
     const amount = (d.clawedMinor || 0) + (d.offsetMinor || 0);
@@ -264,6 +278,50 @@ async function clawbackForJob({ jobId, cumulativeRefundedMinor, originalMinor, c
     });
   }
   return { fractionBps: bps, adjusted, restored };
+}
+
+/** Cumulative reversal of the bonus settlement top-up for a job. */
+async function reverseJobBonusTopUp(jobId, bps) {
+  const tender = require('./bonusTenderService');
+  const { rows: jobRows } = await pool.query(
+    'SELECT bonus_paid_minor, settlement_currency FROM jobs WHERE id = $1', [jobId]);
+  const bonus = Math.max(0, Number(jobRows[0]?.bonus_paid_minor) || 0);
+  if (bonus <= 0) return null;
+  const currency = String(jobRows[0].settlement_currency || 'USD').toUpperCase();
+  const { rows: payRows } = await pool.query(
+    `SELECT metadata, currency FROM payments WHERE job_id = $1
+       AND metadata->>'bonusTopupTransferId' IS NOT NULL ORDER BY id DESC LIMIT 1`, [jobId]);
+  if (payRows[0]) {
+    const meta = typeof payRows[0].metadata === 'string'
+      ? JSON.parse(payRows[0].metadata || '{}') : (payRows[0].metadata || {});
+    const Stripe = require('stripe');
+    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+    const reversal = await tender.stripeTopUpReversalCumulative({
+      stripe, transferId: meta.bonusTopupTransferId,
+      bonusMinor: bonus, fractionBps: bps,
+      alreadyReversedMinor: Math.max(0, Number(meta.bonusTopupReversedMinor) || 0),
+      idempotencyKey: `bonus-topup-reversal:job:${jobId}:${bps}`,
+    });
+    if (reversal.cumulativeMinor > (Number(meta.bonusTopupReversedMinor) || 0)) {
+      await pool.query(
+        `UPDATE payments SET metadata = COALESCE(metadata, '{}'::jsonb)
+           || jsonb_build_object('bonusTopupReversedMinor', $2::int)
+         WHERE job_id = $1 AND metadata->>'bonusTopupTransferId' = $3`,
+        [jobId, reversal.cumulativeMinor, meta.bonusTopupTransferId]);
+    }
+    return reversal;
+  }
+  const { rows: creditRows } = await pool.query(
+    `SELECT h.partner_id FROM job_credit_payments p
+       JOIN oxsteed_credit_holds h ON h.id = p.credit_hold_id
+      WHERE p.job_id = $1 ORDER BY p.id DESC LIMIT 1`, [jobId]);
+  if (!creditRows[0]?.partner_id) return null;
+  const { withTransaction } = require('../utils/transaction');
+  return withTransaction(pool, async (client) => tender.reverseCreditTopUpCumulative(client, {
+    accountType: 'partner_payable', partnerId: creditRows[0].partner_id,
+    bonusMinor: bonus, fractionBps: bps, currencyCode: currency,
+    referenceType: 'job', referenceId: String(jobId),
+  }));
 }
 
 /**
@@ -332,6 +390,24 @@ async function sweepJobCashback({ limit = 100 } = {}) {
       logger.warn('[jobCashback] sweep earn failed', { jobId: id, error: err.message });
     }
   }
+  // Cancelled jobs restore tender in full (cancel before capture);
+  // backstop for a missed finalize hook.
+  const { rows: cancelled } = await pool.query(
+    `SELECT j.id, j.client_id, COALESCE(j.settlement_currency, 'USD') AS currency
+       FROM jobs j
+      WHERE j.status = 'cancelled' AND COALESCE(j.bonus_paid_minor, 0) > 0
+        AND EXISTS (SELECT 1 FROM credit_bonus_spend_allocations a
+                     WHERE a.reference_type = 'job' AND a.reference_id = j.id::text
+                       AND a.restored_minor < a.amount_minor)
+      ORDER BY j.id LIMIT $1`, [limit]);
+  let restoredCancelled = 0;
+  for (const row of cancelled) {
+    await require('./bonusTenderService').restoreBonusTenderFull({
+      userId: row.client_id, currencyCode: row.currency,
+      referenceType: 'job', referenceId: String(row.id), reason: 'job_cancelled_sweep',
+    }).then(() => { restoredCancelled += 1; })
+      .catch((err) => logger.warn('[jobCashback] cancelled restore sweep failed', { jobId: row.id, error: err.message }));
+  }
   const { rows: refunded } = await pool.query(
     `SELECT DISTINCT p.job_id AS id FROM payments p
       WHERE p.job_id IS NOT NULL
@@ -351,7 +427,7 @@ async function sweepJobCashback({ limit = 100 } = {}) {
       logger.warn('[jobCashback] sweep clawback failed', { jobId: id, error: err.message });
     }
   }
-  return { scanned: due.length, earned, zero, refundScanned: refunded.length, clawed, failed };
+  return { scanned: due.length, earned, zero, refundScanned: refunded.length, clawed, failed, restoredCancelled };
 }
 
 /**

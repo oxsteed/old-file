@@ -191,6 +191,15 @@ async function executeAgentFoodRefund(client, { req, orderId, reason, requestIde
       // not yet marked refunded fails closed here instead of moving money.
       const alreadyRefundedCents = readRefundedCents(order.metadata);
       const remainderCents = Math.max(0, totalCents - alreadyRefundedCents);
+      // Bonus tender: remainder is gross; only its cash share
+      // moves through wallet/Credit/Stripe.
+      const cashRemainderCents = require('../services/bonusTenderService')
+        .cashPortionOfGrossRefund({
+          totalMinor: totalCents,
+          bonusMinor: Math.max(0, Number(order.bonus_paid_minor) || 0),
+          alreadyRefundedGrossMinor: alreadyRefundedCents,
+          refundGrossMinor: remainderCents,
+        });
       if (remainderCents <= 0) {
         throw new AppError('Order has already been fully refunded', 400, 'food_refund_already_fully_refunded');
       }
@@ -226,11 +235,12 @@ async function executeAgentFoodRefund(client, { req, orderId, reason, requestIde
             'refund_wallet_no_customer'
           );
         }
-        const refundResult = await refundWalletDebitForReference(client, {
+        const refundResult = cashRemainderCents > 0
+          ? await refundWalletDebitForReference(client, {
           restaurantId: order.restaurant_id,
           customerId: order.customer_id,
           currencyCode,
-          amountCents: remainderCents,
+          amountCents: cashRemainderCents,
           orderReferenceId: String(order.id),
           description: `Agent refund for food order #${order.id}`,
           createdByUserId: req.user?.id || null,
@@ -241,7 +251,8 @@ async function executeAgentFoodRefund(client, { req, orderId, reason, requestIde
             agentRefund: true,
             reason: reason.slice(0, 500),
           },
-        });
+        })
+          : { refunded: true, entry: null, account: null };
         if (!refundResult.refunded) {
           // Fail closed: refundWalletDebitForReference reports (rather than
           // throws) when the original debit is missing. Never mark the order
@@ -291,10 +302,11 @@ async function executeAgentFoodRefund(client, { req, orderId, reason, requestIde
             'refund_zero_total'
           );
         }
-        const refundResult = await refundCreditForReferenceInTransaction(client, {
+        const refundResult = cashRemainderCents > 0
+          ? await refundCreditForReferenceInTransaction(client, {
           referenceType: 'food_order',
           referenceId: String(order.id),
-          amountCents: remainderCents,
+          amountCents: cashRemainderCents,
           // Shared with the kitchen order-status refund path: if the kitchen
           // already refunded this order, the journal replays instead of
           // double-crediting.
@@ -309,10 +321,11 @@ async function executeAgentFoodRefund(client, { req, orderId, reason, requestIde
             agentRefund: true,
             restaurantId: order.restaurant_id,
           },
-        });
+        })
+          : { transaction: null, replayed: false };
         money = {
           kind: 'oxsteed_credit',
-          amountCents: totalCents,
+          amountCents: cashRemainderCents,
           currencyCode,
           transactionId: refundResult?.transaction?.id != null ? String(refundResult.transaction.id) : null,
           replayed: Boolean(refundResult?.replayed),
@@ -340,16 +353,18 @@ async function executeAgentFoodRefund(client, { req, orderId, reason, requestIde
           );
         }
         const { refundFoodOrderCardPayment } = require('./foodController');
-        const cardRefund = await refundFoodOrderCardPayment(client, {
+        const cardRefund = cashRemainderCents > 0
+          ? await refundFoodOrderCardPayment(client, {
           order,
-          amountCents: remainderCents,
+          amountCents: cashRemainderCents,
           createdByUserId: req.user?.id || null,
           status: targetStatus,
           destinationCharge: paymentMethod === 'card',
-        });
+        })
+          : { refund: null, chargeId: null };
         money = {
           kind: 'card',
-          amountCents: Number(cardRefund.refund?.amount ?? totalCents),
+          amountCents: Number(cardRefund.refund?.amount ?? cashRemainderCents),
           currencyCode,
           refundId: cardRefund.refund?.id || null,
           stripeChargeId: cardRefund.chargeId || null,
@@ -362,8 +377,9 @@ async function executeAgentFoodRefund(client, { req, orderId, reason, requestIde
         );
       }
 
-      const metadata = withRefundedCents(order.metadata,
-        money.kind === 'manual' ? totalCents : Math.min(totalCents, alreadyRefundedCents + Number(money.amountCents || 0)));
+      // The agent refunds the gross remainder in full; the counter
+      // stamps gross even though only the cash share moved.
+      const metadata = withRefundedCents(order.metadata, totalCents);
       metadata.agentRefund = {
         at: new Date().toISOString(),
         by: req.user?.id || null,

@@ -95,7 +95,12 @@ async function netFeesFor(client, payment, target) {
   // from the platform fee; preserve both.
   const appliedCredit = (cents(meta.applied_credit_cents ?? meta.appliedCreditCents) || 0)
     + (cents(meta.promo_discount_cents) || 0);
-  const gross = (cents(target) || 0) + appliedCredit;
+  // Bonus tender reduced the charge but not the fee (slice D): the
+  // gross fee base includes the bonus portion, and unlike referral
+  // credit the application fee is NOT reduced by it, because the
+  // platform tops the helper up separately at capture.
+  const bonusMinor = cents(meta.bonus_paid_minor) || 0;
+  const gross = (cents(target) || 0) + appliedCredit + bonusMinor;
   const fees = await feesFor(client, payment, gross);
   return {
     platform_fee_cents: Math.max(0, fees.platform_fee_cents - appliedCredit),

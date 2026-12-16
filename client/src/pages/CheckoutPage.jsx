@@ -11,6 +11,7 @@ import DirectPaymentRecordModal from '../components/DirectPaymentRecordModal';
 import { createSubmitGuard } from '../utils/submitGuard';
 import { formatMoney } from '../shared/money.js';
 import { resolveCheckoutCurrency } from '../utils/checkoutCurrency';
+import BonusTenderToggle from '../components/BonusTenderToggle.jsx';
 
 function CardPaymentForm({ cartId, intent, onPaid, onPayingChange, onCardConfirmed }) {
   const { t } = useTranslation();
@@ -73,7 +74,7 @@ function CardPaymentForm({ cartId, intent, onPaid, onPayingChange, onCardConfirm
       </div>
       {cardError && <p className="text-[var(--color-error)] text-sm" role="alert">{cardError}</p>}
       <button type="submit" className="bg-primary text-white px-5 py-3 rounded-xl font-semibold hover:bg-primary-dark disabled:opacity-50" disabled={!stripe || paying} data-track="ui.137ad6cada.6">
-        {paying ? t('checkout.cardPayProcessing') : t('checkout.cardPayButton', { total: formatMoney(intent.total, resolveCheckoutCurrency({ intent })) })}
+        {paying ? t('checkout.cardPayProcessing') : t('checkout.cardPayButton', { total: formatMoney(intent.charge_total ?? intent.total, resolveCheckoutCurrency({ intent })) })}
       </button>
     </form>
   );
@@ -112,6 +113,7 @@ function CheckoutPageContent() {
   const [address, setAddress] = useState({ street: '', city: '', state: '', zip: '', country: '' });
   const [pickupWindow, setPickupWindow] = useState({ start: '', end: '' });
   const [fulfillmentError, setFulfillmentError] = useState('');
+  const [bonus, setBonus] = useState({ useBonus: true, appliedMinor: 0 });
 
   const startCardPayment = async () => {
     if (fulfillmentMethod === 'shipping'
@@ -148,8 +150,15 @@ function CheckoutPageContent() {
           : {}),
         ...(referralLinkCode ? { referralLinkCode } : {}),
         ...(user?.email ? { email: user.email } : {}),
+        useBonus: bonus.useBonus,
+        bonusAmountMinor: bonus.useBonus && bonus.appliedMinor > 0 ? bonus.appliedMinor : undefined,
       });
       const created = response.data?.data;
+      if (created?.paidByBonus && created?.orderId) {
+        setIntent(created);
+        setCardPaid({ orderId: created.orderId, status: 'paid', paidByBonus: true });
+        return;
+      }
       if (!created?.clientSecret || !created?.orderId || !created?.paymentIntentId) {
         throw new Error(t('checkout.cardPayIntentFailed'));
       }
@@ -307,6 +316,25 @@ function CheckoutPageContent() {
                     <span>{t('checkout.total')}</span>
                     <span>{formatMoney(totalCents, checkoutCurrency, i18n.language)}</span>
                   </div>
+                  {(intent?.bonus_paid_minor > 0) && (
+                    <>
+                      <div className="flex justify-between text-[var(--color-text-muted)]">
+                        <span>{t('bonusTender.summaryLine')}</span>
+                        <span>-{formatMoney(intent.bonus_paid_minor, checkoutCurrency, i18n.language)}</span>
+                      </div>
+                      <div className="flex justify-between font-semibold">
+                        <span>{t('bonusTender.dueLabel')}</span>
+                        <span>{formatMoney(intent.charge_total ?? Math.max(0, totalCents - intent.bonus_paid_minor), checkoutCurrency, i18n.language)}</span>
+                      </div>
+                    </>
+                  )}
+                  {!intent && !cardPaid && (
+                    <BonusTenderToggle
+                      currency={checkoutCurrency}
+                      totalMinor={totalCents}
+                      onChange={setBonus}
+                    />
+                  )}
                   {(intent?.cashback_preview?.bonus_minor > 0 || orderDetails?.cashback_preview?.bonus_minor > 0) && (
                     <div className="text-sm text-green-700 dark:text-green-300">
                       {t('paymentRail.cashbackRetailPreview', {
@@ -408,7 +436,7 @@ function CheckoutPageContent() {
             {intent && stripePromise && !cardPaid && (
               <div className="space-y-3">
                 <p className="text-sm text-[var(--color-text-muted)]">
-                  {t('checkout.cardPayIntentTotal', { total: formatMoney(intent.total, checkoutCurrency, i18n.language) })}
+                  {t('checkout.cardPayIntentTotal', { total: formatMoney(intent.charge_total ?? intent.total, checkoutCurrency, i18n.language) })}
                 </p>
                 <Elements stripe={stripePromise}>
                   <CardPaymentForm

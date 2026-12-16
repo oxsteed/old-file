@@ -465,6 +465,23 @@ async function finalizeJobCancellation(result) {
     logger.warn('Failed to send job cancellation socket notification', { jobId: result.job_id, error: socketErr.message });
   }
 
+  // Bonus tender restore (slice D): cancelling before capture
+  // returns the customer's spent bonus in full. The sweep is the
+  // backstop if this best-effort restore fails.
+  try {
+    const { rows: bonusRows } = await pool.query(
+      'SELECT client_id, bonus_paid_minor, settlement_currency FROM jobs WHERE id = $1', [result.job_id]);
+    if (Number(bonusRows[0]?.bonus_paid_minor) > 0) {
+      await require('./bonusTenderService').restoreBonusTenderFull({
+        userId: bonusRows[0].client_id,
+        currencyCode: bonusRows[0].settlement_currency || 'USD',
+        referenceType: 'job', referenceId: String(result.job_id), reason: 'job_cancelled',
+      });
+    }
+  } catch (bonusErr) {
+    logger.warn('Bonus tender restore on cancel failed', { jobId: result.job_id, error: bonusErr.message });
+  }
+
   // Fire-and-forget: collect cancellation fee via Stripe (if applicable)
   if (result.fee_record_id && result.fee_charged_cents > 0) {
     try {

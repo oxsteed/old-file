@@ -243,6 +243,12 @@ async function clawbackForFoodOrder({ orderId, cumulativeRefundedCents, totalCen
       return null;
     });
   }
+  // Reverse the settlement top-up by the same cumulative fraction
+  // (slice D): the restaurant keeps only the un-refunded share of
+  // the bonus portion, whichever leg topped it up.
+  await reverseFoodBonusTopUp(orderId, bps).catch((err) => {
+    logger.warn('[foodCashback] bonus top-up reversal failed', { orderId, error: err.message });
+  });
   const byUser = new Map();
   for (const d of adjusted.details || []) {
     const amount = (d.clawedMinor || 0) + (d.offsetMinor || 0);
@@ -257,6 +263,114 @@ async function clawbackForFoodOrder({ orderId, cumulativeRefundedCents, totalCen
     });
   }
   return { fractionBps: bps, adjusted, restored };
+}
+
+
+function orderMeta(order) {
+  return order?.metadata && typeof order.metadata === 'object' ? order.metadata : {};
+}
+
+/**
+ * Stripe top-up ensure (slice D): card and pay_now charges carried
+ * only the cash remainder, so the platform transfers the bonus
+ * portion to the restaurant's connected account once the order is
+ * paid. Idempotent per order; the transfer id stamps into order
+ * metadata for cumulative refund reversal. Called post-commit from
+ * order creation (card), the paid webhooks, checkout completion,
+ * and the sweep. Throws on failure so callers/sweep retry; never
+ * silently leaves the restaurant short.
+ */
+async function ensureFoodStripeTopUp(orderId) {
+  const { rows } = await pool.query('SELECT * FROM food_orders WHERE id = $1', [orderId]);
+  const order = rows[0];
+  if (!order) return { skipped: 'order_not_found' };
+  const bonus = Math.max(0, Number(order.bonus_paid_minor) || 0);
+  if (bonus <= 0) return { skipped: 'no_bonus' };
+  const meta = orderMeta(order);
+  if (meta.bonusTopupTransferId) return { skipped: 'already_topped_up', transferId: meta.bonusTopupTransferId };
+  const mode = canonicalMode(order);
+  if (!['card', 'pay_now'].includes(mode)) return { skipped: 'not_stripe_mode' };
+  if (!['paid', 'partially_refunded'].includes(order.payment_status)) return { skipped: 'not_paid' };
+  const { rows: acctRows } = await pool.query(
+    `SELECT rca.stripe_account_id
+       FROM food_restaurants fr
+       LEFT JOIN restaurant_connect_accounts rca ON rca.restaurant_id = fr.id
+      WHERE fr.id = $1`, [order.restaurant_id]);
+  const destination = acctRows[0]?.stripe_account_id
+    || meta.stripeCheckout?.connectedAccountId || null;
+  if (!destination) {
+    throw new Error(`Restaurant connected account missing for bonus top-up on order ${orderId}`);
+  }
+  const Stripe = require('stripe');
+  const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+  const transfer = await require('./bonusTenderService').stripeTopUp({
+    stripe,
+    amountMinor: bonus,
+    currencyCode: String(order.currency_code || 'USD').toUpperCase(),
+    destinationAccountId: destination,
+    idempotencyKey: `bonus-topup:food_order:${order.id}`,
+    metadata: { food_order_id: String(order.id), bonus_tender_topup: 'true' },
+  });
+  await pool.query(
+    `UPDATE food_orders
+        SET metadata = COALESCE(metadata, '{}'::jsonb)
+          || jsonb_build_object('bonusTopupTransferId', $2::text), updated_at = NOW()
+      WHERE id = $1`,
+    [order.id, transfer.id]);
+  return { transferId: transfer.id, amountMinor: bonus };
+}
+
+/** Cumulative reversal of whichever top-up leg settled the bonus. */
+async function reverseFoodBonusTopUp(orderId, bps) {
+  const tender = require('./bonusTenderService');
+  const { rows } = await pool.query('SELECT * FROM food_orders WHERE id = $1', [orderId]);
+  const order = rows[0];
+  if (!order) return null;
+  const bonus = Math.max(0, Number(order.bonus_paid_minor) || 0);
+  if (bonus <= 0 || bps <= 0) return null;
+  const meta = orderMeta(order);
+  const currency = String(order.currency_code || 'USD').toUpperCase();
+  if (meta.bonusTopupTransferId) {
+    const Stripe = require('stripe');
+    const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+    const reversal = await tender.stripeTopUpReversalCumulative({
+      stripe, transferId: meta.bonusTopupTransferId, bonusMinor: bonus,
+      fractionBps: bps,
+      alreadyReversedMinor: Math.max(0, Number(meta.bonusTopupReversedMinor) || 0),
+      idempotencyKey: `bonus-topup-reversal:food_order:${order.id}:${bps}`,
+    });
+    if (reversal.cumulativeMinor > (Number(meta.bonusTopupReversedMinor) || 0)) {
+      await pool.query(
+        `UPDATE food_orders
+            SET metadata = COALESCE(metadata, '{}'::jsonb)
+              || jsonb_build_object('bonusTopupReversedMinor', $2::int), updated_at = NOW()
+          WHERE id = $1`,
+        [order.id, reversal.cumulativeMinor]);
+    }
+    return reversal;
+  }
+  const mode = canonicalMode(order);
+  const { withTransaction } = require('../utils/transaction');
+  if (mode === 'restaurant_credit') {
+    return withTransaction(pool, async (client) => tender.reverseCreditTopUpCumulative(client, {
+      accountType: 'restaurant_sub_bank', restaurantId: order.restaurant_id,
+      bonusMinor: bonus, fractionBps: bps, currencyCode: currency,
+      referenceType: 'food_order', referenceId: String(order.id),
+    }));
+  }
+  if (mode === 'oxsteed_credit') {
+    const { resolveSpendParticipant } = require('./creditSpendAdapter');
+    return withTransaction(pool, async (client) => {
+      const { partnerId } = await resolveSpendParticipant(client,
+        { type: 'restaurant', subjectId: String(order.restaurant_id) });
+      return tender.reverseCreditTopUpCumulative(client, {
+        accountType: 'partner_payable', partnerId,
+        bonusMinor: bonus, fractionBps: bps, currencyCode: currency,
+        referenceType: 'food_order', referenceId: String(order.id),
+      });
+    });
+  }
+  return null;
 }
 
 /**
@@ -337,7 +451,71 @@ async function sweepFoodCashback({ limit = 100 } = {}) {
       logger.warn('[foodCashback] sweep clawback failed', { orderId: id, error: err.message });
     }
   }
-  return { scanned: due.length, earned, zero, refundScanned: refunded.length, clawed, failed };
+  // Tender backstops (slice D): stale card-intent bonus reserves
+  // whose order never arrived restore in full; paid Stripe orders
+  // missing their top-up transfer get it; cancelled orders with
+  // unrestored tender restore in full.
+  const tender = require('./bonusTenderService');
+  let restoredIntents = 0; let toppedUp = 0; let restoredCancelled = 0;
+  const { rows: staleIntents } = await pool.query(
+    `SELECT i.id, i.restaurant_id, i.customer_id, i.idempotency_key,
+            i.bonus_paid_minor, i.currency_code
+       FROM food_card_payment_intents i
+      WHERE COALESCE(i.bonus_paid_minor, 0) > 0 AND i.status = 'created'
+        AND i.created_at < NOW() - make_interval(hours => 2)
+        AND NOT EXISTS (SELECT 1 FROM food_orders o
+                         WHERE o.stripe_payment_intent_id = i.stripe_payment_intent_id)
+      ORDER BY i.id LIMIT $1`, [limit]).catch(() => ({ rows: [] }));
+  for (const row of staleIntents) {
+    const restored = await tender.restoreBonusTenderFull({
+      userId: row.customer_id, currencyCode: row.currency_code,
+      referenceType: 'food_card_intent',
+      referenceId: `${row.restaurant_id}:${row.idempotency_key}`,
+      reason: 'card_intent_abandoned',
+    });
+    if (restored) {
+      restoredIntents += 1;
+      await pool.query(
+        `UPDATE food_card_payment_intents SET status = 'expired', updated_at = NOW() WHERE id = $1`,
+        [row.id]).catch(() => null);
+    }
+  }
+  const { rows: missingTopUps } = await pool.query(
+    `SELECT id FROM food_orders
+      WHERE COALESCE(bonus_paid_minor, 0) > 0
+        AND payment_status IN ('paid', 'partially_refunded')
+        AND metadata->>'bonusTopupTransferId' IS NULL
+        AND COALESCE(metadata->>'restaurantPaymentMode', metadata->>'paymentMode') IN ('card', 'pay_now')
+      ORDER BY id LIMIT $1`, [limit]);
+  for (const { id } of missingTopUps) {
+    try {
+      const result = await ensureFoodStripeTopUp(id);
+      if (result.transferId) toppedUp += 1;
+    } catch (err) {
+      failed += 1;
+      logger.warn('[foodCashback] top-up sweep failed', { orderId: id, error: err.message });
+    }
+  }
+  const { rows: cancelled } = await pool.query(
+    `SELECT id, customer_id, currency_code FROM food_orders
+      WHERE status = 'cancelled' AND COALESCE(bonus_paid_minor, 0) > 0
+        AND customer_id IS NOT NULL
+        AND EXISTS (SELECT 1 FROM credit_bonus_spend_allocations a
+                     WHERE a.reference_type = 'food_order' AND a.reference_id = food_orders.id::text
+                       AND a.restored_minor < a.amount_minor)
+      ORDER BY id LIMIT $1`, [limit]);
+  for (const row of cancelled) {
+    const restored = await tender.restoreBonusTenderFull({
+      userId: row.customer_id, currencyCode: row.currency_code,
+      referenceType: 'food_order', referenceId: String(row.id),
+      reason: 'order_cancelled_sweep',
+    });
+    if (restored) restoredCancelled += 1;
+  }
+  return {
+    scanned: due.length, earned, zero, refundScanned: refunded.length,
+    clawed, failed, restoredIntents, toppedUp, restoredCancelled,
+  };
 }
 
 /**
@@ -426,4 +604,5 @@ module.exports = {
   EARN_WINDOW_DAYS, canonicalMode, foodEarnInputs, vestAtFor, cardFeeBps,
   isRelatedParty, earnForFoodOrder, clawbackForFoodOrder, reconcileFoodRefund,
   sweepFoodCashback, previewForQuote, receiptForFoodOrder, hookFoodCashback,
+  ensureFoodStripeTopUp, reverseFoodBonusTopUp,
 };

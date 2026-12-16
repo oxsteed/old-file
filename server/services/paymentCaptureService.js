@@ -108,6 +108,46 @@ function assertNoPendingIncrease(payment) {
   }
 }
 
+
+function paymentMeta(payment) {
+  return typeof payment?.metadata === 'string'
+    ? JSON.parse(payment.metadata || '{}') : (payment?.metadata || {});
+}
+function bonusPaidOf(payment) {
+  return Math.max(0, Number(paymentMeta(payment).bonus_paid_minor) || 0);
+}
+
+/**
+ * Bonus tender top-up (slice D): the captured charge carried only
+ * the cash remainder, so the platform transfers the bonus portion
+ * to the helper's connected account, making helper payout plus
+ * platform fee settle on the full job value. Runs after capture
+ * and before the local captured transition: a failed transfer
+ * throws, the payment stays authorized, and the retry replays the
+ * capture idempotently before re-attempting the transfer (same
+ * idempotency key, never a double top-up). Partial captures top up
+ * only the captured fraction of the bonus.
+ */
+async function bonusTopUpTransfer(payment, capturedMinor) {
+  const bonus = bonusPaidOf(payment);
+  if (bonus <= 0) return null;
+  const model = chargeModel.modelOf(payment);
+  const destination = model === 'direct' ? payment.stripe_account_id : payment.destination_account_id;
+  const authorizedMinor = captureCents(payment.amount, null, payment.currency);
+  const fraction = authorizedMinor > 0 ? Math.min(1, capturedMinor / authorizedMinor) : 1;
+  const amount = Math.floor(bonus * fraction);
+  if (amount <= 0) return null;
+  const transfer = await require('./bonusTenderService').stripeTopUp({
+    stripe,
+    amountMinor: amount,
+    currencyCode: String(payment.currency || 'usd').toUpperCase(),
+    destinationAccountId: destination,
+    idempotencyKey: `bonus-topup:job:${payment.job_id}:payment:${payment.id}`,
+    metadata: { job_id: String(payment.job_id || ''), payment_id: String(payment.id), bonus_tender_topup: 'true' },
+  });
+  return transfer?.id || null;
+}
+
 function captureCents(amount, captureAmountCents, currency = 'USD') {
   const fromAmount = Math.round(Number(amount) * (10 ** currencyExponent(currency)));
   const ceiling = captureAmountCents === null || captureAmountCents === undefined ? null : Number(captureAmountCents);
@@ -173,12 +213,16 @@ async function captureAuthorizedPayment({ paymentId, jobId, amount, actorUserId 
     }),
   );
 
+  const bonusTopupTransferId = await bonusTopUpTransfer(
+    payment, captureCents(amount, payment.capture_amount_cents, payment.currency));
   await withTransaction(pool, async (client) => {
     const updated = await client.query(
       `UPDATE payments
-       SET status = $1, stripe_charge_id = $2, updated_at = now()
+       SET status = $1, stripe_charge_id = $2, updated_at = now(),
+           metadata = CASE WHEN $4::text IS NULL THEN metadata
+             ELSE COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('bonusTopupTransferId', $4::text) END
        WHERE id = $3 AND status = 'authorized'`,
-      ['captured', captured.charges?.data?.[0]?.id || null, paymentId],
+      ['captured', captured.charges?.data?.[0]?.id || null, paymentId, bonusTopupTransferId],
     );
     // G4R-B1 + G4R2-B2: direct/destination capture settles the helper;
     // record it only when the guarded transition matched and the full
@@ -257,11 +301,16 @@ async function captureAuthorizedPaymentWithClient(client, paymentRow, { actorUse
       chargeModel.requestOptions(paymentRow, { idempotencyKey: `payment-capture:${paymentRow.id}` }),
     );
 
+    const bonusTopupTransferId = await bonusTopUpTransfer(
+      paymentRow, captureCents(paymentRow.amount, paymentRow.capture_amount_cents, paymentRow.currency));
+    if (bonusTopupTransferId) transferId = bonusTopupTransferId;
     const updated = await client.query(
       `UPDATE payments
-       SET status = $1, stripe_charge_id = $2, updated_at = now()
+       SET status = $1, stripe_charge_id = $2, updated_at = now(),
+           metadata = CASE WHEN $4::text IS NULL THEN metadata
+             ELSE COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('bonusTopupTransferId', $4::text) END
        WHERE id = $3 AND status = 'authorized'`,
-      ['captured', captured.charges?.data?.[0]?.id || null, paymentRow.id],
+      ['captured', captured.charges?.data?.[0]?.id || null, paymentRow.id, bonusTopupTransferId],
     );
     // G4R-B1 + G4R2-B2: record settlement only on a matched transition
     // with a full capture; partial captures derive amount-aware.
@@ -362,8 +411,18 @@ async function settlePlatformHold(client, paymentRow) {
   const charged = Number(pi.amount_received ?? pi.amount);
   const finalAmount = Math.min(charged, captureCents(paymentRow.amount, paymentRow.capture_amount_cents, paymentRow.currency));
   const meta = typeof paymentRow.metadata === 'string' ? JSON.parse(paymentRow.metadata || '{}') : (paymentRow.metadata || {});
+  // Bonus tender (slice D): the platform-held charge carried only
+  // the cash remainder. Settlement grosses back up by the bonus
+  // portion (scaled to the captured fraction) and the fee is the
+  // gross fee stamped at intent creation, so the helper transfer
+  // is the full net and the platform funds the difference.
+  const bonusPaid = Math.max(0, Number(meta.bonus_paid_minor) || 0);
+  const bonusShare = charged > 0 ? Math.floor(bonusPaid * Math.min(1, finalAmount / charged)) : 0;
+  const grossAmount = finalAmount + bonusShare;
   const feeRatio = charged > 0 ? Number(meta.platform_fee_cents ?? 0) / charged : 0;
-  const fee = Math.min(finalAmount, Math.round(finalAmount * feeRatio));
+  const fee = bonusPaid > 0
+    ? Math.min(grossAmount, Math.max(0, Number(meta.platform_fee_cents) || 0))
+    : Math.min(finalAmount, Math.round(finalAmount * feeRatio));
   const chargeId = typeof pi.latest_charge === 'string' ? pi.latest_charge : pi.latest_charge?.id || pi.charges?.data?.[0]?.id || null;
   if (finalAmount < charged) {
     const holdRefund = await stripe.refunds.create(
@@ -392,12 +451,14 @@ async function settlePlatformHold(client, paymentRow) {
     }
   }
   let transferId = null;
-  if (finalAmount - fee > 0) {
+  if (grossAmount - fee > 0) {
     const transfer = await stripe.transfers.create({
-      amount: finalAmount - fee,
+      amount: grossAmount - fee,
       currency: String(pi.currency || paymentRow.currency || 'usd').toLowerCase(),
       destination: paymentRow.destination_account_id,
-      ...(chargeId ? { source_transaction: chargeId } : {}),
+      // A bonus-grossed transfer can exceed the cash charge, so it
+      // draws on the platform balance instead of the charge alone.
+      ...(chargeId && bonusShare <= 0 ? { source_transaction: chargeId } : {}),
       transfer_group: pi.transfer_group || undefined,
       metadata: { payment_id: String(paymentRow.id), job_id: String(pi.metadata?.job_id || '') },
     }, { idempotencyKey: `payment-hold-transfer:${paymentRow.id}` });
@@ -409,9 +470,11 @@ async function settlePlatformHold(client, paymentRow) {
   const updated = await client.query(
     `UPDATE payments
         SET status = 'captured', stripe_charge_id = COALESCE($2, stripe_charge_id), stripe_transfer_id = $3,
-            payment_hold_status = 'released', captured_at = NOW(), released_at = NOW(), updated_at = NOW()
+            payment_hold_status = 'released', captured_at = NOW(), released_at = NOW(), updated_at = NOW(),
+            metadata = CASE WHEN $4::text IS NULL THEN metadata
+              ELSE COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('bonusTopupTransferId', $4::text) END
       WHERE id = $1 AND status = 'authorized'`,
-    [paymentRow.id, chargeId, transferId],
+    [paymentRow.id, chargeId, transferId, bonusShare > 0 ? transferId : null],
   );
   // G4R-B1 + G4R2-B2: record settlement only when the guarded
   // transition matched, an actual transfer paid the helper (net > 0),
@@ -421,7 +484,7 @@ async function settlePlatformHold(client, paymentRow) {
   if (updated.rowCount > 0 && transferId && finalAmount >= charged) {
     await markJobPayoutPaid(client, paymentRow.job_id);
   }
-  logger.info('Platform-held payment settled', { paymentId: paymentRow.id, transferId, finalAmount, fee });
+  logger.info('Platform-held payment settled', { paymentId: paymentRow.id, transferId, finalAmount, fee, bonusShare });
   return { paymentId: paymentRow.id, chargeId, transferId };
 }
 

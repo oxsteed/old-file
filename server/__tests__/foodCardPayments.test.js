@@ -152,7 +152,7 @@ describe('card payment intent', () => {
 
     const first = await request(app).post('/api/food/card-payment/intent').send(body);
     expect(first.status).toBe(201);
-    expect(first.body).toEqual({ clientSecret: 'secret_1', paymentIntentId: 'pi_1' });
+    expect(first.body).toEqual({ clientSecret: 'secret_1', paymentIntentId: 'pi_1', amountCents: 2500, grossAmountCents: 2500, bonusPaidMinor: 0 });
 
     // Destination charge to the restaurant's Connect account with the
     // platform fee from FOOD_CARD_FEE_BPS (default 0 -> omitted).
@@ -166,7 +166,7 @@ describe('card payment intent', () => {
 
     const second = await request(app).post('/api/food/card-payment/intent').send(body);
     expect(second.status).toBe(200);
-    expect(second.body).toEqual({ clientSecret: 'secret_1', paymentIntentId: 'pi_1' });
+    expect(second.body).toEqual({ clientSecret: 'secret_1', paymentIntentId: 'pi_1', amountCents: 2500, grossAmountCents: 2500, bonusPaidMinor: 0 });
     expect(stripeMock.paymentIntents.create).toHaveBeenCalledTimes(1);
   });
 

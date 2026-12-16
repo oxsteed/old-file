@@ -871,9 +871,9 @@ exports.parseTipCents = parseTipCents;
 exports.resolveFoodPromotionDiscount = resolveFoodPromotionDiscount;
 // Agent/admin consoles refund card orders through the same idempotency-keyed
 // Stripe path as the kitchen (food-order:<id>:refund), so paths dedupe.
-exports.refundFoodOrderCardPayment = (client, { order, createdByUserId = null, status = 'refunded', destinationCharge = false }) =>
+exports.refundFoodOrderCardPayment = (client, { order, createdByUserId = null, status = 'refunded', destinationCharge = false, amountCents = null }) =>
   refundFoodOrderStripePayment(client, {
-    order, restaurantId: order.restaurant_id, createdByUserId, status, destinationCharge,
+    order, restaurantId: order.restaurant_id, createdByUserId, status, destinationCharge, amountCents,
   });
 
 function safeReturnUrl(value) {
@@ -1796,7 +1796,10 @@ async function createFoodCheckoutSession({
     quantity: 1,
     price_data: {
       currency: String(order.currency_code || 'USD').toLowerCase(),
-      unit_amount: Number(order.total_cents || 0),
+      // Bonus tender: hosted checkout charges only the cash
+      // remainder; the bonus portion tops up by transfer once paid.
+      unit_amount: Math.max(0, Number(order.total_cents || 0)
+        - Math.max(0, Number(order.bonus_paid_minor) || 0)),
       product_data: {
         name: `Restaurant order #${order.queue_number}`,
         description: orderItems
@@ -1912,8 +1915,12 @@ async function refundFoodOrderStripePayment(client, { order, restaurantId, creat
       || order.metadata?.stripe_checkout?.connectedAccountId,
     255
   );
+  // Bonus tender: the charge carried only the cash remainder, so a
+  // full refund is the cash total, never the gross order total.
+  const cashTotalCents = Math.max(0, Number(order.total_cents || 0)
+    - Math.max(0, Number(order.bonus_paid_minor) || 0));
   const partialAmount = Number.isSafeInteger(amountCents) && amountCents > 0
-    && amountCents !== Number(order.total_cents || 0) ? amountCents : null;
+    && amountCents !== cashTotalCents ? amountCents : null;
   let refund;
   try {
     // Destination charges (card mode) live on the platform account: reverse
@@ -1951,7 +1958,7 @@ async function refundFoodOrderStripePayment(client, { order, restaurantId, creat
   const refundId = typeof refund?.id === 'string' ? refund.id.trim() : '';
   const expectedAmountCents = partialAmount != null
     ? partialAmount
-    : Number(order.total_cents || 0);
+    : cashTotalCents;
   const providerAmountCents = Number(refund?.amount);
   const providerPaymentIntentId = typeof refund?.payment_intent === 'string'
     ? refund.payment_intent
@@ -3512,6 +3519,8 @@ exports.quoteOrder = async (req, res, next) => {
 };
 
 exports.createOrder = async (req, res, next) => {
+  let bonusSpent = null;
+  let bonusOrderCommitted = false;
   try {
     const kioskCheckout = req.creditKioskCheckout;
     const restaurantId = parsePositiveInt(req.params.restaurantId || req.body.restaurantId || req.body.restaurant_id);
@@ -3570,6 +3579,12 @@ exports.createOrder = async (req, res, next) => {
       })
       : null;
 
+    // Bonus tender spent inside the order transaction (its own
+    // transaction underneath); if order creation rolls back after
+    // the spend, restore in full so a failed order never burns
+    // bonus. Card mode reserves at intent creation instead and is
+    // restored by the intent sweep, never here, because the card
+    // charge may already have succeeded.
     const createOrderTransaction = () => withTransaction(pool, async (client) => {
       // A replay is bound to the same card and cart without persisting the
       // card credential or PIN. New payments verify the PIN under row lock.
@@ -4139,6 +4154,29 @@ exports.createOrder = async (req, res, next) => {
         if(!Number.isSafeInteger(expected)||expected!==total||(approved===undefined&&req.screenTicket.payload.menuFingerprint&&JSON.stringify(req.screenTicket.payload.menuFingerprint)!==JSON.stringify(fingerprint)))throw new AppError('Review the updated menu and total before accepting',409,'screen_price_conflict',{currentTotalCents:total});
       }
 
+      // Bonus tender (slice D): default-on, opt-out in the UI,
+      // capped server-side by spendable balance and total. Only
+      // modes whose settlement can be topped up verifiably offer
+      // it: oxsteed_credit and restaurant_credit settle in full
+      // via a treasury top-up inside this transaction, pay_now via
+      // a platform transfer once paid, card via the reserve bound
+      // at intent creation. pay_at_restaurant / direct_payment /
+      // guest / kiosk / impersonated never tender (D-2235).
+      const bonusTender = require('../services/bonusTenderService');
+      const bonusCurrency = normalizeCurrency(restaurant.currency_code);
+      let bonusPaidMinor = 0;
+      let bonusQuoteMinor = 0;
+      const bonusEligibleMode = ['oxsteed_credit', 'pay_now'].includes(paymentContract.canonical)
+        || (paymentContract.canonical === 'restaurant_credit' && Boolean(req.user?.id));
+      if (bonusEligibleMode && req.user?.id && !req.isImpersonated && !kioskCheckout && total > 0) {
+        const quote = await bonusTender.quoteBonusTender({
+          userId: req.user.id, currencyCode: bonusCurrency, totalMinor: total,
+          vertical: 'food', body: req.body,
+          minChargeMinor: paymentContract.canonical === 'pay_now' ? 50 : 0,
+        });
+        bonusQuoteMinor = quote.bonusMinor;
+      }
+
       const shouldDebitWalletImmediately = paymentContract.canonical === 'restaurant_credit' && Boolean(req.user?.id);
       const shouldDebitOxsteedCreditImmediately = paymentContract.canonical === 'oxsteed_credit' && Boolean(req.user?.id);
       const initialPaymentStatus = ['restaurant_credit', 'oxsteed_credit'].includes(paymentContract.canonical)
@@ -4181,7 +4219,23 @@ exports.createOrder = async (req, res, next) => {
         if (destinationAccountId !== stripeStatus.accountId) {
           throw new AppError('The card payment does not belong to this restaurant', 402, 'card_payment_account_mismatch');
         }
-        if (Number(paymentIntent.amount) !== total) {
+        // Bonus binding from intent creation: the charge carried
+        // only the cash remainder, so verify against total minus
+        // the reserved bonus, and the gross the reserve was quoted
+        // on must still be this order's total.
+        const { rows: bindingRows } = await client.query(
+          `SELECT gross_amount_cents, bonus_paid_minor, amount_cents
+             FROM food_card_payment_intents
+            WHERE restaurant_id = $1 AND stripe_payment_intent_id = $2
+            ORDER BY id LIMIT 1 FOR UPDATE`,
+          [restaurantId, cardPaymentIntentId]
+        );
+        const binding = bindingRows[0] || null;
+        bonusPaidMinor = Math.max(0, Number(binding?.bonus_paid_minor) || 0);
+        if (binding?.gross_amount_cents != null && Number(binding.gross_amount_cents) !== total) {
+          throw new AppError('The card payment amount does not match the order total', 402, 'card_payment_amount_mismatch');
+        }
+        if (Number(paymentIntent.amount) !== total - bonusPaidMinor) {
           throw new AppError('The card payment amount does not match the order total', 402, 'card_payment_amount_mismatch');
         }
         if (String(paymentIntent.currency || '').toUpperCase() !== normalizeCurrency(restaurant.currency_code)) {
@@ -4538,6 +4592,53 @@ exports.createOrder = async (req, res, next) => {
           : null,
       });
 
+      // Spend (or rebind the card reserve) and stamp the order.
+      // The cash remainder below is what wallet/Credit actually
+      // debit; the bonus portion settles via top-up so the
+      // restaurant receives the full total either way.
+      if (paymentContract.canonical === 'card' && bonusPaidMinor > 0) {
+        const intentKey = normalizeString(
+          req.body.cardIdempotencyKey || req.body.card_idempotency_key, 120);
+        const { rows: intentRows } = await client.query(
+          `SELECT idempotency_key FROM food_card_payment_intents
+            WHERE restaurant_id = $1 AND stripe_payment_intent_id = $2
+            ORDER BY id LIMIT 1`,
+          [restaurantId, cardPaymentIntentId]
+        );
+        const reserveKey = intentRows[0]?.idempotency_key || intentKey;
+        if (reserveKey) {
+          await bonusTender.rebindBonusSpendReference(client, {
+            userId: req.user.id,
+            fromType: 'food_card_intent', fromId: `${restaurantId}:${reserveKey}`,
+            toType: 'food_order', toId: String(created.id),
+          });
+        }
+      } else if (bonusQuoteMinor > 0) {
+        const spent = await bonusTender.spendBonusTender({
+          userId: req.user.id, currencyCode: bonusCurrency,
+          amountMinor: bonusQuoteMinor,
+          referenceType: 'food_order', referenceId: String(created.id),
+        });
+        bonusPaidMinor = spent.spentMinor;
+        if (bonusPaidMinor > 0) {
+          bonusSpent = { userId: req.user.id, currencyCode: bonusCurrency, orderId: created.id };
+        }
+      }
+      const bonusCashCents = total - bonusPaidMinor;
+      if (bonusPaidMinor > 0) {
+        await client.query(
+          `UPDATE food_orders
+              SET bonus_paid_minor = $2, bonus_spend_reference = $3,
+                  metadata = COALESCE(metadata, '{}'::jsonb)
+                    || jsonb_build_object('bonusPaidMinor', $2::int),
+                  updated_at = NOW()
+            WHERE id = $1`,
+          [created.id, bonusPaidMinor, `food_order/${created.id}`]
+        );
+        created.bonus_paid_minor = bonusPaidMinor;
+        created.bonus_spend_reference = `food_order/${created.id}`;
+      }
+
       let walletPayment = null;
       let oxsteedCreditPayment = null;
       if (paymentContract.canonical === 'restaurant_credit') {
@@ -4549,11 +4650,16 @@ exports.createOrder = async (req, res, next) => {
             reason: 'awaiting_pos_qr_redemption',
           });
         } else if (total > 0) {
-          const walletResult = await debitFoodWallet(client, {
+          // Bonus tender: wallet debits only the cash remainder;
+          // the POS payment records the full total and the bonus
+          // portion tops up the restaurant sub-bank below, so the
+          // restaurant settles in full. Full-bonus orders skip the
+          // wallet debit entirely.
+          const walletResult = bonusCashCents > 0 ? await debitFoodWallet(client, {
             restaurantId,
             customerId: req.user.id,
             currencyCode: normalizeCurrency(restaurant.currency_code),
-            amountCents: total,
+            amountCents: bonusCashCents,
             description: `Order #${created.id} · ${fulfillmentType}`,
             referenceType: 'food_order',
             referenceId: String(created.id),
@@ -4566,16 +4672,17 @@ exports.createOrder = async (req, res, next) => {
               fulfillmentType,
               orderSource,
               clientOrderId: clientOrderId || null,
+              ...(bonusPaidMinor > 0 ? { bonusPaidMinor } : {}),
             },
-          });
+          }) : null;
           const posPaymentResult = await recordWalletCreditPaymentForOrder(client, {
             restaurantId,
             orderId: created.id,
             amountCents: total,
             currencyCode: normalizeCurrency(restaurant.currency_code),
-            walletAccountId: walletResult.account?.id || null,
-            walletLedgerEntryId: walletResult.entry?.id || null,
-            walletBalanceAfterCents: walletResult.entry?.balance_after_cents ?? null,
+            walletAccountId: walletResult?.account?.id || null,
+            walletLedgerEntryId: walletResult?.entry?.id || null,
+            walletBalanceAfterCents: walletResult?.entry?.balance_after_cents ?? null,
             idempotencyKey: `food-order:${created.id}:wallet-credit`,
             createdByUserId: req.user.id,
             metadata: {
@@ -4584,6 +4691,15 @@ exports.createOrder = async (req, res, next) => {
               clientOrderId: clientOrderId || null,
             },
           });
+          if (bonusPaidMinor > 0) {
+            await bonusTender.topUpCreditAccount(client, {
+              accountType: 'restaurant_sub_bank', restaurantId,
+              amountMinor: bonusPaidMinor, currencyCode: bonusCurrency,
+              idempotencyKey: `bonus-topup:food_order:${created.id}`,
+              referenceType: 'food_order', referenceId: String(created.id),
+              reason: 'Bonus Credit tender settlement for food order',
+            });
+          }
           walletPayment = buildWalletPaymentResponse({
             status: 'paid',
             amountCents: total,
@@ -4621,12 +4737,15 @@ exports.createOrder = async (req, res, next) => {
             ? await creditCards.resolveCardByCredential(client, kioskCheckout.credential)
             : null;
           if (card) await creditCards.verifyCardPin(client, card, kioskCheckout.pin);
-          const creditResult = await spendWithCreditInTransaction(client, {
+          // Bonus tender: Credit spends only the cash remainder;
+          // the bonus portion tops up the restaurant partner
+          // payable below. Full-bonus orders skip the purchase.
+          const creditResult = bonusCashCents > 0 ? await spendWithCreditInTransaction(client, {
             participantRef: { type: 'restaurant', subjectId: restaurantId },
             customerId: card?.customer_id || orderCustomerId || null,
             serverSessionId: req.sessionID || req.session?.id || null,
             userAgent: req.get('User-Agent') || null,
-            amountCents: total,
+            amountCents: bonusCashCents,
             currency: normalizeCurrency(restaurant.currency_code),
             surface: card ? 'card_kiosk_order' : 'food_online',
             referenceType: 'food_order',
@@ -4653,9 +4772,22 @@ exports.createOrder = async (req, res, next) => {
               fulfillmentType,
               orderSource,
               clientOrderId: clientOrderId || null,
+              ...(bonusPaidMinor > 0 ? { bonusPaidMinor } : {}),
             },
-          });
-          const creditTransactionId = creditResult.purchase?.transaction?.id || null;
+          }) : null;
+          if (bonusPaidMinor > 0) {
+            const { resolveSpendParticipant } = require('../services/creditSpendAdapter');
+            const { partnerId } = await resolveSpendParticipant(client,
+              { type: 'restaurant', subjectId: String(restaurantId) });
+            await bonusTender.topUpCreditAccount(client, {
+              accountType: 'partner_payable', partnerId,
+              amountMinor: bonusPaidMinor, currencyCode: bonusCurrency,
+              idempotencyKey: `bonus-topup:food_order:${created.id}`,
+              referenceType: 'food_order', referenceId: String(created.id),
+              reason: 'Bonus Credit tender settlement for food order',
+            });
+          }
+          const creditTransactionId = creditResult?.purchase?.transaction?.id || null;
           if (card) {
             if (!creditTransactionId) throw new AppError('Credit receipt unavailable', 503, 'credit_kiosk_receipt_unavailable');
             await client.query('UPDATE oxsteed_credit_cards SET last_used_at = NOW() WHERE id = $1', [card.id]);
@@ -4678,9 +4810,9 @@ exports.createOrder = async (req, res, next) => {
           oxsteedCreditPayment = buildOxsteedCreditPaymentResponse({
             status: 'paid',
             amountCents: total,
-            currencyCode: creditResult.purchase?.transaction?.currencyCode || normalizeCurrency(restaurant.currency_code),
-            transaction: creditResult.purchase?.transaction,
-            replayed: Boolean(creditResult.purchase?.replayed),
+            currencyCode: creditResult?.purchase?.transaction?.currencyCode || normalizeCurrency(restaurant.currency_code),
+            transaction: creditResult?.purchase?.transaction || null,
+            replayed: Boolean(creditResult?.purchase?.replayed),
           });
         }
       }
@@ -4769,6 +4901,7 @@ exports.createOrder = async (req, res, next) => {
     const createdOrder = await (kioskCheckout
       ? creditCards.withPersistentPinFailures(createOrderTransaction, { requestIp: req.ip })
       : createOrderTransaction());
+    bonusOrderCommitted = true;
 
     // Post-commit (F-18): link the order to its card PaymentIntent so
     // payment_intent.* webhooks reconcile even if this response is lost.
@@ -4787,6 +4920,18 @@ exports.createOrder = async (req, res, next) => {
           error: stampErr?.message || 'unknown_error',
         });
       }
+    }
+
+    // Card bonus top-up (slice D): the destination charge carried
+    // only the cash remainder. Best effort here; the sweep retries
+    // paid orders missing the transfer stamp.
+    if (!createdOrder.replayed && Number(createdOrder.order.bonus_paid_minor) > 0
+      && paymentMode === 'card') {
+      await require('../services/foodCashbackService')
+        .ensureFoodStripeTopUp(createdOrder.order.id)
+        .catch((err) => logger.warn('Food bonus top-up failed; sweep will retry', {
+          orderId: createdOrder.order.id, error: err.message,
+        }));
     }
 
     let order = createdOrder.order;
@@ -4878,6 +5023,13 @@ exports.createOrder = async (req, res, next) => {
       runnerTask: createdOrder.runnerTask || null,
     });
   } catch (err) {
+    if (bonusSpent && !bonusOrderCommitted) {
+      await require('../services/bonusTenderService').restoreBonusTenderFull({
+        userId: bonusSpent.userId, currencyCode: bonusSpent.currencyCode,
+        referenceType: 'food_order', referenceId: String(bonusSpent.orderId),
+        reason: 'order_create_failed',
+      });
+    }
     if (err?.code === '23505' && err.constraint === 'uq_food_orders_stripe_payment_intent') {
       return next(new AppError('This card payment has already been used for an order', 402, 'card_payment_already_used'));
     }
@@ -4888,6 +5040,11 @@ exports.createOrder = async (req, res, next) => {
 exports.createCardPaymentIntent = async (req, res, next) => {
   let createdPaymentIntent = null;
   let intentPersisted = false;
+  // Bonus tender reserve (slice D): spent against the intent
+  // reference before the charge is created, rebound to the order
+  // at order creation, restored if the intent never becomes an
+  // order (failure here, abandonment sweep later).
+  let bonusReserve = null;
   try {
     const restaurantId = parsePositiveInt(req.body.restaurantId || req.body.restaurant_id);
     if (!restaurantId) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
@@ -4968,14 +5125,19 @@ exports.createCardPaymentIntent = async (req, res, next) => {
     // the original PaymentIntent instead of authorizing a second charge. A key
     // reused with different payment terms is a client bug: fail closed.
     const { rows: existingIntents } = await pool.query(
-      `SELECT stripe_payment_intent_id, amount_cents, currency_code, status
+      `SELECT stripe_payment_intent_id, amount_cents, currency_code, status,
+              gross_amount_cents, bonus_paid_minor
          FROM food_card_payment_intents
         WHERE restaurant_id = $1 AND idempotency_key = $2`,
       [restaurantId, idempotencyKey]
     );
     if (existingIntents[0]) {
       const existing = existingIntents[0];
-      if (Number(existing.amount_cents) !== amountCents || normalizeCurrency(existing.currency_code) !== currency) {
+      const existingGross = Number(existing.gross_amount_cents ?? existing.amount_cents);
+      const existingBonus = Math.max(0, Number(existing.bonus_paid_minor) || 0);
+      const tenderRequest = require('../services/bonusTenderService').parseBonusRequest(req.body);
+      if (existingGross !== amountCents || normalizeCurrency(existing.currency_code) !== currency
+        || (!tenderRequest.useBonus && existingBonus > 0)) {
         throw new AppError('This idempotency key was already used with different payment terms', 409, 'card_payment_idempotency_conflict');
       }
       let reusedIntent;
@@ -4994,16 +5156,55 @@ exports.createCardPaymentIntent = async (req, res, next) => {
             WHERE restaurant_id = $1 AND idempotency_key = $2`,
           [restaurantId, idempotencyKey],
         );
+        if (existingBonus > 0 && req.user?.id) {
+          await require('../services/bonusTenderService').restoreBonusTenderFull({
+            userId: req.user.id, currencyCode: currency,
+            referenceType: 'food_card_intent',
+            referenceId: `${restaurantId}:${idempotencyKey}`,
+            reason: 'card_intent_unusable',
+          });
+        }
         throw err;
       }
       return res.json({
         clientSecret: usable.clientSecret,
         paymentIntentId: usable.id,
+        amountCents: Number(existing.amount_cents),
+        grossAmountCents: existingGross,
+        bonusPaidMinor: existingBonus,
       });
     }
 
+    // Bonus tender (slice D): amountCents is the gross order total
+    // the client quoted; the server quotes the tender from the
+    // spendable balance, reserves it against the intent reference,
+    // and charges only the cash remainder (never below the Stripe
+    // minimum). The binding persists on the intent row and is
+    // verified again at order creation.
+    const bonusTender = require('../services/bonusTenderService');
+    let bonusPaidMinor = 0;
+    if (req.user?.id && !req.isImpersonated) {
+      const quote = await bonusTender.quoteBonusTender({
+        userId: req.user.id, currencyCode: currency, totalMinor: amountCents,
+        vertical: 'food', body: req.body, minChargeMinor: FOOD_CARD_INTENT_MIN_CENTS,
+      });
+      if (quote.bonusMinor > 0) {
+        const spent = await bonusTender.spendBonusTender({
+          userId: req.user.id, currencyCode: currency, amountMinor: quote.bonusMinor,
+          referenceType: 'food_card_intent',
+          referenceId: `${restaurantId}:${idempotencyKey}`,
+        });
+        bonusPaidMinor = spent.spentMinor;
+        bonusReserve = { userId: req.user.id, currencyCode: currency, restaurantId, idempotencyKey };
+      }
+    }
+    const chargeAmountCents = amountCents - bonusPaidMinor;
     const feeBps = Math.max(0, Math.min(10000, Number(process.env.FOOD_CARD_FEE_BPS ?? 0) || 0));
-    const applicationFeeAmount = Math.floor(amountCents * feeBps / 10000);
+    // Fee stays gross-based: bonus does not shrink the platform fee,
+    // and the restaurant settles total minus fee once the top-up
+    // transfer lands. Capped at the charge Stripe will carry.
+    const applicationFeeAmount = Math.min(
+      chargeAmountCents, Math.floor(amountCents * feeBps / 10000));
 
     // Saved cards: attach the platform Stripe customer so successful card
     // payments are saved for one-tap reuse. Destination charges support
@@ -5037,7 +5238,7 @@ exports.createCardPaymentIntent = async (req, res, next) => {
     try {
       paymentIntent = await stripe.paymentIntents.create(
         {
-          amount: amountCents,
+          amount: chargeAmountCents,
           currency: currency.toLowerCase(),
           description: `Restaurant order · ${restaurantId}`,
           // Destination charge: funds settle to the restaurant's Connect
@@ -5051,6 +5252,10 @@ exports.createCardPaymentIntent = async (req, res, next) => {
             business_id: String(restaurant.business_id),
             customer_id: req.user?.id ? String(req.user.id) : '',
             idempotency_key: idempotencyKey,
+            ...(bonusPaidMinor > 0 ? {
+              bonus_paid_minor: String(bonusPaidMinor),
+              gross_amount_cents: String(amountCents),
+            } : {}),
           },
         },
         {
@@ -5072,16 +5277,20 @@ exports.createCardPaymentIntent = async (req, res, next) => {
     await pool.query(
       `INSERT INTO food_card_payment_intents
          (restaurant_id, customer_id, idempotency_key, stripe_payment_intent_id,
-          amount_cents, currency_code, status)
-       VALUES ($1, $2, $3, $4, $5, $6, 'created')
+          amount_cents, currency_code, status,
+          gross_amount_cents, bonus_paid_minor, bonus_spend_reference)
+       VALUES ($1, $2, $3, $4, $5, $6, 'created', $7, $8, $9)
        ON CONFLICT (restaurant_id, idempotency_key) DO NOTHING`,
       [
         restaurantId,
         req.user?.id || null,
         idempotencyKey,
         createdPaymentIntent.id,
-        amountCents,
+        chargeAmountCents,
         currency,
+        amountCents,
+        bonusPaidMinor > 0 ? bonusPaidMinor : null,
+        bonusPaidMinor > 0 ? `food_card_intent/${restaurantId}:${idempotencyKey}` : null,
       ]
     );
     intentPersisted = true;
@@ -5104,9 +5313,20 @@ exports.createCardPaymentIntent = async (req, res, next) => {
     res.status(201).json({
       clientSecret: responseUsable.clientSecret,
       paymentIntentId: responseUsable.id,
+      amountCents: chargeAmountCents,
+      grossAmountCents: amountCents,
+      bonusPaidMinor,
     });
   } catch (err) {
     if (createdPaymentIntent?.id && !intentPersisted) await cancelFoodPaymentIntentQuietly(createdPaymentIntent.id);
+    if (bonusReserve && !intentPersisted) {
+      await require('../services/bonusTenderService').restoreBonusTenderFull({
+        userId: bonusReserve.userId, currencyCode: bonusReserve.currencyCode,
+        referenceType: 'food_card_intent',
+        referenceId: `${bonusReserve.restaurantId}:${bonusReserve.idempotencyKey}`,
+        reason: 'card_intent_failed',
+      });
+    }
     next(err);
   }
 };
@@ -5725,13 +5945,24 @@ exports.updateOrderStatus = async (req, res, next) => {
       // already refunded the order in full, so no money moves here.
       const kitchenAlreadyRefundedCents = readRefundedCents(order.metadata);
       const kitchenRemainderCents = Math.max(0, Number(order.total_cents || 0) - kitchenAlreadyRefundedCents);
+      // Bonus tender: the counter stays gross, but only the cash
+      // share of the remainder moves through wallet/Credit/Stripe;
+      // the bonus share returns as bonus via clawback reconcile.
+      const kitchenCashRemainderCents = require('../services/bonusTenderService')
+        .cashPortionOfGrossRefund({
+          totalMinor: Number(order.total_cents || 0),
+          bonusMinor: Math.max(0, Number(order.bonus_paid_minor) || 0),
+          alreadyRefundedGrossMinor: kitchenAlreadyRefundedCents,
+          refundGrossMinor: kitchenRemainderCents,
+        });
       let kitchenRefundSucceeded = false;
       if (['cancelled', 'refunded'].includes(status) && paymentMode === 'wallet_credit' && order.customer_id && kitchenRemainderCents > 0) {
-        const refundResult = await refundWalletDebitForReference(client, {
+        const refundResult = kitchenCashRemainderCents > 0
+          ? await refundWalletDebitForReference(client, {
           restaurantId,
           customerId: order.customer_id,
           currencyCode: normalizeCurrency(order.currency_code),
-          amountCents: kitchenRemainderCents,
+          amountCents: kitchenCashRemainderCents,
           orderReferenceId: String(order.id),
           description: `Refund for order #${order.queue_number || order.id}`,
           createdByUserId: req.user?.id || null,
@@ -5742,7 +5973,8 @@ exports.updateOrderStatus = async (req, res, next) => {
             orderStatus: status,
             restaurantId,
           },
-        });
+        })
+          : { refunded: true, entry: null, account: null, reason: 'bonus_only_refund' };
         walletRefund = refundResult.refunded ? refundResult.entry : null;
         if (refundResult.refunded) kitchenRefundSucceeded = true;
         let posRefundPayment = null;
@@ -5804,10 +6036,11 @@ exports.updateOrderStatus = async (req, res, next) => {
       // keyed on the order's original Credit purchase, not on a user.
       if (['cancelled', 'refunded'].includes(status) && paymentMode === 'oxsteed_credit'
         && ['paid', 'partially_refunded'].includes(previousPaymentStatus) && kitchenRemainderCents > 0) {
-        const refundResult = await refundCreditForReferenceInTransaction(client, {
+        const refundResult = kitchenCashRemainderCents > 0
+          ? await refundCreditForReferenceInTransaction(client, {
           referenceType: 'food_order',
           referenceId: String(order.id),
-          amountCents: kitchenRemainderCents,
+          amountCents: kitchenCashRemainderCents,
           idempotencyKey: `food-order:${order.id}:oxsteed-credit-refund`,
           actorUserId: req.user?.id || null,
           actorType: 'restaurant_staff',
@@ -5819,7 +6052,8 @@ exports.updateOrderStatus = async (req, res, next) => {
             orderStatus: status,
             restaurantId,
           },
-        });
+        })
+          : { transaction: null, replayed: false };
         payment = buildOxsteedCreditPaymentResponse({
           status: 'refunded',
           amountCents: Number(order.total_cents),
@@ -5846,14 +6080,16 @@ exports.updateOrderStatus = async (req, res, next) => {
         && ['paid', 'partially_refunded'].includes(previousPaymentStatus)
         && kitchenRemainderCents > 0
         && order.stripe_payment_intent_id) {
-        const cardRefund = await refundFoodOrderStripePayment(client, {
+        const cardRefund = kitchenCashRemainderCents > 0
+          ? await refundFoodOrderStripePayment(client, {
           order,
-          amountCents: kitchenRemainderCents,
+          amountCents: kitchenCashRemainderCents,
           restaurantId,
           createdByUserId: req.user?.id || null,
           status,
           destinationCharge: paymentMode === 'card',
-        });
+        })
+          : { refund: null, chargeId: null, posPayment: null };
         payment = {
           mode: paymentMode,
           status: 'refunded',
@@ -6230,6 +6466,13 @@ exports.completeCheckout = async (req, res, next) => {
         [paymentIntentId, orderId]
       );
       updatedOrder = updatedRows[0] || order;
+      if (Math.max(0, Number(updatedOrder.bonus_paid_minor) || 0) > 0) {
+        await require('../services/foodCashbackService')
+          .ensureFoodStripeTopUp(updatedOrder.id)
+          .catch((err) => logger.warn('Food bonus top-up failed; sweep will retry', {
+            orderId: updatedOrder.id, error: err.message,
+          }));
+      }
       await promoRedemption.markRedeemed(pool, { surface: 'food', referenceId: orderId });
       emitRestaurantOrder(updatedOrder.business_id, 'food:order:updated', { order: updatedOrder });
       // P2-8-F08: the per-type payment_confirmed SMS had zero callers.
@@ -8413,6 +8656,12 @@ exports.getFoodCancelPreview = async (req, res, next) => {
     const requiresRestaurantConsent = customerCancelNeedsRestaurantConsent(order);
     const prepCancelFeeCents = requiresRestaurantConsent ? await loadFoodPrepCancelFeeCents(pool) : 0;
     const refundCents = cancellable ? await customerCancelRefundCents(pool, order) : 0;
+    const bonusRefundCents = require('../services/bonusTenderService')
+      .bonusPortionOfGrossRefund({
+        totalMinor: Number(order.total_cents || 0),
+        bonusMinor: Math.max(0, Number(order.bonus_paid_minor) || 0),
+        refundGrossMinor: refundCents,
+      });
     res.json({
       orderId: order.id,
       status: order.status,
@@ -8423,7 +8672,8 @@ exports.getFoodCancelPreview = async (req, res, next) => {
       cancellable,
       requiresRestaurantConsent,
       prepCancelFeeCents,
-      refundCents,
+      refundCents: refundCents - bonusRefundCents,
+      bonusRefundCents,
       refundMethod: refundCents > 0 ? customerCancelPaymentMode(order) : null,
       reasonCode: cancellable ? null : 'order_not_cancellable',
     });
@@ -8484,6 +8734,14 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
       }
       const paymentMode = customerCancelPaymentMode(order);
       const refundCents = await customerCancelRefundCents(client, order);
+      // Bonus tender: only the cash share moves through the payment
+      // leg; the bonus share returns as bonus via clawback.
+      const cashRefundCents = require('../services/bonusTenderService')
+        .cashPortionOfGrossRefund({
+          totalMinor: Number(order.total_cents || 0),
+          bonusMinor: Math.max(0, Number(order.bonus_paid_minor) || 0),
+          refundGrossMinor: refundCents,
+        });
       const { rows: [restaurant] } = await client.query(
         `SELECT id, business_id FROM food_restaurants WHERE id = $1`,
         [order.restaurant_id]
@@ -8491,17 +8749,21 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
       if (!restaurant) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
       let refundMethod = null;
       if (refundCents > 0 && paymentMode === 'wallet_credit' && order.customer_id) {
-        const refundResult = await refundWalletDebitForReference(client, {
+        const refundResult = cashRefundCents > 0
+          ? await refundWalletDebitForReference(client, {
           restaurantId: order.restaurant_id,
           customerId: order.customer_id,
           currencyCode: normalizeCurrency(order.currency_code),
+          amountCents: cashRefundCents,
           orderReferenceId: String(order.id),
           description: `Refund for cancelled order #${order.queue_number || order.id}`,
           createdByUserId: req.user?.id || null,
           correlationId: `food-order-customer-cancel:${order.id}`,
           actorType: 'customer',
           metadata: { orderId: order.id, orderStatus: 'cancelled', restaurantId: order.restaurant_id },
-        });
+        })
+          : { refunded: true, entry: null, account: null };
+        if (refundResult.refunded && !refundResult.entry) refundMethod = 'bonus';
         if (refundResult.refunded && refundResult.entry) {
           await recordWalletCreditRefundForOrder(client, {
             restaurantId: order.restaurant_id,
@@ -8532,10 +8794,10 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
           refundMethod = 'wallet_credit';
         }
       } else if (refundCents > 0 && paymentMode === 'oxsteed_credit') {
-        await refundCreditForReferenceInTransaction(client, {
+        if (cashRefundCents > 0) await refundCreditForReferenceInTransaction(client, {
           referenceType: 'food_order',
           referenceId: String(order.id),
-          amountCents: Number(order.total_cents),
+          amountCents: cashRefundCents,
           idempotencyKey: `food-order:${order.id}:oxsteed-credit-refund`,
           actorUserId: req.user?.id || null,
           actorType: 'customer',
@@ -8551,13 +8813,16 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
         if (!order.stripe_payment_intent_id) {
           throw new AppError('The card refund could not be processed', 502, 'stripe_refund_failed', { orderId: order.id });
         }
-        const cardRefund = await refundFoodOrderStripePayment(client, {
-          order,
-          restaurantId: order.restaurant_id,
-          createdByUserId: req.user?.id || null,
-          status: 'cancelled',
-          destinationCharge: paymentMode === 'card',
-        });
+        const cardRefund = cashRefundCents > 0
+          ? await refundFoodOrderStripePayment(client, {
+            order,
+            amountCents: cashRefundCents,
+            restaurantId: order.restaurant_id,
+            createdByUserId: req.user?.id || null,
+            status: 'cancelled',
+            destinationCharge: paymentMode === 'card',
+          })
+          : { refund: null, chargeId: null };
         await logFoodWalletOperatorAudit(client, {
           restaurantId: order.restaurant_id,
           businessId: restaurant.business_id,
@@ -8597,7 +8862,7 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
       // refunding or keeping bonus against money already returned.
       // The executors above refund the order total.
       const cancelMetadata = refundExecuted
-        ? withRefundedCents(order.metadata, Number(order.total_cents || 0))
+        ? withRefundedCents(order.metadata, refundCents)
         : order.metadata;
       const { rows: [updated] } = await client.query(
         `UPDATE food_orders

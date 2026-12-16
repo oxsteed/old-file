@@ -17,12 +17,16 @@ describe('stripe earn inputs', () => {
     });
     expect(r).toMatchObject({ capturedMinor: 9200, commissionMinor: 700, eligibleBaseMinor: 9200 });
   });
-  test('bonus tender portion never earns', () => {
+  test('bonus tender portion never earns (charge already reduced)', () => {
+    // Gross 100.00, bonus tender paid 20.00 at hire, so the card
+    // charge itself is 80.00. The eligible base is the cash
+    // remainder; subtracting bonus again would double-count.
     const r = stripeEarnInputs({
       job: { bonus_paid_minor: 2000 },
-      payment: { amount: '100.00', currency: 'USD', metadata: { platform_fee_cents: 1500 } },
+      payment: { amount: '80.00', currency: 'USD', metadata: { platform_fee_cents: 1500, bonus_paid_minor: 2000 } },
     });
     expect(r.eligibleBaseMinor).toBe(8000);
+    expect(r.commissionMinor).toBe(1500);
   });
   test('capture ceiling caps captured and commission', () => {
     const r = stripeEarnInputs({
@@ -65,12 +69,15 @@ describe('stripe earn inputs', () => {
 
 describe('credit earn inputs', () => {
   test('mirrors capture: min(job value, hold), fee stamped at capture, helper net', () => {
+    // Hold backs only the cash remainder (8000 - 1000 bonus); the
+    // bonus portion is topped up to the helper at capture, so the
+    // helper net is gross minus fee.
     const r = creditEarnInputs({
       job: { job_value_cents: 8000, bonus_paid_minor: 1000 },
-      payment: { amount_minor: 10000, currency: 'USD', platform_fee_minor: 1200 },
+      payment: { amount_minor: 7000, currency: 'USD', platform_fee_minor: 1200 },
     });
     expect(r).toMatchObject({
-      capturedMinor: 8000, commissionMinor: 1200,
+      capturedMinor: 7000, commissionMinor: 1200,
       eligibleBaseMinor: 7000, helperNetMinor: 6800,
     });
   });

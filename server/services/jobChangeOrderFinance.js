@@ -102,11 +102,18 @@ async function replaceCreditCollateral(client, { job, amountCents, reason, idemp
   const { released } = await releaseCollateralHold(client, oldHoldId, job.id, reason);
   if (!released) return { holdId: undefined };
   const currency = kind === 'payment' ? jobCurrency(job) : 'USD';
+  // Bonus tender already paid part of the price (slice D): the
+  // replacement hold backs only the cash remainder of the new
+  // value, or capture would pay the bonus portion twice (hold
+  // capture plus treasury top-up).
+  const bonusMinor = currency === String(job.settlement_currency || 'USD').toUpperCase()
+    ? Math.max(0, Number(job.bonus_paid_minor) || 0) : 0;
+  const holdAmountCents = Math.max(1, amountCents - bonusMinor);
   const hold = await spendWithCredit({
     client,
     participantRef: { type: 'helper', subjectId: String(helperId || job.assigned_helper_id) },
     customerId: String(job.client_id),
-    amountCents,
+    amountCents: holdAmountCents,
     currency,
     surface: 'jobs',
     mode: 'hold',
@@ -124,7 +131,7 @@ async function replaceCreditCollateral(client, { job, amountCents, reason, idemp
     [job.id, JSON.stringify({ [spec.metaKey]: newHoldId, [spec.keyKey]: hold.idempotencyKey })]
   );
   if (kind === 'payment') {
-    await require('./paymentRails/creditRail').supersedePaymentHold(client, { jobId: job.id, oldHoldId, newHoldId, amountMinor: amountCents, currency });
+    await require('./paymentRails/creditRail').supersedePaymentHold(client, { jobId: job.id, oldHoldId, newHoldId, amountMinor: holdAmountCents, currency });
   }
   return { holdId: newHoldId };
 }

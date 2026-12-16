@@ -173,7 +173,11 @@ async function reconcileRetailRefund(orderId) {
   if (!transaction) return { skipped: 'no_transaction' };
   const originalMinor = intOrNull(transaction.amount_cents) || 0;
   const cumulativeMinor = Math.min(originalMinor, intOrNull(transaction.refunded_amount_cents) || 0);
-  const bps = fractionBps(cumulativeMinor, originalMinor);
+  // Bonus-only orders have a zero charge; a refunded status is a
+  // full refund of the bonus portion.
+  const bps = originalMinor <= 0
+    ? (order.status === 'refunded' && Math.max(0, Number(order.bonus_paid_minor) || 0) > 0 ? 10000 : 0)
+    : fractionBps(cumulativeMinor, originalMinor);
   if (bps <= 0) return { skipped: 'no_refund' };
   const currencyCode = money.normalizeCurrency(String(order.currency_code || '').toUpperCase())
     || money.normalizeCurrency(String(transaction.currency || '').toUpperCase()) || 'USD';
@@ -248,7 +252,26 @@ async function sweepRetailCashback({ limit = 100 } = {}) {
       logger.warn('[retailCashback] sweep clawback failed', { orderId: id, error: err.message });
     }
   }
-  return { scanned: due.length, earned, zero, refundScanned: refunded.length, clawed, failed };
+  // Tender backstop: cancelled pending orders with unrestored
+  // bonus restore in full (missed cancel/expiry hooks).
+  let restoredCancelled = 0;
+  const { rows: cancelled } = await pool.query(
+    `SELECT id, customer_id FROM marketplace_orders
+      WHERE status = 'cancelled' AND COALESCE(bonus_paid_minor, 0) > 0
+        AND EXISTS (SELECT 1 FROM credit_bonus_spend_allocations a
+                     WHERE a.reference_type = 'marketplace_order'
+                       AND a.reference_id = marketplace_orders.id::text
+                       AND a.restored_minor < a.amount_minor)
+      ORDER BY id LIMIT $1`, [limit]);
+  for (const row of cancelled) {
+    const restored = await require('./bonusTenderService').restoreBonusTenderFull({
+      userId: row.customer_id, currencyCode: 'USD',
+      referenceType: 'marketplace_order', referenceId: String(row.id),
+      reason: 'order_cancelled_sweep',
+    });
+    if (restored) restoredCancelled += 1;
+  }
+  return { scanned: due.length, earned, zero, refundScanned: refunded.length, clawed, failed, restoredCancelled };
 }
 
 /**

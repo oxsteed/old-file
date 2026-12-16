@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
 import toast from 'react-hot-toast';
 import PaymentRailChooser from './PaymentRailChooser';
+import BonusTenderToggle from './BonusTenderToggle.jsx';
 import usePaymentLayersConfig from '../hooks/usePaymentLayersConfig';
 
 export default function BidAcceptanceModal({
@@ -18,6 +19,7 @@ export default function BidAcceptanceModal({
   // bid; when it is off the legacy direct-payment choice below is unchanged.
   const [railOptions, setRailOptions] = useState(null);
   const [railSelection, setRailSelection] = useState(null);
+  const [bonus, setBonus] = useState({ useBonus: true, appliedMinor: 0 });
 
   React.useEffect(() => {
     let cancelled = false;
@@ -71,8 +73,15 @@ export default function BidAcceptanceModal({
       return;
     }
 
-    // Return the payment method selection to parent
-    onConfirm({ payment_method: selectedPaymentMethod });
+    // Return the payment method selection to parent. Bonus tender
+    // applies only on the protected OxSteed path; direct payment
+    // settles in person and never tenders.
+    onConfirm({
+      payment_method: selectedPaymentMethod,
+      useBonus: selectedPaymentMethod === 'oxsteed' ? bonus.useBonus : false,
+      bonusAmountMinor: selectedPaymentMethod === 'oxsteed' && bonus.useBonus && bonus.appliedMinor > 0
+        ? bonus.appliedMinor : undefined,
+    });
   };
 
   // UI gaps item 17: Escape dismisses, matching the Booking/Invoice/
@@ -267,6 +276,14 @@ export default function BidAcceptanceModal({
                 </div>
               </div>
             </div>
+          )}
+
+          {!railOptions && selectedPaymentMethod === 'oxsteed' && (
+            <BonusTenderToggle
+              currency={bid?.currency_code || 'USD'}
+              totalMinor={bidCents}
+              onChange={setBonus}
+            />
           )}
 
           {/* No Valid Options */}

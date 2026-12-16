@@ -3667,6 +3667,23 @@
     "receiptNote": "Un cliente sin recibo no ha hecho una transacción.",
     "sessionCode": "Código de transacción",
     "phone": "Número de teléfono (clientes nuevos)",
-    "pinWarning": "Nunca compartas tu PIN con el agente."
+    "pinWarning": "Nunca compartas tu PIN con el agente.",
+    "expiryOn": "Vence el {{date}} sin actividad",
+    "vestsOn": "disponible el {{date}}",
+    "walletSummaryLine": "Pendiente: {{pending}}. El Crédito Bonus se aplica primero al pagar.",
+    "viewCashback": "Ver cashback y estaciones",
+    "source": {
+        "cashback": "Cashback",
+        "merchant_boost": "Impulso del comercio",
+        "payout_boost": "Impulso de pago en Crédito",
+        "restore": "Bonus devuelto"
+    },
+    "status": {
+        "pending": "Pendiente",
+        "vested": "Disponible",
+        "expired": "Vencido",
+        "forfeited": "Perdido",
+        "cancelled": "Cancelado"
+    }
   }
 }

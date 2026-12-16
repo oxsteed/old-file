@@ -55797,5 +55797,13 @@
     "errorGeneric": "L'invitation n'a pas pu être vérifiée. Vérifiez les codes et réessayez, ou recommencez.",
     "errorSignInRequired": "Cet e-mail a déjà un compte OxSteed. Connectez-vous avec l'e-mail invité, puis revenez ici pour terminer. Vos codes sont enregistrés dans cet onglet.",
     "errorRateLimited": "Trop de tentatives. Attendez un peu, puis recommencez."
+  },
+  "bonusTender": {
+    "applyLine": "Utiliser {{amount}} de Crédit Bonus",
+    "balanceLine": "Solde bonus : {{balance}}. Le Crédit Bonus se dépense uniquement dans OxSteed.",
+    "dueLine": "Vous payez {{amount}} maintenant. Le vendeur reçoit le montant complet.",
+    "summaryLine": "Crédit Bonus appliqué",
+    "dueLabel": "À payer maintenant",
+    "payoutBoostLine": "Bonus de versement en Crédit : les versements réglés en Crédit OxSteed rapportent 2 % en Crédit Bonus. Les versements par banque ou carte ne rapportent pas ce bonus."
   }
 }

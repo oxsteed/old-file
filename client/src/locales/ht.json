@@ -55797,5 +55797,13 @@
     "errorGeneric": "Nou pa t ka verifye envitasyon an. Tcheke kòd yo epi eseye ankò, oswa rekòmanse.",
     "errorSignInRequired": "Imèl sa a deja gen yon kont OxSteed. Konekte ak imèl envite a, epi retounen isit la pou fini. Kòd ou yo sove nan onglet sa a.",
     "errorRateLimited": "Twòp tantativ. Tann yon ti moman, epi rekòmanse."
+  },
+  "bonusTender": {
+    "applyLine": "Itilize {{amount}} Kredi Bonis",
+    "balanceLine": "Balans bonis: {{balance}}. Kredi Bonis depanse sèlman andedan OxSteed.",
+    "dueLine": "Ou peye {{amount}} kounye a. Vandè a resevwa tout montan an.",
+    "summaryLine": "Kredi Bonis aplike",
+    "dueLabel": "Pou peye kounye a",
+    "payoutBoostLine": "Bonis peman an Kredi: peman ki regle an Kredi OxSteed genyen 2% an Kredi Bonis. Peman labank oswa kat pa genyen bonis la."
   }
 }

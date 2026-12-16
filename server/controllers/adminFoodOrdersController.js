@@ -163,6 +163,16 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
     // first one (which the ledger below would otherwise book twice). A
     // concurrent duplicate still serializes on the row lock and sees the
     // updated refunded total.
+    // Bonus tender: refundAmount is gross (counter terms); only
+    // the cash share moves through the provider, the bonus share
+    // returns as bonus via clawback reconcile.
+    const cashRefundAmount = require('../services/bonusTenderService')
+      .cashPortionOfGrossRefund({
+        totalMinor: totalCents,
+        bonusMinor: Math.max(0, Number(order.bonus_paid_minor) || 0),
+        alreadyRefundedGrossMinor: alreadyRefundedCents,
+        refundGrossMinor: refundAmount,
+      });
     const idempotencyKey = `admin-food-refund:${orderId}:${alreadyRefundedCents}:${refundAmount}`;
     if (!skipDualApproval) {
       const gate = await require('../services/dualApprovalService').requestMoneyMovementApproval({
@@ -180,7 +190,9 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
     let refundResult = null;
 
     // Route by payment method.
-    if (order.stripe_payment_intent_id) {
+    if (cashRefundAmount <= 0) {
+      refundResult = { provider: 'bonus', refund_id: null, amount: 0 };
+    } else if (order.stripe_payment_intent_id) {
       // Card payment: Stripe refund.
       const connectedAccountId = order.metadata?.stripeCheckout?.connectedAccountId
         || order.metadata?.stripe_checkout?.connectedAccountId;
@@ -189,7 +201,7 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
         refund = await stripe.refunds.create(
           {
             payment_intent: order.stripe_payment_intent_id,
-            amount: refundAmount,
+            amount: cashRefundAmount,
           },
           {
             stripeAccount: connectedAccountId || undefined,
@@ -205,7 +217,7 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
       const providerPaymentIntentId = typeof refund?.payment_intent === 'string'
         ? refund.payment_intent
         : refund?.payment_intent?.id || null;
-      if (!refundId || !Number.isSafeInteger(refundAmountCents) || refundAmountCents !== refundAmount
+      if (!refundId || !Number.isSafeInteger(refundAmountCents) || refundAmountCents !== cashRefundAmount
           || (providerPaymentIntentId && providerPaymentIntentId !== order.stripe_payment_intent_id)) {
         throw refundError(502, {
           error: 'Stripe refund response could not be verified',
@@ -228,7 +240,7 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
           createdByUserId: req.user.id,
           correlationId: idempotencyKey,
           actorType: 'admin',
-          amountCents: refundAmount,
+          amountCents: cashRefundAmount,
           metadata: { orderId: order.id, reason: trimmedReason },
         });
         // ADM-002: fail closed. refundWalletDebitForReference reports (not
@@ -255,7 +267,7 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
           const creditRefund = await refundCreditForReferenceInTransaction(client, {
             referenceType: 'food_order',
             referenceId: String(order.id),
-            amountCents: refundAmount,
+            amountCents: cashRefundAmount,
             // Shared with the kitchen/agent refund paths so the two dedupe.
             idempotencyKey: `${idempotencyKey}:oxsteed-credit`,
             actorUserId: req.user.id,
@@ -268,7 +280,7 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
           refundResult = {
             provider: 'oxsteed_credit',
             refund_id: creditRefund?.transaction?.id != null ? String(creditRefund.transaction.id) : null,
-            amount: refundAmount,
+            amount: cashRefundAmount,
           };
         } catch (creditErr) {
           logger.error('Admin OxSteed credit refund failed', { orderId, error: creditErr.message });

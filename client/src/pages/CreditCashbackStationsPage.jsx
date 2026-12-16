@@ -88,13 +88,22 @@ export default function CreditCashbackStationsPage() {
           <div key={b.currencyCode}>
             <strong>{money(b.spendableMinor, b.currencyCode, i18n.language)}</strong>
             {' '}{t('cashback.spendable')} · {t('cashback.pending')}: {money(b.pendingMinor, b.currencyCode, i18n.language)}
-            <div>{t('cashback.expiry')}</div>
+            <div>{b.expiryAt
+              ? t('cashback.expiryOn', { date: new Date(b.expiryAt).toLocaleDateString(i18n.language) })
+              : t('cashback.expiry')}</div>
           </div>
         ))}
         <h3>{t('cashback.history')}</h3>
         <ul>
           {(wallet?.history || []).map((h) => (
-            <li key={h.id}>{h.source} · {money(Number(h.amount_minor), h.currency_code, i18n.language)} · {h.status}</li>
+            <li key={h.id}>
+              {t(`cashback.source.${h.source}`, { defaultValue: t('cashback.source.cashback') })}
+              {' · '}{money(Number(h.amount_minor), h.currency_code, i18n.language)}
+              {' · '}{t(`cashback.status.${h.status}`, { defaultValue: t('cashback.status.pending') })}
+              {h.status === 'pending' && h.vest_at
+                ? ` · ${t('cashback.vestsOn', { date: new Date(h.vest_at).toLocaleDateString(i18n.language) })}`
+                : ''}
+            </li>
           ))}
         </ul>
       </section>

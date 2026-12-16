@@ -55797,5 +55797,13 @@
     "errorGeneric": "The invitation could not be verified. Check the codes and try again, or start over.",
     "errorSignInRequired": "This email already has an OxSteed account. Sign in with the invited email, then return here to finish. Your codes are saved on this tab.",
     "errorRateLimited": "Too many attempts. Wait a while, then start over."
+  },
+  "bonusTender": {
+    "applyLine": "Use {{amount}} Bonus Credit",
+    "balanceLine": "Bonus balance: {{balance}}. Bonus Credit spends inside OxSteed only.",
+    "dueLine": "You pay {{amount}} now. The seller still receives the full amount.",
+    "summaryLine": "Bonus Credit applied",
+    "dueLabel": "Due now",
+    "payoutBoostLine": "Credit payout boost: payouts settled in OxSteed Credit earn 2% back in Bonus Credit. Bank and card payouts do not earn the boost."
   }
 }

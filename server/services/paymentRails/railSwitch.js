@@ -111,6 +111,7 @@ async function requestSwitch({ jobId, user, toRail, offlineAck = false }) {
 async function respondToSwitch({ jobId, requestId, user, accept, offlineAck = false, fxQuoteId = null, creditQuoteId = null, isImpersonated = false }) {
   assertEnabled();
   const released = [];
+  let bonusRestore = null;
   const result = await withTransaction(pool, async (client) => {
     const job = await lockJob(client, jobId);
     const role = partyOf(job, user);
@@ -181,13 +182,26 @@ async function respondToSwitch({ jobId, requestId, user, accept, offlineAck = fa
     let effective = request.to_rail;
     if (request.to_rail === 'credit' && entry.mode === 'payment') {
       await creditRail.placePaymentHold(client, {
-        job, bid: { id: `switch-${request.id}`, helper_id: job.assigned_helper_id }, customer: parties.customer, amountMinor,
+        job, bid: { id: `switch-${request.id}`, helper_id: job.assigned_helper_id }, customer: parties.customer,
+        // Bonus tender already paid part of the price; the Credit
+        // hold backs only the cash remainder (slice D).
+        amountMinor: Math.max(1, amountMinor - (Number(job.bonus_paid_minor) || 0)),
         settlementCurrency: options.settlement_currency, fxQuoteId, creditQuoteId,
         platformFeeMinor: Number(job.platform_fee_cents) || 0, isImpersonated,
       });
     } else if (request.to_rail === 'credit') {
       effective = 'stripe';
     } else if (request.to_rail === 'offline') {
+      // Offline pays in person: spent bonus cannot settle there, so
+      // it is restored in full after commit and the stamp cleared.
+      if (Number(job.bonus_paid_minor) > 0) {
+        bonusRestore = {
+          userId: job.client_id, currencyCode: job.settlement_currency || options.settlement_currency || 'USD',
+          jobId: job.id,
+        };
+        await client.query(
+          'UPDATE jobs SET bonus_paid_minor = NULL, bonus_spend_reference = NULL WHERE id = $1', [job.id]);
+      }
       await offlineRail.recordAcceptanceAck(client, { job, amountMinor, currency: options.settlement_currency });
       await client.query(
         `UPDATE offline_payment_confirmations SET helper_ack_not_covered_at = COALESCE(helper_ack_not_covered_at, NOW()) WHERE job_id = $1`,
@@ -207,6 +221,12 @@ async function respondToSwitch({ jobId, requestId, user, accept, offlineAck = fa
     return { status: 'accepted', rail: effective };
   }, 'rail_switch_respond');
 
+  if (bonusRestore) {
+    await require('../bonusTenderService').restoreBonusTenderFull({
+      userId: bonusRestore.userId, currencyCode: bonusRestore.currencyCode,
+      referenceType: 'job', referenceId: String(bonusRestore.jobId), reason: 'rail_switch_offline',
+    }).catch((err) => require('../../utils/logger').warn('rail_switch.bonus_restore_failed', { jobId: bonusRestore.jobId, error: err.message }));
+  }
   // Release Stripe money after commit (idempotent per payment).
   if (released.length) {
     const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
