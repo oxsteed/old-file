@@ -6603,11 +6603,20 @@ exports.completeCheckout = async (req, res, next) => {
             SET payment_status = 'paid',
                 stripe_payment_intent_id = COALESCE($1, stripe_payment_intent_id),
                 updated_at = NOW()
-          WHERE id = $2
+          WHERE id = $2 AND status <> 'cancelled'
+            AND payment_status IN ('unpaid', 'requires_payment', 'paid')
           RETURNING *`,
         [paymentIntentId, orderId]
       );
-      updatedOrder = updatedRows[0] || order;
+      if (!updatedRows[0]) {
+        // Concurrent cancel/refund won the race: never mark paid,
+        // never top up; refund reconciliation owns the cash leg.
+        logger.error('[food] checkout paid but order no longer payable; refund reconciliation required', {
+          orderId, checkoutSessionId: sessionId,
+        });
+        updatedOrder = order;
+      } else {
+      updatedOrder = updatedRows[0];
       if (Math.max(0, Number(updatedOrder.bonus_paid_minor) || 0) > 0) {
         await require('../services/foodCashbackService')
           .ensureFoodStripeTopUp(updatedOrder.id)
@@ -6621,6 +6630,7 @@ exports.completeCheckout = async (req, res, next) => {
       // Fire-and-forget; opt-in checks and rate limits live in the service.
       if (updatedOrder.customer_id) {
         smsNotificationService.sendPaymentConfirmedSMS(updatedOrder.customer_id, updatedOrder.id);
+      }
       }
     }
 

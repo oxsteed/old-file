@@ -591,12 +591,12 @@ async function adjustForRefund({ referenceType, referenceId, refundFractionBps =
     // refund of the earn transaction either way.
     const { rows } = await client.query(
       `SELECT * FROM credit_bonus_lots
-        WHERE status IN ('pending','vested')
+        WHERE status IN ('pending','vested','expired','forfeited')
           AND ((reference_type=$1 AND reference_id=$2)
             OR (source='restore' AND metadata->>'restoredFromLotId' IN (
                   SELECT id::text FROM credit_bonus_lots
                    WHERE reference_type=$1 AND reference_id=$2 AND source <> 'restore')))
-        FOR UPDATE`,
+        ORDER BY id FOR UPDATE`,
       [referenceType, String(referenceId)]);
     let clawed = 0; let offset = 0; const details = [];
     for (const lot of rows) {
@@ -625,7 +625,14 @@ async function adjustForRefund({ referenceType, referenceId, refundFractionBps =
         alreadyAdjusted = Math.max(alreadyAdjusted, Number(ledgerRows[0]?.total || 0));
       }
       alreadyAdjusted = Math.min(amount, alreadyAdjusted);
-      const due = Math.max(0, target - alreadyAdjusted);
+      // Expired/forfeited lots: terminal remaining already went to
+      // breakage and is never re-clawed, but the spent share still
+      // owes offset on an earn-refund (fix round 3 MED).
+      const terminalRemaining = ['expired', 'forfeited'].includes(lot.status)
+        ? Math.max(0, Math.floor(Number(meta.expiredMinor ?? meta.forfeitedMinor) || 0))
+        : 0;
+      const due = Math.max(0,
+        Math.min(target, amount - terminalRemaining) - alreadyAdjusted);
       if (due <= 0) continue;
       const fromRemaining = Math.min(due, Number(lot.remaining_minor));
       const shortfall = due - fromRemaining;
@@ -725,7 +732,7 @@ async function loadAllocationsForRestore(client, {
        JOIN credit_bonus_lots l ON l.id = a.lot_id
       WHERE a.user_id=$1 AND a.currency_code=$2 AND a.reference_type=$3 AND a.reference_id=$4
         AND ($5::text IS NULL OR a.spend_idempotency_key = $5)
-      ORDER BY a.id FOR UPDATE OF a, l`,
+      ORDER BY a.lot_id, a.id FOR UPDATE OF a, l`,
     [userId, cur, referenceType, String(referenceId), spendIdempotencyKey]);
   return rows;
 }
@@ -804,7 +811,7 @@ async function applyRestoreAllocations(client, {
         [userId, cur, give,
          alloc.lot_reference_type || referenceType,
          alloc.lot_reference_id || String(referenceId),
-         `${String(idempotencyKey).slice(0, 140)}:restore-lot:${alloc.id}`,
+         `${journalKey(`restore-lot:${idempotencyKey}`)}:${alloc.id}`,
          JSON.stringify({
            restoredFromLotId: alloc.lot_id, allocationId: alloc.id,
            originalLotStatus: alloc.lot_status,
@@ -822,8 +829,8 @@ async function applyRestoreAllocations(client, {
       [alloc.id, give]);
     alloc.restored_minor = Number(alloc.restored_minor) + give;
     // Balanced reversal of the spend settlement leg.
-    await ledger(client, { account: 'bonus_expense_platform', side: 'debit', amount: give, currencyCode: cur, userId, lotId: restoredLotId, reason: 'bonus_spend_restore', refType: referenceType, refId: String(referenceId), idem: `restore:${String(idempotencyKey).slice(0, 160)}:${alloc.id}` });
-    await ledger(client, { account: 'bonus_liability', side: 'credit', amount: give, currencyCode: cur, userId, lotId: restoredLotId, reason: 'bonus_spend_restore', refType: referenceType, refId: String(referenceId), idem: `restore:${String(idempotencyKey).slice(0, 160)}:${alloc.id}` });
+    await ledger(client, { account: 'bonus_expense_platform', side: 'debit', amount: give, currencyCode: cur, userId, lotId: restoredLotId, reason: 'bonus_spend_restore', refType: referenceType, refId: String(referenceId), idem: journalKey(`restore:${idempotencyKey}:${alloc.id}`) });
+    await ledger(client, { account: 'bonus_liability', side: 'credit', amount: give, currencyCode: cur, userId, lotId: restoredLotId, reason: 'bonus_spend_restore', refType: referenceType, refId: String(referenceId), idem: journalKey(`restore:${idempotencyKey}:${alloc.id}`) });
     restoredAllocations.push({ allocationId: alloc.id, lotId: alloc.lot_id, restoredLotId, amountMinor: give });
     restored += give;
     left -= give;
@@ -921,9 +928,14 @@ async function spendBonus({ userId, currencyCode, amountMinor, referenceType, re
     if (amount > bal.spendableMinor) fail('Insufficient Bonus Credit', 'bonus_insufficient', 409);
     let left = amount;
     const allocations = [];
-    const { rows } = await client.query(
+    // Global lot-lock order is lot id ascending everywhere (claw,
+    // restore, spend) so concurrent paths cannot deadlock; FIFO
+    // consumption order is applied in memory after locking.
+    const { rows: lockedRows } = await client.query(
       `SELECT * FROM credit_bonus_lots WHERE user_id=$1 AND currency_code=$2 AND status='vested' AND remaining_minor>0
-        ORDER BY created_at FOR UPDATE`, [userId, cur]);
+        ORDER BY id FOR UPDATE`, [userId, cur]);
+    const rows = [...lockedRows].sort((a, b) =>
+      new Date(a.created_at) - new Date(b.created_at) || String(a.id).localeCompare(String(b.id)));
     // Negative offset is filled by future earnings; spendable already nets it,
     // so consume lots for amount + offset coverage check stays consistent.
     for (const lot of rows) {

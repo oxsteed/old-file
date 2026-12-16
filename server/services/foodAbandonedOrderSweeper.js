@@ -180,9 +180,18 @@ async function cancelAbandonedPayNowOrders(db = pool, { hours = ABANDONED_PAY_NO
         AND payment_status = 'requires_payment'
         AND COALESCE(metadata->>'paymentMode', '') = 'pay_now'
         AND created_at < NOW() - ($1::int * INTERVAL '1 hour')
-      ORDER BY id LIMIT 200`,
+      ORDER BY (metadata->>'abandonedSweepAttemptAt') NULLS FIRST, id LIMIT 200`,
     [effectiveHours]
   );
+  if (candidates.length) {
+    await db.query(
+      `UPDATE food_orders
+          SET metadata = COALESCE(metadata, '{}'::jsonb)
+            || jsonb_build_object('abandonedSweepAttemptAt',
+                 to_char(NOW() AT TIME ZONE 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'))
+        WHERE id = ANY($1::bigint[])`,
+      [candidates.map((r) => r.id)]).catch(() => null);
+  }
   const cancelledRows = [];
   for (const row of candidates) {
     if (!(await sessionRetired(row, stripeClient))) continue;

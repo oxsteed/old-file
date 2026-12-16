@@ -2685,6 +2685,7 @@ async function applyCheckoutSessionNotPaid(session, outcome) {
         `UPDATE food_orders
             SET payment_status = 'failed', updated_at = NOW()
           WHERE id = $1::bigint AND payment_status IN ('unpaid', 'requires_payment')
+            AND status NOT IN ('cancelled', 'completed')
             AND (COALESCE(metadata->>'checkoutSessionId',
                           metadata->'stripeCheckout'->>'sessionId') IS NULL
                  OR COALESCE(metadata->>'checkoutSessionId',
@@ -2696,8 +2697,25 @@ async function applyCheckoutSessionNotPaid(session, outcome) {
       if (rows[0]) emitFoodOrderUpdate(rows[0]);
       failedOrder = rows[0] || null;
     });
-    // Bonus tender on an unpaid session returns in full.
-    if (failedOrder && Math.max(0, Number(failedOrder.bonus_paid_minor) || 0) > 0
+    // Bonus tender returns in full only once the money leg can
+    // never collect. An expired session proves that; an async
+    // payment failure does not (complete-unpaid intent may still
+    // land), so it goes through the retire gate first and the
+    // restore is withheld on paid/unverifiable (fix round 3 MED).
+    let legRetired = outcome !== 'failed';
+    if (!legRetired && failedOrder) {
+      const { retireFoodCheckoutSession } = require('../services/foodAbandonedOrderSweeper');
+      const retired = await retireFoodCheckoutSession(
+        { ...failedOrder, stripe_payment_intent_id: session.payment_intent?.id || session.payment_intent || failedOrder.stripe_payment_intent_id },
+        stripe);
+      legRetired = retired.retired === true;
+      if (!legRetired) {
+        logger.error('[food] async payment failed but money leg not retired; bonus restore withheld', {
+          orderId: failedOrder.id, reason: retired.reason, paid: retired.paid,
+        });
+      }
+    }
+    if (legRetired && failedOrder && Math.max(0, Number(failedOrder.bonus_paid_minor) || 0) > 0
       && failedOrder.customer_id) {
       await require('../services/bonusTenderService').restoreBonusTenderFull({
         userId: failedOrder.customer_id,

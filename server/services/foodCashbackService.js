@@ -295,8 +295,9 @@ async function clawbackForFoodOrder({ orderId, cumulativeRefundedCents, totalCen
   // Reverse the settlement top-up by the same cumulative fraction
   // (slice D): the restaurant keeps only the un-refunded share of
   // the bonus portion, whichever leg topped it up.
-  await reverseFoodBonusTopUp(orderId, bps).catch((err) => {
+  const reversal = await reverseFoodBonusTopUp(orderId, bps).then(() => true).catch((err) => {
     logger.warn('[foodCashback] bonus top-up reversal failed', { orderId, error: err.message });
+    return false;
   });
   const byUser = new Map();
   for (const d of adjusted.details || []) {
@@ -311,7 +312,8 @@ async function clawbackForFoodOrder({ orderId, cumulativeRefundedCents, totalCen
       referenceType: 'food_order', referenceId: String(orderId),
     });
   }
-  return { fractionBps: bps, adjusted, restored };
+  return { fractionBps: bps, adjusted, restored,
+    restoreOk: !customerId || restored !== null, reversalOk: reversal };
 }
 
 
@@ -451,7 +453,14 @@ async function ensureFoodStripeTopUp(orderId, { stripeClient = null } = {}) {
     if (bonus <= 0) return { skipped: 'no_bonus' };
     const meta = orderMeta(order);
     const totalCents = intOrNull(order.total_cents) || 0;
-    const refundedCents = readRefundedCents(meta);
+    const posRows = await client.query(
+      `SELECT COALESCE(SUM(amount_cents),0)::bigint AS refunded_cents
+         FROM restaurant_pos_payments
+        WHERE food_order_id = $1 AND payment_type = 'refund'
+          AND status IN ('recorded','captured','refunded')`, [order.id])
+      .catch(() => ({ rows: [{ refunded_cents: 0 }] }));
+    const refundedCents = Math.max(
+      readRefundedCents(meta), Number(posRows.rows[0]?.refunded_cents) || 0);
     const counterTarget = totalCents > 0 && refundedCents > 0
       ? Math.floor((bonus * Math.min(totalCents, refundedCents)) / totalCents) : 0;
     const reversalTarget = Math.max(metaMinor(meta, 'bonusTopupReversalTargetMinor'), counterTarget);
@@ -842,12 +851,18 @@ async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
     }
   }
   const { rows: missingTopUps } = await pool.query(
-    `SELECT id FROM food_orders fo
+    `SELECT fo.id FROM food_orders fo
+      LEFT JOIN LATERAL (
+        SELECT COALESCE(SUM(amount_cents),0) AS refunded_cents
+          FROM restaurant_pos_payments
+         WHERE food_order_id = fo.id AND payment_type = 'refund'
+           AND status IN ('recorded','captured','refunded')
+      ) pos ON TRUE
       WHERE COALESCE(fo.bonus_paid_minor, 0) > 0
         AND (fo.payment_status IN ('paid', 'partially_refunded')
           OR (fo.payment_status = 'refunded'
-            AND ${refundedCounterSql('fo')} > 0
-            AND ${refundedCounterSql('fo')} < fo.total_cents))
+            AND GREATEST(${refundedCounterSql('fo')}, COALESCE(pos.refunded_cents, 0)) > 0
+            AND GREATEST(${refundedCounterSql('fo')}, COALESCE(pos.refunded_cents, 0)) < fo.total_cents))
         AND fo.metadata->>'bonusTopupTransferId' IS NULL
         AND COALESCE(fo.metadata->>'restaurantPaymentMode', fo.metadata->>'paymentMode') IN ('card', 'pay_now')
       ORDER BY ${attemptOrder('fo', 'topup')} LIMIT $1`, [limit]);
@@ -909,6 +924,12 @@ async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
       if (refundedCents > 0) {
         const result = await reconcileFoodRefund(row.id);
         if (result.restored && result.restored.restoredMinor > 0) restoredCancelled += 1;
+        if (result.restoreOk === false || result.reversalOk === false) {
+          // Never stamp reconciled over a failed restore/reversal:
+          // rotation retries instead of stranding past the window.
+          failed += 1;
+          continue;
+        }
         await pool.query(
           `UPDATE food_orders
               SET metadata = COALESCE(metadata, '{}'::jsonb)

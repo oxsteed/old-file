@@ -381,8 +381,8 @@ async function sweepRetailCashback({ limit = 100, stripeClient = null } = {}) {
                       WHERE a.reference_type = 'marketplace_order'
                         AND a.reference_id = mt.order_id::text
                         AND a.restored_minor < a.amount_minor))
-      GROUP BY mt.order_id, mt.metadata
-      ORDER BY (mt.metadata->'cashbackSweepAttempts'->>'refund') NULLS FIRST, mt.order_id
+      GROUP BY mt.order_id
+      ORDER BY MIN(mt.metadata->'cashbackSweepAttempts'->>'refund') NULLS FIRST, mt.order_id
       LIMIT $2`, [EARN_WINDOW_DAYS, limit]);
   await stampRefundAttempts(refunded.map((r) => r.id));
   let clawed = 0;
