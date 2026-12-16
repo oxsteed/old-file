@@ -465,21 +465,45 @@ async function finalizeJobCancellation(result) {
     logger.warn('Failed to send job cancellation socket notification', { jobId: result.job_id, error: socketErr.message });
   }
 
-  // Bonus tender restore (slice D): cancelling before capture
-  // returns the customer's spent bonus in full. The sweep is the
-  // backstop if this best-effort restore fails.
+  // Payment layers first (slice C): release a Credit payment
+  // hold / refund a platform-held charge and cancel any remaining
+  // authorization BEFORE the bonus tender restores. The old order
+  // restored first and released fire-and-forget after, so a
+  // still-capturable charge at total-minus-bonus could settle
+  // alongside the restored bonus. If the release cannot be
+  // verified the restore is withheld; the cancelled sweep retries
+  // the release and then restores.
+  let moneyLegsRetired = false;
   try {
-    const { rows: bonusRows } = await pool.query(
-      'SELECT client_id, bonus_paid_minor, settlement_currency FROM jobs WHERE id = $1', [result.job_id]);
-    if (Number(bonusRows[0]?.bonus_paid_minor) > 0) {
-      await require('./bonusTenderService').restoreBonusTenderFull({
-        userId: bonusRows[0].client_id,
-        currencyCode: bonusRows[0].settlement_currency || 'USD',
-        referenceType: 'job', referenceId: String(result.job_id), reason: 'job_cancelled',
+    const legs = await require('./jobCashbackService').releaseJobMoneyLegs(result.job_id);
+    moneyLegsRetired = legs.retired === true;
+    if (!moneyLegsRetired) {
+      logger.warn('Job money leg not retired on cancel; bonus restore withheld for sweep', {
+        jobId: result.job_id, reason: legs.reason,
       });
     }
-  } catch (bonusErr) {
-    logger.warn('Bonus tender restore on cancel failed', { jobId: result.job_id, error: bonusErr.message });
+  } catch (err) {
+    logger.warn('Failed to release payment-rail funds after cancellation', { jobId: result.job_id, error: err.message });
+  }
+
+  // Bonus tender restore (slice D): cancelling before capture
+  // returns the customer's spent bonus in full, once the money
+  // leg above is verified retired. The sweep is the backstop if
+  // this best-effort restore fails.
+  if (moneyLegsRetired) {
+    try {
+      const { rows: bonusRows } = await pool.query(
+        'SELECT client_id, bonus_paid_minor, settlement_currency FROM jobs WHERE id = $1', [result.job_id]);
+      if (Number(bonusRows[0]?.bonus_paid_minor) > 0) {
+        await require('./bonusTenderService').restoreBonusTenderFull({
+          userId: bonusRows[0].client_id,
+          currencyCode: bonusRows[0].settlement_currency || 'USD',
+          referenceType: 'job', referenceId: String(result.job_id), reason: 'job_cancelled',
+        });
+      }
+    } catch (bonusErr) {
+      logger.warn('Bonus tender restore on cancel failed', { jobId: result.job_id, error: bonusErr.message });
+    }
   }
 
   // Fire-and-forget: collect cancellation fee via Stripe (if applicable)
@@ -511,16 +535,6 @@ async function finalizeJobCancellation(result) {
     releaseJobCreditCollateral(result.job_id).catch((err) =>
       logger.warn('Failed to release job Credit collateral', { jobId: result.job_id, error: err.message })
     );
-  } catch (_) { /* non-fatal */ }
-
-  // Payment layers: release a Credit payment hold / refund a platform-held
-  // charge. Logged, retried by the next cancellation sweep if it fails.
-  try {
-    if (result.job_id) {
-      require('./paymentRails').onCancelled(result.job_id).catch((err) =>
-        logger.warn('Failed to release payment-rail funds after cancellation', { jobId: result.job_id, error: err.message })
-      );
-    }
   } catch (_) { /* non-fatal */ }
 
   logger.info('Job cancellation recorded', {

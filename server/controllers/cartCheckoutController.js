@@ -444,7 +444,11 @@ async function createPaymentIntent(req, res) {
           if (cancelled.length) await releaseStockForOrder(client, reuse.id);
           return cancelled.length > 0;
         });
-        if (retired && bonusPaidMinor > 0) {
+        // Slice C MED: gate on the RETIRED order's bonus, not the
+        // fresh quote. A customer who toggled bonus off (new quote
+        // zero) still holds a reserve on the retired order, and
+        // gating on the new quote stranded it forever.
+        if (retired && Math.max(0, Number(reuse.bonus_paid_minor) || 0) > 0) {
           await bonusTender.restoreBonusTenderFull({
             userId, currencyCode: 'USD',
             referenceType: 'marketplace_order', referenceId: String(reuse.id),

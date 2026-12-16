@@ -137,6 +137,27 @@ async function bonusTopUpTransfer(payment, capturedMinor) {
   const fraction = authorizedMinor > 0 ? Math.min(1, capturedMinor / authorizedMinor) : 1;
   const amount = Math.floor(bonus * fraction);
   if (amount <= 0) return null;
+  // Persist the attempt before the Stripe call (slice C crash
+  // window): if the process dies after the transfer exists but
+  // before its id stamps on the payment, a retry past the 24h
+  // idempotency horizon reconciles the transfer list by metadata
+  // instead of topping up twice. The stamp commits on its own
+  // connection so it survives a caller transaction rollback.
+  const paymentMeta = typeof payment.metadata === 'string'
+    ? JSON.parse(payment.metadata || '{}') : (payment.metadata || {});
+  const attemptAt = paymentMeta.bonusTopupAttemptAt || null;
+  if (!attemptAt) {
+    await pool.query(
+      `UPDATE payments
+          SET metadata = COALESCE(metadata, '{}'::jsonb)
+            || jsonb_build_object('bonusTopupAttemptAt', $2::text),
+              updated_at = NOW()
+        WHERE id = $1 AND metadata->>'bonusTopupAttemptAt' IS NULL`,
+      [payment.id, new Date().toISOString()],
+    ).catch((err) => logger.warn('[paymentCapture] bonus top-up attempt stamp failed', {
+      paymentId: payment.id, error: err.message,
+    }));
+  }
   const transfer = await require('./bonusTenderService').stripeTopUp({
     stripe,
     amountMinor: amount,
@@ -144,6 +165,7 @@ async function bonusTopUpTransfer(payment, capturedMinor) {
     destinationAccountId: destination,
     idempotencyKey: `bonus-topup:job:${payment.job_id}:payment:${payment.id}`,
     metadata: { job_id: String(payment.job_id || ''), payment_id: String(payment.id), bonus_tender_topup: 'true' },
+    attemptStartedAt: attemptAt,
   });
   return transfer?.id || null;
 }

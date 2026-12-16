@@ -8,9 +8,20 @@
 // Bonus-tender guard: cancelling restores the bonus reserve, so a
 // session that is still completable must never be swept. The
 // grace window is floored at 25h and, when a session id is
-// stamped, the session is verified expired/complete-unpaid or
-// expired at Stripe before the order moves; anything
-// unverifiable or still open is skipped for the next sweep.
+// stamped, the session is verified expired or expired at Stripe
+// before the order moves; anything unverifiable or still open is
+// skipped for the next sweep.
+//
+// Slice C (PR #1042 re-review): the same retire-before-restore rule
+// applies to EVERY restore of an unpaid food order, not only this
+// sweeper. retireFoodCheckoutSession is the shared gate: it expires
+// an open session (or cancels the underlying PaymentIntent for a
+// complete-unpaid session / a session-less order) and only reports
+// retired when Stripe verifies the money leg can never collect
+// again. A paid session reports paid so callers can refuse the
+// unpaid cancel instead of restoring bonus against money that
+// moved. Anything unverifiable reports neither, and the caller
+// must withhold the restore and let a sweep retry.
 
 const pool = require('../db');
 const logger = require('../utils/logger');
@@ -21,48 +32,149 @@ function sessionOf(row) {
   const meta = row.metadata && typeof row.metadata === 'object' ? row.metadata : {};
   return {
     sessionId: meta.checkoutSessionId || meta.stripeCheckout?.sessionId || null,
-    connectedAccountId: meta.stripeCheckout?.connectedAccountId || null,
+    connectedAccountId: meta.stripeCheckout?.connectedAccountId
+      || meta.stripe_checkout?.connectedAccountId || null,
+    paymentIntentId: row.stripe_payment_intent_id || null,
   };
 }
 
-// True only when the session can never collect money again.
-async function sessionRetired(row, stripeClient) {
-  const { sessionId, connectedAccountId } = sessionOf(row);
-  if (!sessionId) return true;
-  const stripe = stripeClient
+function stripeFor(stripeClient) {
+  return stripeClient
     || (process.env.STRIPE_SECRET_KEY ? new (require('stripe'))(process.env.STRIPE_SECRET_KEY) : null);
-  if (!stripe?.checkout?.sessions?.retrieve) return false;
+}
+
+// Cancel a PaymentIntent and verify Stripe agrees it is canceled.
+// Returns { retired, paid }: succeeded is paid money, processing is
+// neither (it may still land), anything unverifiable is neither.
+async function retirePaymentIntent(stripe, paymentIntentId, opts) {
+  if (!paymentIntentId) return { retired: true, paid: false, reason: 'no_intent' };
+  if (!stripe?.paymentIntents?.cancel) {
+    return { retired: false, paid: false, reason: 'stripe_unavailable' };
+  }
+  const retrieve = () => (opts
+    ? stripe.paymentIntents.retrieve(paymentIntentId, opts)
+    : stripe.paymentIntents.retrieve(paymentIntentId));
+  let intent = null;
+  if (stripe.paymentIntents.retrieve) {
+    try {
+      intent = await retrieve();
+    } catch (err) {
+      // A failed read does not prove the leg is gone; still try
+      // the cancel below and verify after it.
+      logger.warn('[foodAbandoned] payment intent read failed; attempting cancel', {
+        paymentIntentId, error: err.message,
+      });
+    }
+  }
+  if (intent?.status === 'canceled') return { retired: true, paid: false, reason: 'intent_canceled' };
+  if (intent?.status === 'succeeded') return { retired: false, paid: true, reason: 'intent_succeeded' };
+  if (intent?.status === 'processing') {
+    return { retired: false, paid: false, reason: 'intent_processing' };
+  }
+  try {
+    const cancelled = opts
+      ? await stripe.paymentIntents.cancel(paymentIntentId, {}, opts)
+      : await stripe.paymentIntents.cancel(paymentIntentId);
+    if (cancelled?.status === 'canceled') {
+      return { retired: true, paid: false, reason: 'intent_cancelled_now' };
+    }
+  } catch (err) {
+    let current = null;
+    try {
+      current = stripe.paymentIntents.retrieve ? await retrieve() : null;
+    } catch (_) { /* unverifiable below */ }
+    if (current?.status === 'canceled') return { retired: true, paid: false, reason: 'intent_canceled' };
+    if (current?.status === 'succeeded') return { retired: false, paid: true, reason: 'intent_succeeded' };
+    logger.warn('[foodAbandoned] payment intent cancel unverified; not retiring', {
+      paymentIntentId, error: err.message,
+    });
+  }
+  return { retired: false, paid: false, reason: 'intent_cancel_unverified' };
+}
+
+// Retire the money leg behind an unpaid food order. Row needs
+// metadata and, when known, stripe_payment_intent_id.
+async function retireFoodCheckoutSession(row, stripeClient = null) {
+  const { sessionId, connectedAccountId, paymentIntentId } = sessionOf(row || {});
+  const stripe = stripeFor(stripeClient);
   const opts = connectedAccountId ? { stripeAccount: connectedAccountId } : undefined;
+  if (!sessionId) {
+    if (!paymentIntentId) return { retired: true, paid: false, reason: 'no_money_leg' };
+    return retirePaymentIntent(stripe, paymentIntentId, opts);
+  }
+  if (!stripe?.checkout?.sessions?.retrieve) {
+    return { retired: false, paid: false, reason: 'stripe_unavailable' };
+  }
   let session;
   try {
     session = await stripe.checkout.sessions.retrieve(sessionId, opts);
   } catch (err) {
-    logger.warn('[foodAbandoned] checkout session unverifiable; not sweeping', {
+    logger.warn('[foodAbandoned] checkout session unverifiable; not retiring', {
       orderId: row.id, error: err.message,
     });
-    return false;
+    return { retired: false, paid: false, reason: 'session_unverifiable' };
   }
-  if (session?.payment_status === 'paid') return false;
-  if (session?.status === 'expired') return true;
-  if (session?.status === 'complete') return session.payment_status !== 'paid';
+  if (session?.payment_status === 'paid') {
+    return { retired: false, paid: true, reason: 'session_paid' };
+  }
+  if (session?.status === 'expired') {
+    return { retired: true, paid: false, reason: 'session_expired' };
+  }
+  if (session?.status === 'complete') {
+    // Complete-unpaid: the hosted page is done, but a delayed
+    // payment method can still land through the intent. Only a
+    // verified-canceled intent retires this leg.
+    const intentId = typeof session.payment_intent === 'string'
+      ? session.payment_intent
+      : session.payment_intent?.id || paymentIntentId;
+    if (!intentId) return { retired: false, paid: false, reason: 'complete_unpaid_no_intent' };
+    return retirePaymentIntent(stripe, intentId, opts);
+  }
   if (session?.status === 'open' && stripe.checkout.sessions.expire) {
     try {
       const expired = await stripe.checkout.sessions.expire(sessionId, opts);
-      return expired?.status === 'expired';
+      if (expired?.status === 'expired') {
+        return { retired: true, paid: false, reason: 'session_expired_now' };
+      }
+      if (expired?.payment_status === 'paid') {
+        return { retired: false, paid: true, reason: 'session_paid' };
+      }
     } catch (err) {
-      logger.warn('[foodAbandoned] checkout session expire failed; not sweeping', {
+      let current = null;
+      try {
+        current = await stripe.checkout.sessions.retrieve(sessionId, opts);
+      } catch (_) { /* unverifiable below */ }
+      if (current?.payment_status === 'paid') {
+        return { retired: false, paid: true, reason: 'session_paid' };
+      }
+      if (current?.status === 'expired') {
+        return { retired: true, paid: false, reason: 'session_expired' };
+      }
+      if (current?.status === 'complete') {
+        const intentId = typeof current.payment_intent === 'string'
+          ? current.payment_intent
+          : current.payment_intent?.id || paymentIntentId;
+        if (intentId) return retirePaymentIntent(stripe, intentId, opts);
+      }
+      logger.warn('[foodAbandoned] checkout session expire failed; not retiring', {
         orderId: row.id, error: err.message,
       });
-      return false;
     }
   }
-  return false;
+  return { retired: false, paid: false, reason: `session_${session?.status || 'unknown'}` };
+}
+
+// True only when the session can never collect money again.
+async function sessionRetired(row, stripeClient) {
+  const result = await retireFoodCheckoutSession(row, stripeClient);
+  return result.retired === true;
 }
 
 async function cancelAbandonedPayNowOrders(db = pool, { hours = ABANDONED_PAY_NOW_HOURS, stripeClient = null } = {}) {
   const effectiveHours = Math.max(25, Number(hours) || 25);
   const { rows: candidates } = await db.query(
-    `SELECT id, restaurant_id, customer_id, currency_code, bonus_paid_minor, metadata
+    `SELECT id, restaurant_id, customer_id, currency_code, bonus_paid_minor, metadata,
+            stripe_payment_intent_id
        FROM food_orders
       WHERE status = 'received'
         AND payment_status = 'requires_payment'
@@ -104,4 +216,10 @@ async function cancelAbandonedPayNowOrders(db = pool, { hours = ABANDONED_PAY_NO
   return { cancelled: cancelledRows.length, orderIds: cancelledRows.map((r) => r.id) };
 }
 
-module.exports = { ABANDONED_PAY_NOW_HOURS, cancelAbandonedPayNowOrders, sessionRetired };
+module.exports = {
+  ABANDONED_PAY_NOW_HOURS,
+  cancelAbandonedPayNowOrders,
+  sessionRetired,
+  retireFoodCheckoutSession,
+  retirePaymentIntent,
+};

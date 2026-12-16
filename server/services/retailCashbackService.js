@@ -342,7 +342,7 @@ async function applyExternalStripeRetailDispute({
  * recent paid orders whose hook never ran, then claw back recent
  * refunded transactions with live bonus lots. Bounded, idempotent.
  */
-async function sweepRetailCashback({ limit = 100 } = {}) {
+async function sweepRetailCashback({ limit = 100, stripeClient = null } = {}) {
   const { rows: due } = await pool.query(
     `SELECT mo.id FROM marketplace_orders mo
       WHERE mo.status IN ('paid', 'processing', 'completed', 'refunded')
@@ -408,6 +408,45 @@ async function sweepRetailCashback({ limit = 100 } = {}) {
       ORDER BY updated_at, id LIMIT $1`, [limit]);
   await touchOrderAttempts(cancelled.map((r) => r.id));
   for (const row of cancelled) {
+    // Slice C: never restore against a still-payable intent. The
+    // cancel writers reconcile first, but this sweep is the
+    // backstop for every cancelled writer, including legacy rows
+    // whose local transaction was marked canceled while the
+    // Stripe intent stayed open. Verify (and cancel) each intent
+    // at Stripe first; a succeeded or unverifiable intent withholds
+    // the restore for the next sweep.
+    let txRows;
+    try {
+      ({ rows: txRows } = await pool.query(
+        `SELECT payment_intent_id FROM marketplace_transactions
+          WHERE order_id = $1 AND payment_intent_id IS NOT NULL
+            AND payment_intent_id NOT LIKE 'bonus:%'`,
+        [row.id]));
+    } catch (err) {
+      failed += 1;
+      logger.warn('[retailCashback] cancelled order leg check failed; tender restore withheld', {
+        orderId: row.id, error: err.message,
+      });
+      continue;
+    }
+    let moneyLegRetired = true;
+    if (txRows.length) {
+      const stripe = stripeClient
+        || (process.env.STRIPE_SECRET_KEY ? new (require('stripe'))(process.env.STRIPE_SECRET_KEY) : null);
+      const { retirePaymentIntent } = require('./foodAbandonedOrderSweeper');
+      for (const tx of txRows) {
+        const retired = await retirePaymentIntent(stripe, tx.payment_intent_id);
+        if (!retired.retired) {
+          moneyLegRetired = false;
+          failed += 1;
+          logger.warn('[retailCashback] cancelled order intent not retired; tender restore withheld', {
+            orderId: row.id, reason: retired.reason, paid: retired.paid,
+          });
+          break;
+        }
+      }
+    }
+    if (!moneyLegRetired) continue;
     // The order's own currency: hardcoding USD restored zero on
     // every non-USD order and stranded it in this scan forever.
     const restored = await require('./bonusTenderService').restoreBonusTenderFull({

@@ -319,22 +319,19 @@ function orderMeta(order) {
   return order?.metadata && typeof order.metadata === 'object' ? order.metadata : {};
 }
 
-// Session advisory lock serializing top-up ensure/reversal per
-// order (MED concurrency + HIGH7 order independence): two reversals
-// at different fractions, or a reversal racing the top-up itself,
+// Per-order lock serializing top-up ensure/reversal (MED
+// concurrency + HIGH7 order independence): two reversals at
+// different fractions, or a reversal racing the top-up itself,
 // must never both read the same already-reversed stamp and reverse
 // more than the bonus, and a reversal recorded before the transfer
-// exists must be applied by the ensure that creates it.
+// exists must be applied by the ensure that creates it. Slice C:
+// the lock runs on ONE pool client with bounded in-process
+// concurrency (bonusTopUpLock); every query below runs on that
+// client, never the pool, so concurrent reversals cannot exhaust
+// the pool holding lock clients while waiting for nested ones.
 async function withFoodTopUpLock(orderId, fn) {
-  const client = await pool.connect();
-  const key = `food-bonus-topup:${orderId}`;
-  try {
-    await client.query('SELECT pg_advisory_lock(hashtext($1))', [key]);
-    return await fn();
-  } finally {
-    await client.query('SELECT pg_advisory_unlock(hashtext($1))', [key]).catch(() => null);
-    client.release();
-  }
+  const { withBonusTopUpLock } = require('./bonusTopUpLock');
+  return withBonusTopUpLock(`food-bonus-topup:${orderId}`, fn);
 }
 function metaMinor(meta, key) {
   const n = Number(meta?.[key]);
@@ -343,10 +340,10 @@ function metaMinor(meta, key) {
 // Monotonic metadata stamps: a stale writer can never regress the
 // reversed/target counters (regex guard tolerates pre-fix forged
 // non-numeric values instead of throwing on cast).
-async function stampTopUpCounters(orderId, { reversedMinor = 0, targetMinor = 0 } = {}) {
+async function stampTopUpCounters(client, orderId, { reversedMinor = 0, targetMinor = 0 } = {}) {
   const safe = (key) => `(CASE WHEN COALESCE(metadata->>'${key}', '') ~ '^[0-9]+$'
       THEN (metadata->>'${key}')::bigint ELSE 0 END)`;
-  await pool.query(
+  await client.query(
     `UPDATE food_orders
         SET metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object(
               'bonusTopupReversedMinor', GREATEST(${safe('bonusTopupReversedMinor')}, $2::bigint),
@@ -363,13 +360,13 @@ async function stampTopUpCounters(orderId, { reversedMinor = 0, targetMinor = 0 
 // arrives before the Stripe transfer exists (refund before the
 // paid webhook's top-up) is durable and the later ensure applies
 // it; order of refund vs top-up no longer matters (HIGH7).
-async function reverseFoodTopUpToTargetLocked(order, targetMinor, stripeClient = null) {
+async function reverseFoodTopUpToTargetLocked(client, order, targetMinor, stripeClient = null) {
   const tender = require('./bonusTenderService');
   const bonus = Math.max(0, Number(order.bonus_paid_minor) || 0);
   const target = Math.min(bonus, Math.max(0, Math.floor(Number(targetMinor) || 0)));
   if (bonus <= 0 || target <= 0) return null;
   const meta = orderMeta(order);
-  await stampTopUpCounters(order.id, { targetMinor: target });
+  await stampTopUpCounters(client, order.id, { targetMinor: target });
   const currency = String(order.currency_code || 'USD').toUpperCase();
   if (meta.bonusTopupTransferId) {
     const stripe = stripeClient || new (require('stripe'))(process.env.STRIPE_SECRET_KEY);
@@ -377,22 +374,39 @@ async function reverseFoodTopUpToTargetLocked(order, targetMinor, stripeClient =
     // bonusMinor=target at 10000bps makes the tender helper's
     // cumulative target exactly the recorded target (a bps derived
     // from the full bonus could over/under-shoot by rounding).
+    // Persist the reversal attempt before the Stripe call so a
+    // retry past the 24h idempotency horizon reconciles the
+    // reversal list instead of reversing twice (slice C).
+    const attemptAt = meta.bonusTopupReversalAttemptAt || null;
+    if (!attemptAt || metaMinor(meta, 'bonusTopupReversalAttemptTargetMinor') !== target) {
+      await client.query(
+        `UPDATE food_orders
+            SET metadata = COALESCE(metadata, '{}'::jsonb)
+              || jsonb_build_object('bonusTopupReversalAttemptAt', $2::text,
+                                    'bonusTopupReversalAttemptTargetMinor', $3::bigint),
+                updated_at = NOW()
+          WHERE id = $1`,
+        [order.id, attemptAt || new Date().toISOString(), target]);
+    }
     const reversal = await tender.stripeTopUpReversalCumulative({
       stripe, transferId: meta.bonusTopupTransferId, bonusMinor: target,
       fractionBps: 10000,
       alreadyReversedMinor: already,
       idempotencyKey: `bonus-topup-reversal:food_order:${order.id}`,
+      // Earliest attempt time governs: a crashed smaller-target
+      // reversal is found by the same list reconcile.
+      attemptStartedAt: attemptAt,
     });
     // Stamp monotonically from what actually reversed.
     const cumulative = Math.max(already, Math.min(bonus, Number(reversal.cumulativeMinor) || 0));
-    await stampTopUpCounters(order.id, { reversedMinor: cumulative, targetMinor: target });
+    await stampTopUpCounters(client, order.id, { reversedMinor: cumulative, targetMinor: target });
     return { ...reversal, cumulativeMinor: cumulative, targetMinor: target };
   }
   const mode = canonicalMode(order);
-  const { withTransaction } = require('../utils/transaction');
+  const { withClientTransaction } = require('./bonusTopUpLock');
   const fractionBps = 10000; // bonusMinor below is the target itself
   if (mode === 'restaurant_credit') {
-    return withTransaction(pool, async (client) => tender.reverseCreditTopUpCumulative(client, {
+    return withClientTransaction(client, (tx) => tender.reverseCreditTopUpCumulative(tx, {
       accountType: 'restaurant_sub_bank', restaurantId: order.restaurant_id,
       bonusMinor: target, fractionBps, currencyCode: currency,
       referenceType: 'food_order', referenceId: String(order.id),
@@ -400,10 +414,10 @@ async function reverseFoodTopUpToTargetLocked(order, targetMinor, stripeClient =
   }
   if (mode === 'oxsteed_credit') {
     const { resolveSpendParticipant } = require('./creditSpendAdapter');
-    return withTransaction(pool, async (client) => {
-      const { partnerId } = await resolveSpendParticipant(client,
+    return withClientTransaction(client, async (tx) => {
+      const { partnerId } = await resolveSpendParticipant(tx,
         { type: 'restaurant', subjectId: String(order.restaurant_id) });
-      return tender.reverseCreditTopUpCumulative(client, {
+      return tender.reverseCreditTopUpCumulative(tx, {
         accountType: 'partner_payable', partnerId,
         bonusMinor: target, fractionBps, currencyCode: currency,
         referenceType: 'food_order', referenceId: String(order.id),
@@ -429,8 +443,8 @@ async function reverseFoodTopUpToTargetLocked(order, targetMinor, stripeClient =
  * after the transfer under the same lock (HIGH7).
  */
 async function ensureFoodStripeTopUp(orderId, { stripeClient = null } = {}) {
-  return withFoodTopUpLock(orderId, async () => {
-    const { rows } = await pool.query('SELECT * FROM food_orders WHERE id = $1', [orderId]);
+  return withFoodTopUpLock(orderId, async (client) => {
+    const { rows } = await client.query('SELECT * FROM food_orders WHERE id = $1', [orderId]);
     const order = rows[0];
     if (!order) return { skipped: 'order_not_found' };
     const bonus = Math.max(0, Number(order.bonus_paid_minor) || 0);
@@ -443,7 +457,7 @@ async function ensureFoodStripeTopUp(orderId, { stripeClient = null } = {}) {
     const reversalTarget = Math.max(metaMinor(meta, 'bonusTopupReversalTargetMinor'), counterTarget);
     if (meta.bonusTopupTransferId) {
       if (reversalTarget > metaMinor(meta, 'bonusTopupReversedMinor')) {
-        await reverseFoodTopUpToTargetLocked(order, reversalTarget, stripeClient);
+        await reverseFoodTopUpToTargetLocked(client, order, reversalTarget, stripeClient);
       }
       return { skipped: 'already_topped_up', transferId: meta.bonusTopupTransferId };
     }
@@ -465,7 +479,7 @@ async function ensureFoodStripeTopUp(orderId, { stripeClient = null } = {}) {
     if (!['paid', 'partially_refunded'].includes(order.payment_status) && !refundedPartial) {
       return { skipped: order.payment_status === 'refunded' ? 'fully_refunded' : 'not_paid' };
     }
-    const { rows: acctRows } = await pool.query(
+    const { rows: acctRows } = await client.query(
       `SELECT rca.stripe_account_id
          FROM food_restaurants fr
          LEFT JOIN restaurant_connect_accounts rca ON rca.restaurant_id = fr.id
@@ -476,6 +490,20 @@ async function ensureFoodStripeTopUp(orderId, { stripeClient = null } = {}) {
       throw new Error(`Restaurant connected account missing for bonus top-up on order ${orderId}`);
     }
     const stripe = stripeClient || new (require('stripe'))(process.env.STRIPE_SECRET_KEY);
+    // Persist the attempt before the Stripe call: a crash after
+    // the transfer exists but before its id stamps must reconcile
+    // by metadata on a retry past the idempotency horizon, never
+    // transfer twice (slice C).
+    const attemptAt = meta.bonusTopupAttemptAt || null;
+    if (!attemptAt) {
+      await client.query(
+        `UPDATE food_orders
+            SET metadata = COALESCE(metadata, '{}'::jsonb)
+              || jsonb_build_object('bonusTopupAttemptAt', $2::text),
+                updated_at = NOW()
+          WHERE id = $1 AND metadata->>'bonusTopupAttemptAt' IS NULL`,
+        [order.id, new Date().toISOString()]);
+    }
     const transfer = await require('./bonusTenderService').stripeTopUp({
       stripe,
       amountMinor: bonus,
@@ -483,16 +511,17 @@ async function ensureFoodStripeTopUp(orderId, { stripeClient = null } = {}) {
       destinationAccountId: destination,
       idempotencyKey: `bonus-topup:food_order:${order.id}`,
       metadata: { food_order_id: String(order.id), bonus_tender_topup: 'true' },
+      attemptStartedAt: attemptAt,
     });
-    await pool.query(
+    await client.query(
       `UPDATE food_orders
           SET metadata = COALESCE(metadata, '{}'::jsonb)
             || jsonb_build_object('bonusTopupTransferId', $2::text), updated_at = NOW()
         WHERE id = $1 AND metadata->>'bonusTopupTransferId' IS NULL`,
       [order.id, transfer.id]);
     if (reversalTarget > 0) {
-      const { rows: fresh } = await pool.query('SELECT * FROM food_orders WHERE id = $1', [orderId]);
-      await reverseFoodTopUpToTargetLocked(fresh[0] || order, reversalTarget, stripeClient);
+      const { rows: fresh } = await client.query('SELECT * FROM food_orders WHERE id = $1', [orderId]);
+      await reverseFoodTopUpToTargetLocked(client, fresh[0] || order, reversalTarget, stripeClient);
     }
     return { transferId: transfer.id, amountMinor: bonus };
   });
@@ -500,14 +529,14 @@ async function ensureFoodStripeTopUp(orderId, { stripeClient = null } = {}) {
 
 /** Cumulative reversal of whichever top-up leg settled the bonus. */
 async function reverseFoodBonusTopUp(orderId, bps, { stripeClient = null } = {}) {
-  return withFoodTopUpLock(orderId, async () => {
-    const { rows } = await pool.query('SELECT * FROM food_orders WHERE id = $1', [orderId]);
+  return withFoodTopUpLock(orderId, async (client) => {
+    const { rows } = await client.query('SELECT * FROM food_orders WHERE id = $1', [orderId]);
     const order = rows[0];
     if (!order) return null;
     const bonus = Math.max(0, Number(order.bonus_paid_minor) || 0);
     if (bonus <= 0 || bps <= 0) return null;
     const target = Math.floor((bonus * Math.min(10000, bps)) / 10000);
-    return reverseFoodTopUpToTargetLocked(order, target, stripeClient);
+    return reverseFoodTopUpToTargetLocked(client, order, target, stripeClient);
   });
 }
 
@@ -670,7 +699,7 @@ async function applyExternalStripeFoodDispute({
  * back recent orders with a refund counter or POS refund and live
  * bonus lots. Bounded, idempotent.
  */
-async function sweepFoodCashback({ limit = 100 } = {}) {
+async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
   const { rows: due } = await pool.query(
     `SELECT fo.id FROM food_orders fo
       WHERE (fo.status = 'completed'
@@ -742,58 +771,52 @@ async function sweepFoodCashback({ limit = 100 } = {}) {
                          WHERE o.stripe_payment_intent_id = i.stripe_payment_intent_id)
       ORDER BY i.updated_at, i.id LIMIT $1`, [limit]).catch(() => ({ rows: [] }));
   for (const row of staleIntents) {
-    // HIGH4: age alone never proves abandonment. A PaymentIntent
-    // in requires_payment_method/confirmation/action, processing,
-    // requires_capture or succeeded is still completable (or
-    // already paid), and restoring its bonus reserve would let
-    // the customer pay the reduced charge AND hold the bonus
-    // again. Only a Stripe-verified canceled intent restores;
-    // anything unverifiable is left for the next sweep, money
-    // fails closed.
-    let intentStatus = null;
-    try {
-      const Stripe = require('stripe');
-      if (!process.env.STRIPE_SECRET_KEY) throw new Error('stripe_not_configured');
-      const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
-      const intent = await stripe.paymentIntents.retrieve(row.stripe_payment_intent_id);
-      intentStatus = intent?.status || null;
-      // Liveness (fix round 2 HIGH4 partial): an intent nobody
-      // ever cancels strands its bonus reserve forever. After
-      // 24 hours with no order, a still-unpaid intent in a
-      // cancelable state is canceled by the sweep itself, which
-      // makes abandonment provable instead of assumed; the
-      // customer restarts checkout and the reserve restores.
-      // processing / requires_capture / succeeded are never
-      // canceled here: money may already be moving. The 24h
-      // bound is flippable; session expiry in the controller
-      // may shorten it, never lengthen the strand.
-      const ageMs = Date.now() - new Date(row.created_at).getTime();
-      if (intentStatus !== 'canceled' && ageMs > 24 * 3600000
-        && ['requires_payment_method', 'requires_confirmation', 'requires_action']
-          .includes(intentStatus)) {
-        const canceled = await stripe.paymentIntents.cancel(row.stripe_payment_intent_id);
-        intentStatus = canceled?.status || null;
-      }
-    } catch (err) {
-      failed += 1;
-      logger.warn('[foodCashback] stale intent status unverifiable; not restoring', {
-        intentId: row.id, error: err.message,
-      });
-      // Attempt stamp: rotate unverifiable rows to the back.
-      await pool.query(
-        `UPDATE food_card_payment_intents SET updated_at = NOW() WHERE id = $1 AND status = 'created'`,
-        [row.id]).catch(() => null);
-      continue;
+    // HIGH4 safety + liveness (fix round 2, slices B+C merged):
+    // age alone never proves abandonment, and restoring against a
+    // completable intent would let the customer pay the reduced
+    // charge AND hold the bonus again. Only a Stripe-verified
+    // canceled intent restores. Liveness: after 24 hours with no
+    // order, a still-unpaid intent in a cancelable state is
+    // canceled by the sweep itself (retirePaymentIntent verifies
+    // canceled before restore); processing / requires_capture /
+    // succeeded are never canceled here. Young intents restore
+    // only if already canceled. Anything unverifiable fails
+    // closed and rotates via updated_at so a stuck head row does
+    // not starve the batch. The 24h bound is flippable.
+    const stripe = stripeClient
+      || (process.env.STRIPE_SECRET_KEY ? new (require('stripe'))(process.env.STRIPE_SECRET_KEY) : null);
+    const { retirePaymentIntent } = require('./foodAbandonedOrderSweeper');
+    const ageMs = Date.now() - new Date(row.created_at).getTime();
+    let retired;
+    if (ageMs > 24 * 3600000) {
+      retired = await retirePaymentIntent(stripe, row.stripe_payment_intent_id);
+    } else {
+      let intentStatus = null;
+      try {
+        const intent = stripe?.paymentIntents?.retrieve
+          ? await stripe.paymentIntents.retrieve(row.stripe_payment_intent_id) : null;
+        intentStatus = intent?.status || null;
+      } catch (_) { intentStatus = null; }
+      retired = intentStatus === 'canceled'
+        ? { retired: true, paid: false, reason: 'intent_canceled' }
+        : { retired: false, paid: intentStatus === 'succeeded', reason: 'intent_young_not_canceled' };
     }
-    if (intentStatus !== 'canceled') {
+    if (!retired.retired) {
+      if (!retired.paid && ageMs > 24 * 3600000) failed += 1;
+      logger.warn('[foodCashback] stale intent not retired; bonus reserve held', {
+        intentId: row.id, reason: retired.reason,
+      });
       await pool.query(
-        `UPDATE food_card_payment_intents SET updated_at = NOW() WHERE id = $1 AND status = 'created'`,
-        [row.id]).catch(() => null);
+        `UPDATE food_card_payment_intents SET updated_at = NOW()
+          WHERE id = $1 AND status = 'created'`, [row.id]).catch(() => null);
       continue;
     }
     // Claim the row atomically before restoring so a concurrent
     // order creation / second sweep cannot also act on it; a
     // failed restore hands the claim back for the next sweep.
+    // Order creation also requires status 'created' plus a
+    // succeeded intent, and the intent is verified canceled
+    // above, so no completable leg survives the claim.
     const { rows: claimed } = await pool.query(
       `UPDATE food_card_payment_intents SET status = 'expired', updated_at = NOW()
         WHERE id = $1 AND status = 'created' RETURNING id`,
@@ -808,6 +831,7 @@ async function sweepFoodCashback({ limit = 100 } = {}) {
     if (restored) {
       restoredIntents += 1;
     } else {
+      failed += 1;
       await pool.query(
         `UPDATE food_card_payment_intents SET status = 'created', updated_at = NOW()
           WHERE id = $1 AND status = 'expired'`,
@@ -854,7 +878,7 @@ async function sweepFoodCashback({ limit = 100 } = {}) {
   // stamp never excluded them, so they also starved the scan.
   const { rows: cancelled } = await pool.query(
     `SELECT fo.id, fo.customer_id, fo.currency_code, fo.total_cents,
-            fo.payment_status, fo.metadata,
+            fo.payment_status, fo.metadata, fo.stripe_payment_intent_id,
             COALESCE(pos.refunded_cents, 0)::bigint AS pos_refunded_cents
        FROM food_orders fo
        LEFT JOIN LATERAL (
@@ -890,6 +914,21 @@ async function sweepFoodCashback({ limit = 100 } = {}) {
             WHERE id = $1`,
           [row.id, Math.min(refundedCents, totalCents || refundedCents)]);
       } else if (['unpaid', 'requires_payment', 'failed'].includes(row.payment_status)) {
+        // Slice C HIGH: a cancelled unpaid order may still carry a
+        // payable Checkout session at total-minus-bonus (customer
+        // cancel never expired it). Expire/cancel the money leg
+        // and verify at Stripe BEFORE restoring; if it cannot be
+        // retired, withhold the restore and retry next sweep. A
+        // session that turns out paid is never restored against.
+        const { retireFoodCheckoutSession } = require('./foodAbandonedOrderSweeper');
+        const retired = await retireFoodCheckoutSession(row, stripeClient);
+        if (!retired.retired) {
+          failed += 1;
+          logger.warn('[foodCashback] cancelled order money leg not retired; tender restore withheld', {
+            orderId: row.id, reason: retired.reason, paid: retired.paid,
+          });
+          continue;
+        }
         const restored = await tender.restoreBonusTenderFull({
           userId: row.customer_id, currencyCode: row.currency_code,
           referenceType: 'food_order', referenceId: String(row.id),
@@ -1022,6 +1061,41 @@ async function receiptForFoodOrder(orderId, userId) {
   };
 }
 
+// Cancelled-but-never-paid tender restore, shared by every cancel
+// writer through the refund hook (customer, kitchen, admin, agent)
+// and mirrored by the sweep backstop. Slice C HIGH: the money leg
+// (hosted Checkout session at total-minus-bonus, or a card intent)
+// must be expired/cancelled and Stripe-verified BEFORE the bonus
+// returns; if it cannot be retired the restore is withheld and
+// the sweep retries. A leg that turns out paid is never restored
+// against. Exported for tests.
+async function restoreCancelledUnpaidFoodOrder(orderId, { stripeClient = null } = {}) {
+  const { rows } = await pool.query('SELECT * FROM food_orders WHERE id = $1', [orderId]);
+  const order = rows[0];
+  if (!order || order.status !== 'cancelled') return { skipped: 'not_cancelled' };
+  if (!['unpaid', 'requires_payment', 'failed'].includes(order.payment_status)) {
+    return { skipped: 'not_unpaid' };
+  }
+  if (Math.max(0, Number(order.bonus_paid_minor) || 0) <= 0 || !order.customer_id) {
+    return { skipped: 'no_bonus' };
+  }
+  if (readRefundedCents(order.metadata) > 0) return { skipped: 'refund_counter' };
+  const { retireFoodCheckoutSession } = require('./foodAbandonedOrderSweeper');
+  const retired = await retireFoodCheckoutSession(order, stripeClient);
+  if (!retired.retired) {
+    logger.warn('[foodCashback] cancelled order money leg not retired; tender restore withheld', {
+      orderId, reason: retired.reason, paid: retired.paid,
+    });
+    return { skipped: 'money_leg_not_retired', reason: retired.reason, paid: retired.paid };
+  }
+  const restored = await require('./bonusTenderService').restoreBonusTenderFull({
+    userId: order.customer_id, currencyCode: order.currency_code || 'USD',
+    referenceType: 'food_order', referenceId: String(order.id),
+    reason: 'order_cancelled',
+  });
+  return { restored };
+}
+
 // Fire-and-forget hook for completion/refund writers: the order
 // transition already committed, so a cashback failure is logged
 // and left for the sweep, never surfaced to the customer/staff.
@@ -1032,9 +1106,16 @@ function hookFoodCashback(orderId, action = 'earn') {
         // Earn first (a completed order refunded before its earn
         // hook ran still records the earn, which reconciles the
         // clawback itself), then reconcile for the tender restore
-        // on orders that never completed.
+        // on orders that never completed, then the cancelled-unpaid
+        // restore behind its money-leg retire gate.
         await earnForFoodOrder(orderId).catch(() => null);
-        return reconcileFoodRefund(orderId);
+        const reconciled = await reconcileFoodRefund(orderId);
+        await restoreCancelledUnpaidFoodOrder(orderId).catch((err) => {
+          logger.warn('[foodCashback] cancelled-unpaid restore failed; sweep will retry', {
+            orderId, error: err.message,
+          });
+        });
+        return reconciled;
       }
       return earnForFoodOrder(orderId);
     })
@@ -1045,6 +1126,6 @@ module.exports = {
   EARN_WINDOW_DAYS, canonicalMode, foodEarnInputs, foodBoostBaseMinor, vestAtFor, cardFeeBps,
   isRelatedParty, earnForFoodOrder, clawbackForFoodOrder, reconcileFoodRefund,
   sweepFoodCashback, previewForQuote, receiptForFoodOrder, hookFoodCashback,
-  ensureFoodStripeTopUp, reverseFoodBonusTopUp,
+  ensureFoodStripeTopUp, reverseFoodBonusTopUp, restoreCancelledUnpaidFoodOrder,
   grossRefundedFromCharge, applyExternalStripeFoodRefund, applyExternalStripeFoodDispute,
 };

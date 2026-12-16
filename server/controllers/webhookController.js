@@ -336,11 +336,22 @@ async function applyFoodOrderPaymentState(client, {
   // domain events fire only on a real transition (a single payment fires
   // both checkout.session.completed and payment_intent.succeeded).
   const { rows: priorRows } = await client.query(
-    `SELECT payment_status, total_cents, currency_code, bonus_paid_minor
+    `SELECT payment_status, total_cents, currency_code, bonus_paid_minor, status
        FROM food_orders WHERE id = $1::bigint FOR UPDATE`,
     [orderId]
   );
   const priorPaymentStatus = priorRows[0]?.payment_status || null;
+  if (paymentStatus === 'paid' && priorRows[0]?.status === 'cancelled') {
+    // Slice C: money landed on a cancelled order (paid in the
+    // window before cancel retired the session). Never mark it
+    // paid or top up the bonus portion; the bonus restore stays
+    // withheld and this needs refund reconciliation, logged
+    // loudly instead of silently settling a cancelled order.
+    logger.error('[webhook] food checkout paid for a cancelled order; refund reconciliation required', {
+      orderId,
+    });
+    return null;
+  }
   if (paymentStatus === 'paid') {
     // Bonus tender: Stripe carried only the cash remainder.
     const expectedAmountCents = Number(priorRows[0]?.total_cents)
@@ -2666,12 +2677,20 @@ async function applyCheckoutSessionNotPaid(session, outcome) {
   const foodOrderId = extractFoodOrderId(session.metadata);
   if (foodOrderId) {
     await withTransaction(db, async (client) => {
+      // Slice C: only the order's own stamped session may fail it
+      // and restore its bonus. A stale or mismatched session event
+      // must never restore bonus while the stamped session is
+      // still payable at total-minus-bonus.
       const { rows } = await client.query(
         `UPDATE food_orders
             SET payment_status = 'failed', updated_at = NOW()
           WHERE id = $1::bigint AND payment_status IN ('unpaid', 'requires_payment')
+            AND (COALESCE(metadata->>'checkoutSessionId',
+                          metadata->'stripeCheckout'->>'sessionId') IS NULL
+                 OR COALESCE(metadata->>'checkoutSessionId',
+                             metadata->'stripeCheckout'->>'sessionId') = $2)
           RETURNING *`,
-        [foodOrderId]
+        [foodOrderId, session.id]
       );
       food = rows.length;
       if (rows[0]) emitFoodOrderUpdate(rows[0]);

@@ -172,12 +172,23 @@ function usableFoodPaymentIntent(intent) {
   return { id, clientSecret };
 }
 
-async function cancelFoodPaymentIntentQuietly(intentId) {
-  if (!intentId || typeof stripe?.paymentIntents?.cancel !== 'function') return;
-  await stripe.paymentIntents.cancel(intentId).catch((err) => logger.warn('Failed to cancel unusable food card intent', {
-    paymentIntentId: intentId,
-    error: err.message,
-  }));
+// Slice C: cancelling a card intent only counts when Stripe
+// verifies it canceled. The old quiet cancel swallowed failures
+// and the caller restored the bonus reserve anyway, leaving a
+// completable reduced charge in the customer's hands alongside
+// the restored bonus. Callers restore only on a verified cancel;
+// anything else keeps the reserve held for the stale-intent sweep,
+// which now cancels and restores itself.
+async function cancelFoodPaymentIntentVerified(intentId) {
+  if (!intentId) return true;
+  const { retirePaymentIntent } = require('../services/foodAbandonedOrderSweeper');
+  const result = await retirePaymentIntent(stripe, intentId);
+  if (!result.retired) {
+    logger.warn('Food card intent could not be verified canceled; bonus reserve held', {
+      paymentIntentId: intentId, reason: result.reason, paid: result.paid,
+    });
+  }
+  return result.retired;
 }
 
 // F-11: a scheduled order becomes kitchen work at scheduled_for minus the
@@ -5252,19 +5263,21 @@ exports.createCardPaymentIntent = async (req, res, next) => {
       try {
         usable = usableFoodPaymentIntent(reusedIntent);
       } catch (err) {
-        await cancelFoodPaymentIntentQuietly(existing.stripe_payment_intent_id);
-        await pool.query(
-          `UPDATE food_card_payment_intents SET status = 'failed', updated_at = NOW()
-            WHERE restaurant_id = $1 AND idempotency_key = $2`,
-          [restaurantId, idempotencyKey],
-        );
-        if (existingBonus > 0 && existing.customer_id) {
-          await require('../services/bonusTenderService').restoreBonusTenderFull({
-            userId: existing.customer_id, currencyCode: currency,
-            referenceType: 'food_card_intent',
-            referenceId: `${restaurantId}:${idempotencyKey}`,
-            reason: 'card_intent_unusable',
-          });
+        const retired = await cancelFoodPaymentIntentVerified(existing.stripe_payment_intent_id);
+        if (retired) {
+          await pool.query(
+            `UPDATE food_card_payment_intents SET status = 'failed', updated_at = NOW()
+              WHERE restaurant_id = $1 AND idempotency_key = $2`,
+            [restaurantId, idempotencyKey],
+          );
+          if (existingBonus > 0 && existing.customer_id) {
+            await require('../services/bonusTenderService').restoreBonusTenderFull({
+              userId: existing.customer_id, currencyCode: currency,
+              referenceType: 'food_card_intent',
+              referenceId: `${restaurantId}:${idempotencyKey}`,
+              reason: 'card_intent_unusable',
+            });
+          }
         }
         throw err;
       }
@@ -5422,8 +5435,15 @@ exports.createCardPaymentIntent = async (req, res, next) => {
       bonusPaidMinor,
     });
   } catch (err) {
-    if (createdPaymentIntent?.id && !intentPersisted) await cancelFoodPaymentIntentQuietly(createdPaymentIntent.id);
-    if (bonusReserve && !intentPersisted) {
+    // Restore the reserve only once the intent is verified
+    // canceled (or never existed). An unverifiable cancel keeps
+    // the reserve held; a same-key retry replays the spend, and
+    // the stale-intent sweep cancels + restores persisted rows.
+    let intentRetired = !createdPaymentIntent?.id;
+    if (createdPaymentIntent?.id && !intentPersisted) {
+      intentRetired = await cancelFoodPaymentIntentVerified(createdPaymentIntent.id);
+    }
+    if (bonusReserve && !intentPersisted && intentRetired) {
       await require('../services/bonusTenderService').restoreBonusTenderFull({
         userId: bonusReserve.userId, currencyCode: bonusReserve.currencyCode,
         referenceType: 'food_card_intent',
@@ -6565,7 +6585,16 @@ exports.completeCheckout = async (req, res, next) => {
     }
 
     let updatedOrder = order;
-    if (session.payment_status === 'paid') {
+    if (session.payment_status === 'paid' && order.status === 'cancelled') {
+      // Money landed on a cancelled order (the session was paid in
+      // the window before cancel retired it). Never mark it paid
+      // or top up the bonus portion; the bonus restore stays
+      // withheld and this needs a refund reconciliation, logged
+      // loudly for operators instead of silently settling.
+      logger.error('[food] checkout session paid for a cancelled order; refund reconciliation required', {
+        orderId: order.id, checkoutSessionId: sessionId,
+      });
+    } else if (session.payment_status === 'paid') {
       const paymentIntentId = typeof session.payment_intent === 'string'
         ? session.payment_intent
         : session.payment_intent?.id || null;
@@ -9015,7 +9044,14 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
     }, 'food_customer_cancel');
     emitRestaurantOrder(result.order.business_id, 'food:order:updated', { order: result.order });
     emitRestaurantDisplay(result.order.restaurant_id, result.order);
-    if (result.refundMethod) {
+    if (result.refundMethod
+      || Math.max(0, Number(result.order.bonus_paid_minor) || 0) > 0) {
+      // Refund clawback for paid cancels; for an unpaid pay_now
+      // cancel the hook expires the still-payable Checkout
+      // session and only then restores the bonus tender (slice C
+      // HIGH). If the session cannot be retired the restore is
+      // withheld and the sweep retries, never restored against a
+      // session the customer can still pay at total-minus-bonus.
       require('../services/foodCashbackService').hookFoodCashback(result.order.id, 'refund');
     }
     res.json({

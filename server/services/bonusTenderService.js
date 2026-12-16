@@ -307,16 +307,86 @@ async function reverseCreditTopUpCumulative(client, {
 // reduced destination/direct charge did not carry. Idempotent per
 // purchase; the transfer id is stamped by the caller so refund
 // reconciliation can reverse it cumulatively.
-async function stripeTopUp({ stripe, amountMinor, currencyCode, destinationAccountId, idempotencyKey, metadata = {} }) {
+//
+// Crash window past the 24h Stripe idempotency horizon (slice C):
+// a process that dies after Stripe created the transfer but before
+// the caller stamped its id would, on a retry more than 24h later,
+// mint a SECOND transfer under the same key. Callers therefore
+// persist an attempt stamp BEFORE the first create and pass
+// attemptStartedAt on every retry. Inside the horizon the
+// idempotency key replays safely; past it, the transfer list for
+// the destination is reconciled by metadata marker before any new
+// create: a match is adopted, a proven-empty list allows the
+// create, and anything unprovable (list unavailable, pagination
+// exhausted) fails closed to manual reconciliation instead of
+// risking a double top-up. The same rule covers reversals, whose
+// marker carries the cumulative target.
+const STRIPE_IDEMPOTENCY_HORIZON_MS = 20 * 60 * 60 * 1000;
+
+function attemptPastHorizon(attemptStartedAt) {
+  if (!attemptStartedAt) return false;
+  const started = new Date(attemptStartedAt).getTime();
+  return Number.isFinite(started) && Date.now() - started > STRIPE_IDEMPOTENCY_HORIZON_MS;
+}
+
+async function reconcileStripeTopUp({ stripe, amountMinor, currencyCode, destinationAccountId, idempotencyKey, metadata, attemptStartedAt }) {
+  if (!stripe?.transfers?.list) {
+    throw new AppError(
+      'Bonus settlement transfer needs manual reconciliation before it can be retried',
+      503, 'bonus_topup_reconcile_required');
+  }
+  const startedSec = Math.floor(new Date(attemptStartedAt).getTime() / 1000) - 3600;
+  let startingAfter = null;
+  for (let page = 0; page < 10; page += 1) {
+    let result;
+    try {
+      result = await stripe.transfers.list({
+        destination: destinationAccountId,
+        created: { gte: startedSec },
+        limit: 100,
+        ...(startingAfter ? { starting_after: startingAfter } : {}),
+      });
+    } catch (err) {
+      logger.warn('[bonusTender] top-up reconcile list failed; failing closed', {
+        idempotencyKey, error: err.message,
+      });
+      throw new AppError(
+        'Bonus settlement transfer needs manual reconciliation before it can be retried',
+        503, 'bonus_topup_reconcile_required');
+    }
+    const rows = Array.isArray(result?.data) ? result.data : [];
+    const match = rows.find((t) => t?.metadata?.oxsteed_idempotency_key === idempotencyKey
+      || (t?.metadata?.bonus_tender_topup === 'true'
+        && Number(t.amount) === amountMinor
+        && String(t.currency || '').toLowerCase() === String(currencyCode).toLowerCase()
+        && Object.entries(metadata || {}).every(([k, v]) => String(t.metadata?.[k] ?? '') === String(v))));
+    if (match?.id) return match;
+    if (!result?.has_more || !rows.length) return null;
+    startingAfter = rows[rows.length - 1].id;
+  }
+  throw new AppError(
+    'Bonus settlement transfer needs manual reconciliation before it can be retried',
+    503, 'bonus_topup_reconcile_required');
+}
+
+async function stripeTopUp({ stripe, amountMinor, currencyCode, destinationAccountId, idempotencyKey, metadata = {}, attemptStartedAt = null }) {
   if (!amountMinor || amountMinor <= 0) return null;
   if (!stripe?.transfers?.create || !destinationAccountId) {
     throw new AppError('Bonus settlement transfer is unavailable', 503, 'bonus_topup_unavailable');
+  }
+  const markedMetadata = { ...metadata, oxsteed_idempotency_key: String(idempotencyKey) };
+  if (attemptPastHorizon(attemptStartedAt)) {
+    const existing = await reconcileStripeTopUp({
+      stripe, amountMinor, currencyCode, destinationAccountId,
+      idempotencyKey: String(idempotencyKey), metadata, attemptStartedAt,
+    });
+    if (existing) return existing;
   }
   const transfer = await stripe.transfers.create({
     amount: amountMinor,
     currency: String(currencyCode).toLowerCase(),
     destination: destinationAccountId,
-    metadata,
+    metadata: markedMetadata,
   }, { idempotencyKey });
   if (!transfer || typeof transfer.id !== 'string' || !transfer.id.trim()) {
     throw new AppError('Bonus settlement transfer could not be verified', 502, 'bonus_topup_unverified');
@@ -328,20 +398,72 @@ async function stripeTopUp({ stripe, amountMinor, currencyCode, destinationAccou
 // fraction. Prior reversals ride in the order/job metadata the
 // caller persists (reversedMinor), because Stripe has no local
 // ledger here; the idempotency key carries the cumulative target
-// so a replayed step returns the same reversal.
-async function stripeTopUpReversalCumulative({ stripe, transferId, bonusMinor, fractionBps, alreadyReversedMinor = 0, idempotencyKey }) {
+// so a replayed step returns the same reversal. Past the
+// idempotency horizon the reversal list is reconciled by marker
+// first: a reversal already created for this target is adopted
+// (never created twice), and an unprovable list fails closed.
+async function stripeTopUpReversalCumulative({ stripe, transferId, bonusMinor, fractionBps, alreadyReversedMinor = 0, idempotencyKey, attemptStartedAt = null }) {
   const bonus = Math.max(0, Math.floor(Number(bonusMinor) || 0));
   const bps = Math.min(10000, Math.max(0, Math.floor(Number(fractionBps) || 0)));
   if (!transferId || bonus <= 0 || bps <= 0) return { reversedMinor: 0, cumulativeMinor: alreadyReversedMinor };
   const target = Math.floor((bonus * bps) / 10000);
-  const due = target - Math.max(0, Math.floor(Number(alreadyReversedMinor) || 0));
-  if (due <= 0) return { reversedMinor: 0, cumulativeMinor: alreadyReversedMinor };
+  let already = Math.max(0, Math.floor(Number(alreadyReversedMinor) || 0));
+  if (target <= already) return { reversedMinor: 0, cumulativeMinor: already };
   if (!stripe?.transfers?.createReversal) {
     throw new AppError('Bonus settlement reversal is unavailable', 503, 'bonus_topup_reversal_unavailable');
   }
+  if (attemptPastHorizon(attemptStartedAt)) {
+    if (!stripe.transfers.listReversals) {
+      throw new AppError(
+        'Bonus settlement reversal needs manual reconciliation before it can be retried',
+        503, 'bonus_topup_reversal_reconcile_required');
+    }
+    let startingAfter = null;
+    let proven = false;
+    for (let page = 0; page < 10 && !proven; page += 1) {
+      let result;
+      try {
+        result = await stripe.transfers.listReversals(transferId, {
+          limit: 100,
+          ...(startingAfter ? { starting_after: startingAfter } : {}),
+        });
+      } catch (err) {
+        logger.warn('[bonusTender] reversal reconcile list failed; failing closed', {
+          transferId, error: err.message,
+        });
+        throw new AppError(
+          'Bonus settlement reversal needs manual reconciliation before it can be retried',
+          503, 'bonus_topup_reversal_reconcile_required');
+      }
+      const rows = Array.isArray(result?.data) ? result.data : [];
+      for (const reversal of rows) {
+        const markedTarget = Number(reversal?.metadata?.oxsteed_cumulative_target_minor);
+        if (reversal?.metadata?.oxsteed_idempotency_key === `${idempotencyKey}:${markedTarget}`
+          && Number.isSafeInteger(markedTarget) && markedTarget > already) {
+          already = Math.min(bonus, markedTarget);
+        }
+      }
+      if (!result?.has_more || !rows.length) proven = true;
+      else startingAfter = rows[rows.length - 1].id;
+    }
+    if (!proven) {
+      throw new AppError(
+        'Bonus settlement reversal needs manual reconciliation before it can be retried',
+        503, 'bonus_topup_reversal_reconcile_required');
+    }
+    if (target <= already) return { reversedMinor: 0, cumulativeMinor: already, adopted: true };
+  }
+  const due = target - already;
   const reversal = await stripe.transfers.createReversal(
     transferId,
-    { amount: due, metadata: { bonus_tender_reversal: 'true' } },
+    {
+      amount: due,
+      metadata: {
+        bonus_tender_reversal: 'true',
+        oxsteed_idempotency_key: `${idempotencyKey}:${target}`,
+        oxsteed_cumulative_target_minor: String(target),
+      },
+    },
     { idempotencyKey: `${idempotencyKey}:${target}` },
   );
   if (!reversal || typeof reversal.id !== 'string' || !reversal.id.trim()) {

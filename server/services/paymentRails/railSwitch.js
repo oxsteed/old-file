@@ -221,22 +221,67 @@ async function respondToSwitch({ jobId, requestId, user, accept, offlineAck = fa
     return { status: 'accepted', rail: effective };
   }, 'rail_switch_respond');
 
-  if (bonusRestore) {
-    await require('../bonusTenderService').restoreBonusTenderFull({
-      userId: bonusRestore.userId, currencyCode: bonusRestore.currencyCode,
-      referenceType: 'job', referenceId: String(bonusRestore.jobId), reason: 'rail_switch_offline',
-    }).catch((err) => require('../../utils/logger').warn('rail_switch.bonus_restore_failed', { jobId: bonusRestore.jobId, error: err.message }));
-  }
-  // Release Stripe money after commit (idempotent per payment).
+  // Slice C: release the old Stripe money leg BEFORE restoring
+  // the bonus tender, and verify the release. The old order
+  // restored first and released after, so a still-capturable
+  // authorization at total-minus-bonus could settle alongside the
+  // restored bonus; a swallowed release failure made it permanent.
+  // If any release cannot be verified, the restore is withheld
+  // and stamped pending on the job; the cashback sweep retries
+  // the release and then restores.
+  let moneyLegsRetired = true;
   if (released.length) {
     const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
     for (const payment of released) {
-      await chargeModel.releaseIntent(stripe, {
-        intentId: payment.stripe_payment_intent_id,
-        model: chargeModel.modelOf(payment),
-        stripeAccount: payment.stripe_account_id,
-        idempotencyKey: `rail-switch-release:${payment.id}`,
-      }).catch((err) => require('../../utils/logger').warn('rail_switch.release_failed', { paymentId: payment.id, error: err.message }));
+      try {
+        const ok = await chargeModel.releaseIntent(stripe, {
+          intentId: payment.stripe_payment_intent_id,
+          model: chargeModel.modelOf(payment),
+          stripeAccount: payment.stripe_account_id,
+          idempotencyKey: `rail-switch-release:${payment.id}`,
+        });
+        if (!ok) throw new Error('release_unavailable');
+        if (chargeModel.modelOf(payment) !== 'platform_hold'
+          && payment.stripe_payment_intent_id) {
+          const { retirePaymentIntent } = require('../foodAbandonedOrderSweeper');
+          const opts = chargeModel.modelOf(payment) === 'direct' && payment.stripe_account_id
+            ? { stripeAccount: payment.stripe_account_id } : undefined;
+          const verified = await retirePaymentIntent(
+            stripe, payment.stripe_payment_intent_id, opts);
+          if (!verified.retired) throw new Error(verified.reason || 'release_unverified');
+        }
+      } catch (err) {
+        moneyLegsRetired = false;
+        require('../../utils/logger').warn('rail_switch.release_failed', {
+          paymentId: payment.id, error: err.message,
+        });
+      }
+    }
+  }
+  if (bonusRestore) {
+    let restored = null;
+    if (moneyLegsRetired) {
+      restored = await require('../bonusTenderService').restoreBonusTenderFull({
+        userId: bonusRestore.userId, currencyCode: bonusRestore.currencyCode,
+        referenceType: 'job', referenceId: String(bonusRestore.jobId), reason: 'rail_switch_offline',
+      }).catch((err) => {
+        require('../../utils/logger').warn('rail_switch.bonus_restore_failed', { jobId: bonusRestore.jobId, error: err.message });
+        return null;
+      });
+    }
+    if (!restored) {
+      await pool.query(
+        `UPDATE jobs
+            SET metadata = COALESCE(metadata, '{}'::jsonb)
+              || jsonb_build_object('bonusRestorePendingRailSwitch', $2::jsonb),
+                updated_at = NOW()
+          WHERE id = $1`,
+        [bonusRestore.jobId, JSON.stringify({
+          userId: bonusRestore.userId, currencyCode: bonusRestore.currencyCode,
+        })],
+      ).catch((err) => require('../../utils/logger').warn('rail_switch.bonus_restore_stamp_failed', {
+        jobId: bonusRestore.jobId, error: err.message,
+      }));
     }
   }
   return result;

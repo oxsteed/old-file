@@ -340,27 +340,25 @@ async function clawbackForJob({ jobId, cumulativeRefundedMinor, originalMinor, c
  * Serialized per job (MED concurrency): concurrent reversals at
  * different fractions must not both read the same already-reversed
  * stamp and reverse more than the bonus; the stamp itself is
- * monotonic so a stale writer cannot regress it. */
+ * monotonic so a stale writer cannot regress it. Slice C: the
+ * lock runs on ONE pool client with bounded in-process
+ * concurrency (bonusTopUpLock) and every query below runs on that
+ * client, so concurrent reversals cannot exhaust the pool holding
+ * lock clients while waiting for nested ones. */
 async function reverseJobBonusTopUp(jobId, bps, { stripeClient = null } = {}) {
-  const client = await pool.connect();
-  const lockKey = `job-bonus-topup:${jobId}`;
-  try {
-    await client.query('SELECT pg_advisory_lock(hashtext($1))', [lockKey]);
-    return await reverseJobBonusTopUpLocked(jobId, bps, stripeClient);
-  } finally {
-    await client.query('SELECT pg_advisory_unlock(hashtext($1))', [lockKey]).catch(() => null);
-    client.release();
-  }
+  const { withBonusTopUpLock } = require('./bonusTopUpLock');
+  return withBonusTopUpLock(`job-bonus-topup:${jobId}`,
+    (client) => reverseJobBonusTopUpLocked(client, jobId, bps, stripeClient));
 }
-async function reverseJobBonusTopUpLocked(jobId, bps, stripeClient = null) {
+async function reverseJobBonusTopUpLocked(client, jobId, bps, stripeClient = null) {
   const tender = require('./bonusTenderService');
-  const { rows: jobRows } = await pool.query(
+  const { rows: jobRows } = await client.query(
     'SELECT bonus_paid_minor, settlement_currency FROM jobs WHERE id = $1', [jobId]);
   const bonus = Math.max(0, Number(jobRows[0]?.bonus_paid_minor) || 0);
   if (bonus <= 0) return null;
   const currency = String(jobRows[0].settlement_currency || 'USD').toUpperCase();
-  const { rows: payRows } = await pool.query(
-    `SELECT metadata, currency FROM payments WHERE job_id = $1
+  const { rows: payRows } = await client.query(
+    `SELECT id, metadata, currency FROM payments WHERE job_id = $1
        AND metadata->>'bonusTopupTransferId' IS NOT NULL ORDER BY id DESC LIMIT 1`, [jobId]);
   if (payRows[0]) {
     const meta = typeof payRows[0].metadata === 'string'
@@ -369,14 +367,30 @@ async function reverseJobBonusTopUpLocked(jobId, bps, stripeClient = null) {
     if (target <= 0) return null;
     const stripe = stripeClient || new (require('stripe'))(process.env.STRIPE_SECRET_KEY);
     const already = Math.min(bonus, Math.max(0, Number(meta.bonusTopupReversedMinor) || 0));
+    // Persist the reversal attempt before the Stripe call so a
+    // retry past the 24h idempotency horizon reconciles the
+    // reversal list instead of reversing twice (slice C).
+    const attemptAt = meta.bonusTopupReversalAttemptAt || null;
+    const attemptTarget = Math.max(0, Number(meta.bonusTopupReversalAttemptTargetMinor) || 0);
+    if (!attemptAt || attemptTarget !== target) {
+      await client.query(
+        `UPDATE payments
+            SET metadata = COALESCE(metadata, '{}'::jsonb)
+              || jsonb_build_object('bonusTopupReversalAttemptAt', $2::text,
+                                    'bonusTopupReversalAttemptTargetMinor', $3::bigint),
+                updated_at = NOW()
+          WHERE id = $1`,
+        [payRows[0].id, attemptAt || new Date().toISOString(), target]);
+    }
     const reversal = await tender.stripeTopUpReversalCumulative({
       stripe, transferId: meta.bonusTopupTransferId,
       bonusMinor: target, fractionBps: 10000,
       alreadyReversedMinor: already,
       idempotencyKey: `bonus-topup-reversal:job:${jobId}`,
+      attemptStartedAt: attemptAt,
     });
     const cumulative = Math.max(already, Math.min(bonus, Number(reversal.cumulativeMinor) || 0));
-    await pool.query(
+    await client.query(
       `UPDATE payments SET metadata = COALESCE(metadata, '{}'::jsonb)
          || jsonb_build_object('bonusTopupReversedMinor',
               GREATEST(CASE WHEN COALESCE(metadata->>'bonusTopupReversedMinor', '') ~ '^[0-9]+$'
@@ -386,13 +400,13 @@ async function reverseJobBonusTopUpLocked(jobId, bps, stripeClient = null) {
       [jobId, cumulative, meta.bonusTopupTransferId]);
     return { ...reversal, cumulativeMinor: cumulative };
   }
-  const { rows: creditRows } = await pool.query(
+  const { rows: creditRows } = await client.query(
     `SELECT h.partner_id FROM job_credit_payments p
        JOIN oxsteed_credit_holds h ON h.id = p.credit_hold_id
       WHERE p.job_id = $1 ORDER BY p.id DESC LIMIT 1`, [jobId]);
   if (!creditRows[0]?.partner_id) return null;
-  const { withTransaction } = require('../utils/transaction');
-  return withTransaction(pool, async (client) => tender.reverseCreditTopUpCumulative(client, {
+  const { withClientTransaction } = require('./bonusTopUpLock');
+  return withClientTransaction(client, (tx) => tender.reverseCreditTopUpCumulative(tx, {
     accountType: 'partner_payable', partnerId: creditRows[0].partner_id,
     bonusMinor: bonus, fractionBps: bps, currencyCode: currency,
     referenceType: 'job', referenceId: String(jobId),
@@ -432,6 +446,102 @@ async function reconcileJobRefund(jobId) {
   });
 }
 
+// Slice C: retire every money leg behind a job before its bonus
+// tender restores in full. Job cancel used to restore first and
+// release after (fire-and-forget), and the cancelled sweep
+// restored with no release check at all, so a still-capturable
+// authorization at total-minus-bonus could settle alongside the
+// restored bonus. This gate releases the Credit hold and any
+// platform-held charge (paymentRails.onCancelled, idempotent),
+// cancels and Stripe-verifies any remaining authorization, and
+// refuses when money already captured (that is a refund-fraction
+// restore, never a full one) or anything is unverifiable.
+async function releaseJobMoneyLegs(jobId, { stripeClient = null } = {}) {
+  try {
+    await require('./paymentRails').onCancelled(jobId);
+  } catch (err) {
+    logger.warn('[jobCashback] rail release failed; bonus restore withheld', {
+      jobId, error: err.message,
+    });
+    return { retired: false, reason: 'rail_release_failed' };
+  }
+  let creditRows;
+  try {
+    ({ rows: creditRows } = await pool.query(
+      `SELECT status FROM job_credit_payments
+        WHERE job_id = $1 AND status IN ('held', 'captured') LIMIT 1`,
+      [jobId]));
+  } catch (err) {
+    logger.warn('[jobCashback] credit leg check failed; bonus restore withheld', {
+      jobId, error: err.message,
+    });
+    return { retired: false, reason: 'credit_leg_unverifiable' };
+  }
+  if (creditRows.length) {
+    return { retired: false, reason: `credit_${creditRows[0].status}` };
+  }
+  let payments;
+  try {
+    ({ rows: payments } = await pool.query(
+      `SELECT id, status, stripe_payment_intent_id, stripe_account_id,
+              destination_account_id, charge_model, refunded_amount
+         FROM payments WHERE job_id = $1 ORDER BY id`,
+      [jobId]));
+  } catch (err) {
+    logger.warn('[jobCashback] payment leg check failed; bonus restore withheld', {
+      jobId, error: err.message,
+    });
+    return { retired: false, reason: 'payment_leg_unverifiable' };
+  }
+  const chargeModel = require('./stripeChargeModel');
+  for (const payment of payments) {
+    if (['captured', 'refunded', 'disputed'].includes(payment.status)
+      || Number(payment.refunded_amount || 0) > 0) {
+      return { retired: false, reason: `payment_${payment.status}` };
+    }
+    if (!['authorized', 'pending', 'requires_payment_method',
+      'requires_confirmation', 'requires_action', 'processing'].includes(payment.status)) {
+      continue;
+    }
+    if (!payment.stripe_payment_intent_id) continue;
+    const stripe = stripeClient
+      || (process.env.STRIPE_SECRET_KEY ? new (require('stripe'))(process.env.STRIPE_SECRET_KEY) : null);
+    if (!stripe) return { retired: false, reason: 'stripe_unavailable' };
+    const model = chargeModel.modelOf(payment);
+    let released = false;
+    try {
+      released = await chargeModel.releaseIntent(stripe, {
+        intentId: payment.stripe_payment_intent_id,
+        model,
+        stripeAccount: payment.stripe_account_id,
+        idempotencyKey: `job-cancel-release:${payment.id}`,
+      });
+    } catch (err) {
+      logger.warn('[jobCashback] intent release failed; bonus restore withheld', {
+        jobId, paymentId: payment.id, error: err.message,
+      });
+      return { retired: false, reason: 'intent_release_failed' };
+    }
+    if (!released) return { retired: false, reason: 'intent_release_unavailable' };
+    if (model !== 'platform_hold') {
+      // Verify the authorization is really canceled, not merely
+      // asked to cancel.
+      const { retirePaymentIntent } = require('./foodAbandonedOrderSweeper');
+      const opts = model === 'direct' && payment.stripe_account_id
+        ? { stripeAccount: payment.stripe_account_id } : undefined;
+      const verified = await retirePaymentIntent(stripe, payment.stripe_payment_intent_id, opts);
+      if (!verified.retired) return { retired: false, reason: verified.reason };
+    }
+    await pool.query(
+      `UPDATE payments
+          SET status = $2, payment_hold_status = 'released', updated_at = NOW()
+        WHERE id = $1 AND status = $3`,
+      [payment.id, model === 'platform_hold' ? 'refunded' : 'canceled', payment.status],
+    ).catch(() => null);
+  }
+  return { retired: true };
+}
+
 /**
  * Reconciliation sweep, run from the cashback worker: earn for
  * recent completed jobs whose capture landed but whose earn hook
@@ -439,7 +549,7 @@ async function reconcileJobRefund(jobId) {
  * recent refunded/disputed job payments. Bounded batches; every
  * step is idempotent.
  */
-async function sweepJobCashback({ limit = 100 } = {}) {
+async function sweepJobCashback({ limit = 100, stripeClient = null } = {}) {
   const { rows: due } = await pool.query(
     `SELECT j.id FROM jobs j
       WHERE j.status IN ('completed', 'closed')
@@ -479,11 +589,53 @@ async function sweepJobCashback({ limit = 100 } = {}) {
   await stampSweepAttempts(cancelled.map((r) => r.id), 'cancelled');
   let restoredCancelled = 0;
   for (const row of cancelled) {
+    const legs = await releaseJobMoneyLegs(row.id, { stripeClient });
+    if (!legs.retired) {
+      failed += 1;
+      logger.warn('[jobCashback] cancelled job money leg not retired; tender restore withheld', {
+        jobId: row.id, reason: legs.reason,
+      });
+      continue;
+    }
     await require('./bonusTenderService').restoreBonusTenderFull({
       userId: row.client_id, currencyCode: row.currency,
       referenceType: 'job', referenceId: String(row.id), reason: 'job_cancelled_sweep',
-    }).then(() => { restoredCancelled += 1; })
+    }).then((restored) => { if (restored) restoredCancelled += 1; })
       .catch((err) => logger.warn('[jobCashback] cancelled restore sweep failed', { jobId: row.id, error: err.message }));
+  }
+  // Rail-switch-to-offline restores that were withheld because the
+  // Stripe release could not be verified at switch time (slice C):
+  // retry the release, then restore, then clear the stamp.
+  const { rows: railPending } = await pool.query(
+    `SELECT id, client_id, COALESCE(settlement_currency, 'USD') AS currency,
+            metadata->'bonusRestorePendingRailSwitch' AS pending
+       FROM jobs
+      WHERE metadata->'bonusRestorePendingRailSwitch' IS NOT NULL
+        AND payment_rail = 'offline'
+        AND EXISTS (SELECT 1 FROM credit_bonus_spend_allocations a
+                     WHERE a.reference_type = 'job' AND a.reference_id = jobs.id::text
+                       AND a.restored_minor < a.amount_minor)
+      ORDER BY id LIMIT $1`, [limit]).catch(() => ({ rows: [] }));
+  for (const row of railPending) {
+    const legs = await releaseJobMoneyLegs(row.id, { stripeClient });
+    if (!legs.retired) {
+      failed += 1;
+      continue;
+    }
+    const pending = row.pending && typeof row.pending === 'object' ? row.pending : {};
+    const restored = await require('./bonusTenderService').restoreBonusTenderFull({
+      userId: pending.userId || row.client_id,
+      currencyCode: pending.currencyCode || row.currency,
+      referenceType: 'job', referenceId: String(row.id), reason: 'rail_switch_offline',
+    });
+    if (restored) {
+      restoredCancelled += 1;
+      await pool.query(
+        `UPDATE jobs SET metadata = metadata - 'bonusRestorePendingRailSwitch',
+                updated_at = NOW() WHERE id = $1`, [row.id]).catch(() => null);
+    } else {
+      failed += 1;
+    }
   }
   // HIGH8: unrestored tender allocations and unreversed top-ups
   // scan too, not only live earn lots.
@@ -626,5 +778,5 @@ async function receiptForJob(jobId, userId) {
 module.exports = {
   EARN_WINDOW_DAYS, fractionBps, vestAtFor, stripeEarnInputs, creditEarnInputs,
   isOfflineJob, isRelatedParty, earnForJob, clawbackForJob, reconcileJobRefund,
-  sweepJobCashback, previewForHire, receiptForJob, reverseJobBonusTopUp,
+  sweepJobCashback, previewForHire, receiptForJob, reverseJobBonusTopUp, releaseJobMoneyLegs,
 };
