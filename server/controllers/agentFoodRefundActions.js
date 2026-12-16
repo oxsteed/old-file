@@ -58,7 +58,10 @@ const logger = require('../utils/logger');
 const { refundWalletDebitForReference } = require('../services/foodWalletService');
 const { refundCreditForReferenceInTransaction } = require('../services/oxsteedCreditService');
 const { notifyRefundIssued } = require('../services/refundNotification');
-const { recordWalletCreditRefundForOrder } = require('../services/restaurantPosPaymentLedgerService');
+const {
+  canonicalFoodPaymentMode,
+  recordWalletCreditRefundForOrder,
+} = require('../services/restaurantPosPaymentLedgerService');
 const { logAdminAction } = require('../services/auditService');
 const { readRefundedCents, withRefundedCents, remainingCents } = require('../services/foodOrderRefundCounter');
 
@@ -103,8 +106,10 @@ function normalizePaymentMode(raw) {
 }
 
 function readPaymentMode(order) {
-  const metadata = order.metadata && typeof order.metadata === 'object' ? order.metadata : {};
-  return normalizePaymentMode(metadata.paymentMode || metadata.payment_mode);
+  // Fix11 A: shared canonical reader, so restaurantPaymentMode-only
+  // and legacy payment_mode orders route the same here as on the
+  // admin and POS money paths instead of 422ing as unknown.
+  return canonicalFoodPaymentMode(order);
 }
 
 /**

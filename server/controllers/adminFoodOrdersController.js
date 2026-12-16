@@ -10,29 +10,21 @@ const stripe = process.env.STRIPE_SECRET_KEY
   : null;
 const { refundWalletDebitForReference } = require('../services/foodWalletService');
 const {
-  recordWalletCreditRefundForOrder,
-  reconcilePosOrderPayment,
+  canonicalFoodPaymentMode,
+  planAdminPosRefundAllocation,
+  recordAdminPosRefund,
 } = require('../services/restaurantPosPaymentLedgerService');
 const { refundCreditForReferenceInTransaction } = require('../services/oxsteedCreditService');
 const { notifyRefundIssued } = require('../services/refundNotification');
 
-// Canonical wallet/credit payment modes for food orders, mirroring
-// PAYMENT_MODE_ALIASES in agentFoodRefundActions.js. Orders store the legacy
-// form (restaurant_credit -> 'wallet_credit', oxsteed_credit -> 'oxsteed_credit').
-const ADMIN_REFUND_MODE_ALIASES = {
-  wallet_credit: 'restaurant_credit',
-  restaurant_credit: 'restaurant_credit',
-  oxsteed_credit: 'oxsteed_credit',
-  oxsteedCredit: 'oxsteed_credit',
-  credit: 'oxsteed_credit',
-};
-
-function normalizeAdminRefundMode(raw) {
-  if (typeof raw !== 'string') return null;
-  const trimmed = raw.trim().toLowerCase();
-  if (!trimmed) return null;
-  return ADMIN_REFUND_MODE_ALIASES[trimmed] || null;
-}
+// Fix11 A: route by the shared canonical mode reader. This router
+// previously read only order.payment_mode, the legacy top-level field
+// (wallet_credit / oxsteed_credit), and ignored the metadata modes
+// (restaurantPaymentMode / paymentMode) real orders carry, so admin
+// wallet and Credit refunds failed closed as no_refundable_payment
+// on metadata-mode orders. canonicalFoodPaymentMode reads metadata
+// first and falls back to the legacy field, matching every other
+// money path.
 
 const { readRefundedCents, withRefundedCents } = require('../services/foodOrderRefundCounter');
 // Legacy name kept for the two call sites below; it now reads the shared
@@ -193,6 +185,25 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
     const trimmedReason = reason.trim();
     let refundResult = null;
 
+    // Fix11 A: plan the POS tender allocation before any provider
+    // money moves. The plan locks the original wallet_credit /
+    // oxsteed_credit tender rows FIFO and fails closed when tenders
+    // exist but cannot cover the admin cash amount, so the refusal
+    // happens with nothing refunded instead of recording an
+    // unallocated remainder the POS could credit a second time.
+    // Online orders with no POS tender plan as a single row.
+    const refundMode = canonicalFoodPaymentMode(order);
+    let adminPosPlan = null;
+    if (cashRefundAmount > 0 && !order.stripe_payment_intent_id
+      && ((refundMode === 'restaurant_credit' && order.customer_id)
+        || refundMode === 'oxsteed_credit')) {
+      adminPosPlan = await planAdminPosRefundAllocation(client, {
+        order,
+        kind: refundMode === 'restaurant_credit' ? 'wallet' : 'oxsteed_credit',
+        amountCents: cashRefundAmount,
+      });
+    }
+
     // Route by payment method.
     if (cashRefundAmount <= 0) {
       refundResult = { provider: 'bonus', refund_id: null, amount: 0 };
@@ -230,7 +241,7 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
       }
       refundResult = { provider: 'stripe', refund_id: refundId, amount: refundAmountCents };
     } else {
-      const mode = normalizeAdminRefundMode(order.payment_mode);
+      const mode = refundMode;
       if (mode === 'restaurant_credit' && order.customer_id) {
         // Restaurant wallet credit: reverse the ledger debit. ADM-029: the
         // requested partial amount is honored (not the full original debit);
@@ -324,48 +335,45 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
     // so the cancelled-ticket POS exit could credit it a second
     // time, and a later POS refund of the remainder could not be
     // told apart from this leg for bonus restore.
+    // Fix11 A: record against the allocation plan computed before
+    // the provider refund, so the original tender rows carry the
+    // refunded amount and originalPaymentId, and every refund row
+    // insert is verified against a planted idempotency key.
     if (refundResult.provider === 'wallet' && refundResult.walletRefund) {
       const walletRefund = refundResult.walletRefund;
-      await recordWalletCreditRefundForOrder(client, {
-        restaurantId: order.restaurant_id,
-        orderId: order.id,
-        amountCents: Number(walletRefund.amountCents || cashRefundAmount),
-        currencyCode: order.currency_code || 'USD',
-        walletAccountId: walletRefund.account?.id || walletRefund.entry?.account_id || null,
-        walletRefundLedgerEntryId: walletRefund.entry?.id || null,
-        walletOriginalLedgerEntryId: walletRefund.entry?.metadata?.originalDebitEntryId || null,
-        walletBalanceAfterCents: walletRefund.entry?.balance_after_cents ?? null,
+      const walletCashCents = Number(walletRefund.amountCents || cashRefundAmount);
+      if (walletCashCents !== cashRefundAmount) {
+        throw refundError(409, {
+          error: 'Wallet refund amount does not match the planned POS allocation',
+          code: 'admin_pos_refund_allocation_failed',
+        });
+      }
+      await recordAdminPosRefund(client, {
+        order,
+        kind: 'wallet',
+        amountCents: cashRefundAmount,
+        plan: adminPosPlan,
         idempotencyKey: `${idempotencyKey}:pos-wallet-refund`,
         createdByUserId: req.user.id,
         metadata: { adminRefund: true, refundReason: trimmedReason },
+        wallet: {
+          accountId: walletRefund.account?.id || walletRefund.entry?.account_id || null,
+          refundLedgerEntryId: walletRefund.entry?.id || null,
+          originalLedgerEntryId: walletRefund.entry?.metadata?.originalDebitEntryId || null,
+          balanceAfterCents: walletRefund.entry?.balance_after_cents ?? null,
+        },
       });
     } else if (refundResult.provider === 'oxsteed_credit') {
-      await client.query(
-        `INSERT INTO restaurant_pos_payments
-           (restaurant_id, food_order_id, payment_type, amount_cents, status,
-            provider, reference, note, metadata, idempotency_key, created_by, location_id)
-         VALUES ($1,$2,'refund',$3,'refunded','oxsteed_credit',$4,$5,$6::jsonb,$7,$8,$9)
-         ON CONFLICT (restaurant_id, idempotency_key) WHERE idempotency_key IS NOT NULL
-         DO NOTHING`,
-        [
-          order.restaurant_id,
-          order.id,
-          cashRefundAmount,
-          refundResult.refund_id ? `credit-refund:${refundResult.refund_id}` : `food-order:${order.id}`,
-          'Admin refund to OxSteed Credit',
-          JSON.stringify({
-            source: 'oxsteed_credit',
-            amountBasis: 'cash',
-            adminRefund: true,
-            creditTransactionId: refundResult.refund_id,
-            currencyCode: order.currency_code || 'USD',
-          }),
-          `${idempotencyKey}:pos-credit-refund`,
-          req.user.id,
-          order.location_id ?? null,
-        ]
-      );
-      await reconcilePosOrderPayment(client, order.id);
+      await recordAdminPosRefund(client, {
+        order,
+        kind: 'oxsteed_credit',
+        amountCents: cashRefundAmount,
+        plan: adminPosPlan,
+        idempotencyKey: `${idempotencyKey}:pos-credit-refund`,
+        createdByUserId: req.user.id,
+        metadata: { adminRefund: true },
+        creditTransactionId: refundResult.refund_id,
+      });
     }
 
     // Update order payment status from the cumulative refunded total.

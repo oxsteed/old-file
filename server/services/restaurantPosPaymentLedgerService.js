@@ -66,7 +66,18 @@ function orderMetadata(order) {
 
 function canonicalFoodPaymentMode(order) {
   const meta = orderMetadata(order);
-  const raw = meta.restaurantPaymentMode || meta.paymentMode || meta.payment_mode || null;
+  // Fix11 A: legacy orders can carry the mode only in the top-level
+  // payment_mode field (wallet_credit / oxsteed_credit), which the
+  // admin refund router has always read. Ignoring it here meant the
+  // counterExcess cap below never fired for those orders, so a POS
+  // refund after a legacy admin partial re-credited cash the admin
+  // leg had already returned. Metadata is the newer stamp and wins;
+  // the legacy field is the fallback. Note the migrated schema has
+  // no food_orders.payment_mode column, so SQL must never select it;
+  // partial-column callers already carry metadata, and constructed
+  // or legacy rows carry the field on the object.
+  const raw = meta.restaurantPaymentMode || meta.paymentMode || meta.payment_mode
+    || order?.payment_mode || null;
   return raw ? (FOOD_PAYMENT_MODE_ALIASES[String(raw).trim().toLowerCase()] || null) : null;
 }
 
@@ -230,8 +241,14 @@ function computeFoodOrderPayable({ order, posTotals = {}, bonusAllocations = nul
   const counterExcessGrossCents = ['restaurant_credit', 'oxsteed_credit'].includes(mode)
     ? Math.max(0, refundedCounterCents - posRefundedGrossCents)
     : 0;
+  // Fix11 A: ceil, never round. The cash share of the counter excess
+  // is money already returned; rounding down (gross excess 3 on a
+  // 10000 total with 4000 cash due has share 1.2, round caps 1)
+  // leaves a cent of it refundable a second time. Ceil can strand
+  // at most a cent of availability, which fails closed.
   const counterExcessCashCents = counterExcessGrossCents > 0 && totalCents > 0
-    ? Math.round((counterExcessGrossCents * originalCashDueCents) / totalCents)
+    ? Math.min(originalCashDueCents,
+      Math.ceil((counterExcessGrossCents * originalCashDueCents) / totalCents))
     : 0;
   const refundAvailableCents = Math.max(0,
     posCashNetCents - posPendingRefundCents - counterExcessCashCents);
@@ -971,6 +988,276 @@ async function recordWalletCreditRefundForOrder(client, {
   return { payment: payment || null, ...reconciliation, skipped: false };
 }
 
+// ---------------------------------------------------------------------------
+// Admin wallet/Credit refund allocation (fix11 A). Quality and
+// long-term stability over speed; money fails closed.
+//
+// Fix10 recorded the admin refund as a POS refund row, but never
+// allocated it against the original tender rows: refunded_amount_cents
+// on the wallet_credit / oxsteed_credit tenders stayed at zero, so
+// the POS allocation cap still saw the full tender as refundable. On
+// a mixed tender (wallet 50 + cash 50) an admin wallet refund of 50
+// followed by a POS refund of 50 re-credited the wallet instead of
+// handing back the cash leg. The plan locks the original tenders
+// FIFO and is computed BEFORE the provider refund moves, so an
+// allocation failure refuses the whole admin refund with no money
+// moved; the record step then writes one refund row per tender
+// portion (deterministic idempotency suffixes), stamps
+// originalPaymentId, and increments refunded_amount_cents, mirroring
+// refundPosWalletCreditPayment / refundPosOxsteedCreditPayment.
+//
+// Orders with no settled POS tender of this provider (online
+// OxSteed Credit, whose purchase never wrote a POS row) keep the
+// single unallocated refund row. When tenders exist but their cash
+// refundable balance cannot cover the admin cash amount, the refund
+// fails closed: recording an unallocated remainder would leave the
+// POS cap able to credit that cash a second time, and every
+// legitimate shape (online gross wallet row at its cash cap, mixed
+// tender, remainder after a POS partial) is coverable by
+// construction. The operator can still exit through the POS refund,
+// which allocates against the same tenders.
+// ---------------------------------------------------------------------------
+
+const ADMIN_POS_TENDER_KINDS = {
+  wallet: { paymentType: 'wallet_credit', provider: 'food_wallet' },
+  oxsteed_credit: { paymentType: 'oxsteed_credit', provider: 'oxsteed_credit' },
+};
+
+// Cash refundable balance of one original tender. Gross-basis wallet
+// rows (the online row records the gross total while the wallet
+// debit carried only the cash remainder) cap at their cash share,
+// exactly like refundPosWalletCreditPayment; every other tender row
+// is cash actually collected.
+function adminTenderCashRefundableCents(order, tender, kind) {
+  const rowAmountCents = Math.max(0, Number(tender.amount_cents || 0));
+  const alreadyRefundedCents = Math.max(0, Number(tender.refunded_amount_cents || 0));
+  const meta = tender.metadata && typeof tender.metadata === 'object' ? tender.metadata : {};
+  const grossBasis = kind === 'wallet'
+    && meta.amountBasis !== 'cash'
+    && meta.source !== 'pos_restaurant_credit';
+  if (!grossBasis) return Math.max(0, rowAmountCents - alreadyRefundedCents);
+  const totalCents = nonNegInt(order?.total_cents);
+  const bonusPaidMinor = Math.min(totalCents, nonNegInt(order?.bonus_paid_minor));
+  const originalCashDueCents = Math.max(0, totalCents - bonusPaidMinor);
+  const cashCapCents = totalCents > 0
+    ? Math.round((rowAmountCents * originalCashDueCents) / totalCents)
+    : 0;
+  return Math.max(0, Math.min(
+    rowAmountCents - alreadyRefundedCents,
+    cashCapCents - alreadyRefundedCents));
+}
+
+async function planAdminPosRefundAllocation(client, { order, kind, amountCents }) {
+  const spec = ADMIN_POS_TENDER_KINDS[kind];
+  if (!spec) {
+    throw new AppError('Unknown admin refund tender kind', 409, 'admin_pos_refund_allocation_failed');
+  }
+  const { rows: tenders } = await client.query(
+    `SELECT p.*
+       FROM restaurant_pos_payments p
+      WHERE p.restaurant_id = $1
+        AND p.food_order_id = $2
+        AND p.payment_type = $3
+        AND p.provider = $4
+        AND p.status IN ('recorded','captured')
+      ORDER BY p.created_at ASC, p.id ASC
+      FOR UPDATE`,
+    [order.restaurant_id, order.id, spec.paymentType, spec.provider]
+  );
+  if (!tenders.length) return { portions: null, refundableCents: 0 };
+  let remainingCents = amountCents;
+  let refundableCents = 0;
+  const portions = [];
+  for (const original of tenders) {
+    const cashRefundableCents = adminTenderCashRefundableCents(order, original, kind);
+    refundableCents += cashRefundableCents;
+    if (remainingCents <= 0 || cashRefundableCents <= 0) continue;
+    const portionCents = Math.min(remainingCents, cashRefundableCents);
+    portions.push({ original, portionCents });
+    remainingCents -= portionCents;
+  }
+  if (remainingCents > 0) {
+    throw new AppError(
+      'Admin refund exceeds the refundable balance of the original POS tender; refund through the POS instead',
+      409,
+      'admin_pos_refund_allocation_failed',
+      { amountCents, refundableCents });
+  }
+  return { portions, refundableCents };
+}
+
+// Verified OxSteed Credit POS refund insert (fix11 A). The admin
+// path previously used INSERT ... ON CONFLICT DO NOTHING and never
+// looked at the row: a planted or conflicting idempotency key
+// suppressed the refund row, the order was still marked refunded,
+// and POS refund availability later credited the same cash again.
+// Mirror insertOrReplayWalletPosPayment: insert, or load the
+// existing row under lock and verify it is this refund, failing
+// closed 409 on any mismatch.
+async function insertOrReplayOxsteedCreditPosRefund(client, {
+  restaurantId,
+  orderId,
+  amountCents,
+  creditTransactionId = null,
+  idempotencyKey,
+  createdByUserId = null,
+  locationId = null,
+  metadata = {},
+}) {
+  const refundMetadata = {
+    source: 'oxsteed_credit',
+    amountBasis: 'cash',
+    ...metadata,
+    creditTransactionId: creditTransactionId ? String(creditTransactionId) : null,
+  };
+  const { rows: insertedRows } = await client.query(
+    `INSERT INTO restaurant_pos_payments
+       (restaurant_id, food_order_id, payment_type, amount_cents, status,
+        provider, reference, note, metadata, idempotency_key, created_by, location_id)
+     VALUES ($1,$2,'refund',$3,'refunded','oxsteed_credit',$4,$5,$6::jsonb,$7,$8,$9)
+     ON CONFLICT (restaurant_id, idempotency_key) WHERE idempotency_key IS NOT NULL
+     DO NOTHING
+     RETURNING *`,
+    [
+      restaurantId,
+      orderId,
+      amountCents,
+      creditTransactionId ? `credit-refund:${creditTransactionId}` : `food-order:${orderId}`,
+      'Admin refund to OxSteed Credit',
+      JSON.stringify(refundMetadata),
+      idempotencyKey,
+      createdByUserId,
+      locationId,
+    ]
+  );
+  if (insertedRows[0]) return { payment: insertedRows[0], replayed: false };
+
+  const { rows: existingRows } = await client.query(
+    `SELECT *
+       FROM restaurant_pos_payments
+      WHERE restaurant_id = $1
+        AND idempotency_key = $2
+      FOR UPDATE`,
+    [restaurantId, idempotencyKey]
+  );
+  const existing = existingRows[0];
+  if (!existing) {
+    throw new AppError('POS payment replay could not be resolved', 409, 'pos_payment_replay_unavailable');
+  }
+  const existingMetadata = existing.metadata && typeof existing.metadata === 'object'
+    ? existing.metadata
+    : {};
+  const mismatches = {};
+  const expectedFields = [
+    ['restaurantId', Number(existing.restaurant_id), Number(restaurantId)],
+    ['foodOrderId', Number(existing.food_order_id), Number(orderId)],
+    ['amountCents', Number(existing.amount_cents || 0), Number(amountCents || 0)],
+    ['paymentType', existing.payment_type, 'refund'],
+    ['provider', existing.provider, 'oxsteed_credit'],
+    ['status', existing.status, 'refunded'],
+  ];
+  for (const [field, existingValue, requestedValue] of expectedFields) {
+    if (existingValue !== requestedValue) {
+      mismatches[field] = { existing: existingValue, requested: requestedValue };
+    }
+  }
+  for (const field of ['creditTransactionId', 'originalPaymentId', 'currencyCode']) {
+    const requested = refundMetadata[field];
+    if (requested === null || requested === undefined || requested === '') continue;
+    const existingValue = existingMetadata[field] === null || existingMetadata[field] === undefined
+      ? null
+      : String(existingMetadata[field]);
+    if (existingValue !== String(requested)) {
+      mismatches[field] = { existing: existingValue, requested: String(requested) };
+    }
+  }
+  if (Object.keys(mismatches).length) {
+    throw new AppError(
+      'POS payment idempotency conflict',
+      409,
+      'pos_payment_idempotency_conflict',
+      { paymentId: existing.id ? String(existing.id) : null, mismatches });
+  }
+  return { payment: existing, replayed: true };
+}
+
+// Record the admin refund rows for a plan from
+// planAdminPosRefundAllocation (portions null means no POS tender:
+// one unallocated row, the online Credit shape). Wallet rows go
+// through recordWalletCreditRefundForOrder, which already verifies
+// idempotent replays; Credit rows through the verified insert above.
+async function recordAdminPosRefund(client, {
+  order,
+  kind,
+  amountCents,
+  plan,
+  idempotencyKey,
+  createdByUserId = null,
+  metadata = {},
+  wallet = {},
+  creditTransactionId = null,
+}) {
+  const portions = plan?.portions?.length
+    ? plan.portions
+    : [{ original: null, portionCents: amountCents }];
+  const payments = [];
+  for (const { original, portionCents } of portions) {
+    const portionKey = portions.length > 1 && original
+      ? `${idempotencyKey}:${original.id}`
+      : idempotencyKey;
+    const portionMetadata = {
+      ...metadata,
+      ...(original ? { originalPaymentId: String(original.id) } : {}),
+    };
+    let payment = null;
+    if (kind === 'wallet') {
+      const recorded = await recordWalletCreditRefundForOrder(client, {
+        restaurantId: order.restaurant_id,
+        orderId: order.id,
+        amountCents: portionCents,
+        currencyCode: order.currency_code || 'USD',
+        walletAccountId: wallet.accountId || null,
+        walletRefundLedgerEntryId: wallet.refundLedgerEntryId || null,
+        walletOriginalLedgerEntryId: wallet.originalLedgerEntryId || null,
+        walletBalanceAfterCents: wallet.balanceAfterCents ?? null,
+        idempotencyKey: portionKey,
+        createdByUserId,
+        metadata: portionMetadata,
+      });
+      payment = recorded.payment;
+    } else {
+      const recorded = await insertOrReplayOxsteedCreditPosRefund(client, {
+        restaurantId: order.restaurant_id,
+        orderId: order.id,
+        amountCents: portionCents,
+        creditTransactionId,
+        idempotencyKey: portionKey,
+        createdByUserId,
+        locationId: order.location_id ?? null,
+        metadata: {
+          ...portionMetadata,
+          currencyCode: order.currency_code || 'USD',
+        },
+      });
+      payment = recorded.payment;
+    }
+    if (original) {
+      await client.query(
+        `UPDATE restaurant_pos_payments
+            SET refunded_amount_cents = LEAST(amount_cents, COALESCE(refunded_amount_cents, 0) + $1),
+                updated_at = NOW()
+          WHERE id = $2`,
+        [portionCents, original.id]
+      );
+    }
+    payments.push(payment);
+  }
+  // Wallet recording reconciles per portion; the Credit insert does
+  // not, so reconcile once here like the pre-fix10 admin path did.
+  if (kind !== 'wallet') await reconcilePosOrderPayment(client, order.id);
+  return { payments };
+}
+
 async function applyStripePaymentIntent(client, intent, providerAccountId = null) {
   if (!intent?.id) return null;
   const status = intent.status === 'succeeded'
@@ -1283,4 +1570,7 @@ module.exports = {
   assertSessionMintable,
   grossRefundedFromPosRefunds,
   loadPosRefundedGrossCents,
+  planAdminPosRefundAllocation,
+  recordAdminPosRefund,
+  insertOrReplayOxsteedCreditPosRefund,
 };
