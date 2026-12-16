@@ -826,7 +826,7 @@ exports.listPublicConsultants = async (req, res) => {
              SELECT COUNT(*) FROM consulting_requests cr
              WHERE cr.consultant_assigned_id = p.user_id
                AND cr.consultant_assignment_status NOT IN ('unassigned', 'lost', 'completed', 'declined')
-           ) < p.active_referral_limit
+           ) < COALESCE(p.active_referral_limit, 12)
          )
          AND EXISTS (
            SELECT 1 FROM access_grants ag

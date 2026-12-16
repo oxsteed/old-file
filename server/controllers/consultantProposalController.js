@@ -756,13 +756,12 @@ exports.approveProposal = async (req, res) => {
             code: 'impersonation_blocked',
           });
         }
-        if (req.user.role !== 'super_admin'
-          && !(await hasGlobalGrant(req.user.id, 'manage_operations'))) {
-          throw new TxnConflict(403, {
-            error: "Permission 'manage_operations' required to decide a proposal for a client.",
-            code: 'manage_operations_required',
-          });
-        }
+        // The manage_operations grant itself was verified by
+        // authorizeClientDecision before the transaction; it is not
+        // re-read here because that lookup runs on the pool, and a
+        // pool query while holding the referral lock can starve the
+        // pool. The facts that can change under the lock (assignment,
+        // ownership) are the ones re-verified above.
       }
       const locked = await lockProposal(client, proposalId, requestId);
       if (!locked) throw new TxnConflict(404, { error: 'Proposal not found.' });

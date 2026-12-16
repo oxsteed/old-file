@@ -737,8 +737,8 @@ async function assignConsultant(req, res) {
       const updateResult = await client.query(
         `UPDATE consulting_requests
          SET consultant_assigned_id = $1,
-             consultant_assignment_status = $9,
-             consultant_assigned_at = CASE WHEN $9 = 'assigned' THEN NOW() ELSE consultant_assigned_at END,
+             consultant_assignment_status = $9::varchar,
+             consultant_assigned_at = CASE WHEN $9::varchar = 'assigned' THEN NOW() ELSE consultant_assigned_at END,
              assigned_oxsteed_cut_bps = $2,
              assigned_consultant_cut_bps = $3,
              estimated_total_price_cents = $4,
@@ -750,7 +750,7 @@ async function assignConsultant(req, res) {
              consultant_last_contacted_at = CASE WHEN consultant_assigned_id = $1 THEN consultant_last_contacted_at END,
              consultant_intro_sent_at = CASE WHEN consultant_assigned_id = $1 THEN consultant_intro_sent_at END,
              updated_at = NOW()
-         WHERE id = $8 AND consultant_assignment_status = $10
+         WHERE id = $8 AND consultant_assignment_status = $10::varchar
          RETURNING *`,
         [
           consultant_user_id,

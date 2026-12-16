@@ -136,7 +136,7 @@ describe('assignConsultant reassignment guard (D-2284)', () => {
         ([sql]) => String(sql).includes('UPDATE consulting_requests'),
       );
       // Status-guarded write: the locked status is a bound predicate.
-      expect(String(update[0])).toContain('consultant_assignment_status = $10');
+      expect(String(update[0])).toContain('consultant_assignment_status = $10::varchar');
       expect(update[1][9]).toBe(status);
       expect(update[1][8]).toBe('assigned');
     },
