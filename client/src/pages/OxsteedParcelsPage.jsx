@@ -25,6 +25,7 @@ export default function OxsteedParcelsPage() {
     destStationId: '', weightKg: '1', declaredValue: '0',
     serviceType: 'station_station', paymentMode: 'credit_escrow',
     contentsCategory: 'general', urgency: 'standard', attested: false,
+    recipientUserId: '', partnerReference: '',
   });
 
   const load = useCallback(async () => {
@@ -71,6 +72,8 @@ export default function OxsteedParcelsPage() {
     contentsCategory: form.contentsCategory,
     urgency: form.urgency,
     prohibitedAttested: form.attested,
+    recipientUserId: form.recipientUserId || null,
+    partnerReference: form.partnerReference || null,
     currency: 'USD',
   });
   const money = (minor, currency = 'USD') => new Intl.NumberFormat(
@@ -130,7 +133,14 @@ export default function OxsteedParcelsPage() {
             <select value={form.paymentMode} onChange={set('paymentMode')}>
               <option value="credit_escrow">{t('oxsteedParcels.payEscrow')}</option>
               <option value="recipient_credit">{t('oxsteedParcels.payRecipient')}</option>
+              <option value="prepaid_partner">{t('oxsteedParcels.payPrepaid')}</option>
             </select></label>
+          {form.paymentMode === 'recipient_credit' && (
+            <label>{t('oxsteedParcels.recipientAccountId')}
+              <input value={form.recipientUserId} onChange={set('recipientUserId')} /></label>)}
+          {form.paymentMode === 'prepaid_partner' && (
+            <label>{t('oxsteedParcels.partnerReference')}
+              <input value={form.partnerReference} onChange={set('partnerReference')} /></label>)}
           <label>{t('oxsteedParcels.urgency')}
             <select value={form.urgency} onChange={set('urgency')}>
               <option value="standard">{t('oxsteedParcels.urgencyStandard')}</option>
