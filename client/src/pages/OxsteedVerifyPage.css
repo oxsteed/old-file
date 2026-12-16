@@ -1,0 +1,25 @@
+.oxsteed-verify-page { max-width: 880px; margin: 0 auto; padding: 16px; color: var(--color-text); }
+.oxsteed-verify-page.assisted { font-size: 20px; }
+.oxsteed-verify-admin { padding: 16px; color: var(--color-text); }
+.verify-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  color: var(--color-text);
+  padding: 16px;
+  margin-top: 16px;
+}
+.verify-id-number { font-size: 1.6em; font-weight: 700; letter-spacing: 0.04em; }
+.verify-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.verify-form { display: grid; gap: 10px; margin-top: 12px; }
+.verify-form label { display: grid; gap: 4px; }
+.verify-list { list-style: none; padding: 0; display: grid; gap: 8px; margin-top: 12px; }
+.verify-list li {
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  padding: 10px 12px;
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  justify-content: space-between;
+}
+.verify-token { word-break: break-all; font-family: monospace; font-size: 0.8em; }
+[dir='rtl'] .verify-id-number { direction: ltr; unicode-bidi: embed; }

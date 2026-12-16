@@ -1,0 +1,151 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import api from '../../api/axios';
+import '../../pages/OxsteedVerifyPage.css';
+
+// OxSteed Verify admin (approved spec 2026-12-15). Review queue
+// carries verdicts and scores only; there is no gallery to browse
+// and no candidate list to show staff, by schema design.
+export default function OxsteedVerifyAdmin() {
+  const { t } = useTranslation();
+  const [overview, setOverview] = useState(null);
+  const [queue, setQueue] = useState([]);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [tenantName, setTenantName] = useState('');
+  const [issuedKey, setIssuedKey] = useState('');
+
+  const load = useCallback(async () => {
+    try {
+      const [o, q] = await Promise.all([
+        api.get('/verify/admin/overview').then((r) => r.data),
+        api.get('/verify/admin/review-queue').then((r) => r.data.items || []),
+      ]);
+      setOverview(o); setQueue(q);
+    } catch { setError(t('oxsteedVerify.error')); }
+  }, [t]);
+  useEffect(() => { load(); }, [load]);
+
+  const run = async (fn) => {
+    setError(''); setNotice('');
+    try { await fn(); setNotice(t('oxsteedVerify.success')); await load(); }
+    catch (e) { setError(e?.response?.data?.error || t('oxsteedVerify.error')); }
+  };
+  const setSwitch = (key, value) => run(
+    () => api.put('/verify/admin/config', { key, value }));
+
+  const cfg = overview?.config || {};
+  return (
+    <main className="oxsteed-verify-admin">
+      <h1>{t('oxsteedVerify.adminTitle')}</h1>
+      {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
+      {!overview && <p>{t('oxsteedVerify.loading')}</p>}
+      {overview && (
+        <>
+          <section className="verify-card">
+            <p>{t('oxsteedVerify.adminPendingReview')}: {overview.pendingReview}</p>
+            <ul className="verify-list">
+              {(overview.tiers || []).map((row) => (
+                <li key={`${row.tier}-${row.status}`}>
+                  <span>{t(`oxsteedVerify.tier${row.tier}`)} · {row.status}</span>
+                  <strong>{row.n}</strong>
+                </li>
+              ))}
+            </ul>
+            <h2>{t('oxsteedVerify.adminCapabilities')}</h2>
+            <ul className="verify-list">
+              {Object.entries(overview.capabilities || {}).map(([k, v]) => (
+                <li key={k}><span>{k}</span><strong>{String(Boolean(v))}</strong></li>
+              ))}
+            </ul>
+            <div className="verify-form">
+              {[['enrollment_enabled', 'adminKillEnrollment'],
+                ['dedup_enabled', 'adminKillDedup'],
+                ['external_api_enabled', 'adminKillExternal'],
+                ['credential_issuance_enabled', 'adminKillCredential']]
+                .map(([key, label]) => (
+                  <label key={key}>
+                    <input type="checkbox" checked={Boolean(cfg[key])}
+                      onChange={(e) => setSwitch(key, e.target.checked)} />
+                    {' '}{t(`oxsteedVerify.${label}`)}
+                  </label>
+                ))}
+            </div>
+          </section>
+
+          <section className="verify-card">
+            <h2>{t('oxsteedVerify.adminReview')}</h2>
+            {queue.length === 0 && <p>{t('oxsteedVerify.adminNoReview')}</p>}
+            <ul className="verify-list">
+              {queue.map((item) => (
+                <li key={item.id}>
+                  <span>{item.kind} · {item.verdict}
+                    {item.score !== null && item.score !== undefined ? ` · ${item.score}` : ''}
+                    {item.oxsteed_id ? ` · ${item.oxsteed_id}` : ''}</span>
+                  <span className="verify-actions">
+                    <button type="button" onClick={() => run(() => api.post(
+                      `/verify/admin/review-queue/${item.id}/decide`, { approve: true }))}>
+                      {t('oxsteedVerify.adminApprove')}
+                    </button>
+                    <button type="button" onClick={() => run(() => api.post(
+                      `/verify/admin/review-queue/${item.id}/decide`, { approve: false }))}>
+                      {t('oxsteedVerify.adminReject')}
+                    </button>
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="verify-card">
+            <h2>{t('oxsteedVerify.adminEvents')}</h2>
+            <ul className="verify-list">
+              {(overview.events30d || []).map((row) => (
+                <li key={`${row.product}-${row.verdict}`}>
+                  <span>{row.product} · {row.verdict}</span>
+                  <strong>{row.n}</strong>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="verify-card">
+            <h2>{t('oxsteedVerify.adminTenants')}</h2>
+            <form className="verify-form" onSubmit={(e) => {
+              e.preventDefault();
+              run(async () => {
+                await api.post('/verify/admin/tenants', { name: tenantName });
+                setTenantName('');
+              });
+            }}
+            >
+              <label>{t('oxsteedVerify.adminTenantName')}
+                <input value={tenantName} onChange={(e) => setTenantName(e.target.value)} required />
+              </label>
+              <button type="submit">{t('oxsteedVerify.adminCreateTenant')}</button>
+            </form>
+            {issuedKey && (
+              <p>{t('oxsteedVerify.keyShownOnce')} <span className="verify-token">{issuedKey}</span></p>
+            )}
+            <ul className="verify-list">
+              {(overview.tenants || []).map((tenant) => (
+                <li key={tenant.id}>
+                  <span>{tenant.name} · {tenant.status} · {tenant.active_keys}</span>
+                  <button type="button" onClick={() => run(async () => {
+                    const res = await api.post(`/verify/admin/tenants/${tenant.id}/keys`, {
+                      scopes: ['tier_attestation', 'dedup_check'],
+                    });
+                    setIssuedKey(res.data.key);
+                  })}>
+                    {t('oxsteedVerify.adminIssueKey')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        </>
+      )}
+    </main>
+  );
+}

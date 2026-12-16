@@ -1,0 +1,256 @@
+import React, { useCallback, useEffect, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import api from '../api/axios';
+import './OxsteedVerifyPage.css';
+import QRCodeStyling from 'qr-code-styling';
+
+// OxSteed Verify identity center (approved spec 2026-12-15).
+// Tier, credential, consent receipts, revoke and delete, trusted
+// person, recovery. Plainly not government identification, stated
+// on the page and in every credential claim. Assisted mode speaks
+// the summary before confirming, Creole first via the ht locale.
+export default function OxsteedVerifyPage() {
+  const { t, i18n } = useTranslation();
+  const [data, setData] = useState(null);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [assisted, setAssisted] = useState(false);
+  const [form, setForm] = useState({ dateOfBirth: '', displayName: '', countryCode: 'HT' });
+  const [issued, setIssued] = useState(null);
+  const [verifyToken, setVerifyToken] = useState('');
+  const [verifyResult, setVerifyResult] = useState(null);
+  const [trustedId, setTrustedId] = useState('');
+  const [recovery, setRecovery] = useState({ oxsteedId: '', method: 'trusted_person' });
+
+  const load = useCallback(async () => {
+    try {
+      const res = await api.get('/verify/me');
+      setData(res.data);
+    } catch { setError(t('oxsteedVerify.error')); }
+  }, [t]);
+  useEffect(() => { load(); }, [load]);
+
+  const speak = (text) => {
+    if (!assisted || !window.speechSynthesis) return;
+    const u = new SpeechSynthesisUtterance(text);
+    u.lang = i18n.language === 'ht' ? 'fr-HT' : i18n.language;
+    window.speechSynthesis.speak(u);
+  };
+  const run = async (fn, spoken) => {
+    setError(''); setNotice('');
+    try {
+      const out = await fn();
+      setNotice(t('oxsteedVerify.success'));
+      if (spoken) speak(spoken);
+      await load();
+      return out;
+    } catch (e) {
+      setError(e?.response?.data?.error || t('oxsteedVerify.error'));
+      return null;
+    }
+  };
+
+  const identity = data?.identity;
+  const capabilities = data?.capabilities || {};
+  const faceConsent = (data?.consents || []).some(
+    (c) => c.purpose === 'face_dedup' && !c.revoked_at);
+
+  return (
+    <main className={`oxsteed-verify-page${assisted ? ' assisted' : ''}`}>
+      <h1>{t('oxsteedVerify.title')}</h1>
+      <p>{t('oxsteedVerify.subtitle')}</p>
+      <p><strong>{t('oxsteedVerify.notGov')}</strong></p>
+      <label>
+        <input type="checkbox" checked={assisted} onChange={(e) => setAssisted(e.target.checked)} />
+        {' '}{t('oxsteedVerify.assistedMode')}
+      </label>
+      {error && <p role="alert">{error}</p>}
+      {notice && <p role="status">{notice}</p>}
+      {!data && <p>{t('oxsteedVerify.loading')}</p>}
+
+      {data && !identity && (
+        <section className="verify-card">
+          <h2>{t('oxsteedVerify.enrollTitle')}</h2>
+          <p>{t('oxsteedVerify.enrollBody')}</p>
+          <form className="verify-form" onSubmit={(e) => {
+            e.preventDefault();
+            run(() => api.post('/verify/enroll', form), t('oxsteedVerify.enrollTitle'));
+          }}
+          >
+            <label>{t('oxsteedVerify.dob')}
+              <input type="date" required value={form.dateOfBirth}
+                onChange={(e) => setForm({ ...form, dateOfBirth: e.target.value })} />
+            </label>
+            <label>{t('oxsteedVerify.displayName')}
+              <input value={form.displayName}
+                onChange={(e) => setForm({ ...form, displayName: e.target.value })} />
+            </label>
+            <label>{t('oxsteedVerify.country')}
+              <input value={form.countryCode} maxLength={2}
+                onChange={(e) => setForm({ ...form, countryCode: e.target.value.toUpperCase() })} />
+            </label>
+            <button type="submit">{t('oxsteedVerify.enrollButton')}</button>
+          </form>
+        </section>
+      )}
+
+      {identity && (
+        <>
+          <section className="verify-card">
+            <p>{t('oxsteedVerify.yourId')}</p>
+            <p className="verify-id-number">{identity.oxsteedId}</p>
+            <p>{t(`oxsteedVerify.tier${identity.tier}`)} · {t('oxsteedVerify.status')}: {identity.status}</p>
+            <p>{t('oxsteedVerify.notGov')}</p>
+          </section>
+
+          <section className="verify-card">
+            <h2>{t('oxsteedVerify.consentTitle')}</h2>
+            <p>{t('oxsteedVerify.consentBody')}</p>
+            <div className="verify-actions">
+              {!faceConsent && (
+                <button type="button" onClick={() => run(
+                  () => api.post('/verify/consent', { purpose: 'face_dedup', locale: i18n.language }),
+                  t('oxsteedVerify.consentTitle'))}>
+                  {t('oxsteedVerify.grant')}
+                </button>
+              )}
+              {faceConsent && (
+                <>
+                  <button type="button" onClick={() => run(
+                    () => api.post('/verify/consent/revoke', { purpose: 'face_dedup' }))}>
+                    {t('oxsteedVerify.revoke')}
+                  </button>
+                  <button type="button" onClick={() => run(
+                    () => api.post('/verify/embeddings/delete', {}))}>
+                    {t('oxsteedVerify.deleteFace')}
+                  </button>
+                </>
+              )}
+            </div>
+            <h3>{t('oxsteedVerify.faceTitle')}</h3>
+            <p>{capabilities.embeddingConfigured
+              ? t('oxsteedVerify.faceBody') : t('oxsteedVerify.faceUnavailable')}</p>
+            <h3>{t('oxsteedVerify.documentTitle')}</h3>
+            <p>{t('oxsteedVerify.documentBody')}</p>
+            <div className="verify-actions">
+              <button type="button" onClick={() => run(() => api.post('/verify/document-tier', {}))}>
+                {t('oxsteedVerify.documentButton')}
+              </button>
+            </div>
+          </section>
+
+          <section className="verify-card">
+            <h2>{t('oxsteedVerify.credentialsTitle')}</h2>
+            <p>{t('oxsteedVerify.printedFree')}</p>
+            <div className="verify-actions">
+              {[['qr', 'issueQr'], ['wallet_apple', 'issueWalletApple'],
+                ['wallet_google', 'issueWalletGoogle'], ['printed_card', 'issuePrinted']]
+                .map(([kind, label]) => (
+                  <button key={kind} type="button" onClick={async () => {
+                    const out = await run(async () => {
+                      const res = await api.post('/verify/credentials', { kind });
+                      return res.data;
+                    }, identity.oxsteedId);
+                    if (out) setIssued(out);
+                  }}>
+                    {t(`oxsteedVerify.${label}`)}
+                  </button>
+                ))}
+            </div>
+            {issued && (
+              <div>
+                <div ref={(el) => {
+                  if (el && !el.firstChild) {
+                    new QRCodeStyling({ width: 220, height: 220, data: issued.token }).append(el);
+                  }
+                }} />
+                <p className="verify-id-number">{identity.oxsteedId}</p>
+                <p>{t(`oxsteedVerify.tier${identity.tier}`)} · {t('oxsteedVerify.notGov')}</p>
+                <p className="verify-token">{issued.token}</p>
+              </div>
+            )}
+            <ul className="verify-list">
+              {(data.credentials || []).map((c) => (
+                <li key={c.id}>
+                  <span>{c.kind} · {t('oxsteedVerify.expires', {
+                    date: new Date(c.expires_at).toLocaleDateString(i18n.language),
+                  })}{c.revoked_at ? ` · ${t('oxsteedVerify.revokeCredential')}` : ''}</span>
+                  {!c.revoked_at && (
+                    <button type="button" onClick={() => run(
+                      () => api.post(`/verify/credentials/${c.id}/revoke`, {}))}>
+                      {t('oxsteedVerify.revokeCredential')}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="verify-card">
+            <h2>{t('oxsteedVerify.trustedTitle')}</h2>
+            <p>{t('oxsteedVerify.trustedBody')}</p>
+            <form className="verify-form" onSubmit={(e) => {
+              e.preventDefault();
+              run(() => api.post('/verify/trusted-persons', { trustedOxsteedId: trustedId }));
+            }}
+            >
+              <label>{t('oxsteedVerify.trustedTitle')}
+                <input value={trustedId} placeholder={t('oxsteedVerify.trustedPlaceholder')}
+                  onChange={(e) => setTrustedId(e.target.value)} required />
+              </label>
+              <button type="submit">{t('oxsteedVerify.addTrusted')}</button>
+            </form>
+          </section>
+        </>
+      )}
+
+      <section className="verify-card">
+        <h2>{t('oxsteedVerify.recoveryTitle')}</h2>
+        <p>{t('oxsteedVerify.recoveryBody')}</p>
+        <form className="verify-form" onSubmit={(e) => {
+          e.preventDefault();
+          run(() => api.post('/verify/recovery', recovery));
+        }}
+        >
+          <label>{t('oxsteedVerify.yourId')}
+            <input value={recovery.oxsteedId} placeholder={t('oxsteedVerify.trustedPlaceholder')}
+              onChange={(e) => setRecovery({ ...recovery, oxsteedId: e.target.value })} required />
+          </label>
+          <label>{t('oxsteedVerify.recoveryTitle')}
+            <select value={recovery.method}
+              onChange={(e) => setRecovery({ ...recovery, method: e.target.value })}>
+              <option value="face_pin">{t('oxsteedVerify.methodFacePin')}</option>
+              <option value="trusted_person">{t('oxsteedVerify.methodTrusted')}</option>
+              <option value="station_procedure">{t('oxsteedVerify.methodStation')}</option>
+            </select>
+          </label>
+          <button type="submit">{t('oxsteedVerify.requestRecovery')}</button>
+        </form>
+      </section>
+
+      <section className="verify-card">
+        <h2>{t('oxsteedVerify.verifyTitle')}</h2>
+        <p>{t('oxsteedVerify.verifyBody')}</p>
+        <form className="verify-form" onSubmit={async (e) => {
+          e.preventDefault(); setError(''); setVerifyResult(null);
+          try {
+            const res = await api.post('/verify/credentials/verify', { token: verifyToken });
+            setVerifyResult(res.data);
+          } catch (err) { setError(err?.response?.data?.error || t('oxsteedVerify.error')); }
+        }}
+        >
+          <label>{t('oxsteedVerify.verifyTitle')}
+            <textarea value={verifyToken} placeholder={t('oxsteedVerify.tokenPlaceholder')}
+              onChange={(e) => setVerifyToken(e.target.value)} required />
+          </label>
+          <button type="submit">{t('oxsteedVerify.verifyButton')}</button>
+        </form>
+        {verifyResult && (
+          <p role="status">{verifyResult.valid
+            ? `${t('oxsteedVerify.valid')} · ${verifyResult.claims.sub} · ${t('oxsteedVerify.tierLabel', { tier: verifyResult.currentTier })}`
+            : t('oxsteedVerify.invalid', { reason: verifyResult.reason })}</p>
+        )}
+      </section>
+    </main>
+  );
+}
