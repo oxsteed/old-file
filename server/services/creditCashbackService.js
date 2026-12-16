@@ -248,6 +248,90 @@ async function walletMove(client, { fromUserId = null, toUserId = null, amountMi
     reason, description: reason, metadata: { cashbackStations: true },
   });
 }
+
+// Merchant boost journal keys (fix11 B, key planting): the journal
+// idempotency namespace is global, and boost fund/refund/close keys
+// were `boost-fund|boost-refund|boost-close:<rawKey>` with a
+// user-supplied (or fully predictable default boostId[:budget]) raw
+// key. Another owner could plant a victim's predictable key through
+// their own boost operation; the victim walletMove then replayed and
+// assertJournalPosted aborted, blocking funding/adjust/close. The
+// stored journal key is now scoped by kind + owner + business/boost
+// entity and carries only sha256(kind|owner|entity|rawKey), mirroring
+// fix10 station scoping: the same raw key executes independently per
+// owner, entity and kind (create vs increase vs decrease vs close),
+// a crafted raw key (including the exact hashed journalKey shape)
+// cannot spell another operation's key, and same owner+entity+kind+
+// raw retry still replays and aborts with no double fund/refund.
+// Legacy rows posted pre-fix under the unscoped key are checked
+// before (and again after, to catch a concurrent legacy writer that
+// committed while our walletMove waited on the account locks; the
+// abort then rolls the scoped leg back) posting: a legacy row that
+// is verifiably THIS operation (merchant_boost reference to this
+// boost, or for create to a boost of this owner+business, matching
+// reason and the owner wallet on the money side) aborts the retry
+// instead of posting money twice; a legacy row belonging to another
+// owner/entity/kind (including a planted one) is ignored and never
+// blocks the scoped operation.
+const BOOST_OP_LEGACY_PREFIX = {
+  create: 'boost-fund', increase: 'boost-fund',
+  decrease: 'boost-refund', close: 'boost-close',
+};
+function boostOpJournalKey(kind, ownerUserId, entityId, rawKey) {
+  const digest = crypto.createHash('sha256')
+    .update(`${kind}|${String(ownerUserId).toLowerCase()}|${String(entityId).toLowerCase()}|${String(rawKey)}`)
+    .digest('hex');
+  return `boost-op:${kind}:${digest}`;
+}
+async function legacyBoostJournalOurs(client, { kind, ownerUserId, entityId, rawKey, reason, ownerSide }) {
+  const legacyKey = journalKey(`${BOOST_OP_LEGACY_PREFIX[kind]}:${String(rawKey)}`);
+  const { rows } = await client.query(
+    `SELECT t.reference_id, t.reason,
+            debit.customer_id AS debit_customer_id,
+            credit.customer_id AS credit_customer_id
+       FROM oxsteed_credit_transactions t
+       JOIN oxsteed_credit_accounts debit ON debit.id = t.debit_account_id
+       JOIN oxsteed_credit_accounts credit ON credit.id = t.credit_account_id
+      WHERE t.idempotency_key = $1 AND t.reference_type = 'merchant_boost'`,
+    [legacyKey]);
+  const row = rows[0];
+  if (!row || row.reason !== reason || !row.reference_id) return false;
+  const ownerAccountCustomer = ownerSide === 'debit' ? row.debit_customer_id : row.credit_customer_id;
+  if (String(ownerAccountCustomer) !== String(ownerUserId)) return false;
+  if (kind !== 'create') {
+    return String(row.reference_id).toLowerCase() === String(entityId).toLowerCase();
+  }
+  // Create references the boost it funded: ours only if that boost
+  // belongs to this owner and business (entityId is the business).
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(row.reference_id)) return false;
+  const boost = await client.query(
+    'SELECT id FROM credit_merchant_boosts WHERE id=$1 AND owner_user_id=$2 AND business_id=$3',
+    [row.reference_id, ownerUserId, entityId]);
+  return !!boost.rows[0];
+}
+async function boostWalletMove(client, { kind, ownerUserId, entityId, rawKey, reason, ...move }) {
+  const ownerSide = move.fromUserId ? 'debit' : 'credit';
+  const legacyArgs = { kind, ownerUserId, entityId, rawKey, reason, ownerSide };
+  // Serialize same-raw-key boost operations (also against a retry of
+  // our own operation) so the legacy check and scoped posting are
+  // atomic with respect to other scoped writers.
+  await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',
+    [`boost-idem:${BOOST_OP_LEGACY_PREFIX[kind]}:${String(rawKey)}`]);
+  if (await legacyBoostJournalOurs(client, legacyArgs)) {
+    fail('Journal leg already posted without a matching record',
+      'bonus_journal_replay_without_record', 409);
+  }
+  const result = await walletMove(client, {
+    ...move, reason,
+    idempotencyKey: boostOpJournalKey(kind, ownerUserId, entityId, rawKey),
+  });
+  assertJournalPosted(result);
+  if (await legacyBoostJournalOurs(client, legacyArgs)) {
+    fail('Journal leg already posted without a matching record',
+      'bonus_journal_replay_without_record', 409);
+  }
+  return result;
+}
 async function setConfig({ key, value, actorUserId }) {
   if (!(key in DEFAULTS) && !key.startsWith('station_') && key !== 'instant_withdrawal_margin_bps') {
     fail('Unknown cashback config key', 'bonus_config_key_unknown');
@@ -1166,6 +1250,15 @@ async function restoreSpentBonus(input) {
 // terminal on replay per D-2243 and the sweep stops retrying it.
 // Related-party and per-vertical kill-switch gates mirror earn():
 // self-dealing and a paused vertical never boost.
+// Payout boost key scope (fix11 B, checked, left unscoped): callers
+// derive the key system-side from the payout entity
+// (payout-boost:job:<id> / payout-boost:food_order:<id>) and the
+// user from that entity; no user-supplied key reaches
+// credit_bonus_earn_events (only earn() with cashback:<vertical>:<id>
+// keys and payoutBoost itself write it, and no route exposes either),
+// so another user cannot plant a payout-boost key to block or steal
+// the outcome. The user/currency conflict check below stays as the
+// fail-closed backstop, and the sweep scans match the raw key.
 async function payoutBoost({ userId, currencyCode, payoutMinor, referenceType, referenceId, idempotencyKey, isPayroll = false, relatedParty = false, vertical = 'other' }) {
   const cur = currency(currencyCode);
   if (!userId || !idempotencyKey) fail('userId and idempotencyKey are required', 'bonus_boost_invalid');
@@ -1356,9 +1449,10 @@ async function createBoost({ businessId, ownerUserId, rateBps, currencyCode, bud
       `INSERT INTO credit_merchant_boosts (business_id, owner_user_id, rate_bps, currency_code, budget_minor, funded_minor, starts_at, ends_at)
        VALUES ($1,$2,$3,$4,$5,$5,COALESCE($6,NOW()),$7) RETURNING *`,
       [businessId, ownerUserId, rateBps, cur, budget, startsAt || null, endsAt || null]);
-    assertJournalPosted(await walletMove(client, { fromUserId: ownerUserId, amountMinor: budget, currencyCode: cur,
-      idempotencyKey: `boost-fund:${idempotencyKey}`, referenceType: 'merchant_boost', referenceId: rows[0].id,
-      reason: 'Merchant boost budget funding' }));
+    await boostWalletMove(client, { kind: 'create', ownerUserId, entityId: businessId, rawKey: idempotencyKey,
+      fromUserId: ownerUserId, amountMinor: budget, currencyCode: cur,
+      referenceType: 'merchant_boost', referenceId: rows[0].id,
+      reason: 'Merchant boost budget funding' });
     return rows[0];
   }, 'merchant_boost_create');
 }
@@ -1375,13 +1469,17 @@ async function adjustBoost({ boostId, ownerUserId, status, budgetMinor, idempote
       const delta = budget - Number(boost.budget_minor);
       if (delta > 0) {
         await assertEnabled(client);
-        assertJournalPosted(await walletMove(client, { fromUserId: ownerUserId, amountMinor: delta, currencyCode: boost.currency_code,
-          idempotencyKey: `boost-fund:${idempotencyKey || boostId + ':' + budget}`, referenceType: 'merchant_boost', referenceId: boostId,
-          reason: 'Merchant boost budget increase' }));
+        await boostWalletMove(client, { kind: 'increase', ownerUserId, entityId: boostId,
+          rawKey: idempotencyKey || `${boostId}:${budget}`,
+          fromUserId: ownerUserId, amountMinor: delta, currencyCode: boost.currency_code,
+          referenceType: 'merchant_boost', referenceId: boostId,
+          reason: 'Merchant boost budget increase' });
       } else if (delta < 0) {
-        assertJournalPosted(await walletMove(client, { toUserId: ownerUserId, amountMinor: -delta, currencyCode: boost.currency_code,
-          idempotencyKey: `boost-refund:${idempotencyKey || boostId + ':' + budget}`, referenceType: 'merchant_boost', referenceId: boostId,
-          reason: 'Merchant boost budget decrease refund' }));
+        await boostWalletMove(client, { kind: 'decrease', ownerUserId, entityId: boostId,
+          rawKey: idempotencyKey || `${boostId}:${budget}`,
+          toUserId: ownerUserId, amountMinor: -delta, currencyCode: boost.currency_code,
+          referenceType: 'merchant_boost', referenceId: boostId,
+          reason: 'Merchant boost budget decrease refund' });
       }
     }
     const upd = await client.query(
@@ -1399,9 +1497,11 @@ async function closeBoost({ boostId, ownerUserId, idempotencyKey }) {
     if (Number(boost.held_minor) > 0) fail('Boost has held funds pending vesting', 'boost_held_pending', 409);
     const refund = Number(boost.funded_minor) - Number(boost.spent_minor);
     if (refund > 0) {
-      assertJournalPosted(await walletMove(client, { toUserId: ownerUserId, amountMinor: refund, currencyCode: boost.currency_code,
-        idempotencyKey: `boost-close:${idempotencyKey || boostId}`, referenceType: 'merchant_boost', referenceId: boostId,
-        reason: 'Merchant boost close refund' }));
+      await boostWalletMove(client, { kind: 'close', ownerUserId, entityId: boostId,
+        rawKey: idempotencyKey || `${boostId}`,
+        toUserId: ownerUserId, amountMinor: refund, currencyCode: boost.currency_code,
+        referenceType: 'merchant_boost', referenceId: boostId,
+        reason: 'Merchant boost close refund' });
     }
     const upd = await client.query(
       `UPDATE credit_merchant_boosts SET status='ended', budget_minor=spent_minor, funded_minor=spent_minor, updated_at=NOW()
@@ -1471,5 +1571,5 @@ module.exports = {
   bonusBalance, spendBonus, restoreSpentBonus, restoreSpentBonusInTransaction,
   lockSpendRestoreRef, spendRestoreLockKey, payoutBoost, expirySweep, forfeit,
   walletSummary, reconciliation, adminReport, trailingSpend,
-  assertEnabled, walletMove, journalKey, assertJournalPosted, validateConfigValue, createBoost, adjustBoost, closeBoost, fillNegativeOffset,
+  assertEnabled, walletMove, journalKey, assertJournalPosted, boostOpJournalKey, validateConfigValue, createBoost, adjustBoost, closeBoost, fillNegativeOffset,
 };
