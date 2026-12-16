@@ -7,6 +7,7 @@ import { useConversationChat } from '../../hooks/useConversationChat';
 import AutoTranslatedMessage from '../AutoTranslatedMessage';
 import MessageReactions from '../MessageReactions';
 import FinancialAdvisorPanel from '../FinancialAdvisorPanel';
+import { useCapabilities } from '../../hooks/useCapabilities';
 import ConversationComposer from './ConversationComposer';
 import ConversationSearch from './ConversationSearch';
 import { parseMessageHash } from './msgSearchUtils';
@@ -126,6 +127,9 @@ export default function ConversationThread({
   const [editingId, setEditingId] = useState(null);
   const [editText, setEditText] = useState('');
   const [showAdvisor, setShowAdvisor] = useState(false);
+  // Item 13: the AI finance calculator exists only while AI is verified available.
+  const { isAvailable: capabilityAvailable } = useCapabilities();
+  const aiAvailable = capabilityAvailable('aiSupport');
   const [showQuoteShare, setShowQuoteShare] = useState(false);
   const [showPartsList, setShowPartsList] = useState(false);
   const [showPopShare, setShowPopShare] = useState(false);
@@ -1107,6 +1111,7 @@ export default function ConversationThread({
                 <Globe size={15} aria-hidden />
                 {translateEnabled ? t('messages.translateOff') : t('messages.translateOn')}
               </button>
+              {aiAvailable && (
               <button
                 type="button"
                 role="menuitem"
@@ -1116,6 +1121,7 @@ export default function ConversationThread({
                 <Calculator size={15} aria-hidden />
                 {t('messages.shell.aiAdvisorAria')}
               </button>
+              )}
               <button
                 type="button"
                 role="menuitem"
@@ -2012,7 +2018,7 @@ export default function ConversationThread({
         </>
       )}
 
-      <FinancialAdvisorPanel isOpen={showAdvisor} onClose={() => setShowAdvisor(false)} />
+      {aiAvailable && <FinancialAdvisorPanel isOpen={showAdvisor} onClose={() => setShowAdvisor(false)} />}
     </section>
   );
 }

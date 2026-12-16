@@ -15,6 +15,7 @@ const availabilityService = require('../services/helperAvailabilityService');
 const { isIdentityVerified } = require('../services/helperOnboarding');
 const { evaluateOperatingHours } = require('../utils/foodOperatingHours');
 const accessFlags = require('../services/access/flags');
+const { isAiAvailableNow } = require('../services/aiAvailability');
 
 // Saved-search fan-out for newly listed helpers (routes/savedSearches also
 // exposes the jobs/tools matchers). Defensive require: alerts must never
@@ -1060,9 +1061,11 @@ async function respondHelperProfile(req, res, next, adminPreview) {
       chatSession: {
         id:            `session_${id}`,
         destination:   'helper',
-        status:        (h.is_available_now || socketService.isOnline(id)) ? 'live' : 'ai_assistant',
-        helperStatus:  (h.is_available_now || socketService.isOnline(id)) ? 'live' : 'ai_assistant',
-        oxsteedStatus: 'ai_assistant',
+        // Item 13: never claim an AI assistant unless verified available
+        // right now; otherwise plain message mode for the human helper.
+        status:        (h.is_available_now || socketService.isOnline(id)) ? 'live' : (isAiAvailableNow() ? 'ai_assistant' : 'message_mode'),
+        helperStatus:  (h.is_available_now || socketService.isOnline(id)) ? 'live' : (isAiAvailableNow() ? 'ai_assistant' : 'message_mode'),
+        oxsteedStatus: isAiAvailableNow() ? 'ai_assistant' : 'offline',
         timeline:      [],
         typing:        null,
       },
@@ -1155,7 +1158,7 @@ async function getHelperStatus(req, res, next) {
     res.json({
       helperId:     id,
       online,
-      helperStatus: online ? 'live' : 'ai_assistant',
+      helperStatus: online ? 'live' : (isAiAvailableNow() ? 'ai_assistant' : 'message_mode'),
     });
   } catch (err) {
     next(err);

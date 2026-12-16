@@ -8,6 +8,7 @@ import { useAuth } from '../hooks/useAuth';
 import PageShell from '../components/PageShell';
 import PageMeta from '../components/PageMeta';
 import api from '../api/axios';
+import { useCapabilities } from '../hooks/useCapabilities';
 
 
 function Section({ title, children, className = '' }) {
@@ -89,6 +90,9 @@ function ContextCards({ ctx, t }) {
 
 export default function AIPreviewPage({ profileType = 'helper' }) {
   const { t } = useTranslation();
+  // Item 13: this page exists only while AI is verified available.
+  const { isAvailable: capabilityAvailable, loading: capabilitiesLoading } = useCapabilities();
+  const aiAvailable = capabilityAvailable('aiSupport');
   const { user } = useAuth();
   const { id: routeBizId } = useParams();
   const businessId = profileType === 'business' ? routeBizId : null;
@@ -183,6 +187,20 @@ export default function AIPreviewPage({ profileType = 'helper' }) {
   const editLink = profileType === 'helper'
     ? '/helper-dashboard?tab=ai'
     : `/business-hub?biz=${businessId}&tab=ai`;
+
+  if (!capabilitiesLoading && !aiAvailable) {
+    return (
+      <PageShell>
+        <div className="max-w-xl mx-auto px-4 py-16 text-center">
+          <h1 className="text-xl font-semibold">{t('aiPreview.unavailableTitle')}</h1>
+          <p className="text-sm opacity-70 mt-2">{t('aiPreview.unavailableBody')}</p>
+          <Link to="/support" className="inline-block mt-6 underline font-medium">
+            {t('supportWidget.talkToHuman')}
+          </Link>
+        </div>
+      </PageShell>
+    );
+  }
 
   if (!user) {
     return (

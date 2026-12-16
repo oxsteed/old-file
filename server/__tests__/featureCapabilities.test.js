@@ -7,11 +7,15 @@
 // (security review 2026-11-10 F-04).
 // AI support chat review bug #6: OPENAI_API_KEY or META_AI_API_KEY alone used
 // to turn the widget on even though every message then failed with a 502.
+// Item 13 (D-2263): configuration alone is not availability either. The
+// capability is on only while Ollama health is verified; unknown or
+// unchecked fails closed.
 
-const { getPublicCapabilities } = require('../services/featureCapabilities');
+const { getPublicCapabilities, getPublicCapabilitiesAsync } = require('../services/featureCapabilities');
+const { resetAiAvailabilityCache } = require('../services/aiAvailability');
 const { resolveOllamaUrl } = require('../services/supportChatProviders');
 
-const AI_KEYS = ['OPENAI_API_KEY', 'META_AI_API_KEY', 'OPENROUTER_API_KEY', 'OLLAMA_URL'];
+const AI_KEYS = ['OPENAI_API_KEY', 'META_AI_API_KEY', 'OPENROUTER_API_KEY', 'OLLAMA_URL', 'OLLAMA_MODEL'];
 
 test('public signup configuration follows the server customer-first flag', () => {
   const saved = process.env.ACCESS_CUSTOMER_FIRST_SIGNUP;
@@ -31,7 +35,10 @@ test('public signup configuration follows the server customer-first flag', () =>
 describe('aiSupport capability follows the chat provider chain', () => {
   let saved;
 
+  let savedFetch;
   beforeEach(() => {
+    resetAiAvailabilityCache();
+    savedFetch = global.fetch;
     saved = {};
     for (const k of AI_KEYS) {
       saved[k] = process.env[k];
@@ -40,6 +47,8 @@ describe('aiSupport capability follows the chat provider chain', () => {
   });
 
   afterEach(() => {
+    resetAiAvailabilityCache();
+    global.fetch = savedFetch;
     for (const k of AI_KEYS) {
       if (saved[k] === undefined) delete process.env[k];
       else process.env[k] = saved[k];
@@ -57,9 +66,25 @@ describe('aiSupport capability follows the chat provider chain', () => {
     ['http://localhost:11434'],
     ['http://ollama-api:11434'],
     ['http://[::1]:11434'],
-  ])('available with only an allowlisted OLLAMA_URL (%s)', (url) => {
+  ])('configured but unverified is unavailable; verified healthy is available (%s)', async (url) => {
     process.env.OLLAMA_URL = url;
-    expect(getPublicCapabilities().aiSupport.available).toBe(true);
+    global.fetch = jest.fn(async () => ({
+      ok: true,
+      status: 200,
+      json: async () => ({ models: [{ name: 'qwen2.5:3b' }] }),
+    }));
+    // Sync read before any verified probe: fail closed, never claim AI.
+    expect(getPublicCapabilities().aiSupport.available).toBe(false);
+    const caps = await getPublicCapabilitiesAsync();
+    expect(caps.aiSupport.available).toBe(true);
+  });
+
+  test('configured but Ollama down is unavailable', async () => {
+    process.env.OLLAMA_URL = 'http://localhost:11434';
+    global.fetch = jest.fn(async () => { throw new Error('ECONNREFUSED'); });
+    const caps = await getPublicCapabilitiesAsync();
+    expect(caps.aiSupport.available).toBe(false);
+    expect(caps.aiSupport.status).toBe('unavailable');
   });
 
   test.each([
