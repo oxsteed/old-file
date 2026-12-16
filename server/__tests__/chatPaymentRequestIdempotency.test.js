@@ -20,6 +20,9 @@ jest.mock('../services/chatThreadAccess', () => ({
 jest.mock('../services/oxsteedCreditService', () => ({}));
 
 jest.mock('../services/chatOxsteedCreditPayment', () => ({
+  // Fix12 B: scoped-key helpers are pure; use the real ones so the
+  // controller's stored/message keys are exercised, not stubbed.
+  ...jest.requireActual('../services/chatOxsteedCreditPayment'),
   normalizePaymentRequestPayload: jest.fn((body) => ({
     conversationId: body.conversationId,
     guestSessionId: null,

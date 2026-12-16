@@ -389,6 +389,12 @@ async function kioskRedeemCard(req, res, next) {
     if (!idempotencyKey) {
       throw new AppError('An Idempotency-Key is required for kiosk card redemption', 400, 'credit_idempotency_key_required');
     }
+    // Fix12 B: short/common device keys collide across devices and
+    // customers; the journal key is scoped in the service, and a
+    // minimum length keeps trivially shared keys out entirely.
+    if (idempotencyKey.length < 8) {
+      throw new AppError('Idempotency-Key must be at least 8 characters for kiosk card redemption', 400, 'credit_idempotency_key_too_short');
+    }
     const partnerId = await requireCreditPartnerForRestaurant(req.creditKioskRestaurantId);
     // Slice B RC-20: no open shift, no redemption — the money must fall
     // inside a closeout window with a named cashier.
@@ -397,6 +403,7 @@ async function kioskRedeemCard(req, res, next) {
       credential: req.body?.credential,
       pin: req.body?.pin,
       partnerId,
+      deviceId: req.creditKioskDevice.id,
       amountCents: req.body?.amountCents ?? req.body?.amount_cents,
       currencyCode: req.body?.currencyCode || req.body?.currency_code,
       idempotencyKey,

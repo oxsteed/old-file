@@ -1,6 +1,5 @@
 'use strict';
 
-const crypto = require('crypto');
 const pool = require('../db');
 const logger = require('../utils/logger');
 const socketService = require('../services/socketService');
@@ -39,7 +38,21 @@ const {
   buildCreditRefundMarker,
   buildCreditRefundShareContent,
   toPublicCreditRefundCard,
+  chatPayJournalKey,
+  chatRefundJournalKey,
+  chatRequestStoredKey,
+  chatRequestMessageClientId,
+  chatPayMessageClientId,
+  chatRefundMessageClientId,
+  legacyChatRequestMessageClientId,
 } = require('../services/chatOxsteedCreditPayment');
+const {
+  findChatPayReplay,
+  legacyChatPayJournalOurs,
+  findChatRefundReplay,
+  legacyChatRefundJournalOurs,
+  findChatRequestReplay,
+} = require('../services/chatCreditIdempotency');
 const {
   paymentRequestExpiresAt,
   isPaymentRequestExpired,
@@ -61,17 +74,6 @@ function requestIp(req) {
     req.socket?.remoteAddress ||
     null
   );
-}
-
-function deriveMessageClientId(scope, idempotencyKey) {
-  const digest = crypto
-    .createHash('sha256')
-    .update(`${scope}:${idempotencyKey}`)
-    .digest();
-  digest[6] = (digest[6] & 0x0f) | 0x50;
-  digest[8] = (digest[8] & 0x3f) | 0x80;
-  const hex = digest.toString('hex');
-  return `${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20, 32)}`;
 }
 
 async function postConversationMessage(client, {
@@ -390,8 +392,15 @@ async function loadChatQuote(quoteKind, quoteId, client = pool) {
   if (!quoteKind || quoteId == null || String(quoteId).trim() === '') return null;
   const table = quoteKind === 'business' ? 'business_quotes' : 'helper_quotes';
   const idParam = quoteKind === 'business' ? '$1::bigint' : '$1';
+  // Fix12 B: helper_quotes has no business_id and business_quotes
+  // has no helper_id; selecting both poisoned the pay transaction
+  // (the catch swallowed the error, Postgres aborted the txn, and
+  // the message insert then failed). Select per kind.
+  const ownerColumns = quoteKind === 'business'
+    ? 'business_id, NULL::uuid AS helper_id'
+    : 'NULL::bigint AS business_id, helper_id';
   const { rows } = await client.query(
-    `SELECT id, conversation_id, guest_session_id, business_id, helper_id,
+    `SELECT id, conversation_id, guest_session_id, ${ownerColumns},
             status, total_cents, amount_paid_cents
        FROM ${table} WHERE id = ${idParam} LIMIT 1`,
     [String(quoteId)],
@@ -518,17 +527,9 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
       if (String(paymentRequest.conversation_id) !== String(normalized.conversationId)) {
         return bad(res, 403, 'Payment request does not belong to this conversation', 'forbidden');
       }
-      if (paymentRequest.status !== 'open') {
-        return bad(res, 409, 'Payment request is no longer open', 'invalid_status');
-      }
-      // P2-10-F01: a past-expiry request cannot be paid even if the sweeper
-      // has not flipped it to 'expired' yet.
-      if (isPaymentRequestExpired(paymentRequest)) {
-        return bad(res, 410, 'Payment request has expired', 'payment_request_expired');
-      }
-      if (Number(paymentRequest.amount_cents) !== Number(normalized.amountCents)) {
-        return bad(res, 409, 'Amount does not match the payment request', 'amount_mismatch');
-      }
+      // Status/expiry/amount gates run after the replay probe below
+      // (fix12 B): a bound retry of a completed pay must return the
+      // original POP, not 409 on the now-paid request.
     }
 
     // Dec 1 audit batch (A3, decision 3): the payee is pinned. Client-
@@ -566,16 +567,103 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
     const allowedOrderTypes = await loadPartnerAllowedOrderTypes(partnerId);
     const chatOrderType = resolveChatPurchaseOrderType(allowedOrderTypes);
 
+    // Fix12 B key planting: the journal key is scoped by payer +
+    // conversation and carries only a hash of the raw user key, so
+    // a planted deterministic key (food-order:<id>:oxsteed-credit)
+    // or another payer's key can never block or replay this pay.
+    const rawKey = normalized.idempotencyKey;
+    const scopedKey = chatPayJournalKey(userId, normalized.conversationId, rawKey);
+    const payReplayArgs = {
+      payerId: userId,
+      partnerId,
+      conversationId: normalized.conversationId,
+      paymentRequestId: paymentRequest?.id || null,
+      amountCents: normalized.amountCents,
+      currency: normalized.currency,
+      rawKey,
+    };
+
+    if (paymentRequest) {
+      // Replay probe before the status/expiry/amount gates: a bound
+      // retry returns the original POP from the transaction below
+      // instead of failing on the paid/expired request. A payload
+      // conflict on the same operation identity still 409s here.
+      let priorPay = null;
+      try {
+        priorPay = await findChatPayReplay(pool, payReplayArgs);
+      } catch (err) {
+        if (err instanceof AppError || err?.isOperational) {
+          return bad(res, err.status || err.statusCode || 409, err.message, err.code || 'chat_idempotency_conflict');
+        }
+        throw err;
+      }
+      if (!priorPay) {
+        if (paymentRequest.status !== 'open') {
+          return bad(res, 409, 'Payment request is no longer open', 'invalid_status');
+        }
+        // P2-10-F01: a past-expiry request cannot be paid even if the sweeper
+        // has not flipped it to 'expired' yet.
+        if (isPaymentRequestExpired(paymentRequest)) {
+          return bad(res, 410, 'Payment request has expired', 'payment_request_expired');
+        }
+        if (Number(paymentRequest.amount_cents) !== Number(normalized.amountCents)) {
+          return bad(res, 409, 'Amount does not match the payment request', 'amount_mismatch');
+        }
+      }
+    }
+
     const senderName =
       `${req.user.first_name || ''} ${req.user.last_name || ''}`.trim() || 'Customer';
-    const correlationId = `chat-credit-${normalized.idempotencyKey}`.slice(0, 160);
+    const correlationId = `chat-credit-${scopedKey}`.slice(0, 160);
     const paidOn = new Date().toISOString().slice(0, 10);
+
+    // A replay returns the original POP with no new POP, quote
+    // increment or message (the phantom-replay defect inserted all
+    // three beside a journal replay that moved no money).
+    const replayResult = async (client, replay) => {
+      const pop = replay.pop;
+      let message = null;
+      if (pop.message_id) {
+        const { rows } = await client.query(
+          'SELECT * FROM messages WHERE id = $1 AND conversation_id = $2',
+          [pop.message_id, normalized.conversationId],
+        );
+        message = rows[0] ? { ...rows[0], sender_name: senderName } : null;
+      }
+      const marker = buildPopMarker({
+        id: pop.id,
+        status: pop.status,
+        amountCents: pop.amount_cents,
+        paymentMethod: CREDIT_PAY_METHOD,
+        transactionId: replay.creditTxnId,
+        paidOn: pop.paid_on,
+        quoteKind: pop.quote_kind,
+        quoteId: pop.quote_id,
+      });
+      return {
+        pop,
+        message,
+        marker,
+        creditTxnId: replay.creditTxnId,
+        quoteMeta: null,
+        purchase: null,
+        replayed: true,
+      };
+    };
 
     let result;
     try {
       result = await withTransaction(
         pool,
         async (client) => {
+          // Serialize same-raw-key chat money operations so the
+          // legacy check and the scoped posting are atomic against
+          // other scoped writers.
+          await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',
+            [`credit-raw-idem:${rawKey}`]);
+          const priorPay = await findChatPayReplay(client, payReplayArgs);
+          if (priorPay) return replayResult(client, priorPay);
+
           const spendResult = await spendWithCreditInTransaction(client, {
             participantRef,
             customerId: userId,
@@ -584,7 +672,7 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
             surface: 'chat',
             referenceType: 'chat_payment',
             referenceId: paymentRequest?.id || normalized.conversationId,
-            idempotencyKey: normalized.idempotencyKey,
+            idempotencyKey: scopedKey,
             actorUserId: userId,
             isImpersonated: !!req.isImpersonated,
             orderType: chatOrderType,
@@ -612,6 +700,32 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
               : purchase?.id != null
                 ? String(purchase.id)
                 : null;
+
+          // Honor a journal replay exactly like the pre-spend
+          // replay check: original POP, no new POP/quote/message.
+          // A replay with no POP aborts instead of phantom-posting.
+          if (purchase?.replayed || purchase?.transaction?.replayed) {
+            const replay = await findChatPayReplay(client, payReplayArgs);
+            if (!replay || replay.creditTxnId !== creditTxnId) {
+              throw new AppError(
+                'Chat payment journal already posted without a payment record',
+                409,
+                'chat_journal_replay_without_record',
+              );
+            }
+            return replayResult(client, replay);
+          }
+          // A legacy writer that committed this same pay under the
+          // raw key while the scoped leg waited on account locks
+          // means the money already moved: abort so the scoped leg
+          // rolls back instead of double-debiting.
+          if (await legacyChatPayJournalOurs(client, payReplayArgs)) {
+            throw new AppError(
+              'Chat payment journal already posted without a payment record',
+              409,
+              'chat_journal_replay_without_record',
+            );
+          }
 
           // Dec 1 audit batch (B9, D-1139): chat_proof_of_payments
           // .business_id is BIGINT since migration 20261202130100, so the
@@ -690,6 +804,7 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
             senderId: userId,
             content,
             senderName,
+            clientMessageId: chatPayMessageClientId(userId, normalized.conversationId, rawKey),
             recipientIds: [conv.customer_id, conv.helper_id],
           });
           await client.query(
@@ -704,6 +819,7 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
             creditTxnId,
             quoteMeta,
             purchase,
+            replayed: false,
           };
         },
         'chat_oxsteed_credit_pay',
@@ -721,11 +837,12 @@ exports.payWithOxsteedCredit = async (req, res, next) => {
       conversationId: normalized.conversationId,
     });
 
-    return res.status(201).json({
+    return res.status(result.replayed ? 200 : 201).json({
       pop: toPublicPopCard(result.pop),
       message: result.message,
       marker: result.marker,
       creditTransactionId: result.creditTxnId,
+      replayed: Boolean(result.replayed),
       quotePayment: result.quoteMeta
         ? {
             quote_kind: quoteKind,
@@ -807,18 +924,40 @@ exports.requestPayment = async (req, res, next) => {
 
     // Idempotent replay for provider request. The message is repaired below if
     // the original request committed its payment row before the chat insert.
+    // Fix12 B: the stored key is scoped by kind + user + entity, so a
+    // tip reusing this raw key (or this request reusing a tip key)
+    // stays an independent row; a legacy raw row replays only on a
+    // full kind/entity/amount/currency match.
+    const requestEntityId = normalized.conversationId || normalized.guestSessionId;
+    const storedKey = normalized.idempotencyKey
+      ? chatRequestStoredKey('payment', userId, requestEntityId, normalized.idempotencyKey)
+      : null;
     let payReq = null;
     let replayed = false;
+    let legacyReplay = false;
     if (normalized.idempotencyKey) {
-      const { rows: existing } = await pool.query(
-        `SELECT * FROM chat_payment_requests
-          WHERE requested_by = $1 AND idempotency_key = $2
-          LIMIT 1`,
-        [userId, normalized.idempotencyKey],
-      );
-      if (existing[0]) {
-        payReq = existing[0];
-        replayed = true;
+      try {
+        const prior = await findChatRequestReplay(pool, {
+          kind: 'payment',
+          userId,
+          conversationId: normalized.conversationId,
+          guestSessionId: normalized.guestSessionId,
+          amountCents: normalized.amountCents,
+          currency: normalized.currency,
+          quoteKind: normalized.quoteKind,
+          quoteId: normalized.quoteId,
+          rawKey: normalized.idempotencyKey,
+        });
+        if (prior) {
+          payReq = prior.row;
+          replayed = true;
+          legacyReplay = prior.legacy;
+        }
+      } catch (err) {
+        if (err instanceof AppError || err?.isOperational) {
+          return bad(res, err.status || err.statusCode || 409, err.message, err.code || 'chat_idempotency_conflict');
+        }
+        throw err;
       }
     }
 
@@ -843,20 +982,36 @@ exports.requestPayment = async (req, res, next) => {
           normalized.currency,
           normalized.memo,
           userId,
-          normalized.idempotencyKey,
+          storedKey,
           paymentRequestExpiresAt(),
         ],
       );
       payReq = rows[0] || null;
-      if (!payReq && normalized.idempotencyKey) {
-        const { rows: replay } = await pool.query(
-          `SELECT * FROM chat_payment_requests
-            WHERE requested_by = $1 AND idempotency_key = $2
-            LIMIT 1`,
-          [userId, normalized.idempotencyKey],
-        );
-        payReq = replay[0] || null;
-        replayed = Boolean(payReq);
+      if (!payReq && storedKey) {
+        // Concurrent scoped insert won the race: replay only after
+        // payload validation, so a same-key different-amount race
+        // 409s instead of returning the other request.
+        try {
+          const prior = await findChatRequestReplay(pool, {
+            kind: 'payment',
+            userId,
+            conversationId: normalized.conversationId,
+            guestSessionId: normalized.guestSessionId,
+            amountCents: normalized.amountCents,
+            currency: normalized.currency,
+            quoteKind: normalized.quoteKind,
+            quoteId: normalized.quoteId,
+            rawKey: normalized.idempotencyKey,
+          });
+          payReq = prior?.row || null;
+          replayed = Boolean(payReq);
+          legacyReplay = Boolean(prior?.legacy);
+        } catch (err) {
+          if (err instanceof AppError || err?.isOperational) {
+            return bad(res, err.status || err.statusCode || 409, err.message, err.code || 'chat_idempotency_conflict');
+          }
+          throw err;
+        }
       }
     }
     if (!payReq) throw new Error('Failed to create chat payment request');
@@ -879,11 +1034,16 @@ exports.requestPayment = async (req, res, next) => {
     });
 
     let message = null;
+    // Message dedupe binds kind + user + entity + raw key. A legacy
+    // row being repaired keeps the pre-fix message id so the repair
+    // dedupes against the original card instead of posting a second.
     const messageClientId = normalized.idempotencyKey
-      ? deriveMessageClientId(
-        normalized.conversationId || `guest:${normalized.guestSessionId}`,
-        normalized.idempotencyKey,
-      )
+      ? (legacyReplay
+        ? legacyChatRequestMessageClientId(
+          normalized.conversationId || `guest:${normalized.guestSessionId}`,
+          normalized.idempotencyKey,
+        )
+        : chatRequestMessageClientId('payment', userId, requestEntityId, normalized.idempotencyKey))
       : null;
     if (payReq.message_id) {
       message = { id: payReq.message_id };
@@ -1144,6 +1304,43 @@ exports.refundChatCreditPayment = async (req, res, next) => {
       return bad(res, 409, 'No OxSteed Credit transaction found for this payment', 'no_credit_txn');
     }
 
+    // Fix12 B key planting: journal and stored keys are scoped by
+    // provider + purchase and carry only a hash of the raw key, so
+    // a planted purchase/food-order key or another kind's key can
+    // never block this refund, and a replay validates pop, purchase,
+    // amount and conversation instead of phantom-succeeding.
+    const rawKey = normalized.idempotencyKey;
+    const scopedKey = chatRefundJournalKey(userId, purchaseTxnId, rawKey);
+    const refundReplayArgs = {
+      providerId: userId,
+      purchaseTxnId,
+      conversationId,
+      popId: pop?.id || null,
+      paymentRequestId: paymentRequest?.id || null,
+      amountCents: normalized.amountCents,
+      rawKey,
+    };
+    // Replay check before the remaining gate: a true full-refund
+    // retry returns the original refund instead of 409ing on the
+    // now-zero remaining balance.
+    try {
+      const priorRefund = await findChatRefundReplay(pool, refundReplayArgs);
+      if (priorRefund) {
+        return res.status(200).json({
+          refund: toPublicCreditRefundCard(priorRefund.row),
+          pop: pop ? toPublicPopCard(pop) : null,
+          paymentRequest: paymentRequest ? toPublicPaymentRequestCard(paymentRequest) : null,
+          message: null,
+          replay: true,
+        });
+      }
+    } catch (err) {
+      if (err instanceof AppError || err?.isOperational) {
+        return bad(res, err.status || err.statusCode || 409, err.message, err.code || 'chat_idempotency_conflict');
+      }
+      throw err;
+    }
+
     const maxRefundable = Number(pop?.amount_cents || paymentRequest?.amount_cents || 0);
     const alreadyRefunded = Number(pop?.refunded_amount_cents || paymentRequest?.refunded_amount_cents || 0);
     const remaining = Math.max(0, maxRefundable - alreadyRefunded);
@@ -1155,22 +1352,30 @@ exports.refundChatCreditPayment = async (req, res, next) => {
       return bad(res, 400, 'Refund amount exceeds remaining refundable balance', 'invalid_amount');
     }
 
-    const correlationId = `chat-credit-refund-${normalized.idempotencyKey}`.slice(0, 160);
+    const correlationId = `chat-credit-refund-${scopedKey}`.slice(0, 160);
     const senderName =
       `${req.user.first_name || ''} ${req.user.last_name || ''}`.trim() || 'Provider';
 
     let result;
     try {
       result = await withTransaction(pool, async (client) => {
-        // Idempotent replay
-        const existing = await client.query(
-          `SELECT * FROM chat_credit_refunds
-            WHERE requested_by = $1 AND idempotency_key = $2
-            LIMIT 1`,
-          [userId, normalized.idempotencyKey],
-        );
-        if (existing.rows[0]) {
-          return { refundRow: existing.rows[0], replay: true, message: null, pop, paymentRequest };
+        await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',
+          [`credit-raw-idem:${rawKey}`]);
+        // Authoritative replay check under the lock, validating
+        // pop/purchase/amount/conversation.
+        const priorRefund = await findChatRefundReplay(client, refundReplayArgs);
+        if (priorRefund) {
+          return { refundRow: priorRefund.row, replay: true, message: null, pop, paymentRequest };
+        }
+        // A pre-fix journal leg under the raw key that is verifiably
+        // this refund, with no refund row, aborts: posting the
+        // scoped leg would refund twice. Other rows are ignored.
+        if (await legacyChatRefundJournalOurs(client, { purchaseTxnId, rawKey })) {
+          throw new AppError(
+            'Chat refund journal already posted without a refund record',
+            409,
+            'chat_journal_replay_without_record',
+          );
         }
 
         let refundTxn;
@@ -1178,7 +1383,7 @@ exports.refundChatCreditPayment = async (req, res, next) => {
           refundTxn = await creditService.refundCreditInTransaction(client, {
             purchaseTransactionId: purchaseTxnId,
             amountCents: refundAmount,
-            idempotencyKey: normalized.idempotencyKey,
+            idempotencyKey: scopedKey,
             actorUserId: userId,
             actorType: 'provider',
             reason: normalized.reason,
@@ -1198,7 +1403,7 @@ exports.refundChatCreditPayment = async (req, res, next) => {
               referenceType: 'chat_payment',
               referenceId: String(paymentRequest?.id || conversationId),
               amountCents: refundAmount,
-              idempotencyKey: normalized.idempotencyKey,
+              idempotencyKey: scopedKey,
               actorUserId: userId,
               actorType: 'provider',
               reason: normalized.reason,
@@ -1222,6 +1427,19 @@ exports.refundChatCreditPayment = async (req, res, next) => {
             : refundTxn?.id != null
               ? String(refundTxn.id)
               : null;
+
+        // A journal replay with no refund row (checked above under
+        // the lock) or a legacy leg that landed while the scoped
+        // leg waited means money already moved once: abort rather
+        // than stamp the pop/quote and insert a phantom refund.
+        if (refundTxn?.replayed || refundTxn?.transaction?.replayed
+          || await legacyChatRefundJournalOurs(client, { purchaseTxnId, rawKey })) {
+          throw new AppError(
+            'Chat refund journal already posted without a refund record',
+            409,
+            'chat_journal_replay_without_record',
+          );
+        }
 
         const newRefundedTotal = alreadyRefunded + refundAmount;
         const fullyRefunded = newRefundedTotal >= maxRefundable;
@@ -1291,7 +1509,7 @@ exports.refundChatCreditPayment = async (req, res, next) => {
             updatedPop?.currency || updatedPayReq?.currency || 'USD',
             normalized.reason,
             userId,
-            normalized.idempotencyKey,
+            scopedKey,
             JSON.stringify({
               fullyRefunded,
               channel: 'live_messenger',
@@ -1319,6 +1537,7 @@ exports.refundChatCreditPayment = async (req, res, next) => {
           senderId: userId,
           content,
           senderName,
+          clientMessageId: chatRefundMessageClientId(userId, purchaseTxnId, rawKey),
         });
         await client.query(
           `UPDATE chat_credit_refunds SET message_id = $2 WHERE id = $1`,
@@ -1352,7 +1571,7 @@ exports.refundChatCreditPayment = async (req, res, next) => {
     if (!result.replay && conv?.customer_id) {
       notifyRefundIssued({
         userId: conv.customer_id,
-        idempotencyKey: `chat-credit-refund:${result.refundRow?.id || normalized.idempotencyKey}:issued`,
+        idempotencyKey: `chat-credit-refund:${result.refundRow?.id || scopedKey}:issued`,
         amountCents: refundAmount,
         currency: result.refundRow?.currency || 'USD',
         surface: 'chat_credit_payment',
