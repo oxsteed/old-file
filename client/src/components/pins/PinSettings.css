@@ -1,0 +1,62 @@
+/* Your PINs surface (D-2283). Imported by the pin components
+   themselves so direct loads are styled in every lazy chunk.
+   Theme tokens drive light and dark; logical properties keep
+   Arabic RTL correct. */
+.pin-settings { margin-top: 16px; text-align: start; }
+.pin-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr));
+  gap: 16px;
+  margin-top: 12px;
+}
+.pin-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  color: var(--color-text);
+  padding: 16px;
+}
+.pin-card h3 { margin-top: 0; }
+.pin-status { font-weight: 600; }
+.pin-form { display: grid; gap: 10px; margin-top: 12px; }
+.pin-form label { display: grid; gap: 4px; text-align: start; }
+.pin-form input {
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--color-border);
+  border-radius: 8px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  font: inherit;
+  width: 100%;
+  box-sizing: border-box;
+}
+.pin-form button {
+  min-height: 44px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  justify-self: start;
+}
+.pin-form button:disabled { cursor: not-allowed; opacity: 0.6; }
+.pin-remedy {
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  background: var(--color-surface);
+  color: var(--color-text);
+  padding: 16px;
+  margin-top: 16px;
+  text-align: start;
+}
+.pin-forgot-link {
+  background: none;
+  border: none;
+  padding: 4px 0;
+  font: inherit;
+  color: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+  min-height: 44px;
+}

@@ -1,8 +1,10 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
 import './CreditCashbackStationsPage.css';
 import QRCodeStyling from 'qr-code-styling';
+import StationPinForm from '../components/pins/StationPinForm';
 
 // Credit cashback wallet + OxSteed Stations (approved spec 2026-12-15).
 // Bonus Credit spends inside OxSteed only. Station flow: agent creates
@@ -55,6 +57,16 @@ export default function CreditCashbackStationsPage() {
     token: new URLSearchParams(window.location.search).get('t') || '',
     agentCode: '', pin: '', phone: '',
   }));
+  // Station PIN state (D-2283): null is unknown (still loading, fetch
+  // failed, or signed out for the provisional flow) and never blocks
+  // confirm; the error-code path below is the fallback. Known not
+  // set shows the inline set-PIN remedy first, burning zero of the
+  // three session attempts.
+  const [pinStatus, setPinStatus] = useState(null);
+  const [pinRemedy, setPinRemedy] = useState(null);
+  const [confirming, setConfirming] = useState(false);
+  const [retrying, setRetrying] = useState(false);
+  const autoRetriedRef = useRef(false);
 
   const load = useCallback(async () => {
     try {
@@ -69,6 +81,13 @@ export default function CreditCashbackStationsPage() {
     } catch { setError(t('cashback.error')); }
   }, [t]);
   useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    api.get('/credit-cashback/pin')
+      .then((r) => setPinStatus({
+        pinSet: Boolean(r.data?.pinSet), pinLocked: Boolean(r.data?.pinLocked),
+      }))
+      .catch(() => setPinStatus(null));
+  }, []);
 
   const speak = (text) => {
     if (!assisted || !window.speechSynthesis) return;
@@ -80,6 +99,66 @@ export default function CreditCashbackStationsPage() {
     setError(''); setNotice('');
     try { await fn(); setNotice(t('cashback.success')); await load(); }
     catch (e) { setError(e?.response?.data?.error || t('cashback.error')); }
+  };
+
+  const knownPinNotSet = Boolean(pinStatus && !pinStatus.pinSet);
+  const showPinRemedy = pinRemedy
+    || (knownPinNotSet ? 'not_set' : (pinStatus?.pinLocked ? 'locked' : null));
+
+  // Confirm with localized errors by code (D-2283). pin_not_set and
+  // pin_locked open the inline step-up remedy, preserving token and
+  // agent code and clearing the confirm PIN field; the typed PIN is
+  // never reused as the new PIN. pin_incorrect does not auto-open
+  // the reset form. A retry that returns pin_not_set again stops
+  // with the manage-PINs link instead of looping.
+  const doConfirm = async (pinValue, isRetry) => {
+    setError(''); setNotice(''); setConfirming(true);
+    try {
+      await api.post('/credit-cashback/stations/sessions/confirm', {
+        ...confirm, pin: pinValue,
+      });
+      setConfirm((c) => ({ ...c, pin: '' }));
+      setPinRemedy(null);
+      autoRetriedRef.current = false;
+      setNotice(t('cashback.success'));
+      await load();
+      return true;
+    } catch (e) {
+      const code = e?.response?.data?.code;
+      setConfirm((c) => ({ ...c, pin: '' }));
+      if (code === 'pin_not_set' && isRetry) {
+        setPinRemedy(null);
+        setError(t('cashback.pinNotSetAgain'));
+      } else if (code === 'pin_not_set') {
+        setPinStatus({ pinSet: false, pinLocked: false });
+        setPinRemedy('not_set');
+        setError(t('cashback.pinNotSet'));
+      } else if (code === 'pin_locked') {
+        setPinStatus({ pinSet: true, pinLocked: true });
+        setPinRemedy('locked');
+        setError(t('cashback.pinLocked'));
+      } else if (code === 'pin_incorrect') {
+        setError(t('cashback.pinIncorrect'));
+      } else {
+        setError(t('cashback.error'));
+      }
+      return false;
+    } finally { setConfirming(false); }
+  };
+
+  // After a successful inline set, retry the same session once with
+  // the PIN just set, then drop it. Without a token and agent code
+  // there is nothing to retry yet: the PIN is dropped and the user
+  // enters it in the confirm field. The guard flag caps automatic
+  // retries at one per session token.
+  const handlePinSaved = async (newPin) => {
+    setPinStatus({ pinSet: true, pinLocked: false });
+    setPinRemedy(null);
+    if (confirm.token && confirm.agentCode && !autoRetriedRef.current) {
+      autoRetriedRef.current = true;
+      setRetrying(true);
+      try { await doConfirm(newPin, true); } finally { setRetrying(false); }
+    }
   };
 
   const bondLabel = (s) => t(`cashback.bond${{ collected: 'Collected', pending: 'Pending', released: 'Released', forfeited: 'Forfeited' }[s.bond_state] || 'Pending'}`);
@@ -301,11 +380,29 @@ export default function CreditCashbackStationsPage() {
           </div>
         )}
 
-        <form onSubmit={(e) => { e.preventDefault(); run(async () => {
-          await api.post('/credit-cashback/stations/sessions/confirm', confirm);
-        }); }}>
+        {showPinRemedy && (
+          <div className="pin-remedy">
+            <p>{showPinRemedy === 'locked'
+              ? t('cashback.pinLockedRemedy')
+              : (showPinRemedy === 'forgot'
+                ? t('cashback.pinChangeRemedy') : t('cashback.pinSetFirst'))}</p>
+            <StationPinForm
+              pinSet={pinStatus ? pinStatus.pinSet : showPinRemedy !== 'not_set'}
+              onSaved={handlePinSaved}
+            />
+          </div>
+        )}
+        {retrying && <p role="status">{t('cashback.pinRetrying')}</p>}
+        <form onSubmit={(e) => {
+          e.preventDefault();
+          if (knownPinNotSet || confirming) return;
+          doConfirm(confirm.pin, false);
+        }}>
           <label>{t('cashback.sessionCode')}
-            <input value={confirm.token} onChange={(e) => setConfirm({ ...confirm, token: e.target.value })} required />
+            <input value={confirm.token} onChange={(e) => {
+              autoRetriedRef.current = false;
+              setConfirm({ ...confirm, token: e.target.value });
+            }} required />
           </label>
           <label>{t('cashback.phone')}
             <input value={confirm.phone} inputMode="tel" autoComplete="tel" onChange={(e) => setConfirm({ ...confirm, phone: e.target.value })} />
@@ -314,11 +411,16 @@ export default function CreditCashbackStationsPage() {
             <input value={confirm.agentCode} inputMode="numeric" onChange={(e) => setConfirm({ ...confirm, agentCode: e.target.value })} required />
           </label>
           <label>{t('cashback.pin')}
-            <input type="password" inputMode="numeric" value={confirm.pin} onChange={(e) => setConfirm({ ...confirm, pin: e.target.value })} required />
+            <input type="password" inputMode="numeric" autoComplete="off" maxLength={8} value={confirm.pin} onChange={(e) => setConfirm({ ...confirm, pin: e.target.value })} required />
           </label>
+          <button type="button" className="pin-forgot-link"
+            onClick={() => setPinRemedy('forgot')}>
+            {t('cashback.pinForgot')}
+          </button>
           <p>{t('cashback.pinWarning')}</p>
-          <button type="submit">{t('cashback.confirm')}</button>
+          <button type="submit" disabled={knownPinNotSet || confirming}>{t('cashback.confirm')}</button>
         </form>
+        <p><Link to="/verify">{t('cashback.pinManage')}</Link></p>
       </section>
       <section aria-label={t('cashback.circles')} className="circle-section">
         <h2>{t('cashback.circles')}</h2>
