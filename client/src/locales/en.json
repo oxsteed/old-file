@@ -49516,6 +49516,10 @@
     "cashbackReceiptTitle": "Bonus Credit",
     "cashbackPending": "{{amount}} in Bonus Credit is pending and becomes spendable on {{date}}.",
     "cashbackVested": "{{amount}} in Bonus Credit from this job is ready to spend.",
+    "cashbackFoodPreview": "Earn {{amount}} in Bonus Credit when this order is completed and paid.",
+    "cashbackRetailPreview": "Earn {{amount}} in Bonus Credit when this order is paid.",
+    "cashbackOrderPending": "{{amount}} in Bonus Credit is pending and becomes spendable on {{date}}.",
+    "cashbackOrderVested": "{{amount}} in Bonus Credit from this order is ready to spend.",
     "rails": {
       "stripe": {
         "title": "Card (protected)",

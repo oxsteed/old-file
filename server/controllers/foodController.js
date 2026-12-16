@@ -3483,6 +3483,24 @@ exports.quoteOrder = async (req, res, next) => {
       delivery_address: deliveryAddress,
       oxsteedCreditEligibility,
     };
+    // Cashback preview from the real fee math (D-2227): card mode
+    // estimates commission from FOOD_CARD_FEE_BPS, other modes zero
+    // platform bonus; a merchant boost may preview. Best-effort: a
+    // preview failure never fails the quote, and absent/zero hides.
+    try {
+      quote.cashback_preview = await require('../services/foodCashbackService').previewForQuote({
+        userId: req.user?.id || null,
+        businessId: restaurant.business_id,
+        mode: paymentContract.canonical,
+        subtotalCents,
+        discountCents,
+        totalCents,
+        currencyCode: quote.currency_code,
+      });
+    } catch (previewErr) {
+      logger.warn('[food] cashback quote preview failed', { error: previewErr.message });
+      quote.cashback_preview = null;
+    }
     res.json({
       quote,
       supportedPaymentModes: quote.paymentContract.supportedModes,
@@ -4134,6 +4152,11 @@ exports.createOrder = async (req, res, next) => {
       // other than a succeeded intent for exactly this order total fails with
       // 402 and no order is created.
       let cardPaymentIntentId = null;
+      // D-2227: the platform fee actually charged, read back from the
+      // verified PaymentIntent (never recomputed from env, which may
+      // have changed since the intent was created). Other modes
+      // charge no platform fee and stamp 0 below.
+      let cardApplicationFeeCents = null;
       if (paymentContract.canonical === 'card') {
         if (!hasRestaurantStripeCheckout()) {
           throw new AppError('Stripe payments are not configured', 503, 'stripe_not_configured');
@@ -4167,6 +4190,11 @@ exports.createOrder = async (req, res, next) => {
         if (paymentIntent.status !== 'succeeded') {
           throw new AppError('The card payment has not succeeded', 402, 'card_payment_not_succeeded');
         }
+        const verifiedFee = Number(paymentIntent.application_fee_amount ?? 0);
+        if (!Number.isSafeInteger(verifiedFee) || verifiedFee < 0 || verifiedFee > total) {
+          throw new AppError('The card payment fee could not be verified', 402, 'card_payment_fee_unverifiable');
+        }
+        cardApplicationFeeCents = verifiedFee;
         const { rows: intentUsedRows } = await client.query(
           `SELECT id FROM food_orders WHERE stripe_payment_intent_id = $1 LIMIT 1`,
           [cardPaymentIntentId]
@@ -4305,6 +4333,22 @@ exports.createOrder = async (req, res, next) => {
         };
 
       if (kioskCheckout) metadata.creditKioskDeviceId = String(kioskCheckout.deviceId);
+      // D-2227 commission persistence: card stamps the verified
+      // application fee; every other mode stamps 0 with its reason
+      // (hosted pay_now and Credit modes charge no platform fee,
+      // cash modes settle off platform). Legacy orders stay NULL.
+      const platformFeeCents = paymentContract.canonical === 'card'
+        ? cardApplicationFeeCents : 0;
+      metadata.platformFee = {
+        cents: platformFeeCents,
+        reason: paymentContract.canonical === 'card'
+          ? 'card_application_fee'
+          : paymentContract.canonical === 'pay_now'
+            ? 'hosted_checkout_no_application_fee'
+            : ['restaurant_credit', 'oxsteed_credit'].includes(paymentContract.canonical)
+              ? 'credit_no_platform_commission'
+              : 'cash_off_platform',
+      };
 
       // Short locked critical section (F-18): every network call above
       // (Stripe verification) is complete, so the restaurant row lock is
@@ -4392,8 +4436,8 @@ exports.createOrder = async (req, res, next) => {
             tip_cents, discount_cents, total_cents, currency_code, table_label,
             queue_number, promised_at, notes, metadata,
             kitchen_notes, pickup_contact_name, pickup_contact_phone, scheduled_for,
-            stripe_payment_intent_id, location_id, tax_rule_snapshot)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,NOW() + ($22 || ' minutes')::interval,$23,$24,$25,$26,$27,$28,$29,$30,$31)
+            stripe_payment_intent_id, location_id, tax_rule_snapshot, platform_fee_cents)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,NOW() + ($22 || ' minutes')::interval,$23,$24,$25,$26,$27,$28,$29,$30,$31,$32)
          RETURNING *`,
         [
           restaurantId,
@@ -4430,6 +4474,7 @@ exports.createOrder = async (req, res, next) => {
           cardPaymentIntentId,
           orderLocationId,
           JSON.stringify(orderTax.snapshot),
+          platformFeeCents,
         ]
       );
 
@@ -6025,6 +6070,15 @@ exports.updateOrderStatus = async (req, res, next) => {
       }
     }
 
+    // Cashback (slice C): earn at completion, claw back on a
+    // refunding transition. Post-commit and best-effort; the sweep
+    // reconciles any miss. Replays re-run the idempotent hook so a
+    // lost first attempt still lands.
+    if (status === 'completed') {
+      require('../services/foodCashbackService').hookFoodCashback(order.id, 'earn');
+    } else if (['cancelled', 'refunded'].includes(status)) {
+      require('../services/foodCashbackService').hookFoodCashback(order.id, 'refund');
+    }
     res.json({
       order,
       runnerTask,
@@ -8330,6 +8384,25 @@ async function findCustomerFoodOrder(client, orderId, userId, trackingToken) {
   return order;
 }
 
+// GET /food/orders/:orderId/cashback — payer-only Bonus Credit
+// receipt for the order (slice C). Another customer's order and a
+// missing order both 404; no bonus returns cashback: null.
+exports.getOrderCashback = async (req, res, next) => {
+  try {
+    const orderId = parsePositiveInt(req.params.orderId);
+    if (!orderId || !req.user?.id) throw new AppError('Order not found', 404, 'order_not_found');
+    const { rows } = await pool.query(
+      'SELECT id FROM food_orders WHERE id = $1 AND customer_id = $2',
+      [orderId, req.user.id]);
+    if (!rows[0]) throw new AppError('Order not found', 404, 'order_not_found');
+    const receipt = await require('../services/foodCashbackService')
+      .receiptForFoodOrder(orderId, req.user.id);
+    res.json({ cashback: receipt });
+  } catch (err) {
+    next(err);
+  }
+};
+
 exports.getFoodCancelPreview = async (req, res, next) => {
   try {
     const orderId = parsePositiveInt(req.params.orderId);
@@ -8518,6 +8591,14 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
       // order (pay at restaurant, direct payment) cancels with its payment
       // status untouched.
       const refundExecuted = refundMethod !== null;
+      // Slice C: stamp the shared refund counter like the kitchen/
+      // admin/agent executors, so later paths (and cashback clawback
+      // reconciliation) see the cumulative refund instead of
+      // refunding or keeping bonus against money already returned.
+      // The executors above refund the order total.
+      const cancelMetadata = refundExecuted
+        ? withRefundedCents(order.metadata, Number(order.total_cents || 0))
+        : order.metadata;
       const { rows: [updated] } = await client.query(
         `UPDATE food_orders
             SET status = 'cancelled',
@@ -8527,10 +8608,11 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
                   WHEN $2 THEN 'refunded'
                   ELSE payment_status
                 END,
+                metadata = $3::jsonb,
                 updated_at = NOW()
           WHERE id = $1
           RETURNING *`,
-        [order.id, refundExecuted]
+        [order.id, refundExecuted, JSON.stringify(cancelMetadata || {})]
       );
       await client.query(
         `INSERT INTO restaurant_kitchen_events
@@ -8555,6 +8637,9 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
     }, 'food_customer_cancel');
     emitRestaurantOrder(result.order.business_id, 'food:order:updated', { order: result.order });
     emitRestaurantDisplay(result.order.restaurant_id, result.order);
+    if (result.refundMethod) {
+      require('../services/foodCashbackService').hookFoodCashback(result.order.id, 'refund');
+    }
     res.json({
       order: result.order,
       replayed: result.replayed,

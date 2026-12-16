@@ -100,7 +100,8 @@ async function getCheckoutSession(req, res) {
     if (!cart.rows.length) return sendError(res, 404, 'Cart not found');
 
     const items = await pool.query(
-      `SELECT sci.*, mp.name, mp.price_cents, mp.is_active, mp.is_available
+      `SELECT sci.*, mp.name, mp.price_cents, mp.is_active, mp.is_available,
+              mp.source_business_id
        FROM shopping_cart_items sci
        JOIN marketplace_products mp ON sci.product_id = mp.id
        WHERE sci.cart_id = $1`,
@@ -139,10 +140,26 @@ async function getCheckoutSession(req, res) {
       : 0;
     const total = subtotal + tax + shipping;
 
+    // Cashback preview (D-2227/D-2229): platform bonus is zero
+    // while no commission is charged; a single-seller merchant
+    // boost may preview. Best-effort, absent/zero hides in UI.
+    let cashbackPreview = null;
+    try {
+      cashbackPreview = await require('../services/retailCashbackService').previewForCheckout({
+        userId,
+        sellerBusinessIds: items.rows.map((i) => i.source_business_id),
+        subtotalCents: subtotal,
+        currencyCode: 'USD',
+      });
+    } catch (previewErr) {
+      logger.warn('[checkout] cashback session preview failed', { error: previewErr.message });
+    }
+
     res.json({
       success: true,
       data: {
         cartId,
+        cashback_preview: cashbackPreview,
         // Carts are USD-only today; the currency rides with the amounts
         // so the client never has to assume it (M19).
         currency: 'USD',
@@ -271,6 +288,20 @@ async function createPaymentIntent(req, res) {
 
     if (total <= 0) return sendError(res, 400, 'Invalid order total');
 
+    // Cashback preview for the intent response (see session).
+    let cashbackPreview = null;
+    try {
+      cashbackPreview = await require('../services/retailCashbackService').previewForCheckout({
+        userId,
+        sellerBusinessIds: items.rows.map((i) => i.source_business_id),
+        subtotalCents: subtotal,
+        discountCents,
+        currencyCode: 'USD',
+      });
+    } catch (previewErr) {
+      logger.warn('[checkout] cashback intent preview failed', { error: previewErr.message });
+    }
+
     // Review P3-1092: a double-submit or retry for the same cart and total
     // resumes the existing pending order/PaymentIntent instead of minting a
     // second completable one. A per-cart advisory lock serialises racers.
@@ -333,6 +364,7 @@ async function createPaymentIntent(req, res) {
           tax,
           shipping,
           discount: discountCents,
+          cashback_preview: cashbackPreview,
           fulfillmentMethod: fulfillment.method,
           email,
           publishableKey: process.env.STRIPE_PUBLISHABLE_KEY,
@@ -351,8 +383,9 @@ async function createPaymentIntent(req, res) {
         `INSERT INTO marketplace_orders
          (customer_id, cart_id, total_cents, subtotal_cents, tax_cents, shipping_cents,
           discount_cents, status, shipping_address, fulfillment_method,
-          pickup_code, pickup_window_start, pickup_window_end)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
+          pickup_code, pickup_window_start, pickup_window_end,
+          platform_fee_cents, currency_code)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, 0, 'USD')
          RETURNING *`,
         [userId, cartId, total, subtotal, tax, shipping, discountCents, 'pending',
          JSON.stringify(shippingAddress || {}), fulfillment.method, pickupCode,
@@ -436,6 +469,7 @@ async function createPaymentIntent(req, res) {
         tax,
         shipping,
         discount: discountCents,
+        cashback_preview: cashbackPreview,
         fulfillmentMethod: fulfillment.method,
         pickupCode: order.pickup_code || null,
         // The currency this intent actually charges in; the client
@@ -562,6 +596,7 @@ async function confirmPayment(req, res) {
     }
     if (['paid', 'processing', 'completed'].includes(currentStatus)
       && paymentIntent.status === 'succeeded') {
+      require('../services/retailCashbackService').hookRetailCashback(orderId, 'earn');
       return res.json({
         success: true,
         data: { orderId, status: currentStatus, alreadyPaid: true },
@@ -687,6 +722,8 @@ async function confirmPayment(req, res) {
       // Send confirmation and payment emails (async, don't block response).
       // Only when this call transitioned the order (see the guard above):
       // the webhook sends the same two mails when it is the transitioner.
+      // Cashback earn at paid (slice C); idempotent, sweep-backed.
+      require('../services/retailCashbackService').hookRetailCashback(orderId, 'earn');
       if (transitioned) {
         setImmediate(async () => {
           await sendOrderConfirmationEmail(orderId);
@@ -848,6 +885,15 @@ async function getMarketplaceOrder(req, res) {
       [orderId]
     );
 
+    // Buyer-only Bonus Credit receipt (slice C); the order lookup
+    // above is already scoped to this buyer.
+    let cashbackReceipt = null;
+    try {
+      cashbackReceipt = await require('../services/retailCashbackService')
+        .receiptForRetailOrder(orderId, userId);
+    } catch (receiptErr) {
+      logger.warn('[checkout] cashback receipt failed', { error: receiptErr.message });
+    }
     res.json({
       success: true,
       data: {
@@ -856,6 +902,7 @@ async function getMarketplaceOrder(req, res) {
         fulfillment,
         delays: delays.rows,
         payment: payment.rows[0] || null,
+        cashback: cashbackReceipt,
       },
     });
   } catch (error) {

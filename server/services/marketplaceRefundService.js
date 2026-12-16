@@ -366,6 +366,9 @@ async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRef
     throw new AppError('Refund provider result requires reconciliation before retry', 503, 'refund_reconciliation_required');
   }
   const result = await settleRefund(reservation, providerRefund);
+  // Cashback clawback by cumulative refunded fraction (slice C);
+  // best-effort, the sweep reconciles from the transaction.
+  require('./retailCashbackService').hookRetailCashback(orderId, 'refund');
   await notifyMarketplaceRefundSucceeded(result);
   await notifyAffiliateVoid(result);
   await notifyReturnRefundResolved(result);
@@ -391,6 +394,7 @@ async function reconcileMarketplaceRefundReservation(reservation) {
     throw new AppError('Refund provider result requires reconciliation before retry', 503, 'refund_reconciliation_required');
   }
   const result = await settleRefund(reservation, providerRefund);
+  require('./retailCashbackService').hookRetailCashback(reservation.order.id, 'refund');
   await notifyMarketplaceRefundSucceeded(result);
   await notifyAffiliateVoid(result);
   await notifyReturnRefundResolved(result);

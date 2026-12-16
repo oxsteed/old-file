@@ -49516,6 +49516,10 @@
     "cashbackReceiptTitle": "Crédito de Bonificación",
     "cashbackPending": "{{amount}} en Crédito de Bonificación está pendiente y se podrá gastar el {{date}}.",
     "cashbackVested": "{{amount}} en Crédito de Bonificación de este trabajo está listo para gastar.",
+    "cashbackFoodPreview": "Gana {{amount}} en Crédito de Bonificación cuando este pedido se complete y se pague.",
+    "cashbackRetailPreview": "Gana {{amount}} en Crédito de Bonificación cuando se pague este pedido.",
+    "cashbackOrderPending": "{{amount}} en Crédito de Bonificación está pendiente y estará disponible para gastar el {{date}}.",
+    "cashbackOrderVested": "{{amount}} en Crédito de Bonificación de este pedido está listo para gastar.",
     "rails": {
       "stripe": {
         "title": "Tarjeta (protegido)",

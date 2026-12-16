@@ -1625,6 +1625,8 @@ async function handleVerifiedStripeEvent(event, destination, res, next) {
           }));
           if (marketplaceSettlement?.order) {
             logger.info(`[Stripe] PaymentIntent ${pi.id} succeeded - order ${orderId} marked as paid`);
+            // Cashback earn at paid (slice C); idempotent, sweep-backed.
+            require('../services/retailCashbackService').hookRetailCashback(orderId, 'earn');
             if (marketplaceSettlement.transitioned) {
               const cartId = marketplaceSettlement.order.cart_id;
               if (cartId) {

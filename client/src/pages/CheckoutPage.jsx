@@ -307,6 +307,17 @@ function CheckoutPageContent() {
                     <span>{t('checkout.total')}</span>
                     <span>{formatMoney(totalCents, checkoutCurrency, i18n.language)}</span>
                   </div>
+                  {(intent?.cashback_preview?.bonus_minor > 0 || orderDetails?.cashback_preview?.bonus_minor > 0) && (
+                    <div className="text-sm text-green-700 dark:text-green-300">
+                      {t('paymentRail.cashbackRetailPreview', {
+                        amount: formatMoney(
+                          (intent?.cashback_preview || orderDetails.cashback_preview).bonus_minor,
+                          (intent?.cashback_preview || orderDetails.cashback_preview).currency_code || checkoutCurrency,
+                          i18n.language,
+                        ),
+                      })}
+                    </div>
+                  )}
                 </div>
               </div>
             )}

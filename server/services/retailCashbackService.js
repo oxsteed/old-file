@@ -1,0 +1,338 @@
+'use strict';
+// OxSteed Credit cashback, retail vertical (slice C, D-2227/D-2229).
+// Quality and long-term stability over speed. Money fails closed:
+// the buyer earns when the marketplace order is paid, the platform
+// bonus is capped by the platform fee actually charged and
+// persisted on the order (marketplace_orders.platform_fee_cents),
+// and every outcome is a durable earn event from slice A.
+//
+// Commission honesty (D-2227): the retail PaymentIntent charges no
+// application fee today, so checkout stamps platform_fee_cents 0
+// and platform cashback is honestly zero (reason
+// no_platform_commission) until a real commission exists. Legacy
+// orders carry NULL (unknown) and earn the same zero. A
+// merchant-funded boost may still issue on a single-seller order
+// because the merchant funds it.
+//
+// Sellers are the lines' source_business_id. Multi-seller orders
+// get no merchant boost (no single merchant funds the whole base),
+// and if ANY line's seller is related to the buyer (owns or is an
+// active member of that business) the whole order earns zero:
+// splitting the base per line would let self-dealing hide inside a
+// mixed cart. Lines with no business seller (external/affiliate
+// products) make the order not single-seller.
+//
+// Eligible base is subtotal - discount - bonus tender (slice D);
+// tax and shipping never earn. Bonus vests after the return window
+// (vest_delay_days_retail, default 14); refunds claw back by the
+// cumulative refunded fraction at any time.
+const pool = require('../db');
+const logger = require('../utils/logger');
+const money = require('../validation/money');
+const cashback = require('./creditCashbackService');
+const bonusNotify = require('./creditBonusNotifications');
+
+const EARN_WINDOW_DAYS = 30;
+const PAID_STATUSES = ['paid', 'processing', 'completed', 'refunded'];
+
+function intOrNull(v) {
+  if (v == null || v === '') return null;
+  const n = Number(v);
+  return Number.isSafeInteger(n) && n >= 0 ? n : null;
+}
+function fractionBps(cumulativeMinor, originalMinor) {
+  const cum = Number(cumulativeMinor) || 0;
+  const orig = Number(originalMinor) || 0;
+  if (orig <= 0 || cum <= 0) return 0;
+  return Math.min(10000, Math.floor((cum * 10000) / orig));
+}
+function vestAtFor(paidAt, cfg) {
+  const days = Number.isSafeInteger(cfg?.vest_delay_days_retail) ? cfg.vest_delay_days_retail : 14;
+  const base = paidAt ? new Date(paidAt) : new Date();
+  return new Date(base.getTime() + days * 86400000);
+}
+
+// Pure earn-input derivation, exported for unit tests. sellerBusinessIds
+// is one entry per line (null when the line has no business seller).
+function retailEarnInputs({ order, transaction, sellerBusinessIds = [] }) {
+  const currencyCode = money.normalizeCurrency(String(order.currency_code || '').toUpperCase())
+    || money.normalizeCurrency(String(transaction?.currency || '').toUpperCase()) || 'USD';
+  const eligibleBaseMinor = Math.max(0,
+    (intOrNull(order.subtotal_cents) || 0)
+    - (intOrNull(order.discount_cents) || 0)
+    - (intOrNull(order.bonus_paid_minor) || 0));
+  const platformFeeCents = intOrNull(order.platform_fee_cents);
+  const commissionMinor = platformFeeCents == null
+    ? 0 : Math.min(intOrNull(order.total_cents) || 0, platformFeeCents);
+  const sellers = sellerBusinessIds.map((id) => (id == null ? null : Number(id)));
+  const distinctSellers = [...new Set(sellers.filter((id) => id != null))];
+  const singleSellerBusinessId = sellers.length > 0
+    && sellers.every((id) => id != null) && distinctSellers.length === 1
+    ? distinctSellers[0] : null;
+  return {
+    currencyCode, eligibleBaseMinor, commissionMinor,
+    platformFeeKnown: platformFeeCents != null,
+    platformZeroReason: commissionMinor > 0 ? null : 'no_platform_commission',
+    sellerBusinessIds: distinctSellers,
+    singleSellerBusinessId,
+  };
+}
+
+async function loadOrderFacts(client, orderId) {
+  const { rows } = await client.query('SELECT * FROM marketplace_orders WHERE id = $1', [orderId]);
+  const order = rows[0];
+  if (!order) return null;
+  const tx = await client.query(
+    `SELECT * FROM marketplace_transactions
+      WHERE order_id = $1 AND status IN ('succeeded', 'refunded')
+      ORDER BY created_at DESC, id DESC LIMIT 1`, [orderId]);
+  const lines = await client.query(
+    `SELECT mp.source_business_id
+       FROM marketplace_order_items oi
+       JOIN marketplace_products mp ON mp.id = oi.product_id
+      WHERE oi.order_id = $1 ORDER BY oi.id`, [orderId]);
+  return {
+    order,
+    transaction: tx.rows[0] || null,
+    sellerBusinessIds: lines.rows.map((r) => r.source_business_id),
+  };
+}
+
+// Related party: the buyer owns any line seller's business or is an
+// active member of it.
+async function isRelatedParty(client, buyerId, businessIds) {
+  if (!buyerId || !businessIds.length) return false;
+  const { rows } = await client.query(
+    `SELECT 1 FROM businesses b
+      WHERE b.id = ANY($2::bigint[]) AND (b.user_id = $1 OR EXISTS (
+        SELECT 1 FROM business_members bm
+         WHERE bm.business_id = b.id AND bm.member_id = $1 AND bm.status = 'active'))
+      LIMIT 1`, [buyerId, businessIds]);
+  return rows.length > 0;
+}
+
+/**
+ * Earn for one paid marketplace order. Idempotent per
+ * cashback:marketplace_order:<id>. Safe to call from confirm, the
+ * webhook, payment reconciliation, delivery confirm, and the
+ * sweep. Returns { skipped } without recording when the order is
+ * not paid yet, so a later paid transition still earns.
+ */
+async function earnForRetailOrder(orderId, { notify = true } = {}) {
+  const facts = await loadOrderFacts(pool, orderId);
+  if (!facts) return { skipped: 'order_not_found' };
+  const { order, transaction } = facts;
+  if (!PAID_STATUSES.includes(order.status) || !transaction) {
+    return { skipped: 'not_paid' };
+  }
+  const paidAt = order.completed_at || transaction.completed_at || order.created_at;
+  if (paidAt && new Date(paidAt).getTime() < Date.now() - EARN_WINDOW_DAYS * 86400000) {
+    return { skipped: 'outside_window' };
+  }
+  const inputs = retailEarnInputs({ order, transaction, sellerBusinessIds: facts.sellerBusinessIds });
+  const cfg = await cashback.getConfig();
+  const relatedParty = await isRelatedParty(pool, order.customer_id, inputs.sellerBusinessIds);
+  const outcome = await cashback.earn({
+    userId: order.customer_id, vertical: 'retail',
+    idempotencyKey: `cashback:marketplace_order:${order.id}`,
+    referenceType: 'marketplace_order', referenceId: String(order.id),
+    vestAt: vestAtFor(paidAt, cfg),
+    currencyCode: inputs.currencyCode,
+    eligibleBaseMinor: inputs.eligibleBaseMinor,
+    commissionMinor: inputs.commissionMinor,
+    platformZeroReason: inputs.platformZeroReason,
+    merchantBusinessId: inputs.singleSellerBusinessId,
+    relatedParty,
+  });
+  if (notify && outcome.totalMinor > 0 && !outcome.replay) {
+    await bonusNotify.notifyEarn({
+      userId: order.customer_id, currencyCode: inputs.currencyCode,
+      totalMinor: outcome.totalMinor,
+      idempotencyKey: `cashback:marketplace_order:${order.id}`,
+      referenceType: 'marketplace_order', referenceId: String(order.id),
+    });
+  }
+  // A refund may have settled before the earn existed; reconcile
+  // the cumulative fraction now.
+  const clawback = await reconcileRetailRefund(order.id).catch((err) => {
+    logger.warn('[retailCashback] post-earn refund reconcile failed', { orderId: order.id, error: err.message });
+    return null;
+  });
+  return { ...outcome, clawback };
+}
+
+/**
+ * Cumulative refund clawback from the transaction's refunded total
+ * against the original charge. Used by the settleRefund hook, the
+ * post-earn reconcile, and the sweep.
+ */
+async function reconcileRetailRefund(orderId) {
+  const facts = await loadOrderFacts(pool, orderId);
+  if (!facts) return { skipped: 'order_not_found' };
+  const { order, transaction } = facts;
+  if (!transaction) return { skipped: 'no_transaction' };
+  const originalMinor = intOrNull(transaction.amount_cents) || 0;
+  const cumulativeMinor = Math.min(originalMinor, intOrNull(transaction.refunded_amount_cents) || 0);
+  const bps = fractionBps(cumulativeMinor, originalMinor);
+  if (bps <= 0) return { skipped: 'no_refund' };
+  const currencyCode = money.normalizeCurrency(String(order.currency_code || '').toUpperCase())
+    || money.normalizeCurrency(String(transaction.currency || '').toUpperCase()) || 'USD';
+  const adjusted = await cashback.adjustForRefund({
+    referenceType: 'marketplace_order', referenceId: String(orderId),
+    refundFractionBps: bps, reason: 'refund',
+  });
+  const restored = await cashback.restoreSpentBonus({
+    userId: order.customer_id, currencyCode, fractionBps: bps,
+    referenceType: 'marketplace_order', referenceId: String(orderId),
+    idempotencyKey: `restore:marketplace_order:${orderId}:${bps}`,
+  }).catch((err) => {
+    logger.warn('[retailCashback] bonus tender restore failed', { orderId, error: err.message });
+    return null;
+  });
+  const byUser = new Map();
+  for (const d of adjusted.details || []) {
+    const amount = (d.clawedMinor || 0) + (d.offsetMinor || 0);
+    if (amount <= 0) continue;
+    const key = `${d.userId}:${d.currencyCode}`;
+    byUser.set(key, { userId: d.userId, currencyCode: d.currencyCode, amountMinor: (byUser.get(key)?.amountMinor || 0) + amount });
+  }
+  for (const entry of byUser.values()) {
+    await bonusNotify.notifyClawback({
+      ...entry, idempotencyKey: `marketplace_order:${orderId}:refund:${bps}`,
+      referenceType: 'marketplace_order', referenceId: String(orderId),
+    });
+  }
+  return { fractionBps: bps, adjusted, restored };
+}
+
+/**
+ * Reconciliation sweep, run from the cashback worker: earn for
+ * recent paid orders whose hook never ran, then claw back recent
+ * refunded transactions with live bonus lots. Bounded, idempotent.
+ */
+async function sweepRetailCashback({ limit = 100 } = {}) {
+  const { rows: due } = await pool.query(
+    `SELECT mo.id FROM marketplace_orders mo
+      WHERE mo.status IN ('paid', 'processing', 'completed', 'refunded')
+        AND COALESCE(mo.completed_at, mo.created_at) >= NOW() - make_interval(days => $1)
+        AND NOT EXISTS (
+          SELECT 1 FROM credit_bonus_earn_events e
+           WHERE e.idempotency_key = 'cashback:marketplace_order:' || mo.id::text)
+      ORDER BY mo.completed_at NULLS LAST, mo.id LIMIT $2`, [EARN_WINDOW_DAYS, limit]);
+  let earned = 0; let zero = 0; let failed = 0;
+  for (const { id } of due) {
+    try {
+      const result = await earnForRetailOrder(id);
+      if (result.earned) earned += 1;
+      else if (!result.skipped) zero += 1;
+    } catch (err) {
+      failed += 1;
+      logger.warn('[retailCashback] sweep earn failed', { orderId: id, error: err.message });
+    }
+  }
+  const { rows: refunded } = await pool.query(
+    `SELECT DISTINCT mt.order_id AS id FROM marketplace_transactions mt
+      WHERE COALESCE(mt.refunded_amount_cents, 0) > 0
+        AND mt.updated_at >= NOW() - make_interval(days => $1)
+        AND EXISTS (SELECT 1 FROM credit_bonus_lots l
+                     WHERE l.reference_type = 'marketplace_order' AND l.reference_id = mt.order_id::text
+                       AND l.status IN ('pending', 'vested') AND l.remaining_minor > 0)
+      ORDER BY mt.order_id LIMIT $2`, [EARN_WINDOW_DAYS, limit]);
+  let clawed = 0;
+  for (const { id } of refunded) {
+    try {
+      const result = await reconcileRetailRefund(id);
+      if (result.adjusted && (result.adjusted.clawedMinor > 0 || result.adjusted.offsetMinor > 0)) clawed += 1;
+    } catch (err) {
+      failed += 1;
+      logger.warn('[retailCashback] sweep clawback failed', { orderId: id, error: err.message });
+    }
+  }
+  return { scanned: due.length, earned, zero, refundScanned: refunded.length, clawed, failed };
+}
+
+/**
+ * Checkout preview: platform bonus is zero while no commission is
+ * charged; a single-seller merchant boost previews on the eligible
+ * base. Related buyers preview nothing; absent/zero hides in UI.
+ */
+async function previewForCheckout({ userId, sellerBusinessIds = [], subtotalCents, discountCents = 0, currencyCode = 'USD' }) {
+  if (!userId) return null;
+  const inputs = retailEarnInputs({
+    order: {
+      subtotal_cents: subtotalCents, discount_cents: discountCents,
+      total_cents: subtotalCents, platform_fee_cents: 0, currency_code: currencyCode,
+    },
+    transaction: null, sellerBusinessIds,
+  });
+  if (inputs.eligibleBaseMinor <= 0) return null;
+  // No commission and no single merchant to fund a boost: the
+  // preview is honestly zero without touching the database.
+  if (!inputs.singleSellerBusinessId) return null;
+  if (await isRelatedParty(pool, userId, inputs.sellerBusinessIds)) return null;
+  const preview = await cashback.preview({
+    userId, currencyCode: inputs.currencyCode,
+    eligibleBaseMinor: inputs.eligibleBaseMinor, commissionMinor: 0,
+    vertical: 'retail', merchantBusinessId: inputs.singleSellerBusinessId,
+  });
+  if (!(preview.totalMinor > 0)) return null;
+  return {
+    currency_code: inputs.currencyCode,
+    bonus_minor: preview.totalMinor,
+    platform_bonus_minor: preview.bonusMinor,
+    merchant_bonus_minor: preview.merchantMinor || 0,
+    rate_bps: preview.rateBps,
+  };
+}
+
+/** Buyer-only receipt: the order's bonus lots and earn outcome. */
+async function receiptForRetailOrder(orderId, userId) {
+  const { rows: lots } = await pool.query(
+    `SELECT id, source, status, amount_minor, remaining_minor, currency_code,
+            vest_at, vested_at, created_at
+       FROM credit_bonus_lots
+      WHERE reference_type = 'marketplace_order' AND reference_id = $1 AND user_id = $2
+        AND source IN ('cashback', 'merchant_boost')
+      ORDER BY created_at`, [String(orderId), userId]);
+  const { rows: events } = await pool.query(
+    `SELECT outcome, reason, platform_bonus_minor, merchant_bonus_minor, currency_code
+       FROM credit_bonus_earn_events WHERE idempotency_key = $1`,
+    [`cashback:marketplace_order:${orderId}`]);
+  const visible = lots.filter((l) => ['pending', 'vested'].includes(l.status)
+    && Number(l.remaining_minor) > 0);
+  if (!visible.length) return null;
+  return {
+    currency_code: visible[0].currency_code,
+    pending_minor: visible.filter((l) => l.status === 'pending')
+      .reduce((s, l) => s + Number(l.remaining_minor), 0),
+    vested_minor: visible.filter((l) => l.status === 'vested')
+      .reduce((s, l) => s + Number(l.remaining_minor), 0),
+    vest_at: visible.find((l) => l.status === 'pending')?.vest_at || null,
+    lots: visible.map((l) => ({
+      id: l.id, source: l.source, status: l.status,
+      amount_minor: Number(l.amount_minor), remaining_minor: Number(l.remaining_minor),
+      currency_code: l.currency_code, vest_at: l.vest_at,
+    })),
+    earn_event: events[0] || null,
+  };
+}
+
+// Fire-and-forget hook for paid/refund writers; failures are logged
+// and left for the sweep.
+function hookRetailCashback(orderId, action = 'earn') {
+  Promise.resolve()
+    .then(async () => {
+      if (action === 'refund') {
+        await earnForRetailOrder(orderId).catch(() => null);
+        return reconcileRetailRefund(orderId);
+      }
+      return earnForRetailOrder(orderId);
+    })
+    .catch((err) => logger.warn('[retailCashback] hook failed', { orderId, action, error: err.message }));
+}
+
+module.exports = {
+  EARN_WINDOW_DAYS, retailEarnInputs, vestAtFor, isRelatedParty,
+  earnForRetailOrder, reconcileRetailRefund, sweepRetailCashback,
+  previewForCheckout, receiptForRetailOrder, hookRetailCashback,
+};

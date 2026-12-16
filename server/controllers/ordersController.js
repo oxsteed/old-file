@@ -661,6 +661,9 @@ async function confirmDelivery(req, res, next) {
       // programs: the order is in the buyer's hands.
       await resolveOpenOrderDelays(client, { orderId, programId: null, resolution: 'resolved_by_delivery', userId });
       await client.query('COMMIT');
+      // Cashback earn backstop (slice C): earn fires at paid, this
+      // idempotent hook covers a missed paid hook.
+      require('../services/retailCashbackService').hookRetailCashback(orderId, 'earn');
       return res.json({ success: true, data: updated, alreadyConfirmed: Boolean(alreadyConfirmed) });
     } catch (err) {
       try { await client.query('ROLLBACK'); } catch {}

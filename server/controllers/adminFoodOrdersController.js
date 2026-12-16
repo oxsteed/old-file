@@ -357,6 +357,9 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
     // (in-app + email). Best-effort: the refund is settled.
     const result = { ok: true, order_id: orderId, amount_cents: refundAmount, provider: refundResult.provider, new_status: newStatus };
     Object.defineProperty(result, 'afterCommit', { value: async () => {
+    // Cashback clawback by the cumulative refunded fraction (slice
+    // C); best-effort, the sweep reconciles from the counter.
+    require('../services/foodCashbackService').hookFoodCashback(orderId, 'refund');
     if (order.customer_id) {
       await notifyRefundIssued({
         userId: order.customer_id,

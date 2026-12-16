@@ -336,6 +336,9 @@ class BackgroundWorkers {
         // captured completions whose hook never ran, claw back
         // refunds/chargebacks whose hook was missed. Idempotent.
         await require('../services/jobCashbackService').sweepJobCashback();
+        // Food + retail reconciliation (slice C, D-2228/D-2229).
+        await require('../services/foodCashbackService').sweepFoodCashback();
+        await require('../services/retailCashbackService').sweepRetailCashback();
         await require('../services/creditStationsService').expireReservations();
       }, { ttlSeconds: 600 });
       this.scheduleFencedCron('25 * * * * *', 'support-sla-monitor', () =>

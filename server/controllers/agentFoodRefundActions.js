@@ -426,6 +426,11 @@ async function executeAgentFoodRefund(client, { req, orderId, reason, requestIde
 
 }
 async function notifyAgentFoodRefund(result, orderId) {
+    // Cashback clawback by the cumulative refunded fraction (slice
+    // C); best-effort, the sweep reconciles from the counter.
+    if (!result.replayed) {
+      require('../services/foodCashbackService').hookFoodCashback(orderId, 'refund');
+    }
     // P3-3-F07: the customer learns their refund was issued (in-app + email).
     // Only for kinds that actually moved money (not 'manual'); best-effort so
     // a notification outage never blocks the settled refund response.

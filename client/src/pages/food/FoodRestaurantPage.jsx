@@ -3436,6 +3436,11 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
                         </div>
                       ))}
                       <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: 16, fontWeight: 700, paddingTop: 10, borderTop: '1px solid #e2e8f0' }}><span style={{ color: '#0f172a' }}>{t('food.order.total')}</span><span style={{ color: '#0f172a' }}>{formatFoodMoney(displayTotalCents, currency)}{quoteLoading ? ' …' : ''}</span></div>
+                      {quote?.cashback_preview?.bonus_minor > 0 && (
+                        <div style={{ fontSize: 13, color: '#15803d', paddingTop: 8 }}>
+                          {t('paymentRail.cashbackFoodPreview', { amount: formatFoodMoney(quote.cashback_preview.bonus_minor, quote.cashback_preview.currency_code || currency) })}
+                        </div>
+                      )}
                     </div>
                     <p style={{ fontSize: 12, color: '#94a3b8', textAlign: 'center', marginBottom: 4 }}>
                       {['restaurant_credit', 'oxsteed_credit'].includes(paymentMethod)

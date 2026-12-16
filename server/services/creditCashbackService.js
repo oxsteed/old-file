@@ -15,6 +15,11 @@ const DEFAULTS = {
   // Jobs bonus stays pending through the dispute/review window
   // (72h helper-completion confirm / Credit auto-release), D-2224.
   vest_delay_days_jobs: 3,
+  // Food bonus stays pending one day past completion (no coded
+  // dispute window exists for food orders; refunds claw back at any
+  // time), retail through the return window. D-2228/D-2229.
+  vest_delay_days_food: 1,
+  vest_delay_days_retail: 14,
   expiry_warning_days: [60, 30, 7],
   loyalty_tiers: [
     { name: 'base', min_trailing_minor: 0, headline_bps: 500 },
@@ -75,7 +80,8 @@ async function getConfig(client = pool) {
 const CONFIG_RANGES = {
   headline_rate_bps: [0, 10000], commission_cap_fraction_bps: [0, 10000],
   payout_boost_bps: [0, 10000], expiry_months: [1, 120],
-  vest_delay_days_jobs: [0, 90],
+  vest_delay_days_jobs: [0, 90], vest_delay_days_food: [0, 90],
+  vest_delay_days_retail: [0, 90],
   station_wholesale_discount_bps: [0, 5000], station_haiti_launch_discount_bps: [0, 5000],
   station_cashout_max_spread_bps: [0, 1000], instant_withdrawal_margin_bps: [0, 10000],
   station_pin_web_daily_cap_minor: [0, 100000000], station_aml_daily_cap_minor: [0, 1000000000],
@@ -308,13 +314,24 @@ async function earn(input) {
     // honest reason instead of a misleading below_minor_unit, and no
     // merchant boost issues on an ineligible transaction.
     if (input.zeroReason) {
-      if (!['cash_paid'].includes(input.zeroReason)) fail('zeroReason is not recognized', 'bonus_earn_invalid');
+      if (!['cash_paid', 'comped'].includes(input.zeroReason)) fail('zeroReason is not recognized', 'bonus_earn_invalid');
       return zero(input.zeroReason);
+    }
+    // Platform-only ineligibility (food/retail orders with no real
+    // platform commission, D-2227): platform bonus is zero with its
+    // honest reason, but a merchant-funded boost may still issue
+    // because the merchant, not the platform, funds it.
+    let platformZeroReason = null;
+    if (input.platformZeroReason) {
+      if (!['no_platform_commission'].includes(input.platformZeroReason)) fail('platformZeroReason is not recognized', 'bonus_earn_invalid');
+      platformZeroReason = input.platformZeroReason;
     }
     if (input.relatedParty) return zero('related_party');
     const tier = tierFor(await trailingSpend(client, input.userId, cur), cfg.loyalty_tiers);
     const headline = cfg.headline_rate_bps + Math.max(0, tier.headline_bps - (cfg.loyalty_tiers[0]?.headline_bps || 0));
-    let { bonusMinor, rateBps } = computeBonus({ eligibleBaseMinor: base, commissionMinor: commission, headlineBps: headline, capFractionBps: cfg.commission_cap_fraction_bps });
+    let { bonusMinor, rateBps } = platformZeroReason
+      ? { bonusMinor: 0, rateBps: 0 }
+      : computeBonus({ eligibleBaseMinor: base, commissionMinor: commission, headlineBps: headline, capFractionBps: cfg.commission_cap_fraction_bps });
     let velocityCapped = false;
     if (cfg.velocity_daily_cap_minor != null && bonusMinor > 0) {
       const { rows } = await client.query(
@@ -325,7 +342,7 @@ async function earn(input) {
       if (bonusMinor > room) { bonusMinor = room; velocityCapped = true; }
     }
     const platformReason = bonusMinor > 0 ? undefined
-      : velocityCapped ? 'velocity_cap' : 'below_minor_unit';
+      : platformZeroReason || (velocityCapped ? 'velocity_cap' : 'below_minor_unit');
     const vestAt = input.vestAt ? new Date(input.vestAt) : new Date();
     const status = vestAt <= new Date() ? 'vested' : 'pending';
     let lot = null;

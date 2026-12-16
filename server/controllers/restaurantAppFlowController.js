@@ -4865,9 +4865,9 @@ exports.createPosOrder = async (req, res, next) => {
             service_fee_cents, delivery_fee_cents, tax_rate_bps, service_fee_bps,
             tip_cents, discount_cents, total_cents, currency_code, table_label, table_id, covers,
             queue_number, promised_at, notes, metadata, client_order_id, acting_staff_user_id, location_id,
-            kitchen_ticket_fired_at, tax_exempt, tax_exempt_reason, tax_rule_snapshot)
+            kitchen_ticket_fired_at, tax_exempt, tax_exempt_reason, tax_rule_snapshot, platform_fee_cents)
          VALUES ($1,$2,NULL,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18,$19,$20,$21,$22,NOW() + ($23 || ' minutes')::interval,$24,$25,$26,$27,$28,
-            ${fireKitchenOnCreate ? 'NOW()' : 'NULL'},$29,$30,$31)
+            ${fireKitchenOnCreate ? 'NOW()' : 'NULL'},$29,$30,$31,0)
          RETURNING *`,
         [
           restaurantId,
@@ -6690,6 +6690,11 @@ exports.recordPosPayment = async (req, res, next) => {
         actionUrl: null,
       }).catch(() => { /* helper already logged */ });
     }
+    // Cashback (slice C): a POS payment can make a completed ticket
+    // paid (earn, cash share excluded) or refund it (cumulative
+    // clawback). Best-effort; the sweep reconciles.
+    require('../services/foodCashbackService').hookFoodCashback(
+      orderId, paymentType === 'refund' ? 'refund' : 'earn');
     broadcastRestaurant(restaurant, 'food:pos:payment:recorded', result);
     // F-04: the deferred fire-on-pay creation broadcast: the KDS sees the
     // ticket only now that the kitchen ticket has actually fired.
@@ -10125,6 +10130,9 @@ exports.completeRunnerHandoff = async (req, res, next) => {
       }
       return { task, proof, order };
     }, 'restaurant_runner_handoff');
+    if (result.order) {
+      require('../services/foodCashbackService').hookFoodCashback(result.order.id, 'earn');
+    }
     broadcastRestaurant(restaurant, 'food:runner:handoff', result);
     res.status(201).json(result);
   } catch (err) {

@@ -369,6 +369,8 @@ async function reconcileOrderPaymentBeforeCancel(pool, stripe, orderId) {
       logger.warn('Marketplace order was already paid at cancel time; transitioned to paid', {
         orderId, paymentIntentId: row.payment_intent_id, transitioned,
       });
+      // Cashback earn at paid (slice C); idempotent, sweep-backed.
+      require('./retailCashbackService').hookRetailCashback(orderId, 'earn');
       return { paid: true, cancelled, paymentIntentId: row.payment_intent_id, transitioned };
     }
     if (intent.status === 'canceled') {
