@@ -81,6 +81,11 @@ function supportChatModelForLocale(language, env = process.env) {
 }
 
 /** Token budget for a support-chat locale (SUPPORT_CHAT_MAX_TOKENS base). */
+/** Every distinct model any support-chat locale may call, for health probes. */
+function supportChatModels(env = process.env) {
+  return [...new Set(SUPPORT_CHAT_LOCALES.map((locale) => supportChatModelForLocale(locale, env)))];
+}
+
 function supportChatMaxTokens(language, env = process.env) {
   const raw = Number(env.SUPPORT_CHAT_MAX_TOKENS);
   const base = Number.isFinite(raw) && raw > 0 ? raw : DEFAULT_SUPPORT_MAX_TOKENS;
@@ -92,6 +97,7 @@ module.exports = {
   SUPPORT_CHAT_LOCALES,
   DEFAULT_SUPPORT_CHAT_MODEL,
   supportChatModelForLocale,
+  supportChatModels,
   supportChatMaxTokens,
   OLLAMA_ALLOWED_HOSTS,
   resolveOllamaUrl,

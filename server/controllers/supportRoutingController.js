@@ -711,8 +711,9 @@ exports.createConversation = async (req, res) => {
 
       logger.info('Ticket queued', { ticketId, category: normalizedCategory });
     } else if (routing.routedTo === 'ai') {
-      // AI response (handled by customer widget)
-      response.message = 'Your request is being analyzed by our AI assistant.';
+      // Handled by the customer widget. Plain wording only: this response
+      // must never claim an assistant that may not be available (item 13).
+      response.message = 'Your request has been received. Support will help you shortly.';
     }
 
     // Broadcast to admins

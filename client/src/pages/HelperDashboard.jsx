@@ -97,6 +97,8 @@ export default function HelperDashboard() {
   const { user, initialized, isOnboardingComplete, refreshUser } = useAuth();
   const { capabilities } = useCapabilities();
   const backgroundChecksAvailable = SHOW_HELPER_BACKGROUND_CHECKS && capabilities.backgroundChecks?.available === true;
+  // Item 13: AI knowledge tab exists only while AI is verified available.
+  const aiAvailable = capabilities.aiSupport?.available === true;
   const { subscription, refresh: refreshSubscription } = useSubscription();
   const life = useLifeDashboard();
   const {
@@ -1407,7 +1409,7 @@ export default function HelperDashboard() {
     { id: 'editprofile',  label: t('helperDashboard.tabs.editProfile') },
     { id: 'work', label: t('helperWork.boardTitle') },
     { id: 'availability', label: t('helperDashboard.tabs.availability', { defaultValue: 'Availability' }) },
-    ...(SHOW_HELPER_AI_KNOWLEDGE ? [{ id: 'aiKnowledge', label: t('helperDashboard.tabs.aiKnowledge') }] : []),
+    ...(SHOW_HELPER_AI_KNOWLEDGE && aiAvailable ? [{ id: 'aiKnowledge', label: t('helperDashboard.tabs.aiKnowledge') }] : []),
     ...(SHOW_HELPER_EARNINGS ? [{ id: 'earnings', label: t('helperDashboard.tabs.earnings') }] : []),
     { id: 'quotes',       label: t('helperDashboard.tabs.quotes') },
     ...(SHOW_LEGACY_HELPER_LIFE_TABS ? [
@@ -1830,7 +1832,7 @@ export default function HelperDashboard() {
             </div>
           </section>
         )}
-        {tab==='aiKnowledge'&& user?.id && (
+        {tab==='aiKnowledge'&& aiAvailable && user?.id && (
           <div className="max-w-4xl">
             <AIKnowledgeTab profileType="helper" profileId={user.id} />
           </div>

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { Bot, Building2, User, UserCheck, ThumbsUp, ThumbsDown, MessageSquare } from 'lucide-react';
 import type { ChatMessage, MessageAuthorType } from '../../../types/helperProfile';
 import api from '../../../api/axios';
+import { useCapabilities } from '../../../hooks/useCapabilities';
 import AutoTranslatedMessage from '../../AutoTranslatedMessage';
 import MessageBubbleActions from '../../messaging/MessageBubbleActions';
 import '../../messaging/SharedMessengerShell.css';
@@ -41,6 +42,8 @@ interface MessageBubbleProps {
   payeeHelperId?: string | null;
   onCreditPaid?: (payload: any) => void;
   onProposeTime?: (payload: { booking: any; conversationId?: string | null }) => void;
+  /** "<helper>'s assistant" when AI is available; null hides AI identity. */
+  assistantLabel?: string | null;
 }
 
 interface AuthorConfig {
@@ -135,11 +138,14 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
   payeeHelperId = null,
   onCreditPaid,
   onProposeTime,
+  assistantLabel = null,
 }) => {
   const { t } = useTranslation();
+  const { isAvailable } = useCapabilities();
+  const aiAvailable = isAvailable('aiSupport');
   const config = AUTHOR_CONFIG[message.authorType] || AUTHOR_CONFIG.user;
   const isUser = message.authorType === 'user';
-  const isAI = message.authorType?.includes('ai');
+  const isAI = aiAvailable && message.authorType?.includes('ai');
   const Icon = config?.icon;
   const [feedback, setFeedback] = useState<'up' | 'down' | null>(null);
   const [showActions, setShowActions] = useState(false);
@@ -148,9 +154,9 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
 
   const labelMap: Record<MessageAuthorType, string> = {
     user: t('helperProfile.chat.youLabel'),
-    oxsteed_ai: t('helperProfile.chat.oxsteedAssistantLabel'),
-    oxsteed_human: t('helperProfile.chat.oxsteedAssistantLabel'),
-    helper_ai: t('helperProfile.chat.aiAssistant'),
+    oxsteed_ai: aiAvailable ? t('helperProfile.chat.oxsteedAssistantLabel') : t('helperProfile.chat.oxsteedSupportPlain'),
+    oxsteed_human: aiAvailable ? t('helperProfile.chat.oxsteedAssistantLabel') : t('helperProfile.chat.oxsteedSupportPlain'),
+    helper_ai: aiAvailable ? (assistantLabel || t('helperProfile.chat.aiAssistant')) : helperName,
     helper_human: helperName,
   };
   const displayLabel = labelMap[message.authorType];

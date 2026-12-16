@@ -35,6 +35,7 @@ interface ChatTimelineProps {
   onRefundRequest?: ((target: any) => void) | null;
   conversationId?: string | null;
   onProposeTime?: (payload: { booking: any; conversationId?: string | null }) => void;
+  assistantLabel?: string | null;
 }
 
 function isMessage(item: TimelineItem): item is ChatMessageType {
@@ -81,6 +82,7 @@ const ChatTimeline: React.FC<ChatTimelineProps> = ({
   onRefundRequest = null,
   conversationId = null,
   onProposeTime,
+  assistantLabel = null,
 }) => {
   const { t } = useTranslation();
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -164,6 +166,7 @@ const ChatTimeline: React.FC<ChatTimelineProps> = ({
               conversationId={conversationId}
               onProposeTime={onProposeTime}
               onQuickReply={onQuickReply}
+              assistantLabel={assistantLabel}
               showQuickReplies={true}
             />
           );

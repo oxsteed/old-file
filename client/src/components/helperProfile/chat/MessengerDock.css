@@ -1704,3 +1704,107 @@ html:not(.dark) .client-intake-card__error { color: #b91c1c !important; }
   background: transparent;
   color: inherit;
 }
+
+/* ── Helper chat v2 (item 14, D-2264) ─────────────────────────────── */
+.messenger-dock__header {
+  background: linear-gradient(160deg, rgb(46 33 21) 0%, rgb(38 28 17) 55%, transparent 100%);
+}
+.messenger-dock__avatar-wrap { position: relative; flex-shrink: 0; display: inline-flex; }
+.messenger-dock__presence {
+  position: absolute; right: -2px; bottom: -2px; width: 12px; height: 12px;
+  border-radius: 50%; background: #22c55e; border: 2px solid rgb(17 24 39);
+}
+.messenger-dock__title { display: flex; align-items: center; gap: 0.35rem; }
+.messenger-dock__verified { width: 1rem; height: 1rem; color: #f97316; flex-shrink: 0; }
+.messenger-dock__stats {
+  margin: 0.35rem 0 0; display: flex; flex-wrap: wrap; gap: 0.9rem;
+  font-size: 0.75rem; color: rgb(179 165 141);
+}
+.messenger-dock__star { width: 0.8rem; height: 0.8rem; color: #f97316; display: inline; vertical-align: -1px; }
+.messenger-dock__controls { display: flex; gap: 0.25rem; flex-shrink: 0; }
+.messenger-dock-root[data-minimized='true'] .messenger-dock--panel { height: auto; }
+.messenger-dock-root[data-minimized='true'] .messenger-dock--sheet { max-height: none; }
+
+.helper-chat-job-card {
+  display: flex; align-items: center; gap: 0.75rem; margin: 0.75rem 1rem 0;
+  padding: 0.8rem 0.95rem; border-radius: 1.1rem; text-decoration: none;
+  background: rgb(38 34 29); border: 1px solid rgb(61 52 39); color: inherit;
+}
+a.helper-chat-job-card:hover { border-color: #f97316; }
+.helper-chat-job-card__icon {
+  width: 2.4rem; height: 2.4rem; padding: 0.55rem; border-radius: 0.8rem;
+  background: rgb(51 39 26); color: #fb923c; flex-shrink: 0;
+}
+.helper-chat-job-card__main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.helper-chat-job-card__main strong { font-size: 0.9rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.helper-chat-job-card__main span { font-size: 0.78rem; color: rgb(164 157 143); }
+.helper-chat-job-card__side { text-align: end; display: flex; flex-direction: column; align-items: flex-end; gap: 0.2rem; }
+.helper-chat-job-card__pill {
+  font-size: 0.65rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.02em;
+  color: #fbbf24; background: rgb(58 44 20); border-radius: 999px; padding: 0.15rem 0.5rem;
+}
+.helper-chat-job-card__chev { color: rgb(164 157 143); font-size: 1.2rem; }
+[dir='rtl'] .helper-chat-job-card__chev { transform: scaleX(-1); }
+
+.helper-chat-quick {
+  display: flex; gap: 0.5rem; padding: 0.5rem 1rem 0.25rem; overflow-x: auto;
+  scrollbar-width: none; flex-shrink: 0;
+}
+.helper-chat-quick::-webkit-scrollbar { display: none; }
+.helper-chat-quick__chip {
+  flex: none; border: 1.5px solid rgb(61 52 39); background: rgb(35 33 30);
+  color: rgb(232 227 216); border-radius: 999px; padding: 0.5rem 0.95rem;
+  font-size: 0.82rem; font-weight: 700; cursor: pointer;
+}
+.helper-chat-quick__chip:hover { border-color: #f97316; color: #fb923c; }
+
+.helper-chat-tools { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.6rem; }
+.helper-chat-tools__item {
+  flex: 1 1 30%; border: 1px solid rgb(61 52 39); background: rgb(38 34 29);
+  border-radius: 0.9rem; padding: 0.65rem 0.25rem; font-size: 0.8rem; font-weight: 700;
+  color: rgb(207 201 189); cursor: pointer;
+}
+.helper-chat-tools__item:hover { border-color: #f97316; color: #fb923c; }
+
+.helper-chat-composer {
+  display: flex; align-items: flex-end; gap: 0.25rem;
+  background: rgb(38 34 29); border: 1.5px solid rgb(61 52 39);
+  border-radius: 999px; padding: 0.3rem 0.3rem 0.3rem 0.5rem;
+}
+[dir='rtl'] .helper-chat-composer { padding: 0.3rem 0.5rem 0.3rem 0.3rem; }
+.helper-chat-composer:focus-within { border-color: #fdba74; }
+.helper-chat-composer__btn {
+  width: 2.25rem; height: 2.25rem; border-radius: 50%; border: 0; background: transparent;
+  display: grid; place-items: center; color: rgb(164 157 143); cursor: pointer; flex-shrink: 0;
+}
+.helper-chat-composer__btn:hover { background: rgb(51 39 26); color: #fb923c; }
+.helper-chat-composer__input {
+  flex: 1; min-width: 0; background: transparent; border: 0; resize: none;
+  color: inherit; line-height: 1.45; padding: 0.45rem 0.25rem;
+}
+.helper-chat-composer__input:focus { outline: none; }
+.helper-chat-composer__send {
+  width: 2.5rem; height: 2.5rem; border-radius: 50%; border: 0; flex-shrink: 0;
+  background: linear-gradient(135deg, #fb923c, #ea580c); color: #fff; cursor: pointer;
+  display: grid; place-items: center; box-shadow: 0 6px 14px rgb(234 88 12 / 0.35);
+}
+.helper-chat-composer__send:disabled { background: rgb(55 65 81); color: rgb(156 163 175); box-shadow: none; cursor: not-allowed; }
+
+/* Light theme */
+html:not(.dark) .messenger-dock__header {
+  background: linear-gradient(160deg, #fff4e8 0%, #ffe9d2 55%, var(--color-surface) 100%);
+}
+html:not(.dark) .messenger-dock__presence { border-color: #fff4e8; }
+html:not(.dark) .messenger-dock__stats { color: #7a6a55; }
+html:not(.dark) .helper-chat-job-card { background: #fff; border-color: #f3e3cd; box-shadow: 0 4px 14px rgb(234 88 12 / 0.07); }
+html:not(.dark) .helper-chat-job-card__icon { background: #fff4e8; color: #ea580c; }
+html:not(.dark) .helper-chat-job-card__main span { color: #8a8172; }
+html:not(.dark) .helper-chat-job-card__pill { background: #fef3c7; color: #b45309; }
+html:not(.dark) .helper-chat-quick__chip { background: #fff; border-color: #f0e2cc; color: #44403a; }
+html:not(.dark) .helper-chat-quick__chip:hover { background: #fff7ed; color: #ea580c; }
+html:not(.dark) .helper-chat-tools__item { background: #fffaf3; border-color: #f0e6d4; color: #57534a; }
+html:not(.dark) .helper-chat-composer { background: #faf8f3; border-color: #eee5d3; }
+html:not(.dark) .helper-chat-composer:focus-within { background: #fff; }
+html:not(.dark) .helper-chat-composer__btn { color: #8a8172; }
+html:not(.dark) .helper-chat-composer__btn:hover { background: #fff0dd; color: #ea580c; }
+html:not(.dark) .helper-chat-composer__send:disabled { background: #e5e7eb; color: #9ca3af; }

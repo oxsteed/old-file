@@ -10,6 +10,8 @@ interface ChatDestinationDropdownProps {
   helperStatus: ChatStatus;
   oxsteedStatus: ChatStatus;
   allowLiveChat?: boolean;
+  /** Item 13: the OxSteed AI destination exists only while AI is verified available. */
+  aiAvailable?: boolean;
   onChange: (dest: ChatDestination) => void;
 }
 
@@ -24,6 +26,7 @@ const ChatDestinationDropdown: React.FC<ChatDestinationDropdownProps> = ({
   helperStatus,
   oxsteedStatus,
   allowLiveChat = true,
+  aiAvailable = false,
   onChange,
 }) => {
   const { t } = useTranslation();
@@ -59,7 +62,7 @@ const ChatDestinationDropdown: React.FC<ChatDestinationDropdownProps> = ({
 
   const isProviderDest = destination === 'helper' || destination === 'business';
   const currentStatus = isProviderDest ? helperStatus : oxsteedStatus;
-  const currentLabel = isProviderDest
+  const currentLabel = isProviderDest || !aiAvailable
     ? helperName
     : t('helperProfile.chat.oxsteedAssistantLabel');
 
@@ -96,7 +99,7 @@ const ChatDestinationDropdown: React.FC<ChatDestinationDropdownProps> = ({
           aria-label={t('helperProfile.chat.chatDestOptions')}
           className="absolute top-full start-0 end-0 mt-1.5 bg-gray-800 border border-gray-700 rounded-xl shadow-xl z-20 overflow-hidden"
         >
-          {DEST_KEYS.map(({ key, icon: Icon }) => {
+          {DEST_KEYS.filter(({ key }) => aiAvailable || key !== 'oxsteed').map(({ key, icon: Icon }) => {
             const status = key === 'helper' ? helperStatus : oxsteedStatus;
             const label = destLabel(key);
             const title = destTitle(key);
@@ -105,7 +108,7 @@ const ChatDestinationDropdown: React.FC<ChatDestinationDropdownProps> = ({
             const helperOffline = key === 'helper' && helperStatus !== 'live';
             const liveDisabledNote = key === 'helper' && helperStatus === 'live' && !allowLiveChat;
             const statusHint = helperOffline
-              ? t('helperProfile.chat.helperAiAvailable')
+              ? (aiAvailable ? t('helperProfile.chat.helperAiAvailable') : t('helperProfile.chat.helperOfflinePlain'))
               : liveDisabledNote
               ? t('helperProfile.chat.liveChatDisabled')
               : sub;
@@ -146,7 +149,7 @@ const ChatDestinationDropdown: React.FC<ChatDestinationDropdownProps> = ({
                         LIVE
                       </span>
                     )}
-                    {key === 'oxsteed' && (
+                    {key === 'oxsteed' && aiAvailable && (
                       <span className="inline-block px-2 py-0.5 bg-sky-500/20 text-sky-300 text-xs font-semibold rounded">
                         AI
                       </span>

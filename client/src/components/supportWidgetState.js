@@ -50,3 +50,55 @@ export function isFocusInside(panel, target, activeElement = globalThis.document
   const node = target && target !== globalThis.document?.body ? target : activeElement;
   return Boolean(node) && panel.contains(node);
 }
+
+/** Item 12: the support conversation also lives at a full-page route. */
+export const SUPPORT_CHAT_PATH = '/support/chat';
+
+export function isSupportChatPath(pathname) {
+  return pathname === SUPPORT_CHAT_PATH || pathname === `${SUPPORT_CHAT_PATH}/`;
+}
+
+/**
+ * Where the full page's back control goes: the page the panel was expanded
+ * from when it is a same-site path, otherwise home. Anything else (absolute
+ * URLs, protocol-relative URLs, non-strings, the chat page itself) falls
+ * back so a crafted history state can never send the user off-site.
+ */
+export function supportChatBackTarget(state) {
+  const from = state?.from;
+  if (typeof from !== 'string') return '/';
+  if (!from.startsWith('/') || from.startsWith('//') || from.includes('\\')) return '/';
+  if (isSupportChatPath(from.split(/[?#]/)[0])) return '/';
+  return from;
+}
+
+/**
+ * Item 12 continuity guard: expanding to the full page (or going back)
+ * unmounts the current surface. While a reply or an escalation is in
+ * flight that would strand the answer on an unmounted component, so the
+ * surface switch waits until the request settles.
+ */
+export function canLeaveSupportSurface({ loading = false, escalating = false } = {}) {
+  return !loading && !escalating;
+}
+
+function supportMessageKey(message) {
+  if (!message || typeof message !== 'object') return null;
+  if (typeof message.replyId === 'string' && message.replyId) return `reply:${message.replyId}`;
+  return [message.role || '', message.ts || '', message.content || '', message.handoff ? 'handoff' : '', message.isError ? 'error' : ''].join('|');
+}
+
+/**
+ * Append an incoming message unless the same message is already present.
+ * Identity is the server reply id when there is one, otherwise the
+ * role/timestamp/content triple the message was created with. This lets
+ * a reply that lands after its surface unmounted merge into whichever
+ * surface is mounted now, exactly once.
+ */
+export function mergeIncomingSupportMessage(messages, incoming) {
+  const list = Array.isArray(messages) ? messages : [];
+  const key = supportMessageKey(incoming);
+  if (!key) return list;
+  if (list.some((m) => supportMessageKey(m) === key)) return list;
+  return [...list, incoming];
+}
