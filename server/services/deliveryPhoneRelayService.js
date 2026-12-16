@@ -12,7 +12,11 @@
 //
 // One relay number per stop type serves every session of that type:
 // sessions are distinguished by the CALLER's number (Twilio's From),
-// matched against the driver's phone on file. A driver with no phone
+// matched against the driver's phone on file. Relay ROWS are keyed
+// by the individual stop (D-2287): two stops of the same type hold
+// distinct rows with distinct targets, and a contact phone change
+// updates the row's target instead of leaving the first number
+// dialable. A driver with no phone
 // on file gets no relay (and no call link), because the webhook could
 // never match their call — fail-closed, never a dead link.
 //
@@ -52,29 +56,41 @@ function phonesMatch(a, b) {
 
 // Get-or-create the active relay for one stop. Returns the relay number
 // to dial, or null when no relay can be issued (no relay number
-// provisioned for this stop type, no target phone, or the driver has no
-// phone on file for the webhook to match). Idempotent: a second call
-// reuses the same row.
-async function getOrCreateRelay(pool, { deliveryJobId, stopKey, stopPhone, driverUserId }) {
+// provisioned for this stop type, no target phone, no stored stop to
+// key the relay to, or the driver has no phone on file for the webhook
+// to match). Idempotent per stop: a second call reuses the same row,
+// and if the stop contact's phone changed the row's target is updated
+// in place, so the old number stops being dialable through the relay.
+// A legacy row without a stop_id is never reused for a specific stop:
+// the conflict target is the stop-keyed unique index, so a stop with
+// only a legacy type-keyed row mints a fresh row (the migration also
+// ends active legacy rows, fail closed).
+async function getOrCreateRelay(pool, { deliveryJobId, stopId, stopKey, stopPhone, driverUserId }) {
   const relay = relayNumberFor(stopKey);
   if (!relay) return null;
   if (!stopPhone) return null;
+  if (!/^\d+$/.test(String(stopId ?? ''))) return null;
   const { rows: [driver] } = await pool.query(
     'SELECT phone_number FROM users WHERE id = $1',
     [driverUserId]
   );
   if (!digitsOnly(driver?.phone_number)) return null;
-  await pool.query(
-    `INSERT INTO delivery_phone_relays
-       (delivery_job_id, stop_key, driver_user_id, relay_number, target_phone)
-     VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (delivery_job_id, stop_key, driver_user_id) WHERE status = 'active' DO NOTHING`,
-    [deliveryJobId, stopKey, driverUserId, relay, String(stopPhone)]
-  );
+  // The stop row itself is the source of stop_key, and the join pins
+  // the stop to this job: a stop id from another job mints nothing.
   const { rows: [row] } = await pool.query(
-    `SELECT relay_number FROM delivery_phone_relays
-      WHERE delivery_job_id = $1 AND stop_key = $2 AND driver_user_id = $3 AND status = 'active'`,
-    [deliveryJobId, stopKey, driverUserId]
+    `INSERT INTO delivery_phone_relays
+       (delivery_job_id, stop_id, stop_key, driver_user_id, relay_number, target_phone)
+     SELECT $1, s.id, s.stop_type, $3, $4, $5
+       FROM delivery_job_stops s
+      WHERE s.id = $2 AND s.delivery_job_id = $1
+     ON CONFLICT (delivery_job_id, stop_id, driver_user_id)
+       WHERE status = 'active' AND stop_id IS NOT NULL
+     DO UPDATE SET target_phone = EXCLUDED.target_phone,
+                   stop_key = EXCLUDED.stop_key,
+                   relay_number = EXCLUDED.relay_number,
+                   updated_at = NOW()
+     RETURNING relay_number`,
+    [deliveryJobId, stopId, driverUserId, relay, String(stopPhone)]
   );
   return row ? row.relay_number : null;
 }
@@ -107,13 +123,16 @@ async function resolveRelayCall(pool, { to, from }) {
        FROM delivery_phone_relays r
        JOIN delivery_jobs j ON j.id = r.delivery_job_id
       WHERE r.relay_number = $1 AND r.status = 'active'
-      ORDER BY j.updated_at DESC, r.created_at DESC`,
+      ORDER BY j.updated_at DESC, r.updated_at DESC, r.created_at DESC`,
     [relay]
   );
   // A driver normally works one job at a time, but nothing stops two
   // active jobs from sharing a relay number and a caller: the most
   // recently updated job wins, since the job being worked is the one
-  // whose status keeps moving.
+  // whose status keeps moving. Within one job, same-type stops share
+  // the provisioned relay number, so the most recently minted or
+  // refreshed stop relay wins; distinct numbers per stop would need
+  // a provisioned number pool (Emile's domain, D-2287).
   for (const candidate of candidates) {
     if (TERMINAL_JOB_STATUSES.has(candidate.job_status)) continue;
     const { rows: [driver] } = await pool.query(
