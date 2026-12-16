@@ -39,12 +39,18 @@ const TRANSACTION = {
 const REFUND_ROW = { id: 21, amount_cents: 5000, status: 'pending', transaction_id: 11 };
 
 function marketplaceHappyPath({ refundAmountCents = 5000 } = {}) {
-  seq([
-    [ORDER],
-    [TRANSACTION],
-    [], // no existing refund reservation
-    [{ ...REFUND_ROW, amount_cents: refundAmountCents }],
-  ]);
+  // Route by SQL, not call sequence: reserveRefund locks the
+  // order, checks the idempotency key, then plans under lock.
+  mockQuery.mockImplementation(async (sql) => {
+    const text = String(sql);
+    if (/INSERT INTO marketplace_transaction_refunds/.test(text)) {
+      return { rows: [{ ...REFUND_ROW, order_id: 7, amount_cents: refundAmountCents }] };
+    }
+    if (/FROM marketplace_transaction_refunds/.test(text)) return { rows: [] };
+    if (/FROM marketplace_transactions/.test(text)) return { rows: [TRANSACTION] };
+    if (/FROM marketplace_orders/.test(text)) return { rows: [ORDER] };
+    return { rows: [] };
+  });
 }
 
 const PAYMENT = {
