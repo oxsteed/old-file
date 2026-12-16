@@ -88,3 +88,19 @@ test('dock and composer carry the v2 controls, no fake disabled attach', () => {
   assert.match(composer, /canVoice &&/);
   assert.doesNotMatch(composer, /attachNeedsConversation/);
 });
+
+test('status line makes no invented reply-time claim', () => {
+  // Page honesty: no response-time data backs a "usually replies" claim,
+  // so the fallback status is a neutral invitation in every locale.
+  const expected = {
+    en: 'Send a message',
+    es: 'Envía un mensaje',
+    fr: 'Envoyez un message',
+    ht: 'Voye yon mesaj',
+    ar: 'أرسل رسالة',
+  };
+  for (const [loc, value] of Object.entries(expected)) {
+    const data = JSON.parse(readFileSync(new URL(`../src/locales/${loc}.json`, import.meta.url), 'utf8'));
+    assert.equal(data.helperProfile.messenger.v2StatusMessage, value, loc);
+  }
+});

@@ -10,7 +10,9 @@ import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
 import {
   SUPPORT_CHAT_PATH,
+  canLeaveSupportSurface,
   isSupportChatPath,
+  mergeIncomingSupportMessage,
   supportChatBackTarget,
 } from '../src/components/supportWidgetState.js';
 
@@ -66,7 +68,7 @@ test('continuity: one component, one history key, draft carried both ways', asyn
   assert.match(widget, /variant=\{variant\}/);
   assert.match(widget, /loadHistory\(storageKey\)/);
   // Expand flushes history before navigating and remembers where it came from.
-  assert.match(widget, /const handleExpandToFullPage = useCallback\(\(\) => \{\s+saveHistory\(storageKey, messages\);\s+navigate\(SUPPORT_CHAT_PATH, \{\s+state: \{ from: `\$\{location\.pathname\}\$\{location\.search\}`, supportDraft: input \}/);
+  assert.match(widget, /const handleExpandToFullPage = useCallback\(\(\) => \{[\s\S]*?saveHistory\(storageKey, messages\);\s+navigate\(SUPPORT_CHAT_PATH, \{\s+state: \{ from: `\$\{location\.pathname\}\$\{location\.search\}`, supportDraft: input \}/);
   // Back flushes too and returns through the validated target.
   assert.match(widget, /navigate\(supportChatBackTarget\(location\.state\), \{ state: \{ supportDraft: input \} \}\)/);
   assert.match(widget, /onClick=\{handleBackFromFullPage\}/);
@@ -118,4 +120,37 @@ test('new copy exists in all five locales with no em dashes and no defaultValue'
       assert.doesNotMatch(copy[key], /—/, `${code} ${key} has no em dash`);
     }
   }
+});
+
+test('expand and back wait for an in-flight reply or escalation', async () => {
+  // Regression: navigating mid-reply unmounted the surface and the answer
+  // was set on the dead component, never reaching shared history.
+  assert.equal(canLeaveSupportSurface({}), true);
+  assert.equal(canLeaveSupportSurface({ loading: true }), false);
+  assert.equal(canLeaveSupportSurface({ escalating: true }), false);
+  assert.equal(canLeaveSupportSurface({ loading: true, escalating: true }), false);
+  const widget = await src('src/components/SupportWidget.jsx');
+  assert.match(widget, /const handleExpandToFullPage = useCallback\(\(\) => \{[\s\S]*?if \(!canLeaveSupportSurface\(\{ loading, escalating \}\)\) return;/);
+  assert.match(widget, /const handleBackFromFullPage = useCallback\(\(\) => \{\s+if \(!canLeaveSupportSurface\(\{ loading, escalating \}\)\) return;/);
+  const disabled = widget.match(/disabled=\{!canLeaveSupportSurface\(\{ loading, escalating \}\)\}/g) || [];
+  assert.equal(disabled.length, 2, 'both expand and back disable in flight');
+});
+
+test('a reply landing after unmount merges into shared history exactly once', async () => {
+  const question = { role: 'user', content: 'help', ts: '2026-12-16T14:00:00.000Z' };
+  const reply = { role: 'assistant', content: 'answer', ts: '2026-12-16T14:00:05.000Z', replyId: 'r1' };
+  const merged = mergeIncomingSupportMessage([question], reply);
+  assert.deepEqual(merged, [question, reply]);
+  // Same reply announced to the surface that also set it: no duplicate.
+  assert.deepEqual(mergeIncomingSupportMessage(merged, reply), merged);
+  // Error bubbles without a reply id dedupe on role/timestamp/content.
+  const error = { role: 'assistant', content: 'failed', ts: reply.ts, isError: true };
+  assert.equal(mergeIncomingSupportMessage([question, error], error).length, 2);
+  assert.equal(mergeIncomingSupportMessage(null, reply).length, 1);
+  // The send path persists incoming messages directly instead of relying
+  // on the mounted component effect, and mounted surfaces listen for them.
+  const widget = await src('src/components/SupportWidget.jsx');
+  assert.match(widget, /saveHistory\(storageKey, mergeIncomingSupportMessage\(stored, message\)\)/);
+  assert.match(widget, /persistIncomingMessage\(reply\)/);
+  assert.match(widget, /addEventListener\('oxsteed:support-history'/);
 });

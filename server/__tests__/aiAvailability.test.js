@@ -122,3 +122,17 @@ test('call outcomes never invent availability when unconfigured', () => {
   recordAiCallOutcome(true, { env: {} });
   expect(peekAiAvailability({ env: {}, fetchImpl: tagsFetch([]) }).available).toBe(false);
 });
+
+test('a missing per-locale model fails closed even when English is present', async () => {
+  const env = { ...ENV, OLLAMA_MODEL_HT: 'ht-model:3b' };
+  let result = await getAiAvailability({ env, fetchImpl: tagsFetch([{ name: 'qwen2.5:3b' }]) });
+  expect(result.available).toBe(false);
+  expect(result.reason).toBe('model_missing');
+
+  resetAiAvailabilityCache();
+  result = await getAiAvailability({
+    env,
+    fetchImpl: tagsFetch([{ name: 'qwen2.5:3b' }, { name: 'ht-model:3b' }]),
+  });
+  expect(result.available).toBe(true);
+});

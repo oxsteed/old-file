@@ -14,7 +14,7 @@
  * waiting for the next probe.
  */
 
-const { resolveOllamaUrl, supportChatModelForLocale } = require('./supportChatProviders');
+const { resolveOllamaUrl, supportChatModels } = require('./supportChatProviders');
 
 const DEFAULT_TTL_MS = 30_000;
 const DEFAULT_TIMEOUT_MS = 1_500;
@@ -61,7 +61,10 @@ async function probe({ env, fetchImpl }) {
     } catch {
       return { available: false, reason: 'provider_unhealthy' };
     }
-    if (!modelPresent(data?.models, supportChatModelForLocale('en', env))) {
+    // Every configured per-locale model must be present: checking only the
+    // English model would show AI surfaces to a locale whose model is
+    // missing and fail on send, which is what item 13 exists to prevent.
+    if (!supportChatModels(env).every((model) => modelPresent(data?.models, model))) {
       return { available: false, reason: 'model_missing' };
     }
     return { available: true, reason: 'ok' };

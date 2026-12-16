@@ -20,9 +20,11 @@ import { createMessageRequestId } from '../lib/messageRequestId';
 import {
   SUPPORT_CHAT_MAX_IMAGE_BYTES,
   SUPPORT_CHAT_PATH,
+  canLeaveSupportSurface,
   formatTicketNumberForCopy,
   isFocusInside,
   isSupportChatPath,
+  mergeIncomingSupportMessage,
   prepareRetry,
   sendErrorMessageKey,
   supportChatBackTarget,
@@ -441,6 +443,33 @@ function markProactiveDismissed() {
   // Persist history under this user's (or the guest) key.
   useEffect(() => { saveHistory(storageKey, messages); }, [storageKey, messages]);
 
+  // Item 12 continuity backstop: an incoming reply is written straight to
+  // the shared history key and announced, so if its surface unmounted
+  // mid-request (browser back, route change) the reply still lands in
+  // whichever surface is mounted now, exactly once. The expand/back
+  // controls are also disabled while a request is in flight, so the
+  // normal path never needs this.
+  const persistIncomingMessage = useCallback((message) => {
+    const stored = loadHistory(storageKey) || [];
+    saveHistory(storageKey, mergeIncomingSupportMessage(stored, message));
+    try {
+      window.dispatchEvent(new CustomEvent('oxsteed:support-history', {
+        detail: { storageKey, message },
+      }));
+    } catch { /* announcement is best-effort; storage already holds it */ }
+    setMessages((prev) => mergeIncomingSupportMessage(prev, message));
+  }, [storageKey]);
+
+  useEffect(() => {
+    const handler = (event) => {
+      if (event?.detail?.storageKey !== storageKey) return;
+      const message = event.detail.message;
+      if (message) setMessages((prev) => mergeIncomingSupportMessage(prev, message));
+    };
+    window.addEventListener('oxsteed:support-history', handler);
+    return () => window.removeEventListener('oxsteed:support-history', handler);
+  }, [storageKey]);
+
   // Item 10: signed-in users see the conversation the assistant remembers
   // (server thread), e.g. after switching devices. Local history is kept
   // when it already contains every saved turn. Clear deletes both.
@@ -610,16 +639,20 @@ function markProactiveDismissed() {
   // the conversation. History is flushed to the shared per-user key first;
   // the unsent draft rides in route state both ways.
   const handleExpandToFullPage = useCallback(() => {
+    // Switching surfaces unmounts this one; never strand an in-flight
+    // reply or escalation on it.
+    if (!canLeaveSupportSurface({ loading, escalating })) return;
     saveHistory(storageKey, messages);
     navigate(SUPPORT_CHAT_PATH, {
       state: { from: `${location.pathname}${location.search}`, supportDraft: input },
     });
-  }, [storageKey, messages, navigate, location.pathname, location.search, input]);
+  }, [storageKey, messages, navigate, location.pathname, location.search, input, loading, escalating]);
 
   const handleBackFromFullPage = useCallback(() => {
+    if (!canLeaveSupportSurface({ loading, escalating })) return;
     saveHistory(storageKey, messages);
     navigate(supportChatBackTarget(location.state), { state: { supportDraft: input } });
-  }, [storageKey, messages, navigate, location.state, input]);
+  }, [storageKey, messages, navigate, location.state, input, loading, escalating]);
 
   // Gap #8: one-click handoff that carries the transcript. Signed-in users
   // get a ticket instantly; guests fall back to the escalation page.
@@ -643,7 +676,7 @@ function markProactiveDismissed() {
     });
     // Already handed off: repeat the ticket number instead of opening another.
     if (escalation?.ticketNumber) {
-      setMessages(prev => [...prev, handedOffMessage(escalation.ticketNumber)]);
+      persistIncomingMessage(handedOffMessage(escalation.ticketNumber));
       return true;
     }
     setEscalating(true);
@@ -669,24 +702,24 @@ function markProactiveDismissed() {
       const next = { ...record, ticketNumber };
       writeEscalation(storageScope, next);
       setEscalation(next);
-      setMessages(prev => [...prev, handedOffMessage(ticketNumber)]);
+      persistIncomingMessage(handedOffMessage(ticketNumber));
       return true;
     } catch (err) {
       if (err?.response?.status === 401) {
         navigate('/support/escalation', { state: escalationState() });
         return true;
       }
-      setMessages(prev => [...prev, {
+      persistIncomingMessage({
         role: 'assistant',
         content: t('supportWidget.escalateFailed'),
         ts: new Date().toISOString(),
         isError: true,
-      }]);
+      });
       return false;
     } finally {
       setEscalating(false);
     }
-  }, [messages, escalating, escalation, storageScope, navigate, t, i18n.language, signedIn, escalationState]);
+  }, [messages, escalating, escalation, storageScope, navigate, t, i18n.language, signedIn, escalationState, persistIncomingMessage]);
 
   // Item 4: confirm-card actions. The server re-checks ownership/state on
   // confirm and returns the existing endpoint to call with this session;
@@ -810,20 +843,20 @@ function markProactiveDismissed() {
         reply.action = data.proposed_action;
         reply.actionState = 'proposed';
       }
-      setMessages(prev => [...prev, reply]);
+      persistIncomingMessage(reply);
 
       // Handoff nudge: the server suggests a human take over. Render a calm
       // inline card linking to the escalation flow. Never auto-redirect, and
       // only ever show one card per conversation.
       if (data?.handoff_suggested === true) {
-        setMessages(prev => prev.some(m => m.handoff)
-          ? prev
-          : [...prev, {
-              role: 'assistant',
-              content: t('supportWidget.handoffText'),
-              ts: new Date().toISOString(),
-              handoff: true,
-            }]);
+        if (!messages.some(m => m.handoff)) {
+          persistIncomingMessage({
+            role: 'assistant',
+            content: t('supportWidget.handoffText'),
+            ts: new Date().toISOString(),
+            handoff: true,
+          });
+        }
       }
 
       if (!open || minimized) {
@@ -832,18 +865,18 @@ function markProactiveDismissed() {
         if (!windowFocused.current) playPing();
       }
     } catch (err) {
-      setMessages(prev => [...prev, {
+      persistIncomingMessage({
         role:      'assistant',
         content:   t(sendErrorMessageKey(err)),
         ts:        new Date().toISOString(),
         isError:   true,
         retryable: true, // 5. Retry re-sends the failed message in place
-      }]);
+      });
     } finally {
       setLoading(false);
       setTimeout(() => inputRef.current?.focus(), 50);
     }
-  }, [messages, loading, open, minimized, pendingImage, t]);
+  }, [messages, loading, open, minimized, pendingImage, t, persistIncomingMessage]);
 
   const handleSubmit = (e) => { e.preventDefault(); send(input); };
 
@@ -972,7 +1005,8 @@ function markProactiveDismissed() {
                   <button
                     type="button"
                     onClick={handleBackFromFullPage}
-                    className="flex items-center gap-1.5 flex-shrink-0 px-3 py-1.5 rounded-full border border-orange-500/50 bg-orange-500/10 text-orange-400 text-xs font-semibold transition hover:bg-orange-500/20 active:scale-95"
+                    disabled={!canLeaveSupportSurface({ loading, escalating })}
+                    className="flex items-center gap-1.5 flex-shrink-0 px-3 py-1.5 rounded-full border border-orange-500/50 bg-orange-500/10 text-orange-400 text-xs font-semibold transition hover:bg-orange-500/20 active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
                   >
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="rtl:-scale-x-100" aria-hidden="true">
                       <polyline points="15 18 9 12 15 6"/>
@@ -1064,8 +1098,9 @@ function markProactiveDismissed() {
                   <button
                     type="button"
                     onClick={handleExpandToFullPage}
+                    disabled={!canLeaveSupportSurface({ loading, escalating })}
                     title={t('supportWidget.openFullPage')}
-                    className="p-1.5 text-gray-500 hover:text-orange-400 transition rounded-lg hover:bg-gray-800"
+                    className="p-1.5 text-gray-500 hover:text-orange-400 transition rounded-lg hover:bg-gray-800 disabled:opacity-50 disabled:pointer-events-none"
                     aria-label={t('supportWidget.openFullPage')}
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
