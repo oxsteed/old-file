@@ -865,6 +865,10 @@ app.use('/api/credit-cashback', require('./routes/creditCashbackStations'));
 // consent, encrypted embeddings, deduplication, user-held credentials,
 // tenant verification events. Verdicts only, never biometric data.
 app.use('/api/verify', require('./routes/oxsteedVerify'));
+// OxSteed Logistics parcel network (approved spec 2026-12-15):
+// station depots, chain of custody, escrow on proof of delivery,
+// drivers never carry cash.
+app.use('/api/parcels', require('./routes/oxsteedLogistics'));
 // Credit Everywhere Phase 1: self-serve participant apply. Any
 // authenticated user (business owner, helper) can apply; the customer
 // role gate on the main credit router does not apply here.

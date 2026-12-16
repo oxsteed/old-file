@@ -141,6 +141,7 @@ const LicensesManager = lazyWithRetry(() => import('./pages/LicensesManager'));
 const CountryAccess = lazyWithRetry(() => import('./pages/CountryAccess'));
 const CreditCashbackStationsAdmin = lazyWithRetry(() => import('./pages/CreditCashbackStationsAdmin'));
 const OxsteedVerifyAdmin = lazyWithRetry(() => import('./pages/OxsteedVerifyAdmin'));
+const OxsteedLogisticsAdmin = lazyWithRetry(() => import('./pages/OxsteedLogisticsAdmin'));
 const ContentRemovals = lazyWithRetry(() => import('./pages/ContentRemovals'));
 const SupportTickets = lazyWithRetry(() => import('./pages/SupportTickets'));
 const SupportCallbacks = lazyWithRetry(() => import('./pages/SupportCallbacks'));
@@ -327,6 +328,7 @@ export default function AdminApp() {
           <Route path={adminRoute('countryAccess').relative} element={<GrantGuard grant={adminRoute('countryAccess').grant}><CountryAccess /></GrantGuard>} />
           <Route path={adminRoute('creditCashbackStations').relative} element={<GrantGuard grant={adminRoute('creditCashbackStations').grant}><CreditCashbackStationsAdmin /></GrantGuard>} />
           <Route path={adminRoute('oxsteedVerify').relative} element={<GrantGuard grant={adminRoute('oxsteedVerify').grant}><OxsteedVerifyAdmin /></GrantGuard>} />
+          <Route path={adminRoute('oxsteedLogistics').relative} element={<GrantGuard grant={adminRoute('oxsteedLogistics').grant}><OxsteedLogisticsAdmin /></GrantGuard>} />
           <Route path={adminRoute('contentRemovals').relative} element={<GrantGuard grant={adminRoute('contentRemovals').grant}><ContentRemovals /></GrantGuard>} />
           <Route path={adminRoute('mediaFlags').relative} element={<GrantGuard grant={adminRoute('mediaFlags').grant}><MediaFlags /></GrantGuard>} />
           <Route path={adminRoute('accessRequests').relative} element={<GrantGuard grant={adminRoute('accessRequests').grant}><AccessRequestsQueue /></GrantGuard>} />
