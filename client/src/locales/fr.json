@@ -199,6 +199,14 @@
           "creditBalance": {
             "q": "Où voir mon solde et mes relevés Credit ?",
             "a": "Votre page Credit montre votre solde, et vos relevés montrent chaque mouvement de Credit. Les deux exigent que vous soyez connecté."
+          },
+          "cashback": {
+            "q": "Comment fonctionne le cashback OxSteed ?",
+            "a": "Vous récupérez 5 % en Crédit Bonus sur les travaux, repas et achats terminés et payés via OxSteed, jusqu’à un tiers de la commission gagnée par OxSteed. Le Crédit Bonus se dépense uniquement sur OxSteed, s’applique en premier au paiement et expire après 12 mois sans activité."
+          },
+          "stations": {
+            "q": "Qu’est-ce qu’une station OxSteed ?",
+            "a": "Une station est un agent local où vous pouvez déposer des espèces sur votre Crédit OxSteed au pair, 100 en espèces pour 100 de Crédit, ou retirer des espèces dans la marge affichée. L’agent vous lit un code, vous confirmez avec votre code PIN sur la page web et vous gardez votre reçu. Ne partagez jamais votre code PIN avec l’agent."
           }
         }
       },
@@ -229,6 +237,7 @@
       "browseJobs": "Parcourir les offres",
       "credit": "OxSteed Credit",
       "statements": "Relevés Credit",
+      "cashbackStations": "Cashback et stations",
       "support": "Contacter le support",
       "settings": "Paramètres du compte",
       "privacy": "Politique de confidentialité"

@@ -21,7 +21,7 @@ const AppError = require('../../utils/appError');
 const { insertComplianceAudit } = require('./audit');
 
 const LIABILITY_ACCOUNT_TYPES = Object.freeze([
-  'customer_wallet', 'partner_payable', 'partner_reserve', 'restaurant_sub_bank', 'unclaimed_property',
+  'customer_wallet', 'partner_payable', 'partner_reserve', 'restaurant_sub_bank', 'unclaimed_property', 'station_float_liability',
 ]);
 // A balance older than this does not count as current safeguarding evidence.
 const BALANCE_MAX_AGE_DAYS = () => Math.max(1, Number.parseInt(process.env.OXSTEED_SAFEGUARDING_BALANCE_MAX_AGE_DAYS || '3', 10) || 3);

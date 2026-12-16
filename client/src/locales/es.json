@@ -199,6 +199,14 @@
           "creditBalance": {
             "q": "¿Dónde veo mi saldo y extractos de Credit?",
             "a": "Tu página de Credit muestra tu saldo y tus extractos muestran cada movimiento de Credit. Para ambas necesitas haber iniciado sesión."
+          },
+          "cashback": {
+            "q": "¿Cómo funciona el reembolso de OxSteed?",
+            "a": "Recibes un 5% en Crédito Bonus en trabajos, comida y compras completados y pagados a través de OxSteed, hasta un tercio de la comisión que ganó OxSteed. El Crédito Bonus solo se gasta dentro de OxSteed, se aplica primero al pagar y vence tras 12 meses sin actividad."
+          },
+          "stations": {
+            "q": "¿Qué es una estación OxSteed?",
+            "a": "Una estación es un agente local donde puedes ingresar efectivo a tu Crédito OxSteed a la par, 100 en efectivo por 100 de Crédito, o retirar efectivo dentro del margen publicado. El agente te lee un código, confirmas con tu PIN en la página web y guardas tu recibo. Nunca compartas tu PIN con el agente."
           }
         }
       },
@@ -229,6 +237,7 @@
       "browseJobs": "Ver trabajos",
       "credit": "OxSteed Credit",
       "statements": "Extractos de Credit",
+      "cashbackStations": "Reembolso y estaciones",
       "support": "Contactar soporte",
       "settings": "Configuración de cuenta",
       "privacy": "Política de privacidad"

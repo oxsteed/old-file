@@ -1,0 +1,525 @@
+'use strict';
+// Credit Stations follow-ups DB suite (slice E, 2026-12-15): bond
+// escrow, float liability, reservation own-hold, self-transaction
+// block, FX, master wholesale, volume bonus. Money fails closed.
+jest.unmock('pg');
+jest.unmock('../db');
+jest.unmock('../utils/transaction');
+
+const TEST_URL = process.env.STATEMENT_TEST_DATABASE_URL || '';
+if (!TEST_URL && process.env.STATEMENT_REQUIRE_DB_TESTS === 'true') {
+  throw new Error('STATEMENT_TEST_DATABASE_URL is required when STATEMENT_REQUIRE_DB_TESTS=true');
+}
+const valid = (() => {
+  try {
+    const u = new URL(TEST_URL);
+    return u.protocol.startsWith('postgres')
+      && ['127.0.0.1', 'localhost', '[::1]'].includes(u.hostname)
+      && u.pathname === '/credit_statement_test';
+  } catch { return false; }
+})();
+const describeDb = valid ? describe : describe.skip;
+if (valid) { process.env.DATABASE_URL = TEST_URL; }
+
+describeDb('credit stations follow-ups (slice E)', () => {
+  jest.setTimeout(60000);
+  let pool; let cashback; let stations; let credit;
+  let ownerId; let customerId; let masterOwnerId; let subOwnerId; let adminId; let strangerId;
+  let priorRail;
+  const tag = `sf${Date.now()}`;
+
+  const walletBalance = async (uid, cur) => {
+    const { rows } = await pool.query(
+      `SELECT balance_cents FROM oxsteed_credit_accounts
+        WHERE account_type='customer_wallet' AND customer_id=$1 AND currency_code=$2`, [uid, cur]);
+    return rows[0] ? Number(rows[0].balance_cents) : 0;
+  };
+  const liabilityBalance = async (cur) => {
+    const { rows } = await pool.query(
+      `SELECT balance_cents FROM oxsteed_credit_accounts
+        WHERE account_type='station_float_liability' AND currency_code=$1`, [cur]);
+    return rows[0] ? Number(rows[0].balance_cents) : 0;
+  };
+  const inventory = async (stationId, cur) => {
+    const { rows } = await pool.query(
+      'SELECT balance_minor, reserved_minor FROM credit_station_inventory WHERE station_id=$1 AND currency_code=$2',
+      [stationId, cur]);
+    return rows[0]
+      ? { balance: Number(rows[0].balance_minor), reserved: Number(rows[0].reserved_minor) }
+      : { balance: 0, reserved: 0 };
+  };
+  const seedWallet = async (uid, amount, cur, key) => credit.loadCustomerCredit({
+    customerId: uid, amountCents: amount, currencyCode: cur,
+    idempotencyKey: `${tag}-${key}`, actorUserId: adminId,
+    reason: 'Test seed', referenceType: 'test_seed', referenceId: tag,
+  });
+  const activeStation = async (owner, name, extra = {}) => {
+    const station = await stations.registerStation({
+      ownerUserId: owner, name: `${tag} ${name}`, countryCode: 'US', ...extra,
+    });
+    return stations.adminVerifyStation({
+      stationId: station.id, adminUserId: adminId, trainingCompleted: true, identityVerified: true,
+    });
+  };
+
+  beforeAll(async () => {
+    pool = require('../db');
+    cashback = require('../services/creditCashbackService');
+    stations = require('../services/creditStationsService');
+    credit = require('../services/oxsteedCreditService');
+    const flag = await pool.query(
+      `SELECT is_enabled FROM feature_flags WHERE key='oxsteed_credit_enabled'`);
+    priorRail = flag.rows[0] ? flag.rows[0].is_enabled : null;
+    await pool.query(
+      `INSERT INTO feature_flags (key, is_enabled) VALUES ('oxsteed_credit_enabled', TRUE)
+       ON CONFLICT (key) DO UPDATE SET is_enabled=TRUE`).catch(async () => {
+      await pool.query(`UPDATE feature_flags SET is_enabled=TRUE WHERE key='oxsteed_credit_enabled'`);
+    });
+    await cashback.setConfig({ key: 'enabled', value: true, actorUserId: null });
+    await cashback.setConfig({ key: 'station_volume_bonus_bps', value: 50, actorUserId: null });
+    await cashback.setConfig({ key: 'station_volume_bonus_monthly_cap_minor', value: null, actorUserId: null });
+    await cashback.setConfig({ key: 'station_master_wholesale_discount_bps', value: null, actorUserId: null });
+    const mk = async (name, role = 'customer') => {
+      const { rows } = await pool.query(
+        `INSERT INTO users (email, password_hash, first_name, last_name, role)
+         VALUES ($1,'x',$2,'Test',$3) RETURNING id`,
+        [`${tag}-${name}@example.invalid`, name, role]);
+      return rows[0].id;
+    };
+    ownerId = await mk('owner');
+    customerId = await mk('customer');
+    masterOwnerId = await mk('master');
+    subOwnerId = await mk('sub');
+    strangerId = await mk('stranger');
+    adminId = await mk('admin', 'admin');
+    process.env.OXSTEED_CREDIT_SERVICE_ADMIN_ID = adminId;
+  });
+
+  afterAll(async () => {
+    await cashback.setConfig({ key: 'station_master_wholesale_discount_bps', value: null, actorUserId: null }).catch(() => {});
+    await cashback.setConfig({ key: 'station_volume_bonus_monthly_cap_minor', value: null, actorUserId: null }).catch(() => {});
+    if (priorRail !== null) {
+      await pool.query(`UPDATE feature_flags SET is_enabled=$1 WHERE key='oxsteed_credit_enabled'`, [priorRail]).catch(() => {});
+    }
+  });
+
+  test('bond collects into escrow, float capped by bond, draw/repay journal liability', async () => {
+    const station = await activeStation(ownerId, 'Float');
+    await expect(stations.floatLine({
+      stationId: station.id, currencyCode: 'CAD', limitMinor: 1000, adminUserId: adminId,
+    })).rejects.toMatchObject({ code: 'station_bond_not_collected' });
+
+    await seedWallet(ownerId, 200000, 'CAD', 'seed-owner');
+    const before = await walletBalance(ownerId, 'CAD');
+    const bonded = await stations.adminVerifyStation({
+      stationId: station.id, adminUserId: adminId, bondMinor: 50000, bondCurrency: 'CAD', tier: 'station',
+    });
+    expect(bonded.bond_state).toBe('collected');
+    expect(Number(bonded.bond_collected_minor)).toBe(50000);
+    expect(await walletBalance(ownerId, 'CAD')).toBe(before - 50000);
+
+    await expect(stations.floatLine({
+      stationId: station.id, currencyCode: 'CAD', limitMinor: 60000, adminUserId: adminId,
+    })).rejects.toMatchObject({ code: 'station_float_exceeds_bond' });
+    const line = await stations.floatLine({
+      stationId: station.id, currencyCode: 'CAD', limitMinor: 40000, adminUserId: adminId,
+    });
+    await expect(stations.floatLine({
+      stationId: station.id, currencyCode: 'CAD', limitMinor: 1000, adminUserId: adminId,
+    })).rejects.toMatchObject({ code: 'station_float_line_exists' });
+    // Cross-currency limit without a posted FX rate fails closed.
+    await pool.query(`DELETE FROM credit_station_fx_rates WHERE base_currency='EUR' AND quote_currency='CAD'`);
+    await expect(stations.floatLine({
+      stationId: station.id, currencyCode: 'EUR', limitMinor: 9000, adminUserId: adminId,
+    })).rejects.toMatchObject({ code: 'station_fx_rate_missing' });
+    await stations.setFxRate({
+      baseCurrency: 'EUR', quoteCurrency: 'CAD', rateMicros: 1100000, spreadBps: 0, adminUserId: adminId,
+    });
+    await expect(stations.floatLine({
+      stationId: station.id, currencyCode: 'EUR', limitMinor: 10000, adminUserId: adminId,
+    })).rejects.toMatchObject({ code: 'station_float_exceeds_bond' });
+    await stations.floatLine({
+      stationId: station.id, currencyCode: 'EUR', limitMinor: 9000, adminUserId: adminId,
+    });
+
+    await expect(stations.drawFloat({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 1000, currencyCode: 'CAD',
+    })).rejects.toMatchObject({ code: 'station_idempotency_required' });
+    const liabilityBefore = await liabilityBalance('CAD');
+    const walletBefore = await walletBalance(ownerId, 'CAD');
+    const drawn = await stations.drawFloat({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 10000,
+      currencyCode: 'CAD', idempotencyKey: `${tag}-draw-1`,
+    });
+    expect(drawn.transaction.kind).toBe('float_draw');
+    expect((await inventory(station.id, 'CAD')).balance).toBe(10000);
+    // Liability leg, never a spendable wallet credit.
+    expect(await walletBalance(ownerId, 'CAD')).toBe(walletBefore);
+    expect(await liabilityBalance('CAD')).toBe(liabilityBefore + 10000);
+    const replay = await stations.drawFloat({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 10000,
+      currencyCode: 'CAD', idempotencyKey: `${tag}-draw-1`,
+    });
+    expect(replay.replay).toBe(true);
+    expect((await inventory(station.id, 'CAD')).balance).toBe(10000);
+    await expect(stations.drawFloat({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 31000,
+      currencyCode: 'CAD', idempotencyKey: `${tag}-draw-2`,
+    })).rejects.toMatchObject({ code: 'station_float_limit' });
+
+    // Bond reduction below drawn + limits is blocked.
+    await expect(stations.adminVerifyStation({
+      stationId: station.id, adminUserId: adminId, bondMinor: 30000, bondCurrency: 'CAD',
+    })).rejects.toMatchObject({ code: 'station_bond_below_float' });
+
+    const repaid = await stations.repayFloat({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 4000,
+      currencyCode: 'CAD', idempotencyKey: `${tag}-repay-1`,
+    });
+    expect(repaid.transaction.kind).toBe('float_repay');
+    expect(Number(repaid.floatLine.drawn_minor)).toBe(6000);
+    expect((await inventory(station.id, 'CAD')).balance).toBe(6000);
+    expect(await liabilityBalance('CAD')).toBe(liabilityBefore + 6000);
+    const repayReplay = await stations.repayFloat({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 4000,
+      currencyCode: 'CAD', idempotencyKey: `${tag}-repay-1`,
+    });
+    expect(repayReplay.replay).toBe(true);
+    expect((await inventory(station.id, 'CAD')).balance).toBe(6000);
+
+    // Reserved inventory cannot repay float.
+    const reservation = await stations.reserve({
+      stationId: station.id, customerUserId: customerId, kind: 'cash_in',
+      amountMinor: 5000, currencyCode: 'CAD',
+    });
+    await expect(stations.repayFloat({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 2000,
+      currencyCode: 'CAD', idempotencyKey: `${tag}-repay-2`,
+    })).rejects.toMatchObject({ code: 'station_inventory_insufficient' });
+    await stations.cancelReservation({ reservationId: reservation.id, customerUserId: customerId });
+
+    // Suspended: draw blocked, repay still allowed.
+    await stations.suspendStation({ stationId: station.id, reason: 'test' });
+    await expect(stations.drawFloat({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 1000,
+      currencyCode: 'CAD', idempotencyKey: `${tag}-draw-3`,
+    })).rejects.toMatchObject({ code: 'station_inactive' });
+    await stations.repayFloat({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 1000,
+      currencyCode: 'CAD', idempotencyKey: `${tag}-repay-3`,
+    });
+    await pool.query(`UPDATE credit_stations SET status='active' WHERE id=$1`, [station.id]);
+
+    // Forfeit needs a reason, drops tier, freezes lines, debt remains.
+    await expect(stations.forfeitBond({ stationId: station.id, adminUserId: adminId, reason: '' }))
+      .rejects.toMatchObject({ code: 'station_bond_forfeit_reason_required' });
+    const forfeited = await stations.forfeitBond({
+      stationId: station.id, adminUserId: adminId, reason: 'proven customer loss',
+    });
+    expect(forfeited.bond_state).toBe('forfeited');
+    expect(Number(forfeited.bond_forfeited_minor)).toBe(50000);
+    expect(forfeited.tier).toBe('starter');
+    expect(forfeited.bond_verified_at).toBeNull();
+    await expect(stations.drawFloat({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 1000,
+      currencyCode: 'CAD', idempotencyKey: `${tag}-draw-4`,
+    })).rejects.toMatchObject({ code: 'station_bond_not_collected' });
+    await stations.repayFloat({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 5000,
+      currencyCode: 'CAD', idempotencyKey: `${tag}-repay-4`,
+    });
+    expect(await liabilityBalance('CAD')).toBe(liabilityBefore);
+    expect(line.id).toBeTruthy();
+  });
+
+  test('bond increase collects delta, decrease refunds, zero clears, release refunds and closes lines', async () => {
+    const station = await activeStation(ownerId, 'BondMoves');
+    let before = await walletBalance(ownerId, 'CAD');
+    await stations.adminVerifyStation({
+      stationId: station.id, adminUserId: adminId, bondMinor: 10000, bondCurrency: 'CAD', tier: 'station',
+    });
+    expect(await walletBalance(ownerId, 'CAD')).toBe(before - 10000);
+    before = await walletBalance(ownerId, 'CAD');
+    await stations.adminVerifyStation({
+      stationId: station.id, adminUserId: adminId, bondMinor: 15000, bondCurrency: 'CAD',
+    });
+    expect(await walletBalance(ownerId, 'CAD')).toBe(before - 5000);
+    before = await walletBalance(ownerId, 'CAD');
+    await stations.adminVerifyStation({
+      stationId: station.id, adminUserId: adminId, bondMinor: 12000, bondCurrency: 'CAD',
+    });
+    expect(await walletBalance(ownerId, 'CAD')).toBe(before + 3000);
+    before = await walletBalance(ownerId, 'CAD');
+    const zeroed = await stations.adminVerifyStation({
+      stationId: station.id, adminUserId: adminId, bondMinor: 0, bondCurrency: 'CAD', tier: 'master',
+    });
+    expect(await walletBalance(ownerId, 'CAD')).toBe(before + 12000);
+    expect(zeroed.bond_state).toBe('released');
+    expect(zeroed.bond_verified_at).toBeNull();
+    expect(zeroed.tier).toBe('starter');
+
+    const rel = await activeStation(ownerId, 'Release');
+    await stations.adminVerifyStation({
+      stationId: rel.id, adminUserId: adminId, bondMinor: 8000, bondCurrency: 'CAD', tier: 'station',
+    });
+    await stations.floatLine({
+      stationId: rel.id, currencyCode: 'CAD', limitMinor: 5000, adminUserId: adminId,
+    });
+    before = await walletBalance(ownerId, 'CAD');
+    const released = await stations.releaseBond({ stationId: rel.id, adminUserId: adminId });
+    expect(await walletBalance(ownerId, 'CAD')).toBe(before + 8000);
+    expect(released.bond_state).toBe('released');
+    expect(released.tier).toBe('starter');
+    const lines = await pool.query(
+      `SELECT status FROM credit_station_float_lines WHERE station_id=$1`, [rel.id]);
+    expect(lines.rows[0].status).toBe('closed');
+  });
+
+  test('self-transaction blocked, reservation own hold credited, mismatch refused, reversed excluded from caps', async () => {
+    const station = await activeStation(ownerId, 'SelfReserve');
+    await stations.buyInventory({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 20000,
+      currencyCode: 'CAD', idempotencyKey: `${tag}-inv-self`,
+    });
+    await stations.setPin({ userId: ownerId, pin: '1234' });
+    await stations.setPin({ userId: customerId, pin: '1234' });
+    const own = await stations.createSession({
+      stationId: station.id, ownerUserId: ownerId, kind: 'cash_in',
+      amountMinor: 1000, currencyCode: 'CAD',
+    });
+    await expect(stations.confirmSession({
+      token: own.token, agentCode: own.agentCode, customerUserId: ownerId, pin: '1234',
+    })).rejects.toMatchObject({ code: 'station_self_transaction' });
+    await expect(stations.reserve({
+      stationId: station.id, customerUserId: ownerId, kind: 'cash_in',
+      amountMinor: 1000, currencyCode: 'CAD',
+    })).rejects.toMatchObject({ code: 'station_self_transaction' });
+
+    // Reserve the whole inventory; a mismatched session cannot consume
+    // it, the matching session confirms against its own hold.
+    const reservation = await stations.reserve({
+      stationId: station.id, customerUserId: customerId, kind: 'cash_in',
+      amountMinor: 20000, currencyCode: 'CAD',
+    });
+    const wrong = await stations.createSession({
+      stationId: station.id, ownerUserId: ownerId, kind: 'cash_in',
+      amountMinor: 10000, currencyCode: 'CAD',
+    });
+    await expect(stations.confirmSession({
+      token: wrong.token, agentCode: wrong.agentCode, customerUserId: customerId,
+      pin: '1234', reservationId: reservation.id,
+    })).rejects.toMatchObject({ code: 'station_reservation_mismatch' });
+    const custBefore = await walletBalance(customerId, 'CAD');
+    const right = await stations.createSession({
+      stationId: station.id, ownerUserId: ownerId, kind: 'cash_in',
+      amountMinor: 20000, currencyCode: 'CAD',
+    });
+    const done = await stations.confirmSession({
+      token: right.token, agentCode: right.agentCode, customerUserId: customerId,
+      pin: '1234', reservationId: reservation.id,
+    });
+    expect(done.transaction.kind).toBe('cash_in');
+    expect(await walletBalance(customerId, 'CAD')).toBe(custBefore + 20000);
+    expect((await inventory(station.id, 'CAD')).reserved).toBe(0);
+
+    // A reversed transaction today does not consume the daily cap.
+    await pool.query(
+      `INSERT INTO credit_station_transactions
+         (station_id, customer_user_id, kind, amount_minor, currency_code, status, idempotency_key)
+       VALUES ($1,$2,'cash_in',199999,'CAD','reversed',$3)`,
+      [station.id, customerId, `${tag}-reversed-cap`]);
+    await stations.buyInventory({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 10000,
+      currencyCode: 'CAD', idempotencyKey: `${tag}-inv-cap`,
+    });
+    const s = await stations.createSession({
+      stationId: station.id, ownerUserId: ownerId, kind: 'cash_in',
+      amountMinor: 5000, currencyCode: 'CAD',
+    });
+    const ok = await stations.confirmSession({
+      token: s.token, agentCode: s.agentCode, customerUserId: customerId, pin: '1234',
+    });
+    expect(ok.transaction.amount_minor).toBeTruthy();
+
+    // Legacy self-transaction reverses on a single confirmation.
+    const legacy = await pool.query(
+      `INSERT INTO credit_station_transactions
+         (station_id, customer_user_id, kind, amount_minor, currency_code, idempotency_key)
+       VALUES ($1,$2,'cash_in',1000,'CAD',$3) RETURNING *`,
+      [station.id, ownerId, `${tag}-legacy-self`]);
+    const ownerBefore = await walletBalance(ownerId, 'CAD');
+    const reversal = await stations.reverseSameDay({
+      transactionId: legacy.rows[0].id, actorUserId: ownerId,
+    });
+    expect(reversal.reversal.kind).toBe('reversal');
+    expect(await walletBalance(ownerId, 'CAD')).toBe(ownerBefore - 1000);
+  });
+
+  test('PIN and agent-code attempts are claimed atomically under concurrency', async () => {
+    await stations.setPin({ userId: strangerId, pin: '1234' });
+    const pinResults = await Promise.allSettled(
+      Array.from({ length: 10 }, () => stations.verifyPin(strangerId, '9999')));
+    const pinCodes = pinResults.map((r) => r.reason && r.reason.code);
+    expect(pinCodes.filter((c) => c === 'pin_incorrect')).toHaveLength(5);
+    expect(pinCodes.filter((c) => c === 'pin_locked')).toHaveLength(5);
+
+    const station = (await stations.myStations(ownerId)).find((s) => s.status === 'active');
+    await stations.buyInventory({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 5000,
+      currencyCode: 'CAD', idempotencyKey: `${tag}-inv-agent-code`,
+    });
+    const session = await stations.createSession({
+      stationId: station.id, ownerUserId: ownerId, kind: 'cash_in',
+      amountMinor: 100, currencyCode: 'CAD',
+    });
+    const results = await Promise.allSettled(Array.from({ length: 10 }, () =>
+      stations.confirmSession({
+        token: session.token, agentCode: '000000', customerUserId: customerId, pin: '1234',
+      })));
+    const codes = results.map((r) => r.reason && r.reason.code);
+    expect(codes.filter((c) => c === 'station_agent_code_incorrect')).toHaveLength(3);
+    const row = (await pool.query(
+      'SELECT status, attempts FROM credit_station_sessions WHERE id=$1', [session.sessionId])).rows[0];
+    expect(row.attempts).toBe(3);
+    expect(row.status).toBe('cancelled');
+  });
+
+  test('circle payout actor must be member, creator or admin', async () => {
+    await seedWallet(customerId, 10000, 'CAD', 'seed-circle-cust');
+    await seedWallet(ownerId, 10000, 'CAD', 'seed-circle-owner');
+    const circle = await stations.createCircle({
+      name: `${tag} sol`, currencyCode: 'CAD', contributionMinor: 1000,
+      createdBy: customerId, memberUserIds: [ownerId],
+    });
+    await stations.circleContribute({ circleId: circle.id, userId: customerId, idempotencyKey: `${tag}-cc1` });
+    await stations.circleContribute({ circleId: circle.id, userId: ownerId, idempotencyKey: `${tag}-cc2` });
+    await expect(stations.circlePayout({ circleId: circle.id, actorUserId: strangerId }))
+      .rejects.toMatchObject({ code: 'circle_forbidden' });
+    const payout = await stations.circlePayout({ circleId: circle.id, actorUserId: adminId });
+    expect(payout.amountMinor).toBe(2000);
+  });
+
+  test('FX admin upsert, public quote with spread, absent rate fails closed', async () => {
+    await pool.query(`DELETE FROM credit_station_fx_rates WHERE base_currency='CHF' AND quote_currency='HTG'`);
+    await expect(stations.fxQuote({ amountMinor: 10000, fromCurrency: 'CHF', toCurrency: 'HTG' }))
+      .rejects.toMatchObject({ code: 'station_fx_rate_missing' });
+    await expect(stations.setFxRate({
+      baseCurrency: 'CAD', quoteCurrency: 'CAD', rateMicros: 1000000, adminUserId: adminId,
+    })).rejects.toMatchObject({ code: 'station_fx_invalid' });
+    await expect(stations.setFxRate({
+      baseCurrency: 'CAD', quoteCurrency: 'HTG', rateMicros: 0, adminUserId: adminId,
+    })).rejects.toMatchObject({ code: 'station_fx_invalid' });
+    await stations.setFxRate({
+      baseCurrency: 'CAD', quoteCurrency: 'HTG', rateMicros: 130000000, spreadBps: 100, adminUserId: adminId,
+    });
+    const quote = await stations.fxQuote({ amountMinor: 10000, fromCurrency: 'CAD', toCurrency: 'HTG' });
+    // 100.00 CAD at 130 HTG/CAD = 13,000.00 HTG, minus 1% spread.
+    expect(quote.convertedMinor).toBe(1287000);
+    const rates = await stations.listFxRates();
+    expect(rates.some((r) => r.baseCurrency === 'CAD' && r.quoteCurrency === 'HTG')).toBe(true);
+  });
+
+  test('master wholesale needs consent, moves wallet and inventory, config discount', async () => {
+    await seedWallet(masterOwnerId, 200000, 'CAD', 'seed-master');
+    await seedWallet(subOwnerId, 200000, 'CAD', 'seed-sub');
+    const master = await activeStation(masterOwnerId, 'Master');
+    await stations.adminVerifyStation({
+      stationId: master.id, adminUserId: adminId, bondMinor: 50000, bondCurrency: 'CAD', tier: 'master',
+    });
+    await stations.buyInventory({
+      stationId: master.id, ownerUserId: masterOwnerId, amountMinor: 50000,
+      currencyCode: 'CAD', idempotencyKey: `${tag}-inv-master`,
+    });
+    // Invalid masters are refused at registration.
+    const starter = await activeStation(ownerId, 'NotMaster');
+    await expect(stations.registerStation({
+      ownerUserId: subOwnerId, name: `${tag} BadSub`, countryCode: 'US', masterStationId: starter.id,
+    })).rejects.toMatchObject({ code: 'station_master_invalid' });
+    await expect(stations.registerStation({
+      ownerUserId: subOwnerId, name: `${tag} FarSub`, countryCode: 'HT', masterStationId: master.id,
+    })).rejects.toMatchObject({ code: 'station_master_country' });
+
+    const sub = await activeStation(subOwnerId, 'Sub', { masterStationId: master.id });
+    expect(sub.master_consent_state).toBe('pending');
+    await expect(stations.masterWholesale({
+      stationId: sub.id, ownerUserId: subOwnerId, amountMinor: 20000,
+      currencyCode: 'CAD', idempotencyKey: `${tag}-mw-0`,
+    })).rejects.toMatchObject({ code: 'station_master_consent_required' });
+    await expect(stations.masterConsent({
+      stationId: sub.id, masterOwnerUserId: ownerId, approve: true,
+    })).rejects.toMatchObject({ code: 'station_forbidden' });
+    const approved = await stations.masterConsent({
+      stationId: sub.id, masterOwnerUserId: masterOwnerId, approve: true,
+    });
+    expect(approved.master_consent_state).toBe('approved');
+    const subs = await stations.subAgents({ stationId: master.id, ownerUserId: masterOwnerId });
+    expect(subs.some((s) => s.id === sub.id)).toBe(true);
+
+    const subBefore = await walletBalance(subOwnerId, 'CAD');
+    const masterBefore = await walletBalance(masterOwnerId, 'CAD');
+    const bought = await stations.masterWholesale({
+      stationId: sub.id, ownerUserId: subOwnerId, amountMinor: 20000,
+      currencyCode: 'CAD', idempotencyKey: `${tag}-mw-1`,
+    });
+    expect(bought.priceMinor).toBe(19400); // default wholesale discount 300bps
+    expect(await walletBalance(subOwnerId, 'CAD')).toBe(subBefore - 19400);
+    expect(await walletBalance(masterOwnerId, 'CAD')).toBe(masterBefore + 19400);
+    expect((await inventory(master.id, 'CAD')).balance).toBe(30000);
+    expect((await inventory(sub.id, 'CAD')).balance).toBe(20000);
+    const replay = await stations.masterWholesale({
+      stationId: sub.id, ownerUserId: subOwnerId, amountMinor: 20000,
+      currencyCode: 'CAD', idempotencyKey: `${tag}-mw-1`,
+    });
+    expect(replay.replay).toBe(true);
+    expect((await inventory(sub.id, 'CAD')).balance).toBe(20000);
+
+    await cashback.setConfig({ key: 'station_master_wholesale_discount_bps', value: 1000, actorUserId: adminId });
+    try {
+      const discounted = await stations.masterWholesale({
+        stationId: sub.id, ownerUserId: subOwnerId, amountMinor: 10000,
+        currencyCode: 'CAD', idempotencyKey: `${tag}-mw-2`,
+      });
+      expect(discounted.priceMinor).toBe(9000);
+    } finally {
+      await cashback.setConfig({ key: 'station_master_wholesale_discount_bps', value: null, actorUserId: adminId });
+    }
+  });
+
+  test('volume bonus pays net cash-in once, capped, rerun is replay', async () => {
+    const station = await activeStation(ownerId, 'Volume');
+    const capped = await activeStation(subOwnerId, 'VolumeCapped');
+    const prev = new Date();
+    prev.setUTCDate(1);
+    prev.setUTCMonth(prev.getUTCMonth() - 1);
+    const period = prev.toISOString().slice(0, 7);
+    const midMonth = `${period}-15T12:00:00Z`;
+    const insertTx = async (stationId, amount, status, key) => pool.query(
+      `INSERT INTO credit_station_transactions
+         (station_id, kind, amount_minor, currency_code, status, idempotency_key, created_at)
+       VALUES ($1,'cash_in',$2,'CAD',$3,$4,$5)`,
+      [stationId, amount, status, `${tag}-${key}`, midMonth]);
+    await insertTx(station.id, 100000, 'completed', 'vol-1');
+    await insertTx(station.id, 50000, 'reversed', 'vol-2');
+    await insertTx(capped.id, 100000, 'completed', 'vol-3');
+
+    await cashback.setConfig({ key: 'station_volume_bonus_monthly_cap_minor', value: 300, actorUserId: adminId });
+    try {
+      const ownerBefore = await walletBalance(ownerId, 'CAD');
+      const run = await stations.runVolumeBonuses({ periodMonth: period });
+      const mine = run.paid.filter((b) => [station.id, capped.id].includes(b.station_id));
+      expect(mine).toHaveLength(2);
+      // 50bps of 100000 = 500, capped at 300 for both stations.
+      expect(mine.every((b) => Number(b.bonus_minor) === 300)).toBe(true);
+      expect(mine.find((b) => b.station_id === station.id).volume_minor).toBeTruthy();
+      expect(Number(mine.find((b) => b.station_id === station.id).volume_minor)).toBe(100000);
+      expect(await walletBalance(ownerId, 'CAD')).toBe(ownerBefore + 300);
+      const rerun = await stations.runVolumeBonuses({ periodMonth: period });
+      expect(rerun.paid.filter((b) => [station.id, capped.id].includes(b.station_id))).toHaveLength(0);
+      expect(await walletBalance(ownerId, 'CAD')).toBe(ownerBefore + 300);
+    } finally {
+      await cashback.setConfig({ key: 'station_volume_bonus_monthly_cap_minor', value: null, actorUserId: adminId });
+    }
+    const report = await stations.volumeBonusReport();
+    expect(report.some((b) => b.station_id === station.id)).toBe(true);
+  });
+});

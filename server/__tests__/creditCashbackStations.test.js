@@ -1,7 +1,7 @@
 'use strict';
 // Credit cashback + Stations pure money math (spec 2026-12-15).
 const { computeBonus, eligibleBase, allocateSpend, tierFor } = require('../services/creditCashbackService');
-const { wholesalePrice, cashOutCash, hashPin, verifyPinHash } = require('../services/creditStationsService');
+const { wholesalePrice, cashOutCash, hashPin, verifyPinHash, convertMinor } = require('../services/creditStationsService');
 
 describe('cashback rate cap', () => {
   test('full 5% when commission is 15% or more', () => {
@@ -82,5 +82,22 @@ describe('bonus notification copy and amounts', () => {
         expect(`${t.title} ${t.body}`).not.toContain('—');
       }
     }
+  });
+});
+
+
+describe('station FX conversion (slice E)', () => {
+  test('exponent-correct across 0dp and 3dp currencies', () => {
+    // 1000 JPY (0dp) at 0.87 HTG/JPY = 870.00 HTG = 87000 minor.
+    expect(convertMinor(1000, 'JPY', 'HTG', 870000)).toBe(87000);
+    // 1000 KWD fils (3dp) = 1 KWD at 3.25 USD = 325 cents.
+    expect(convertMinor(1000, 'KWD', 'USD', 3250000)).toBe(325);
+    // $100.00 at 130 HTG/USD = 13,000.00 HTG.
+    expect(convertMinor(10000, 'USD', 'HTG', 130000000)).toBe(1300000);
+  });
+  test('quotes floor, cap conversions ceil', () => {
+    // $0.01 at 150 JPY/USD = 1.5 JPY.
+    expect(convertMinor(1, 'USD', 'JPY', 150000000)).toBe(1);
+    expect(convertMinor(1, 'USD', 'JPY', 150000000, { ceil: true })).toBe(2);
   });
 });

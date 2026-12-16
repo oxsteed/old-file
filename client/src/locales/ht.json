@@ -199,6 +199,14 @@
           "creditBalance": {
             "q": "Ki kote mwen wè balans Credit mwen ak deklarasyon mwen yo?",
             "a": "Paj Credit ou montre balans ou, epi deklarasyon ou yo montre chak mouvman Credit. Tou de mande pou ou konekte."
+          },
+          "cashback": {
+            "q": "Kijan cashback OxSteed la mache?",
+            "a": "Ou resevwa 5% tounen an Kredi Bonis sou travay, manje ak acha ki fini epi peye atravè OxSteed, jiska yon tyè komisyon OxSteed te touche a. Kredi Bonis la depanse sèlman anndan OxSteed, li aplike an premye lè w ap peye, epi li ekspire apre 12 mwa san aktivite."
+          },
+          "stations": {
+            "q": "Kisa yon Estasyon OxSteed ye?",
+            "a": "Yon estasyon se yon ajan lokal kote ou ka mete lajan kach nan Kredi OxSteed ou a par, 100 kach pou 100 Kredi, oswa retire kach nan limit ki afiche a. Ajan an li yon kòd ba ou, ou konfime ak PIN ou sou paj wèb la, epi ou kenbe resi ou. Pa janm pataje PIN ou ak ajan an."
           }
         }
       },
@@ -229,6 +237,7 @@
       "browseJobs": "Gade travay yo",
       "credit": "OxSteed Credit",
       "statements": "Deklarasyon Credit",
+      "cashbackStations": "Cashback ak estasyon yo",
       "support": "Kontakte sipò",
       "settings": "Paramèt kont",
       "privacy": "Politik konfidansyalite"

@@ -131,6 +131,8 @@ const POSTABLE_CREDIT_TRANSACTION_TYPES = Object.freeze([
   // restaurant_sub_bank so the merchant/helper settles in full;
   // the reversal mirrors it on refund.
   'bonus_topup', 'bonus_topup_reversal',
+  // Station float (slice E): treasury <-> station_float_liability.
+  'station_float_draw', 'station_float_repay',
 ]);
 
 function positiveEnv(name, fallback) {
@@ -906,7 +908,7 @@ async function findExistingCreditHoldForReplay(client, { customerId, partnerId, 
 
 async function ensureAccount(client, { accountType, customerId = null, partnerId = null, restaurantId = null, currencyCode = CREDIT_CURRENCY, allowNonCustomerOwner = false }) {
   const currency = assertSupportedCreditCurrency(currencyCode);
-  if (!['customer_wallet', 'partner_payable', 'partner_reserve', 'platform_treasury', 'platform_revenue', 'restaurant_sub_bank', 'unclaimed_property'].includes(accountType)) {
+  if (!['customer_wallet', 'partner_payable', 'partner_reserve', 'platform_treasury', 'platform_revenue', 'restaurant_sub_bank', 'unclaimed_property', 'station_float_liability'].includes(accountType)) {
     throw new AppError('Unsupported credit account type', 400, 'credit_account_type_invalid');
   }
   if (accountType === 'restaurant_sub_bank') {
@@ -1453,6 +1455,19 @@ async function postJournalTransaction(client, input) {
       || (input.agreementId !== null && input.agreementId !== undefined)
     ) {
       throw new AppError('Credit bonus top-up account direction is invalid', 400, 'credit_bonus_topup_direction_invalid');
+    }
+  }
+  if (['station_float_draw', 'station_float_repay'].includes(input.transactionType)) {
+    // Station float legs (slice E), mirroring the DB trigger in
+    // migration 20261216160000. Draw credits the float liability,
+    // never the agent wallet; repay debits it back to treasury.
+    const floatValid = input.transactionType === 'station_float_draw'
+      ? debitAccount.account_type === 'platform_treasury' && creditAccount.account_type === 'station_float_liability'
+      : debitAccount.account_type === 'station_float_liability' && creditAccount.account_type === 'platform_treasury';
+    if (!floatValid
+      || (input.partnerId !== null && input.partnerId !== undefined)
+      || (input.agreementId !== null && input.agreementId !== undefined)) {
+      throw new AppError('Credit station float account direction is invalid', 400, 'credit_station_float_direction_invalid');
     }
   }
   if (normalizeCurrency(debitAccount.currency_code) !== requested.currency_code || normalizeCurrency(creditAccount.currency_code) !== requested.currency_code) {

@@ -35,6 +35,15 @@ router.post('/stations/sessions/confirm', rejectImpersonated, wrap(async (req, r
   res.json(result);
 }));
 
+// Posted FX rates are public (station page shows them before any
+// transaction); conversion quotes apply the posted spread. No rate
+// posted means the quote fails closed, never an invented rate.
+router.get('/stations/fx-rates', wrap(async (req, res) =>
+  res.json({ rates: await stations.listFxRates() })));
+router.post('/stations/fx/convert', wrap(async (req, res) => res.json(await stations.fxQuote({
+  amountMinor: req.body.amountMinor, fromCurrency: req.body.fromCurrency, toCurrency: req.body.toCurrency,
+}))));
+
 router.use(authenticate);
 
 // Wallet bonus surfaces
@@ -117,6 +126,22 @@ router.post('/stations/:id/float/draw', rejectImpersonated, wrap(async (req, res
   stationId: req.params.id, ownerUserId: uid(req), amountMinor: req.body.amountMinor,
   currencyCode: req.body.currencyCode, idempotencyKey: req.body.idempotencyKey || req.get('Idempotency-Key'),
 }))));
+router.post('/stations/:id/float/repay', rejectImpersonated, wrap(async (req, res) => res.json(await stations.repayFloat({
+  stationId: req.params.id, ownerUserId: uid(req), amountMinor: req.body.amountMinor,
+  currencyCode: req.body.currencyCode, idempotencyKey: req.body.idempotencyKey || req.get('Idempotency-Key'),
+}))));
+// Master-agent wholesale: consent by the master owner, sub-agent list,
+// and the sub-agent purchase itself.
+router.post('/stations/:id/master-consent', rejectImpersonated, wrap(async (req, res) =>
+  res.json({ station: await stations.masterConsent({
+    stationId: req.params.id, masterOwnerUserId: uid(req), approve: req.body.approve === true }) })));
+router.get('/stations/:id/sub-agents', wrap(async (req, res) =>
+  res.json({ subAgents: await stations.subAgents({ stationId: req.params.id, ownerUserId: uid(req) }) })));
+router.post('/stations/:id/master-wholesale', rejectImpersonated, wrap(async (req, res) =>
+  res.json(await stations.masterWholesale({
+    stationId: req.params.id, ownerUserId: uid(req), amountMinor: req.body.amountMinor,
+    currencyCode: req.body.currencyCode,
+    idempotencyKey: req.body.idempotencyKey || req.get('Idempotency-Key') }))));
 
 // Savings circles + diaspora
 router.post('/circles', rejectImpersonated, wrap(async (req, res) => res.status(201).json({
@@ -150,6 +175,23 @@ router.post('/admin/stations/:id/verify', requireAdmin, requirePermission('manag
     stationId: req.params.id, adminUserId: uid(req), trainingCompleted: req.body.trainingCompleted,
     bondMinor: req.body.bondMinor, bondCurrency: req.body.bondCurrency, tier: req.body.tier,
     identityVerified: req.body.identityVerified }) })));
+router.put('/admin/fx-rates', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
+  wrap(async (req, res) => res.json({ rate: await stations.setFxRate({
+    baseCurrency: req.body.baseCurrency, quoteCurrency: req.body.quoteCurrency,
+    rateMicros: req.body.rateMicros, spreadBps: req.body.spreadBps, adminUserId: uid(req) }) })));
+router.get('/admin/fx-rates', requireAdmin, requirePermission('manage_operations'),
+  wrap(async (req, res) => res.json({ rates: await stations.listFxRates() })));
+router.post('/admin/stations/:id/bond/release', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
+  wrap(async (req, res) => res.json({ station: await stations.releaseBond({
+    stationId: req.params.id, adminUserId: uid(req) }) })));
+router.post('/admin/stations/:id/bond/forfeit', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
+  wrap(async (req, res) => res.json({ station: await stations.forfeitBond({
+    stationId: req.params.id, adminUserId: uid(req), reason: req.body.reason }) })));
+router.post('/admin/volume-bonuses/run', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
+  wrap(async (req, res) => res.json(await stations.runVolumeBonuses({
+    periodMonth: req.body.periodMonth || null }))));
+router.get('/admin/volume-bonuses', requireAdmin, requirePermission('manage_operations'),
+  wrap(async (req, res) => res.json({ volumeBonuses: await stations.volumeBonusReport() })));
 router.post('/admin/provisional/verify', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
   wrap(async (req, res) => res.json({ provisional: await stations.verifyProvisional({ phone: req.body.phone, adminUserId: uid(req) }) })));
 router.post('/admin/expire-reservations', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,

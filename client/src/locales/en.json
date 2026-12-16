@@ -199,6 +199,14 @@
           "creditBalance": {
             "q": "Where do I see my Credit balance and statements?",
             "a": "Your Credit page shows your balance, and your statements show every Credit movement. Both need you to be signed in."
+          },
+          "cashback": {
+            "q": "How does OxSteed cashback work?",
+            "a": "You get 5% back in Bonus Credit on completed jobs, food and retail orders paid through OxSteed, up to one third of the commission OxSteed earned. Bonus Credit spends inside OxSteed only, applies first at checkout, and expires after 12 months without activity."
+          },
+          "stations": {
+            "q": "What is an OxSteed Station?",
+            "a": "A station is a local agent where you can put cash into OxSteed Credit at par, 100 cash for 100 Credit, or cash out within the posted band. The agent reads you a code, you confirm with your PIN on the webpage, and you keep your receipt. Never share your PIN with the agent."
           }
         }
       },
@@ -229,6 +237,7 @@
       "browseJobs": "Browse jobs",
       "credit": "OxSteed Credit",
       "statements": "Credit statements",
+      "cashbackStations": "Cashback and stations",
       "support": "Contact support",
       "settings": "Account settings",
       "privacy": "Privacy policy"

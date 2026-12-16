@@ -12,7 +12,7 @@ const GROUPS = {
   start: ['whatIs', 'createAccount', 'cantSignIn'],
   food: ['howToOrder', 'trackOrder', 'paymentMethods', 'pickupOrDelivery'],
   jobs: ['postJob', 'findWork', 'hireHelper'],
-  credit: ['whatIsCredit', 'creditBalance'],
+  credit: ['whatIsCredit', 'creditBalance', 'cashback', 'stations'],
   support: ['getHelp', 'accountSettings', 'privacy'],
 };
 
@@ -30,6 +30,8 @@ const ITEM_LINKS = {
   'jobs-hireHelper': { to: '/post-job', labelKey: 'faqs.links.postJob' },
   'credit-whatIsCredit': { to: '/oxsteed-credit', labelKey: 'faqs.links.credit' },
   'credit-creditBalance': { to: '/oxsteed-credit/statements', labelKey: 'faqs.links.statements' },
+  'credit-cashback': { to: '/oxsteed-credit/cashback-stations', labelKey: 'faqs.links.cashbackStations' },
+  'credit-stations': { to: '/oxsteed-credit/cashback-stations', labelKey: 'faqs.links.cashbackStations' },
   'support-getHelp': { to: '/support/escalation', labelKey: 'faqs.links.support' },
   'support-accountSettings': { to: '/settings', labelKey: 'faqs.links.settings' },
   'support-privacy': { to: '/privacy', labelKey: 'faqs.links.privacy' },

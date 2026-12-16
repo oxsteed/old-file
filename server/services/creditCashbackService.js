@@ -88,11 +88,13 @@ const CONFIG_RANGES = {
   station_provisional_monthly_cap_htg_minor: [0, 100000000],
   station_customer_daily_cap_minor: [0, 1000000000], station_haiti_launch_max_agents: [0, 100000],
   payout_boost_monthly_cap_minor: [0, 1000000000], velocity_daily_cap_minor: [0, 1000000000],
+  station_master_wholesale_discount_bps: [0, 5000], station_volume_bonus_bps: [0, 5000],
+  station_volume_bonus_monthly_cap_minor: [0, 1000000000],
 };
 function validateConfigValue(key, value) {
   if (key === 'enabled') { if (typeof value !== 'boolean') fail('enabled must be boolean', 'bonus_config_invalid'); return; }
   if (key in CONFIG_RANGES) {
-    if (value === null && ['payout_boost_monthly_cap_minor','velocity_daily_cap_minor'].includes(key)) return;
+    if (value === null && ['payout_boost_monthly_cap_minor','velocity_daily_cap_minor','station_master_wholesale_discount_bps','station_volume_bonus_monthly_cap_minor'].includes(key)) return;
     const [lo, hi] = CONFIG_RANGES[key];
     if (!Number.isSafeInteger(value) || value < lo || value > hi) fail(`${key} out of range`, 'bonus_config_invalid');
     return;

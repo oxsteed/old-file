@@ -341,6 +341,12 @@ class BackgroundWorkers {
         await require('../services/retailCashbackService').sweepRetailCashback();
         await require('../services/creditStationsService').expireReservations();
       }, { ttlSeconds: 600 });
+      // Station volume bonus (slice E): monthly, on the 1st, pays the
+      // previous month's net cash-in bonus. Unique (station, month,
+      // currency) makes a rerun a replay, never a double pay.
+      this.scheduleFencedCron('0 30 2 1 * *', 'credit-station-volume-bonus', async () => {
+        await require('../services/creditStationsService').runVolumeBonuses();
+      }, { ttlSeconds: 1800, timezone: 'UTC' });
       this.scheduleFencedCron('25 * * * * *', 'support-sla-monitor', () =>
         runSupportSlaMonitor().catch((error) => {
           this.log.error('Support SLA monitor failed', { error: error.message });
