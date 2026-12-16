@@ -168,6 +168,17 @@ async function applyApprovedChangeOrder(client, { agreement, changeOrder, actorI
   const { rows: jobRows } = await client.query('SELECT * FROM jobs WHERE id = $1 FOR UPDATE', [agreement.job_id]);
   const job = jobRows[0];
   if (!job) throw new AppError('Job not found', 404, 'job_not_found');
+  // Fix round 9 MED (cancel vs reprice): a change order
+  // proposed before a cancel or completion could still be
+  // approved after it, binding net tender, restoring the
+  // excess, repricing a leg and replacing a Credit hold on a
+  // job that no longer exists as a live hire. Repricing is
+  // only for a hired job that has not finished.
+  if (!['accepted', 'in_progress'].includes(String(job.status))) {
+    throw new AppError(
+      'This job is no longer active, so its price cannot change',
+      409, 'change_order_job_not_live');
+  }
   // A retire-pending leg or pending rail-switch restore must
   // settle before repricing (fix round 7): repricing the
   // replacement leg beside an unverified old leg strands the

@@ -237,26 +237,74 @@ async function assertNoPendingBonusLeg(client, jobId, jobRow = null) {
  * exactly the restores that mattered. Returns true when every
  * group restored (or there was nothing to restore).
  */
-async function restoreUnrestoredJobBonus(jobId, { reason, client = null } = {}) {
-  const pool = client || require('../db');
-  const groups = (await unrestoredAllocations(pool, jobId))
-    .filter((g) => g.netMinor > 0);
-  if (!groups.length) return true;
-  const tender = require('./bonusTenderService');
-  let all = true;
-  for (const group of groups) {
-    const restored = await tender.restoreBonusTenderFull({
-      userId: group.userId, currencyCode: group.currencyCode,
-      referenceType: 'job', referenceId: String(jobId), reason,
-    }).catch((err) => {
-      logger.warn('[jobBonusNet] unrestored tender restore failed', {
-        jobId, currencyCode: group.currencyCode, error: err.message,
-      });
-      return null;
-    });
-    if (!restored) all = false;
+async function restoreUnrestoredJobBonus(jobId, {
+  reason, client = null, lockJob = false,
+  expectStatusIn = null, expectOffline = false,
+} = {}) {
+  // Fix round 9 HIGH (restore after bind): the group read and
+  // the restore used to run with no job lock at all, so a bind
+  // that committed between the caller's leg-retired check and
+  // the restore left the customer holding the bonus beside a
+  // leg still discounted by it. Callers that do not already
+  // hold the job lock pass lockJob: the job row is locked
+  // first (canonical order job, then the spend/restore
+  // reference lock inside each restore, then allocations),
+  // the expected terminal/offline state is re-read under that
+  // lock, and the lock is held while the restores land on
+  // their own transactions, so no bind can slip in between.
+  // Callers already holding the job lock (re-hire ineligible
+  // inside the hire transaction, the rail-pending sweep) must
+  // not pass lockJob: a second transaction would wait on the
+  // caller's lock while the caller waits on the restore.
+  let lockClient = null;
+  if (lockJob && !client) {
+    lockClient = await require('../db').connect();
+    try {
+      await lockClient.query('BEGIN');
+      const { rows } = await lockClient.query(
+        'SELECT status::text AS status, payment_rail FROM jobs WHERE id = $1 FOR UPDATE',
+        [jobId]);
+      const job = rows[0];
+      if (!job
+        || (expectStatusIn && !expectStatusIn.includes(job.status))
+        || (expectOffline && job.payment_rail !== 'offline')) {
+        await lockClient.query('ROLLBACK');
+        lockClient.release();
+        lockClient = null;
+        return false;
+      }
+    } catch (err) {
+      await lockClient.query('ROLLBACK').catch(() => null);
+      lockClient.release();
+      throw err;
+    }
   }
-  return all;
+  try {
+    const pool = client || require('../db');
+    const groups = (await unrestoredAllocations(pool, jobId))
+      .filter((g) => g.netMinor > 0);
+    if (!groups.length) return true;
+    const tender = require('./bonusTenderService');
+    let all = true;
+    for (const group of groups) {
+      const restored = await tender.restoreBonusTenderFull({
+        userId: group.userId, currencyCode: group.currencyCode,
+        referenceType: 'job', referenceId: String(jobId), reason,
+      }).catch((err) => {
+        logger.warn('[jobBonusNet] unrestored tender restore failed', {
+          jobId, currencyCode: group.currencyCode, error: err.message,
+        });
+        return null;
+      });
+      if (!restored || restored.skipped) all = false;
+    }
+    return all;
+  } finally {
+    if (lockClient) {
+      await lockClient.query('COMMIT').catch(() => null);
+      lockClient.release();
+    }
+  }
 }
 
 module.exports = {

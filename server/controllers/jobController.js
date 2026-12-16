@@ -1965,7 +1965,26 @@ async function completeJobCore({ job, jobId, asClient, actorUserId = null, req =
     // deadlock instead of serializing. Locking the job first
     // makes the refund either land entirely before completion
     // (capture then refuses the refunded hold) or wait for it.
-    await client.query('SELECT id FROM jobs WHERE id = $1 FOR UPDATE', [jobId]);
+    const { rows: lockedJobRows } = await client.query(
+      'SELECT * FROM jobs WHERE id = $1 FOR UPDATE', [jobId]);
+    const lockedJob = lockedJobRows[0];
+    // Fix round 9 HIGH (cancel vs complete): the job lock was
+    // taken but the status was never re-read under it. A cancel
+    // that committed after the caller's in_progress snapshot
+    // (and before this lock) still captured or settled the
+    // escrow below, and only the final guarded UPDATE noticed,
+    // rolling back the database while the Stripe capture or
+    // transfer stood: the helper was paid on a cancelled job
+    // beside the cancel restore. Re-read the whole row under
+    // the lock and refuse before any money moves; every gate
+    // below (tier-3, rail, adjustment) reads the fresh row,
+    // never the caller snapshot. A pending price adjustment is
+    // refused here too, not only in the final UPDATE guard,
+    // for the same reason.
+    if (!lockedJob || lockedJob.status !== 'in_progress') {
+      throw new AppError('Job state changed during completion', 409, 'state_conflict');
+    }
+    assertNoPendingAdjustment(lockedJob);
     // Review P1-3-F14: the agreement and the job's money are linked through
     // change orders. A proposed-but-undecided change order means the agreed
     // price is in flux — completing (and capturing escrow) now could settle
@@ -1994,7 +2013,7 @@ async function completeJobCore({ job, jobId, asClient, actorUserId = null, req =
 
     // Tier-3 escrow: when the customer marks complete, capture authorized funds in the same transaction
     // so helpers get paid without a separate "Capture" step (and we roll back if Stripe fails).
-    if (asClient && isTier3EscrowJob(job)) {
+    if (asClient && isTier3EscrowJob(lockedJob)) {
       const { rows: payRows } = await client.query(
         `SELECT id, amount, stripe_payment_intent_id, stripe_account_id, status, capture_amount_cents, pending_increase_cents,
                 charge_model, destination_account_id, currency, metadata
@@ -2049,8 +2068,8 @@ async function completeJobCore({ job, jobId, asClient, actorUserId = null, req =
     // Credit rail: the Credit hold is the payment. The customer's
     // completion releases it to the helper (helper-marked completion is
     // released by the auto-release worker after the review window).
-    await paymentRails.assertCompletable(client, job);
-    if (asClient && paymentRails.railOf(job) === 'credit') {
+    await paymentRails.assertCompletable(client, lockedJob);
+    if (asClient && paymentRails.railOf(lockedJob) === 'credit') {
       const dispute = await client.query(
         `SELECT id FROM disputes WHERE job_id = $1 AND status IN ('open', 'under_review', 'in_progress')`,
         [jobId],
@@ -2058,8 +2077,7 @@ async function completeJobCore({ job, jobId, asClient, actorUserId = null, req =
       if (dispute.rows[0]) {
         throw new AppError('Cannot complete job while a payment dispute is open. Resolve the dispute first.', 409, 'dispute_open');
       }
-      const { rows: fullJob } = await client.query('SELECT * FROM jobs WHERE id = $1 FOR UPDATE', [jobId]);
-      await paymentRails.onComplete(client, fullJob[0], { actorUserId: actorUserId || job.client_id });
+      await paymentRails.onComplete(client, lockedJob, { actorUserId: actorUserId || lockedJob.client_id });
     }
 
     // Stamp the final price at completion so investor GMV (SUM of

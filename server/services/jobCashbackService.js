@@ -352,6 +352,31 @@ async function earnForJob(jobId, { notify = true } = {}) {
   return { ...outcome, rail: inputs.rail, boost, clawback };
 }
 
+// Hold the job row lock while fn runs its own transactions
+// (restore, top-up reversal) on other pool clients. Canonical
+// order job, then the spend/restore reference lock inside the
+// restore, then allocations: every bind takes the job lock
+// before the reference lock, so this serializes against a
+// bind instead of deadlocking with it.
+async function withJobRowLock(jobId, fn) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const { rows } = await client.query(
+      'SELECT id FROM jobs WHERE id = $1 FOR UPDATE', [jobId]);
+    if (!rows[0]) {
+      await client.query('ROLLBACK');
+      return { skipped: 'job_not_found' };
+    }
+    const out = await fn(client);
+    await client.query('COMMIT');
+    return out;
+  } catch (err) {
+    await client.query('ROLLBACK').catch(() => null);
+    throw err;
+  } finally { client.release(); }
+}
+
 /**
  * Cumulative refund clawback for a job: adjustForRefund cancels or
  * claws the earned lots by the cumulative fraction, restoreSpentBonus
@@ -359,7 +384,10 @@ async function earnForJob(jobId, { notify = true } = {}) {
  * fraction, and the payer is notified once per fraction step.
  * Replays and lower fractions are no-ops by construction.
  */
-async function clawbackForJob({ jobId, cumulativeRefundedMinor, originalMinor, currencyCode, reason = 'refund' }) {
+async function clawbackForJob({
+  jobId, cumulativeRefundedMinor, originalMinor, currencyCode,
+  reason = 'refund', paymentId = null,
+}) {
   const bps = fractionBps(cumulativeRefundedMinor, originalMinor);
   if (bps <= 0) return { skipped: 'zero_fraction' };
   const { rows } = await pool.query('SELECT client_id FROM jobs WHERE id = $1', [jobId]);
@@ -369,22 +397,43 @@ async function clawbackForJob({ jobId, cumulativeRefundedMinor, originalMinor, c
     referenceType: 'job', referenceId: String(jobId),
     refundFractionBps: bps, reason,
   });
-  const restored = await cashback.restoreSpentBonus({
-    userId: payerId, currencyCode, fractionBps: bps,
-    referenceType: 'job', referenceId: String(jobId),
-    idempotencyKey: `restore:job:${jobId}:${bps}`,
-  }).catch((err) => {
-    logger.warn('[jobCashback] bonus tender restore failed', { jobId, error: err.message });
-    return null;
+  // Fix round 9 HIGH (restore after bind): the refund restore
+  // used to run with no job lock and no replacement recheck
+  // after reconcileJobRefund's snapshot read. A re-hire or
+  // replacement intent that bound the net tender between that
+  // read and the restore committed a leg discounted by bonus
+  // this restore then handed back: a double-spend, with the
+  // settlement top-up still to come. The restore and the
+  // top-up reversal now run under the job lock (binds wait),
+  // and a live replacement that landed first withholds both:
+  // the tender stays bound to the replacement leg.
+  const locked = await withJobRowLock(jobId, async (client) => {
+    if (paymentId != null) {
+      const { rows: repl } = await client.query(
+        `SELECT 1 FROM payments p WHERE p.id = $1
+           AND ${newerLiveReplacementSql('p')} LIMIT 1`, [paymentId]);
+      if (repl.length) return { skipped: 'live_replacement' };
+    }
+    const restored = await cashback.restoreSpentBonus({
+      userId: payerId, currencyCode, fractionBps: bps,
+      referenceType: 'job', referenceId: String(jobId),
+      idempotencyKey: `restore:job:${jobId}:${bps}`,
+    }).catch((err) => {
+      logger.warn('[jobCashback] bonus tender restore failed', { jobId, error: err.message });
+      return null;
+    });
+    // Reverse the settlement top-up by the same cumulative fraction
+    // (slice D): the helper keeps only the un-refunded share of the
+    // bonus portion. Stripe transfers reverse cumulatively; Credit
+    // top-ups journal back from partner_payable. Best-effort here,
+    // the sweep reconciles again from the payments row.
+    await reverseJobBonusTopUp(jobId, bps, { paymentId }).catch((err) => {
+      logger.warn('[jobCashback] bonus top-up reversal failed', { jobId, error: err.message });
+    });
+    return { restored };
   });
-  // Reverse the settlement top-up by the same cumulative fraction
-  // (slice D): the helper keeps only the un-refunded share of the
-  // bonus portion. Stripe transfers reverse cumulatively; Credit
-  // top-ups journal back from partner_payable. Best-effort here,
-  // the sweep reconciles again from the payments row.
-  await reverseJobBonusTopUp(jobId, bps).catch((err) => {
-    logger.warn('[jobCashback] bonus top-up reversal failed', { jobId, error: err.message });
-  });
+  if (locked.skipped) return locked;
+  const { restored } = locked;
   const byUser = new Map();
   for (const d of adjusted.details || []) {
     const amount = (d.clawedMinor || 0) + (d.offsetMinor || 0);
@@ -410,12 +459,12 @@ async function clawbackForJob({ jobId, cumulativeRefundedMinor, originalMinor, c
  * concurrency (bonusTopUpLock) and every query below runs on that
  * client, so concurrent reversals cannot exhaust the pool holding
  * lock clients while waiting for nested ones. */
-async function reverseJobBonusTopUp(jobId, bps, { stripeClient = null } = {}) {
+async function reverseJobBonusTopUp(jobId, bps, { stripeClient = null, paymentId = null } = {}) {
   const { withBonusTopUpLock } = require('./bonusTopUpLock');
   return withBonusTopUpLock(`job-bonus-topup:${jobId}`,
-    (client) => reverseJobBonusTopUpLocked(client, jobId, bps, stripeClient));
+    (client) => reverseJobBonusTopUpLocked(client, jobId, bps, stripeClient, paymentId));
 }
-async function reverseJobBonusTopUpLocked(client, jobId, bps, stripeClient = null) {
+async function reverseJobBonusTopUpLocked(client, jobId, bps, stripeClient = null, paymentId = null) {
   const tender = require('./bonusTenderService');
   const { rows: jobRows } = await client.query(
     'SELECT bonus_paid_minor, settlement_currency FROM jobs WHERE id = $1', [jobId]);
@@ -427,9 +476,15 @@ async function reverseJobBonusTopUpLocked(client, jobId, bps, stripeClient = nul
   const groups = await unrestoredAllocations(client, jobId).catch(() => []);
   const currency = groups.find((g) => g.grossMinor > 0)?.currencyCode
     || String(jobRows[0].settlement_currency || 'USD').toUpperCase();
+  // Fix round 9 MED: scope the reversal to the refunded
+  // payment when known. Picking the latest top-up transfer
+  // for the job reversed a replacement leg's top-up by the
+  // old leg's refund fraction.
   const { rows: payRows } = await client.query(
     `SELECT id, metadata, currency FROM payments WHERE job_id = $1
-       AND metadata->>'bonusTopupTransferId' IS NOT NULL ORDER BY id DESC LIMIT 1`, [jobId]);
+       AND ($2::bigint IS NULL OR id = $2::bigint)
+       AND metadata->>'bonusTopupTransferId' IS NOT NULL ORDER BY id DESC LIMIT 1`,
+    [jobId, paymentId]);
   if (payRows[0]) {
     const meta = typeof payRows[0].metadata === 'string'
       ? JSON.parse(payRows[0].metadata || '{}') : (payRows[0].metadata || {});
@@ -515,7 +570,7 @@ async function reconcileJobRefund(jobId) {
   }
   return clawbackForJob({
     jobId, cumulativeRefundedMinor: Math.min(cumulativeMinor, originalMinor),
-    originalMinor, currencyCode, reason,
+    originalMinor, currencyCode, reason, paymentId: payment.id,
   });
 }
 
@@ -746,6 +801,7 @@ async function sweepCancelledRestores({ limit = 100, stripeClient = null, jobId 
     }
     const ok = await restoreUnrestoredJobBonus(row.id, {
       reason: row.status === 'no_show' ? 'job_no_show' : 'job_cancelled_sweep',
+      lockJob: true, expectStatusIn: ['cancelled', 'no_show'],
     }).catch((err) => {
       logger.warn('[jobCashback] cancelled restore sweep failed', { jobId: row.id, error: err.message });
       return false;
