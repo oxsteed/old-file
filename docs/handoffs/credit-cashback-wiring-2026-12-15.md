@@ -319,3 +319,48 @@ policy (close/refund is the exit, consent UX is a product
 follow-up); POS partial-then-session remainder settlement is
 refused beside an open session rather than netted; earlier
 parks stand.
+
+## Fix round 7 (head 7f4b916be re-review)
+
+Quality and long-term stability over speed. Money fails closed.
+Food slice A: shared global payable calculation under order lock
+(net unrestored bonus, POS aggregates incl pending refunds,
+non-POS prepaid by canonical mode, live session); Terminal and
+offline POS refuse beside session/paid/comped/over balance,
+capture gates order state; Checkout mint/resume/replay refuse
+beside POS pending/net; split/merge/void gates; expiry, failed,
+abandoned, cancelled sweeps withhold restore beside POS
+pending/net, cancelled sweep retires session first and restores
+remainder; POS refunds gross-equivalent, pending-aware,
+charge.refunded promotes pending rows, monotonic refund status;
+Terminal webhooks POS-first; reconcile global monotonic, status
+read pure. Tests creditWiringFix7A 23/23 unit interleavings.
+Jobs slice B: rail-switch precedence parenthesized; second
+switch/intent/bind/change-order/reauth refuse 409 while
+retire/restore pending; rail-pending sweep verify-only any rail;
+createPaymentIntent rail/status/lock/net-bind/reuse verified;
+one locked jobBonusNet helper for intent, switch-to-Credit,
+capture top-up, change order, reauth; webhook resurrection
+closed, retire markers stripped on replacement, verified arm
+terminal; switch unwind refuses captured/confirmed money,
+collateral exactly once; pending marker clears when proven;
+canonical payment-hold-release key. Tests fix7B 7 unit + 13 DB.
+Circles slice C: contribution key namespace contrib:sha256,
+payout kind/circle/cycle validation, refund conflict verify,
+cycle-bound replay, create idempotency; consent forming/invited,
+unanimous accept activates, decline blocks, 14-day expiry,
+eligibility and block checks, terms disclosed; creator last,
+creator close gate after first payout; GET /circles, member
+search, six notifications, five-locale UI, migration
+20261216230000 grandfathering active circles. Tests fix7C DB
+15/15, existing circle suites updated and green. D-2253, D-2254.
+
+Parked honestly: fresh bonus spend after full restore replays
+zero (epoch-versioning is its own change); food session guard
+stamped expiry without Stripe verify in POS lock (liveness);
+sweep windows not widened; legacy stamp without allocations
+still tops up; cancel withholds beside POS pending/net rather
+than inline Terminal cancel/POS refund, blocked offline money
+in reconciliation without automatic refund; split/merge refuse
+failed Stripe intents too; switch post-commit release outside
+job lock covered by pending marker and gate. Earlier parks stand.

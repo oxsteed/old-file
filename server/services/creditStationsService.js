@@ -1950,7 +1950,7 @@ async function volumeBonusReport() {
 // transaction. Nobody is enrolled by someone else: the creator forms
 // the circle, invitees review immutable terms and accept or decline,
 // and the circle activates only on unanimous acceptance. The creator
-// takes the last payout position (decision D-2253, flippable) so the
+// takes the last payout position (decision D-2254, flippable) so the
 // organizer cannot take the first pot and walk away. User-supplied
 // idempotency keys are hashed into a contribution-only namespace, so
 // a crafted key can never spell a system payout or refund key for
@@ -2061,7 +2061,7 @@ async function createCircle({ name, currencyCode, contributionMinor, cycleDays, 
   const contribution = minor(contributionMinor, 'contributionMinor');
   const rawKey = circleRawKey(idempotencyKey);
   // Invitees keep the creator-chosen order (positions 1..n, disclosed
-  // in the terms); the creator is always last (D-2253). Duplicates
+  // in the terms); the creator is always last (D-2254). Duplicates
   // and the creator in the invite list collapse instead of dying on
   // the primary key.
   const seen = new Set([String(createdBy)]);
