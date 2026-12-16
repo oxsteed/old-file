@@ -2813,11 +2813,14 @@ async function applyCheckoutSessionNotPaid(session, outcome) {
     // Fix7 H6: expiry beside counter money neither fails the order
     // nor restores bonus in full. The POS leg owns settlement now;
     // refunding or failing it reopens the restore sweep.
+    // Fail closed: if the counter-money state cannot be read, throw
+    // for Stripe redelivery rather than failing the order and
+    // restoring bonus beside unknown POS activity.
     const { rows: posOrderRows } = await db.query(
       'SELECT * FROM food_orders WHERE id = $1::bigint', [foodOrderId]
-    ).catch(() => ({ rows: [] }));
+    );
     if (posOrderRows[0]) {
-      const payable = await loadFoodOrderPayable(db, posOrderRows[0]).catch(() => null);
+      const payable = await loadFoodOrderPayable(db, posOrderRows[0]);
       if (payable?.hasPosBlocker) {
         logger.warn('[food] checkout session ended beside POS activity; order and bonus left to POS settlement', {
           orderId: foodOrderId,

@@ -153,14 +153,20 @@ async function attach({ restaurantId, offlineId, fence = null }) {
     if(activity.n||order.payment_status==='paid'){await flag(client,offlineId,'order_already_paid');return {payment:p,flagged:true};}
     // Fix7 H1/H3/H4: attach obeys the shared payable state. A live
     // Checkout session, a settled/comped/cancelled order, or an
-    // amount over the cash due after net bonus goes to manager
-    // review instead of attaching as a collectable tender.
+    // amount differing from the cash due after net bonus goes to
+    // manager review instead of attaching as a collectable tender.
+    // Exactness is the pre-fix7 invariant (amount had to equal the
+    // gross total) rebased onto cash due: an offline lease collects
+    // the whole ticket, no second offline leg can follow (the
+    // activity and existing-permit checks above block it), and an
+    // under-amount may be the wrong ticket, so it stays reviewable
+    // rather than silently attaching as a partial tender.
     const payable=await loadFoodOrderPayable(client,order);
     if(payable.sessionOpen){await flag(client,offlineId,'checkout_session_open');return {payment:p,flagged:true};}
     if(payable.alreadySettled||['cancelled','refunded'].includes(order.status)
       ||['voided','refunded'].includes(order.pos_ticket_state)){
       await flag(client,offlineId,'order_already_paid');return {payment:p,flagged:true};}
-    if(Number(p.amount_cents)>payable.availableCents){await flag(client,offlineId,'amount_differs_from_order');return {payment:p,flagged:true};}
+    if(Number(p.amount_cents)!==payable.availableCents){await flag(client,offlineId,'amount_differs_from_order');return {payment:p,flagged:true};}
     const {rows:[permit]}=await client.query(`INSERT INTO restaurant_terminal_offline_permits(id,restaurant_id,location_id,device_id,food_order_id,shift_id,amount_cents,
       currency_code,provider_account_id,business_date,expires_at,created_by,policy_snapshot,lease_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
       [offlineId,restaurantId,p.location_id,lease.device_id,orderId,lease.shift_id,p.amount_cents,lease.currency_code,lease.provider_account_id,lease.business_date,

@@ -955,7 +955,24 @@ async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
             COALESCE(pos.refunded_cents, 0)::bigint AS pos_refunded_cents
        FROM food_orders fo
        LEFT JOIN LATERAL (
-         SELECT COALESCE(SUM(amount_cents),0) AS refunded_cents
+         -- Gross-equivalent POS refund (H8), mirroring
+         -- loadPosRefundedGrossCents: food_wallet rows are gross,
+         -- cash rows scale by total over the original cash due.
+         -- The reconciled stamp below is gross, so the exclusion
+         -- must compare gross to gross; comparing it to the raw
+         -- cash sum stranded incremental POS refunds whose raw
+         -- total still sat under the earlier gross stamp.
+         SELECT COALESCE(SUM(amount_cents),0) AS refunded_cents,
+                LEAST(COALESCE(fo.total_cents, 0),
+                  COALESCE(SUM(amount_cents) FILTER (WHERE provider = 'food_wallet'),0)
+                  + CASE
+                      WHEN COALESCE(SUM(amount_cents) FILTER (WHERE provider IS DISTINCT FROM 'food_wallet'),0) <= 0 THEN 0
+                      WHEN fo.total_cents - LEAST(COALESCE(fo.total_cents,0), COALESCE(fo.bonus_paid_minor,0)) > 0
+                        THEN ROUND(COALESCE(SUM(amount_cents) FILTER (WHERE provider IS DISTINCT FROM 'food_wallet'),0)::numeric
+                                   * fo.total_cents
+                                   / (fo.total_cents - LEAST(fo.total_cents, COALESCE(fo.bonus_paid_minor,0))))
+                      ELSE COALESCE(fo.total_cents, 0)
+                    END) AS gross_refunded_cents
            FROM restaurant_pos_payments
           WHERE food_order_id = fo.id AND payment_type = 'refund'
             AND status IN ('recorded','captured','refunded')
@@ -965,10 +982,10 @@ async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
         AND EXISTS (SELECT 1 FROM credit_bonus_spend_allocations a
                      WHERE a.reference_type = 'food_order' AND a.reference_id = fo.id::text
                        AND a.restored_minor < a.amount_minor)
-        AND NOT (GREATEST(${refundedCounterSql('fo')}, COALESCE(pos.refunded_cents, 0)) > 0
+        AND NOT (GREATEST(${refundedCounterSql('fo')}, COALESCE(pos.gross_refunded_cents, 0)) > 0
           AND (CASE WHEN COALESCE(fo.metadata->>'cancelledTenderReconciledCents', '') ~ '^[0-9]+$'
                      THEN (fo.metadata->>'cancelledTenderReconciledCents')::bigint ELSE 0 END)
-              >= GREATEST(${refundedCounterSql('fo')}, COALESCE(pos.refunded_cents, 0)))
+              >= GREATEST(${refundedCounterSql('fo')}, COALESCE(pos.gross_refunded_cents, 0)))
       ORDER BY ${attemptOrder('fo', 'cancelled')} LIMIT $1`, [limit]);
   await stampSweepAttempts(cancelled.map((r) => r.id), 'cancelled');
   for (const row of cancelled) {
