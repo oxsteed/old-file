@@ -165,7 +165,9 @@ async function respondToSwitch({ jobId, requestId, user, accept, offlineAck = fa
         released.push(payment);
         await client.query(
           `UPDATE payments SET status = 'canceled', payment_hold_status = 'released', updated_at = NOW(),
-                  metadata = COALESCE(metadata, '{}'::jsonb) || '{"canceledBy":"rail_switch"}'::jsonb
+                  metadata = COALESCE(metadata, '{}'::jsonb)
+                    || '{"canceledBy":"rail_switch","bonusLegRetirePending":true}'::jsonb
+                    - 'bonusLegRetiredVerified'
             WHERE id = $1`,
           [payment.id]
         );
@@ -250,6 +252,18 @@ async function respondToSwitch({ jobId, requestId, user, accept, offlineAck = fa
             stripe, payment.stripe_payment_intent_id, opts);
           if (!verified.retired) throw new Error(verified.reason || 'release_unverified');
         }
+        // Proof recorded: the sweep trusts this stamp; without it
+        // (release failed above) the sweep re-verifies with Stripe
+        // before restoring (fix round 3 HIGH).
+        await pool.query(
+          `UPDATE payments
+              SET metadata = COALESCE(metadata, '{}'::jsonb)
+                    || '{"bonusLegRetiredVerified":true}'::jsonb
+                    - 'bonusLegRetirePending',
+                  updated_at = NOW()
+            WHERE id = $1`,
+          [payment.id],
+        ).catch(() => null);
       } catch (err) {
         moneyLegsRetired = false;
         require('../../utils/logger').warn('rail_switch.release_failed', {

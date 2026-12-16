@@ -484,7 +484,7 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null } = {}) {
   try {
     ({ rows: payments } = await pool.query(
       `SELECT id, status, stripe_payment_intent_id, stripe_account_id,
-              destination_account_id, charge_model, refunded_amount
+              destination_account_id, charge_model, refunded_amount, metadata
          FROM payments WHERE job_id = $1 ORDER BY id`,
       [jobId]));
   } catch (err) {
@@ -499,7 +499,21 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null } = {}) {
       || Number(payment.refunded_amount || 0) > 0) {
       return { retired: false, reason: `payment_${payment.status}` };
     }
-    if (!['authorized', 'pending', 'requires_payment_method',
+    // Fix round 3 HIGH: rail switch stamps the payment canceled
+    // locally BEFORE the Stripe release is verified. A canceled
+    // row carrying that stamp (or the legacy canceledBy marker
+    // with no verified stamp) is NOT proof the intent retired:
+    // it must be Stripe-verified here before any bonus restore,
+    // or a still-capturable authorization settles alongside the
+    // restored tender. Webhook-canceled rows carry neither
+    // marker and stay trusted (Stripe told us directly).
+    const meta = payment.metadata && typeof payment.metadata === 'object'
+      ? payment.metadata : {};
+    const canceledUnverified = payment.status === 'canceled'
+      && payment.stripe_payment_intent_id
+      && meta.bonusLegRetiredVerified !== true
+      && (meta.bonusLegRetirePending === true || meta.canceledBy === 'rail_switch');
+    if (!canceledUnverified && !['authorized', 'pending', 'requires_payment_method',
       'requires_confirmation', 'requires_action', 'processing'].includes(payment.status)) {
       continue;
     }
@@ -508,13 +522,38 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null } = {}) {
       || (process.env.STRIPE_SECRET_KEY ? new (require('stripe'))(process.env.STRIPE_SECRET_KEY) : null);
     if (!stripe) return { retired: false, reason: 'stripe_unavailable' };
     const model = chargeModel.modelOf(payment);
+    if (canceledUnverified && model !== 'platform_hold') {
+      // Verify-first: retrieve proves canceled, or cancel+verify
+      // retires a still-capturable intent; succeeded refuses.
+      // (releaseIntent-first would throw on an already-canceled
+      // intent and strand the restore forever.)
+      const { retirePaymentIntent } = require('./foodAbandonedOrderSweeper');
+      const opts = model === 'direct' && payment.stripe_account_id
+        ? { stripeAccount: payment.stripe_account_id } : undefined;
+      const verified = await retirePaymentIntent(stripe, payment.stripe_payment_intent_id, opts);
+      if (!verified.retired) return { retired: false, reason: verified.reason };
+      await pool.query(
+        `UPDATE payments
+            SET metadata = COALESCE(metadata, '{}'::jsonb)
+                  || '{"bonusLegRetiredVerified":true}'::jsonb
+                  - 'bonusLegRetirePending',
+                updated_at = NOW()
+          WHERE id = $1`,
+        [payment.id],
+      ).catch(() => null);
+      continue;
+    }
     let released = false;
     try {
       released = await chargeModel.releaseIntent(stripe, {
         intentId: payment.stripe_payment_intent_id,
         model,
         stripeAccount: payment.stripe_account_id,
-        idempotencyKey: `job-cancel-release:${payment.id}`,
+        // Platform-hold release is a refund: replaying a rail-switch
+        // release must reuse its key or Stripe sees a second refund.
+        idempotencyKey: canceledUnverified && meta.canceledBy === 'rail_switch'
+          ? `rail-switch-release:${payment.id}`
+          : `job-cancel-release:${payment.id}`,
       });
     } catch (err) {
       logger.warn('[jobCashback] intent release failed; bonus restore withheld', {
@@ -534,7 +573,10 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null } = {}) {
     }
     await pool.query(
       `UPDATE payments
-          SET status = $2, payment_hold_status = 'released', updated_at = NOW()
+          SET status = $2, payment_hold_status = 'released', updated_at = NOW(),
+              metadata = COALESCE(metadata, '{}'::jsonb)
+                || '{"bonusLegRetiredVerified":true}'::jsonb
+                - 'bonusLegRetirePending'
         WHERE id = $1 AND status = $3`,
       [payment.id, model === 'platform_hold' ? 'refunded' : 'canceled', payment.status],
     ).catch(() => null);

@@ -292,6 +292,55 @@ async function floatExposureInBondCurrency(client, station) {
   }
   return { limits, drawn };
 }
+
+// Fix round 3 MED1 (unfreeze deadlock): several frozen lines can
+// share one currency (freeze, new line, freeze again), and the
+// one-active-line unique index makes a bulk frozen->active UPDATE
+// abort the whole transaction (FX set, bond change, repay), while
+// superseded undrawn frozen lines counted in exposure forever and
+// blocked margin recovery, new lines, and bond release. Rules:
+// at most one line per currency reopens (earliest frozen); frozen
+// lines that can never reopen beside an active/reopened line and
+// carry no drawn debt are closed (a limit is permission, not
+// money); drawn frozen lines always stay frozen until repaid.
+async function closeSupersededFrozenLines(client, stationId) {
+  const { rows } = await client.query(
+    `UPDATE credit_station_float_lines f SET status='closed'
+      WHERE f.station_id=$1 AND f.status='frozen' AND f.drawn_minor=0
+        AND EXISTS (SELECT 1 FROM credit_station_float_lines a
+                     WHERE a.station_id=f.station_id
+                       AND a.currency_code=f.currency_code
+                       AND a.status='active')
+      RETURNING f.id`, [stationId]);
+  return rows.map((r) => r.id);
+}
+async function reopenFrozenLines(client, stationId) {
+  const closedIds = await closeSupersededFrozenLines(client, stationId);
+  const { rows: frozen } = await client.query(
+    `SELECT * FROM credit_station_float_lines
+      WHERE station_id=$1 AND status='frozen' ORDER BY created_at, id FOR UPDATE`,
+    [stationId]);
+  const unfrozen = [];
+  const seenCurrency = new Set();
+  for (const line of frozen) {
+    if (!seenCurrency.has(line.currency_code)) {
+      seenCurrency.add(line.currency_code);
+      const upd = await client.query(
+        `UPDATE credit_station_float_lines SET status='active'
+          WHERE id=$1 AND status='frozen' RETURNING *`, [line.id]);
+      if (upd.rows[0]) unfrozen.push(upd.rows[0]);
+    } else if (Number(line.drawn_minor) === 0) {
+      await client.query(
+        `UPDATE credit_station_float_lines SET status='closed' WHERE id=$1`, [line.id]);
+      closedIds.push(line.id);
+    }
+    // Drawn duplicates stay frozen: debt is never closed away.
+  }
+  const { rows: stillFrozen } = await client.query(
+    `SELECT id, currency_code FROM credit_station_float_lines
+      WHERE station_id=$1 AND status='frozen' ORDER BY created_at`, [stationId]);
+  return { unfrozen, closedIds, stillFrozen };
+}
 // Float margin recheck: total float limits converted into the bond
 // currency must fit inside the collected bond. On breach (or when a
 // needed FX rate is missing and margin cannot be proven) active lines
@@ -299,6 +348,7 @@ async function floatExposureInBondCurrency(client, station) {
 // repayable. Returns { breach, froze }.
 async function checkFloatMargin(client, station, source) {
   if (station.bond_state !== 'collected') return { breach: false, froze: 0, unfroze: 0 };
+  await closeSupersededFrozenLines(client, station.id);
   let exposure = null;
   try {
     exposure = await floatExposureInBondCurrency(client, station);
@@ -313,21 +363,16 @@ async function checkFloatMargin(client, station, source) {
     // line whose currency already has an active line stays frozen
     // (one active line per station and currency); the audit flag
     // records what reopened and why.
-    const unfrozen = await client.query(
-      `UPDATE credit_station_float_lines f SET status='active'
-        WHERE f.station_id=$1 AND f.status='frozen'
-          AND NOT EXISTS (SELECT 1 FROM credit_station_float_lines a
-                           WHERE a.station_id=f.station_id
-                             AND a.currency_code=f.currency_code
-                             AND a.status='active')
-        RETURNING f.id`, [station.id]);
-    if (unfrozen.rows.length > 0) {
+    const reopened = await reopenFrozenLines(client, station.id);
+    const unfrozen = { rows: reopened.unfrozen };
+    if (unfrozen.rows.length > 0 || reopened.closedIds.length > 0) {
       await client.query(
         'INSERT INTO credit_station_aml_flags (station_id, reason_code, detail) VALUES ($1,$2,$3::jsonb)',
         [station.id, 'float_margin_restored',
          JSON.stringify({ source, bondMinor: bond, bondCurrency: station.bond_currency,
            limitsInBondMinor: exposure.limits, drawnInBondMinor: exposure.drawn,
-           unfrozenLineIds: unfrozen.rows.map((r) => r.id) })]);
+           unfrozenLineIds: unfrozen.rows.map((r) => r.id),
+           closedSupersededLineIds: reopened.closedIds })]);
     }
     return { breach: false, froze: 0, unfroze: unfrozen.rows.length };
   }
@@ -354,21 +399,14 @@ async function unfreezeFloatLines({ stationId, adminUserId }) {
   return withTransaction(pool, async (client) => {
     const station = await getStation(client, stationId, true);
     assertBondCollected(station);
+    await closeSupersededFrozenLines(client, stationId);
     const exposure = await floatExposureInBondCurrency(client, station);
     if (exposure.limits > Number(station.bond_collected_minor)) {
       fail('Float limits still exceed the collected bond', 'station_float_exceeds_bond', 409);
     }
-    const unfrozen = await client.query(
-      `UPDATE credit_station_float_lines f SET status='active'
-        WHERE f.station_id=$1 AND f.status='frozen'
-          AND NOT EXISTS (SELECT 1 FROM credit_station_float_lines a
-                           WHERE a.station_id=f.station_id
-                             AND a.currency_code=f.currency_code
-                             AND a.status='active')
-        RETURNING *`, [stationId]);
-    const stillFrozen = await client.query(
-      `SELECT id, currency_code FROM credit_station_float_lines
-        WHERE station_id=$1 AND status='frozen' ORDER BY created_at`, [stationId]);
+    const reopened = await reopenFrozenLines(client, stationId);
+    const unfrozen = { rows: reopened.unfrozen };
+    const stillFrozen = { rows: reopened.stillFrozen };
     await client.query(
       'INSERT INTO credit_station_aml_flags (station_id, reason_code, detail) VALUES ($1,$2,$3::jsonb)',
       [stationId, 'float_lines_unfrozen_by_admin',
@@ -376,7 +414,8 @@ async function unfreezeFloatLines({ stationId, adminUserId }) {
          bondCurrency: station.bond_currency, limitsInBondMinor: exposure.limits,
          unfrozenLineIds: unfrozen.rows.map((r) => r.id),
          stillFrozenLineIds: stillFrozen.rows.map((r) => r.id) })]);
-    return { unfrozen: unfrozen.rows, stillFrozen: stillFrozen.rows };
+    return { unfrozen: unfrozen.rows, stillFrozen: stillFrozen.rows,
+             closedSuperseded: reopened.closedIds };
   }, 'station_float_unfreeze');
 }
 function assertBondCollected(station) {
@@ -500,7 +539,7 @@ async function releaseBond({ stationId, adminUserId }) {
     }
     await client.query(
       `UPDATE credit_station_float_lines SET status='closed'
-        WHERE station_id=$1 AND status='active' AND drawn_minor=0`, [stationId]);
+        WHERE station_id=$1 AND status IN ('active','frozen') AND drawn_minor=0`, [stationId]);
     const { rows } = await client.query(
       `UPDATE credit_stations SET bond_minor=0, bond_collected_minor=0,
          bond_state='released', bond_verified_at=NULL, bond_verified_by=NULL,
@@ -1122,6 +1161,24 @@ async function floatLine({ stationId, currencyCode, limitMinor, adminUserId }) {
       [stationId, cur]);
     if (existing.rows[0]) {
       fail('An active float line already exists for this currency', 'station_float_line_exists', 409);
+    }
+    // A frozen line in this currency: undrawn ones are superseded
+    // by the new line (closed, else they deadlock unfreeze and
+    // exposure); a drawn frozen line is debt and must be repaid
+    // or unfrozen first, never bypassed with a second line.
+    const frozenSame = await client.query(
+      `SELECT * FROM credit_station_float_lines
+        WHERE station_id=$1 AND currency_code=$2 AND status='frozen' FOR UPDATE`,
+      [stationId, cur]);
+    if (frozenSame.rows.some((l) => Number(l.drawn_minor) > 0)) {
+      fail('A frozen float line with drawn float exists for this currency; repay or unfreeze it first',
+        'station_float_line_frozen_drawn', 409);
+    }
+    if (frozenSame.rows.length) {
+      await client.query(
+        `UPDATE credit_station_float_lines SET status='closed'
+          WHERE station_id=$1 AND currency_code=$2 AND status='frozen' AND drawn_minor=0`,
+        [stationId, cur]);
     }
     const exposure = await floatExposureInBondCurrency(client, station);
     const newLimitInBond = await convertOrFail(client, limit, cur, station.bond_currency, { ceil: true });
