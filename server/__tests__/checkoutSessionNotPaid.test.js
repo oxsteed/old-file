@@ -15,7 +15,7 @@ test('async failure marks an unpaid food order failed and the QR payment failed'
   expect(out).toEqual({ food: 1, qr: 1 });
   const [foodSql, foodArgs] = mockQuery.mock.calls[0];
   expect(foodSql).toMatch(/payment_status IN \('unpaid', 'requires_payment'\)/);
-  expect(foodArgs).toEqual([7]);
+  expect(foodArgs).toEqual([7, 'cs_1']); // stamped-session match guard (fix round 2)
   expect(mockQuery.mock.calls[1][1]).toEqual(['cs_1', 'failed']);
   expect(mockQuery.mock.calls[1][0]).toMatch(/status = 'pending'/);
 });
