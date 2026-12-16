@@ -579,3 +579,64 @@ creditStationsFollowups crafted-boost DB test hit shared-DB
 issuance limit before boost code, same scenario green in
 fix11B DB suite, rerun on fresh DB in coordinator gate.
 Earlier parks stand.
+
+## Fix round 12 (head ec25a7af3 re-review)
+
+Quality and long-term stability over speed. Money fails closed.
+Slice A admin per-portion provider: fix11 split the POS record
+per tender but executed provider as one lump against the latest
+debit/purchase while allocation is FIFO earliest, so multi-tender
+admin refunds refused large amounts, marked tender1 refunded
+while refunding purchase2, and stranded the remainder; wallet
+tender by another person could credit order.customer_id. Shared
+executeTenderRefundPortions now executes each portion against
+its own tender (wallet metadata.customerId, Credit
+metadata.creditTransactionId), pre-validates all portions 409
+zero money moved, per-portion stamps and refund ids, POS
+executors refactored onto it byte-for-byte keys. Stripe PI
+beside settled POS tenders 409s to POS/card exit, single-PI
+path and key unchanged. Leg semantics: admin amount is one
+provider leg, sequential exits mirror POS. Tests fix12A 8 unit
+plus 2 DB real services, fix11A lump mock replaced.
+Slice B chat/kiosk key namespace: raw user/device keys reached
+the globally unique journal key, planting deterministic keys
+(food-order:<id>:oxsteed-credit) blocked victim orders/refunds
+forever, chat retry phantom-replayed POP/quote/message, chat
+refund replay validated nothing, tip and payment-request shared
+a namespace, counter-kiosk shared guest order scope. Keys now
+scoped hashed chat-op:pay/refund, chat-req:kind, kiosk-op:redeem,
+screen-kiosk device wrap with reserved prefix, legacy rows
+replay only when verifiably ours, planted legacy ignored,
+bound chat retry returns original POP. Enabling fixes: kiosk
+surface gates on food_pos, chat quote owner columns per kind.
+Tests fix12B unit plus DB.
+Slice C LOWs: capture replay beside cancelled/no-show job skips
+bonus top-up creation, stamps and logs, replay still succeeds;
+agent/kitchen/customer-cancel wallet and Credit refunds allocate
+against tenders leg-scoped with unallocated fallback plus loud
+log, never importing admin 409 into cancel; nonPosSettledCash
+refunded share floors matching executor; generic POS refund
+refuses beside unrefunded gift-card tender routing to gift-card
+endpoint; queued approval and refund notification carry cash,
+bonus share, and total breakdown. Second same-customer wallet
+or second Credit POS tender capture refuses 409 before money
+moves instead of recording a phantom tender. Tests fix12C 15
+unit plus 5 DB.
+Slice D real caps: seeded AML 500000 caps station and master,
+customer 200000/50000 PIN-web, config DEFAULTS, seed values
+parsed from migrations, volume cap exponent JPY/USD/KWD,
+loyalty boundaries, provisional HTG ceiling, station vs
+customer cap errors pinned. Tests fix12D 14.
+D-2259 recorded.
+
+Parked honestly: POS pos-credit:<raw> and similar paths can
+still spell internal journal keys, follow-up namespace slice;
+full multi-tender same-kind capture needs tender-scoped
+references breaking food_order readers, guards fail closed;
+gift-card auto-recredit policy and gift endpoint POS row;
+station/master tier caps above seeded AML 500000 are dead
+until config raises it, whether AML should cap master is
+Emile's call; explicit volume cap minor applied flat across
+currencies not exponent-scaled, flagged not pinned; tiny
+partial 0bps, wallet reporting gross, comp policy stand.
+Earlier parks stand.
