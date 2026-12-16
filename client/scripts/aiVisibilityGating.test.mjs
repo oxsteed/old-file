@@ -30,13 +30,13 @@ test('helper chat downgrades AI status, welcome, and destination when unavailabl
   assert.match(panel, /const aiAvailable = capabilityAvailable\('aiSupport'\)/);
   assert.match(panel, /effectiveHelperStatus = !aiAvailable && session\.helperStatus === 'ai_assistant'\s*\n?\s*\? 'message_mode'/);
   assert.match(panel, /effectiveOxsteedStatus = !aiAvailable && session\.oxsteedStatus === 'ai_assistant'\s*\n?\s*\? 'offline'/);
-  assert.match(panel, /messages\.helperWelcomePlain/);
+  assert.match(panel, /v2HelperGreeting/);
   assert.match(panel, /aiAvailable=\{aiAvailable\}/);
   const dropdown = read('src/components/helperProfile/chat/ChatDestinationDropdown.tsx');
   assert.match(dropdown, /filter\(\(\{ key \}\) => aiAvailable \|\| key !== 'oxsteed'\)/);
   assert.match(dropdown, /helperProfile\.chat\.helperOfflinePlain/);
   const bubble = read('src/components/helperProfile/chat/MessageBubble.tsx');
-  assert.match(bubble, /helper_ai: aiAvailable \? t\('helperProfile\.chat\.aiAssistant'\) : helperName/);
+  assert.match(bubble, /helper_ai: aiAvailable \? \(assistantLabel \|\| t\('helperProfile\.chat\.aiAssistant'\)\) : helperName/);
 });
 
 test('finance advisor, AI knowledge tabs, and AI preview are capability gated', () => {
