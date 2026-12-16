@@ -711,23 +711,29 @@ async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRef
 
 // Defense in depth for reservations queued before the queue path
 // stopped inserting them (and any future writer that reserves
-// before approval): a reservation linked to a marketplace_refund
-// approval that has not executed must never move money through
+// before approval): a reservation whose marketplace_refund
+// approval has not executed must never move money through
 // reconciliation, whether the checker has not decided yet or
-// rejected it. Once a provider refund exists the money already
-// moved and settlement accounting must proceed.
+// rejected it. A refile after rejection reuses the payload
+// requestId (only the approval idempotency key is suffixed), so
+// the LATEST matching approval decides: an executed refile wins
+// over the rejected history it superseded, while a genuinely
+// pending or rejected latest approval still blocks. Approval ids
+// are BIGSERIAL, so the refile inserted after the rejection
+// always carries the higher id. Once a provider refund exists
+// the money already moved and settlement accounting must proceed.
 async function assertNoPendingDualApproval(reservation) {
   if (reservation.refund.provider_refund_id) return;
   const { rows } = await pool.query(
     `SELECT id, status FROM money_movement_approvals
       WHERE movement_type = 'marketplace_refund'
-        AND status <> 'executed'
         AND payload->>'orderId' = $1
         AND $2 = 'marketplace:' || $1 || ':' || (payload->>'requestId')
+      ORDER BY id DESC
       LIMIT 1`,
     [String(reservation.order.id), reservation.refund.idempotency_key]
   );
-  if (rows.length) {
+  if (rows.length && rows[0].status !== 'executed') {
     throw new AppError(
       'Refund is awaiting dual approval and cannot be reconciled yet',
       409, 'refund_dual_approval_pending');
