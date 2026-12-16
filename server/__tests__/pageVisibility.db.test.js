@@ -24,6 +24,9 @@ const path = require('path');
 const express = require('express');
 const request = require('supertest');
 const pageVisibility = require('../services/pageVisibility');
+// Route total derives from the checked-in registry so adding a page
+// (for example /parcels) does not break this suite on a stale count.
+const TOTAL_ROUTES = require('../pageVisibilityRoutes.json').length;
 
 jest.setTimeout(60000);
 
@@ -123,11 +126,11 @@ describeDatabase('page visibility (real DB)', () => {
 
     const granted = await auth(request(app).get('/api/admin/page-visibility/search'), withGrant);
     expect(granted.status).toBe(200);
-    expect(granted.body.total).toBe(321);
+    expect(granted.body.total).toBe(TOTAL_ROUTES);
 
     const asSuper = await auth(request(app).get('/api/admin/page-visibility/search'), superAdmin);
     expect(asSuper.status).toBe(200);
-    expect(asSuper.body.total).toBe(321);
+    expect(asSuper.body.total).toBe(TOTAL_ROUTES);
   });
 
   test('hide and restore round-trip through the real admin API, with audit entries', async () => {
@@ -148,7 +151,7 @@ describeDatabase('page visibility (real DB)', () => {
     expect(JSON.stringify(pub.body)).not.toMatch(/reason|note|actor|hidden_by/i);
 
     const counts = await auth(request(app).get('/api/admin/page-visibility/counts'), withGrant);
-    expect(counts.body).toMatchObject({ total_routes: 321, hidden_now: 1, sections_hidden: 0 });
+    expect(counts.body).toMatchObject({ total_routes: TOTAL_ROUTES, hidden_now: 1, sections_hidden: 0 });
     expect(counts.body.actions_this_month).toBeGreaterThanOrEqual(1);
 
     const audit = await auth(request(app).get('/api/admin/page-visibility/audit'), withGrant);
