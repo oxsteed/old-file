@@ -394,4 +394,208 @@ describeDb('credit cashback and stations', () => {
     const row = (await pool.query('SELECT status FROM credit_station_reservations WHERE id=$1', [reservation.id])).rows[0];
     expect(row.status).toBe('expired');
   });
+
+  const mkUser = async (name) => {
+    const { rows } = await pool.query(
+      `INSERT INTO users (email, password_hash, first_name, last_name, role)
+       VALUES ($1,'x',$2,'Test','customer') RETURNING id`,
+      [`${tag}-${name}@example.invalid`, name]);
+    return rows[0].id;
+  };
+
+  test('merchant boost issues with zero commission, zero earn recorded and replayed, vestDue details', async () => {
+    const buyer = await mkUser('boostbuyer');
+    await seedWallet(agentId, 50000, 'GBP', 'seed-gbp');
+    const boost = await cashback.createBoost({
+      businessId, ownerUserId: agentId, rateBps: 500, currencyCode: 'GBP',
+      budgetMinor: 10000, idempotencyKey: `${tag}-boost-gbp`,
+    });
+    // Zero commission (food/retail): platform bonus is zero, the
+    // merchant-funded boost still issues.
+    const earned = await cashback.earn({
+      userId: buyer, currencyCode: 'GBP', eligibleBaseMinor: 10000, commissionMinor: 0,
+      vertical: 'retail', merchantBusinessId: businessId,
+      referenceType: 'retail_order', referenceId: `${tag}-r1`,
+      idempotencyKey: `${tag}-earn-r1`, vestAt: new Date(Date.now() + 3600000),
+    });
+    expect(earned.earned).toBe(true);
+    expect(earned.bonusMinor).toBe(0);
+    expect(earned.lot).toBeNull();
+    expect(earned.merchantMinor).toBe(500);
+    expect(earned.totalMinor).toBe(500);
+    expect(earned.platformReason).toBe('below_minor_unit');
+    let row = (await pool.query('SELECT * FROM credit_merchant_boosts WHERE id=$1', [boost.id])).rows[0];
+    expect(Number(row.held_minor)).toBe(500);
+    // Replay returns the recorded outcome and does not hold twice.
+    const replay = await cashback.earn({
+      userId: buyer, currencyCode: 'GBP', eligibleBaseMinor: 10000, commissionMinor: 0,
+      vertical: 'retail', merchantBusinessId: businessId,
+      referenceType: 'retail_order', referenceId: `${tag}-r1`,
+      idempotencyKey: `${tag}-earn-r1`, vestAt: new Date(Date.now() + 3600000),
+    });
+    expect(replay.replay).toBe(true);
+    expect(replay.merchantMinor).toBe(500);
+    row = (await pool.query('SELECT * FROM credit_merchant_boosts WHERE id=$1', [boost.id])).rows[0];
+    expect(Number(row.held_minor)).toBe(500);
+    const event = (await pool.query(
+      'SELECT * FROM credit_bonus_earn_events WHERE idempotency_key=$1', [`${tag}-earn-r1`])).rows[0];
+    expect(event.outcome).toBe('earned');
+    expect(Number(event.platform_bonus_minor)).toBe(0);
+    expect(Number(event.merchant_bonus_minor)).toBe(500);
+
+    // Zero earn: reason is durable and replay returns it.
+    const zero = await cashback.earn({
+      userId: buyer, currencyCode: 'GBP', eligibleBaseMinor: 100, commissionMinor: 0,
+      vertical: 'food', referenceType: 'food_order', referenceId: `${tag}-z1`,
+      idempotencyKey: `${tag}-earn-z1`,
+    });
+    expect(zero.earned).toBe(false);
+    expect(zero.reason).toBe('below_minor_unit');
+    const zeroEvent = (await pool.query(
+      'SELECT * FROM credit_bonus_earn_events WHERE idempotency_key=$1', [`${tag}-earn-z1`])).rows[0];
+    expect(zeroEvent.outcome).toBe('zero');
+    expect(zeroEvent.reason).toBe('below_minor_unit');
+    expect(Number(zeroEvent.eligible_base_minor)).toBe(100);
+    const zeroReplay = await cashback.earn({
+      userId: buyer, currencyCode: 'GBP', eligibleBaseMinor: 100, commissionMinor: 5000,
+      vertical: 'food', referenceType: 'food_order', referenceId: `${tag}-z1`,
+      idempotencyKey: `${tag}-earn-z1`,
+    });
+    expect(zeroReplay.replay).toBe(true);
+    expect(zeroReplay.earned).toBe(false);
+    expect(zeroReplay.reason).toBe('below_minor_unit');
+    const related = await cashback.earn({
+      userId: buyer, currencyCode: 'GBP', eligibleBaseMinor: 10000, commissionMinor: 5000,
+      vertical: 'jobs', relatedParty: true, referenceType: 'booking', referenceId: `${tag}-z2`,
+      idempotencyKey: `${tag}-earn-z2`,
+    });
+    expect(related.earned).toBe(false);
+    expect(related.reason).toBe('related_party');
+
+    // vestDue reports per-lot details for the notification layer.
+    await pool.query(`UPDATE credit_bonus_lots SET vest_at=NOW() - INTERVAL '1 minute' WHERE id=$1`,
+      [earned.merchantLot.id]);
+    const vested = await cashback.vestDue();
+    const detail = vested.lots.find((l) => String(l.lotId) === String(earned.merchantLot.id));
+    expect(detail).toMatchObject({
+      userId: buyer, currencyCode: 'GBP', amountMinor: 500, source: 'merchant_boost',
+    });
+    const bal = await cashback.bonusBalance(pool, buyer, 'GBP');
+    expect(bal.spendableMinor).toBe(500);
+  });
+
+  test('restore spent bonus: exact lots, cumulative partial, idempotent, expired lot lands in restore lot', async () => {
+    const buyer = await mkUser('restorebuyer');
+    const earnA = await cashback.earn({
+      userId: buyer, currencyCode: 'USD', eligibleBaseMinor: 12000, commissionMinor: 2400,
+      vertical: 'food', referenceType: 'food_order', referenceId: `${tag}-ra`,
+      idempotencyKey: `${tag}-earn-ra`,
+    });
+    const earnB = await cashback.earn({
+      userId: buyer, currencyCode: 'USD', eligibleBaseMinor: 8000, commissionMinor: 1600,
+      vertical: 'food', referenceType: 'food_order', referenceId: `${tag}-rb`,
+      idempotencyKey: `${tag}-earn-rb`,
+    });
+    expect(earnA.bonusMinor).toBe(600);
+    expect(earnB.bonusMinor).toBe(400);
+    const spent = await cashback.spendBonus({
+      userId: buyer, currencyCode: 'USD', amountMinor: 800,
+      referenceType: 'food_order', referenceId: `${tag}-buy1`, idempotencyKey: `${tag}-spend-buy1`,
+    });
+    expect(spent.allocations).toHaveLength(2);
+    expect(spent.allocations[0]).toMatchObject({ lotId: earnA.lot.id, amountMinor: 600 });
+    expect(spent.allocations[1]).toMatchObject({ lotId: earnB.lot.id, amountMinor: 200 });
+    let bal = await cashback.bonusBalance(pool, buyer, 'USD');
+    expect(bal.spendableMinor).toBe(200);
+
+    // Partial refund: half the spent bonus comes back to exact lots.
+    const partial = await cashback.restoreSpentBonus({
+      userId: buyer, currencyCode: 'USD', fractionBps: 5000,
+      referenceType: 'food_order', referenceId: `${tag}-buy1`,
+      idempotencyKey: `${tag}-restore-buy1-half`,
+    });
+    expect(partial.restoredMinor).toBe(400);
+    expect(partial.cumulativeRestoredMinor).toBe(400);
+    let lotA = (await pool.query('SELECT * FROM credit_bonus_lots WHERE id=$1', [earnA.lot.id])).rows[0];
+    expect(Number(lotA.remaining_minor)).toBe(400);
+    bal = await cashback.bonusBalance(pool, buyer, 'USD');
+    expect(bal.spendableMinor).toBe(600);
+    // Replay of the same call restores nothing more.
+    const partialReplay = await cashback.restoreSpentBonus({
+      userId: buyer, currencyCode: 'USD', fractionBps: 5000,
+      referenceType: 'food_order', referenceId: `${tag}-buy1`,
+      idempotencyKey: `${tag}-restore-buy1-half`,
+    });
+    expect(partialReplay.replay).toBe(true);
+    expect(partialReplay.restoredMinor).toBe(400);
+    bal = await cashback.bonusBalance(pool, buyer, 'USD');
+    expect(bal.spendableMinor).toBe(600);
+
+    // Full refund after partial: cumulative target restores only
+    // the difference, back to the exact original lots.
+    const full = await cashback.restoreSpentBonus({
+      userId: buyer, currencyCode: 'USD', amountMinor: 800,
+      referenceType: 'food_order', referenceId: `${tag}-buy1`,
+      idempotencyKey: `${tag}-restore-buy1-full`,
+    });
+    expect(full.restoredMinor).toBe(400);
+    expect(full.cumulativeRestoredMinor).toBe(800);
+    lotA = (await pool.query('SELECT * FROM credit_bonus_lots WHERE id=$1', [earnA.lot.id])).rows[0];
+    const lotB = (await pool.query('SELECT * FROM credit_bonus_lots WHERE id=$1', [earnB.lot.id])).rows[0];
+    expect(Number(lotA.remaining_minor)).toBe(600);
+    expect(Number(lotB.remaining_minor)).toBe(400);
+    bal = await cashback.bonusBalance(pool, buyer, 'USD');
+    expect(bal.spendableMinor).toBe(1000);
+    // Same cumulative target under a new key is still a no-op, and a
+    // target above what was spent caps at spent.
+    const again = await cashback.restoreSpentBonus({
+      userId: buyer, currencyCode: 'USD', targetRestoredMinor: 999999,
+      referenceType: 'food_order', referenceId: `${tag}-buy1`,
+      idempotencyKey: `${tag}-restore-buy1-again`,
+    });
+    expect(again.restoredMinor).toBe(0);
+    expect(again.reason).toBe('capped_at_spent');
+    bal = await cashback.bonusBalance(pool, buyer, 'USD');
+    expect(bal.spendableMinor).toBe(1000);
+    // Restore ledger legs balance.
+    const ledgerRows = await pool.query(
+      `SELECT entry_side, COALESCE(SUM(amount_minor),0)::bigint AS total
+         FROM credit_bonus_ledger
+        WHERE user_id=$1 AND reason_code='bonus_spend_restore' GROUP BY entry_side`, [buyer]);
+    const bySide = Object.fromEntries(ledgerRows.rows.map((r) => [r.entry_side, Number(r.total)]));
+    expect(bySide.debit).toBe(800);
+    expect(bySide.credit).toBe(800);
+
+    // Spend again, then the original lots expire during the dispute
+    // window: restore lands in new vested 'restore' lots.
+    await cashback.spendBonus({
+      userId: buyer, currencyCode: 'USD', amountMinor: 1000,
+      referenceType: 'food_order', referenceId: `${tag}-buy2`, idempotencyKey: `${tag}-spend-buy2`,
+    });
+    await pool.query(
+      `UPDATE credit_bonus_lots SET status='expired', remaining_minor=0 WHERE id IN ($1,$2)`,
+      [earnA.lot.id, earnB.lot.id]);
+    const restored = await cashback.restoreSpentBonus({
+      userId: buyer, currencyCode: 'USD', fraction: 1,
+      referenceType: 'food_order', referenceId: `${tag}-buy2`,
+      idempotencyKey: `${tag}-restore-buy2`,
+    });
+    expect(restored.restoredMinor).toBe(1000);
+    const restoreLots = await pool.query(
+      `SELECT * FROM credit_bonus_lots WHERE user_id=$1 AND source='restore' AND status='vested'`, [buyer]);
+    expect(restoreLots.rows).toHaveLength(2);
+    expect(restoreLots.rows.reduce((s, l) => s + Number(l.remaining_minor), 0)).toBe(1000);
+    bal = await cashback.bonusBalance(pool, buyer, 'USD');
+    expect(bal.spendableMinor).toBe(1000);
+
+    // No allocations (unknown or pre-tracking spend): zero, recorded.
+    const none = await cashback.restoreSpentBonus({
+      userId: buyer, currencyCode: 'USD', amountMinor: 500,
+      referenceType: 'food_order', referenceId: `${tag}-never-spent`,
+      idempotencyKey: `${tag}-restore-none`,
+    });
+    expect(none.restoredMinor).toBe(0);
+    expect(none.reason).toBe('no_spend_allocations');
+  });
+
 });

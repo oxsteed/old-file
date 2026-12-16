@@ -326,8 +326,12 @@ class BackgroundWorkers {
 
       this.scheduleFencedCron('*/15 * * * *', 'credit-bonus-vest-expiry', async () => {
         const cashback = require('../services/creditCashbackService');
-        await cashback.vestDue();
-        await cashback.expirySweep();
+        const bonusNotify = require('../services/creditBonusNotifications');
+        const vested = await cashback.vestDue();
+        // Best-effort notices; delivery keys make a rerun replay.
+        await bonusNotify.notifyVest(vested.lots);
+        const expiry = await cashback.expirySweep();
+        await bonusNotify.notifyExpiryWarnings(expiry.warnings);
         await require('../services/creditStationsService').expireReservations();
       }, { ttlSeconds: 600 });
       this.scheduleFencedCron('25 * * * * *', 'support-sla-monitor', () =>

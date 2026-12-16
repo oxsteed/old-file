@@ -62,3 +62,25 @@ describe('station pricing', () => {
     expect(h).not.toContain('1234');
   });
 });
+
+describe('bonus notification copy and amounts', () => {
+  const { formatBonusAmount } = require('../services/creditBonusNotifications');
+  const { tNotif } = require('../utils/i18n');
+  test('amount formatting is exponent-correct per currency', () => {
+    expect(formatBonusAmount(500, 'USD', 'en')).toContain('5.00');
+    expect(formatBonusAmount(500, 'JPY', 'en')).toContain('500');
+    expect(formatBonusAmount(500, 'JPY', 'en')).not.toContain('.00');
+    expect(formatBonusAmount(123456, 'KWD', 'en')).toContain('123.456');
+  });
+  test('bonus templates exist in all five locales with no em dashes', () => {
+    for (const key of ['credit_bonus_earned', 'credit_bonus_vested', 'credit_bonus_expiring', 'credit_bonus_clawed']) {
+      for (const lang of ['en', 'es', 'fr', 'ht', 'ar']) {
+        const t = tNotif(key, lang, { amount: '5.00', days: 7 });
+        expect(t.title).toBeTruthy();
+        expect(t.body).toBeTruthy();
+        expect(t.body).not.toContain('{amount}');
+        expect(`${t.title} ${t.body}`).not.toContain('—');
+      }
+    }
+  });
+});

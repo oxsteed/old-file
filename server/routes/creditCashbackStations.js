@@ -8,6 +8,7 @@ const { authenticate } = require('../middleware/auth');
 const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const cashback = require('../services/creditCashbackService');
+const bonusNotify = require('../services/creditBonusNotifications');
 const stations = require('../services/creditStationsService');
 const pool = require('../db');
 
@@ -154,8 +155,16 @@ router.post('/admin/provisional/verify', requireAdmin, requirePermission('manage
 router.post('/admin/expire-reservations', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
   wrap(async (req, res) => res.json(await stations.expireReservations())));
 router.post('/admin/vest-due', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
-  wrap(async (req, res) => res.json(await cashback.vestDue())));
+  wrap(async (req, res) => {
+    const vested = await cashback.vestDue();
+    await bonusNotify.notifyVest(vested.lots);
+    res.json(vested);
+  }));
 router.post('/admin/expiry-sweep', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
-  wrap(async (req, res) => res.json(await cashback.expirySweep())));
+  wrap(async (req, res) => {
+    const expiry = await cashback.expirySweep();
+    await bonusNotify.notifyExpiryWarnings(expiry.warnings);
+    res.json(expiry);
+  }));
 
 module.exports = router;

@@ -217,19 +217,89 @@ async function fillNegativeOffset(client, lot, idemBase) {
   return fill;
 }
 
-// Earn at completion. Idempotent per reference. Related-party, velocity,
-// kill switch and vertical gates fail closed to zero with honest reason.
+// Earn at completion. Idempotent per idempotency key: EVERY outcome,
+// including zero earns, is recorded in credit_bonus_earn_events and a
+// replay returns the recorded outcome instead of re-deciding. That
+// matters when the platform bonus is zero but a merchant boost issued
+// (no platform lot exists to replay on) and when a zero was decided
+// while the kill switch was off. Related-party, velocity, kill switch
+// and vertical gates fail closed to zero with an honest reason. The
+// velocity cap applies to the PLATFORM bonus only; a merchant boost
+// is merchant-funded and issues even when platform bonus is zero
+// (zero-commission food/retail orders).
+async function recordEarnEvent(client, input, cur, base, commission, outcome) {
+  const { rows } = await client.query(
+    `INSERT INTO credit_bonus_earn_events
+       (user_id, currency_code, vertical, merchant_business_id, reference_type, reference_id,
+        eligible_base_minor, commission_minor, platform_bonus_minor, merchant_bonus_minor,
+        outcome, reason, idempotency_key, metadata)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb) RETURNING *`,
+    [input.userId, cur, input.vertical || 'other', input.merchantBusinessId || null,
+     input.referenceType || null, input.referenceId || null, base, commission,
+     outcome.bonusMinor || 0, outcome.merchantMinor || 0,
+     outcome.earned ? 'earned' : 'zero', outcome.reason || outcome.platformReason || null,
+     input.idempotencyKey,
+     JSON.stringify({
+       tier: outcome.tier || null, velocityCapped: !!outcome.velocityCapped,
+       rateBps: outcome.rateBps || 0, platformReason: outcome.platformReason || null,
+       platformLotId: outcome.lot ? outcome.lot.id : null,
+       merchantLotId: outcome.merchantLot ? outcome.merchantLot.id : null,
+     })]);
+  return rows[0];
+}
+async function earnReplay(client, event) {
+  const meta = event.metadata || {};
+  const lotById = async (id) => {
+    if (!id) return null;
+    const { rows } = await client.query('SELECT * FROM credit_bonus_lots WHERE id=$1', [id]);
+    return rows[0] || null;
+  };
+  const lot = await lotById(meta.platformLotId);
+  const merchantLot = await lotById(meta.merchantLotId);
+  const bonusMinor = Number(event.platform_bonus_minor);
+  const merchantMinor = Number(event.merchant_bonus_minor);
+  return {
+    earned: event.outcome === 'earned', replay: true, event,
+    reason: event.outcome === 'earned' ? undefined : event.reason,
+    platformReason: meta.platformReason || undefined,
+    lot, merchantLot, bonusMinor, merchantMinor,
+    totalMinor: bonusMinor + merchantMinor,
+    rateBps: meta.rateBps || 0, tier: meta.tier || undefined,
+    velocityCapped: !!meta.velocityCapped,
+  };
+}
 async function earn(input) {
   const cur = currency(input.currencyCode);
   const base = minor(input.eligibleBaseMinor, 'eligibleBaseMinor', { allowZero: true });
   const commission = minor(input.commissionMinor, 'commissionMinor', { allowZero: true });
   if (!input.userId || !input.idempotencyKey) fail('userId and idempotencyKey are required', 'bonus_earn_invalid');
   const cfg = await getConfig();
-  if (!cfg.enabled || cfg.verticals[input.vertical || 'other'] === false) return { earned: false, reason: 'disabled', bonusMinor: 0 };
-  if (input.relatedParty) return { earned: false, reason: 'related_party', bonusMinor: 0 };
   return withTransaction(pool, async (client) => {
+    // Serialize same-key earns so a concurrent retry replays the
+    // recorded outcome instead of racing the unique constraints.
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`bonus-earn:${input.idempotencyKey}`]);
+    const priorEvent = await client.query(
+      'SELECT * FROM credit_bonus_earn_events WHERE idempotency_key=$1', [input.idempotencyKey]);
+    if (priorEvent.rows[0]) return earnReplay(client, priorEvent.rows[0]);
+    // Pre-wiring earns have lots but no event row; replay on the lot.
     const existing = await client.query('SELECT * FROM credit_bonus_lots WHERE idempotency_key=$1', [input.idempotencyKey]);
-    if (existing.rows[0]) return { earned: true, replay: true, lot: existing.rows[0], bonusMinor: Number(existing.rows[0].amount_minor) };
+    if (existing.rows[0]) {
+      const merchant = await client.query('SELECT * FROM credit_bonus_lots WHERE idempotency_key=$1', [`${input.idempotencyKey}:merchant`]);
+      const merchantLot = merchant.rows[0] || null;
+      return {
+        earned: true, replay: true, lot: existing.rows[0], merchantLot,
+        bonusMinor: Number(existing.rows[0].amount_minor),
+        merchantMinor: merchantLot ? Number(merchantLot.amount_minor) : 0,
+        totalMinor: Number(existing.rows[0].amount_minor) + (merchantLot ? Number(merchantLot.amount_minor) : 0),
+      };
+    }
+    const zero = async (reason, extra = {}) => {
+      const outcome = { earned: false, reason, bonusMinor: 0, merchantMinor: 0, totalMinor: 0, ...extra };
+      outcome.event = await recordEarnEvent(client, input, cur, base, commission, outcome);
+      return outcome;
+    };
+    if (!cfg.enabled || cfg.verticals[input.vertical || 'other'] === false) return zero('disabled');
+    if (input.relatedParty) return zero('related_party');
     const tier = tierFor(await trailingSpend(client, input.userId, cur), cfg.loyalty_tiers);
     const headline = cfg.headline_rate_bps + Math.max(0, tier.headline_bps - (cfg.loyalty_tiers[0]?.headline_bps || 0));
     let { bonusMinor, rateBps } = computeBonus({ eligibleBaseMinor: base, commissionMinor: commission, headlineBps: headline, capFractionBps: cfg.commission_cap_fraction_bps });
@@ -242,21 +312,28 @@ async function earn(input) {
       const room = Math.max(0, Number(cfg.velocity_daily_cap_minor) - Number(rows[0].total));
       if (bonusMinor > room) { bonusMinor = room; velocityCapped = true; }
     }
-    if (bonusMinor <= 0) return { earned: false, reason: velocityCapped ? 'velocity_cap' : 'below_minor_unit', bonusMinor: 0, velocityCapped };
+    const platformReason = bonusMinor > 0 ? undefined
+      : velocityCapped ? 'velocity_cap' : 'below_minor_unit';
     const vestAt = input.vestAt ? new Date(input.vestAt) : new Date();
-    const { rows } = await client.query(
-      `INSERT INTO credit_bonus_lots
-         (user_id, currency_code, source, status, amount_minor, remaining_minor, eligible_base_minor,
-          commission_minor, rate_bps, vertical, merchant_business_id, reference_type, reference_id, idempotency_key, vest_at, metadata)
-       VALUES ($1,$2,'cashback',$3,$4,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb) RETURNING *`,
-      [input.userId, cur, vestAt <= new Date() ? 'vested' : 'pending', bonusMinor, base, commission, rateBps,
-       input.vertical || 'other', input.merchantBusinessId || null, input.referenceType || null,
-       input.referenceId || null, input.idempotencyKey, vestAt.toISOString(),
-       JSON.stringify({ tier: tier.name, velocityCapped })]);
-    const lot = rows[0];
-    await ledger(client, { account: 'bonus_expense_platform', side: 'debit', amount: bonusMinor, currencyCode: cur, userId: input.userId, lotId: lot.id, reason: 'cashback_earn', refType: input.referenceType, refId: input.referenceId, idem: `${input.idempotencyKey}:earn` });
-    await ledger(client, { account: lot.status === 'vested' ? 'bonus_liability' : 'bonus_pending', side: 'credit', amount: bonusMinor, currencyCode: cur, userId: input.userId, lotId: lot.id, reason: 'cashback_earn', refType: input.referenceType, refId: input.referenceId, idem: `${input.idempotencyKey}:earn` });
-    // Merchant boost: hold budget at earn, fund at vest.
+    const status = vestAt <= new Date() ? 'vested' : 'pending';
+    let lot = null;
+    if (bonusMinor > 0) {
+      const { rows } = await client.query(
+        `INSERT INTO credit_bonus_lots
+           (user_id, currency_code, source, status, amount_minor, remaining_minor, eligible_base_minor,
+            commission_minor, rate_bps, vertical, merchant_business_id, reference_type, reference_id, idempotency_key, vest_at, metadata)
+         VALUES ($1,$2,'cashback',$3,$4,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb) RETURNING *`,
+        [input.userId, cur, status, bonusMinor, base, commission, rateBps,
+         input.vertical || 'other', input.merchantBusinessId || null, input.referenceType || null,
+         input.referenceId || null, input.idempotencyKey, vestAt.toISOString(),
+         JSON.stringify({ tier: tier.name, velocityCapped })]);
+      lot = rows[0];
+      await ledger(client, { account: 'bonus_expense_platform', side: 'debit', amount: bonusMinor, currencyCode: cur, userId: input.userId, lotId: lot.id, reason: 'cashback_earn', refType: input.referenceType, refId: input.referenceId, idem: `${input.idempotencyKey}:earn` });
+      await ledger(client, { account: status === 'vested' ? 'bonus_liability' : 'bonus_pending', side: 'credit', amount: bonusMinor, currencyCode: cur, userId: input.userId, lotId: lot.id, reason: 'cashback_earn', refType: input.referenceType, refId: input.referenceId, idem: `${input.idempotencyKey}:earn` });
+    }
+    // Merchant boost: hold budget at earn, fund at vest. Issues even
+    // when the platform bonus is zero; the velocity cap never applies
+    // to merchant-funded bonus.
     let merchantLot = null;
     if (input.merchantBusinessId) {
       const boost = await client.query(
@@ -273,32 +350,46 @@ async function earn(input) {
                (user_id, currency_code, source, status, amount_minor, remaining_minor, eligible_base_minor, rate_bps,
                 vertical, merchant_business_id, reference_type, reference_id, idempotency_key, vest_at, metadata)
              VALUES ($1,$2,'merchant_boost',$3,$4,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13::jsonb) RETURNING *`,
-            [input.userId, cur, lot.status, mMinor, base, boost.rows[0].rate_bps, input.vertical || 'other',
+            [input.userId, cur, status, mMinor, base, boost.rows[0].rate_bps, input.vertical || 'other',
              input.merchantBusinessId, input.referenceType || null, input.referenceId || null,
              `${input.idempotencyKey}:merchant`, vestAt.toISOString(), JSON.stringify({ boostId: boost.rows[0].id })]);
           merchantLot = ins.rows[0];
           await ledger(client, { account: 'bonus_expense_merchant', side: 'debit', amount: mMinor, currencyCode: cur, userId: input.userId, lotId: merchantLot.id, reason: 'merchant_boost_earn', refType: input.referenceType, refId: input.referenceId, idem: `${input.idempotencyKey}:merchant` });
-          await ledger(client, { account: lot.status === 'vested' ? 'bonus_liability' : 'bonus_pending', side: 'credit', amount: mMinor, currencyCode: cur, userId: input.userId, lotId: merchantLot.id, reason: 'merchant_boost_earn', refType: input.referenceType, refId: input.referenceId, idem: `${input.idempotencyKey}:merchant` });
-          if (lot.status === 'vested') {
+          await ledger(client, { account: status === 'vested' ? 'bonus_liability' : 'bonus_pending', side: 'credit', amount: mMinor, currencyCode: cur, userId: input.userId, lotId: merchantLot.id, reason: 'merchant_boost_earn', refType: input.referenceType, refId: input.referenceId, idem: `${input.idempotencyKey}:merchant` });
+          if (status === 'vested') {
             await client.query('UPDATE credit_merchant_boosts SET held_minor = held_minor - $2, spent_minor = spent_minor + $2 WHERE id=$1', [boost.rows[0].id, mMinor]);
           }
         }
       }
     }
-    await fillNegativeOffset(client, lot, input.idempotencyKey);
+    const merchantMinor = merchantLot ? Number(merchantLot.amount_minor) : 0;
+    if (bonusMinor <= 0 && merchantMinor <= 0) {
+      return zero(platformReason, { tier: tier.name, velocityCapped, rateBps });
+    }
+    if (lot) await fillNegativeOffset(client, lot, input.idempotencyKey);
     if (merchantLot) await fillNegativeOffset(client, merchantLot, `${input.idempotencyKey}:merchant`);
     await touchActivity(client, input.userId, cur);
-    return { earned: true, lot, merchantLot, bonusMinor, merchantMinor: merchantLot ? Number(merchantLot.amount_minor) : 0, rateBps, tier: tier.name, velocityCapped };
+    const outcome = {
+      earned: true, lot, merchantLot, bonusMinor, merchantMinor,
+      totalMinor: bonusMinor + merchantMinor, rateBps, tier: tier.name,
+      velocityCapped, platformReason,
+    };
+    outcome.event = await recordEarnEvent(client, input, cur, base, commission, outcome);
+    return outcome;
   }, 'bonus_earn');
 }
 
 // Vest due pending lots; negative offset fills first.
+// Returns { vested, lots: [{ userId, currencyCode, amountMinor,
+// grossMinor, lotId, source }] } where amountMinor is the spendable
+// increment after any negative-offset fill (what a vest notification
+// may honestly claim) and grossMinor is the lot remaining at vest.
 async function vestDue({ limit = 200 } = {}) {
   return withTransaction(pool, async (client) => {
     const { rows } = await client.query(
       `SELECT * FROM credit_bonus_lots WHERE status='pending' AND vest_at <= NOW()
         ORDER BY vest_at LIMIT $1 FOR UPDATE SKIP LOCKED`, [limit]);
-    let vested = 0;
+    let vested = 0; const lots = [];
     for (const lot of rows) {
       await client.query(`UPDATE credit_bonus_lots SET status='vested', vested_at=NOW(), updated_at=NOW() WHERE id=$1`, [lot.id]);
       await ledger(client, { account: 'bonus_pending', side: 'debit', amount: Number(lot.remaining_minor), currencyCode: lot.currency_code, userId: lot.user_id, lotId: lot.id, reason: 'bonus_vest', idem: `vest:${lot.id}` });
@@ -310,10 +401,16 @@ async function vestDue({ limit = 200 } = {}) {
           [lot.metadata.boostId, Number(lot.remaining_minor)]);
       }
       lot.status = 'vested';
+      const grossMinor = Number(lot.remaining_minor);
       await fillNegativeOffset(client, lot, `vest:${lot.id}`);
+      lots.push({
+        userId: lot.user_id, currencyCode: lot.currency_code,
+        amountMinor: Number(lot.remaining_minor), grossMinor,
+        lotId: lot.id, source: lot.source,
+      });
       vested += 1;
     }
-    return { vested };
+    return { vested, lots };
   }, 'bonus_vest');
 }
 
@@ -324,7 +421,7 @@ async function adjustForRefund({ referenceType, referenceId, refundFractionBps =
     const { rows } = await client.query(
       `SELECT * FROM credit_bonus_lots WHERE reference_type=$1 AND reference_id=$2 AND status IN ('pending','vested') FOR UPDATE`,
       [referenceType, String(referenceId)]);
-    let clawed = 0; let offset = 0;
+    let clawed = 0; let offset = 0; const details = [];
     for (const lot of rows) {
       const target = Math.floor((Number(lot.amount_minor) * refundFractionBps) / 10000);
       const alreadyAdjusted = Number(lot.amount_minor) - Number(lot.remaining_minor) - Number((lot.metadata || {}).spentMinor || 0);
@@ -357,8 +454,14 @@ async function adjustForRefund({ referenceType, referenceId, refundFractionBps =
           [lot.metadata.boostId, due]);
       }
       clawed += fromRemaining;
+      details.push({
+        userId: lot.user_id, currencyCode: lot.currency_code, lotId: lot.id,
+        source: lot.source, clawedMinor: fromRemaining, offsetMinor: shortfall,
+      });
     }
-    return { clawedMinor: clawed, offsetMinor: offset, lots: rows.length };
+    // details lets the notification layer tell each owner exactly
+    // what was clawed (clawedMinor + offsetMinor per lot).
+    return { clawedMinor: clawed, offsetMinor: offset, lots: rows.length, details };
   }, 'bonus_clawback');
 }
 
@@ -380,7 +483,9 @@ async function bonusBalance(client, userId, currencyCode) {
 }
 
 // Spend bonus as tender (bonus first). Caller settles merchant in full;
-// this debits bonus liability only. Idempotent.
+// this debits bonus liability only. Idempotent. Every lot consumed
+// writes a credit_bonus_spend_allocations row so a later refund can
+// restore the exact lots via restoreSpentBonus.
 async function spendBonus({ userId, currencyCode, amountMinor, referenceType, referenceId, idempotencyKey }) {
   const cur = currency(currencyCode);
   const amount = minor(amountMinor, 'amountMinor');
@@ -388,11 +493,23 @@ async function spendBonus({ userId, currencyCode, amountMinor, referenceType, re
   if (!referenceType || !referenceId) fail('A real purchase reference is required to spend Bonus Credit', 'bonus_spend_reference_required', 409);
   await assertEnabled();
   return withTransaction(pool, async (client) => {
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`bonus-spend:${idempotencyKey}`]);
     const prior = await client.query('SELECT * FROM credit_bonus_ledger WHERE idempotency_key=$1 AND account_name=$2', [`spend:${idempotencyKey}`, 'bonus_liability']);
-    if (prior.rows[0]) return { spentMinor: Number(prior.rows[0].amount_minor), replay: true };
+    if (prior.rows[0]) {
+      const allocs = await client.query(
+        'SELECT lot_id, amount_minor, restored_minor FROM credit_bonus_spend_allocations WHERE spend_idempotency_key=$1 ORDER BY id',
+        [idempotencyKey]);
+      return {
+        spentMinor: Number(prior.rows[0].amount_minor), replay: true,
+        allocations: allocs.rows.map((a) => ({
+          lotId: a.lot_id, amountMinor: Number(a.amount_minor), restoredMinor: Number(a.restored_minor),
+        })),
+      };
+    }
     const bal = await bonusBalance(client, userId, cur);
     if (amount > bal.spendableMinor) fail('Insufficient Bonus Credit', 'bonus_insufficient', 409);
     let left = amount;
+    const allocations = [];
     const { rows } = await client.query(
       `SELECT * FROM credit_bonus_lots WHERE user_id=$1 AND currency_code=$2 AND status='vested' AND remaining_minor>0
         ORDER BY created_at FOR UPDATE`, [userId, cur]);
@@ -406,14 +523,166 @@ async function spendBonus({ userId, currencyCode, amountMinor, referenceType, re
         `UPDATE credit_bonus_lots SET remaining_minor = remaining_minor - $2,
            metadata = metadata || $3::jsonb, updated_at=NOW() WHERE id=$1`,
         [lot.id, take, JSON.stringify({ spentMinor: spent })]);
+      const ins = await client.query(
+        `INSERT INTO credit_bonus_spend_allocations
+           (lot_id, user_id, currency_code, amount_minor, reference_type, reference_id, spend_idempotency_key)
+         VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING id`,
+        [lot.id, userId, cur, take, referenceType, String(referenceId), idempotencyKey]);
+      allocations.push({ allocationId: ins.rows[0].id, lotId: lot.id, amountMinor: take, restoredMinor: 0 });
       left -= take;
     }
     if (left > 0) fail('Insufficient Bonus Credit', 'bonus_insufficient', 409);
     await ledger(client, { account: 'bonus_liability', side: 'debit', amount, currencyCode: cur, userId, reason: 'bonus_spend', refType: referenceType, refId: referenceId, idem: `spend:${idempotencyKey}` });
     await ledger(client, { account: 'bonus_expense_platform', side: 'credit', amount, currencyCode: cur, userId, reason: 'bonus_spend_settlement', refType: referenceType, refId: referenceId, idem: `spend:${idempotencyKey}` });
     await touchActivity(client, userId, cur);
-    return { spentMinor: amount };
+    return { spentMinor: amount, allocations };
   }, 'bonus_spend');
+}
+
+// Restore bonus tender spent on a purchase when that purchase is
+// refunded. Cumulative-target semantics (flippable decision): the
+// caller states how much of the bonus spent on this reference should
+// be restored IN TOTAL so far, via targetRestoredMinor (amountMinor
+// is accepted as the same cumulative target), fractionBps, or
+// fraction (0..1). A partial refund followed by a full refund
+// therefore restores only the difference, and replaying any call, or
+// repeating a target under a new idempotency key, never restores
+// twice. The target is capped at the bonus actually spent on the
+// reference (allocations), never more: money fails closed.
+// Exact lots are re-credited in spend order. If the original lot has
+// expired or been forfeited since the spend (dispute windows can
+// outlive the expiry clock), the restored amount lands in a NEW
+// vested lot with source 'restore' and the activity clock touches,
+// so the customer is not robbed by expiry during a dispute and dead
+// lots are never resurrected. Restored bonus does not fill a
+// negative clawback offset directly; spendable balance already nets
+// the offset, so the economics are identical without rewriting lots.
+// Not gated by the cashback kill switch: returning a customer's own
+// spent bonus on a refund must not strand it while earning is paused.
+// Spends from before allocation tracking have no allocation rows;
+// those restore zero with reason 'no_spend_allocations' recorded
+// durably rather than inventing lots.
+async function restoreSpentBonus(input) {
+  const cur = currency(input.currencyCode);
+  if (!input.userId || !input.idempotencyKey) fail('userId and idempotencyKey are required', 'bonus_restore_invalid');
+  if (!input.referenceType || !input.referenceId) fail('A real purchase reference is required to restore Bonus Credit', 'bonus_restore_reference_required', 409);
+  const hasTarget = input.targetRestoredMinor != null || input.amountMinor != null;
+  const hasFraction = input.fractionBps != null || input.fraction != null;
+  if (!hasTarget && !hasFraction) fail('targetRestoredMinor, amountMinor, fractionBps or fraction is required', 'bonus_restore_target_required');
+  let targetMinor = null;
+  if (hasTarget) {
+    targetMinor = minor(
+      input.targetRestoredMinor != null ? input.targetRestoredMinor : input.amountMinor,
+      'targetRestoredMinor', { allowZero: true });
+  }
+  let fractionBps = null;
+  if (input.fractionBps != null) {
+    fractionBps = Number(input.fractionBps);
+    if (!Number.isSafeInteger(fractionBps) || fractionBps < 0 || fractionBps > 10000) fail('fractionBps must be 0..10000', 'bonus_restore_fraction_invalid');
+  } else if (input.fraction != null) {
+    const f = Number(input.fraction);
+    if (!Number.isFinite(f) || f < 0 || f > 1) fail('fraction must be 0..1', 'bonus_restore_fraction_invalid');
+    fractionBps = Math.floor(f * 10000);
+  }
+  return withTransaction(pool, async (client) => {
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`bonus-restore:${input.idempotencyKey}`]);
+    const prior = await client.query(
+      'SELECT * FROM credit_bonus_restore_events WHERE idempotency_key=$1', [input.idempotencyKey]);
+    if (prior.rows[0]) {
+      const e = prior.rows[0];
+      return {
+        restoredMinor: Number(e.restored_minor),
+        cumulativeRestoredMinor: Number(e.cumulative_restored_minor),
+        targetRestoredMinor: Number(e.target_restored_minor),
+        reason: e.reason || undefined, replay: true, event: e,
+        allocations: (e.metadata || {}).allocations || [],
+      };
+    }
+    // Serialize restores for the same purchase so two concurrent
+    // partial refunds cannot both restore the same difference.
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',
+      [`bonus-restore-ref:${input.userId}:${cur}:${input.referenceType}:${input.referenceId}`]);
+    const { rows: allocs } = await client.query(
+      `SELECT a.*, l.status AS lot_status, l.remaining_minor AS lot_remaining_minor,
+              l.amount_minor AS lot_amount_minor, l.metadata AS lot_metadata, l.source AS lot_source
+         FROM credit_bonus_spend_allocations a
+         JOIN credit_bonus_lots l ON l.id = a.lot_id
+        WHERE a.user_id=$1 AND a.currency_code=$2 AND a.reference_type=$3 AND a.reference_id=$4
+        ORDER BY a.id FOR UPDATE OF a, l`,
+      [input.userId, cur, input.referenceType, String(input.referenceId)]);
+    const totalSpent = allocs.reduce((sum, a) => sum + Number(a.amount_minor), 0);
+    const alreadyRestored = allocs.reduce((sum, a) => sum + Number(a.restored_minor), 0);
+    let target = targetMinor;
+    if (fractionBps != null) {
+      const byFraction = Math.floor((totalSpent * fractionBps) / 10000);
+      target = target == null ? byFraction : Math.min(target, byFraction);
+    }
+    const cappedTarget = Math.min(target, totalSpent);
+    let due = Math.max(0, cappedTarget - alreadyRestored);
+    const restoredAllocations = [];
+    let restored = 0;
+    for (const alloc of allocs) {
+      if (due <= 0) break;
+      const unrestored = Number(alloc.amount_minor) - Number(alloc.restored_minor);
+      if (unrestored <= 0) continue;
+      const give = Math.min(due, unrestored);
+      let restoredLotId = alloc.lot_id;
+      if (alloc.lot_status === 'vested') {
+        // Re-credit the exact lot. remaining + give can never exceed
+        // the lot amount (give <= spent from this lot not yet
+        // restored); the guard fails closed if that invariant broke.
+        const upd = await client.query(
+          `UPDATE credit_bonus_lots
+              SET remaining_minor = remaining_minor + $2,
+                  metadata = metadata || $3::jsonb, updated_at = NOW()
+            WHERE id = $1 AND remaining_minor + $2 <= amount_minor
+            RETURNING remaining_minor`,
+          [alloc.lot_id, give, JSON.stringify({
+            spentMinor: Math.max(0, Number((alloc.lot_metadata || {}).spentMinor || 0) - give),
+          })]);
+        if (!upd.rows[0]) fail('Bonus lot restore would exceed the lot amount', 'bonus_restore_exceeds_lot', 409);
+      } else {
+        // Expired, forfeited or cancelled original: new vested
+        // restore lot, linked to the original in metadata.
+        const ins = await client.query(
+          `INSERT INTO credit_bonus_lots
+             (user_id, currency_code, source, status, amount_minor, remaining_minor,
+              reference_type, reference_id, idempotency_key, vest_at, vested_at, metadata)
+           VALUES ($1,$2,'restore','vested',$3,$3,$4,$5,$6,NOW(),NOW(),$7::jsonb) RETURNING id`,
+          [input.userId, cur, give, input.referenceType, String(input.referenceId),
+           `${String(input.idempotencyKey).slice(0, 140)}:restore-lot:${alloc.id}`,
+           JSON.stringify({ restoredFromLotId: alloc.lot_id, allocationId: alloc.id, originalLotStatus: alloc.lot_status })]);
+        restoredLotId = ins.rows[0].id;
+      }
+      await client.query(
+        'UPDATE credit_bonus_spend_allocations SET restored_minor = restored_minor + $2, updated_at=NOW() WHERE id=$1',
+        [alloc.id, give]);
+      // Balanced reversal of the spend settlement leg.
+      await ledger(client, { account: 'bonus_expense_platform', side: 'debit', amount: give, currencyCode: cur, userId: input.userId, lotId: restoredLotId, reason: 'bonus_spend_restore', refType: input.referenceType, refId: String(input.referenceId), idem: `restore:${String(input.idempotencyKey).slice(0, 160)}:${alloc.id}` });
+      await ledger(client, { account: 'bonus_liability', side: 'credit', amount: give, currencyCode: cur, userId: input.userId, lotId: restoredLotId, reason: 'bonus_spend_restore', refType: input.referenceType, refId: String(input.referenceId), idem: `restore:${String(input.idempotencyKey).slice(0, 160)}:${alloc.id}` });
+      restoredAllocations.push({ allocationId: alloc.id, lotId: alloc.lot_id, restoredLotId, amountMinor: give });
+      restored += give;
+      due -= give;
+    }
+    const reason = allocs.length === 0 ? 'no_spend_allocations'
+      : target > totalSpent ? 'capped_at_spent'
+        : restored === 0 ? 'already_restored' : undefined;
+    if (restored > 0) await touchActivity(client, input.userId, cur);
+    const cumulativeRestoredMinor = alreadyRestored + restored;
+    const { rows: eventRows } = await client.query(
+      `INSERT INTO credit_bonus_restore_events
+         (user_id, currency_code, reference_type, reference_id, target_restored_minor,
+          restored_minor, cumulative_restored_minor, reason, idempotency_key, metadata)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb) RETURNING *`,
+      [input.userId, cur, input.referenceType, String(input.referenceId), cappedTarget,
+       restored, cumulativeRestoredMinor, reason || null, input.idempotencyKey,
+       JSON.stringify({ allocations: restoredAllocations, totalSpentMinor: totalSpent, requestedTargetMinor: target })]);
+    return {
+      restoredMinor: restored, cumulativeRestoredMinor,
+      targetRestoredMinor: cappedTarget, totalSpentMinor: totalSpent,
+      reason, allocations: restoredAllocations, event: eventRows[0],
+    };
+  }, 'bonus_restore');
 }
 
 // 2% helper/business Credit payout boost. Principal untouched elsewhere.
@@ -448,6 +717,10 @@ async function payoutBoost({ userId, currencyCode, payoutMinor, referenceType, r
 
 // Expiry: 12 months no activity, legal freeze pauses, warnings returned
 // for the notification layer. Expired writes to breakage, never deleted.
+// Returns { expiredMinor, forfeitedMinor, warnings: [{ userId,
+// currencyCode, daysLeft, warnDay, expiryAt, balanceMinor,
+// spendableMinor }] }; each warnDay fires once per activity cycle
+// (expiry_warned_days, reset by touchActivity).
 async function expirySweep({ now = new Date(), limit = 500 } = {}) {
   const cfg = await getConfig();
   const months = cfg.expiry_months || 12;
@@ -501,7 +774,10 @@ async function expirySweep({ now = new Date(), limit = 500 } = {}) {
       } else {
         for (const warnDay of cfg.expiry_warning_days || [60, 30, 7]) {
           if (daysLeft <= warnDay && !(acct.expiry_warned_days || []).includes(warnDay)) {
-            warnings.push({ userId: acct.user_id, currencyCode: acct.currency_code, daysLeft, warnDay, expiryAt });
+            warnings.push({
+              userId: acct.user_id, currencyCode: acct.currency_code, daysLeft, warnDay, expiryAt,
+              balanceMinor: bal.vestedMinor, spendableMinor: bal.spendableMinor,
+            });
             await client.query('UPDATE credit_bonus_accounts SET expiry_warned_days = array_append(expiry_warned_days, $3) WHERE user_id=$1 AND currency_code=$2',
               [acct.user_id, acct.currency_code, warnDay]);
           }
@@ -660,7 +936,7 @@ async function adminReport() {
 module.exports = {
   DEFAULTS, computeBonus, eligibleBase, allocateSpend, tierFor,
   getConfig, setConfig, preview, earn, vestDue, adjustForRefund,
-  bonusBalance, spendBonus, payoutBoost, expirySweep, forfeit,
+  bonusBalance, spendBonus, restoreSpentBonus, payoutBoost, expirySweep, forfeit,
   walletSummary, reconciliation, adminReport, trailingSpend,
   assertEnabled, walletMove, validateConfigValue, createBoost, adjustBoost, closeBoost, fillNegativeOffset,
 };
