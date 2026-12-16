@@ -180,6 +180,10 @@ export const TRANSACTION_TRANSLATION_KEYS = {
   conversion_debit: 'transactionConversionDebit',
   conversion_fee: 'transactionConversionFee',
   conversion_credit: 'transactionConversionCredit',
+  bonus_topup: 'transactionBonusTopup',
+  bonus_topup_reversal: 'transactionBonusTopupReversal',
+  station_float_draw: 'transactionStationFloatDraw',
+  station_float_repay: 'transactionStationFloatRepay',
 };
 
 export const NOTIFICATION_TRANSLATION_KEYS = {
