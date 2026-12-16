@@ -1944,229 +1944,673 @@ async function volumeBonusReport() {
   return rows;
 }
 
-// Savings circles: contributions debit member wallets into treasury
-// escrow atomically with the entry; payout loads the recipient from
-// escrow in the same transaction. Unique (circle, cycle, member, kind)
-// makes inflated or duplicate pots impossible; solo circles cannot pay.
-async function createCircle({ name, currencyCode, contributionMinor, cycleDays, createdBy, memberUserIds }) {
+// Savings circles (sol / VSLA), fix round 7 slice C consent model.
+// Contributions debit member wallets into treasury escrow atomically
+// with the entry; payout loads the recipient from escrow in the same
+// transaction. Nobody is enrolled by someone else: the creator forms
+// the circle, invitees review immutable terms and accept or decline,
+// and the circle activates only on unanimous acceptance. The creator
+// takes the last payout position (decision D-2253, flippable) so the
+// organizer cannot take the first pot and walk away. User-supplied
+// idempotency keys are hashed into a contribution-only namespace, so
+// a crafted key can never spell a system payout or refund key for
+// this or any other circle. Money fails closed throughout.
+const circleNotify = require('./creditCircleNotifications');
+const CIRCLE_INVITE_EXPIRY_DAYS = 14;
+const CIRCLE_PENDING_INVITE_CAP = 50;
+const CIRCLE_MAX_MEMBERS = 100;
+
+function circleContributionEntryKey(circleId, userId, rawKey) {
+  return `contrib:${sha256(`${circleId}|${userId}|${rawKey}`)}`;
+}
+const CIRCLE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+function assertCircleId(circleId) {
+  if (!CIRCLE_UUID.test(String(circleId || ''))) {
+    fail('Circle not found', 'circle_not_found', 404);
+  }
+}
+function stripCircleKey(circle) {
+  if (!circle) return circle;
+  const { idempotency_key, ...rest } = circle;
+  return rest;
+}
+function circleRawKey(idempotencyKey) {
+  if (!idempotencyKey || !String(idempotencyKey).trim()) {
+    fail('idempotencyKey is required', 'circle_idempotency_required');
+  }
+  const key = String(idempotencyKey);
+  if (key.length > 200) fail('idempotencyKey is too long', 'circle_idempotency_too_long');
+  return key;
+}
+function circleCreateKey(createdBy, rawKey) {
+  return `circle-create:${createdBy}:${sha256(rawKey)}`;
+}
+function circleTerms(circle, members) {
+  const memberCount = members.length;
+  const contributionMinor = Number(circle.contribution_minor);
+  const first = members.find((m) => Number(m.payout_order) === 1) || null;
+  return {
+    contributionMinor,
+    currencyCode: circle.currency_code,
+    cycleDays: Number(circle.cycle_days),
+    memberCount,
+    // One full rotation: every member contributes once per cycle and
+    // receives the pot once, so the total commitment and the pot are
+    // the same product. Create caps it inside the safe-integer range.
+    potMinor: contributionMinor * memberCount,
+    totalCommitmentMinor: contributionMinor * memberCount,
+    firstRecipientUserId: first ? first.user_id : null,
+    creatorPayoutOrder: (() => {
+      const creator = members.find((m) => String(m.user_id) === String(circle.created_by));
+      return creator ? Number(creator.payout_order) : null;
+    })(),
+    inviteExpiryDays: CIRCLE_INVITE_EXPIRY_DAYS,
+    // Disclosed exit rules, mirrored in the client terms copy: no
+    // leaving after activation; close refunds the current cycle.
+    exitRule: 'no_leave_after_activation',
+  };
+}
+async function circleMemberRows(client, circleId) {
+  const { rows } = await client.query(
+    `SELECT m.user_id, m.payout_order, m.status, m.invited_at, m.responded_at,
+            TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')) AS display_name
+       FROM credit_savings_circle_members m
+       JOIN users u ON u.id = m.user_id
+      WHERE m.circle_id = $1
+      ORDER BY m.payout_order`, [circleId]);
+  return rows;
+}
+async function assertCircleEligible(client, { createdBy, invitees }) {
+  const all = [createdBy, ...invitees];
+  // No error masking: a failed eligibility read fails the create
+  // closed instead of reading as "member unknown" or, worse, passing.
+  const { rows } = await client.query(
+    `SELECT id, is_active, is_banned, is_suspended, deleted_at
+       FROM users WHERE id = ANY($1::uuid[])`, [all]);
+  if (rows.length !== all.length) {
+    fail('Every circle member must be an existing user', 'circle_member_unknown', 400);
+  }
+  const ineligible = rows.some((u) => !u.is_active || u.is_banned
+    || u.is_suspended || u.deleted_at);
+  if (ineligible) {
+    fail('A circle member is not eligible to join', 'circle_member_ineligible', 409);
+  }
+  // No block in either direction between any two roster members:
+  // nobody is placed in a money circle with a person they blocked.
+  const blocks = await client.query(
+    `SELECT 1 FROM user_blocks
+      WHERE blocker_id = ANY($1::uuid[]) AND blocked_id = ANY($1::uuid[])
+      LIMIT 1`, [all]);
+  if (blocks.rows.length) {
+    fail('A circle member has blocked another member', 'circle_member_blocked', 409);
+  }
+}
+
+async function createCircle({ name, currencyCode, contributionMinor, cycleDays, createdBy, memberUserIds, idempotencyKey }) {
   await cashback.assertEnabled();
   if (memberUserIds != null && !Array.isArray(memberUserIds)) {
     fail('memberUserIds must be an array', 'circle_members_invalid');
   }
-  const cleanName = String(name || '').trim();
+  const cleanName = String(name || '').trim().slice(0, 160);
   if (!cleanName) fail('name is required', 'circle_name_required');
   const days = cycleDays == null ? 30 : Number(cycleDays);
   if (!Number.isSafeInteger(days) || days < 1 || days > 366) {
     fail('cycleDays must be an integer between 1 and 366', 'circle_cycle_days_invalid');
   }
-  // Fix round 6: dedupe members (duplicate ids died on the PK as
-  // a 500) and bound the circle so the pot stays payable.
-  const seen = new Set();
-  const members = [createdBy, ...(memberUserIds || [])].filter((id) => {
+  const cur = currency(currencyCode);
+  const contribution = minor(contributionMinor, 'contributionMinor');
+  const rawKey = circleRawKey(idempotencyKey);
+  // Invitees keep the creator-chosen order (positions 1..n, disclosed
+  // in the terms); the creator is always last (D-2253). Duplicates
+  // and the creator in the invite list collapse instead of dying on
+  // the primary key.
+  const seen = new Set([String(createdBy)]);
+  const invitees = (memberUserIds || []).filter((id) => {
     const k = String(id);
     if (!id || seen.has(k)) return false;
     seen.add(k);
     return true;
   });
-  if (members.length < 2) fail('A savings circle needs at least two members', 'circle_members_required', 409);
-  if (members.length > 100) fail('A savings circle is capped at 100 members', 'circle_members_too_many', 409);
-  return withTransaction(pool, async (client) => {
-    const { rows: userRows } = await client.query(
-      'SELECT id FROM users WHERE id = ANY($1::uuid[])', [members]).catch(() => ({ rows: [] }));
-    if (userRows.length !== members.length) {
-      fail('Every circle member must be an existing user', 'circle_member_unknown', 400);
+  if (invitees.some((id) => !CIRCLE_UUID.test(String(id)))) {
+    fail('Every circle member must be an existing user', 'circle_member_unknown', 400);
+  }
+  const memberCount = invitees.length + 1;
+  if (memberCount < 2) fail('A savings circle needs at least two members', 'circle_members_required', 409);
+  if (memberCount > CIRCLE_MAX_MEMBERS) fail('A savings circle is capped at 100 members', 'circle_members_too_many', 409);
+  // Pot math stays inside the safe-integer range end to end.
+  if (contribution > Math.floor(Number.MAX_SAFE_INTEGER / memberCount)) {
+    fail('Circle contribution is too large for the roster size', 'circle_contribution_too_large', 409);
+  }
+  const storedKey = circleCreateKey(createdBy, rawKey);
+  const roster = [...invitees, createdBy];
+  const result = await withTransaction(pool, async (client) => {
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`circle-create:${storedKey}`]);
+    const prior = await client.query(
+      'SELECT * FROM credit_savings_circles WHERE idempotency_key = $1', [storedKey]);
+    if (prior.rows[0]) {
+      const row = prior.rows[0];
+      const priorMembers = await client.query(
+        `SELECT user_id FROM credit_savings_circle_members
+          WHERE circle_id = $1 ORDER BY payout_order`, [row.id]);
+      const sameRoster = priorMembers.rows.length === roster.length
+        && priorMembers.rows.every((m, i) => String(m.user_id) === String(roster[i]));
+      if (String(row.created_by) !== String(createdBy) || row.name !== cleanName
+          || row.currency_code !== cur
+          || Number(row.contribution_minor) !== contribution
+          || Number(row.cycle_days) !== days || !sameRoster) {
+        fail('Idempotency key already used for another circle', 'circle_idempotency_conflict', 409);
+      }
+      return { ...stripCircleKey(row), members: roster, invitees, replay: true };
+    }
+    await assertCircleEligible(client, { createdBy, invitees });
+    // Pending-invite cap per creator bounds invite spam; declined or
+    // answered invites stop counting once they leave 'invited'.
+    const pending = await client.query(
+      `SELECT COUNT(*)::int AS n
+         FROM credit_savings_circle_members m
+         JOIN credit_savings_circles c ON c.id = m.circle_id
+        WHERE c.created_by = $1 AND c.status = 'forming' AND m.status = 'invited'`,
+      [createdBy]);
+    if (Number(pending.rows[0].n) + invitees.length > CIRCLE_PENDING_INVITE_CAP) {
+      fail('Too many pending circle invites', 'circle_invite_cap', 409);
     }
     const { rows } = await client.query(
-      'INSERT INTO credit_savings_circles (name, currency_code, contribution_minor, cycle_days, created_by) VALUES ($1,$2,$3,$4,$5) RETURNING *',
-      [cleanName.slice(0, 160), currency(currencyCode), minor(contributionMinor, 'contributionMinor'), days, createdBy]);
-    for (let i = 0; i < members.length; i += 1) {
-      await client.query('INSERT INTO credit_savings_circle_members (circle_id, user_id, payout_order) VALUES ($1,$2,$3)',
-        [rows[0].id, members[i], i + 1]);
+      `INSERT INTO credit_savings_circles
+         (name, currency_code, contribution_minor, cycle_days, created_by, status, idempotency_key)
+       VALUES ($1,$2,$3,$4,$5,'forming',$6) RETURNING *`,
+      [cleanName, cur, contribution, days, createdBy, storedKey]);
+    for (let i = 0; i < invitees.length; i += 1) {
+      await client.query(
+        `INSERT INTO credit_savings_circle_members
+           (circle_id, user_id, payout_order, status, invited_at)
+         VALUES ($1,$2,$3,'invited',NOW())`,
+        [rows[0].id, invitees[i], i + 1]);
     }
-    return { ...rows[0], members };
+    await client.query(
+      `INSERT INTO credit_savings_circle_members
+         (circle_id, user_id, payout_order, status, invited_at, responded_at)
+       VALUES ($1,$2,$3,'active',NOW(),NOW())`,
+      [rows[0].id, createdBy, memberCount]);
+    return { ...stripCircleKey(rows[0]), members: roster, invitees };
   }, 'savings_circle_create');
+  if (!result.replay) {
+    await Promise.all(invitees.map((userId) => circleNotify.notifyCircleInvited({
+      userId, circleId: result.id, circleName: result.name,
+    })));
+  }
+  return result;
 }
+
+// Accept or decline an invitation. Invitee-only and locked on the
+// circle row, so concurrent accepts serialize and the final accept
+// activates the circle exactly once, in its own transaction. A
+// decline blocks activation: the creator cancels the forming circle
+// and re-forms it without that member. Declining stays available
+// while the kill switch is off; accepting does not.
+async function respondCircleInvite({ circleId, userId, accept }) {
+  assertCircleId(circleId);
+  if (accept) await cashback.assertEnabled();
+  const result = await withTransaction(pool, async (client) => {
+    const { rows } = await client.query(
+      'SELECT * FROM credit_savings_circles WHERE id = $1 FOR UPDATE', [circleId]);
+    const circle = rows[0];
+    if (!circle) fail('Circle not found', 'circle_not_found', 404);
+    const memberRes = await client.query(
+      `SELECT * FROM credit_savings_circle_members
+        WHERE circle_id = $1 AND user_id = $2 FOR UPDATE`, [circleId, userId]);
+    const member = memberRes.rows[0];
+    if (!member) fail('Not a circle member', 'circle_forbidden', 403);
+    if ((accept && member.status === 'active') || (!accept && member.status === 'declined')) {
+      return { circle, member, replay: true, activated: false, memberIds: [] };
+    }
+    if (member.status !== 'invited') {
+      fail('This circle invitation is no longer pending', 'circle_invite_not_pending', 409);
+    }
+    if (circle.status !== 'forming') {
+      fail('This circle is no longer forming', 'circle_not_forming', 409);
+    }
+    const invitedAt = member.invited_at ? new Date(member.invited_at).getTime() : 0;
+    if (invitedAt && Date.now() > invitedAt + CIRCLE_INVITE_EXPIRY_DAYS * 86400000) {
+      fail('This circle invitation has expired', 'circle_invite_expired', 409);
+    }
+    if (accept) {
+      // Re-check the whole roster at consent time: nobody activates
+      // into a circle with a member who became ineligible or blocked
+      // another member after the invitations went out.
+      const roster = await client.query(
+        'SELECT user_id FROM credit_savings_circle_members WHERE circle_id = $1',
+        [circleId]);
+      await assertCircleEligible(client, {
+        createdBy: circle.created_by,
+        invitees: roster.rows.map((r) => r.user_id)
+          .filter((id) => String(id) !== String(circle.created_by)),
+      });
+    }
+    const updated = await client.query(
+      `UPDATE credit_savings_circle_members
+          SET status = $3, responded_at = NOW()
+        WHERE circle_id = $1 AND user_id = $2 RETURNING *`,
+      [circleId, userId, accept ? 'active' : 'declined']);
+    let activated = false;
+    let current = circle;
+    if (accept) {
+      const remaining = await client.query(
+        `SELECT COUNT(*)::int AS n FROM credit_savings_circle_members
+          WHERE circle_id = $1 AND status <> 'active'`, [circleId]);
+      if (Number(remaining.rows[0].n) === 0) {
+        const act = await client.query(
+          `UPDATE credit_savings_circles SET status = 'active'
+            WHERE id = $1 AND status = 'forming' RETURNING *`, [circleId]);
+        if (act.rows[0]) { current = act.rows[0]; activated = true; }
+      }
+    }
+    const all = await client.query(
+      'SELECT user_id FROM credit_savings_circle_members WHERE circle_id = $1', [circleId]);
+    return {
+      circle: current, member: updated.rows[0], activated,
+      memberIds: all.rows.map((r) => r.user_id),
+    };
+  }, 'savings_circle_respond');
+  if (!result.replay) {
+    if (accept) {
+      await circleNotify.notifyCircleAccepted({
+        userId: result.circle.created_by, circleId, circleName: result.circle.name,
+        memberUserId: userId,
+      });
+    } else {
+      await circleNotify.notifyCircleDeclined({
+        userId: result.circle.created_by, circleId, circleName: result.circle.name,
+        memberUserId: userId,
+      });
+    }
+    if (result.activated) {
+      await Promise.all(result.memberIds.map((memberId) => circleNotify.notifyCircleActivated({
+        userId: memberId, circleId, circleName: result.circle.name,
+      })));
+    }
+  }
+  return { circle: stripCircleKey(result.circle), member: result.member, activated: result.activated, replay: !!result.replay };
+}
+async function acceptCircleInvite({ circleId, userId }) {
+  return respondCircleInvite({ circleId, userId, accept: true });
+}
+async function declineCircleInvite({ circleId, userId }) {
+  return respondCircleInvite({ circleId, userId, accept: false });
+}
+
+// Discovery: every circle the caller belongs to, including pending
+// invitations, with their own consent status and payout position.
+async function listMyCircles({ userId }) {
+  const { rows } = await pool.query(
+    `SELECT c.*, m.status AS my_status, m.payout_order AS my_payout_order,
+            m.invited_at AS my_invited_at,
+            (SELECT COUNT(*)::int FROM credit_savings_circle_members x
+              WHERE x.circle_id = c.id) AS member_count,
+            (SELECT COUNT(*)::int FROM credit_savings_circle_members x
+              WHERE x.circle_id = c.id AND x.status = 'active') AS accepted_count
+       FROM credit_savings_circles c
+       JOIN credit_savings_circle_members m
+         ON m.circle_id = c.id AND m.user_id = $1
+      ORDER BY c.created_at DESC
+      LIMIT 100`, [userId]);
+  return rows.map((row) => ({
+    ...stripCircleKey(row),
+    invite_expires_at: row.my_status === 'invited' && row.my_invited_at
+      ? new Date(new Date(row.my_invited_at).getTime() + CIRCLE_INVITE_EXPIRY_DAYS * 86400000).toISOString()
+      : null,
+  }));
+}
+
+// Minimal authenticated member search for the create form: name or
+// email prefix, eligible accounts only, display name and id only.
+// No email or phone ever leaves this endpoint.
+async function searchCircleMembers({ requesterId, query }) {
+  const q = String(query || '').trim().slice(0, 80);
+  if (q.length < 2) return [];
+  const prefix = `${q.replace(/[%_\\]/g, '\\$&')}%`;
+  // Name prefix search for the picker; an email query must match the
+  // full address exactly so the endpoint cannot enumerate accounts
+  // by email prefix. The address itself is never returned.
+  const { rows } = await pool.query(
+    `SELECT id,
+            TRIM(COALESCE(first_name, '') || ' ' || COALESCE(last_name, '')) AS display_name
+       FROM users
+      WHERE id <> $1
+        AND is_active = TRUE AND is_banned = FALSE AND is_suspended = FALSE
+        AND deleted_at IS NULL
+        AND (first_name ILIKE $2 OR last_name ILIKE $2
+             OR (first_name || ' ' || last_name) ILIKE $2
+             OR LOWER(email) = LOWER($3))
+      ORDER BY first_name, last_name
+      LIMIT 10`, [requesterId, prefix, q]);
+  return rows.map((r) => ({ id: r.id, displayName: r.display_name }));
+}
+
 async function circleContribute({ circleId, userId, idempotencyKey, expectedCycle = null, expectedAmountMinor = null }) {
+  assertCircleId(circleId);
   await cashback.assertEnabled();
-  if (!idempotencyKey) fail('idempotencyKey is required', 'circle_idempotency_required');
-  if (String(idempotencyKey).length > 200) fail('idempotencyKey is too long', 'circle_idempotency_too_long');
+  const rawKey = circleRawKey(idempotencyKey);
+  const entryKey = circleContributionEntryKey(circleId, userId, rawKey);
   return withTransaction(pool, async (client) => {
-    const circle = await client.query('SELECT * FROM credit_savings_circles WHERE id=$1 FOR UPDATE', [circleId]);
-    if (!circle.rows[0]) fail('Circle is not active', 'circle_inactive', 409);
-    const prior = await client.query('SELECT * FROM credit_savings_circle_entries WHERE idempotency_key=$1', [idempotencyKey]);
+    const circleRes = await client.query(
+      'SELECT * FROM credit_savings_circles WHERE id = $1 FOR UPDATE', [circleId]);
+    const circle = circleRes.rows[0];
+    if (!circle) fail('Circle not found', 'circle_not_found', 404);
+    // Replay is bound to the cycle it paid. The same raw key in a
+    // later cycle is a conflict, never a silent replay that leaves
+    // the new cycle unpaid, unless the caller names the original
+    // cycle as the one it meant.
+    const prior = await client.query(
+      'SELECT * FROM credit_savings_circle_entries WHERE idempotency_key = $1', [entryKey]);
     if (prior.rows[0]) {
       const row = prior.rows[0];
       if (String(row.circle_id) !== String(circleId) || String(row.user_id) !== String(userId)
           || row.kind !== 'contribution') {
         fail('Idempotency key already used for another entry', 'circle_idempotency_conflict', 409);
       }
+      if (expectedAmountMinor != null
+          && Number(expectedAmountMinor) !== Number(row.amount_minor)) {
+        fail('Circle contribution amount does not match', 'circle_amount_mismatch', 409);
+      }
+      if (Number(row.cycle) !== Number(circle.current_cycle)
+          && Number(expectedCycle) !== Number(row.cycle)) {
+        fail('Idempotency key already used in an earlier cycle', 'circle_idempotency_conflict', 409);
+      }
       return { replay: true, entry: row };
     }
-    if (circle.rows[0].status !== 'active') fail('Circle is not active', 'circle_inactive', 409);
-    const member = await client.query('SELECT * FROM credit_savings_circle_members WHERE circle_id=$1 AND user_id=$2 AND status=$3', [circleId, userId, 'active']);
-    if (!member.rows[0]) fail('Not a circle member', 'circle_forbidden', 403);
-    if (expectedCycle != null && Number(expectedCycle) !== Number(circle.rows[0].current_cycle)) {
+    const memberRes = await client.query(
+      'SELECT * FROM credit_savings_circle_members WHERE circle_id = $1 AND user_id = $2',
+      [circleId, userId]);
+    const member = memberRes.rows[0];
+    if (!member) fail('Not a circle member', 'circle_forbidden', 403);
+    if (member.status === 'invited') {
+      fail('Accept the circle invitation before contributing', 'circle_consent_required', 403);
+    }
+    if (member.status !== 'active') fail('Not an active circle member', 'circle_forbidden', 403);
+    if (circle.status !== 'active') fail('Circle is not active', 'circle_inactive', 409);
+    if (expectedCycle != null && Number(expectedCycle) !== Number(circle.current_cycle)) {
       fail('Circle cycle has moved; reload before contributing', 'circle_cycle_mismatch', 409);
     }
     if (expectedAmountMinor != null
-        && Number(expectedAmountMinor) !== Number(circle.rows[0].contribution_minor)) {
+        && Number(expectedAmountMinor) !== Number(circle.contribution_minor)) {
       fail('Circle contribution amount does not match', 'circle_amount_mismatch', 409);
     }
     const dup = await client.query(
-      `SELECT * FROM credit_savings_circle_entries WHERE circle_id=$1 AND cycle=$2 AND user_id=$3 AND kind='contribution'`,
-      [circleId, circle.rows[0].current_cycle, userId]);
+      `SELECT * FROM credit_savings_circle_entries
+        WHERE circle_id = $1 AND cycle = $2 AND user_id = $3 AND kind = 'contribution'`,
+      [circleId, circle.current_cycle, userId]);
     if (dup.rows[0]) return { replay: true, entry: dup.rows[0] };
-    assertJournalPosted(await cashback.walletMove(client, { fromUserId: userId, amountMinor: Number(circle.rows[0].contribution_minor),
-      currencyCode: circle.rows[0].currency_code, idempotencyKey: `circle-contrib:${idempotencyKey}`,
-      referenceType: 'savings_circle', referenceId: circleId, reason: 'Savings circle contribution' }));
+    // Journal key is namespaced by circle and member and hashed, so
+    // the same raw key in another circle or for another member is a
+    // distinct debit, and no crafted spelling collides with a system
+    // payout or refund journal leg.
+    assertJournalPosted(await cashback.walletMove(client, {
+      fromUserId: userId, amountMinor: Number(circle.contribution_minor),
+      currencyCode: circle.currency_code,
+      idempotencyKey: `circle-contrib:${circleId}:${userId}:${sha256(rawKey)}`,
+      referenceType: 'savings_circle', referenceId: circleId,
+      reason: 'Savings circle contribution',
+    }));
     const { rows } = await client.query(
-      `INSERT INTO credit_savings_circle_entries (circle_id, user_id, kind, cycle, amount_minor, idempotency_key)
+      `INSERT INTO credit_savings_circle_entries
+         (circle_id, user_id, kind, cycle, amount_minor, idempotency_key)
        VALUES ($1,$2,'contribution',$3,$4,$5) RETURNING *`,
-      [circleId, userId, circle.rows[0].current_cycle, circle.rows[0].contribution_minor, idempotencyKey]);
+      [circleId, userId, circle.current_cycle, circle.contribution_minor, entryKey]);
     return { entry: rows[0] };
   }, 'savings_circle_contribute');
 }
+
 async function circlePayout({ circleId, actorUserId, expectedCycle = null }) {
+  assertCircleId(circleId);
   await cashback.assertEnabled();
-  return withTransaction(pool, async (client) => {
-    const circle = await client.query('SELECT * FROM credit_savings_circles WHERE id=$1 FOR UPDATE', [circleId]);
-    if (!circle.rows[0] || circle.rows[0].status !== 'active') fail('Circle is not active', 'circle_inactive', 409);
-    const c = circle.rows[0];
-    // Only a member, the creator, or an admin may trigger payout; a
-    // stranger who learns the circle id cannot force the rotation.
+  const result = await withTransaction(pool, async (client) => {
+    const circleRes = await client.query(
+      'SELECT * FROM credit_savings_circles WHERE id = $1 FOR UPDATE', [circleId]);
+    const c = circleRes.rows[0];
+    if (!c) fail('Circle not found', 'circle_not_found', 404);
+    // Only an active member, the creator, or an admin may trigger
+    // payout; an invitee has not consented yet and a stranger who
+    // learns the circle id cannot force the rotation.
     const actorMember = await client.query(
-      `SELECT 1 FROM credit_savings_circle_members WHERE circle_id=$1 AND user_id=$2 AND status='active'`,
+      'SELECT * FROM credit_savings_circle_members WHERE circle_id = $1 AND user_id = $2',
       [circleId, actorUserId]);
-    let actorAllowed = actorMember.rows.length > 0 || String(c.created_by) === String(actorUserId);
+    const actorRow = actorMember.rows[0];
+    if (actorRow && actorRow.status === 'invited') {
+      fail('Accept the circle invitation before running a payout', 'circle_consent_required', 403);
+    }
+    let actorAllowed = (actorRow && actorRow.status === 'active')
+      || String(c.created_by) === String(actorUserId);
     if (!actorAllowed && actorUserId) {
-      const actor = await client.query('SELECT role FROM users WHERE id=$1', [actorUserId]);
+      const actor = await client.query('SELECT role FROM users WHERE id = $1', [actorUserId]);
       actorAllowed = ['admin', 'super_admin'].includes(actor.rows[0]?.role);
     }
     if (!actorAllowed) fail('Only a circle member or admin can run the payout', 'circle_forbidden', 403);
-    // Fix round 6 MED: payout retry binding. A caller naming the
-    // cycle it meant gets that payout back as a replay instead
-    // of silently triggering the next cycle early.
+    if (c.status !== 'active') fail('Circle is not active', 'circle_inactive', 409);
+    // Payout retry binding: a caller naming the cycle it meant gets
+    // that payout back as a replay instead of triggering the next
+    // cycle early. The prior row is validated as a real payout for
+    // this circle and cycle, never trusted by key alone.
     if (expectedCycle != null && Number(expectedCycle) !== Number(c.current_cycle)) {
       const priorPayout = await client.query(
         `SELECT * FROM credit_savings_circle_entries
-          WHERE circle_id=$1 AND cycle=$2 AND kind='payout'`, [circleId, Number(expectedCycle)]);
+          WHERE circle_id = $1 AND cycle = $2 AND kind = 'payout'`,
+        [circleId, Number(expectedCycle)]);
       if (priorPayout.rows[0]) return { payout: priorPayout.rows[0], replay: true };
       fail('Circle cycle has moved; reload before payout', 'circle_cycle_mismatch', 409);
     }
-    const existing = await client.query(
-      'SELECT * FROM credit_savings_circle_entries WHERE idempotency_key=$1',
+    // A row already occupying the system payout key for the current
+    // cycle can never be a settled payout (settlement advances the
+    // cycle in the same transaction), so it is a plant or corruption:
+    // fail closed instead of replaying it as a fake payout.
+    const keyRow = await client.query(
+      'SELECT * FROM credit_savings_circle_entries WHERE idempotency_key = $1',
       [`circle-payout:${circleId}:${c.current_cycle}`]);
-    if (existing.rows[0]) return { payout: existing.rows[0], replay: true };
+    if (keyRow.rows[0]) {
+      fail('Circle payout key is already occupied', 'circle_payout_conflict', 409);
+    }
     const members = await client.query(
-      `SELECT * FROM credit_savings_circle_members WHERE circle_id=$1 AND status='active' ORDER BY payout_order`, [circleId]);
-    if (members.rows.length < 2) fail('A savings circle needs at least two members', 'circle_members_required', 409);
-    // Fix round 6 HIGH: rotation by fewest payouts received,
-    // then payout_order. The old first-never-paid fallback paid
-    // member #1 every cycle after round one forever.
+      `SELECT * FROM credit_savings_circle_members
+        WHERE circle_id = $1 ORDER BY payout_order`, [circleId]);
+    const pending = members.rows.some((m) => m.status === 'invited' || m.status === 'declined');
+    if (pending) {
+      fail('Circle consent is not complete', 'circle_consent_required', 403);
+    }
+    const activeMembers = members.rows.filter((m) => m.status === 'active');
+    if (activeMembers.length < 2) fail('A savings circle needs at least two members', 'circle_members_required', 409);
+    // Rotation by fewest payouts received, then payout_order. With
+    // the creator last, the first pot goes to the first invitee and
+    // the creator is paid last in every rotation.
     const paid = await client.query(
       `SELECT user_id, COUNT(*)::int AS n FROM credit_savings_circle_entries
-        WHERE circle_id=$1 AND kind='payout' GROUP BY user_id`, [circleId]);
+        WHERE circle_id = $1 AND kind = 'payout' GROUP BY user_id`, [circleId]);
     const paidCount = new Map(paid.rows.map((r) => [String(r.user_id), Number(r.n)]));
-    const next = [...members.rows].sort((a, b) =>
+    const next = [...activeMembers].sort((a, b) =>
       ((paidCount.get(String(a.user_id)) || 0) - (paidCount.get(String(b.user_id)) || 0))
       || (Number(a.payout_order) - Number(b.payout_order)))[0];
     const contribs = await client.query(
-      `SELECT COALESCE(SUM(e.amount_minor),0)::bigint AS total, COUNT(DISTINCT e.user_id)::int AS contributors
+      `SELECT COALESCE(SUM(e.amount_minor),0)::bigint AS total,
+              COUNT(DISTINCT e.user_id)::int AS contributors
          FROM credit_savings_circle_entries e
          JOIN credit_savings_circle_members m
            ON m.circle_id = e.circle_id AND m.user_id = e.user_id AND m.status = 'active'
-        WHERE e.circle_id=$1 AND e.kind='contribution' AND e.cycle=$2`,
+        WHERE e.circle_id = $1 AND e.kind = 'contribution' AND e.cycle = $2`,
       [circleId, c.current_cycle]);
-    if (Number(contribs.rows[0].contributors) < members.rows.length) {
+    if (Number(contribs.rows[0].contributors) < activeMembers.length) {
       fail('Cycle contributions are not complete', 'circle_cycle_incomplete', 409);
     }
     const amount = Number(contribs.rows[0].total);
-    const expected = Number(c.contribution_minor) * members.rows.length;
-    if (amount !== expected) fail('Circle pot does not match member contributions', 'circle_pot_mismatch', 409);
-    assertJournalPosted(await cashback.walletMove(client, { toUserId: next.user_id, amountMinor: amount, currencyCode: c.currency_code,
+    const expected = Number(c.contribution_minor) * activeMembers.length;
+    if (!Number.isSafeInteger(expected) || amount !== expected) {
+      fail('Circle pot does not match member contributions', 'circle_pot_mismatch', 409);
+    }
+    assertJournalPosted(await cashback.walletMove(client, {
+      toUserId: next.user_id, amountMinor: amount, currencyCode: c.currency_code,
       idempotencyKey: `circle-payout-load:${circleId}:${c.current_cycle}`,
-      referenceType: 'savings_circle', referenceId: circleId, reason: 'Savings circle rotating payout' }));
-    const { rows } = await client.query(
-      `INSERT INTO credit_savings_circle_entries (circle_id, user_id, kind, cycle, amount_minor, idempotency_key)
-       VALUES ($1,$2,'payout',$3,$4,$5) RETURNING *`,
+      referenceType: 'savings_circle', referenceId: circleId,
+      reason: 'Savings circle rotating payout',
+    }));
+    const inserted = await client.query(
+      `INSERT INTO credit_savings_circle_entries
+         (circle_id, user_id, kind, cycle, amount_minor, idempotency_key)
+       VALUES ($1,$2,'payout',$3,$4,$5)
+       ON CONFLICT DO NOTHING RETURNING *`,
       [circleId, next.user_id, c.current_cycle, amount, `circle-payout:${circleId}:${c.current_cycle}`]);
-    await client.query('UPDATE credit_savings_circles SET current_cycle = current_cycle + 1 WHERE id=$1', [circleId]);
-    return { payout: rows[0], recipientUserId: next.user_id, amountMinor: amount, currencyCode: c.currency_code };
+    if (!inserted.rows[0]) {
+      // The credit above rolls back with this failure: a conflicting
+      // row is never treated as proof the pot was paid.
+      fail('Circle payout key is already occupied', 'circle_payout_conflict', 409);
+    }
+    await client.query(
+      'UPDATE credit_savings_circles SET current_cycle = current_cycle + 1 WHERE id = $1', [circleId]);
+    return {
+      payout: inserted.rows[0], recipientUserId: next.user_id,
+      amountMinor: amount, currencyCode: c.currency_code,
+      cycle: Number(c.current_cycle), circleName: c.name,
+    };
   }, 'savings_circle_payout');
+  if (!result.replay) {
+    await circleNotify.notifyCirclePayout({
+      userId: result.recipientUserId, circleId, circleName: result.circleName,
+      cycle: result.cycle, amountMinor: result.amountMinor, currencyCode: result.currencyCode,
+    });
+  }
+  const { circleName, cycle, ...rest } = result;
+  return rest;
 }
 
-// Fix round 6 HIGH: members can see the terms they are funding
-// (amount, order, cycle) before contributing; no public listing.
+// Members and invitees can see the immutable terms they are being
+// asked to fund (amount, roster, order, total commitment, first
+// recipient, exit rules) before accepting or contributing. Display
+// names only: no email or phone. No public listing.
 async function getCircle({ circleId, userId }) {
+  assertCircleId(circleId);
   const { rows } = await pool.query(
-    'SELECT * FROM credit_savings_circles WHERE id=$1', [circleId]);
+    'SELECT * FROM credit_savings_circles WHERE id = $1', [circleId]);
   const circle = rows[0];
   if (!circle) fail('Circle not found', 'circle_not_found', 404);
-  const members = await pool.query(
-    `SELECT user_id, payout_order, status FROM credit_savings_circle_members
-      WHERE circle_id=$1 ORDER BY payout_order`, [circleId]);
-  const isMember = members.rows.some((m) => String(m.user_id) === String(userId));
-  if (!isMember && String(circle.created_by) !== String(userId)) {
-    const actor = await pool.query('SELECT role FROM users WHERE id=$1', [userId]).catch(() => ({ rows: [] }));
+  const members = await circleMemberRows(pool, circleId);
+  const mine = members.find((m) => String(m.user_id) === String(userId));
+  if (!mine && String(circle.created_by) !== String(userId)) {
+    const actor = await pool.query('SELECT role FROM users WHERE id = $1', [userId]);
     if (!['admin', 'super_admin'].includes(actor.rows[0]?.role)) {
       fail('Not a circle member', 'circle_forbidden', 403);
     }
   }
   const entries = await pool.query(
     `SELECT user_id, kind, cycle, amount_minor, created_at
-       FROM credit_savings_circle_entries WHERE circle_id=$1
+       FROM credit_savings_circle_entries WHERE circle_id = $1
       ORDER BY cycle, created_at`, [circleId]);
-  return { circle, members: members.rows, entries: entries.rows };
+  const contributed = new Set(entries.rows
+    .filter((e) => e.kind === 'contribution' && Number(e.cycle) === Number(circle.current_cycle))
+    .map((e) => String(e.user_id)));
+  return {
+    circle: stripCircleKey(circle),
+    members: members.map((m) => ({
+      ...m,
+      contributed_current_cycle: contributed.has(String(m.user_id)),
+      invite_expires_at: m.status === 'invited' && m.invited_at
+        ? new Date(new Date(m.invited_at).getTime() + CIRCLE_INVITE_EXPIRY_DAYS * 86400000).toISOString()
+        : null,
+    })),
+    entries: entries.rows,
+    terms: circleTerms(circle, members),
+    myStatus: mine ? mine.status : null,
+    myPayoutOrder: mine ? Number(mine.payout_order) : null,
+  };
 }
 
-// Fix round 6 HIGH: escrow trap exit. Creator/admin may close
-// anytime; any member may close once the current cycle is past
-// its cycle_days deadline (from circle creation or last payout)
-// with contributions incomplete, so a defaulting creator cannot
-// trap the pot. Current-cycle contributions refund to their
-// contributors in the same transaction; prior cycles settled.
+// Escrow trap exit with the creator bound by the same rules as
+// everyone else once money has rotated. The creator may cancel a
+// forming circle (no money has moved) or close before the first
+// payout; after the first payout the creator is under the same
+// deadline-plus-incomplete rule as any member, so taking a pot and
+// closing on the rest is impossible. Admins may close anytime.
+// Current-cycle contributions refund to their contributors in the
+// same transaction; prior cycles settled. Deliberately no
+// assertEnabled: closing and refunding must work while the kill
+// switch is off, or paused circles would trap escrow.
 async function closeCircle({ circleId, actorUserId }) {
-  return withTransaction(pool, async (client) => {
+  assertCircleId(circleId);
+  const result = await withTransaction(pool, async (client) => {
     const { rows } = await client.query(
-      'SELECT * FROM credit_savings_circles WHERE id=$1 FOR UPDATE', [circleId]);
+      'SELECT * FROM credit_savings_circles WHERE id = $1 FOR UPDATE', [circleId]);
     const c = rows[0];
     if (!c) fail('Circle not found', 'circle_not_found', 404);
-    if (c.status === 'closed') return { circle: c, replay: true, refunded: [] };
-    const member = await client.query(
-      `SELECT 1 FROM credit_savings_circle_members
-        WHERE circle_id=$1 AND user_id=$2 AND status='active'`, [circleId, actorUserId]);
-    let allowed = member.rows.length > 0 || String(c.created_by) === String(actorUserId);
+    if (c.status === 'closed') return { circle: c, replay: true, refunded: [], memberIds: [] };
+    const memberRes = await client.query(
+      'SELECT * FROM credit_savings_circle_members WHERE circle_id = $1 AND user_id = $2',
+      [circleId, actorUserId]);
+    const memberRow = memberRes.rows[0];
+    const isCreator = String(c.created_by) === String(actorUserId);
     let isAdmin = false;
     if (actorUserId) {
-      const actor = await client.query('SELECT role FROM users WHERE id=$1', [actorUserId])
-        .catch(() => ({ rows: [] }));
+      const actor = await client.query('SELECT role FROM users WHERE id = $1', [actorUserId]);
       isAdmin = ['admin', 'super_admin'].includes(actor.rows[0]?.role);
-      allowed = allowed || isAdmin;
     }
+    const allowed = isAdmin || isCreator || (memberRow && memberRow.status === 'active');
     if (!allowed) fail('Only a circle member or admin can close the circle', 'circle_forbidden', 403);
-    const isCreator = String(c.created_by) === String(actorUserId);
-    if (!isCreator && !isAdmin) {
-      const { rows: [anchor] } = await client.query(
-        `SELECT COALESCE(
-                  (SELECT MAX(created_at) FROM credit_savings_circle_entries
-                    WHERE circle_id=$1 AND kind='payout'),
-                  (SELECT created_at FROM credit_savings_circles WHERE id=$1)) AS since`,
-        [circleId]);
-      const deadline = new Date(anchor.since).getTime() + Number(c.cycle_days) * 86400000;
-      if (Date.now() < deadline) {
-        fail('Circle cycle has not reached its deadline', 'circle_close_too_early', 409);
+    if (!isAdmin) {
+      const payoutCount = await client.query(
+        `SELECT COUNT(*)::int AS n FROM credit_savings_circle_entries
+          WHERE circle_id = $1 AND kind = 'payout'`, [circleId]);
+      const creatorAnytime = isCreator
+        && (c.status === 'forming' || Number(payoutCount.rows[0].n) === 0);
+      if (!creatorAnytime) {
+        if (c.status === 'forming') {
+          fail('Only the creator can cancel a forming circle', 'circle_forbidden', 403);
+        }
+        const { rows: [anchor] } = await client.query(
+          `SELECT COALESCE(
+                    (SELECT MAX(created_at) FROM credit_savings_circle_entries
+                      WHERE circle_id = $1 AND kind = 'payout'),
+                    (SELECT created_at FROM credit_savings_circles WHERE id = $1)) AS since`,
+          [circleId]);
+        const deadline = new Date(anchor.since).getTime() + Number(c.cycle_days) * 86400000;
+        if (Date.now() < deadline) {
+          fail('Circle cycle has not reached its deadline', 'circle_close_too_early', 409);
+        }
+        // A complete cycle is not trapped: run the payout instead of
+        // refunding a pot everyone already funded.
+        const counts = await client.query(
+          `SELECT
+             (SELECT COUNT(*)::int FROM credit_savings_circle_members
+               WHERE circle_id = $1 AND status = 'active') AS members,
+             (SELECT COUNT(DISTINCT user_id)::int FROM credit_savings_circle_entries
+               WHERE circle_id = $1 AND cycle = $2 AND kind = 'contribution') AS contributors`,
+          [circleId, c.current_cycle]);
+        if (Number(counts.rows[0].contributors) >= Number(counts.rows[0].members)
+            && Number(counts.rows[0].members) > 0) {
+          fail('Circle cycle is complete; run the payout instead of closing', 'circle_close_cycle_complete', 409);
+        }
       }
     }
     const contribs = await client.query(
       `SELECT user_id, amount_minor FROM credit_savings_circle_entries
-        WHERE circle_id=$1 AND cycle=$2 AND kind='contribution'
+        WHERE circle_id = $1 AND cycle = $2 AND kind = 'contribution'
           AND NOT EXISTS (SELECT 1 FROM credit_savings_circle_entries r
-                           WHERE r.circle_id=$1 AND r.cycle=$2
+                           WHERE r.circle_id = $1 AND r.cycle = $2
                              AND r.user_id = credit_savings_circle_entries.user_id
-                             AND r.kind='refund')
+                             AND r.kind = 'refund')
         ORDER BY user_id`, [circleId, c.current_cycle]);
     const refunded = [];
     for (const row of contribs.rows) {
+      const refundKey = `circle-refund:${circleId}:${c.current_cycle}:${row.user_id}`;
+      // A row occupying the refund key that is not exactly this
+      // refund is a plant or corruption. Fail closed before any
+      // money moves; the namespaced contribution keys and the
+      // migration backfill mean clients can no longer plant one.
+      const occupant = await client.query(
+        'SELECT * FROM credit_savings_circle_entries WHERE idempotency_key = $1', [refundKey]);
+      if (occupant.rows[0]) {
+        const o = occupant.rows[0];
+        const exact = o.kind === 'refund'
+          && String(o.circle_id) === String(circleId)
+          && Number(o.cycle) === Number(c.current_cycle)
+          && String(o.user_id) === String(row.user_id)
+          && Number(o.amount_minor) === Number(row.amount_minor);
+        if (!exact) fail('Circle refund key is already occupied', 'circle_refund_conflict', 409);
+        continue;
+      }
       assertJournalPosted(await cashback.walletMove(client, {
         toUserId: row.user_id, amountMinor: Number(row.amount_minor),
         currencyCode: c.currency_code,
@@ -2174,18 +2618,48 @@ async function closeCircle({ circleId, actorUserId }) {
         referenceType: 'savings_circle', referenceId: circleId,
         reason: 'Savings circle close refund',
       }));
-      const { rows: [entry] } = await client.query(
+      const inserted = await client.query(
         `INSERT INTO credit_savings_circle_entries
            (circle_id, user_id, kind, cycle, amount_minor, idempotency_key)
-         VALUES ($1,$2,'refund',$3,$4,$5) RETURNING *`,
-        [circleId, row.user_id, c.current_cycle, row.amount_minor,
-         `circle-refund:${circleId}:${c.current_cycle}:${row.user_id}`]);
-      refunded.push(entry);
+         VALUES ($1,$2,'refund',$3,$4,$5)
+         ON CONFLICT DO NOTHING RETURNING *`,
+        [circleId, row.user_id, c.current_cycle, row.amount_minor, refundKey]);
+      if (!inserted.rows[0]) {
+        const check = await client.query(
+          'SELECT * FROM credit_savings_circle_entries WHERE idempotency_key = $1', [refundKey]);
+        const o = check.rows[0];
+        const exact = o && o.kind === 'refund'
+          && String(o.circle_id) === String(circleId)
+          && Number(o.cycle) === Number(c.current_cycle)
+          && String(o.user_id) === String(row.user_id)
+          && Number(o.amount_minor) === Number(row.amount_minor);
+        // The refund credit rolls back with this failure rather than
+        // paying against a row that does not prove this refund.
+        if (!exact) fail('Circle refund key is already occupied', 'circle_refund_conflict', 409);
+        continue;
+      }
+      refunded.push(inserted.rows[0]);
     }
     const { rows: [closed] } = await client.query(
-      `UPDATE credit_savings_circles SET status='closed' WHERE id=$1 RETURNING *`, [circleId]);
-    return { circle: closed, refunded };
+      `UPDATE credit_savings_circles SET status = 'closed' WHERE id = $1 RETURNING *`, [circleId]);
+    const all = await client.query(
+      `SELECT user_id FROM credit_savings_circle_members
+        WHERE circle_id = $1 AND status IN ('active', 'invited')`, [circleId]);
+    return { circle: closed, refunded, memberIds: all.rows.map((r) => r.user_id) };
   }, 'savings_circle_close');
+  if (!result.replay) {
+    const refundByUser = new Map(result.refunded.map((r) => [String(r.user_id), r]));
+    await Promise.all(result.memberIds.map((memberId) => {
+      const refund = refundByUser.get(String(memberId));
+      return circleNotify.notifyCircleClosed({
+        userId: memberId, circleId, circleName: result.circle.name,
+        amountMinor: refund ? Number(refund.amount_minor) : null,
+        currencyCode: result.circle.currency_code,
+      });
+    }));
+  }
+  const { memberIds, ...rest } = result;
+  return { ...rest, circle: stripCircleKey(rest.circle) };
 }
 
 // Diaspora payer: topup row and wallet transfer commit atomically;
@@ -2245,6 +2719,7 @@ module.exports = {
   confirmSession, finder, reserve, reverseSameDay, rateStation, complain,
   setAvailability, suspendStation, myStations, stationHistory,
   floatLine, drawFloat, repayFloat, createCircle, circleContribute, circlePayout, getCircle, closeCircle,
+  acceptCircleInvite, declineCircleInvite, listMyCircles, searchCircleMembers,
   diasporaTopup, adminStations, adminVerifyStation, verifyProvisional,
   expireReservations, cancelReservation, amlFlag, verifyPin,
   releaseBond, forfeitBond, masterConsent, subAgents, masterWholesale,

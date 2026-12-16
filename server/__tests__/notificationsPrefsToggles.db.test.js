@@ -638,6 +638,10 @@ ddescribe('Track C preference toggles (DB)', () => {
         // Cashback wiring: notify() in creditBonusNotifications; the
         // four types are the only ones its callers pass.
         { file: 'services/creditBonusNotifications.js', name: 'type', expansions: ['credit_bonus_earned', 'credit_bonus_vested', 'credit_bonus_expiring', 'credit_bonus_clawed'] },
+        // Savings circle consent/money notices: send() in
+        // creditCircleNotifications; the six types are the only ones
+        // its callers pass.
+        { file: 'services/creditCircleNotifications.js', name: 'type', expansions: ['credit_circle_invited', 'credit_circle_accepted', 'credit_circle_declined', 'credit_circle_activated', 'credit_circle_payout', 'credit_circle_closed'] },
         // Credit redesign checkpoint 3 (D-800): notifyCardActionCustomer
         // fan-out in the card service; the three types are the only ones
         // its callers pass (reveal, security-code reset, limits set).

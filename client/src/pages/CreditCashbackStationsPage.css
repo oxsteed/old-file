@@ -1,3 +1,15 @@
 .cashback-stations-page { max-width: 960px; margin: 0 auto; padding: 16px; }
 .cashback-stations-page.assisted { font-size: 20px; }
 .cashback-stations-admin { padding: 16px; }
+.circle-section { margin-top: 32px; }
+.circle-list { list-style: none; padding: 0; display: grid; gap: 8px; }
+.circle-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  color: var(--color-text);
+  padding: 12px 16px;
+}
+.circle-detail { margin: 16px 0; }
+.circle-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.circle-roster { padding-inline-start: 24px; display: grid; gap: 4px; }

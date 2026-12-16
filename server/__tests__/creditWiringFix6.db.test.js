@@ -67,8 +67,10 @@ describeDb('credit wiring fix round 6', () => {
     for (const [i, uid] of [a, b, c].entries()) await seed(uid, 10000, `rot-${i}`);
     const circle = await stations.createCircle({
       name: `${tag} rotation`, currencyCode: 'USD', contributionMinor: 1000,
-      createdBy: a, memberUserIds: [b, c, b],
+      createdBy: a, memberUserIds: [b, c, b], idempotencyKey: `${tag}-rot-create`,
     });
+    await stations.acceptCircleInvite({ circleId: circle.id, userId: b });
+    await stations.acceptCircleInvite({ circleId: circle.id, userId: c });
     const recipients = [];
     for (let cycle = 1; cycle <= 7; cycle += 1) {
       for (const uid of [a, b, c]) {
@@ -88,7 +90,8 @@ describeDb('credit wiring fix round 6', () => {
       expect(retry.replay).toBe(true);
       expect(retry.payout.id).toBe(payout.payout.id);
     }
-    expect(recipients).toEqual([a, b, c, a, b, c, a]);
+    // Creator-last (D-2253): invitees in creator order, creator last.
+    expect(recipients).toEqual([b, c, a, b, c, a, b]);
     await expect(stations.circleContribute({
       circleId: circle.id, userId: a, idempotencyKey: `${tag}-rot-bad-amount`,
       expectedCycle: 8, expectedAmountMinor: 999,
@@ -103,8 +106,10 @@ describeDb('credit wiring fix round 6', () => {
     for (const [i, uid] of [a, b, c].entries()) await seed(uid, 10000, `close-${i}`);
     const circle = await stations.createCircle({
       name: `${tag} close`, currencyCode: 'USD', contributionMinor: 1000, cycleDays: 1,
-      createdBy: a, memberUserIds: [b, c],
+      createdBy: a, memberUserIds: [b, c], idempotencyKey: `${tag}-close-create`,
     });
+    await stations.acceptCircleInvite({ circleId: circle.id, userId: b });
+    await stations.acceptCircleInvite({ circleId: circle.id, userId: c });
     for (const uid of [a, b, c]) {
       await stations.circleContribute({
         circleId: circle.id, userId: uid, idempotencyKey: `${tag}-close-1-${uid}`,
