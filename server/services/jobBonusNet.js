@@ -20,6 +20,22 @@
 // cannot bind the same tender twice. Capture top-up paths that
 // cannot take the job lock pass rewriteStamp:false and still
 // bind net, never gross.
+//
+// Fix round 8 HIGH (bind unlocked restore race): the job row
+// lock alone never serialized the bind against a restore. Only
+// the hire-failed restore takes the job row; every other restore
+// (refund reconcile, rail-switch offline, cancel/no-show sweep,
+// re-hire ineligible) serializes on the spend/restore reference
+// advisory lock plus allocation row locks, neither of which the
+// bind took. A restore could therefore commit between the net
+// read and the leg commit: the customer held the bonus again
+// while the new leg still discounted by it and settlement topped
+// it up a second time. The bind now takes the same reference
+// lock, in the same order (job row, then reference, then
+// allocation/lot rows), before reading net, and holds it to the
+// caller's commit. Callers must pass a transaction client, never
+// the pool: an advisory transaction lock on a pooled autocommit
+// query releases before the read it was meant to protect.
 
 const { AppError } = require('../middleware/errorHandler');
 const logger = require('../utils/logger');
@@ -124,6 +140,15 @@ async function bindNetJobBonus(client, {
       stampMinor, currencyMismatch: false, otherNetMinor: 0,
     };
   }
+  // Serialize against spend/restore of this job's tender in the
+  // leg currency before reading net (fix round 8). A restore in
+  // another currency cannot change the amount bound here (it
+  // only shrinks otherNet, and a mismatch binds zero either
+  // way), so the leg-currency lock is the one that matters.
+  if (job.client_id && /^[A-Z]{3}$/.test(currency)) {
+    await require('./creditCashbackService').lockSpendRestoreRef(
+      client, job.client_id, currency, 'job', String(job.id));
+  }
   const groups = await unrestoredAllocations(client, job.id);
   const mine = groups.filter((g) => String(g.userId) === String(job.client_id));
   const inCurrency = mine.filter((g) => g.currencyCode === currency);
@@ -138,13 +163,19 @@ async function bindNetJobBonus(client, {
   // restore the excess instead of stranding it spent behind a
   // capped stamp (the spend-replay excess cap does the same).
   // Cumulative-target restore keyed by target, so a replayed
-  // bind never restores twice. Runs in its own transaction:
-  // if the caller's leg later rolls back, the customer simply
-  // holds the excess again and the next bind reads net lower.
+  // bind never restores twice. Fix round 8: runs on the
+  // caller's client, inside the bind transaction. It used to
+  // run in its own transaction, which was only safe while the
+  // bind held no lock; under the reference lock that second
+  // transaction would wait on the bind while the bind waited
+  // on it. Atomic with the leg now: a rolled-back leg rolls
+  // the excess restore back too and the next bind redoes it
+  // against the same net, instead of the customer holding the
+  // excess beside a leg that never landed.
   if (rewriteStamp && !currencyMismatch && netMinor > boundMinor) {
     const grossMinor = inCurrency.reduce((sum, g) => sum + g.grossMinor, 0);
     const targetRestored = (grossMinor - netMinor) + (netMinor - boundMinor);
-    await require('./creditCashbackService').restoreSpentBonus({
+    await require('./creditCashbackService').restoreSpentBonusInTransaction(client, {
       userId: job.client_id, currencyCode: currency,
       targetRestoredMinor: targetRestored,
       referenceType: 'job', referenceId: String(job.id),

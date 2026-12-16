@@ -1957,6 +1957,15 @@ async function assertJobAttendanceForCompletion(client, jobId) {
 async function completeJobCore({ job, jobId, asClient, actorUserId = null, req = null }) {
   // Wrap all state changes in a transaction for atomicity
   return withJobTransaction(pool, async (client) => {
+    // Fix round 8 MED: canonical lock order job -> payment.
+    // Completion used to lock payments first and reach the job
+    // row later (markJobPayoutPaid, completion update), while
+    // hand-back, no-show and rail switch lock the job first and
+    // payments second: a settle racing a refund release could
+    // deadlock instead of serializing. Locking the job first
+    // makes the refund either land entirely before completion
+    // (capture then refuses the refunded hold) or wait for it.
+    await client.query('SELECT id FROM jobs WHERE id = $1 FOR UPDATE', [jobId]);
     // Review P1-3-F14: the agreement and the job's money are linked through
     // change orders. A proposed-but-undecided change order means the agreed
     // price is in flux — completing (and capturing escrow) now could settle

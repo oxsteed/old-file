@@ -573,11 +573,27 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null, verifyPendingOn
     return { retired: false, reason: 'payment_leg_unverifiable' };
   }
   const chargeModel = require('./stripeChargeModel');
-  for (const payment of payments) {
+  // Fix round 8: each leg retires under its payment row lock,
+  // the same lock settle/capture takes before moving money.
+  // The unlocked sweep refund could land between settle's
+  // refund-state check and its transfer (helper paid from a
+  // refunded hold), and its status update then matched zero
+  // rows and was swallowed. State is re-read under the lock,
+  // so a leg captured since the scan refuses here instead of
+  // being refunded beside the settlement.
+  const retireOne = async (client, scanned) => {
+    const { rows: freshRows } = await client.query(
+      `SELECT p.id, p.status, p.stripe_payment_intent_id, p.stripe_account_id,
+              p.destination_account_id, p.charge_model, p.refunded_amount, p.metadata,
+              ${releaseRefundSql('p')} AS is_release_refund
+         FROM payments p WHERE p.id = $1 ORDER BY p.id FOR UPDATE OF p`,
+      [scanned.id]);
+    const payment = freshRows[0];
+    if (!payment) return { retired: false, reason: 'payment_leg_unverifiable' };
     const meta = parseMeta(payment.metadata);
     const pending = markerTrue(meta.bonusLegRetirePending);
     const verified = markerTrue(meta.bonusLegRetiredVerified);
-    if (verifyPendingOnly && !pending && meta.canceledBy !== 'rail_switch') continue;
+    if (verifyPendingOnly && !pending && meta.canceledBy !== 'rail_switch') return null;
     // A platform-hold leg refunded by a verified release is
     // retired, not a captured-then-refunded fraction restore.
     // Fix round 7 HIGH: when retirement is proven (verified
@@ -591,7 +607,7 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null, verifyPendingOn
         .includes(payment.status));
     if (provenRetired) {
       if (pending || !verified) {
-        await pool.query(
+        await client.query(
           `UPDATE payments
               SET metadata = (COALESCE(metadata, '{}'::jsonb)
                     || '{"bonusLegRetiredVerified":true}'::jsonb)
@@ -601,9 +617,9 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null, verifyPendingOn
           [payment.id],
         ).catch(() => null);
       }
-      continue;
+      return null;
     }
-    if (verifyPendingOnly && verified && !pending) continue;
+    if (verifyPendingOnly && verified && !pending) return null;
     if (['captured', 'disputed', 'succeeded', 'paid', 'completed',
       'partially_refunded'].includes(payment.status)
       || Number(payment.refunded_amount || 0) > 0) {
@@ -631,7 +647,7 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null, verifyPendingOn
       'requires_confirmation', 'requires_action', 'processing'].includes(payment.status)) {
       // Terminal-safe only: webhook/verified canceled and failed.
       // Anything unknown fails closed (fix round 3 MED).
-      if (['canceled', 'failed'].includes(payment.status)) continue;
+      if (['canceled', 'failed'].includes(payment.status)) return null;
       return { retired: false, reason: `payment_status_${payment.status}` };
     }
     if (!payment.stripe_payment_intent_id) {
@@ -651,7 +667,7 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null, verifyPendingOn
         ? { stripeAccount: payment.stripe_account_id } : undefined;
       const verified = await retirePaymentIntent(stripe, payment.stripe_payment_intent_id, opts);
       if (!verified.retired) return { retired: false, reason: verified.reason };
-      await pool.query(
+      await client.query(
         `UPDATE payments
             SET status = 'canceled', payment_hold_status = 'released',
                 metadata = (COALESCE(metadata, '{}'::jsonb)
@@ -661,7 +677,7 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null, verifyPendingOn
           WHERE id = $1 AND status = $2`,
         [payment.id, payment.status],
       ).catch(() => null);
-      continue;
+      return null;
     }
     let released = false;
     try {
@@ -682,7 +698,7 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null, verifyPendingOn
       return { retired: false, reason: 'intent_release_failed' };
     }
     if (!released) return { retired: false, reason: 'intent_release_unavailable' };
-    await pool.query(
+    await client.query(
       `UPDATE payments
           SET status = $2, payment_hold_status = 'released', updated_at = NOW(),
               metadata = (COALESCE(metadata, '{}'::jsonb)
@@ -691,6 +707,13 @@ async function releaseJobMoneyLegs(jobId, { stripeClient = null, verifyPendingOn
         WHERE id = $1 AND status = $3`,
       [payment.id, model === 'platform_hold' ? 'refunded' : 'canceled', payment.status],
     ).catch(() => null);
+    return null;
+  };
+  const { withTransaction } = require('../utils/transaction');
+  for (const scanned of payments) {
+    const failure = await withTransaction(
+      pool, (client) => retireOne(client, scanned), 'job_money_leg_retire');
+    if (failure) return failure;
   }
   return { retired: true };
 }

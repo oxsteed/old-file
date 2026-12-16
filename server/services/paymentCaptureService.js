@@ -117,6 +117,130 @@ function bonusPaidOf(payment) {
   return Math.max(0, Number(paymentMeta(payment).bonus_paid_minor) || 0);
 }
 
+// Fix round 8 HIGH (settle refunded hold): settle/capture used
+// to trust the caller's payment snapshot. settlePlatformHold
+// never re-read the row at all: a hold refunded by hand-back,
+// no-show, cancel sweep, rail switch or admin refund still
+// transferred gross-minus-fee (plus the bonus gross-up) to the
+// helper, the final guarded UPDATE matched zero rows, and the
+// caller was told it settled. The customer held the refund and
+// the helper held the settlement. Every settle/capture now
+// re-reads the payment row FOR UPDATE on the caller's
+// transaction client and refuses refunded, released, reversed
+// or release-marked holds with a retryable 409 before any
+// Stripe money moves. Refund paths that release a hold take
+// the same row lock (hand-back/no-show classify, cancel sweep
+// and onCancelled since this round) or stamp a release marker
+// before releasing (rail switch), so the check and the
+// transfer serialize against the refund instead of racing it.
+// A legitimate settle replay (captured, released, settle marker
+// or transfer id stamped) returns the prior result.
+const RELEASE_MARKERS = [
+  'bonusLegRetirePending', 'bonusLegRetiredVerified',
+  'handbackRefundInitiated', 'handbackReleaseStanding',
+  'noShowReleaseStanding',
+];
+
+function holdRefusedError(payment) {
+  const { AppError } = require('../middleware/errorHandler');
+  const meta = paymentMeta(payment);
+  const { markerTrue } = require('./jobBonusNet');
+  const refunded = payment.status !== 'captured'
+    && (['refunded', 'partially_refunded'].includes(payment.status)
+    || Number(payment.refunded_amount || 0) > 0
+    || ['released', 'refunded', 'reversed'].includes(payment.payment_hold_status)
+    || RELEASE_MARKERS.some((key) => markerTrue(meta[key]))
+    || (meta.canceledBy != null && meta.canceledBy !== ''));
+  if (refunded) {
+    return new AppError(
+      'This payment hold was already refunded or released and cannot be settled',
+      409, 'payment_hold_refunded');
+  }
+  return new AppError(
+    'This payment hold is not in a settleable state',
+    409, 'payment_hold_state_invalid');
+}
+
+async function lockPaymentRow(client, paymentId) {
+  const { rows } = await client.query(
+    'SELECT * FROM payments WHERE id = $1 FOR UPDATE', [paymentId]);
+  if (!rows[0]) {
+    const { AppError } = require('../middleware/errorHandler');
+    throw new AppError(
+      'This payment hold could not be verified and cannot be settled',
+      409, 'payment_hold_state_invalid');
+  }
+  return rows[0];
+}
+
+// An admin refund reserves an attempt row before the provider
+// call, which runs outside the payment lock. A pending or
+// succeeded attempt therefore means refund money is in flight
+// or already returned even when refunded_amount has not been
+// stamped yet; settling beside it pays the helper from a hold
+// being refunded.
+async function assertNoRefundAttempt(client, paymentId) {
+  const { rows: tbl } = await client.query(
+    `SELECT to_regclass('payment_refund_attempts') AS t`);
+  if (!tbl[0]?.t) return;
+  const { rows } = await client.query(
+    `SELECT 1 FROM payment_refund_attempts
+      WHERE payment_id = $1 AND status IN ('pending', 'succeeded')
+      LIMIT 1`, [paymentId]);
+  if (rows.length) {
+    const { AppError } = require('../middleware/errorHandler');
+    throw new AppError(
+      'A refund for this payment hold is already in progress and it cannot be settled',
+      409, 'payment_hold_refunded');
+  }
+}
+
+// Gate for a row about to capture/settle. Captured rows are the
+// caller's replay case and never reach here.
+async function assertHoldSettleable(client, payment) {
+  if (payment.status !== 'authorized') throw holdRefusedError(payment);
+  const meta = paymentMeta(payment);
+  const { markerTrue } = require('./jobBonusNet');
+  if (Number(payment.refunded_amount || 0) > 0
+    || ['released', 'refunded', 'reversed'].includes(payment.payment_hold_status)
+    || RELEASE_MARKERS.some((key) => markerTrue(meta[key]))
+    || (meta.canceledBy != null && meta.canceledBy !== '')) {
+    throw holdRefusedError(payment);
+  }
+  await assertNoRefundAttempt(client, payment.id);
+}
+
+// Prior settle result for a captured platform hold, or null
+// when captured does not prove this service settled it (a
+// webhook can mark a funded hold captured/released with no
+// transfer; replaying that as settled would strand the helper,
+// and settling it blind could double-pay a legacy net-zero
+// settle, so the caller refuses it for reconciliation).
+function settledReplay(payment) {
+  if (payment.status !== 'captured') return null;
+  const meta = paymentMeta(payment);
+  const { markerTrue } = require('./jobBonusNet');
+  const transferId = payment.stripe_transfer_id
+    || meta.bonusTopupTransferId || null;
+  if (chargeModel.modelOf(payment) === 'platform_hold') {
+    if (payment.payment_hold_status === 'released'
+      && (transferId || markerTrue(meta.platformHoldSettled))) {
+      return {
+        paymentId: payment.id,
+        chargeId: payment.stripe_charge_id || null,
+        transferId, replay: true,
+      };
+    }
+    return null;
+  }
+  return {
+    paymentId: payment.id,
+    chargeId: payment.stripe_charge_id || null,
+    transferId: meta.bonusTopupTransferId || null,
+    replay: true,
+  };
+}
+
 /**
  * Bonus tender top-up (slice D): the captured charge carried only
  * the cash remainder, so the platform transfers the bonus portion
@@ -128,67 +252,93 @@ function bonusPaidOf(payment) {
  * idempotency key, never a double top-up). Partial captures top up
  * only the captured fraction of the bonus.
  */
-async function bonusTopUpTransfer(payment, capturedMinor) {
-  // Bind net unrestored tender (fix round 7), capped at the
-  // metadata stamp this charge was discounted by: tender a
-  // refund reconcile already restored must not top up again.
-  // No job lock here, so no stamp rewrite; the bind is read-only.
-  let bonus = bonusPaidOf(payment);
-  if (bonus > 0 && payment.job_id) {
-    const { bindNetJobBonus } = require('./jobBonusNet');
-    const { rows } = await pool.query(
-      'SELECT id, client_id, bonus_paid_minor FROM jobs WHERE id = $1', [payment.job_id]);
-    if (rows[0]) {
-      const bound = await bindNetJobBonus(pool, {
-        job: rows[0], currencyCode: String(payment.currency || 'usd').toUpperCase(),
-        capMinor: bonus, rewriteStamp: false,
-      });
-      bonus = bound.boundMinor;
+async function bonusTopUpTransfer(paymentSnapshot, capturedMinor, { client = null } = {}) {
+  // Fix round 8: the bind and the attempt stamp run on the
+  // caller's transaction client when there is one. The bind
+  // takes the spend/restore reference lock (jobBonusNet), which
+  // only protects the net read while the transaction that holds
+  // it also creates the transfer; on the pool it released
+  // before the transfer and a restore could land in between,
+  // topping up bonus the customer already held again. The
+  // attempt stamp used to update payments through the pool,
+  // which blocks forever when the caller already holds the
+  // payment row FOR UPDATE (job completion): the stamp waited
+  // on the completion transaction while completion waited on
+  // the top-up. Stamping inside the caller's transaction trades
+  // the stamp-survives-rollback property for not hanging; a
+  // rollback after the transfer exists still replays the same
+  // Stripe idempotency key on retry inside the horizon, and a
+  // previously stamped attempt is still honoured past it.
+  const run = async (tx, payment = paymentSnapshot) => {
+    // Bind net unrestored tender (fix round 7), capped at the
+    // metadata stamp this charge was discounted by: tender a
+    // refund reconcile already restored must not top up again.
+    // No job lock here, so no stamp rewrite; the bind is
+    // read-only apart from the reference lock it now holds.
+    let bonus = bonusPaidOf(payment);
+    if (bonus <= 0) return null;
+    if (payment.job_id) {
+      const { bindNetJobBonus } = require('./jobBonusNet');
+      const { rows } = await tx.query(
+        'SELECT id, client_id, bonus_paid_minor FROM jobs WHERE id = $1', [payment.job_id]);
+      if (rows[0]) {
+        const bound = await bindNetJobBonus(tx, {
+          job: rows[0], currencyCode: String(payment.currency || 'usd').toUpperCase(),
+          capMinor: bonus, rewriteStamp: false,
+        });
+        bonus = bound.boundMinor;
+      }
     }
-  }
-  if (bonus <= 0) return null;
-  const model = chargeModel.modelOf(payment);
-  const destination = model === 'direct' ? payment.stripe_account_id : payment.destination_account_id;
-  const authorizedMinor = captureCents(payment.amount, null, payment.currency);
-  const fraction = authorizedMinor > 0 ? Math.min(1, capturedMinor / authorizedMinor) : 1;
-  const amount = Math.floor(bonus * fraction);
-  if (amount <= 0) return null;
-  // Persist the attempt before the Stripe call (slice C crash
-  // window): if the process dies after the transfer exists but
-  // before its id stamps on the payment, a retry past the 24h
-  // idempotency horizon reconciles the transfer list by metadata
-  // instead of topping up twice. The stamp commits on its own
-  // connection so it survives a caller transaction rollback.
-  const paymentMeta = typeof payment.metadata === 'string'
-    ? JSON.parse(payment.metadata || '{}') : (payment.metadata || {});
-  let attemptAt = paymentMeta.bonusTopupAttemptAt || null;
-  if (!attemptAt) {
-    // Fix round 3 MED: fail closed if the attempt stamp cannot be
-    // persisted, and use the effective DB stamp (a stale caller
-    // snapshot must not disable past-horizon reconciliation).
-    const stamped = await pool.query(
-      `UPDATE payments
-          SET metadata = COALESCE(metadata, '{}'::jsonb)
-            || jsonb_build_object('bonusTopupAttemptAt',
-                 COALESCE(metadata->>'bonusTopupAttemptAt', $2::text)),
-              updated_at = NOW()
-        WHERE id = $1
-        RETURNING metadata->>'bonusTopupAttemptAt' AS attempt_at`,
-      [payment.id, new Date().toISOString()],
-    );
-    attemptAt = stamped.rows[0]?.attempt_at || null;
-    if (!attemptAt) throw new Error('bonus top-up attempt stamp could not be persisted');
-  }
-  const transfer = await require('./bonusTenderService').stripeTopUp({
-    stripe,
-    amountMinor: amount,
-    currencyCode: String(payment.currency || 'usd').toUpperCase(),
-    destinationAccountId: destination,
-    idempotencyKey: `bonus-topup:job:${payment.job_id}:payment:${payment.id}`,
-    metadata: { job_id: String(payment.job_id || ''), payment_id: String(payment.id), bonus_tender_topup: 'true' },
-    attemptStartedAt: attemptAt,
-  });
-  return transfer?.id || null;
+    if (bonus <= 0) return null;
+    const model = chargeModel.modelOf(payment);
+    const destination = model === 'direct' ? payment.stripe_account_id : payment.destination_account_id;
+    const authorizedMinor = captureCents(payment.amount, null, payment.currency);
+    const fraction = authorizedMinor > 0 ? Math.min(1, capturedMinor / authorizedMinor) : 1;
+    const amount = Math.floor(bonus * fraction);
+    if (amount <= 0) return null;
+    // Persist the attempt before the Stripe call (slice C crash
+    // window): if the process dies after the transfer exists but
+    // before its id stamps on the payment, a retry past the 24h
+    // idempotency horizon reconciles the transfer list by metadata
+    // instead of topping up twice.
+    const meta = paymentMeta(payment);
+    let attemptAt = meta.bonusTopupAttemptAt || null;
+    if (!attemptAt) {
+      // Fix round 3 MED: fail closed if the attempt stamp cannot be
+      // persisted, and use the effective DB stamp (a stale caller
+      // snapshot must not disable past-horizon reconciliation).
+      const stamped = await tx.query(
+        `UPDATE payments
+            SET metadata = COALESCE(metadata, '{}'::jsonb)
+              || jsonb_build_object('bonusTopupAttemptAt',
+                   COALESCE(metadata->>'bonusTopupAttemptAt', $2::text)),
+                updated_at = NOW()
+          WHERE id = $1
+          RETURNING metadata->>'bonusTopupAttemptAt' AS attempt_at`,
+        [payment.id, new Date().toISOString()],
+      );
+      attemptAt = stamped.rows[0]?.attempt_at || null;
+      if (!attemptAt) throw new Error('bonus top-up attempt stamp could not be persisted');
+    }
+    const transfer = await require('./bonusTenderService').stripeTopUp({
+      stripe,
+      amountMinor: amount,
+      currencyCode: String(payment.currency || 'usd').toUpperCase(),
+      destinationAccountId: destination,
+      idempotencyKey: `bonus-topup:job:${payment.job_id}:payment:${payment.id}`,
+      metadata: { job_id: String(payment.job_id || ''), payment_id: String(payment.id), bonus_tender_topup: 'true' },
+      attemptStartedAt: attemptAt,
+    });
+    return transfer?.id || null;
+  };
+  if (client) return run(client);
+  // Standalone: payment row before the bind reference lock,
+  // the same order capture/settle take, so the attempt stamp
+  // and bind cannot deadlock against a capture in flight.
+  return withTransaction(pool, async (tx) => {
+    const fresh = await lockPaymentRow(tx, payment.id);
+    return run(tx, fresh);
+  }, 'bonus_topup_transfer');
 }
 
 function captureCents(amount, captureAmountCents, currency = 'USD') {
@@ -202,63 +352,97 @@ function captureCents(amount, captureAmountCents, currency = 'USD') {
  * @returns {Promise<{ success: boolean, paymentId: any, chargeId?: string|null }>}
  */
 async function captureAuthorizedPayment({ paymentId, jobId, amount, actorUserId = null, req = null }) {
-  const paymentResult = await pool.query(
-    `SELECT id, job_id, stripe_payment_intent_id, stripe_account_id, status, capture_amount_cents, pending_increase_cents,
-            charge_model, destination_account_id, currency, amount, platform_fee, metadata
-       FROM payments WHERE id = $1`,
-    [paymentId],
-  );
-
-  if (paymentResult.rows.length === 0) {
+  // Unlocked pre-read only to learn the job for lock ordering;
+  // every money decision below uses the locked fresh row.
+  const { rows: preRows } = await pool.query(
+    'SELECT id, job_id FROM payments WHERE id = $1', [paymentId]);
+  if (!preRows[0]) {
     throw new Error(`Payment not found: ${paymentId}`);
   }
+  const outcome = await withTransaction(pool, async (client) => {
+    // Canonical order job -> payment, matching hand-back,
+    // no-show and rail switch, so capture serializes against a
+    // refund release instead of deadlocking or racing it.
+    const preJobId = preRows[0].job_id;
+    if (preJobId && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+      .test(String(preJobId))) {
+      await client.query('SELECT id FROM jobs WHERE id = $1 FOR UPDATE', [preJobId]);
+    }
+    const payment = await lockPaymentRow(client, paymentId);
+    if (String(payment.job_id || '') !== String(preJobId || '')) {
+      const { AppError } = require('../middleware/errorHandler');
+      throw new AppError(
+        'This payment hold changed while it was being verified and cannot be settled',
+        409, 'payment_hold_state_invalid');
+    }
+    const replay = settledReplay(payment);
+    if (replay) {
+      // Captured direct/destination leg whose bonus top-up never
+      // stamped (crash or webhook marked it captured first):
+      // finish the top-up idempotently instead of replaying the
+      // helper short. Platform holds replay only when the
+      // settle itself is proven (settledReplay gate).
+      const meta = paymentMeta(payment);
+      if (chargeModel.modelOf(payment) !== 'platform_hold'
+        && bonusPaidOf(payment) > 0 && !meta.bonusTopupTransferId) {
+        const topupId = await bonusTopUpTransfer(
+          payment, captureCents(amount ?? payment.amount, payment.capture_amount_cents, payment.currency),
+          { client });
+        if (topupId) {
+          await client.query(
+            `UPDATE payments
+                SET metadata = COALESCE(metadata, '{}'::jsonb)
+                      || jsonb_build_object('bonusTopupTransferId', $2::text),
+                    updated_at = NOW()
+              WHERE id = $1 AND status = 'captured'`,
+            [payment.id, topupId]);
+          replay.transferId = topupId;
+        }
+      }
+      return { replay };
+    }
+    await assertHoldSettleable(client, payment);
+    assertNoPendingIncrease(payment);
+    if (!payment.stripe_payment_intent_id) {
+      throw new Error(`No PaymentIntent for payment ${paymentId}`);
+    }
+    // P3-1-F08: fresh dispute check immediately before any money movement.
+    // The API-layer check runs in a transaction that commits first, so a
+    // dispute opened in between must still block the capture/settle.
+    await assertNoOpenDispute(client, { jobId: payment.job_id, paymentId });
+    const model = chargeModel.modelOf(payment);
+    if (model === 'direct' && !payment.stripe_account_id) {
+      throw new Error(`No Stripe account for payment ${paymentId}`);
+    }
+    if (model === 'platform_hold') {
+      const result = await settlePlatformHold(client, payment, { amountOverride: amount ?? null });
+      if (!result.replay) {
+        await auditPaymentCapture(client, {
+          payment,
+          actorUserId,
+          chargeId: result.chargeId,
+          transferId: result.transferId,
+          jobId,
+          req,
+        });
+      }
+      return { settled: result, payment };
+    }
 
-  const payment = paymentResult.rows[0];
-  if (payment.status !== 'authorized') {
-    throw new Error(`Payment ${paymentId} is not in authorized state (current: ${payment.status})`);
-  }
-  assertNoPendingIncrease(payment);
-  if (!payment.stripe_payment_intent_id) {
-    throw new Error(`No PaymentIntent for payment ${paymentId}`);
-  }
-  // P3-1-F08: fresh dispute check immediately before any money movement.
-  // The API-layer check runs in a transaction that commits first, so a
-  // dispute opened in between must still block the capture/settle.
-  await assertNoOpenDispute(pool, { jobId: payment.job_id, paymentId });
-  const model = chargeModel.modelOf(payment);
-  if (model === 'direct' && !payment.stripe_account_id) {
-    throw new Error(`No Stripe account for payment ${paymentId}`);
-  }
-  if (model === 'platform_hold') {
-    const settled = await withTransaction(pool, async (client) => {
-      const result = await settlePlatformHold(client, { ...payment, amount: amount ?? payment.amount });
-      await auditPaymentCapture(client, {
-        payment,
-        actorUserId,
-        chargeId: result.chargeId,
-        transferId: result.transferId,
-        jobId,
-        req,
-      });
-      return result;
-    });
-    return { success: true, paymentId, chargeId: settled.chargeId };
-  }
+    const captured = await stripe.paymentIntents.capture(
+      payment.stripe_payment_intent_id,
+      { amount_to_capture: captureCents(amount ?? payment.amount, payment.capture_amount_cents, payment.currency) },
+      chargeModel.requestOptions(payment, {
+        // Capture retries must address the same Stripe operation. The payment
+        // row is the durable business identity, so this key remains stable
+        // across HTTP retries and worker restarts.
+        idempotencyKey: `payment-capture:${payment.id}`,
+      }),
+    );
 
-  const captured = await stripe.paymentIntents.capture(
-    payment.stripe_payment_intent_id,
-    { amount_to_capture: captureCents(amount, payment.capture_amount_cents, payment.currency) },
-    chargeModel.requestOptions(payment, {
-      // Capture retries must address the same Stripe operation. The payment
-      // row is the durable business identity, so this key remains stable
-      // across HTTP retries and worker restarts.
-      idempotencyKey: `payment-capture:${payment.id}`,
-    }),
-  );
-
-  const bonusTopupTransferId = await bonusTopUpTransfer(
-    payment, captureCents(amount, payment.capture_amount_cents, payment.currency));
-  await withTransaction(pool, async (client) => {
+    const bonusTopupTransferId = await bonusTopUpTransfer(
+      payment, captureCents(amount ?? payment.amount, payment.capture_amount_cents, payment.currency),
+      { client });
     const updated = await client.query(
       `UPDATE payments
        SET status = $1, stripe_charge_id = $2, updated_at = now(),
@@ -267,12 +451,21 @@ async function captureAuthorizedPayment({ paymentId, jobId, amount, actorUserId 
        WHERE id = $3 AND status = 'authorized'`,
       ['captured', captured.charges?.data?.[0]?.id || null, paymentId, bonusTopupTransferId],
     );
+    if (updated.rowCount !== 1) {
+      // The row was locked and authorized above, so a miss means
+      // the state moved under us; fail loud instead of reporting
+      // a capture the ledger never recorded. Stripe capture and
+      // top-up replay idempotently on retry.
+      const { AppError } = require('../middleware/errorHandler');
+      throw new AppError(
+        'This payment hold changed while it was being captured and needs reconciliation',
+        409, 'payment_hold_state_invalid');
+    }
     // G4R-B1 + G4R2-B2: direct/destination capture settles the helper;
     // record it only when the guarded transition matched and the full
     // amount was captured. A partial capture leaves the residual to
     // the amount-aware derivation instead of flipping the job paid.
-    if (updated.rowCount > 0
-      && captureCents(amount, payment.capture_amount_cents, payment.currency)
+    if (captureCents(amount ?? payment.amount, payment.capture_amount_cents, payment.currency)
         >= captureCents(payment.amount, null, payment.currency)) {
       await markJobPayoutPaid(client, payment.job_id);
     }
@@ -283,19 +476,29 @@ async function captureAuthorizedPayment({ paymentId, jobId, amount, actorUserId 
       jobId,
       req,
     });
-  });
+    return { captured, payment };
+  }, 'payment_capture');
 
+  if (outcome.replay) {
+    return {
+      success: true, paymentId,
+      chargeId: outcome.replay.chargeId, replay: true,
+    };
+  }
+  if (outcome.settled) {
+    return { success: true, paymentId, chargeId: outcome.settled.chargeId };
+  }
   logger.info('Payment captured', {
     paymentId,
     jobId,
-    chargeId: captured.charges?.data?.[0]?.id,
-    amount: captured.amount_received != null ? captured.amount_received / 100 : amount,
+    chargeId: outcome.captured.charges?.data?.[0]?.id,
+    amount: outcome.captured.amount_received != null ? outcome.captured.amount_received / 100 : amount,
   });
 
   return {
     success: true,
     paymentId,
-    chargeId: captured.charges?.data?.[0]?.id || null,
+    chargeId: outcome.captured.charges?.data?.[0]?.id || null,
   };
 }
 
@@ -308,44 +511,76 @@ async function captureAuthorizedPayment({ paymentId, jobId, amount, actorUserId 
  * @param {{ actorUserId?: string, req?: object }} [options]
  */
 async function captureAuthorizedPaymentWithClient(client, paymentRow, { actorUserId = null, req = null } = {}) {
-  if (!paymentRow || paymentRow.status !== 'authorized') {
+  if (!paymentRow || paymentRow.id == null) {
     throw new Error('Invalid payment row for capture');
   }
-  assertNoPendingIncrease(paymentRow);
-  const model = chargeModel.modelOf(paymentRow);
-  if (!paymentRow.stripe_payment_intent_id || (model === 'direct' && !paymentRow.stripe_account_id)) {
+  // Fix round 8: never capture from the caller's snapshot. The
+  // row may have been refunded, released or superseded since
+  // the caller read it; re-read it FOR UPDATE on the caller's
+  // transaction and gate on the fresh state. A captured row
+  // replays the prior result instead of capturing again.
+  const fresh = await lockPaymentRow(client, paymentRow.id);
+  const replay = settledReplay(fresh);
+  if (replay) {
+    const meta = paymentMeta(fresh);
+    if (chargeModel.modelOf(fresh) !== 'platform_hold'
+      && bonusPaidOf(fresh) > 0 && !meta.bonusTopupTransferId) {
+      const topupId = await bonusTopUpTransfer(
+        fresh, captureCents(fresh.amount, fresh.capture_amount_cents, fresh.currency),
+        { client });
+      if (topupId) {
+        await client.query(
+          `UPDATE payments
+              SET metadata = COALESCE(metadata, '{}'::jsonb)
+                    || jsonb_build_object('bonusTopupTransferId', $2::text),
+                  updated_at = NOW()
+            WHERE id = $1 AND status = 'captured'`,
+          [fresh.id, topupId]);
+        replay.transferId = topupId;
+      }
+    }
+    return { paymentId: fresh.id, chargeId: replay.chargeId, replay: true };
+  }
+  await assertHoldSettleable(client, fresh);
+  assertNoPendingIncrease(fresh);
+  const model = chargeModel.modelOf(fresh);
+  if (!fresh.stripe_payment_intent_id || (model === 'direct' && !fresh.stripe_account_id)) {
     throw new Error('Payment missing Stripe identifiers');
   }
   // P3-1-F08: same fresh dispute gate as the standalone path, before any
   // money movement including the platform_hold settle. This runs inside the
   // caller's job-completion transaction; the SELECT is a current snapshot,
   // not the API layer's earlier one.
-  await assertNoOpenDispute(client, { jobId: paymentRow.job_id, paymentId: paymentRow.id });
+  await assertNoOpenDispute(client, { jobId: fresh.job_id, paymentId: fresh.id });
   let chargeId = null;
   let transferId = null;
   if (model === 'platform_hold') {
-    const settled = await settlePlatformHold(client, paymentRow);
+    const settled = await settlePlatformHold(client, fresh);
     chargeId = settled.chargeId;
     transferId = settled.transferId;
+    if (settled.replay) {
+      return { paymentId: fresh.id, chargeId, replay: true };
+    }
   } else {
     // Audit fix: verify with Stripe that the PaymentIntent is actually in
     // requires_capture state before capturing. Don't trust the DB status alone.
     const pi = await stripe.paymentIntents.retrieve(
-      paymentRow.stripe_payment_intent_id,
-      chargeModel.requestOptions(paymentRow)
+      fresh.stripe_payment_intent_id,
+      chargeModel.requestOptions(fresh)
     );
     if (pi.status !== 'requires_capture') {
       throw new Error(`PaymentIntent ${pi.id} is ${pi.status}, not requires_capture. Cannot capture.`);
     }
 
     const captured = await stripe.paymentIntents.capture(
-      paymentRow.stripe_payment_intent_id,
-      { amount_to_capture: captureCents(paymentRow.amount, paymentRow.capture_amount_cents, paymentRow.currency) },
-      chargeModel.requestOptions(paymentRow, { idempotencyKey: `payment-capture:${paymentRow.id}` }),
+      fresh.stripe_payment_intent_id,
+      { amount_to_capture: captureCents(fresh.amount, fresh.capture_amount_cents, fresh.currency) },
+      chargeModel.requestOptions(fresh, { idempotencyKey: `payment-capture:${fresh.id}` }),
     );
 
     const bonusTopupTransferId = await bonusTopUpTransfer(
-      paymentRow, captureCents(paymentRow.amount, paymentRow.capture_amount_cents, paymentRow.currency));
+      fresh, captureCents(fresh.amount, fresh.capture_amount_cents, fresh.currency),
+      { client });
     if (bonusTopupTransferId) transferId = bonusTopupTransferId;
     const updated = await client.query(
       `UPDATE payments
@@ -353,19 +588,24 @@ async function captureAuthorizedPaymentWithClient(client, paymentRow, { actorUse
            metadata = CASE WHEN $4::text IS NULL THEN metadata
              ELSE COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('bonusTopupTransferId', $4::text) END
        WHERE id = $3 AND status = 'authorized'`,
-      ['captured', captured.charges?.data?.[0]?.id || null, paymentRow.id, bonusTopupTransferId],
+      ['captured', captured.charges?.data?.[0]?.id || null, fresh.id, bonusTopupTransferId],
     );
+    if (updated.rowCount !== 1) {
+      const { AppError } = require('../middleware/errorHandler');
+      throw new AppError(
+        'This payment hold changed while it was being captured and needs reconciliation',
+        409, 'payment_hold_state_invalid');
+    }
     // G4R-B1 + G4R2-B2: record settlement only on a matched transition
     // with a full capture; partial captures derive amount-aware.
-    if (updated.rowCount > 0
-      && captureCents(paymentRow.amount, paymentRow.capture_amount_cents, paymentRow.currency)
-        >= captureCents(paymentRow.amount, null, paymentRow.currency)) {
-      await markJobPayoutPaid(client, paymentRow.job_id);
+    if (captureCents(fresh.amount, fresh.capture_amount_cents, fresh.currency)
+        >= captureCents(fresh.amount, null, fresh.currency)) {
+      await markJobPayoutPaid(client, fresh.job_id);
     }
     chargeId = captured.charges?.data?.[0]?.id || null;
 
     logger.info('Payment captured (in job transaction)', {
-      paymentId: paymentRow.id,
+      paymentId: fresh.id,
       chargeId,
     });
   }
@@ -373,14 +613,14 @@ async function captureAuthorizedPaymentWithClient(client, paymentRow, { actorUse
   // P3-11-F13: audit the escrow capture inside the caller's transaction so
   // the capture and its audit row commit or roll back together.
   await auditPaymentCapture(client, {
-    payment: paymentRow,
+    payment: fresh,
     actorUserId,
     chargeId,
     transferId,
     req,
   });
 
-  return { paymentId: paymentRow.id, chargeId };
+  return { paymentId: fresh.id, chargeId };
 }
 
 /**
@@ -446,8 +686,26 @@ function platformHoldFeeMinor({ charged, finalAmount, bonusPaid, bonusShare, sta
   return Math.min(finalAmount, Math.round(finalAmount * feeRatio));
 }
 
-async function settlePlatformHold(client, paymentRow) {
+async function settlePlatformHold(client, paymentSnapshot, { amountOverride = null } = {}) {
+  if (!paymentSnapshot || paymentSnapshot.id == null) {
+    throw new Error('Platform-held payment has no payment row');
+  }
+  // Fix round 8 HIGH: re-read and lock the payment row, then
+  // gate on its fresh refund state before any Stripe money
+  // moves. The snapshot is never trusted: a refunded, released
+  // or release-marked hold refuses 409, and a proven prior
+  // settle replays its result. The lock is held to the
+  // caller's commit, so a refund release that takes the same
+  // row lock (hand-back, no-show, cancel sweep, onCancelled)
+  // either lands entirely before this check or waits until
+  // the settle commits and then sees a captured row.
+  const paymentRow = await lockPaymentRow(client, paymentSnapshot.id);
+  const replay = settledReplay(paymentRow);
+  if (replay) return replay;
+  await assertHoldSettleable(client, paymentRow);
+  assertNoPendingIncrease(paymentRow);
   if (!paymentRow.destination_account_id) throw new Error('Platform-held payment has no helper account');
+  if (!paymentRow.stripe_payment_intent_id) throw new Error('Platform-held payment has no PaymentIntent');
   // Tier-3 platform-held payments are released with a Stripe Transfer. Keep
   // this gate at the release boundary as well as at intent creation: a helper
   // can lose payout eligibility while a job is in progress. Missing or stale
@@ -467,18 +725,42 @@ async function settlePlatformHold(client, paymentRow) {
       'helper_payouts_not_ready',
     );
   }
-  const pi = await stripe.paymentIntents.retrieve(paymentRow.stripe_payment_intent_id);
+  // Expand the charge so a refund already created at Stripe
+  // (webhook not yet stamped locally) is visible here. A
+  // refunded charge settles nothing: the money already went
+  // back to the customer. This also refuses a retry after this
+  // settle's own over-hold refund landed but its transaction
+  // rolled back; that state needs reconciliation, not a blind
+  // transfer beside a refund whose local record is missing.
+  const pi = await stripe.paymentIntents.retrieve(
+    paymentRow.stripe_payment_intent_id, { expand: ['latest_charge'] });
   if (pi.status !== 'succeeded') {
     throw new Error(`PaymentIntent ${pi.id} is ${pi.status}, not succeeded. Cannot settle platform hold.`);
   }
+  const charge = pi.latest_charge && typeof pi.latest_charge === 'object'
+    ? pi.latest_charge : null;
+  if (charge && Number(charge.amount_refunded || 0) > 0) {
+    const { AppError } = require('../middleware/errorHandler');
+    throw new AppError(
+      'This payment hold was already refunded or released and cannot be settled',
+      409, 'payment_hold_refunded');
+  }
   const charged = Number(pi.amount_received ?? pi.amount);
-  const finalAmount = Math.min(charged, captureCents(paymentRow.amount, paymentRow.capture_amount_cents, paymentRow.currency));
-  const meta = typeof paymentRow.metadata === 'string' ? JSON.parse(paymentRow.metadata || '{}') : (paymentRow.metadata || {});
+  // A caller amount can only lower the settle, never raise it
+  // above the fresh row amount.
+  const settleAmount = amountOverride == null
+    ? paymentRow.amount
+    : Math.min(Number(amountOverride) || 0, Number(paymentRow.amount) || 0);
+  const finalAmount = Math.min(charged, captureCents(settleAmount, paymentRow.capture_amount_cents, paymentRow.currency));
+  const meta = paymentMeta(paymentRow);
   // Bonus tender (slice D): the platform-held charge carried only
   // the cash remainder. Settlement grosses back up by the bonus
   // portion (scaled to the captured fraction) and the fee is the
   // gross fee stamped at intent creation, so the helper transfer
-  // is the full net and the platform funds the difference.
+  // is the full net and the platform funds the difference. The
+  // bind holds the spend/restore reference lock on this client
+  // to the caller's commit (fix round 8), so a restore cannot
+  // land between the net read and the transfer.
   let bonusPaid = Math.max(0, Number(meta.bonus_paid_minor) || 0);
   if (bonusPaid > 0 && paymentRow.job_id) {
     const { bindNetJobBonus } = require('./jobBonusNet');
@@ -549,21 +831,32 @@ async function settlePlatformHold(client, paymentRow) {
     `UPDATE payments
         SET status = 'captured', stripe_charge_id = COALESCE($2, stripe_charge_id), stripe_transfer_id = $3,
             payment_hold_status = 'released', captured_at = NOW(), released_at = NOW(), updated_at = NOW(),
-            metadata = CASE WHEN $4::text IS NULL THEN metadata
-              ELSE COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('bonusTopupTransferId', $4::text) END
+            metadata = (COALESCE(metadata, '{}'::jsonb)
+              || '{"platformHoldSettled":true}'::jsonb
+              || CASE WHEN $4::text IS NULL THEN '{}'::jsonb
+                   ELSE jsonb_build_object('bonusTopupTransferId', $4::text) END)
       WHERE id = $1 AND status = 'authorized'`,
     [paymentRow.id, chargeId, transferId, bonusShare > 0 ? transferId : null],
   );
+  if (updated.rowCount !== 1) {
+    // Locked and authorized above, so a miss is a state move
+    // that must surface, not a settle success. The transfer
+    // replays under its idempotency key on a reconciled retry.
+    const { AppError } = require('../middleware/errorHandler');
+    throw new AppError(
+      'This payment hold changed while it was being settled and needs reconciliation',
+      409, 'payment_hold_state_invalid');
+  }
   // G4R-B1 + G4R2-B2: record settlement only when the guarded
   // transition matched, an actual transfer paid the helper (net > 0),
   // and the full charged amount settled. A net<=0 hold with no
   // transfer, or a reduced final amount, derives amount-aware instead
   // of flipping the job paid.
-  if (updated.rowCount > 0 && transferId && finalAmount >= charged) {
+  if (transferId && finalAmount >= charged) {
     await markJobPayoutPaid(client, paymentRow.job_id);
   }
   logger.info('Platform-held payment settled', { paymentId: paymentRow.id, transferId, finalAmount, fee, bonusShare });
   return { paymentId: paymentRow.id, chargeId, transferId };
 }
 
-module.exports = { platformHoldFeeMinor, settlePlatformHold, captureAuthorizedPayment, captureAuthorizedPaymentWithClient, captureCents, assertNoPendingIncrease, assertNoOpenDispute, DISPUTE_BLOCKING_STATUSES, reconcileJobAuthorizationFromStripe };
+module.exports = { platformHoldFeeMinor, settlePlatformHold, bonusTopUpTransfer, captureAuthorizedPayment, captureAuthorizedPaymentWithClient, captureCents, assertNoPendingIncrease, assertNoOpenDispute, DISPUTE_BLOCKING_STATUSES, reconcileJobAuthorizationFromStripe };
