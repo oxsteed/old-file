@@ -792,17 +792,20 @@ async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
       retired = await retirePaymentIntent(stripe, row.stripe_payment_intent_id);
     } else {
       let intentStatus = null;
+      let unverifiable = false;
       try {
         const intent = stripe?.paymentIntents?.retrieve
           ? await stripe.paymentIntents.retrieve(row.stripe_payment_intent_id) : null;
         intentStatus = intent?.status || null;
-      } catch (_) { intentStatus = null; }
+        if (!intentStatus) unverifiable = true;
+      } catch (_) { unverifiable = true; }
       retired = intentStatus === 'canceled'
         ? { retired: true, paid: false, reason: 'intent_canceled' }
-        : { retired: false, paid: intentStatus === 'succeeded', reason: 'intent_young_not_canceled' };
+        : { retired: false, paid: intentStatus === 'succeeded',
+            reason: unverifiable ? 'intent_unverifiable' : 'intent_young_not_canceled' };
     }
     if (!retired.retired) {
-      if (!retired.paid && ageMs > 24 * 3600000) failed += 1;
+      if (!retired.paid && (ageMs > 24 * 3600000 || retired.reason === 'intent_unverifiable')) failed += 1;
       logger.warn('[foodCashback] stale intent not retired; bonus reserve held', {
         intentId: row.id, reason: retired.reason,
       });
