@@ -263,8 +263,13 @@ describeDb('credit wiring fix round 2 slice B', () => {
           WHERE reference_type='food_order' AND reference_id=$1`, [String(orderId)]);
       return Number(rows[0].restored);
     };
-    // POS refund of half the total restores half the tender.
-    expect(await restoredOf(posOnly.orderId)).toBe(250);
+    // Fix7 H8 gross-equivalent: the 5000 POS refund is cash, and the
+    // cash due was 9500 (10000 total minus 500 bonus), so 5000/9500
+    // of the order was refunded and that fraction of the 500 tender
+    // returns (263). The old raw 5000/10000 reading restored 250 and
+    // stranded bonus even on a full cash refund (9500 cash would
+    // restore only 475 of 500).
+    expect(await restoredOf(posOnly.orderId)).toBe(263);
     // Admin-only full counter restores in full.
     expect(await restoredOf(adminOnly.orderId)).toBe(500);
     // Failed payment never moved money: full restore.
