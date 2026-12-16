@@ -115,6 +115,19 @@ function routeAgentQueries({ order }) {
     if (text.includes('FROM food_orders') && text.trimStart().startsWith('SELECT')) {
       return { rows: order ? [order] : [], rowCount: order ? 1 : 0 };
     }
+    if (text.includes('INSERT INTO restaurant_pos_payments')) {
+      // Fix12 C: agent wallet refund records its POS row through the
+      // ledger service internal insert; echo the inserted row.
+      return {
+        rows: [{
+          id: 9001, restaurant_id: params[0], food_order_id: params[1],
+          payment_type: params[3], amount_cents: params[4], status: params[5],
+          provider: 'food_wallet', idempotency_key: params[6],
+          metadata: JSON.parse(params[9]),
+        }],
+        rowCount: 1,
+      };
+    }
     if (text.startsWith('UPDATE food_orders')) {
       return {
         rows: [{ ...order, status: params[0], payment_status: params[1], metadata: JSON.parse(params[2]) }],
@@ -165,7 +178,8 @@ describe('finding 3: shared refunded-cents counter', () => {
       .send({ reason: 'Remainder after admin partial' });
     expect(res.status).toBe(200);
     expect(res.body.data.amountCents).toBe(944);
-    const updateCall = mockQuery.mock.calls.find(([sql]) => String(sql).startsWith('UPDATE food_orders'));
+    const updateCall = mockQuery.mock.calls.find(([sql, params]) => String(sql).startsWith('UPDATE food_orders')
+      && params?.[2] && JSON.parse(params[2]).refunded_cents !== undefined);
     expect(updateCall).toBeDefined();
     expect(JSON.parse(updateCall[1][2]).refunded_cents).toBe(1944);
     expect(JSON.parse(updateCall[1][2]).admin_refunded_cents).toBe(1944);
