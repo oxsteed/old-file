@@ -361,7 +361,7 @@ async function notifyAffiliateVoid(result) {
   }));
 }
 
-async function notifyMarketplaceRefundSucceeded(result) {
+async function notifyMarketplaceRefundSucceeded(result, breakdown = null) {
   const refund = result?.refund;
   const order = result?.order;
   if (!refund || refund.status !== 'succeeded' || result.replay) return;
@@ -376,6 +376,12 @@ async function notifyMarketplaceRefundSucceeded(result) {
     referenceId: order?.id,
     refundId: refund.provider_refund_id,
     actionUrl: order?.id != null ? `/orders/${order.id}` : null,
+    cashAmountCents: breakdown?.cashAmountCents
+      ?? Number(refund.amount_cents),
+    bonusShareMinor: breakdown?.bonusShareMinor ?? result?.bonusShareMinor ?? 0,
+    totalApprovalCents: breakdown?.totalApprovalCents
+      ?? result?.totalApprovalCents
+      ?? Number(refund.amount_cents) + (breakdown?.bonusShareMinor ?? result?.bonusShareMinor ?? 0),
   }).catch((err) => logger.warn('[marketplaceRefund] refund notification failed', {
     orderId: order?.id,
     error: err.message,
@@ -698,7 +704,12 @@ async function processMarketplaceRefund({ orderId, requestedAmountCents, fullRef
   // Cashback clawback by cumulative refunded fraction (slice C);
   // best-effort, the sweep reconciles from the transaction.
   require('./retailCashbackService').hookRetailCashback(orderId, 'refund');
-  await notifyMarketplaceRefundSucceeded(result);
+  await notifyMarketplaceRefundSucceeded(result, {
+    cashAmountCents: Number(reservation.refund.amount_cents),
+    bonusShareMinor: reservation.bonusShareMinor || 0,
+    totalApprovalCents: reservation.totalApprovalCents
+      || Number(reservation.refund.amount_cents),
+  });
   await notifyAffiliateVoid(result);
   await notifyReturnRefundResolved(result);
   return {
@@ -761,7 +772,12 @@ async function reconcileMarketplaceRefundReservation(reservation) {
   }
   const result = await settleRefund(reservation, providerRefund);
   require('./retailCashbackService').hookRetailCashback(reservation.order.id, 'refund');
-  await notifyMarketplaceRefundSucceeded(result);
+  await notifyMarketplaceRefundSucceeded(result, {
+    cashAmountCents: Number(reservation.refund.amount_cents),
+    bonusShareMinor: reservation.bonusShareMinor || 0,
+    totalApprovalCents: reservation.totalApprovalCents
+      || Number(reservation.refund.amount_cents),
+  });
   await notifyAffiliateVoid(result);
   await notifyReturnRefundResolved(result);
   return result;
@@ -773,5 +789,6 @@ module.exports = {
   reserveRefund,
   settleRefund,
   notifyReturnRefundResolved,
+  notifyMarketplaceRefundSucceeded,
   stableIdempotencyKey,
 };

@@ -29,6 +29,9 @@ const {
   loadFoodOrderPayable,
   assertPosCollectable,
   assertPosVoidable,
+  assertNoUnrefundedGiftCardTender,
+  assertPosWalletTenderCaptureAllowed,
+  assertPosCreditTenderCaptureAllowed,
   hasLiveCheckoutSession,
 } = require('../services/restaurantPosPaymentLedgerService');
 const {
@@ -5849,6 +5852,12 @@ async function recordPosOxsteedCreditPayment(client, {
     throw new AppError('This ticket is assigned to a different customer', 409, 'pos_customer_mismatch');
   }
 
+  // Fix12 C: one posted Credit purchase per food_order reference
+  // (migration 500); a second Credit tender collides at capture.
+  // Fail closed with a clear 409 before the hold finalizes, so
+  // no phantom tender records and the hold stays usable.
+  await assertPosCreditTenderCaptureAllowed(client, { orderId });
+
   const partnerId = String(hold.partner_id);
 
   const { rows: categoryRows } = await client.query(
@@ -6480,6 +6489,12 @@ exports.recordPosPayment = async (req, res, next) => {
             'card_payment_requires_processor_refund'
           );
         }
+        // Fix12 C: same guard for gift-card tenders. The generic
+        // refund recorded a cash row while the card balance was
+        // never restored; refuse beside an unrefunded gift tender
+        // and route to the gift-card refund endpoint. Once that
+        // leg is restored, the remaining cash leg exits here.
+        await assertNoUnrefundedGiftCardTender(client, { restaurantId, orderId });
       }
 
       if (paymentType === 'wallet_credit') {
@@ -6521,6 +6536,16 @@ exports.recordPosPayment = async (req, res, next) => {
         // that invoke this controller without passing through the route.
         const walletPaymentIdempotencyKey = idempotencyKey
           || `wallet:${restaurantId}:${orderId}:${customerWallet.customer.id}:${amountCents}`;
+
+        // Fix12 C: a second same-customer wallet tender would
+        // replay the first food_order debit while recording a
+        // phantom refundable tender; fail closed before any
+        // hold capture or debit (the hold stays active).
+        await assertPosWalletTenderCaptureAllowed(client, {
+          restaurantId,
+          orderId,
+          customerId: customerWallet.customer.id,
+        });
 
         const walletLedger = customerRow.payment_session_wallet_hold_id
           ? await captureWalletHold(client, {

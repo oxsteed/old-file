@@ -148,7 +148,7 @@ const creditKiosk = require('../services/creditKioskCheckout');
 const creditCards = require('../services/oxsteedCreditCardService');
 const {
   recordWalletCreditPaymentForOrder,
-  recordWalletCreditRefundForOrder,
+  executeAllocatedTenderRefund,
   loadFoodOrderPayable,
   assertSessionMintable,
 } = require('../services/restaurantPosPaymentLedgerService');
@@ -6198,77 +6198,104 @@ exports.updateOrderStatus = async (req, res, next) => {
           refundGrossMinor: kitchenRemainderCents,
         });
       let kitchenRefundSucceeded = false;
-      if (['cancelled', 'refunded'].includes(status) && paymentMode === 'wallet_credit' && order.customer_id && kitchenRemainderCents > 0) {
-        const refundResult = kitchenCashRemainderCents > 0
-          ? await refundWalletDebitForReference(client, {
-          restaurantId,
-          customerId: order.customer_id,
-          currencyCode: normalizeCurrency(order.currency_code),
-          amountCents: kitchenCashRemainderCents,
-          orderReferenceId: String(order.id),
-          description: `Refund for order #${order.queue_number || order.id}`,
-          createdByUserId: req.user?.id || null,
-          correlationId: `food-order-status:${order.id}:${status}`,
-          actorType: 'restaurant_staff',
-          metadata: {
-            orderId: order.id,
-            orderStatus: status,
-            restaurantId,
-          },
-        })
-          : { refunded: true, entry: null, account: null, reason: 'bonus_only_refund' };
-        walletRefund = refundResult.refunded ? refundResult.entry : null;
-        if (refundResult.refunded) kitchenRefundSucceeded = true;
-        let posRefundPayment = null;
-        if (refundResult.refunded && refundResult.entry) {
-          const posRefundResult = await recordWalletCreditRefundForOrder(client, {
-            restaurantId,
-            orderId: order.id,
-            amountCents: Number(refundResult.entry.amount_cents || 0),
+      let kitchenRefundGrossCents = kitchenRemainderCents;
+      if (['cancelled', 'refunded'].includes(status) && paymentMode === 'wallet_credit' && kitchenRemainderCents > 0) {
+        // Fix12 C: allocate against the original wallet tenders
+        // per portion so refunded_amount_cents increments and the
+        // POS cap cannot re-credit this leg; beside a mixed tender
+        // the leg scopes and cash exits at the POS on the
+        // cancelled ticket. Uncoverable legacy rows fall back to
+        // the historical lump reversal and the cancel still
+        // proceeds exactly as before (never the admin 409).
+        const allocated = kitchenCashRemainderCents > 0
+          ? await executeAllocatedTenderRefund(client, {
+            order: { ...order, restaurant_id: restaurantId },
+            kind: 'wallet',
+            amountCents: kitchenCashRemainderCents,
+            grossAmountCents: kitchenRemainderCents,
             currencyCode: normalizeCurrency(order.currency_code),
-            walletAccountId: refundResult.account?.id || refundResult.entry.account_id || null,
-            walletRefundLedgerEntryId: refundResult.entry.id,
-            walletOriginalLedgerEntryId: refundResult.entry.metadata?.originalDebitEntryId || null,
-            walletBalanceAfterCents: refundResult.entry.balance_after_cents ?? null,
-            idempotencyKey: `food-order:${order.id}:wallet-credit-refund`,
+            baseIdempotencyKey: `food-order:${order.id}:wallet-credit-refund`,
+            actorType: 'restaurant_staff',
+            source: 'kitchen_restaurant_credit_refund',
+            description: `Refund for order #${order.queue_number || order.id}`,
             createdByUserId: req.user?.id || null,
-            metadata: {
-              orderStatus: status,
-              refundReason: 'order_status_transition',
+            reason: 'order_status_transition',
+            metadata: { orderStatus: status, refundReason: 'order_status_transition' },
+            fallback: async () => {
+              if (!order.customer_id) {
+                return { refunded: false, reason: 'no_customer', amountCents: 0, entry: null, account: null };
+              }
+              const refundResult = await refundWalletDebitForReference(client, {
+                restaurantId,
+                customerId: order.customer_id,
+                currencyCode: normalizeCurrency(order.currency_code),
+                amountCents: kitchenCashRemainderCents,
+                orderReferenceId: String(order.id),
+                description: `Refund for order #${order.queue_number || order.id}`,
+                createdByUserId: req.user?.id || null,
+                correlationId: `food-order-status:${order.id}:${status}`,
+                actorType: 'restaurant_staff',
+                metadata: { orderId: order.id, orderStatus: status, restaurantId },
+              });
+              const entry = refundResult.entry || null;
+              return {
+                refunded: refundResult.refunded,
+                reason: refundResult.reason || null,
+                amountCents: Number(entry?.amount_cents || 0),
+                refundId: entry?.id != null ? String(entry.id) : null,
+                wallet: {
+                  accountId: refundResult.account?.id || entry?.account_id || null,
+                  refundLedgerEntryId: entry?.id || null,
+                  originalLedgerEntryId: entry?.metadata?.originalDebitEntryId || null,
+                  balanceAfterCents: entry?.balance_after_cents ?? null,
+                },
+                entry,
+                account: refundResult.account || null,
+              };
             },
-          });
-          posRefundPayment = posRefundResult.payment;
+          })
+          : { refunded: true, amountCents: 0, portions: [], payment: null, fallbackResult: { reason: 'bonus_only_refund', entry: null, account: null } };
+        const firstEntry = allocated.portions?.[0]?.walletRefund?.entry
+          || allocated.fallbackResult?.entry || null;
+        const firstAccount = allocated.portions?.[0]?.walletRefund?.account
+          || allocated.fallbackResult?.account || null;
+        walletRefund = allocated.refunded ? firstEntry : null;
+        if (allocated.refunded) {
+          kitchenRefundSucceeded = true;
+          kitchenRefundGrossCents = allocated.grossLegCents ?? kitchenRemainderCents;
         }
         payment = buildWalletPaymentResponse({
           status: 'refunded',
-          amountCents: Number((refundResult.entry || walletRefund)?.amount_cents || order.total_cents || 0),
+          amountCents: allocated.amountCents || Number(order.total_cents || 0),
           currencyCode: normalizeCurrency(order.currency_code),
-          walletResult: refundResult.account ? refundResult : null,
-          ledgerEntry: refundResult.entry || walletRefund,
-          posPayment: posRefundPayment,
-          refunded: Boolean(refundResult.refunded),
-          reason: refundResult.reason || null,
+          walletResult: firstAccount ? { account: firstAccount, entry: firstEntry } : null,
+          ledgerEntry: firstEntry,
+          posPayment: allocated.payment || null,
+          refunded: Boolean(allocated.refunded),
+          reason: allocated.fallbackResult?.reason || null,
         });
         // P3-11-F11: the wallet re-credit moves customer money. Stamp the
         // acting operator on the operator audit trail in the same
         // transaction, so the refund cannot commit without attribution.
-        if (refundResult.refunded && refundResult.entry) {
+        if (allocated.refunded && allocated.amountCents > 0) {
           await logFoodWalletOperatorAudit(client, {
             restaurantId,
             businessId: restaurant.business_id,
-            walletAccountId: refundResult.account?.id || refundResult.entry.account_id || null,
-            customerId: order.customer_id,
+            walletAccountId: firstAccount?.id || firstEntry?.account_id || null,
+            customerId: allocated.portions?.[0]?.customerId || order.customer_id,
             operatorUserId: req.user?.id || null,
             actionType: 'order_wallet_refund',
-            amountCents: Number(refundResult.entry.amount_cents || 0),
+            amountCents: allocated.amountCents,
             currencyCode: normalizeCurrency(order.currency_code),
             correlationId: `food-order-status:${order.id}:${status}`,
             requestIp: req.ip || null,
             metadata: {
               orderId: order.id,
               orderStatus: status,
-              ledgerEntryId: String(refundResult.entry.id),
+              ledgerEntryId: allocated.refundId || null,
               refundReason: 'order_status_transition',
+              allocated: Boolean(allocated.allocated),
+              legScoped: Boolean(allocated.legScoped),
             },
           });
         }
@@ -6276,39 +6303,65 @@ exports.updateOrderStatus = async (req, res, next) => {
 
       // Guest Credit orders (no customer_id) are refunded too: the refund is
       // keyed on the order's original Credit purchase, not on a user.
+      // Fix12 C: allocate against the original Credit tenders per
+      // portion and record the POS refund rows (this path recorded
+      // none); beside a mixed tender the leg scopes and cash exits
+      // at the POS. Uncoverable legacy rows fall back to the lump
+      // reference refund, never the admin fail-closed 409.
       if (['cancelled', 'refunded'].includes(status) && paymentMode === 'oxsteed_credit'
         && ['paid', 'partially_refunded'].includes(previousPaymentStatus) && kitchenRemainderCents > 0) {
-        const refundResult = kitchenCashRemainderCents > 0
-          ? await refundCreditForReferenceInTransaction(client, {
-          referenceType: 'food_order',
-          referenceId: String(order.id),
-          amountCents: kitchenCashRemainderCents,
-          idempotencyKey: `food-order:${order.id}:oxsteed-credit-refund`,
-          actorUserId: req.user?.id || null,
-          actorType: 'restaurant_staff',
-          reason: `Order ${status}`,
-          correlationId: `food-order-status:${order.id}:${status}`,
-          requestIp: req.ip || null,
-          metadata: {
-            orderId: order.id,
-            orderStatus: status,
-            restaurantId,
-          },
-        })
-          : { transaction: null, replayed: false };
+        const allocated = kitchenCashRemainderCents > 0
+          ? await executeAllocatedTenderRefund(client, {
+            order: { ...order, restaurant_id: restaurantId },
+            kind: 'oxsteed_credit',
+            amountCents: kitchenCashRemainderCents,
+            grossAmountCents: kitchenRemainderCents,
+            currencyCode: normalizeCurrency(order.currency_code),
+            baseIdempotencyKey: `food-order:${order.id}:oxsteed-credit-refund`,
+            actorType: 'restaurant_staff',
+            source: 'kitchen_oxsteed_credit_refund',
+            createdByUserId: req.user?.id || null,
+            reason: `Order ${status}`,
+            requestIp: req.ip || null,
+            metadata: { orderStatus: status, refundReason: 'order_status_transition' },
+            fallback: async () => {
+              const refundResult = await refundCreditForReferenceInTransaction(client, {
+                referenceType: 'food_order',
+                referenceId: String(order.id),
+                amountCents: kitchenCashRemainderCents,
+                idempotencyKey: `food-order:${order.id}:oxsteed-credit-refund`,
+                actorUserId: req.user?.id || null,
+                actorType: 'restaurant_staff',
+                reason: `Order ${status}`,
+                correlationId: `food-order-status:${order.id}:${status}`,
+                requestIp: req.ip || null,
+                metadata: { orderId: order.id, orderStatus: status, restaurantId },
+              });
+              return {
+                refunded: true,
+                amountCents: kitchenCashRemainderCents,
+                refundId: refundResult.transaction?.id != null
+                  ? String(refundResult.transaction.id) : null,
+                creditTransactionId: refundResult.transaction?.id || null,
+                transaction: refundResult.transaction || null,
+                replayed: Boolean(refundResult.replayed),
+              };
+            },
+          })
+          : { refunded: true, amountCents: 0, portions: [], fallbackResult: { transaction: null, replayed: false } };
+        const replayed = Boolean(allocated.fallbackResult?.replayed
+          || allocated.portions?.some((portion) => portion.creditRefund?.replayed));
         payment = buildOxsteedCreditPaymentResponse({
           status: 'refunded',
           amountCents: Number(order.total_cents),
           currencyCode: normalizeCurrency(order.currency_code),
-          transaction: refundResult.transaction,
-          replayed: Boolean(refundResult.replayed),
-          reason: refundResult.replayed ? 'idempotent_refund_replay' : 'order_status_transition',
+          transaction: allocated.portions?.[0]?.creditRefund?.transaction
+            || allocated.fallbackResult?.transaction || null,
+          replayed,
+          reason: replayed ? 'idempotent_refund_replay' : 'order_status_transition',
         });
-      }
-
-      if (['cancelled', 'refunded'].includes(status) && paymentMode === 'oxsteed_credit'
-        && ['paid', 'partially_refunded'].includes(previousPaymentStatus) && kitchenRemainderCents > 0) {
         kitchenRefundSucceeded = true;
+        kitchenRefundGrossCents = allocated.grossLegCents ?? kitchenRemainderCents;
       }
 
       // C5: pay_now orders are charged through Stripe at placement. Cancelling or
@@ -6372,7 +6425,11 @@ exports.updateOrderStatus = async (req, res, next) => {
       // stamp the shared counter so admin/agent paths see it as fully
       // refunded instead of refunding the total again.
       if (kitchenRefundSucceeded) {
-        const stampedMetadata = withRefundedCents(order.metadata, Number(order.total_cents || 0));
+        // Fix12 C: stamp only the exited leg's gross share beside
+        // a mixed tender, so the cash leg stays refundable at the
+        // POS instead of being swallowed by the counter excess.
+        const stampedMetadata = withRefundedCents(order.metadata,
+          kitchenAlreadyRefundedCents + kitchenRefundGrossCents);
         await client.query(
           `UPDATE food_orders SET metadata = $1::jsonb, updated_at = NOW() WHERE id = $2`,
           [JSON.stringify(stampedMetadata), order.id]
@@ -9031,64 +9088,134 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
       );
       if (!restaurant) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
       let refundMethod = null;
-      if (refundCents > 0 && paymentMode === 'wallet_credit' && order.customer_id) {
-        const refundResult = cashRefundCents > 0
-          ? await refundWalletDebitForReference(client, {
-          restaurantId: order.restaurant_id,
-          customerId: order.customer_id,
-          currencyCode: normalizeCurrency(order.currency_code),
-          amountCents: cashRefundCents,
-          orderReferenceId: String(order.id),
-          description: `Refund for cancelled order #${order.queue_number || order.id}`,
-          createdByUserId: req.user?.id || null,
-          correlationId: `food-order-customer-cancel:${order.id}`,
-          actorType: 'customer',
-          metadata: { orderId: order.id, orderStatus: 'cancelled', restaurantId: order.restaurant_id },
-        })
-          : { refunded: true, entry: null, account: null };
-        if (refundResult.refunded && !refundResult.entry) refundMethod = 'bonus';
-        if (refundResult.refunded && refundResult.entry) {
-          await recordWalletCreditRefundForOrder(client, {
-            restaurantId: order.restaurant_id,
-            orderId: order.id,
-            amountCents: Number(refundResult.entry.amount_cents || 0),
+      let refundGrossLegCents = refundCents;
+      if (refundCents > 0 && paymentMode === 'wallet_credit') {
+        // Fix12 C: allocate against the original wallet tenders
+        // per portion (leg-scoped beside a mixed tender, cash
+        // exits at the POS); uncoverable legacy rows fall back to
+        // the lump reversal and the cancel still proceeds.
+        const allocated = cashRefundCents > 0
+          ? await executeAllocatedTenderRefund(client, {
+            order,
+            kind: 'wallet',
+            amountCents: cashRefundCents,
+            grossAmountCents: refundCents,
             currencyCode: normalizeCurrency(order.currency_code),
-            walletAccountId: refundResult.account?.id || refundResult.entry.account_id || null,
-            walletRefundLedgerEntryId: refundResult.entry.id,
-            walletOriginalLedgerEntryId: refundResult.entry.metadata?.originalDebitEntryId || null,
-            walletBalanceAfterCents: refundResult.entry.balance_after_cents ?? null,
-            idempotencyKey: `food-order:${order.id}:wallet-credit-refund`,
+            baseIdempotencyKey: `food-order:${order.id}:wallet-credit-refund`,
+            // The dual-post refund debits the partner payable; a
+            // customer actor trips the migration-497 owner guard.
+            // The customer initiates, the system executes the leg.
+            actorType: 'system',
+            source: 'customer_cancel_restaurant_credit_refund',
+            description: `Refund for cancelled order #${order.queue_number || order.id}`,
             createdByUserId: req.user?.id || null,
+            reason: 'customer_cancel',
             metadata: { orderStatus: 'cancelled', refundReason: 'customer_cancel' },
-          });
+            fallback: async () => {
+              if (!order.customer_id) {
+                return { refunded: false, reason: 'no_customer', amountCents: 0, entry: null, account: null };
+              }
+              const refundResult = await refundWalletDebitForReference(client, {
+                restaurantId: order.restaurant_id,
+                customerId: order.customer_id,
+                currencyCode: normalizeCurrency(order.currency_code),
+                amountCents: cashRefundCents,
+                orderReferenceId: String(order.id),
+                description: `Refund for cancelled order #${order.queue_number || order.id}`,
+                createdByUserId: req.user?.id || null,
+                correlationId: `food-order-customer-cancel:${order.id}`,
+                actorType: 'system',
+                metadata: { orderId: order.id, orderStatus: 'cancelled', restaurantId: order.restaurant_id },
+              });
+              const entry = refundResult.entry || null;
+              return {
+                refunded: refundResult.refunded,
+                reason: refundResult.reason || null,
+                amountCents: Number(entry?.amount_cents || 0),
+                refundId: entry?.id != null ? String(entry.id) : null,
+                wallet: {
+                  accountId: refundResult.account?.id || entry?.account_id || null,
+                  refundLedgerEntryId: entry?.id || null,
+                  originalLedgerEntryId: entry?.metadata?.originalDebitEntryId || null,
+                  balanceAfterCents: entry?.balance_after_cents ?? null,
+                },
+                entry,
+                account: refundResult.account || null,
+              };
+            },
+          })
+          : { refunded: true, amountCents: 0, portions: [], fallbackResult: null };
+        if (allocated.refunded) refundGrossLegCents = allocated.grossLegCents ?? refundCents;
+        if (allocated.refunded && allocated.amountCents === 0) refundMethod = 'bonus';
+        if (allocated.refunded && allocated.amountCents > 0) {
+          const firstEntry = allocated.portions?.[0]?.walletRefund?.entry
+            || allocated.fallbackResult?.entry || null;
+          const firstAccount = allocated.portions?.[0]?.walletRefund?.account
+            || allocated.fallbackResult?.account || null;
           await logFoodWalletOperatorAudit(client, {
             restaurantId: order.restaurant_id,
             businessId: restaurant.business_id,
-            walletAccountId: refundResult.account?.id || refundResult.entry.account_id || null,
-            customerId: order.customer_id,
+            walletAccountId: firstAccount?.id || firstEntry?.account_id || null,
+            customerId: allocated.portions?.[0]?.customerId || order.customer_id,
             operatorUserId: req.user?.id || null,
             actionType: 'order_wallet_refund',
-            amountCents: Number(refundResult.entry.amount_cents || 0),
+            amountCents: allocated.amountCents,
             currencyCode: normalizeCurrency(order.currency_code),
             correlationId: `food-order-customer-cancel:${order.id}`,
             requestIp: req.ip || null,
-            metadata: { orderId: order.id, orderStatus: 'cancelled', ledgerEntryId: String(refundResult.entry.id), refundReason: 'customer_cancel' },
+            metadata: {
+              orderId: order.id,
+              orderStatus: 'cancelled',
+              ledgerEntryId: allocated.refundId || null,
+              refundReason: 'customer_cancel',
+              allocated: Boolean(allocated.allocated),
+              legScoped: Boolean(allocated.legScoped),
+            },
           });
           refundMethod = 'wallet_credit';
         }
       } else if (refundCents > 0 && paymentMode === 'oxsteed_credit') {
-        if (cashRefundCents > 0) await refundCreditForReferenceInTransaction(client, {
-          referenceType: 'food_order',
-          referenceId: String(order.id),
-          amountCents: cashRefundCents,
-          idempotencyKey: `food-order:${order.id}:oxsteed-credit-refund`,
-          actorUserId: req.user?.id || null,
-          actorType: 'customer',
-          reason: 'Order cancelled by customer',
-          correlationId: `food-order-customer-cancel:${order.id}`,
-          requestIp: req.ip || null,
-          metadata: { orderId: order.id, orderStatus: 'cancelled', restaurantId: order.restaurant_id },
-        });
+        // Fix12 C: allocate per Credit tender portion and record
+        // the POS rows; uncoverable legacy rows fall back to the
+        // lump reference refund and the cancel still proceeds.
+        if (cashRefundCents > 0) {
+          const allocated = await executeAllocatedTenderRefund(client, {
+            order,
+            kind: 'oxsteed_credit',
+            amountCents: cashRefundCents,
+            grossAmountCents: refundCents,
+            currencyCode: normalizeCurrency(order.currency_code),
+            baseIdempotencyKey: `food-order:${order.id}:oxsteed-credit-refund`,
+            actorType: 'customer',
+            source: 'customer_cancel_oxsteed_credit_refund',
+            createdByUserId: req.user?.id || null,
+            reason: 'Order cancelled by customer',
+            requestIp: req.ip || null,
+            metadata: { orderStatus: 'cancelled', refundReason: 'customer_cancel' },
+            fallback: async () => {
+              const refundResult = await refundCreditForReferenceInTransaction(client, {
+                referenceType: 'food_order',
+                referenceId: String(order.id),
+                amountCents: cashRefundCents,
+                idempotencyKey: `food-order:${order.id}:oxsteed-credit-refund`,
+                actorUserId: req.user?.id || null,
+                actorType: 'customer',
+                reason: 'Order cancelled by customer',
+                correlationId: `food-order-customer-cancel:${order.id}`,
+                requestIp: req.ip || null,
+                metadata: { orderId: order.id, orderStatus: 'cancelled', restaurantId: order.restaurant_id },
+              });
+              return {
+                refunded: true,
+                amountCents: cashRefundCents,
+                refundId: refundResult?.transaction?.id != null
+                  ? String(refundResult.transaction.id) : null,
+                creditTransactionId: refundResult?.transaction?.id || null,
+              };
+            },
+          });
+          refundGrossLegCents = allocated.grossLegCents ?? refundCents;
+        }
         refundMethod = 'oxsteed_credit';
       } else if (refundCents > 0 && ['pay_now', 'card'].includes(paymentMode)) {
         // Fail closed: a paid card order with no recorded intent cannot be
@@ -9148,8 +9275,11 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
       // live metadata; overwriting the stale blob erased a
       // concurrently stamped checkoutSessionId and the retire
       // gate then restored bonus beside a payable session.
+      // Fix12 C: beside a mixed tender only the exited leg's
+      // gross share stamps, so the cash leg remains refundable
+      // at the POS on the cancelled ticket.
       const cancelMetadata = refundExecuted
-        ? { refunded_cents: refundCents, admin_refunded_cents: refundCents }
+        ? { refunded_cents: refundGrossLegCents, admin_refunded_cents: refundGrossLegCents }
         : {};
       const { rows: [updated] } = await client.query(
         `UPDATE food_orders

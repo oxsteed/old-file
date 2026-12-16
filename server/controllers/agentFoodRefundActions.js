@@ -60,7 +60,7 @@ const { refundCreditForReferenceInTransaction } = require('../services/oxsteedCr
 const { notifyRefundIssued } = require('../services/refundNotification');
 const {
   canonicalFoodPaymentMode,
-  recordWalletCreditRefundForOrder,
+  executeAllocatedTenderRefund,
 } = require('../services/restaurantPosPaymentLedgerService');
 const { logAdminAction } = require('../services/auditService');
 const { readRefundedCents, withRefundedCents, remainingCents } = require('../services/foodOrderRefundCounter');
@@ -233,69 +233,100 @@ async function executeAgentFoodRefund(client, { req, orderId, reason, requestIde
       // refunded unless the re-credit actually landed.
       let money;
       if (paymentMethod === 'restaurant_credit') {
-        if (!order.customer_id) {
-          throw new AppError(
-            'This restaurant-credit order has no customer wallet to re-credit; settle it manually',
-            422,
-            'refund_wallet_no_customer'
-          );
-        }
-        const refundResult = cashRemainderCents > 0
-          ? await refundWalletDebitForReference(client, {
-          restaurantId: order.restaurant_id,
-          customerId: order.customer_id,
-          currencyCode,
-          amountCents: cashRemainderCents,
-          orderReferenceId: String(order.id),
-          description: `Agent refund for food order #${order.id}`,
-          createdByUserId: req.user?.id || null,
-          correlationId: `agent-food-refund:${order.id}`,
-          actorType: 'admin',
-          metadata: {
-            orderId: order.id,
-            agentRefund: true,
-            reason: reason.slice(0, 500),
-          },
-        })
-          : { refunded: true, entry: null, account: null };
-        if (!refundResult.refunded) {
+        // Fix12 C: allocate against the original wallet tenders
+        // (per portion, crediting each tendering customer) so the
+        // POS cap sees this leg as returned; beside a mixed tender
+        // the leg scopes to the wallet balance and the cash leg
+        // exits at the POS. No tender / uncoverable legacy rows
+        // fall back to the historical lump debit reversal.
+        const allocated = cashRemainderCents > 0
+          ? await executeAllocatedTenderRefund(client, {
+            order,
+            kind: 'wallet',
+            amountCents: cashRemainderCents,
+            grossAmountCents: remainderCents,
+            currencyCode,
+            baseIdempotencyKey: `food-order:${order.id}:wallet-credit-refund`,
+            actorType: 'admin',
+            source: 'agent_restaurant_credit_refund',
+            description: `Agent refund for food order #${order.id}`,
+            createdByUserId: req.user?.id || null,
+            reason,
+            metadata: { agentRefund: true, refundReason: reason.slice(0, 500) },
+            extraMetadata: { agentRefund: true },
+            fallback: async () => {
+              if (!order.customer_id) {
+                throw new AppError(
+                  'This restaurant-credit order has no customer wallet to re-credit; settle it manually',
+                  422,
+                  'refund_wallet_no_customer'
+                );
+              }
+              const refundResult = await refundWalletDebitForReference(client, {
+                restaurantId: order.restaurant_id,
+                customerId: order.customer_id,
+                currencyCode,
+                amountCents: cashRemainderCents,
+                orderReferenceId: String(order.id),
+                description: `Agent refund for food order #${order.id}`,
+                createdByUserId: req.user?.id || null,
+                correlationId: `agent-food-refund:${order.id}`,
+                actorType: 'admin',
+                metadata: {
+                  orderId: order.id,
+                  agentRefund: true,
+                  reason: reason.slice(0, 500),
+                },
+              });
+              const entry = refundResult.entry || {};
+              return {
+                refunded: refundResult.refunded,
+                reason: refundResult.reason || null,
+                amountCents: Math.round(Number(entry.amount_cents || 0)),
+                refundId: entry.id != null ? String(entry.id) : null,
+                wallet: {
+                  accountId: refundResult.account?.id || entry.account_id || null,
+                  refundLedgerEntryId: entry.id || null,
+                  originalLedgerEntryId: entry.metadata?.originalDebitEntryId || null,
+                  balanceAfterCents: entry.balance_after_cents ?? null,
+                },
+                entry,
+                account: refundResult.account || null,
+              };
+            },
+          })
+          : { refunded: true, amountCents: 0, portions: [], fallbackResult: null };
+        if (!allocated.refunded) {
           // Fail closed: refundWalletDebitForReference reports (rather than
           // throws) when the original debit is missing. Never mark the order
           // refunded when no money moved.
           throw new AppError(
-            refundResult.reason === 'debit_not_found'
+            allocated.fallbackResult?.reason === 'debit_not_found'
               ? 'No restaurant-credit debit was found for this order, so nothing was re-credited'
               : 'The restaurant-credit re-credit could not be completed',
             409,
             'refund_wallet_failed',
-            { walletReason: refundResult.reason || null }
+            { walletReason: allocated.fallbackResult?.reason || null }
           );
         }
-        const entry = refundResult.entry || {};
-        const amountCents = Math.round(Number(entry.amount_cents || 0));
-        const balanceAfterCents = entry.balance_after_cents == null ? null : Number(entry.balance_after_cents);
-        // Keep the restaurant POS payment ledger consistent, mirroring the
-        // kitchen refund path (same idempotency key, so the two paths dedupe).
-        await recordWalletCreditRefundForOrder(client, {
-          restaurantId: order.restaurant_id,
-          orderId: order.id,
-          amountCents,
-          currencyCode,
-          walletAccountId: refundResult.account?.id || entry.account_id || null,
-          walletRefundLedgerEntryId: entry.id || null,
-          walletOriginalLedgerEntryId: entry.metadata?.originalDebitEntryId || null,
-          walletBalanceAfterCents: balanceAfterCents,
-          idempotencyKey: `food-order:${order.id}:wallet-credit-refund`,
-          createdByUserId: req.user?.id || null,
-          metadata: { agentRefund: true, refundReason: reason.slice(0, 500) },
-        });
+        const singlePortion = allocated.portions?.length === 1
+          ? allocated.portions[0] : null;
+        const fallbackEntry = allocated.fallbackResult?.entry || {};
+        const balanceAfterCents = singlePortion
+          ? (singlePortion.walletRefund?.entry?.balance_after_cents ?? null)
+          : (allocated.fallbackResult?.wallet?.balanceAfterCents ?? null);
         money = {
           kind: 'restaurant_credit',
-          amountCents,
-          currencyCode: entry.currency_code || currencyCode,
-          ledgerEntryId: entry.id != null ? String(entry.id) : null,
-          balanceAfterCents,
-          balanceBeforeCents: balanceAfterCents != null ? balanceAfterCents - amountCents : null,
+          amountCents: allocated.amountCents,
+          currencyCode,
+          ledgerEntryId: allocated.refundId
+            || (fallbackEntry.id != null ? String(fallbackEntry.id) : null),
+          balanceAfterCents: balanceAfterCents == null ? null : Number(balanceAfterCents),
+          balanceBeforeCents: balanceAfterCents != null
+            ? Number(balanceAfterCents) - allocated.amountCents : null,
+          allocated: Boolean(allocated.allocated),
+          legScoped: Boolean(allocated.legScoped),
+          grossLegCents: allocated.grossLegCents ?? remainderCents,
         };
       } else if (paymentMethod === 'oxsteed_credit') {
         // Guest Credit orders refund against the original Credit purchase
@@ -307,33 +338,68 @@ async function executeAgentFoodRefund(client, { req, orderId, reason, requestIde
             'refund_zero_total'
           );
         }
-        const refundResult = cashRemainderCents > 0
-          ? await refundCreditForReferenceInTransaction(client, {
-          referenceType: 'food_order',
-          referenceId: String(order.id),
-          amountCents: cashRemainderCents,
-          // Shared with the kitchen order-status refund path: if the kitchen
-          // already refunded this order, the journal replays instead of
-          // double-crediting.
-          idempotencyKey: `food-order:${order.id}:oxsteed-credit-refund`,
-          actorUserId: req.user?.id || null,
-          actorType: 'admin',
-          reason,
-          correlationId: `agent-food-refund:${order.id}`,
-          requestIp: req.ip || null,
-          metadata: {
-            orderId: order.id,
-            agentRefund: true,
-            restaurantId: order.restaurant_id,
-          },
-        })
-          : { transaction: null, replayed: false };
+        // Fix12 C: allocate against the original Credit tenders
+        // per portion and record the POS refund rows (this path
+        // recorded none, so the POS cap re-credited the leg);
+        // beside a mixed tender the leg scopes and cash exits at
+        // the POS. The online no-tender shape keeps the lump
+        // reference refund under the shared bare key.
+        const allocated = cashRemainderCents > 0
+          ? await executeAllocatedTenderRefund(client, {
+            order,
+            kind: 'oxsteed_credit',
+            amountCents: cashRemainderCents,
+            grossAmountCents: remainderCents,
+            currencyCode,
+            baseIdempotencyKey: `food-order:${order.id}:oxsteed-credit-refund`,
+            actorType: 'admin',
+            source: 'agent_oxsteed_credit_refund',
+            createdByUserId: req.user?.id || null,
+            reason,
+            requestIp: req.ip || null,
+            metadata: { agentRefund: true, refundReason: reason.slice(0, 500) },
+            extraMetadata: { agentRefund: true },
+            fallback: async () => {
+              const refundResult = await refundCreditForReferenceInTransaction(client, {
+                referenceType: 'food_order',
+                referenceId: String(order.id),
+                amountCents: cashRemainderCents,
+                // Shared with the kitchen order-status refund path: if the kitchen
+                // already refunded this order, the journal replays instead of
+                // double-crediting.
+                idempotencyKey: `food-order:${order.id}:oxsteed-credit-refund`,
+                actorUserId: req.user?.id || null,
+                actorType: 'admin',
+                reason,
+                correlationId: `agent-food-refund:${order.id}`,
+                requestIp: req.ip || null,
+                metadata: {
+                  orderId: order.id,
+                  agentRefund: true,
+                  restaurantId: order.restaurant_id,
+                },
+              });
+              return {
+                refunded: true,
+                amountCents: cashRemainderCents,
+                refundId: refundResult?.transaction?.id != null
+                  ? String(refundResult.transaction.id) : null,
+                creditTransactionId: refundResult?.transaction?.id || null,
+                replayed: Boolean(refundResult?.replayed),
+              };
+            },
+          })
+          : { refunded: true, amountCents: 0, portions: [], fallbackResult: null };
         money = {
           kind: 'oxsteed_credit',
-          amountCents: cashRemainderCents,
+          amountCents: allocated.amountCents,
           currencyCode,
-          transactionId: refundResult?.transaction?.id != null ? String(refundResult.transaction.id) : null,
-          replayed: Boolean(refundResult?.replayed),
+          transactionId: allocated.refundId || null,
+          replayed: Boolean(allocated.fallbackResult?.replayed
+            || allocated.portions?.some((portion) => portion.creditRefund?.replayed)),
+          allocated: Boolean(allocated.allocated),
+          legScoped: Boolean(allocated.legScoped),
+          grossLegCents: allocated.grossLegCents ?? remainderCents,
         };
       } else if (paymentMethod === 'pay_at_restaurant' || paymentMethod === 'direct_payment') {
         // No automatic money movement exists for these methods: the payment
@@ -382,9 +448,12 @@ async function executeAgentFoodRefund(client, { req, orderId, reason, requestIde
         );
       }
 
-      // The agent refunds the gross remainder in full; the counter
-      // stamps gross even though only the cash share moved.
-      const metadata = withRefundedCents(order.metadata, totalCents);
+      // The counter stamps gross. Beside a mixed tender only this
+      // leg's gross share stamps: stamping the whole remainder
+      // would make the counter excess swallow the cash leg's POS
+      // refund availability (fix12 C).
+      const metadata = withRefundedCents(order.metadata,
+        alreadyRefundedCents + (money.grossLegCents ?? remainderCents));
       metadata.agentRefund = {
         at: new Date().toISOString(),
         by: req.user?.id || null,
