@@ -3,6 +3,7 @@
 // Quality and long-term stability over speed. Money fails closed:
 // bonus is a spend-only sub-ledger, never in the cashable balance,
 // never withdrawn/converted/Invest. All movements are ledger rows.
+const crypto = require('crypto');
 const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
 const { AppError } = require('../middleware/errorHandler');
@@ -163,6 +164,24 @@ async function assertEnabled(client = pool) {
   if (!cfg.enabled) fail('OxSteed Credit cashback and Stations are paused', 'bonus_disabled', 503);
   return cfg;
 }
+// Journal idempotency keys are capped at 160 chars downstream
+// (postJournalTransaction truncates). Truncating a long key makes
+// distinct keys that share a 160-char prefix collide: the second
+// posting replays the first journal leg while the caller still
+// credits inventory/drawn float, creating money. Hash the FULL key
+// instead: short keys pass through unchanged (existing replays keep
+// working), long keys become prefix + sha256(full key), so two keys
+// differing anywhere never share a journal key. Every caller that
+// derives a journal key from a user-supplied idempotency key must go
+// through this helper (walletMove below, station float journal).
+function journalKey(key) {
+  const full = String(key);
+  if (full.length <= 160) return full;
+  const hash = crypto.createHash('sha256').update(full).digest('hex');
+  const prefix = full.split(':')[0].slice(0, 40);
+  return prefix ? `${prefix}:h:${hash}` : `h:${hash}`;
+}
+
 // One balanced journal leg inside the caller's transaction. Exactly one
 // of fromUserId/toUserId may be null (platform treasury escrow leg);
 // both set is a wallet-to-wallet transfer. Never both, never neither
@@ -181,7 +200,7 @@ async function walletMove(client, { fromUserId = null, toUserId = null, amountMi
   if (type === 'load' && !serviceAdminId) fail('Credit service admin is not configured', 'credit_service_admin_required', 503);
   return credit.postJournalTransaction(client, {
     transactionType: type, debitAccountId: from.id, creditAccountId: to.id,
-    amountCents: amountMinor, currencyCode, idempotencyKey: String(idempotencyKey).slice(0, 160),
+    amountCents: amountMinor, currencyCode, idempotencyKey: journalKey(idempotencyKey),
     actorType: type === 'load' ? 'admin' : 'system',
     actorUserId: type === 'load' ? serviceAdminId : (fromUserId || toUserId || null),
     referenceType, referenceId: referenceId ? String(referenceId) : null,
@@ -1172,5 +1191,5 @@ module.exports = {
   getConfig, setConfig, preview, earn, vestDue, adjustForRefund,
   bonusBalance, spendBonus, restoreSpentBonus, payoutBoost, expirySweep, forfeit,
   walletSummary, reconciliation, adminReport, trailingSpend,
-  assertEnabled, walletMove, validateConfigValue, createBoost, adjustBoost, closeBoost, fillNegativeOffset,
+  assertEnabled, walletMove, journalKey, validateConfigValue, createBoost, adjustBoost, closeBoost, fillNegativeOffset,
 };

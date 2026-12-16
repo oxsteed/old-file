@@ -1,6 +1,6 @@
 'use strict';
 // Credit cashback + Stations pure money math (spec 2026-12-15).
-const { computeBonus, eligibleBase, allocateSpend, tierFor } = require('../services/creditCashbackService');
+const { computeBonus, eligibleBase, allocateSpend, tierFor, journalKey } = require('../services/creditCashbackService');
 const { wholesalePrice, cashOutCash, hashPin, verifyPinHash, convertMinor } = require('../services/creditStationsService');
 
 describe('cashback rate cap', () => {
@@ -99,5 +99,22 @@ describe('station FX conversion (slice E)', () => {
     // $0.01 at 150 JPY/USD = 1.5 JPY.
     expect(convertMinor(1, 'USD', 'JPY', 150000000)).toBe(1);
     expect(convertMinor(1, 'USD', 'JPY', 150000000, { ceil: true })).toBe(2);
+  });
+});
+
+describe('journal idempotency keys (HIGH9)', () => {
+  test('short keys pass through unchanged for replay compatibility', () => {
+    expect(journalKey('station-wholesale:abc')).toBe('station-wholesale:abc');
+    expect(journalKey('x'.repeat(160))).toBe('x'.repeat(160));
+  });
+  test('long keys sharing a 160-char prefix hash to distinct journal keys', () => {
+    const shared = `station-wholesale:${'k'.repeat(150)}`;
+    const a = journalKey(`${shared}-alpha`);
+    const b = journalKey(`${shared}-beta`);
+    expect(a).not.toBe(b);
+    expect(a.length).toBeLessThanOrEqual(160);
+    expect(b.length).toBeLessThanOrEqual(160);
+    // Deterministic: the same full key always replays itself.
+    expect(journalKey(`${shared}-alpha`)).toBe(a);
   });
 });

@@ -522,4 +522,195 @@ describeDb('credit stations follow-ups (slice E)', () => {
     const report = await stations.volumeBonusReport();
     expect(report.some((b) => b.station_id === station.id)).toBe(true);
   });
+
+  test('HIGH9: colliding long idempotency keys move money twice, replay moves nothing', async () => {
+    const station = await activeStation(ownerId, 'LongKeys');
+    await seedWallet(ownerId, 100000, 'CAD', 'seed-longkeys');
+    // Journal keys station-wholesale:<key> share their first 160 chars
+    // and differ only after; truncation used to replay the first
+    // journal leg while still crediting inventory a second time.
+    const shared = 'k'.repeat(150);
+    const keyA = `${tag}-${shared}-alpha`;
+    const keyB = `${tag}-${shared}-beta`;
+    expect(`station-wholesale:${keyA}`.slice(0, 160))
+      .toBe(`station-wholesale:${keyB}`.slice(0, 160));
+    const walletBefore = await walletBalance(ownerId, 'CAD');
+    await stations.buyInventory({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 10000,
+      currencyCode: 'CAD', idempotencyKey: keyA,
+    });
+    await stations.buyInventory({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 10000,
+      currencyCode: 'CAD', idempotencyKey: keyB,
+    });
+    expect((await inventory(station.id, 'CAD')).balance).toBe(20000);
+    expect(await walletBalance(ownerId, 'CAD')).toBe(walletBefore - 19400);
+    const replay = await stations.buyInventory({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 10000,
+      currencyCode: 'CAD', idempotencyKey: keyA,
+    });
+    expect(replay.replay).toBe(true);
+    expect((await inventory(station.id, 'CAD')).balance).toBe(20000);
+    // Same key, different amount: conflict, never a silent replay.
+    await expect(stations.buyInventory({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 5000,
+      currencyCode: 'CAD', idempotencyKey: keyA,
+    })).rejects.toMatchObject({ code: 'station_idempotency_conflict' });
+    await expect(stations.buyInventory({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 1000,
+      currencyCode: 'CAD', idempotencyKey: 'x'.repeat(201),
+    })).rejects.toMatchObject({ code: 'station_idempotency_too_long' });
+
+    // Same collision shape on float draw and repay journal legs.
+    await stations.adminVerifyStation({
+      stationId: station.id, adminUserId: adminId, bondMinor: 50000, bondCurrency: 'CAD', tier: 'station',
+    });
+    await stations.floatLine({
+      stationId: station.id, currencyCode: 'CAD', limitMinor: 40000, adminUserId: adminId,
+    });
+    const liabilityBefore = await liabilityBalance('CAD');
+    for (const suffix of ['draw-alpha', 'draw-beta']) {
+      await stations.drawFloat({
+        stationId: station.id, ownerUserId: ownerId, amountMinor: 5000,
+        currencyCode: 'CAD', idempotencyKey: `${tag}-${shared}-${suffix}`,
+      });
+    }
+    expect((await inventory(station.id, 'CAD')).balance).toBe(30000);
+    expect(await liabilityBalance('CAD')).toBe(liabilityBefore + 10000);
+    for (const suffix of ['repay-alpha', 'repay-beta']) {
+      await stations.repayFloat({
+        stationId: station.id, ownerUserId: ownerId, amountMinor: 5000,
+        currencyCode: 'CAD', idempotencyKey: `${tag}-${shared}-${suffix}`,
+      });
+    }
+    expect((await inventory(station.id, 'CAD')).balance).toBe(20000);
+    expect(await liabilityBalance('CAD')).toBe(liabilityBefore);
+  });
+
+  test('HIGH10: volume bonus nets cash-out per owner, excludes related/provisional, default cap', async () => {
+    const mkUser = async (name) => {
+      const { rows } = await pool.query(
+        `INSERT INTO users (email, password_hash, first_name, last_name, role)
+         VALUES ($1,'x',$2,'Test','customer') RETURNING id`,
+        [`${tag}-${name}@example.invalid`, name]);
+      return rows[0].id;
+    };
+    const washOwnerId = await mkUser('wash-owner');
+    const washCustomerId = await mkUser('wash-customer');
+    const provisionalId = await mkUser('wash-provisional');
+    const capOwnerId = await mkUser('wash-cap-owner');
+    await pool.query(
+      `INSERT INTO credit_provisional_accounts (phone, user_id, country_code)
+       VALUES ($1,$2,'US')`, [`+1555${String(Date.now()).slice(-7)}`, provisionalId]);
+    const stationA = await activeStation(washOwnerId, 'WashA');
+    const stationB = await activeStation(washOwnerId, 'WashB');
+    const capStation = await activeStation(capOwnerId, 'WashCap');
+    const prev = new Date();
+    prev.setUTCDate(1);
+    prev.setUTCMonth(prev.getUTCMonth() - 1);
+    const period = prev.toISOString().slice(0, 7);
+    const midMonth = `${period}-15T12:00:00Z`;
+    const insertTx = async (stationId, customerId, kind, amount, key, metadata = {}) => pool.query(
+      `INSERT INTO credit_station_transactions
+         (station_id, customer_user_id, kind, amount_minor, currency_code, status, idempotency_key, metadata, created_at)
+       VALUES ($1,$2,$3,$4,'CAD','completed',$5,$6::jsonb,$7)`,
+      [stationId, customerId, kind, amount, `${tag}-${key}`, JSON.stringify(metadata), midMonth]);
+    // Wash cycle across the owner's two stations: nets to zero.
+    await insertTx(stationA.id, washCustomerId, 'cash_in', 100000, 'wash-in');
+    await insertTx(stationB.id, washCustomerId, 'cash_out', 100000, 'wash-out');
+    // Related (owner) and unverified provisional volume never counts.
+    await insertTx(stationA.id, washOwnerId, 'cash_in', 50000, 'wash-related');
+    await insertTx(stationA.id, provisionalId, 'cash_in', 50000, 'wash-provisional', { provisional: true });
+    // Genuine net volume: 20000 earns 50bps = 100.
+    await insertTx(stationA.id, washCustomerId, 'cash_in', 20000, 'wash-genuine');
+    // Default cap: config NULL is the shipped 500-major cap, not uncapped.
+    await insertTx(capStation.id, washCustomerId, 'cash_in', 20000000, 'wash-cap');
+
+    await cashback.setConfig({ key: 'station_volume_bonus_monthly_cap_minor', value: null, actorUserId: adminId });
+    const run = await stations.runVolumeBonuses({ periodMonth: period });
+    const mine = run.paid.filter((b) => [stationA.id, stationB.id, capStation.id].includes(b.station_id));
+    const washPaid = mine.filter((b) => [stationA.id, stationB.id].includes(b.station_id));
+    expect(washPaid).toHaveLength(1);
+    expect(washPaid[0].station_id).toBe(stationA.id);
+    expect(Number(washPaid[0].volume_minor)).toBe(20000);
+    expect(Number(washPaid[0].bonus_minor)).toBe(100);
+    const capPaid = mine.find((b) => b.station_id === capStation.id);
+    expect(capPaid).toBeTruthy();
+    expect(Number(capPaid.bonus_minor)).toBe(50000);
+    const rerun = await stations.runVolumeBonuses({ periodMonth: period });
+    expect(rerun.paid.filter((b) => [stationA.id, stationB.id, capStation.id].includes(b.station_id)))
+      .toHaveLength(0);
+  });
+
+  test('legacy float liability backfill posts the shortfall once, repay then lands', async () => {
+    const station = await activeStation(ownerId, 'LegacyFloat');
+    await seedWallet(ownerId, 50000, 'AUD', 'seed-legacy');
+    await stations.adminVerifyStation({
+      stationId: station.id, adminUserId: adminId, bondMinor: 20000, bondCurrency: 'AUD', tier: 'station',
+    });
+    const line = await stations.floatLine({
+      stationId: station.id, currencyCode: 'AUD', limitMinor: 15000, adminUserId: adminId,
+    });
+    await stations.drawFloat({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 8000,
+      currencyCode: 'AUD', idempotencyKey: `${tag}-legacy-draw`,
+    });
+    // Simulate a pre-journal legacy draw: drawn with nothing posted.
+    await pool.query(
+      'UPDATE credit_station_float_lines SET liability_posted_minor=0 WHERE id=$1', [line.id]);
+    const sweep = await stations.backfillLegacyFloatLiability();
+    const mine = sweep.backfilled.filter((b) => b.floatLineId === line.id);
+    expect(mine).toHaveLength(1);
+    expect(mine[0].amountMinor).toBe(8000);
+    const after = await pool.query(
+      'SELECT drawn_minor, liability_posted_minor FROM credit_station_float_lines WHERE id=$1', [line.id]);
+    expect(Number(after.rows[0].liability_posted_minor)).toBe(8000);
+    const again = await stations.backfillLegacyFloatLiability();
+    expect(again.backfilled.filter((b) => b.floatLineId === line.id)).toHaveLength(0);
+    const repaid = await stations.repayFloat({
+      stationId: station.id, ownerUserId: ownerId, amountMinor: 8000,
+      currencyCode: 'AUD', idempotencyKey: `${tag}-legacy-repay`,
+    });
+    expect(Number(repaid.floatLine.drawn_minor)).toBe(0);
+    expect(Number(repaid.floatLine.liability_posted_minor)).toBe(0);
+  });
+
+  test('FX move breaching float margin freezes lines, flags, blocks draw', async () => {
+    const fxOwnerRows = await pool.query(
+      `INSERT INTO users (email, password_hash, first_name, last_name, role)
+       VALUES ($1,'x','Fx','Test','customer') RETURNING id`, [`${tag}-fx-owner@example.invalid`]);
+    const fxOwnerId = fxOwnerRows.rows[0].id;
+    const station = await activeStation(fxOwnerId, 'FxMargin');
+    await seedWallet(fxOwnerId, 50000, 'CAD', 'seed-fx');
+    await stations.setFxRate({
+      baseCurrency: 'EUR', quoteCurrency: 'CAD', rateMicros: 1000000, spreadBps: 0, adminUserId: adminId,
+    });
+    try {
+      await stations.adminVerifyStation({
+        stationId: station.id, adminUserId: adminId, bondMinor: 10000, bondCurrency: 'CAD', tier: 'station',
+      });
+      const line = await stations.floatLine({
+        stationId: station.id, currencyCode: 'EUR', limitMinor: 9000, adminUserId: adminId,
+      });
+      const moved = await stations.setFxRate({
+        baseCurrency: 'EUR', quoteCurrency: 'CAD', rateMicros: 2000000, spreadBps: 0, adminUserId: adminId,
+      });
+      expect(moved.floatMarginBreaches).toContain(station.id);
+      const after = await pool.query(
+        'SELECT status FROM credit_station_float_lines WHERE id=$1', [line.id]);
+      expect(after.rows[0].status).toBe('frozen');
+      const flags = await pool.query(
+        `SELECT reason_code FROM credit_station_aml_flags
+          WHERE station_id=$1 AND reason_code='float_margin_breach'`, [station.id]);
+      expect(flags.rows.length).toBeGreaterThan(0);
+      await expect(stations.drawFloat({
+        stationId: station.id, ownerUserId: fxOwnerId, amountMinor: 100,
+        currencyCode: 'EUR', idempotencyKey: `${tag}-fx-draw`,
+      })).rejects.toMatchObject({ code: 'station_float_limit' });
+    } finally {
+      await stations.setFxRate({
+        baseCurrency: 'EUR', quoteCurrency: 'CAD', rateMicros: 1100000, spreadBps: 0, adminUserId: adminId,
+      }).catch(() => {});
+    }
+  });
 });
