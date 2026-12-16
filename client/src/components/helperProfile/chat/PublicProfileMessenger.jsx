@@ -1,5 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useNavigate } from 'react-router-dom';
+import { resolveAiAvailable, resolveStatusLine } from './helperChatV2.js';
 import MessengerLauncher from './MessengerLauncher.jsx';
 import MessengerDock, { MessengerInviteCard } from './MessengerDock.jsx';
 import MessengerGuestGate from './MessengerGuestGate.jsx';
@@ -35,8 +37,13 @@ export default function PublicProfileMessenger({
   showLauncher = true,
   showInviteCard = false,
   subtitle = '',
+  aiAvailable = undefined,
+  jobContext = null,
+  trustStats = null,
+  verified = false,
 }) {
   const { t } = useTranslation();
+  const navigate = useNavigate();
   const [guestContactSaved, setGuestContactSaved] = useState(false);
   const [guestVerified, setGuestVerified] = useState(false);
   const [otpPending, setOtpPending] = useState(false);
@@ -92,11 +99,27 @@ export default function PublicProfileMessenger({
     setGuestContactSaved(true);
   }, [helperId, businessId]);
 
+  const aiIsAvailable = resolveAiAvailable({ aiAvailable, session });
+  const statusLine = resolveStatusLine({
+    helperStatus: session?.helperStatus,
+    aiAvailable: aiIsAvailable,
+  });
+  const statusSubtitle = subtitle || t(
+    statusLine === 'online'
+      ? 'helperProfile.messenger.v2StatusOnline'
+      : statusLine === 'assistant'
+        ? 'helperProfile.messenger.v2StatusAssistant'
+        : statusLine === 'offline'
+          ? 'helperProfile.messenger.v2StatusOffline'
+          : 'helperProfile.messenger.v2StatusMessage',
+  );
   const disclaimer = (
     <p className="messenger-dock__disclaimer">
       {entityKind === 'business'
         ? t('helperProfile.messenger.disclaimerBusiness')
-        : t('helperProfile.messenger.disclaimerHelper')}
+        : t(aiIsAvailable
+            ? 'helperProfile.messenger.v2AssistantFooter'
+            : 'helperProfile.messenger.v2ProtectionFooter', { name: helperName })}
     </p>
   );
 
@@ -124,7 +147,11 @@ export default function PublicProfileMessenger({
         open={open}
         onClose={onClose}
         displayName={helperName}
-        subtitle={subtitle}
+        subtitle={statusSubtitle}
+        presence={session?.helperStatus === 'live' ? 'online' : null}
+        verified={verified}
+        trustStats={trustStats}
+        onOpenFullPage={isGuest ? undefined : () => { onClose?.(); navigate('/messages'); }}
         avatarUrl={avatarUrl}
         avatarShape={avatarShape}
         footer={showThread ? disclaimer : null}
@@ -157,6 +184,8 @@ export default function PublicProfileMessenger({
             destination={destination}
             onDestinationChange={onDestinationChange}
             onGuestSessionExpired={handleGuestSessionExpired}
+            aiAvailable={aiAvailable}
+            jobContext={jobContext}
           />
         ) : null}
       </MessengerDock>

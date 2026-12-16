@@ -57,6 +57,13 @@ import {
   resolveProviderPresenceTransition,
 } from './profileChatRouting.js';
 import { resolveDockChatChrome } from '../../messaging/messengerShellState';
+import {
+  HELPER_CHAT_QUICK_ACTIONS,
+  buildDealTools,
+  deriveJobContext,
+  resolveAiAvailable,
+  shouldShowQuickActions,
+} from './helperChatV2.js';
 import { createMessageRequestId } from '../../../lib/messageRequestId';
 import '../../messaging/SharedMessengerShell.css';
 
@@ -87,6 +94,17 @@ interface ChatPanelProps {
   dockOpen?: boolean;
   /** Fired when verified guest token expires so parent can re-show OTP gate */
   onGuestSessionExpired?: () => void;
+  /**
+   * Item 14 seam: whether the helper assistant is available right now.
+   * Slice B owns the real signal; see helperChatV2.resolveAiAvailable.
+   * When false, nothing on this surface mentions AI.
+   */
+  aiAvailable?: boolean;
+  /** Pinned job context; derived from the timeline when omitted. */
+  jobContext?: {
+    title?: string; meta?: string; priceLabel?: string;
+    statusLabel?: string; href?: string; bookingId?: string; jobId?: string;
+  } | null;
 }
 
 // ── Offline / Message-mode empty state ───────────────────────────────────────
@@ -192,6 +210,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   onExpand,
   dockOpen = true,
   onGuestSessionExpired,
+  aiAvailable: aiAvailableProp,
+  jobContext: jobContextProp,
 }) => {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -1030,6 +1050,13 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   }, [guestName, guestEmail, guestStorageKey, t]);
 
   const helperIsLive  = session.helperStatus === 'live';
+  const aiAvailable = resolveAiAvailable({ aiAvailable: aiAvailableProp, session });
+  const assistantLabel = t('helperProfile.messenger.v2AssistantName', { name: helperName });
+  const pinnedJob = deriveJobContext({
+    jobContext: jobContextProp,
+    timeline: session.timeline,
+    conversationId,
+  });
   const supportHandoff = React.useMemo(() => {
     const returnTo = typeof window !== 'undefined'
       ? `${window.location.pathname}${window.location.search}`
@@ -1070,18 +1097,23 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
       if (session.destination === 'oxsteed' && item.itemType === 'booking_event') return false;
       return true;
     });
-    if (msgs.length > 0) return msgs;
+    const aiAvailableNow = resolveAiAvailable({ aiAvailable: aiAvailableProp, session });
     const welcome: ChatMessage = {
       id: 'welcome-msg',
       itemType: 'message',
-      authorType: isProviderChatDestination(session.destination) ? 'helper_ai' : 'oxsteed_ai',
+      authorType: isProviderChatDestination(session.destination)
+        ? (aiAvailableNow ? 'helper_ai' : 'helper_human')
+        : 'oxsteed_ai',
       content: isProviderChatDestination(session.destination)
-        ? t('messages.helperAiWelcome', { name: helperName })
+        ? t(aiAvailableNow
+            ? 'helperProfile.messenger.v2AssistantGreeting'
+            : 'helperProfile.messenger.v2HelperGreeting', { name: helperName })
         : t('messages.oxsteedAiWelcome'),
       timestamp: new Date().toISOString(),
     };
-    return [welcome];
-  }, [session.timeline, session.destination, helperName, t]);
+    if (msgs.some((item) => item.id === 'welcome-msg')) return msgs;
+    return [welcome, ...msgs];
+  }, [session, aiAvailableProp, helperName, t]);
 
   // Whether to show the close button - always show it when variant is 'modal',
   // even if onClose is undefined (fall back to a no-op so the button is never invisible)
@@ -1295,9 +1327,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
               <h2 className="text-sm font-semibold text-white">{t('messages.chat')}</h2>
             </div>
           ) : (
-            <div className="flex items-center gap-2 min-w-0">
-              <StatusBadge status={currentStatus} iconOnly={dockChrome.statusMode === 'icon'} />
-            </div>
+            <div className="flex items-center gap-2 min-w-0" />
           )}
           <div className="messages-thread-actions chat-panel__secondary" role="toolbar" aria-label={t('messages.shell.dockSecondaryAria')}>
             {dockChrome.showPanelTitle ? (
@@ -1375,7 +1405,8 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
           </div>
         </div>
 
-        {/* Destination dropdown */}
+        {/* Destination dropdown: dock carries one identity, no selector (item 14) */}
+        {!isDockMode && (
         <ChatDestinationDropdown
           destination={session.destination}
           helperName={helperName}
@@ -1384,6 +1415,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
           allowLiveChat={allowLiveChat}
           onChange={handleDestinationChange}
         />
+        )}
 
         {searchOpen && (
           <div className="flex items-center gap-2 rounded-lg border border-gray-700 bg-gray-800 px-3 py-2">
@@ -1447,8 +1479,42 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
         timeline={session.timeline}
       />
 
+      {pinnedJob && isProviderChatDestination(session.destination) ? (
+        pinnedJob.href ? (
+          <Link
+            to={pinnedJob.href}
+            className="helper-chat-job-card"
+            aria-label={t('helperProfile.messenger.v2JobCardAria', { title: pinnedJob.title || helperName })}
+          >
+            <Calendar className="helper-chat-job-card__icon" aria-hidden="true" />
+            <span className="helper-chat-job-card__main">
+              <strong>{pinnedJob.title}</strong>
+              {pinnedJob.meta ? <span>{pinnedJob.meta}</span> : null}
+            </span>
+            <span className="helper-chat-job-card__side">
+              {pinnedJob.priceLabel ? <strong>{pinnedJob.priceLabel}</strong> : null}
+              {pinnedJob.statusLabel ? <span className="helper-chat-job-card__pill">{pinnedJob.statusLabel}</span> : null}
+            </span>
+            <span className="helper-chat-job-card__chev" aria-hidden="true">›</span>
+          </Link>
+        ) : (
+          <div className="helper-chat-job-card">
+            <Calendar className="helper-chat-job-card__icon" aria-hidden="true" />
+            <span className="helper-chat-job-card__main">
+              <strong>{pinnedJob.title}</strong>
+              {pinnedJob.meta ? <span>{pinnedJob.meta}</span> : null}
+            </span>
+            <span className="helper-chat-job-card__side">
+              {pinnedJob.priceLabel ? <strong>{pinnedJob.priceLabel}</strong> : null}
+              {pinnedJob.statusLabel ? <span className="helper-chat-job-card__pill">{pinnedJob.statusLabel}</span> : null}
+            </span>
+          </div>
+        )
+      ) : null}
+
+
       {/* ── Bidirectional routing notices (AI ↔ human) ── */}
-      {routingNotice?.kind === 'ai_to_helper' && (
+      {aiAvailable && routingNotice?.kind === 'ai_to_helper' && (
         <div
           className="mx-4 my-2 p-3 rounded-xl border border-amber-600/40 bg-amber-950/40 text-amber-100 text-xs"
           role="status"
@@ -1456,7 +1522,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
           {t('helperProfile.chat.aiUnavailableConnecting', { name: helperName })}
         </div>
       )}
-      {routingNotice?.kind === 'fallback_to_ai' && isProviderChatDestination(session.destination) && (
+      {aiAvailable && routingNotice?.kind === 'fallback_to_ai' && isProviderChatDestination(session.destination) && (
         <div
           className="mx-4 my-2 p-3 rounded-xl border border-sky-700/50 bg-sky-950/40 text-sky-100 text-xs flex items-start justify-between gap-2"
           role="status"
@@ -1739,6 +1805,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
                   onGuestSessionExpired?.();
                 }}
                 isProviderView={isProviderActor}
+                assistantLabel={aiAvailable ? assistantLabel : null}
                 onRefundRequest={(target) => { setRefundTarget(target); setShowCreditRefund(true); }}
                 conversationId={conversationId}
                 onProposeTime={({ booking }) => {
@@ -2116,7 +2183,34 @@ const textMsg = buildSlotRequestMessage({
       ) : null}
 
       {/* ── Composer ────────────────────────────────────────── */}
-      {isProviderActor ? (
+      {shouldShowQuickActions({ isProvider: isProviderActor, destination: session.destination }) ? (
+        <div className="helper-chat-quick" role="group" aria-label={t('helperProfile.messenger.v2MoreActions')}>
+          {HELPER_CHAT_QUICK_ACTIONS.map((action) => (
+            <button
+              key={action}
+              type="button"
+              className="helper-chat-quick__chip"
+              onClick={() => {
+                if (action === 'check_availability') {
+                  if (availabilityPickerAllowed) { setShowAvailability(true); return; }
+                  void handleSend(t('helperProfile.messenger.v2QuickAvailabilityMessage', { name: helperName }));
+                } else if (action === 'ask_pricing') {
+                  void handleSend(t('helperProfile.messenger.v2QuickPricingMessage', { name: helperName }));
+                } else {
+                  void handleSend(t('helperProfile.messenger.v2QuickQuoteMessage', { name: helperName }));
+                }
+              }} data-track-private
+            >
+              {t(action === 'check_availability'
+                ? 'helperProfile.messenger.v2QuickAvailability'
+                : action === 'ask_pricing'
+                  ? 'helperProfile.messenger.v2QuickPricing'
+                  : 'helperProfile.messenger.v2QuickQuote')}
+            </button>
+          ))}
+        </div>
+      ) : null}
+      {isProviderActor && refundTarget ? (
         <ProviderMessengerToolbar
           onQuote={() => setShowProviderQuoteShare(true)}
           onPaymentRequest={() => setShowProviderPayReqShare(true)}
@@ -2156,6 +2250,27 @@ const textMsg = buildSlotRequestMessage({
             : undefined
         }
         textareaRef={textareaRef}
+        dealTools={buildDealTools({
+          hasJob: Boolean(pinnedJob),
+          isProvider: isProviderActor,
+          canSchedule: availabilityPickerAllowed,
+          canQuoteHistory: Boolean(isGuest && verifiedGuestSession),
+        }).map((id) => ({
+          id,
+          label: t(`helperProfile.messenger.v2Tool${id[0].toUpperCase()}${id.slice(1)}`),
+          onSelect: () => {
+            if (id === 'quote') {
+              if (isProviderActor) setShowProviderQuoteShare(true);
+              else setShowGuestQuoteHistory(true);
+            } else if (id === 'schedule') {
+              setProposingBookingId(null);
+              setShowAvailability(true);
+            } else if (id === 'agreement') setShowProviderAgreementShare(true);
+            else if (id === 'payment') setShowProviderPayReqShare(true);
+            else if (id === 'proof') setShowProviderPopShare(true);
+            else if (id === 'contact') setShowProviderContact(true);
+          },
+        }))}
       />
       </div>
 
@@ -2163,10 +2278,10 @@ const textMsg = buildSlotRequestMessage({
       {!isDockMode && (
       <div className="px-4 py-2 bg-gray-950/40 border-t border-gray-800/50 flex-shrink-0">
         <p className="text-xs text-gray-600 text-center">
-          {isGuest && isProviderChatDestination(session.destination)
-            ? t('messages.guestFooterNote')
-            : helperIsLive && user
-            ? t('messages.helperWillReceive', { name: helperName })
+          {isProviderChatDestination(session.destination)
+            ? t(aiAvailable
+                ? 'helperProfile.messenger.v2AssistantFooter'
+                : 'helperProfile.messenger.v2ProtectionFooter', { name: helperName })
             : t('messages.aiMonitored')}
         </p>
       </div>

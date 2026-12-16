@@ -914,6 +914,15 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
         destination={chatDestination}
         onDestinationChange={setChatDestination}
         entityKind="helper"
+        verified={Boolean(helper.verified)}
+        trustStats={{
+          rating: (helper.reviewCount || 0) > 0 ? (helper.rating || 0).toFixed(1) : null,
+          reviewCount: helper.reviewCount || null,
+          jobsDone: helper.jobsCompleted || null,
+          years: helper.memberSince
+            ? Math.max(0, Math.floor((Date.now() - new Date(helper.memberSince).getTime()) / 31557600000)) || null
+            : null,
+        }}
       />}
 
       {guestSignInModalOpen && (

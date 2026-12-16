@@ -41,6 +41,8 @@ interface MessageBubbleProps {
   payeeHelperId?: string | null;
   onCreditPaid?: (payload: any) => void;
   onProposeTime?: (payload: { booking: any; conversationId?: string | null }) => void;
+  /** "<helper>'s assistant" when AI is available; null hides AI identity. */
+  assistantLabel?: string | null;
 }
 
 interface AuthorConfig {
@@ -135,6 +137,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
   payeeHelperId = null,
   onCreditPaid,
   onProposeTime,
+  assistantLabel = null,
 }) => {
   const { t } = useTranslation();
   const config = AUTHOR_CONFIG[message.authorType] || AUTHOR_CONFIG.user;
@@ -150,7 +153,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
     user: t('helperProfile.chat.youLabel'),
     oxsteed_ai: t('helperProfile.chat.oxsteedAssistantLabel'),
     oxsteed_human: t('helperProfile.chat.oxsteedAssistantLabel'),
-    helper_ai: t('helperProfile.chat.aiAssistant'),
+    helper_ai: assistantLabel || helperName,
     helper_human: helperName,
   };
   const displayLabel = labelMap[message.authorType];
