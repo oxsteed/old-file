@@ -635,6 +635,9 @@ ddescribe('Track C preference toggles (DB)', () => {
         // type (analytics/regionGeoSourceSwitch.js notifyAdmins).
         { file: 'services/notificationService.js', name: 'type', expansions: [] },
         { file: 'services/oxsteedCreditDisputeService.js', name: 'type', expansions: ['credit_dispute_resolved', 'credit_dispute_updated', 'credit_dispute_provisional_credit'] },
+        // Cashback wiring: notify() in creditBonusNotifications; the
+        // four types are the only ones its callers pass.
+        { file: 'services/creditBonusNotifications.js', name: 'type', expansions: ['credit_bonus_earned', 'credit_bonus_vested', 'credit_bonus_expiring', 'credit_bonus_clawed'] },
         // Credit redesign checkpoint 3 (D-800): notifyCardActionCustomer
         // fan-out in the card service; the three types are the only ones
         // its callers pass (reveal, security-code reset, limits set).

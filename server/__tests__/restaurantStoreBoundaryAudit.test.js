@@ -141,6 +141,13 @@ const REVIEWED = {
   // display name/status; never a caller-supplied store id.
   'services/dualApprovalService.js': PLATFORM_ADMIN,
   'services/foodAbandonedOrderSweeper.js': SYSTEM_JOB,
+  // Cashback wiring: food_orders reads/writes are keyed by order id
+  // from already-authorized callers (order hooks, admin/agent refund
+  // actions, webhook) or the reconciliation sweep; the payer receipt
+  // is customer-scoped in foodController.getOrderCashback and the
+  // lots lookup filters by user_id. No staff caller, no store data
+  // returned to a caller who did not already hold the order.
+  'services/foodCashbackService.js': SYSTEM_JOB,
   'services/profileVisibilityActiveWork.js': CUSTOMER_OR_SELF,
   'services/restaurantDeliveryMarketplaceService.js': SCOPED_CALLER,
   'services/restaurantDeviceCredentials.js': DEVICE_BOUND,

@@ -2708,6 +2708,14 @@
     "panelTitle": "Paiement",
     "chooseRail": "Choisissez comment payer",
     "amountLine": "Prix : {{amount}} ({{currency}})",
+    "cashbackPreview": "Gagnez {{amount}} en Crédit Bonus lorsque ce travail sera terminé et payé.",
+    "cashbackReceiptTitle": "Crédit Bonus",
+    "cashbackPending": "{{amount}} en Crédit Bonus est en attente et deviendra utilisable le {{date}}.",
+    "cashbackVested": "{{amount}} en Crédit Bonus de ce travail est prêt à être dépensé.",
+    "cashbackFoodPreview": "Gagnez {{amount}} en Crédit Bonus lorsque cette commande est terminée et payée.",
+    "cashbackRetailPreview": "Gagnez {{amount}} en Crédit Bonus lorsque cette commande est payée.",
+    "cashbackOrderPending": "{{amount}} en Crédit Bonus est en attente et deviendra dépensable le {{date}}.",
+    "cashbackOrderVested": "{{amount}} en Crédit Bonus de cette commande est prêt à être dépensé.",
     "rails": {
       "stripe": {
         "title": "Carte (protégé)",
