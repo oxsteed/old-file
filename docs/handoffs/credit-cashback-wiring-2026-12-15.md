@@ -537,3 +537,45 @@ whether standing comp counts as value returned; collateral
 pointer naming a captured hold and soft-deleted published
 job after hand-back strand rather than create money.
 Earlier parks stand.
+
+## Fix round 11 (head 168e1e55b re-review)
+
+Quality and long-term stability over speed. Money fails closed.
+Slice A admin/POS: no food_orders.payment_mode column exists in
+the migrated schema, so mode readers canonicalize metadata with
+legacy payment_mode object fallback (shared payable, cashback,
+agent), admin refund routing uses the canonical reader instead
+of only the nonexistent column, and cashback sweep SQL includes
+legacy metadata.payment_mode. Legacy admin partial counter
+excess caps POS refund availability with ceil cash-share
+rounding. Admin wallet and Credit refunds allocate against
+original POS tender rows FIFO under lock before provider money
+moves, per-tender refund rows with originalPaymentId,
+refunded_amount_cents incremented; uncoverable tenders fail
+closed 409 before the provider call; no-tender online Credit
+keeps a single row. Admin Credit POS refund insert is verified
+insert-or-replay, 409 on mismatch. Tests creditWiringFix11A
+15/15 unit (13 failed pre-fix) plus 2/2 DB.
+Slice B boost key scope: merchant boost journal keys scoped
+boost-op:kind:sha256(kind|owner|entity|raw), create/increase/
+decrease/close distinct kinds, cross-owner planting blocks
+nobody, same owner/entity/kind/raw retry still aborts with no
+double fund or refund, crafted hashed-form raw keys cannot
+collide, legacy unscoped rows verifiably ours abort the retry
+and planted legacy rows are ignored. Payout boost keys checked
+and left system-derived per job/order. Tests creditWiringFix11B
+2/2 unit plus 6/6 DB.
+Decisions doc tail completed: D-2255, D-2256, D-2257 were in
+this handoff but missing from persona-roadmap-decisions.md;
+all three plus D-2258 now recorded there.
+
+Parked honestly: agent and kitchen/customer-cancel refund
+paths record without tender allocation (counter excess caps
+POS side when mode recognized); nonPosSettledCashCents still
+rounds refunded cash share; fail-closed admin allocation can
+refuse odd legacy alignments with POS refund exit remaining;
+mixed-version deploy retry routed to old code for boost keys;
+creditStationsFollowups crafted-boost DB test hit shared-DB
+issuance limit before boost code, same scenario green in
+fix11B DB suite, rerun on fresh DB in coordinator gate.
+Earlier parks stand.
