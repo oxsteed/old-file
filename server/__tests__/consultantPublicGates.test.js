@@ -69,7 +69,7 @@ describe('public consultant visibility gates (D-2286)', () => {
     expect(sql).toContain('FROM consultant_availability ca');
     // Capacity: at the active referral limit means not listed.
     expect(sql).toContain('cr.consultant_assignment_status NOT IN');
-    expect(sql).toContain('< p.active_referral_limit');
+    expect(sql).toContain('< COALESCE(p.active_referral_limit, 12)');
   });
 
   test('the direct profile hides banned and suspended consultants but not readiness', async () => {
