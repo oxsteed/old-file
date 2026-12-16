@@ -745,7 +745,11 @@ async function loadAllocationsForRestore(client, {
         AND ($5::text IS NULL OR a.spend_idempotency_key = $5)
       ORDER BY a.lot_id, a.id FOR UPDATE OF a, l`,
     [userId, cur, referenceType, String(referenceId), spendIdempotencyKey]);
-  return rows;
+  // Lock order stays lot-id (global, deadlock-free); application
+  // order is spend order (allocation id). Sorting by the random
+  // lot UUID alone made partial restores re-credit lots in coin-
+  // flip order instead of exact spend order (fix round 4 CI).
+  return rows.sort((x, y) => Number(x.id) - Number(y.id));
 }
 
 // Re-credit up to `due` of unrestored allocation amount, exact

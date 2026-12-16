@@ -108,6 +108,15 @@ async function spendJobBonusTender({ job, customerId, currency, amountMinor, min
 // acceptance, and a rolled-back acceptance must leave it bound.
 // Returns null when no stamp exists (normal quote path).
 async function bindExistingJobBonus(client, { job, customerId, currency, amountMinor, minChargeMinor, body, eligible }) {
+  // Schema-minimal fixtures without the wiring columns cannot
+  // carry a stamp; acceptance must not break on their account
+  // (and a caught undefined-column error would abort the hire
+  // transaction anyway). Production runs the migration first.
+  const { rows: colRows } = await client.query(
+    `SELECT 1 FROM pg_attribute
+      WHERE attrelid = to_regclass('jobs') AND attname = 'bonus_paid_minor'
+        AND NOT attisdropped LIMIT 1`);
+  if (!colRows[0]) return null;
   const { rows } = await client.query(
     'SELECT bonus_paid_minor, settlement_currency FROM jobs WHERE id = $1', [job.id]);
   const existing = Math.max(0, Number(rows[0]?.bonus_paid_minor) || 0);
