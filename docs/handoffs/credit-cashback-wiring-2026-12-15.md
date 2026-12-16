@@ -1,0 +1,66 @@
+# Credit cashback vertical wiring handoff (2026-12-15)
+
+Quality and long-term stability over speed. Money fails closed.
+Spec: docs/oxsteed-credit-cashback-spec.md. Foundation handoff:
+docs/handoffs/credit-cashback-stations-2026-12-15.md.
+Decisions D-2223 to D-2242. Everything default ON, kill switch ships ON
+and stops earning, tender, stations, circles, boosts.
+
+| Area | Status | Where |
+|---|---|---|
+| Earn core | built | creditCashbackService earn: merchant boost issues at zero platform commission, durable zero-earn events with reason, replay returns recorded outcome |
+| Bonus restore | built | restoreSpentBonus cumulative target, exact-lot allocations, expired lots restore to new vested restore lot |
+| Notifications | built | credit_bonus_earned/vested/expiring/clawed five locales, worker notifies vest + expiry warnings |
+| Jobs earn | built | jobCashbackService: captured Stripe/Credit rails only, payer earns, net platform fee commission, offline cash_paid zero, related-party zero, vest completion+3d, sweep backfill 30d |
+| Jobs refund | built | paymentRefundService settle + lost chargeback: cumulative clawback, bonus tender restore, top-up reversal, notify; sweep reconcile |
+| Jobs payout boost | built | Credit capture helper net 2%, payout-boost:job:<id>, Stripe payouts none |
+| Food earn | built | foodCashbackService all completion writers + sweep; base subtotal-discount-bonus, POS cash share subtracted, cash/comped zero, guest skip, vest +1d |
+| Retail earn | built | retailCashbackService at paid all writers + sweep; any related seller zeroes, merchant boost single-seller only, vest +14d |
+| Commission honesty | built | food_orders/marketplace_orders platform_fee_cents persisted from actually charged application fee; food card fee from verified PaymentIntent, retail 0 (no application fee charged), legacy NULL unknown. Food/retail platform cashback is zero until a real platform commission exists; merchant boosts live. Never invented |
+| Food/retail refund | built | all food refund executors + counter sweep; retail settleRefund; cumulative clawback + restore + notify |
+| Bonus tender | built | bonusTenderService default-on opt-out, server caps, jobs/food/retail checkout, merchant settlement topped up in full (treasury journal / Stripe Transfer), abandon/cancel/expiry restore, full-bonus retail settles locally |
+| Preview/receipt | built | jobs rail chooser, food quote, retail session previews with real rate, hide zero; payer-only receipt lines jobs/food/retail, five locales |
+| Payout setup UI | built | HelperPayoutsPage + restaurant panel honest Credit payout boost line |
+| Float/bond | built | bond escrow collected/released/forfeited states, float limits capped at collected bond FX-converted, draw journal liability, repay path, one active line per station/currency |
+| Station hardening | built | reservation own-hold, circle payout actor, atomic PIN/agent-code attempts, self-station blocked, per-customer cap lock, reversed excluded |
+| FX | built | admin posted rates, public rates, exponent-correct convert quote with spread; no seeded rate, absent HTG/USD fails closed |
+| Master wholesale | built | validated master + consent, wallet-funded wholesale, sub-agent list, register picker |
+| Volume bonus | built | monthly job net cash-in, unique station/month/currency, admin run/report |
+| Help/FAQ | built | cashback + stations items five locales |
+
+## Parked honestly
+
+- Tender not offered: offline/cash jobs; food pay_at_restaurant and
+  direct_payment; guest checkout; kiosk; impersonated sessions;
+  FX-converted job Credit payments; job change-order repricing beyond
+  preserving spent bonus; partial refunds of bonus-only retail orders
+  (409, full refund settles); in-person bonus spend.
+- No Credit-rail job refund path exists in code; when one lands it must
+  call the same clawback (D-2226).
+- Retail seller Credit payout path does not exist; payout boost hook
+  waits for it. Restaurant fiat payouts earn no boost.
+- POS split child platform fee unknown (NULL): platform zero, merchant
+  boost possible.
+- Creole voice model, signage/solar kits, no-phone claim codes,
+  mystery transactions, liquidity forecasting: parked, operations or
+  follow-up design.
+
+## Tests
+
+Slice suites: creditCashbackStations unit+DB 25/25; jobCashback 19/19;
+foodRetailCashback 17/17; bonusTender combined 13 suites 155 tests +
+7 suites 95 tests; creditStationsFollowups + stations 35 tests.
+verify:i18n and growth instrumentation clean in slices. CI on the PR
+exact head is the full-suite and client build gate.
+
+## Open decisions
+
+1. Food/retail platform commission model: platform cashback stays zero
+   there until a real commission is charged and persisted; merchant
+   boosts carry those verticals meanwhile. Flippable by setting a real
+   fee (FOOD_CARD_FEE_BPS) or adding a retail application fee.
+2. Volume bonus default 50 bps uncapped monthly (D-2240 flippable).
+3. Bond reduction rule drawn+limits, stricter than max (D-2236).
+4. FX: an admin must post real HTG/USD rates before conversion or
+   cross-currency float works; absent rate fails closed (D-2238).
+5. Vest delays jobs 3d, food 1d, retail 14d in config (flippable).
