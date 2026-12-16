@@ -23,6 +23,13 @@ function normalizeString(value, max = 255) {
 // past the total. A paid or comped order has nothing left to collect at
 // the counter whatever the mode alias says (H3), and a live stamped
 // Checkout session blocks counter collection until it expires (H1).
+// Fix8 F1: a bonus restore that is owed but has not landed yet (a
+// failed payment awaiting its full restore, or a refund whose
+// fraction restore is still pending) blocks counter collection and
+// session minting. Collecting the cash remainder beside a pending
+// restore pays the customer twice: once in the reduced cash due,
+// once when the bonus lands back in their account. Collection
+// resumes at the recomputed balance once the restore settles.
 // ---------------------------------------------------------------------------
 
 const FOOD_PAYMENT_MODE_ALIASES = {
@@ -127,6 +134,43 @@ function computeFoodOrderPayable({ order, posTotals = {}, bonusAllocations = nul
     nonPosSettledCashCents = Math.max(0, originalCashDueCents - refundedCashCents);
   }
 
+  // Fix8 F1: restore owed but not yet landed. Allocation rows are
+  // authoritative; a legacy stamp with no allocations restores zero
+  // by design, so it never blocks collection. A failed payment owes
+  // the full tender back; a refund owes the cumulative fraction,
+  // using the same floor math as clawbackForFoodOrder so the gate
+  // opens exactly when the restore the sweep would run has landed.
+  const allocAmountMinor = allocationCount > 0
+    ? nonNegInt(bonusAllocations.amountMinor) || bonusPaidMinor
+    : 0;
+  const allocRestoredMinor = allocationCount > 0
+    ? (bonusAllocations.restoredMinor != null
+      ? nonNegInt(bonusAllocations.restoredMinor)
+      : Math.max(0, allocAmountMinor - netBonusMinor))
+    : 0;
+  const posRefundedGrossCents = posTotals.refundedGrossCents != null
+    ? nonNegInt(posTotals.refundedGrossCents)
+    : grossRefundedFromPosRefunds({
+      order,
+      cashRefundCents: posTotals.cashRefundCents != null
+        ? nonNegInt(posTotals.cashRefundCents) : posRefundedCents,
+      grossRefundCents: nonNegInt(posTotals.grossRefundCents),
+    });
+  const refundedGrossCents = Math.min(totalCents,
+    Math.max(refundedCounterCents, posRefundedGrossCents));
+  let expectedRestoredMinor = 0;
+  if (allocationCount > 0 && allocAmountMinor > 0) {
+    if (paymentStatus === 'failed'
+      && !['cancelled', 'completed'].includes(order?.status)) {
+      expectedRestoredMinor = allocAmountMinor;
+    } else if (totalCents > 0 && refundedGrossCents > 0) {
+      const bps = Math.min(10000,
+        Math.floor((refundedGrossCents * 10000) / totalCents));
+      expectedRestoredMinor = Math.floor((allocAmountMinor * bps) / 10000);
+    }
+  }
+  const restorePendingMinor = Math.max(0, expectedRestoredMinor - allocRestoredMinor);
+
   const sessionOpen = hasLiveCheckoutSession(order, nowMs);
   const alreadySettled = ['paid', 'comped', 'refunded'].includes(paymentStatus);
   // Pending POS tenders reserve balance; pending refunds do not free
@@ -152,6 +196,11 @@ function computeFoodOrderPayable({ order, posTotals = {}, bonusAllocations = nul
     posNetCents,
     nonPosSettledCashCents,
     refundedCounterCents,
+    refundedGrossCents,
+    allocAmountMinor,
+    allocRestoredMinor,
+    expectedRestoredMinor,
+    restorePendingMinor,
     sessionOpen,
     alreadySettled,
     availableCents,
@@ -179,7 +228,17 @@ async function loadFoodOrderPayable(client, order, { nowMs } = {}) {
                   ), 0)::bigint AS pending_cents,
             COALESCE(SUM(amount_cents) FILTER (
                     WHERE payment_type = 'refund' AND status = 'pending'
-                  ), 0)::bigint AS pending_refund_cents
+                  ), 0)::bigint AS pending_refund_cents,
+            COALESCE(SUM(amount_cents) FILTER (
+                    WHERE payment_type = 'refund'
+                      AND status IN ('recorded','captured','refunded')
+                      AND provider = 'food_wallet'
+                  ), 0)::bigint AS gross_refund_cents,
+            COALESCE(SUM(amount_cents) FILTER (
+                    WHERE payment_type = 'refund'
+                      AND status IN ('recorded','captured','refunded')
+                      AND provider IS DISTINCT FROM 'food_wallet'
+                  ), 0)::bigint AS cash_refund_cents
        FROM restaurant_pos_payments
       WHERE food_order_id = $1`,
     [orderId]
@@ -189,13 +248,20 @@ async function loadFoodOrderPayable(client, order, { nowMs } = {}) {
   if (nonNegInt(order?.bonus_paid_minor) > 0) {
     const { rows: allocRows } = await client.query(
       `SELECT COUNT(*)::int AS n,
-              COALESCE(SUM(amount_minor - restored_minor), 0)::bigint AS net_minor
+              COALESCE(SUM(amount_minor - restored_minor), 0)::bigint AS net_minor,
+              COALESCE(SUM(amount_minor), 0)::bigint AS amount_minor,
+              COALESCE(SUM(restored_minor), 0)::bigint AS restored_minor
          FROM credit_bonus_spend_allocations
         WHERE reference_type = 'food_order' AND reference_id = $1`,
       [String(orderId)]
     );
     const alloc = allocRows[0] || {};
-    bonusAllocations = { count: Number(alloc.n || 0), netMinor: Number(alloc.net_minor || 0) };
+    bonusAllocations = {
+      count: Number(alloc.n || 0),
+      netMinor: Number(alloc.net_minor || 0),
+      amountMinor: Number(alloc.amount_minor || 0),
+      restoredMinor: Number(alloc.restored_minor || 0),
+    };
   }
   return computeFoodOrderPayable({
     order,
@@ -204,6 +270,8 @@ async function loadFoodOrderPayable(client, order, { nowMs } = {}) {
       refundedCents: Number(pos.refunded_cents || 0),
       pendingCents: Number(pos.pending_cents ?? pos.reserved_cents ?? 0),
       pendingRefundCents: Number(pos.pending_refund_cents || 0),
+      grossRefundCents: Number(pos.gross_refund_cents || 0),
+      cashRefundCents: Number(pos.cash_refund_cents ?? pos.refunded_cents ?? 0),
     },
     bonusAllocations,
     nowMs,
@@ -221,6 +289,18 @@ function assertPosCollectable(order, payable, amountCents) {
     throw new AppError(
       'This order has an open online checkout session; it must expire or be cancelled before counter payment',
       409, 'checkout_session_open');
+  }
+  if (payable.restorePendingMinor > 0) {
+    // Fix8 F1: collecting beside a pending bonus restore double-pays
+    // the bonus share (reduced cash due now, bonus back later). The
+    // restore sweep or refund hook settles it; collection then
+    // resumes at the recomputed balance. Refunds stay open.
+    throw new AppError(
+      'This order has a bonus restore pending; counter payment must wait until it settles',
+      409, 'bonus_restore_pending', {
+        restorePendingMinor: payable.restorePendingMinor,
+        availableCents: payable.availableCents,
+      });
   }
   if (payable.alreadySettled || payable.availableCents <= 0) {
     throw new AppError('This order is already paid', 409, 'order_already_paid', {
@@ -262,6 +342,16 @@ function assertPosVoidable(order, payable) {
 // only safe answer; netting a session against counter tenders is not
 // attempted anywhere.
 function assertSessionMintable(order, payable) {
+  if (payable.restorePendingMinor > 0) {
+    // Fix8 F1 mirror: a session minted at the cash remainder beside
+    // a pending restore charges the reduced amount while the bonus
+    // also lands back. Same refusal as counter collection.
+    throw new AppError(
+      'This order has a bonus restore pending; online checkout must wait until it settles',
+      409, 'bonus_restore_pending', {
+        restorePendingMinor: payable.restorePendingMinor,
+      });
+  }
   if (payable.hasPosBlocker) {
     throw new AppError(
       'This order already has counter payment activity; online checkout cannot be resumed',
@@ -482,12 +572,19 @@ async function reconcilePosOrderPayment(client, orderId) {
   if (nonNegInt(order.bonus_paid_minor) > 0) {
     const { rows: allocRows } = await client.query(
       `SELECT COUNT(*)::int AS n,
-              COALESCE(SUM(amount_minor - restored_minor), 0)::bigint AS net_minor
+              COALESCE(SUM(amount_minor - restored_minor), 0)::bigint AS net_minor,
+              COALESCE(SUM(amount_minor), 0)::bigint AS amount_minor,
+              COALESCE(SUM(restored_minor), 0)::bigint AS restored_minor
          FROM credit_bonus_spend_allocations
         WHERE reference_type = 'food_order' AND reference_id = $1`,
       [String(orderId)]);
     const alloc = allocRows[0] || {};
-    bonusAllocations = { count: Number(alloc.n || 0), netMinor: Number(alloc.net_minor || 0) };
+    bonusAllocations = {
+      count: Number(alloc.n || 0),
+      netMinor: Number(alloc.net_minor || 0),
+      amountMinor: Number(alloc.amount_minor || 0),
+      restoredMinor: Number(alloc.restored_minor || 0),
+    };
   }
   const payable = computeFoodOrderPayable({
     order,
@@ -496,6 +593,8 @@ async function reconcilePosOrderPayment(client, orderId) {
       refundedCents,
       pendingCents: Number(totals.pending_cents || 0),
       pendingRefundCents: Number(totals.pending_refund_cents || 0),
+      grossRefundCents: Number(totals.gross_refund_cents || 0),
+      cashRefundCents: Number(totals.cash_refund_cents ?? refundedCents),
     },
     bonusAllocations,
   });

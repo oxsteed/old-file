@@ -2857,6 +2857,24 @@ async function applyCheckoutSessionNotPaid(session, outcome) {
                  OR (payment_status = 'failed'
                      AND COALESCE(metadata->>'checkoutSessionId',
                                   metadata->'stripeCheckout'->>'sessionId') = $2))
+            -- Fix8 F1: the POS-blocker check above runs unlocked, so a
+            -- counter collection can commit between it and this flip.
+            -- Re-checking inside the UPDATE (which locks the order row
+            -- against the collection transaction) makes fail-plus-full-
+            -- restore atomic against POS settlement: beside counter
+            -- money the flip matches no row, no restore runs, and the
+            -- POS leg owns settlement, exactly as the pre-check intends.
+          AND COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                         WHERE pos.food_order_id = food_orders.id
+                           AND pos.payment_type <> 'refund' AND pos.status = 'pending'), 0) = 0
+          AND COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                         WHERE pos.food_order_id = food_orders.id
+                           AND pos.payment_type <> 'refund'
+                           AND pos.status IN ('recorded','captured')), 0)
+              <= COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                            WHERE pos.food_order_id = food_orders.id
+                              AND pos.payment_type = 'refund'
+                              AND pos.status IN ('recorded','captured','refunded')), 0)
           RETURNING *`,
         [foodOrderId, session.id]
       );

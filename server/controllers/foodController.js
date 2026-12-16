@@ -1734,6 +1734,23 @@ async function syncFoodOrderPaymentStatus(order) {
           SET payment_status = $1,
               updated_at = NOW()
         WHERE id = $2
+          -- Fix8 F1: never flip to failed beside counter money. The
+          -- failed state owes a full bonus restore that the sweep
+          -- withholds beside POS activity, and counter collection
+          -- refuses beside the pending restore, so flipping here
+          -- would deadlock settlement. The POS leg owns the order.
+          AND ($1 <> 'failed'
+            OR (COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                           WHERE pos.food_order_id = food_orders.id
+                             AND pos.payment_type <> 'refund' AND pos.status = 'pending'), 0) = 0
+                AND COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                               WHERE pos.food_order_id = food_orders.id
+                                 AND pos.payment_type <> 'refund'
+                                 AND pos.status IN ('recorded','captured')), 0)
+                    <= COALESCE((SELECT SUM(amount_cents) FROM restaurant_pos_payments pos
+                                  WHERE pos.food_order_id = food_orders.id
+                                    AND pos.payment_type = 'refund'
+                                    AND pos.status IN ('recorded','captured','refunded')), 0)))
         RETURNING *`,
       [mappedStatus, order.id]
     );

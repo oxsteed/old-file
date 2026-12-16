@@ -6870,12 +6870,34 @@ exports.createPosCardIntent = async (req, res, next) => {
         // re-checks collectability; a captured replay is history.
         if (existing.status === 'pending') {
           const payable = await loadFoodOrderPayable(client, order);
-          // This reservation itself is inside posPendingCents, so
-          // its own amount is not double-counted against it.
-          assertPosCollectable(order, {
-            ...payable,
-            availableCents: payable.availableCents + amountCents,
-          }, amountCents);
+          try {
+            // This reservation itself is inside posPendingCents, so
+            // its own amount is not double-counted against it.
+            assertPosCollectable(order, {
+              ...payable,
+              availableCents: payable.availableCents + amountCents,
+            }, amountCents);
+          } catch (gateErr) {
+            // Fix8 F1: a reservation that can no longer collect (for
+            // example a bonus restore became pending after it was
+            // reserved) must not stay pending: the restore sweep
+            // withholds beside pending counter money, so a stranded
+            // reservation deadlocks both legs. Fail it in this
+            // transaction, commit, then surface the gate refusal,
+            // mirroring the capture path. A reservation already bound
+            // to a Stripe intent stays pending here: only the capture
+            // path may retire it, because it cancels the intent first.
+            if (!existing.provider_payment_intent_id) {
+              await client.query(
+                `UPDATE restaurant_pos_payments
+                  SET status = 'failed', note = COALESCE(note, $1), updated_at = NOW()
+                WHERE id = $2 AND status = 'pending'`,
+                [normalizeString(gateErr.message, 1000), existing.id]
+              );
+              await reconcilePosOrderPayment(client, orderId);
+            }
+            return { payment: existing, order, replayed: true, gateError: gateErr };
+          }
         }
         return { payment: existing, order, replayed: true };
       }
@@ -6907,6 +6929,7 @@ exports.createPosCardIntent = async (req, res, next) => {
       await reconcilePosOrderPayment(client, orderId);
       return { payment, order, replayed: false };
     });
+    if (reservedPayment.gateError) throw reservedPayment.gateError;
     if (reservedPayment.replayed && reservedPayment.payment.provider_payment_intent_id) {
       return res.json({ payment: reservedPayment.payment, replayed: true });
     }

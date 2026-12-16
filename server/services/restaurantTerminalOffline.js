@@ -107,6 +107,9 @@ async function reconcileForwarded({restaurantId,permitId,intentId,holdForManager
       const blocked=['cancelled','refunded'].includes(order.status)
         ||['voided','refunded'].includes(order.pos_ticket_state)
         ||payable.alreadySettled||payable.sessionOpen
+        // Fix8 F1: a restore that became pending while the reader was
+        // offline routes the forwarded money to reconciliation.
+        ||payable.restorePendingMinor>0
         ||payable.cashDueCents-payable.posNetCents-(payable.posPendingCents-Number(permit.amount_cents))<Number(permit.amount_cents);
       if(blocked){
         const {rows:[blockedPayment]}=await client.query(`UPDATE restaurant_pos_payments SET

@@ -163,6 +163,9 @@ async function attach({ restaurantId, offlineId, fence = null }) {
     // rather than silently attaching as a partial tender.
     const payable=await loadFoodOrderPayable(client,order);
     if(payable.sessionOpen){await flag(client,offlineId,'checkout_session_open');return {payment:p,flagged:true};}
+    // Fix8 F1: an offline tender collected beside a pending bonus
+    // restore double-pays the bonus share; manager review instead.
+    if(payable.restorePendingMinor>0){await flag(client,offlineId,'bonus_restore_pending');return {payment:p,flagged:true};}
     if(payable.alreadySettled||['cancelled','refunded'].includes(order.status)
       ||['voided','refunded'].includes(order.pos_ticket_state)){
       await flag(client,offlineId,'order_already_paid');return {payment:p,flagged:true};}
