@@ -273,9 +273,12 @@ describeDb('Group 4 rest: replacement handoff (184)', () => {
     expect(p.metadata).toMatchObject({
       bonusLegRetiredVerified: true, bonusLegReleaseReason: 'handback',
     });
+    // Fix7: canonical release key shared by every hold-release path
+    // (hand-back, no-show, rail switch, cancel, sweep), replacing the
+    // handback-specific key so cross-path replays cannot refund twice.
     expect(mockStripeRefundsCreate).toHaveBeenCalledWith(
       { payment_intent: 'pi_g4h_hold', reason: 'requested_by_customer' },
-      expect.objectContaining({ idempotencyKey: expect.stringContaining('payment-hold-handback-refund:') }));
+      expect.objectContaining({ idempotencyKey: expect.stringContaining('payment-hold-release:') }));
     const { rows: bids } = await pool.query('SELECT helper_id, status FROM bids WHERE job_id=$1', [jobId]);
     expect(Object.fromEntries(bids.map((b) => [b.helper_id, b.status]))[other]).toBe('pending');
   });

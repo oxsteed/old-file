@@ -28,11 +28,22 @@ describe('createPaymentIntent tier-3 enum write (ITEM 20)', () => {
     });
 
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ id: 10, client_id: 1, job_value: 100, assigned_helper_id: 2 }] }) // job lookup
+      .mockResolvedValueOnce({ rows: [{ id: 10, client_id: 1, job_value: 100, assigned_helper_id: 2, status: 'accepted', payment_rail: 'stripe' }] }) // job lookup
       .mockResolvedValueOnce({ rows: [{ user_id: 2, stripe_account_id: 'acct_x', charges_enabled: true, payouts_enabled: true, onboarding_complete: true }] }) // connect account
       .mockResolvedValueOnce({ rowCount: 0 }) // sync helper_profiles from connect_accounts
       .mockResolvedValueOnce({ rows: [{ locked: true }] }) // advisory lock
+      // Fix7: authoritative intent gate re-reads the job under its row
+      // lock inside the transaction (rail + hired status + owner), so
+      // an intent racing a rail switch serializes against the switch.
+      .mockResolvedValueOnce({ rows: [{ id: 10, client_id: 1, job_value: 100, assigned_helper_id: 2, status: 'accepted', payment_rail: 'stripe', metadata: {}, bonus_paid_minor: 0 }] }) // locked job row
+      .mockResolvedValueOnce({ rows: [{ t: 'payments' }] }) // assertNoPendingBonusLeg: table check
+      .mockResolvedValueOnce({ rows: [] }) // assertNoPendingBonusLeg: no retire-pending leg
       .mockResolvedValueOnce({ rows: [{ balance_cents: '0' }] }) // credit balance
+      // Fix7 net bind: allocations table check (bind + unrestored read)
+      // then the unrestored-allocation sum; none spent, binds zero.
+      .mockResolvedValueOnce({ rows: [{ t: 'credit_bonus_spend_allocations' }] })
+      .mockResolvedValueOnce({ rows: [{ t: 'credit_bonus_spend_allocations' }] })
+      .mockResolvedValueOnce({ rows: [] }) // no unrestored bonus allocations
       .mockResolvedValueOnce({ rows: [] }) // no existing payment
       .mockResolvedValueOnce({ rows: [{ attempt_count: 0 }] }) // attempt count
       .mockResolvedValueOnce({ rows: [{ id: 7 }] }); // INSERT payments
