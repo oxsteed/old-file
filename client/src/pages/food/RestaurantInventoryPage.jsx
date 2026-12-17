@@ -1338,13 +1338,18 @@ export default function RestaurantInventoryPage() {
                     <button
                       type="button"
                       className="fd-btn-sm fd-btn-secondary"
+                      disabled={Boolean(busyKey)}
                       onClick={async () => {
+                        if (busyKey) return;
+                        setBusyKey(`mapping-${mapping.id}`);
                         try {
                           await deleteInventoryModifierMapping(restaurantId, mapping.id);
                           toast.success(t('food.inv.mappingDeleted'));
                           loadModifiers();
                         } catch (err) {
                           toast.error(apiErrorMessage(err, t('food.common.loadError')));
+                        } finally {
+                          setBusyKey(null);
                         }
                       }} data-track="ui.a4070f708e.25"
                     >

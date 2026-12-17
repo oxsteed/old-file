@@ -1227,21 +1227,16 @@ exports.updateReceiptInvoiceMatch = async (req, res, next) => {
         }
         if (acceptedTotal > 0) {
           receiptStatus = cumulativeReceived >= requested ? 'received' : 'partial';
-          if (['approved', 'ordered', 'partially_received'].includes(request.status)) {
-            await client.query(
-              `UPDATE restaurant_inventory_purchase_requests
-                  SET status = $3, received_quantity = $4, updated_at = NOW()
-                WHERE id = $1 AND restaurant_id = $2`,
-              [purchaseRequestId, restaurantId,
-                cumulativeReceived >= requested ? 'received' : 'partially_received',
-                cumulativeReceived]
-            );
-            request = {
-              ...request,
-              status: cumulativeReceived >= requested ? 'received' : 'partially_received',
-              received_quantity: cumulativeReceived,
-            };
-          }
+          const nextStatus = ['approved', 'ordered', 'partially_received'].includes(request.status)
+            ? (cumulativeReceived >= requested ? 'received' : 'partially_received')
+            : request.status;
+          await client.query(
+            `UPDATE restaurant_inventory_purchase_requests
+                SET status = $3, received_quantity = $4, updated_at = NOW()
+              WHERE id = $1 AND restaurant_id = $2`,
+            [purchaseRequestId, restaurantId, nextStatus, cumulativeReceived]
+          );
+          request = { ...request, status: nextStatus, received_quantity: cumulativeReceived };
         } else {
           // Nothing accepted counts for nothing: the request keeps its
           // status and the receipt records the rejection.
