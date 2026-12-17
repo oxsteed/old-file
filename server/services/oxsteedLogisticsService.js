@@ -22,7 +22,13 @@
  * The pickup code is issued only to the authenticated recipient
  * (rotated on each issue, hash stored); the sender never sees it.
  * Driver bonds are real wallet holds, reserved per parcel while the
- * driver holds custody, so one bond cannot cover many parcels.
+ * driver holds custody, so one bond cannot cover many parcels. A
+ * paid loss slashes the reserved bond into the insurance pool only
+ * when the deciding admin explicitly attributes the loss to driver
+ * custody and the custody record supports that attribution (D-2292);
+ * station, unattributed, and exculpated losses free the bond, and
+ * bond reduction is blocked while a loss claim is open or
+ * decided-unpaid so the slash cannot be dodged by withdrawing.
  * Claims pay only from premiums actually collected into the pool
  * for an insured parcel, under a per-currency lock, and no party
  * may decide their own claim. The premium inside the originally
@@ -299,6 +305,89 @@ function driverBondOk(cfg, profile, declaredValueMinor, currency,
     ? Number(profile.bond_minor) : availableBondMinor;
   return available >= required;
 }
+// Loss attribution recorded on every paid loss decision (D-2292).
+// Only driver_custody can slash, and only when bondCustodyEvidence
+// puts the parcel in the driver's leg; every other attribution
+// frees the reservation exactly as before.
+const LOSS_ATTRIBUTIONS = Object.freeze([
+  'driver_custody', 'station_custody', 'unattributed', 'exculpated',
+]);
+// Which custodian the record puts the parcel with. Status is the
+// custody state; events cross-check it, so a driver leg with no
+// dispatch or last-mile scan is unknown, never assumed. A pending
+// handoff still belongs to the sender of that handoff: dispatch
+// pending is the origin station, dest receipt pending is the
+// driver, last-mile release pending is the destination station.
+// Terminal custody (delivered, returned, cancelled, lost) supports
+// no driver attribution: an exculpating scan closed the leg.
+function bondCustodyEvidence(shipment, events = []) {
+  const unknown = (basis) => ({
+    custodian: 'unknown', basis, driverCustodySupported: false,
+  });
+  if (!shipment || !shipment.driver_user_id) return unknown('no_driver');
+  const status = shipment.status === 'exception'
+    ? (shipment.exception_from_status || 'exception') : shipment.status;
+  const types = (events || []).map((e) => e && e.event_type);
+  const last = (type) => types.lastIndexOf(type);
+  if (TERMINAL.includes(shipment.status)) return unknown('terminal_custody');
+  if (['created', 'dropped_off'].includes(status)) {
+    return {
+      custodian: 'station', basis: 'origin_station_custody',
+      driverCustodySupported: false,
+    };
+  }
+  if (status === 'at_dest_station') {
+    return {
+      custodian: 'station', basis: 'dest_station_custody',
+      driverCustodySupported: false,
+    };
+  }
+  if (status === 'in_transit') {
+    if (last('dispatched') < 0) return unknown('no_dispatch_scan');
+    if (last('arrived_dest') > last('dispatched')) {
+      return {
+        custodian: 'station', basis: 'dest_station_custody',
+        driverCustodySupported: false,
+      };
+    }
+    return {
+      custodian: 'driver', basis: 'dispatched_driver_custody',
+      driverCustodySupported: true,
+    };
+  }
+  if (status === 'out_for_delivery') {
+    if (last('out_for_delivery') < 0) return unknown('no_last_mile_scan');
+    if (last('arrived_dest') > last('out_for_delivery')) {
+      return {
+        custodian: 'station', basis: 'dest_station_custody',
+        driverCustodySupported: false,
+      };
+    }
+    return {
+      custodian: 'driver', basis: 'last_mile_driver_custody',
+      driverCustodySupported: true,
+    };
+  }
+  return unknown('unattributed_custody');
+}
+// Slash is capped at the bond reserved for this parcel and at the
+// claim amount, and never above the bond actually held.
+function bondSlashMinor({
+  kind, attribution, claimAmountMinor, reservedMinor, bondMinor,
+}) {
+  if (kind !== 'loss' || attribution !== 'driver_custody') return 0;
+  return Math.max(0, Math.min(
+    Number(claimAmountMinor) || 0,
+    Number(reservedMinor) || 0,
+    Number(bondMinor) || 0));
+}
+// A currency change releases the whole prior bond, so it counts as
+// a reduction whenever a prior bond is held.
+function isBondReduction(prior, bondMinor, currency) {
+  if (!prior) return false;
+  if (prior.bond_currency !== currency) return Number(prior.bond_minor) > 0;
+  return bondMinor < Number(prior.bond_minor);
+}
 function pickupCodeHash(shipmentId, code) {
   return crypto.createHash('sha256').update(`${shipmentId}:${code}`).digest('hex');
 }
@@ -413,13 +502,14 @@ async function custody(client, shipmentId, eventType, actorUserId, actorRole, st
     [shipmentId, eventType, actorUserId || null, actorRole, stationId || null, note || null]);
 }
 async function escrowEntry(client, shipment, kind, amountMinor, payeeUserId, keySuffix) {
-  if (amountMinor <= 0) return;
-  await client.query(
+  if (amountMinor <= 0) return false;
+  const { rowCount } = await client.query(
     `INSERT INTO logistics_escrow_entries
        (shipment_id, kind, amount_minor, currency, payee_user_id, idempotency_key)
      VALUES ($1,$2,$3,$4,$5,$6) ON CONFLICT (idempotency_key) DO NOTHING`,
     [shipment.id, kind, amountMinor, shipment.currency, payeeUserId || null,
       `parcel:${shipment.id}:${keySuffix}`]);
+  return rowCount > 0;
 }
 async function move(client, shipment, { fromUserId = null, toUserId = null, amountMinor, key, reason }) {
   if (amountMinor <= 0) return;
@@ -1122,6 +1212,20 @@ async function activeBondReservations(client, userId) {
                        'out_for_delivery','exception')`, [userId]);
   return Number(rows[0].reserved);
 }
+// Loss claims that hold the driver's bond: open, or decided but
+// not yet paid (approved). Reduction is blocked while any exist,
+// even above the active reservation, because a return can free the
+// reservation before the claim is decided and the slash must still
+// find the bond there (D-2292).
+async function openLossClaimCount(client, userId) {
+  const { rows } = await client.query(
+    `SELECT COUNT(*)::int AS count
+       FROM logistics_parcel_claims c
+       JOIN logistics_shipments s ON s.id = c.shipment_id
+      WHERE s.driver_user_id = $1 AND c.kind = 'loss'
+        AND c.status IN ('open','approved')`, [userId]);
+  return Number(rows[0].count);
+}
 async function registerDriver({ userId, vehicleType, serviceArea,
   bondMinor = 0, bondCurrency = 'USD', idempotencyKey = null }) {
   if (!['moto', 'car', 'truck', 'bicycle', 'foot'].includes(vehicleType || 'moto')) {
@@ -1163,14 +1267,23 @@ async function registerDriver({ userId, vehicleType, serviceArea,
       }
       const { bond_idempotency_key: _k, bond_idempotency_fingerprint: _f,
         ...priorProfile } = prior;
+      const openLossClaims = await openLossClaimCount(client, userId);
       return {
         driver: {
           ...priorProfile, bond_minor: Number(prior.bond_minor),
           bond_reserved_minor: reserved,
           bond_available_minor: Number(prior.bond_minor) - reserved,
+          bond_reduction_blocked: openLossClaims > 0,
+          open_loss_claims: openLossClaims,
         },
         replayed: true,
       };
+    }
+    const openLossClaims = await openLossClaimCount(client, userId);
+    if (openLossClaims > 0 && isBondReduction(prior, bondMinor, currency)) {
+      fail('Bond cannot be reduced while a loss claim on your parcels '
+        + 'is open or decided but unpaid',
+      'parcel_bond_reduction_blocked_claim', 409);
     }
     let moveSeq = 0;
     const bondMove = async (fromUserId, toUserId, amountMinor, cur, reason) => {
@@ -1226,6 +1339,8 @@ async function registerDriver({ userId, vehicleType, serviceArea,
         ...profile, bond_minor: Number(rows[0].bond_minor),
         bond_reserved_minor: reserved,
         bond_available_minor: Number(rows[0].bond_minor) - reserved,
+        bond_reduction_blocked: openLossClaims > 0,
+        open_loss_claims: openLossClaims,
       },
     };
   });
@@ -1239,6 +1354,15 @@ async function driverOffers({ userId }) {
   }
   const reserved = await activeBondReservations(pool, userId);
   const available = Number(prof.rows[0].bond_minor) - reserved;
+  const openLossClaims = await openLossClaimCount(pool, userId);
+  const slashes = await pool.query(
+    `SELECT c.id AS claim_id, c.bond_slash_minor, c.bond_slash_currency,
+            c.decided_at, s.tracking_code
+       FROM logistics_parcel_claims c
+       JOIN logistics_shipments s ON s.id = c.shipment_id
+      WHERE c.attributed_driver_user_id = $1 AND c.bond_slash_minor > 0
+      ORDER BY c.decided_at DESC LIMIT 5`, [userId])
+    .catch(() => ({ rows: [] }));
   const { rows } = await pool.query(
     `SELECT s.*, os.name AS origin_station_name, ds.name AS dest_station_name,
             os.owner_user_id AS origin_owner_id, ds.owner_user_id AS dest_owner_id
@@ -1252,8 +1376,24 @@ async function driverOffers({ userId }) {
         AND (ds.owner_user_id IS NULL OR ds.owner_user_id <> $1)
       ORDER BY s.created_at LIMIT 50`, [userId]);
   return {
+    bondMinor: Number(prof.rows[0].bond_minor),
+    bondReservedMinor: reserved,
     bondAvailableMinor: available,
     bondCurrency: prof.rows[0].bond_currency,
+    bondReductionBlocked: openLossClaims > 0,
+    openLossClaims,
+    // Never summed across currencies: forfeitures group by the
+    // currency they were slashed in.
+    bondSlashedByCurrency: slashes.rows.reduce((acc, r) => {
+      acc[r.bond_slash_currency] = (acc[r.bond_slash_currency] || 0)
+        + Number(r.bond_slash_minor);
+      return acc;
+    }, {}),
+    recentBondSlashes: slashes.rows.map((r) => ({
+      claim_id: r.claim_id, tracking_code: r.tracking_code,
+      amount_minor: Number(r.bond_slash_minor),
+      currency: r.bond_slash_currency, decided_at: r.decided_at,
+    })),
     offers: rows
       .filter((r) => {
         try { assertFunded(r); } catch { return false; }
@@ -1809,6 +1949,13 @@ async function openClaim({ shipmentId, userId, kind, amountMinor, evidence }) {
         'parcel_claim_status_invalid', 409);
     }
     await assertInsured(client, shipment);
+    // Serialize against bond reduction for the assigned driver, so
+    // a loss claim and a bond withdrawal cannot race past each
+    // other (D-2292). Same lock registerDriver and decideClaim take.
+    if (shipment.driver_user_id) {
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',
+        [`parcel-bond-register:${shipment.driver_user_id}`]);
+    }
     const cap = Number(shipment.declared_value_minor) + Number(shipment.total_minor);
     const existing = await client.query(
       `SELECT COALESCE(SUM(amount_minor) FILTER
@@ -1846,7 +1993,7 @@ async function openClaim({ shipmentId, userId, kind, amountMinor, evidence }) {
         [shipmentId]);
     }
     await custody(client, shipmentId, 'claim_opened', userId, 'claimant', null, kind);
-    return { claim: { ...rows[0], amount_minor: Number(rows[0].amount_minor) } };
+    return { claim: presentClaim(rows[0]) };
   });
 }
 function restoredEscrowState(shipment) {
@@ -1861,12 +2008,20 @@ function restoredEscrowState(shipment) {
     && !shipment.recipient_consent_at) return 'pending_recipient';
   return 'held';
 }
-// Claims pay only from premiums actually collected into the pool,
-// never above the pool cap, under a per-currency lock so concurrent
-// decisions cannot both spend the same pool balance. No party to the
-// parcel may decide its claim.
-async function decideClaim({ claimId, adminUserId, approve, note }) {
+// Claims pay only from premiums actually collected into the pool
+// plus bond forfeitures credited to it, never above the pool cap
+// on the pool-funded remainder, under a per-currency lock so
+// concurrent decisions cannot both spend the same pool balance.
+// No party to the parcel may decide its claim. A paid loss records
+// an explicit attribution (D-2292): driver_custody slashes the
+// reserved bond, capped at the claim, into the pool before the
+// reservation frees, and only when the custody record supports it;
+// station, unattributed, and exculpated losses free the bond.
+async function decideClaim({ claimId, adminUserId, approve, note, attribution }) {
   if (!isUuid(claimId || '')) fail('Claim not found', 'parcel_claim_not_found', 404);
+  if (attribution != null && !LOSS_ATTRIBUTIONS.includes(attribution)) {
+    fail('Unknown loss attribution', 'parcel_claim_attribution_invalid');
+  }
   return withTransaction(pool, async (client) => {
     const cfg = await getConfig(client);
     const { rows } = await client.query(
@@ -1880,11 +2035,17 @@ async function decideClaim({ claimId, adminUserId, approve, note }) {
       fail('A party to this parcel cannot decide its claim',
         'parcel_self_approve_forbidden', 403);
     }
+    if (attribution === 'driver_custody' && claim.kind !== 'loss') {
+      fail('Only a loss claim can be attributed to driver custody; '
+        + 'bond is never slashed for damage or delay',
+      'parcel_claim_attribution_invalid');
+    }
     if (!approve) {
       const upd = await client.query(
         `UPDATE logistics_parcel_claims SET status = 'denied', decided_by = $2,
-           decision_note = $3, decided_at = NOW() WHERE id = $1 RETURNING *`,
-        [claimId, adminUserId, note || null]);
+           decision_note = $3, decided_at = NOW(), loss_attribution = $4
+         WHERE id = $1 RETURNING *`,
+        [claimId, adminUserId, note || null, attribution || null]);
       const stillOpen = await client.query(
         `SELECT id FROM logistics_parcel_claims
           WHERE shipment_id = $1 AND status = 'open' LIMIT 1`,
@@ -1895,30 +2056,117 @@ async function decideClaim({ claimId, adminUserId, approve, note }) {
             WHERE id = $1`,
           [claim.shipment_id, restoredEscrowState(shipment)]);
       }
-      return { claim: { ...upd.rows[0], amount_minor: Number(upd.rows[0].amount_minor) } };
+      return { claim: presentClaim(upd.rows[0]) };
+    }
+    if (claim.kind === 'loss' && !attribution) {
+      fail('A paid loss needs an explicit attribution: driver custody, '
+        + 'station custody, unattributed, or exculpated',
+      'parcel_claim_attribution_required');
     }
     await assertInsured(client, shipment);
+    const amount = Number(claim.amount_minor);
+    let slash = 0;
+    let evidence = null;
+    if (attribution === 'driver_custody') {
+      if (!shipment.driver_user_id) {
+        fail('No driver holds this parcel, so the loss cannot be '
+          + 'attributed to driver custody',
+        'parcel_bond_attribution_unsupported', 409);
+      }
+      // Same per-driver lock as bond registration: a reduction and
+      // a slash serialize, so the bond cannot be withdrawn between
+      // the evidence check and the forfeiture.
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',
+        [`parcel-bond-register:${shipment.driver_user_id}`]);
+      const events = await client.query(
+        `SELECT event_type, actor_user_id, actor_role, created_at
+           FROM logistics_custody_events
+          WHERE shipment_id = $1 ORDER BY created_at, id`,
+        [shipment.id]);
+      evidence = bondCustodyEvidence(shipment, events.rows);
+      if (!evidence.driverCustodySupported) {
+        fail('The custody record does not put this parcel in the '
+          + 'driver leg, so the bond cannot be slashed. Decide with '
+          + 'the attribution the record supports.',
+        'parcel_bond_attribution_unsupported', 409);
+      }
+      const prof = await client.query(
+        'SELECT * FROM logistics_driver_profiles WHERE user_id = $1 FOR UPDATE',
+        [shipment.driver_user_id]);
+      if (!prof.rows[0]) {
+        fail('The assigned driver has no bond profile to slash',
+          'parcel_bond_profile_missing', 409);
+      }
+      // The held bond is treasury money in the bond currency and
+      // the pool ledger is in the claim currency. Converting a
+      // forfeiture across currencies at a posted rate would credit
+      // the pool money the treasury does not hold in that currency,
+      // so a mismatch fails closed instead of converting (D-2292).
+      if (prof.rows[0].bond_currency !== claim.currency
+        || shipment.currency !== claim.currency) {
+        fail('Driver bond currency does not match the claim currency; '
+          + 'the bond cannot be slashed into this pool',
+        'parcel_bond_currency_mismatch', 409);
+      }
+      slash = bondSlashMinor({
+        kind: claim.kind, attribution, claimAmountMinor: amount,
+        reservedMinor: Number(shipment.driver_bond_hold_minor || 0),
+        bondMinor: Number(prof.rows[0].bond_minor),
+      });
+    }
     await client.query('SELECT pg_advisory_xact_lock(hashtext($1))',
       [`parcel-insurance-pool:${claim.currency}`]);
     const poolRows = await client.query(
       `SELECT COALESCE(SUM(amount_minor) FILTER
                 (WHERE kind = 'insurance_pool'),0) AS premiums,
               COALESCE(SUM(amount_minor) FILTER
+                (WHERE kind = 'bond_forfeiture'),0) AS forfeitures,
+              COALESCE(SUM(amount_minor) FILTER
                 (WHERE kind = 'claim_payout'),0) AS payouts
          FROM logistics_escrow_entries WHERE currency = $1`, [claim.currency]);
     const premiums = Number(poolRows.rows[0].premiums);
+    const forfeitures = Number(poolRows.rows[0].forfeitures);
     const payouts = Number(poolRows.rows[0].payouts);
-    const amount = Number(claim.amount_minor);
+    // The slash funds part of this payout; the pool bears only the
+    // remainder, and the cap and funded checks apply to that
+    // remainder against the pool balance including forfeitures.
+    const remainder = amount - slash;
     const cap = convertUsdMinor(cfg.insurance_pool_cap_minor_usd,
       claim.currency, await fxRateMicros(client, claim.currency),
       { ceil: false });
-    if (payouts + amount > cap) {
+    if ((payouts - forfeitures) + remainder > cap) {
       fail('Claim exceeds the self-funded pool cap; partner underwriting decides above it',
         'parcel_claim_over_pool_cap', 409);
     }
-    if (amount > premiums - payouts) {
+    if (remainder > premiums + forfeitures - payouts) {
       fail('Claim exceeds premiums collected into the insurance pool',
         'parcel_claim_pool_unfunded', 409);
+    }
+    if (slash > 0) {
+      // Credit the pool exactly once: the unique escrow key is
+      // per claim, and a pre-existing entry aborts the whole
+      // decision rather than debiting the bond a second time. The
+      // bond money already sits in treasury from registration, so
+      // slashing reduces the driver bond and credits the pool
+      // ledger; the payout below is the only wallet move.
+      const credited = await escrowEntry(client, shipment,
+        'bond_forfeiture', slash, null, `bond-forfeiture-claim-${claim.id}`);
+      if (!credited) {
+        fail('This bond forfeiture was already credited to the pool',
+          'parcel_bond_slash_replay', 409);
+      }
+      const debited = await client.query(
+        `UPDATE logistics_driver_profiles
+            SET bond_minor = bond_minor - $2,
+                custody_breaks = custody_breaks + 1, updated_at = NOW()
+          WHERE user_id = $1 AND bond_minor >= $2`,
+        [shipment.driver_user_id, slash]);
+      if (debited.rowCount !== 1) {
+        fail('Driver bond no longer covers the forfeiture',
+          'parcel_bond_insufficient', 409);
+      }
+      await custody(client, shipment.id, 'bond_slashed', adminUserId,
+        'admin', null, `claim:${claim.id} ${slash} ${claim.currency}`);
     }
     await move(client, shipment, {
       toUserId: claim.claimant_user_id, amountMinor: amount,
@@ -1928,16 +2176,22 @@ async function decideClaim({ claimId, adminUserId, approve, note }) {
       claim.claimant_user_id, `claim-${claim.id}`);
     const upd = await client.query(
       `UPDATE logistics_parcel_claims SET status = 'paid', decided_by = $2,
-         decision_note = $3, decided_at = NOW() WHERE id = $1 RETURNING *`,
-      [claimId, adminUserId, note || null]);
+         decision_note = $3, decided_at = NOW(), loss_attribution = $4,
+         bond_slash_minor = $5, bond_slash_currency = $6,
+         attributed_driver_user_id = $7
+       WHERE id = $1 RETURNING *`,
+      [claimId, adminUserId, note || null, attribution || null, slash,
+        slash > 0 ? claim.currency : null,
+        attribution === 'driver_custody' ? shipment.driver_user_id : null]);
     if (claim.kind === 'loss' && !TERMINAL.includes(shipment.status)) {
       // A paid loss closes custody honestly as lost: the driver bond
-      // reservation frees, delivery can never also release escrow,
-      // and escrow waits disputed for admin resolution.
+      // reservation frees (after any slash above), delivery can
+      // never also release escrow, and escrow waits disputed for
+      // admin resolution.
       await setStatus(client, shipment, 'lost', {
         pending_handoff: null, pending_handoff_by: null,
         pending_handoff_at: null, exception_from_status: null,
-        escrow_state: 'disputed',
+        escrow_state: 'disputed', driver_bond_hold_minor: 0,
       });
       await custody(client, shipment.id, 'lost', adminUserId, 'admin',
         null, 'paid_loss_claim');
@@ -1952,9 +2206,28 @@ async function decideClaim({ claimId, adminUserId, approve, note }) {
             WHERE id = $1`,
           [claim.shipment_id, restoredEscrowState(shipment)]);
       }
+      if (claim.kind === 'loss') {
+        // Already-terminal parcel (for example returned after the
+        // claim opened): the reservation is freed or slashed, never
+        // left recorded as still held.
+        await client.query(
+          `UPDATE logistics_shipments SET driver_bond_hold_minor = 0,
+             updated_at = NOW() WHERE id = $1`, [claim.shipment_id]);
+      }
     }
-    return { claim: { ...upd.rows[0], amount_minor: Number(upd.rows[0].amount_minor) } };
+    return {
+      claim: presentClaim(upd.rows[0]),
+      bondSlashMinor: slash, poolRemainderMinor: remainder,
+      bondEvidence: evidence,
+    };
   });
+}
+function presentClaim(row) {
+  return {
+    ...row,
+    amount_minor: Number(row.amount_minor),
+    bond_slash_minor: Number(row.bond_slash_minor || 0),
+  };
 }
 // Escrow exit for returned and paid-loss parcels: a non-party admin
 // resolves the held escrow back to whoever funded it. Sender escrow
@@ -2023,13 +2296,34 @@ async function adminOverview() {
        FROM logistics_shipments WHERE status = 'exception'
       ORDER BY updated_at DESC LIMIT 50`);
   const claims = await pool.query(
-    `SELECT c.*, s.tracking_code FROM logistics_parcel_claims c
+    `SELECT c.*, s.tracking_code, s.status AS shipment_status,
+            s.driver_user_id, s.driver_bond_hold_minor,
+            s.pending_handoff, s.exception_from_status,
+            s.origin_station_id, s.dest_station_id,
+            p.bond_minor AS driver_bond_minor,
+            p.bond_currency AS driver_bond_currency
+       FROM logistics_parcel_claims c
        JOIN logistics_shipments s ON s.id = c.shipment_id
+       LEFT JOIN logistics_driver_profiles p ON p.user_id = s.driver_user_id
       WHERE c.status = 'open' ORDER BY c.created_at LIMIT 50`);
+  const claimEvents = claims.rows.length ? await pool.query(
+    `SELECT shipment_id, event_type, actor_role, created_at
+       FROM logistics_custody_events
+      WHERE shipment_id = ANY($1::uuid[]) ORDER BY created_at, id`,
+    [[...new Set(claims.rows.map((c) => c.shipment_id))]])
+    : { rows: [] };
+  const eventsByShipment = new Map();
+  for (const e of claimEvents.rows) {
+    if (!eventsByShipment.has(e.shipment_id)) {
+      eventsByShipment.set(e.shipment_id, []);
+    }
+    eventsByShipment.get(e.shipment_id).push(e);
+  }
   const poolRows = await pool.query(
     `SELECT currency,
             COALESCE(SUM(amount_minor) FILTER (WHERE kind = 'insurance_pool'),0) AS premiums,
             COALESCE(SUM(amount_minor) FILTER (WHERE kind = 'claim_payout'),0) AS payouts,
+            COALESCE(SUM(amount_minor) FILTER (WHERE kind = 'bond_forfeiture'),0) AS forfeitures,
             COALESCE(SUM(amount_minor) FILTER (WHERE kind = 'partner_refund'),0) AS partner_refunds
        FROM logistics_escrow_entries GROUP BY currency`);
   const held = await pool.query(
@@ -2061,7 +2355,9 @@ async function adminOverview() {
     insurancePool.push({
       currency: r.currency, premiumsMinor: Number(r.premiums),
       payoutsMinor: Number(r.payouts),
-      balanceMinor: Number(r.premiums) - Number(r.payouts),
+      bondForfeituresMinor: Number(r.forfeitures || 0),
+      balanceMinor: Number(r.premiums) + Number(r.forfeitures || 0)
+        - Number(r.payouts),
       partnerRefundsOwedMinor: Number(r.partner_refunds),
       capMinor: rate == null ? null : convertUsdMinor(
         cfg.insurance_pool_cap_minor_usd, r.currency, rate, { ceil: false }),
@@ -2071,7 +2367,27 @@ async function adminOverview() {
     config: cfg,
     byStatus: byStatus.rows,
     exceptions: exceptions.rows,
-    openClaims: claims.rows.map((c) => ({ ...c, amount_minor: Number(c.amount_minor) })),
+    openClaims: claims.rows.map((c) => {
+      const evidence = bondCustodyEvidence(
+        { ...c, status: c.shipment_status },
+        eventsByShipment.get(c.shipment_id) || []);
+      const currencyMismatch = Boolean(c.driver_user_id
+        && c.driver_bond_currency && c.driver_bond_currency !== c.currency);
+      return {
+        ...presentClaim(c),
+        driver_bond_hold_minor: Number(c.driver_bond_hold_minor || 0),
+        driver_bond_minor: c.driver_bond_minor == null
+          ? null : Number(c.driver_bond_minor),
+        bond_evidence: evidence,
+        bond_currency_mismatch: currencyMismatch,
+        bond_slash_preview_minor: currencyMismatch ? 0 : bondSlashMinor({
+          kind: c.kind, attribution: 'driver_custody',
+          claimAmountMinor: Number(c.amount_minor),
+          reservedMinor: Number(c.driver_bond_hold_minor || 0),
+          bondMinor: Number(c.driver_bond_minor || 0),
+        }),
+      };
+    }),
     insurancePool,
     escrowHeld: held.rows.map((r) => ({ ...r, held_minor: Number(r.held_minor) })),
     awaitingPrepaidFunding: awaitingFunding.rows.map((r) => ({
@@ -2097,6 +2413,7 @@ module.exports = {
   computeQuote, storageFeeMinor, storageAccruedMinor, driverBondOk,
   senderReweighDueMinor, presentShipment, isStationOwnerDriver,
   requiredBondMinor, isProhibitedCategory, normalizeCategory,
+  LOSS_ATTRIBUTIONS, bondCustodyEvidence, bondSlashMinor, isBondReduction,
   convertUsdMinor, sanitizeConfig, haversineKm, getConfig, setConfig,
   listStations, quote, createShipment, getShipment, listMine, trackPublic,
   recipientConsent, senderConsent, issuePickupCode, confirmPrepaidFunding, intake,
