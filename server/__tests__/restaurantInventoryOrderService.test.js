@@ -164,7 +164,7 @@ describe('restaurant inventory order service', () => {
       actorUserId: '00000000-0000-0000-0000-000000000001',
     });
 
-    expect(result).toEqual({ restored: 1 });
+    expect(result).toEqual({ restored: 1, signals: [] });
     expect(mockQuery.mock.calls[0][0]).toMatch(/status = 'consumed'/);
     expect(mockQuery.mock.calls[1][0]).toMatch(/SET quantity = quantity \+ \$1/);
     expect(mockQuery.mock.calls[2][0]).toMatch(/INSERT INTO restaurant_inventory_adjustments/);
@@ -202,11 +202,11 @@ describe('restaurant inventory order service', () => {
       .mockResolvedValueOnce({ rows: [] });
 
     const first = await restoreInventoryForOrder(client, { restaurantId: 5, orderId: 7 });
-    expect(first).toEqual({ restored: 1 });
+    expect(first).toEqual({ restored: 1, signals: [] });
     const callsAfterFirst = mockQuery.mock.calls.length;
 
     const second = await restoreInventoryForOrder(client, { restaurantId: 5, orderId: 7 });
-    expect(second).toEqual({ restored: 0 });
+    expect(second).toEqual({ restored: 0, signals: [] });
     // The second call only re-runs the consumed-reservations SELECT, which
     // finds nothing left to restore.
     expect(mockQuery.mock.calls.length).toBe(callsAfterFirst + 1);
@@ -218,7 +218,7 @@ describe('restaurant inventory order service', () => {
 
     const result = await restoreInventoryForOrder(client, { restaurantId: 5, orderId: 7 });
 
-    expect(result).toEqual({ restored: 0 });
+    expect(result).toEqual({ restored: 0, signals: [] });
     expect(mockQuery).toHaveBeenCalledTimes(1);
     expect(mockQuery.mock.calls[0][0]).toMatch(/status = 'consumed'/);
     expect(availability.syncMappedMenuAvailability).not.toHaveBeenCalled();
@@ -255,7 +255,7 @@ describe('restaurant inventory order service', () => {
 
     const result = await restoreInventoryForOrder(client, { restaurantId: 5, orderId: 7 });
 
-    expect(result).toEqual({ restored: 2 });
+    expect(result).toEqual({ restored: 2, signals: [] });
     const lotUpdates = mockQuery.mock.calls.filter(([sql]) => /UPDATE restaurant_inventory_lots/.test(sql));
     expect(lotUpdates).toHaveLength(2);
     expect(lotUpdates[0][1]).toEqual([2, 5]);
