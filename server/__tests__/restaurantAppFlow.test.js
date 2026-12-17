@@ -1683,6 +1683,7 @@ describe('restaurant app-flow backend', () => {
             kitchenStatus: 'preparing',
             stationLabel: 'Grill',
             targetPrepSeconds: 720,
+            modifiers: ['Extra cheese', 'No onion'],
           }],
         }],
       })
@@ -1693,6 +1694,12 @@ describe('restaurant app-flow backend', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.orders[0].items[0].stationLabel).toBe('Grill');
+    // G8-5: the KDS renders item.modifiers as an array of names, so
+    // the feed query must select them from food_order_item_modifiers
+    // (the POS and printer feeds already do); the names pass through.
+    expect(res.body.orders[0].items[0].modifiers).toEqual(['Extra cheese', 'No onion']);
+    expect(mockQuery.mock.calls[1][0]).toMatch(/'modifiers', COALESCE\(\(SELECT json_agg\(m\.modifier_name ORDER BY m\.id\)/);
+    expect(mockQuery.mock.calls[1][0]).toMatch(/FROM food_order_item_modifiers m\s+WHERE m\.order_item_id = foi\.id/);
     expect(res.body.cursor).toBe(991);
     expect(res.body.events[0].event_type).toBe('item_ready');
     expect(mockQuery.mock.calls[1][0]).toMatch(/foi.station_label/);

@@ -2705,7 +2705,8 @@ exports.listAllDriverPayouts = async (req, res, next) => {
 // column (delivery pricing is USD); the detail states that explicitly
 // instead of letting the client guess. The timeline is derived from the
 // stored transition timestamps: accrued at creation, approved at
-// approved_at, paid at paid_at, voided at the last update while voided.
+// approved_at, paid at paid_at, voided at voided_at (D-2288; rows
+// voided before that column existed fall back to the last update).
 function payoutTimeline(payout) {
   const events = [{ status: 'accrued', at: payout.created_at, by: null }];
   if (payout.approved_at) {
@@ -2722,7 +2723,13 @@ function payoutTimeline(payout) {
       by: [payout.paid_by_first_name, payout.paid_by_last_name].filter(Boolean).join(' ') || null,
     });
   }
-  if (payout.status === 'voided') events.push({ status: 'voided', at: payout.updated_at, by: null });
+  if (payout.status === 'voided') {
+    events.push({
+      status: 'voided',
+      at: payout.voided_at || payout.updated_at,
+      by: [payout.voided_by_first_name, payout.voided_by_last_name].filter(Boolean).join(' ') || null,
+    });
+  }
   return events;
 }
 
@@ -2738,11 +2745,13 @@ async function loadPayoutDetail(payoutId, { includeInternalEmail = false, includ
   const { rows: [payout] } = await pool.query(
     `SELECT p.*, j.reference AS job_reference, j.status AS job_status,
             ap.first_name AS approved_by_first_name, ap.last_name AS approved_by_last_name,
-            pp.first_name AS paid_by_first_name, pp.last_name AS paid_by_last_name
+            pp.first_name AS paid_by_first_name, pp.last_name AS paid_by_last_name,
+            vp.first_name AS voided_by_first_name, vp.last_name AS voided_by_last_name
        FROM delivery_driver_payouts p
        LEFT JOIN delivery_jobs j ON j.id = p.delivery_job_id
        LEFT JOIN users ap ON ap.id = p.approved_by_user_id
        LEFT JOIN users pp ON pp.id = p.paid_by_user_id
+       LEFT JOIN users vp ON vp.id = p.voided_by_user_id
       WHERE p.id = $1`,
     [payoutId],
   );

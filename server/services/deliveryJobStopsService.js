@@ -178,13 +178,27 @@ function safeStops(job, user, stops) {
 // carries no dial value at all: the driver sees the masked number with
 // no call link, and the raw number never leaks as a fallback.
 async function safeStopsWithRelay(db, job, user, stops) {
-  const base = safeStops(job, user, stops);
   const assigned = [job.helper_user_id, job.internal_driver_user_id].some((id) => id && String(id) === String(user.id));
-  if (!assigned) return base;
+  if (!assigned) return safeStops(job, user, stops);
+  let effectiveStops = stops;
+  // D-2287: relays are keyed by the stored stop id, so a virtual stop
+  // (a job with no stop rows yet) has nothing to key a relay to.
+  // Materialize the two legacy stops first, but only when a relay
+  // number is actually provisioned for a virtual stop the driver
+  // could call; otherwise the projection stays read-only and the
+  // virtual stop simply carries no dial value.
+  const needsMaterialize = stops.some((stop) => stop.virtual && stop.contact_phone
+    && relayService.relayNumberFor(stop.stop_type));
+  if (needsMaterialize) {
+    await ensureJobStops(db, job);
+    effectiveStops = await loadJobStops(db, job);
+  }
+  const base = safeStops(job, user, effectiveStops);
   return Promise.all(base.map(async (stop) => {
     if (!stop.contact_phone_tel) return stop;
     const relay = await relayService.getOrCreateRelay(db, {
       deliveryJobId: job.id,
+      stopId: stop.virtual ? null : stop.id,
       stopKey: stop.stop_type,
       stopPhone: stop.contact_phone_tel,
       driverUserId: user.id,

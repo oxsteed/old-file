@@ -113,6 +113,12 @@ function presentPipelineRow(row) {
     estimatedTotalCents: cents(row.estimated_total_price_cents),
     estimatedConsultantShareCents: cents(row.estimated_consultant_share_cents),
     estimatedOxsteedShareCents: cents(row.estimated_oxsteed_share_cents),
+    // Item 546: the estimated shares are USD minor units (the intake
+    // catalog prices packages in whole dollars and assignment
+    // multiplies by 100; consulting_requests carries no currency
+    // column). Supply the currency so the client formats per
+    // exponent instead of rendering raw minor units.
+    currency: 'USD',
     followUpAt: row.consultant_follow_up_at,
     updatedAt: row.updated_at,
   };
@@ -160,7 +166,13 @@ async function getInquiryPipeline(req, res) {
       }),
       { count: 0, estimatedConsultantShareCents: 0, estimatedOxsteedShareCents: 0 },
     );
-    return res.json({ stages, totals, referrals: referralRows.map(presentPipelineRow) });
+    return res.json({
+      // See presentPipelineRow: pipeline estimates are USD minor units.
+      currency: 'USD',
+      stages: stages.map((stage) => ({ ...stage, currency: 'USD' })),
+      totals: { ...totals, currency: 'USD' },
+      referrals: referralRows.map(presentPipelineRow),
+    });
   } catch (err) {
     logger.error('Consulting practice inquiry pipeline failed', { error: err.message });
     return res.status(500).json({ error: 'Failed to load inquiry pipeline.' });

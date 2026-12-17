@@ -230,13 +230,44 @@ async function fxQuote({ amountMinor, fromCurrency, toCurrency }) {
 }
 const TIER_DAILY_CAP = { starter: 200000, station: 2000000, master: 10000000 };
 
+// Station PIN only (D-2283): this credential moves cash at a station
+// and is separate from the Verify recovery PIN. Setting it never
+// creates or changes a recovery PIN, and neither PIN satisfies the
+// other job. The route is the step-up gate; the service holds no auth
+// logic, same as recovery. reset/lockoutCleared are derived under the
+// row lock in one transaction so concurrent resets cannot corrupt
+// state or double-report; lockout clearing stays in this write and is
+// reachable from the client only behind step-up.
 async function setPin({ userId, pin }) {
   if (!/^\d{4,8}$/.test(String(pin || ''))) fail('PIN must be 4 to 8 digits', 'pin_invalid');
-  await pool.query(
-    `INSERT INTO credit_user_pins (user_id, pin_hash) VALUES ($1,$2)
-     ON CONFLICT (user_id) DO UPDATE SET pin_hash=EXCLUDED.pin_hash, failed_attempts=0, locked_until=NULL, updated_at=NOW()`,
-    [userId, hashPin(pin)]);
-  return { pinSet: true };
+  const pinHash = hashPin(pin);
+  return withTransaction(pool, async (client) => {
+    // Serialize first-time sets for the same user too: no row exists
+    // to lock yet, so an advisory lock keeps two concurrent inserts
+    // from racing the primary key and misreporting reset.
+    await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`station-pin:${userId}`]);
+    const { rows } = await client.query(
+      'SELECT locked_until FROM credit_user_pins WHERE user_id=$1 FOR UPDATE', [userId]);
+    const reset = Boolean(rows[0]);
+    const lockoutCleared = Boolean(rows[0] && rows[0].locked_until
+      && new Date(rows[0].locked_until) > new Date());
+    await client.query(
+      `INSERT INTO credit_user_pins (user_id, pin_hash) VALUES ($1,$2)
+       ON CONFLICT (user_id) DO UPDATE SET pin_hash=EXCLUDED.pin_hash, failed_attempts=0, locked_until=NULL, updated_at=NOW()`,
+      [userId, pinHash]);
+    return { pinSet: true, reset, lockoutCleared };
+  }, 'station_pin_set');
+}
+// Booleans only for the signed-in owner's own PIN state (D-2283).
+// Never the hash, attempt count, or lock expiry time.
+async function pinStatus(userId) {
+  const { rows } = await pool.query(
+    'SELECT locked_until FROM credit_user_pins WHERE user_id=$1', [userId]);
+  if (!rows[0]) return { pinSet: false, pinLocked: false };
+  return {
+    pinSet: true,
+    pinLocked: Boolean(rows[0].locked_until && new Date(rows[0].locked_until) > new Date()),
+  };
 }
 // PIN attempt/lockout writes commit on the pool, outside any failing
 // money transaction, so a rolled-back confirm still counts the attempt.
@@ -2787,7 +2818,7 @@ async function adminStations() {
 
 module.exports = {
   hashPin, verifyPinHash, wholesalePrice, cashOutCash, TIER_DAILY_CAP,
-  setPin, registerStation, completeTraining, buyInventory, createSession,
+  setPin, pinStatus, registerStation, completeTraining, buyInventory, createSession,
   confirmSession, finder, reserve, reverseSameDay, rateStation, complain,
   setAvailability, suspendStation, myStations, stationHistory,
   floatLine, drawFloat, repayFloat, createCircle, circleContribute, circlePayout, getCircle, closeCircle,

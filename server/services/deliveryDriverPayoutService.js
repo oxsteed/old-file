@@ -499,15 +499,21 @@ async function withdrawExternalEvidence(client, payoutId, actorUserId) {
 async function voidPayout(client, payoutId, actorUserId, note) {
   const payout = await getPayout(client, payoutId, { lock: true });
   assertTransition(payout, 'voided');
+  // Re-voiding is idempotent and keeps the original void stamps: the
+  // first void is the one the weekly report and the audit trail show.
   if (payout.status === 'voided') return payout;
+  const reason = note ? String(note).slice(0, 1000) : null;
   const { rows: [updated] } = await client.query(
     `UPDATE delivery_driver_payouts
         SET status = 'voided',
+            voided_at = NOW(),
+            voided_by_user_id = $3,
+            void_reason = $2,
             note = COALESCE($2, note),
             updated_at = NOW()
       WHERE id = $1 AND status IN ('accrued','approved')
       RETURNING *`,
-    [payoutId, note ? String(note).slice(0, 1000) : null]
+    [payoutId, reason, actorUserId || null]
   );
   if (!updated) fail('Payout status changed concurrently');
   return updated;

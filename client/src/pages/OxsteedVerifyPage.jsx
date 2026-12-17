@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
 import './OxsteedVerifyPage.css';
 import QRCodeStyling from 'qr-code-styling';
+import PinSettingsSection from '../components/pins/PinSettingsSection';
 
 // OxSteed Verify identity center (approved spec 2026-12-15).
 // Tier, credential, consent receipts, revoke and delete, trusted
@@ -29,7 +30,6 @@ export default function OxsteedVerifyPage() {
   const [stationDecide, setStationDecide] = useState({
     stationId: '', note: '', currentPassword: '', totpCode: '',
   });
-  const [pinForm, setPinForm] = useState({ pin: '', currentPassword: '', totpCode: '' });
   const [tier3, setTier3] = useState({
     kind: 'business', evidenceRef: '', stationId: '',
     bondAttested: false, trainingAttested: false,
@@ -116,6 +116,13 @@ export default function OxsteedVerifyPage() {
           </form>
         </section>
       )}
+
+      <PinSettingsSection
+        identity={identity || null}
+        identityKnown={Boolean(data)}
+        onReload={load}
+        onAnnounce={speak}
+      />
 
       {identity && (
         <>
@@ -211,30 +218,6 @@ export default function OxsteedVerifyPage() {
                 </li>
               ))}
             </ul>
-          </section>
-
-          <section className="verify-card">
-            <h2>{t('oxsteedVerify.pinTitle')}</h2>
-            <p>{t('oxsteedVerify.pinBody')}</p>
-            <form className="verify-form" onSubmit={(e) => {
-              e.preventDefault();
-              run(() => api.post('/verify/recovery-pin', pinForm));
-            }}
-            >
-              <label>{t('oxsteedVerify.pinLabel')}
-                <input type="password" inputMode="numeric" required value={pinForm.pin}
-                  onChange={(e) => setPinForm({ ...pinForm, pin: e.target.value })} />
-              </label>
-              <label>{t('oxsteedVerify.currentPassword')}
-                <input type="password" required value={pinForm.currentPassword}
-                  onChange={(e) => setPinForm({ ...pinForm, currentPassword: e.target.value })} />
-              </label>
-              <label>{t('oxsteedVerify.totpCode')}
-                <input inputMode="numeric" value={pinForm.totpCode}
-                  onChange={(e) => setPinForm({ ...pinForm, totpCode: e.target.value })} />
-              </label>
-              <button type="submit">{t('oxsteedVerify.setPin')}</button>
-            </form>
           </section>
 
           {identity.tier >= 2 && (

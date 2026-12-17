@@ -618,6 +618,31 @@ async function assignConsultant(req, res) {
 
       const launchRequest = requestResult.rows[0];
 
+      // Reassignment guard (2026-12-16 consultant slice, D-2284): an
+      // admin assignment used to reset any referral to 'assigned',
+      // including one already engaged, won, completed, paused, lost, or
+      // holding a sent proposal the client was deciding on. Only
+      // pre-engagement states may be (re)assigned: unassigned, assigned,
+      // the intro/discovery stages before any proposal is sent, and
+      // declined (the prior consultant refused, so the referral needs a
+      // new home). Everything else fails closed; the referral must be
+      // resolved through its own lifecycle first.
+      const REASSIGNABLE_STATUSES = new Set([
+        'unassigned', 'assigned', 'intro_pending', 'intro_sent',
+        'discovery_scheduled', 'declined',
+      ]);
+      const currentStatus = launchRequest.consultant_assignment_status;
+      if (!REASSIGNABLE_STATUSES.has(currentStatus)) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: 'This referral cannot be reassigned in its current state.',
+          code: 'referral_not_reassignable',
+          status: currentStatus,
+        });
+      }
+      const sameConsultant = Boolean(launchRequest.consultant_assigned_id)
+        && String(launchRequest.consultant_assigned_id) === String(consultant_user_id);
+
       // F1b (2026-12-12 audit): self-assignment is refused outright. An
       // admin who is also a consultant assigning a referral to
       // themselves at an explicit 0 bps cut was the self-dealing door;
@@ -681,11 +706,39 @@ async function assignConsultant(req, res) {
       const oxsteedShareCents = Math.round(totalPriceCents * (oxsteedCutBps / 10000));
       const consultantShareCents = Math.max(0, totalPriceCents - oxsteedShareCents);
 
+      // D-2284: handing the referral to a different consultant
+      // withdraws every open (draft or sent) proposal that is not the
+      // new consultant's own, in this transaction, so the new
+      // consultant never inherits the prior consultant's terms and the
+      // client is never left deciding on a departed consultant's
+      // offer. A same-consultant reprice keeps their draft.
+      let withdrawnProposalIds = [];
+      if (!sameConsultant) {
+        const { rows: withdrawn } = await client.query(
+          `UPDATE consulting_engagement_proposals
+              SET status = 'withdrawn', decided_by = $3, decided_at = NOW(),
+                  decision_reason = 'Consultant reassigned', updated_at = NOW()
+            WHERE request_id = $1 AND status IN ('draft', 'sent')
+              AND consultant_id IS DISTINCT FROM $2
+            RETURNING id`,
+          [id, consultant_user_id, req.user?.id || null]
+        );
+        withdrawnProposalIds = withdrawn.map((row) => row.id);
+      }
+
+      // A same-consultant reprice mid-intro/discovery keeps the stage
+      // it already reached; only a fresh assignment (or re-offering a
+      // declined referral) lands on 'assigned'.
+      const nextStatus = sameConsultant
+        && ['intro_pending', 'intro_sent', 'discovery_scheduled'].includes(currentStatus)
+        ? currentStatus
+        : 'assigned';
+
       const updateResult = await client.query(
         `UPDATE consulting_requests
          SET consultant_assigned_id = $1,
-             consultant_assignment_status = 'assigned',
-             consultant_assigned_at = NOW(),
+             consultant_assignment_status = $9::varchar,
+             consultant_assigned_at = CASE WHEN $9::varchar = 'assigned' THEN NOW() ELSE consultant_assigned_at END,
              assigned_oxsteed_cut_bps = $2,
              assigned_consultant_cut_bps = $3,
              estimated_total_price_cents = $4,
@@ -697,7 +750,7 @@ async function assignConsultant(req, res) {
              consultant_last_contacted_at = CASE WHEN consultant_assigned_id = $1 THEN consultant_last_contacted_at END,
              consultant_intro_sent_at = CASE WHEN consultant_assigned_id = $1 THEN consultant_intro_sent_at END,
              updated_at = NOW()
-         WHERE id = $8
+         WHERE id = $8 AND consultant_assignment_status = $10::varchar
          RETURNING *`,
         [
           consultant_user_id,
@@ -708,8 +761,18 @@ async function assignConsultant(req, res) {
           consultantShareCents,
           note_text?.trim() || null,
           id,
+          nextStatus,
+          currentStatus,
         ]
       );
+      if (!updateResult.rows.length) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: 'This referral cannot be reassigned in its current state.',
+          code: 'referral_not_reassignable',
+          status: currentStatus,
+        });
+      }
 
       await client.query(
         `INSERT INTO consulting_request_referral_log (request_id, actor_id, event_type, note_text, metadata)
@@ -720,6 +783,9 @@ async function assignConsultant(req, res) {
           note_text?.trim() || null,
           JSON.stringify({
             consultant_user_id,
+            previous_consultant_user_id: launchRequest.consultant_assigned_id || null,
+            previous_status: currentStatus,
+            withdrawn_proposal_ids: withdrawnProposalIds,
             oxsteed_cut_bps: oxsteedCutBps,
             consultant_share_cents: consultantShareCents,
             oxsteed_share_cents: oxsteedShareCents,

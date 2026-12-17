@@ -7,6 +7,9 @@ const router = require('express').Router();
 const { authenticate } = require('../middleware/auth');
 const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
+const { strictLimiter, authenticatedLimiter } = require('../middleware/rateLimiter');
+const { requireSensitiveReauth } = require('../middleware/requireSensitiveReauth');
+const { logSecurityEvent, extractRequestDetails } = require('../services/auditLoggerService');
 const cashback = require('../services/creditCashbackService');
 const bonusNotify = require('../services/creditBonusNotifications');
 const stations = require('../services/creditStationsService');
@@ -56,7 +59,28 @@ router.post('/preview', wrap(async (req, res) => res.json(await cashback.preview
 // Bonus spend route removed until vertical settlement wiring lands:
 // spendBonus stays service-internal and requires a real purchase
 // reference, so no client call can burn bonus without a purchase.
-router.post('/pin', rejectImpersonated, wrap(async (req, res) => res.json(await stations.setPin({ userId: uid(req), pin: req.body.pin }))));
+// Station PIN set/change (D-2283): same protection as the recovery
+// PIN endpoint. A session alone can never set or reset this PIN or
+// clear its lockout; step-up (current password, plus authenticator
+// code when enabled) proves the account holder. strictLimiter is the
+// shared 10-per-hour-per-IP bucket, also used by recovery PIN.
+// requireSensitiveReauth strips credentials from the body before the
+// handler, and only { userId, pin } reaches the service.
+router.get('/pin', authenticatedLimiter, wrap(async (req, res) =>
+  res.json(await stations.pinStatus(uid(req)))));
+router.post('/pin', strictLimiter, rejectImpersonated, requireSensitiveReauth,
+  wrap(async (req, res) => {
+    const result = await stations.setPin({ userId: uid(req), pin: req.body.pin });
+    // Audit only, fire-and-forget (D-2283): reset and lockout flags,
+    // never the PIN or credentials. Audit failure does not block.
+    const { ipAddress, userAgent } = extractRequestDetails(req);
+    logSecurityEvent('station_pin_set', {
+      userId: uid(req), resourceType: 'user_account', resourceId: uid(req),
+      details: { reset: result.reset, lockoutCleared: result.lockoutCleared },
+      ipAddress, userAgent,
+    });
+    return res.json(result);
+  }));
 
 // Merchant boost workspace
 router.get('/merchant-boosts', wrap(async (req, res) => {

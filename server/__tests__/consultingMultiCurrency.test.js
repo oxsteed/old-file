@@ -209,7 +209,7 @@ test('a manual invoice in an unsupported currency is refused', async () => {
 describe('late payout backfill (D-1451)', () => {
   const svcRoute = ({ status = 'completed', existing = null, payments = [{ id: 7, amount_cents: 9000, currency_code: 'EUR' }] } = {}) => route([
     [/FROM consulting_sessions WHERE id = \$1 FOR UPDATE/, { rows: [{ id: 5, status, consultant_assigned_id: CONSULTANT }] }],
-    [/SELECT \* FROM consulting_session_payouts WHERE session_id/, { rows: existing ? [existing] : [] }],
+    [/FROM consulting_session_payouts\s+WHERE session_id/, { rows: existing ? [existing] : [] }],
     [/FROM consulting_payments cp/, { rows: payments }],
     [/FROM consultant_contractor_profiles/, { rows: [{ default_oxsteed_cut_bps: 2000, cut_below_floor_approved_bps: null }] }],
     [/INSERT INTO consulting_session_payouts/, (q, p) => ({ rows: [{ id: 'po1', session_id: p[0], consulting_payment_id: p[1], consultant_user_id: p[2], gross_cents: p[3], oxsteed_cut_bps: p[4], consultant_share_cents: p[5], currency_code: p[6], status: 'pending', created_by: p[7] }] })],
@@ -222,7 +222,7 @@ describe('late payout backfill (D-1451)', () => {
     expect(out.payout).toMatchObject({ consultant_share_cents: 7200, currency_code: 'EUR', created_by: ADMIN });
   });
   test('is idempotent: an existing payout is returned, nothing inserted', async () => {
-    svcRoute({ existing: { id: 'po0', session_id: 5, status: 'pending', consultant_share_cents: 7200, currency_code: 'EUR' } });
+    svcRoute({ existing: { id: 'po0', session_id: 5, status: 'pending', consultant_user_id: CONSULTANT, consultant_share_cents: 7200, currency_code: 'EUR', created_at: new Date() } });
     const out = await backfillSessionPayout({ query: mockQuery }, { sessionId: '5', adminUserId: ADMIN });
     expect(out.created).toBe(false);
     expect(mockQuery.mock.calls.some(([q]) => /INSERT INTO consulting_session_payouts/.test(q))).toBe(false);

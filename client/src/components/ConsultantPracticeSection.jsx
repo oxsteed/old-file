@@ -157,7 +157,7 @@ export default function ConsultantPracticeSection() {
                   {' · '}
                   {stage.count}
                   {' · '}
-                  {money(stage.estimatedConsultantShareCents)}
+                  {money(stage.estimatedConsultantShareCents, stage.currency || pipeline?.currency || 'USD')}
                 </span>
               ))}
             </div>
@@ -165,7 +165,7 @@ export default function ConsultantPracticeSection() {
               {tx('consultantPractice.pipeline.total', 'Open pipeline value (your share)')}
               {': '}
               <span className="font-semibold text-white">
-                {money(openStages.reduce((sum, stage) => sum + (stage.estimatedConsultantShareCents || 0), 0))}
+                {money(openStages.reduce((sum, stage) => sum + (stage.estimatedConsultantShareCents || 0), 0), pipeline?.currency || 'USD')}
               </span>
             </p>
             <p className="mt-1 text-xs text-gray-500">

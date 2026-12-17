@@ -339,7 +339,10 @@ export default function OxsteedParcelsPage() {
                   <button type="button" disabled={busy} onClick={() => run(
                     () => api.post(`/parcels/shipments/${s.id}/confirm-handoff`, {}))}>
                     {t('oxsteedParcels.actionConfirmHandoff')}</button>)}
-                {s.pending_handoff && <span>{t('oxsteedParcels.pendingHandoff')}</span>}
+                {s.pending_handoff && s.pending_handoff_by_me && (
+                  <span>{t('oxsteedParcels.pendingHandoffSelfRemedy')}</span>)}
+                {s.pending_handoff && !s.pending_handoff_by_me && (
+                  <span>{t('oxsteedParcels.pendingHandoff')}</span>)}
                 {has('driver') && s.status === 'in_transit' && !s.pending_handoff && (
                   <button type="button" disabled={busy} onClick={() => run(
                     () => api.post(`/parcels/shipments/${s.id}/arrive`, {}))}>
@@ -403,6 +406,7 @@ export default function OxsteedParcelsPage() {
       <section className="verify-card">
         <h2>{t('oxsteedParcels.driverTitle')}</h2>
         <p>{t('oxsteedParcels.driverBody')}</p>
+        <p>{t('oxsteedParcels.stationOwnerDriverNote')}</p>
         <p>{t('oxsteedParcels.bondHeldNote')}</p>
         <div className="verify-form">
           <label>{t('oxsteedParcels.bondAmount')}
