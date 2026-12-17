@@ -10,6 +10,7 @@ const socketService = require('../services/socketService');
 const smsNotificationService = require('../services/smsNotificationService');
 const { consumeInventoryForOrder } = require('../services/restaurantInventoryOrderService');
 const { getLocationScope } = require('../services/restaurantLocationAccessService');
+const runnerContract = require('../services/runnerJobContract');
 
 // P2-8-F08: the per-type order_shipped SMS had zero callers. A runner picking
 // up a delivery food order is the food-order analog of "shipped".
@@ -92,18 +93,10 @@ function parseAmount(value, field = 'amount') {
 }
 
 const TASK_TYPES = new Set(['Delivery', 'Customer pickup', 'Catering', 'Logistics', 'Supplier return']);
-const TASK_STATUSES = new Set(['Queued', 'Assigned', 'Ready', 'Picked up', 'En route', 'Completed', 'Issue', 'Cancelled']);
+const TASK_STATUSES = new Set(runnerContract.TASK_STATUSES);
 const TASK_INITIAL_STATUSES = new Set(['Queued', 'Assigned', 'Ready']);
-const TASK_TRANSITIONS = {
-  Queued: new Set(['Assigned', 'Cancelled']),
-  Assigned: new Set(['Ready', 'Issue', 'Cancelled']),
-  Ready: new Set(['Picked up', 'Issue', 'Cancelled']),
-  'Picked up': new Set(['En route', 'Issue']),
-  'En route': new Set(['Completed', 'Issue']),
-  Issue: new Set(['Assigned', 'Ready', 'Picked up', 'En route', 'Cancelled']),
-  Completed: new Set(),
-  Cancelled: new Set(),
-};
+// D-2296: single shared state machine (runnerJobContract).
+const TASK_TRANSITIONS = runnerContract.TASK_TRANSITIONS;
 
 // M14: runner-driven order completion must respect the same transition map as
 // the generic status endpoint — only 'En route' may move to 'Completed'.
@@ -163,6 +156,16 @@ async function assertManage(restaurant, userId) {
   }
 }
 
+// D-2296: one permission gate for runner work, same codes offers/claim use.
+const RUNNER_WORK_CODES = ['runner.update', 'runner.manage', 'orders.manage'];
+async function assertRunnerWork(restaurant, userId) {
+  if (restaurant.effective_role === 'owner') return;
+  const allowed = await permissionsService.hasRestaurantPermission(restaurant, userId, RUNNER_WORK_CODES);
+  if (!allowed) {
+    throw new AppError('You do not have permission to work runner tasks', 403, 'forbidden');
+  }
+}
+
 async function assertTask(restaurantId, taskId, locationScope = null) {
   const locationPredicate = locationScope?.mode === 'assigned'
     ? ' AND location_id = ANY($3::bigint[])'
@@ -190,29 +193,40 @@ exports.getDashboard = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertRunnerWork(restaurant, req.user.id);
     const canManage = await permissionsService.hasRestaurantPermission(restaurant, req.user.id, MANAGE_PERMISSION_CODES);
     const locationScope = await getLocationScope(restaurant, req.user.id);
-    // Non-managers only see their own tasks.
-    const taskClauses = ['restaurant_id = $1'];
+    // Non-managers only see their own tasks and their own artifacts.
+    const taskClauses = ['t.restaurant_id = $1'];
     const taskParams = [restaurantId];
     if (!canManage) {
       taskParams.push(req.user.id);
-      taskClauses.push(`assigned_to = $${taskParams.length}`);
+      taskClauses.push(`t.assigned_to = $${taskParams.length}`);
     }
     if (locationScope.mode === 'assigned') {
       taskParams.push(locationScope.location_ids);
-      taskClauses.push(`location_id = ANY($${taskParams.length}::bigint[])`);
+      taskClauses.push(`t.location_id = ANY($${taskParams.length}::bigint[])`);
     }
     const taskScope = taskClauses.join(' AND ');
-    const artifactScope = locationScope.mode === 'assigned' ? ' AND t.location_id = ANY($2::bigint[])' : '';
-    const artifactParams = locationScope.mode === 'assigned' ? [restaurantId, locationScope.location_ids] : [restaurantId];
+    const artifactParams = [restaurantId];
+    let artifactScope = '';
+    if (locationScope.mode === 'assigned') {
+      artifactParams.push(locationScope.location_ids);
+      artifactScope += ` AND t.location_id = ANY($${artifactParams.length}::bigint[])`;
+    }
+    if (!canManage) {
+      artifactParams.push(req.user.id);
+      artifactScope += ` AND t.assigned_to = $${artifactParams.length}`;
+    }
 
-    const [{ rows: tasks }, { rows: contactRules }, { rows: proofs }, { rows: issues }, { rows: paymentNotes }] = await Promise.all([
+    const [{ rows: taskRows }, { rows: contactRules }, { rows: proofs }, { rows: issues }, { rows: paymentNotes }, { rows: [restaurantRow] }] = await Promise.all([
       pool.query(
-        `SELECT * FROM restaurant_runner_tasks
+        `SELECT ${runnerContract.RUNNER_TASK_SELECT}
+           FROM restaurant_runner_tasks t
+           ${runnerContract.RUNNER_TASK_JOINS}
           WHERE ${taskScope}
           ORDER BY
-            CASE status
+            CASE t.status
               WHEN 'Ready' THEN 0
               WHEN 'Assigned' THEN 1
               WHEN 'Queued' THEN 2
@@ -222,17 +236,18 @@ exports.getDashboard = async (req, res, next) => {
               WHEN 'Completed' THEN 6
               ELSE 7
             END,
-            created_at DESC`,
+            t.created_at DESC
+          LIMIT 200`,
         taskParams
       ),
       pool.query(
-        `SELECT * FROM restaurant_runner_contact_rules
+        `SELECT id, title, detail, sort_order FROM restaurant_runner_contact_rules
           WHERE restaurant_id = $1 AND is_active = TRUE
           ORDER BY sort_order ASC, id ASC`,
         [restaurantId]
       ),
       pool.query(
-        `SELECT p.*, t.order_reference, t.stop_name
+        `SELECT p.id, p.task_id, p.method, p.note, p.created_by, p.created_at, t.order_reference, t.stop_name
            FROM restaurant_runner_proofs p
            JOIN restaurant_runner_tasks t ON t.id = p.task_id
           WHERE p.restaurant_id = $1${artifactScope}
@@ -241,7 +256,7 @@ exports.getDashboard = async (req, res, next) => {
         artifactParams
       ),
       pool.query(
-        `SELECT i.*, t.order_reference, t.stop_name
+        `SELECT i.id, i.task_id, i.severity, i.note, i.created_by, i.created_at, t.order_reference, t.stop_name
            FROM restaurant_runner_issue_reports i
            JOIN restaurant_runner_tasks t ON t.id = i.task_id
           WHERE i.restaurant_id = $1${artifactScope}
@@ -250,7 +265,7 @@ exports.getDashboard = async (req, res, next) => {
         artifactParams
       ),
       pool.query(
-        `SELECT p.*, t.order_reference
+        `SELECT p.id, p.task_id, p.amount, p.note, p.created_by, p.created_at, t.order_reference
            FROM restaurant_runner_payment_notes p
            JOIN restaurant_runner_tasks t ON t.id = p.task_id
           WHERE p.restaurant_id = $1${artifactScope}
@@ -258,9 +273,25 @@ exports.getDashboard = async (req, res, next) => {
           LIMIT 50`,
         artifactParams
       ),
+      pool.query(
+        `SELECT id, display_name AS name, currency_code, timezone
+           FROM food_restaurants WHERE id = $1`,
+        [restaurantId]
+      ),
     ]);
 
-    res.json({ tasks, contactRules, proofs, issues, paymentNotes });
+    const tasks = taskRows.map((row) => runnerContract.projectRunnerTask(row, {
+      canManage, userId: req.user.id, revealAddress: true,
+    }));
+    res.json({
+      tasks,
+      contactRules,
+      proofs,
+      issues,
+      paymentNotes,
+      restaurant: restaurantRow || null,
+      viewer: { user_id: req.user.id, can_manage: canManage },
+    });
   } catch (err) {
     next(err);
   }
@@ -387,6 +418,7 @@ exports.updateTaskStatus = async (req, res, next) => {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertRunnerWork(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const currentTask = await assertTask(restaurantId, taskId, locationScope);
     await assertTaskActor(restaurant, currentTask, req.user.id);
@@ -399,7 +431,8 @@ exports.updateTaskStatus = async (req, res, next) => {
       throw new AppError(
         `Runner task cannot move from ${currentTask.status} to ${status}`,
         409,
-        'illegal_runner_status_transition'
+        'illegal_runner_status_transition',
+        { current_status: currentTask.status, allowed_actions: runnerContract.allowedActions(currentTask, { canManage: await permissionsService.hasRestaurantPermission(restaurant, req.user.id, MANAGE_PERMISSION_CODES), userId: req.user.id }) }
       );
     }
     const result = await withTransaction(pool, async (client) => {
@@ -507,6 +540,7 @@ exports.logProof = async (req, res, next) => {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertRunnerWork(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const task = await assertTask(restaurantId, taskId, locationScope);
     await assertTaskActor(restaurant, task, req.user.id);
@@ -599,6 +633,7 @@ exports.reportIssue = async (req, res, next) => {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertRunnerWork(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const task = await assertTask(restaurantId, taskId, locationScope);
     await assertTaskActor(restaurant, task, req.user.id);
@@ -650,6 +685,7 @@ exports.logPaymentNote = async (req, res, next) => {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertRunnerWork(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const task = await assertTask(restaurantId, taskId, locationScope);
     await assertTaskActor(restaurant, task, req.user.id);

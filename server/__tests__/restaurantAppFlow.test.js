@@ -2114,7 +2114,7 @@ describe('restaurant app-flow backend', () => {
   test('logs runner GPS ping and updates task location snapshot', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [accessRow()] })
-      .mockResolvedValueOnce({ rows: [{ id: 901 }] })
+      .mockResolvedValueOnce({ rows: [{ id: 901, assigned_to: USER_ID, status: 'En route' }] })
       .mockResolvedValueOnce({ rows: [{ id: 1001, latitude: 39.96, longitude: -82.99, captured_at: '2026-06-21T04:00:00.000Z' }] })
       .mockResolvedValueOnce({ rows: [{ id: 901 }] });
 
@@ -2184,7 +2184,7 @@ describe('restaurant app-flow backend', () => {
       .mockResolvedValueOnce({ rows: [{ id: 1100, status: 'pending' }] })
       .mockResolvedValueOnce({ rows: [{ id: 1101, location_id: 77, task_id: 901, delivery_fee_cents: 300, tip_cents: 200, status: 'approved' }] });
 
-    const res = await request(buildApp('00000000-0000-4000-8000-000000000127'))
+    const res = await request(buildApp('00000000-0000-4000-8000-000000000128'))
       .post(`/api/restaurants/${RESTAURANT_ID}/runner/tasks/901/settlements`)
       .send({ status: 'approved' });
 

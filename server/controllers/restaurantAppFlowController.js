@@ -63,6 +63,7 @@ const {
 const { nextQueueNumber } = require('../services/restaurantQueueCounter');
 const restaurantLocationService = require('../services/restaurantLocationService');
 const { getLocationScope } = require('../services/restaurantLocationAccessService');
+const runnerContract = require('../services/runnerJobContract');
 const { assertScopedLocation, assertScopedResource } = require('../services/restaurantStoreBoundary');
 const { attachScope, requireBrand, assertStaff } = require('../services/restaurantReviewScope');
 const storeMenu = require('../services/restaurantStoreMenuService');
@@ -10406,21 +10407,16 @@ exports.listRunnerOffers = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
-    await assertRestaurantPermission(restaurant, req.user.id, ['runner.update', 'runner.manage', 'orders.manage']);
     const locationScope = await getLocationScope(restaurant, req.user.id);
+    await assertRestaurantPermission(restaurant, req.user.id, ['runner.update', 'runner.manage', 'orders.manage']);
     const offerParams = [restaurantId, req.user.id];
     const offerLocationFilter = locationScope.mode === 'assigned'
       ? ` AND t.location_id = ANY($${offerParams.push(locationScope.location_ids)}::bigint[])`
       : '';
-    const { rows: offers } = await pool.query(
-      `SELECT t.*,
-              o.guest_name AS customer_name,
-              o.fulfillment_type,
-              o.total_cents,
-              o.tip_cents
-         -- trackingToken stripped: lives in metadata, not exposed to runners.
+    const { rows: offerRows } = await pool.query(
+      `SELECT ${runnerContract.RUNNER_TASK_SELECT}
          FROM restaurant_runner_tasks t
-         LEFT JOIN food_orders o ON o.id = t.food_order_id
+         ${runnerContract.RUNNER_TASK_JOINS}
         WHERE t.restaurant_id = $1
           AND t.assigned_to IS NULL
           AND t.status IN ('Queued','Ready')
@@ -10436,6 +10432,14 @@ exports.listRunnerOffers = async (req, res, next) => {
         LIMIT 100`,
       offerParams
     );
+    // D-2296: offers reveal area/cash/fee/expiry only, never full address,
+    // instructions, contact rule, or customer identity before claim.
+    const offers = offerRows.map((row) => {
+      const projected = runnerContract.projectRunnerTask(row, { userId: req.user.id, revealAddress: false });
+      projected.customer_name = null;
+      projected.stop_name = projected.delivery_area || null;
+      return projected;
+    });
     res.json({ offers });
   } catch (err) {
     next(err);
@@ -10447,8 +10451,8 @@ exports.claimRunnerTask = async (req, res, next) => {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
-    await assertRestaurantPermission(restaurant, req.user.id, ['runner.update', 'runner.manage', 'orders.manage']);
     const locationScope = await getLocationScope(restaurant, req.user.id);
+    await assertRestaurantPermission(restaurant, req.user.id, ['runner.update', 'runner.manage', 'orders.manage']);
     const task = await withTransaction(pool, async (client) => {
       const taskParams = [req.user.id, restaurantId, taskId];
       const taskLocationFilter = locationScope.mode === 'assigned'
@@ -10504,8 +10508,8 @@ exports.declineRunnerTask = async (req, res, next) => {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
-    await assertRestaurantPermission(restaurant, req.user.id, ['runner.update', 'runner.manage', 'orders.manage']);
     const locationScope = await getLocationScope(restaurant, req.user.id);
+    await assertRestaurantPermission(restaurant, req.user.id, ['runner.update', 'runner.manage', 'orders.manage']);
     const declineParams = [restaurantId, taskId, req.user.id, normalizeString(req.body.reason, 1000)];
     const declineLocationFilter = locationScope.mode === 'assigned'
       ? ` AND t.location_id = ANY($${declineParams.push(locationScope.location_ids)}::bigint[])`
@@ -10539,72 +10543,65 @@ exports.logRunnerLocation = async (req, res, next) => {
     const taskId = parsePositiveInt(req.params.taskId || req.body.taskId || req.body.task_id);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
     const locationScope = await getLocationScope(restaurant, req.user.id);
-    const canManage = await hasRestaurantPermission(restaurant, req.user.id, 'runner.manage');
+    await assertRestaurantPermission(restaurant, req.user.id, ['runner.update', 'runner.manage', 'orders.manage']);
     const latitude = parseFiniteNumber(req.body.latitude ?? req.body.lat, 'latitude');
     const longitude = parseFiniteNumber(req.body.longitude ?? req.body.lng, 'longitude');
     if (latitude < -90 || latitude > 90 || longitude < -180 || longitude > 180) {
       throw new AppError('Validation failed', 400, 'validation_failed', { location: 'Invalid latitude/longitude' });
     }
-    if (taskId) {
-      const taskParams = [taskId, restaurantId];
-      const taskLocationFilter = locationScope.mode === 'assigned'
-        ? ` AND location_id = ANY($${taskParams.push(locationScope.location_ids)}::bigint[])`
-        : '';
-      const { rows: [task] } = await pool.query(
-        `SELECT id, assigned_to, status FROM restaurant_runner_tasks WHERE id = $1 AND restaurant_id = $2${taskLocationFilter}`,
-        taskParams
-      );
-      if (!task) throw new AppError('Runner task not found', 404, 'runner_task_not_found');
-      if (!canManage
-        && String(task.assigned_to || '') !== String(req.user.id)) {
-        throw new AppError('This runner task is assigned to another user', 403, 'runner_task_not_assigned');
-      }
+    const rawAccuracy = req.body.accuracyMeters ?? req.body.accuracy_meters;
+    const accuracyMeters = rawAccuracy === undefined || rawAccuracy === null || rawAccuracy === ''
+      ? null
+      : Number(rawAccuracy);
+    if (accuracyMeters !== null && (!Number.isFinite(accuracyMeters) || accuracyMeters < 0 || accuracyMeters > 10000)) {
+      throw new AppError('Validation failed', 400, 'validation_failed', { accuracyMeters: 'Accuracy must be between 0 and 10000 meters' });
     }
-    let runnerUserId = req.user.id;
-    if (canManage && (req.body.runnerUserId || req.body.runner_user_id)) {
-      // Validate the specified runner is a restaurant member.
-      const targetId = req.body.runnerUserId || req.body.runner_user_id;
-      const { rows: [member] } = await pool.query(
-        `SELECT 1 FROM businesses b
-          WHERE b.id = $1 AND (b.user_id = $2 OR EXISTS (
-            SELECT 1 FROM business_members bm
-            WHERE bm.business_id = b.id AND bm.member_id = $2 AND bm.status = 'active'
-          ))`,
-        [restaurant.business_id, targetId]
-      );
-      if (!member) throw new AppError('Invalid runner user', 400, 'invalid_runner');
-      runnerUserId = targetId;
+    // D-2296: location is the assigned runner's own en-route signal only.
+    // Managers cannot post as another runner; no task, no ping.
+    const claimedRunnerId = req.body.runnerUserId || req.body.runner_user_id;
+    if (claimedRunnerId && String(claimedRunnerId) !== String(req.user.id)) {
+      throw new AppError('Location can only be shared by the assigned runner', 403, 'runner_location_impersonation_forbidden');
     }
+    if (!taskId) {
+      throw new AppError('Validation failed', 400, 'validation_failed', { taskId: 'Runner task is required' });
+    }
+    const taskParams = [taskId, restaurantId];
+    const taskLocationFilter = locationScope.mode === 'assigned'
+      ? ` AND location_id = ANY($${taskParams.push(locationScope.location_ids)}::bigint[])`
+      : '';
+    const { rows: [task] } = await pool.query(
+      `SELECT id, assigned_to, status FROM restaurant_runner_tasks WHERE id = $1 AND restaurant_id = $2${taskLocationFilter}`,
+      taskParams
+    );
+    if (!task) throw new AppError('Runner task not found', 404, 'runner_task_not_found');
+    if (String(task.assigned_to || '') !== String(req.user.id)) {
+      throw new AppError('This runner task is assigned to another user', 403, 'runner_task_not_assigned');
+    }
+    if (task.status !== 'En route') {
+      throw new AppError('Location sharing is only active while en route', 409, 'runner_location_not_en_route');
+    }
+    const runnerUserId = req.user.id;
     // Always use server time; ignore client capturedAt (prevents backdating).
     const { rows: [ping] } = await pool.query(
       `INSERT INTO restaurant_runner_location_pings
          (restaurant_id, task_id, runner_user_id, latitude, longitude, accuracy_meters, captured_at)
        VALUES ($1,$2,$3,$4,$5,$6,NOW())
-       RETURNING *`,
-      [
-        restaurantId,
-        taskId,
-        runnerUserId,
-        latitude,
-        longitude,
-        req.body.accuracyMeters ?? req.body.accuracy_meters ?? null,
-      ]
+       RETURNING id, task_id, runner_user_id, latitude, longitude, accuracy_meters, captured_at`,
+      [restaurantId, taskId, runnerUserId, latitude, longitude, accuracyMeters]
     );
-    if (taskId) {
-      const updateParams = [latitude, longitude, ping.captured_at, taskId, restaurantId];
-      const taskLocationFilter = locationScope.mode === 'assigned'
-        ? ` AND location_id = ANY($${updateParams.push(locationScope.location_ids)}::bigint[])`
-        : '';
-      await pool.query(
-        `UPDATE restaurant_runner_tasks
-            SET last_latitude = $1,
-                last_longitude = $2,
-                last_location_at = $3,
-                updated_at = NOW()
-          WHERE id = $4 AND restaurant_id = $5${taskLocationFilter}`,
-        updateParams
-      );
-    }
+    const updateParams = [latitude, longitude, ping.captured_at, taskId, restaurantId];
+    const updateLocationFilter = locationScope.mode === 'assigned'
+      ? ` AND location_id = ANY($${updateParams.push(locationScope.location_ids)}::bigint[])`
+      : '';
+    await pool.query(
+      `UPDATE restaurant_runner_tasks
+          SET last_latitude = $1,
+              last_longitude = $2,
+              last_location_at = $3,
+              updated_at = NOW()
+        WHERE id = $4 AND restaurant_id = $5${updateLocationFilter}`,
+      updateParams
+    );
     broadcastRestaurant(restaurant, 'food:runner:location', { ping });
     res.status(201).json({ ping });
   } catch (err) {
@@ -10617,31 +10614,57 @@ exports.listRunnerSettlements = async (req, res, next) => {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
     const locationScope = await getLocationScope(restaurant, req.user.id);
+    await assertRestaurantPermission(restaurant, req.user.id, ['runner.update', 'runner.manage', 'orders.manage']);
     const status = normalizeString(req.query.status, 24);
     const params = [restaurantId];
     let filter = '';
     if (locationScope.mode === 'assigned') {
       params.push(locationScope.location_ids);
-      filter += ` AND location_id = ANY($${params.length}::bigint[])`;
+      filter += ` AND s.location_id = ANY($${params.length}::bigint[])`;
     }
     if (status && RUNNER_SETTLEMENT_STATUSES.has(status)) {
       params.push(status);
-      filter += ` AND status = $${params.length}`;
+      filter += ` AND s.status = $${params.length}`;
     }
     const canManage = await hasRestaurantPermission(restaurant, req.user.id, 'runner.manage');
     if (!canManage) {
       params.push(req.user.id);
-      filter += ` AND runner_user_id = $${params.length}`;
+      filter += ` AND s.runner_user_id = $${params.length}`;
     }
-    const { rows: settlements } = await pool.query(
-      `SELECT *
-         FROM restaurant_runner_settlements
-        WHERE restaurant_id = $1 ${filter}
-        ORDER BY created_at DESC
+    const { rows } = await pool.query(
+      `SELECT s.id, s.restaurant_id, s.location_id, s.task_id, s.food_order_id,
+              s.runner_user_id, s.delivery_fee_cents, s.tip_cents,
+              s.cash_collected_cents, s.cash_remitted_cents, s.remitted_at,
+              s.status, s.note, s.approved_by, s.approved_at, s.paid_at,
+              s.payment_reference, s.created_at, s.updated_at,
+              COALESCE(o.currency_code, fr.currency_code, 'USD') AS currency_code
+         FROM restaurant_runner_settlements s
+         LEFT JOIN food_orders o ON o.id = s.food_order_id
+         LEFT JOIN food_restaurants fr ON fr.id = s.restaurant_id
+        WHERE s.restaurant_id = $1 ${filter}
+        ORDER BY s.created_at DESC
         LIMIT 100`,
       params
     );
-    res.json({ settlements });
+    // D-2296/D-2297: role-aware actions; blocked work names its blocker.
+    const settlements = rows.map((row) => {
+      const allowed = [];
+      let blockedReasonKey = null;
+      if (canManage && row.status === 'pending') allowed.push('approve');
+      if (canManage && ['pending', 'approved'].includes(row.status)
+        && Number(row.cash_collected_cents || 0) > Number(row.cash_remitted_cents || 0)) {
+        allowed.push('record_remittance');
+      }
+      if (canManage && row.status === 'approved') {
+        if (!row.approved_by) blockedReasonKey = 'approver_unknown';
+        else if (String(row.approved_by) === String(req.user.id)) blockedReasonKey = 'same_approver';
+        else if (Number(row.cash_collected_cents || 0) > Number(row.cash_remitted_cents || 0)) {
+          blockedReasonKey = 'cash_remittance_required';
+        } else allowed.push('mark_paid');
+      }
+      return { ...row, allowed_actions: allowed, blocked_reason_key: blockedReasonKey };
+    });
+    res.json({ settlements, viewer: { user_id: req.user.id, can_manage: canManage } });
   } catch (err) {
     next(err);
   }
@@ -10653,6 +10676,7 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
     const taskId = parsePositiveInt(req.params.taskId || req.body.taskId || req.body.task_id);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
     const locationScope = await getLocationScope(restaurant, req.user.id);
+    await assertRestaurantPermission(restaurant, req.user.id, ['runner.update', 'runner.manage', 'orders.manage']);
     const canManage = await hasRestaurantPermission(restaurant, req.user.id, 'runner.manage');
     const status = normalizeString(req.body.status, 24) || 'pending';
     if (!RUNNER_SETTLEMENT_STATUSES.has(status)) {
@@ -10664,10 +10688,19 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
     if (['approved', 'paid', 'voided'].includes(status) && !canManage) {
       throw new AppError('You do not have permission to approve settlements', 403, 'forbidden');
     }
-    const cashCollectedCents = parseCents(
-      req.body.cashCollectedCents ?? req.body.cash_collected_cents,
-      'cashCollectedCents'
-    );
+    // D-2297: omitted cash is NOT zero. null means "preserve recorded";
+    // explicit zero is a recorded fact and is honored as supplied.
+    const rawCollected = req.body.cashCollectedCents ?? req.body.cash_collected_cents;
+    const suppliedCollected = rawCollected === undefined || rawCollected === null || rawCollected === ''
+      ? null
+      : parseCents(rawCollected, 'cashCollectedCents');
+    const rawRemitted = req.body.cashRemittedCents ?? req.body.cash_remitted_cents;
+    const suppliedRemitted = rawRemitted === undefined || rawRemitted === null || rawRemitted === ''
+      ? null
+      : parseCents(rawRemitted, 'cashRemittedCents');
+    if (suppliedRemitted !== null && !canManage) {
+      throw new AppError('Only a manager can record cash remittance', 403, 'forbidden');
+    }
     const settlementTransitions = {
       pending: new Set(['pending', 'approved', 'disputed', 'voided']),
       disputed: new Set(['pending', 'approved', 'disputed', 'voided']),
@@ -10699,12 +10732,6 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
       if (status !== 'voided' && (task.task_status !== 'Completed' || !task.handoff_at)) {
         throw new AppError('Settlement requires a completed customer handoff', 409, 'runner_handoff_incomplete');
       }
-      if (cashCollectedCents > 0 && !task.cash_collection_required) {
-        throw new AppError('This delivery does not require cash collection', 409, 'cash_collection_not_required');
-      }
-      if (cashCollectedCents > Number(task.total_cents || 0)) {
-        throw new AppError('Cash collected exceeds the order total', 409, 'cash_collection_exceeds_order');
-      }
       const { rows: [existingSettlement] } = await client.query(
         `SELECT * FROM restaurant_runner_settlements
           WHERE restaurant_id = $1 AND task_id = $2
@@ -10717,44 +10744,40 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
       if (existingSettlement && !settlementTransitions[existingSettlement.status]?.has(status)) {
         throw new AppError('Settlement status transition is not allowed', 409, 'invalid_settlement_transition');
       }
-      // Once paid, financial columns are frozen. Reject attempts to modify them.
+      const effectiveCollected = suppliedCollected !== null
+        ? suppliedCollected
+        : Number(existingSettlement?.cash_collected_cents || 0);
+      const effectiveRemitted = suppliedRemitted !== null
+        ? suppliedRemitted
+        : Number(existingSettlement?.cash_remitted_cents || 0);
+      if (effectiveCollected > 0 && !task.cash_collection_required) {
+        throw new AppError('This delivery does not require cash collection', 409, 'cash_collection_not_required');
+      }
+      if (effectiveCollected > Number(task.total_cents || 0)) {
+        throw new AppError('Cash collected exceeds the order total', 409, 'cash_collection_exceeds_order');
+      }
+      if (effectiveRemitted > effectiveCollected) {
+        throw new AppError('Cash remitted cannot exceed cash collected', 409, 'cash_remittance_exceeds_collected');
+      }
+      if (Number(task.total_cents || 0) > 0 && effectiveRemitted > Number(task.total_cents)) {
+        throw new AppError('Cash remitted cannot exceed the order total', 409, 'cash_remittance_exceeds_order');
+      }
+      // Paid financials frozen: supplied differing figures reject, omitted preserve.
       if (existingSettlement?.status === 'paid' && status === 'paid') {
-        const newCash = Number(cashCollectedCents || 0);
-        const oldCash = Number(existingSettlement.cash_collected_cents || 0);
-        if (newCash !== oldCash) {
+        if (suppliedCollected !== null && suppliedCollected !== Number(existingSettlement.cash_collected_cents || 0)) {
           throw new AppError('Paid settlement financials are frozen', 409, 'settlement_frozen');
         }
-        const newRemitted = Number(
-          req.body.cashRemittedCents ?? req.body.cash_remitted_cents ?? existingSettlement.cash_remitted_cents ?? 0
-        );
-        const oldRemitted = Number(existingSettlement.cash_remitted_cents || 0);
-        if (Number.isFinite(newRemitted) && newRemitted !== oldRemitted) {
+        if (suppliedRemitted !== null && suppliedRemitted !== Number(existingSettlement.cash_remitted_cents || 0)) {
           throw new AppError('Paid settlement financials are frozen', 409, 'settlement_frozen');
         }
       }
-      // Require payment reference for paid settlements with non-zero amounts.
       const paymentReference = normalizeString(req.body.paymentReference || req.body.payment_reference, 200);
-      // P2-4-F08: remittance reconciliation. cash_collected_cents is the
-      // runner's self-report; cash_remitted_cents is manager-recorded (what
-      // the runner actually handed back to the drawer). Only a manager may
-      // record remittance.
-      const cashRemittedCents = parseCents(
-        req.body.cashRemittedCents ?? req.body.cash_remitted_cents,
-        'cashRemittedCents',
-        0
-      );
-      if (cashRemittedCents > 0 && !canManage) {
-        throw new AppError('Only a manager can record cash remittance', 403, 'forbidden');
-      }
-      const totalCents = Number(task.delivery_fee_cents || 0) + Number(task.tip_cents || 0) + Number(cashCollectedCents || 0);
+      const totalCents = Number(task.delivery_fee_cents || 0) + Number(task.tip_cents || 0) + effectiveCollected;
       if (status === 'paid' && totalCents > 0 && !paymentReference && !existingSettlement?.payment_reference) {
         throw new AppError('Payment reference is required for paid settlements', 400, 'payment_reference_required');
       }
-      // Finding 33, separation of duties (driver-payout pattern): the
-      // manager who approved a settlement must not also mark it paid.
-      // A null approver fails closed too: re-approve first so the
-      // approver is recorded, then a different manager marks it paid.
-      if (status === 'paid') {
+      // Separation of duties: approver cannot mark paid; unknown approver fails closed.
+      if (status === 'paid' && existingSettlement?.status !== 'paid') {
         const approverId = existingSettlement?.approved_by || null;
         if (!approverId) {
           throw new AppError('This settlement was approved before approver recording began; re-approve it first so the approver is recorded', 403, 'runner_settlement_approver_unknown');
@@ -10763,39 +10786,7 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
           throw new AppError('The approving manager cannot also mark this settlement paid', 403, 'runner_settlement_self_mark_paid');
         }
       }
-      // Finding 33: a remittance amount is validated against the amount
-      // collected and the order total, not just finiteness. The effective
-      // collected figure is the body's value when supplied, otherwise the
-      // settlement's recorded collection (remittance-only updates omit
-      // cashCollectedCents).
-      {
-        const rawRemitted = req.body.cashRemittedCents ?? req.body.cash_remitted_cents;
-        if (rawRemitted !== undefined && rawRemitted !== null && rawRemitted !== '') {
-          const remitted = Number(rawRemitted);
-          const effectiveCollected = Number(cashCollectedCents || 0) > 0
-            ? Number(cashCollectedCents)
-            : Number(existingSettlement?.cash_collected_cents || 0);
-          const orderTotal = Number(task.total_cents || 0);
-          if (!Number.isFinite(remitted) || remitted < 0) {
-            throw new AppError('Remittance amount is invalid', 400, 'validation_failed');
-          }
-          if (remitted > effectiveCollected) {
-            throw new AppError('Cash remitted cannot exceed cash collected', 409, 'cash_remittance_exceeds_collected');
-          }
-          if (orderTotal > 0 && remitted > orderTotal) {
-            throw new AppError('Cash remitted cannot exceed the order total', 409, 'cash_remittance_exceeds_order');
-          }
-        }
-      }
-      // Fail closed: a settlement may only be marked paid once the manager
-      // has recorded remittance covering the reported cash collection.
-      const effectiveCashCollected = existingSettlement?.status === 'paid'
-        ? Number(existingSettlement.cash_collected_cents || 0)
-        : Number(cashCollectedCents || 0);
-      const effectiveCashRemitted = cashRemittedCents > 0
-        ? cashRemittedCents
-        : Number(existingSettlement?.cash_remitted_cents || 0);
-      if (status === 'paid' && effectiveCashCollected > 0 && effectiveCashRemitted < effectiveCashCollected) {
+      if (status === 'paid' && effectiveCollected > 0 && effectiveRemitted < effectiveCollected) {
         throw new AppError(
           'Cash remittance must cover the reported cash collection before the settlement can be marked paid',
           409,
@@ -10809,26 +10800,31 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
           status, note, approved_by, approved_at, paid_at, payment_reference, metadata)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,
                CASE WHEN $9 > 0 THEN NOW() ELSE NULL END,
-               CASE WHEN $9 > 0 THEN $10 ELSE NULL END,
-               $11,$12,$13,
-               CASE WHEN $11 = 'approved' THEN NOW() ELSE NULL END,
-               CASE WHEN $11 = 'paid' THEN NOW() ELSE NULL END,
+               CASE WHEN $9 > 0 THEN $10::uuid ELSE NULL END,
+               $11::varchar,$12,$13::uuid,
+               CASE WHEN $11::varchar = 'approved' THEN NOW() ELSE NULL END,
+               CASE WHEN $11::varchar = 'paid' THEN NOW() ELSE NULL END,
                $15, $14)
        ON CONFLICT (restaurant_id, task_id) WHERE task_id IS NOT NULL
        DO UPDATE SET food_order_id = EXCLUDED.food_order_id,
                      runner_user_id = EXCLUDED.runner_user_id,
-                     -- Financial columns frozen once paid; only update if not paid
                      delivery_fee_cents = CASE WHEN restaurant_runner_settlements.status = 'paid' THEN restaurant_runner_settlements.delivery_fee_cents ELSE EXCLUDED.delivery_fee_cents END,
                      tip_cents = CASE WHEN restaurant_runner_settlements.status = 'paid' THEN restaurant_runner_settlements.tip_cents ELSE EXCLUDED.tip_cents END,
                      cash_collected_cents = CASE WHEN restaurant_runner_settlements.status = 'paid' THEN restaurant_runner_settlements.cash_collected_cents ELSE EXCLUDED.cash_collected_cents END,
                      cash_remitted_cents = CASE WHEN restaurant_runner_settlements.status = 'paid' THEN restaurant_runner_settlements.cash_remitted_cents ELSE EXCLUDED.cash_remitted_cents END,
-                     remitted_at = CASE WHEN restaurant_runner_settlements.status = 'paid' THEN restaurant_runner_settlements.remitted_at ELSE EXCLUDED.remitted_at END,
-                     remitted_by = CASE WHEN restaurant_runner_settlements.status = 'paid' THEN restaurant_runner_settlements.remitted_by ELSE EXCLUDED.remitted_by END,
+                     remitted_at = CASE WHEN restaurant_runner_settlements.status = 'paid' THEN restaurant_runner_settlements.remitted_at
+                                        WHEN EXCLUDED.cash_remitted_cents IS DISTINCT FROM restaurant_runner_settlements.cash_remitted_cents THEN EXCLUDED.remitted_at
+                                        ELSE restaurant_runner_settlements.remitted_at END,
+                     remitted_by = CASE WHEN restaurant_runner_settlements.status = 'paid' THEN restaurant_runner_settlements.remitted_by
+                                        WHEN EXCLUDED.cash_remitted_cents IS DISTINCT FROM restaurant_runner_settlements.cash_remitted_cents THEN EXCLUDED.remitted_by
+                                        ELSE restaurant_runner_settlements.remitted_by END,
                      status = EXCLUDED.status,
-                     note = EXCLUDED.note,
-                     approved_by = COALESCE(EXCLUDED.approved_by, restaurant_runner_settlements.approved_by),
+                     note = COALESCE(EXCLUDED.note, restaurant_runner_settlements.note),
+                     -- Approver is recorded on approve only; paid never overwrites it.
+                     approved_by = CASE WHEN EXCLUDED.status = 'approved' THEN EXCLUDED.approved_by
+                                        ELSE restaurant_runner_settlements.approved_by END,
                      approved_at = CASE WHEN EXCLUDED.status = 'approved' THEN NOW() ELSE restaurant_runner_settlements.approved_at END,
-                     paid_at = CASE WHEN EXCLUDED.status = 'paid' THEN NOW() ELSE restaurant_runner_settlements.paid_at END,
+                     paid_at = CASE WHEN EXCLUDED.status = 'paid' AND restaurant_runner_settlements.status <> 'paid' THEN NOW() ELSE restaurant_runner_settlements.paid_at END,
                      payment_reference = COALESCE(EXCLUDED.payment_reference, restaurant_runner_settlements.payment_reference),
                      metadata = restaurant_runner_settlements.metadata || EXCLUDED.metadata
        RETURNING *`,
@@ -10840,14 +10836,46 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
           task.assigned_to,
           Number(task.delivery_fee_cents || 0),
           Number(task.tip_cents || 0),
-          cashCollectedCents,
-          effectiveCashRemitted,
+          effectiveCollected,
+          effectiveRemitted,
           req.user.id,
           status,
           normalizeString(req.body.note, 1000),
-          ['approved', 'paid'].includes(status) ? req.user.id : null,
+          status === 'approved' ? req.user.id : null,
           safeJson(req.body.metadata),
           paymentReference || null,
+        ]
+      );
+      // D-2297 append-only guard: one immutable event per mutation, same tx.
+      const eventType = !existingSettlement
+        ? 'created'
+        : existingSettlement.status !== status
+          ? 'status_changed'
+          : suppliedRemitted !== null
+            ? 'remittance_recorded'
+            : suppliedCollected !== null
+              ? 'cash_reported'
+              : 'updated';
+      await client.query(
+        `INSERT INTO restaurant_runner_settlement_events
+           (restaurant_id, settlement_id, task_id, runner_user_id, actor_user_id, event_type,
+            previous_status, new_status, cash_collected_cents, cash_remitted_cents,
+            delivery_fee_cents, tip_cents, payment_reference)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+        [
+          restaurantId,
+          updated.id,
+          taskId,
+          updated.runner_user_id,
+          req.user.id,
+          eventType,
+          existingSettlement?.status || null,
+          updated.status,
+          Number(updated.cash_collected_cents || 0),
+          Number(updated.cash_remitted_cents || 0),
+          Number(updated.delivery_fee_cents || 0),
+          Number(updated.tip_cents || 0),
+          updated.payment_reference || null,
         ]
       );
       return updated;
