@@ -24,7 +24,7 @@ const html = (dir) => `<!doctype html><html lang="en" dir="${dir}"><head><meta c
     <p class="text-sm text-slate-300">Body copy on a dark-first panel.</p>
     <button disabled class="rounded-2xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">Request quote</button>
     <button disabled data-amber class="rounded-2xl bg-amber-500 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">Approve</button>
-    <div data-sat800 class="bg-purple-800 text-white p-2">Sat800</div><div data-consultant class="rounded-2xl bg-[#06080d] p-4"><span class="text-orange-200 text-xs font-semibold">Consultant badge</span></div>
+    <button data-sat-hover class="bg-red-600 text-white hover:bg-red-700 px-3 py-2">Delete</button><div data-sat800 class="bg-purple-800 text-white p-2">Sat800</div><div data-consultant class="rounded-2xl bg-[#06080d] p-4"><span class="text-orange-200 text-xs font-semibold">Consultant badge</span></div>
     <div data-gradient class="rounded-2xl bg-[radial-gradient(circle_at_top_left,_rgba(249,115,22,0.14),_transparent_36%),linear-gradient(135deg,rgba(17,24,39,0.98),rgba(15,23,42,0.96))] p-4"><h2 class="text-white font-bold">Gradient hero</h2><span class="text-orange-200 text-xs">Badge</span></div>
   </section>
   <section data-surface="inverse" class="rounded-3xl p-5" style="background:linear-gradient(135deg,#78350f,#b45309)">
@@ -49,6 +49,8 @@ test('contrast phase 0: chips readable light and dark, island preserved', { time
       const page = await browser.newPage({ viewport: { width, height: 900 } });
       await page.setContent(html(dir).replace('/*__CSS__*/', out.css.replace(/<\/style/g, '<\\/style')));
       if (dark) await page.evaluate(() => document.documentElement.classList.add('dark'));
+      await page.hover('[data-sat-hover]');
+      await page.evaluate(() => { const c=document.createElement('canvas');c.width=c.height=1;const x=c.getContext('2d');x.fillStyle=getComputedStyle(document.querySelector('[data-sat-hover]')).backgroundColor;x.fillRect(0,0,1,1);window.__satHoverBg=[...x.getImageData(0,0,1,1).data].slice(0,3); });
       const results = await page.evaluate(() => {
         const canvas = document.createElement('canvas'); canvas.width = canvas.height = 1;
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
@@ -97,6 +99,7 @@ test('contrast phase 0: chips readable light and dark, island preserved', { time
           islandBadgeBg: parse(getComputedStyle(document.querySelector('[data-island-badge]')).backgroundColor),
           islandAlphaBg: parse(getComputedStyle(document.querySelector('[data-island-alpha]')).backgroundColor),
           sat800Color: parse(getComputedStyle(document.querySelector('[data-sat800]')).color),
+          satHoverBg: window.__satHoverBg || null,
           disabledOpacity: Number(ds.opacity),
           panel: panelRgb,
         };
@@ -113,6 +116,7 @@ test('contrast phase 0: chips readable light and dark, island preserved', { time
         assert.ok(results.gradientBadge[0] < 180, `${name} gradient badge not darkened: ${results.gradientBadge}`);
         assert.ok(results.islandPlaceholder[0] > 120, `${name} island placeholder too dark: ${results.islandPlaceholder}`);
         assert.ok(results.gradientImage.includes('255, 247, 237') || results.gradientBg[0] > 200, `${name} gradient surface not flipped light: ${results.gradientImage}`);
+        assert.ok(results.satHoverBg && results.satHoverBg[0] > 150 && results.satHoverBg[1] < 80, `${name} saturated hover bg not saturated: ${results.satHoverBg}`);
         assert.ok(results.sat800Color[0] < 80, `${name} saturated 800 text not dark on pale: ${results.sat800Color}`);
         assert.ok(results.islandAlphaBg[0] < 80, `${name} island alpha bg not restored dark: ${results.islandAlphaBg}`);
         assert.ok(results.islandBadgeBg[0] < 80 && results.islandBadgeBg[2] > 50, `${name} island badge bg not restored dark: ${results.islandBadgeBg}`);

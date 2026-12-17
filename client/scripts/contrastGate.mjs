@@ -51,6 +51,9 @@ for (const cls of ['.bg-slate-950\\/90', '.bg-slate-900\\/70', '.bg-gray-950\\/7
   if (!css.includes(`html:not(.dark) ${cls}`)) failures.push(`missing dark-surface remap ${cls}`);
 }
 if (css.includes('.bg-purple-800.text-white')) failures.push('saturated 800 must not force white text on flipped pale bg');
+if (!css.includes('.bg-red-600.text-white.hover')) failures.push('missing saturated hover restore');
+if (!css.includes('[data-surface="inverse"] .hover')) failures.push('missing island hover restore');
+if (!css.includes('.via-slate-900\\/50')) failures.push('missing via-slate alpha flip');
 if (!css.includes('[data-surface="inverse"] .bg-brand-900')) failures.push('missing brand island restore');
 if (!css.includes(':disabled { opacity: 0.85')) failures.push('missing disabled legibility floor');
 
