@@ -35,6 +35,18 @@ function minorUnitDecimals(currencyCode) {
   return 2;
 }
 
+// A real ISO 4217 code, not just three letters: ZZZ is not a currency
+// and must never be stored or priced as one.
+function isValidCurrencyCode(value) {
+  const code = normalizeCurrencyCode(value);
+  if (!code) return false;
+  try {
+    return Intl.supportedValuesOf('currency').includes(code);
+  } catch {
+    return true;
+  }
+}
+
 function minorUnitsPerMajor(currencyCode) {
   return 10 ** minorUnitDecimals(currencyCode);
 }
@@ -69,6 +81,7 @@ module.exports = {
   ZERO_DECIMAL_CURRENCIES,
   THREE_DECIMAL_CURRENCIES,
   normalizeCurrencyCode,
+  isValidCurrencyCode,
   minorUnitDecimals,
   minorUnitsPerMajor,
   formatMinorUnits,

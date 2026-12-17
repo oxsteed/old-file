@@ -622,7 +622,7 @@ export const updateFoodOrderStatus = (restaurantId, orderId, status, options = {
         },
         { headers }
       )
-      .then((r) => r.data?.order)
+      .then((r) => (r.data?.order ? { ...r.data.order, inventoryRestore: r.data.inventoryRestore || null } : r.data?.order))
   );
 };
 

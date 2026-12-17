@@ -106,8 +106,8 @@ async function makeFixture({ yieldPercent = 100 } = {}) {
   );
   const { rows: [{ id: itemId }] } = await pool.query(
     `INSERT INTO restaurant_inventory_items
-       (restaurant_id, location_id, name, category, unit, quantity, unit_cost)
-     VALUES ($1, $2, 'Beef patty', 'meat', 'kg', 100, 15.00) RETURNING id`,
+       (restaurant_id, location_id, name, category, unit, quantity, unit_cost, unit_cost_currency_code)
+     VALUES ($1, $2, 'Beef patty', 'meat', 'kg', 100, 15.00, 'USD') RETURNING id`,
     [restaurantId, locationId]
   );
   await pool.query(

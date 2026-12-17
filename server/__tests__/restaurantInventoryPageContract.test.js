@@ -121,9 +121,11 @@ describe('standalone Inventory page contract (finding 10)', () => {
 
   test('current purchase-request payload succeeds and returns server field names', async () => {
     // No clientOperationId is sent, so the advisory-lock / replay
-    // queries are skipped: access, primary-location lookup, insert.
+    // queries are skipped: access, primary-location lookup, name-only
+    // item lock, insert.
     mockQuery
       .mockResolvedValueOnce({ rows: [access()] })
+      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({
         rows: [{

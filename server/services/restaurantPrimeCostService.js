@@ -58,9 +58,9 @@ function daypartForHour(hour) {
 // Money flows R9: sales and the order-driven theoretical cost are
 // filtered to `currencyCode`; orders in any other currency are
 // reported in `excluded_net_sales` instead of being added in. The
-// actual cost cannot be filtered the same way — usage adjustments and
-// inventory unit costs carry no currency — so it is read as
-// effective-currency, the pre-existing assumption.
+// Theoretical and actual costs count only items whose recorded unit
+// cost currency is the effective currency; a null currency is unknown,
+// never assumed to be the effective currency.
 async function computeFoodCostTotals(db, {
   restaurantId, fromDate, toDate, timezone, locationIds = null, currencyCode,
 } = {}) {
@@ -110,6 +110,7 @@ async function computeFoodCostTotals(db, {
          JOIN restaurant_inventory_items mapped_stock
            ON mapped_stock.id = rim.inventory_item_id AND mapped_stock.restaurant_id = fo.restaurant_id
           AND mapped_stock.location_id = fo.location_id
+          AND UPPER(mapped_stock.unit_cost_currency_code) = UPPER($${currencyParam})
         WHERE fo.restaurant_id = $1
           AND fo.created_at >= (($2::date)::timestamp AT TIME ZONE $4)
           AND fo.created_at < ((($3::date + 1))::timestamp AT TIME ZONE $4)
@@ -119,7 +120,8 @@ async function computeFoodCostTotals(db, {
        SELECT COALESCE(SUM(ABS(a.quantity_delta) * i.unit_cost), 0) AS cost_major
          FROM restaurant_inventory_adjustments a
          JOIN restaurant_inventory_items i ON i.id = a.item_id
-        WHERE a.restaurant_id = $1 AND a.adjustment_type = 'usage'${itemLocationFilter.replaceAll('i.location_id', 'a.location_id')}
+        WHERE a.restaurant_id = $1 AND a.adjustment_type = 'usage'
+          AND UPPER(i.unit_cost_currency_code) = UPPER($${currencyParam})${itemLocationFilter.replaceAll('i.location_id', 'a.location_id')}
           AND a.created_at >= (($2::date)::timestamp AT TIME ZONE $4)
           AND a.created_at < ((($3::date + 1))::timestamp AT TIME ZONE $4)
      )
