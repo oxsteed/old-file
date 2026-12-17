@@ -66,7 +66,7 @@ async function invoke(handler, body = {}, params = {}, query = {}) {
       CREATE TABLE restaurant_tables(id BIGINT PRIMARY KEY, restaurant_id BIGINT, location_id BIGINT, name TEXT, capacity INTEGER, status TEXT, position JSONB, updated_at TIMESTAMPTZ);
       CREATE TABLE restaurant_reservations(id BIGSERIAL PRIMARY KEY, restaurant_id BIGINT, location_id BIGINT, table_id BIGINT, guest_name TEXT, guest_phone TEXT, guest_email TEXT, party_size INTEGER, starts_at TIMESTAMPTZ, ends_at TIMESTAMPTZ, status TEXT DEFAULT 'pending', source TEXT, notes TEXT, idempotency_key TEXT, created_by UUID, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ, UNIQUE(restaurant_id,idempotency_key));
       CREATE TABLE restaurant_inventory_storage_areas(id BIGINT PRIMARY KEY, restaurant_id BIGINT, name TEXT, responsible_user_id UUID, is_active BOOLEAN);
-      CREATE TABLE restaurant_inventory_suppliers(id BIGINT PRIMARY KEY, restaurant_id BIGINT, name TEXT, is_active BOOLEAN);
+      CREATE TABLE restaurant_inventory_suppliers(id BIGINT PRIMARY KEY, restaurant_id BIGINT, name TEXT, is_active BOOLEAN, status TEXT DEFAULT 'active');
       CREATE TABLE restaurant_inventory_items(id BIGINT, restaurant_id BIGINT, location_id BIGINT, storage_area_id BIGINT, supplier_id BIGINT, is_active BOOLEAN, quantity NUMERIC, reorder_point NUMERIC, last_counted_at TIMESTAMPTZ, deleted_at TIMESTAMPTZ);
       CREATE TABLE restaurant_inventory_lots(id BIGSERIAL PRIMARY KEY, restaurant_id BIGINT, inventory_item_id BIGINT, quantity NUMERIC, status TEXT DEFAULT 'active', expires_at TIMESTAMPTZ);
       CREATE TABLE restaurant_inventory_supplier_issues(id BIGINT, restaurant_id BIGINT, location_id BIGINT, supplier_name TEXT, status TEXT);
