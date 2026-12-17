@@ -11,6 +11,8 @@
 // until a manager writes them off. Nothing here silently corrects a ledger.
 
 const crypto = require('crypto');
+const { AppError } = require('../middleware/errorHandler');
+const { safeTimezone } = require('../utils/foodOperatingHours');
 
 function round3(value) {
   return Math.round(Number(value) * 1000) / 1000;
@@ -111,11 +113,22 @@ async function getStockBreakdown(client, restaurantId, itemId) {
 // the caller (it has no expiry, so it sorts after every dated lot, matching
 // the order-consumption rule). Returns how much came out of lots; the
 // remainder, if any, must come from the untracked bucket.
+//
+// Location rule, matching the lot totals every usable computation reads:
+// a lot with no location is part of the item's own bucket, so it is
+// consumable at the item's store. A lot pinned to a different store is
+// not: when the caller states how much of this removal is lot-backed
+// (expectedLotQuantity, from the same totals), allocating less than that
+// is an inconsistency and throws, rolling the caller's transaction back
+// instead of letting lot totals and on-hand drift apart silently.
 async function consumeUsableLots(client, {
   restaurantId, inventoryItemId, quantity, locationId = null, foodOrderId = null,
+  expectedLotQuantity = null,
 }) {
   const params = [restaurantId, inventoryItemId];
-  const locationFilter = locationId ? ` AND location_id = $${params.push(locationId)}` : '';
+  const locationFilter = locationId
+    ? ` AND (location_id = $${params.push(locationId)} OR location_id IS NULL)`
+    : '';
   const { rows: lots } = await client.query(
     `SELECT id, quantity
        FROM restaurant_inventory_lots
@@ -147,6 +160,17 @@ async function consumeUsableLots(client, {
     remaining = round3(remaining - take);
     allocated = round3(allocated + take);
   }
+  if (expectedLotQuantity != null && allocated < round3(expectedLotQuantity)) {
+    throw new AppError(
+      'Lot stock for this item is recorded at a different store. Reconcile the lots before removing stock.',
+      409, 'inventory_consistency_conflict',
+      {
+        inventoryItemId: Number(inventoryItemId),
+        expectedLotQuantity: round3(expectedLotQuantity),
+        allocatedLotQuantity: allocated,
+      }
+    );
+  }
   return { allocated, unallocated: remaining };
 }
 
@@ -163,6 +187,66 @@ async function createLot(client, {
     [restaurantId, inventoryItemId, locationId, lotNumber, quantity, expiresAt, receiptId, receivedBy]
   );
   return lot;
+}
+
+// Lot expiry input. A date-only value (what the date pickers send) means
+// the stock is good through the end of that calendar day in the
+// restaurant's timezone, never midnight UTC at the start of the day. A
+// full timestamp is taken as given. Returns an ISO string, null for empty
+// input, and undefined for an invalid value so callers raise their own
+// validation error.
+function zonedWallClockAsUtcMs(instantMs, timezone) {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone: timezone,
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+  }).formatToParts(new Date(instantMs));
+  const lookup = Object.fromEntries(
+    parts.filter((part) => part.type !== 'literal').map((part) => [part.type, Number(part.value)])
+  );
+  return Date.UTC(lookup.year, lookup.month - 1, lookup.day, lookup.hour % 24, lookup.minute, lookup.second);
+}
+
+function parseLotExpiryValue(value, timezone) {
+  if (value === undefined || value === null || value === '') return null;
+  const text = String(value).trim();
+  const dateOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text);
+  if (dateOnly) {
+    const year = Number(dateOnly[1]);
+    const month = Number(dateOnly[2]);
+    const day = Number(dateOnly[3]);
+    const wallClockMs = Date.UTC(year, month - 1, day, 23, 59, 59, 999);
+    const roundTrip = new Date(wallClockMs);
+    if (roundTrip.getUTCFullYear() !== year
+      || roundTrip.getUTCMonth() !== month - 1
+      || roundTrip.getUTCDate() !== day) {
+      return undefined;
+    }
+    const zone = safeTimezone(timezone);
+    // Two passes settle the UTC offset, including across a DST boundary.
+    let instantMs = wallClockMs;
+    for (let pass = 0; pass < 2; pass += 1) {
+      instantMs = wallClockMs - (zonedWallClockAsUtcMs(instantMs, zone) - Math.floor(instantMs / 1000) * 1000);
+    }
+    return new Date(instantMs).toISOString();
+  }
+  const parsed = new Date(text);
+  if (Number.isNaN(parsed.getTime())) return undefined;
+  return parsed.toISOString();
+}
+
+// Canonical numeric form for idempotency hashes: 2, "2", and 2.000 are the
+// same payload; missing and empty are both null.
+function canonicalQuantity(value) {
+  if (value === undefined || value === null || value === '') return null;
+  const number = Number(value);
+  return Number.isFinite(number) ? round3(number) : String(value);
+}
+
+function canonicalText(value, max = 1000) {
+  if (value === undefined || value === null) return null;
+  const text = String(value).trim();
+  return text ? text.slice(0, max) : null;
 }
 
 // Stable hash of an idempotent write payload, so reusing a client operation
@@ -188,4 +272,7 @@ module.exports = {
   consumeUsableLots,
   createLot,
   payloadHash,
+  parseLotExpiryValue,
+  canonicalQuantity,
+  canonicalText,
 };

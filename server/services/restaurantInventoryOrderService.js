@@ -4,7 +4,7 @@ const { AppError } = require('../middleware/errorHandler');
 const pool = require('../db');
 const { syncMappedMenuAvailability } = require('./restaurantInventoryAvailabilityService');
 const {
-  lotTotalsSubquery, usableFromParts, consumeUsableLots, round3,
+  lotTotalsSubquery, usableFromParts, consumeUsableLots, createLot, round3,
 } = require('./restaurantInventoryStockService');
 
 function asPositiveNumber(value) {
@@ -360,6 +360,7 @@ async function consumeInventoryForOrder(client, { restaurantId, orderId, locatio
   // before any writes and keep a running balance for each following line.
   const requiredByItem = new Map();
   const remainingByItem = new Map();
+  const remainingUsableLotByItem = new Map();
   for (const reservation of reservations) {
     const id = Number(reservation.inventory_item_id);
     requiredByItem.set(id, (requiredByItem.get(id) || 0) + Math.round(Number(reservation.quantity) * 1000));
@@ -368,6 +369,7 @@ async function consumeInventoryForOrder(client, { restaurantId, orderId, locatio
       lotQuantity: reservation.lot_quantity,
       usableLotQuantity: reservation.usable_lot_quantity,
     }));
+    remainingUsableLotByItem.set(id, Number(reservation.usable_lot_quantity) || 0);
   }
   for (const reservation of reservations) {
     const id = Number(reservation.inventory_item_id);
@@ -423,14 +425,24 @@ async function consumeInventoryForOrder(client, { restaurantId, orderId, locatio
     // Draw the consumed quantity out of the earliest-expiring usable lots
     // first; the remainder comes from the untracked bucket. Cumulative
     // usable validation above guarantees lots plus untracked cover this,
-    // so expired stock can never be what an order consumes.
-    await consumeUsableLots(client, {
+    // so expired stock can never be what an order consumes. The lot-backed
+    // share is stated so a lot pinned to another store fails the whole
+    // consumption instead of drifting lot totals away from on-hand.
+    const expectedLotQuantity = Math.min(
+      quantity, remainingUsableLotByItem.get(inventoryItemId) || 0
+    );
+    const { allocated } = await consumeUsableLots(client, {
       restaurantId,
       inventoryItemId,
       quantity,
       locationId,
       foodOrderId: orderId,
+      expectedLotQuantity,
     });
+    remainingUsableLotByItem.set(
+      inventoryItemId,
+      round3((remainingUsableLotByItem.get(inventoryItemId) || 0) - allocated)
+    );
     consumedInventoryItemIds.push(reservation.inventory_item_id);
   }
   await refreshMenuAvailability(client, restaurantId, consumedInventoryItemIds, locationId);
@@ -497,18 +509,39 @@ async function restoreInventoryForOrder(client, { restaurantId, orderId, locatio
       ]
     );
     const { rows: lotConsumptions } = await client.query(
-      `SELECT id, lot_id, quantity
-         FROM restaurant_inventory_lot_consumptions
-        WHERE food_order_id = $1 AND inventory_item_id = $2`,
+      `SELECT c.id, c.lot_id, c.quantity,
+              l.status AS lot_status, l.lot_number, l.expires_at,
+              l.location_id AS lot_location_id, l.receipt_id
+         FROM restaurant_inventory_lot_consumptions c
+         LEFT JOIN restaurant_inventory_lots l ON l.id = c.lot_id
+        WHERE c.food_order_id = $1 AND c.inventory_item_id = $2`,
       [orderId, reservation.inventory_item_id]
     );
     for (const consumption of lotConsumptions) {
       if (restoredLotConsumptionIds.has(Number(consumption.id))) continue;
       restoredLotConsumptionIds.add(Number(consumption.id));
-      await client.query(
-        `UPDATE restaurant_inventory_lots SET quantity = quantity + $1, updated_at = NOW() WHERE id = $2`,
-        [Number(consumption.quantity), consumption.lot_id]
-      );
+      if (consumption.lot_status === 'active') {
+        await client.query(
+          `UPDATE restaurant_inventory_lots SET quantity = quantity + $1, updated_at = NOW() WHERE id = $2`,
+          [Number(consumption.quantity), consumption.lot_id]
+        );
+      } else {
+        // The original lot has since been quarantined or written off.
+        // Restored stock never re-enters a terminal or held lot, where it
+        // would be invisible to usable stock while on-hand rose; it lands
+        // in a fresh active lot carrying the original lot number, expiry,
+        // and store, so the trace survives without resurrecting the hold.
+        await createLot(client, {
+          restaurantId,
+          inventoryItemId: reservation.inventory_item_id,
+          locationId: consumption.lot_location_id ?? locationId,
+          lotNumber: consumption.lot_number,
+          quantity: Number(consumption.quantity),
+          expiresAt: consumption.expires_at,
+          receiptId: consumption.receipt_id,
+          receivedBy: actorUserId,
+        });
+      }
     }
     await client.query(
       `UPDATE restaurant_inventory_order_reservations

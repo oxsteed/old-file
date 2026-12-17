@@ -27,6 +27,7 @@ const { assertScopedLocation } = require('../services/restaurantStoreBoundary');
 const {
   round3, lotTotalsSubquery, usableQuantitySql, untrackedQuantitySql,
   usableFromParts, consumeUsableLots, createLot, payloadHash,
+  parseLotExpiryValue, canonicalQuantity, canonicalText,
 } = require('../services/restaurantInventoryStockService');
 
 const { inventoryId: parsePositiveInt } = require('../services/restaurantInventoryValidation');
@@ -79,7 +80,10 @@ const PURCHASE_TRANSITIONS = {
   pending: ['approved', 'rejected', 'cancelled'],
   approved: ['ordered', 'rejected', 'cancelled'],
   ordered: ['cancelled'],
-  partially_received: ['received'],
+  // Closing short (received) needs stock actually received; cancelling a
+  // partially received request is only for the legacy zero-received trap.
+  // Both guards are enforced against received_quantity at transition time.
+  partially_received: ['received', 'cancelled'],
   received: [],
   delivered: [],
   rejected: [],
@@ -100,13 +104,17 @@ function parseOperationId(value) {
   return id;
 }
 
-function parseLotExpiry(value, field = 'expiresAt') {
-  if (value === undefined || value === null || value === '') return null;
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
+// Date-only expiry means end of that day in the restaurant timezone.
+function parseLotExpiry(value, field = 'expiresAt', timezone = null) {
+  const parsed = parseLotExpiryValue(value, timezone);
+  if (parsed === undefined) {
     throw new AppError('Validation failed', 400, 'validation_failed', { [field]: 'Must be a valid date' });
   }
-  return parsed.toISOString();
+  return parsed;
+}
+
+function sameUnit(a, b) {
+  return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
 }
 
 // Canonical restaurant access gate (analytics scope model, Phase 1 Item 6).
@@ -315,11 +323,106 @@ exports.quarantineLot = async (req, res, next) => {
   } catch (err) { next(err); }
 };
 
+// Release returns a quarantined lot to usable stock. Expired stock can
+// never be released back into usable quantity; it is written off instead.
+// Stock reserved for open orders is flagged in the response and audit so
+// the operator sees the hold the released quantity now sits under.
+exports.releaseQuarantineLot = async (req, res, next) => {
+  try {
+    const { restaurantId, itemId, lotId, restaurant } = await loadLotForAction(req, 'quarantine');
+    const result = await withTransaction(pool, async (client) => {
+      const { rows: [item] } = await client.query(
+        `SELECT id, location_id FROM restaurant_inventory_items
+          WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
+        [itemId, restaurantId]
+      );
+      if (!item) throw new AppError('Item not found', 404, 'inventory_item_not_found');
+      await assertExistingItemLocationAccess(restaurant, req.user.id, item.location_id, client);
+      const { rows: [lot] } = await client.query(
+        `SELECT * FROM restaurant_inventory_lots
+          WHERE id = $1 AND restaurant_id = $2 AND inventory_item_id = $3 FOR UPDATE`,
+        [lotId, restaurantId, itemId]
+      );
+      if (!lot || lot.status !== 'quarantined' || Number(lot.quantity) <= 0) {
+        throw new AppError('Quarantined lot not found', 404, 'inventory_lot_not_found');
+      }
+      if (lot.expires_at && new Date(lot.expires_at).getTime() <= Date.now()) {
+        throw new AppError(
+          'Expired stock cannot be released from quarantine. Write it off instead.',
+          409, 'inventory_lot_expired', { expiresAt: lot.expires_at }
+        );
+      }
+      const { rows: [reserved] } = await client.query(
+        `SELECT COALESCE(SUM(quantity), 0) AS quantity
+           FROM restaurant_inventory_order_reservations
+          WHERE restaurant_id = $1 AND inventory_item_id = $2 AND status = 'reserved'
+            AND (expires_at IS NULL OR expires_at > NOW())`,
+        [restaurantId, itemId]
+      );
+      const reservedQuantity = Number(reserved.quantity) || 0;
+      const { rows: [updated] } = await client.query(
+        `UPDATE restaurant_inventory_lots
+            SET status = 'active', quarantine_reason = NULL,
+                quarantined_at = NULL, quarantined_by = NULL, updated_at = NOW()
+          WHERE id = $1 RETURNING *`,
+        [lotId]
+      );
+      await syncMappedMenuAvailability(client, restaurantId, {
+        inventoryItemId: itemId, locationId: item.location_id, apply: true, createdBy: req.user.id,
+      });
+      await logInventoryAudit(client, auditEntry(restaurant, 'lot_quarantine_released', 'item', itemId, req, {
+        lotId: Number(updated.id),
+        lotNumber: updated.lot_number,
+        quantity: Number(updated.quantity),
+        expiresAt: updated.expires_at,
+        previousQuarantineReason: lot.quarantine_reason,
+        reservedQuantity,
+        reason: normalizeString(req.body.reason, 500),
+      }));
+      return { lot: updated, reserved_quantity: reservedQuantity };
+    });
+    res.json(result);
+  } catch (err) { next(err); }
+};
+
 exports.writeOffLot = async (req, res, next) => {
   try {
     const { restaurantId, itemId, lotId, restaurant } = await loadLotForAction(req, 'write_off');
     const clientOperationId = parseOperationId(req.body.clientOperationId);
+    const note = normalizeString(req.body.note, 1000);
+    const reason = normalizeString(req.body.reason, 120);
+    const hash = payloadHash({
+      itemId, lotId, note: canonicalText(note), reason: canonicalText(reason, 120),
+    });
     const result = await withTransaction(pool, async (client) => {
+      if (clientOperationId) {
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`inventory-write-off:${restaurantId}:${clientOperationId}`]);
+        const { rows: [existing] } = await client.query(
+          `SELECT item_id, source_id, payload_hash
+             FROM restaurant_inventory_adjustments
+            WHERE restaurant_id = $1 AND client_operation_id = $2`,
+          [restaurantId, clientOperationId]
+        );
+        if (existing) {
+          if (Number(existing.item_id) !== itemId
+            || Number(existing.source_id) !== lotId
+            || (existing.payload_hash && existing.payload_hash !== hash)) {
+            throw new AppError('Write-off retry payload does not match the recorded operation', 409, 'idempotency_conflict');
+          }
+          const { rows: [item] } = await client.query(
+            `SELECT * FROM restaurant_inventory_items WHERE id = $1 AND restaurant_id = $2`,
+            [itemId, restaurantId]
+          );
+          if (!item) throw new AppError('Item not found', 404, 'inventory_item_not_found');
+          await assertExistingItemLocationAccess(restaurant, req.user.id, item.location_id, client);
+          const { rows: [lot] } = await client.query(
+            `SELECT * FROM restaurant_inventory_lots
+              WHERE id = $1 AND restaurant_id = $2 AND inventory_item_id = $3`,
+            [lotId, restaurantId, itemId]
+          );
+          return { lot, item, availability: { changes: [], applied: false }, replayed: true };
+        }
+      }
       const { rows: [item] } = await client.query(
         `SELECT * FROM restaurant_inventory_items
           WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
@@ -336,14 +439,15 @@ exports.writeOffLot = async (req, res, next) => {
         throw new AppError('Lot with stock to write off not found', 404, 'inventory_lot_not_found');
       }
       const quantity = Number(lot.quantity);
-      if (Number(item.quantity) < quantity) {
-        throw new AppError(
-          'Lot quantity exceeds on-hand stock. Reconcile the count before writing off.',
-          409, 'inventory_consistency_conflict',
-          { lotQuantity: quantity, onHandQuantity: Number(item.quantity) }
-        );
-      }
-      const after = round3(Number(item.quantity) - quantity);
+      const onHand = Number(item.quantity) || 0;
+      // Drift reconciliation: a legacy lot can hold more than on-hand.
+      // The manager write-off is the reconciliation act, so it zeroes the
+      // lot and ledgers only the actual on-hand delta, with the
+      // discrepancy stated in the ledger note and audit. On-hand never
+      // goes negative and no shrinkage is invented beyond the ledger.
+      const ledgerQuantity = round3(Math.min(quantity, Math.max(0, onHand)));
+      const discrepancyQuantity = round3(quantity - ledgerQuantity);
+      const after = round3(onHand - ledgerQuantity);
       const { rows: [updatedLot] } = await client.query(
         `UPDATE restaurant_inventory_lots
             SET quantity = 0, status = 'written_off',
@@ -356,15 +460,19 @@ exports.writeOffLot = async (req, res, next) => {
           WHERE id = $2 RETURNING *`,
         [after, itemId]
       );
+      const ledgerNote = discrepancyQuantity > 0
+        ? [note, `Lot quantity ${quantity} exceeded on-hand ${onHand}; discrepancy ${discrepancyQuantity} reconciled by manager write-off.`]
+          .filter(Boolean).join(' ')
+        : note;
       await client.query(
         `INSERT INTO restaurant_inventory_adjustments
            (restaurant_id, item_id, item_name, adjustment_type, quantity_delta,
-            quantity_after, note, reason, adjusted_by, client_operation_id, source_type, source_id)
-         VALUES ($1,$2,$3,'write_off',$4,$5,$6,$7,$8,$9,'lot',$10)`,
-        [restaurantId, itemId, item.name, -quantity, after,
-          normalizeString(req.body.note, 1000),
-          normalizeString(req.body.reason, 120) || 'lot_write_off',
-          req.user.id, clientOperationId, lotId]
+            quantity_after, note, reason, adjusted_by, client_operation_id, payload_hash, source_type, source_id)
+         VALUES ($1,$2,$3,'write_off',$4,$5,$6,$7,$8,$9,$10,'lot',$11)`,
+        [restaurantId, itemId, item.name, -ledgerQuantity, after,
+          ledgerNote,
+          reason || 'lot_write_off',
+          req.user.id, clientOperationId, hash, lotId]
       );
       const availability = await syncMappedMenuAvailability(client, restaurantId, {
         inventoryItemId: itemId, locationId: item.location_id, apply: true, createdBy: req.user.id,
@@ -373,11 +481,13 @@ exports.writeOffLot = async (req, res, next) => {
         lotId: Number(lot.id),
         lotNumber: lot.lot_number,
         quantity,
+        ledgerQuantity,
+        discrepancyQuantity,
         expiresAt: lot.expires_at,
         wasExpired: Boolean(lot.expires_at && new Date(lot.expires_at).getTime() <= Date.now()),
-        reason: normalizeString(req.body.reason, 120),
+        reason,
       }, clientOperationId));
-      return { lot: updatedLot, item: updatedItem, availability };
+      return { lot: updatedLot, item: updatedItem, availability, replayed: false };
     });
     res.json(result);
   } catch (err) { next(err); }
@@ -412,11 +522,12 @@ exports.createItem = async (req, res, next) => {
       req.body.unitCostCurrencyCode ?? req.body.currencyCode, 'unitCostCurrencyCode'
     ) || restaurant.currency_code || null;
     const lotNumber = normalizeString(req.body.lotNumber, 120);
-    const lotExpiresAt = parseLotExpiry(req.body.expiresAt ?? req.body.expiryDate);
+    const lotExpiresAt = parseLotExpiry(req.body.expiresAt ?? req.body.expiryDate, 'expiresAt', restaurant.timezone);
     if (supplierId || storageAreaId) {
       const { rows: [ownership] } = await pool.query(
         `SELECT ($2::bigint IS NULL OR EXISTS(
-                  SELECT 1 FROM restaurant_inventory_suppliers WHERE id = $2 AND restaurant_id = $1
+                  SELECT 1 FROM restaurant_inventory_suppliers
+                   WHERE id = $2 AND restaurant_id = $1 AND is_active = TRUE AND status = 'active'
                 )) AS supplier_ok,
                 ($3::bigint IS NULL OR EXISTS(
                   SELECT 1 FROM restaurant_inventory_storage_areas WHERE id = $3 AND restaurant_id = $1
@@ -551,7 +662,8 @@ exports.updateItem = async (req, res, next) => {
       const supplierId = parsePositiveInt(req.body.supplierId);
       if (supplierId) {
         const { rows: [supplier] } = await pool.query(
-          `SELECT id FROM restaurant_inventory_suppliers WHERE id = $1 AND restaurant_id = $2`,
+          `SELECT id FROM restaurant_inventory_suppliers
+            WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE AND status = 'active'`,
           [supplierId, restaurantId]
         );
         if (!supplier) throw new AppError('Supplier not found', 404, 'supplier_not_found');
@@ -699,14 +811,17 @@ exports.adjustItem = async (req, res, next) => {
     if (!type) throw new AppError('Validation failed', 400, 'validation_failed', { type: 'Unsupported adjustment type' });
     const clientOperationId = parseOperationId(req.body.clientOperationId);
     const lotNumber = normalizeString(req.body.lotNumber, 120);
-    const lotExpiresAt = parseLotExpiry(req.body.expiresAt ?? req.body.expiryDate);
+    const lotExpiresAt = parseLotExpiry(req.body.expiresAt ?? req.body.expiryDate, 'expiresAt', restaurant.timezone);
     const note = normalizeString(req.body.note, 1000);
     const reason = normalizeString(req.body.reason, 120);
     const hash = payloadHash({
       itemId, type,
-      quantity: req.body.quantity ?? null,
-      delta: req.body.delta ?? null,
-      lotNumber, lotExpiresAt, note, reason,
+      quantity: canonicalQuantity(req.body.quantity),
+      delta: canonicalQuantity(req.body.delta),
+      lotNumber: canonicalText(lotNumber, 120),
+      lotExpiresAt,
+      note: canonicalText(note),
+      reason: canonicalText(reason, 120),
     });
 
     const result = await withTransaction(pool, async (client) => {
@@ -821,10 +936,13 @@ exports.adjustItem = async (req, res, next) => {
         }
         if (Number(item.lot_quantity) > 0) {
           // FEFO across usable lots; any remainder comes from the
-          // untracked bucket, which has no expiry and sorts last.
+          // untracked bucket, which has no expiry and sorts last. The
+          // lot-backed share is stated so lots pinned to another store
+          // fail closed instead of drifting from the totals.
           await consumeUsableLots(client, {
             restaurantId, inventoryItemId: itemId, quantity: removal,
             locationId: item.location_id,
+            expectedLotQuantity: Math.min(removal, Number(item.usable_lot_quantity) || 0),
           });
         }
       }
@@ -989,6 +1107,18 @@ exports.createPurchaseRequest = async (req, res, next) => {
     const estimatedUnitCostCents = parseEstimatedUnitCostCents(req.body.estimatedUnitCostCents ?? req.body.estimated_unit_cost_cents);
     const estimatedCurrencyCode = parseCurrencyCode(req.body.estimatedCurrencyCode ?? req.body.estimated_currency_code);
     const clientOperationId = parseOperationId(req.body.clientOperationId);
+    const hash = payloadHash({
+      itemName: canonicalText(itemName, 160),
+      requestedQuantity: canonicalQuantity(requestedQuantity),
+      unit: canonicalText(normalizeString(req.body.unit, 24), 24),
+      supplierName: canonicalText(normalizeString(req.body.supplierName, 160), 160),
+      supplierId, inventoryItemId,
+      locationId: parsePositiveInt(req.body.locationId || req.body.location_id),
+      etaWindow: canonicalText(normalizeString(req.body.etaWindow, 80), 80),
+      note: canonicalText(normalizeString(req.body.note, 1000)),
+      estimatedCost: canonicalQuantity(estimatedCost),
+      estimatedUnitCostCents, estimatedCurrencyCode, urgency,
+    });
     const result = await withTransaction(pool, async (client) => {
       if (clientOperationId) {
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`inventory-request:${restaurantId}:${clientOperationId}`]);
@@ -996,26 +1126,48 @@ exports.createPurchaseRequest = async (req, res, next) => {
           `SELECT * FROM restaurant_inventory_purchase_requests WHERE restaurant_id = $1 AND client_operation_id = $2`,
           [restaurantId, clientOperationId]
         );
-        if (existing) { await assertExistingItemLocationAccess(restaurant, req.user.id, existing.location_id, client); return { request: existing, replayed: true }; }
+        if (existing) {
+          await assertExistingItemLocationAccess(restaurant, req.user.id, existing.location_id, client);
+          if (existing.payload_hash && existing.payload_hash !== hash) {
+            throw new AppError('Purchase request retry payload does not match the recorded operation', 409, 'idempotency_conflict');
+          }
+          return { request: existing, replayed: true };
+        }
       }
       let linkedItem = null;
       if (inventoryItemId) {
+        // Lock the item row: a concurrent soft delete then either waits
+        // and sees this open request, or lands first and this create
+        // finds the item gone instead of drafting against deleted stock.
         const { rows: [item] } = await client.query(
           `SELECT id, name, unit, location_id, supplier_id, supplier_name
              FROM restaurant_inventory_items
-            WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE AND deleted_at IS NULL`,
+            WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE AND deleted_at IS NULL
+            FOR UPDATE`,
           [inventoryItemId, restaurantId]
         );
         if (!item) throw new AppError('Inventory item not found', 404, 'inventory_item_not_found');
         linkedItem = item;
       }
+      // The request unit is the item unit when an item is linked; a
+      // different unit would make receiving quantities meaningless.
+      const requestedUnit = normalizeString(req.body.unit, 24);
+      if (linkedItem && requestedUnit && !sameUnit(requestedUnit, linkedItem.unit)) {
+        throw new AppError('Validation failed', 400, 'validation_failed', {
+          unit: `Unit must match the inventory item unit (${linkedItem.unit})`,
+        });
+      }
+      const unit = linkedItem ? linkedItem.unit : (requestedUnit || 'units');
+      let supplierName = normalizeString(req.body.supplierName, 160);
       if (supplierId) {
         const { rows: [supplier] } = await client.query(
           `SELECT id, name FROM restaurant_inventory_suppliers
-            WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE`,
+            WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE AND status = 'active'`,
           [supplierId, restaurantId]
         );
         if (!supplier) throw new AppError('Supplier not found', 404, 'supplier_not_found');
+        // Name and id are one fact: the recorded name is the supplier's.
+        supplierName = supplier.name;
       }
       const requestLocationId = await restaurantLocationService.resolveLocationId(client, {
         restaurantId,
@@ -1031,13 +1183,13 @@ exports.createPurchaseRequest = async (req, res, next) => {
         `INSERT INTO restaurant_inventory_purchase_requests
            (restaurant_id, location_id, item_name, requested_quantity, unit, supplier_name, status,
             eta_window, note, requested_by, estimated_cost, estimated_unit_cost_cents,
-            estimated_currency_code, urgency, client_operation_id, inventory_item_id, supplier_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17)
+            estimated_currency_code, urgency, client_operation_id, payload_hash, inventory_item_id, supplier_id)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
          RETURNING *`,
-        [restaurantId, requestLocationId, itemName, requestedQuantity, normalizeString(req.body.unit, 24) || 'units',
-          normalizeString(req.body.supplierName, 160), status, normalizeString(req.body.etaWindow, 80),
+        [restaurantId, requestLocationId, itemName, requestedQuantity, unit,
+          supplierName, status, normalizeString(req.body.etaWindow, 80),
           normalizeString(req.body.note, 1000), req.user.id, estimatedCost, estimatedUnitCostCents,
-          estimatedCurrencyCode, urgency, clientOperationId, inventoryItemId, supplierId]
+          estimatedCurrencyCode, urgency, clientOperationId, hash, inventoryItemId, supplierId]
       );
       await logInventoryAudit(client, auditEntry(restaurant, 'purchase_request_created', 'purchase_request', request.id, req, {
         itemName: request.item_name,
@@ -1170,25 +1322,58 @@ exports.updatePurchaseRequest = async (req, res, next) => {
             { fromStatus: current.status, toStatus: targetStatus, allowedStatuses: allowed }
           );
         }
+        // Partially-received guards: closing short requires stock actually
+        // received; cancelling is only the escape for a zero-received
+        // request, never a way to abandon a part-filled order.
+        if (current.status === 'partially_received' && targetStatus === 'received'
+          && !(Number(current.received_quantity) > 0)) {
+          throw new AppError(
+            'Nothing has been received against this request yet, so it cannot be closed as received',
+            409, 'purchase_request_nothing_received'
+          );
+        }
+        if (current.status === 'partially_received' && targetStatus === 'cancelled'
+          && Number(current.received_quantity) > 0) {
+          throw new AppError(
+            'Stock has already been received against this request; close it short instead of cancelling',
+            409, 'purchase_request_partially_received'
+          );
+        }
       }
       if (fields.supplier_id) {
         const { rows: [supplier] } = await client.query(
-          `SELECT id FROM restaurant_inventory_suppliers
-            WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE`,
+          `SELECT id, name FROM restaurant_inventory_suppliers
+            WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE AND status = 'active'`,
           [fields.supplier_id, restaurantId]
         );
         if (!supplier) throw new AppError('Supplier not found', 404, 'supplier_not_found');
+        // Supplier name follows the supplier row whenever an id is set.
+        fields.supplier_name = supplier.name;
       }
-      if (fields.inventory_item_id) {
+      // The effective linked item (newly linked or already linked) is
+      // locked against a concurrent soft delete, and the effective unit
+      // must stay the item unit.
+      const effectiveItemId = 'inventory_item_id' in fields
+        ? fields.inventory_item_id : current.inventory_item_id;
+      const closingOnly = targetStatus && ['cancelled', 'rejected'].includes(targetStatus)
+        && !materialChanges.length;
+      if (effectiveItemId && !closingOnly) {
         const { rows: [item] } = await client.query(
-          `SELECT id, location_id FROM restaurant_inventory_items
-            WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE AND deleted_at IS NULL`,
-          [fields.inventory_item_id, restaurantId]
+          `SELECT id, unit, location_id FROM restaurant_inventory_items
+            WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE AND deleted_at IS NULL
+            FOR UPDATE`,
+          [effectiveItemId, restaurantId]
         );
         if (!item) throw new AppError('Inventory item not found', 404, 'inventory_item_not_found');
         if (item.location_id != null && current.location_id != null
           && Number(item.location_id) !== Number(current.location_id)) {
           throw new AppError('Purchase request store does not match the inventory item', 400, 'location_mismatch');
+        }
+        const effectiveUnit = 'unit' in fields ? fields.unit : current.unit;
+        if (!sameUnit(effectiveUnit, item.unit)) {
+          throw new AppError('Validation failed', 400, 'validation_failed', {
+            unit: `Unit must match the inventory item unit (${item.unit})`,
+          });
         }
       }
       // Dual control: the requester can never approve or order their own
@@ -1299,6 +1484,14 @@ exports.createSupplierIssue = async (req, res, next) => {
       ? req.body.affectedItemNames.map((name) => normalizeString(name, 160)).filter(Boolean).slice(0, 100)
       : [];
     const clientOperationId = parseOperationId(req.body.clientOperationId);
+    const hash = payloadHash({
+      supplierName: canonicalText(supplierName, 160),
+      issue: canonicalText(issue, 2000),
+      status, issueType, relatedPurchaseRequestId,
+      locationId: parsePositiveInt(req.body.locationId || req.body.location_id),
+      deliveryReference: canonicalText(normalizeString(req.body.deliveryReference, 120), 120),
+      affectedItemNames,
+    });
     const result = await withTransaction(pool, async (client) => {
       if (clientOperationId) {
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`inventory-issue:${restaurantId}:${clientOperationId}`]);
@@ -1306,7 +1499,13 @@ exports.createSupplierIssue = async (req, res, next) => {
           `SELECT * FROM restaurant_inventory_supplier_issues WHERE restaurant_id = $1 AND client_operation_id = $2`,
           [restaurantId, clientOperationId]
         );
-        if (existing) { await assertExistingItemLocationAccess(restaurant, req.user.id, existing.location_id, client); return { issue: existing, replayed: true }; }
+        if (existing) {
+          await assertExistingItemLocationAccess(restaurant, req.user.id, existing.location_id, client);
+          if (existing.payload_hash && existing.payload_hash !== hash) {
+            throw new AppError('Supplier issue retry payload does not match the recorded operation', 409, 'idempotency_conflict');
+          }
+          return { issue: existing, replayed: true };
+        }
       }
       const issueLocationId = await restaurantLocationService.resolveLocationId(client, {
         restaurantId,
@@ -1316,11 +1515,11 @@ exports.createSupplierIssue = async (req, res, next) => {
       const { rows: [issueRow] } = await client.query(
         `INSERT INTO restaurant_inventory_supplier_issues
            (restaurant_id, location_id, supplier_name, issue, status, related_purchase_request_id,
-            reported_by, issue_type, delivery_reference, affected_item_names, client_operation_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11)
+            reported_by, issue_type, delivery_reference, affected_item_names, client_operation_id, payload_hash)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12)
          RETURNING *`,
         [restaurantId, issueLocationId, supplierName, issue, status, relatedPurchaseRequestId, req.user.id,
-          issueType, normalizeString(req.body.deliveryReference, 120), JSON.stringify(affectedItemNames), clientOperationId]
+          issueType, normalizeString(req.body.deliveryReference, 120), JSON.stringify(affectedItemNames), clientOperationId, hash]
       );
       await logInventoryAudit(client, auditEntry(restaurant, 'supplier_issue_created', 'supplier_issue', issueRow.id, req, {
         supplierName: issueRow.supplier_name,

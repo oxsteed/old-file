@@ -13,12 +13,26 @@
 // unsolicited global job would draft into restaurants that never asked.
 
 const { AppError } = require('../middleware/errorHandler');
+const { withTransaction } = require('../utils/transaction');
 const { logInventoryAudit } = require('./restaurantInventoryAuditService');
 const { lotTotalsSubquery, usableQuantitySql } = require('./restaurantInventoryStockService');
 
 const OPEN_REQUEST_STATUSES = ['pending', 'approved', 'ordered', 'partially_received'];
 
-async function draftAutoReorderRequests(db, { restaurantId, locationIds = null, actorUserId = null }) {
+// Runs in one transaction when handed a pool, so the per-item row lock
+// below serializes against a concurrent soft delete: either the draft
+// lands first and the delete sees the open request, or the delete lands
+// first and the draft run sees the item gone. A bare client is assumed to
+// already be inside the caller's transaction.
+async function draftAutoReorderRequests(db, options) {
+  if (db && typeof db.connect === 'function') {
+    return withTransaction(db, (client) => draftAutoReorderRequestsInTx(client, options),
+      'inventory_auto_reorder');
+  }
+  return draftAutoReorderRequestsInTx(db, options);
+}
+
+async function draftAutoReorderRequestsInTx(db, { restaurantId, locationIds = null, actorUserId = null }) {
   const { rows: [restaurant] } = await db.query(
     'SELECT id, business_id FROM food_restaurants WHERE id = $1',
     [restaurantId]
@@ -39,8 +53,15 @@ async function draftAutoReorderRequests(db, { restaurantId, locationIds = null, 
             catalog.supplier_id AS catalog_supplier_id,
             catalog.supplier_name AS catalog_supplier_name,
             catalog.unit_cost AS catalog_unit_cost,
-            catalog.currency_code AS catalog_currency_code
+            catalog.currency_code AS catalog_currency_code,
+            item_supplier.id AS active_item_supplier_id,
+            item_supplier.name AS active_item_supplier_name
        FROM restaurant_inventory_items i
+       LEFT JOIN restaurant_inventory_suppliers item_supplier
+         ON item_supplier.id = i.supplier_id
+        AND item_supplier.restaurant_id = i.restaurant_id
+        AND item_supplier.is_active = TRUE
+        AND item_supplier.status = 'active'
        LEFT JOIN ${lotTotalsSubquery('$1')} lots ON lots.inventory_item_id = i.id
        LEFT JOIN (
          SELECT inventory_item_id, SUM(quantity) AS quantity
@@ -54,6 +75,7 @@ async function draftAutoReorderRequests(db, { restaurantId, locationIds = null, 
            FROM restaurant_inventory_supplier_catalog c
            JOIN restaurant_inventory_suppliers sup
              ON sup.id = c.supplier_id AND sup.restaurant_id = c.restaurant_id
+            AND sup.is_active = TRUE AND sup.status = 'active'
           WHERE c.restaurant_id = $1 AND c.inventory_item_id = i.id AND c.is_active = TRUE
           ORDER BY c.is_preferred DESC, c.updated_at DESC, c.id DESC
           LIMIT 1
@@ -75,12 +97,36 @@ async function draftAutoReorderRequests(db, { restaurantId, locationIds = null, 
       : Math.max(reorderPoint - available, 0);
     const requestedQuantity = needed > 0 ? Math.round(needed * 1000) / 1000 : reorderPoint;
     const autoReorderKey = `auto:${restaurantId}:${item.id}:${item.location_id == null ? 'all' : item.location_id}`;
+    // Lock the item row before drafting so a concurrent soft delete either
+    // waits and then sees this open request, or has already landed and
+    // this run skips the item instead of drafting for deleted stock.
+    const { rows: [lockedItem] } = await db.query(
+      `SELECT id FROM restaurant_inventory_items
+        WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE AND deleted_at IS NULL
+        FOR UPDATE`,
+      [item.id, restaurantId]
+    );
+    if (!lockedItem) {
+      skipped.push({
+        inventory_item_id: Number(item.id),
+        name: item.name,
+        reason: 'item_deleted',
+      });
+      continue;
+    }
+    // An open request blocks a draft whether it links the item or only
+    // names it at the same store; a name-only manual request is still an
+    // order already in flight for this stock.
     const { rows: [existing] } = await db.query(
       `SELECT id, status, source FROM restaurant_inventory_purchase_requests
-        WHERE restaurant_id = $1 AND inventory_item_id = $2
+        WHERE restaurant_id = $1
           AND status = ANY($3::varchar[])
+          AND (inventory_item_id = $2
+               OR (inventory_item_id IS NULL
+                   AND LOWER(TRIM(item_name)) = LOWER(TRIM($4))
+                   AND location_id IS NOT DISTINCT FROM $5))
         ORDER BY created_at DESC LIMIT 1`,
-      [restaurantId, item.id, OPEN_REQUEST_STATUSES]
+      [restaurantId, item.id, OPEN_REQUEST_STATUSES, item.name, item.location_id]
     );
     if (existing) {
       skipped.push({
@@ -92,15 +138,35 @@ async function draftAutoReorderRequests(db, { restaurantId, locationIds = null, 
       });
       continue;
     }
-    // Price source: preferred supplier catalog first, then the item's own
-    // recorded unit cost, else honestly missing (null), never invented.
+    // Supplier, price, and currency move as one atomic tuple from a single
+    // source: the preferred active supplier catalog first, then the item's
+    // own recorded unit cost with its own currency and its supplier only
+    // while that supplier is still active. A catalog supplier never lends
+    // its name or currency to an item-cost price, and an inactive supplier
+    // is never drafted against. No price anywhere stays honestly null.
     const catalogCost = item.catalog_unit_cost == null ? null : Number(item.catalog_unit_cost);
     const itemCost = Number(item.unit_cost) || 0;
-    const estimatedUnitCostCents = catalogCost != null && catalogCost > 0
-      ? Math.round(catalogCost * 100)
-      : (itemCost > 0 ? Math.round(itemCost * 100) : null);
-    const estimatedCurrencyCode = estimatedUnitCostCents == null ? null
-      : (item.catalog_currency_code || item.unit_cost_currency_code || null);
+    let draftSupplierId = null;
+    let draftSupplierName = null;
+    let estimatedUnitCostCents = null;
+    let estimatedCurrencyCode = null;
+    if (catalogCost != null && catalogCost > 0) {
+      draftSupplierId = item.catalog_supplier_id || null;
+      draftSupplierName = item.catalog_supplier_name || null;
+      estimatedUnitCostCents = Math.round(catalogCost * 100);
+      estimatedCurrencyCode = item.catalog_currency_code || null;
+    } else if (itemCost > 0) {
+      draftSupplierId = item.active_item_supplier_id || null;
+      draftSupplierName = item.active_item_supplier_name || null;
+      estimatedUnitCostCents = Math.round(itemCost * 100);
+      estimatedCurrencyCode = item.unit_cost_currency_code || null;
+    } else if (item.catalog_supplier_id) {
+      draftSupplierId = item.catalog_supplier_id;
+      draftSupplierName = item.catalog_supplier_name || null;
+    } else if (item.active_item_supplier_id) {
+      draftSupplierId = item.active_item_supplier_id;
+      draftSupplierName = item.active_item_supplier_name || null;
+    }
     const { rows: [request] } = await db.query(
       `INSERT INTO restaurant_inventory_purchase_requests
          (restaurant_id, location_id, item_name, requested_quantity, unit,
@@ -118,8 +184,8 @@ async function draftAutoReorderRequests(db, { restaurantId, locationIds = null, 
         item.name,
         requestedQuantity,
         item.unit || 'units',
-        item.catalog_supplier_name || item.supplier_name,
-        item.catalog_supplier_id || item.supplier_id || null,
+        draftSupplierName,
+        draftSupplierId,
         actorUserId,
         item.id,
         autoReorderKey,

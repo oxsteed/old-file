@@ -335,6 +335,7 @@ router.patch('/:restaurantId/inventory/items/:itemId', requireRestaurantAccess()
 router.delete('/:restaurantId/inventory/items/:itemId', requireRestaurantAccess(), inventory.deleteItem);
 router.post('/:restaurantId/inventory/items/:itemId/adjust', requireRestaurantAccess(), inventory.adjustItem);
 router.post('/:restaurantId/inventory/items/:itemId/lots/:lotId/quarantine', requireRestaurantAccess(), inventory.quarantineLot);
+router.post('/:restaurantId/inventory/items/:itemId/lots/:lotId/release-quarantine', requireRestaurantAccess(), inventory.releaseQuarantineLot);
 router.post('/:restaurantId/inventory/items/:itemId/lots/:lotId/write-off', requireRestaurantAccess(), inventory.writeOffLot);
 router.post('/:restaurantId/inventory/sync-menu-availability', requireRestaurantAccess(), appFlow.syncMenuAvailability);
 router.post('/:restaurantId/menu-items/:itemId/availability', requireRestaurantAccess(), appFlow.setMenuItemAvailability);

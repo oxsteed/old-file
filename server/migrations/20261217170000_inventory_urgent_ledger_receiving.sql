@@ -59,6 +59,59 @@ ALTER TABLE restaurant_inventory_purchase_requests
 ALTER TABLE restaurant_inventory_receipts
   ADD COLUMN IF NOT EXISTS payload_hash VARCHAR(64);
 
+-- Idempotency payload hashes for the remaining client-operation writes, so
+-- reusing an operation id with a different payload conflicts everywhere,
+-- not only on adjustments and receipts.
+ALTER TABLE restaurant_inventory_purchase_requests
+  ADD COLUMN IF NOT EXISTS payload_hash VARCHAR(64);
+ALTER TABLE restaurant_inventory_transfers
+  ADD COLUMN IF NOT EXISTS payload_hash VARCHAR(64);
+ALTER TABLE restaurant_inventory_supplier_issues
+  ADD COLUMN IF NOT EXISTS payload_hash VARCHAR(64);
+
+-- A delivery where nothing was accepted is a rejected receipt, recorded as
+-- such instead of a partial that strands the purchase request.
+ALTER TABLE restaurant_inventory_receipts
+  DROP CONSTRAINT IF EXISTS restaurant_inventory_receipts_status_check;
+ALTER TABLE restaurant_inventory_receipts
+  ADD CONSTRAINT restaurant_inventory_receipts_status_check
+    CHECK (status IN ('draft', 'received', 'partial', 'cancelled', 'rejected'));
+
+-- Backfills. received_quantity is derived from accepted receipt lines, the
+-- same sum receiving maintains; supplier_id resolves the recorded supplier
+-- name against the restaurant's own supplier list (unique per restaurant);
+-- unit cost currency defaults to the restaurant's currency where the item
+-- never recorded one. Nothing is invented beyond those records.
+UPDATE restaurant_inventory_purchase_requests pr
+   SET received_quantity = COALESCE((
+         SELECT SUM(l.accepted_quantity)
+           FROM restaurant_inventory_receipt_lines l
+           JOIN restaurant_inventory_receipts r ON r.id = l.receipt_id
+          WHERE r.restaurant_id = pr.restaurant_id
+            AND r.purchase_request_id = pr.id
+            AND r.status NOT IN ('cancelled', 'rejected')
+       ), 0)
+ WHERE EXISTS (
+         SELECT 1 FROM restaurant_inventory_receipts r
+          WHERE r.restaurant_id = pr.restaurant_id
+            AND r.purchase_request_id = pr.id
+       );
+
+UPDATE restaurant_inventory_purchase_requests pr
+   SET supplier_id = s.id
+  FROM restaurant_inventory_suppliers s
+ WHERE pr.supplier_id IS NULL
+   AND pr.supplier_name IS NOT NULL
+   AND s.restaurant_id = pr.restaurant_id
+   AND LOWER(TRIM(s.name)) = LOWER(TRIM(pr.supplier_name));
+
+UPDATE restaurant_inventory_items i
+   SET unit_cost_currency_code = UPPER(fr.currency_code)
+  FROM food_restaurants fr
+ WHERE fr.id = i.restaurant_id
+   AND i.unit_cost_currency_code IS NULL
+   AND fr.currency_code ~ '^[A-Za-z]{3}$';
+
 -- Auto-reorder: uniqueness applies only while a draft is open. A terminal
 -- request (received, delivered, rejected, cancelled) no longer blocks the
 -- next draft for the same item and store forever.
