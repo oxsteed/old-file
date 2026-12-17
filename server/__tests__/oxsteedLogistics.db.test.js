@@ -366,6 +366,10 @@ describeDb('oxsteed logistics parcels', () => {
       shipmentId: shipment.id, userId: sender, kind: 'damage',
       amountMinor: fundedAmount, evidence: 'photo ref',
     });
+    await expect(svc.decideClaim({
+      claimId: small.claim.id, adminUserId: admin, approve: true,
+      attribution: 'driver_custody',
+    })).rejects.toMatchObject({ code: 'parcel_claim_attribution_invalid' });
     const before = await balance(sender);
     const decided = await svc.decideClaim({
       claimId: small.claim.id, adminUserId: admin, approve: true, note: 'evidence ok',
@@ -698,9 +702,12 @@ describeDb('oxsteed logistics parcels', () => {
       shipmentId: third.shipment.id, userId: sender, kind: 'loss',
       amountMinor: 100, evidence: 'custody chain ends at origin',
     });
-    await svc.decideClaim({
+    const lossDecided = await svc.decideClaim({
       claimId: claim.id, adminUserId: admin, approve: true,
+      attribution: 'unattributed',
     });
+    expect(lossDecided.claim.loss_attribution).toBe('unattributed');
+    expect(lossDecided.bondSlashMinor).toBe(0);
     const lostView = await svc.getShipment({
       shipmentId: third.shipment.id, userId: sender,
     });
@@ -819,4 +826,168 @@ describeDb('oxsteed logistics parcels', () => {
     expect(senderView.shipment.recipient_phone).toBe('+50900000000');
     expect(senderView.escrow.length).toBeGreaterThan(0);
   });
+  test('bond forfeiture: driver-custody loss slashes, others free (D-2292)', async () => {
+    const { rows } = await pool.query(
+      `INSERT INTO users (email, password_hash, first_name, last_name, role)
+       VALUES ($1,'x','Slash','Driver','customer') RETURNING id`,
+      [`${tag}-slash-driver@example.invalid`]);
+    const slashDriver = rows[0].id;
+    await seed(slashDriver, 50000, 'seed-slash-driver');
+    await svc.registerDriver({
+      userId: slashDriver, vehicleType: 'moto', bondMinor: 40000,
+      bondCurrency: 'EUR',
+    });
+    const bondOf = async () => {
+      const r = await pool.query(
+        'SELECT bond_minor, bond_currency, custody_breaks FROM logistics_driver_profiles WHERE user_id = $1',
+        [slashDriver]);
+      return r.rows[0];
+    };
+    const high = { declaredValueMinor: 50000 };
+    // Station leg: accepted but not dispatched. Driver attribution
+    // refuses on the evidence; station attribution pays and frees.
+    const stationParcel = await create('bond-station-loss', high);
+    await svc.intake({ shipmentId: stationParcel.shipment.id, userId: originOwner });
+    const stationAccepted = await svc.driverAccept({
+      shipmentId: stationParcel.shipment.id, userId: slashDriver,
+    });
+    expect(stationAccepted.shipment.driver_bond_hold_minor).toBeGreaterThan(0);
+    const stationClaim = await svc.openClaim({
+      shipmentId: stationParcel.shipment.id, userId: sender, kind: 'loss',
+      amountMinor: 100, evidence: 'gone at origin',
+    });
+    await expect(svc.decideClaim({
+      claimId: stationClaim.claim.id, adminUserId: admin, approve: true,
+      attribution: 'driver_custody',
+    })).rejects.toMatchObject({ code: 'parcel_bond_attribution_unsupported' });
+    // Paid loss without explicit attribution refuses.
+    await expect(svc.decideClaim({
+      claimId: stationClaim.claim.id, adminUserId: admin, approve: true,
+    })).rejects.toMatchObject({ code: 'parcel_claim_attribution_required' });
+    const stationDecided = await svc.decideClaim({
+      claimId: stationClaim.claim.id, adminUserId: admin, approve: true,
+      attribution: 'station_custody',
+    });
+    expect(stationDecided.bondSlashMinor).toBe(0);
+    expect(Number((await bondOf()).bond_minor)).toBe(40000);
+    // Exculpated driver leg: dispatched, admin records exculpation,
+    // bond frees in full.
+    const exculpatedParcel = await create('bond-exculpated-loss', high);
+    await svc.intake({ shipmentId: exculpatedParcel.shipment.id, userId: originOwner });
+    await svc.driverAccept({
+      shipmentId: exculpatedParcel.shipment.id, userId: slashDriver,
+    });
+    await svc.confirmHandoff({
+      shipmentId: exculpatedParcel.shipment.id, userId: originOwner,
+    });
+    const exculpatedClaim = await svc.openClaim({
+      shipmentId: exculpatedParcel.shipment.id, userId: sender, kind: 'loss',
+      amountMinor: 100, evidence: 'robbed, police report attached',
+    });
+    const exculpatedDecided = await svc.decideClaim({
+      claimId: exculpatedClaim.claim.id, adminUserId: admin, approve: true,
+      attribution: 'exculpated', note: 'robbery report verified',
+    });
+    expect(exculpatedDecided.bondSlashMinor).toBe(0);
+    expect(Number((await bondOf()).bond_minor)).toBe(40000);
+    // Driver-custody loss: slash capped at the reservation, pool
+    // bears only the remainder, reduction blocked while open.
+    const parcel = await create('bond-driver-loss', high);
+    await svc.intake({ shipmentId: parcel.shipment.id, userId: originOwner });
+    const accepted = await svc.driverAccept({
+      shipmentId: parcel.shipment.id, userId: slashDriver,
+    });
+    const hold = accepted.shipment.driver_bond_hold_minor;
+    expect(hold).toBeGreaterThan(0);
+    expect(hold).toBeLessThan(40000);
+    await svc.confirmHandoff({ shipmentId: parcel.shipment.id, userId: originOwner });
+    const claimAmount = hold + 100;
+    const { claim } = await svc.openClaim({
+      shipmentId: parcel.shipment.id, userId: sender, kind: 'loss',
+      amountMinor: claimAmount, evidence: 'custody ends in driver leg',
+    });
+    // Reduction above the reservation still blocks while the loss
+    // claim is open, and while decided-unpaid (approved).
+    await expect(svc.registerDriver({
+      userId: slashDriver, vehicleType: 'moto', bondMinor: 39000,
+      bondCurrency: 'EUR',
+    })).rejects.toMatchObject({ code: 'parcel_bond_reduction_blocked_claim' });
+    await pool.query(
+      "UPDATE logistics_parcel_claims SET status = 'approved' WHERE id = $1",
+      [claim.id]);
+    await expect(svc.registerDriver({
+      userId: slashDriver, vehicleType: 'moto', bondMinor: 39000,
+      bondCurrency: 'EUR',
+    })).rejects.toMatchObject({ code: 'parcel_bond_reduction_blocked_claim' });
+    await pool.query(
+      "UPDATE logistics_parcel_claims SET status = 'open' WHERE id = $1",
+      [claim.id]);
+    const offers = await svc.driverOffers({ userId: slashDriver });
+    expect(offers.bondReductionBlocked).toBe(true);
+    expect(offers.openLossClaims).toBe(1);
+    const overview = await svc.adminOverview();
+    const queued = overview.openClaims.find((c) => c.id === claim.id);
+    expect(queued.bond_evidence.driverCustodySupported).toBe(true);
+    expect(queued.bond_slash_preview_minor).toBe(hold);
+    // Currency mismatch fails closed instead of converting.
+    await pool.query(
+      "UPDATE logistics_driver_profiles SET bond_currency = 'USD' WHERE user_id = $1",
+      [slashDriver]);
+    await expect(svc.decideClaim({
+      claimId: claim.id, adminUserId: admin, approve: true,
+      attribution: 'driver_custody',
+    })).rejects.toMatchObject({ code: 'parcel_bond_currency_mismatch' });
+    await pool.query(
+      "UPDATE logistics_driver_profiles SET bond_currency = 'EUR' WHERE user_id = $1",
+      [slashDriver]);
+    const senderBefore = await balance(sender);
+    const driverBefore = await balance(slashDriver);
+    const decided = await svc.decideClaim({
+      claimId: claim.id, adminUserId: admin, approve: true,
+      attribution: 'driver_custody', note: 'no exculpating scan',
+    });
+    expect(decided.claim.status).toBe('paid');
+    expect(decided.claim.loss_attribution).toBe('driver_custody');
+    expect(decided.claim.bond_slash_minor).toBe(hold);
+    expect(decided.claim.attributed_driver_user_id).toBe(slashDriver);
+    expect(decided.bondSlashMinor).toBe(hold);
+    expect(decided.poolRemainderMinor).toBe(100);
+    expect(await balance(sender)).toBe(senderBefore + claimAmount);
+    // Slash is not a second wallet debit: the bond was already held.
+    expect(await balance(slashDriver)).toBe(driverBefore);
+    const profile = await bondOf();
+    expect(Number(profile.bond_minor)).toBe(40000 - hold);
+    expect(profile.custody_breaks).toBe(1);
+    const forfeiture = await pool.query(
+      `SELECT COALESCE(SUM(amount_minor),0) AS total, COUNT(*)::int AS n
+         FROM logistics_escrow_entries
+        WHERE shipment_id = $1 AND kind = 'bond_forfeiture'`,
+      [parcel.shipment.id]);
+    expect(Number(forfeiture.rows[0].total)).toBe(hold);
+    expect(forfeiture.rows[0].n).toBe(1);
+    const view = await svc.getShipment({
+      shipmentId: parcel.shipment.id, userId: sender,
+    });
+    expect(view.shipment.status).toBe('lost');
+    expect(view.shipment.driver_bond_hold_minor).toBe(0);
+    expect(view.custody.some((c) => c.event_type === 'bond_slashed')).toBe(true);
+    // Replay decides nothing twice and slashes nothing twice.
+    await expect(svc.decideClaim({
+      claimId: claim.id, adminUserId: admin, approve: true,
+      attribution: 'driver_custody',
+    })).rejects.toMatchObject({ code: 'parcel_claim_decided' });
+    expect(Number((await bondOf()).bond_minor)).toBe(40000 - hold);
+    // After the paid decision the remaining bond can be withdrawn.
+    const withdrawn = await svc.registerDriver({
+      userId: slashDriver, vehicleType: 'moto', bondMinor: 0,
+      bondCurrency: 'EUR',
+    });
+    expect(withdrawn.driver.bond_minor).toBe(0);
+    expect(await balance(slashDriver)).toBe(driverBefore + 40000 - hold);
+    const after = await svc.driverOffers({ userId: slashDriver });
+    expect(after.bondSlashedByCurrency).toEqual({ EUR: hold });
+    expect(after.recentBondSlashes[0].tracking_code)
+      .toBe(parcel.shipment.tracking_code);
+  });
+
 });

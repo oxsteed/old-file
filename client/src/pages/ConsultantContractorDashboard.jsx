@@ -29,6 +29,7 @@ import ConsultantPracticeSection from '../components/ConsultantPracticeSection';
 import { deliverablesApi } from '../api/consultantDeliverables';
 import i18next from 'i18next';
 import { moneyMinor } from '../lib/moneyExact';
+import { DEFAULT_CREDIT_CURRENCIES, getCreditMinorUnits, parseCreditMajorAmount } from '../lib/creditCurrency';
 
 const STATUS_OPTIONS = [
   ['assigned', 'consultantContractorDashboard.referralStatus.assigned', 'Assigned'],
@@ -140,13 +141,10 @@ const PROFILE_TOGGLES = [
   ['Profile active', 'is_active', 'consultantContractorDashboard.profile.toggles.profileActive'],
 ];
 
+// D-2291: precision-aware in the stored currency (JPY 0dp, KWD 3dp),
+// never a blind divide-by-100 under a currency label.
 function centsToFriendly(cents, currency) {
-  const n = Number(cents || 0) / 100;
-  return new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency: currency || 'USD',
-    maximumFractionDigits: 0,
-  }).format(n);
+  return moneyMinor(Number(cents || 0), String(currency || 'USD').toUpperCase(), i18next.language || 'en');
 }
 
 // Group 10 item 509: portfolio manager on the contractor dashboard. The
@@ -704,6 +702,7 @@ function emptyDeliverable() {
 }
 
 function ReferralProposal({ referralId, tx, onProposalChanged }) {
+  const { t } = useTranslation();
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -711,7 +710,7 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
   const [proposals, setProposals] = useState([]);
   const [expandedId, setExpandedId] = useState(null);
   const [editingId, setEditingId] = useState(null);
-  const [form, setForm] = useState({ title: '', scope_summary: '', price_dollars: '', deliverables: [emptyDeliverable()], exclusions: [''] });
+  const [form, setForm] = useState({ title: '', scope_summary: '', price_amount: '', currency: 'USD', is_free: false, deliverables: [emptyDeliverable()], exclusions: [''] });
   const [saving, setSaving] = useState(false);
   const [sendingId, setSendingId] = useState(null);
   const [withdrawingId, setWithdrawingId] = useState(null);
@@ -743,7 +742,7 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
 
   function startNewDraft() {
     setEditingId('new');
-    setForm({ title: '', scope_summary: '', price_dollars: '', deliverables: [emptyDeliverable()], exclusions: [''] });
+    setForm({ title: '', scope_summary: '', price_amount: '', currency: 'USD', is_free: false, deliverables: [emptyDeliverable()], exclusions: [''] });
     setSavedNote('');
     setError('');
   }
@@ -753,7 +752,11 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
     setForm({
       title: proposal.title || '',
       scope_summary: proposal.scope_summary || '',
-      price_dollars: proposal.price_cents === null || proposal.price_cents === undefined ? '' : String((proposal.price_cents / 100).toFixed(2)),
+      price_amount: proposal.price_cents === null || proposal.price_cents === undefined
+        ? ''
+        : String((proposal.price_cents / (10 ** getCreditMinorUnits(proposal.currency || 'USD'))).toFixed(getCreditMinorUnits(proposal.currency || 'USD'))),
+      currency: proposal.currency || 'USD',
+      is_free: proposal.is_free === true,
       deliverables: (proposal.deliverables || []).map((item) => ({
         title: item.title || '',
         description: item.description || '',
@@ -772,11 +775,21 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
   }
 
   function formPayload() {
-    const price = form.price_dollars === '' ? null : Math.round(Number(form.price_dollars) * 100);
+    // D-2291: the price is entered in the chosen currency's major
+    // units and parsed at that currency's precision; zero only with
+    // the explicit free flag. An unparseable amount is sent as typed
+    // so the server refuses it with its own message.
+    const price = form.is_free
+      ? 0
+      : form.price_amount === ''
+        ? null
+        : parseCreditMajorAmount(form.price_amount, form.currency);
     return {
       title: form.title,
       scope_summary: form.scope_summary,
-      price_cents: Number.isFinite(price) && price >= 0 ? price : form.price_dollars,
+      price_cents: price === null && form.price_amount !== '' && !form.is_free ? form.price_amount : price,
+      currency: form.currency,
+      is_free: form.is_free,
       deliverables: form.deliverables
         .filter((item) => item.title.trim() !== '')
         .map((item) => ({
@@ -915,10 +928,24 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
                       <label className={labelClass} htmlFor={`${referralId}-proposal-scope`}>{tx('consultantProposal.fieldScope', 'Scope summary')}</label>
                       <textarea id={`${referralId}-proposal-scope`} value={form.scope_summary} onChange={(event) => setForm((prev) => ({ ...prev, scope_summary: event.target.value }))} className="min-h-[90px] w-full rounded-2xl border border-gray-700 bg-gray-900 px-3 py-3 text-sm text-white outline-none transition focus:border-orange-500" placeholder={tx('consultantProposal.scopePlaceholder', 'What the engagement covers, in plain language.')} />
                     </div>
-                    <div>
-                      <label className={labelClass} htmlFor={`${referralId}-proposal-price`}>{tx('consultantProposal.fieldPrice', 'Price (USD)')}</label>
-                      <input id={`${referralId}-proposal-price`} type="number" min="0" step="0.01" value={form.price_dollars} onChange={(event) => setForm((prev) => ({ ...prev, price_dollars: event.target.value }))} className={inputClass} placeholder="0.00" />
+                    <div className="grid gap-3 sm:grid-cols-2">
+                      <div>
+                        <label className={labelClass} htmlFor={`${referralId}-proposal-price`}>{t('consultantProposal.fieldPrice')}</label>
+                        <input id={`${referralId}-proposal-price`} type="number" min="0" step="any" value={form.is_free ? '0' : form.price_amount} disabled={form.is_free} onChange={(event) => setForm((prev) => ({ ...prev, price_amount: event.target.value }))} className={inputClass} placeholder="0.00" />
+                      </div>
+                      <div>
+                        <label className={labelClass} htmlFor={`${referralId}-proposal-currency`}>{t('consultantProposal.fieldCurrency')}</label>
+                        <select id={`${referralId}-proposal-currency`} value={form.currency} onChange={(event) => setForm((prev) => ({ ...prev, currency: event.target.value }))} className={inputClass}>
+                          {DEFAULT_CREDIT_CURRENCIES.map((code) => (
+                            <option key={code} value={code}>{code}</option>
+                          ))}
+                        </select>
+                      </div>
                     </div>
+                    <label className="flex items-center gap-2 text-sm text-gray-300">
+                      <input type="checkbox" checked={form.is_free} onChange={(event) => setForm((prev) => ({ ...prev, is_free: event.target.checked }))} className="h-4 w-4 accent-orange-500" data-track="ui.c62ffb2364.37" />
+                      {t('consultantProposal.freeLabel')}
+                    </label>
                     <div>
                       <h5 className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{tx('consultantProposal.deliverablesTitle', 'Deliverables')}</h5>
                       <div className="space-y-3">
@@ -993,7 +1020,7 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
                             {tx('consultantProposal.versionLabel', 'Version {{version}}', { version: proposal.version })} • {proposal.title}
                           </button>
                           <span className="flex items-center gap-2">
-                            <span className="text-sm font-semibold text-white">{centsToCurrency(proposal.price_cents)}</span>
+                            <span className="text-sm font-semibold text-white">{proposal.is_free ? t('consultantProposal.freePrice') : centsToFriendly(proposal.price_cents, proposal.currency)}</span>
                             {statusBadge(proposal.status)}
                           </span>
                         </div>
@@ -1333,6 +1360,7 @@ export default function ConsultantContractorDashboard() {
     years_experience: '',
     default_oxsteed_cut_bps: '2000',
     minimum_package_price_cents: '0',
+    minimum_package_price_currency: 'USD',
     active_referral_limit: '12',
     accepts_new_referrals: true,
     accepts_virtual_consulting: true,
@@ -1361,6 +1389,7 @@ export default function ConsultantContractorDashboard() {
         years_experience: profile.years_experience ?? '',
         default_oxsteed_cut_bps: String(profile.default_oxsteed_cut_bps ?? 2000),
         minimum_package_price_cents: String(profile.minimum_package_price_cents ?? 0),
+        minimum_package_price_currency: profile.minimum_package_price_currency || data.pricingSummary?.minimum_package_price_currency || 'USD',
         active_referral_limit: String(profile.active_referral_limit ?? 12),
         accepts_new_referrals: profile.accepts_new_referrals !== false,
         accepts_virtual_consulting: profile.accepts_virtual_consulting !== false,
@@ -1623,6 +1652,20 @@ export default function ConsultantContractorDashboard() {
                   </div>
                 ))}
               </div>
+              <div className="mt-4">
+                <label className="mb-2 block text-xs font-semibold uppercase tracking-[0.18em] text-gray-500" htmlFor="minimum-package-currency">{t('consultantContractorDashboard.pricing.currencyLabel')}</label>
+                <select
+                  id="minimum-package-currency"
+                  value={profileForm.minimum_package_price_currency}
+                  onChange={(event) => setProfileForm((prev) => ({ ...prev, minimum_package_price_currency: event.target.value }))}
+                  className="w-full rounded-2xl border border-gray-700 bg-gray-900 px-3 py-2.5 text-sm text-white outline-none transition focus:border-orange-500"
+                >
+                  {(dashboard?.pricingSummary?.supported_currencies || DEFAULT_CREDIT_CURRENCIES).map((code) => (
+                    <option key={code} value={code}>{code}</option>
+                  ))}
+                </select>
+                <p className="mt-2 text-xs text-gray-500">{t('consultantContractorDashboard.pricing.currencyHint')}</p>
+              </div>
               {/* G10-8 (D-938, D-963): saving a cut below the floor sends
                   an approval request instead of changing the cut. */}
               {dashboard?.pricingSummary?.cut_floor_bps != null && (
@@ -1666,10 +1709,15 @@ export default function ConsultantContractorDashboard() {
                 <div className="mt-5 rounded-2xl border border-gray-800 bg-[#111318] p-4">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{t('consultantContractorDashboard.pricing.label')}</p>
                   <p className="mt-2 text-sm text-gray-200">{t('consultantContractorDashboard.pricing.minimum', { amount: centsToFriendly(dashboard.pricingSummary.minimum_package_price_cents, dashboard.pricingSummary.currency) })}</p>
+                  {dashboard.pricingSummary.minimum_currency_notice && (
+                    <p role="status" className="mt-2 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+                      {t('consultantContractorDashboard.pricing.currencyNotice')}
+                    </p>
+                  )}
                   {/* G10-8 residual (item 13, D-1417): the price floor and
                       referral cap the profile save clamps to. */}
                   {dashboard.pricingSummary.min_package_price_floor_cents != null && (
-                    <p className="mt-1 text-sm text-gray-400">{t('consultantContractorDashboard.pricing.minPackageFloor', { amount: centsToFriendly(dashboard.pricingSummary.min_package_price_floor_cents, dashboard.pricingSummary.currency) })}</p>
+                    <p className="mt-1 text-sm text-gray-400">{t('consultantContractorDashboard.pricing.minPackageFloor', { amount: centsToFriendly(dashboard.pricingSummary.min_package_price_floor_cents, dashboard.pricingSummary.min_package_price_floor_currency || 'USD') })}</p>
                   )}
                   <p className="mt-1 text-sm text-gray-400">{t('consultantContractorDashboard.pricing.cut', { percent: ((dashboard.pricingSummary.default_oxsteed_cut_bps || 0) / 100).toFixed(2) })}</p>
                   {/* G10-8 (D-938, D-963): the cut floor, the effective cut

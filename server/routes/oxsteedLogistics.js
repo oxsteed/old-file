@@ -95,6 +95,7 @@ router.post('/admin/claims/:id/decide', ...admin, rejectImpersonated, wrap(async
   res.json(await logistics.decideClaim({
     claimId: req.params.id, adminUserId: uid(req),
     approve: Boolean(req.body.approve), note: req.body.note,
+    attribution: req.body.attribution || null,
   }))));
 
 module.exports = router;

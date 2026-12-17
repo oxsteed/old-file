@@ -18,6 +18,8 @@ const {
   effectiveReferralLimit,
 } = require('../services/consultantCutService');
 const { getDefaultCurrency } = require('../utils/countries');
+const { PLATFORM_CURRENCIES, normalizePlatformCurrency } = require('../utils/platformCurrencies');
+const { convertMinorWithPostedRate } = require('../services/consultantPricingCurrency');
 const { consultantEnforcement, requestsEnabled } = require('../services/access/flags');
 const { checkPayingAccess } = require('../services/access/consultantGate');
 const { notifySupportStaff } = require('../services/supportNotificationService');
@@ -153,6 +155,7 @@ async function getProfileWithIdentity(userId) {
        p.default_oxsteed_cut_bps,
        p.cut_below_floor_approved_bps,
        p.minimum_package_price_cents,
+         p.minimum_package_price_currency,
        p.active_referral_limit,
        p.default_meeting_link,
        p.accepts_new_referrals,
@@ -218,6 +221,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
       years_experience,
       default_oxsteed_cut_bps,
       minimum_package_price_cents,
+      minimum_package_price_currency,
       active_referral_limit,
       default_meeting_link,
       accepts_new_referrals,
@@ -237,7 +241,44 @@ exports.upsertMyConsultantProfile = async (req, res) => {
       getMinPackagePriceFloorCents(),
       getActiveReferralLimitCap(),
     ]);
-    const minPackage = effectiveMinPackagePriceCents(minimum_package_price_cents ?? 0, minPackageFloorCents);
+    // D-2291: the minimum is denominated in its own currency, chosen
+    // from the platform registry. An omitted currency keeps the stored
+    // one (USD for a new profile, which is also the backfill); a
+    // supplied one outside the registry is refused before any write.
+    const previousForCurrency = await getProfileWithIdentity(req.user.id);
+    const minPackageCurrency = minimum_package_price_currency === undefined
+      || minimum_package_price_currency === null
+      || minimum_package_price_currency === ''
+      ? (normalizePlatformCurrency(previousForCurrency?.minimum_package_price_currency) || 'USD')
+      : normalizePlatformCurrency(minimum_package_price_currency);
+    if (!minPackageCurrency) {
+      return res.status(400).json({
+        error: 'Minimum package price currency is not a supported currency.',
+        code: 'minimum_package_currency_unsupported',
+      });
+    }
+    // The price floor setting is denominated in USD minor units. A
+    // minimum in another currency is floored at the floor converted at
+    // the admin-posted FX rate, never at the raw USD number; with no
+    // posted rate the save fails closed rather than storing a minimum
+    // whose floor cannot be verified. An unchanged minimum is not
+    // re-floored, so a rate later removed does not block profile edits.
+    const askedMinPackage = Math.max(0, parseInt(minimum_package_price_cents ?? 0, 10) || 0);
+    const minimumChanged = askedMinPackage !== Number(previousForCurrency?.minimum_package_price_cents || 0)
+      || minPackageCurrency !== (normalizePlatformCurrency(previousForCurrency?.minimum_package_price_currency) || 'USD');
+    let floorInCurrency = minPackageFloorCents;
+    if (askedMinPackage > 0 && minimumChanged && minPackageCurrency !== 'USD') {
+      floorInCurrency = await convertMinorWithPostedRate(db, minPackageFloorCents, 'USD', minPackageCurrency);
+      if (floorInCurrency === null) {
+        return res.status(400).json({
+          error: 'No posted FX rate exists for that currency yet, so the minimum package price cannot be verified. Choose USD or ask an admin to post a rate.',
+          code: 'minimum_package_fx_rate_missing',
+        });
+      }
+    }
+    const minPackage = minimumChanged
+      ? effectiveMinPackagePriceCents(minimum_package_price_cents ?? 0, floorInCurrency)
+      : askedMinPackage;
     const referralLimit = effectiveReferralLimit(active_referral_limit ?? 12, referralLimitCap);
     // G10-34 (item 21, D-1423): the consultant's own meeting-room URL.
     // An empty value clears it; anything else must be an http(s) URL.
@@ -253,7 +294,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
     // pending approval request and the stored cut stays where it was.
     // A cut at or above the floor applies and clears any approved
     // below-floor marker, since the exemption no longer applies.
-    const previousProfile = await getProfileWithIdentity(req.user.id);
+    const previousProfile = previousForCurrency;
     const floorBps = await getCutFloorBps();
     const belowFloor = oxsteedCut < floorBps;
     const previousCut = previousProfile?.default_oxsteed_cut_bps ?? 2000;
@@ -310,6 +351,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
          default_oxsteed_cut_bps,
          cut_below_floor_approved_bps,
          minimum_package_price_cents,
+         minimum_package_price_currency,
          active_referral_limit,
          default_meeting_link,
          accepts_new_referrals,
@@ -319,7 +361,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
          updated_at
        ) VALUES (
          $1, $2, $3, $4, $5, $6, $7::text[], $8::text[], $9::text[], $10::text[],
-         $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, NOW()
+         $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, NOW()
        )
        ON CONFLICT (user_id) DO UPDATE SET
          headline = EXCLUDED.headline,
@@ -335,6 +377,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
          default_oxsteed_cut_bps = EXCLUDED.default_oxsteed_cut_bps,
          cut_below_floor_approved_bps = EXCLUDED.cut_below_floor_approved_bps,
          minimum_package_price_cents = EXCLUDED.minimum_package_price_cents,
+         minimum_package_price_currency = EXCLUDED.minimum_package_price_currency,
          active_referral_limit = EXCLUDED.active_referral_limit,
          default_meeting_link = EXCLUDED.default_meeting_link,
          accepts_new_referrals = EXCLUDED.accepts_new_referrals,
@@ -348,22 +391,22 @@ exports.upsertMyConsultantProfile = async (req, res) => {
          -- decision fields clear with it so the queue shows a clean
          -- pending profile.
          approval_status = CASE
-           WHEN consultant_contractor_profiles.approval_status = 'declined' AND $21::boolean
+           WHEN consultant_contractor_profiles.approval_status = 'declined' AND $22::boolean
              THEN 'pending'
            ELSE consultant_contractor_profiles.approval_status
          END,
          approval_decided_at = CASE
-           WHEN consultant_contractor_profiles.approval_status = 'declined' AND $21::boolean
+           WHEN consultant_contractor_profiles.approval_status = 'declined' AND $22::boolean
              THEN NULL
            ELSE consultant_contractor_profiles.approval_decided_at
          END,
          approval_decided_by = CASE
-           WHEN consultant_contractor_profiles.approval_status = 'declined' AND $21::boolean
+           WHEN consultant_contractor_profiles.approval_status = 'declined' AND $22::boolean
              THEN NULL
            ELSE consultant_contractor_profiles.approval_decided_by
          END,
          approval_note = CASE
-           WHEN consultant_contractor_profiles.approval_status = 'declined' AND $21::boolean
+           WHEN consultant_contractor_profiles.approval_status = 'declined' AND $22::boolean
              THEN NULL
            ELSE consultant_contractor_profiles.approval_note
          END,
@@ -384,6 +427,7 @@ exports.upsertMyConsultantProfile = async (req, res) => {
         cutToStore,
         approvedToStore,
         minPackage,
+        minPackageCurrency,
         referralLimit,
         meetingLink,
         accepts_new_referrals !== false,
@@ -563,13 +607,24 @@ exports.getMyConsultantDashboard = async (req, res) => {
 // G10-8 residual (item 13, D-1417): the summary also carries the price
 // floor and referral cap the upsert clamps to, so the dashboard can show
 // the consultant why a saved value moved.
-// G10-33 (item 20, D-1422): currency is derived from the consultant's
-// home country (the currency that country's clients pay in), never a
-// hardcoded 'USD'; no home country falls back to USD.
+// D-2291: the currency is the one stored beside the amount, chosen by
+// the consultant from the platform registry. It is never derived from
+// the home country: that derivation labelled a USD-enforced amount in
+// another currency. The floor setting stays denominated in USD and is
+// labelled as such. A consultant whose home-country currency is not
+// USD but whose stored minimum is USD gets the re-set notice: their
+// amount was backfilled as USD because that is what the gate enforced,
+// and if they meant the old home-currency label they must re-set it.
 function pricingSummaryForOwner(profile, floorBps = null, pendingCutRequest = null, floors = null) {
   const stored = profile.default_oxsteed_cut_bps ?? 2000;
+  const minimumCurrency = normalizePlatformCurrency(profile.minimum_package_price_currency) || 'USD';
   return {
     minimum_package_price_cents: profile.minimum_package_price_cents ?? 0,
+    minimum_package_price_currency: minimumCurrency,
+    supported_currencies: PLATFORM_CURRENCIES,
+    minimum_currency_notice: Number(profile.minimum_package_price_cents || 0) > 0
+      && minimumCurrency === 'USD'
+      && getDefaultCurrency(profile.home_country) !== 'USD',
     default_oxsteed_cut_bps: stored,
     cut_floor_bps: floorBps,
     cut_below_floor_approved_bps: profile.cut_below_floor_approved_bps ?? null,
@@ -587,16 +642,19 @@ function pricingSummaryForOwner(profile, floorBps = null, pendingCutRequest = nu
     active_referral_limit: profile.active_referral_limit ?? 12,
     accepts_new_referrals: profile.accepts_new_referrals !== false,
     min_package_price_floor_cents: floors?.minPackagePriceFloorCents ?? null,
+    min_package_price_floor_currency: 'USD',
     active_referral_limit_cap: floors?.activeReferralLimitCap ?? null,
-    currency: getDefaultCurrency(profile.home_country),
+    currency: minimumCurrency,
   };
 }
 
 function pricingSummaryForPublic(profile) {
+  const minimumCurrency = normalizePlatformCurrency(profile.minimum_package_price_currency) || 'USD';
   return {
     minimum_package_price_cents: profile.minimum_package_price_cents ?? 0,
+    minimum_package_price_currency: minimumCurrency,
     accepts_new_referrals: profile.accepts_new_referrals !== false,
-    currency: getDefaultCurrency(profile.home_country),
+    currency: minimumCurrency,
   };
 }
 
@@ -614,6 +672,7 @@ async function computeReadiness(userId) {
        p.languages,
        p.specialties,
        p.minimum_package_price_cents,
+         p.minimum_package_price_currency,
        p.approval_status,
        EXISTS (
          SELECT 1 FROM consultant_availability ca
@@ -797,6 +856,7 @@ exports.listPublicConsultants = async (req, res) => {
          p.specialties,
          p.years_experience,
          p.minimum_package_price_cents,
+         p.minimum_package_price_currency,
          p.accepts_new_referrals,
          p.accepts_virtual_consulting,
          p.timezone
@@ -882,6 +942,7 @@ exports.getPublicConsultantProfile = async (req, res) => {
          p.specialties,
          p.years_experience,
          p.minimum_package_price_cents,
+         p.minimum_package_price_currency,
          p.accepts_new_referrals,
          p.accepts_virtual_consulting,
          p.timezone
@@ -953,6 +1014,7 @@ exports.listConsultantProfilesForReview = async (req, res) => {
          p.specialties,
          p.years_experience,
          p.minimum_package_price_cents,
+         p.minimum_package_price_currency,
          p.accepts_new_referrals,
          p.accepts_virtual_consulting,
          p.is_active,

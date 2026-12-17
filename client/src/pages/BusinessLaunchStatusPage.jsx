@@ -399,9 +399,11 @@ function DetailField({ icon: Icon, label, value }) {
   );
 }
 
-function fmtProposalPrice(priceCents, currency) {
-  if (priceCents === null || priceCents === undefined) return '—';
-  return moneyMinor(priceCents, currency);
+function fmtProposalPrice(proposal, freeLabel) {
+  if (!proposal) return '—';
+  if (proposal.is_free) return freeLabel;
+  if (proposal.price_cents === null || proposal.price_cents === undefined) return '—';
+  return moneyMinor(proposal.price_cents, proposal.currency);
 }
 
 // Group 10 Slice D (521-525): the client reviews the sent proposal and
@@ -507,7 +509,7 @@ function ProposalReview({ requestId }) {
                     {t('consultantProposal.versionLabel', { defaultValue: 'Version {{version}}', version: latest.version })} • {latest.title}
                   </div>
                   <div className="bl-proposal__card-meta">
-                    {fmtProposalPrice(latest.price_cents, latest.currency)}
+                    {fmtProposalPrice(latest, t('consultantProposal.freePrice'))}
                     {' • '}
                     {t(`consultantProposal.status.${latest.status}`, { defaultValue: latest.status.replace(/_/g, ' ') })}
                   </div>
@@ -606,7 +608,7 @@ function ProposalReview({ requestId }) {
                 {history.map((proposal) => (
                   <li key={proposal.id} className="bl-proposal__history-item">
                     <button type="button" onClick={() => setExpandedId((prev) => (prev === proposal.id ? null : proposal.id))} className="bl-proposal__history-button" data-track="ui.478f2e3593.13">
-                      {t('consultantProposal.versionLabel', { defaultValue: 'Version {{version}}', version: proposal.version })} • {proposal.title} • {fmtProposalPrice(proposal.price_cents, proposal.currency)} • {t(`consultantProposal.status.${proposal.status}`, { defaultValue: proposal.status.replace(/_/g, ' ') })}
+                      {t('consultantProposal.versionLabel', { defaultValue: 'Version {{version}}', version: proposal.version })} • {proposal.title} • {fmtProposalPrice(proposal, t('consultantProposal.freePrice'))} • {t(`consultantProposal.status.${proposal.status}`, { defaultValue: proposal.status.replace(/_/g, ' ') })}
                     </button>
                     {expandedId === proposal.id && proposal.decision_reason && (
                       <p className="bl-proposal__history-reason">{proposal.decision_reason}</p>

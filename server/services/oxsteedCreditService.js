@@ -16,16 +16,10 @@ const { resolveLimitMinor } = require('./creditCompliance/limitRules');
 const { creditRemainder } = require('../utils/creditRemainder');
 
 const CREDIT_CURRENCY = 'USD';
-// Credit amounts are stored as integer minor units. Keep this map explicit:
+// Credit amounts are stored as integer minor units. The precision map
+// is the platform currency registry (utils/platformCurrencies, D-2291):
 // currency precision must never be inferred from an admin-provided code.
-const CREDIT_CURRENCY_MINOR_UNITS = Object.freeze({
-  AED: 2, AUD: 2, BRL: 2, CAD: 2, CHF: 2, CNY: 2, CZK: 2, DOP: 2,
-  EGP: 2, EUR: 2, GBP: 2, HKD: 2, HTG: 2, HUF: 2, ILS: 2, INR: 2,
-  MAD: 2, MXN: 2, NGN: 2, NOK: 2, NZD: 2, PHP: 2, PLN: 2, RON: 2,
-  SAR: 2, SEK: 2, SGD: 2, THB: 2, TRY: 2, USD: 2, ZAR: 2,
-  BHD: 3, IQD: 3, JOD: 3, KWD: 3, LYD: 3, OMR: 3, TND: 3,
-  CLP: 0, ISK: 0, JPY: 0, KRW: 0, PYG: 0, UGX: 0, VND: 0, VUV: 0, XAF: 0, XOF: 0, XPF: 0,
-});
+const { PLATFORM_CURRENCY_MINOR_UNITS: CREDIT_CURRENCY_MINOR_UNITS } = require('../utils/platformCurrencies');
 // Every currency in the verified precision map is available by default.
 // Deployments can still narrow this set with the explicit environment allowlist
 // until funding, settlement, tax, and compliance checks are complete.

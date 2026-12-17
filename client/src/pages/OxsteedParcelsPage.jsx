@@ -18,6 +18,7 @@ export default function OxsteedParcelsPage() {
   const [stations, setStations] = useState([]);
   const [mine, setMine] = useState([]);
   const [offers, setOffers] = useState([]);
+  const [driverBond, setDriverBond] = useState(null);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [quote, setQuote] = useState(null);
@@ -51,6 +52,7 @@ export default function OxsteedParcelsPage() {
       setStations(st); setMine(my.shipments || []);
       const off = await api.get('/parcels/driver/offers').catch(() => null);
       setOffers(off?.data?.offers || []);
+      setDriverBond(off?.data || null);
     } catch { setError(t('oxsteedParcels.error')); }
   }, [t]);
   useEffect(() => { load(); }, [load]);
@@ -408,6 +410,30 @@ export default function OxsteedParcelsPage() {
         <p>{t('oxsteedParcels.driverBody')}</p>
         <p>{t('oxsteedParcels.stationOwnerDriverNote')}</p>
         <p>{t('oxsteedParcels.bondHeldNote')}</p>
+        <p>{t('oxsteedParcels.bondSlashNote')}</p>
+        {driverBond && driverBond.bondMinor != null && (
+          <p>{t('oxsteedParcels.bondStatusLine', {
+            bond: money(driverBond.bondMinor, driverBond.bondCurrency),
+            reserved: money(driverBond.bondReservedMinor || 0,
+              driverBond.bondCurrency),
+            available: money(driverBond.bondAvailableMinor || 0,
+              driverBond.bondCurrency),
+          })}</p>)}
+        {driverBond?.bondReductionBlocked && (
+          <p role="alert">{t('oxsteedParcels.bondReductionBlocked')}</p>)}
+        {(driverBond?.recentBondSlashes || []).length > 0 && (
+          <>
+            <h3>{t('oxsteedParcels.bondSlashedTitle')}</h3>
+            <ul className="verify-list">
+              {driverBond.recentBondSlashes.map((slash) => (
+                <li key={slash.claim_id}><span>
+                  {t('oxsteedParcels.bondSlashedLine', {
+                    amount: money(slash.amount_minor, slash.currency),
+                    tracking: slash.tracking_code,
+                  })}</span></li>
+              ))}
+            </ul>
+          </>)}
         <div className="verify-form">
           <label>{t('oxsteedParcels.bondAmount')}
             <input type="number" min="0" step="1" value={bond.amount}

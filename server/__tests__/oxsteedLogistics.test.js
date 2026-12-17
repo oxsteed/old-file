@@ -203,3 +203,91 @@ describe('station owner cannot drive their own station parcel (D-2289)', () => {
     expect(svc.isStationOwnerDriver(base, null)).toBe(false);
   });
 });
+
+describe('driver bond forfeiture attribution (D-2292)', () => {
+  const ev = (...types) => types.map((event_type) => ({ event_type }));
+  const ship = (status, extra = {}) => ({
+    status, driver_user_id: 'driver-1', ...extra,
+  });
+  test('driver leg with dispatch scan supports attribution', () => {
+    const e = svc.bondCustodyEvidence(ship('in_transit'),
+      ev('created', 'intake', 'driver_accepted', 'dispatched'));
+    expect(e.custodian).toBe('driver');
+    expect(e.driverCustodySupported).toBe(true);
+    // Dest receipt pending is still the driver leg.
+    expect(svc.bondCustodyEvidence(
+      ship('in_transit', { pending_handoff: 'dest_receipt' }),
+      ev('dispatched', 'handoff_pending')).driverCustodySupported).toBe(true);
+    // Exception from the driver leg keeps the leg; the admin may
+    // still record exculpated instead of slashing.
+    expect(svc.bondCustodyEvidence(
+      ship('exception', { exception_from_status: 'in_transit' }),
+      ev('dispatched', 'exception')).driverCustodySupported).toBe(true);
+    expect(svc.bondCustodyEvidence(ship('out_for_delivery'),
+      ev('dispatched', 'arrived_dest', 'out_for_delivery'))
+      .driverCustodySupported).toBe(true);
+  });
+  test('station legs never support a slash', () => {
+    // Accepted but not dispatched: origin station still holds it.
+    expect(svc.bondCustodyEvidence(
+      ship('dropped_off', { pending_handoff: 'dispatch' }),
+      ev('intake', 'driver_accepted')).custodian).toBe('station');
+    expect(svc.bondCustodyEvidence(ship('at_dest_station'),
+      ev('dispatched', 'arrived_dest')).custodian).toBe('station');
+    expect(svc.bondCustodyEvidence(
+      ship('at_dest_station', { pending_handoff: 'last_mile_release' }),
+      ev('dispatched', 'arrived_dest', 'handoff_pending'))
+      .driverCustodySupported).toBe(false);
+    expect(svc.bondCustodyEvidence(
+      ship('exception', { exception_from_status: 'at_dest_station' }),
+      ev('dispatched', 'arrived_dest', 'exception')).custodian)
+      .toBe('station');
+  });
+  test('missing scans and terminal custody fail closed', () => {
+    expect(svc.bondCustodyEvidence(ship('in_transit'), ev('intake'))
+      .driverCustodySupported).toBe(false);
+    expect(svc.bondCustodyEvidence(ship('out_for_delivery'),
+      ev('dispatched', 'arrived_dest')).driverCustodySupported).toBe(false);
+    for (const status of ['delivered', 'returned', 'cancelled', 'lost']) {
+      expect(svc.bondCustodyEvidence(ship(status),
+        ev('dispatched', status)).driverCustodySupported).toBe(false);
+    }
+    expect(svc.bondCustodyEvidence(
+      { status: 'in_transit', driver_user_id: null }, ev('dispatched'))
+      .custodian).toBe('unknown');
+  });
+  test('slash caps at reservation, claim, and bond held', () => {
+    const base = { kind: 'loss', attribution: 'driver_custody' };
+    expect(svc.bondSlashMinor({ ...base, claimAmountMinor: 50000,
+      reservedMinor: 31600, bondMinor: 40000 })).toBe(31600);
+    expect(svc.bondSlashMinor({ ...base, claimAmountMinor: 100,
+      reservedMinor: 31600, bondMinor: 40000 })).toBe(100);
+    expect(svc.bondSlashMinor({ ...base, claimAmountMinor: 50000,
+      reservedMinor: 31600, bondMinor: 20000 })).toBe(20000);
+    expect(svc.bondSlashMinor({ ...base, claimAmountMinor: 50000,
+      reservedMinor: 0, bondMinor: 40000 })).toBe(0);
+  });
+  test('only driver-custody loss slashes; other attributions free', () => {
+    for (const attribution of ['station_custody', 'unattributed',
+      'exculpated', null]) {
+      expect(svc.bondSlashMinor({ kind: 'loss', attribution,
+        claimAmountMinor: 50000, reservedMinor: 31600, bondMinor: 40000 }))
+        .toBe(0);
+    }
+    for (const kind of ['damage', 'delay']) {
+      expect(svc.bondSlashMinor({ kind, attribution: 'driver_custody',
+        claimAmountMinor: 50000, reservedMinor: 31600, bondMinor: 40000 }))
+        .toBe(0);
+    }
+  });
+  test('reduction detection covers currency change release', () => {
+    const prior = { bond_minor: 40000, bond_currency: 'EUR' };
+    expect(svc.isBondReduction(prior, 39999, 'EUR')).toBe(true);
+    expect(svc.isBondReduction(prior, 40000, 'EUR')).toBe(false);
+    expect(svc.isBondReduction(prior, 41000, 'EUR')).toBe(false);
+    expect(svc.isBondReduction(prior, 40000, 'USD')).toBe(true);
+    expect(svc.isBondReduction(
+      { bond_minor: 0, bond_currency: 'EUR' }, 0, 'USD')).toBe(false);
+    expect(svc.isBondReduction(null, 0, 'EUR')).toBe(false);
+  });
+});

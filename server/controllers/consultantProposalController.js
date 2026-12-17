@@ -13,6 +13,8 @@ const { requireClearConflictDeclaration } = require('./consultantScreeningContro
 const { hasGlobalGrant } = require('../middleware/adminAuth');
 const { isImpersonatedRequest } = require('../middleware/rejectImpersonated');
 const { checkConsultantEligibility } = require('../services/consultantEligibility');
+const { normalizePlatformCurrency } = require('../utils/platformCurrencies');
+const { formatMinorUnits } = require('../utils/currencyPrecision');
 
 // Group 10 Slice D (items 521-525): agree on work.
 // Engagement proposals on the business-launch referral
@@ -266,12 +268,37 @@ function validateExclusions(exclusions) {
   return { ok: true, value: cleaned };
 }
 
-function validatePrice(priceCents) {
-  if (priceCents === undefined || priceCents === null) return { ok: true, value: null };
-  if (!Number.isInteger(priceCents) || priceCents < 0) {
-    return { ok: false, error: 'Price must be a whole number of cents, zero or more.' };
+// D-2291: a proposal price is denominated in a platform-registry
+// currency and is above zero unless the explicit free flag is set.
+// Validation runs before any write, so a fake currency code is a 400
+// here and can never throw later in email construction after a send
+// has committed.
+function validateProposalPrice({ price_cents: priceCents, currency, is_free: isFree }) {
+  const cleanCurrency = currency === undefined || currency === null || currency === ''
+    ? 'USD'
+    : normalizePlatformCurrency(currency);
+  if (!cleanCurrency) {
+    return { ok: false, error: 'Currency is not a supported currency.', code: 'proposal_currency_unsupported' };
   }
-  return { ok: true, value: priceCents };
+  if (isFree !== undefined && typeof isFree !== 'boolean') {
+    return { ok: false, error: 'is_free must be true or false.', code: 'proposal_free_invalid' };
+  }
+  const free = isFree === true;
+  if (priceCents === undefined || priceCents === null) {
+    return free
+      ? { ok: true, value: 0, currency: cleanCurrency, isFree: true }
+      : { ok: true, value: null, currency: cleanCurrency, isFree: false };
+  }
+  if (!Number.isInteger(priceCents) || priceCents < 0) {
+    return { ok: false, error: 'Price must be a whole number of minor units, zero or more.', code: 'proposal_price_invalid' };
+  }
+  if (free && priceCents !== 0) {
+    return { ok: false, error: 'A free proposal has a price of zero.', code: 'proposal_free_price_conflict' };
+  }
+  if (!free && priceCents === 0) {
+    return { ok: false, error: 'Price must be above zero unless the proposal is marked free.', code: 'proposal_price_must_be_positive' };
+  }
+  return { ok: true, value: priceCents, currency: cleanCurrency, isFree: free };
 }
 
 // A notification is best-effort: a delivery failure is logged and never
@@ -311,11 +338,13 @@ async function emailProposalClient(referral, subject, intro, lines) {
   }
 }
 
-function fmtPriceCents(priceCents, currency) {
+function fmtPriceCents(priceCents, currency, isFree = false) {
+  if (isFree) return 'Free';
   if (priceCents === null || priceCents === undefined) return '—';
-  return new Intl.NumberFormat('en-US', {
-    style: 'currency', currency: currency || 'USD',
-  }).format(priceCents / 100);
+  // Precision-aware in the stored currency, and never throws: a legacy
+  // row with an unknown code renders as a plain amount, not a crash
+  // after the send has committed.
+  return formatMinorUnits(priceCents, normalizePlatformCurrency(currency) || 'USD', 'en-US');
 }
 
 function clientActionUrl() {
@@ -392,7 +421,7 @@ exports.getProposal = async (req, res) => {
 exports.createProposal = async (req, res) => {
   const requestId = req.params.requestId;
   if (!validRequestId(requestId)) return res.status(404).json({ error: 'Referral not found.' });
-  const { title, scope_summary, price_cents, currency, deliverables, exclusions } = req.body || {};
+  const { title, scope_summary, price_cents, currency, is_free, deliverables, exclusions } = req.body || {};
   const cleanTitle = typeof title === 'string' ? title.trim() : '';
   if (!cleanTitle || cleanTitle.length > 255) {
     return res.status(400).json({ error: 'A proposal title is required (255 characters or fewer).' });
@@ -401,12 +430,9 @@ exports.createProposal = async (req, res) => {
   if (cleanScope !== null && cleanScope.length > 5000) {
     return res.status(400).json({ error: 'Scope must be 5000 characters or fewer.' });
   }
-  const price = validatePrice(price_cents);
-  if (!price.ok) return res.status(400).json({ error: price.error });
-  const cleanCurrency = currency === undefined || currency === null ? 'USD' : String(currency).toUpperCase();
-  if (!/^[A-Z]{3}$/.test(cleanCurrency)) {
-    return res.status(400).json({ error: 'Currency must be a 3-letter code.' });
-  }
+  const price = validateProposalPrice({ price_cents, currency, is_free });
+  if (!price.ok) return res.status(400).json({ error: price.error, code: price.code });
+  const cleanCurrency = price.currency;
   const cleanDeliverables = validateDeliverables(deliverables);
   if (!cleanDeliverables.ok) return res.status(400).json({ error: cleanDeliverables.error });
   const cleanExclusions = validateExclusions(exclusions);
@@ -432,10 +458,10 @@ exports.createProposal = async (req, res) => {
       const version = Number(max_version) + 1;
       const { rows: [created] } = await client.query(
         `INSERT INTO consulting_engagement_proposals
-           (request_id, consultant_id, version, title, scope_summary, price_cents, currency, status, created_by)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'draft', $2)
+           (request_id, consultant_id, version, title, scope_summary, price_cents, currency, is_free, status, created_by)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'draft', $2)
          RETURNING *`,
-        [requestId, req.user.id, version, cleanTitle, cleanScope?.trim() || null, price.value, cleanCurrency],
+        [requestId, req.user.id, version, cleanTitle, cleanScope?.trim() || null, price.value, cleanCurrency, price.isFree],
       );
       for (const item of cleanDeliverables.value) {
         await client.query(
@@ -471,7 +497,7 @@ exports.updateProposal = async (req, res) => {
   if (!validRequestId(requestId) || !Number.isInteger(proposalId) || proposalId <= 0) {
     return res.status(404).json({ error: 'Proposal not found.' });
   }
-  const { title, scope_summary, price_cents, currency, deliverables, exclusions } = req.body || {};
+  const { title, scope_summary, price_cents, currency, is_free, deliverables, exclusions } = req.body || {};
   const cleanTitle = typeof title === 'string' ? title.trim() : '';
   if (!cleanTitle || cleanTitle.length > 255) {
     return res.status(400).json({ error: 'A proposal title is required (255 characters or fewer).' });
@@ -480,12 +506,9 @@ exports.updateProposal = async (req, res) => {
   if (cleanScope !== null && cleanScope.length > 5000) {
     return res.status(400).json({ error: 'Scope must be 5000 characters or fewer.' });
   }
-  const price = validatePrice(price_cents);
-  if (!price.ok) return res.status(400).json({ error: price.error });
-  const cleanCurrency = currency === undefined || currency === null ? 'USD' : String(currency).toUpperCase();
-  if (!/^[A-Z]{3}$/.test(cleanCurrency)) {
-    return res.status(400).json({ error: 'Currency must be a 3-letter code.' });
-  }
+  const price = validateProposalPrice({ price_cents, currency, is_free });
+  if (!price.ok) return res.status(400).json({ error: price.error, code: price.code });
+  const cleanCurrency = price.currency;
   const cleanDeliverables = validateDeliverables(deliverables);
   if (!cleanDeliverables.ok) return res.status(400).json({ error: cleanDeliverables.error });
   const cleanExclusions = validateExclusions(exclusions);
@@ -526,10 +549,10 @@ exports.updateProposal = async (req, res) => {
       }
       const { rows: updatedRows } = await client.query(
         `UPDATE consulting_engagement_proposals
-            SET title = $1, scope_summary = $2, price_cents = $3, currency = $4, updated_at = NOW()
+            SET title = $1, scope_summary = $2, price_cents = $3, currency = $4, is_free = $6, updated_at = NOW()
           WHERE id = $5 AND status = 'draft'
           RETURNING id`,
-        [cleanTitle, cleanScope?.trim() || null, price.value, cleanCurrency, proposalId],
+        [cleanTitle, cleanScope?.trim() || null, price.value, cleanCurrency, proposalId, price.isFree],
       );
       if (updatedRows.length === 0) {
         throw new TxnConflict(409, { error: 'Only a draft proposal can be edited. Send a new version instead.' });
@@ -631,6 +654,18 @@ exports.sendProposal = async (req, res) => {
       if (locked.price_cents === null || locked.price_cents === undefined) {
         throw new TxnConflict(400, { error: 'A price is required before sending.' });
       }
+      // D-2291: revalidate the stored denomination inside the
+      // transaction, before any write. A legacy draft with a fake
+      // currency code or a zero price without the free flag cannot
+      // send, so email construction after commit never sees it.
+      const sendPrice = validateProposalPrice({
+        price_cents: locked.price_cents,
+        currency: locked.currency,
+        is_free: locked.is_free === true,
+      });
+      if (!sendPrice.ok) {
+        throw new TxnConflict(400, { error: sendPrice.error, code: sendPrice.code });
+      }
       const { rows: deliverableRows } = await client.query(
         `SELECT id FROM consulting_proposal_deliverables WHERE proposal_id = $1 LIMIT 1`,
         [proposalId],
@@ -685,7 +720,7 @@ exports.sendProposal = async (req, res) => {
       `Your consultant sent an engagement proposal (version ${full.version}) for your business-launch inquiry. Review the scope, deliverables, and price, then approve it or ask for changes.`,
       [
         { label: 'Proposal', value: full.title },
-        { label: 'Price', value: fmtPriceCents(full.price_cents, full.currency) },
+        { label: 'Price', value: fmtPriceCents(full.price_cents, full.currency, full.is_free === true) },
         { label: 'Deliverables', value: String(full.deliverables.length) },
       ],
     );
