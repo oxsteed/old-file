@@ -1682,6 +1682,162 @@ if (rawUrl) {
     expect(caseVariant.error).toMatchObject({ code: 'supplier_reactivation_required' });
   });
 
+  test('item reactivation preserves recorded fields, syncs menu availability, explicit fields overwrite', async () => {
+    const { rows: [supplier] } = await db.query(
+      `INSERT INTO restaurant_inventory_suppliers (restaurant_id, name, status, is_active)
+       VALUES (3,'Preserve Dairy','active',TRUE) RETURNING *`
+    );
+    const { rows: [otherSupplier] } = await db.query(
+      `INSERT INTO restaurant_inventory_suppliers (restaurant_id, name, status, is_active)
+       VALUES (3,'Replacement Dairy','active',TRUE) RETURNING *`
+    );
+    const { rows: [area] } = await db.query(
+      `INSERT INTO restaurant_inventory_storage_areas (restaurant_id, name, area_type, is_active)
+       VALUES (3,'Preserve Cooler','walk_in_cooler',TRUE) RETURNING *`
+    );
+    const { rows: [otherArea] } = await db.query(
+      `INSERT INTO restaurant_inventory_storage_areas (restaurant_id, name, area_type, is_active)
+       VALUES (3,'Replacement Cooler','walk_in_cooler',TRUE) RETURNING *`
+    );
+    const item = await seedItem({ name: 'Preserved Milk', quantity: 10 });
+    await db.query(
+      `UPDATE restaurant_inventory_items
+          SET category='dairy', low_stock_threshold=3, reorder_point=4,
+              critical_level=1, par_level=30, sku='SKU-OLD',
+              supplier_id=$1, supplier_name='Preserve Dairy',
+              storage_area_id=$2, unit_cost=2.5, unit_cost_currency_code='HTG',
+              is_active=FALSE
+        WHERE id=$3`,
+      [supplier.id, area.id, item.id]
+    );
+    await db.query(
+      `INSERT INTO food_menu_items
+         (id,restaurant_id,name,is_available,inventory_available,inventory_availability_state)
+       VALUES (41,3,'Latte',FALSE,FALSE,'unavailable')`
+    );
+    await db.query(
+      `INSERT INTO restaurant_inventory_item_mappings
+         (restaurant_id, inventory_item_id, menu_item_id, usage_label, required_quantity)
+       VALUES (3,$1,41,'milk',1)`, [item.id]
+    );
+
+    const revived = await call(inventory.createItem, {
+      body: { name: 'Preserved Milk', unit: 'ea', quantity: 0, locationId: 101, reactivate: true },
+    });
+    expect(revived.error).toBeNull();
+    expect(revived.payload.reactivated).toBe(true);
+    expect(Number(revived.payload.item.id)).toBe(Number(item.id));
+    expect(revived.payload.item.category).toBe('dairy');
+    expect(Number(revived.payload.item.low_stock_threshold)).toBe(3);
+    expect(Number(revived.payload.item.reorder_point)).toBe(4);
+    expect(Number(revived.payload.item.critical_level)).toBe(1);
+    expect(Number(revived.payload.item.par_level)).toBe(30);
+    expect(revived.payload.item.sku).toBe('SKU-OLD');
+    expect(Number(revived.payload.item.supplier_id)).toBe(Number(supplier.id));
+    expect(revived.payload.item.supplier_name).toBe('Preserve Dairy');
+    expect(Number(revived.payload.item.storage_area_id)).toBe(Number(area.id));
+    expect(Number(revived.payload.item.unit_cost)).toBe(2.5);
+    expect(revived.payload.item.unit_cost_currency_code).toBe('HTG');
+    // Restored stock rejoins mapped-menu availability in the same write.
+    expect(revived.payload.availability.applied).toBe(true);
+    expect(revived.payload.availability.changes).toHaveLength(1);
+    const { rows: [override] } = await db.query(
+      `SELECT inventory_available, inventory_availability_state
+         FROM restaurant_store_menu_overrides
+        WHERE restaurant_id=3 AND location_id=101 AND menu_item_id=41`
+    );
+    expect(override.inventory_available).toBe(true);
+    expect(override.inventory_availability_state).toBe('available');
+
+    await db.query('UPDATE restaurant_inventory_items SET is_active=FALSE WHERE id=$1', [item.id]);
+    const overwritten = await call(inventory.createItem, {
+      body: {
+        name: 'Preserved Milk', unit: 'ea', quantity: 0, locationId: 101, reactivate: true,
+        category: 'produce', reorderPoint: 9, criticalLevel: 2, parLevel: 40,
+        sku: 'SKU-NEW', supplierId: Number(otherSupplier.id),
+        storageAreaId: Number(otherArea.id), unitCost: 4, unitCostCurrencyCode: 'USD',
+      },
+    });
+    expect(overwritten.error).toBeNull();
+    expect(overwritten.payload.item.category).toBe('produce');
+    expect(Number(overwritten.payload.item.low_stock_threshold)).toBe(9);
+    expect(Number(overwritten.payload.item.reorder_point)).toBe(9);
+    expect(Number(overwritten.payload.item.critical_level)).toBe(2);
+    expect(Number(overwritten.payload.item.par_level)).toBe(40);
+    expect(overwritten.payload.item.sku).toBe('SKU-NEW');
+    expect(Number(overwritten.payload.item.supplier_id)).toBe(Number(otherSupplier.id));
+    expect(overwritten.payload.item.supplier_name).toBe('Replacement Dairy');
+    expect(Number(overwritten.payload.item.storage_area_id)).toBe(Number(otherArea.id));
+    expect(Number(overwritten.payload.item.unit_cost)).toBe(4);
+    expect(overwritten.payload.item.unit_cost_currency_code).toBe('USD');
+  });
+
+  test('active twin makes deleted/inactive twin irrelevant to Add', async () => {
+    const active = await seedItem({ name: 'Twin Milk', quantity: 5 });
+    const inactiveTwin = await seedItem({ name: 'Twin Milk', quantity: 7 });
+    await db.query('UPDATE restaurant_inventory_items SET is_active=FALSE WHERE id=$1', [inactiveTwin.id]);
+    const added = await call(inventory.createItem, {
+      body: { name: 'Twin Milk', unit: 'ea', quantity: 2, locationId: 101 },
+    });
+    expect(added.error).toBeNull();
+    expect(added.payload.reactivated).toBe(false);
+    expect(added.payload.createdAfterDeleted).toBe(false);
+    expect(Number(added.payload.item.id)).not.toBe(Number(active.id));
+    expect(Number(added.payload.item.id)).not.toBe(Number(inactiveTwin.id));
+    const { rows: [twinAfter] } = await db.query(
+      'SELECT is_active FROM restaurant_inventory_items WHERE id=$1', [inactiveTwin.id]
+    );
+    expect(twinAfter.is_active).toBe(false);
+
+    const activeEggs = await seedItem({ name: 'Twin Eggs', quantity: 5 });
+    const deletedTwin = await seedItem({ name: 'Twin Eggs', quantity: 7 });
+    await db.query(
+      'UPDATE restaurant_inventory_items SET is_active=FALSE, deleted_at=NOW() WHERE id=$1',
+      [deletedTwin.id]
+    );
+    const addedEggs = await call(inventory.createItem, {
+      body: { name: 'Twin Eggs', unit: 'ea', quantity: 0, locationId: 101 },
+    });
+    expect(addedEggs.error).toBeNull();
+    expect(addedEggs.payload.reactivated).toBe(false);
+    expect(addedEggs.payload.createdAfterDeleted).toBe(false);
+    expect(Number(addedEggs.payload.item.id)).not.toBe(Number(activeEggs.id));
+    expect(Number(addedEggs.payload.item.id)).not.toBe(Number(deletedTwin.id));
+    const { rows: [deletedAfter] } = await db.query(
+      'SELECT deleted_at FROM restaurant_inventory_items WHERE id=$1', [deletedTwin.id]
+    );
+    expect(deletedAfter.deleted_at).not.toBeNull();
+  });
+
+  test('supplier partial reactivation signal reactivates both fields truthfully', async () => {
+    await db.query(
+      `INSERT INTO restaurant_inventory_suppliers (restaurant_id, name, status, is_active)
+       VALUES (3,'Status Only Co','inactive',FALSE),
+              (3,'Flag Only Co','issue_reported',FALSE),
+              (3,'Guarded Co','inactive',FALSE)`
+    );
+    const unconfirmed = await call(operations.createSupplier, {
+      body: { name: 'Guarded Co', status: 'active' },
+    });
+    expect(unconfirmed.error).toMatchObject({ status: 409, code: 'supplier_reactivation_required' });
+
+    const byStatus = await call(operations.createSupplier, {
+      body: { name: 'Status Only Co', status: 'active', reactivate: true },
+    });
+    expect(byStatus.error).toBeNull();
+    expect(byStatus.payload.reactivated).toBe(true);
+    expect(byStatus.payload.supplier.status).toBe('active');
+    expect(byStatus.payload.supplier.is_active).toBe(true);
+
+    const byFlag = await call(operations.createSupplier, {
+      body: { name: 'Flag Only Co', isActive: true, reactivate: true },
+    });
+    expect(byFlag.error).toBeNull();
+    expect(byFlag.payload.reactivated).toBe(true);
+    expect(byFlag.payload.supplier.status).toBe('active');
+    expect(byFlag.payload.supplier.is_active).toBe(true);
+  });
+
   test('supplied invalid invoice currency is rejected, never substituted', async () => {
     const item = await seedItem({ quantity: 0 });
     const bad = await call(operations.createReceipt, {

@@ -649,7 +649,23 @@ exports.createItem = async (req, res, next) => {
 
     const name = normalizeString(req.body.name, 160);
     if (!name) throw new AppError('Validation failed', 400, 'validation_failed', { name: 'Name is required' });
-    const category = CATEGORIES.includes(req.body.category) ? req.body.category : 'general';
+    const has = (key) => Object.prototype.hasOwnProperty.call(req.body, key);
+    // Reactivation preserves the recorded item unless a field was
+    // explicitly supplied: an omitted field (or an empty input) is not
+    // an instruction to wipe category, thresholds, sku, supplier, area,
+    // or unit cost back to create-time defaults.
+    const supplied = {
+      category: CATEGORIES.includes(req.body.category),
+      reorderPoint: (has('reorderPoint') && req.body.reorderPoint !== null && req.body.reorderPoint !== '')
+        || (has('lowStockThreshold') && req.body.lowStockThreshold !== null && req.body.lowStockThreshold !== ''),
+      criticalLevel: has('criticalLevel') && req.body.criticalLevel !== null && req.body.criticalLevel !== '',
+      parLevel: has('parLevel') && req.body.parLevel !== null && req.body.parLevel !== '',
+      sku: has('sku'),
+      supplier: has('supplierId') || has('supplierName'),
+      storageArea: has('storageAreaId'),
+      unitCost: has('unitCost') && req.body.unitCost !== null && req.body.unitCost !== '',
+    };
+    const category = supplied.category ? req.body.category : 'general';
     const quantity = parseQty(req.body.quantity) ?? 0;
     const reorderPoint = parseQty(req.body.reorderPoint ?? req.body.lowStockThreshold, 'reorderPoint') ?? 0;
     const criticalLevel = parseQty(req.body.criticalLevel, 'criticalLevel') ?? 0;
@@ -707,6 +723,7 @@ exports.createItem = async (req, res, next) => {
       lotNumber: canonicalText(lotNumber, 120), lotExpiresAt,
       note: canonicalText(note), openingStockClientOperationId,
       reactivate: req.body.reactivate === true,
+      supplied,
     });
     const openingHash = payloadHash({
       openingStock: true, quantity: canonicalQuantity(quantity),
@@ -736,6 +753,13 @@ exports.createItem = async (req, res, next) => {
         requestedLocationId,
       });
       await assertExistingItemLocationAccess(restaurant, req.user.id, itemLocationId, client);
+      // Serialize creates for one item identity so the active/inactive
+      // twin decision below cannot race a concurrent Add of the same
+      // name/unit/store into reactivating a twin beside a live item.
+      await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [
+        `inventory-item-identity:${restaurantId}:${name.trim().toLowerCase()}:${unit.trim().toLowerCase()}:${itemLocationId ?? ''}`,
+      ]);
+      let supplierRecordName = null;
       if (supplierId || storageAreaId) {
         const { rows: [ownership] } = await client.query(
           `SELECT ($2::bigint IS NULL OR EXISTS(
@@ -744,22 +768,35 @@ exports.createItem = async (req, res, next) => {
                   )) AS supplier_ok,
                   ($3::bigint IS NULL OR EXISTS(
                     SELECT 1 FROM restaurant_inventory_storage_areas WHERE id = $3 AND restaurant_id = $1 AND is_active = TRUE
-                  )) AS area_ok`,
+                  )) AS area_ok,
+                  (SELECT name FROM restaurant_inventory_suppliers
+                    WHERE id = $2 AND restaurant_id = $1) AS supplier_name`,
           [restaurantId, supplierId, storageAreaId]
         );
         if (!ownership.supplier_ok || !ownership.area_ok) {
           throw new AppError('Inventory reference not found', 404, 'inventory_reference_not_found');
         }
+        supplierRecordName = ownership.supplier_name || null;
       }
-      const { rows: [inactiveMatch] } = await client.query(
+      const effectiveSupplierName = supplierRecordName || supplierName;
+      const { rows: identityMatches } = await client.query(
         `SELECT * FROM restaurant_inventory_items
           WHERE restaurant_id = $1 AND LOWER(TRIM(name)) = LOWER(TRIM($2))
             AND LOWER(TRIM(unit)) = LOWER(TRIM($3))
             AND location_id IS NOT DISTINCT FROM $4
-            AND (is_active = FALSE OR deleted_at IS NOT NULL)
-          ORDER BY deleted_at NULLS FIRST, id LIMIT 1 FOR UPDATE`,
+          ORDER BY (is_active = TRUE AND deleted_at IS NULL) DESC,
+                   deleted_at NULLS FIRST, id
+          FOR UPDATE`,
         [restaurantId, name, unit, itemLocationId]
       );
+      // A live item with this identity makes any deleted/inactive twin
+      // irrelevant: Add proceeds as a plain create (the same as adding
+      // beside a live item with no twin) and never prompts for, 409s on,
+      // or reactivates the twin into a duplicate.
+      const activeMatch = identityMatches.find(
+        (row) => row.is_active === true && !row.deleted_at
+      ) || null;
+      const inactiveMatch = activeMatch ? null : (identityMatches[0] || null);
       const deletedMatch = inactiveMatch?.deleted_at ? inactiveMatch : null;
       if (deletedMatch && req.body.reactivate !== true) {
         throw new AppError(
@@ -784,20 +821,46 @@ exports.createItem = async (req, res, next) => {
       const createdAfterDeleted = Boolean(deletedMatch);
       if (inactiveMatch && !deletedMatch) {
         reactivated = true;
+        // Preserve every recorded field the operator did not explicitly
+        // supply; only supplied fields overwrite the revived item.
+        const preserved = {
+          category: supplied.category ? category : (inactiveMatch.category || 'general'),
+          lowStockThreshold: supplied.reorderPoint
+            ? reorderPoint : (Number(inactiveMatch.low_stock_threshold) || 0),
+          reorderPoint: supplied.reorderPoint
+            ? reorderPoint : (Number(inactiveMatch.reorder_point) || 0),
+          criticalLevel: supplied.criticalLevel
+            ? criticalLevel : (Number(inactiveMatch.critical_level) || 0),
+          parLevel: supplied.parLevel
+            ? parLevel : (Number(inactiveMatch.par_level) || 0),
+          sku: supplied.sku ? sku : inactiveMatch.sku,
+          supplierName: supplied.supplier ? effectiveSupplierName : inactiveMatch.supplier_name,
+          supplierId: supplied.supplier ? supplierId : inactiveMatch.supplier_id,
+          storageAreaId: supplied.storageArea ? storageAreaId : inactiveMatch.storage_area_id,
+          unitCost: supplied.unitCost ? unitCost : (Number(inactiveMatch.unit_cost) || 0),
+          // A currency supplied without a cost never reinterprets the
+          // preserved cost; cost and currency move together or not at all.
+          unitCostCurrencyCode: supplied.unitCost
+            ? unitCostCurrencyCode : inactiveMatch.unit_cost_currency_code,
+        };
         const { rows: [revived] } = await client.query(
           `UPDATE restaurant_inventory_items
               SET name = $2, category = $3, unit = $4, quantity = $5,
-                  low_stock_threshold = $6, reorder_point = $6,
-                  critical_level = $7, par_level = $8, sku = $9,
-                  supplier_name = $10, supplier_id = $11,
-                  storage_area_id = $12, unit_cost = $13,
-                  unit_cost_currency_code = $14,
-                  client_operation_id = $15, payload_hash = $16,
+                  low_stock_threshold = $6, reorder_point = $7,
+                  critical_level = $8, par_level = $9, sku = $10,
+                  supplier_name = $11, supplier_id = $12,
+                  storage_area_id = $13, unit_cost = $14,
+                  unit_cost_currency_code = $15,
+                  client_operation_id = $16, payload_hash = $17,
                   is_active = TRUE, updated_at = NOW()
             WHERE id = $1 RETURNING *`,
-          [inactiveMatch.id, name, category, unit, Number(inactiveMatch.quantity) || 0, reorderPoint,
-            criticalLevel, parLevel, sku, supplierName, supplierId,
-            storageAreaId, unitCost, unitCostCurrencyCode,
+          [inactiveMatch.id, name, preserved.category, unit,
+            Number(inactiveMatch.quantity) || 0,
+            preserved.lowStockThreshold, preserved.reorderPoint,
+            preserved.criticalLevel, preserved.parLevel, preserved.sku,
+            preserved.supplierName, preserved.supplierId,
+            preserved.storageAreaId, preserved.unitCost,
+            preserved.unitCostCurrencyCode,
             clientOperationId, clientOperationId ? hash : null]
         );
         created = revived;
@@ -818,7 +881,7 @@ exports.createItem = async (req, res, next) => {
           criticalLevel,
           parLevel,
           sku,
-          supplierName,
+          effectiveSupplierName,
           supplierId,
           storageAreaId,
           unitCost,
@@ -855,16 +918,27 @@ exports.createItem = async (req, res, next) => {
             (openingStockClientOperationId || clientOperationId) ? openingHash : null]
         );
       }
+      // A revived item rejoins mapped-menu availability immediately:
+      // its restored stock (or lack of it) decides the menu state now,
+      // not at the next unrelated stock write.
+      const availability = reactivated
+        ? await syncMappedMenuAvailability(client, restaurantId, {
+          inventoryItemId: created.id, locationId: itemLocationId,
+          apply: true, createdBy: req.user.id,
+        })
+        : { changes: [], applied: false };
       await logInventoryAudit(client, auditEntry(restaurant, 'item_created', 'item', created.id, req, {
         name: created.name,
         category: created.category,
         quantity: created.quantity,
         unit: created.unit,
-        supplierId,
+        supplierId: created.supplier_id,
+        reactivated,
+        createdAfterDeleted,
         supplierClientOperationId,
         openingStockClientOperationId,
       }, clientOperationId));
-      return { item: created, replayed: false, reactivated, createdAfterDeleted };
+      return { item: created, replayed: false, reactivated, createdAfterDeleted, availability };
     });
     res.status(result.replayed ? 200 : 201).json(result);
   } catch (err) {

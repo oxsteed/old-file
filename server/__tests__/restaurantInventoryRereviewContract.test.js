@@ -139,6 +139,53 @@ describe('inventory re-review client contract', () => {
     expect(page).toContain('const valid = (currencyValid || moneyEmpty) && costValid');
   });
 
+  test('seq guards, modifier gating, confirm-before-write, filter commit, loaded gating', () => {
+    // Out-of-order dashboard/supplier/area loads drop whole, and the
+    // switch reset is declared before the load effects it would
+    // otherwise invalidate.
+    expect(page).toContain('const seq = ++dashSeqRef.current;');
+    expect(page).toContain('const seq = ++suppliersSeqRef.current;');
+    expect(page).toContain('const seq = ++areasSeqRef.current;');
+    expect(page.indexOf('dashSeqRef.current += 1;'))
+      .toBeLessThan(page.indexOf('useDisplayPoller(loadDash'));
+    // Modifier picker offers active items only and its form/delete
+    // gate on canManageItems (itemsError included), never bare canManage.
+    expect(page).toContain('{activeItems.map((item) => (');
+    expect(page).not.toContain('canManage && !modifierError');
+    expect(page.match(/canManageItems && !modifierError/g)).toHaveLength(2);
+    expect(page).toContain('const modifierItemValid = activeItems.some(');
+    // AddItem: active twin suppresses the twin prompt, every confirm
+    // precedes the supplier write, and empty fields are omitted so
+    // reactivation preserves recorded values.
+    expect(page).toContain('const activeTwin = (allItems || []).some(');
+    expect(page).toContain('const inactiveItem = activeTwin ? null :');
+    expect(page.indexOf("'food.inv.deletedItemConfirm'"))
+      .toBeLessThan(page.indexOf('await createInventorySupplier(restaurantId, {'));
+    expect(page.indexOf("t('food.inv.reactivateSupplierConfirm'"))
+      .toBeLessThan(page.indexOf('await createInventorySupplier(restaurantId, {'));
+    expect(page).toContain('category: reactivating && !categoryTouched ? undefined : form.category,');
+    expect(page).toContain("reorderPoint: form.reorderPoint === '' ? undefined : Number(form.reorderPoint),");
+    expect(page).toContain("unitCost: form.unitCost === '' ? undefined : form.unitCost,");
+    // Pager filters commit only with a successful page; clicks never
+    // pre-commit filter state a failed load would leave lying.
+    expect(page).toContain('setRequestFilter(filter);');
+    expect(page).toContain('setIssueFilter(filter);');
+    expect(page).not.toContain("setRequestFilter('pending')");
+    expect(page).not.toContain("setIssueFilter('open')");
+    expect(page).not.toContain('setRequestFilter(null); loadRequests');
+    expect(page).not.toContain('setIssueFilter(null); loadIssues');
+    // Supplier creation and AddItem supplier/area fields require the
+    // lists to have loaded, not merely to have not errored yet.
+    expect(page).toContain(
+      "const canCreateSupplier = canManage && dashboard?.location_scope !== 'assigned' && suppliersLoaded && areasLoaded && !suppliersError && !areasError;"
+    );
+    expect(page).toContain('disabled={Boolean(suppliersError) || !suppliersLoaded}');
+    expect(page).toContain('disabled={Boolean(areasError) || !areasLoaded}');
+    expect(page).toContain('suppliersLoaded={suppliersLoaded}');
+    expect(page).toContain('areasLoaded={areasLoaded}');
+    expect(page).toContain('const supplierFieldsReady =');
+  });
+
   test('currency exponent helper covers JPY and KWD', () => {
     expect(foodShared).toContain('export function majorToMinorUnits');
     expect(foodShared).toContain("'JPY'");

@@ -86,6 +86,7 @@ describe('restaurant Inventory item backend', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [access()] })
       .mockResolvedValueOnce({ rows: [{ id: 11 }] })
+      .mockResolvedValueOnce({ rows: [{}] }) // item-identity advisory lock
       .mockResolvedValueOnce({ rows: [{ supplier_ok: false, area_ok: true }] });
 
     const response = await request(app())

@@ -1036,6 +1036,14 @@ exports.createSupplier = async (req, res, next) => {
           { supplierId: existing.id, previousStatus: existing.status }
         );
       }
+      if (reactivated) {
+        // Either signal (status: 'active' or isActive: true) is a full
+        // reactivation: both fields land active together, so the
+        // response never claims reactivated while the supplier stays
+        // inactive on the field the caller did not send.
+        fields.status = 'active';
+        fields.is_active = true;
+      }
       if (existing) {
         // Name-only (or partial) upsert never wipes contact/pricing fields
         // and never reactivates an inactive supplier.
