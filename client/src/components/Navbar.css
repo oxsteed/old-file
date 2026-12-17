@@ -591,8 +591,9 @@
   .ox-navbar-container .ox-nav-desktop .ox-lang-code { display: none; }
   /* French guest bar at 1024 overflowed in CI fonts (D-2305): trim
      link and control padding in the compact tier for margin. */
-  .ox-navbar[data-guest='true'] .ox-nav-desktop .ox-nav-link { padding-inline: 0.125rem !important; }
-  .ox-navbar[data-guest='true'] .ox-nav-desktop .ox-btn-primary { padding-inline: 0.5rem; }
+  .ox-navbar[data-guest='true'] .ox-nav-desktop .ox-nav-link { padding-inline: 0.125rem !important; font-size: 0.75rem !important; }
+  .ox-navbar[data-guest='true'] .ox-nav-desktop .ox-btn-primary { padding-inline: 0.5rem; font-size: 0.75rem; }
+  .ox-navbar[data-guest='true'] .ox-navbar-container { padding-inline: var(--space-4); }
   .ox-navbar-container .ox-nav-preferences button { padding-inline: 0.35rem; }
 }
 /* Intermediate tier 1280-1439: the full bar (four links, persona pair
