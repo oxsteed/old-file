@@ -11,9 +11,11 @@ const { logInventoryAudit } = require('../services/restaurantInventoryAuditServi
 const { assertScopedLocation } = require('../services/restaurantStoreBoundary');
 const { getLocationScope, assertLocationAccess } = require('../services/restaurantLocationAccessService');
 const {
-  lotTotalsSubquery, usableQuantitySql, round3, payloadHash,
+  lotTotalsSubquery, usableQuantitySql, reservedQuantitySubquery,
+  availableQuantitySql, round3, payloadHash,
   parseLotExpiryValue, canonicalQuantity, canonicalText,
 } = require('../services/restaurantInventoryStockService');
+const { minorUnitsPerMajor, minorUnitDecimals } = require('../utils/currencyPrecision');
 
 const AREA_TYPES = new Set(['dry_storage', 'walk_in_cooler', 'freezer', 'bar', 'packaging', 'receiving', 'prep', 'other']);
 const SUPPLIER_STATUSES = new Set(['active', 'inactive', 'issue_reported']);
@@ -257,6 +259,120 @@ async function computeReceiptPriceVariances(db, { restaurant, receipt, purchaseR
   };
 }
 
+
+// Substitute-supplier receiving (Emile approved): a receipt whose supplier
+// differs from the purchase request supplier, or that omits supplierId when
+// the request names a supplier, is a variance. It proceeds only with
+// inventory.manage approval and a recorded reason; the expected supplier,
+// reason, and approver land on the receipt and in the audit trail.
+function supplierMismatch(request, supplierId, supplierName) {
+  if (!request) return null;
+  if (request.supplier_id) {
+    if (supplierId && Number(request.supplier_id) === Number(supplierId)) return null;
+    return {
+      expectedSupplierId: Number(request.supplier_id),
+      expectedSupplierName: request.supplier_name || null,
+      actualSupplierId: supplierId ? Number(supplierId) : null,
+      actualSupplierName: supplierName || null,
+      omittedSupplierId: !supplierId,
+    };
+  }
+  if (request.supplier_name && supplierName
+    && String(request.supplier_name).trim().toLowerCase()
+      !== String(supplierName).trim().toLowerCase()) {
+    return {
+      expectedSupplierId: null,
+      expectedSupplierName: request.supplier_name,
+      actualSupplierId: supplierId ? Number(supplierId) : null,
+      actualSupplierName: supplierName,
+      omittedSupplierId: false,
+    };
+  }
+  return null;
+}
+
+function substituteApprovalInput(req) {
+  return {
+    approved: req.body.substituteSupplierApproved === true
+      || req.body.supplierMismatchApproved === true,
+    reason: text(
+      req.body.supplierMismatchReason || req.body.substituteSupplierReason
+        || req.body.supplierVarianceReason,
+      1000
+    ),
+  };
+}
+
+async function requireSubstituteApproval(req, restaurant, mismatch) {
+  if (!mismatch) return null;
+  const { approved, reason } = substituteApprovalInput(req);
+  const permissions = await inventoryPermissions(req.user.id, restaurant);
+  if (!permissions.can_manage || !approved || !reason) {
+    throw new AppError(
+      'Receipt supplier does not match the purchase request supplier. A manager must approve the substitute supplier with a reason.',
+      409, 'receipt_supplier_mismatch',
+      {
+        ...mismatch,
+        requiresManagerApproval: true,
+        managerApproved: Boolean(permissions.can_manage && approved),
+        reasonRecorded: Boolean(reason),
+      }
+    );
+  }
+  return { ...mismatch, reason, approvedBy: req.user.id };
+}
+
+// Invoice match is a comparison, never metadata alone: the invoice total
+// and currency are compared with the purchase request estimate for the
+// quantity this receipt accepted, inside the price-variance tolerance.
+function evaluateInvoiceMatch({ restaurant, request, acceptedQuantity, invoiceTotalCents, invoiceCurrency }) {
+  const settings = restaurant.settings && typeof restaurant.settings === 'object' ? restaurant.settings : {};
+  const inventorySettings = settings.inventory && typeof settings.inventory === 'object' ? settings.inventory : {};
+  const toleranceBps = Math.max(0, Math.floor(Number(inventorySettings.priceVarianceToleranceBps ?? 500) || 0));
+  const estimateCents = request?.estimated_unit_cost_cents == null
+    ? null : Number(request.estimated_unit_cost_cents);
+  const expectedCurrency = String(
+    request?.estimated_currency_code || restaurant.currency_code || ''
+  ).trim().toUpperCase() || null;
+  const actualCurrency = String(invoiceCurrency || '').trim().toUpperCase() || null;
+  const expectedTotalCents = estimateCents == null
+    ? null : Math.round(estimateCents * (Number(acceptedQuantity) || 0));
+  const varianceCents = (invoiceTotalCents == null || expectedTotalCents == null)
+    ? null : invoiceTotalCents - expectedTotalCents;
+  const varianceBps = varianceCents == null ? null
+    : expectedTotalCents > 0
+      ? Math.round((varianceCents / expectedTotalCents) * 10000)
+      : (varianceCents === 0 ? 0 : null);
+  const currencyMatches = Boolean(expectedCurrency && actualCurrency
+    && expectedCurrency === actualCurrency);
+  const matched = Boolean(request && acceptedQuantity > 0
+    && invoiceTotalCents != null && expectedTotalCents != null
+    && currencyMatches && varianceBps != null
+    && Math.abs(varianceBps) <= toleranceBps);
+  return {
+    matched,
+    expectedTotalCents,
+    expectedCurrencyCode: expectedCurrency,
+    invoiceTotalCents: invoiceTotalCents ?? null,
+    invoiceCurrencyCode: actualCurrency,
+    varianceCents,
+    varianceBps,
+    toleranceBps,
+    currencyMatches,
+    hasEstimate: estimateCents != null,
+  };
+}
+
+async function receiptAcceptedQuantity(client, restaurantId, receiptId) {
+  const { rows: [row] } = await client.query(
+    `SELECT COALESCE(SUM(accepted_quantity), 0) AS accepted
+       FROM restaurant_inventory_receipt_lines
+      WHERE receipt_id = $1 AND restaurant_id = $2`,
+    [receiptId, restaurantId]
+  );
+  return Number(row.accepted) || 0;
+}
+
 async function requireReceiptLocation(client, restaurant, userId, { requestedLocationId, requestLocationId }) {
   const locationId = requestLocationId || requestedLocationId;
   if (locationId) {
@@ -343,7 +459,7 @@ exports.getDashboard = async (req, res, next) => {
                 (SELECT COUNT(*)::int FROM restaurant_inventory_purchase_requests
                   WHERE restaurant_id = $1${context.filter()} AND status = 'pending') AS pending_approvals
            FROM inventory_stock
-          WHERE restaurant_id = $1${context.filter()} AND is_active = TRUE`
+          WHERE restaurant_id = $1${context.filter()} AND is_active = TRUE AND deleted_at IS NULL`
       ),
       context.query(
         `SELECT COUNT(*) FILTER (WHERE adjustment_type = 'count')::int AS counts_done,
@@ -365,7 +481,7 @@ exports.getDashboard = async (req, res, next) => {
            LEFT JOIN restaurant_inventory_item_mappings m
              ON m.inventory_item_id = i.id
             AND m.restaurant_id = i.restaurant_id
-          WHERE i.restaurant_id = $1${context.filter('i')} AND i.is_active = TRUE
+          WHERE i.restaurant_id = $1${context.filter('i')} AND i.is_active = TRUE AND i.deleted_at IS NULL
             AND (i.available_quantity <= 0 OR (i.reorder_point > 0 AND i.available_quantity <= i.reorder_point)
                  OR i.last_counted_at IS NULL OR i.last_counted_at < NOW() - INTERVAL '7 days')
           GROUP BY i.id, i.name, i.quantity, i.usable_quantity, i.available_quantity, i.reserved_quantity, i.expired_quantity, i.quarantined_quantity, i.unit, i.par_level, i.reorder_point, i.critical_level, a.name
@@ -382,6 +498,7 @@ exports.getDashboard = async (req, res, next) => {
            JOIN inventory_stock i ON i.id = m.inventory_item_id AND i.restaurant_id = m.restaurant_id
            JOIN food_menu_items fmi ON fmi.id = m.menu_item_id AND fmi.restaurant_id = m.restaurant_id
           WHERE m.restaurant_id = $1${context.filter('i')} AND m.auto_manage = TRUE
+            AND i.is_active = TRUE AND i.deleted_at IS NULL
             AND (i.available_quantity <= 0 OR (i.reorder_point > 0 AND i.available_quantity <= i.reorder_point))
           ORDER BY i.available_quantity ASC, fmi.name ASC
           LIMIT 20`
@@ -399,6 +516,14 @@ exports.getDashboard = async (req, res, next) => {
         id: Number(row.id), name: row.name, is_primary: row.is_primary === true,
       })),
       location_scope: scope?.mode === 'assigned' ? 'assigned' : 'all',
+      scope: {
+        mode: scope?.mode === 'assigned' ? 'assigned' : 'all',
+        role: restaurant.effective_role,
+        location_ids: locationResult.rows.map((row) => Number(row.id)),
+        locations: locationResult.rows.map((row) => ({
+          id: Number(row.id), name: row.name, is_primary: row.is_primary === true,
+        })),
+      },
       restaurant: {
         id: restaurant.id,
         business_id: restaurant.business_id,
@@ -446,9 +571,14 @@ exports.getReports = async (req, res, next) => {
       context.query(
         `SELECT COUNT(*)::int AS reports,
                 COALESCE(SUM(ABS(a.quantity_delta)), 0) AS quantity,
-                COALESCE(SUM(ABS(a.quantity_delta) * i.unit_cost), 0) AS estimated_cost
+                COALESCE(SUM(ABS(a.quantity_delta) * i.unit_cost) FILTER (
+                  WHERE i.id IS NOT NULL
+                    AND COALESCE(i.unit_cost_currency_code, (SELECT UPPER(currency_code) FROM food_restaurants WHERE id = $1)) = (SELECT UPPER(currency_code) FROM food_restaurants WHERE id = $1)), 0) AS estimated_cost,
+                COUNT(*) FILTER (
+                  WHERE i.id IS NOT NULL
+                    AND COALESCE(i.unit_cost_currency_code, (SELECT UPPER(currency_code) FROM food_restaurants WHERE id = $1)) <> (SELECT UPPER(currency_code) FROM food_restaurants WHERE id = $1))::int AS estimated_cost_excluded_mixed_currency
            FROM restaurant_inventory_adjustments a
-           LEFT JOIN restaurant_inventory_items i ON i.id = a.item_id AND i.restaurant_id = a.restaurant_id
+           LEFT JOIN restaurant_inventory_items i ON i.id = a.item_id AND i.restaurant_id = a.restaurant_id AND i.is_active = TRUE AND i.deleted_at IS NULL
           WHERE a.restaurant_id = $1${context.filter('a')} AND a.adjustment_type = 'waste'
             AND a.created_at >= (date_trunc('week', (SELECT today FROM inventory_clock)::timestamp) AT TIME ZONE $2)`
       ),
@@ -470,9 +600,16 @@ exports.getReports = async (req, res, next) => {
       context.query(
         `SELECT a.item_name, COALESCE(i.unit, 'unit') AS unit,
                 COALESCE(SUM(ABS(a.quantity_delta)), 0) AS quantity,
-                COALESCE(SUM(ABS(a.quantity_delta) * i.unit_cost), 0) AS estimated_cost
+                COALESCE(SUM(ABS(a.quantity_delta) * i.unit_cost) FILTER (
+                  WHERE i.id IS NOT NULL
+                    AND COALESCE(i.unit_cost_currency_code, (SELECT UPPER(currency_code) FROM food_restaurants WHERE id = $1))
+                        = (SELECT UPPER(currency_code) FROM food_restaurants WHERE id = $1)), 0) AS estimated_cost,
+                COUNT(*) FILTER (
+                  WHERE i.id IS NOT NULL
+                    AND COALESCE(i.unit_cost_currency_code, (SELECT UPPER(currency_code) FROM food_restaurants WHERE id = $1))
+                        <> (SELECT UPPER(currency_code) FROM food_restaurants WHERE id = $1))::int AS estimated_cost_excluded_mixed_currency
            FROM restaurant_inventory_adjustments a
-           LEFT JOIN restaurant_inventory_items i ON i.id = a.item_id AND i.restaurant_id = a.restaurant_id
+           LEFT JOIN restaurant_inventory_items i ON i.id = a.item_id AND i.restaurant_id = a.restaurant_id AND i.is_active = TRUE AND i.deleted_at IS NULL
           WHERE a.restaurant_id = $1${context.filter('a')} AND a.adjustment_type = 'waste'
             AND a.created_at >= (date_trunc('week', (SELECT today FROM inventory_clock)::timestamp) AT TIME ZONE $2)
           GROUP BY a.item_name, i.unit ORDER BY quantity DESC LIMIT 5`
@@ -505,7 +642,8 @@ exports.getReports = async (req, res, next) => {
     res.json({
       waste: {
         daily: wasteDaily.rows,
-        ...(wasteSummary.rows[0] || { reports: 0, quantity: 0, estimated_cost: 0 }),
+        ...(wasteSummary.rows[0] || { reports: 0, quantity: 0, estimated_cost: 0, estimated_cost_excluded_mixed_currency: 0 }),
+        estimated_cost_currency_code: restaurant.currency_code || null,
         top_items: topWasted.rows,
       },
       counts: {
@@ -529,17 +667,22 @@ exports.foodCostSummary = async (req, res, next) => {
     const today = zonedParts(new Date(), timezone).dateKey;
     const { fromDate, toDate } = foodCostRange(req.query, today);
     const scope = await getTransferScope(restaurant, req.user.id);
-    const params = [restaurantId, fromDate, toDate, timezone];
+    const currencyCode = restaurantCurrency(restaurant, null);
+    const params = [restaurantId, fromDate, toDate, timezone, minorUnitsPerMajor(currencyCode)];
     let locationFilter = '';
     let salesLocationFilter = '';
+    let usageLocationFilter = '';
     if (scope?.mode === 'assigned') {
       params.push(scope.location_ids);
-      locationFilter = ' AND i.location_id = ANY($5::bigint[])';
-      salesLocationFilter = ' AND fo.location_id = ANY($5::bigint[])';
+      locationFilter = ' AND i.location_id = ANY($6::bigint[])';
+      salesLocationFilter = ' AND fo.location_id = ANY($6::bigint[])';
+      usageLocationFilter = ' AND location_id = ANY($6::bigint[])';
     }
+    params.push(currencyCode);
+    const currencyParam = `$${params.length}`;
     const { rows } = await pool.query(
       `WITH sales AS (
-         SELECT COALESCE(SUM(fo.total_cents), 0) / 100.0 AS net_sales
+         SELECT COALESCE(SUM(fo.total_cents), 0)::numeric / $5::numeric AS net_sales
            FROM food_orders fo
           WHERE fo.restaurant_id = $1
             AND fo.created_at >= (($2::date)::timestamp AT TIME ZONE $4)
@@ -557,6 +700,7 @@ exports.foodCostSummary = async (req, res, next) => {
            JOIN restaurant_inventory_items mapped_stock
              ON mapped_stock.id = rim.inventory_item_id AND mapped_stock.restaurant_id = fo.restaurant_id
             AND mapped_stock.location_id = fo.location_id
+            AND mapped_stock.is_active = TRUE AND mapped_stock.deleted_at IS NULL
           WHERE fo.restaurant_id = $1
             AND fo.created_at >= (($2::date)::timestamp AT TIME ZONE $4)
             AND fo.created_at < ((($3::date + 1))::timestamp AT TIME ZONE $4)
@@ -566,12 +710,14 @@ exports.foodCostSummary = async (req, res, next) => {
        ), actual AS (
          SELECT item_id, COALESCE(SUM(ABS(quantity_delta)), 0) AS quantity
            FROM restaurant_inventory_adjustments
-          WHERE restaurant_id = $1 AND adjustment_type = 'usage'${scope?.mode === 'assigned' ? ' AND location_id = ANY($5::bigint[])' : ''}
+          WHERE restaurant_id = $1 AND adjustment_type = 'usage'${usageLocationFilter}
             AND created_at >= (($2::date)::timestamp AT TIME ZONE $4)
             AND created_at < ((($3::date + 1))::timestamp AT TIME ZONE $4)
           GROUP BY item_id
        )
        SELECT i.id AS inventory_item_id, i.name, i.unit, i.unit_cost,
+              COALESCE(i.unit_cost_currency_code, ${currencyParam}) AS unit_cost_currency_code,
+              (COALESCE(i.unit_cost_currency_code, ${currencyParam}) IS DISTINCT FROM ${currencyParam}) AS cost_currency_mismatch,
               sales.net_sales,
               COALESCE(t.quantity, 0) AS theoretical_quantity,
               COALESCE(a.quantity, 0) AS actual_quantity,
@@ -583,17 +729,28 @@ exports.foodCostSummary = async (req, res, next) => {
          LEFT JOIN theoretical t ON t.inventory_item_id = i.id
          LEFT JOIN actual a ON a.item_id = i.id
         CROSS JOIN sales
-        WHERE i.restaurant_id = $1 AND i.is_active = TRUE${locationFilter}
+        WHERE i.restaurant_id = $1 AND i.is_active = TRUE AND i.deleted_at IS NULL${locationFilter}
         ORDER BY ABS((COALESCE(a.quantity, 0) - COALESCE(t.quantity, 0)) * i.unit_cost) DESC, i.name ASC`,
       params
     );
+    // Mixed-currency unit costs are never summed as restaurant currency:
+    // those rows stay visible with their own currency and are excluded
+    // from totals, with the exclusion counted honestly.
     const totals = rows.reduce((sum, row) => {
       sum.net_sales = Number(row.net_sales) || sum.net_sales;
+      if (row.cost_currency_mismatch) {
+        sum.excluded_mixed_currency_items += 1;
+        return sum;
+      }
       sum.theoretical_cost += Number(row.theoretical_cost) || 0;
       sum.actual_cost += Number(row.actual_cost) || 0;
       sum.variance_cost += Number(row.variance_cost) || 0;
       return sum;
-    }, { net_sales: 0, theoretical_cost: 0, actual_cost: 0, variance_cost: 0 });
+    }, {
+      net_sales: 0, theoretical_cost: 0, actual_cost: 0, variance_cost: 0,
+      excluded_mixed_currency_items: 0,
+    });
+    totals.currency_code = currencyCode;
     totals.theoretical_cost_pct = totals.net_sales > 0
       ? Number(((totals.theoretical_cost / totals.net_sales) * 100).toFixed(2)) : null;
     totals.actual_cost_pct = totals.net_sales > 0
@@ -662,7 +819,7 @@ exports.listAreas = async (req, res, next) => {
     const assigned = scope?.mode === 'assigned';
     const { rows } = await pool.query(
       `SELECT a.*, COUNT(i.id)::int AS item_count,
-              COUNT(i.id) FILTER (WHERE ${usableQuantitySql('i', 'lots')} <= i.reorder_point AND i.reorder_point > 0)::int AS critical_count,
+              COUNT(i.id) FILTER (WHERE ${availableQuantitySql('i', 'lots', 'reserved')} <= i.reorder_point AND i.reorder_point > 0)::int AS critical_count,
               MAX(i.last_counted_at) AS last_counted_at,
               TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS responsible_party
          FROM restaurant_inventory_storage_areas a
@@ -671,6 +828,7 @@ exports.listAreas = async (req, res, next) => {
           AND i.restaurant_id = a.restaurant_id
           AND i.is_active = TRUE AND i.deleted_at IS NULL${assigned ? ' AND i.location_id = ANY($2::bigint[])' : ''}
          LEFT JOIN ${lotTotalsSubquery('$1')} lots ON lots.inventory_item_id = i.id
+         LEFT JOIN ${reservedQuantitySubquery('$1')} reserved ON reserved.inventory_item_id = i.id
          LEFT JOIN users u ON u.id = a.responsible_user_id
         WHERE a.restaurant_id = $1 AND a.is_active = TRUE
         GROUP BY a.id, u.first_name, u.last_name
@@ -689,26 +847,81 @@ exports.createArea = async (req, res, next) => {
     await requireAllStoreInventory(restaurant, req.user.id);
     const name = text(req.body.name, 160);
     if (!name) throw new AppError('Validation failed', 400, 'validation_failed', { name: 'Name is required' });
-    const areaType = AREA_TYPES.has(req.body.areaType) ? req.body.areaType : 'other';
-    const area = await withTransaction(pool, async (client) => {
-      const responsibleUserId = await assertTeamUser(client, restaurant, req.body.responsibleUserId || null);
-      const { rows: [upserted] } = await client.query(
-        `INSERT INTO restaurant_inventory_storage_areas
-           (restaurant_id, name, area_type, temperature_range, responsible_user_id, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6)
-         ON CONFLICT (restaurant_id, name) DO UPDATE
-           SET area_type = EXCLUDED.area_type, temperature_range = EXCLUDED.temperature_range,
-               responsible_user_id = EXCLUDED.responsible_user_id, is_active = TRUE, updated_at = NOW()
-        RETURNING *`,
-        [restaurantId, name, areaType, text(req.body.temperatureRange, 80), responsibleUserId, req.user.id]
+    const has = (key) => Object.prototype.hasOwnProperty.call(req.body, key);
+    const clientOperationId = operationId(req.body.clientOperationId);
+    const hash = payloadHash({
+      name: canonicalText(name, 160),
+      areaType: has('areaType') ? req.body.areaType : null,
+      temperatureRange: has('temperatureRange') ? canonicalText(text(req.body.temperatureRange, 80), 80) : null,
+      responsibleUserId: has('responsibleUserId') ? (req.body.responsibleUserId || null) : null,
+      isActive: has('isActive') ? req.body.isActive !== false : null,
+    });
+    const result = await withTransaction(pool, async (client) => {
+      if (clientOperationId) {
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`inventory-area:${restaurantId}:${clientOperationId}`]);
+        const { rows: [prior] } = await client.query(
+          `SELECT * FROM restaurant_inventory_storage_areas
+            WHERE restaurant_id = $1 AND client_operation_id = $2`,
+          [restaurantId, clientOperationId]
+        );
+        if (prior) {
+          if (!prior.payload_hash || prior.payload_hash !== hash) {
+            throw new AppError('Storage area retry payload does not match the recorded operation', 409, 'idempotency_conflict');
+          }
+          return { area: prior, replayed: true };
+        }
+      }
+      const responsibleUserId = has('responsibleUserId')
+        ? await assertTeamUser(client, restaurant, req.body.responsibleUserId || null) : undefined;
+      const { rows: [existing] } = await client.query(
+        `SELECT * FROM restaurant_inventory_storage_areas
+          WHERE restaurant_id = $1 AND name = $2 FOR UPDATE`,
+        [restaurantId, name]
       );
+      let upserted;
+      if (existing) {
+        // Name-only (or partial) upsert never wipes recorded fields and
+        // never reactivates an inactive area: only supplied fields change.
+        const sets = []; const vals = []; let i = 1;
+        if (has('areaType')) { sets.push(`area_type = $${i++}`); vals.push(AREA_TYPES.has(req.body.areaType) ? req.body.areaType : 'other'); }
+        if (has('temperatureRange')) { sets.push(`temperature_range = $${i++}`); vals.push(text(req.body.temperatureRange, 80)); }
+        if (has('responsibleUserId')) { sets.push(`responsible_user_id = $${i++}`); vals.push(responsibleUserId); }
+        if (has('isActive')) { sets.push(`is_active = $${i++}`); vals.push(req.body.isActive !== false); }
+        if (clientOperationId) { sets.push(`client_operation_id = $${i++}`); vals.push(clientOperationId); sets.push(`payload_hash = $${i++}`); vals.push(hash); }
+        if (!sets.length) {
+          upserted = existing;
+        } else {
+          sets.push('updated_at = NOW()');
+          const { rows: [updated] } = await client.query(
+            `UPDATE restaurant_inventory_storage_areas SET ${sets.join(', ')}
+              WHERE id = $${i} RETURNING *`,
+            [...vals, existing.id]
+          );
+          upserted = updated;
+        }
+      } else {
+        const { rows: [created] } = await client.query(
+          `INSERT INTO restaurant_inventory_storage_areas
+             (restaurant_id, name, area_type, temperature_range, responsible_user_id, created_by,
+              is_active, client_operation_id, payload_hash)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
+          [restaurantId, name,
+            AREA_TYPES.has(req.body.areaType) ? req.body.areaType : 'other',
+            text(req.body.temperatureRange, 80),
+            responsibleUserId === undefined ? null : responsibleUserId,
+            req.user.id,
+            has('isActive') ? req.body.isActive !== false : true,
+            clientOperationId, clientOperationId ? hash : null]
+        );
+        upserted = created;
+      }
       await logInventoryAudit(client, auditEntry(restaurant, 'area_upserted', 'area', upserted.id, req, {
         name: upserted.name,
         areaType: upserted.area_type,
-      }));
-      return upserted;
+      }, clientOperationId));
+      return { area: upserted, replayed: false };
     });
-    res.status(201).json({ area });
+    res.status(result.replayed ? 200 : 201).json(result);
   } catch (error) { next(error); }
 };
 
@@ -726,7 +939,7 @@ exports.listSuppliers = async (req, res, next) => {
          LEFT JOIN restaurant_inventory_items i
            ON i.supplier_id = s.id
           AND i.restaurant_id = s.restaurant_id
-          AND i.is_active = TRUE${assigned ? ' AND i.location_id = ANY($2::bigint[])' : ''}
+          AND i.is_active = TRUE AND i.deleted_at IS NULL${assigned ? ' AND i.location_id = ANY($2::bigint[])' : ''}
          LEFT JOIN restaurant_inventory_supplier_issues si
            ON si.restaurant_id = s.restaurant_id AND LOWER(si.supplier_name) = LOWER(s.name)${assigned ? ' AND si.location_id = ANY($2::bigint[])' : ''}
         WHERE s.restaurant_id = $1 AND s.is_active = TRUE
@@ -745,31 +958,82 @@ exports.createSupplier = async (req, res, next) => {
     await requireAllStoreInventory(restaurant, req.user.id);
     const name = text(req.body.name, 160);
     if (!name) throw new AppError('Validation failed', 400, 'validation_failed', { name: 'Name is required' });
-    const status = SUPPLIER_STATUSES.has(req.body.status) ? req.body.status : 'active';
-    const leadTimeDays = Math.max(0, Number.parseInt(req.body.leadTimeDays, 10) || 0);
-    const rating = req.body.rating == null ? null : Math.max(0, Math.min(5, Number(req.body.rating)));
-    const supplier = await withTransaction(pool, async (client) => {
-      const { rows: [upserted] } = await client.query(
-        `INSERT INTO restaurant_inventory_suppliers
-           (restaurant_id, name, category, contact_name, phone, email, lead_time_days, status, rating, created_by)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)
-         ON CONFLICT (restaurant_id, name) DO UPDATE
-           SET category = EXCLUDED.category, contact_name = EXCLUDED.contact_name,
-               phone = EXCLUDED.phone, email = EXCLUDED.email,
-               lead_time_days = EXCLUDED.lead_time_days, status = EXCLUDED.status,
-               rating = EXCLUDED.rating, is_active = TRUE, updated_at = NOW()
-         RETURNING *`,
-        [restaurantId, name, text(req.body.category, 160), text(req.body.contactName, 160),
-          text(req.body.phone, 40), text(req.body.email, 320), leadTimeDays, status, rating, req.user.id]
+    const has = (key) => Object.prototype.hasOwnProperty.call(req.body, key);
+    const clientOperationId = operationId(req.body.clientOperationId);
+    const fields = {};
+    if (has('category')) fields.category = text(req.body.category, 160);
+    if (has('contactName')) fields.contact_name = text(req.body.contactName, 160);
+    if (has('phone')) fields.phone = text(req.body.phone, 40);
+    if (has('email')) fields.email = text(req.body.email, 320);
+    if (has('leadTimeDays')) fields.lead_time_days = Math.max(0, Number.parseInt(req.body.leadTimeDays, 10) || 0);
+    if (has('status')) fields.status = SUPPLIER_STATUSES.has(req.body.status) ? req.body.status : 'active';
+    if (has('rating')) fields.rating = req.body.rating == null ? null : Math.max(0, Math.min(5, Number(req.body.rating)));
+    if (has('isActive')) fields.is_active = req.body.isActive !== false;
+    const hash = payloadHash({ name: canonicalText(name, 160), ...fields });
+    const result = await withTransaction(pool, async (client) => {
+      if (clientOperationId) {
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`inventory-supplier:${restaurantId}:${clientOperationId}`]);
+        const { rows: [prior] } = await client.query(
+          `SELECT * FROM restaurant_inventory_suppliers
+            WHERE restaurant_id = $1 AND client_operation_id = $2`,
+          [restaurantId, clientOperationId]
+        );
+        if (prior) {
+          if (!prior.payload_hash || prior.payload_hash !== hash) {
+            throw new AppError('Supplier retry payload does not match the recorded operation', 409, 'idempotency_conflict');
+          }
+          return { supplier: prior, replayed: true };
+        }
+      }
+      const { rows: [existing] } = await client.query(
+        `SELECT * FROM restaurant_inventory_suppliers
+          WHERE restaurant_id = $1 AND name = $2 FOR UPDATE`,
+        [restaurantId, name]
       );
+      let upserted;
+      if (existing) {
+        // Name-only (or partial) upsert never wipes contact/pricing fields
+        // and never reactivates an inactive supplier.
+        const sets = []; const vals = []; let i = 1;
+        for (const [field, value] of Object.entries(fields)) {
+          sets.push(`${field} = $${i++}`); vals.push(value);
+        }
+        if (clientOperationId) {
+          sets.push(`client_operation_id = $${i++}`); vals.push(clientOperationId);
+          sets.push(`payload_hash = $${i++}`); vals.push(hash);
+        }
+        if (!sets.length) {
+          upserted = existing;
+        } else {
+          sets.push('updated_at = NOW()');
+          const { rows: [updated] } = await client.query(
+            `UPDATE restaurant_inventory_suppliers SET ${sets.join(', ')}
+              WHERE id = $${i} RETURNING *`,
+            [...vals, existing.id]
+          );
+          upserted = updated;
+        }
+      } else {
+        const { rows: [created] } = await client.query(
+          `INSERT INTO restaurant_inventory_suppliers
+             (restaurant_id, name, category, contact_name, phone, email, lead_time_days,
+              status, rating, created_by, is_active, client_operation_id, payload_hash)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13) RETURNING *`,
+          [restaurantId, name, fields.category ?? null, fields.contact_name ?? null,
+            fields.phone ?? null, fields.email ?? null, fields.lead_time_days ?? 0,
+            fields.status ?? 'active', fields.rating ?? null, req.user.id,
+            fields.is_active ?? true, clientOperationId, clientOperationId ? hash : null]
+        );
+        upserted = created;
+      }
       await logInventoryAudit(client, auditEntry(restaurant, 'supplier_upserted', 'supplier', upserted.id, req, {
         name: upserted.name,
         status: upserted.status,
         category: upserted.category,
-      }));
-      return upserted;
+      }, clientOperationId));
+      return { supplier: upserted, replayed: false };
     });
-    res.status(201).json({ supplier });
+    res.status(result.replayed ? 200 : 201).json(result);
   } catch (error) { next(error); }
 };
 
@@ -798,6 +1062,7 @@ exports.listSupplierCatalog = async (req, res, next) => {
          FROM restaurant_inventory_supplier_catalog c
          JOIN restaurant_inventory_suppliers s ON s.id = c.supplier_id AND s.restaurant_id = c.restaurant_id
          JOIN restaurant_inventory_items i ON i.id = c.inventory_item_id AND i.restaurant_id = c.restaurant_id
+          AND i.is_active = TRUE AND i.deleted_at IS NULL
         WHERE ${where.join(' AND ')}
         ORDER BY s.name ASC, i.name ASC`,
       params
@@ -868,7 +1133,7 @@ exports.upsertSupplierCatalog = async (req, res, next) => {
                        updated_at = NOW()
          RETURNING *`,
         [restaurantId, supplierId, inventoryItemId, text(req.body.supplierSku || req.body.supplier_sku, 80),
-          packQuantity, packUnit, Math.round(unitCost * 100) / 100, currencyCode, lead,
+          packQuantity, packUnit, Math.round(unitCost * minorUnitsPerMajor(currencyCode)) / minorUnitsPerMajor(currencyCode), currencyCode, lead,
           req.body.isPreferred === true || req.body.is_preferred === true, req.user.id]
       );
       await logInventoryAudit(client, auditEntry(restaurant, 'supplier_catalog_upserted', 'supplier_catalog', catalog.id, req, {
@@ -929,7 +1194,7 @@ exports.createTransfer = async (req, res, next) => {
             && !scope.location_ids.includes(Number(existing.location_id))) {
             throw new AppError('Transfer not found', 404, 'inventory_transfer_not_found');
           }
-          if (existing.payload_hash && existing.payload_hash !== hash) {
+          if (!existing.payload_hash || existing.payload_hash !== hash) {
             throw new AppError('Transfer retry payload does not match the recorded operation', 409, 'idempotency_conflict');
           }
           return { transfer: existing, replayed: true };
@@ -1109,11 +1374,9 @@ exports.updateReceiptInvoiceMatch = async (req, res, next) => {
       });
     }
     const purchaseRequestId = positiveInt(req.body.purchaseRequestId || req.body.purchase_request_id);
-    if (status === 'matched' && !purchaseRequestId && !hasTotal && !hasCurrency) {
-      throw new AppError('Validation failed', 400, 'validation_failed', {
-        invoiceMatchStatus: 'A matched invoice needs a purchase request or invoice metadata',
-      });
-    }
+    // Matched is never metadata alone: it needs a linked purchase request
+    // (supplied now or already on the receipt) whose estimate the invoice
+    // total and currency are compared against below.
     const receipt = await withTransaction(pool, async (client) => {
       const { rows: [current] } = await client.query(
         `SELECT * FROM restaurant_inventory_receipts
@@ -1139,14 +1402,23 @@ exports.updateReceiptInvoiceMatch = async (req, res, next) => {
       let request = null;
       let cumulativeReceived = null;
       let receiptStatus = current.status;
-      if (purchaseRequestId) {
+      let supplierVariance = null;
+      const effectivePurchaseRequestId = purchaseRequestId || current.purchase_request_id;
+      if (status === 'matched' && !effectivePurchaseRequestId) {
+        throw new AppError(
+          'An invoice cannot be matched without a linked purchase request',
+          409, 'receipt_invoice_match_requires_purchase_request'
+        );
+      }
+      if (effectivePurchaseRequestId) {
         const { rows: [found] } = await client.query(
           `SELECT id, location_id, status, item_name, unit, requested_quantity,
-                  inventory_item_id, supplier_id, supplier_name, received_quantity
+                  inventory_item_id, supplier_id, supplier_name, received_quantity,
+                  estimated_unit_cost_cents, estimated_currency_code
              FROM restaurant_inventory_purchase_requests
             WHERE id = $1 AND restaurant_id = $2
             FOR UPDATE`,
-          [purchaseRequestId, restaurantId]
+          [effectivePurchaseRequestId, restaurantId]
         );
         if (!found) {
           throw new AppError('Purchase request not found', 404, 'purchase_request_not_found');
@@ -1173,15 +1445,10 @@ exports.updateReceiptInvoiceMatch = async (req, res, next) => {
         if (current.status === 'cancelled') {
           throw new AppError('A cancelled receipt cannot be linked to a purchase request', 409, 'receipt_cancelled');
         }
-        if (request.supplier_id && current.supplier_id
-          && Number(request.supplier_id) !== Number(current.supplier_id)) {
-          throw new AppError('Receipt supplier does not match the purchase request supplier', 409, 'receipt_supplier_mismatch');
-        }
-        if (!request.supplier_id && request.supplier_name && current.supplier_name
-          && String(request.supplier_name).trim().toLowerCase()
-            !== String(current.supplier_name).trim().toLowerCase()) {
-          throw new AppError('Receipt supplier does not match the purchase request supplier', 409, 'receipt_supplier_mismatch');
-        }
+        supplierVariance = await requireSubstituteApproval(
+          req, restaurant,
+          supplierMismatch(request, current.supplier_id, current.supplier_name)
+        );
         const { rows: lines } = await client.query(
           `SELECT item_id, item_name, unit, accepted_quantity
              FROM restaurant_inventory_receipt_lines
@@ -1219,12 +1486,10 @@ exports.updateReceiptInvoiceMatch = async (req, res, next) => {
           throw new AppError('Receipt exceeds the approved quantity for this purchase request', 409, 'receipt_over_quantity',
             { requestedQuantity: requested, alreadyReceivedQuantity: alreadyReceived, receiptQuantity: acceptedTotal });
         }
-        if (['received', 'delivered'].includes(request.status) && cumulativeReceived < requested) {
-          throw new AppError(
-            'This purchase request is already closed; a partial receipt cannot be linked to it',
-            409, 'purchase_request_closed'
-          );
-        }
+        // Close-short path: linking a partial receipt to a request a
+        // manager already closed short still counts the accepted quantity
+        // (status stays received) so its invoice can be matched against
+        // the accepted quantity below. Over-quantity stays refused above.
         if (acceptedTotal > 0) {
           receiptStatus = cumulativeReceived >= requested ? 'received' : 'partial';
           const nextStatus = ['approved', 'ordered', 'partially_received'].includes(request.status)
@@ -1243,30 +1508,55 @@ exports.updateReceiptInvoiceMatch = async (req, res, next) => {
           receiptStatus = 'rejected';
         }
       }
+      // Already-linked substitute supplier: matching needs the recorded
+      // manager approval, or a fresh approval with reason now.
+      if (!linking && request) {
+        const mismatch = supplierMismatch(request, current.supplier_id, current.supplier_name);
+        if (mismatch && current.supplier_mismatch_reason && current.supplier_mismatch_approved_by) {
+          supplierVariance = {
+            ...mismatch,
+            reason: current.supplier_mismatch_reason,
+            approvedBy: current.supplier_mismatch_approved_by,
+          };
+        } else if (mismatch && status === 'matched') {
+          supplierVariance = await requireSubstituteApproval(req, restaurant, mismatch);
+        } else if (mismatch) {
+          supplierVariance = mismatch;
+        }
+      }
+      const acceptedQuantity = await receiptAcceptedQuantity(client, restaurantId, receiptId);
+      const effectiveTotal = hasTotal ? parsedInvoiceTotal : current.invoice_total_cents;
+      const effectiveCurrency = hasCurrency ? invoiceCurrency : current.invoice_currency_code;
+      const invoiceMatch = request ? evaluateInvoiceMatch({
+        restaurant, request, acceptedQuantity,
+        invoiceTotalCents: effectiveTotal == null ? null : Number(effectiveTotal),
+        invoiceCurrency: effectiveCurrency,
+      }) : null;
       if (status === 'matched') {
-        // Partial receipts and partially received requests are never
-        // matched, whatever invoice metadata arrives later.
-        const linkedStatus = request?.status || null;
-        if (receiptStatus === 'partial' || receiptStatus === 'rejected'
-          || linkedStatus === 'partially_received'
-          || linkedStatus === 'approved' || linkedStatus === 'ordered') {
+        // Partial is never matched while the request is still open. The
+        // one partial path is close-short: a manager closed the request
+        // as received with less than requested, and this receipt invoice
+        // matches the accepted quantity. A rejected receipt never matches.
+        const closedShort = request
+          && ['received', 'delivered'].includes(request.status)
+          && Number(request.received_quantity) < Number(request.requested_quantity);
+        if (receiptStatus === 'rejected' || receiptStatus === 'cancelled'
+          || !request
+          || ['partially_received', 'approved', 'ordered'].includes(request.status)
+          || (receiptStatus === 'partial' && !closedShort
+            && Number(request.received_quantity) < Number(request.requested_quantity))) {
           throw new AppError(
-            'A partial receipt cannot be invoice matched until the request is fully received',
-            409, 'receipt_partial_not_matchable'
+            'A partial receipt cannot be invoice matched until the request is fully received or closed short',
+            409, 'receipt_partial_not_matchable',
+            { receiptStatus, requestStatus: request?.status || null }
           );
         }
-        if (!purchaseRequestId && current.purchase_request_id) {
-          const { rows: [linked] } = await client.query(
-            `SELECT status FROM restaurant_inventory_purchase_requests
-              WHERE id = $1 AND restaurant_id = $2`,
-            [current.purchase_request_id, restaurantId]
+        if (!invoiceMatch?.matched) {
+          throw new AppError(
+            'Invoice total or currency does not match the purchase request estimate',
+            409, 'receipt_invoice_match_variance',
+            { invoiceMatch }
           );
-          if (linked && !['received', 'delivered'].includes(linked.status)) {
-            throw new AppError(
-              'A partial receipt cannot be invoice matched until the request is fully received',
-              409, 'receipt_partial_not_matchable'
-            );
-          }
         }
       }
       const { rows: [updated] } = await client.query(
@@ -1277,11 +1567,25 @@ exports.updateReceiptInvoiceMatch = async (req, res, next) => {
                 invoice_total_cents = CASE WHEN $3::boolean THEN $4 ELSE invoice_total_cents END,
                 invoice_currency_code = CASE WHEN $5::boolean THEN $6 ELSE invoice_currency_code END,
                 matched_at = CASE WHEN $2::text = 'unmatched' THEN NULL ELSE NOW() END,
-                matched_by = CASE WHEN $2::text = 'unmatched' THEN NULL ELSE $7::uuid END
+                matched_by = CASE WHEN $2::text = 'unmatched' THEN NULL ELSE $7::uuid END,
+                expected_supplier_id = COALESCE($11, expected_supplier_id),
+                expected_supplier_name = COALESCE($12, expected_supplier_name),
+                supplier_mismatch_reason = COALESCE($13, supplier_mismatch_reason),
+                supplier_mismatch_approved_by = COALESCE($14::uuid, supplier_mismatch_approved_by),
+                invoice_expected_total_cents = $15,
+                invoice_variance_cents = $16,
+                invoice_variance_bps = $17
           WHERE id = $8 AND restaurant_id = $9
           RETURNING *`,
         [request?.id || null, status, hasTotal, parsedInvoiceTotal, hasCurrency, invoiceCurrency,
-          status === 'unmatched' ? null : req.user.id, receiptId, restaurantId, receiptStatus]
+          status === 'unmatched' ? null : req.user.id, receiptId, restaurantId, receiptStatus,
+          supplierVariance?.expectedSupplierId ?? null,
+          supplierVariance?.expectedSupplierName ?? null,
+          supplierVariance?.reason ?? null,
+          supplierVariance?.approvedBy ?? null,
+          invoiceMatch?.expectedTotalCents ?? null,
+          invoiceMatch?.varianceCents ?? null,
+          invoiceMatch?.varianceBps ?? null]
       );
       await logInventoryAudit(client, auditEntry(restaurant, 'receipt_invoice_match_updated', 'receipt', receiptId, req, {
         previousStatus: current.invoice_match_status,
@@ -1293,6 +1597,8 @@ exports.updateReceiptInvoiceMatch = async (req, res, next) => {
         receiptStatus: updated.status,
         invoiceTotalCents: updated.invoice_total_cents,
         invoiceCurrencyCode: updated.invoice_currency_code,
+        invoiceMatch,
+        supplierVariance,
       }));
       // F-23: line-level three-way match flags price variances.
       const priceMatch = await computeReceiptPriceVariances(client, {
@@ -1300,9 +1606,9 @@ exports.updateReceiptInvoiceMatch = async (req, res, next) => {
         receipt: updated,
         purchaseRequestId: updated.purchase_request_id,
       });
-      return { receipt: await receiptWithLines(client, restaurantId, updated.id), priceMatch };
+      return { receipt: await receiptWithLines(client, restaurantId, updated.id), priceMatch, invoiceMatch, supplierVariance };
     });
-    res.json({ receipt: receipt.receipt, priceMatch: receipt.priceMatch });
+    res.json({ receipt: receipt.receipt, priceMatch: receipt.priceMatch, invoiceMatch: receipt.invoiceMatch, supplierVariance: receipt.supplierVariance });
   } catch (error) { next(error); }
 };
 
@@ -1341,6 +1647,8 @@ exports.createReceipt = async (req, res, next) => {
       invoiceNumber: canonicalText(text(req.body.invoiceNumber, 120), 120),
       invoiceTotalCents: parsedInvoiceTotal,
       invoiceCurrency,
+      substituteSupplierApproved: substituteApprovalInput(req).approved,
+      supplierMismatchReason: canonicalText(substituteApprovalInput(req).reason),
       generalNote: canonicalText(text(req.body.generalNote, 2000), 2000),
       lines: lines.map((line) => ({
         itemId: positiveInt(line.itemId),
@@ -1366,7 +1674,7 @@ exports.createReceipt = async (req, res, next) => {
         );
         if (existing) {
           await assertLocationAccess(restaurant, req.user.id, existing.location_id, client);
-          if (existing.payload_hash && existing.payload_hash !== hash) {
+          if (!existing.payload_hash || existing.payload_hash !== hash) {
             throw new AppError('Receipt retry payload does not match the recorded operation', 409, 'idempotency_conflict');
           }
           return { receipt: await receiptWithLines(client, restaurantId, existing.id), replayed: true };
@@ -1384,10 +1692,12 @@ exports.createReceipt = async (req, res, next) => {
         receiptSupplierName = supplier.name;
       }
       let purchaseRequest = null;
+      let supplierVariance = null;
       if (purchaseRequestId) {
         const { rows: [request] } = await client.query(
           `SELECT id, location_id, supplier_id, supplier_name, status, item_name, unit,
-                  requested_quantity, inventory_item_id, received_quantity
+                  requested_quantity, inventory_item_id, received_quantity,
+                  estimated_unit_cost_cents, estimated_currency_code
              FROM restaurant_inventory_purchase_requests
             WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
           [purchaseRequestId, restaurantId]
@@ -1406,15 +1716,10 @@ exports.createReceipt = async (req, res, next) => {
           );
         }
         await assertLocationAccess(restaurant, req.user.id, request.location_id, client);
-        if (request.supplier_id && supplierId
-          && Number(request.supplier_id) !== supplierId) {
-          throw new AppError('Receipt supplier does not match the purchase request supplier', 409, 'receipt_supplier_mismatch');
-        }
-        if (!request.supplier_id && request.supplier_name
-          && String(request.supplier_name).trim().toLowerCase()
-            !== String(receiptSupplierName).trim().toLowerCase()) {
-          throw new AppError('Receipt supplier does not match the purchase request supplier', 409, 'receipt_supplier_mismatch');
-        }
+        supplierVariance = await requireSubstituteApproval(
+          req, restaurant,
+          supplierMismatch(request, supplierId, receiptSupplierName)
+        );
         purchaseRequest = request;
       }
       const receiptLocationId = await requireReceiptLocation(client, restaurant, req.user.id, {
@@ -1477,6 +1782,7 @@ exports.createReceipt = async (req, res, next) => {
       let receiptStatus = 'received';
       let invoiceMatchStatus = 'unmatched';
       let cumulativeReceived = null;
+      let invoiceMatch = null;
       if (acceptedTotal <= 0) {
         // Nothing accepted is a rejected delivery: recorded as an
         // exception, and it never moves the purchase request, so an
@@ -1486,6 +1792,10 @@ exports.createReceipt = async (req, res, next) => {
         invoiceMatchStatus = 'exception';
       }
       if (purchaseRequest) {
+        invoiceMatch = evaluateInvoiceMatch({
+          restaurant, request: purchaseRequest, acceptedQuantity: acceptedTotal,
+          invoiceTotalCents: parsedInvoiceTotal, invoiceCurrency,
+        });
         const { rows: [prior] } = await client.query(
           `SELECT COALESCE(SUM(l.accepted_quantity), 0) AS accepted
              FROM restaurant_inventory_receipt_lines l
@@ -1512,9 +1822,13 @@ exports.createReceipt = async (req, res, next) => {
           // Partial is never matched and never closes the request.
           receiptStatus = 'partial';
           invoiceMatchStatus = 'exception';
-        } else if (acceptedTotal > 0
-          && (parsedInvoiceTotal != null || text(req.body.invoiceNumber, 120))) {
-          invoiceMatchStatus = 'matched';
+        } else if (acceptedTotal > 0 && parsedInvoiceTotal != null) {
+          // Matched only when invoice total and currency compare inside
+          // tolerance against the PO estimate for the accepted quantity.
+          invoiceMatchStatus = invoiceMatch?.matched ? 'matched' : 'exception';
+        } else if (acceptedTotal > 0 && text(req.body.invoiceNumber, 120)) {
+          // An invoice number alone is metadata, not a match.
+          invoiceMatchStatus = 'exception';
         }
       }
 
@@ -1522,14 +1836,24 @@ exports.createReceipt = async (req, res, next) => {
         `INSERT INTO restaurant_inventory_receipts
            (restaurant_id, location_id, supplier_id, supplier_name, invoice_number, status, general_note,
             purchase_request_id, invoice_match_status, invoice_total_cents, invoice_currency_code,
-            matched_at, matched_by, received_by, received_at, client_operation_id, payload_hash)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NOW(),$15,$16) RETURNING *`,
+            matched_at, matched_by, received_by, received_at, client_operation_id, payload_hash,
+            expected_supplier_id, expected_supplier_name, supplier_mismatch_reason,
+            supplier_mismatch_approved_by, invoice_expected_total_cents,
+            invoice_variance_cents, invoice_variance_bps)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NOW(),$15,$16,$17,$18,$19,$20,$21,$22,$23) RETURNING *`,
         [restaurantId, receiptLocationId, supplierId, receiptSupplierName, text(req.body.invoiceNumber, 120),
           receiptStatus, text(req.body.generalNote, 2000), purchaseRequestId,
           invoiceMatchStatus, parsedInvoiceTotal, invoiceCurrency,
           invoiceMatchStatus === 'matched' ? new Date() : null,
           invoiceMatchStatus === 'matched' ? req.user.id : null,
-          req.user.id, clientOperationId, hash]
+          req.user.id, clientOperationId, hash,
+          supplierVariance?.expectedSupplierId ?? null,
+          supplierVariance?.expectedSupplierName ?? null,
+          supplierVariance?.reason ?? null,
+          supplierVariance?.approvedBy ?? null,
+          invoiceMatch?.expectedTotalCents ?? null,
+          invoiceMatch?.varianceCents ?? null,
+          invoiceMatch?.varianceBps ?? null]
       );
       const auditLines = [];
       // Running on-hand per item so several lines for one item ledger
@@ -1589,10 +1913,11 @@ exports.createReceipt = async (req, res, next) => {
           );
           await client.query(
             `INSERT INTO restaurant_inventory_adjustments
-               (restaurant_id, item_id, item_name, adjustment_type, quantity_delta,
+               (restaurant_id, location_id, item_id, item_name, adjustment_type, quantity_delta,
                 quantity_after, note, adjusted_by, source_type, source_id)
-             VALUES ($1,$2,$3,'receive',$4,$5,$6,$7,'receipt',$8)`,
-            [restaurantId, item.id, item.name, accepted, after, text(line.issueNote, 1000), req.user.id, receipt.id]
+             VALUES ($1,$9,$2,$3,'receive',$4,$5,$6,$7,'receipt',$8)`,
+            [restaurantId, item.id, item.name, accepted, after, text(line.issueNote, 1000), req.user.id, receipt.id,
+              item.location_id ?? receiptLocationId]
           );
           await syncMappedMenuAvailability(client, restaurantId, {
             inventoryItemId: item.id, locationId: item.location_id, apply: true, createdBy: req.user.id,
@@ -1626,11 +1951,13 @@ exports.createReceipt = async (req, res, next) => {
         invoiceMatchStatus: receipt.invoice_match_status,
         receiptStatus,
         cumulativeReceivedQuantity: cumulativeReceived,
+        invoiceMatch,
+        supplierVariance,
         lineCount: auditLines.length,
         acceptedLineCount: auditLines.filter((line) => line.acceptedQuantity > 0).length,
         lines: auditLines.slice(0, 50),
       }, clientOperationId));
-      return { receipt: await receiptWithLines(client, restaurantId, receipt.id), replayed: false };
+      return { receipt: await receiptWithLines(client, restaurantId, receipt.id), replayed: false, invoiceMatch, supplierVariance };
     });
     if (!result.replayed && result.receipt.purchase_request_id) {
       result.priceMatch = await computeReceiptPriceVariances(pool, {

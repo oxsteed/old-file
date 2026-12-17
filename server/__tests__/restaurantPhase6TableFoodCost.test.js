@@ -453,11 +453,19 @@ describe('Phase 6: auto-reorder drafts', () => {
   function mockDraftQueries(items, existingByItemId) {
     mockQuery.mockImplementation(async (sql, params) => {
       if (sql.startsWith('SELECT id, business_id FROM food_restaurants')) return { rows: [{ id: 3, business_id: 42 }] };
-      if (sql.includes('FROM restaurant_inventory_items i')) return { rows: items };
-      // Per-item soft-delete lock before drafting.
-      if (sql.includes('FROM restaurant_inventory_items') && sql.includes('FOR UPDATE')) {
-        return { rows: [{ id: params[0] }] };
+      // Lock-then-snapshot breakdown re-read.
+      if (sql.includes('i.id = $2')) {
+        const item = items.find((row) => row.id === params[1]) || items[0];
+        return { rows: [{ quantity: item.quantity, lot_quantity: 0, usable_lot_quantity: 0,
+          expired_quantity: 0, quarantined_quantity: 0, expiring_soon_quantity: 0, reserved_quantity: 0 }] };
       }
+      if (sql.includes('FROM restaurant_inventory_items i')) return { rows: items };
+      // Per-item lock returns the current row snapshot.
+      if (sql.includes('FROM restaurant_inventory_items') && sql.includes('FOR UPDATE')) {
+        const item = items.find((row) => row.id === params[0]) || items[0];
+        return { rows: [{ ...item, supplier_id: null, unit_cost: 0, unit_cost_currency_code: null }] };
+      }
+      if (sql.includes('FROM restaurant_inventory_supplier_catalog c')) return { rows: [] };
       if (sql.includes('FROM restaurant_inventory_purchase_requests')) {
         const existing = existingByItemId[params[1]];
         return { rows: existing ? [existing] : [] };

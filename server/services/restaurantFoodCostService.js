@@ -33,6 +33,7 @@ function costLine(row) {
     conversion_factor: conversion,
     yield_percent: yieldPercent,
     unit_cost: unitCost,
+    unit_cost_currency_code: row.unit_cost_currency_code || null,
     line_cost_major: lineCostMajor,
   };
 }
@@ -41,9 +42,14 @@ function buildFoodCost({ item, restaurantCurrency, components }) {
   const currencyCode = item.currency_code || restaurantCurrency || 'USD';
   const costCurrency = restaurantCurrency || currencyCode;
   const minorUnits = minorUnitsPerMajor(costCurrency);
-  const costMajor = components.reduce((sum, line) => sum + line.line_cost_major, 0);
+  // Mixed-currency components are excluded, never summed as restaurant
+  // currency; the dish reports them and its margin stays unknown.
+  const included = components.filter((line) => !line.unit_cost_currency_code
+    || String(line.unit_cost_currency_code).toUpperCase() === String(costCurrency).toUpperCase());
+  const excluded = components.filter((line) => !included.includes(line));
+  const costMajor = included.reduce((sum, line) => sum + line.line_cost_major, 0);
   const costCents = Math.round(costMajor * minorUnits);
-  const currencyMismatch = currencyCode !== costCurrency;
+  const currencyMismatch = currencyCode !== costCurrency || excluded.length > 0;
   const priceCents = Number(item.price_cents) || 0;
   // No recipe means no cost basis: report the margin as unknown, never as
   // a 100% margin on a zero cost, or an unmapped dish looks free to make.
@@ -63,6 +69,12 @@ function buildFoodCost({ item, restaurantCurrency, components }) {
     margin_cents: marginCents,
     margin_percent: marginPercent,
     currency_mismatch: currencyMismatch,
+    excluded_mixed_currency_components: excluded.map((line) => ({
+      inventory_item_id: line.inventory_item_id,
+      inventory_item_name: line.inventory_item_name,
+      unit_cost_currency_code: line.unit_cost_currency_code,
+      line_cost_major: line.line_cost_major,
+    })),
     has_mappings: components.length > 0,
     components: components.map((line) => ({
       ...line,
@@ -88,12 +100,13 @@ async function loadComponents(db, restaurantId, menuItemIds, locationIds = null)
             rim.required_unit,
             rim.conversion_factor,
             rim.yield_percent,
-            rii.unit_cost
+            rii.unit_cost,
+            rii.unit_cost_currency_code
        FROM restaurant_inventory_item_mappings rim
        JOIN restaurant_inventory_items rii
          ON rii.id = rim.inventory_item_id
         AND rii.restaurant_id = rim.restaurant_id
-        AND rii.is_active = TRUE${locationFilter}
+        AND rii.is_active = TRUE AND rii.deleted_at IS NULL${locationFilter}
       WHERE rim.restaurant_id = $1
         AND rim.menu_item_id = ANY($2::bigint[])
       ORDER BY rim.menu_item_id, rii.name`,

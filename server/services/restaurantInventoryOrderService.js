@@ -42,7 +42,7 @@ async function lockMappedInventory(client, restaurantId, menuItemIds, locationId
          ON rim.inventory_item_id = rii.id
         AND rim.restaurant_id = rii.restaurant_id
       WHERE rii.restaurant_id = $1
-        AND rii.is_active = TRUE
+        AND rii.is_active = TRUE AND rii.deleted_at IS NULL
         AND rim.auto_manage = TRUE
         AND rim.menu_item_id = ANY($2::bigint[])${locationFilter}
       ORDER BY rii.id
@@ -67,7 +67,7 @@ async function lockModifierMappedInventory(client, restaurantId, modifierIds, lo
          ON mm.inventory_item_id = rii.id
         AND mm.restaurant_id = rii.restaurant_id
       WHERE rii.restaurant_id = $1
-        AND rii.is_active = TRUE
+        AND rii.is_active = TRUE AND rii.deleted_at IS NULL
         AND mm.auto_manage = TRUE
         AND mm.modifier_id = ANY($2::bigint[])${locationFilter}
       ORDER BY rii.id
@@ -103,7 +103,7 @@ async function loadModifierMappings(client, restaurantId, modifierIds, locationI
        LEFT JOIN restaurant_inventory_items rii
          ON rii.id = mm.inventory_item_id
         AND rii.restaurant_id = mm.restaurant_id
-        AND rii.is_active = TRUE${locationFilter}
+        AND rii.is_active = TRUE AND rii.deleted_at IS NULL${locationFilter}
        LEFT JOIN (
          SELECT inventory_item_id, SUM(quantity) AS quantity
            FROM restaurant_inventory_order_reservations
@@ -149,7 +149,7 @@ async function loadMappings(client, restaurantId, menuItemIds, locationId = null
        LEFT JOIN restaurant_inventory_items rii
          ON rii.id = rim.inventory_item_id
         AND rii.restaurant_id = rim.restaurant_id
-        AND rii.is_active = TRUE${locationFilter}
+        AND rii.is_active = TRUE AND rii.deleted_at IS NULL${locationFilter}
        LEFT JOIN (
          SELECT inventory_item_id, SUM(quantity) AS quantity
            FROM restaurant_inventory_order_reservations
@@ -328,8 +328,8 @@ async function consumeInventoryForOrder(client, { restaurantId, orderId, locatio
   const params = [restaurantId, orderId];
   const locationFilter = locationId ? ` AND r.location_id = $${params.push(locationId)}` : '';
   const { rows: reservations } = await client.query(
-    `SELECT r.id, r.inventory_item_id, r.quantity, r.expires_at,
-            rii.name AS inventory_item_name,
+    `SELECT r.id, r.inventory_item_id, r.quantity, r.expires_at, r.location_id,
+            rii.name AS inventory_item_name, rii.location_id AS item_location_id,
             rii.quantity AS on_hand_quantity,
             COALESCE(lots.lot_quantity, 0) AS lot_quantity,
             COALESCE(lots.usable_lot_quantity, 0) AS usable_lot_quantity
@@ -402,9 +402,9 @@ async function consumeInventoryForOrder(client, { restaurantId, orderId, locatio
     remainingByItem.set(inventoryItemId, round3(onHand - quantity));
     await client.query(
       `INSERT INTO restaurant_inventory_adjustments
-         (restaurant_id, item_id, item_name, adjustment_type, quantity_delta, quantity_after,
+         (restaurant_id, location_id, item_id, item_name, adjustment_type, quantity_delta, quantity_after,
           note, adjusted_by, source_type, source_id)
-       VALUES ($1,$2,$3,'usage',$4,$5,$6,$7,'food_order',$8)`,
+       VALUES ($1,$9,$2,$3,'usage',$4,$5,$6,$7,'food_order',$8)`,
       [
         restaurantId,
         reservation.inventory_item_id,
@@ -414,6 +414,7 @@ async function consumeInventoryForOrder(client, { restaurantId, orderId, locatio
         `Consumed for food order #${orderId}`,
         actorUserId,
         orderId,
+        reservation.item_location_id ?? reservation.location_id ?? locationId,
       ]
     );
     await client.query(
@@ -460,8 +461,9 @@ async function restoreInventoryForOrder(client, { restaurantId, orderId, locatio
   const params = [restaurantId, orderId];
   const locationFilter = locationId ? ` AND r.location_id = $${params.push(locationId)}` : '';
   const { rows: reservations } = await client.query(
-    `SELECT r.id, r.inventory_item_id, r.quantity,
-            rii.name AS inventory_item_name
+    `SELECT r.id, r.inventory_item_id, r.quantity, r.location_id,
+            rii.name AS inventory_item_name, rii.location_id AS item_location_id,
+            rii.is_active AS item_is_active, rii.deleted_at AS item_deleted_at
        FROM restaurant_inventory_order_reservations r
        JOIN restaurant_inventory_items rii
          ON rii.id = r.inventory_item_id AND rii.restaurant_id = r.restaurant_id
@@ -470,9 +472,10 @@ async function restoreInventoryForOrder(client, { restaurantId, orderId, locatio
       FOR UPDATE OF r, rii`,
     params
   );
-  if (!reservations.length) return { restored: 0 };
+  if (!reservations.length) return { restored: 0, signals: [] };
 
   const restoredInventoryItemIds = [];
+  const signals = [];
   // Lot consumptions are keyed by (food_order_id, inventory_item_id), not
   // by reservation, and one order can hold several reservations for the
   // same item (one per order line). Restoring lots per reservation would
@@ -494,18 +497,21 @@ async function restoreInventoryForOrder(client, { restaurantId, orderId, locatio
     }
     await client.query(
       `INSERT INTO restaurant_inventory_adjustments
-         (restaurant_id, item_id, item_name, adjustment_type, quantity_delta, quantity_after,
+         (restaurant_id, location_id, item_id, item_name, adjustment_type, quantity_delta, quantity_after,
           note, adjusted_by, source_type, source_id)
-       VALUES ($1,$2,$3,'correction',$4,$5,$6,$7,'food_order',$8)`,
+       VALUES ($1,$9,$2,$3,'correction',$4,$5,$6,$7,'food_order',$8)`,
       [
         restaurantId,
         reservation.inventory_item_id,
         reservation.inventory_item_name,
         quantity,
         updatedItem.quantity,
-        `Restored after cancellation/refund of food order #${orderId}`,
+        `Restored after cancellation/refund of food order #${orderId}${
+          reservation.item_deleted_at || reservation.item_is_active === false
+            ? ' (item is deleted/inactive; manager review needed)' : ''}`,
         actorUserId,
         orderId,
+        reservation.item_location_id ?? reservation.location_id ?? locationId,
       ]
     );
     const { rows: lotConsumptions } = await client.query(
@@ -517,9 +523,38 @@ async function restoreInventoryForOrder(client, { restaurantId, orderId, locatio
         WHERE c.food_order_id = $1 AND c.inventory_item_id = $2`,
       [orderId, reservation.inventory_item_id]
     );
+    if (reservation.item_deleted_at || reservation.item_is_active === false) {
+      signals.push({
+        inventoryItemId: Number(reservation.inventory_item_id),
+        inventoryItemName: reservation.inventory_item_name,
+        reason: 'item_deleted_or_inactive',
+        quantity,
+        needsManagerReview: true,
+      });
+    }
     for (const consumption of lotConsumptions) {
       if (restoredLotConsumptionIds.has(Number(consumption.id))) continue;
       restoredLotConsumptionIds.add(Number(consumption.id));
+      if (consumption.expires_at && new Date(consumption.expires_at).getTime() <= Date.now()) {
+        signals.push({
+          inventoryItemId: Number(reservation.inventory_item_id),
+          inventoryItemName: reservation.inventory_item_name,
+          reason: 'restored_lot_expired',
+          lotId: consumption.lot_id ? Number(consumption.lot_id) : null,
+          expiresAt: consumption.expires_at,
+          quantity: Number(consumption.quantity),
+          needsManagerReview: true,
+        });
+      } else if (consumption.lot_status && consumption.lot_status !== 'active') {
+        signals.push({
+          inventoryItemId: Number(reservation.inventory_item_id),
+          inventoryItemName: reservation.inventory_item_name,
+          reason: 'original_lot_held_or_written_off',
+          lotId: consumption.lot_id ? Number(consumption.lot_id) : null,
+          quantity: Number(consumption.quantity),
+          needsManagerReview: true,
+        });
+      }
       if (consumption.lot_status === 'active') {
         await client.query(
           `UPDATE restaurant_inventory_lots SET quantity = quantity + $1, updated_at = NOW() WHERE id = $2`,
@@ -552,7 +587,7 @@ async function restoreInventoryForOrder(client, { restaurantId, orderId, locatio
     restoredInventoryItemIds.push(reservation.inventory_item_id);
   }
   await refreshMenuAvailability(client, restaurantId, restoredInventoryItemIds, locationId);
-  return { restored: reservations.length };
+  return { restored: reservations.length, signals };
 }
 
 async function releaseExpiredInventoryReservations() {

@@ -110,7 +110,7 @@ async function syncMappedMenuAvailability(db, restaurantId, {
        LEFT JOIN restaurant_inventory_items rii
          ON rii.id = rim.inventory_item_id
         AND rii.restaurant_id = rim.restaurant_id
-        AND rii.is_active = TRUE${inventoryLocation}
+        AND rii.is_active = TRUE AND rii.deleted_at IS NULL${inventoryLocation}
        LEFT JOIN ${lotTotalsSubquery('$1')} lots ON lots.inventory_item_id = rii.id
        LEFT JOIN active_reservations ar ON ar.inventory_item_id = rii.id
       WHERE fmi.restaurant_id = $1

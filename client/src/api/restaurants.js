@@ -123,6 +123,8 @@ export const createInventorySupplier = (restaurantId, payload) =>
   api.post(`/restaurants/${restaurantId}/inventory/suppliers`, payload).then((r) => r.data?.supplier);
 export const listInventoryAreas = (restaurantId) =>
   api.get(`/restaurants/${restaurantId}/inventory/areas`, { timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data?.areas || []);
+export const createInventoryArea = (restaurantId, payload) =>
+  api.post(`/restaurants/${restaurantId}/inventory/areas`, payload).then((r) => r.data?.area);
 export const createInventoryReceipt = (restaurantId, payload) =>
   api.post(`/restaurants/${restaurantId}/inventory/receipts`, payload).then((r) => r.data);
 export const quarantineInventoryLot = (restaurantId, itemId, lotId, payload = {}) =>

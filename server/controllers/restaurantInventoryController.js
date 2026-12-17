@@ -26,7 +26,7 @@ const { getLocationScope, assertLocationAccess } = require('../services/restaura
 const { assertScopedLocation } = require('../services/restaurantStoreBoundary');
 const {
   round3, lotTotalsSubquery, usableQuantitySql, untrackedQuantitySql,
-  usableFromParts, consumeUsableLots, createLot, payloadHash,
+  usableFromParts, consumeUsableLots, createLot, payloadHash, getStockBreakdown,
   parseLotExpiryValue, canonicalQuantity, canonicalText,
 } = require('../services/restaurantInventoryStockService');
 
@@ -243,7 +243,7 @@ exports.listItemLots = async (req, res, next) => {
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
     await requireInventoryPermission(req.user.id, restaurant, VIEW_INVENTORY);
     const { rows: [item] } = await pool.query(
-      `SELECT id, name, unit, quantity, location_id FROM restaurant_inventory_items WHERE id = $1 AND restaurant_id = $2`,
+      `SELECT id, name, unit, quantity, location_id FROM restaurant_inventory_items WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE AND deleted_at IS NULL`,
       [itemId, restaurantId]
     );
     if (!item) throw new AppError('Inventory item not found', 404, 'inventory_item_not_found');
@@ -289,22 +289,63 @@ async function loadLotForAction(req, action) {
 exports.quarantineLot = async (req, res, next) => {
   try {
     const { restaurantId, itemId, lotId, restaurant } = await loadLotForAction(req, 'quarantine');
-    const lot = await withTransaction(pool, async (client) => {
+    const clientOperationId = parseOperationId(req.body.clientOperationId);
+    const reason = normalizeString(req.body.reason, 500);
+    const hash = payloadHash({ action: 'quarantine', itemId, lotId, reason: canonicalText(reason, 500) });
+    const result = await withTransaction(pool, async (client) => {
+      if (clientOperationId) {
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`inventory-lot:${restaurantId}:${clientOperationId}`]);
+        const { rows: [prior] } = await client.query(
+          `SELECT * FROM restaurant_inventory_lots WHERE restaurant_id = $1 AND lot_operation_id = $2`,
+          [restaurantId, clientOperationId]
+        );
+        if (prior) {
+          if (Number(prior.id) !== lotId || !prior.lot_operation_hash || prior.lot_operation_hash !== hash) {
+            throw new AppError('Lot action retry payload does not match the recorded operation', 409, 'idempotency_conflict');
+          }
+          return { lot: prior, replayed: true };
+        }
+      }
       const { rows: [item] } = await client.query(
-        `SELECT id, location_id FROM restaurant_inventory_items
-          WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
+        `SELECT id, location_id, quantity FROM restaurant_inventory_items
+          WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE AND deleted_at IS NULL FOR UPDATE`,
         [itemId, restaurantId]
       );
       if (!item) throw new AppError('Item not found', 404, 'inventory_item_not_found');
       await assertExistingItemLocationAccess(restaurant, req.user.id, item.location_id, client);
+      const { rows: [lot] } = await client.query(
+        `SELECT * FROM restaurant_inventory_lots
+          WHERE id = $1 AND restaurant_id = $2 AND inventory_item_id = $3 FOR UPDATE`,
+        [lotId, restaurantId, itemId]
+      );
+      if (!lot || lot.status !== 'active' || Number(lot.quantity) <= 0) {
+        throw new AppError('Active lot not found', 404, 'inventory_lot_not_found');
+      }
+      // Quarantine must not strand stock reserved for open orders: usable
+      // stock after the hold still has to cover active reservations.
+      const breakdown = await getStockBreakdown(client, restaurantId, itemId);
+      const lotUsable = (!lot.expires_at || new Date(lot.expires_at).getTime() > Date.now())
+        ? Number(lot.quantity) : 0;
+      const usableAfter = round3(Math.max(0, Math.min(
+        breakdown.quantity,
+        breakdown.untrackedQuantity + Math.max(0, breakdown.usableLotQuantity - lotUsable)
+      )));
+      if (usableAfter < breakdown.reservedQuantity) {
+        throw new AppError(
+          'Quarantining this lot would take stock reserved for open orders',
+          409, 'stock_reserved',
+          { usableQuantityAfter: usableAfter, reservedQuantity: breakdown.reservedQuantity }
+        );
+      }
       const { rows: [updated] } = await client.query(
         `UPDATE restaurant_inventory_lots
             SET status = 'quarantined', quarantine_reason = $4,
-                quarantined_at = NOW(), quarantined_by = $5, updated_at = NOW()
+                quarantined_at = NOW(), quarantined_by = $5, updated_at = NOW(),
+                lot_operation_id = $6, lot_operation_hash = $7
           WHERE id = $1 AND restaurant_id = $2 AND inventory_item_id = $3
             AND status = 'active' AND quantity > 0
           RETURNING *`,
-        [lotId, restaurantId, itemId, normalizeString(req.body.reason, 500), req.user.id]
+        [lotId, restaurantId, itemId, reason, req.user.id, clientOperationId, clientOperationId ? hash : null]
       );
       if (!updated) throw new AppError('Active lot not found', 404, 'inventory_lot_not_found');
       await syncMappedMenuAvailability(client, restaurantId, {
@@ -315,11 +356,13 @@ exports.quarantineLot = async (req, res, next) => {
         lotNumber: updated.lot_number,
         quantity: Number(updated.quantity),
         expiresAt: updated.expires_at,
-        reason: normalizeString(req.body.reason, 500),
-      }));
-      return updated;
+        reason,
+        reservedQuantity: breakdown.reservedQuantity,
+        usableQuantityAfter: usableAfter,
+      }, clientOperationId));
+      return { lot: updated, replayed: false };
     });
-    res.json({ lot });
+    res.json(result);
   } catch (err) { next(err); }
 };
 
@@ -330,10 +373,26 @@ exports.quarantineLot = async (req, res, next) => {
 exports.releaseQuarantineLot = async (req, res, next) => {
   try {
     const { restaurantId, itemId, lotId, restaurant } = await loadLotForAction(req, 'quarantine');
+    const clientOperationId = parseOperationId(req.body.clientOperationId);
+    const reason = normalizeString(req.body.reason, 500);
+    const hash = payloadHash({ action: 'release_quarantine', itemId, lotId, reason: canonicalText(reason, 500) });
     const result = await withTransaction(pool, async (client) => {
+      if (clientOperationId) {
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`inventory-lot:${restaurantId}:${clientOperationId}`]);
+        const { rows: [prior] } = await client.query(
+          `SELECT * FROM restaurant_inventory_lots WHERE restaurant_id = $1 AND lot_operation_id = $2`,
+          [restaurantId, clientOperationId]
+        );
+        if (prior) {
+          if (Number(prior.id) !== lotId || !prior.lot_operation_hash || prior.lot_operation_hash !== hash) {
+            throw new AppError('Lot action retry payload does not match the recorded operation', 409, 'idempotency_conflict');
+          }
+          return { lot: prior, reserved_quantity: null, replayed: true };
+        }
+      }
       const { rows: [item] } = await client.query(
         `SELECT id, location_id FROM restaurant_inventory_items
-          WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
+          WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE AND deleted_at IS NULL FOR UPDATE`,
         [itemId, restaurantId]
       );
       if (!item) throw new AppError('Item not found', 404, 'inventory_item_not_found');
@@ -363,9 +422,10 @@ exports.releaseQuarantineLot = async (req, res, next) => {
       const { rows: [updated] } = await client.query(
         `UPDATE restaurant_inventory_lots
             SET status = 'active', quarantine_reason = NULL,
-                quarantined_at = NULL, quarantined_by = NULL, updated_at = NOW()
+                quarantined_at = NULL, quarantined_by = NULL, updated_at = NOW(),
+                lot_operation_id = $2, lot_operation_hash = $3
           WHERE id = $1 RETURNING *`,
-        [lotId]
+        [lotId, clientOperationId, clientOperationId ? hash : null]
       );
       await syncMappedMenuAvailability(client, restaurantId, {
         inventoryItemId: itemId, locationId: item.location_id, apply: true, createdBy: req.user.id,
@@ -377,9 +437,9 @@ exports.releaseQuarantineLot = async (req, res, next) => {
         expiresAt: updated.expires_at,
         previousQuarantineReason: lot.quarantine_reason,
         reservedQuantity,
-        reason: normalizeString(req.body.reason, 500),
-      }));
-      return { lot: updated, reserved_quantity: reservedQuantity };
+        reason,
+      }, clientOperationId));
+      return { lot: updated, reserved_quantity: reservedQuantity, replayed: false };
     });
     res.json(result);
   } catch (err) { next(err); }
@@ -406,7 +466,7 @@ exports.writeOffLot = async (req, res, next) => {
         if (existing) {
           if (Number(existing.item_id) !== itemId
             || Number(existing.source_id) !== lotId
-            || (existing.payload_hash && existing.payload_hash !== hash)) {
+            || (!existing.payload_hash || existing.payload_hash !== hash)) {
             throw new AppError('Write-off retry payload does not match the recorded operation', 409, 'idempotency_conflict');
           }
           const { rows: [item] } = await client.query(
@@ -425,7 +485,7 @@ exports.writeOffLot = async (req, res, next) => {
       }
       const { rows: [item] } = await client.query(
         `SELECT * FROM restaurant_inventory_items
-          WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
+          WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE AND deleted_at IS NULL FOR UPDATE`,
         [itemId, restaurantId]
       );
       if (!item) throw new AppError('Item not found', 404, 'inventory_item_not_found');
@@ -445,6 +505,21 @@ exports.writeOffLot = async (req, res, next) => {
       // lot and ledgers only the actual on-hand delta, with the
       // discrepancy stated in the ledger note and audit. On-hand never
       // goes negative and no shrinkage is invented beyond the ledger.
+      const breakdown = await getStockBreakdown(client, restaurantId, itemId);
+      const lotUsable = (lot.status === 'active'
+        && (!lot.expires_at || new Date(lot.expires_at).getTime() > Date.now()))
+        ? quantity : 0;
+      const usableAfter = round3(Math.max(0, Math.min(
+        Math.max(0, onHand - Math.min(quantity, Math.max(0, onHand))),
+        breakdown.untrackedQuantity + Math.max(0, breakdown.usableLotQuantity - lotUsable)
+      )));
+      if (usableAfter < breakdown.reservedQuantity) {
+        throw new AppError(
+          'Writing off this lot would take stock reserved for open orders',
+          409, 'stock_reserved',
+          { usableQuantityAfter: usableAfter, reservedQuantity: breakdown.reservedQuantity }
+        );
+      }
       const ledgerQuantity = round3(Math.min(quantity, Math.max(0, onHand)));
       const discrepancyQuantity = round3(quantity - ledgerQuantity);
       const after = round3(onHand - ledgerQuantity);
@@ -466,13 +541,13 @@ exports.writeOffLot = async (req, res, next) => {
         : note;
       await client.query(
         `INSERT INTO restaurant_inventory_adjustments
-           (restaurant_id, item_id, item_name, adjustment_type, quantity_delta,
+           (restaurant_id, location_id, item_id, item_name, adjustment_type, quantity_delta,
             quantity_after, note, reason, adjusted_by, client_operation_id, payload_hash, source_type, source_id)
-         VALUES ($1,$2,$3,'write_off',$4,$5,$6,$7,$8,$9,$10,'lot',$11)`,
+         VALUES ($1,$12,$2,$3,'write_off',$4,$5,$6,$7,$8,$9,$10,'lot',$11)`,
         [restaurantId, itemId, item.name, -ledgerQuantity, after,
           ledgerNote,
           reason || 'lot_write_off',
-          req.user.id, clientOperationId, hash, lotId]
+          req.user.id, clientOperationId, hash, lotId, item.location_id]
       );
       const availability = await syncMappedMenuAvailability(client, restaurantId, {
         inventoryItemId: itemId, locationId: item.location_id, apply: true, createdBy: req.user.id,
@@ -523,53 +598,99 @@ exports.createItem = async (req, res, next) => {
     ) || restaurant.currency_code || null;
     const lotNumber = normalizeString(req.body.lotNumber, 120);
     const lotExpiresAt = parseLotExpiry(req.body.expiresAt ?? req.body.expiryDate, 'expiresAt', restaurant.timezone);
-    if (supplierId || storageAreaId) {
-      const { rows: [ownership] } = await pool.query(
-        `SELECT ($2::bigint IS NULL OR EXISTS(
-                  SELECT 1 FROM restaurant_inventory_suppliers
-                   WHERE id = $2 AND restaurant_id = $1 AND is_active = TRUE AND status = 'active'
-                )) AS supplier_ok,
-                ($3::bigint IS NULL OR EXISTS(
-                  SELECT 1 FROM restaurant_inventory_storage_areas WHERE id = $3 AND restaurant_id = $1
-                )) AS area_ok`,
-        [restaurantId, supplierId, storageAreaId]
-      );
-      if (!ownership.supplier_ok || !ownership.area_ok) {
-        throw new AppError('Inventory reference not found', 404, 'inventory_reference_not_found');
+    // Stable operation ids for the whole AddItem act: the item, the supplier
+    // created for it, and its opening stock each replay instead of
+    // duplicating when a response is lost and the operator retries.
+    const clientOperationId = parseOperationId(req.body.clientOperationId);
+    const supplierClientOperationId = parseOperationId(req.body.supplierClientOperationId);
+    const openingStockClientOperationId = parseOperationId(req.body.openingStockClientOperationId);
+    const unit = normalizeString(req.body.unit, 24) || 'ea';
+    const sku = normalizeString(req.body.sku, 60);
+    const supplierName = normalizeString(req.body.supplierName, 160);
+    const note = normalizeString(req.body.note, 1000);
+    const requestedLocationId = parsePositiveInt(req.body.locationId || req.body.location_id);
+    const hash = payloadHash({
+      name: canonicalText(name, 160), category, unit: canonicalText(unit, 24),
+      quantity: canonicalQuantity(quantity),
+      reorderPoint: canonicalQuantity(reorderPoint),
+      criticalLevel: canonicalQuantity(criticalLevel),
+      parLevel: canonicalQuantity(parLevel),
+      unitCost: canonicalQuantity(unitCost), unitCostCurrencyCode,
+      sku: canonicalText(sku, 60), supplierId,
+      supplierName: canonicalText(supplierName, 160),
+      supplierClientOperationId, storageAreaId,
+      locationId: requestedLocationId,
+      lotNumber: canonicalText(lotNumber, 120), lotExpiresAt,
+      note: canonicalText(note), openingStockClientOperationId,
+    });
+    const openingHash = payloadHash({
+      openingStock: true, quantity: canonicalQuantity(quantity),
+      lotNumber: canonicalText(lotNumber, 120), lotExpiresAt,
+      note: canonicalText(note),
+    });
+    const result = await withTransaction(pool, async (client) => {
+      if (clientOperationId) {
+        await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`inventory-item:${restaurantId}:${clientOperationId}`]);
+        const { rows: [existing] } = await client.query(
+          `SELECT * FROM restaurant_inventory_items
+            WHERE restaurant_id = $1 AND client_operation_id = $2`,
+          [restaurantId, clientOperationId]
+        );
+        if (existing) {
+          await assertExistingItemLocationAccess(restaurant, req.user.id, existing.location_id, client);
+          if (!existing.payload_hash || existing.payload_hash !== hash) {
+            throw new AppError('Item retry payload does not match the recorded operation', 409, 'idempotency_conflict');
+          }
+          return { item: existing, replayed: true };
+        }
       }
-    }
-
-    const item = await withTransaction(pool, async (client) => {
       // F-02 phase 1: stock belongs to a store (explicit request, else
       // the restaurant's primary location).
       const itemLocationId = await restaurantLocationService.resolveLocationId(client, {
         restaurantId,
-        requestedLocationId: parsePositiveInt(req.body.locationId || req.body.location_id),
+        requestedLocationId,
       });
       await assertExistingItemLocationAccess(restaurant, req.user.id, itemLocationId, client);
+      if (supplierId || storageAreaId) {
+        const { rows: [ownership] } = await client.query(
+          `SELECT ($2::bigint IS NULL OR EXISTS(
+                    SELECT 1 FROM restaurant_inventory_suppliers
+                     WHERE id = $2 AND restaurant_id = $1 AND is_active = TRUE AND status = 'active'
+                  )) AS supplier_ok,
+                  ($3::bigint IS NULL OR EXISTS(
+                    SELECT 1 FROM restaurant_inventory_storage_areas WHERE id = $3 AND restaurant_id = $1 AND is_active = TRUE
+                  )) AS area_ok`,
+          [restaurantId, supplierId, storageAreaId]
+        );
+        if (!ownership.supplier_ok || !ownership.area_ok) {
+          throw new AppError('Inventory reference not found', 404, 'inventory_reference_not_found');
+        }
+      }
       const { rows: [created] } = await client.query(
         `INSERT INTO restaurant_inventory_items
            (restaurant_id, name, category, unit, quantity, low_stock_threshold,
             reorder_point, critical_level, par_level, sku, supplier_name,
             supplier_id, storage_area_id, unit_cost, created_by, location_id,
-            unit_cost_currency_code)
-         VALUES ($1,$2,$3,$4,$5,$6,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
+            unit_cost_currency_code, client_operation_id, payload_hash)
+         VALUES ($1,$2,$3,$4,$5,$6,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
          RETURNING *`,
         [
           restaurantId, name, category,
-          normalizeString(req.body.unit, 24) || 'ea',
+          unit,
           quantity,
           reorderPoint,
           criticalLevel,
           parLevel,
-          normalizeString(req.body.sku, 60),
-          normalizeString(req.body.supplierName, 160),
+          sku,
+          supplierName,
           supplierId,
           storageAreaId,
           unitCost,
           req.user.id,
           itemLocationId,
           unitCostCurrencyCode,
+          clientOperationId,
+          clientOperationId ? hash : null,
         ]
       );
       if (quantity > 0) {
@@ -587,11 +708,13 @@ exports.createItem = async (req, res, next) => {
         });
         await client.query(
           `INSERT INTO restaurant_inventory_adjustments
-             (restaurant_id, item_id, item_name, adjustment_type, quantity_delta,
-              quantity_after, note, adjusted_by, source_type)
-           VALUES ($1,$2,$3,'receive',$4,$4,$5,$6,'opening_stock')`,
+             (restaurant_id, location_id, item_id, item_name, adjustment_type, quantity_delta,
+              quantity_after, note, adjusted_by, source_type, client_operation_id, payload_hash)
+           VALUES ($1,$7,$2,$3,'receive',$4,$4,$5,$6,'opening_stock',$8,$9)`,
           [restaurantId, created.id, created.name, quantity,
-            normalizeString(req.body.note, 1000), req.user.id]
+            note, req.user.id, itemLocationId,
+            openingStockClientOperationId || clientOperationId,
+            (openingStockClientOperationId || clientOperationId) ? openingHash : null]
         );
       }
       await logInventoryAudit(client, auditEntry(restaurant, 'item_created', 'item', created.id, req, {
@@ -599,10 +722,13 @@ exports.createItem = async (req, res, next) => {
         category: created.category,
         quantity: created.quantity,
         unit: created.unit,
-      }));
-      return created;
+        supplierId,
+        supplierClientOperationId,
+        openingStockClientOperationId,
+      }, clientOperationId));
+      return { item: created, replayed: false };
     });
-    res.status(201).json({ item });
+    res.status(result.replayed ? 200 : 201).json(result);
   } catch (err) {
     next(err);
   }
@@ -674,7 +800,7 @@ exports.updateItem = async (req, res, next) => {
       const storageAreaId = parsePositiveInt(req.body.storageAreaId);
       if (storageAreaId) {
         const { rows: [area] } = await pool.query(
-          `SELECT id FROM restaurant_inventory_storage_areas WHERE id = $1 AND restaurant_id = $2`,
+          `SELECT id FROM restaurant_inventory_storage_areas WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE`,
           [storageAreaId, restaurantId]
         );
         if (!area) throw new AppError('Storage area not found', 404, 'storage_area_not_found');
@@ -687,7 +813,8 @@ exports.updateItem = async (req, res, next) => {
     }
     if (req.body.isActive !== undefined) {
       sets.push(`is_active = $${i++}`); vals.push(req.body.isActive !== false);
-      if (req.body.isActive !== false) sets.push('deleted_at = NULL', 'deleted_by = NULL');
+      // A soft-deleted item is never resurrected by PATCH; the deleted row
+      // check below refuses the whole edit.
     }
     // NOTE: quantity is intentionally NOT editable here — it only changes via
     // /adjust so every change is ledgered. This keeps stock auditable.
@@ -696,10 +823,10 @@ exports.updateItem = async (req, res, next) => {
 
     const result = await withTransaction(pool, async (client) => {
       const { rows: [existing] } = await client.query(
-        `SELECT id, location_id FROM restaurant_inventory_items WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
+        `SELECT id, location_id, deleted_at FROM restaurant_inventory_items WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
         [itemId, restaurantId]
       );
-      if (!existing) throw new AppError('Item not found', 404, 'inventory_item_not_found');
+      if (!existing || existing.deleted_at) throw new AppError('Item not found', 404, 'inventory_item_not_found');
       await assertExistingItemLocationAccess(restaurant, req.user.id, existing.location_id, client);
       if (req.body.isActive === false) {
         await assertItemDeletable(client, restaurantId, itemId);
@@ -739,9 +866,14 @@ async function assertItemDeletable(client, restaurantId, itemId) {
        (SELECT COUNT(*)::int FROM restaurant_inventory_order_reservations
          WHERE restaurant_id = $1 AND inventory_item_id = $2 AND status = 'reserved'
            AND (expires_at IS NULL OR expires_at > NOW())) AS active_reservations,
-       (SELECT COUNT(*)::int FROM restaurant_inventory_purchase_requests
-         WHERE restaurant_id = $1 AND inventory_item_id = $2
-           AND status = ANY($3::varchar[])) AS open_requests`,
+       (SELECT COUNT(*)::int FROM restaurant_inventory_purchase_requests pr
+         JOIN restaurant_inventory_items i ON i.id = $2 AND i.restaurant_id = $1
+         WHERE pr.restaurant_id = $1
+           AND pr.status = ANY($3::varchar[])
+           AND (pr.inventory_item_id = $2
+                OR (pr.inventory_item_id IS NULL
+                    AND LOWER(TRIM(pr.item_name)) = LOWER(TRIM(i.name))
+                    AND pr.location_id IS NOT DISTINCT FROM i.location_id))) AS open_requests`,
     [restaurantId, itemId, OPEN_PURCHASE_STATUSES]
   );
   if (blockers.active_reservations > 0 || blockers.open_requests > 0) {
@@ -828,7 +960,7 @@ exports.adjustItem = async (req, res, next) => {
       if (clientOperationId) {
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`inventory-adjustment:${restaurantId}:${clientOperationId}`]);
         const { rows: [existing] } = await client.query(
-          `SELECT a.item_id, a.payload_hash, i.*
+          `SELECT a.item_id, a.payload_hash AS adjustment_payload_hash, i.*
              FROM restaurant_inventory_adjustments a
              JOIN restaurant_inventory_items i
                ON i.id = a.item_id
@@ -839,7 +971,7 @@ exports.adjustItem = async (req, res, next) => {
         if (existing) {
           await assertExistingItemLocationAccess(restaurant, req.user.id, existing.location_id, client);
           if (Number(existing.item_id) !== itemId
-            || (existing.payload_hash && existing.payload_hash !== hash)) {
+            || (!existing.adjustment_payload_hash || existing.adjustment_payload_hash !== hash)) {
             throw new AppError('Adjustment retry payload does not match the recorded operation', 409, 'idempotency_conflict');
           }
           return { item: existing, availability: { changes: [], applied: false }, replayed: true };
@@ -971,11 +1103,11 @@ exports.adjustItem = async (req, res, next) => {
       }
       await client.query(
         `INSERT INTO restaurant_inventory_adjustments
-           (restaurant_id, item_id, item_name, adjustment_type, quantity_delta,
+           (restaurant_id, location_id, item_id, item_name, adjustment_type, quantity_delta,
             quantity_after, note, reason, adjusted_by, client_operation_id, payload_hash)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+         VALUES ($1,$12,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
         [restaurantId, itemId, item.name, type, delta, after,
-          note, reason, req.user.id, clientOperationId, hash]
+          note, reason, req.user.id, clientOperationId, hash, item.location_id]
       );
       const availability = await syncMappedMenuAvailability(client, restaurantId, {
         inventoryItemId: itemId,
@@ -1105,7 +1237,8 @@ exports.createPurchaseRequest = async (req, res, next) => {
     const urgency = URGENCY_LEVELS.includes(req.body.urgency) ? req.body.urgency : 'medium';
     const estimatedCost = req.body.estimatedCost == null ? null : parseQty(req.body.estimatedCost, 'estimatedCost');
     const estimatedUnitCostCents = parseEstimatedUnitCostCents(req.body.estimatedUnitCostCents ?? req.body.estimated_unit_cost_cents);
-    const estimatedCurrencyCode = parseCurrencyCode(req.body.estimatedCurrencyCode ?? req.body.estimated_currency_code);
+    const estimatedCurrencyCode = parseCurrencyCode(req.body.estimatedCurrencyCode ?? req.body.estimated_currency_code)
+      || (estimatedUnitCostCents != null ? (restaurant.currency_code || null) : null);
     const clientOperationId = parseOperationId(req.body.clientOperationId);
     const hash = payloadHash({
       itemName: canonicalText(itemName, 160),
@@ -1128,7 +1261,7 @@ exports.createPurchaseRequest = async (req, res, next) => {
         );
         if (existing) {
           await assertExistingItemLocationAccess(restaurant, req.user.id, existing.location_id, client);
-          if (existing.payload_hash && existing.payload_hash !== hash) {
+          if (!existing.payload_hash || existing.payload_hash !== hash) {
             throw new AppError('Purchase request retry payload does not match the recorded operation', 409, 'idempotency_conflict');
           }
           return { request: existing, replayed: true };
@@ -1174,6 +1307,19 @@ exports.createPurchaseRequest = async (req, res, next) => {
         requestedLocationId: parsePositiveInt(req.body.locationId || req.body.location_id)
           || linkedItem?.location_id || null,
       });
+      if (!linkedItem) {
+        // Name-only request: lock a same-name active item at this store so a
+        // concurrent soft delete either waits and sees this open request or
+        // lands first; the delete guard counts name-only requests too.
+        await client.query(
+          `SELECT id FROM restaurant_inventory_items
+            WHERE restaurant_id = $1 AND is_active = TRUE AND deleted_at IS NULL
+              AND LOWER(TRIM(name)) = LOWER(TRIM($2))
+              AND location_id IS NOT DISTINCT FROM $3
+            FOR UPDATE`,
+          [restaurantId, itemName, requestLocationId]
+        );
+      }
       await assertExistingItemLocationAccess(restaurant, req.user.id, requestLocationId, client);
       if (linkedItem?.location_id != null && requestLocationId != null
         && Number(linkedItem.location_id) !== Number(requestLocationId)) {
@@ -1501,7 +1647,7 @@ exports.createSupplierIssue = async (req, res, next) => {
         );
         if (existing) {
           await assertExistingItemLocationAccess(restaurant, req.user.id, existing.location_id, client);
-          if (existing.payload_hash && existing.payload_hash !== hash) {
+          if (!existing.payload_hash || existing.payload_hash !== hash) {
             throw new AppError('Supplier issue retry payload does not match the recorded operation', 409, 'idempotency_conflict');
           }
           return { issue: existing, replayed: true };
@@ -1626,6 +1772,7 @@ exports.listMappings = async (req, res, next) => {
          JOIN restaurant_inventory_items rii
            ON rii.id = rim.inventory_item_id
           AND rii.restaurant_id = rim.restaurant_id
+          AND rii.is_active = TRUE AND rii.deleted_at IS NULL
          JOIN food_menu_items fmi
            ON fmi.id = rim.menu_item_id
           AND fmi.restaurant_id = rim.restaurant_id
@@ -1674,17 +1821,19 @@ exports.upsertMapping = async (req, res, next) => {
       });
     }
     const result = await withTransaction(pool, async (client) => {
+      const { rows: [lockedItem] } = await client.query(
+        `SELECT id, location_id FROM restaurant_inventory_items
+          WHERE id = $2 AND restaurant_id = $1 AND is_active = TRUE AND deleted_at IS NULL
+          FOR UPDATE`,
+        [restaurantId, inventoryItemId]
+      );
       const { rows: [ownership] } = await client.query(
-        `SELECT EXISTS(
-                  SELECT 1 FROM restaurant_inventory_items
-                   WHERE id = $2 AND restaurant_id = $1 AND is_active = TRUE
-                ) AS inventory_exists,
+        `SELECT $3::boolean AS inventory_exists,
                 EXISTS(
-                  SELECT 1 FROM food_menu_items WHERE id = $3 AND restaurant_id = $1
+                  SELECT 1 FROM food_menu_items WHERE id = $2 AND restaurant_id = $1
                 ) AS menu_exists,
-                (SELECT location_id FROM restaurant_inventory_items
-                  WHERE id = $2 AND restaurant_id = $1) AS location_id`,
-        [restaurantId, inventoryItemId, menuItemId]
+                $4::bigint AS location_id`,
+        [restaurantId, menuItemId, Boolean(lockedItem), lockedItem?.location_id ?? null]
       );
       if (!ownership.inventory_exists) throw new AppError('Inventory item not found', 404, 'inventory_item_not_found');
       if (!ownership.menu_exists) throw new AppError('Menu item not found', 404, 'menu_item_not_found');
@@ -1741,7 +1890,7 @@ exports.deleteMapping = async (req, res, next) => {
            FROM restaurant_inventory_item_mappings rim
            JOIN restaurant_inventory_items rii
              ON rii.id = rim.inventory_item_id AND rii.restaurant_id = rim.restaurant_id
-          WHERE rim.id = $1 AND rim.restaurant_id = $2 FOR UPDATE OF rim`,
+          WHERE rim.id = $1 AND rim.restaurant_id = $2 FOR UPDATE OF rim, rii`,
         [mappingId, restaurantId]
       );
       if (!existing) throw new AppError('Inventory mapping not found', 404, 'inventory_mapping_not_found');
@@ -1779,8 +1928,9 @@ exports.bootstrapMappings = async (req, res, next) => {
       const { rows: inventoryRows } = await client.query(
         `SELECT id, name, unit, location_id
            FROM restaurant_inventory_items
-          WHERE restaurant_id = $1 AND is_active = TRUE${itemScope.sql}
-          ORDER BY location_id, id`,
+          WHERE restaurant_id = $1 AND is_active = TRUE AND deleted_at IS NULL${itemScope.sql}
+          ORDER BY location_id, id
+          FOR UPDATE`,
         [restaurantId, ...itemScope.values]
       );
       const { rows: menuRows } = await client.query(
@@ -1823,7 +1973,8 @@ exports.bootstrapMappings = async (req, res, next) => {
       const scope = locationScopeClause(restaurant.locationScope, 'i', 2);
       const { rows: stores } = await client.query(
         `SELECT DISTINCT i.location_id FROM restaurant_inventory_items i
-          WHERE i.restaurant_id = $1 AND i.location_id IS NOT NULL${scope.sql}`,
+          WHERE i.restaurant_id = $1 AND i.location_id IS NOT NULL
+            AND i.is_active = TRUE AND i.deleted_at IS NULL${scope.sql}`,
         [restaurantId, ...scope.values]
       );
       for (const store of stores) {
@@ -1943,6 +2094,7 @@ exports.listModifierMappings = async (req, res, next) => {
          JOIN restaurant_inventory_items rii
            ON rii.id = mm.inventory_item_id
           AND rii.restaurant_id = mm.restaurant_id
+          AND rii.is_active = TRUE AND rii.deleted_at IS NULL
         WHERE mm.restaurant_id = $1${scope.sql}
         ORDER BY fmi.name ASC, mg.name ASC, fm.name ASC`,
       [restaurantId, ...scope.values]
@@ -1988,19 +2140,21 @@ exports.upsertModifierMapping = async (req, res, next) => {
       });
     }
     const result = await withTransaction(pool, async (client) => {
+      const { rows: [lockedItem] } = await client.query(
+        `SELECT id, location_id FROM restaurant_inventory_items
+          WHERE id = $2 AND restaurant_id = $1 AND is_active = TRUE AND deleted_at IS NULL
+          FOR UPDATE`,
+        [restaurantId, inventoryItemId]
+      );
       const { rows: [ownership] } = await client.query(
-        `SELECT EXISTS(
-                  SELECT 1 FROM restaurant_inventory_items
-                   WHERE id = $2 AND restaurant_id = $1 AND is_active = TRUE
-                ) AS inventory_exists,
+        `SELECT $3::boolean AS inventory_exists,
                 EXISTS(
                   SELECT 1 FROM food_modifiers fm
                     JOIN food_modifier_groups mg ON mg.id = fm.modifier_group_id
-                   WHERE fm.id = $3 AND mg.restaurant_id = $1
+                   WHERE fm.id = $2 AND mg.restaurant_id = $1
                 ) AS modifier_exists,
-                (SELECT location_id FROM restaurant_inventory_items
-                  WHERE id = $2 AND restaurant_id = $1) AS location_id`,
-        [restaurantId, inventoryItemId, modifierId]
+                $4::bigint AS location_id`,
+        [restaurantId, modifierId, Boolean(lockedItem), lockedItem?.location_id ?? null]
       );
       if (!ownership.inventory_exists) throw new AppError('Inventory item not found', 404, 'inventory_item_not_found');
       if (!ownership.modifier_exists) throw new AppError('Modifier option not found', 404, 'modifier_not_found');
@@ -2054,7 +2208,7 @@ exports.deleteModifierMapping = async (req, res, next) => {
            FROM restaurant_inventory_modifier_mappings mm
            JOIN restaurant_inventory_items rii
              ON rii.id = mm.inventory_item_id AND rii.restaurant_id = mm.restaurant_id
-          WHERE mm.id = $1 AND mm.restaurant_id = $2 FOR UPDATE OF mm`,
+          WHERE mm.id = $1 AND mm.restaurant_id = $2 FOR UPDATE OF mm, rii`,
         [mappingId, restaurantId]
       );
       if (!existing) throw new AppError('Inventory modifier mapping not found', 404, 'inventory_modifier_mapping_not_found');

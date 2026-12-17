@@ -231,7 +231,7 @@ ddescribe('F-23 vendor price history + PO-to-invoice matching', () => {
         lines: [{ itemId: F.itemId, receivedQuantity: 10, acceptedQuantity: 10, unitCostCents: 300 }],
       });
     expect(receipt.status).toBe(201);
-    expect(receipt.body.receipt.invoice_match_status).toBe('matched');
+    expect(receipt.body.receipt.invoice_match_status).toBe('exception'); // +20% invoice variance is not a match
     const match = receipt.body.priceMatch;
     expect(match.flagged).toBe(1);
     expect(match.variances).toHaveLength(1);

@@ -21,6 +21,7 @@ jest.mock('../services/restaurantInventoryAuditService', () => ({
 }));
 
 const operations = require('../controllers/restaurantInventoryOperationsController');
+const { payloadHash } = require('../services/restaurantInventoryStockService');
 const permissions = require('../services/permissionsService');
 const locationAccess = require('../services/restaurantLocationAccessService');
 
@@ -320,7 +321,14 @@ describe('restaurant Inventory operations backend', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [access()] })
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ id: 77 }] })
+      .mockResolvedValueOnce({ rows: [{ id: 77, payload_hash: payloadHash({
+        supplierName: 'Atlantic Foods', supplierId: null, purchaseRequestId: null,
+        locationId: null, invoiceNumber: null, invoiceTotalCents: null,
+        invoiceCurrency: 'USD', substituteSupplierApproved: false,
+        supplierMismatchReason: null, generalNote: null,
+        lines: [{ itemId: 5, expectedQuantity: 0, receivedQuantity: 4, acceptedQuantity: 4,
+          unitCostCents: null, issueType: null, issueNote: null, lotNumber: null, expiresAt: null }],
+      }) }] })
       .mockResolvedValueOnce({ rows: [{ id: 77, supplier_name: 'Atlantic Foods', lines: [{ id: 1, accepted_quantity: '4' }] }] });
 
     const response = await request(app())
@@ -352,7 +360,7 @@ describe('restaurant Inventory operations backend', () => {
       .mockResolvedValueOnce({ rows: [{
         id: 21, location_id: 11, status: 'received', item_name: 'Flour', unit: 'kg',
         requested_quantity: 4, inventory_item_id: 5, supplier_name: 'Atlantic Foods',
-        received_quantity: 0,
+        received_quantity: 0, estimated_unit_cost_cents: 1063, estimated_currency_code: 'USD',
       }] })
       // Linking validates the receipt lines, then the cumulative accepted
       // quantity, then counts receiving on the request in the same tx.
@@ -361,6 +369,7 @@ describe('restaurant Inventory operations backend', () => {
       }] })
       .mockResolvedValueOnce({ rows: [{ accepted: 0 }] })
       .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ accepted: 4 }] })
       .mockResolvedValueOnce({ rows: [{
         id: 77,
         location_id: 11,
@@ -397,8 +406,11 @@ describe('restaurant Inventory operations backend', () => {
     expect(response.body.receipt.invoice_match_status).toBe('matched');
     expect(response.body.receipt.purchase_request_id).toBe(21);
     expect(response.body.priceMatch).toBeDefined();
-    expect(mockQuery.mock.calls[6][0]).toMatch(/invoice_match_status = \$2::text/);
-    expect(mockQuery.mock.calls[6][1]).toEqual([21, 'matched', true, 4250, true, 'USD', USER_ID, 77, RESTAURANT_ID, 'received']);
+    expect(mockQuery.mock.calls[7][0]).toMatch(/invoice_match_status = \$2::text/);
+    expect(mockQuery.mock.calls[7][1]).toEqual([
+      21, 'matched', true, 4250, true, 'USD', USER_ID, 77, RESTAURANT_ID, 'received',
+      null, null, null, null, 4252, -2, -5,
+    ]);
   });
 
   test('rejects unsupported invoice match states before changing a receipt', async () => {

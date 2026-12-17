@@ -15,6 +15,7 @@ jest.mock('../services/permissionsService', () => ({
 }));
 
 const inventory = require('../controllers/restaurantInventoryController');
+const { payloadHash } = require('../services/restaurantInventoryStockService');
 const permissions = require('../services/permissionsService');
 
 const USER_ID = '00000000-0000-4000-8000-000000000123';
@@ -84,6 +85,7 @@ describe('restaurant Inventory item backend', () => {
   test('rejects item creation when supplier or storage area belongs to another restaurant', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [access()] })
+      .mockResolvedValueOnce({ rows: [{ id: 11 }] })
       .mockResolvedValueOnce({ rows: [{ supplier_ok: false, area_ok: true }] });
 
     const response = await request(app())
@@ -112,6 +114,10 @@ describe('restaurant Inventory item backend', () => {
           name: 'Chicken',
           quantity: '3',
           low_stock_threshold: '2',
+          adjustment_payload_hash: payloadHash({
+            itemId: 5, type: 'count', quantity: 3, delta: null,
+            lotNumber: null, lotExpiresAt: null, note: null, reason: null,
+          }),
         }],
       });
 

@@ -53,6 +53,23 @@ function usableQuantitySql(itemAlias = 'i', lotsAlias = 'lots') {
     + COALESCE(${lotsAlias}.usable_lot_quantity, 0)))`;
 }
 
+// Active reservations for one restaurant, join as alias `reserved`.
+function reservedQuantitySubquery(restaurantParam) {
+  return `(
+    SELECT inventory_item_id, SUM(quantity) AS quantity
+      FROM restaurant_inventory_order_reservations
+     WHERE restaurant_id = ${restaurantParam} AND status = 'reserved'
+       AND (expires_at IS NULL OR expires_at > NOW())
+     GROUP BY inventory_item_id
+  )`;
+}
+
+// Canonical available stock: usable minus active reservations. Every low
+// summary (dashboard, reports, manager, areas, hook) uses this definition.
+function availableQuantitySql(itemAlias = 'i', lotsAlias = 'lots', reservedAlias = 'reserved') {
+  return `GREATEST(0, ${usableQuantitySql(itemAlias, lotsAlias)} - COALESCE(${reservedAlias}.quantity, 0))`;
+}
+
 function untrackedQuantitySql(itemAlias = 'i', lotsAlias = 'lots') {
   return `GREATEST(0, ${itemAlias}.quantity - COALESCE(${lotsAlias}.lot_quantity, 0))`;
 }
@@ -266,6 +283,8 @@ module.exports = {
   round3,
   lotTotalsSubquery,
   usableQuantitySql,
+  reservedQuantitySubquery,
+  availableQuantitySql,
   untrackedQuantitySql,
   usableFromParts,
   getStockBreakdown,

@@ -15,7 +15,8 @@
 const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
 const { logInventoryAudit } = require('./restaurantInventoryAuditService');
-const { lotTotalsSubquery, usableQuantitySql } = require('./restaurantInventoryStockService');
+const { lotTotalsSubquery, usableQuantitySql, getStockBreakdown } = require('./restaurantInventoryStockService');
+const { minorUnitsPerMajor } = require('../utils/currencyPrecision');
 
 const OPEN_REQUEST_STATUSES = ['pending', 'approved', 'ordered', 'partially_received'];
 
@@ -95,13 +96,15 @@ async function draftAutoReorderRequestsInTx(db, { restaurantId, locationIds = nu
     const needed = parLevel > available
       ? parLevel - available
       : Math.max(reorderPoint - available, 0);
-    const requestedQuantity = needed > 0 ? Math.round(needed * 1000) / 1000 : reorderPoint;
-    const autoReorderKey = `auto:${restaurantId}:${item.id}:${item.location_id == null ? 'all' : item.location_id}`;
+    let requestedQuantity = needed > 0 ? Math.round(needed * 1000) / 1000 : reorderPoint;
+    let autoReorderKey = `auto:${restaurantId}:${item.id}:${item.location_id == null ? 'all' : item.location_id}`;
     // Lock the item row before drafting so a concurrent soft delete either
     // waits and then sees this open request, or has already landed and
     // this run skips the item instead of drafting for deleted stock.
     const { rows: [lockedItem] } = await db.query(
-      `SELECT id FROM restaurant_inventory_items
+      `SELECT id, name, unit, supplier_name, supplier_id, location_id,
+              quantity, reorder_point, par_level, unit_cost, unit_cost_currency_code
+         FROM restaurant_inventory_items
         WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE AND deleted_at IS NULL
         FOR UPDATE`,
       [item.id, restaurantId]
@@ -114,6 +117,60 @@ async function draftAutoReorderRequestsInTx(db, { restaurantId, locationIds = nu
       });
       continue;
     }
+    // Lock-then-snapshot: the candidate list is a stale snapshot, so every
+    // drafted fact (name, unit, store, par, reorder point, cost tuple,
+    // available stock) is re-read under the item lock. An item restocked
+    // or edited since the snapshot is skipped or drafted on current facts,
+    // never on the snapshot.
+    const breakdown = await getStockBreakdown(db, restaurantId, item.id);
+    const currentAvailable = breakdown ? breakdown.availableQuantity : available;
+    if (!(Number(lockedItem.reorder_point) > 0)
+      || currentAvailable > Number(lockedItem.reorder_point)) {
+      skipped.push({
+        inventory_item_id: Number(item.id),
+        name: lockedItem.name,
+        reason: 'no_longer_low',
+      });
+      continue;
+    }
+    const { rows: [currentSupplier] } = lockedItem.supplier_id
+      ? await db.query(
+        `SELECT id, name FROM restaurant_inventory_suppliers
+          WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE AND status = 'active'`,
+        [lockedItem.supplier_id, restaurantId]
+      ) : { rows: [null] };
+    const { rows: [currentCatalog] } = await db.query(
+      `SELECT c.supplier_id, sup.name AS supplier_name, c.unit_cost, c.currency_code
+         FROM restaurant_inventory_supplier_catalog c
+         JOIN restaurant_inventory_suppliers sup
+           ON sup.id = c.supplier_id AND sup.restaurant_id = c.restaurant_id
+          AND sup.is_active = TRUE AND sup.status = 'active'
+        WHERE c.restaurant_id = $1 AND c.inventory_item_id = $2 AND c.is_active = TRUE
+        ORDER BY c.is_preferred DESC, c.updated_at DESC, c.id DESC
+        LIMIT 1`,
+      [restaurantId, item.id]
+    );
+    item.name = lockedItem.name;
+    item.unit = lockedItem.unit;
+    item.location_id = lockedItem.location_id;
+    item.par_level = lockedItem.par_level;
+    item.reorder_point = lockedItem.reorder_point;
+    item.unit_cost = lockedItem.unit_cost;
+    item.unit_cost_currency_code = lockedItem.unit_cost_currency_code;
+    item.active_item_supplier_id = currentSupplier?.id ?? null;
+    item.active_item_supplier_name = currentSupplier?.name ?? null;
+    item.catalog_supplier_id = currentCatalog?.supplier_id ?? null;
+    item.catalog_supplier_name = currentCatalog?.supplier_name ?? null;
+    item.catalog_unit_cost = currentCatalog?.unit_cost ?? null;
+    item.catalog_currency_code = currentCatalog?.currency_code ?? null;
+    const currentPar = Number(item.par_level) || 0;
+    const currentReorder = Number(item.reorder_point) || 0;
+    const currentNeeded = currentPar > currentAvailable
+      ? currentPar - currentAvailable
+      : Math.max(currentReorder - currentAvailable, 0);
+    requestedQuantity = currentNeeded > 0
+      ? Math.round(currentNeeded * 1000) / 1000 : currentReorder;
+    autoReorderKey = `auto:${restaurantId}:${item.id}:${item.location_id == null ? 'all' : item.location_id}`;
     // An open request blocks a draft whether it links the item or only
     // names it at the same store; a name-only manual request is still an
     // order already in flight for this stock.
@@ -153,12 +210,12 @@ async function draftAutoReorderRequestsInTx(db, { restaurantId, locationIds = nu
     if (catalogCost != null && catalogCost > 0) {
       draftSupplierId = item.catalog_supplier_id || null;
       draftSupplierName = item.catalog_supplier_name || null;
-      estimatedUnitCostCents = Math.round(catalogCost * 100);
+      estimatedUnitCostCents = Math.round(catalogCost * minorUnitsPerMajor(item.catalog_currency_code));
       estimatedCurrencyCode = item.catalog_currency_code || null;
     } else if (itemCost > 0) {
       draftSupplierId = item.active_item_supplier_id || null;
       draftSupplierName = item.active_item_supplier_name || null;
-      estimatedUnitCostCents = Math.round(itemCost * 100);
+      estimatedUnitCostCents = Math.round(itemCost * minorUnitsPerMajor(item.unit_cost_currency_code));
       estimatedCurrencyCode = item.unit_cost_currency_code || null;
     } else if (item.catalog_supplier_id) {
       draftSupplierId = item.catalog_supplier_id;
@@ -215,9 +272,9 @@ async function draftAutoReorderRequestsInTx(db, { restaurantId, locationIds = nu
         inventoryItemId: Number(item.id),
         requestedQuantity: Number(request.requested_quantity),
         unit: request.unit,
-        availableQuantity: available,
-        reorderPoint,
-        parLevel,
+        availableQuantity: currentAvailable,
+        reorderPoint: currentReorder,
+        parLevel: currentPar,
       },
     });
     created.push(request);

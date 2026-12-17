@@ -89,6 +89,15 @@ export function minorUnitDecimals(currencyCode) {
   return 2;
 }
 
+export function minorUnitsPerMajor(currencyCode) {
+  return 10 ** minorUnitDecimals(currencyCode);
+}
+
+export function minorUnitStep(currencyCode) {
+  const decimals = minorUnitDecimals(currencyCode);
+  return decimals === 0 ? '1' : `0.${'0'.repeat(decimals - 1)}1`;
+}
+
 // Format an integer-minor-unit amount in its own currency, using the
 // currency's own precision and the viewer's locale.
 export function formatMinorUnits(amountMinor, currencyCode, locale) {

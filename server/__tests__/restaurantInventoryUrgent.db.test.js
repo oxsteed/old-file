@@ -92,19 +92,26 @@ if (rawUrl) {
       INSERT INTO users VALUES ('${OWNER_ID}','Owner','One',NULL), ('${OTHER_ID}','Other','Two',NULL);
       CREATE TEMP TABLE restaurant_inventory_storage_areas (id BIGSERIAL PRIMARY KEY,
         restaurant_id BIGINT, name TEXT, area_type TEXT, is_active BOOLEAN DEFAULT TRUE,
-        created_by UUID, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
+        temperature_range TEXT, responsible_user_id UUID,
+        client_operation_id UUID, payload_hash VARCHAR(64),
+        created_by UUID, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW(),
+        UNIQUE (restaurant_id, name));
       CREATE TEMP TABLE restaurant_inventory_suppliers (id BIGSERIAL PRIMARY KEY,
         restaurant_id BIGINT, name TEXT, is_active BOOLEAN DEFAULT TRUE,
-        status TEXT DEFAULT 'active',
-        last_delivery_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
+        status TEXT DEFAULT 'active', category TEXT, contact_name TEXT, phone TEXT,
+        email TEXT, lead_time_days INTEGER DEFAULT 0, rating NUMERIC,
+        client_operation_id UUID, payload_hash VARCHAR(64), created_by UUID,
+        last_delivery_at TIMESTAMPTZ, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW(),
+        UNIQUE (restaurant_id, name));
       CREATE TEMP TABLE restaurant_inventory_items (id BIGSERIAL PRIMARY KEY,
         restaurant_id BIGINT, location_id BIGINT, name TEXT, category TEXT DEFAULT 'general',
         unit TEXT DEFAULT 'ea', quantity NUMERIC(12,3) DEFAULT 0,
         low_stock_threshold NUMERIC(12,3) DEFAULT 0, reorder_point NUMERIC(12,3) DEFAULT 0,
         critical_level NUMERIC(12,3) DEFAULT 0, par_level NUMERIC(12,3) DEFAULT 0,
         sku TEXT, supplier_name TEXT, supplier_id BIGINT, storage_area_id BIGINT,
-        unit_cost NUMERIC(12,2) DEFAULT 0, unit_cost_currency_code VARCHAR(3),
+        unit_cost NUMERIC(14,3) DEFAULT 0, unit_cost_currency_code VARCHAR(3),
         is_active BOOLEAN DEFAULT TRUE, deleted_at TIMESTAMPTZ, deleted_by UUID,
+        client_operation_id UUID, payload_hash VARCHAR(64),
         last_counted_at TIMESTAMPTZ, created_by UUID,
         created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
       CREATE TEMP TABLE restaurant_inventory_lots (id BIGSERIAL PRIMARY KEY,
@@ -112,6 +119,7 @@ if (rawUrl) {
         lot_number VARCHAR(120), quantity NUMERIC(12,3) DEFAULT 0,
         received_quantity NUMERIC(12,3) DEFAULT 0, expires_at TIMESTAMPTZ,
         status VARCHAR(20) DEFAULT 'active', quarantine_reason TEXT,
+        lot_operation_id UUID, lot_operation_hash VARCHAR(64),
         quarantined_at TIMESTAMPTZ, quarantined_by UUID,
         written_off_at TIMESTAMPTZ, written_off_by UUID,
         receipt_id BIGINT, received_by UUID,
@@ -157,6 +165,10 @@ if (rawUrl) {
         purchase_request_id BIGINT, invoice_match_status TEXT DEFAULT 'unmatched',
         invoice_total_cents INTEGER, invoice_currency_code VARCHAR(3),
         matched_at TIMESTAMPTZ, matched_by UUID, received_by UUID, received_at TIMESTAMPTZ,
+        expected_supplier_id BIGINT, expected_supplier_name TEXT,
+        supplier_mismatch_reason TEXT, supplier_mismatch_approved_by UUID,
+        invoice_expected_total_cents INTEGER, invoice_variance_cents INTEGER,
+        invoice_variance_bps INTEGER,
         client_operation_id UUID, payload_hash VARCHAR(64),
         created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
       CREATE TEMP TABLE restaurant_inventory_receipt_lines (id BIGSERIAL PRIMARY KEY,
@@ -168,14 +180,16 @@ if (rawUrl) {
       CREATE TEMP TABLE restaurant_inventory_vendor_price_history (id BIGSERIAL PRIMARY KEY,
         restaurant_id BIGINT, supplier_id BIGINT, inventory_item_id BIGINT, unit TEXT,
         unit_cost_cents INTEGER, currency_code VARCHAR(3), source_type TEXT,
-        source_id BIGINT, recorded_by UUID, created_at TIMESTAMPTZ DEFAULT NOW());
+        source_id BIGINT, recorded_by UUID, recorded_at TIMESTAMPTZ DEFAULT NOW(),
+        created_at TIMESTAMPTZ DEFAULT NOW());
       CREATE TEMP TABLE restaurant_inventory_supplier_catalog (id BIGSERIAL PRIMARY KEY,
         restaurant_id BIGINT, supplier_id BIGINT, inventory_item_id BIGINT,
         supplier_sku TEXT, pack_quantity NUMERIC DEFAULT 1, pack_unit TEXT,
-        unit_cost NUMERIC(12,2) DEFAULT 0, currency_code VARCHAR(3) DEFAULT 'USD',
+        unit_cost NUMERIC(14,3) DEFAULT 0, currency_code VARCHAR(3) DEFAULT 'USD',
         lead_time_days INTEGER, is_preferred BOOLEAN DEFAULT FALSE,
         is_active BOOLEAN DEFAULT TRUE, created_by UUID,
-        created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
+        created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW(),
+        UNIQUE (restaurant_id, supplier_id, inventory_item_id));
       CREATE TEMP TABLE restaurant_inventory_order_reservations (id BIGSERIAL PRIMARY KEY,
         restaurant_id BIGINT, location_id BIGINT, inventory_item_id BIGINT,
         food_order_id BIGINT, food_order_item_id BIGINT, menu_item_id BIGINT,
@@ -183,7 +197,10 @@ if (rawUrl) {
         released_at TIMESTAMPTZ, consumed_at TIMESTAMPTZ,
         UNIQUE (food_order_item_id, inventory_item_id));
       CREATE TEMP TABLE food_menu_items (id BIGINT PRIMARY KEY, restaurant_id BIGINT,
-        name TEXT, is_available BOOLEAN DEFAULT TRUE, manual_available BOOLEAN DEFAULT TRUE,
+        name TEXT, price_cents INTEGER DEFAULT 0, currency_code VARCHAR(3),
+        publication_status TEXT DEFAULT 'published', archived_at TIMESTAMPTZ,
+        sort_order INTEGER DEFAULT 0,
+        is_available BOOLEAN DEFAULT TRUE, manual_available BOOLEAN DEFAULT TRUE,
         inventory_available BOOLEAN DEFAULT TRUE, inventory_availability_state TEXT DEFAULT 'available',
         updated_at TIMESTAMPTZ DEFAULT NOW());
       CREATE TEMP TABLE restaurant_inventory_item_mappings (id BIGSERIAL PRIMARY KEY,
@@ -413,6 +430,7 @@ if (rawUrl) {
       body: {
         itemName: item.name, requestedQuantity: quantity, unit: item.unit,
         supplierName: 'Dairy Co', inventoryItemId: item.id,
+        estimatedUnitCostCents: 1250, estimatedCurrencyCode: 'HTG',
       },
     });
     const requestId = created.payload.request.id;
@@ -880,5 +898,383 @@ if (rawUrl) {
     );
     // America/New_York is UTC-5 in January: end of Jan 1 local.
     expect(new Date(lot.expires_at).toISOString()).toBe('2027-01-02T04:59:59.999Z');
+  });
+
+  // ── Re-review fixes ────────────────────────────────────────────────────
+
+  test('matched requires linked PO and compared invoice total/currency; close-short partial can match', async () => {
+    const item = await seedItem({ quantity: 0 });
+    const unlinked = await call(operations.createReceipt, {
+      body: {
+        supplierName: 'Dairy Co', invoiceNumber: 'INV-X', invoiceTotalCents: 12500,
+        invoiceCurrencyCode: 'HTG',
+        lines: [{ itemId: item.id, receivedQuantity: 10, acceptedQuantity: 10 }],
+      },
+    });
+    expect(unlinked.error).toBeNull();
+    expect(unlinked.payload.receipt.invoice_match_status).toBe('unmatched');
+    const metadataOnly = await call(operations.updateReceiptInvoiceMatch, {
+      params: { receiptId: unlinked.payload.receipt.id },
+      body: { invoiceMatchStatus: 'matched', invoiceTotalCents: 12500, invoiceCurrencyCode: 'HTG' },
+    });
+    expect(metadataOnly.error).toMatchObject({ code: 'receipt_invoice_match_requires_purchase_request' });
+
+    const requestId = await approvedRequest(item, 10);
+    const partial = await call(operations.createReceipt, {
+      body: {
+        supplierName: 'Dairy Co', purchaseRequestId: requestId,
+        invoiceNumber: 'INV-P', invoiceTotalCents: 5000, invoiceCurrencyCode: 'HTG',
+        lines: [{ itemId: item.id, receivedQuantity: 4, acceptedQuantity: 4 }],
+      },
+    });
+    expect(partial.payload.receipt.invoice_match_status).toBe('exception');
+    const partialMatch = await call(operations.updateReceiptInvoiceMatch, {
+      params: { receiptId: partial.payload.receipt.id },
+      body: { invoiceMatchStatus: 'matched', invoiceTotalCents: 5000, invoiceCurrencyCode: 'HTG' },
+    });
+    expect(partialMatch.error).toMatchObject({ code: 'receipt_partial_not_matchable' });
+
+    const closed = await call(inventory.updatePurchaseRequest, {
+      params: { requestId }, body: { status: 'received' }, userId: OTHER_ID,
+    });
+    expect(closed.error).toBeNull();
+    const wrongTotal = await call(operations.updateReceiptInvoiceMatch, {
+      params: { receiptId: partial.payload.receipt.id },
+      body: { invoiceMatchStatus: 'matched', invoiceTotalCents: 9000, invoiceCurrencyCode: 'HTG' },
+    });
+    expect(wrongTotal.error).toMatchObject({ code: 'receipt_invoice_match_variance' });
+    const wrongCurrency = await call(operations.updateReceiptInvoiceMatch, {
+      params: { receiptId: partial.payload.receipt.id },
+      body: { invoiceMatchStatus: 'matched', invoiceTotalCents: 5000, invoiceCurrencyCode: 'USD' },
+    });
+    expect(wrongCurrency.error).toMatchObject({ code: 'receipt_invoice_match_variance' });
+    const matched = await call(operations.updateReceiptInvoiceMatch, {
+      params: { receiptId: partial.payload.receipt.id },
+      body: { invoiceMatchStatus: 'matched', invoiceTotalCents: 5000, invoiceCurrencyCode: 'HTG' },
+    });
+    expect(matched.error).toBeNull();
+    expect(matched.payload.receipt.invoice_match_status).toBe('matched');
+    expect(Number(matched.payload.receipt.invoice_expected_total_cents)).toBe(5000);
+    expect(Number(matched.payload.receipt.invoice_variance_cents)).toBe(0);
+  });
+
+  test('substitute supplier needs manager approval, reason, and recorded variance', async () => {
+    const item = await seedItem({ quantity: 0 });
+    const { rows: [expected] } = await db.query(
+      `INSERT INTO restaurant_inventory_suppliers (restaurant_id, name) VALUES (3,'Dairy Co') RETURNING *`
+    );
+    const { rows: [substitute] } = await db.query(
+      `INSERT INTO restaurant_inventory_suppliers (restaurant_id, name) VALUES (3,'Other Co') RETURNING *`
+    );
+    const created = await call(inventory.createPurchaseRequest, {
+      body: {
+        itemName: 'Milk', requestedQuantity: 10, inventoryItemId: item.id,
+        supplierId: expected.id, estimatedUnitCostCents: 1250, estimatedCurrencyCode: 'HTG',
+      },
+    });
+    const requestId = created.payload.request.id;
+    await call(inventory.updatePurchaseRequest, {
+      params: { requestId }, body: { status: 'approved' }, userId: OTHER_ID,
+    });
+
+    const omitted = await call(operations.createReceipt, {
+      body: {
+        supplierName: 'Dairy Co', purchaseRequestId: requestId,
+        lines: [{ itemId: item.id, receivedQuantity: 10, acceptedQuantity: 10 }],
+      },
+    });
+    expect(omitted.error).toMatchObject({ code: 'receipt_supplier_mismatch' });
+
+    const noReason = await call(operations.createReceipt, {
+      body: {
+        supplierName: 'Other Co', supplierId: substitute.id, purchaseRequestId: requestId,
+        substituteSupplierApproved: true,
+        lines: [{ itemId: item.id, receivedQuantity: 10, acceptedQuantity: 10 }],
+      },
+    });
+    expect(noReason.error).toMatchObject({ code: 'receipt_supplier_mismatch' });
+
+    const approved = await call(operations.createReceipt, {
+      body: {
+        supplierName: 'Other Co', supplierId: substitute.id, purchaseRequestId: requestId,
+        substituteSupplierApproved: true,
+        supplierMismatchReason: 'Dairy Co truck broke down',
+        invoiceTotalCents: 12500, invoiceCurrencyCode: 'HTG',
+        lines: [{ itemId: item.id, receivedQuantity: 10, acceptedQuantity: 10 }],
+      },
+    });
+    expect(approved.error).toBeNull();
+    expect(approved.payload.receipt.invoice_match_status).toBe('matched');
+    expect(Number(approved.payload.receipt.expected_supplier_id)).toBe(Number(expected.id));
+    expect(approved.payload.receipt.supplier_mismatch_reason).toBe('Dairy Co truck broke down');
+    expect(approved.payload.receipt.supplier_mismatch_approved_by).toBe(OWNER_ID);
+    expect(approved.payload.supplierVariance.reason).toBe('Dairy Co truck broke down');
+  });
+
+  test('AddItem stable operation ids replay supplier, item, and opening stock', async () => {
+    const supplierOp = '9a1ef8e4-832f-4c34-8aa1-b5f7f65b7e21';
+    const itemOp = '9a1ef8e4-832f-4c34-8aa1-b5f7f65b7e22';
+    const openingOp = '9a1ef8e4-832f-4c34-8aa1-b5f7f65b7e23';
+    const supplierBody = { name: 'New Dairy', clientOperationId: supplierOp };
+    const supplier1 = await call(operations.createSupplier, { body: supplierBody });
+    const supplier2 = await call(operations.createSupplier, { body: supplierBody });
+    expect(supplier2.payload.replayed).toBe(true);
+    expect(Number(supplier2.payload.supplier.id)).toBe(Number(supplier1.payload.supplier.id));
+
+    const body = {
+      name: 'Cream', unit: 'ea', quantity: 7, reorderPoint: 2, parLevel: 20,
+      supplierId: supplier1.payload.supplier.id, supplierName: 'New Dairy',
+      locationId: 101, clientOperationId: itemOp,
+      supplierClientOperationId: supplierOp, openingStockClientOperationId: openingOp,
+    };
+    const first = await call(inventory.createItem, { body });
+    expect(first.error).toBeNull();
+    const replay = await call(inventory.createItem, { body });
+    expect(replay.payload.replayed).toBe(true);
+    expect(Number(replay.payload.item.id)).toBe(Number(first.payload.item.id));
+    const conflict = await call(inventory.createItem, { body: { ...body, quantity: 9 } });
+    expect(conflict.error).toMatchObject({ code: 'idempotency_conflict' });
+
+    const counts = (await db.query(
+      `SELECT (SELECT COUNT(*)::int FROM restaurant_inventory_suppliers WHERE name='New Dairy') AS suppliers,
+              (SELECT COUNT(*)::int FROM restaurant_inventory_items WHERE name='Cream') AS items,
+              (SELECT COUNT(*)::int FROM restaurant_inventory_lots) AS lots,
+              (SELECT COUNT(*)::int FROM restaurant_inventory_adjustments WHERE source_type='opening_stock') AS opening`
+    )).rows[0];
+    expect(counts).toMatchObject({ suppliers: 1, items: 1, lots: 1, opening: 1 });
+    const { rows: [adj] } = await db.query(
+      `SELECT location_id, client_operation_id FROM restaurant_inventory_adjustments WHERE source_type='opening_stock'`
+    );
+    expect(Number(adj.location_id)).toBe(101);
+    expect(adj.client_operation_id).toBe(openingOp);
+  });
+
+  test('currency exponent: JPY and KWD reorder, catalog, and food cost', async () => {
+    const jpy = await seedItem({ name: 'Rice', quantity: 1, reorderPoint: 5, parLevel: 20, unitCost: 500 });
+    await db.query(`UPDATE restaurant_inventory_items SET unit_cost_currency_code='JPY' WHERE id=$1`, [jpy.id]);
+    const kwd = await seedItem({ name: 'Saffron', quantity: 1, reorderPoint: 5, parLevel: 20, unitCost: 1.234 });
+    await db.query(`UPDATE restaurant_inventory_items SET unit_cost_currency_code='KWD' WHERE id=$1`, [kwd.id]);
+    const drafted = await draftAutoReorderRequests(db, { restaurantId: 3, actorUserId: OWNER_ID });
+    const byName = Object.fromEntries(drafted.created.map((r) => [r.item_name, r]));
+    expect(Number(byName.Rice.estimated_unit_cost_cents)).toBe(500);
+    expect(Number(byName.Saffron.estimated_unit_cost_cents)).toBe(1234);
+
+    const { rows: [supplier] } = await db.query(
+      `INSERT INTO restaurant_inventory_suppliers (restaurant_id, name) VALUES (3,'Catalog Co') RETURNING *`
+    );
+    const catalog = await call(operations.upsertSupplierCatalog, {
+      body: {
+        supplierId: supplier.id, inventoryItemId: kwd.id, packQuantity: 1,
+        packUnit: 'ea', unitCost: 1.2345, currencyCode: 'KWD',
+      },
+    });
+    expect(catalog.error).toBeNull();
+    expect(Number(catalog.payload.catalog.unit_cost)).toBeCloseTo(1.235, 3);
+
+    // Food-cost summary: restaurant currency is HTG (mocked access), and
+    // JPY/KWD-costed items are excluded from totals instead of summed as HTG.
+    const local = await seedItem({ name: 'Beans', quantity: 5, unitCost: 10 });
+    await db.query(`UPDATE restaurant_inventory_items SET unit_cost_currency_code='HTG' WHERE id=$1`, [local.id]);
+    await db.query(
+      `CREATE TEMP TABLE food_orders (id BIGINT PRIMARY KEY, restaurant_id BIGINT,
+         location_id BIGINT, total_cents INTEGER, created_at TIMESTAMPTZ DEFAULT NOW(),
+         payment_status TEXT DEFAULT 'paid', status TEXT DEFAULT 'completed');
+       CREATE TEMP TABLE food_order_items (id BIGINT PRIMARY KEY, order_id BIGINT,
+         menu_item_id BIGINT, quantity NUMERIC DEFAULT 1);
+       INSERT INTO food_orders (id,restaurant_id,location_id,total_cents) VALUES (1,3,101,10000);`
+    );
+    await db.query(
+      `INSERT INTO restaurant_inventory_adjustments
+         (restaurant_id, location_id, item_id, item_name, adjustment_type, quantity_delta, quantity_after)
+       VALUES (3,101,$1,'Rice','usage',-2,0),(3,101,$2,'Saffron','usage',-3,0),
+              (3,101,$3,'Beans','usage',-2,3)`,
+      [jpy.id, kwd.id, local.id]
+    );
+    const summary = await call(operations.foodCostSummary, { query: {} });
+    expect(summary.error).toBeNull();
+    expect(summary.payload.totals.currency_code).toBe('HTG');
+    expect(Number(summary.payload.totals.net_sales)).toBe(100);
+    expect(Number(summary.payload.totals.actual_cost)).toBe(20);
+    expect(summary.payload.totals.excluded_mixed_currency_items).toBe(2);
+  });
+
+  test('quarantine and write-off respect reservations and replay', async () => {
+    const item = await seedItem({ quantity: 10 });
+    const lot = await seedLot(item.id, 10);
+    await db.query(
+      `INSERT INTO restaurant_inventory_order_reservations
+         (restaurant_id, location_id, food_order_id, food_order_item_id, inventory_item_id, quantity, expires_at)
+       VALUES (3,101,7,8,$1,6,NOW() + INTERVAL '1 hour')`, [item.id]
+    );
+    const quarantine = await call(inventory.quarantineLot, {
+      params: { itemId: item.id, lotId: lot.id }, body: {},
+    });
+    expect(quarantine.error).toMatchObject({ code: 'stock_reserved' });
+    const writeOff = await call(inventory.writeOffLot, {
+      params: { itemId: item.id, lotId: lot.id }, body: {},
+    });
+    expect(writeOff.error).toMatchObject({ code: 'stock_reserved' });
+
+    await db.query(`UPDATE restaurant_inventory_order_reservations SET status='released'`);
+    const op = '9a1ef8e4-832f-4c34-8aa1-b5f7f65b7e24';
+    const held = await call(inventory.quarantineLot, {
+      params: { itemId: item.id, lotId: lot.id },
+      body: { reason: 'suspect', clientOperationId: op },
+    });
+    expect(held.error).toBeNull();
+    const replay = await call(inventory.quarantineLot, {
+      params: { itemId: item.id, lotId: lot.id },
+      body: { reason: 'suspect', clientOperationId: op },
+    });
+    expect(replay.payload.replayed).toBe(true);
+    const conflict = await call(inventory.quarantineLot, {
+      params: { itemId: item.id, lotId: lot.id },
+      body: { reason: 'other', clientOperationId: op },
+    });
+    expect(conflict.error).toMatchObject({ code: 'idempotency_conflict' });
+  });
+
+  test('soft delete: PATCH cannot resurrect, mappings refuse deleted, name-only PO blocks', async () => {
+    const item = await seedItem({ quantity: 5 });
+    await db.query(
+      `INSERT INTO restaurant_inventory_purchase_requests
+         (restaurant_id, location_id, item_name, requested_quantity, unit, status)
+       VALUES (3,101,'Milk',5,'ea','approved')`
+    );
+    const blocked = await call(inventory.deleteItem, { params: { itemId: item.id } });
+    expect(blocked.error).toMatchObject({ code: 'inventory_item_in_use' });
+    await db.query(`UPDATE restaurant_inventory_purchase_requests SET status='cancelled'`);
+    const deleted = await call(inventory.deleteItem, { params: { itemId: item.id } });
+    expect(deleted.error).toBeNull();
+
+    const resurrect = await call(inventory.updateItem, {
+      params: { itemId: item.id }, body: { isActive: true, parLevel: 30 },
+    });
+    expect(resurrect.error).toMatchObject({ status: 404 });
+    const edit = await call(inventory.updateItem, {
+      params: { itemId: item.id }, body: { parLevel: 30 },
+    });
+    expect(edit.error).toMatchObject({ status: 404 });
+
+    await db.query(`INSERT INTO food_menu_items (id,restaurant_id,name) VALUES (41,3,'Latte')`);
+    const mapping = await call(inventory.upsertMapping, {
+      body: { inventoryItemId: item.id, menuItemId: 41, usageLabel: 'milk', requiredQuantity: 1 },
+    });
+    expect(mapping.error).toMatchObject({ status: 404 });
+    const lots = await call(inventory.listItemLots, { params: { itemId: item.id } });
+    expect(lots.error).toMatchObject({ status: 404 });
+  });
+
+  test('supplier and area name-only upsert never wipes or reactivates', async () => {
+    const { rows: [supplier] } = await db.query(
+      `INSERT INTO restaurant_inventory_suppliers
+         (restaurant_id, name, category, phone, status, is_active)
+       VALUES (3,'Dead Co','dairy','555-1','inactive',FALSE) RETURNING *`
+    );
+    const upserted = await call(operations.createSupplier, { body: { name: 'Dead Co' } });
+    expect(upserted.error).toBeNull();
+    expect(upserted.payload.supplier.category).toBe('dairy');
+    expect(upserted.payload.supplier.phone).toBe('555-1');
+    expect(upserted.payload.supplier.status).toBe('inactive');
+    expect(upserted.payload.supplier.is_active).toBe(false);
+    expect(Number(upserted.payload.supplier.id)).toBe(Number(supplier.id));
+
+    await db.query(
+      `INSERT INTO restaurant_inventory_storage_areas
+         (restaurant_id, name, area_type, temperature_range, is_active)
+       VALUES (3,'Old Cooler','walk_in_cooler','2C',FALSE)`
+    );
+    const area = await call(operations.createArea, { body: { name: 'Old Cooler' } });
+    expect(area.error).toBeNull();
+    expect(area.payload.area.area_type).toBe('walk_in_cooler');
+    expect(area.payload.area.temperature_range).toBe('2C');
+    expect(area.payload.area.is_active).toBe(false);
+
+    const areaOp = '9a1ef8e4-832f-4c34-8aa1-b5f7f65b7e25';
+    const created = await call(operations.createArea, {
+      body: { name: 'Dry Store', areaType: 'dry_storage', clientOperationId: areaOp },
+    });
+    const replay = await call(operations.createArea, {
+      body: { name: 'Dry Store', areaType: 'dry_storage', clientOperationId: areaOp },
+    });
+    expect(replay.payload.replayed).toBe(true);
+    expect(Number(replay.payload.area.id)).toBe(Number(created.payload.area.id));
+  });
+
+  test('canonical low summaries exclude deleted and count reservations', async () => {
+    const item = await seedItem({ quantity: 10, reorderPoint: 5 });
+    await seedLot(item.id, 10);
+    await db.query(
+      `INSERT INTO restaurant_inventory_order_reservations
+         (restaurant_id, location_id, food_order_id, food_order_item_id, inventory_item_id, quantity, expires_at)
+       VALUES (3,101,7,8,$1,6,NOW() + INTERVAL '1 hour')`, [item.id]
+    );
+    const deleted = await seedItem({ name: 'Gone', quantity: 0, reorderPoint: 5 });
+    await db.query(
+      `UPDATE restaurant_inventory_items SET is_active=FALSE, deleted_at=NOW() WHERE id=$1`,
+      [deleted.id]
+    );
+    const dashboard = await call(operations.getDashboard);
+    expect(dashboard.error).toBeNull();
+    expect(dashboard.payload.risk.total_items).toBe(1);
+    expect(dashboard.payload.risk.low_stock).toBe(1);
+    expect(dashboard.payload.scope.mode).toBe('all');
+    expect(dashboard.payload.scope.role).toBe('owner');
+
+    const { rows: [area] } = await db.query(
+      `INSERT INTO restaurant_inventory_storage_areas (restaurant_id, name) VALUES (3,'Main Area') RETURNING *`
+    );
+    await db.query(`UPDATE restaurant_inventory_items SET storage_area_id=$1`, [area.id]);
+    const areas = await call(operations.listAreas);
+    expect(areas.payload.areas[0].item_count).toBe(1);
+    expect(areas.payload.areas[0].critical_count).toBe(1);
+  });
+
+  test('legacy null payload hash fails closed on replay', async () => {
+    const item = await seedItem({ quantity: 10 });
+    const op = '9a1ef8e4-832f-4c34-8aa1-b5f7f65b7e26';
+    await db.query(
+      `INSERT INTO restaurant_inventory_adjustments
+         (restaurant_id, location_id, item_id, item_name, adjustment_type,
+          quantity_delta, quantity_after, client_operation_id, payload_hash)
+       VALUES (3,101,$1,'Milk','receive',2,12,$2,NULL)`,
+      [item.id, op]
+    );
+    const replay = await call(inventory.adjustItem, {
+      params: { itemId: item.id },
+      body: { type: 'receive', delta: 2, clientOperationId: op },
+    });
+    expect(replay.error).toMatchObject({ code: 'idempotency_conflict' });
+  });
+
+  test('restore signals expired lot and deleted item', async () => {
+    const item = await seedItem({ quantity: 6 });
+    const lot = await seedLot(item.id, 6, { expires: new Date(Date.now() - 86400000) });
+    await db.query(
+      `INSERT INTO restaurant_inventory_order_reservations
+         (restaurant_id, location_id, food_order_id, food_order_item_id, inventory_item_id, quantity, status, consumed_at)
+       VALUES (3,101,7,8,$1,4,'consumed',NOW())`, [item.id]
+    );
+    await db.query(
+      `INSERT INTO restaurant_inventory_lot_consumptions
+         (restaurant_id, lot_id, inventory_item_id, food_order_id, quantity)
+       VALUES (3,$1,$2,7,4)`, [lot.id, item.id]
+    );
+    await db.query(
+      `UPDATE restaurant_inventory_items SET is_active=FALSE, deleted_at=NOW() WHERE id=$1`,
+      [item.id]
+    );
+    const restored = await restoreInventoryForOrder(db, {
+      restaurantId: 3, orderId: 7, locationId: 101, actorUserId: OWNER_ID,
+    });
+    expect(restored.restored).toBe(1);
+    expect(restored.signals.map((signal) => signal.reason)).toEqual(
+      expect.arrayContaining(['item_deleted_or_inactive', 'restored_lot_expired'])
+    );
+    const { rows: [adj] } = await db.query(
+      `SELECT location_id, note FROM restaurant_inventory_adjustments WHERE adjustment_type='correction'`
+    );
+    expect(Number(adj.location_id)).toBe(101);
+    expect(adj.note).toContain('manager review needed');
   });
 });
