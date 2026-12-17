@@ -15,6 +15,7 @@ const { REPEAT_ORDER_WINDOW_DAYS } = restaurantAnalytics;
 // Shared CSV cell sanitizer (ADM-152): neutralizes formula injection
 // (leading =, +, -, @) on top of RFC 4180 quoting.
 const { csvCell } = require('../utils/csv');
+const { lotTotalsSubquery, usableQuantitySql, reservedQuantitySubquery, availableQuantitySql } = require('../services/restaurantInventoryStockService');
 
 const MAX_RANGE_DAYS = 366;
 
@@ -1023,12 +1024,16 @@ exports.inventorySummary = async (req, res, next) => {
         scopedParams([restaurantId, from, to],restaurant.locationScope)
       ),
       pool.query(
-        `SELECT COUNT(*) AS low_count,
-                COUNT(*) FILTER (WHERE quantity <= 0) AS out_count
-           FROM restaurant_inventory_items
-          WHERE restaurant_id = $1${restaurant.locationScope.mode === 'assigned' ? ' AND location_id = ANY($2::bigint[])' : ''}
-            AND low_stock_threshold > 0
-            AND quantity <= low_stock_threshold`,
+        `SELECT COUNT(*) FILTER (
+                  WHERE i.reorder_point > 0
+                    AND ${availableQuantitySql('i', 'lots', 'reserved')} <= i.reorder_point
+                ) AS low_count,
+                COUNT(*) FILTER (WHERE ${availableQuantitySql('i', 'lots', 'reserved')} <= 0) AS out_count
+           FROM restaurant_inventory_items i
+           LEFT JOIN ${lotTotalsSubquery('$1')} lots ON lots.inventory_item_id = i.id
+           LEFT JOIN ${reservedQuantitySubquery('$1')} reserved ON reserved.inventory_item_id = i.id
+          WHERE i.restaurant_id = $1${restaurant.locationScope.mode === 'assigned' ? ' AND i.location_id = ANY($2::bigint[])' : ''}
+            AND i.is_active = TRUE AND i.deleted_at IS NULL`,
         scopedParams([restaurantId],restaurant.locationScope)
       ),
     ]);

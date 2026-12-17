@@ -75,6 +75,7 @@ function invApp(userId) {
     next();
   });
   app.post('/api/restaurants/:restaurantId/inventory/purchase-requests', inventory.createPurchaseRequest);
+  app.patch('/api/restaurants/:restaurantId/inventory/purchase-requests/:requestId', inventory.updatePurchaseRequest);
   app.post('/api/restaurants/:restaurantId/inventory/receipts', ops.createReceipt);
   app.patch('/api/restaurants/:restaurantId/inventory/receipts/:receiptId/invoice-match', ops.updateReceiptInvoiceMatch);
   app.get('/api/restaurants/:restaurantId/inventory/price-history', ops.listVendorPriceHistory);
@@ -98,6 +99,7 @@ ddescribe('F-23 vendor price history + PO-to-invoice matching', () => {
 
   beforeAll(async () => {
     const owner = await newUser('owner');
+    const approver = await newUser('approver');
     const { rows: [biz] } = await pool.query(
       'INSERT INTO businesses (user_id, business_name) VALUES ($1, $2) RETURNING id',
       [owner, `Vendor Price ${crypto.randomUUID().slice(0, 8)}`]
@@ -123,7 +125,7 @@ ddescribe('F-23 vendor price history + PO-to-invoice matching', () => {
        VALUES ($1, $2, 'Chicken Breast', 'meat', 'lb', 0, $3) RETURNING id`,
       [rest.id, loc.id, owner]
     );
-    F = { owner, businessId: biz.id, restaurantId: rest.id, locationId: loc.id, supplierId: supplier.id, itemId: item.id };
+    F = { owner, approver, businessId: biz.id, restaurantId: rest.id, locationId: loc.id, supplierId: supplier.id, itemId: item.id };
     resolveRestaurantAccess.mockImplementation(async () => ({
       id: rest.id,
       business_id: biz.id,
@@ -201,11 +203,19 @@ ddescribe('F-23 vendor price history + PO-to-invoice matching', () => {
         requestedQuantity: 10,
         unit: 'lb',
         locationId: F.locationId,
+        inventoryItemId: F.itemId,
+        supplierId: F.supplierId,
         estimatedUnitCostCents: 250,
         estimatedCurrencyCode: 'USD',
       });
     expect(po.status).toBe(201);
     expect(Number(po.body.request.estimated_unit_cost_cents)).toBe(250);
+    // Receiving requires an approved order, approved by a second person.
+    const approved = await request(invApp(F.approver))
+      .patch(`/api/restaurants/${F.restaurantId}/inventory/purchase-requests/${po.body.request.id}`)
+      .send({ status: 'approved' });
+    expect(approved.status).toBe(200);
+    expect(approved.body.request.status).toBe('approved');
 
     // Receiving at $3.00/lb: +20% over estimate, beyond the 5% tolerance.
     const receipt = await request(app)
@@ -215,10 +225,13 @@ ddescribe('F-23 vendor price history + PO-to-invoice matching', () => {
         supplierId: F.supplierId,
         locationId: F.locationId,
         purchaseRequestId: po.body.request.id,
+        invoiceNumber: 'INV-300',
+        invoiceTotalCents: 3000,
+        invoiceCurrencyCode: 'USD',
         lines: [{ itemId: F.itemId, receivedQuantity: 10, acceptedQuantity: 10, unitCostCents: 300 }],
       });
     expect(receipt.status).toBe(201);
-    expect(receipt.body.receipt.invoice_match_status).toBe('matched');
+    expect(receipt.body.receipt.invoice_match_status).toBe('exception'); // +20% invoice variance is not a match
     const match = receipt.body.priceMatch;
     expect(match.flagged).toBe(1);
     expect(match.variances).toHaveLength(1);
@@ -240,9 +253,42 @@ ddescribe('F-23 vendor price history + PO-to-invoice matching', () => {
         lines: [{ itemId: F.itemId, receivedQuantity: 5, acceptedQuantity: 5, unitCostCents: 250 }],
       });
     expect(receipt2.status).toBe(201);
-    const rematch = await request(app)
+    // The first PO is already fully received (10 of 10), so linking this
+    // extra 5 lb receipt to it would exceed the approved quantity.
+    const overLink = await request(app)
       .patch(`/api/restaurants/${F.restaurantId}/inventory/receipts/${receipt2.body.receipt.id}/invoice-match`)
       .send({ invoiceMatchStatus: 'matched', purchaseRequestId: po.body.request.id });
+    expect(overLink.status).toBe(409);
+    expect(overLink.body.code).toBe('receipt_over_quantity');
+
+    // Link it instead to its own approved PO at the same estimate; the
+    // invoice-match update recomputes variances against that PO.
+    const po2 = await request(app)
+      .post(`/api/restaurants/${F.restaurantId}/inventory/purchase-requests`)
+      .send({
+        itemName: 'Chicken Breast',
+        requestedQuantity: 5,
+        unit: 'lb',
+        locationId: F.locationId,
+        inventoryItemId: F.itemId,
+        supplierId: F.supplierId,
+        estimatedUnitCostCents: 250,
+        estimatedCurrencyCode: 'USD',
+      });
+    expect(po2.status).toBe(201);
+    const approved2 = await request(invApp(F.approver))
+      .patch(`/api/restaurants/${F.restaurantId}/inventory/purchase-requests/${po2.body.request.id}`)
+      .send({ status: 'approved' });
+    expect(approved2.status).toBe(200);
+
+    const rematch = await request(app)
+      .patch(`/api/restaurants/${F.restaurantId}/inventory/receipts/${receipt2.body.receipt.id}/invoice-match`)
+      .send({
+        invoiceMatchStatus: 'matched',
+        purchaseRequestId: po2.body.request.id,
+        invoiceTotalCents: 1250,
+        invoiceCurrencyCode: 'USD',
+      });
     expect(rematch.status).toBe(200);
     expect(rematch.body.priceMatch.flagged).toBe(0);
     expect(rematch.body.priceMatch.variances[0]).toMatchObject({

@@ -21,6 +21,7 @@ jest.mock('../services/restaurantInventoryAuditService', () => ({
 }));
 
 const operations = require('../controllers/restaurantInventoryOperationsController');
+const { payloadHash } = require('../services/restaurantInventoryStockService');
 const permissions = require('../services/permissionsService');
 const locationAccess = require('../services/restaurantLocationAccessService');
 
@@ -107,7 +108,11 @@ describe('restaurant Inventory operations backend', () => {
       expect(sql).toContain('ANY($3::bigint[])');
       expect(sql).toContain('NOW() AT TIME ZONE $2');
       expect(sql).not.toContain('CURRENT_DATE');
-      expect(params).toEqual([RESTAURANT_ID, 'America/New_York', [11]]);
+      // Waste-cost queries also carry the restaurant currency as $4 so
+      // mixed-currency costs are excluded, never summed as USD.
+      expect(params).toEqual(sql.includes('$4')
+        ? [RESTAURANT_ID, 'America/New_York', [11], 'USD']
+        : [RESTAURANT_ID, 'America/New_York', [11]]);
     }
     if (route === 'reports') expect(calls[0][0]).toContain('(created_at AT TIME ZONE $2)::date');
   });
@@ -320,7 +325,14 @@ describe('restaurant Inventory operations backend', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [access()] })
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ id: 77 }] })
+      .mockResolvedValueOnce({ rows: [{ id: 77, payload_hash: payloadHash({
+        supplierName: 'Atlantic Foods', supplierId: null, purchaseRequestId: null,
+        locationId: null, invoiceNumber: null, invoiceTotalCents: null,
+        invoiceCurrency: 'USD', substituteSupplierApproved: false,
+        supplierMismatchReason: null, generalNote: null,
+        lines: [{ itemId: 5, expectedQuantity: 0, receivedQuantity: 4, acceptedQuantity: 4,
+          unitCostCents: null, issueType: null, issueNote: null, lotNumber: null, expiresAt: null }],
+      }) }] })
       .mockResolvedValueOnce({ rows: [{ id: 77, supplier_name: 'Atlantic Foods', lines: [{ id: 1, accepted_quantity: '4' }] }] });
 
     const response = await request(app())
@@ -344,13 +356,28 @@ describe('restaurant Inventory operations backend', () => {
         id: 77,
         restaurant_id: RESTAURANT_ID,
         location_id: 11,
+        status: 'received',
+        supplier_name: 'Atlantic Foods',
         invoice_match_status: 'unmatched',
         purchase_request_id: null,
       }] })
-      .mockResolvedValueOnce({ rows: [{ id: 21, location_id: 11, status: 'submitted' }] })
+      .mockResolvedValueOnce({ rows: [{
+        id: 21, location_id: 11, status: 'received', item_name: 'Flour', unit: 'kg',
+        requested_quantity: 4, inventory_item_id: 5, supplier_name: 'Atlantic Foods',
+        received_quantity: 0, estimated_unit_cost_cents: 1063, estimated_currency_code: 'USD',
+      }] })
+      // Linking validates the receipt lines, then the cumulative accepted
+      // quantity, then counts receiving on the request in the same tx.
+      .mockResolvedValueOnce({ rows: [{
+        item_id: 5, item_name: 'Flour', unit: 'kg', accepted_quantity: 4,
+      }] })
+      .mockResolvedValueOnce({ rows: [{ accepted: 0 }] })
+      .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [{ accepted: 4 }] })
       .mockResolvedValueOnce({ rows: [{
         id: 77,
         location_id: 11,
+        status: 'received',
         purchase_request_id: 21,
         invoice_match_status: 'matched',
         invoice_total_cents: 4250,
@@ -383,8 +410,11 @@ describe('restaurant Inventory operations backend', () => {
     expect(response.body.receipt.invoice_match_status).toBe('matched');
     expect(response.body.receipt.purchase_request_id).toBe(21);
     expect(response.body.priceMatch).toBeDefined();
-    expect(mockQuery.mock.calls[3][0]).toMatch(/invoice_match_status = \$2::text/);
-    expect(mockQuery.mock.calls[3][1]).toEqual([21, 'matched', true, 4250, true, 'USD', USER_ID, 77, RESTAURANT_ID]);
+    expect(mockQuery.mock.calls[7][0]).toMatch(/invoice_match_status = \$2::text/);
+    expect(mockQuery.mock.calls[7][1]).toEqual([
+      21, 'matched', true, 4250, true, 'USD', USER_ID, 77, RESTAURANT_ID, 'received',
+      null, null, null, null, 4252, -2, -5, false,
+    ]);
   });
 
   test('rejects unsupported invoice match states before changing a receipt', async () => {

@@ -271,6 +271,64 @@ describeDb('store hub offline replay (migrations 99923/99924)', () => {
     expect(sale.replay_metadata.inventory_shortfall).toMatch(/unavailable/i);
   });
 
+  test('shortfall on one ingredient leaves the other ingredient untouched', async () => {
+    // Two mapped ingredients: plenty of one, only expired stock of the
+    // other. The inventory leg must roll back whole: no partial
+    // consumption, no reservation rows, money still posted.
+    const itemId = (await client.query(
+      `INSERT INTO food_menu_items (restaurant_id, name, price_cents) VALUES ($1, $2, 900) RETURNING id`,
+      [restaurantId, `${TAG} Two Ingredient Item`]
+    )).rows[0].id;
+    const plentyId = (await client.query(
+      `INSERT INTO restaurant_inventory_items (restaurant_id, location_id, name, quantity) VALUES ($1, $2, $3, 10) RETURNING id`,
+      [restaurantId, storeId, `${TAG} Plenty`]
+    )).rows[0].id;
+    const expiredId = (await client.query(
+      `INSERT INTO restaurant_inventory_items (restaurant_id, location_id, name, quantity) VALUES ($1, $2, $3, 10) RETURNING id`,
+      [restaurantId, storeId, `${TAG} Expired Only`]
+    )).rows[0].id;
+    await client.query(
+      `INSERT INTO restaurant_inventory_lots
+         (restaurant_id, inventory_item_id, location_id, quantity, received_quantity, expires_at)
+       VALUES ($1, $2, $3, 10, 10, NOW() - INTERVAL '1 day')`,
+      [restaurantId, expiredId, storeId]
+    );
+    await client.query(
+      `INSERT INTO restaurant_inventory_item_mappings
+         (restaurant_id, inventory_item_id, menu_item_id, usage_label, required_quantity)
+       VALUES ($1, $2, $4, 'plenty', 2), ($1, $3, $4, 'expired', 2)`,
+      [restaurantId, plentyId, expiredId, itemId]
+    );
+    await hub.queueOfflineSales(client, {
+      restaurantId, hubId,
+      sales: [mkSale(24, {
+        items: [{ menuItemId: itemId, quantity: 1, unitPriceCents: 900, name: `${TAG} Two Ingredient Item` }],
+        subtotalCents: 900, totalCents: 972, taxCents: 72, cashTenderedCents: 1000,
+      })],
+    });
+    const result = await hub.replaySales(client, { restaurantId, hubId, actorUserId: ownerId });
+    const mine = result.results.find((r) => r.inventoryShortfall);
+    expect(mine).toBeTruthy();
+    expect(mine.status).toBe('replayed');
+    const { rows: stocks } = await client.query(
+      `SELECT id, quantity FROM restaurant_inventory_items WHERE id = ANY($1::bigint[]) ORDER BY id`,
+      [[plentyId, expiredId]]
+    );
+    for (const stock of stocks) expect(Number(stock.quantity)).toBe(10);
+    const { rows: [reservations] } = await client.query(
+      `SELECT COUNT(*)::int AS n FROM restaurant_inventory_order_reservations
+        WHERE restaurant_id = $1 AND food_order_id = $2`,
+      [restaurantId, mine.orderId]
+    );
+    expect(reservations.n).toBe(0);
+    const { rows: [adjustments] } = await client.query(
+      `SELECT COUNT(*)::int AS n FROM restaurant_inventory_adjustments
+        WHERE restaurant_id = $1 AND source_type = 'food_order' AND source_id = $2`,
+      [restaurantId, mine.orderId]
+    );
+    expect(adjustments.n).toBe(0);
+  });
+
   test('a held sale can be requeued and then replayed', async () => {
     await client.query(`UPDATE restaurant_pos_shifts SET status = 'closed', closed_at = NOW() WHERE id = $1`, [shiftId]);
     await hub.queueOfflineSales(client, { restaurantId, hubId, sales: [mkSale(22)] });

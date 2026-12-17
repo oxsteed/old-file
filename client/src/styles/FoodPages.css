@@ -1977,7 +1977,7 @@ html.dark .fd-merchant-step { color: #e2e8f0; }
 }
 .fd-owner-setup-progress {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   gap: .5rem;
   padding: 1rem 1.5rem;
   border-bottom: 1px solid var(--border-color, #e2e8f0);
@@ -2553,7 +2553,7 @@ html.dark .fd-pos-credit-fields { background: rgba(249, 115, 22, 0.08); }
    ═══════════════════════════════════════════════════════════════════════════ */
 .fd-inv-kpis {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
   gap: 0.75rem;
   margin-bottom: 1.25rem;
 }
@@ -2579,6 +2579,45 @@ html.dark .fd-inv-kpi-val { color: #e2e8f0; }
   color: var(--muted-text, #94a3b8);
   margin-top: 0.3rem;
 }
+button.fd-inv-kpi--button {
+  cursor: pointer;
+  font: inherit;
+  min-height: 48px;
+}
+button.fd-inv-kpi--button:focus-visible {
+  outline: 2px solid #f97316;
+  outline-offset: 2px;
+}
+.fd-inv-setup {
+  background: var(--card-bg, #fff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px;
+  padding: 1rem;
+  margin-bottom: 1rem;
+}
+html.dark .fd-inv-setup { background: #1e293b; border-color: #334155; }
+.fd-inv-setup ul { margin: 0.5rem 0 0; padding-inline-start: 1.2rem; }
+.fd-inv-setup-done { color: var(--muted-text, #94a3b8); }
+.fd-inv-lots {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  margin: 0.4rem 0 0.4rem 1rem;
+}
+.fd-inv-status-approved,
+.fd-inv-status-ordered,
+.fd-inv-status-partially_received { background: #eff6ff; color: #1e40af; }
+html.dark .fd-inv-status-approved,
+html.dark .fd-inv-status-ordered,
+html.dark .fd-inv-status-partially_received { background: #1e3a8a; color: #93c5fd; }
+.fd-inv-status-received,
+.fd-inv-status-delivered { background: #dcfce7; color: #166534; }
+html.dark .fd-inv-status-received,
+html.dark .fd-inv-status-delivered { background: #14532d; color: #86efac; }
+.fd-inv-status-rejected,
+.fd-inv-status-cancelled { background: #fee2e2; color: #991b1b; }
+html.dark .fd-inv-status-rejected,
+html.dark .fd-inv-status-cancelled { background: #450a0a; color: #fca5a5; }
 .fd-inv-tabs {
   display: flex;
   gap: 0.3rem;
@@ -2629,6 +2668,7 @@ html.dark .fd-inv-alert { background: #431407; border-color: #9a3412; color: #fd
   display: flex;
   align-items: center;
   gap: 0.75rem;
+  flex-wrap: wrap;
   background: var(--card-bg, #fff);
   border: 1px solid var(--border-color, #e2e8f0);
   border-radius: 10px;
@@ -2636,7 +2676,17 @@ html.dark .fd-inv-alert { background: #431407; border-color: #9a3412; color: #fd
 }
 html.dark .fd-inv-item { background: #1e293b; border-color: #334155; }
 .fd-inv-item--low { border-inline-start: 3px solid #f97316; }
-.fd-inv-item-main { flex: 1; }
+.fd-inv-item-main { flex: 1; min-width: min(220px, 100%); overflow-wrap: anywhere; }
+@media (max-width: 640px) {
+  .fd-inv-kpis { grid-template-columns: repeat(2, 1fr); }
+  .fd-inv-kpi { padding: 0.7rem 0.5rem; }
+  .fd-inv-kpi-val { font-size: 1.5rem; }
+  .fd-inv-tabs { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 0.6rem; }
+  .fd-inv-tab { flex: 0 0 auto; }
+  .fd-inv-item { padding: 0.65rem 0.75rem; }
+  .fd-inv-lots { margin-inline-start: 0.25rem; }
+  .fd-searchbar { min-width: 0; flex: 1 1 160px; }
+}
 .fd-inv-item-main strong { font-size: 0.9rem; }
 .fd-inv-item-stock {
   font-size: 0.82rem;

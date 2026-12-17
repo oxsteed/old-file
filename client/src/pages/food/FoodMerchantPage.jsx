@@ -739,6 +739,12 @@ function OrdersTab({ t, restaurant }) {
     toast.error(apiErrorMessage(err, t('food.merchant.statusError')));
   };
 
+  const notifyRestoreSignals = (result) => {
+    if (result?.inventoryRestore?.signals?.length > 0) {
+      toast.error(t('food.inv.restoreSignal'));
+    }
+  };
+
   const advance = async (order) => {
     const next = NEXT_STATUS[order.status];
     if (!next) return;
@@ -774,7 +780,8 @@ function OrdersTab({ t, restaurant }) {
     const label = order.queue_number ? `#${order.queue_number}` : `#${order.id}`;
     if (!window.confirm(t('food.merchant.orderCenter.cancelConfirm', { order: label, amount }))) return;
     try {
-      await updateFoodOrderStatus(restaurant.id, order.id, 'cancelled');
+      const result = await updateFoodOrderStatus(restaurant.id, order.id, 'cancelled');
+      notifyRestoreSignals(result);
       refreshOrderInView(order.id);
     } catch (err) {
       updateFailure(err);
@@ -870,11 +877,12 @@ function OrdersTab({ t, restaurant }) {
           orderId: order.id,
           reason: reason || '',
         });
-        await updateFoodOrderStatus(restaurant.id, order.id, 'refunded', {
+        const refundResult = await updateFoodOrderStatus(restaurant.id, order.id, 'refunded', {
           reason,
           idempotencyKey: cardIdempotencyKey,
         });
         toast.success(t('food.merchant.refundSuccess'));
+        notifyRestoreSignals(refundResult);
         reloadAfterAction();
         return true;
       }
