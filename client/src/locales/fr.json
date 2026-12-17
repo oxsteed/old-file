@@ -30037,6 +30037,9 @@
       "limit": "Limite de recommandations actives : {{count}}",
       "viewPublic": "Voir votre profil public",
       "minPackageFloor": "Prix minimum du forfait : {{amount}}",
+      "currencyLabel": "Devise du prix minimum du forfait",
+      "currencyHint": "Votre minimum est enregistré et affiché dans cette devise. La mise en relation le convertit au taux de change publié.",
+      "currencyNotice": "Votre prix minimum de forfait est enregistré en USD. Il était affiché dans la devise de votre pays alors que la mise en relation l’appliquait comme des USD, il a donc été conservé en USD. Si vous visiez le montant dans la devise de votre pays, redéfinissez le montant et choisissez cette devise ci-dessus.",
       "referralLimitCap": "Plafond de références actives : {{count}}"
     },
     "portfolio": {
@@ -30196,7 +30199,7 @@
         "yearsExperience": "Années d’expérience",
         "defaultCut": "Commission OxSteed par défaut (bps)",
         "referralLimit": "Limite de referrals",
-        "minimumPackageCents": "Montant minimum du package (centimes)",
+        "minimumPackageCents": "Prix minimum du forfait (unités mineures)",
         "defaultMeetingLink": "Lien de réunion par défaut",
         "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
@@ -30299,7 +30302,10 @@
     "titlePlaceholder": "Mission de lancement d'entreprise",
     "fieldScope": "Résumé du périmètre",
     "scopePlaceholder": "Ce que couvre la mission, en langage simple.",
-    "fieldPrice": "Prix (USD)",
+    "fieldPrice": "Prix",
+    "fieldCurrency": "Devise",
+    "freeLabel": "Cette proposition est gratuite",
+    "freePrice": "Gratuit",
     "deliverablesTitle": "Livrables",
     "addDeliverable": "Ajouter un livrable",
     "removeDeliverable": "Retirer le livrable",

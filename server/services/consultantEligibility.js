@@ -26,6 +26,7 @@
 const { consultantEnforcement } = require('./access/flags');
 const { checkPayingAccess } = require('./access/consultantGate');
 const { checkConsultantCapacity } = require('../utils/consultingCapacity');
+const { minimumPackageGate } = require('./consultantPricingCurrency');
 
 const UUID_RE = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i;
 
@@ -39,6 +40,7 @@ async function checkConsultantEligibility(queryable, consultantUserId, options =
     requireCapacity = false,
     excludeRequestId = null,
     packagePriceCents = null,
+    packagePriceCurrency = 'USD',
     lockProfile = false,
     lockGrant = false,
     requireGrant = true,
@@ -96,9 +98,15 @@ async function checkConsultantEligibility(queryable, consultantUserId, options =
         return { eligible: false, code: 'consultant_at_capacity', profile };
       }
     }
-    if (packagePriceCents != null
-      && Number(profile.minimum_package_price_cents || 0) > Number(packagePriceCents)) {
-      return { eligible: false, code: 'consultant_minimum_package', profile };
+    if (packagePriceCents != null) {
+      // D-2291: the stored minimum carries its own currency; convert it
+      // into the catalog currency at the admin-posted FX rate before
+      // comparing, and fail closed (not matchable) when no rate exists.
+      // Never compare minor units across currencies raw.
+      const gate = await minimumPackageGate(queryable, profile, packagePriceCents, packagePriceCurrency);
+      if (!gate.ok) {
+        return { eligible: false, code: gate.code, profile };
+      }
     }
     const capacity = await checkConsultantCapacity(queryable, consultantUserId);
     if (!capacity.available) {

@@ -329,9 +329,11 @@ describe('item 13: profile floor and cap clamp at save', () => {
     expect(r.status).toHaveBeenCalledWith(200);
     const insert = mockQuery.mock.calls.find(([sql]) => sqlOf([sql]).includes('INSERT INTO consultant_contractor_profiles'));
     expect(insert).toBeDefined();
-    // params: ..., cut, approved, minPackage, referralLimit, meetingLink, ...
+    // params: ..., cut, approved, minPackage, minPackageCurrency,
+    // referralLimit, meetingLink, ... (D-2291 stored currency)
     expect(insert[1][13]).toBe(10000);
-    expect(insert[1][14]).toBe(12);
+    expect(insert[1][14]).toBe('USD');
+    expect(insert[1][15]).toBe(12);
   });
 
   test('an invalid meeting link is a 400 and stores nothing', async () => {
@@ -351,14 +353,14 @@ describe('item 13: profile floor and cap clamp at save', () => {
 });
 
 describe('item 22: public consultant directory', () => {
-  test('lists approved consultants with currency derived from home country', async () => {
+  test('lists approved consultants with the stored minimum currency, not the home-country label (D-2291)', async () => {
     mockQuery.mockImplementation(async (sql) => {
       if (String(sql).includes("p.approval_status = 'approved'")) {
         return { rows: [{
           user_id: 'consultant-1', first_name: 'Carmen', last_name: 'Consult',
           headline: 'Ops help', bio: null, home_country: 'FR', home_region: null,
           home_city: 'Paris', languages: ['fr'], specialties: ['ops'],
-          years_experience: 5, minimum_package_price_cents: 15000,
+          years_experience: 5, minimum_package_price_cents: 15000, minimum_package_price_currency: 'EUR',
           accepts_new_referrals: true, accepts_virtual_consulting: true, timezone: 'Europe/Paris',
         }] };
       }

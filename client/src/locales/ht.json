@@ -30037,6 +30037,9 @@
       "limit": "Limit referans aktif: {{count}}",
       "viewPublic": "Wè pwofil piblik ou",
       "minPackageFloor": "Pri minimòm pake a: {{amount}}",
+      "currencyLabel": "Lajan pri minimòm pake a",
+      "currencyHint": "Yo sere epi yo montre minimòm ou an nan lajan sa a. Lè y ap matche w, yo konvèti l ak to echanj yo pibliye a.",
+      "currencyNotice": "Yo sere pri minimòm pake w la an USD. Anvan, yo te montre l nan lajan peyi w pandan match la t ap aplike l kòm USD, kidonk yo kenbe l kòm USD. Si se montan an nan lajan peyi w ou te vle di, remete montan an epi chwazi lajan sa a anwo a.",
       "referralLimitCap": "Limit maksimòm referans yo: {{count}}"
     },
     "portfolio": {
@@ -30196,7 +30199,7 @@
         "yearsExperience": "Ane eksperyans",
         "defaultCut": "Pousantaj default OxSteed (bps)",
         "referralLimit": "Limit referans",
-        "minimumPackageCents": "Minimòm pakè an santim",
+        "minimumPackageCents": "Pri minimòm pake a (ti inite)",
         "defaultMeetingLink": "Lyen reyinyon par defo",
         "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
@@ -30299,7 +30302,10 @@
     "titlePlaceholder": "Travay lansman biznis",
     "fieldScope": "Rezime dimansyon an",
     "scopePlaceholder": "Sa travay la kouvri, nan langaj senp.",
-    "fieldPrice": "Pri (USD)",
+    "fieldPrice": "Pri",
+    "fieldCurrency": "Lajan",
+    "freeLabel": "Pwopozisyon sa a gratis",
+    "freePrice": "Gratis",
     "deliverablesTitle": "Livrab",
     "addDeliverable": "Ajoute yon livrab",
     "removeDeliverable": "Retire livrab la",

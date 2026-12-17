@@ -30037,6 +30037,9 @@
       "limit": "Active referral limit: {{count}}",
       "viewPublic": "View your public profile",
       "minPackageFloor": "Minimum package floor: {{amount}}",
+      "currencyLabel": "Minimum package price currency",
+      "currencyHint": "Your minimum is stored and shown in this currency. Matching converts it at the posted FX rate.",
+      "currencyNotice": "Your minimum package price is stored in USD. It used to be labelled in your home currency while matching enforced it as USD, so it was kept as USD. If you meant the amount in your home currency, re-set the amount and choose that currency above.",
       "referralLimitCap": "Referral limit cap: {{count}}"
     },
     "portfolio": {
@@ -30196,7 +30199,7 @@
         "yearsExperience": "Years experience",
         "defaultCut": "Default OxSteed cut (bps)",
         "referralLimit": "Referral limit",
-        "minimumPackageCents": "Minimum package cents",
+        "minimumPackageCents": "Minimum package price (minor units)",
         "defaultMeetingLink": "Default meeting link",
         "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
@@ -30299,7 +30302,10 @@
     "titlePlaceholder": "Business launch engagement",
     "fieldScope": "Scope summary",
     "scopePlaceholder": "What the engagement covers, in plain language.",
-    "fieldPrice": "Price (USD)",
+    "fieldPrice": "Price",
+    "fieldCurrency": "Currency",
+    "freeLabel": "This proposal is free",
+    "freePrice": "Free",
     "deliverablesTitle": "Deliverables",
     "addDeliverable": "Add deliverable",
     "removeDeliverable": "Remove deliverable",

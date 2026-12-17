@@ -11,7 +11,7 @@ import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import api from '../api/axios';
 import { schedulingApi } from '../api/scheduling';
-import { formatCents } from '../lib/format';
+import { moneyMinor } from '../lib/moneyExact';
 import './ConsultantPublicProfilePage.css';
 
 export default function ConsultantPublicProfilePage() {
@@ -120,7 +120,7 @@ export default function ConsultantPublicProfilePage() {
             <section className="cpp-section">
               <h2 className="cpp-section-title">{t('consultantPublicProfile.sections.pricing')}</h2>
               <p className="cpp-price">
-                {t('consultantPublicProfile.pricing.minimum', { amount: formatCents(pricing?.minimum_package_price_cents || 0, { maximumFractionDigits: 0, ...(pricing?.currency ? { currency: pricing.currency } : {}) }) })}
+                {t('consultantPublicProfile.pricing.minimum', { amount: moneyMinor(pricing?.minimum_package_price_cents || 0, pricing?.currency || 'USD', i18n.language || 'en') })}
               </p>
               <p className="cpp-note">{t('consultantPublicProfile.pricing.note')}</p>
             </section>

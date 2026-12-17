@@ -30048,6 +30048,9 @@
       "limit": "حد الإحالات النشطة: {{count}}",
       "viewPublic": "عرض ملفك العام",
       "minPackageFloor": "الحد الأدنى لسعر الباقة: {{amount}}",
+      "currencyLabel": "عملة الحد الأدنى لسعر الباقة",
+      "currencyHint": "يُحفظ الحد الأدنى الخاص بك ويُعرض بهذه العملة. وتحوّله المطابقة بسعر الصرف المنشور.",
+      "currencyNotice": "الحد الأدنى لسعر الباقة الخاص بك محفوظ بالدولار الأمريكي. كان يُعرض سابقًا بعملة بلدك بينما كانت المطابقة تطبّقه كدولار أمريكي، لذلك أُبقي بالدولار الأمريكي. إذا كنت تقصد المبلغ بعملة بلدك، فأعد تعيين المبلغ واختر تلك العملة أعلاه.",
       "referralLimitCap": "الحد الأقصى للإحالات النشطة: {{count}}"
     },
     "portfolio": {
@@ -30207,7 +30210,7 @@
         "yearsExperience": "سنوات الخبرة",
         "defaultCut": "عمولة OxSteed الافتراضية (bps)",
         "referralLimit": "حد الإحالات",
-        "minimumPackageCents": "الحد الأدنى لحزمة النقاط",
+        "minimumPackageCents": "الحد الأدنى لسعر الباقة (الوحدات الصغرى)",
         "defaultMeetingLink": "رابط الاجتماع الافتراضي",
         "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
@@ -30310,7 +30313,10 @@
     "titlePlaceholder": "مهمة إطلاق الأعمال",
     "fieldScope": "ملخص النطاق",
     "scopePlaceholder": "ما الذي تغطيه المهمة، بلغة بسيطة.",
-    "fieldPrice": "السعر (دولار أمريكي)",
+    "fieldPrice": "السعر",
+    "fieldCurrency": "العملة",
+    "freeLabel": "هذا العرض مجاني",
+    "freePrice": "مجاني",
     "deliverablesTitle": "المخرجات",
     "addDeliverable": "إضافة مخرج",
     "removeDeliverable": "إزالة المخرج",

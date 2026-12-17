@@ -30037,6 +30037,9 @@
       "limit": "Límite de referencias activas: {{count}}",
       "viewPublic": "Ver tu perfil público",
       "minPackageFloor": "Precio mínimo de paquete: {{amount}}",
+      "currencyLabel": "Moneda del precio mínimo del paquete",
+      "currencyHint": "Su mínimo se guarda y se muestra en esta moneda. La asignación lo convierte con la tasa de cambio publicada.",
+      "currencyNotice": "Su precio mínimo de paquete está guardado en USD. Antes se mostraba en la moneda de su país mientras la asignación lo aplicaba como USD, así que se mantuvo como USD. Si quería decir el monto en la moneda de su país, vuelva a fijar el monto y elija esa moneda arriba.",
       "referralLimitCap": "Límite máximo de referencias: {{count}}"
     },
     "portfolio": {
@@ -30196,7 +30199,7 @@
         "yearsExperience": "Años de experiencia",
         "defaultCut": "Comisión OxSteed por defecto (bps)",
         "referralLimit": "Límite de referencias",
-        "minimumPackageCents": "Centavos mínimos del paquete",
+        "minimumPackageCents": "Precio mínimo del paquete (unidades menores)",
         "defaultMeetingLink": "Enlace de reunión predeterminado",
         "defaultMeetingLinkPlaceholder": "https://zoom.us/j/..."
       },
@@ -30299,7 +30302,10 @@
     "titlePlaceholder": "Trabajo de lanzamiento de negocio",
     "fieldScope": "Resumen del alcance",
     "scopePlaceholder": "Lo que cubre el trabajo, en lenguaje sencillo.",
-    "fieldPrice": "Precio (USD)",
+    "fieldPrice": "Precio",
+    "fieldCurrency": "Moneda",
+    "freeLabel": "Esta propuesta es gratuita",
+    "freePrice": "Gratis",
     "deliverablesTitle": "Entregables",
     "addDeliverable": "Agregar entregable",
     "removeDeliverable": "Quitar entregable",
