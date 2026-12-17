@@ -111,7 +111,7 @@ async function exportBatch({ actorUserId, countryCode, currencyCode, requestIp =
   return withTransaction(pool, async (client) => {
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`credit-bank-payout-export:${country}:${currency}`]);
     const { rows } = await client.query(
-      `SELECT i.*, d.encrypted_details, d.holder_name, d.bank_name, d.bank_code, d.status AS destination_status
+      `SELECT i.*, d.encrypted_details, d.user_id AS destination_user_id, d.holder_name, d.bank_name, d.bank_code, d.status AS destination_status
          FROM credit_bank_payout_instructions i
          JOIN credit_payout_destinations d ON d.id = i.destination_id
         WHERE i.status = 'pending_export' AND i.country_code = $1 AND i.currency_code = $2

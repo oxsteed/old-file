@@ -417,7 +417,7 @@ async function loadPayableDestination(client, { userId, destinationId, currency,
 
 /** Decrypt for the bank export only. */
 function decryptDetails(row) {
-  return JSON.parse(decrypt(row.encrypted_details, { purpose: 'payout', table: 'credit_payout_destinations', column: 'encrypted_details', rowId: row.user_id }));
+  return JSON.parse(decrypt(row.encrypted_details, { purpose: 'payout', table: 'credit_payout_destinations', column: 'encrypted_details', rowId: row.destination_user_id || row.user_id }));
 }
 
 module.exports = {
