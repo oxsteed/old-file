@@ -14,14 +14,14 @@ export function FitnessProTemplate({ profileData }) {
   const { helper, services, gallery, reviews, faqs, phone, website } = profileData;
   const specialties = ['Weight Loss', 'Muscle Building', 'HIIT', 'Strength Training', 'Cardio', 'Flexibility', 'Sports Conditioning', 'Rehabilitation'];
   return (
-    <div className="min-h-screen font-sans" style={{ background: '#0a0a0a', color: '#ffffff' }}>
+    <div data-surface="inverse" className="min-h-screen font-sans" style={{ background: '#0a0a0a', color: '#ffffff' }}>
       {/* Power hero */}
       <div className="relative overflow-hidden" style={{ minHeight: 280 }}>
         {helper.coverImage
           ? <img src={helper.coverImage} alt="training" className="w-full h-72 object-cover opacity-60" />
-          : <div className="h-72" style={{ background: 'linear-gradient(135deg, #1a0a0a 0%, #3d0000 50%, #7f1d1d 100%)' }} />}
+          : <div data-surface="inverse" className="h-72" style={{ background: 'linear-gradient(135deg, #1a0a0a 0%, #3d0000 50%, #7f1d1d 100%)' }} />}
         <div className="absolute inset-0"
-          style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.3) 0%, rgba(10,10,10,0.95) 90%)' }} />
+          data-surface="inverse" style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.3) 0%, rgba(10,10,10,0.95) 90%)' }} />
         <div className="absolute bottom-0 start-0 end-0 px-6 pb-6">
           <div className="max-w-4xl mx-auto">
             <div className="flex items-end gap-5">
@@ -153,7 +153,7 @@ export function WellnessTherapyTemplate({ profileData }) {
   return (
     <div className="min-h-screen font-sans" style={{ background: '#f6f9f6', color: '#1a2e1a' }}>
       {/* Soft sage hero */}
-      <div style={{ background: 'linear-gradient(135deg, #4a7c59 0%, #2d5a40 100%)' }}>
+      <div data-surface="inverse" style={{ background: 'linear-gradient(135deg, #4a7c59 0%, #2d5a40 100%)' }}>
         <div className="max-w-3xl mx-auto px-6 py-12 text-white text-center">
           <Avatar src={helper.avatar} name={helper.ownerName} size={88}
             className="mx-auto mb-4 border-4" style={{ borderColor: 'rgba(255,255,255,0.4)', background: '#1e4433', color: '#a7f3d0' }} />
@@ -267,7 +267,7 @@ export function NutritionDietTemplate({ profileData }) {
   return (
     <div className="min-h-screen font-sans" style={{ background: '#fff7ed', color: '#431407' }}>
       {/* Warm citrus hero */}
-      <div className="relative overflow-hidden" style={{ background: 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)' }}>
+      <div data-surface="inverse" className="relative overflow-hidden" style={{ background: 'linear-gradient(135deg, #ea580c 0%, #c2410c 100%)' }}>
         {helper.coverImage && (
           <img src={helper.coverImage} alt="food" className="absolute inset-0 w-full h-full object-cover opacity-25" />
         )}
@@ -392,7 +392,7 @@ export function MentalHealthTemplate({ profileData }) {
   return (
     <div className="min-h-screen font-sans" style={{ background: '#f5f9f8', color: '#1a2e2b' }}>
       {/* Soft, non-clinical header */}
-      <div style={{ background: 'linear-gradient(135deg, #0f766e 0%, #115e59 100%)' }}>
+      <div data-surface="inverse" style={{ background: 'linear-gradient(135deg, #0f766e 0%, #115e59 100%)' }}>
         <div className="max-w-3xl mx-auto px-6 py-10 text-white text-center">
           <Avatar src={helper.avatar} name={helper.ownerName} size={88}
             className="mx-auto mb-4 border-4" style={{ borderColor: 'rgba(255,255,255,0.3)', background: '#134e4a', color: '#99f6e4' }} />

@@ -1,0 +1,6 @@
+{
+  "paleTextOccurrences": 1944,
+  "allowlist": [
+    { "path": "src/components/profileTemplates/", "reason": "Template heroes are declared dark islands via data-surface=inverse; pale text is correct there." }
+  ]
+}

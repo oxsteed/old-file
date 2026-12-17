@@ -163,6 +163,7 @@ test('light: admin settlement figures meet 4.5:1 (LB-10)', () => {
     let color = null;
     css.walkRules((rule) => {
       if (!rule.selector.startsWith('html:not(.dark)') || !rule.selector.includes(utility)) return;
+      if (rule.selector.includes('data-surface')) return; // island restore, not the light override
       rule.walkDecls('color', (decl) => { color = decl.value.replace(/ !important$/, ''); });
     });
     return color;

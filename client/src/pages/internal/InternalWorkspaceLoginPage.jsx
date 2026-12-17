@@ -191,7 +191,7 @@ export default function InternalWorkspaceLoginPage() {
   }
 
   return (
-    <div className="min-h-screen bg-slate-950 text-white">
+    <div data-surface="inverse" className="min-h-screen bg-slate-950 text-white">
       <div className="mx-auto flex min-h-screen max-w-6xl flex-col justify-center gap-10 px-6 py-12 lg:flex-row lg:items-stretch">
         <section className="flex-1 rounded-[2rem] border border-white/10 bg-gradient-to-br from-slate-900 via-slate-900 to-slate-950 p-8 shadow-2xl shadow-black/30">
           <div className={`inline-flex rounded-full bg-gradient-to-r ${meta.accent} px-4 py-1 text-xs font-semibold uppercase tracking-[0.28em] text-slate-950`}>
