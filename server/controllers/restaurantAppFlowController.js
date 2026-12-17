@@ -13,6 +13,7 @@ const logger = require('../utils/logger');
 const { hashIP } = require('../utils/encryption');
 const socketService = require('../services/socketService');
 const { syncMappedMenuAvailability } = require('../services/restaurantInventoryAvailabilityService');
+const { lotTotalsSubquery, usableQuantitySql } = require('../services/restaurantInventoryStockService');
 const { maybeUnpublishBusinessIfIncomplete } = require('./businessController');
 const { serializeDiscountDefinition } = require('./restaurantPosController');
 const {
@@ -1762,10 +1763,11 @@ exports.getManagerDashboard = async (req, res, next) => {
       ),
       pool.query(
         `SELECT COUNT(*)::int AS total_items,
-                COUNT(*) FILTER (WHERE quantity <= low_stock_threshold OR quantity <= 0)::int AS low_stock_items
-           FROM restaurant_inventory_items
-          WHERE restaurant_id = $1 AND is_active = TRUE
-            ${locationFilter('', 2)}`,
+                COUNT(*) FILTER (WHERE ${usableQuantitySql('i', 'lots')} <= i.low_stock_threshold OR ${usableQuantitySql('i', 'lots')} <= 0)::int AS low_stock_items
+           FROM restaurant_inventory_items i
+           LEFT JOIN ${lotTotalsSubquery('$1')} lots ON lots.inventory_item_id = i.id
+          WHERE i.restaurant_id = $1 AND i.is_active = TRUE AND i.deleted_at IS NULL
+            ${locationFilter('i', 2)}`,
         scopedParams([restaurantId])
       ),
       pool.query(
@@ -2112,10 +2114,11 @@ exports.getManagerReports = async (req, res, next) => {
         `SELECT COUNT(*)::int AS mapped_items,
                 COUNT(*) FILTER (WHERE m.auto_manage = TRUE)::int AS auto_managed_items,
                 COUNT(*) FILTER (
-                  WHERE i.quantity <= 0 OR (i.reorder_point > 0 AND i.quantity <= i.reorder_point)
+                  WHERE ${usableQuantitySql('i', 'lots')} <= 0 OR (i.reorder_point > 0 AND ${usableQuantitySql('i', 'lots')} <= i.reorder_point)
                 )::int AS blocked_or_low_items
            FROM restaurant_inventory_item_mappings m
            JOIN restaurant_inventory_items i ON i.id = m.inventory_item_id AND i.restaurant_id = m.restaurant_id
+           LEFT JOIN ${lotTotalsSubquery('$1')} lots ON lots.inventory_item_id = i.id
           WHERE m.restaurant_id = $1
             ${locationFilter('i', 2)}`,
         scopedParams([restaurantId])
@@ -10951,7 +10954,7 @@ exports.getInventoryHookStatus = async (req, res, next) => {
                 COUNT(*) FILTER (WHERE m.auto_manage = TRUE)::int AS auto_managed_items,
                 COUNT(DISTINCT fmi.id) FILTER (WHERE NOT ${available})::int AS unavailable_menu_items,
                 COUNT(*) FILTER (
-                  WHERE i.quantity <= 0 OR (i.reorder_point > 0 AND i.quantity <= i.reorder_point)
+                  WHERE ${usableQuantitySql('i', 'lots')} <= 0 OR (i.reorder_point > 0 AND ${usableQuantitySql('i', 'lots')} <= i.reorder_point)
                 )::int AS blocked_or_low_inventory_items,
                 MAX(GREATEST(i.updated_at, m.created_at)) AS last_mapping_activity_at
            FROM restaurant_inventory_item_mappings m
@@ -10959,6 +10962,7 @@ exports.getInventoryHookStatus = async (req, res, next) => {
              ON i.id = m.inventory_item_id AND i.restaurant_id = m.restaurant_id
            JOIN food_menu_items fmi
              ON fmi.id = m.menu_item_id AND fmi.restaurant_id = m.restaurant_id
+           LEFT JOIN ${lotTotalsSubquery('$1')} lots ON lots.inventory_item_id = i.id
            ${storeJoin}
           WHERE m.restaurant_id = $1${itemScope}`,
         params
@@ -10971,6 +10975,7 @@ exports.getInventoryHookStatus = async (req, res, next) => {
                 i.id AS inventory_item_id,
                 i.name AS inventory_item_name,
                 i.quantity,
+                ${usableQuantitySql('i', 'lots')} AS usable_quantity,
                 i.unit,
                 i.reorder_point,
                 i.critical_level,
@@ -10980,11 +10985,12 @@ exports.getInventoryHookStatus = async (req, res, next) => {
              ON i.id = m.inventory_item_id AND i.restaurant_id = m.restaurant_id
            JOIN food_menu_items fmi
              ON fmi.id = m.menu_item_id AND fmi.restaurant_id = m.restaurant_id
+           LEFT JOIN ${lotTotalsSubquery('$1')} lots ON lots.inventory_item_id = i.id
            ${storeJoin}
           WHERE m.restaurant_id = $1${itemScope}
             AND m.auto_manage = TRUE
-            AND (i.quantity <= 0 OR (i.reorder_point > 0 AND i.quantity <= i.reorder_point) OR NOT ${available})
-          ORDER BY i.quantity ASC, fmi.name ASC
+            AND (${usableQuantitySql('i', 'lots')} <= 0 OR (i.reorder_point > 0 AND ${usableQuantitySql('i', 'lots')} <= i.reorder_point) OR NOT ${available})
+          ORDER BY ${usableQuantitySql('i', 'lots')} ASC, fmi.name ASC
           LIMIT 50`,
         params
       ),

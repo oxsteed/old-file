@@ -644,14 +644,15 @@ exports.listAreas = async (req, res, next) => {
     const assigned = scope?.mode === 'assigned';
     const { rows } = await pool.query(
       `SELECT a.*, COUNT(i.id)::int AS item_count,
-              COUNT(i.id) FILTER (WHERE i.quantity <= i.reorder_point AND i.reorder_point > 0)::int AS critical_count,
+              COUNT(i.id) FILTER (WHERE ${usableQuantitySql('i', 'lots')} <= i.reorder_point AND i.reorder_point > 0)::int AS critical_count,
               MAX(i.last_counted_at) AS last_counted_at,
               TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS responsible_party
          FROM restaurant_inventory_storage_areas a
          LEFT JOIN restaurant_inventory_items i
            ON i.storage_area_id = a.id
           AND i.restaurant_id = a.restaurant_id
-          AND i.is_active = TRUE${assigned ? ' AND i.location_id = ANY($2::bigint[])' : ''}
+          AND i.is_active = TRUE AND i.deleted_at IS NULL${assigned ? ' AND i.location_id = ANY($2::bigint[])' : ''}
+         LEFT JOIN ${lotTotalsSubquery('$1')} lots ON lots.inventory_item_id = i.id
          LEFT JOIN users u ON u.id = a.responsible_user_id
         WHERE a.restaurant_id = $1 AND a.is_active = TRUE
         GROUP BY a.id, u.first_name, u.last_name
