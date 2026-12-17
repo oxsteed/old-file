@@ -12,6 +12,7 @@ export default function OxsteedLogisticsAdmin() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [busy, setBusy] = useState(false);
+  const [attributions, setAttributions] = useState({});
 
   const load = useCallback(async () => {
     try {
@@ -71,6 +72,7 @@ export default function OxsteedLogisticsAdmin() {
                 <li key={r.currency}><span>{r.currency}</span>
                   <span>{t('oxsteedParcels.adminPoolLine', {
                     premiums: r.premiumsMinor, payouts: r.payoutsMinor,
+                    forfeitures: r.bondForfeituresMinor || 0,
                     balance: r.balanceMinor, cap: r.capMinor,
                     partnerRefunds: r.partnerRefundsOwedMinor,
                   })}</span></li>
@@ -128,19 +130,52 @@ export default function OxsteedLogisticsAdmin() {
             <h2>{t('oxsteedParcels.adminClaims')}</h2>
             {data.openClaims.length === 0 && <p>{t('oxsteedParcels.adminNone')}</p>}
             <ul className="verify-list">
-              {data.openClaims.map((c) => (
+              {data.openClaims.map((c) => {
+                const attribution = attributions[c.id] || '';
+                const driverSupported = Boolean(c.bond_evidence
+                  && c.bond_evidence.driverCustodySupported
+                  && !c.bond_currency_mismatch);
+                return (
                 <li key={c.id}>
-                  <span>{c.tracking_code} · {c.kind} · {c.amount_minor} {c.currency}</span>
+                  <span>{c.tracking_code} · {c.kind} · {c.amount_minor} {c.currency}
+                    {c.kind === 'loss' && (
+                      <> · {t('oxsteedParcels.adminBondEvidence', {
+                        custodian: t(`oxsteedParcels.bondCustodian_${c.bond_evidence?.custodian || 'unknown'}`),
+                        reserved: c.driver_bond_hold_minor || 0,
+                        currency: c.currency,
+                        slash: c.bond_slash_preview_minor || 0,
+                      })}</>)}
+                  </span>
+                  {c.kind === 'loss' && (
+                    <label>{t('oxsteedParcels.adminAttribution')}
+                      <select value={attribution}
+                        onChange={(e) => setAttributions((a) => ({
+                          ...a, [c.id]: e.target.value }))}>
+                        <option value="">{t('oxsteedParcels.adminAttributionChoose')}</option>
+                        <option value="driver_custody" disabled={!driverSupported}>
+                          {t('oxsteedParcels.attribution_driver_custody')}</option>
+                        <option value="station_custody">
+                          {t('oxsteedParcels.attribution_station_custody')}</option>
+                        <option value="unattributed">
+                          {t('oxsteedParcels.attribution_unattributed')}</option>
+                        <option value="exculpated">
+                          {t('oxsteedParcels.attribution_exculpated')}</option>
+                      </select></label>)}
                   <span className="verify-actions">
-                    <button type="button" disabled={busy} onClick={() => run(() => api.post(
-                      `/parcels/admin/claims/${c.id}/decide`, { approve: true }))}>
+                    <button type="button"
+                      disabled={busy || (c.kind === 'loss' && !attribution)}
+                      onClick={() => run(() => api.post(
+                        `/parcels/admin/claims/${c.id}/decide`,
+                        { approve: true, attribution: attribution || null }))}>
                       {t('oxsteedParcels.adminApproveClaim')}</button>
                     <button type="button" disabled={busy} onClick={() => run(() => api.post(
-                      `/parcels/admin/claims/${c.id}/decide`, { approve: false }))}>
+                      `/parcels/admin/claims/${c.id}/decide`,
+                      { approve: false, attribution: attribution || null }))}>
                       {t('oxsteedParcels.adminDenyClaim')}</button>
                   </span>
                 </li>
-              ))}
+                );
+              })}
             </ul>
           </section>
         </>

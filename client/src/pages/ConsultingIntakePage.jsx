@@ -6,7 +6,7 @@ import toast from 'react-hot-toast';
 import PageShell from '../components/PageShell';
 import PageMeta from '../components/PageMeta';
 import api from '../api/axios';
-import { formatCents } from '../lib/format';
+import { moneyMinor } from '../lib/moneyExact';
 import { currentAuthEpoch, isCurrentAuthEpoch } from '../api/authSessionEpoch';
 import {
   ALL_COUNTRIES,
@@ -188,7 +188,7 @@ export default function ConsultingIntakePage() {
   const location = useLocation();
   const { state } = location;
   const { user } = useAuth();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
   const [loading, setLoading] = useState(false);
   const [step, setStep] = useState(1);
   // Group 10 audit cycle, slice D (G10-40, item 22): the intake page is
@@ -595,7 +595,7 @@ export default function ConsultingIntakePage() {
                           </Link>
                           <span className="g10d-dir-price">
                             {t('consulting.intake.browseConsultants.minimumPrice', {
-                              amount: formatCents(pricing.minimum_package_price_cents || 0, { maximumFractionDigits: 0, ...(pricing.currency ? { currency: pricing.currency } : {}) }),
+                              amount: moneyMinor(pricing.minimum_package_price_cents || 0, pricing.currency || 'USD', i18n.language || 'en'),
                             })}
                           </span>
                         </div>

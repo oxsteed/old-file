@@ -12,6 +12,7 @@ const { getCutFloorBps, effectiveCutBps, clampCutBps } = require('../services/co
 // server catalog, never the posted package_price.
 const { checkConsultantEligibility, isUuid } = require('../services/consultantEligibility');
 const { lookupIntakePackage } = require('../services/consultingIntakePackages');
+const { minimumPackageGate } = require('../services/consultantPricingCurrency');
 const {
   createPayoutForCompletedRequest,
   attemptPayout,
@@ -119,6 +120,7 @@ async function submitBusinessLaunchRequest(req, res) {
           requireAccepting: true,
           requireCapacity: true,
           packagePriceCents: serverPackage.priceCents,
+          packagePriceCurrency: 'USD',
           lockProfile: true,
           lockGrant: true,
         });
@@ -537,6 +539,7 @@ async function getMatchedConsultants(req, res) {
          p.years_experience,
          p.default_oxsteed_cut_bps,
          p.minimum_package_price_cents,
+         p.minimum_package_price_currency,
          p.active_referral_limit,
          p.accepts_new_referrals,
          p.accepts_virtual_consulting,
@@ -566,7 +569,6 @@ async function getMatchedConsultants(req, res) {
              AND ag.subject_key = 'self' AND ag.status = 'active'
              AND (ag.expires_at IS NULL OR ag.expires_at > NOW())
          )
-         AND ($3::integer = 0 OR p.minimum_package_price_cents <= $3)
          AND (
            $1::text IS NULL
            OR $1 = ANY(p.coverage_countries)
@@ -578,11 +580,27 @@ async function getMatchedConsultants(req, res) {
            AND cr.consultant_assignment_status NOT IN ('unassigned', 'lost', 'completed', 'declined')
        ) < p.active_referral_limit
        ORDER BY match_score DESC, active_referrals ASC, p.updated_at DESC
-       LIMIT 40`,
-      [country, region, packagePriceCents]
+       LIMIT 200`,
+      [country, region]
     );
 
-    return res.json({ consultants: result.rows });
+    // D-2291: the package price is USD catalog cents; each minimum is
+    // denominated in its stored currency and converts at the
+    // admin-posted FX rate before comparing. No posted rate means not
+    // matchable at this package (fail closed), never a raw comparison.
+    let consultants = result.rows;
+    if (packagePriceCents > 0) {
+      const gated = [];
+      for (const row of consultants) {
+        const gate = await minimumPackageGate(db, row, packagePriceCents, 'USD');
+        if (gate.ok) gated.push(row);
+        if (gated.length >= 40) break;
+      }
+      consultants = gated;
+    } else {
+      consultants = consultants.slice(0, 40);
+    }
+    return res.json({ consultants });
   } catch (err) {
     logger.error('Error fetching matched consultants', { err });
     return res.status(500).json({ error: 'Failed to fetch consultants' });
@@ -666,6 +684,7 @@ async function assignConsultant(req, res) {
         requireCapacity: true,
         excludeRequestId: id,
         packagePriceCents: totalPriceCents,
+        packagePriceCurrency: 'USD',
         lockProfile: true,
         lockGrant: true,
       });
@@ -679,7 +698,13 @@ async function assignConsultant(req, res) {
           return res.status(409).json({ error: 'Consultant is already at their active referral limit.' });
         }
         if (eligibility.code === 'consultant_minimum_package') {
-          return res.status(409).json({ error: 'Consultant minimum package requirement is higher than this launch package.' });
+          return res.status(409).json({ error: 'Consultant minimum package requirement is higher than this launch package.', code: eligibility.code });
+        }
+        if (eligibility.code === 'consultant_minimum_package_fx_missing') {
+          return res.status(409).json({
+            error: 'No posted FX rate exists for this consultant minimum package currency, so the minimum cannot be verified against this launch package.',
+            code: eligibility.code,
+          });
         }
         if (eligibility.code === 'consultant_no_availability') {
           return res.status(409).json({
