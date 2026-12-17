@@ -32,7 +32,9 @@ for (const hue of HUES) {
   if (at < 0) { failures.push(`missing light remap for text-${hue}-100..400`); continue; }
   const decl = css.slice(at, css.indexOf('}', at)).match(/color: (#[0-9a-f]{6})/i);
   if (!decl) { failures.push(`no color in remap for ${hue}`); continue; }
-  const ratio = contrast(decl[1], [255,255,255]);
+  const islandAt = css.indexOf(`[data-surface="inverse"] .text-${hue}-200`);
+  if (islandAt >= 0 && at > islandAt) failures.push(`${hue} light remap appears after island restore`);
+  const ratio = Math.min(contrast(decl[1], [255,255,255]), contrast(decl[1], [254,243,199]));
   if (ratio < 4.5) failures.push(`${hue} remap ${decl[1]} is ${ratio.toFixed(2)}:1 on white, below 4.5:1`);
   for (const lvl of [200,300,400]) {
     if (!css.includes(`.text-${hue}-${lvl}`)) failures.push(`missing text-${hue}-${lvl} remap`);
@@ -47,26 +49,29 @@ for (const cls of ['.bg-slate-950\\/90', '.bg-slate-900\\/70', '.bg-gray-950\\/7
 }
 if (!css.includes(':disabled { opacity: 0.85')) failures.push('missing disabled legibility floor');
 
-// Ratchet scan: pale text in component code (dark: variants excluded,
-// declared-island files allowlisted with reasons in the baseline file).
-const pale = /(?<![\w:-])(?:hover:|focus:|group-hover:)?text-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|brand)-(?:100|200|300)\b/g;
+// Ratchet scan: per-file pale text counts may only fall. Variant-aware
+// (hover/focus/placeholder/responsive), dark: variants excluded, CSS included.
+const pale = /(?<![\w-])(?:(?:hover|focus|focus-visible|group-hover|placeholder|disabled|sm|md|lg|xl):)*text-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|brand)-(?:50|100|200|300)\b/g;
 let count = 0; const perFile = {};
 function walk(dir) {
   for (const name of readdirSync(dir)) {
     const path = join(dir, name);
     if (statSync(path).isDirectory()) { walk(path); continue; }
-    if (!/\.(jsx|tsx|js|ts)$/.test(name)) continue;
+    if (!/\.(jsx|tsx|js|ts|css)$/.test(name)) continue;
     const rel = path.slice(root.length);
-    if (baseline.allowlist.some((a) => rel.startsWith(a.path))) continue;
-    const hits = readFileSync(path, 'utf8').match(pale)?.length || 0;
+    if (rel === 'src/index.css') continue; // remap definitions themselves
+    const text = readFileSync(path, 'utf8').replace(/dark:(?:[a-z-]+:)*text-[a-z]+-(?:50|100|200|300)\b/g, '');
+    const hits = text.match(pale)?.length || 0;
     if (hits) { count += hits; perFile[rel] = hits; }
   }
 }
 walk(join(root, 'src'));
-if (count > baseline.paleTextOccurrences) {
-  failures.push(`pale text ratchet: ${count} occurrences exceeds baseline ${baseline.paleTextOccurrences}. Use a 700-level light value with a dark: variant, or declare a dark island with data-surface="inverse".`);
+const baselineTotal = Object.values(baseline.perFile).reduce((a, b) => a + b, 0);
+for (const [file, hits] of Object.entries(perFile)) {
+  const allowed = baseline.perFile[file] || 0;
+  if (hits > allowed) failures.push(`pale text ratchet: ${file} has ${hits}, baseline ${allowed}. Use a 700-level light value with a dark: variant, or declare a dark island with data-surface="inverse".`);
 }
-console.log(`contrast gate: pale text occurrences ${count} (baseline ${baseline.paleTextOccurrences}), hues checked ${HUES.length}`);
+console.log(`contrast gate: pale text occurrences ${count} (baseline ${baselineTotal}), hues checked ${HUES.length}`);
 if (failures.length) {
   console.error(failures.map((f) => `FAIL ${f}`).join('\n'));
   process.exit(1);

@@ -273,11 +273,11 @@ export function WeddingServicesTemplate({ profileData }) {
   return (
     <div className="min-h-screen font-sans" style={{ background: '#fdf8f5', color: '#2d1515' }}>
       {/* Romantic hero */}
-      <div className="relative overflow-hidden" style={{ minHeight: 300 }}>
+      <div data-surface="inverse" className="relative overflow-hidden" style={{ minHeight: 300 }}>
         {gallery.length > 0
           ? <img src={gallery[0].url} alt="wedding" className="w-full h-80 object-cover" />
           : <div className="h-72" style={{ background: 'linear-gradient(135deg, #fce7f3 0%, #fda4af 50%, #fb7185 100%)' }} />}
-        <div data-surface="inverse" className="absolute inset-0" style={{ background: 'linear-gradient(to bottom, transparent 30%, rgba(45,21,21,0.85) 100%)' }} />
+        <div className="absolute inset-0" style={{ background: 'linear-gradient(to bottom, transparent 30%, rgba(45,21,21,0.85) 100%)' }} />
         <div className="absolute bottom-0 start-0 end-0 px-8 py-6 text-white text-center">
           <span className="text-xs font-bold uppercase tracking-[0.4em]" style={{ color: '#fda4af' }}>
             Wedding & Event Services

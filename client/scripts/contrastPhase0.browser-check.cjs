@@ -23,6 +23,8 @@ const html = (dir) => `<!doctype html><html lang="en" dir="${dir}"><head><meta c
     <div class="flex flex-wrap gap-2">${chips}</div>
     <p class="text-sm text-slate-300">Body copy on a dark-first panel.</p>
     <button disabled class="rounded-2xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">Request quote</button>
+    <button disabled data-amber class="rounded-2xl bg-amber-500 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">Approve</button>
+    <div data-consultant class="rounded-2xl bg-[#06080d] p-4"><span class="text-orange-200 text-xs font-semibold">Consultant badge</span></div>
   </section>
   <section data-surface="inverse" class="rounded-3xl p-5" style="background:linear-gradient(135deg,#78350f,#b45309)">
     <span class="text-xs font-bold uppercase tracking-[0.3em] text-amber-300">Template hero</span>
@@ -74,11 +76,16 @@ test('contrast phase 0: chips readable light and dark, island preserved', { time
           return { chip: el.dataset.chip, ratio: ratio(parse(s.color), bg), color: s.color };
         });
         const island = document.querySelector('[data-surface="inverse"] .text-amber-100');
+        const consultant = document.querySelector('[data-consultant]');
+        const amberBtn = document.querySelector('[data-amber]');
+        const abs = getComputedStyle(amberBtn);
         const disabled = document.querySelector('button:disabled');
         const ds = getComputedStyle(disabled);
         return {
           rows,
-          islandColor: getComputedStyle(island).color,
+          islandColor: parse(getComputedStyle(island).color),
+          consultantRatio: ratio(parse(getComputedStyle(consultant.querySelector('span')).color), blend(parse(getComputedStyle(consultant).backgroundColor), panelRgb)),
+          amberDisabledRatio: ratio(parse(abs.color), blend(parse(abs.backgroundColor), panelRgb)),
           disabledOpacity: Number(ds.opacity),
           panel: panelRgb,
         };
@@ -87,6 +94,11 @@ test('contrast phase 0: chips readable light and dark, island preserved', { time
         assert.ok(row.ratio >= 4.5, `${name} ${row.chip} chip ${row.ratio.toFixed(2)}:1 (${row.color}) below 4.5:1`);
       }
       assert.ok(results.disabledOpacity >= 0.85 || dark, `${name} disabled opacity ${results.disabledOpacity}`);
+      assert.ok(results.islandColor[0] > 200 && results.islandColor[1] > 180, `${name} island text not pale: ${results.islandColor}`);
+      if (!dark) {
+        assert.ok(results.consultantRatio >= 4.5, `${name} consultant badge ${results.consultantRatio.toFixed(2)}:1 below 4.5:1`);
+        assert.ok(results.amberDisabledRatio >= 3, `${name} amber disabled ${results.amberDisabledRatio.toFixed(2)}:1 below 3:1`);
+      }
       if (process.env.CONTRAST_SCREENSHOT_DIR) {
         await page.screenshot({ path: path.join(process.env.CONTRAST_SCREENSHOT_DIR, `${name}.png`), fullPage: true });
       }
