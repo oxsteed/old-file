@@ -177,3 +177,19 @@ test('confirmed subscriber preferences cannot be hijacked without confirmation',
   await post(['web']);
   assert.deepEqual(store.subscribers[0].componentIds, ['credit']);
 });
+
+
+test('overnight maintenance window excludes its final calendar day', async () => {
+  const { componentExtras } = await import('../src/probes.js');
+  const store = new MemoryStore();
+  const end = new Date(); end.setUTCHours(1, 0, 0, 0);
+  const start = new Date(end.getTime() - 26 * 3600e3); // 23:00 two days prior
+  await store.saveMaintenance({ id: 'm-over', title: 'Overnight', componentIds: ['web'],
+    startsAt: start.toISOString(), endsAt: end.toISOString(),
+    announcedAt: new Date(start.getTime() - 96 * 3600e3).toISOString() });
+  store.rollups.push({ componentId: 'web', day: end.toISOString().slice(0, 10), checks: 100, failures: 50 });
+  const extras = await componentExtras(store, 'web');
+  const bar = extras.bars.find((b) => b.day === end.toISOString().slice(0, 10));
+  assert.equal(bar.state, 'maintenance');
+  assert.equal(extras.uptime90d, null);
+});

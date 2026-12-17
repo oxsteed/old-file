@@ -69,7 +69,9 @@ export async function componentExtras(store, componentId) {
   for (const m of await store.listMaintenance()) {
     if (!(m.componentIds || []).includes(componentId)) continue;
     if (new Date(m.startsAt) - new Date(m.announcedAt || m.startsAt) < 72 * 3600 * 1000) continue;
-    for (let d = new Date(m.startsAt); d <= new Date(m.endsAt); d = new Date(d.getTime() + 86400e3)) {
+    const startDay = new Date(`${m.startsAt.slice(0, 10)}T00:00:00Z`);
+    const endDay = new Date(`${m.endsAt.slice(0, 10)}T00:00:00Z`);
+    for (let d = startDay; d <= endDay; d = new Date(d.getTime() + 86400e3)) {
       maintenanceDays.add(d.toISOString().slice(0, 10));
     }
   }
