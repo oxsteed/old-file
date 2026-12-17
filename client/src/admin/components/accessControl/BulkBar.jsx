@@ -13,7 +13,7 @@ export default function BulkBar({ t, count, hint, onSet, onInvite, onClear, test
   if (!count) return null;
   return (
     <div
-      className="sticky bottom-4 z-30 mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-[#16213e] px-4 py-3 text-[#fff] shadow-[0_12px_32px_rgba(15,23,42,0.28)] ring-1 ring-white/10"
+      data-surface="inverse" className="sticky bottom-4 z-30 mt-4 flex flex-wrap items-center gap-3 rounded-2xl bg-[#16213e] px-4 py-3 text-[#fff] shadow-[0_12px_32px_rgba(15,23,42,0.28)] ring-1 ring-white/10"
       role="region"
       aria-label={t(`${K}.bulk.label`)}
       data-testid={testId}

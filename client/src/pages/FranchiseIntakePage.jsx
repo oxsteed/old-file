@@ -203,7 +203,7 @@ export default function FranchiseIntakePage() {
         description={t('franchiseIntakePage.meta.description')}
         url={`${window.location.origin}/franchise/apply`}
       />
-      <div style={{ minHeight: '100vh', background: 'radial-gradient(circle at top left, rgba(249,115,22,0.18), transparent 34%), radial-gradient(circle at top right, rgba(59,130,246,0.18), transparent 28%), #020617', color: 'var(--app-text)' }}>
+      <div data-surface="inverse" style={{ minHeight: '100vh', background: 'radial-gradient(circle at top left, rgba(249,115,22,0.18), transparent 34%), radial-gradient(circle at top right, rgba(59,130,246,0.18), transparent 28%), #020617', color: '#f8fafc' }}>
         <main style={{ maxWidth: '1240px', margin: '0 auto', padding: '2rem 1.25rem 5rem' }}>
           <section style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.1fr) minmax(320px, 0.9fr)', gap: '1.5rem', alignItems: 'start' }}>
             <div style={{ border: '1px solid rgba(148,163,184,0.16)', borderRadius: '32px', padding: '2rem', background: 'rgba(15,23,42,0.86)' }}>

@@ -77,7 +77,7 @@ test('light: accent links and placeholders meet normal-text contrast', () => {
 test('neutral gradient remapping replaces the actual Tailwind via stops', () => {
   let checked = false;
   css.walkRules((rule) => {
-    if (!rule.selector.startsWith('html:not(.dark)') || !rule.selector.includes('.via-slate-900')) return;
+    if (!rule.selector.startsWith('html:not(.dark)') || rule.selector.includes('data-surface') || !rule.selector.includes('.via-slate-900')) return;
     const stops = rule.nodes.find((n) => n.prop === '--tw-gradient-stops');
     assert.ok(stops?.important);
     assert.match(stops.value, /var\(--color-bg\)/);

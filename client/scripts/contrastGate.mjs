@@ -51,7 +51,7 @@ if (!css.includes(':disabled { opacity: 0.85')) failures.push('missing disabled 
 
 // Ratchet scan: per-file pale text counts may only fall. Variant-aware
 // (hover/focus/placeholder/responsive), dark: variants excluded, CSS included.
-const pale = /(?<![\w-])(?:(?:hover|focus|focus-visible|group-hover|placeholder|disabled|sm|md|lg|xl):)*text-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|brand)-(?:50|100|200|300)\b/g;
+const pale = /(?<![\w-])(?:(?:hover|focus|focus-visible|group-hover|placeholder|disabled|sm|md|lg|xl):)*text-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|brand|slate|gray|zinc|neutral|stone)-(?:50|100|200|300|400)\b/g;
 let count = 0; const perFile = {};
 function walk(dir) {
   for (const name of readdirSync(dir)) {
@@ -60,7 +60,7 @@ function walk(dir) {
     if (!/\.(jsx|tsx|js|ts|css)$/.test(name)) continue;
     const rel = path.slice(root.length);
     if (rel === 'src/index.css') continue; // remap definitions themselves
-    const text = readFileSync(path, 'utf8').replace(/dark:(?:[a-z-]+:)*text-[a-z]+-(?:50|100|200|300)\b/g, '');
+    const text = readFileSync(path, 'utf8').replace(/dark:(?:[a-z-]+:)*text-[a-z]+-(?:50|100|200|300|400)\b/g, '');
     const hits = text.match(pale)?.length || 0;
     if (hits) { count += hits; perFile[rel] = hits; }
   }

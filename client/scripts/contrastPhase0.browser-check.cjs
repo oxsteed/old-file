@@ -25,11 +25,12 @@ const html = (dir) => `<!doctype html><html lang="en" dir="${dir}"><head><meta c
     <button disabled class="rounded-2xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">Request quote</button>
     <button disabled data-amber class="rounded-2xl bg-amber-500 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">Approve</button>
     <div data-consultant class="rounded-2xl bg-[#06080d] p-4"><span class="text-orange-200 text-xs font-semibold">Consultant badge</span></div>
+    <div data-gradient class="rounded-2xl bg-[radial-gradient(circle_at_top_left,_rgba(249,115,22,0.14),_transparent_36%),linear-gradient(135deg,rgba(17,24,39,0.98),rgba(15,23,42,0.96))] p-4"><h2 class="text-white font-bold">Gradient hero</h2><span class="text-orange-200 text-xs">Badge</span></div>
   </section>
   <section data-surface="inverse" class="rounded-3xl p-5" style="background:linear-gradient(135deg,#78350f,#b45309)">
     <span class="text-xs font-bold uppercase tracking-[0.3em] text-amber-300">Template hero</span>
     <p class="text-amber-100 text-sm">Island tagline stays pale on dark.</p>
-    <span class="text-amber-200 text-xs">128 events catered</span>
+    <span class="text-amber-200 text-xs">128 events catered</span><input data-island-input class="bg-slate-950 text-white" placeholder="Search">
   </section>
 </main></body></html>`;
 
@@ -78,6 +79,8 @@ test('contrast phase 0: chips readable light and dark, island preserved', { time
         const island = document.querySelector('[data-surface="inverse"] .text-amber-100');
         const consultant = document.querySelector('[data-consultant]');
         const amberBtn = document.querySelector('[data-amber]');
+        const grad = document.querySelector('[data-gradient]');
+        const islandInput = document.querySelector('[data-island-input]');
         const abs = getComputedStyle(amberBtn);
         const disabled = document.querySelector('button:disabled');
         const ds = getComputedStyle(disabled);
@@ -86,6 +89,9 @@ test('contrast phase 0: chips readable light and dark, island preserved', { time
           islandColor: parse(getComputedStyle(island).color),
           consultantRatio: ratio(parse(getComputedStyle(consultant.querySelector('span')).color), blend(parse(getComputedStyle(consultant).backgroundColor), panelRgb)),
           amberDisabledRatio: ratio(parse(abs.color), blend(parse(abs.backgroundColor), panelRgb)),
+          gradientHeading: parse(getComputedStyle(grad.querySelector('h2')).color),
+          gradientBadge: parse(getComputedStyle(grad.querySelector('span')).color),
+          islandPlaceholder: parse(getComputedStyle(islandInput, '::placeholder').color),
           disabledOpacity: Number(ds.opacity),
           panel: panelRgb,
         };
@@ -98,6 +104,9 @@ test('contrast phase 0: chips readable light and dark, island preserved', { time
       if (!dark) {
         assert.ok(results.consultantRatio >= 4.5, `${name} consultant badge ${results.consultantRatio.toFixed(2)}:1 below 4.5:1`);
         assert.ok(results.amberDisabledRatio >= 3, `${name} amber disabled ${results.amberDisabledRatio.toFixed(2)}:1 below 3:1`);
+        assert.ok(results.gradientHeading[0] < 80, `${name} gradient hero heading not dark on light: ${results.gradientHeading}`);
+        assert.ok(results.gradientBadge[0] < 180, `${name} gradient badge not darkened: ${results.gradientBadge}`);
+        assert.ok(results.islandPlaceholder[0] > 120, `${name} island placeholder too dark: ${results.islandPlaceholder}`);
       }
       if (process.env.CONTRAST_SCREENSHOT_DIR) {
         await page.screenshot({ path: path.join(process.env.CONTRAST_SCREENSHOT_DIR, `${name}.png`), fullPage: true });
