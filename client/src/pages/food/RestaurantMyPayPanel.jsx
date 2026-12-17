@@ -19,12 +19,15 @@ export default function RestaurantMyPayPanel({ restaurant }) {
   const [periodKey, setPeriodKey] = useState('current');
   const [pay, setPay] = useState(null);
   const [stubs, setStubs] = useState([]);
+  const [stubsError, setStubsError] = useState('');
+  const [stubsLoaded, setStubsLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedStubId, setSelectedStubId] = useState(null);
   const [stub, setStub] = useState(null);
   const [stubLoading, setStubLoading] = useState(false);
   const [stubError, setStubError] = useState('');
+  const [showAllStubs, setShowAllStubs] = useState(false);
 
   const options = periodOptionsFromStubs(stubs);
 
@@ -34,12 +37,24 @@ export default function RestaurantMyPayPanel({ restaurant }) {
     setError('');
     try {
       const { from, to } = periodRangeForKey(options, periodKey);
-      const [mine, stubRows] = await Promise.all([
+      // allSettled: a stubs failure must not blank the pay summary.
+      const [mineResult, stubResult] = await Promise.allSettled([
         getMyPay(restaurantId, { from, to }),
         listMyPayStubs(restaurantId),
       ]);
-      setPay(mine);
-      setStubs(Array.isArray(stubRows) ? stubRows : []);
+      if (mineResult.status === 'fulfilled') setPay(mineResult.value);
+      else setError(apiErrorMessage(mineResult.reason, t('food.employeePortal.shared.loadError')));
+      if (stubResult.status === 'fulfilled') {
+        const rows = Array.isArray(stubResult.value) ? stubResult.value : [];
+        setStubs(rows);
+        setStubsLoaded(true);
+        setStubsError('');
+        if (periodKey !== 'current' && !periodOptionsFromStubs(rows).some((o) => o.key === periodKey)) {
+          setPeriodKey('current');
+        }
+      } else {
+        setStubsError(apiErrorMessage(stubResult.reason, t('food.employeePortal.shared.loadError')));
+      }
     } catch (err) {
       setError(apiErrorMessage(err, t('food.employeePortal.shared.loadError')));
     } finally {
@@ -78,7 +93,7 @@ export default function RestaurantMyPayPanel({ restaurant }) {
     <div className="ep-panel">
       <label className="ep-field">
         <span>{t('food.employeePortal.shared.period')}</span>
-        <select value={periodKey} onChange={(event) => setPeriodKey(event.target.value)}>
+        <select value={periodKey} onChange={(event) => { setPay(null); setPeriodKey(event.target.value); }}>
           {options.map((option) => (
             <option key={option.key} value={option.key}>
               {option.key === 'current'
@@ -89,11 +104,21 @@ export default function RestaurantMyPayPanel({ restaurant }) {
         </select>
       </label>
       <p className="ep-period-label">{rangeLabel}</p>
+      <p className="ep-note">
+        {periodKey === 'current'
+          ? t('food.employeePortal.shared.currentPeriodNote')
+          : t('food.employeePortal.shared.stubPeriodNote')}
+      </p>
 
       {loading ? (
         <p className="ep-empty">{t('food.common.loading')}</p>
       ) : error ? (
-        <p className="ep-empty" role="alert">{error}</p>
+        <p className="ep-empty" role="alert">
+          {error}{' '}
+          <button type="button" className="fd-btn fd-btn-sm fd-btn-secondary" onClick={load}>
+            {t('food.common.retry')}
+          </button>
+        </p>
       ) : !employee ? (
         <p className="ep-empty">{t('food.employeePortal.myPay.noPay')}</p>
       ) : (
@@ -119,12 +144,13 @@ export default function RestaurantMyPayPanel({ restaurant }) {
       )}
 
       <section className="ep-section">
-        <h2>{t('food.employeePortal.myPay.stubsTitle')}</h2>
-        {stubs.length === 0 ? (
+        <h2>{t('food.employeePortal.myPay.stubsTitle')}{stubsLoaded ? ` (${stubs.length})` : ''}</h2>
+        {stubsError && <p className="ep-empty" role="alert">{stubsError}</p>}
+        {stubsLoaded && stubs.length === 0 ? (
           <p className="ep-empty">{t('food.employeePortal.myPay.noStubs')}</p>
         ) : (
           <ul className="ep-list">
-            {stubs.map((row) => (
+            {(showAllStubs ? stubs : stubs.slice(0, 10)).map((row) => (
               <li key={row.pay_run_id} className="ep-list-row">
                 <span>{formatPortalDay(row.period_from, i18n.language)} - {formatPortalDay(row.period_to, i18n.language)}</span>
                 <span>{money(row.total_pay_cents)}</span>
@@ -138,6 +164,19 @@ export default function RestaurantMyPayPanel({ restaurant }) {
               </li>
             ))}
           </ul>
+        )}
+        {stubs.length > 10 && (
+          <div>
+            <button
+              type="button"
+              className="fd-btn fd-btn-sm fd-btn-secondary"
+              onClick={() => setShowAllStubs((value) => !value)}
+            >
+              {showAllStubs
+                ? t('food.employeePortal.shared.showFewer')
+                : t('food.employeePortal.shared.showAll', { count: stubs.length })}
+            </button>
+          </div>
         )}
       </section>
 

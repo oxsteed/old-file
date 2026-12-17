@@ -150,6 +150,12 @@ const businessTeamNotifications = {
     title: t('A customer rated your visit 3 stars or less', 'Un cliente calificó tu visita con 3 estrellas o menos', 'Un client a noté votre intervention 3 étoiles ou moins', 'Yon kliyan bay vizit ou a 3 zetwal oswa mwens', 'قيّم عميل زيارتك بثلاث نجوم أو أقل'),
     body: t('See the feedback in My work — the visit may need a follow-up.', 'Consulta los comentarios en Mi trabajo; es posible que la visita necesite seguimiento.', 'Consultez les avis dans Mon travail — la visite peut nécessiter un suivi.', 'Gade fidbak la nan Travay mwen — vizit la ka bezwen yon swivi.', 'اطّلع على الملاحظات في عملي — قد تحتاج الزيارة إلى متابعة.'),
   },
+  // Portal Phase 0: clock-out while on break. Params carry who/where;
+  // the free-text reason never rides in the notification body.
+  business_clock_out_on_break: {
+    title: t('Clocked out while on break', 'Salida registrada durante un descanso', 'Départ enregistré pendant une pause', 'Li make soti pandan poz la', 'تم تسجيل المغادرة أثناء الاستراحة'),
+    body: t('{memberName} clocked out while on break at {storeName}. Review the punch in My work.', '{memberName} registró su salida durante un descanso en {storeName}. Revisa el registro en Mi trabajo.', '{memberName} a enregistré son départ pendant une pause à {storeName}. Vérifiez le pointage dans Mon travail.', '{memberName} make soti pandan poz la nan {storeName}. Revize anrejistreman an nan Travay mwen.', 'سجّل {memberName} المغادرة أثناء الاستراحة في {storeName}. راجع التسجيل في عملي.'),
+  },
   business_shift_handover: {
     title: t('You have a shift handover', 'Tienes una entrega de turno', 'Vous avez une passation de quart', 'Ou gen yon remiz ekip', 'لديك تسليم وردية'),
     body: t('Read the notes and acknowledge them in My work.', 'Lee las notas y confírmalas en Mi trabajo.', 'Lisez les notes et confirmez-les dans Mon travail.', 'Li nòt yo epi konfime yo nan Travay mwen.', 'اقرأ الملاحظات وأكّد استلامها في عملي.'),

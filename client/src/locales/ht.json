@@ -33543,7 +33543,27 @@
       "attestationSkip": "Sote pou kounye a",
       "attestationPremium": "Yon prim poz manje ka aplike pou chif sa a.",
       "attestationDisputed": "Deklarasyon poz ou a diferan ak dosye pwentaj la; yon manadjè ap revize l.",
-      "attestationConfirmWaiver": "Konfime refi a"
+      "attestationConfirmWaiver": "Konfime refi a",
+      "storeLabel": "Magazen: {{store}}",
+      "checkingStatus": "N ap tcheke eta revèy ou...",
+      "statusLoadError": "Nou pa t ka tcheke eta revèy ou. Nou pa montre ou kòm si ou te soti; eseye ankò anvan ou anrejistre antre oswa soti.",
+      "sectionLoadError": "Nou pa t ka chaje seksyon sa a.",
+      "workedSoFar": "Travay jiskaprezan:",
+      "workedSoFarNote": "se pa è final peman yo",
+      "wrongStoreWarning": "Ou te anrejistre antre nan {{openStore}}, men se {{selectedStore}} ki chwazi. Chanje magazen anwo a pou l koresponn ak anrejistreman ou.",
+      "staffPinRequired": "PIN anplwaye (obligatwa nan magazen sa a)",
+      "staffPinWhy": "Magazen sa a mande PIN ou pou se ou menm sèl ki ka anrejistre antre ou.",
+      "pinRequiredError": "Mete PIN ou pou w anrejistre antre w nan magazen sa a.",
+      "locationRequiredError": "Magazen sa a bezwen kote w ye pou w anrejistre antre w. Pèmèt lokalizasyon epi eseye ankò.",
+      "locationWhy": "Magazen sa a tcheke kote ou ye lè ou anrejistre antre, pou pwouve ou nan magazen an. Kote ou ye a sèvi sèlman pou anrejistreman sa a.",
+      "working": "N ap travay...",
+      "breakClockOutTitle": "Soti pandan poz la?",
+      "breakClockOutBody": "Ou ka soti kounye a; poz ou fini lè ou soti. N ap avèti manadjè ou, epi nenpòt prim poz ou rate toujou aplike.",
+      "breakClockOutReason": "Rezon (opsyonèl)",
+      "breakClockOutReasonPlaceholder": "Rezon kout pou manadjè ou",
+      "breakClockOutConfirm": "Soti kounye a",
+      "nextShift": "Pwochen chif",
+      "noRequests": "Poko gen demann konje."
     },
     "employeePortal": {
       "title": "Pòtal anplwaye",
@@ -33562,7 +33582,11 @@
       "shared": {
         "period": "Peryòd",
         "currentPeriod": "Peryòd aktyèl la",
-        "loadError": "Nou pa t kapab chaje sa a. Eseye ankò."
+        "loadError": "Nou pa t kapab chaje sa a. Eseye ankò.",
+        "showAll": "Montre tout {{count}}",
+        "showFewer": "Montre mwens",
+        "currentPeriodNote": "Peryòd aktyèl la se 30 dènye jou yo, jodi a ladan l. Se pa peryòd peman ou, kidonk total yo ka diferan de yon fich peman.",
+        "stubPeriodNote": "Sa itilize menm dat ak yon peman ki finalize. Total yo rekalkile epi yo ka diferan de sa yo te peye a."
       },
       "myTips": {
         "grossTips": "Tip ou te genyen",
@@ -33584,7 +33608,8 @@
           "pending": "An atant",
           "confirmed": "Konfime",
           "rejected": "Refize"
-        }
+        },
+        "declareInvalid": "Mete yon montan ak yon dat, apre eseye ankò."
       },
       "myPay": {
         "hours": "Èdtan ou te travay",
@@ -33623,7 +33648,11 @@
         "saved": "Disponibilite anrejistre.",
         "saveError": "Pa t ka anrejistre disponibilite a. Tcheke lè yo epi eseye ankò.",
         "maxReached": "Ou ka mete jiska 42 peryòd.",
-        "notCheckedNote": "Yo poko tcheke orè yo ak sa a."
+        "notCheckedNote": "Yo poko tcheke orè yo ak sa a.",
+        "savedOn": "Sove {{date}}.",
+        "neverSaved": "Poko sove.",
+        "unsavedChanges": "Ou gen chanjman ki poko sove.",
+        "loadBlocked": "Nou pa t ka chaje disponibilite ou te sove a, kidonk modifikasyon an kanpe. Eseye ankò anvan w fè chanjman."
       },
       "swaps": {
         "title": "Echanj orè",
@@ -33651,7 +33680,36 @@
           "declined": "Refize",
           "rejected": "Rejte",
           "cancelled": "Anile"
-        }
+        },
+        "unknownMember": "Yon manm ekip la"
+      },
+      "pageTitle": "{{restaurant}} · Pòtal anplwaye",
+      "loading": "N ap chaje pòtal ou...",
+      "loadError": "Nou pa t ka chaje pòtal ou. Tcheke koneksyon ou, apre eseye ankò.",
+      "roles": {
+        "owner": "Pwopriyetè",
+        "manager": "Manadjè",
+        "employee": "Anplwaye",
+        "staff": "Ekip"
+      },
+      "online": "Sou entènèt",
+      "offline": "Pa gen koneksyon. Chanjman yo ka pa sove jiskaske ou rekonekte.",
+      "restaurantPicker": "Restoran",
+      "storePicker": "Magazen",
+      "signOut": "Dekonekte",
+      "storeUnavailable": "Magazen sa a pa disponib pou ou. Chwazi youn nan magazen ou yo.",
+      "supportTitle": "Èd ak chif mwen",
+      "supportNote": "Sipò a ouvri ak restoran ou, magazen ou ak paj sa a deja ranpli. Ou ka tounen isit la apre.",
+      "supportButton": "Mande èd",
+      "supportContext": "Mwen bezwen èd ak chif mwen nan {{restaurant}} ({{store}}). Wòl mwen: {{role}}. Paj: {{tab}}.",
+      "qrCaption": "Eskane pou ouvri pòtal anplwaye sa a. Eskane pa janm anrejistre antre pèsonn; ou konfime ki moun ou ye ak magazen ou sou ekran apre a.",
+      "qrAlt": "Kòd QR ki ouvri pòtal anplwaye sa a",
+      "home": {
+        "tasksTitle": "Tach mwen ki louvri",
+        "announcementsTitle": "Anons",
+        "loadError": "Nou pa t ka chaje seksyon sa a.",
+        "due": "Dat limit {{date}}",
+        "acknowledged": "Wè"
       }
     },
     "offlineCard": {

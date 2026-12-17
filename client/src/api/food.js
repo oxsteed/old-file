@@ -541,6 +541,11 @@ export const getFoodOrder = (orderId) =>
 export const listMyFoodRestaurants = () =>
   api.get('/food/my/restaurants').then((r) => r.data?.restaurants || []);
 
+// Portal Phase 0: narrow employee-portal bootstrap (brand, identity,
+// stores, PIN/location requirement flags). A 404 means not a member.
+export const getEmployeePortalBootstrap = (restaurantId) =>
+  api.get(`/food/my/restaurants/${restaurantId}/portal`).then((r) => r.data);
+
 export const createFoodRestaurant = (payload) =>
   api.post('/food/restaurants', payload).then((r) => r.data?.restaurant);
 

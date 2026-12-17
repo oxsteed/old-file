@@ -1,6 +1,12 @@
 // Browser-level coverage for the Phase 3 employee portal shell
-// (Track A), the My tips / My pay panels (Track B), and the
-// Availability / Swaps panels (Track C).
+// (Track A), the My tips / My pay panels (Track B), the
+// Availability / Swaps panels (Track C), and Phase 0 honesty:
+// narrow bootstrap header identity/role/store/time/sign-out, store
+// picker, PIN/location only when required above the clock button,
+// loading/error never showing a false clocked-out, ticking
+// worked-so-far, break warn that never blocks clock-out, counts,
+// availability saved state, period explanation, support entry, QR
+// caption, tab keyboard pattern, read-only tasks/announcements.
 //
 // Member: the portal shows the restaurant's own brand (name, accent),
 // the "Powered by OxSteed" footer exactly once, the five tabs, and the
@@ -38,9 +44,15 @@ const catalogs = Object.fromEntries(['en'].map(language => {
 
 const fixtureApi = `export default {
   get: async path => {
-    if (String(path).includes('/time-entries/mine')) return { data: { entries: window.fixtureEntries, open_entry: null } };
+    if (String(path).includes('/time-entries/mine')) {
+      if (window.fixtureClockError) throw new Error('clock down');
+      return { data: { entries: window.fixtureEntries, open_entry: window.fixtureOpenEntry } };
+    }
+    if (String(path).includes('/announcements')) return { data: { announcements: window.fixtureAnnouncements } };
+    if (String(path).includes('/crew/tasks')) return { data: { tasks: window.fixtureTasks } };
     if (String(path).includes('/time-entry-corrections/mine')) return { data: window.fixtureCorrections };
-    if (String(path).includes('/staff/availability')) return { data: { windows: window.fixtureAvailability } };
+    if (String(path).includes('/staff/availability')) return { data: { windows: window.fixtureAvailability, saved_at: window.fixtureAvailabilitySavedAt || null } };
+    if (String(path).includes('/staff/swap-targets')) return { data: { members: window.fixtureMembers } };
     if (String(path).includes('/staff/shift-swaps')) return { data: { requests: window.fixtureSwaps } };
     if (String(path).includes('/staff/shifts')) return { data: window.fixtureShifts };
     if (String(path).includes('/staff/time-off')) return { data: { requests: [] } };
@@ -49,12 +61,16 @@ const fixtureApi = `export default {
   post: async (path, body) => { window.fixtureCalls.push({ method: 'post', path, body }); return { data: { id: 9, status: 'pending' } }; },
   put: async (path, body) => {
     window.fixtureCalls.push({ method: 'put', path, body });
-    if (String(path).includes('/staff/availability')) window.fixtureAvailability = (body.windows || []).map(w => ({ ...w, start_time: w.start_time, end_time: w.end_time }));
-    return { data: { windows: window.fixtureAvailability } };
+    if (String(path).includes('/staff/availability')) { window.fixtureAvailability = (body.windows || []).map(w => ({ ...w, start_time: w.start_time, end_time: w.end_time })); window.fixtureAvailabilitySavedAt = new Date().toISOString(); }
+    return { data: { windows: window.fixtureAvailability, saved_at: window.fixtureAvailabilitySavedAt || null } };
   },
 };`;
 
-const fixtureFoodApi = `export const listMyFoodRestaurants = async () => window.fixtureRestaurants;`;
+const fixtureFoodApi = `export const listMyFoodRestaurants = async () => window.fixtureRestaurants;
+export const getEmployeePortalBootstrap = async () => {
+  if (window.fixtureBootstrapError) { const e = new Error('nope'); e.response = { status: window.fixtureBootstrapError }; throw e; }
+  return window.fixtureBootstrap;
+};`;
 
 const fixtureRestaurantsApi = `export const getMyTips = async () => window.fixtureTips;
 export const getMyPay = async () => window.fixturePay;
@@ -67,7 +83,7 @@ export const rejectCashTipDeclaration = async () => null;`;
 
 const fixtureBusinessesApi = `export const listMembers = async () => window.fixtureMembers;`;
 
-async function buildBundle(memberRestaurants) {
+async function buildBundle(memberRestaurants, scenario = {}) {
   return build({
     stdin: { contents: `import React from 'react'; import {createRoot} from 'react-dom/client';
       import {MemoryRouter, Routes, Route} from 'react-router-dom';
@@ -78,10 +94,22 @@ async function buildBundle(memberRestaurants) {
       window.fixtureEntries=[];
       window.fixtureCorrections=[];
       window.fixtureAvailability=[];
-      window.fixtureShifts=[{id:11,user_id:'emp-1',shift_date:'2026-11-07',start_time:'09:00:00',end_time:'17:00:00',role_label:'Server',published:true}];
+      window.fixtureShifts=[{id:11,user_id:'emp-1',shift_date:new Date(Date.now()+86400000).toISOString().slice(0,10),start_time:'09:00:00',end_time:'17:00:00',role_label:'Server',status:'published'}];
       window.fixtureMembers=[{user_id:'emp-2',first_name:'Bob',last_name:'Target',status:'active',member_email:'bob@example.invalid'}];
       window.fixtureSwaps=[{id:21,business_id:42,shift_id:12,requester_user_id:'emp-2',target_user_id:'emp-1',status:'requested',note:null,shift_date:'2026-11-08',start_time:'09:00:00',end_time:'17:00:00',role_label:'Cook'}];
       window.fixtureRestaurants=${JSON.stringify(memberRestaurants)};
+      window.fixtureScenario=${JSON.stringify(scenario)};
+      window.fixtureOpenEntry=window.fixtureScenario.openEntry || null;
+      window.fixtureClockError=Boolean(window.fixtureScenario.clockError);
+      window.fixtureBootstrapError=window.fixtureScenario.bootstrapError || null;
+      window.fixtureTasks=[{id:31,title:'Restock napkins',detail:'Front counter',status:'not_started',due_at:'2026-11-08T12:00:00Z'}];
+      window.fixtureAnnouncements=[{id:41,title:'Holiday hours',body:'Closed Thanksgiving',created_at:'2026-11-01T12:00:00Z',acknowledged_by_me:false}];
+      window.fixtureBootstrap=window.fixtureScenario.bootstrap || {
+        restaurant:{id:7,business_id:42,display_name:'Test Bistro',logo_url:'',brand_accent_hex:'#0e7490',currency_code:'USD',timezone:'America/New_York'},
+        employee:{name:'Sara Server',role:'employee'},
+        locations:[{id:71,name:'Downtown',is_primary:true,timezone:'America/New_York',pin_required:false,location_required:false}],
+        my_restaurants:[{id:7,display_name:'Test Bistro'}],
+      };
       window.fixtureTips={from_date:'2026-10-05',to_date:'2026-11-03',timezone:'America/New_York',currencies:[{currency:'USD',pooling_enabled:false,gross_tips_cents:2000,tip_out_cents:0,tip_in_cents:0,net_tips_cents:2000}],cash_tips:[{id:5,business_date:'2026-10-06',amount_cents:3000,status:'pending',note:null}]};
       window.fixturePay={from_date:'2026-10-05',to_date:'2026-11-03',timezone:'America/New_York',currency:'USD',currency_minor_unit_decimals:2,employee:{user_id:'emp-1',hours:10,regular_hours:10,overtime_hours:0,doubletime_hours:0,hourly_wage_cents:1500,regular_wages_cents:15000,overtime_wages_cents:0,doubletime_wages_cents:0,wages_cents:15000,meal_break_premium_cents:0,predictability_premium_cents:0,gross_tips_cents:2000,net_tips_cents:2000,total_pay_cents:17000}};
       window.fixtureStubs=[{pay_run_id:12,period_from:'2026-10-05',period_to:'2026-10-11',status:'finalized',finalized_at:'2026-10-12T12:00:00Z',staff_label:'Test Worker',total_pay_cents:17000}];
@@ -94,7 +122,7 @@ async function buildBundle(memberRestaurants) {
         '../../api/food': fixtureFoodApi,
         '../../api/restaurants': fixtureRestaurantsApi,
         '../../api/businesses': fixtureBusinessesApi,
-        '../../context/AuthContext': `import React from 'react'; export const AuthContext=React.createContext({}); export const useAuth=()=>({user:{id:'emp-1',role:'customer'}});`,
+        '../../context/AuthContext': `import React from 'react'; export const AuthContext=React.createContext({}); export const useAuth=()=>({user:{id:'emp-1',role:'customer'},logout:async()=>{window.fixtureCalls.push({method:'logout'});}});`,
       };
       plugin.onResolve({ filter: /.*/ }, args => mocks[args.path] ? { path: args.path, namespace: 'phase3-portal-fixture' } : undefined);
       plugin.onLoad({ filter: /.*/, namespace: 'phase3-portal-fixture' }, args => ({ contents: mocks[args.path], loader: 'jsx', resolveDir: root }));
@@ -133,9 +161,26 @@ test('member sees their restaurant brand, the time clock, and the availability a
       assert.equal(await page.getByRole('tab', { name: tab }).count(), 1);
     }
     await page.getByRole('button', { name: 'Clock in' }).waitFor({ state: 'visible', timeout: 10_000 });
+    // Phase 0 header: identity, role, store, sign out, page title.
+    await page.getByText('Sara Server').waitFor({ state: 'visible', timeout: 10_000 });
+    assert.equal(await page.getByRole('button', { name: 'Sign out' }).count(), 1);
+    assert.equal(await page.title(), 'Test Bistro · Employee portal');
+    // No PIN/location ask when the store does not require them.
+    assert.equal(await page.getByLabel(/Staff PIN/).count(), 0);
+    // Read-only home composition: tasks and announcements with counts.
+    await page.getByText('My open tasks (1)').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText('Restock napkins').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText('Announcements (1)').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText('Holiday hours').waitFor({ state: 'visible', timeout: 10_000 });
+    // Support entry and captioned QR.
+    assert.equal(await page.getByRole('button', { name: 'Get help' }).count(), 1);
+    await page.getByText(/Scanning never clocks anyone in/).waitFor({ state: 'visible', timeout: 10_000 });
     // My tips (Track B): the employee's own tip summary, the pending
     // cash-tip declaration, and the Employed by line.
-    await page.getByRole('tab', { name: 'My tips' }).click();
+    // Tab pattern: arrow key moves selection and focus.
+    await page.getByRole('tab', { name: 'My shift' }).focus();
+    await page.keyboard.press('ArrowRight');
+    await page.getByText(/Current period means the last 30 days/).waitFor({ state: 'visible', timeout: 10_000 });
     await page.getByText('Net tips').waitFor({ state: 'visible', timeout: 10_000 });
     assert.equal(await page.getByText('$20.00').count(), 2);
     assert.equal(await page.getByText('Pending', { exact: true }).count(), 1);
@@ -144,7 +189,7 @@ test('member sees their restaurant brand, the time clock, and the availability a
     await page.getByLabel('Amount (USD)').fill('25');
     await page.getByRole('button', { name: 'Declare cash tip' }).click();
     await page.getByText('Cash tip declared. It counts toward your pay after a manager confirms it.').waitFor({ state: 'visible', timeout: 10_000 });
-    const calls = await page.evaluate(() => window.fixtureCalls);
+    const calls = await page.evaluate(() => window.fixtureCalls.filter((c) => c.method === 'post'));
     assert.equal(calls.length, 1);
     assert.equal(calls[0].path, 'cash-declarations/mine');
     assert.equal(calls[0].body.amountCents, 2500);
@@ -172,6 +217,7 @@ test('member sees their restaurant brand, the time clock, and the availability a
     await monday.getByLabel('End').fill('17:00');
     await page.getByRole('button', { name: 'Save availability' }).click();
     await page.getByText('Availability saved.').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText(/Saved /).first().waitFor({ state: 'visible', timeout: 10_000 });
     assert.equal(await monday.getByLabel('Start').inputValue(), '09:00');
     assert.equal(await monday.getByLabel('End').inputValue(), '17:00');
     const putCalls = await page.evaluate(() => window.fixtureCalls.filter((c) => c.method === 'put'));
@@ -202,7 +248,7 @@ test('member sees their restaurant brand, the time clock, and the availability a
 test('non-member sees the not-a-member state and no clock', { timeout: 120_000 }, async () => {
   const bundle = await buildBundle([
     { id: 9, business_id: 43, display_name: 'Other Place', logo_url: '', brand_accent_hex: '' },
-  ]);
+  ], { bootstrapError: 404 });
   const server = await serve(bundle);
   let browser;
   try {
@@ -214,6 +260,120 @@ test('non-member sees the not-a-member state and no clock', { timeout: 120_000 }
     assert.equal(await page.getByRole('button', { name: 'Clock in' }).count(), 0);
     assert.equal(await page.getByRole('tab', { name: 'My shift' }).count(), 0);
     assert.equal(await page.getByText('Powered by OxSteed').count(), 1);
+    assert.deepEqual(errors, []);
+  } finally {
+    if (browser) await browser.close();
+    server.close();
+  }
+});
+
+test('phase 0: multi-store picker, PIN/location above button, clock error never false clocked-out', { timeout: 120_000 }, async () => {
+  const bundle = await buildBundle([], {
+    clockError: true,
+    bootstrap: {
+      restaurant: { id: 7, business_id: 42, display_name: 'Test Bistro', logo_url: '', brand_accent_hex: '#ff8c00', currency_code: 'USD', timezone: 'America/New_York' },
+      employee: { name: 'Sara Server', role: 'manager' },
+      locations: [
+        { id: 71, name: 'Downtown', is_primary: true, timezone: 'America/New_York', pin_required: true, location_required: true },
+        { id: 72, name: 'Uptown', is_primary: false, timezone: 'America/Chicago', pin_required: false, location_required: false },
+      ],
+      my_restaurants: [{ id: 7, display_name: 'Test Bistro' }],
+    },
+  });
+  const server = await serve(bundle);
+  let browser;
+  try {
+    browser = await chromium.launch({ headless: true, channel: 'chrome' });
+    const page = await browser.newPage();
+    const errors = []; page.on('pageerror', error => errors.push(error.message));
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.getByRole('heading', { name: 'Test Bistro' }).waitFor({ state: 'visible', timeout: 10_000 });
+    // Store picker present with both stores; manager role named.
+    assert.equal(await page.locator('.ep-header-picker select').count(), 1);
+    await page.getByText(/Manager/).first().waitFor({ state: 'visible', timeout: 10_000 });
+    // Clock endpoint failed: error with retry, never "clocked out",
+    // and no clock-in button to guess with.
+    await page.getByText(/Could not check your clock status/).waitFor({ state: 'visible', timeout: 10_000 });
+    assert.equal(await page.getByText('You are clocked out.').count(), 0);
+    assert.equal(await page.getByRole('button', { name: 'Clock in' }).count(), 0);
+    // Other sections still render (allSettled): tasks visible.
+    await page.getByText('Restock napkins').waitFor({ state: 'visible', timeout: 10_000 });
+    // Heal the clock and retry: PIN and location why appear above the
+    // Clock in button for the Downtown store.
+    await page.evaluate(() => { window.fixtureClockError = false; });
+    await page.getByRole('button', { name: 'Retry' }).first().click();
+    const pin = page.getByLabel(/Staff PIN/);
+    await pin.waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText(/checks your location when you clock in/).waitFor({ state: 'visible', timeout: 10_000 });
+    const pinBox = await pin.boundingBox();
+    const clockBox = await page.getByRole('button', { name: 'Clock in' }).boundingBox();
+    assert.ok(pinBox.y < clockBox.y, 'PIN sits above the clock button');
+    // Switching to Uptown drops both asks.
+    await page.locator('.ep-header-picker select').selectOption('72');
+    await page.getByText('Store: Uptown').waitFor({ state: 'visible', timeout: 10_000 });
+    assert.equal(await page.getByLabel(/Staff PIN/).count(), 0);
+    assert.deepEqual(errors, []);
+  } finally {
+    if (browser) await browser.close();
+    server.close();
+  }
+});
+
+test('phase 0: ticking worked-so-far and break warn never blocks clock-out', { timeout: 120_000 }, async () => {
+  const now = Date.now();
+  const bundle = await buildBundle([], {
+    openEntry: {
+      id: 55, user_id: 'emp-1', entry_date: '2026-11-07',
+      clock_in_at: new Date(now - 2 * 3600 * 1000).toISOString(),
+      clock_out_at: null, location_id: 71, hours: 1.75,
+      breaks: [{ started_at: new Date(now - 45 * 60 * 1000).toISOString(), ended_at: new Date(now - 30 * 60 * 1000).toISOString() }],
+    },
+  });
+  const server = await serve(bundle);
+  let browser;
+  try {
+    browser = await chromium.launch({ headless: true, channel: 'chrome' });
+    const page = await browser.newPage();
+    const errors = []; page.on('pageerror', error => errors.push(error.message));
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.bringToFront();
+    await page.getByText(/Clocked in since/).waitFor({ state: 'visible', timeout: 10_000 });
+    // Worked so far ticks and is labeled not final pay.
+    await page.getByText(/Worked so far:/).waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText(/not final pay hours/).waitFor({ state: 'visible', timeout: 10_000 });
+    const firstTick = await page.locator('text=/1:4[0-9]:[0-9]{2}/').first().textContent();
+    await page.waitForFunction(
+      (first) => {
+        const match = document.body.textContent.match(/1:4[0-9]:[0-9]{2}/);
+        return match && match[0] !== first;
+      },
+      firstTick, { timeout: 10_000 }
+    );
+    // Reload on break: worked-so-far correctly freezes during a break.
+    await page.evaluate(() => {
+      const nowMs = Date.now();
+      window.fixtureOpenEntry = {
+        ...window.fixtureOpenEntry,
+        breaks: [{ started_at: new Date(nowMs - 15 * 60 * 1000).toISOString(), ended_at: null }],
+      };
+    });
+    await page.getByRole('tab', { name: 'My tips' }).click();
+    await page.getByRole('tab', { name: 'My shift' }).click();
+    await page.getByText(/On break since/).waitFor({ state: 'visible', timeout: 10_000 });
+    // Clock out stays enabled on break; warn dialog with reason, then
+    // the attestation prompt (shift over 4h is false here at 2h, so
+    // confirm posts straight through with the reason).
+    const clockOut = page.getByRole('button', { name: 'Clock out', exact: true });
+    assert.equal(await clockOut.isEnabled(), true);
+    await clockOut.click();
+    await page.getByText('Clock out while on break?').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByLabel(/Reason/).fill('Family emergency');
+    await page.getByRole('button', { name: 'Clock out now' }).click();
+    await page.waitForFunction(
+      () => window.fixtureCalls.some((c) => String(c.path).includes('/clock-out/55')
+        && c.body?.break_clock_out_reason === 'Family emergency'),
+      null, { timeout: 10_000 }
+    );
     assert.deepEqual(errors, []);
   } finally {
     if (browser) await browser.close();
