@@ -215,7 +215,7 @@ export default function Navbar() {
                 </PrefetchLink>
               </>
             )}
-            {!user && <><LanguageSelector /><ThemeToggle /></>}
+            {!user && <span className="ox-nav-preferences" data-nav-preferences="desktop-guest"><LanguageSelector /><ThemeToggle /></span>}
             {/* Visible search field: opens the palette; Ctrl K keeps working. */}
             <button
               type="button"
@@ -234,6 +234,14 @@ export default function Navbar() {
             </button>
             {user && (
               <>
+                {/* Single home (D-2305): signed-in language and theme live
+                    in the desktop bar top right, after search and before
+                    bell/messages/avatar. The account panel footer copy is
+                    gone; its dropdown clipped at the panel bottom edge. */}
+                <span className="ox-nav-preferences" data-nav-preferences="desktop">
+                  <LanguageSelector />
+                  <ThemeToggle />
+                </span>
                 <Suspense fallback={<span className="ox-btn-icon ox-icon-btn" aria-hidden="true" />}><NavBell /></Suspense>
                 <PrefetchLink to="/messages" className="ox-btn-icon ox-icon-btn" aria-label={t('nav.messages')} title={t('nav.messages')}>
                   <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" /></svg>
@@ -302,25 +310,11 @@ export default function Navbar() {
         {/* Mobile menu */}
         {mobileOpen && (
           <div id={mobilePanelId} className="ox-nav-mobile-menu" role="dialog" aria-modal="true" aria-label={t('common.aria.mainNavigation')}>
-            {/* Palette item 6 (D-726): an obvious labeled search entry at the
-                top of the expanded mobile menu, for signed-in and guest
-                users alike. It closes the menu, then opens the palette.
-                The icon-only trigger stays in the bar. */}
-            <button
-              type="button"
-              className="ox-nav-mobile-search"
-              onClick={() => { setMobileOpen(false); openCommandPalette(); }}
-              data-track="ui.0b9e115b87.7"
-            >
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" aria-hidden="true">
-                <circle cx="11" cy="11" r="7" />
-                <line x1="21" y1="21" x2="16.5" y2="16.5" />
-              </svg>
-              <span>{t('commandPalette.search')}</span>
-              <kbd className="ox-nav-kbd-hint">Ctrl K</kbd>
-            </button>
-            <div className="ox-nav-mobile-preferences">
-              <LanguageSelector menuAlign="start" />
+            {/* Single home (D-2305): no Search row in the hamburger; the
+                navbar search button stays. Language and theme sit at the
+                top of the menu, top right. */}
+            <div className="ox-nav-mobile-preferences" data-nav-preferences="mobile">
+              <LanguageSelector />
               <ThemeToggle />
             </div>
             {user ? (
@@ -841,10 +835,6 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
             {/* Pinned footer: Settings, Help, and Sign Out are always
                 reachable without scrolling. */}
             <div className="ox-acct-foot">
-              <div className="ox-acct-preferences">
-                <LanguageSelector menuAlign="start" />
-                <ThemeToggle />
-              </div>
               <div className="ox-acct-pair">
                 {settings && (
                   <PrefetchLink to={settings.to} className="ox-acct-row" aria-current={navbarLinkActive(settings, location.pathname, mode) ? 'page' : undefined} onClick={close}>{t(settings.labelKey)}</PrefetchLink>
