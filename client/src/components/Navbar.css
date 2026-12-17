@@ -632,3 +632,12 @@
   /* Wordmark beside the logo for guests on mobile. */
   .ox-navbar[data-guest='true'] .ox-nav-brand-name { display: inline; }
 }
+
+/* D-2305: with language and theme in the signed-in bar, the full
+   French bar overflowed at 1600 in CI fonts. Search label, avatar
+   name, and language code yield below 1800; all stay reachable. */
+@media (max-width: 1799px) {
+  .ox-nav-search-label, .ox-nav-search-pill kbd { display: none; }
+  .ox-nav-avatar-name { display: none; }
+  .ox-navbar-container .ox-nav-desktop .ox-lang-code { display: none; }
+}
