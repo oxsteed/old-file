@@ -196,6 +196,21 @@ ddescribe('Portal Phase 0 backend', () => {
     expect(requests.res.payload.requests.every((r) => String(r.user_id) === String(fx.manager))).toBe(true);
   });
 
+  test('swap targets are names only, no emails or invite state', async () => {
+    const { res, err } = await call(staffCtrl.listSwapTargets, mockReq({
+      params: { businessId: fx.businessId }, user: { id: fx.server },
+    }));
+    expect(err).toBeNull();
+    expect(res.payload.members.map((m) => m.name)).toContain('Manny Manager');
+    for (const member of res.payload.members) {
+      expect(Object.keys(member).sort()).toEqual(['name', 'user_id']);
+    }
+    const outsider = await call(staffCtrl.listSwapTargets, mockReq({
+      params: { businessId: fx.businessId }, user: { id: fx.outsider },
+    }));
+    expect(outsider.res.statusCode).toBe(403);
+  });
+
   test('availability read carries saved_at; empty means null', async () => {
     const before = await call(staffCtrl.listAvailability, mockReq({
       params: { businessId: fx.businessId }, user: { id: fx.server },

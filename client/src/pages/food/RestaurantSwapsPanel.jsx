@@ -10,14 +10,14 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
-import { listMembers } from '../../api/businesses';
 import { useAuth } from '../../context/AuthContext';
 import { apiErrorMessage } from './foodShared';
 import { formatPortalDay, todayIso } from './RestaurantEmployeePortalShared';
 
 function memberName(member) {
-  const name = [member?.first_name, member?.last_name].filter(Boolean).join(' ').trim();
-  return name || member?.member_email || '';
+  // Narrow swap-targets payload: { user_id, name } only.
+  return member?.name
+    || [member?.first_name, member?.last_name].filter(Boolean).join(' ').trim();
 }
 
 function formatWallTime(value, locale) {
@@ -54,7 +54,7 @@ export default function RestaurantSwapsPanel({ restaurant }) {
       const [shiftResult, swapResult, memberResult] = await Promise.allSettled([
         api.get(`${base}/shifts`, { params: { user_id: user?.id, from: todayIso() } }),
         api.get(`${base}/shift-swaps`, { params: { mine: '1' } }),
-        listMembers(businessId),
+        api.get(`${base}/swap-targets`).then((res) => res.data?.members || []),
       ]);
       if (shiftResult.status === 'fulfilled') {
         const shiftRows = Array.isArray(shiftResult.value.data)
@@ -67,7 +67,7 @@ export default function RestaurantSwapsPanel({ restaurant }) {
       }
       if (memberResult.status === 'fulfilled') {
         setMembers((Array.isArray(memberResult.value) ? memberResult.value : []).filter((m) => (
-          m.status === 'active' && m.user_id && String(m.user_id) !== String(user?.id)
+          m.user_id && String(m.user_id) !== String(user?.id)
         )));
       }
       const failed = [shiftResult, swapResult, memberResult].find((r) => r.status === 'rejected');

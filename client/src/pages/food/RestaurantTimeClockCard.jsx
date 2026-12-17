@@ -66,6 +66,10 @@ export default function RestaurantTimeClockCard({ restaurant }) {
   // no flags, where the PIN field stays available as before.
   const pinRequired = selectedLocation?.pin_required;
   const locationRequired = selectedLocation?.location_required === true;
+  // Merchant surface has no flags: keep the old best-effort location
+  // so its geofence check does not silently stop running. The portal
+  // (boolean flags) asks only when the store requires it.
+  const requestLocation = selectedLocation?.location_required !== false;
   const showPin = pinRequired !== false;
 
   const [clockState, setClockState] = useState('loading'); // loading | ready | error
@@ -293,7 +297,7 @@ export default function RestaurantTimeClockCard({ restaurant }) {
     if (!beginBusy()) return;
     try {
       let pos = null;
-      if (locationRequired) {
+      if (requestLocation) {
         pos = await new Promise((resolve) => {
           if (!navigator.geolocation) return resolve(null);
           navigator.geolocation.getCurrentPosition(

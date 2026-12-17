@@ -396,6 +396,28 @@ exports.replaceAvailability = async (req, res, next) => {
   } catch (err) { return next(err); }
 };
 
+// Portal Phase 0 narrow payload: swap targets are names only. The
+// portal used to load the full team-members payload (emails, roles,
+// invite state) just to fill a select.
+exports.listSwapTargets = async (req, res, next) => {
+  const { businessId } = req.params;
+  try {
+    if (!await assertBusinessMember(businessId, req.user.id)) {
+      return res.status(403).json({ error: 'Not a member of this business' });
+    }
+    const { rows } = await pool.query(
+      `SELECT bm.member_id AS user_id,
+              NULLIF(trim(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '') AS name
+         FROM business_members bm
+         JOIN users u ON u.id = bm.member_id
+        WHERE bm.business_id = $1 AND bm.status = 'active' AND bm.member_id <> $2
+        ORDER BY name, bm.member_id`,
+      [businessId, req.user.id]
+    );
+    return res.json({ members: rows });
+  } catch (err) { return next(err); }
+};
+
 exports.listShiftSwapRequests = async (req, res, next) => {
   const { businessId } = req.params;
   try {

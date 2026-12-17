@@ -52,6 +52,7 @@ const fixtureApi = `export default {
     if (String(path).includes('/crew/tasks')) return { data: { tasks: window.fixtureTasks } };
     if (String(path).includes('/time-entry-corrections/mine')) return { data: window.fixtureCorrections };
     if (String(path).includes('/staff/availability')) return { data: { windows: window.fixtureAvailability, saved_at: window.fixtureAvailabilitySavedAt || null } };
+    if (String(path).includes('/staff/swap-targets')) return { data: { members: window.fixtureMembers } };
     if (String(path).includes('/staff/shift-swaps')) return { data: { requests: window.fixtureSwaps } };
     if (String(path).includes('/staff/shifts')) return { data: window.fixtureShifts };
     if (String(path).includes('/staff/time-off')) return { data: { requests: [] } };

@@ -37,6 +37,7 @@ router.delete('/:businessId/staff/shift-templates/:templateId', requireAuth, rej
 router.get   ('/:businessId/staff/shifts/forecast',      requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission(['calendar.view_all', 'calendar.view_self']), ctrl.getScheduleForecast);
 router.get   ('/:businessId/staff/availability',          requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('calendar.view_self'),     ctrl.listAvailability);
 router.put   ('/:businessId/staff/availability',          requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'any' }), requirePermission('calendar.manage_self'),     ctrl.replaceAvailability);
+router.get   ('/:businessId/staff/swap-targets',         requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('calendar.view_self'),     ctrl.listSwapTargets);
 router.get   ('/:businessId/staff/shift-swaps',           requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('calendar.view_self'),     ctrl.listShiftSwapRequests);
 router.post  ('/:businessId/staff/shifts/:shiftId/swap-requests', requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'any' }), requirePermission('calendar.manage_self'), ctrl.createShiftSwapRequest);
 // Phase 3 Track C: the named target accepts or declines before a
