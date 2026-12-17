@@ -71,15 +71,25 @@ test('subscribe double opt-in stores no plaintext email', async () => {
   assert.equal(store.subscribers[0].confirmed, true);
 });
 
-test('admin requires Access identity and incident lifecycle notifies', async () => {
+test('admin requires verified Access JWT and incident lifecycle notifies', async () => {
   const store = new MemoryStore();
-  const env = { STATUS_ADMIN_OWNERS: 'emile@example.com', STATUS_ALLOW_HEADER_AUTH: 'test-only' };
-  const denied = await handleRequest(new Request('https://status.oxsteed.com/api/admin/incidents', { method: 'POST', body: '{}' }), env, store);
+  const keyPair = await crypto.subtle.generateKey({ name: 'RSASSA-PKCS1-v1_5', modulusLength: 2048, publicExponent: new Uint8Array([1, 0, 1]), hash: 'SHA-256' }, true, ['sign', 'verify']);
+  const jwk = await crypto.subtle.exportKey('jwk', keyPair.publicKey);
+  jwk.kid = 'test-key';
+  const b64 = (obj) => Buffer.from(JSON.stringify(obj)).toString('base64url');
+  const unsigned = `${b64({ alg: 'RS256', kid: 'test-key' })}.${b64({ email: 'emile@example.com', aud: 'test-aud', exp: Math.floor(Date.now() / 1000) + 3600 })}`;
+  const sig = await crypto.subtle.sign('RSASSA-PKCS1-v1_5', keyPair.privateKey, new TextEncoder().encode(unsigned));
+  const jwt = `${unsigned}.${Buffer.from(sig).toString('base64url')}`;
+  const env = { STATUS_ADMIN_OWNERS: 'emile@example.com', ACCESS_TEAM_DOMAIN: 'team.example.com', ACCESS_AUD: 'test-aud' };
+  const jwksFetch = async () => new Response(JSON.stringify({ keys: [jwk] }), { headers: { 'content-type': 'application/json' } });
+  const denied = await handleRequest(new Request('https://status.oxsteed.com/api/admin/incidents', {
+    method: 'POST', headers: { 'cf-access-authenticated-user-email': 'emile@example.com' }, body: '{}',
+  }), env, store, jwksFetch);
   assert.equal(denied.status, 403);
   const created = await handleRequest(new Request('https://status.oxsteed.com/api/admin/incidents', {
-    method: 'POST', headers: { 'cf-access-authenticated-user-email': 'emile@example.com', 'content-type': 'application/json' },
+    method: 'POST', headers: { 'cf-access-jwt-assertion': jwt, 'content-type': 'application/json' },
     body: JSON.stringify({ title: 'API degraded', body: 'Investigating now.', componentIds: ['api'] }),
-  }), env, store);
+  }), env, store, jwksFetch);
   assert.equal(created.status, 201);
   assert.equal(store.auditLog.length, 1);
 });
@@ -131,7 +141,7 @@ test('resubscribe after unsubscribe restores cipher and preferences', async () =
   await handleRequest(new Request(`https://status.oxsteed.com/confirm?token=${token}`, { method: 'POST' }), env, store);
   const { hmacHex } = await import('../src/crypto.js');
   const unsub = `${store.subscribers[0].id}.${await hmacHex(KEY, `unsubscribe:${store.subscribers[0].id}`)}`;
-  await handleRequest(new Request(`https://status.oxsteed.com/unsubscribe?token=${unsub}`), env, store);
+  await handleRequest(new Request(`https://status.oxsteed.com/unsubscribe?token=${unsub}`, { method: 'POST' }), env, store);
   assert.equal(store.subscribers[0].emailCipher, null);
   await subscribe();
   token = sent.at(-1).text.match(/token=([\w-]+)/)[1];
@@ -149,4 +159,21 @@ test('public incidents strip admin author and hide auto drafts', async () => {
   const data = await (await handleRequest(new Request('https://status.oxsteed.com/api/v2/incidents.json'), {}, store)).json();
   assert.equal(data.incidents.length, 1);
   assert.ok(!JSON.stringify(data).includes('emile@example.com'));
+});
+
+
+test('confirmed subscriber preferences cannot be hijacked without confirmation', async () => {
+  const store = new MemoryStore();
+  const sent = [];
+  const fetchFn = async (_u, opts) => { sent.push(JSON.parse(opts.body)); return new Response('{}', { status: 200 }); };
+  const env = { STATUS_PII_KEY: KEY, RESEND_API_KEY: 'test', STATUS_SITE_URL: 'https://status.oxsteed.com' };
+  const post = (componentIds) => handleRequest(new Request('https://status.oxsteed.com/api/subscribe', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'victim@example.com', componentIds, maintenance: true }),
+  }), env, store, fetchFn);
+  await post(['credit']);
+  const token = sent.at(-1).text.match(/token=([\w-]+)/)[1];
+  await handleRequest(new Request(`https://status.oxsteed.com/confirm?token=${token}`, { method: 'POST' }), env, store);
+  await post(['web']);
+  assert.deepEqual(store.subscribers[0].componentIds, ['credit']);
 });

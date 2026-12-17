@@ -21,7 +21,10 @@ export async function notifySubscribers(env, store, { subject, text, componentId
   for (const sub of subs) {
     try {
       const email = await decryptPII(env.STATUS_PII_KEY, sub.emailCipher, `subscriber-email:${sub.id}`);
-      const r = await sendEmail(env, { to: email, subject, text: `${text}\n\nUnsubscribe: ${env.STATUS_SITE_URL || 'https://status.oxsteed.com'}/unsubscribe?token=${sub.unsubscribeToken}` }, fetchFn);
+      const unsub = `${sub.id}.${await hmacHex(env.STATUS_PII_KEY, `unsubscribe:${sub.id}`)}`;
+      const r = await sendEmail(env, { to: email, subject, text: `${text}
+
+Unsubscribe: ${env.STATUS_SITE_URL || 'https://status.oxsteed.com'}/unsubscribe?token=${unsub}` }, fetchFn);
       if (r.sent) sent += 1;
       await store.logNotification({ kind: 'email', ref, detail: { subscriberId: sub.id, sent: r.sent, reason: r.reason || null } });
     } catch {

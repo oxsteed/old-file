@@ -28,7 +28,7 @@ async function buildSnapshot(env, store, now = new Date()) {
   const maintenanceAll = await store.listMaintenance();
   const activeMaint = maintenanceAll.filter((m) => new Date(m.startsAt) <= now && new Date(m.endsAt) > now);
   const maintIds = new Set(activeMaint.flatMap((m) => m.componentIds || []));
-  const withMaint = shown.map((c) => maintIds.has(c.id) && c.state !== 'major_outage' ? { ...c, state: 'maintenance' } : c);
+  const withMaint = shown.map((c) => !stale && maintIds.has(c.id) && c.state === 'operational' ? { ...c, state: 'maintenance' } : c);
   const pub = [];
   for (const c of withMaint) pub.push(publicComponent(c, await componentExtras(store, c.id)));
   const strip = (i) => ({ ...i, updates: (i.updates || []).map(({ author, ...u }) => u) });
@@ -69,9 +69,7 @@ export async function verifyAccessJwt(env, request, fetchFn = fetch) {
   } catch { return null; }
 }
 export async function adminRole(env, request, fetchFn = fetch) {
-  const email = env?.STATUS_ALLOW_HEADER_AUTH === 'test-only'
-    ? request.headers.get('cf-access-authenticated-user-email')?.toLowerCase()
-    : await verifyAccessJwt(env, request, fetchFn);
+  const email = await verifyAccessJwt(env, request, fetchFn);
   if (!email) return null;
   const list = (name) => (env?.[name] || '').split(',').map((s) => s.trim().toLowerCase()).filter(Boolean);
   if (list('STATUS_ADMIN_OWNERS').includes(email)) return { email, role: 'owner' };
@@ -152,8 +150,9 @@ export async function handleRequest(request, env, store = makeStore(env), fetchF
     const confirmToken = randomToken();
     if (!sub) sub = { id: randomToken(12), blindIndex: blind, confirmed: false, createdAt: new Date().toISOString() };
     sub.emailCipher = await encryptPII(env.STATUS_PII_KEY, email, `subscriber-email:${sub.id}`);
-    sub.componentIds = Array.isArray(body.componentIds) ? body.componentIds.filter((id) => COMPONENTS.some((c) => c.id === id)).slice(0, 12) : (sub.componentIds || []);
-    sub.maintenance = body.maintenance !== false;
+    sub.pendingComponentIds = Array.isArray(body.componentIds) ? body.componentIds.filter((id) => COMPONENTS.some((c) => c.id === id)).slice(0, 12) : (sub.componentIds || []);
+    sub.pendingMaintenance = body.maintenance !== false;
+    if (!sub.confirmed) { sub.componentIds = sub.pendingComponentIds; sub.maintenance = sub.pendingMaintenance; }
     sub.confirmTokenHash = await hashToken(confirmToken);
     sub.confirmExpiresAt = new Date(Date.now() + 24 * 3600 * 1000).toISOString();
     sub.unsubscribedAt = null;
@@ -174,10 +173,16 @@ export async function handleRequest(request, env, store = makeStore(env), fetchF
     const sub = (await store.listSubscribers()).find((s) => s.confirmTokenHash === hash);
     if (!sub || new Date(sub.confirmExpiresAt) < new Date()) return err(400, 'Confirmation link expired or invalid');
     sub.confirmed = true; sub.confirmTokenHash = null;
+    if (sub.pendingComponentIds) sub.componentIds = sub.pendingComponentIds;
+    if (sub.pendingMaintenance !== undefined) sub.maintenance = sub.pendingMaintenance;
+    delete sub.pendingComponentIds; delete sub.pendingMaintenance;
     await store.saveSubscriber(sub);
     return json({ ok: true, message: 'Subscribed to OxSteed status updates.' });
   }
-  if (path === '/unsubscribe') {
+  if (path === '/unsubscribe' && request.method === 'GET') {
+    return new Response(`<!doctype html><title>Unsubscribe from OxSteed status</title><form method="POST" action="/unsubscribe?token=${encodeURIComponent(url.searchParams.get('token') || '')}"><button type="submit">Unsubscribe and delete my email</button></form>`, { headers: { 'content-type': 'text/html', ...SECURITY_HEADERS } });
+  }
+  if (path === '/unsubscribe' && request.method === 'POST') {
     const [id, sig] = (url.searchParams.get('token') || '').split('.');
     const sub = (await store.listSubscribers()).find((s) => s.id === id);
     const expected = sub && env?.STATUS_PII_KEY ? await hmacHex(env.STATUS_PII_KEY, `unsubscribe:${id}`) : '';
@@ -212,7 +217,10 @@ export async function handleRequest(request, env, store = makeStore(env), fetchF
     if (!sentHook.sent) return err(502, 'Confirmation email could not be sent. Try again later.');
     return json({ ok: true, message: 'Check your email to confirm the webhook. Signing secret is shown after confirmation.' }, 202);
   }
-  if (path === '/confirm-webhook') {
+  if (path === '/confirm-webhook' && request.method === 'GET') {
+    return new Response(`<!doctype html><title>Confirm OxSteed status webhook</title><form method="POST" action="/confirm-webhook?token=${encodeURIComponent(url.searchParams.get('token') || '')}"><button type="submit">Confirm webhook</button></form>`, { headers: { 'content-type': 'text/html', ...SECURITY_HEADERS } });
+  }
+  if (path === '/confirm-webhook' && request.method === 'POST') {
     const hash = await hashToken(url.searchParams.get('token') || '');
     const hook = (await store.listWebhooks()).find((w) => w.confirmTokenHash === hash);
     if (!hook || new Date(hook.confirmExpiresAt) < new Date()) return err(400, 'Confirmation link expired or invalid');

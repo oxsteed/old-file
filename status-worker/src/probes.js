@@ -65,7 +65,15 @@ export async function runProbes(env, store, { now = new Date(), fetchFn = fetch 
 export async function componentExtras(store, componentId) {
   const samples = await store.recentSamples(componentId);
   const { uptimeBars } = await import('./status.js');
-  const bars = uptimeBars(await store.getRollups(componentId));
+  const maintenanceDays = new Set();
+  for (const m of await store.listMaintenance()) {
+    if (!(m.componentIds || []).includes(componentId)) continue;
+    if (new Date(m.startsAt) - new Date(m.announcedAt || m.startsAt) < 72 * 3600 * 1000) continue;
+    for (let d = new Date(m.startsAt); d <= new Date(m.endsAt); d = new Date(d.getTime() + 86400e3)) {
+      maintenanceDays.add(d.toISOString().slice(0, 10));
+    }
+  }
+  const bars = uptimeBars(await store.getRollups(componentId), 90, new Date(), maintenanceDays);
   return {
     latency: latencyStats(samples.map((s) => s.latencyMs)),
     uptime90d: bars.uptime90d, historySince: bars.historySince, bars: bars.bars,

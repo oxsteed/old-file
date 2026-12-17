@@ -106,8 +106,8 @@ export class D1Store extends MemoryStore {
     return i;
   }
   async listMaintenance() {
-    const { results } = await this.db.prepare('SELECT data FROM maintenance ORDER BY starts_at ASC LIMIT 100').all();
-    return results.map((r) => JSON.parse(r.data));
+    const { results } = await this.db.prepare('SELECT data FROM maintenance ORDER BY starts_at DESC LIMIT 100').all();
+    return results.map((r) => JSON.parse(r.data)).sort((a, b) => new Date(a.startsAt) - new Date(b.startsAt));
   }
   async saveMaintenance(m) {
     await this.db.prepare('INSERT INTO maintenance(id,starts_at,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET data=excluded.data')

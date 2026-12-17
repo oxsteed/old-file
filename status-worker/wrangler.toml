@@ -13,7 +13,7 @@ workers_dev = false
 [assets]
 directory = "./public"
 binding = "ASSETS"
-run_worker_first = ["/api/*", "/admin", "/badge.svg", "/feed.rss", "/confirm", "/unsubscribe"]
+run_worker_first = true
 
 [triggers]
 crons = ["* * * * *"]
