@@ -191,7 +191,14 @@ async function runEncryptionRotationSweep(options = {}) {
   const before = await countCiphertextGenerations(db, columns);
   const perColumn = [];
   for (const entry of columns) {
-    perColumn.push(await sweepColumn(db, entry, { batchSize, maxBatches, delayMs, dryRun }));
+    const result = await sweepColumn(db, entry, { batchSize, maxBatches, delayMs, dryRun });
+    if (dryRun) {
+      // Exact would-convert count from the generation census, not the
+      // first-batch floor the dry-run scan stops at.
+      const census = before.columns.find((c) => c.table === entry.table && c.column === entry.column);
+      result.converted = census ? census.v1 + census.retired : result.converted;
+    }
+    perColumn.push(result);
   }
   const fingerprints = options.skipFingerprints
     ? { converted: 0, errors: 0, remaining: 0 }

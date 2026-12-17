@@ -831,11 +831,11 @@ exports.runEncryptionRotationSweep = async (req, res) => {
   const dryRun = req.body?.dryRun === true;
   const batchSize = req.body?.batchSize == null ? undefined : Number(req.body.batchSize);
   const maxBatches = req.body?.maxBatches == null ? undefined : Number(req.body.maxBatches);
-  if (batchSize !== undefined && (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 1000)) {
-    return sendValidationError(res, { batchSize: 'Must be an integer between 1 and 1000' });
+  if (batchSize !== undefined && (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 500)) {
+    return sendValidationError(res, { batchSize: 'Must be an integer between 1 and 500' });
   }
-  if (maxBatches !== undefined && (!Number.isInteger(maxBatches) || maxBatches < 1 || maxBatches > 10000)) {
-    return sendValidationError(res, { maxBatches: 'Must be an integer between 1 and 10000' });
+  if (maxBatches !== undefined && (!Number.isInteger(maxBatches) || maxBatches < 1 || maxBatches > 200)) {
+    return sendValidationError(res, { maxBatches: 'Must be an integer between 1 and 200' });
   }
   try {
     const sweeper = require('../services/encryptionRotationSweeper');
