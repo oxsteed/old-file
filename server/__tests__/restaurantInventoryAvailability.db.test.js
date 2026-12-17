@@ -54,6 +54,8 @@ if (rawUrl) {
         id BIGINT PRIMARY KEY, restaurant_id BIGINT, location_id BIGINT, name TEXT,
         quantity NUMERIC, low_stock_threshold NUMERIC, is_active BOOLEAN,
         unit TEXT, category TEXT, unit_cost NUMERIC, par_level NUMERIC, reorder_point NUMERIC, critical_level NUMERIC,
+        unit_cost_currency_code VARCHAR(3), deleted_at TIMESTAMPTZ, deleted_by UUID,
+        supplier_id BIGINT, supplier_name TEXT,
         last_counted_at TIMESTAMPTZ, storage_area_id BIGINT, updated_at TIMESTAMPTZ);
       CREATE TEMP TABLE restaurant_inventory_item_mappings (
         restaurant_id BIGINT, menu_item_id BIGINT, inventory_item_id BIGINT,
@@ -67,7 +69,7 @@ if (rawUrl) {
         id BIGSERIAL PRIMARY KEY, restaurant_id BIGINT, inventory_item_id BIGINT,
         location_id BIGINT, lot_number VARCHAR(120),
         quantity NUMERIC(12,3) NOT NULL DEFAULT 0, received_quantity NUMERIC(12,3) NOT NULL DEFAULT 0,
-        expires_at TIMESTAMPTZ, receipt_id BIGINT, received_by UUID,
+        expires_at TIMESTAMPTZ, status VARCHAR(20) DEFAULT 'active', receipt_id BIGINT, received_by UUID,
         created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(), updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW());
       CREATE TEMP TABLE restaurant_inventory_lot_consumptions (
         id BIGSERIAL PRIMARY KEY, restaurant_id BIGINT, lot_id BIGINT,
@@ -87,12 +89,13 @@ if (rawUrl) {
       CREATE TEMP TABLE restaurant_inventory_adjustments (restaurant_id BIGINT, location_id BIGINT, item_id BIGINT, item_name TEXT, adjustment_type TEXT, quantity_delta NUMERIC, source_type TEXT, source_id BIGINT, created_at TIMESTAMPTZ, quantity_after NUMERIC, note TEXT, adjusted_by UUID);
       CREATE TEMP TABLE restaurant_inventory_receipts (id BIGINT, restaurant_id BIGINT, location_id BIGINT, supplier_name TEXT, received_at TIMESTAMPTZ);
       CREATE TEMP TABLE restaurant_inventory_receipt_lines (id BIGINT, receipt_id BIGINT, restaurant_id BIGINT, received_quantity NUMERIC, accepted_quantity NUMERIC, expected_quantity NUMERIC);
-      CREATE TEMP TABLE restaurant_inventory_purchase_requests (id BIGSERIAL, restaurant_id BIGINT, location_id BIGINT, status TEXT, created_at TIMESTAMPTZ DEFAULT NOW(), requested_by UUID);
+      CREATE TEMP TABLE restaurant_inventory_purchase_requests (id BIGSERIAL, restaurant_id BIGINT, location_id BIGINT, status TEXT, created_at TIMESTAMPTZ DEFAULT NOW(), requested_by UUID, inventory_item_id BIGINT, auto_reorder_key VARCHAR(180), supplier_id BIGINT, received_quantity NUMERIC(12,3) DEFAULT 0);
       CREATE TEMP TABLE restaurant_inventory_supplier_issues (id BIGSERIAL, restaurant_id BIGINT, location_id BIGINT, status TEXT, created_at TIMESTAMPTZ DEFAULT NOW(), reported_by UUID);
+      CREATE TEMP TABLE restaurant_inventory_suppliers (id BIGINT, restaurant_id BIGINT, name TEXT, is_active BOOLEAN DEFAULT TRUE);
       CREATE TEMP TABLE restaurant_inventory_storage_areas (id BIGINT, restaurant_id BIGINT, name TEXT);
       CREATE TEMP TABLE users (id UUID, first_name TEXT, last_name TEXT, email TEXT);
       CREATE TEMP TABLE restaurant_inventory_transfers (id BIGINT, restaurant_id BIGINT, location_id BIGINT);
-      CREATE TEMP TABLE restaurant_inventory_supplier_catalog (id BIGINT, restaurant_id BIGINT, inventory_item_id BIGINT);
+      CREATE TEMP TABLE restaurant_inventory_supplier_catalog (id BIGINT, restaurant_id BIGINT, inventory_item_id BIGINT, supplier_id BIGINT, unit_cost NUMERIC, currency_code VARCHAR(3), is_preferred BOOLEAN DEFAULT FALSE, is_active BOOLEAN DEFAULT TRUE, updated_at TIMESTAMPTZ DEFAULT NOW());
       CREATE TEMP TABLE restaurant_inventory_audit_events (id BIGSERIAL PRIMARY KEY, restaurant_id BIGINT, business_id BIGINT,
         event_type TEXT, entity_type TEXT, entity_id BIGINT, actor_user_id UUID, client_operation_id UUID,
         metadata JSONB DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ DEFAULT NOW());

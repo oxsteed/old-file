@@ -117,6 +117,19 @@ export const deleteInventoryModifierMapping = (restaurantId, mappingId) =>
 export const listInventoryItemLots = (restaurantId, itemId) =>
   api.get(`/restaurants/${restaurantId}/inventory/items/${itemId}/lots`, { timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data);
 
+export const listInventorySuppliers = (restaurantId) =>
+  api.get(`/restaurants/${restaurantId}/inventory/suppliers`, { timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data?.suppliers || []);
+export const createInventorySupplier = (restaurantId, payload) =>
+  api.post(`/restaurants/${restaurantId}/inventory/suppliers`, payload).then((r) => r.data?.supplier);
+export const listInventoryAreas = (restaurantId) =>
+  api.get(`/restaurants/${restaurantId}/inventory/areas`, { timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data?.areas || []);
+export const createInventoryReceipt = (restaurantId, payload) =>
+  api.post(`/restaurants/${restaurantId}/inventory/receipts`, payload).then((r) => r.data);
+export const quarantineInventoryLot = (restaurantId, itemId, lotId, payload = {}) =>
+  api.post(`/restaurants/${restaurantId}/inventory/items/${itemId}/lots/${lotId}/quarantine`, payload).then((r) => r.data?.lot);
+export const writeOffInventoryLot = (restaurantId, itemId, lotId, payload = {}) =>
+  api.post(`/restaurants/${restaurantId}/inventory/items/${itemId}/lots/${lotId}/write-off`, payload).then((r) => r.data);
+
 export const listInventorySupplierIssuePage = (restaurantId, params = {}) =>
   api.get(`/restaurants/${restaurantId}/inventory/supplier-issues`, { params, timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data);
 
