@@ -592,7 +592,7 @@
   /* French signed-in bar at 1024 overflowed in CI fonts once language
      and theme joined it (D-2305): Discover yields in the compact tier,
      staying in the hamburger menu and footer. */
-  .ox-nav-desktop > a[href="/discover"] { display: none; }
+  .ox-nav-desktop > a[href="/discover"] { display: none !important; }
   .ox-navbar-container .ox-nav-preferences button { padding-inline: 0.35rem; }
 }
 /* Intermediate tier 1280-1439: the full bar (four links, persona pair
@@ -607,7 +607,7 @@
   .ox-navbar .ox-nav-brand-name { display: none; }
   .ox-navbar-container .ox-nav-desktop .ox-nav-link { padding-inline: 0.375rem !important; }
   .ox-navbar-container .ox-nav-desktop .ox-lang-code { display: none; }
-  .ox-nav-desktop > a[href="/discover"] { display: none; }
+  .ox-nav-desktop > a[href="/discover"] { display: none !important; }
 }
 /* Guest bar below 1600px keeps language and theme, so the search
    pill shrinks to its icon and the language code hides; the French
