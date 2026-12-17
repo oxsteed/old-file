@@ -35,7 +35,7 @@ test('enrollment encrypts its secret and returns hashed recovery codes after TOT
   const setup = res.json.mock.calls[0][0];
   expect(setup.qrCode).toMatch(/^data:image\/png;base64,/);
   expect(secret).not.toBe(setup.secret);
-  expect(decrypt(secret)).toBe(setup.secret);
+  expect(decrypt(secret, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: 'test-user' })).toBe(setup.secret);
 
   req.body.token = '123456';
   res.json.mockClear();

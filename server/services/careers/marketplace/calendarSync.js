@@ -93,7 +93,7 @@ async function startConnect(db, { userId, provider, returnTo }) {
   await db.query(
     `INSERT INTO career_calendar_oauth_states (state_hash, user_id, provider, code_verifier_enc, return_to, expires_at)
      VALUES ($1, $2, $3, $4, $5, $6)`,
-    [sha(state), userId, provider, encrypt(verifier), safeReturnTo(returnTo), new Date(Date.now() + STATE_TTL_MS)]
+    [sha(state), userId, provider, encrypt(verifier, { purpose: 'tokens', table: 'career_calendar_oauth_states', column: 'code_verifier_enc', rowId: userId }), safeReturnTo(returnTo), new Date(Date.now() + STATE_TTL_MS)]
   );
   const url = new URL(ep.authorize);
   const params = {
@@ -148,7 +148,7 @@ async function finishConnect(db, { provider, state, code, error }) {
       redirect_uri: redirectUri(provider),
       client_id: cfg.clientId,
       client_secret: cfg.clientSecret,
-      code_verifier: decrypt(grant.code_verifier_enc),
+      code_verifier: decrypt(grant.code_verifier_enc, { purpose: 'tokens', table: 'career_calendar_oauth_states', column: 'code_verifier_enc', rowId: grant.user_id }),
     });
     if (!token.refresh_token) return back('error');
     await db.query(
@@ -157,7 +157,7 @@ async function finishConnect(db, { provider, state, code, error }) {
        ON CONFLICT (user_id, provider) DO UPDATE SET refresh_token_enc = EXCLUDED.refresh_token_enc,
          access_token_enc = EXCLUDED.access_token_enc, access_expires_at = EXCLUDED.access_expires_at,
          scope = EXCLUDED.scope, connected_at = NOW(), last_error = NULL`,
-      [grant.user_id, provider, encrypt(token.refresh_token), token.access_token ? encrypt(token.access_token) : null,
+      [grant.user_id, provider, encrypt(token.refresh_token, { purpose: 'tokens', table: 'career_calendar_connections', column: 'refresh_token_enc', rowId: grant.user_id }), token.access_token ? encrypt(token.access_token, { purpose: 'tokens', table: 'career_calendar_connections', column: 'access_token_enc', rowId: grant.user_id }) : null,
         token.expires_in ? new Date(Date.now() + (Number(token.expires_in) - 60) * 1000) : null, String(token.scope || ep.scope).slice(0, 500)]
     );
     return back('connected');
@@ -175,7 +175,7 @@ async function disconnect(db, { userId, provider }) {
   );
   if (row && provider === 'google') {
     try {
-      await fetch(`${endpoints('google').revoke}?token=${encodeURIComponent(decrypt(row.refresh_token_enc))}`, {
+      await fetch(`${endpoints('google').revoke}?token=${encodeURIComponent(decrypt(row.refresh_token_enc, { purpose: 'tokens', table: 'career_calendar_connections', column: 'refresh_token_enc', rowId: userId }))}`, {
         method: 'POST', redirect: 'error', signal: AbortSignal.timeout(HTTP_TIMEOUT_MS),
       });
     } catch { /* the grant is already gone on our side */ }
@@ -185,13 +185,13 @@ async function disconnect(db, { userId, provider }) {
 
 async function accessToken(db, row) {
   if (row.access_token_enc && row.access_expires_at && new Date(row.access_expires_at) > new Date()) {
-    return decrypt(row.access_token_enc);
+    return decrypt(row.access_token_enc, { purpose: 'tokens', table: 'career_calendar_connections', column: 'access_token_enc', rowId: row.user_id });
   }
   const cfg = calendarConfig(row.provider);
   const ep = endpoints(row.provider, cfg);
   const token = await postForm(ep.token, {
     grant_type: 'refresh_token',
-    refresh_token: decrypt(row.refresh_token_enc),
+    refresh_token: decrypt(row.refresh_token_enc, { purpose: 'tokens', table: 'career_calendar_connections', column: 'refresh_token_enc', rowId: row.user_id }),
     client_id: cfg.clientId,
     client_secret: cfg.clientSecret,
     ...(row.provider === 'microsoft' ? { scope: ep.scope } : {}),
@@ -200,8 +200,8 @@ async function accessToken(db, row) {
     `UPDATE career_calendar_connections SET access_token_enc = $3, access_expires_at = $4,
             refresh_token_enc = COALESCE($5, refresh_token_enc), last_error = NULL
       WHERE user_id = $1 AND provider = $2`,
-    [row.user_id, row.provider, encrypt(token.access_token), new Date(Date.now() + (Number(token.expires_in || 3600) - 60) * 1000),
-      token.refresh_token ? encrypt(token.refresh_token) : null]
+    [row.user_id, row.provider, encrypt(token.access_token, { purpose: 'tokens', table: 'career_calendar_connections', column: 'access_token_enc', rowId: row.user_id }), new Date(Date.now() + (Number(token.expires_in || 3600) - 60) * 1000),
+      token.refresh_token ? encrypt(token.refresh_token, { purpose: 'tokens', table: 'career_calendar_connections', column: 'refresh_token_enc', rowId: row.user_id }) : null]
   );
   return token.access_token;
 }

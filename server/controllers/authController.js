@@ -828,7 +828,7 @@ async function loginWith2FA(req, res, next) {
         verified = updateRows.length > 0;
       }
     } else {
-      const decryptedSecret = decrypt(user.totp_secret);
+      const decryptedSecret = decrypt(user.totp_secret, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: user.id });
       authenticator.options = { window: 1 };
       verified = authenticator.verify({
         secret: decryptedSecret,

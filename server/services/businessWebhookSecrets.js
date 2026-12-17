@@ -61,12 +61,12 @@ function createWebhookSecret() {
     secret,
     hash: hashWebhookSecret(secret),
     last4: secret.slice(-4),
-    encrypted: encrypt(secret),
+    encrypted: encrypt(secret, { purpose: 'tokens', table: 'business_webhooks', column: 'webhook_secret_encrypted' }),
   };
 }
 
 function hasEncryptionKey() {
-  return /^[a-fA-F0-9]{64}$/.test(process.env.ENCRYPTION_KEY || '');
+  return /^[a-fA-F0-9]{64}$/.test(process.env.OXSTEED_KEK || process.env.ENCRYPTION_KEY || '');
 }
 
 /**
@@ -85,7 +85,7 @@ async function migrateLegacySecret(webhookId, plaintext) {
             updated_at = NOW()
       WHERE id = $1
         AND webhook_secret_encrypted IS NULL`,
-    [webhookId, encrypt(plaintext), hashWebhookSecret(plaintext), String(plaintext).slice(-4)]
+    [webhookId, encrypt(plaintext, { purpose: 'tokens', table: 'business_webhooks', column: 'webhook_secret_encrypted' }), hashWebhookSecret(plaintext), String(plaintext).slice(-4)]
   );
   return Boolean(result && result.rowCount > 0);
 }
@@ -103,7 +103,7 @@ async function resolveWebhookSecret(webhookRow) {
   if (!webhookRow) return null;
   if (webhookRow.webhook_secret_encrypted) {
     try {
-      return decrypt(webhookRow.webhook_secret_encrypted);
+      return decrypt(webhookRow.webhook_secret_encrypted, { purpose: 'tokens', table: 'business_webhooks', column: 'webhook_secret_encrypted' });
     } catch (err) {
       logger.warn('Webhook secret could not be decrypted; delivery refused', {
         webhookId: webhookRow.id,

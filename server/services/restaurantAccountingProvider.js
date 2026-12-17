@@ -25,7 +25,7 @@ async function clientCredentials(integration){
     accessToken:integration.access_token_ref,refreshToken:integration.refresh_token_ref});
 }
 async function tokens(integration){
-  let credentials=integration.credentials_ciphertext?JSON.parse(decrypt(integration.credentials_ciphertext)):await clientCredentials(integration);
+  let credentials=integration.credentials_ciphertext?JSON.parse(decrypt(integration.credentials_ciphertext, { purpose: 'tokens', table: 'restaurant_accounting_integrations', column: 'credentials_ciphertext', rowId: integration.id })):await clientCredentials(integration);
   if(integration.token_expires_at&&Date.parse(integration.token_expires_at)>Date.now()+60000){
     if(!credentials.accessToken)throw error('provider_oauth_required');
     return credentials;
@@ -44,7 +44,7 @@ async function tokens(integration){
     credentials={accessToken:renewed.access_token,refreshToken:renewed.refresh_token};
     const saved=await db.query(`UPDATE restaurant_accounting_integrations SET credentials_ciphertext=$3,token_expires_at=NOW()+($4*INTERVAL '1 second'),
       credential_version=credential_version+1,credential_lease=NULL,credential_lease_until=NULL WHERE id=$1 AND credential_lease=$2 RETURNING id`,
-      [integration.id,lease,encrypt(JSON.stringify(credentials)),renewed.expires_in]);
+      [integration.id,lease,encrypt(JSON.stringify(credentials), { purpose: 'tokens', table: 'restaurant_accounting_integrations', column: 'credentials_ciphertext', rowId: integration.id }),renewed.expires_in]);
     if(!saved.rowCount)throw error('provider_refresh_fenced');
     return credentials;
   }finally{await db.query('UPDATE restaurant_accounting_integrations SET credential_lease=NULL,credential_lease_until=NULL WHERE id=$1 AND credential_lease=$2',[integration.id,lease]);}
@@ -204,7 +204,7 @@ async function finishOAuth(integration,userId,{state,code,realmId},afterConnect=
   await require('../utils/transaction').withTransaction(db,async client=>{
   const saved=await client.query(`UPDATE restaurant_accounting_integrations SET credentials_ciphertext=$2,
     token_expires_at=NOW()+($3*INTERVAL '1 second'),credential_version=credential_version+1,status='active' WHERE id=$1 AND credential_version=$4 AND external_company_id=$5 RETURNING id`,
-    [integration.id,encrypt(JSON.stringify({accessToken:response.access_token,refreshToken:response.refresh_token})),response.expires_in,integration.credential_version,integration.external_company_id]);
+    [integration.id,encrypt(JSON.stringify({accessToken:response.access_token,refreshToken:response.refresh_token}), { purpose: 'tokens', table: 'restaurant_accounting_integrations', column: 'credentials_ciphertext', rowId: integration.id }),response.expires_in,integration.credential_version,integration.external_company_id]);
   if(!saved.rowCount)throw error('provider_connection_changed');
   await afterConnect(client);
   });

@@ -410,7 +410,7 @@ async function dedupScan(client, { vector, modelId, tenantId = null,
   excludeIdentityId = null, excludeSubjectRefHash = null, cfg }) {
   const limit = Number(cfg.dedup_scan_limit || 200000);
   const { rows } = await client.query(
-    `SELECT identity_id, subject_ref_hash, model_id, ciphertext, iv, auth_tag, dimensions
+    `SELECT identity_id, subject_ref_hash, model_id, ciphertext, iv, auth_tag, dimensions, key_version
      FROM verify_embeddings
      WHERE purpose='face_dedup' AND deleted_at IS NULL
        AND tenant_id IS NOT DISTINCT FROM $1
@@ -422,7 +422,13 @@ async function dedupScan(client, { vector, modelId, tenantId = null,
     fail('Deduplication scope is beyond the safe scan limit; manual review required',
       'verify_dedup_scope_too_large', 503);
   }
-  const derivedKey = vc.scopeKey(tenantId);
+  // Parent keys are versioned; derive per row version, cached per scan.
+  const derivedKeysByVersion = new Map();
+  const derivedKeyFor = (version) => {
+    const v = version ?? 1;
+    if (!derivedKeysByVersion.has(v)) derivedKeysByVersion.set(v, vc.scopeKey(tenantId, v));
+    return derivedKeysByVersion.get(v);
+  };
   let best = null;
   let incomparable = 0;
   for (const row of rows) {
@@ -432,7 +438,7 @@ async function dedupScan(client, { vector, modelId, tenantId = null,
     }
     let stored;
     try {
-      stored = vc.decryptEmbedding(row, tenantId, derivedKey);
+      stored = vc.decryptEmbedding(row, tenantId, derivedKeyFor(row.key_version));
     } catch (err) {
       if (err instanceof AppError) throw err;
       fail('Stored face templates cannot be read with the configured key',

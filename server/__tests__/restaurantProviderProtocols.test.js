@@ -29,7 +29,7 @@ test('matching journal names cannot reconcile wrong amounts',async()=>{
 });
 test('refresh fences stale rotated credentials before a provider call',async()=>{
   secrets.resolveReferences.mockResolvedValue({clientId:'synthetic',clientSecret:'synthetic'});db.query.mockResolvedValue({rowCount:0,rows:[]});global.fetch=jest.fn();
-  await expect(provider.tokens({...integration,credentials_ciphertext:encrypt(JSON.stringify({refreshToken:'stale'}))})).rejects.toMatchObject({code:'provider_refresh_busy'});
+  await expect(provider.tokens({...integration,credentials_ciphertext:encrypt(JSON.stringify({refreshToken:'stale'}), { purpose: 'tokens', table: 'restaurant_accounting_integrations', column: 'credentials_ciphertext', rowId: integration.id })})).rejects.toMatchObject({code:'provider_refresh_busy'});
   expect(global.fetch).not.toHaveBeenCalled();expect(db.query.mock.calls[0][0]).toContain('credential_version=$3');
 });
 test('Xero refuses dispatch in a different base currency',async()=>{

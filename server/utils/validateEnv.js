@@ -111,6 +111,18 @@ function getProductionConfigurationErrors(env = process.env) {
       errors.push(`DATABASE_URL is invalid: ${error.message}`);
     }
   }
+  for (const key of ['OXSTEED_KEK', 'OXSTEED_TIN_HMAC_KEY']) {
+    if (env[key] && !/^[a-fA-F0-9]{64}$/.test(String(env[key]).trim())) {
+      errors.push(`${key} must be exactly 64 hexadecimal characters (32 bytes)`);
+    }
+  }
+  if (env.OXSTEED_DEK_KEYRING) {
+    try {
+      require('./encryptionKeyring').loadKeyring(env);
+    } catch (keyringErr) {
+      errors.push(`OXSTEED_DEK_KEYRING is invalid: ${keyringErr.message}`);
+    }
+  }
   if (String(env.STRIPE_SECRET_KEY || '').toLowerCase().startsWith('sk_test_')) {
     errors.push('STRIPE_SECRET_KEY must use a live Stripe key in production');
   }
@@ -160,6 +172,23 @@ module.exports = function validateEnv() {
 
   if (!/^[a-fA-F0-9]{64}$/.test(process.env.ENCRYPTION_KEY || '')) {
     logger.error('ENCRYPTION_KEY must be exactly 64 hexadecimal characters (32 bytes)');
+    process.exit(1);
+    return;
+  }
+
+  // Encryption Phase 1 keyring: malformed KEK / wrapped DEK keyring /
+  // missing active purpose key fails startup closed in every environment.
+  // ENCRYPTION_KEY remains required in this phase as the legacy v1 read
+  // key and bootstrap KEK source; see docs/encryption-keyring-runbook.md
+  // for the rotation path that retires it.
+  try {
+    const keyringState = require('./encryptionKeyring').validateKeyringOrThrow();
+    logger.info('Encryption keyring validated', keyringState);
+    if (keyringState.mode === 'bootstrap-derived') {
+      logger.warn('Encryption keyring is in bootstrap-derived mode; set OXSTEED_KEK and OXSTEED_DEK_KEYRING to complete key separation (runbook)');
+    }
+  } catch (keyringErr) {
+    logger.error('Encryption keyring configuration is invalid; refusing to start', { error: keyringErr.message });
     process.exit(1);
     return;
   }

@@ -1,0 +1,43 @@
+'use strict';
+/**
+ * Registered field-encrypted columns: the rotation sweeper's work list and
+ * the AAD contract every writer/reader of these columns must match
+ * (purpose + table + column + bindingColumn value as rowId; bindingColumn
+ * null means column-bound AAD because no stable binding id exists at
+ * write time, e.g. secrets minted before insert).
+ *
+ * Not column-backed, therefore not swept here (documented in the runbook):
+ * support integration settings secrets (enc:v1:-marked values inside a
+ * settings JSON document; rewritten on next settings save) and runtime
+ * provider references (ephemeral process-to-process ciphertext).
+ */
+const ENCRYPTED_COLUMNS = Object.freeze([
+  { table: 'public.users', column: 'totp_secret', purpose: 'tokens', pkColumns: ['id'], bindingColumn: 'id' },
+  { table: 'public.users', column: 'didit_session_payload_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'id' },
+  { table: 'public.w9_records', column: 'tin_encrypted', purpose: 'tax', pkColumns: ['id'], bindingColumn: 'user_id' },
+  { table: 'public.owner_payment_methods', column: 'payment_identifier_encrypted', purpose: 'payout', pkColumns: ['id'], bindingColumn: 'owner_id' },
+  { table: 'public.tool_rental_invoices', column: 'payment_identifier_encrypted', purpose: 'payout', pkColumns: ['id'], bindingColumn: 'owner_id' },
+  { table: 'public.display_pairings', column: 'pairing_token_encrypted', purpose: 'tokens', pkColumns: ['id'], bindingColumn: 'id' },
+  { table: 'public.restaurant_marketplace_webhook_receipts', column: 'payload_ciphertext', purpose: 'jsonb', pkColumns: ['integration_id', 'event_id'], bindingColumn: 'integration_id' },
+  { table: 'public.business_webhooks', column: 'webhook_secret_encrypted', purpose: 'tokens', pkColumns: ['id'], bindingColumn: null },
+  { table: 'careers_private.career_eeo_responses', column: 'ciphertext', purpose: 'identity', pkColumns: ['application_id'], bindingColumn: 'application_id' },
+  { table: 'public.career_calendar_oauth_states', column: 'code_verifier_enc', purpose: 'tokens', pkColumns: ['state_hash'], bindingColumn: 'user_id' },
+  { table: 'public.career_calendar_connections', column: 'access_token_enc', purpose: 'tokens', pkColumns: ['user_id', 'provider'], bindingColumn: 'user_id' },
+  { table: 'public.career_calendar_connections', column: 'refresh_token_enc', purpose: 'tokens', pkColumns: ['user_id', 'provider'], bindingColumn: 'user_id' },
+  { table: 'public.career_business_settings', column: 'checkr_account_ref', purpose: 'background', pkColumns: ['business_id'], bindingColumn: null },
+  { table: 'public.credit_payout_destinations', column: 'encrypted_details', purpose: 'payout', pkColumns: ['id'], bindingColumn: 'user_id' },
+  { table: 'public.oxsteed_credit_cards', column: 'credential_encrypted', purpose: 'payout', pkColumns: ['id'], bindingColumn: null },
+  { table: 'public.restaurant_accounting_integrations', column: 'credentials_ciphertext', purpose: 'tokens', pkColumns: ['id'], bindingColumn: 'id' },
+  { table: 'public.restaurant_gift_card_fulfillments', column: 'payload_ciphertext', purpose: 'exports', pkColumns: ['id'], bindingColumn: 'gift_card_id' },
+]);
+
+function contextFor(entry, row) {
+  return {
+    purpose: entry.purpose,
+    table: entry.table.replace(/^public\./, ''),
+    column: entry.column,
+    rowId: entry.bindingColumn ? row[entry.bindingColumn] : undefined,
+  };
+}
+
+module.exports = { ENCRYPTED_COLUMNS, contextFor };

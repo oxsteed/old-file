@@ -61,7 +61,7 @@ async function updateSettings(db, { access, actor, body }) {
   let tokenCipher;
   if (body.checkr_access_token !== undefined) {
     const token = text(body.checkr_access_token, 400);
-    tokenCipher = token ? encrypt(token) : null;
+    tokenCipher = token ? encrypt(token, { purpose: 'background', table: 'career_business_settings', column: 'checkr_account_ref' }) : null;
   }
   if (body.background_checks_enabled !== undefined) {
     next.background_checks_enabled = bool(body.background_checks_enabled);

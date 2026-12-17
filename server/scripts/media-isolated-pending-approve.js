@@ -57,7 +57,7 @@ async function approveIsolatedPendingAction(pool, { actionId, decidedBy, oversig
     decidedBy,
     decision: 'approved',
     stepupChallengeId: issued.challenge.id,
-    stepupCode: authenticator.generate(decrypt(secrets[0].totp_secret)),
+    stepupCode: authenticator.generate(decrypt(secrets[0].totp_secret, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: decidedBy })),
   };
   return oversight ? decideOversightAction(params) : decidePendingAction(params);
 }

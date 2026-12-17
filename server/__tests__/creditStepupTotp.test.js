@@ -179,7 +179,7 @@ function installFakeDb() {
 const TEST_SECRET = base32Encode(crypto.randomBytes(20));
 
 function seedAdmin() {
-  users.set(ADMIN_ID, { totpSecret: encrypt(TEST_SECRET), totpEnabled: true });
+  users.set(ADMIN_ID, { totpSecret: encrypt(TEST_SECRET, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: ADMIN_ID }), totpEnabled: true });
 }
 
 function currentTotp() {

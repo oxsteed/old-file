@@ -29,7 +29,7 @@ function status() {
 function accessToken(accountRef) {
   if (!accountRef) throw new ProviderNotConfigured('checkr', 'business_not_connected');
   try {
-    return decrypt(accountRef);
+    return decrypt(accountRef, { purpose: 'background', table: 'career_business_settings', column: 'checkr_account_ref' });
   } catch {
     throw new ProviderNotConfigured('checkr', 'business_token_unreadable');
   }

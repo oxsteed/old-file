@@ -79,25 +79,56 @@ function ageGate(dateOfBirth, now = new Date()) {
 }
 
 // ── Embedding encryption ────────────────────────────────────────────
-function masterKey() {
-  const raw = process.env.VERIFY_EMBEDDING_KEY_B64 || '';
-  if (!raw) {
-    fail('Embedding encryption key is not configured; face enrollment is unavailable',
-      'verify_embedding_key_missing', 503);
+// Parent-key versioning (encryption Phase 1): VERIFY_EMBEDDING_KEY_B64 is
+// the ACTIVE parent key at VERIFY_EMBEDDING_KEY_VERSION (default 1, the
+// historical version). Retired parents live in
+// VERIFY_EMBEDDING_RETIRED_KEYS_B64 as JSON {"<version>":"<base64>"} so
+// rows written under an old parent stay readable until re-encrypted.
+// Per-tenant HKDF derivation is unchanged. Unknown versions fail closed.
+function activeEmbeddingKeyVersion() {
+  const version = Number(process.env.VERIFY_EMBEDDING_KEY_VERSION || 1);
+  if (!Number.isInteger(version) || version < 1) {
+    fail('VERIFY_EMBEDDING_KEY_VERSION must be a positive integer',
+      'verify_embedding_key_invalid', 503);
   }
-  const key = Buffer.from(raw, 'base64');
+  return version;
+}
+function decodeEmbeddingKey(raw, name) {
+  const key = Buffer.from(String(raw || ''), 'base64');
   if (key.length !== 32) {
-    fail('VERIFY_EMBEDDING_KEY_B64 must decode to 32 bytes', 'verify_embedding_key_invalid', 503);
+    fail(`${name} must decode to 32 bytes`, 'verify_embedding_key_invalid', 503);
   }
   return key;
+}
+function masterKey(version = activeEmbeddingKeyVersion()) {
+  const wanted = Number(version);
+  if (wanted === activeEmbeddingKeyVersion()) {
+    const raw = process.env.VERIFY_EMBEDDING_KEY_B64 || '';
+    if (!raw) {
+      fail('Embedding encryption key is not configured; face enrollment is unavailable',
+        'verify_embedding_key_missing', 503);
+    }
+    return decodeEmbeddingKey(raw, 'VERIFY_EMBEDDING_KEY_B64');
+  }
+  let retired = {};
+  try { retired = JSON.parse(process.env.VERIFY_EMBEDDING_RETIRED_KEYS_B64 || '{}'); } catch {
+    fail('VERIFY_EMBEDDING_RETIRED_KEYS_B64 is not valid JSON',
+      'verify_embedding_key_invalid', 503);
+  }
+  const raw = retired[String(wanted)];
+  if (!raw) {
+    fail(`No embedding parent key is configured for version ${wanted}; refusing to guess`,
+      'verify_embedding_key_missing', 503);
+  }
+  return decodeEmbeddingKey(raw, `VERIFY_EMBEDDING_RETIRED_KEYS_B64[${wanted}]`);
 }
 function embeddingKeyConfigured() {
   try { masterKey(); return true; } catch { return false; }
 }
-function scopeKey(tenantId) {
+function scopeKey(tenantId, version = activeEmbeddingKeyVersion()) {
   const salt = tenantId ? `tenant:${tenantId}` : 'oxsteed';
   return Buffer.from(crypto.hkdfSync(
-    'sha256', masterKey(), salt, 'oxsteed-verify-embedding-v1', 32));
+    'sha256', masterKey(version), salt, 'oxsteed-verify-embedding-v1', 32));
 }
 function validateEmbedding(vector) {
   if ((!Array.isArray(vector) && !ArrayBuffer.isView(vector))
@@ -125,7 +156,7 @@ function encryptEmbedding(vector, tenantId = null) {
     iv: iv.toString('base64'),
     authTag: cipher.getAuthTag().toString('base64'),
     dimensions: plain.length,
-    keyVersion: 1,
+    keyVersion: activeEmbeddingKeyVersion(),
   };
 }
 function decryptEmbedding(row, tenantId = null, derivedKey = null) {
@@ -133,7 +164,7 @@ function decryptEmbedding(row, tenantId = null, derivedKey = null) {
   // row) is an operator configuration failure, not a caller error
   // and never a clear verdict: fail closed 503 everywhere, including
   // the dedup-review rescan, instead of leaking a raw crypto 500.
-  const key = derivedKey || scopeKey(tenantId);
+  const key = derivedKey || scopeKey(tenantId, row.key_version ?? row.keyVersion ?? 1);
   let plain;
   try {
     const decipher = crypto.createDecipheriv(
@@ -382,5 +413,5 @@ module.exports = {
   credentialKeysConfigured, signCredential, verifyCredentialToken,
   generateTenantKey, hashTenantKey, sha256, faceAdapterConfigured,
   signAdapterAttestation, verifyAdapterAttestation, embeddingHash,
-  hashPin, verifyPin, scopeKey,
+  hashPin, verifyPin, scopeKey, activeEmbeddingKeyVersion,
 };

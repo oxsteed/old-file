@@ -47,7 +47,7 @@ async function seed(pool) {
     // every seed (both verifier scripts call seed()).
     await db.query(
       `UPDATE users SET totp_secret = $2, totp_enabled = TRUE WHERE id = $1`,
-      [personas.checker, encrypt(SYNTHETIC_ADMIN_TOTP_SECRET)]
+      [personas.checker, encrypt(SYNTHETIC_ADMIN_TOTP_SECRET, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: personas.checker })]
     );
     // The disposable verifier reaches authenticated Media routes through the
     // normal Didit middleware. Keep the identity gate and Media publisher

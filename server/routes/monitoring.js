@@ -28,6 +28,11 @@ router.get('/audit-integrity', monitoringController.getAuditIntegrity);
 // Upload scanning policy and provider status
 router.get('/upload-security', monitoringController.getUploadSecurity);
 
+// Encryption keyring status + rotation sweep (key ids and counts only;
+// key material and plaintext are never returned)
+router.get('/encryption-rotation', monitoringController.getEncryptionRotation);
+router.post('/encryption-rotation/sweep', monitoringController.runEncryptionRotationSweep);
+
 // Database performance metrics
 router.get('/database-health', monitoringController.getDatabaseHealth);
 

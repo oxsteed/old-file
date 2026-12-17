@@ -792,3 +792,73 @@ exports.addIncidentNote = async (req, res) => {
     return sendError(res, 500, 'Failed to add incident note');
   }
 };
+
+/**
+ * GET /api/monitoring/encryption-rotation
+ * Keyring status (key ids only, never key material), ciphertext
+ * generation counts per registered encrypted column, and recent sweep
+ * runs. This is the zero-v1 proof surface.
+ */
+exports.getEncryptionRotation = async (req, res) => {
+  try {
+    const sweeper = require('../services/encryptionRotationSweeper');
+    const { getKeyringStatus } = require('../utils/encryption');
+    const [counts, runs] = await Promise.all([
+      sweeper.countCiphertextGenerations(),
+      sweeper.recentRotationRuns().catch(() => []),
+    ]);
+    return res.json({
+      keyring: getKeyringStatus(),
+      totals: counts.totals,
+      zeroV1: counts.zeroV1,
+      zeroRetired: counts.zeroRetired,
+      columns: counts.columns,
+      recentRuns: runs,
+    });
+  } catch (error) {
+    logger.error('Encryption rotation status error', { error: error.message });
+    return sendError(res, 500, 'Failed to read encryption rotation status');
+  }
+};
+
+/**
+ * POST /api/monitoring/encryption-rotation/sweep
+ * Body: { dryRun?: boolean, batchSize?: number, maxBatches?: number }
+ * Converts v1 and retired-key v2 blobs to the active key. Idempotent and
+ * resumable; undecryptable blobs are counted and left untouched.
+ */
+exports.runEncryptionRotationSweep = async (req, res) => {
+  const dryRun = req.body?.dryRun === true;
+  const batchSize = req.body?.batchSize == null ? undefined : Number(req.body.batchSize);
+  const maxBatches = req.body?.maxBatches == null ? undefined : Number(req.body.maxBatches);
+  if (batchSize !== undefined && (!Number.isInteger(batchSize) || batchSize < 1 || batchSize > 1000)) {
+    return sendValidationError(res, { batchSize: 'Must be an integer between 1 and 1000' });
+  }
+  if (maxBatches !== undefined && (!Number.isInteger(maxBatches) || maxBatches < 1 || maxBatches > 10000)) {
+    return sendValidationError(res, { maxBatches: 'Must be an integer between 1 and 10000' });
+  }
+  try {
+    const sweeper = require('../services/encryptionRotationSweeper');
+    const report = await sweeper.runEncryptionRotationSweep({
+      dryRun, batchSize, maxBatches, actorUserId: req.user.id,
+    });
+    await logAdminAction({
+      adminId: req.user.id,
+      action: dryRun ? 'encryption_rotation_dry_run' : 'encryption_rotation_sweep',
+      targetType: 'encryption_keyring',
+      targetId: report.runId || 'dry-run',
+      description: dryRun
+        ? 'Encryption rotation dry-run counted ciphertext generations'
+        : 'Encryption rotation sweep converted legacy/retired ciphertexts to the active key',
+      after: {
+        converted: report.converted, errors: report.errors,
+        zeroV1: report.zeroV1, zeroRetired: report.zeroRetired,
+      },
+      req,
+    });
+    return res.json(report);
+  } catch (error) {
+    logger.error('Encryption rotation sweep error', { error: error.message });
+    return sendError(res, 500, 'Encryption rotation sweep failed');
+  }
+};

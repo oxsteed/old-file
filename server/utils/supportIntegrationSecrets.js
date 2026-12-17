@@ -56,7 +56,7 @@ function revealForMasking(stored) {
   if (typeof stored !== 'string' || !stored) return '';
   if (!isEncryptedValue(stored)) return stored; // legacy plaintext
   try {
-    return decrypt(stored.slice(ENC_MARKER.length));
+    return decrypt(stored.slice(ENC_MARKER.length), { purpose: 'tokens', table: 'support_integration_settings', column: 'secret_value' });
   } catch (err) {
     logger.warn('support settings secret could not be decrypted for masking', {
       error: err.message,
@@ -89,7 +89,7 @@ function prepareSecretFieldsForWrite(section) {
     }
     if (typeof value === 'string' && value.trim() === '') continue; // explicit clear
     if (value === null || value === undefined) continue;
-    out[key] = ENC_MARKER + encrypt(String(value));
+    out[key] = ENC_MARKER + encrypt(String(value), { purpose: 'tokens', table: 'support_integration_settings', column: 'secret_value' });
   }
   return out;
 }

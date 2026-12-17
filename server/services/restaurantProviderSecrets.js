@@ -16,7 +16,7 @@ function resolveReferences(values) {
     child.on('error',()=>{clearTimeout(timer);fail();});
     child.stdout.on('data',chunk=>{bytes+=chunk.length;if(bytes>65536)child.kill();else chunks.push(chunk);});
     child.on('close',code=>{clearTimeout(timer);if(code!==0||bytes>65536)return fail();
-      try{resolve(JSON.parse(decrypt(Buffer.concat(chunks).toString())));}catch{fail();}});
+      try{resolve(JSON.parse(decrypt(Buffer.concat(chunks).toString(), { purpose: 'tokens', table: 'runtime_provider_refs', column: 'payload' })));}catch{fail();}});
   });
 }
 module.exports={resolveReferences};

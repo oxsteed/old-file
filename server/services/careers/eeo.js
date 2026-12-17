@@ -26,7 +26,7 @@ function cleanResponses(input = {}) {
 
 async function saveResponses(db, applicationId, input) {
   const responses = cleanResponses(input);
-  const ciphertext = encrypt(JSON.stringify(responses));
+  const ciphertext = encrypt(JSON.stringify(responses), { purpose: 'identity', table: 'careers_private.career_eeo_responses', column: 'ciphertext', rowId: applicationId });
   await db.query(
     `INSERT INTO careers_private.career_eeo_responses (application_id, ciphertext, key_version)
      VALUES ($1, $2, $3)
@@ -52,7 +52,7 @@ async function loadForApplications(db, applicationIds) {
   const map = new Map();
   for (const row of rows) {
     try {
-      map.set(Number(row.application_id), JSON.parse(decrypt(row.ciphertext)));
+      map.set(Number(row.application_id), JSON.parse(decrypt(row.ciphertext, { purpose: 'identity', table: 'careers_private.career_eeo_responses', column: 'ciphertext', rowId: row.application_id })));
     } catch {
       // Unreadable rows are skipped, never guessed.
     }

@@ -116,7 +116,7 @@ function route(payoutRow) {
   users = new Map();
   counters = new Map();
   seq = 0;
-  users.set(ADMIN_ID, { totpSecret: encrypt(TEST_SECRET), totpEnabled: true });
+  users.set(ADMIN_ID, { totpSecret: encrypt(TEST_SECRET, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: ADMIN_ID }), totpEnabled: true });
   users.set(NO_TOTP_ADMIN_ID, { totpSecret: null, totpEnabled: false });
   mockQuery.mockImplementation(async (sql, params = []) => {
     const t = String(sql);

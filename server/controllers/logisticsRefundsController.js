@@ -64,7 +64,7 @@ exports.verifyStepUp = async (req, res, next) => {
     }
     authenticator.options = { window: 1 };
     const verified = authenticator.verify({
-      secret: decrypt(rows[0].totp_secret),
+      secret: decrypt(rows[0].totp_secret, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: userId }),
       token: code.trim(),
     });
     if (!verified) {
