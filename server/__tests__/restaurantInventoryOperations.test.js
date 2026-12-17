@@ -108,7 +108,11 @@ describe('restaurant Inventory operations backend', () => {
       expect(sql).toContain('ANY($3::bigint[])');
       expect(sql).toContain('NOW() AT TIME ZONE $2');
       expect(sql).not.toContain('CURRENT_DATE');
-      expect(params).toEqual([RESTAURANT_ID, 'America/New_York', [11]]);
+      // Waste-cost queries also carry the restaurant currency as $4 so
+      // mixed-currency costs are excluded, never summed as USD.
+      expect(params).toEqual(sql.includes('$4')
+        ? [RESTAURANT_ID, 'America/New_York', [11], 'USD']
+        : [RESTAURANT_ID, 'America/New_York', [11]]);
     }
     if (route === 'reports') expect(calls[0][0]).toContain('(created_at AT TIME ZONE $2)::date');
   });
