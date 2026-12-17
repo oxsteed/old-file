@@ -33586,7 +33586,7 @@
         "showAll": "Show all {{count}}",
         "showFewer": "Show fewer",
         "currentPeriodNote": "Current period means the last 30 days including today. It is not your pay period, so totals can differ from a pay stub.",
-        "stubPeriodNote": "This period comes from a finalized pay run, so the numbers match what was paid."
+        "stubPeriodNote": "This uses the same dates as a finalized pay run. Totals are recalculated and may differ from what was paid."
       },
       "myTips": {
         "grossTips": "Tips earned",

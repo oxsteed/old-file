@@ -82,6 +82,7 @@ export default function RestaurantTimeClockCard({ restaurant }) {
   const [balances, setBalances] = useState([]);
   const [balancesState, setBalancesState] = useState('loading');
   const [myCorrections, setMyCorrections] = useState([]);
+  const [correctionsState, setCorrectionsState] = useState('loading');
   const [busy, setBusy] = useState(false);
   const busyRef = useRef(false);
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -104,10 +105,10 @@ export default function RestaurantTimeClockCard({ restaurant }) {
   const fmtDay = useCallback((value) => {
     if (!value) return '';
     const text = String(value).slice(0, 10);
-    return formatInTimeZone(`${text}T12:00:00Z`, i18n.language, timeZone, {
+    return formatInTimeZone(`${text}T12:00:00Z`, i18n.language, 'UTC', {
       weekday: 'short', month: 'short', day: 'numeric',
     });
-  }, [i18n.language, timeZone]);
+  }, [i18n.language]);
 
   const load = useCallback(async () => {
     if (!businessId) return;
@@ -132,6 +133,7 @@ export default function RestaurantTimeClockCard({ restaurant }) {
       const rows = Array.isArray(shiftRes.value.data)
         ? shiftRes.value.data : (shiftRes.value.data?.shifts || []);
       setShifts(rows
+        .filter((s) => !s.status || s.status === 'published')
         .filter((s) => !user?.id || String(s.user_id) === String(user.id))
         .sort((a, b) => String(a.shift_date).localeCompare(String(b.shift_date))
           || String(a.start_time).localeCompare(String(b.start_time))));
@@ -149,6 +151,9 @@ export default function RestaurantTimeClockCard({ restaurant }) {
     }
     if (corrRes.status === 'fulfilled') {
       setMyCorrections(Array.isArray(corrRes.value.data) ? corrRes.value.data : []);
+      setCorrectionsState('ready');
+    } else {
+      setCorrectionsState('error');
     }
     if (balRes.status === 'fulfilled') {
       const rows = Array.isArray(balRes.value.data?.balances) ? balRes.value.data.balances : [];
@@ -162,6 +167,20 @@ export default function RestaurantTimeClockCard({ restaurant }) {
   }, [base, businessId, user?.id, timeZone]);
 
   useEffect(() => { load(); }, [load]);
+
+  useEffect(() => { setStaffPin(''); setBreakWarn(false); setAttestPrompt(false); }, [selectedLocation?.id]);
+
+  useEffect(() => {
+    const refresh = () => { if (document.visibilityState === 'visible') load(); };
+    window.addEventListener('online', refresh);
+    window.addEventListener('focus', refresh);
+    document.addEventListener('visibilitychange', refresh);
+    return () => {
+      window.removeEventListener('online', refresh);
+      window.removeEventListener('focus', refresh);
+      document.removeEventListener('visibilitychange', refresh);
+    };
+  }, [load]);
 
   // Ticking worked-so-far timer while clocked in.
   useEffect(() => {
@@ -320,7 +339,7 @@ export default function RestaurantTimeClockCard({ restaurant }) {
         ...(selectedLocation?.id != null ? { location_id: selectedLocation.id } : {}),
         ...(restaurant?.id != null ? { restaurant_id: restaurant.id } : {}),
         ...(pos || {}),
-        ...(staffPin ? { staff_pin: staffPin } : {}),
+        ...(showPin && staffPin ? { staff_pin: staffPin } : {}),
       });
       toast.success(t('food.timeClock.clockedInOk'));
       setStaffPin('');
@@ -379,7 +398,17 @@ export default function RestaurantTimeClockCard({ restaurant }) {
 
   if (!businessId) return null;
 
-  const nextShift = shifts[0] || null;
+  const storeToday = todayInTimeZone(timeZone);
+  const storeNowTime = (() => {
+    try {
+      return new Intl.DateTimeFormat('en-GB', {
+        timeZone: timeZone || undefined, hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+      }).format(new Date());
+    } catch { return '00:00'; }
+  })();
+  const nextShift = shifts.find((s) => String(s.shift_date).slice(0, 10) > storeToday
+    || (String(s.shift_date).slice(0, 10) === storeToday
+      && String(s.end_time || '23:59').slice(0, 5) > storeNowTime)) || null;
   const visibleShifts = showAllShifts ? shifts : shifts.slice(0, PAGE_SIZE);
   const visibleEntries = showAllEntries ? entries : entries.slice(0, PAGE_SIZE);
   const visibleRequests = showAllRequests ? requests : requests.slice(0, PAGE_SIZE);
@@ -492,7 +521,7 @@ export default function RestaurantTimeClockCard({ restaurant }) {
               <button
                 type="button"
                 className="fd-btn"
-                disabled={busy}
+                disabled={busy || (pinRequired === true && !staffPin.trim())}
                 onClick={clockIn}
                 data-track="restaurant_time_clock_in"
               >
@@ -517,7 +546,7 @@ export default function RestaurantTimeClockCard({ restaurant }) {
               <button
                 type="button"
                 className="fd-btn fd-btn-secondary"
-                disabled={busy}
+                disabled={busy || breakWarn || attestPrompt}
                 onClick={() => act(
                   () => api.post(`${base}/time-entries/${open.id}/break`, { action: 'end' }),
                   'food.timeClock.breakEnded'
@@ -531,7 +560,7 @@ export default function RestaurantTimeClockCard({ restaurant }) {
               <button
                 type="button"
                 className="fd-btn"
-                disabled={busy}
+                disabled={busy || breakWarn || attestPrompt}
                 onClick={onClockOutClick}
                 data-track="restaurant_time_clock_out"
               >
@@ -606,6 +635,15 @@ export default function RestaurantTimeClockCard({ restaurant }) {
                 >
                   {t('food.timeClock.attestationMissed')}
                 </button>
+                <button
+                  type="button"
+                  className="fd-btn fd-btn-sm fd-btn-secondary"
+                  disabled={busy}
+                  onClick={() => { setAttestPrompt(false); setAttestWaiver(false); setBreakWarn(false); }}
+                  data-track="restaurant_time_break_attest_cancel"
+                >
+                  {t('food.common.cancel')}
+                </button>
                 {!attestRequired && (
                   <button
                     type="button"
@@ -659,7 +697,7 @@ export default function RestaurantTimeClockCard({ restaurant }) {
         </p>
       ) : <p className="fd-card-meta">{t('food.timeClock.noShifts')}</p>)}
 
-      <h4>{t('food.timeClock.myShifts')} ({shifts.length})</h4>
+      <h4>{t('food.timeClock.myShifts')}{shiftsState === 'ready' ? ` (${shifts.length})` : ''}</h4>
       {shiftsState === 'ready' && shifts.length > 0 && (
         <>
           <ul className="fd-list">
@@ -678,7 +716,7 @@ export default function RestaurantTimeClockCard({ restaurant }) {
         </>
       )}
 
-      <h4>{t('food.timeClock.recentPunches')} ({entries.length})</h4>
+      <h4>{t('food.timeClock.recentPunches')}{clockState === 'ready' ? ` (${entries.length})` : ''}</h4>
       {clockState === 'loading' && <p className="fd-card-meta" role="status">{t('food.common.loading')}</p>}
       {clockState === 'error' && sectionError(load)}
       {clockState === 'ready' && (entries.length === 0
@@ -697,7 +735,10 @@ export default function RestaurantTimeClockCard({ restaurant }) {
                   {e.system_closed && (
                     <span className="fd-badge-system-closed">{t('food.timeClock.systemClosed')}</span>
                   )}
-                  {e.clock_out_at && !pendingCorrectionFor(e.id) && correctionFor !== e.id && (
+                  {correctionsState === 'error' && (
+                    <span className="fd-card-meta" role="alert">{t('food.timeClock.sectionLoadError')}</span>
+                  )}
+                  {e.clock_out_at && correctionsState === 'ready' && !pendingCorrectionFor(e.id) && correctionFor !== e.id && (
                     <button
                       type="button"
                       className="fd-btn fd-btn-secondary tc-inline-btn"
@@ -735,6 +776,7 @@ export default function RestaurantTimeClockCard({ restaurant }) {
                           />
                         </div>
                       </div>
+                      {timeZone && <p className="fd-card-meta"><bdi>{timeZone}</bdi></p>}
                       <div className="fd-field">
                         <label htmlFor={`tc-corr-reason-${e.id}`}>{t('food.timeClock.correctionReason')}</label>
                         <input

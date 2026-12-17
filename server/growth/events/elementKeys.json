@@ -44,6 +44,7 @@
   "restaurant_temperature_log_link_start",
   "restaurant_temperature_log_record",
   "restaurant_temperature_log_refresh",
+  "restaurant_time_break_attest_cancel",
   "restaurant_time_break_attest_missed",
   "restaurant_time_break_attest_skip",
   "restaurant_time_break_attest_taken",

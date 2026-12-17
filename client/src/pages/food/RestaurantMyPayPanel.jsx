@@ -19,6 +19,8 @@ export default function RestaurantMyPayPanel({ restaurant }) {
   const [periodKey, setPeriodKey] = useState('current');
   const [pay, setPay] = useState(null);
   const [stubs, setStubs] = useState([]);
+  const [stubsError, setStubsError] = useState('');
+  const [stubsLoaded, setStubsLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [selectedStubId, setSelectedStubId] = useState(null);
@@ -43,7 +45,15 @@ export default function RestaurantMyPayPanel({ restaurant }) {
       if (mineResult.status === 'fulfilled') setPay(mineResult.value);
       else setError(apiErrorMessage(mineResult.reason, t('food.employeePortal.shared.loadError')));
       if (stubResult.status === 'fulfilled') {
-        setStubs(Array.isArray(stubResult.value) ? stubResult.value : []);
+        const rows = Array.isArray(stubResult.value) ? stubResult.value : [];
+        setStubs(rows);
+        setStubsLoaded(true);
+        setStubsError('');
+        if (periodKey !== 'current' && !periodOptionsFromStubs(rows).some((o) => o.key === periodKey)) {
+          setPeriodKey('current');
+        }
+      } else {
+        setStubsError(apiErrorMessage(stubResult.reason, t('food.employeePortal.shared.loadError')));
       }
     } catch (err) {
       setError(apiErrorMessage(err, t('food.employeePortal.shared.loadError')));
@@ -83,7 +93,7 @@ export default function RestaurantMyPayPanel({ restaurant }) {
     <div className="ep-panel">
       <label className="ep-field">
         <span>{t('food.employeePortal.shared.period')}</span>
-        <select value={periodKey} onChange={(event) => setPeriodKey(event.target.value)}>
+        <select value={periodKey} onChange={(event) => { setPay(null); setPeriodKey(event.target.value); }}>
           {options.map((option) => (
             <option key={option.key} value={option.key}>
               {option.key === 'current'
@@ -134,8 +144,9 @@ export default function RestaurantMyPayPanel({ restaurant }) {
       )}
 
       <section className="ep-section">
-        <h2>{t('food.employeePortal.myPay.stubsTitle')} ({stubs.length})</h2>
-        {stubs.length === 0 ? (
+        <h2>{t('food.employeePortal.myPay.stubsTitle')}{stubsLoaded ? ` (${stubs.length})` : ''}</h2>
+        {stubsError && <p className="ep-empty" role="alert">{stubsError}</p>}
+        {stubsLoaded && stubs.length === 0 ? (
           <p className="ep-empty">{t('food.employeePortal.myPay.noStubs')}</p>
         ) : (
           <ul className="ep-list">

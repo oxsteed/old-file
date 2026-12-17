@@ -33586,7 +33586,7 @@
         "showAll": "Montre tout {{count}}",
         "showFewer": "Montre mwens",
         "currentPeriodNote": "Peryòd aktyèl la se 30 dènye jou yo, jodi a ladan l. Se pa peryòd peman ou, kidonk total yo ka diferan de yon fich peman.",
-        "stubPeriodNote": "Peryòd sa a soti nan yon peman ki finalize, kidonk chif yo koresponn ak sa yo te peye a."
+        "stubPeriodNote": "Sa itilize menm dat ak yon peman ki finalize. Total yo rekalkile epi yo ka diferan de sa yo te peye a."
       },
       "myTips": {
         "grossTips": "Tip ou te genyen",

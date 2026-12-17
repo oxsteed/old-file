@@ -21,6 +21,8 @@ export default function RestaurantMyTipsPanel({ restaurant }) {
   const [periodKey, setPeriodKey] = useState('current');
   const [tips, setTips] = useState(null);
   const [stubs, setStubs] = useState([]);
+  const [stubsError, setStubsError] = useState('');
+  const [stubsLoaded, setStubsLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [form, setForm] = useState({ amount: '', date: todayIso(), note: '' });
@@ -43,7 +45,15 @@ export default function RestaurantMyTipsPanel({ restaurant }) {
       if (mineResult.status === 'fulfilled') setTips(mineResult.value);
       else setError(apiErrorMessage(mineResult.reason, t('food.employeePortal.shared.loadError')));
       if (stubResult.status === 'fulfilled') {
-        setStubs(Array.isArray(stubResult.value) ? stubResult.value : []);
+        const rows = Array.isArray(stubResult.value) ? stubResult.value : [];
+        setStubs(rows);
+        setStubsLoaded(true);
+        setStubsError('');
+        if (periodKey !== 'current' && !periodOptionsFromStubs(rows).some((o) => o.key === periodKey)) {
+          setPeriodKey('current');
+        }
+      } else {
+        setStubsError(apiErrorMessage(stubResult.reason, t('food.employeePortal.shared.loadError')));
       }
     } catch (err) {
       setError(apiErrorMessage(err, t('food.employeePortal.shared.loadError')));
@@ -94,7 +104,7 @@ export default function RestaurantMyTipsPanel({ restaurant }) {
     <div className="ep-panel">
       <label className="ep-field">
         <span>{t('food.employeePortal.shared.period')}</span>
-        <select value={periodKey} onChange={(event) => setPeriodKey(event.target.value)}>
+        <select value={periodKey} onChange={(event) => { setTips(null); setPeriodKey(event.target.value); }}>
           {options.map((option) => (
             <option key={option.key} value={option.key}>
               {option.key === 'current'
@@ -111,9 +121,10 @@ export default function RestaurantMyTipsPanel({ restaurant }) {
           : t('food.employeePortal.shared.stubPeriodNote')}
       </p>
 
+      {stubsError && <p className="ep-empty" role="alert">{stubsError}</p>}
       {loading ? (
         <p className="ep-empty">{t('food.common.loading')}</p>
-      ) : error && !tips ? (
+      ) : error ? (
         <p className="ep-empty" role="alert">
           {error}{' '}
           <button type="button" className="fd-btn fd-btn-sm fd-btn-secondary" onClick={load}>

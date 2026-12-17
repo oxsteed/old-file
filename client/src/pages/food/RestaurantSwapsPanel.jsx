@@ -43,6 +43,7 @@ export default function RestaurantSwapsPanel({ restaurant }) {
   const [submitting, setSubmitting] = useState(false);
   const [busyId, setBusyId] = useState(null);
   const [showAllMine, setShowAllMine] = useState(false);
+  const [legs, setLegs] = useState({ shifts: 'loading', requests: 'loading', members: 'loading' });
 
   const load = useCallback(async () => {
     if (!businessId) return;
@@ -59,17 +60,23 @@ export default function RestaurantSwapsPanel({ restaurant }) {
       if (shiftResult.status === 'fulfilled') {
         const shiftRows = Array.isArray(shiftResult.value.data)
           ? shiftResult.value.data : (shiftResult.value.data?.shifts || []);
-        setShifts(shiftRows.filter((s) => !user?.id || String(s.user_id) === String(user.id)));
+        const today = todayInTimeZone(restaurant?.timezone);
+        setShifts(shiftRows.filter((s) => (!s.status || s.status === 'published')
+          && String(s.shift_date).slice(0, 10) >= today
+          && (!user?.id || String(s.user_id) === String(user.id))));
       }
+      setLegs((prev) => ({ ...prev, shifts: shiftResult.status === 'fulfilled' ? 'ready' : 'error' }));
       if (swapResult.status === 'fulfilled') {
         setRequests(Array.isArray(swapResult.value.data?.requests)
           ? swapResult.value.data.requests : []);
       }
+      setLegs((prev) => ({ ...prev, requests: swapResult.status === 'fulfilled' ? 'ready' : 'error' }));
       if (memberResult.status === 'fulfilled') {
         setMembers((Array.isArray(memberResult.value) ? memberResult.value : []).filter((m) => (
           m.user_id && String(m.user_id) !== String(user?.id)
         )));
       }
+      setLegs((prev) => ({ ...prev, members: memberResult.status === 'fulfilled' ? 'ready' : 'error' }));
       const failed = [shiftResult, swapResult, memberResult].find((r) => r.status === 'rejected');
       if (failed) setError(apiErrorMessage(failed.reason, t('food.employeePortal.shared.loadError')));
     } catch (err) {
@@ -149,7 +156,9 @@ export default function RestaurantSwapsPanel({ restaurant }) {
 
       <section className="ep-section">
         <h2>{t('food.employeePortal.swaps.requestTitle')}</h2>
-        {shifts.length === 0 ? (
+        {legs.shifts !== 'ready' || legs.members !== 'ready' ? (
+          <p className="ep-empty" role="alert">{t('food.employeePortal.shared.loadError')}</p>
+        ) : shifts.length === 0 ? (
           <p className="ep-empty">{t('food.employeePortal.swaps.noShifts')}</p>
         ) : (
           <form onSubmit={submitRequest} className="ep-form">
@@ -203,8 +212,10 @@ export default function RestaurantSwapsPanel({ restaurant }) {
       </section>
 
       <section className="ep-section">
-        <h2>{t('food.employeePortal.swaps.inboxTitle')} ({inbox.length})</h2>
-        {inbox.length === 0 ? (
+        <h2>{t('food.employeePortal.swaps.inboxTitle')}{legs.requests === 'ready' ? ` (${inbox.length})` : ''}</h2>
+        {legs.requests !== 'ready' ? (
+          <p className="ep-empty" role="alert">{t('food.employeePortal.shared.loadError')}</p>
+        ) : inbox.length === 0 ? (
           <p className="ep-empty">{t('food.employeePortal.swaps.noInbox')}</p>
         ) : (
           <ul className="ep-list">
@@ -234,8 +245,10 @@ export default function RestaurantSwapsPanel({ restaurant }) {
       </section>
 
       <section className="ep-section">
-        <h2>{t('food.employeePortal.swaps.myRequestsTitle')} ({mine.length})</h2>
-        {mine.length === 0 ? (
+        <h2>{t('food.employeePortal.swaps.myRequestsTitle')}{legs.requests === 'ready' ? ` (${mine.length})` : ''}</h2>
+        {legs.requests !== 'ready' ? (
+          <p className="ep-empty" role="alert">{t('food.employeePortal.shared.loadError')}</p>
+        ) : mine.length === 0 ? (
           <p className="ep-empty">{t('food.employeePortal.swaps.noRequests')}</p>
         ) : (
           <ul className="ep-list">

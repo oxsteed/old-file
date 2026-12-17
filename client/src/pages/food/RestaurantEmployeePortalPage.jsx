@@ -49,7 +49,7 @@ const KNOWN_ROLES = ['owner', 'manager', 'employee', 'staff'];
 // Same validation as the public restaurant page: a stored accent must
 // be a 3- or 6-digit hex value; anything else falls back to house orange.
 function resolveAccent(hex) {
-  if (typeof hex === 'string' && /^#?[0-9a-f]{3,6}$/i.test(hex)) {
+  if (typeof hex === 'string' && /^#?([0-9a-f]{3}|[0-9a-f]{6})$/i.test(hex)) {
     return hex.startsWith('#') ? hex : `#${hex}`;
   }
   return '#ff8c00';
@@ -218,7 +218,7 @@ export default function RestaurantEmployeePortalPage() {
       })
       .catch(() => { /* caption stands alone */ });
     return () => { cancelled = true; };
-  }, [loadState, restaurantId, tab]);
+  }, [loadState, restaurantId]);
 
   const openSupport = () => {
     const context = t('food.employeePortal.supportContext', {
@@ -232,9 +232,14 @@ export default function RestaurantEmployeePortalPage() {
     });
   };
 
+  const [signOutError, setSignOutError] = useState(false);
   const signOut = async () => {
-    try { await logout(); } catch { /* session clears locally either way */ }
-    navigate('/login', { replace: true });
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } catch {
+      setSignOutError(true);
+    }
   };
 
   return (
@@ -326,6 +331,7 @@ export default function RestaurantEmployeePortalPage() {
               <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={signOut}>
                 {t('food.employeePortal.signOut')}
               </button>
+              {signOutError && <span role="alert">{t('food.employeePortal.loadError')}</span>}
             </div>
           </header>
           {storeUnavailable && (
@@ -371,7 +377,10 @@ export default function RestaurantEmployeePortalPage() {
               </div>
               <figure className="ep-qr">
                 <div ref={qrRef} role="img" aria-label={t('food.employeePortal.qrAlt')} />
-                <figcaption>{t('food.employeePortal.qrCaption')}</figcaption>
+                <figcaption>
+                  {t('food.employeePortal.qrCaption')}{' '}
+                  <a href={`/restaurants/${restaurantId}/portal`}>{t('food.employeePortal.title')}</a>
+                </figcaption>
               </figure>
             </section>
           </main>

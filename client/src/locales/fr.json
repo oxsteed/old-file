@@ -33586,7 +33586,7 @@
         "showAll": "Tout afficher ({{count}})",
         "showFewer": "Afficher moins",
         "currentPeriodNote": "La période actuelle couvre les 30 derniers jours, aujourd'hui inclus. Ce n'est pas votre période de paie, les totaux peuvent donc différer d'un bulletin.",
-        "stubPeriodNote": "Cette période vient d'une paie finalisée, les chiffres correspondent donc à ce qui a été payé."
+        "stubPeriodNote": "Ce sont les mêmes dates qu'une paie finalisée. Les totaux sont recalculés et peuvent différer de ce qui a été payé."
       },
       "myTips": {
         "grossTips": "Pourboires gagnés",

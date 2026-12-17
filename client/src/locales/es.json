@@ -33586,7 +33586,7 @@
         "showAll": "Mostrar los {{count}}",
         "showFewer": "Mostrar menos",
         "currentPeriodNote": "El período actual son los últimos 30 días incluyendo hoy. No es tu período de pago, así que los totales pueden diferir de un comprobante.",
-        "stubPeriodNote": "Este período viene de una nómina finalizada, así que los números coinciden con lo pagado."
+        "stubPeriodNote": "Usa las mismas fechas que una nómina finalizada. Los totales se recalculan y pueden diferir de lo pagado."
       },
       "myTips": {
         "grossTips": "Propinas ganadas",
