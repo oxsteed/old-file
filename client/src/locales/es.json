@@ -40957,6 +40957,8 @@
     "orders": "Pedidos",
     "orgChart": "Organigrama",
     "oxsteedCredit": "Crédito OxSteed",
+    "oxsteedVerify": "OxSteed Verify",
+    "oxsteedLogistics": "Paquetes OxSteed Logistics",
     "oxsteedCreditBackfill": "Backfill de crédito",
     "currencyQuotes": "Cotizaciones de moneda",
     "payments": "Pagos",
@@ -47728,7 +47730,9 @@
       "helperDashboard": "Panel del ayudante",
       "network": "Red",
       "activity": "Actividad",
-      "discover": "Descubrir"
+      "discover": "Descubrir",
+      "parcels": "Paquetes",
+      "verifyIdentity": "Mi identidad OxSteed"
     },
     "actions": {
       "newBooking": "Reservar un ayudante",
@@ -47755,7 +47759,9 @@
       "newQuote": "pedir presupuesto estimación precio",
       "orderFood": "entrega restaurante comer comida",
       "openWallet": "dinero saldo crédito fondos",
-      "getSupport": "ayuda contacto ticket asistencia"
+      "getSupport": "ayuda contacto ticket asistencia",
+      "parcels": "paquete envío estación seguimiento conductor enviar",
+      "verifyIdentity": "identidad oxsteed id pines recuperación credenciales"
     }
   },
   "priceGuide": {
@@ -55962,6 +55968,8 @@
     "actualWeightKg": "Peso real en kilogramos",
     "actionConfirmHandoff": "Confirmar entrega",
     "pendingHandoff": "entrega esperando al otro custodio",
+    "stationOwnerDriverNote": "Los dueños de estación no pueden llevar paquetes de su propia estación. Otro conductor debe llevarlos para que cada entrega la confirme el otro custodio.",
+    "pendingHandoffSelfRemedy": "Usted inició esta entrega, así que el otro custodio debe confirmarla. Si usted es dueño de la estación y conductor, contacte a soporte para que un administrador la confirme.",
     "actionException": "Marcar excepción",
     "actionResume": "Reanudar paquete",
     "actionReturn": "Devolver paquete",
@@ -56039,6 +56047,22 @@
     "adminApprove": "Aprobar",
     "adminReject": "Rechazar",
     "adminTenants": "Clientes de Verify",
+    "adminTenantKeys": "Claves de clientes",
+    "adminNoTenantKeys": "Aún no hay claves de clientes.",
+    "adminRevokeKey": "Revocar clave",
+    "adminRevokeKeyConfirm": "¿Revocar la clave {{prefix}} de {{tenant}}? Las llamadas que la usan dejarán de funcionar de inmediato.",
+    "adminKeyRevoked": "revocada",
+    "adminKeyActive": "activa",
+    "adminKeyLastUsed": "último uso {{date}}",
+    "adminKeyNeverUsed": "nunca usada",
+    "adminIdentities": "Identidades",
+    "adminNoIdentities": "Aún no hay identidades.",
+    "adminIdentityStatus": "Estado de la identidad",
+    "adminIdentityStatus_active": "activa",
+    "adminIdentityStatus_suspended": "suspendida",
+    "adminIdentityStatus_revoked": "revocada",
+    "adminIdentityStatusConfirm": "¿Poner {{id}} en {{status}}? Las identidades suspendidas o revocadas pierden sus credenciales de inmediato.",
+    "adminSetIdentityStatus": "Guardar estado",
     "adminTenantName": "Nombre del cliente",
     "adminCreateTenant": "Crear cliente",
     "adminIssueKey": "Emitir clave API",

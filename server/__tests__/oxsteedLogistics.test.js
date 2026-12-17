@@ -191,3 +191,15 @@ describe('pending handoff privacy', () => {
     expect(sender.pending_handoff_by_me).toBe(false);
   });
 });
+
+describe('station owner cannot drive their own station parcel (D-2289)', () => {
+  const base = { origin_owner_id: 'origin-owner', dest_owner_id: 'dest-owner' };
+  test('origin and destination owners are blocked, others are not', () => {
+    expect(svc.isStationOwnerDriver(base, 'origin-owner')).toBe(true);
+    expect(svc.isStationOwnerDriver(base, 'dest-owner')).toBe(true);
+    expect(svc.isStationOwnerDriver(base, 'another-driver')).toBe(false);
+    expect(svc.isStationOwnerDriver(
+      { origin_owner_id: null, dest_owner_id: null }, 'another-driver')).toBe(false);
+    expect(svc.isStationOwnerDriver(base, null)).toBe(false);
+  });
+});

@@ -54,7 +54,7 @@ beforeEach(() => {
 
 describe('G10-2 assignConsultant', () => {
   const launchRequest = {
-    id: 'req-1', package_price: 750, first_name: 'Client', last_name: 'Fixture',
+    id: 'req-1', package_price: 750, consultant_assignment_status: 'unassigned', consultant_assigned_id: null, first_name: 'Client', last_name: 'Fixture',
     email: 'client@example.invalid', operating_country: 'US', operating_state: 'OH',
   };
   const approvedConsultant = {

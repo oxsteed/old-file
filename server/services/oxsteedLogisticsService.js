@@ -725,6 +725,16 @@ function partyRoles(shipment, userId, isAdmin) {
 function partyRole(shipment, userId, isAdmin) {
   return partyRoles(shipment, userId, isAdmin)[0] || null;
 }
+// D-2289: a station owner cannot also drive a parcel touching their
+// own station. Every custody handoff is two-sided (the receiver
+// confirms, never the initiator), so the same person on both sides
+// strands the parcel at dispatch or destination receipt until an
+// admin intervenes. Block at offer and accept time instead of
+// weakening the confirm rule.
+function isStationOwnerDriver(shipment, userId) {
+  return Boolean(userId) && (shipment.origin_owner_id === userId
+    || shipment.dest_owner_id === userId);
+}
 async function getShipment({ shipmentId, userId, isAdmin = false }) {
   const cfg = await getConfig();
   const shipment = await loadShipment(pool, shipmentId);
@@ -1238,6 +1248,8 @@ async function driverOffers({ userId }) {
       WHERE s.status = 'dropped_off' AND s.driver_user_id IS NULL
         AND s.pending_handoff IS NULL
         AND s.sender_user_id <> $1 AND s.recipient_user_id <> $1
+        AND (os.owner_user_id IS NULL OR os.owner_user_id <> $1)
+        AND (ds.owner_user_id IS NULL OR ds.owner_user_id <> $1)
       ORDER BY s.created_at LIMIT 50`, [userId]);
   return {
     bondAvailableMinor: available,
@@ -1281,6 +1293,12 @@ async function driverAccept({ shipmentId, userId }) {
     const shipment = await loadShipment(client, shipmentId, { forUpdate: true });
     if (shipment.sender_user_id === userId || shipment.recipient_user_id === userId) {
       fail('Sender and recipient cannot drive their own parcel', 'parcel_forbidden', 403);
+    }
+    if (isStationOwnerDriver(shipment, userId)) {
+      fail('A station owner cannot drive a parcel for their own station. '
+        + 'Another driver must carry it so the station handoff can be '
+        + 'confirmed by the other custodian.',
+      'parcel_station_owner_driver', 403);
     }
     if (shipment.driver_user_id === userId
       && shipment.pending_handoff === 'dispatch') {
@@ -1393,8 +1411,10 @@ async function confirmHandoff({ shipmentId, userId, isAdmin = false }) {
     const pending = shipment.pending_handoff;
     if (!pending) fail('No handoff is awaiting confirmation', 'parcel_handoff_none', 409);
     if (shipment.pending_handoff_by === userId) {
-      fail('The other custodian must confirm this handoff',
-        'parcel_handoff_self_confirm', 403);
+      fail('The other custodian must confirm this handoff. If you are '
+        + 'both the station owner and the driver, contact support so '
+        + 'an admin can confirm it.',
+      'parcel_handoff_self_confirm', 403);
     }
     const clear = {
       pending_handoff: null, pending_handoff_by: null, pending_handoff_at: null,
@@ -2075,7 +2095,7 @@ async function adminOverview() {
 module.exports = {
   DEFAULTS, CONFIG_BOUNDS, TRANSITIONS, RECIPIENT_FEE_KEYS,
   computeQuote, storageFeeMinor, storageAccruedMinor, driverBondOk,
-  senderReweighDueMinor, presentShipment,
+  senderReweighDueMinor, presentShipment, isStationOwnerDriver,
   requiredBondMinor, isProhibitedCategory, normalizeCategory,
   convertUsdMinor, sanitizeConfig, haversineKm, getConfig, setConfig,
   listStations, quote, createShipment, getShipment, listMine, trackPublic,

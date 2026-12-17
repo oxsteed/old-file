@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import '../../pages/OxsteedVerifyPage.css';
+import useDestructiveConfirm from '../hooks/useDestructiveConfirm';
 
 // OxSteed Verify admin (approved spec 2026-12-15). Review queue
 // carries verdicts and scores only; there is no gallery to browse
@@ -17,6 +18,8 @@ export default function OxsteedVerifyAdmin() {
   const [recovery, setRecovery] = useState([]);
   const [note, setNote] = useState('');
   const [stationId, setStationId] = useState('');
+  const [identityStatus, setIdentityStatus] = useState({});
+  const { confirmDestructive, dialog } = useDestructiveConfirm();
 
   const load = useCallback(async () => {
     try {
@@ -42,6 +45,7 @@ export default function OxsteedVerifyAdmin() {
   return (
     <main className="oxsteed-verify-admin">
       <h1>{t('oxsteedVerify.adminTitle')}</h1>
+      {dialog}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
       {!overview && <p>{t('oxsteedVerify.loading')}</p>}
@@ -197,6 +201,85 @@ export default function OxsteedVerifyAdmin() {
                   </button>
                 </li>
               ))}
+            </ul>
+            <h3>{t('oxsteedVerify.adminTenantKeys')}</h3>
+            {(overview.tenantKeys || []).length === 0 && (
+              <p>{t('oxsteedVerify.adminNoTenantKeys')}</p>)}
+            <ul className="verify-list">
+              {(overview.tenantKeys || []).map((key) => (
+                <li key={key.id}>
+                  <span>{key.tenant_name} · {key.key_prefix}
+                    {' · '}{(key.scopes || []).join(', ')}
+                    {' · '}{key.revoked_at
+                      ? t('oxsteedVerify.adminKeyRevoked')
+                      : t('oxsteedVerify.adminKeyActive')}
+                    {' · '}{key.last_used_at
+                      ? t('oxsteedVerify.adminKeyLastUsed', {
+                        date: new Date(key.last_used_at).toLocaleDateString(),
+                      })
+                      : t('oxsteedVerify.adminKeyNeverUsed')}</span>
+                  {!key.revoked_at && (
+                    <button type="button" onClick={async () => {
+                      if (!(await confirmDestructive({
+                        title: t('oxsteedVerify.adminRevokeKey'),
+                        description: t('oxsteedVerify.adminRevokeKeyConfirm', {
+                          tenant: key.tenant_name, prefix: key.key_prefix,
+                        }),
+                        confirmLabel: t('oxsteedVerify.adminRevokeKey'),
+                      }))) return;
+                      run(() => api.post(
+                        `/verify/admin/tenant-keys/${key.id}/revoke`, {}));
+                    }}>
+                      {t('oxsteedVerify.adminRevokeKey')}
+                    </button>)}
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="verify-card">
+            <h2>{t('oxsteedVerify.adminIdentities')}</h2>
+            {(overview.identities || []).length === 0 && (
+              <p>{t('oxsteedVerify.adminNoIdentities')}</p>)}
+            <ul className="verify-list">
+              {(overview.identities || []).map((identity) => {
+                const next = identityStatus[identity.id] || identity.status;
+                return (
+                  <li key={identity.id}>
+                    <span>{identity.oxsteed_id}
+                      {' · '}{t(`oxsteedVerify.tier${identity.tier}`)}
+                      {' · '}{t(`oxsteedVerify.adminIdentityStatus_${identity.status}`)}</span>
+                    <span className="verify-actions">
+                      <label>{t('oxsteedVerify.adminIdentityStatus')}
+                        <select value={next}
+                          onChange={(e) => setIdentityStatus(
+                            (p) => ({ ...p, [identity.id]: e.target.value }))}>
+                          {['active', 'suspended', 'revoked'].map((status) => (
+                            <option key={status} value={status}>
+                              {t(`oxsteedVerify.adminIdentityStatus_${status}`)}
+                            </option>))}
+                        </select>
+                      </label>
+                      <button type="button" disabled={next === identity.status}
+                        onClick={async () => {
+                          if (!(await confirmDestructive({
+                            title: t('oxsteedVerify.adminSetIdentityStatus'),
+                            description: t('oxsteedVerify.adminIdentityStatusConfirm', {
+                              id: identity.oxsteed_id,
+                              status: t(`oxsteedVerify.adminIdentityStatus_${next}`),
+                            }),
+                            confirmLabel: t('oxsteedVerify.adminSetIdentityStatus'),
+                          }))) return;
+                          run(() => api.post(
+                            `/verify/admin/identities/${identity.id}/status`,
+                            { status: next }));
+                        }}>
+                        {t('oxsteedVerify.adminSetIdentityStatus')}
+                      </button>
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </section>
         </>

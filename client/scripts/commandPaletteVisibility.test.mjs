@@ -233,3 +233,13 @@ test('ADMIN-A8: hidden palette actions are dropped for the public but kept for a
     clearCachedHiddenPagePatterns();
   }
 });
+
+test('registry: parcels and verify identity center are findable signed-in pages', async () => {
+  const source = await registrySource();
+  assert.match(source, /id: 'page:parcels', path: '\/parcels'/);
+  assert.match(source, /id: 'page:verify-identity', path: '\/verify'/);
+  // Neither entry is capability gated: both routes are signed-in
+  // pages, and the Verify entry must not advertise the tenant API.
+  assert.doesNotMatch(source, /page:parcels'[^}]*requires/);
+  assert.doesNotMatch(source, /page:verify-identity'[^}]*requires/);
+});

@@ -1574,7 +1574,8 @@ async function tenantDedupEnroll({ tenant, subjectRef, consentRef, embedding, mo
 
 // ── Admin ───────────────────────────────────────────────────────────
 async function adminOverview() {
-  const [tiers, review, recovery, events, tenants, deletions, revocations] = await Promise.all([
+  const [tiers, review, recovery, events, tenants, deletions, revocations,
+    tenantKeys, identities] = await Promise.all([
     pool.query(`SELECT tier, status, COUNT(*)::int AS n FROM verify_identities GROUP BY tier, status ORDER BY tier`),
     pool.query(`SELECT COUNT(*)::int AS n FROM verify_review_queue WHERE status='pending'`),
     pool.query(`SELECT COUNT(*)::int AS n FROM verify_recovery_requests WHERE status='pending'`),
@@ -1589,11 +1590,24 @@ async function adminOverview() {
                 WHERE created_at >= now() - INTERVAL '30 days'`),
     pool.query(`SELECT COUNT(*)::int AS n FROM verify_consent_receipts
                 WHERE revoked_at >= now() - INTERVAL '30 days'`),
+    // Tenant keys the admin can revoke: prefix and scopes only,
+    // never the key hash or the key itself.
+    pool.query(`SELECT k.id, k.tenant_id, t.name AS tenant_name,
+                  k.key_prefix, k.scopes, k.created_at, k.last_used_at,
+                  k.revoked_at
+                FROM verify_tenant_keys k
+                JOIN verify_tenants t ON t.id = k.tenant_id
+                ORDER BY k.created_at DESC LIMIT 200`),
+    // Identities the admin can set status on: OxSteed ID, tier, and
+    // status only. No account id, name, or birth data.
+    pool.query(`SELECT id, oxsteed_id, tier, status, created_at
+                FROM verify_identities ORDER BY created_at DESC LIMIT 100`),
   ]);
   return {
     tiers: tiers.rows, pendingReview: review.rows[0].n,
     pendingRecovery: recovery.rows[0].n,
     events30d: events.rows, tenants: tenants.rows,
+    tenantKeys: tenantKeys.rows, identities: identities.rows,
     deletions30d: deletions.rows[0].n, consentRevocations30d: revocations.rows[0].n,
     capabilities: {
       embeddingConfigured: vc.embeddingKeyConfigured(),

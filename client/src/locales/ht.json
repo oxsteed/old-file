@@ -40957,6 +40957,8 @@
     "orders": "Kòmand",
     "orgChart": "Òganigram",
     "oxsteedCredit": "Kredi OxSteed",
+    "oxsteedVerify": "OxSteed Verify",
+    "oxsteedLogistics": "Pakè OxSteed Logistics",
     "oxsteedCreditBackfill": "Backfill kredi",
     "currencyQuotes": "To chanjman lajan",
     "payments": "Peman",
@@ -47728,7 +47730,9 @@
       "helperDashboard": "Tablodbò edan",
       "network": "Rezo",
       "activity": "Aktivite",
-      "discover": "Dekouvri"
+      "discover": "Dekouvri",
+      "parcels": "Pakè",
+      "verifyIdentity": "Idantite OxSteed mwen"
     },
     "actions": {
       "newBooking": "Rezève yon edan",
@@ -47755,7 +47759,9 @@
       "newQuote": "mande pri estimasyon pri",
       "orderFood": "livrezon restoran manje repa",
       "openWallet": "lajan balans kredi fon",
-      "getSupport": "èd kontak tikè asistans"
+      "getSupport": "èd kontak tikè asistans",
+      "parcels": "pakè voye estasyon swiv chofè",
+      "verifyIdentity": "idantite oxsteed id pin rekiperasyon kat"
     }
   },
   "priceGuide": {
@@ -55962,6 +55968,8 @@
     "actualWeightKg": "Vrè pwa an kilogram",
     "actionConfirmHandoff": "Konfime remiz la",
     "pendingHandoff": "remiz la ap tann lòt moun ki responsab la",
+    "stationOwnerDriverNote": "Mèt estasyon pa ka pote pakè pou pwòp estasyon yo. Yon lòt chofè dwe pote yo pou lòt moun ki responsab la konfime chak remiz.",
+    "pendingHandoffSelfRemedy": "Ou te kòmanse remiz sa a, kidonk lòt moun ki responsab la dwe konfime li. Si ou se mèt estasyon an epi chofè a tou, kontakte sipò pou yon admin ka konfime li.",
     "actionException": "Siyale eksepsyon",
     "actionResume": "Kontinye koli a",
     "actionReturn": "Retounen koli a",
@@ -56039,6 +56047,22 @@
     "adminApprove": "Apwouve",
     "adminReject": "Refize",
     "adminTenants": "Kliyan Verify",
+    "adminTenantKeys": "Kle kliyan",
+    "adminNoTenantKeys": "Pa gen kle kliyan ankò.",
+    "adminRevokeKey": "Anile kle a",
+    "adminRevokeKeyConfirm": "Anile kle {{prefix}} pou {{tenant}}? Apèl ki itilize li ap sispann mache touswit.",
+    "adminKeyRevoked": "anile",
+    "adminKeyActive": "aktif",
+    "adminKeyLastUsed": "dènye itilizasyon {{date}}",
+    "adminKeyNeverUsed": "pa janm itilize",
+    "adminIdentities": "Idantite",
+    "adminNoIdentities": "Pa gen idantite ankò.",
+    "adminIdentityStatus": "Eta idantite a",
+    "adminIdentityStatus_active": "aktif",
+    "adminIdentityStatus_suspended": "sispann",
+    "adminIdentityStatus_revoked": "anile",
+    "adminIdentityStatusConfirm": "Mete {{id}} sou {{status}}? Idantite ki sispann oswa anile pèdi kat yo touswit.",
+    "adminSetIdentityStatus": "Mete eta a",
     "adminTenantName": "Non kliyan an",
     "adminCreateTenant": "Kreye kliyan",
     "adminIssueKey": "Bay kle API",

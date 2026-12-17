@@ -321,7 +321,7 @@ describe('refund holds or voids the payable (D-2066)', () => {
       [/SUM\(cp\.amount_cents\)/, { rows: [{ remaining_cents: remainingCents }] }],
       [/FROM consulting_payments cp/, { rows: [{ id: 7, status: 'completed', amount_cents: 50000, currency: 'USD', stripe_payment_intent_id: 'pi_1', payer_user_id: 'client-1', session_id: 55 }] }],
       [/UPDATE consulting_payments\s+SET status = 'refunded'/, { rows: [{ id: 7, status: 'refunded' }] }],
-      [/FROM consulting_session_payouts WHERE session_id = \$1 FOR UPDATE/,
+      [/FROM consulting_session_payouts\s+WHERE session_id = \$1[\s\S]*?FOR UPDATE/,
         { rows: [{ id: PAYOUT_ID, session_id: 55, status: payoutStatus, consultant_user_id: CONSULTANT, consultant_share_cents: 40000 }] }],
       [/UPDATE consulting_session_payouts/, { rows: [{ id: PAYOUT_ID, status: payoutStatus === 'pending' && remainingCents === 0 ? 'void' : payoutStatus }] }],
     ]);
