@@ -121,6 +121,38 @@ export function formatMinorUnits(amountMinor, currencyCode, locale) {
   }
 }
 
+// A real ISO 4217 code, not just three letters.
+export function isValidCurrencyCode(value) {
+  const code = typeof value === 'string' ? value.trim().toUpperCase() : '';
+  if (!/^[A-Z]{3}$/.test(code)) return false;
+  try {
+    return Intl.supportedValuesOf('currency').includes(code);
+  } catch {
+    return true;
+  }
+}
+
+// Strict money input: exact decimal string, no sign, no exponent, and
+// no more fractional digits than the currency carries. Returns integer
+// minor units (zero allowed) or null when invalid, so 10.005 USD and
+// 100.5 JPY disable save instead of silently rounding, and a negative
+// total can never become 0.
+export function parseMoneyInput(value, currencyCode) {
+  if (!isValidCurrencyCode(currencyCode)) return null;
+  const raw = String(value ?? '').trim();
+  if (!/^\d+(\.\d+)?$/.test(raw)) return null;
+  const decimals = minorUnitDecimals(currencyCode);
+  const [whole, fraction = ''] = raw.split('.');
+  if (fraction.length > decimals) return null;
+  const minor = Number(whole) * 10 ** decimals
+    + (fraction ? Number(fraction.padEnd(decimals, '0')) : 0);
+  return Number.isSafeInteger(minor) ? minor : null;
+}
+
+export function isValidMoneyInput(value, currencyCode) {
+  return parseMoneyInput(value, currencyCode) != null;
+}
+
 // A major-unit amount typed by the user (e.g. 12.50) as integer minor
 // units, or null when the input is not a positive amount.
 export function majorToMinorUnits(value, currencyCode) {

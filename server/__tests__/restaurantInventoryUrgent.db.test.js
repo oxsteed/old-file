@@ -41,6 +41,8 @@ const inventory = require('../controllers/restaurantInventoryController');
 const operations = require('../controllers/restaurantInventoryOperationsController');
 const { reserveInventoryForOrder, consumeInventoryForOrder, restoreInventoryForOrder } = require('../services/restaurantInventoryOrderService');
 const { draftAutoReorderRequests } = require('../services/restaurantInventoryReorderService');
+const { assertLocationAccess } = require('../services/restaurantLocationAccessService');
+const { logInventoryAudit } = require('../services/restaurantInventoryAuditService');
 
 const rawUrl = process.env.INVENTORY_URGENT_TEST_DATABASE_URL;
 if (rawUrl) {
@@ -171,6 +173,18 @@ if (rawUrl) {
         invoice_variance_bps INTEGER,
         client_operation_id UUID, payload_hash VARCHAR(64),
         created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
+      CREATE TEMP TABLE restaurant_inventory_operation_replays (
+        id BIGSERIAL PRIMARY KEY, restaurant_id BIGINT, client_operation_id UUID,
+        operation_type VARCHAR(60), payload_hash VARCHAR(64), entity_type VARCHAR(60),
+        entity_id BIGINT, location_id BIGINT, actor_user_id UUID, response JSONB,
+        created_at TIMESTAMPTZ DEFAULT NOW(),
+        UNIQUE (restaurant_id, client_operation_id));
+      CREATE UNIQUE INDEX uq_urgent_supplier_invoice
+        ON restaurant_inventory_receipts (
+          restaurant_id,
+          (COALESCE(supplier_id::text, 'name:' || LOWER(BTRIM(supplier_name)))),
+          (LOWER(BTRIM(invoice_number))))
+        WHERE invoice_number IS NOT NULL AND BTRIM(invoice_number) <> '';
       CREATE TEMP TABLE restaurant_inventory_receipt_lines (id BIGSERIAL PRIMARY KEY,
         receipt_id BIGINT, restaurant_id BIGINT, item_id BIGINT, item_name TEXT,
         expected_quantity NUMERIC(12,3) DEFAULT 0, received_quantity NUMERIC(12,3) DEFAULT 0,
@@ -518,6 +532,7 @@ if (rawUrl) {
 
   test('auto-reorder uses usable stock, aligns at reorder point, and repeats after terminal', async () => {
     const item = await seedItem({ quantity: 10, reorderPoint: 5, parLevel: 20, unitCost: 2.5 });
+    await db.query(`UPDATE restaurant_inventory_items SET unit_cost_currency_code='HTG' WHERE id=$1`, [item.id]);
     // All on-hand is expired, so usable is 0 and a draft is due.
     await seedLot(item.id, 10, { expires: new Date(Date.now() - 86400000) });
     const first = await draftAutoReorderRequests(db, { restaurantId: 3, actorUserId: OWNER_ID });
@@ -1068,8 +1083,15 @@ if (rawUrl) {
         packUnit: 'ea', unitCost: 1.2345, currencyCode: 'KWD',
       },
     });
-    expect(catalog.error).toBeNull();
-    expect(Number(catalog.payload.catalog.unit_cost)).toBeCloseTo(1.235, 3);
+    expect(catalog.error).toMatchObject({ status: 400, code: 'validation_failed' });
+    const catalogOk = await call(operations.upsertSupplierCatalog, {
+      body: {
+        supplierId: supplier.id, inventoryItemId: kwd.id, packQuantity: 1,
+        packUnit: 'ea', unitCost: 1.234, currencyCode: 'KWD',
+      },
+    });
+    expect(catalogOk.error).toBeNull();
+    expect(Number(catalogOk.payload.catalog.unit_cost)).toBeCloseTo(1.234, 3);
 
     // Food-cost summary: restaurant currency is HTG (mocked access), and
     // JPY/KWD-costed items are excluded from totals instead of summed as HTG.
@@ -1276,5 +1298,220 @@ if (rawUrl) {
     );
     expect(Number(adj.location_id)).toBe(101);
     expect(adj.note).toContain('manager review needed');
+    const signalAudits = logInventoryAudit.mock.calls
+      .map(([client, entry]) => entry)
+      .filter((entry) => entry.eventType === 'inventory_restore_signal');
+    expect(signalAudits.map((entry) => entry.metadata.reason)).toEqual(
+      expect.arrayContaining(['item_deleted_or_inactive', 'restored_lot_expired'])
+    );
   });
+
+  test('MED1/2 durable replay: retry original after later action, location asserted', async () => {
+    const item = await seedItem({ quantity: 10 });
+    const lot = await seedLot(item.id, 10);
+    const quarantineOp = '9a1ef8e4-832f-4c34-8aa1-b5f7f65b7e31';
+    const releaseOp = '9a1ef8e4-832f-4c34-8aa1-b5f7f65b7e32';
+    const quarantined = await call(inventory.quarantineLot, {
+      params: { itemId: item.id, lotId: lot.id },
+      body: { reason: 'suspect', clientOperationId: quarantineOp },
+    });
+    expect(quarantined.error).toBeNull();
+    expect(quarantined.payload.lot.status).toBe('quarantined');
+    const released = await call(inventory.releaseQuarantineLot, {
+      params: { itemId: item.id, lotId: lot.id },
+      body: { clientOperationId: releaseOp },
+    });
+    expect(released.error).toBeNull();
+    expect(released.payload.lot.status).toBe('active');
+    // Retry of the original quarantine replays its recorded response and
+    // does not re-quarantine the released lot.
+    const retry = await call(inventory.quarantineLot, {
+      params: { itemId: item.id, lotId: lot.id },
+      body: { reason: 'suspect', clientOperationId: quarantineOp },
+    });
+    expect(retry.error).toBeNull();
+    expect(retry.payload.replayed).toBe(true);
+    expect(retry.payload.lot.status).toBe('quarantined');
+    const { rows: [currentLot] } = await db.query(
+      'SELECT status FROM restaurant_inventory_lots WHERE id = $1', [lot.id]
+    );
+    expect(currentLot.status).toBe('active');
+    const { rows: replays } = await db.query(
+      'SELECT operation_type FROM restaurant_inventory_operation_replays ORDER BY id'
+    );
+    expect(replays.map((r) => r.operation_type)).toEqual(['lot_quarantine', 'lot_release_quarantine']);
+    // A replay never bypasses store scope.
+    assertLocationAccess.mockRejectedValueOnce(
+      Object.assign(new Error('forbidden'), { status: 403, code: 'forbidden' })
+    );
+    const scopedRetry = await call(inventory.quarantineLot, {
+      params: { itemId: item.id, lotId: lot.id },
+      body: { reason: 'suspect', clientOperationId: quarantineOp },
+    });
+    expect(scopedRetry.error).toMatchObject({ status: 403 });
+
+    // Supplier/area: later upsert overwrites the entity row, original
+    // retry still replays the original recorded response.
+    const supplierOp = '9a1ef8e4-832f-4c34-8aa1-b5f7f65b7e33';
+    const created = await call(operations.createSupplier, {
+      body: { name: 'Replay Dairy', phone: '111', clientOperationId: supplierOp },
+    });
+    expect(created.error).toBeNull();
+    await call(operations.createSupplier, { body: { name: 'Replay Dairy', phone: '222' } });
+    const supplierRetry = await call(operations.createSupplier, {
+      body: { name: 'Replay Dairy', phone: '111', clientOperationId: supplierOp },
+    });
+    expect(supplierRetry.payload.replayed).toBe(true);
+    expect(supplierRetry.payload.supplier.phone).toBe('111');
+    const { rows: [supplierNow] } = await db.query(
+      `SELECT phone FROM restaurant_inventory_suppliers WHERE name = 'Replay Dairy'`
+    );
+    expect(supplierNow.phone).toBe('222');
+
+    const areaOp = '9a1ef8e4-832f-4c34-8aa1-b5f7f65b7e34';
+    await call(operations.createArea, {
+      body: { name: 'Replay Cooler', areaType: 'walk_in_cooler', clientOperationId: areaOp },
+    });
+    await call(operations.createArea, { body: { name: 'Replay Cooler', areaType: 'freezer' } });
+    const areaRetry = await call(operations.createArea, {
+      body: { name: 'Replay Cooler', areaType: 'walk_in_cooler', clientOperationId: areaOp },
+    });
+    expect(areaRetry.payload.replayed).toBe(true);
+    expect(areaRetry.payload.area.area_type).toBe('walk_in_cooler');
+  });
+
+  test('MED4/10 null currency never assumed, money precision exact', async () => {
+    const noCurrency = await seedItem({ name: 'Mystery', quantity: 1, reorderPoint: 5, parLevel: 20, unitCost: 500 });
+    const drafted = await draftAutoReorderRequests(db, { restaurantId: 3, actorUserId: OWNER_ID });
+    const draft = drafted.created.find((r) => r.item_name === 'Mystery');
+    expect(draft).toBeTruthy();
+    expect(draft.estimated_unit_cost_cents).toBeNull();
+    expect(draft.estimated_currency_code).toBeNull();
+
+    const missingCurrency = await call(inventory.createItem, {
+      body: { name: 'NoCur', unitCost: '5.00', locationId: 101 },
+    });
+    expect(missingCurrency.error).toMatchObject({ status: 400, code: 'validation_failed' });
+    const overPrecision = await call(inventory.createItem, {
+      body: { name: 'OverPrecise', unitCost: '10.005', unitCostCurrencyCode: 'USD', locationId: 101 },
+    });
+    expect(overPrecision.error).toMatchObject({ status: 400, code: 'validation_failed' });
+    const jpyFraction = await call(inventory.createItem, {
+      body: { name: 'YenFraction', unitCost: '100.5', unitCostCurrencyCode: 'JPY', locationId: 101 },
+    });
+    expect(jpyFraction.error).toMatchObject({ status: 400, code: 'validation_failed' });
+    const fakeCurrency = await call(inventory.createItem, {
+      body: { name: 'FakeCur', unitCost: '5.00', unitCostCurrencyCode: 'ZZZ', locationId: 101 },
+    });
+    expect(fakeCurrency.error).toMatchObject({ status: 400, code: 'validation_failed' });
+    const negative = await call(inventory.createItem, {
+      body: { name: 'Negative', unitCost: '-5', unitCostCurrencyCode: 'USD', locationId: 101 },
+    });
+    expect(negative.error).toMatchObject({ status: 400, code: 'validation_failed' });
+    const exact = await call(inventory.createItem, {
+      body: { name: 'ExactKwd', unitCost: '1.234', unitCostCurrencyCode: 'KWD', locationId: 101 },
+    });
+    expect(exact.error).toBeNull();
+    expect(Number(exact.payload.item.unit_cost)).toBeCloseTo(1.234, 3);
+
+    const estimateNoCurrency = await call(inventory.createPurchaseRequest, {
+      body: { itemName: 'Mystery', requestedQuantity: 5, estimatedUnitCostCents: 500 },
+    });
+    expect(estimateNoCurrency.error).toMatchObject({ status: 400, code: 'validation_failed' });
+  });
+
+  test('MED5/6 legacy linked receipt revalidated before matched, duplicate invoice blocked', async () => {
+    const item = await seedItem({ quantity: 0 });
+    const other = await seedItem({ name: 'Eggs', quantity: 0 });
+    const requestId = await approvedRequest(item, 10);
+    // Legacy already-linked receipt with the wrong item, inserted directly.
+    const { rows: [legacy] } = await db.query(
+      `INSERT INTO restaurant_inventory_receipts
+         (restaurant_id, location_id, supplier_name, invoice_number, status,
+          purchase_request_id, invoice_match_status, invoice_total_cents, invoice_currency_code)
+       VALUES (3,101,'Dairy Co','LEG-1','received',$1,'exception',12500,'HTG') RETURNING *`,
+      [requestId]
+    );
+    await db.query(
+      `INSERT INTO restaurant_inventory_receipt_lines
+         (receipt_id, restaurant_id, item_id, item_name, received_quantity, accepted_quantity, unit)
+       VALUES ($1,3,$2,'Eggs',10,10,'ea')`,
+      [legacy.id, other.id]
+    );
+    const wrongItemMatch = await call(operations.updateReceiptInvoiceMatch, {
+      params: { receiptId: legacy.id },
+      body: { invoiceMatchStatus: 'matched', invoiceTotalCents: 12500, invoiceCurrencyCode: 'HTG' },
+    });
+    expect(wrongItemMatch.error).toMatchObject({ code: 'receipt_item_mismatch' });
+
+    // Correct item, wrong unit.
+    await db.query(
+      `UPDATE restaurant_inventory_receipt_lines SET item_id=$1, item_name='Milk', unit='kg' WHERE receipt_id=$2`,
+      [item.id, legacy.id]
+    );
+    const wrongUnitMatch = await call(operations.updateReceiptInvoiceMatch, {
+      params: { receiptId: legacy.id },
+      body: { invoiceMatchStatus: 'matched', invoiceTotalCents: 12500, invoiceCurrencyCode: 'HTG' },
+    });
+    expect(wrongUnitMatch.error).toMatchObject({ code: 'receipt_unit_mismatch' });
+
+    // Correct item/unit, cumulative over the approved quantity.
+    await db.query(
+      `UPDATE restaurant_inventory_receipt_lines SET unit='ea', accepted_quantity=11, received_quantity=11 WHERE receipt_id=$1`,
+      [legacy.id]
+    );
+    const overMatch = await call(operations.updateReceiptInvoiceMatch, {
+      params: { receiptId: legacy.id },
+      body: { invoiceMatchStatus: 'matched', invoiceTotalCents: 13750, invoiceCurrencyCode: 'HTG' },
+    });
+    expect(overMatch.error).toMatchObject({ code: 'receipt_over_quantity' });
+    const { rows: [legacyAfter] } = await db.query(
+      'SELECT invoice_match_status FROM restaurant_inventory_receipts WHERE id = $1', [legacy.id]
+    );
+    expect(legacyAfter.invoice_match_status).toBe('exception');
+
+    // Duplicate supplier invoice number, fresh operation id.
+    const first = await call(operations.createReceipt, {
+      body: {
+        supplierName: 'Dairy Co', invoiceNumber: 'DUP-1',
+        lines: [{ itemId: item.id, receivedQuantity: 1, acceptedQuantity: 1 }],
+      },
+    });
+    expect(first.error).toBeNull();
+    const duplicate = await call(operations.createReceipt, {
+      body: {
+        supplierName: 'dairy co', invoiceNumber: ' dup-1 ',
+        lines: [{ itemId: item.id, receivedQuantity: 1, acceptedQuantity: 1 }],
+      },
+    });
+    expect(duplicate.error).toMatchObject({ status: 409, code: 'duplicate_supplier_invoice' });
+  });
+
+  test('MED8 explicit reactivate of inactive supplier and area', async () => {
+    await db.query(
+      `INSERT INTO restaurant_inventory_suppliers
+         (restaurant_id, name, category, phone, status, is_active)
+       VALUES (3,'Back Co','dairy','555-9','inactive',FALSE)`
+    );
+    const supplier = await call(operations.createSupplier, {
+      body: { name: 'Back Co', status: 'active', isActive: true },
+    });
+    expect(supplier.error).toBeNull();
+    expect(supplier.payload.supplier.is_active).toBe(true);
+    expect(supplier.payload.supplier.status).toBe('active');
+    expect(supplier.payload.supplier.phone).toBe('555-9');
+
+    await db.query(
+      `INSERT INTO restaurant_inventory_storage_areas
+         (restaurant_id, name, area_type, temperature_range, is_active)
+       VALUES (3,'Back Cooler','walk_in_cooler','2C',FALSE)`
+    );
+    const area = await call(operations.createArea, {
+      body: { name: 'Back Cooler', areaType: 'walk_in_cooler', isActive: true },
+    });
+    expect(area.error).toBeNull();
+    expect(area.payload.area.is_active).toBe(true);
+    expect(area.payload.area.temperature_range).toBe('2C');
+  });
+
 });

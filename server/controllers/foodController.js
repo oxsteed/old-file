@@ -6180,6 +6180,7 @@ exports.updateOrderStatus = async (req, res, next) => {
       delete order.previous_payment_status;
 
       let walletRefund = null;
+      let inventoryRestore = null;
       let payment = null;
       // Shared counter (finding 3): kitchen refunds cover only the
       // remainder after any prior admin/agent refund. The order row's
@@ -6482,11 +6483,12 @@ exports.updateOrderStatus = async (req, res, next) => {
         // stock, so cancelling/refunding it restores what was consumed.
         // Release-only paths (never-completed orders) are unaffected:
         // restore only touches 'consumed' reservations.
-        await restoreInventoryForOrder(client, {
+        inventoryRestore = await restoreInventoryForOrder(client, {
           restaurantId,
           orderId: order.id,
           locationId: order.location_id,
           actorUserId: req.user?.id || null,
+          businessId: restaurant.business_id || null,
         });
         // M13: claw back loyalty points earned on completion so refunded
         // orders cannot farm points.
@@ -6503,7 +6505,7 @@ exports.updateOrderStatus = async (req, res, next) => {
         }
       }
 
-      return { order, walletRefund, payment };
+      return { order, walletRefund, payment, inventoryRestore };
     }, 'food_update_order_status');
     if (transitionResult.pickupCodeRejected) {
       // The wrong-code attempt count committed above; only now refuse.
@@ -6633,6 +6635,7 @@ exports.updateOrderStatus = async (req, res, next) => {
       runnerTask,
       walletRefund: transitionResult.walletRefund || null,
       payment: transitionResult.payment || null,
+      inventoryRestore: transitionResult.inventoryRestore || null,
       replayed: Boolean(transitionResult.replayed),
     });
   } catch (err) {

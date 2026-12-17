@@ -21,6 +21,7 @@ const { computeMenuItemFoodCost, listMenuFoodCosts } = require('../services/rest
 const { draftAutoReorderRequests } = require('../services/restaurantInventoryReorderService');
 const { getEffectivePermissions, hasAny } = require('../services/permissionsService');
 const { logInventoryAudit } = require('../services/restaurantInventoryAuditService');
+const { replayOperation, recordOperationReplay } = require('../services/restaurantInventoryReplayService');
 const restaurantLocationService = require('../services/restaurantLocationService');
 const { getLocationScope, assertLocationAccess } = require('../services/restaurantLocationAccessService');
 const { assertScopedLocation } = require('../services/restaurantStoreBoundary');
@@ -31,6 +32,7 @@ const {
 } = require('../services/restaurantInventoryStockService');
 
 const { inventoryId: parsePositiveInt } = require('../services/restaurantInventoryValidation');
+const { isValidCurrencyCode, minorUnitDecimals } = require('../utils/currencyPrecision');
 
 function normalizeString(value, max = 255) {
   if (value === undefined || value === null) return null;
@@ -63,10 +65,40 @@ function parseEstimatedUnitCostCents(value, field = 'estimatedUnitCostCents') {
 function parseCurrencyCode(value, field = 'estimatedCurrencyCode') {
   if (value === undefined || value === null || value === '') return null;
   const code = String(value).trim().toUpperCase();
-  if (!/^[A-Z]{3}$/.test(code)) {
-    throw new AppError('Validation failed', 400, 'validation_failed', { [field]: 'Currency must be a 3-letter code' });
+  if (!isValidCurrencyCode(code)) {
+    throw new AppError('Validation failed', 400, 'validation_failed', { [field]: 'Currency must be a valid ISO 4217 code' });
   }
   return code;
+}
+
+// Money in major units, exact: a value with more fractional digits than
+// its currency carries (10.005 USD, 100.5 JPY) is rejected, never
+// silently rounded, and a positive cost with no currency is rejected
+// instead of being assumed to be the restaurant currency.
+function parseMoneyMajor(value, currencyCode, field = 'unitCost') {
+  if (value === undefined || value === null || value === '') return null;
+  const raw = String(value).trim();
+  if (!/^\d+(\.\d+)?$/.test(raw)) {
+    throw new AppError('Validation failed', 400, 'validation_failed', { [field]: 'Must be a non-negative amount' });
+  }
+  const amount = Number(raw);
+  if (!Number.isFinite(amount)) {
+    throw new AppError('Validation failed', 400, 'validation_failed', { [field]: 'Must be a non-negative amount' });
+  }
+  if (amount > 0 && !currencyCode) {
+    throw new AppError('Validation failed', 400, 'validation_failed', {
+      unitCostCurrencyCode: 'Currency is required with a cost',
+    });
+  }
+  if (currencyCode) {
+    const fractionDigits = raw.includes('.') ? raw.split('.')[1].length : 0;
+    if (fractionDigits > minorUnitDecimals(currencyCode)) {
+      throw new AppError('Validation failed', 400, 'validation_failed', {
+        [field]: `Amount has more decimal places than ${currencyCode} allows`,
+      });
+    }
+  }
+  return amount;
 }
 
 const CATEGORIES = ['general', 'produce', 'meat', 'dairy', 'dry_goods', 'frozen', 'beverage', 'packaging', 'cleaning'];
@@ -295,15 +327,30 @@ exports.quarantineLot = async (req, res, next) => {
     const result = await withTransaction(pool, async (client) => {
       if (clientOperationId) {
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`inventory-lot:${restaurantId}:${clientOperationId}`]);
+        const replay = await replayOperation(client, {
+          restaurantId, clientOperationId, operationType: 'lot_quarantine', payloadHash: hash,
+          assertLocation: (locationId) => assertExistingItemLocationAccess(restaurant, req.user.id, locationId, client),
+        });
+        if (replay) {
+          if (Number(replay.lot?.id) !== lotId) {
+            throw new AppError('Lot action retry payload does not match the recorded operation', 409, 'idempotency_conflict');
+          }
+          return replay;
+        }
         const { rows: [prior] } = await client.query(
-          `SELECT * FROM restaurant_inventory_lots WHERE restaurant_id = $1 AND lot_operation_id = $2`,
+          `SELECT l.*, i.location_id AS item_location_id
+             FROM restaurant_inventory_lots l
+             JOIN restaurant_inventory_items i ON i.id = l.inventory_item_id AND i.restaurant_id = l.restaurant_id
+            WHERE l.restaurant_id = $1 AND l.lot_operation_id = $2`,
           [restaurantId, clientOperationId]
         );
         if (prior) {
+          await assertExistingItemLocationAccess(restaurant, req.user.id, prior.item_location_id, client);
           if (Number(prior.id) !== lotId || !prior.lot_operation_hash || prior.lot_operation_hash !== hash) {
             throw new AppError('Lot action retry payload does not match the recorded operation', 409, 'idempotency_conflict');
           }
-          return { lot: prior, replayed: true };
+          const { item_location_id, ...lot } = prior;
+          return { lot, replayed: true };
         }
       }
       const { rows: [item] } = await client.query(
@@ -360,6 +407,11 @@ exports.quarantineLot = async (req, res, next) => {
         reservedQuantity: breakdown.reservedQuantity,
         usableQuantityAfter: usableAfter,
       }, clientOperationId));
+      await recordOperationReplay(client, {
+        restaurantId, clientOperationId, operationType: 'lot_quarantine', payloadHash: hash,
+        entityType: 'lot', entityId: Number(updated.id), locationId: item.location_id,
+        actorUserId: req.user.id, response: { lot: updated },
+      });
       return { lot: updated, replayed: false };
     });
     res.json(result);
@@ -379,15 +431,30 @@ exports.releaseQuarantineLot = async (req, res, next) => {
     const result = await withTransaction(pool, async (client) => {
       if (clientOperationId) {
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`inventory-lot:${restaurantId}:${clientOperationId}`]);
+        const replay = await replayOperation(client, {
+          restaurantId, clientOperationId, operationType: 'lot_release_quarantine', payloadHash: hash,
+          assertLocation: (locationId) => assertExistingItemLocationAccess(restaurant, req.user.id, locationId, client),
+        });
+        if (replay) {
+          if (Number(replay.lot?.id) !== lotId) {
+            throw new AppError('Lot action retry payload does not match the recorded operation', 409, 'idempotency_conflict');
+          }
+          return replay;
+        }
         const { rows: [prior] } = await client.query(
-          `SELECT * FROM restaurant_inventory_lots WHERE restaurant_id = $1 AND lot_operation_id = $2`,
+          `SELECT l.*, i.location_id AS item_location_id
+             FROM restaurant_inventory_lots l
+             JOIN restaurant_inventory_items i ON i.id = l.inventory_item_id AND i.restaurant_id = l.restaurant_id
+            WHERE l.restaurant_id = $1 AND l.lot_operation_id = $2`,
           [restaurantId, clientOperationId]
         );
         if (prior) {
+          await assertExistingItemLocationAccess(restaurant, req.user.id, prior.item_location_id, client);
           if (Number(prior.id) !== lotId || !prior.lot_operation_hash || prior.lot_operation_hash !== hash) {
             throw new AppError('Lot action retry payload does not match the recorded operation', 409, 'idempotency_conflict');
           }
-          return { lot: prior, reserved_quantity: null, replayed: true };
+          const { item_location_id, ...lot } = prior;
+          return { lot, reserved_quantity: null, replayed: true };
         }
       }
       const { rows: [item] } = await client.query(
@@ -439,6 +506,11 @@ exports.releaseQuarantineLot = async (req, res, next) => {
         reservedQuantity,
         reason,
       }, clientOperationId));
+      await recordOperationReplay(client, {
+        restaurantId, clientOperationId, operationType: 'lot_release_quarantine', payloadHash: hash,
+        entityType: 'lot', entityId: Number(updated.id), locationId: item.location_id,
+        actorUserId: req.user.id, response: { lot: updated, reserved_quantity: reservedQuantity },
+      });
       return { lot: updated, reserved_quantity: reservedQuantity, replayed: false };
     });
     res.json(result);
@@ -581,7 +653,10 @@ exports.createItem = async (req, res, next) => {
     const reorderPoint = parseQty(req.body.reorderPoint ?? req.body.lowStockThreshold, 'reorderPoint') ?? 0;
     const criticalLevel = parseQty(req.body.criticalLevel, 'criticalLevel') ?? 0;
     const parLevel = parseQty(req.body.parLevel, 'parLevel') ?? 0;
-    const unitCost = parseQty(req.body.unitCost, 'unitCost') ?? 0;
+    const unitCostCurrencyCode = parseCurrencyCode(
+      req.body.unitCostCurrencyCode ?? req.body.currencyCode, 'unitCostCurrencyCode'
+    );
+    const unitCost = parseMoneyMajor(req.body.unitCost, unitCostCurrencyCode, 'unitCost') ?? 0;
     if ([quantity, reorderPoint, criticalLevel, parLevel, unitCost].some((value) => value < 0)) {
       throw new AppError('Validation failed', 400, 'validation_failed', {
         quantity: quantity < 0 ? 'Quantity cannot be negative' : undefined,
@@ -593,9 +668,6 @@ exports.createItem = async (req, res, next) => {
     }
     const supplierId = parsePositiveInt(req.body.supplierId);
     const storageAreaId = parsePositiveInt(req.body.storageAreaId);
-    const unitCostCurrencyCode = parseCurrencyCode(
-      req.body.unitCostCurrencyCode ?? req.body.currencyCode, 'unitCostCurrencyCode'
-    ) || restaurant.currency_code || null;
     const lotNumber = normalizeString(req.body.lotNumber, 120);
     const lotExpiresAt = parseLotExpiry(req.body.expiresAt ?? req.body.expiryDate, 'expiresAt', restaurant.timezone);
     // Stable operation ids for the whole AddItem act: the item, the supplier
@@ -777,11 +849,15 @@ exports.updateItem = async (req, res, next) => {
       if (par < 0) throw new AppError('Validation failed', 400, 'validation_failed', { parLevel: 'Par cannot be negative' });
       sets.push(`par_level = $${i++}`); vals.push(par);
     }
+    let suppliedUnitCost;
     if (req.body.unitCost !== undefined) {
-      const unitCost = parseQty(req.body.unitCost, 'unitCost') ?? 0;
-      if (unitCost < 0) throw new AppError('Validation failed', 400, 'validation_failed', { unitCost: 'Cost cannot be negative' });
-      sets.push(`unit_cost = $${i++}`); vals.push(unitCost);
+      // Precision is checked against the effective currency inside the
+      // transaction, where the existing row is locked.
+      suppliedUnitCost = req.body.unitCost === '' || req.body.unitCost === null
+        ? 0 : req.body.unitCost;
+      sets.push(`unit_cost = $${i++}`); vals.push(null); // placeholder, set in tx
     }
+    const unitCostValIndex = suppliedUnitCost === undefined ? -1 : vals.length - 1;
     if (req.body.sku !== undefined) { sets.push(`sku = $${i++}`); vals.push(normalizeString(req.body.sku, 60)); }
     if (req.body.supplierName !== undefined) { sets.push(`supplier_name = $${i++}`); vals.push(normalizeString(req.body.supplierName, 160)); }
     if (req.body.supplierId !== undefined) {
@@ -807,9 +883,13 @@ exports.updateItem = async (req, res, next) => {
       }
       sets.push(`storage_area_id = $${i++}`); vals.push(storageAreaId);
     }
+    let suppliedCurrencyCode;
     if (req.body.unitCostCurrencyCode !== undefined || req.body.currencyCode !== undefined) {
+      suppliedCurrencyCode = parseCurrencyCode(
+        req.body.unitCostCurrencyCode ?? req.body.currencyCode, 'unitCostCurrencyCode'
+      );
       sets.push(`unit_cost_currency_code = $${i++}`);
-      vals.push(parseCurrencyCode(req.body.unitCostCurrencyCode ?? req.body.currencyCode, 'unitCostCurrencyCode'));
+      vals.push(suppliedCurrencyCode);
     }
     if (req.body.isActive !== undefined) {
       sets.push(`is_active = $${i++}`); vals.push(req.body.isActive !== false);
@@ -823,11 +903,27 @@ exports.updateItem = async (req, res, next) => {
 
     const result = await withTransaction(pool, async (client) => {
       const { rows: [existing] } = await client.query(
-        `SELECT id, location_id, deleted_at FROM restaurant_inventory_items WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
+        `SELECT id, location_id, deleted_at, unit_cost, unit_cost_currency_code FROM restaurant_inventory_items WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
         [itemId, restaurantId]
       );
       if (!existing || existing.deleted_at) throw new AppError('Item not found', 404, 'inventory_item_not_found');
       await assertExistingItemLocationAccess(restaurant, req.user.id, existing.location_id, client);
+      if (suppliedUnitCost !== undefined || suppliedCurrencyCode !== undefined) {
+        const effectiveCurrency = suppliedCurrencyCode !== undefined
+          ? suppliedCurrencyCode : existing.unit_cost_currency_code;
+        const effectiveCost = suppliedUnitCost !== undefined
+          ? parseMoneyMajor(suppliedUnitCost, effectiveCurrency, 'unitCost') ?? 0
+          : Number(existing.unit_cost) || 0;
+        if (suppliedUnitCost === undefined && effectiveCost > 0 && !effectiveCurrency) {
+          throw new AppError('Validation failed', 400, 'validation_failed', {
+            unitCostCurrencyCode: 'Currency is required with a cost',
+          });
+        }
+        if (suppliedUnitCost === undefined && effectiveCurrency) {
+          parseMoneyMajor(String(effectiveCost), effectiveCurrency, 'unitCost');
+        }
+        if (unitCostValIndex >= 0) vals[unitCostValIndex] = effectiveCost;
+      }
       if (req.body.isActive === false) {
         await assertItemDeletable(client, restaurantId, itemId);
       }
@@ -1237,8 +1333,17 @@ exports.createPurchaseRequest = async (req, res, next) => {
     const urgency = URGENCY_LEVELS.includes(req.body.urgency) ? req.body.urgency : 'medium';
     const estimatedCost = req.body.estimatedCost == null ? null : parseQty(req.body.estimatedCost, 'estimatedCost');
     const estimatedUnitCostCents = parseEstimatedUnitCostCents(req.body.estimatedUnitCostCents ?? req.body.estimated_unit_cost_cents);
-    const estimatedCurrencyCode = parseCurrencyCode(req.body.estimatedCurrencyCode ?? req.body.estimated_currency_code)
-      || (estimatedUnitCostCents != null ? (restaurant.currency_code || null) : null);
+    const estimatedCurrencyCode = parseCurrencyCode(req.body.estimatedCurrencyCode ?? req.body.estimated_currency_code);
+    if (estimatedUnitCostCents != null && !estimatedCurrencyCode) {
+      throw new AppError('Validation failed', 400, 'validation_failed', {
+        estimatedCurrencyCode: 'Currency is required with an estimated unit cost',
+      });
+    }
+    if (estimatedCost != null && estimatedCost < 0) {
+      throw new AppError('Validation failed', 400, 'validation_failed', {
+        estimatedCost: 'Estimated cost cannot be negative',
+      });
+    }
     const clientOperationId = parseOperationId(req.body.clientOperationId);
     const hash = payloadHash({
       itemName: canonicalText(itemName, 160),
@@ -1432,6 +1537,20 @@ exports.updatePurchaseRequest = async (req, res, next) => {
       );
       if (!current) throw new AppError('Purchase request not found', 404, 'purchase_request_not_found');
       await assertExistingItemLocationAccess(restaurant, req.user.id, current.location_id, client);
+      const effectiveEstimateCents = 'estimated_unit_cost_cents' in fields
+        ? fields.estimated_unit_cost_cents : current.estimated_unit_cost_cents;
+      const effectiveEstimateCurrency = 'estimated_currency_code' in fields
+        ? fields.estimated_currency_code : current.estimated_currency_code;
+      if (effectiveEstimateCents != null && !isValidCurrencyCode(effectiveEstimateCurrency)) {
+        throw new AppError('Validation failed', 400, 'validation_failed', {
+          estimatedCurrencyCode: 'Currency is required with an estimated unit cost',
+        });
+      }
+      if (fields.estimated_cost != null && fields.estimated_cost < 0) {
+        throw new AppError('Validation failed', 400, 'validation_failed', {
+          estimatedCost: 'Estimated cost cannot be negative',
+        });
+      }
 
       const materialChanges = MATERIAL_FIELDS.filter((field) => {
         if (!(field in fields)) return false;

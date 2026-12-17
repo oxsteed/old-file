@@ -234,15 +234,21 @@ describe('Phase 6: plate cost and margin', () => {
   const restaurantRow = { currency_code: 'USD' };
   const itemRow = { id: 41, name: 'Jerk Chicken Plate', price_cents: 1500, currency_code: 'USD' };
   const componentRows = [
-    { menu_item_id: 41, inventory_item_id: 17, inventory_item_name: 'Chicken', inventory_unit: 'kg', required_quantity: '0.5', required_unit: 'kg', conversion_factor: '1', yield_percent: '80', unit_cost: '4.00' },
-    { menu_item_id: 41, inventory_item_id: 18, inventory_item_name: 'Bun', inventory_unit: 'each', required_quantity: '2', required_unit: 'each', conversion_factor: '1', yield_percent: '100', unit_cost: '0.30' },
+    { menu_item_id: 41, inventory_item_id: 17, inventory_item_name: 'Chicken', inventory_unit: 'kg', required_quantity: '0.5', required_unit: 'kg', conversion_factor: '1', yield_percent: '80', unit_cost: '4.00', unit_cost_currency_code: undefined },
+    { menu_item_id: 41, inventory_item_id: 18, inventory_item_name: 'Bun', inventory_unit: 'each', required_quantity: '2', required_unit: 'each', conversion_factor: '1', yield_percent: '100', unit_cost: '0.30', unit_cost_currency_code: undefined },
   ];
 
   function mockFoodCostQueries({ restaurantCurrency = 'USD', itemCurrency = 'USD', components = componentRows } = {}) {
     mockQuery.mockImplementation(async (sql) => {
       if (sql.startsWith('SELECT currency_code FROM food_restaurants')) return { rows: [{ currency_code: restaurantCurrency }] };
       if (sql.includes('FROM food_menu_items')) return { rows: [{ ...itemRow, currency_code: itemCurrency }] };
-      if (sql.includes('FROM restaurant_inventory_item_mappings')) return { rows: components };
+      if (sql.includes('FROM restaurant_inventory_item_mappings')) {
+        return { rows: components.map((row) => ({
+          ...row,
+          unit_cost_currency_code: row.unit_cost_currency_code === undefined
+            ? restaurantCurrency : row.unit_cost_currency_code,
+        })) };
+      }
       return { rows: [] };
     });
   }
@@ -276,6 +282,18 @@ describe('Phase 6: plate cost and margin', () => {
     expect(cost.cost_cents).toBe(310);
     expect(cost.margin_cents).toBe(null);
     expect(cost.margin_percent).toBe(null);
+  });
+
+  test('null-currency components are excluded, never assumed restaurant currency', async () => {
+    mockFoodCostQueries({
+      components: componentRows.map((row) => ({ ...row, unit_cost_currency_code: null })),
+    });
+    const cost = await computeMenuItemFoodCost(client, { restaurantId: 3, menuItemId: 41 });
+    expect(cost.currency_mismatch).toBe(true);
+    expect(cost.cost_cents).toBe(0);
+    expect(cost.margin_cents).toBe(null);
+    expect(cost.excluded_mixed_currency_components).toHaveLength(2);
+    expect(cost.components[0].line_cost_cents).toBe(null);
   });
 
   test('zero-decimal currency uses 1 minor unit per major unit', async () => {
@@ -320,9 +338,9 @@ describe('Phase 6: plate cost and margin', () => {
       }
       if (sql.includes('FROM restaurant_inventory_item_mappings')) {
         return { rows: [
-          { ...componentRows[0] },
-          { ...componentRows[1] },
-          { menu_item_id: 42, inventory_item_id: 19, inventory_item_name: 'Greens', inventory_unit: 'kg', required_quantity: '0.1', required_unit: 'kg', conversion_factor: '1', yield_percent: '100', unit_cost: '2.00' },
+          { ...componentRows[0], unit_cost_currency_code: 'USD' },
+          { ...componentRows[1], unit_cost_currency_code: 'USD' },
+          { menu_item_id: 42, inventory_item_id: 19, inventory_item_name: 'Greens', inventory_unit: 'kg', required_quantity: '0.1', required_unit: 'kg', conversion_factor: '1', yield_percent: '100', unit_cost: '2.00', unit_cost_currency_code: 'USD' },
         ] };
       }
       return { rows: [] };

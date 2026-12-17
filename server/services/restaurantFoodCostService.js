@@ -39,22 +39,23 @@ function costLine(row) {
 }
 
 function buildFoodCost({ item, restaurantCurrency, components }) {
-  const currencyCode = item.currency_code || restaurantCurrency || 'USD';
-  const costCurrency = restaurantCurrency || currencyCode;
-  const minorUnits = minorUnitsPerMajor(costCurrency);
-  // Mixed-currency components are excluded, never summed as restaurant
-  // currency; the dish reports them and its margin stays unknown.
-  const included = components.filter((line) => !line.unit_cost_currency_code
-    || String(line.unit_cost_currency_code).toUpperCase() === String(costCurrency).toUpperCase());
+  const currencyCode = item.currency_code || restaurantCurrency || null;
+  const costCurrency = restaurantCurrency || item.currency_code || null;
+  const minorUnits = costCurrency ? minorUnitsPerMajor(costCurrency) : null;
+  // Mixed-currency and currency-less components are excluded, never
+  // summed as restaurant currency and never assumed to be it; the dish
+  // reports them and its margin stays unknown.
+  const included = components.filter((line) => Boolean(costCurrency && line.unit_cost_currency_code)
+    && String(line.unit_cost_currency_code).toUpperCase() === String(costCurrency).toUpperCase());
   const excluded = components.filter((line) => !included.includes(line));
   const costMajor = included.reduce((sum, line) => sum + line.line_cost_major, 0);
-  const costCents = Math.round(costMajor * minorUnits);
+  const costCents = minorUnits == null ? null : Math.round(costMajor * minorUnits);
   const currencyMismatch = currencyCode !== costCurrency || excluded.length > 0;
   const priceCents = Number(item.price_cents) || 0;
   // No recipe means no cost basis: report the margin as unknown, never as
   // a 100% margin on a zero cost, or an unmapped dish looks free to make.
   const noCostBasis = components.length === 0;
-  const marginCents = currencyMismatch || noCostBasis ? null : priceCents - costCents;
+  const marginCents = currencyMismatch || noCostBasis || costCents == null ? null : priceCents - costCents;
   const marginPercent = currencyMismatch || noCostBasis || priceCents <= 0
     ? null
     : Math.round(((priceCents - costCents) / priceCents) * 10000) / 100;
@@ -78,7 +79,8 @@ function buildFoodCost({ item, restaurantCurrency, components }) {
     has_mappings: components.length > 0,
     components: components.map((line) => ({
       ...line,
-      line_cost_cents: Math.round(line.line_cost_major * minorUnits),
+      line_cost_cents: minorUnits == null || !included.includes(line)
+        ? null : Math.round(line.line_cost_major * minorUnits),
     })),
     computed_at: new Date().toISOString(),
   };

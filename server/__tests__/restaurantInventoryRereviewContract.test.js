@@ -21,7 +21,11 @@ const foodShared = fs.readFileSync(
 
 describe('inventory re-review client contract', () => {
   test('dashboard failure banner shows regardless of items, KPIs never fall back', () => {
-    expect(page).toContain('{dashError && (');
+    expect(page).toContain('{dashboardError && (');
+    expect(page).toContain('{itemsError && (');
+    expect(page).toContain("t('food.inv.itemsError')");
+    expect(page).toContain('const riskKnown = Boolean(dashboard) && !dashboardError;');
+    expect(page).not.toContain('dashError');
     expect(page).not.toContain('dashError && items.length === 0');
     expect(page).not.toContain('risk.total_items ?? items.length');
     expect(page).not.toContain("requests.filter((r) => r.status === 'pending').length");
@@ -51,7 +55,8 @@ describe('inventory re-review client contract', () => {
     expect(page).toContain('legalItems.map');
     expect(page).toContain('substituteSupplierApproved');
     expect(page).toContain("t('food.inv.substituteReason')");
-    expect(page).toContain('majorToMinorUnits(form.invoiceTotal');
+    expect(page).toContain('parseMoneyInput(form.invoiceTotal, effectiveInvoiceCurrency)');
+    expect(page).not.toContain('?? 0)');
     expect(page).not.toContain('Number(form.invoiceTotal) * 100');
   });
 
@@ -62,9 +67,26 @@ describe('inventory re-review client contract', () => {
     expect(page).toContain("t('food.inv.setupAction')");
     expect(page).toContain("r.status === 'approved'");
     expect(page).toContain("handleRequestStatus(r, 'rejected')");
-    expect(page).toContain('items.filter((item) => num(item.usable_quantity ?? item.available_quantity) > 0)');
+    expect(page).toContain('items.filter((item) => availableQty(item) > 0)');
     expect(page).toContain("t('food.inv.suppliersError')");
     expect(page).toContain("t('food.inv.areasError')");
+  });
+
+  test('MED7-10 honesty: pager loaded gate, reactivate, supplier-error lock, strict store, money validity', () => {
+    expect(page).toContain('if (!loaded) return null;');
+    expect(page).toContain('loaded={requestsLoaded}');
+    expect(page).toContain('loaded={issuesLoaded}');
+    expect(page).toContain("status: 'active', isActive: true");
+    expect(page).toContain('isActive: true, clientOperationId: operation.id');
+    expect(page).toContain('suppliersError={suppliersError}');
+    expect(page).toContain('disabled={Boolean(suppliersError)}');
+    expect(page).toContain('const effectiveStore = request.location_id');
+    expect(page).toContain('Number(i.location_id) === Number(effectiveStore)');
+    expect(page).toContain('!moneyValid');
+    expect(page).toContain("t('food.inv.invalidAmount')");
+    expect(page).toContain("t('food.inv.invalidCurrency')");
+    expect(foodShared).toContain('export function parseMoneyInput');
+    expect(foodShared).toContain('export function isValidCurrencyCode');
   });
 
   test('currency exponent helper covers JPY and KWD', () => {

@@ -41,7 +41,10 @@ import {
   writeOffInventoryLot,
 } from '../../api/restaurants';
 import { useDisplayPoller } from '../../hooks/useDisplayPoller';
-import { FoodBrand, apiErrorMessage, majorToMinorUnits, minorUnitStep } from './foodShared';
+import {
+  FoodBrand, apiErrorMessage, minorUnitStep, parseMoneyInput,
+  isValidCurrencyCode, isValidMoneyInput,
+} from './foodShared';
 import PageShell from '../../components/PageShell';
 import '../../styles/FoodPages.css';
 
@@ -80,6 +83,14 @@ function useOperationId() {
 function num(value) {
   const n = Number(value);
   return Number.isFinite(n) ? n : 0;
+}
+
+// Available is usable minus reserved: the quantity waste/usage may
+// actually take. Filtering waste by usable offers fully reserved stock
+// the server then refuses.
+function availableQty(item) {
+  if (item.available_quantity != null) return num(item.available_quantity);
+  return Math.max(0, num(item.usable_quantity) - num(item.reserved_quantity));
 }
 
 function isLow(item) {
@@ -121,7 +132,7 @@ function AdjustModal({ item, initialType, onSave, onClose }) {
   const qtyValid = qtyNumber != null && Number.isFinite(qtyNumber)
     && (type === 'count' ? qtyNumber >= 0
       : type === 'correction' ? qtyNumber !== 0
-        : qtyNumber > 0);
+        : qtyNumber > 0 && qtyNumber <= availableQty(item));
   const edit = (setter) => (value) => { operation.payloadEdited(); setter(value); };
 
   const handle = async () => {
@@ -200,8 +211,13 @@ function AddItemModal({ restaurantId, suppliers, areas, locations, canCreateSupp
     setForm((p) => ({ ...p, [k]: v }));
   };
 
+  const currencyValid = form.currency.trim() === '' || isValidCurrencyCode(form.currency);
+  const costValid = form.unitCost === ''
+    || (currencyValid && form.currency.trim() !== '' && isValidMoneyInput(form.unitCost, form.currency))
+    || (form.currency.trim() === '' && Number(form.unitCost) === 0);
+  const moneyValid = currencyValid && costValid;
   const handle = async () => {
-    if (!form.name.trim()) return;
+    if (!form.name.trim() || !moneyValid) return;
     itemOperation.markAttempted();
     supplierOperation.markAttempted();
     openingOperation.markAttempted();
@@ -210,11 +226,16 @@ function AddItemModal({ restaurantId, suppliers, areas, locations, canCreateSupp
       let supplierId = form.supplierId ? Number(form.supplierId) : undefined;
       let supplierName;
       if (!supplierId && form.newSupplierName.trim()) {
-        const supplier = await createInventorySupplier(restaurantId, {
+        const supplierResult = await createInventorySupplier(restaurantId, {
           name: form.newSupplierName.trim(),
+          status: 'active', isActive: true,
           clientOperationId: supplierOperation.id,
         });
-        supplierId = supplier?.id ? Number(supplier.id) : undefined;
+        const supplier = supplierResult?.supplier || supplierResult;
+        if (!supplier?.id || supplier.is_active === false || supplier.status === 'inactive') {
+          throw new Error(t('food.inv.supplierInactive'));
+        }
+        supplierId = Number(supplier.id);
         supplierName = form.newSupplierName.trim();
       }
       await createInventoryItem(restaurantId, {
@@ -225,7 +246,7 @@ function AddItemModal({ restaurantId, suppliers, areas, locations, canCreateSupp
         reorderPoint: form.reorderPoint === '' ? 0 : Number(form.reorderPoint),
         criticalLevel: form.criticalLevel === '' ? 0 : Number(form.criticalLevel),
         parLevel: form.parLevel === '' ? 0 : Number(form.parLevel),
-        unitCost: form.unitCost === '' ? 0 : Number(form.unitCost),
+        unitCost: form.unitCost === '' ? 0 : form.unitCost,
         unitCostCurrencyCode: form.currency.trim().toUpperCase() || undefined,
         supplierId,
         supplierName,
@@ -274,9 +295,11 @@ function AddItemModal({ restaurantId, suppliers, areas, locations, canCreateSupp
       </Field>
       <Field label={t('food.inv.unitCost')}>
         <input aria-label={t('food.inv.unitCost')} type="number" step={minorUnitStep(form.currency || currencyCode)} min="0" value={form.unitCost} onChange={(e) => set('unitCost', e.target.value)} />
+        {!costValid && <span className="fd-card-meta">{t('food.inv.invalidAmount')}</span>}
       </Field>
       <Field label={t('food.inv.currency')}>
         <input aria-label={t('food.inv.currency')} value={form.currency} maxLength={3} onChange={(e) => set('currency', e.target.value)} />
+        {!currencyValid && <span className="fd-card-meta">{t('food.inv.invalidCurrency')}</span>}
       </Field>
       <Field label={t('food.inv.supplier')}>
         <select aria-label={t('food.inv.supplier')} value={form.supplierId} onChange={(e) => set('supplierId', e.target.value)}>
@@ -312,7 +335,7 @@ function AddItemModal({ restaurantId, suppliers, areas, locations, canCreateSupp
       </Field>
       <div className="fd-pos-modal-actions">
         <button className="fd-btn-secondary" onClick={onClose} data-track="ui.a4070f708e.26">{t('food.common.cancel')}</button>
-        <button className="fd-btn" onClick={handle} disabled={saving || !form.name.trim()} data-track="ui.a4070f708e.27">
+        <button className="fd-btn" onClick={handle} disabled={saving || !form.name.trim() || !moneyValid} data-track="ui.a4070f708e.27">
           {saving ? t('food.common.saving') : t('food.inv.addItem')}
         </button>
       </div>
@@ -320,7 +343,7 @@ function AddItemModal({ restaurantId, suppliers, areas, locations, canCreateSupp
   );
 }
 
-function ReceiveModal({ restaurantId, request, items, suppliers, canManage, currencyCode, onSaved, onClose }) {
+function ReceiveModal({ restaurantId, request, items, suppliers, suppliersError, onRetrySuppliers, locations, canManage, currencyCode, onSaved, onClose }) {
   const { t } = useTranslation();
   const remaining = Math.max(0, num(request.requested_quantity) - num(request.received_quantity));
   // Legal items only: the linked item, or same name/unit/store items for a
@@ -330,8 +353,16 @@ function ReceiveModal({ restaurantId, request, items, suppliers, canManage, curr
     const nameMatches = i.name?.trim().toLowerCase() === request.item_name?.trim().toLowerCase();
     const unitMatches = String(i.unit || '').trim().toLowerCase()
       === String(request.unit || '').trim().toLowerCase();
-    const storeMatches = !request.location_id || !i.location_id
-      || Number(i.location_id) === Number(request.location_id);
+    // Strict store: a storeless item never matches a store request, and
+    // a storeless legacy request resolves to the primary store exactly
+    // like the server, so the picker never offers a dead-end item.
+    const effectiveStore = request.location_id
+      ?? locations?.find((loc) => loc.is_primary)?.id
+      ?? locations?.[0]?.id
+      ?? null;
+    const storeMatches = effectiveStore != null
+      && i.location_id != null
+      && Number(i.location_id) === Number(effectiveStore);
     return nameMatches && unitMatches && storeMatches;
   });
   const matched = legalItems[0] || null;
@@ -349,7 +380,7 @@ function ReceiveModal({ restaurantId, request, items, suppliers, canManage, curr
   const set = (k, v) => { operation.payloadEdited(); setForm((p) => ({ ...p, [k]: v })); };
 
   const selectedSupplier = suppliers.find((sup) => String(sup.id) === form.supplierId) || null;
-  const supplierMismatch = Boolean(
+  const supplierMismatch = !suppliersError && Boolean(
     (request.supplier_id && (!form.supplierId
       || Number(form.supplierId) !== Number(request.supplier_id)))
     || (!request.supplier_id && request.supplier_name && selectedSupplier
@@ -363,7 +394,13 @@ function ReceiveModal({ restaurantId, request, items, suppliers, canManage, curr
     && accepted <= received;
   const substituteValid = !supplierMismatch
     || (canManage && form.substituteApproved && form.substituteReason.trim().length > 0);
-  const canSave = Boolean(form.itemId) && quantitiesValid && substituteValid;
+  const effectiveInvoiceCurrency = form.invoiceCurrency.trim() || currencyCode || '';
+  const invoiceCurrencyValid = form.invoiceCurrency.trim() === ''
+    || isValidCurrencyCode(form.invoiceCurrency);
+  const invoiceTotalValid = form.invoiceTotal === ''
+    || (invoiceCurrencyValid && parseMoneyInput(form.invoiceTotal, effectiveInvoiceCurrency) != null);
+  const moneyValid = invoiceCurrencyValid && invoiceTotalValid;
+  const canSave = Boolean(form.itemId) && quantitiesValid && substituteValid && moneyValid;
 
   const handle = async () => {
     if (!canSave) return;
@@ -377,7 +414,7 @@ function ReceiveModal({ restaurantId, request, items, suppliers, canManage, curr
         invoiceNumber: form.invoiceNumber || undefined,
         invoiceTotalCents: form.invoiceTotal === ''
           ? undefined
-          : (majorToMinorUnits(form.invoiceTotal, form.invoiceCurrency || currencyCode) ?? 0),
+          : parseMoneyInput(form.invoiceTotal, effectiveInvoiceCurrency),
         invoiceCurrencyCode: form.invoiceCurrency.trim().toUpperCase() || undefined,
         substituteSupplierApproved: supplierMismatch ? form.substituteApproved : undefined,
         supplierMismatchReason: supplierMismatch ? form.substituteReason.trim() : undefined,
@@ -418,10 +455,20 @@ function ReceiveModal({ restaurantId, request, items, suppliers, canManage, curr
         {legalItems.length === 0 && <span className="fd-card-meta">{t('food.inv.noLegalItem')}</span>}
       </Field>
       <Field label={t('food.inv.supplier')}>
-        <select aria-label={t('food.inv.supplier')} value={form.supplierId} onChange={(e) => set('supplierId', e.target.value)}>
+        <select aria-label={t('food.inv.supplier')} value={form.supplierId} disabled={Boolean(suppliersError)} onChange={(e) => set('supplierId', e.target.value)}>
           <option value="">{t('food.inv.noSupplier')}</option>
+          {suppliersError && request.supplier_id
+            && !suppliers.some((sup) => String(sup.id) === String(request.supplier_id)) && (
+            <option value={request.supplier_id}>{request.supplier_name || t('food.inv.expectedSupplier')}</option>
+          )}
           {suppliers.map((sup) => <option key={sup.id} value={sup.id}>{sup.name}</option>)}
         </select>
+        {suppliersError && (
+          <span className="fd-card-meta">
+            {t('food.inv.suppliersError')}{' '}
+            <button type="button" className="fd-btn-secondary fd-btn-sm" onClick={onRetrySuppliers} data-track="ui.a4070f708e.60">{t('food.common.retry')}</button>
+          </span>
+        )}
       </Field>
       {supplierMismatch && (
         <div className="fd-inv-alert" role="note">
@@ -462,10 +509,13 @@ function ReceiveModal({ restaurantId, request, items, suppliers, canManage, curr
       </Field>
       <Field label={`${t('food.inv.invoiceTotal')} (${t('food.inv.optional')})`}>
         <input aria-label={t('food.inv.invoiceTotal')} type="number" step={minorUnitStep(form.invoiceCurrency || currencyCode)} min="0" value={form.invoiceTotal} onChange={(e) => set('invoiceTotal', e.target.value)} />
-        <span className="fd-card-meta">{t('food.inv.invoiceMatchHint')}</span>
+        {!invoiceTotalValid
+          ? <span className="fd-card-meta">{t('food.inv.invalidAmount')}</span>
+          : <span className="fd-card-meta">{t('food.inv.invoiceMatchHint')}</span>}
       </Field>
       <Field label={t('food.inv.currency')}>
         <input aria-label={t('food.inv.currency')} value={form.invoiceCurrency} maxLength={3} onChange={(e) => set('invoiceCurrency', e.target.value)} />
+        {!invoiceCurrencyValid && <span className="fd-card-meta">{t('food.inv.invalidCurrency')}</span>}
       </Field>
       <div className="fd-pos-modal-actions">
         <button className="fd-btn-secondary" onClick={onClose} data-track="ui.a4070f708e.28">{t('food.common.cancel')}</button>
@@ -633,8 +683,13 @@ function EditItemModal({ restaurantId, item, onSaved, onClose }) {
   });
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setForm((p) => ({ ...p, [k]: v }));
-  const valid = [form.parLevel, form.reorderPoint, form.criticalLevel, form.unitCost]
-    .every((v) => v === '' || (Number.isFinite(Number(v)) && Number(v) >= 0));
+  const currencyValid = form.currency.trim() === '' || isValidCurrencyCode(form.currency);
+  const costValid = form.unitCost === ''
+    || (currencyValid && form.currency.trim() !== '' && isValidMoneyInput(String(form.unitCost), form.currency))
+    || (form.currency.trim() === '' && Number(form.unitCost) === 0);
+  const valid = currencyValid && costValid
+    && [form.parLevel, form.reorderPoint, form.criticalLevel]
+      .every((v) => v === '' || (Number.isFinite(Number(v)) && Number(v) >= 0));
   const handle = async () => {
     if (!valid) return;
     setSaving(true);
@@ -643,8 +698,8 @@ function EditItemModal({ restaurantId, item, onSaved, onClose }) {
         parLevel: form.parLevel === '' ? 0 : Number(form.parLevel),
         reorderPoint: form.reorderPoint === '' ? 0 : Number(form.reorderPoint),
         criticalLevel: form.criticalLevel === '' ? 0 : Number(form.criticalLevel),
-        unitCost: form.unitCost === '' ? 0 : Number(form.unitCost),
-        unitCostCurrencyCode: form.currency.trim().toUpperCase() || undefined,
+        unitCost: form.unitCost === '' ? 0 : String(form.unitCost),
+        unitCostCurrencyCode: form.currency.trim().toUpperCase() || null,
       });
       toast.success(t('food.inv.itemSaved'));
       onSaved();
@@ -668,9 +723,11 @@ function EditItemModal({ restaurantId, item, onSaved, onClose }) {
       </Field>
       <Field label={t('food.inv.unitCost')}>
         <input aria-label={t('food.inv.unitCost')} type="number" step={minorUnitStep(form.currency)} min="0" value={form.unitCost} onChange={(e) => set('unitCost', e.target.value)} />
+        {!costValid && <span className="fd-card-meta">{t('food.inv.invalidAmount')}</span>}
       </Field>
       <Field label={t('food.inv.currency')}>
         <input aria-label={t('food.inv.currency')} value={form.currency} maxLength={3} onChange={(e) => set('currency', e.target.value)} />
+        {!currencyValid && <span className="fd-card-meta">{t('food.inv.invalidCurrency')}</span>}
       </Field>
       <div className="fd-pos-modal-actions">
         <button className="fd-btn-secondary" onClick={onClose} data-track="ui.a4070f708e.45">{t('food.common.cancel')}</button>
@@ -693,9 +750,10 @@ function AreaModal({ restaurantId, onSaved, onClose }) {
     operation.markAttempted();
     setSaving(true);
     try {
-      await createInventoryArea(restaurantId, {
-        name: name.trim(), areaType, clientOperationId: operation.id,
+      const area = await createInventoryArea(restaurantId, {
+        name: name.trim(), areaType, isActive: true, clientOperationId: operation.id,
       });
+      if (!area?.id || area.is_active === false) throw new Error(t('food.inv.areaInactive'));
       toast.success(t('food.inv.areaSaved'));
       onSaved();
       onClose();
@@ -737,9 +795,12 @@ function SupplierModal({ restaurantId, onSaved, onClose }) {
     operation.markAttempted();
     setSaving(true);
     try {
-      await createInventorySupplier(restaurantId, {
-        name: name.trim(), clientOperationId: operation.id,
+      const supplier = await createInventorySupplier(restaurantId, {
+        name: name.trim(), status: 'active', isActive: true, clientOperationId: operation.id,
       });
+      if (!supplier?.id || supplier.is_active === false || supplier.status === 'inactive') {
+        throw new Error(t('food.inv.supplierInactive'));
+      }
       toast.success(t('food.inv.supplierSaved'));
       onSaved();
       onClose();
@@ -764,9 +825,12 @@ function SupplierModal({ restaurantId, onSaved, onClose }) {
   );
 }
 
-function Pager({ offset, total, onChange }) {
+function Pager({ offset, total, loaded, onChange }) {
   const { t } = useTranslation();
-  const from = total === 0 ? 0 : offset + 1;
+  // Until the first page load succeeds the total is unknown, not zero:
+  // never print a false "Showing 0-0 of 0".
+  if (!loaded) return null;
+  const from = total === 0 ? 0 : Math.min(offset + 1, total);
   const to = Math.min(total, offset + PAGE_SIZE);
   return (
     <div className="fd-inv-bar">
@@ -800,7 +864,10 @@ export default function RestaurantInventoryPage() {
   const [ledgerError, setLedgerError] = useState(false);
   const [ledgerLoading, setLedgerLoading] = useState(false);
   const [loading, setLoading] = useState(true);
-  const [dashError, setDashError] = useState(false);
+  const [dashboardError, setDashboardError] = useState(false);
+  const [itemsError, setItemsError] = useState(false);
+  const [requestsLoaded, setRequestsLoaded] = useState(false);
+  const [issuesLoaded, setIssuesLoaded] = useState(false);
   const [tab, setTab] = useState('items');
   const [stockFilter, setStockFilter] = useState(null);
 
@@ -855,9 +922,11 @@ export default function RestaurantInventoryPage() {
       ]);
       if (dashResult.status === 'fulfilled') setDashboard(dashResult.value);
       if (listResult.status === 'fulfilled') setItems(listResult.value);
-      const failed = dashResult.status === 'rejected' || listResult.status === 'rejected';
-      setDashError(failed);
-      if (failed) {
+      // Dashboard and items fail independently: one slice going stale
+      // never blanks or falsely certifies the other.
+      setDashboardError(dashResult.status === 'rejected');
+      setItemsError(listResult.status === 'rejected');
+      if (dashResult.status === 'rejected' || listResult.status === 'rejected') {
         throw (dashResult.status === 'rejected' ? dashResult.reason : listResult.reason);
       }
     } finally {
@@ -876,6 +945,7 @@ export default function RestaurantInventoryPage() {
       setRequests(page?.requests || []);
       setRequestsTotal(page?.total ?? (page?.requests || []).length);
       setRequestsError(false);
+      setRequestsLoaded(true);
     } catch {
       setRequestsError(true);
     } finally {
@@ -889,6 +959,7 @@ export default function RestaurantInventoryPage() {
       setIssues(page?.issues || []);
       setIssuesTotal(page?.total ?? (page?.issues || []).length);
       setIssuesError(false);
+      setIssuesLoaded(true);
     } catch {
       setIssuesError(true);
     } finally {
@@ -1094,7 +1165,7 @@ export default function RestaurantInventoryPage() {
   const risk = dashboard?.risk || {};
   const setupChecks = [
     {
-      key: 'setupAddItem', done: items.length > 0,
+      key: 'setupAddItem', done: itemsError ? null : items.length > 0,
       action: canManage ? () => setShowAddItem(true) : null,
     },
     {
@@ -1107,7 +1178,7 @@ export default function RestaurantInventoryPage() {
     },
     {
       key: 'setupPar',
-      done: items.some((i) => num(i.par_level) > 0 && num(i.reorder_point) > 0),
+      done: itemsError ? null : items.some((i) => num(i.par_level) > 0 && num(i.reorder_point) > 0),
       action: canManage && items.length > 0 ? () => setEditItem(items[0]) : null,
     },
   ];
@@ -1121,7 +1192,7 @@ export default function RestaurantInventoryPage() {
     );
   }
 
-  const riskKnown = Boolean(dashboard) && !dashError;
+  const riskKnown = Boolean(dashboard) && !dashboardError;
   const kpiValue = (value) => (riskKnown && value != null ? value : '—');
   const kpis = [
     {
@@ -1177,14 +1248,19 @@ export default function RestaurantInventoryPage() {
           )}
         </div>
 
-        {pollOffline && (
+        {pollOffline && !dashboardError && !itemsError && (
           <div className="fd-inv-alert" role="alert">
             {t('food.inv.pollError')} <button type="button" className="fd-btn fd-btn-sm" onClick={retryNow} data-track="ui.a4070f708e.16">{t('food.common.retry')}</button>
           </div>
         )}
-        {dashError && (
+        {dashboardError && (
           <div className="fd-inv-alert" role="alert">
             {t('food.inv.dashboardError')} <button type="button" className="fd-btn fd-btn-sm" onClick={retryNow} data-track="ui.a4070f708e.17">{t('food.common.retry')}</button>
+          </div>
+        )}
+        {itemsError && (
+          <div className="fd-inv-alert" role="alert">
+            {t('food.inv.itemsError')} <button type="button" className="fd-btn fd-btn-sm" onClick={retryNow} data-track="ui.a4070f708e.61">{t('food.common.retry')}</button>
           </div>
         )}
         {suppliersError && (
@@ -1197,7 +1273,7 @@ export default function RestaurantInventoryPage() {
             {t('food.inv.areasError')} <button type="button" className="fd-btn fd-btn-sm" onClick={loadAreas} data-track="ui.a4070f708e.52">{t('food.common.retry')}</button>
           </div>
         )}
-        {!dashboard && !dashError && (
+        {!dashboard && !dashboardError && (
           <div className="fd-inv-alert" role="note">{t('food.inv.permissionUnknown')}</div>
         )}
         {dashboard && !canUpdate && (
@@ -1219,7 +1295,7 @@ export default function RestaurantInventoryPage() {
           ))}
         </div>
 
-        {setupIncomplete && !dashError && (
+        {setupIncomplete && !dashboardError && !itemsError && (
           <div className="fd-inv-setup">
             <strong>{t('food.inv.setupTitle')}</strong>
             <span className="fd-card-meta">{t('food.inv.setupHint')}</span>
@@ -1268,14 +1344,14 @@ export default function RestaurantInventoryPage() {
               <button
                 type="button"
                 className="fd-btn-secondary fd-btn-sm"
-                disabled={autoReordering || !canUpdate || dashError || items.length === 0 || lowItems.length === 0}
+                disabled={autoReordering || !canUpdate || itemsError || items.length === 0 || lowItems.length === 0}
                 title={items.length === 0 || lowItems.length === 0 ? t('food.inv.draftReordersNoLow') : undefined}
                 onClick={handleAutoReorder}
                 data-track="ui.a4070f708e.20"
               >
                 {autoReordering ? t('food.common.saving') : t('food.inv.autoReorder')}
               </button>
-              {(items.length === 0 || lowItems.length === 0) && (
+              {!itemsError && (items.length === 0 || lowItems.length === 0) && (
                 <span className="fd-card-meta">{t('food.inv.draftReordersNoLow')}</span>
               )}
             </div>
@@ -1287,13 +1363,13 @@ export default function RestaurantInventoryPage() {
                 </button>
               </div>
             )}
-            {lowItems.length > 0 && (
+            {!itemsError && lowItems.length > 0 && (
               <div className="fd-inv-alert">
                 ⚠ {t('food.inv.lowAlert', { n: lowItems.length })}
               </div>
             )}
             <div className="fd-inv-list">
-              {items.length === 0 && !dashError && (
+              {items.length === 0 && !itemsError && (
                 <EmptyState
                   icon={Package}
                   title={t('food.inv.nothingTracked')}
@@ -1304,7 +1380,7 @@ export default function RestaurantInventoryPage() {
                   ) : undefined}
                 />
               )}
-              {items.length > 0 && filteredItems.length === 0 && !dashError && (
+              {items.length > 0 && filteredItems.length === 0 && !itemsError && (
                 <EmptyState icon={Package} title={t('food.inv.noItems')} />
               )}
               {filteredItems.map((item) => {
@@ -1428,7 +1504,7 @@ export default function RestaurantInventoryPage() {
                 </button>
               </div>
             )}
-            <Pager offset={requestsOffset} total={requestsTotal} onChange={(next) => { setRequestsOffset(next); loadRequests(next); }} />
+            <Pager offset={requestsOffset} total={requestsTotal} loaded={requestsLoaded} onChange={(next) => { setRequestsOffset(next); loadRequests(next); }} />
             <div className="fd-inv-list">
               {requestsLoading && requests.length === 0 && (
                 <div className="fd-card-meta">{t('food.common.loading')}</div>
@@ -1525,7 +1601,7 @@ export default function RestaurantInventoryPage() {
                 </button>
               </div>
             )}
-            <Pager offset={issuesOffset} total={issuesTotal} onChange={(next) => { setIssuesOffset(next); loadIssues(next); }} />
+            <Pager offset={issuesOffset} total={issuesTotal} loaded={issuesLoaded} onChange={(next) => { setIssuesOffset(next); loadIssues(next); }} />
             <div className="fd-inv-list">
               {issuesLoading && issues.length === 0 && (
                 <div className="fd-card-meta">{t('food.common.loading')}</div>
@@ -1560,18 +1636,18 @@ export default function RestaurantInventoryPage() {
               <span className="fd-card-meta">{t('food.inv.wasteHint')}</span>
             </div>
             <div className="fd-inv-list">
-              {items.length === 0 && !dashError && (
+              {items.length === 0 && !itemsError && (
                 <EmptyState icon={Package} title={t('food.inv.nothingTracked')} />
               )}
-              {items.length > 0 && items.every((item) => num(item.usable_quantity ?? item.available_quantity) <= 0) && !dashError && (
+              {items.length > 0 && items.every((item) => availableQty(item) <= 0) && !itemsError && (
                 <EmptyState icon={Package} title={t('food.inv.noWasteItems')} />
               )}
-              {items.filter((item) => num(item.usable_quantity ?? item.available_quantity) > 0).map((item) => (
+              {items.filter((item) => availableQty(item) > 0).map((item) => (
                 <div key={item.id} className="fd-inv-item">
                   <div className="fd-inv-item-main">
                     <strong>{item.name}</strong>
                     <span className="fd-card-meta">
-                      {t('food.inv.usable')}: {num(item.usable_quantity ?? item.available_quantity)} {item.unit}
+                      {t('food.inv.available')}: {availableQty(item)} {item.unit}
                     </span>
                   </div>
                   {canUpdate && (
@@ -1765,6 +1841,9 @@ export default function RestaurantInventoryPage() {
           request={receiveRequest}
           items={items}
           suppliers={suppliers}
+          suppliersError={suppliersError}
+          onRetrySuppliers={loadSuppliers}
+          locations={locations}
           canManage={canManage}
           currencyCode={dashboard?.restaurant?.currency_code}
           onSaved={() => { loadRequests(); retryNow(); }}

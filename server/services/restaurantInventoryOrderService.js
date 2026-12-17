@@ -3,6 +3,7 @@
 const { AppError } = require('../middleware/errorHandler');
 const pool = require('../db');
 const { syncMappedMenuAvailability } = require('./restaurantInventoryAvailabilityService');
+const { logInventoryAudit } = require('./restaurantInventoryAuditService');
 const {
   lotTotalsSubquery, usableFromParts, consumeUsableLots, createLot, round3,
 } = require('./restaurantInventoryStockService');
@@ -457,7 +458,7 @@ async function consumeInventoryForOrder(client, { restaurantId, orderId, locatio
 // and the stock movement is a 'correction'. A restored row keeps both
 // consumed_at and released_at set, which distinguishes it from a
 // never-consumed release (released_at set, consumed_at null).
-async function restoreInventoryForOrder(client, { restaurantId, orderId, locationId = null, actorUserId = null }) {
+async function restoreInventoryForOrder(client, { restaurantId, orderId, locationId = null, actorUserId = null, businessId = null }) {
   const params = [restaurantId, orderId];
   const locationFilter = locationId ? ` AND r.location_id = $${params.push(locationId)}` : '';
   const { rows: reservations } = await client.query(
@@ -585,6 +586,32 @@ async function restoreInventoryForOrder(client, { restaurantId, orderId, locatio
       [reservation.id]
     );
     restoredInventoryItemIds.push(reservation.inventory_item_id);
+  }
+  // Restore signals are manager-review facts (expired lot, held lot,
+  // deleted item), not return-value trivia: each one lands in the
+  // inventory audit trail in this same transaction so it survives even
+  // when the caller only surfaces a count, and the caller also returns
+  // them in its response.
+  if (signals.length) {
+    let auditBusinessId = businessId;
+    if (auditBusinessId == null) {
+      const { rows: [restaurant] } = await client.query(
+        'SELECT business_id FROM food_restaurants WHERE id = $1', [restaurantId]
+      );
+      auditBusinessId = restaurant?.business_id ?? null;
+    }
+    for (const signal of signals) {
+      await logInventoryAudit(client, {
+        restaurantId: Number(restaurantId),
+        businessId: auditBusinessId,
+        eventType: 'inventory_restore_signal',
+        entityType: 'item',
+        entityId: signal.inventoryItemId,
+        actorUserId,
+        locationId,
+        metadata: { orderId: Number(orderId), ...signal },
+      });
+    }
   }
   await refreshMenuAvailability(client, restaurantId, restoredInventoryItemIds, locationId);
   return { restored: reservations.length, signals };

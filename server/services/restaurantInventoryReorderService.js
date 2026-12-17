@@ -16,7 +16,7 @@ const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
 const { logInventoryAudit } = require('./restaurantInventoryAuditService');
 const { lotTotalsSubquery, usableQuantitySql, getStockBreakdown } = require('./restaurantInventoryStockService');
-const { minorUnitsPerMajor } = require('../utils/currencyPrecision');
+const { minorUnitsPerMajor, isValidCurrencyCode } = require('../utils/currencyPrecision');
 
 const OPEN_REQUEST_STATUSES = ['pending', 'approved', 'ordered', 'partially_received'];
 
@@ -207,16 +207,26 @@ async function draftAutoReorderRequestsInTx(db, { restaurantId, locationIds = nu
     let draftSupplierName = null;
     let estimatedUnitCostCents = null;
     let estimatedCurrencyCode = null;
+    // A cost with no (or an invalid) currency is not an estimate: it is
+    // never converted at an assumed x100 or relabeled as the restaurant
+    // currency. The supplier tuple still drafts; the price stays null
+    // until someone records a real currency. Over-precision costs for
+    // the currency (100.5 JPY) likewise stay null instead of rounding.
+    const estimateMinor = (cost, code) => {
+      if (!isValidCurrencyCode(code)) return null;
+      const minor = cost * minorUnitsPerMajor(code);
+      return Math.abs(minor - Math.round(minor)) < 1e-9 ? Math.round(minor) : null;
+    };
     if (catalogCost != null && catalogCost > 0) {
       draftSupplierId = item.catalog_supplier_id || null;
       draftSupplierName = item.catalog_supplier_name || null;
-      estimatedUnitCostCents = Math.round(catalogCost * minorUnitsPerMajor(item.catalog_currency_code));
-      estimatedCurrencyCode = item.catalog_currency_code || null;
+      estimatedUnitCostCents = estimateMinor(catalogCost, item.catalog_currency_code);
+      estimatedCurrencyCode = estimatedUnitCostCents == null ? null : item.catalog_currency_code;
     } else if (itemCost > 0) {
       draftSupplierId = item.active_item_supplier_id || null;
       draftSupplierName = item.active_item_supplier_name || null;
-      estimatedUnitCostCents = Math.round(itemCost * minorUnitsPerMajor(item.unit_cost_currency_code));
-      estimatedCurrencyCode = item.unit_cost_currency_code || null;
+      estimatedUnitCostCents = estimateMinor(itemCost, item.unit_cost_currency_code);
+      estimatedCurrencyCode = estimatedUnitCostCents == null ? null : item.unit_cost_currency_code;
     } else if (item.catalog_supplier_id) {
       draftSupplierId = item.catalog_supplier_id;
       draftSupplierName = item.catalog_supplier_name || null;
