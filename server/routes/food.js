@@ -73,7 +73,7 @@ router.post('/restaurants/:restaurantId/orders/quote', optionalAuth, scopeExempt
 
 // Signed-in customer surface.
 router.get('/my/restaurants', authenticate, ctrl.listMyRestaurants);
-router.get('/my/restaurants/:restaurantId/portal', authenticate, ctrl.getEmployeePortalBootstrap);
+router.get('/my/restaurants/:restaurantId/portal', authenticate, requireRestaurantAccess(), ctrl.getEmployeePortalBootstrap);
 router.get('/my/orders', authenticate, ctrl.listMyOrders);
 router.get('/orders/:orderId', authenticate, ctrl.getOrder);
 router.get('/orders/:orderId/cashback', authenticate, ctrl.getOrderCashback);
