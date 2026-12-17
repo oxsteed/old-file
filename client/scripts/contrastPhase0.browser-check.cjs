@@ -24,7 +24,7 @@ const html = (dir) => `<!doctype html><html lang="en" dir="${dir}"><head><meta c
     <p class="text-sm text-slate-300">Body copy on a dark-first panel.</p>
     <button disabled class="rounded-2xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">Request quote</button>
     <button disabled data-amber class="rounded-2xl bg-amber-500 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">Approve</button>
-    <div data-consultant class="rounded-2xl bg-[#06080d] p-4"><span class="text-orange-200 text-xs font-semibold">Consultant badge</span></div>
+    <div data-sat800 class="bg-purple-800 text-white p-2">Sat800</div><div data-consultant class="rounded-2xl bg-[#06080d] p-4"><span class="text-orange-200 text-xs font-semibold">Consultant badge</span></div>
     <div data-gradient class="rounded-2xl bg-[radial-gradient(circle_at_top_left,_rgba(249,115,22,0.14),_transparent_36%),linear-gradient(135deg,rgba(17,24,39,0.98),rgba(15,23,42,0.96))] p-4"><h2 class="text-white font-bold">Gradient hero</h2><span class="text-orange-200 text-xs">Badge</span></div>
   </section>
   <section data-surface="inverse" class="rounded-3xl p-5" style="background:linear-gradient(135deg,#78350f,#b45309)">
@@ -96,6 +96,7 @@ test('contrast phase 0: chips readable light and dark, island preserved', { time
           gradientImage: getComputedStyle(grad).backgroundImage,
           islandBadgeBg: parse(getComputedStyle(document.querySelector('[data-island-badge]')).backgroundColor),
           islandAlphaBg: parse(getComputedStyle(document.querySelector('[data-island-alpha]')).backgroundColor),
+          sat800Color: parse(getComputedStyle(document.querySelector('[data-sat800]')).color),
           disabledOpacity: Number(ds.opacity),
           panel: panelRgb,
         };
@@ -112,6 +113,7 @@ test('contrast phase 0: chips readable light and dark, island preserved', { time
         assert.ok(results.gradientBadge[0] < 180, `${name} gradient badge not darkened: ${results.gradientBadge}`);
         assert.ok(results.islandPlaceholder[0] > 120, `${name} island placeholder too dark: ${results.islandPlaceholder}`);
         assert.ok(results.gradientImage.includes('255, 247, 237') || results.gradientBg[0] > 200, `${name} gradient surface not flipped light: ${results.gradientImage}`);
+        assert.ok(results.sat800Color[0] < 80, `${name} saturated 800 text not dark on pale: ${results.sat800Color}`);
         assert.ok(results.islandAlphaBg[0] < 80, `${name} island alpha bg not restored dark: ${results.islandAlphaBg}`);
         assert.ok(results.islandBadgeBg[0] < 80 && results.islandBadgeBg[2] > 50, `${name} island badge bg not restored dark: ${results.islandBadgeBg}`);
       }
