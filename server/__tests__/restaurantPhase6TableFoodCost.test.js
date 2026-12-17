@@ -454,6 +454,10 @@ describe('Phase 6: auto-reorder drafts', () => {
     mockQuery.mockImplementation(async (sql, params) => {
       if (sql.startsWith('SELECT id, business_id FROM food_restaurants')) return { rows: [{ id: 3, business_id: 42 }] };
       if (sql.includes('FROM restaurant_inventory_items i')) return { rows: items };
+      // Per-item soft-delete lock before drafting.
+      if (sql.includes('FROM restaurant_inventory_items') && sql.includes('FOR UPDATE')) {
+        return { rows: [{ id: params[0] }] };
+      }
       if (sql.includes('FROM restaurant_inventory_purchase_requests')) {
         const existing = existingByItemId[params[1]];
         return { rows: existing ? [existing] : [] };
