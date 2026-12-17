@@ -12,6 +12,7 @@ const { assertScopedLocation } = require('../services/restaurantStoreBoundary');
 const { getLocationScope, assertLocationAccess } = require('../services/restaurantLocationAccessService');
 const {
   lotTotalsSubquery, usableQuantitySql, round3, payloadHash,
+  parseLotExpiryValue, canonicalQuantity, canonicalText,
 } = require('../services/restaurantInventoryStockService');
 
 const AREA_TYPES = new Set(['dry_storage', 'walk_in_cooler', 'freezer', 'bar', 'packaging', 'receiving', 'prep', 'other']);
@@ -42,14 +43,24 @@ function quantity(value, field = 'quantity') {
 
 // Phase 6 (gap 14): lot expiry is a calendar date (or timestamp). A past
 // date is allowed at receipt time (the stock may already be short-dated);
-// FEFO ordering, not a rejection, is what expiry drives.
-function parseLotExpiry(value, field = 'expiresAt') {
-  if (value === undefined || value === null || value === '') return null;
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
+// FEFO ordering, not a rejection, is what expiry drives. A date-only value
+// means end of that day in the restaurant timezone.
+function parseLotExpiry(value, field = 'expiresAt', timezone = null) {
+  const parsed = parseLotExpiryValue(value, timezone);
+  if (parsed === undefined) {
     throw new AppError('Validation failed', 400, 'validation_failed', { [field]: 'Must be a valid date' });
   }
-  return parsed.toISOString();
+  return parsed;
+}
+
+function sameUnit(a, b) {
+  return String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+}
+
+// Money defaults to the restaurant's currency, never a hardcoded USD.
+function restaurantCurrency(restaurant, supplied) {
+  const code = String(supplied || restaurant?.currency_code || '').trim().toUpperCase();
+  return /^[A-Z]{3}$/.test(code) ? code : null;
 }
 
 function invoiceTotalCents(value, field = 'invoiceTotalCents') {
@@ -214,7 +225,7 @@ async function computeReceiptPriceVariances(db, { restaurant, receipt, purchaseR
   const settings = restaurant.settings && typeof restaurant.settings === 'object' ? restaurant.settings : {};
   const inventorySettings = settings.inventory && typeof settings.inventory === 'object' ? settings.inventory : {};
   const toleranceBps = Math.max(0, Math.floor(Number(inventorySettings.priceVarianceToleranceBps ?? 500) || 0));
-  const receiptCurrency = String(receipt.invoice_currency_code || 'USD').toUpperCase();
+  const receiptCurrency = restaurantCurrency(restaurant, receipt.invoice_currency_code) || '';
   const estimateCurrency = String(request.estimated_currency_code || receiptCurrency).toUpperCase();
   const comparable = estimateCurrency === receiptCurrency;
   const estimateCents = Number(request.estimated_unit_cost_cents);
@@ -309,10 +320,10 @@ exports.getDashboard = async (req, res, next) => {
     const context = await inventoryReadContext(restaurant, req.user.id);
     const [locationResult, riskResult, activityResult, prioritiesResult, impactsResult] = await Promise.all([
       context.query(
-        `SELECT name, address_city, address_state
+        `SELECT id, name, address_city, address_state, is_primary
            FROM restaurant_locations
           WHERE restaurant_id = $1 AND status <> 'inactive'${context.stores}
-          ORDER BY is_primary DESC, id ASC LIMIT 1`
+          ORDER BY is_primary DESC, id ASC`
       ),
       context.query(
         `SELECT COUNT(*)::int AS total_items,
@@ -379,8 +390,15 @@ exports.getDashboard = async (req, res, next) => {
 
     const location = locationResult.rows[0] || null;
     const permissions = await inventoryPermissions(req.user.id, restaurant);
+    const scope = await getTransferScope(restaurant, req.user.id);
     res.json({
       permissions,
+      // Stores this user may pick from (assigned scope already applied),
+      // primary first, plus whether shared records are theirs to change.
+      locations: locationResult.rows.map((row) => ({
+        id: Number(row.id), name: row.name, is_primary: row.is_primary === true,
+      })),
+      location_scope: scope?.mode === 'assigned' ? 'assigned' : 'all',
       restaurant: {
         id: restaurant.id,
         business_id: restaurant.business_id,
@@ -798,7 +816,9 @@ exports.upsertSupplierCatalog = async (req, res, next) => {
     const packQuantity = quantity(req.body.packQuantity ?? req.body.pack_quantity ?? 1, 'packQuantity');
     const packUnit = text(req.body.packUnit || req.body.pack_unit, 24);
     const unitCost = Number(req.body.unitCost ?? req.body.unit_cost ?? 0);
-    const currencyCode = String(req.body.currencyCode || req.body.currency_code || 'USD').trim().toUpperCase();
+    const currencyCode = restaurantCurrency(
+      restaurant, req.body.currencyCode || req.body.currency_code
+    ) || '';
     const leadTimeDays = req.body.leadTimeDays ?? req.body.lead_time_days;
     if (!supplierId || !inventoryItemId || !packUnit) {
       throw new AppError('Validation failed', 400, 'validation_failed', {
@@ -823,8 +843,8 @@ exports.upsertSupplierCatalog = async (req, res, next) => {
         `SELECT s.id AS supplier_id, i.id AS inventory_item_id, i.location_id
            FROM restaurant_inventory_suppliers s
            CROSS JOIN restaurant_inventory_items i
-          WHERE s.id = $1 AND s.restaurant_id = $3 AND s.is_active = TRUE
-            AND i.id = $2 AND i.restaurant_id = $3 AND i.is_active = TRUE`,
+          WHERE s.id = $1 AND s.restaurant_id = $3 AND s.is_active = TRUE AND s.status = 'active'
+            AND i.id = $2 AND i.restaurant_id = $3 AND i.is_active = TRUE AND i.deleted_at IS NULL`,
         [supplierId, inventoryItemId, restaurantId]
       );
       if (!refs) throw new AppError('Supplier or inventory item not found', 404, 'inventory_reference_not_found');
@@ -887,6 +907,16 @@ exports.createTransfer = async (req, res, next) => {
     const amount = quantity(req.body.quantity);
     if (!itemId || amount <= 0) throw new AppError('Validation failed', 400, 'validation_failed', { itemId: 'Item is required', quantity: 'Must be greater than zero' });
     const clientOperationId = operationId(req.body.clientOperationId);
+    const hash = payloadHash({
+      itemId,
+      quantity: canonicalQuantity(amount),
+      fromAreaId: positiveInt(req.body.fromAreaId),
+      toAreaId: positiveInt(req.body.toAreaId),
+      fromAreaName: canonicalText(text(req.body.fromAreaName, 160), 160),
+      toAreaName: canonicalText(text(req.body.toAreaName, 160), 160),
+      status: TRANSFER_STATUSES.has(req.body.status) ? req.body.status : 'completed',
+      note: canonicalText(text(req.body.note, 1000)),
+    });
     const result = await withTransaction(pool, async (client) => {
       if (clientOperationId) {
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`inventory-transfer:${restaurantId}:${clientOperationId}`]);
@@ -899,11 +929,16 @@ exports.createTransfer = async (req, res, next) => {
             && !scope.location_ids.includes(Number(existing.location_id))) {
             throw new AppError('Transfer not found', 404, 'inventory_transfer_not_found');
           }
+          if (existing.payload_hash && existing.payload_hash !== hash) {
+            throw new AppError('Transfer retry payload does not match the recorded operation', 409, 'idempotency_conflict');
+          }
           return { transfer: existing, replayed: true };
         }
       }
       const { rows: [item] } = await client.query(
-        `SELECT id, name, unit, location_id FROM restaurant_inventory_items WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE`,
+        `SELECT id, name, unit, location_id FROM restaurant_inventory_items
+          WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE AND deleted_at IS NULL
+          FOR UPDATE`,
         [itemId, restaurantId]
       );
       if (!item) throw new AppError('Item not found', 404, 'inventory_item_not_found');
@@ -926,10 +961,10 @@ exports.createTransfer = async (req, res, next) => {
       const { rows: [transfer] } = await client.query(
         `INSERT INTO restaurant_inventory_transfers
            (restaurant_id, location_id, item_id, item_name, quantity, unit, from_area_id, to_area_id,
-            from_area_name, to_area_name, status, note, transferred_by, client_operation_id)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
+            from_area_name, to_area_name, status, note, transferred_by, client_operation_id, payload_hash)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
         [restaurantId, item.location_id || null, item.id, item.name, amount, item.unit, fromAreaId, toAreaId,
-          fromName, toName, status, text(req.body.note, 1000), req.user.id, clientOperationId]
+          fromName, toName, status, text(req.body.note, 1000), req.user.id, clientOperationId, hash]
       );
       await logInventoryAudit(client, auditEntry(restaurant, 'transfer_created', 'transfer', transfer.id, req, {
         itemId: transfer.item_id,
@@ -1089,10 +1124,25 @@ exports.updateReceiptInvoiceMatch = async (req, res, next) => {
       if (!current) throw new AppError('Receipt not found', 404, 'inventory_receipt_not_found');
       await assertLocationAccess(restaurant, req.user.id, current.location_id, client);
 
+      // Once a receipt counts against a purchase request, that link is
+      // fixed: relinking would move received quantities between requests
+      // with no ledger trace. Naming the same request again is a no-op.
+      if (purchaseRequestId && current.purchase_request_id
+        && Number(current.purchase_request_id) !== purchaseRequestId) {
+        throw new AppError(
+          'This receipt already counts against a different purchase request and cannot be relinked',
+          409, 'receipt_purchase_request_locked',
+          { purchaseRequestId: Number(current.purchase_request_id) }
+        );
+      }
+      const linking = Boolean(purchaseRequestId && !current.purchase_request_id);
       let request = null;
+      let cumulativeReceived = null;
+      let receiptStatus = current.status;
       if (purchaseRequestId) {
         const { rows: [found] } = await client.query(
-          `SELECT id, location_id, status
+          `SELECT id, location_id, status, item_name, unit, requested_quantity,
+                  inventory_item_id, supplier_id, supplier_name, received_quantity
              FROM restaurant_inventory_purchase_requests
             WHERE id = $1 AND restaurant_id = $2
             FOR UPDATE`,
@@ -1114,11 +1164,96 @@ exports.updateReceiptInvoiceMatch = async (req, res, next) => {
         }
         request = found;
       }
+      if (linking) {
+        // A fresh link is a receiving act, validated like one: every line
+        // is the requested item in the requested unit, the supplier is the
+        // requested supplier, and the cumulative accepted quantity fits
+        // the approved quantity. Only then does it count, in this same
+        // transaction, toward the request's received quantity and status.
+        if (current.status === 'cancelled') {
+          throw new AppError('A cancelled receipt cannot be linked to a purchase request', 409, 'receipt_cancelled');
+        }
+        if (request.supplier_id && current.supplier_id
+          && Number(request.supplier_id) !== Number(current.supplier_id)) {
+          throw new AppError('Receipt supplier does not match the purchase request supplier', 409, 'receipt_supplier_mismatch');
+        }
+        if (!request.supplier_id && request.supplier_name && current.supplier_name
+          && String(request.supplier_name).trim().toLowerCase()
+            !== String(current.supplier_name).trim().toLowerCase()) {
+          throw new AppError('Receipt supplier does not match the purchase request supplier', 409, 'receipt_supplier_mismatch');
+        }
+        const { rows: lines } = await client.query(
+          `SELECT item_id, item_name, unit, accepted_quantity
+             FROM restaurant_inventory_receipt_lines
+            WHERE receipt_id = $1 AND restaurant_id = $2 ORDER BY id`,
+          [receiptId, restaurantId]
+        );
+        let acceptedTotal = 0;
+        for (const line of lines) {
+          const itemMatches = request.inventory_item_id
+            ? Number(line.item_id) === Number(request.inventory_item_id)
+            : String(line.item_name || '').trim().toLowerCase()
+              === String(request.item_name || '').trim().toLowerCase();
+          if (!itemMatches) {
+            throw new AppError('Receipt line does not match the purchase request item', 409, 'receipt_item_mismatch',
+              { requestedItem: request.item_name, receivedItem: line.item_name });
+          }
+          if (!sameUnit(line.unit, request.unit)) {
+            throw new AppError('Receipt line unit does not match the purchase request unit', 409, 'receipt_unit_mismatch',
+              { requestedUnit: request.unit, receivedUnit: line.unit });
+          }
+          acceptedTotal = round3(acceptedTotal + (Number(line.accepted_quantity) || 0));
+        }
+        const { rows: [prior] } = await client.query(
+          `SELECT COALESCE(SUM(l.accepted_quantity), 0) AS accepted
+             FROM restaurant_inventory_receipt_lines l
+             JOIN restaurant_inventory_receipts r ON r.id = l.receipt_id
+            WHERE r.restaurant_id = $1 AND r.purchase_request_id = $2
+              AND r.status NOT IN ('cancelled', 'rejected')`,
+          [restaurantId, purchaseRequestId]
+        );
+        const alreadyReceived = Number(prior.accepted) || 0;
+        cumulativeReceived = round3(alreadyReceived + acceptedTotal);
+        const requested = Number(request.requested_quantity) || 0;
+        if (cumulativeReceived > requested) {
+          throw new AppError('Receipt exceeds the approved quantity for this purchase request', 409, 'receipt_over_quantity',
+            { requestedQuantity: requested, alreadyReceivedQuantity: alreadyReceived, receiptQuantity: acceptedTotal });
+        }
+        if (['received', 'delivered'].includes(request.status) && cumulativeReceived < requested) {
+          throw new AppError(
+            'This purchase request is already closed; a partial receipt cannot be linked to it',
+            409, 'purchase_request_closed'
+          );
+        }
+        if (acceptedTotal > 0) {
+          receiptStatus = cumulativeReceived >= requested ? 'received' : 'partial';
+          if (['approved', 'ordered', 'partially_received'].includes(request.status)) {
+            await client.query(
+              `UPDATE restaurant_inventory_purchase_requests
+                  SET status = $3, received_quantity = $4, updated_at = NOW()
+                WHERE id = $1 AND restaurant_id = $2`,
+              [purchaseRequestId, restaurantId,
+                cumulativeReceived >= requested ? 'received' : 'partially_received',
+                cumulativeReceived]
+            );
+            request = {
+              ...request,
+              status: cumulativeReceived >= requested ? 'received' : 'partially_received',
+              received_quantity: cumulativeReceived,
+            };
+          }
+        } else {
+          // Nothing accepted counts for nothing: the request keeps its
+          // status and the receipt records the rejection.
+          receiptStatus = 'rejected';
+        }
+      }
       if (status === 'matched') {
         // Partial receipts and partially received requests are never
         // matched, whatever invoice metadata arrives later.
         const linkedStatus = request?.status || null;
-        if (current.status === 'partial' || linkedStatus === 'partially_received'
+        if (receiptStatus === 'partial' || receiptStatus === 'rejected'
+          || linkedStatus === 'partially_received'
           || linkedStatus === 'approved' || linkedStatus === 'ordered') {
           throw new AppError(
             'A partial receipt cannot be invoice matched until the request is fully received',
@@ -1142,6 +1277,7 @@ exports.updateReceiptInvoiceMatch = async (req, res, next) => {
       const { rows: [updated] } = await client.query(
         `UPDATE restaurant_inventory_receipts
             SET purchase_request_id = COALESCE($1, purchase_request_id),
+                status = $10,
                 invoice_match_status = $2::text,
                 invoice_total_cents = CASE WHEN $3::boolean THEN $4 ELSE invoice_total_cents END,
                 invoice_currency_code = CASE WHEN $5::boolean THEN $6 ELSE invoice_currency_code END,
@@ -1150,13 +1286,16 @@ exports.updateReceiptInvoiceMatch = async (req, res, next) => {
           WHERE id = $8 AND restaurant_id = $9
           RETURNING *`,
         [request?.id || null, status, hasTotal, parsedInvoiceTotal, hasCurrency, invoiceCurrency,
-          status === 'unmatched' ? null : req.user.id, receiptId, restaurantId]
+          status === 'unmatched' ? null : req.user.id, receiptId, restaurantId, receiptStatus]
       );
       await logInventoryAudit(client, auditEntry(restaurant, 'receipt_invoice_match_updated', 'receipt', receiptId, req, {
         previousStatus: current.invoice_match_status,
         invoiceMatchStatus: updated.invoice_match_status,
         previousPurchaseRequestId: current.purchase_request_id,
         purchaseRequestId: updated.purchase_request_id,
+        linkedNow: linking,
+        cumulativeReceivedQuantity: cumulativeReceived,
+        receiptStatus: updated.status,
         invoiceTotalCents: updated.invoice_total_cents,
         invoiceCurrencyCode: updated.invoice_currency_code,
       }));
@@ -1189,26 +1328,38 @@ exports.createReceipt = async (req, res, next) => {
     const invoiceTotalInput = req.body.invoiceTotalCents ?? req.body.invoice_total_cents;
     const parsedInvoiceTotal = invoiceTotalInput === undefined || invoiceTotalInput === null || invoiceTotalInput === ''
       ? null : invoiceTotalCents(invoiceTotalInput);
-    const invoiceCurrency = String(req.body.invoiceCurrencyCode || req.body.invoice_currency_code || 'USD').trim().toUpperCase();
-    if (!/^[A-Z]{3}$/.test(invoiceCurrency)) {
+    const invoiceCurrency = restaurantCurrency(
+      restaurant, req.body.invoiceCurrencyCode || req.body.invoice_currency_code
+    );
+    if (!invoiceCurrency) {
       throw new AppError('Validation failed', 400, 'validation_failed', { invoiceCurrencyCode: 'Currency must be a 3-letter code' });
     }
     const clientOperationId = operationId(req.body.clientOperationId);
+    // Complete canonical payload: every field that changes what the
+    // receipt records, numbers normalized so a retry that serializes the
+    // same quantities differently still replays.
     const hash = payloadHash({
-      supplierName,
+      supplierName: canonicalText(supplierName, 160),
       supplierId: positiveInt(req.body.supplierId),
       purchaseRequestId,
-      invoiceNumber: text(req.body.invoiceNumber, 120),
+      locationId: positiveInt(req.body.locationId || req.body.location_id),
+      invoiceNumber: canonicalText(text(req.body.invoiceNumber, 120), 120),
       invoiceTotalCents: parsedInvoiceTotal,
       invoiceCurrency,
+      generalNote: canonicalText(text(req.body.generalNote, 2000), 2000),
       lines: lines.map((line) => ({
         itemId: positiveInt(line.itemId),
-        expectedQuantity: line.expectedQuantity ?? null,
-        receivedQuantity: line.receivedQuantity ?? null,
-        acceptedQuantity: line.acceptedQuantity ?? null,
-        unitCostCents: line.unitCostCents ?? line.unit_cost_cents ?? null,
-        lotNumber: text(line.lotNumber ?? line.lot_number, 120),
-        expiresAt: line.expiresAt ?? line.expires_at ?? line.expiryDate ?? line.expiry_date ?? null,
+        expectedQuantity: canonicalQuantity(line.expectedQuantity ?? 0),
+        receivedQuantity: canonicalQuantity(line.receivedQuantity ?? 0),
+        acceptedQuantity: canonicalQuantity(line.acceptedQuantity ?? line.receivedQuantity ?? 0),
+        unitCostCents: unitCostCents(line.unitCostCents ?? line.unit_cost_cents),
+        issueType: canonicalText(text(line.issueType, 32), 32),
+        issueNote: canonicalText(text(line.issueNote, 1000)),
+        lotNumber: canonicalText(text(line.lotNumber ?? line.lot_number, 120), 120),
+        expiresAt: parseLotExpiry(
+          line.expiresAt ?? line.expires_at ?? line.expiryDate ?? line.expiry_date,
+          'expiresAt', restaurant.timezone
+        ),
       })),
     });
     const result = await withTransaction(pool, async (client) => {
@@ -1227,17 +1378,20 @@ exports.createReceipt = async (req, res, next) => {
         }
       }
       const supplierId = positiveInt(req.body.supplierId);
+      let receiptSupplierName = supplierName;
       if (supplierId) {
         const { rows: [supplier] } = await client.query(
-          `SELECT id FROM restaurant_inventory_suppliers WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE`,
+          `SELECT id, name FROM restaurant_inventory_suppliers
+            WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE AND status = 'active'`,
           [supplierId, restaurantId]
         );
         if (!supplier) throw new AppError('Supplier not found', 404, 'supplier_not_found');
+        receiptSupplierName = supplier.name;
       }
       let purchaseRequest = null;
       if (purchaseRequestId) {
         const { rows: [request] } = await client.query(
-          `SELECT id, location_id, supplier_name, status, item_name, unit,
+          `SELECT id, location_id, supplier_id, supplier_name, status, item_name, unit,
                   requested_quantity, inventory_item_id, received_quantity
              FROM restaurant_inventory_purchase_requests
             WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
@@ -1257,6 +1411,15 @@ exports.createReceipt = async (req, res, next) => {
           );
         }
         await assertLocationAccess(restaurant, req.user.id, request.location_id, client);
+        if (request.supplier_id && supplierId
+          && Number(request.supplier_id) !== supplierId) {
+          throw new AppError('Receipt supplier does not match the purchase request supplier', 409, 'receipt_supplier_mismatch');
+        }
+        if (!request.supplier_id && request.supplier_name
+          && String(request.supplier_name).trim().toLowerCase()
+            !== String(receiptSupplierName).trim().toLowerCase()) {
+          throw new AppError('Receipt supplier does not match the purchase request supplier', 409, 'receipt_supplier_mismatch');
+        }
         purchaseRequest = request;
       }
       const receiptLocationId = await requireReceiptLocation(client, restaurant, req.user.id, {
@@ -1296,6 +1459,13 @@ exports.createReceipt = async (req, res, next) => {
               { requestedItem: purchaseRequest.item_name, receivedItem: item.name }
             );
           }
+          if (!sameUnit(item.unit, purchaseRequest.unit)) {
+            throw new AppError(
+              'Receipt line unit does not match the purchase request unit',
+              409, 'receipt_unit_mismatch',
+              { requestedUnit: purchaseRequest.unit, receivedUnit: item.unit }
+            );
+          }
         }
         acceptedTotal = round3(acceptedTotal + accepted);
         prepared.push({
@@ -1304,7 +1474,7 @@ exports.createReceipt = async (req, res, next) => {
           lotNumber: text(line.lotNumber ?? line.lot_number, 120),
           lotExpiresAt: parseLotExpiry(
             line.expiresAt ?? line.expires_at ?? line.expiryDate ?? line.expiry_date,
-            `lines.${index}.expiresAt`
+            `lines.${index}.expiresAt`, restaurant.timezone
           ),
         });
       }
@@ -1312,13 +1482,21 @@ exports.createReceipt = async (req, res, next) => {
       let receiptStatus = 'received';
       let invoiceMatchStatus = 'unmatched';
       let cumulativeReceived = null;
+      if (acceptedTotal <= 0) {
+        // Nothing accepted is a rejected delivery: recorded as an
+        // exception, and it never moves the purchase request, so an
+        // approved or ordered request stays receivable (and cancellable)
+        // instead of stranding in partially_received with zero received.
+        receiptStatus = 'rejected';
+        invoiceMatchStatus = 'exception';
+      }
       if (purchaseRequest) {
         const { rows: [prior] } = await client.query(
           `SELECT COALESCE(SUM(l.accepted_quantity), 0) AS accepted
              FROM restaurant_inventory_receipt_lines l
              JOIN restaurant_inventory_receipts r ON r.id = l.receipt_id
             WHERE r.restaurant_id = $1 AND r.purchase_request_id = $2
-              AND r.status <> 'cancelled'`,
+              AND r.status NOT IN ('cancelled', 'rejected')`,
           [restaurantId, purchaseRequestId]
         );
         const alreadyReceived = Number(prior.accepted) || 0;
@@ -1335,11 +1513,12 @@ exports.createReceipt = async (req, res, next) => {
             }
           );
         }
-        if (cumulativeReceived < requested) {
+        if (acceptedTotal > 0 && cumulativeReceived < requested) {
           // Partial is never matched and never closes the request.
           receiptStatus = 'partial';
           invoiceMatchStatus = 'exception';
-        } else if (parsedInvoiceTotal != null || text(req.body.invoiceNumber, 120)) {
+        } else if (acceptedTotal > 0
+          && (parsedInvoiceTotal != null || text(req.body.invoiceNumber, 120))) {
           invoiceMatchStatus = 'matched';
         }
       }
@@ -1350,7 +1529,7 @@ exports.createReceipt = async (req, res, next) => {
             purchase_request_id, invoice_match_status, invoice_total_cents, invoice_currency_code,
             matched_at, matched_by, received_by, received_at, client_operation_id, payload_hash)
          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,NOW(),$15,$16) RETURNING *`,
-        [restaurantId, receiptLocationId, supplierId, supplierName, text(req.body.invoiceNumber, 120),
+        [restaurantId, receiptLocationId, supplierId, receiptSupplierName, text(req.body.invoiceNumber, 120),
           receiptStatus, text(req.body.generalNote, 2000), purchaseRequestId,
           invoiceMatchStatus, parsedInvoiceTotal, invoiceCurrency,
           invoiceMatchStatus === 'matched' ? new Date() : null,
@@ -1432,7 +1611,7 @@ exports.createReceipt = async (req, res, next) => {
           [supplierId, restaurantId]
         );
       }
-      if (purchaseRequest) {
+      if (purchaseRequest && acceptedTotal > 0) {
         const requested = Number(purchaseRequest.requested_quantity) || 0;
         await client.query(
           `UPDATE restaurant_inventory_purchase_requests
@@ -1524,13 +1703,16 @@ exports.recordVendorPrice = async (req, res, next) => {
     }
     const supplierId = positiveInt(req.body.supplierId || req.body.supplier_id);
     const unit = text(req.body.unit, 24) || 'ea';
-    const currency = String(req.body.currencyCode || req.body.currency_code || 'USD').trim().toUpperCase();
+    const currency = restaurantCurrency(
+      restaurant, req.body.currencyCode || req.body.currency_code
+    ) || '';
     if (!/^[A-Z]{3}$/.test(currency)) {
       throw new AppError('Validation failed', 400, 'validation_failed', { currencyCode: 'Currency must be a 3-letter code' });
     }
     const entry = await withTransaction(pool, async (client) => {
       const { rows: [item] } = await client.query(
-        `SELECT id, location_id FROM restaurant_inventory_items WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE`,
+        `SELECT id, location_id FROM restaurant_inventory_items
+          WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE AND deleted_at IS NULL`,
         [itemId, restaurantId]
       );
       if (!item) throw new AppError('Item not found', 404, 'inventory_item_not_found');
@@ -1538,7 +1720,8 @@ exports.recordVendorPrice = async (req, res, next) => {
       let supplier = null;
       if (supplierId) {
         const { rows: [found] } = await client.query(
-          `SELECT id FROM restaurant_inventory_suppliers WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE`,
+          `SELECT id FROM restaurant_inventory_suppliers
+            WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE AND status = 'active'`,
           [supplierId, restaurantId]
         );
         if (!found) throw new AppError('Supplier not found', 404, 'supplier_not_found');
