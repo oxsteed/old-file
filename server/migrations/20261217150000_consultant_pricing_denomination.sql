@@ -32,6 +32,7 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM pg_constraint
      WHERE conname = 'consulting_engagement_proposals_free_price_check'
+       AND conrelid = 'consulting_engagement_proposals'::regclass
   ) THEN
     ALTER TABLE consulting_engagement_proposals
       ADD CONSTRAINT consulting_engagement_proposals_free_price_check
