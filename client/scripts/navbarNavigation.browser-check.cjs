@@ -157,7 +157,7 @@ test('projection navbar renders responsive priorities, accessible disclosures an
         }
         assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-bg').trim()), theme === 'dark' ? '#0a0f1a' : '#f8fafc');
         const overflowInfo = await page.evaluate(() => {
-          const widest = [...document.querySelectorAll('body *')].map(n => { const r = n.getBoundingClientRect(); return { tag: n.tagName, cls: String(n.className).slice(0, 60), right: Math.round(r.right), width: Math.round(r.width) }; }).sort((a, b) => b.right - a.right).slice(0, 5);
+          const widest = [...document.querySelectorAll('body *')].map(n => { const r = n.getBoundingClientRect(); return { tag: n.tagName, cls: String(n.className).slice(0, 60), left: Math.round(r.left), right: Math.round(r.right), width: Math.round(r.width) }; }).filter(n => n.right > innerWidth || n.left < 0).sort((a, b) => b.right - a.right).slice(0, 8);
           return { scrollWidth: document.documentElement.scrollWidth, innerWidth, widest };
         });
         assert.equal(overflowInfo.scrollWidth <= overflowInfo.innerWidth, true, `no overflow: ${scenario} ${language} ${theme} ${width} ${JSON.stringify(overflowInfo)}`);
