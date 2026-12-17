@@ -75,6 +75,7 @@ function invApp(userId) {
     next();
   });
   app.post('/api/restaurants/:restaurantId/inventory/purchase-requests', inventory.createPurchaseRequest);
+  app.patch('/api/restaurants/:restaurantId/inventory/purchase-requests/:requestId', inventory.updatePurchaseRequest);
   app.post('/api/restaurants/:restaurantId/inventory/receipts', ops.createReceipt);
   app.patch('/api/restaurants/:restaurantId/inventory/receipts/:receiptId/invoice-match', ops.updateReceiptInvoiceMatch);
   app.get('/api/restaurants/:restaurantId/inventory/price-history', ops.listVendorPriceHistory);
@@ -98,6 +99,7 @@ ddescribe('F-23 vendor price history + PO-to-invoice matching', () => {
 
   beforeAll(async () => {
     const owner = await newUser('owner');
+    const approver = await newUser('approver');
     const { rows: [biz] } = await pool.query(
       'INSERT INTO businesses (user_id, business_name) VALUES ($1, $2) RETURNING id',
       [owner, `Vendor Price ${crypto.randomUUID().slice(0, 8)}`]
@@ -123,7 +125,7 @@ ddescribe('F-23 vendor price history + PO-to-invoice matching', () => {
        VALUES ($1, $2, 'Chicken Breast', 'meat', 'lb', 0, $3) RETURNING id`,
       [rest.id, loc.id, owner]
     );
-    F = { owner, businessId: biz.id, restaurantId: rest.id, locationId: loc.id, supplierId: supplier.id, itemId: item.id };
+    F = { owner, approver, businessId: biz.id, restaurantId: rest.id, locationId: loc.id, supplierId: supplier.id, itemId: item.id };
     resolveRestaurantAccess.mockImplementation(async () => ({
       id: rest.id,
       business_id: biz.id,
@@ -201,11 +203,19 @@ ddescribe('F-23 vendor price history + PO-to-invoice matching', () => {
         requestedQuantity: 10,
         unit: 'lb',
         locationId: F.locationId,
+        inventoryItemId: F.itemId,
+        supplierId: F.supplierId,
         estimatedUnitCostCents: 250,
         estimatedCurrencyCode: 'USD',
       });
     expect(po.status).toBe(201);
     expect(Number(po.body.request.estimated_unit_cost_cents)).toBe(250);
+    // Receiving requires an approved order, approved by a second person.
+    const approved = await request(invApp(F.approver))
+      .patch(`/api/restaurants/${F.restaurantId}/inventory/purchase-requests/${po.body.request.id}`)
+      .send({ status: 'approved' });
+    expect(approved.status).toBe(200);
+    expect(approved.body.request.status).toBe('approved');
 
     // Receiving at $3.00/lb: +20% over estimate, beyond the 5% tolerance.
     const receipt = await request(app)
@@ -215,6 +225,9 @@ ddescribe('F-23 vendor price history + PO-to-invoice matching', () => {
         supplierId: F.supplierId,
         locationId: F.locationId,
         purchaseRequestId: po.body.request.id,
+        invoiceNumber: 'INV-300',
+        invoiceTotalCents: 3000,
+        invoiceCurrencyCode: 'USD',
         lines: [{ itemId: F.itemId, receivedQuantity: 10, acceptedQuantity: 10, unitCostCents: 300 }],
       });
     expect(receipt.status).toBe(201);
