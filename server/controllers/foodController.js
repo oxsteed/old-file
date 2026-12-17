@@ -6908,8 +6908,10 @@ exports.getEmployeePortalBootstrap = async (req, res, next) => {
                 WHEN fr.owner_user_id = $1 OR b.user_id = $1 THEN 'owner'
                 ELSE bm.role
               END AS effective_role,
-              COALESCE(u.display_name_preference,
-                       NULLIF(trim(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '')) AS employee_name
+              -- display_name_preference is an enum (first_name/full_name/
+              -- business_name), never a name itself.
+              NULLIF(trim(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '')
+                AS employee_name
          FROM food_restaurants fr
          JOIN businesses b ON b.id = fr.business_id
          JOIN users u ON u.id = $1

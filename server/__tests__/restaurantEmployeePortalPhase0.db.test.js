@@ -112,9 +112,14 @@ ddescribe('Portal Phase 0 backend', () => {
     }
     // Two stores: primary with coordinates (location required) and a
     // second without. Sara holds an active PIN at the primary only.
+    // A trigger creates the primary location with the restaurant;
+    // adopt it as Downtown with coordinates configured.
     const { rows: [primary] } = await pool.query(
-      `INSERT INTO restaurant_locations (restaurant_id, name, is_primary, timezone, latitude, longitude)
-       VALUES ($1, 'Downtown', TRUE, 'America/New_York', 40.0, -74.0) RETURNING id`,
+      `UPDATE restaurant_locations
+          SET name = 'Downtown', timezone = 'America/New_York',
+              latitude = 40.0, longitude = -74.0
+        WHERE restaurant_id = $1 AND is_primary
+        RETURNING id`,
       [restaurantId]
     );
     const { rows: [second] } = await pool.query(
@@ -139,7 +144,7 @@ ddescribe('Portal Phase 0 backend', () => {
     expect(err).toBeNull();
     expect(res.statusCode).toBe(200);
     expect(res.payload.restaurant).toEqual(expect.objectContaining({
-      id: fx.restaurantId, business_id: fx.businessId,
+      id: String(fx.restaurantId), business_id: String(fx.businessId),
       display_name: 'Portal Phase0 Bistro', timezone: 'America/New_York',
     }));
     expect(res.payload.restaurant).not.toHaveProperty('stripe_account_id');
@@ -153,7 +158,7 @@ ddescribe('Portal Phase 0 backend', () => {
     expect(byId[String(fx.secondId)]).toEqual(expect.objectContaining({
       name: 'Uptown', pin_required: false, location_required: false,
     }));
-    expect(res.payload.my_restaurants.map((r) => r.id)).toContain(fx.restaurantId);
+    expect(res.payload.my_restaurants.map((r) => String(r.id))).toContain(String(fx.restaurantId));
   });
 
   test('bootstrap refuses a non-member with 404 and no payload', async () => {
