@@ -105,12 +105,10 @@ UPDATE restaurant_inventory_purchase_requests pr
    AND s.restaurant_id = pr.restaurant_id
    AND LOWER(TRIM(s.name)) = LOWER(TRIM(pr.supplier_name));
 
-UPDATE restaurant_inventory_items i
-   SET unit_cost_currency_code = UPPER(fr.currency_code)
-  FROM food_restaurants fr
- WHERE fr.id = i.restaurant_id
-   AND i.unit_cost_currency_code IS NULL
-   AND fr.currency_code ~ '^[A-Za-z]{3}$';
+-- Legacy items keep a NULL unit_cost_currency_code: the currency of a
+-- cost recorded before the column existed is unknown, and inventing the
+-- restaurant currency would price it at an assumed exponent. Null is
+-- excluded from money totals until an operator records a real currency.
 
 -- Auto-reorder: uniqueness applies only while a draft is open. A terminal
 -- request (received, delivered, rejected, cancelled) no longer blocks the

@@ -328,7 +328,7 @@ exports.quarantineLot = async (req, res, next) => {
       if (clientOperationId) {
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`inventory-lot:${restaurantId}:${clientOperationId}`]);
         const replay = await replayOperation(client, {
-          restaurantId, clientOperationId, operationType: 'lot_quarantine', payloadHash: hash,
+          restaurantId, clientOperationId, operationType: 'lot_quarantine', payloadHash: hash, entityType: 'lot',
           assertLocation: (locationId) => assertExistingItemLocationAccess(restaurant, req.user.id, locationId, client),
         });
         if (replay) {
@@ -432,7 +432,7 @@ exports.releaseQuarantineLot = async (req, res, next) => {
       if (clientOperationId) {
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`inventory-lot:${restaurantId}:${clientOperationId}`]);
         const replay = await replayOperation(client, {
-          restaurantId, clientOperationId, operationType: 'lot_release_quarantine', payloadHash: hash,
+          restaurantId, clientOperationId, operationType: 'lot_release_quarantine', payloadHash: hash, entityType: 'lot',
           assertLocation: (locationId) => assertExistingItemLocationAccess(restaurant, req.user.id, locationId, client),
         });
         if (replay) {

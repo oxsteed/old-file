@@ -228,9 +228,14 @@ async function computeReceiptPriceVariances(db, { restaurant, receipt, purchaseR
   const settings = restaurant.settings && typeof restaurant.settings === 'object' ? restaurant.settings : {};
   const inventorySettings = settings.inventory && typeof settings.inventory === 'object' ? settings.inventory : {};
   const toleranceBps = Math.max(0, Math.floor(Number(inventorySettings.priceVarianceToleranceBps ?? 500) || 0));
-  const receiptCurrency = restaurantCurrency(restaurant, receipt.invoice_currency_code) || '';
-  const estimateCurrency = String(request.estimated_currency_code || receiptCurrency).toUpperCase();
-  const comparable = estimateCurrency === receiptCurrency;
+  // Unknown currency is never assumed to be the restaurant's: variance
+  // is comparable only when both sides carry the same real code.
+  const receiptCurrency = isValidCurrencyCode(receipt.invoice_currency_code)
+    ? String(receipt.invoice_currency_code).trim().toUpperCase() : null;
+  const estimateCurrency = isValidCurrencyCode(request.estimated_currency_code)
+    ? String(request.estimated_currency_code).trim().toUpperCase() : null;
+  const comparable = Boolean(receiptCurrency && estimateCurrency
+    && estimateCurrency === receiptCurrency);
   const estimateCents = Number(request.estimated_unit_cost_cents);
   const requestName = String(request.item_name || '').trim().toLowerCase();
   const variances = lines.map((line) => {
@@ -861,7 +866,7 @@ exports.createArea = async (req, res, next) => {
       if (clientOperationId) {
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`inventory-area:${restaurantId}:${clientOperationId}`]);
         const replay = await replayOperation(client, {
-          restaurantId, clientOperationId, operationType: 'area_upsert', payloadHash: hash,
+          restaurantId, clientOperationId, operationType: 'area_upsert', payloadHash: hash, entityType: 'area',
         });
         if (replay) return replay;
         const { rows: [prior] } = await client.query(
@@ -984,7 +989,7 @@ exports.createSupplier = async (req, res, next) => {
       if (clientOperationId) {
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`inventory-supplier:${restaurantId}:${clientOperationId}`]);
         const replay = await replayOperation(client, {
-          restaurantId, clientOperationId, operationType: 'supplier_upsert', payloadHash: hash,
+          restaurantId, clientOperationId, operationType: 'supplier_upsert', payloadHash: hash, entityType: 'supplier',
         });
         if (replay) return replay;
         const { rows: [prior] } = await client.query(
@@ -1615,7 +1620,7 @@ exports.updateReceiptInvoiceMatch = async (req, res, next) => {
         const closedShort = request
           && ['received', 'delivered'].includes(request.status)
           && Number(request.received_quantity) < Number(request.requested_quantity);
-        if (receiptStatus === 'rejected' || receiptStatus === 'cancelled'
+        if (['rejected', 'cancelled', 'draft'].includes(receiptStatus)
           || !request
           || ['partially_received', 'approved', 'ordered'].includes(request.status)
           || (receiptStatus === 'partial' && !closedShort
@@ -1768,23 +1773,25 @@ exports.createReceipt = async (req, res, next) => {
       }
       const invoiceNumber = text(req.body.invoiceNumber, 120);
       if (invoiceNumber) {
-        const invoiceKey = supplierId
-          ? String(supplierId) : `name:${receiptSupplierName.trim().toLowerCase()}`;
+        // Lock on the invoice number alone so the id and name-only
+        // representations of the same supplier serialize together; the
+        // check matches either representation.
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
-          [`inventory-invoice:${restaurantId}:${invoiceKey}:${invoiceNumber.trim().toLowerCase()}`]);
+          [`inventory-invoice:${restaurantId}:${invoiceNumber.trim().toLowerCase()}`]);
         const { rows: [duplicate] } = await client.query(
           `SELECT id FROM restaurant_inventory_receipts
             WHERE restaurant_id = $1
-              AND COALESCE(supplier_id::text, 'name:' || LOWER(BTRIM(supplier_name))) = $2
               AND LOWER(BTRIM(invoice_number)) = LOWER(BTRIM($3))
+              AND (($2::bigint IS NOT NULL AND supplier_id = $2)
+                OR LOWER(BTRIM(supplier_name)) = LOWER(BTRIM($4)))
             LIMIT 1`,
-          [restaurantId, invoiceKey, invoiceNumber]
+          [restaurantId, supplierId || null, invoiceNumber, receiptSupplierName]
         );
         if (duplicate) {
           throw new AppError(
             'This supplier invoice number is already recorded on another receipt',
             409, 'duplicate_supplier_invoice',
-            { invoiceNumber, existingReceiptId: Number(duplicate.id) }
+            { invoiceNumber }
           );
         }
       }

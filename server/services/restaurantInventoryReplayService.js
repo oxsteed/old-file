@@ -11,12 +11,13 @@
 
 const { AppError } = require('../middleware/errorHandler');
 
-async function findOperationReplay(client, { restaurantId, clientOperationId }) {
+async function findOperationReplay(client, { restaurantId, clientOperationId, entityType = null }) {
   if (!clientOperationId) return null;
   const { rows: [record] } = await client.query(
     `SELECT * FROM restaurant_inventory_operation_replays
-      WHERE restaurant_id = $1 AND client_operation_id = $2`,
-    [restaurantId, clientOperationId]
+      WHERE restaurant_id = $1 AND client_operation_id = $2
+        AND ($3::text IS NULL OR entity_type = $3)`,
+    [restaurantId, clientOperationId, entityType]
   );
   return record || null;
 }
@@ -28,17 +29,19 @@ async function findOperationReplay(client, { restaurantId, clientOperationId }) 
 // before the response is handed back: a replay never bypasses the
 // store-scope check the original write passed.
 async function replayOperation(client, {
-  restaurantId, clientOperationId, operationType, payloadHash, assertLocation = null,
+  restaurantId, clientOperationId, operationType, payloadHash, entityType = null, assertLocation = null,
 }) {
-  const record = await findOperationReplay(client, { restaurantId, clientOperationId });
+  const record = await findOperationReplay(client, { restaurantId, clientOperationId, entityType });
   if (!record) return null;
+  // Location first: a caller without store access gets 403, never a
+  // conflict oracle about another store's recorded operation.
+  if (assertLocation) await assertLocation(record.location_id);
   if (record.operation_type !== operationType || record.payload_hash !== payloadHash) {
     throw new AppError(
       'Retry payload does not match the recorded operation',
       409, 'idempotency_conflict'
     );
   }
-  if (assertLocation) await assertLocation(record.location_id);
   return { ...record.response, replayed: true };
 }
 

@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS restaurant_inventory_operation_replays (
   response JSONB NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
   CONSTRAINT uq_restaurant_inventory_operation_replay
-    UNIQUE (restaurant_id, client_operation_id)
+    UNIQUE (restaurant_id, entity_type, client_operation_id)
 );
 
 CREATE INDEX IF NOT EXISTS idx_restaurant_inventory_operation_replays_entity

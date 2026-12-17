@@ -178,7 +178,7 @@ if (rawUrl) {
         operation_type VARCHAR(60), payload_hash VARCHAR(64), entity_type VARCHAR(60),
         entity_id BIGINT, location_id BIGINT, actor_user_id UUID, response JSONB,
         created_at TIMESTAMPTZ DEFAULT NOW(),
-        UNIQUE (restaurant_id, client_operation_id));
+        UNIQUE (restaurant_id, entity_type, client_operation_id));
       CREATE UNIQUE INDEX uq_urgent_supplier_invoice
         ON restaurant_inventory_receipts (
           restaurant_id,
@@ -1485,6 +1485,17 @@ if (rawUrl) {
       },
     });
     expect(duplicate.error).toMatchObject({ status: 409, code: 'duplicate_supplier_invoice' });
+    // Same supplier by id after a name-only receipt is still a duplicate.
+    const { rows: [dairy] } = await db.query(
+      `INSERT INTO restaurant_inventory_suppliers (restaurant_id, name) VALUES (3,'Dairy Co') RETURNING *`
+    );
+    const byId = await call(operations.createReceipt, {
+      body: {
+        supplierName: 'Dairy Co', supplierId: dairy.id, invoiceNumber: 'DUP-1',
+        lines: [{ itemId: item.id, receivedQuantity: 1, acceptedQuantity: 1 }],
+      },
+    });
+    expect(byId.error).toMatchObject({ status: 409, code: 'duplicate_supplier_invoice' });
   });
 
   test('MED8 explicit reactivate of inactive supplier and area', async () => {
