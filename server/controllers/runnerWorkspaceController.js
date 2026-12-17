@@ -2,6 +2,7 @@
 
 const pool = require('../db');
 const permissionsService = require('../services/permissionsService');
+const runnerContract = require('../services/runnerJobContract');
 
 // WP-070: open offers (customer name, order details) are for people who may
 // take runner work there now. Tasks already assigned to the caller stay
@@ -121,18 +122,14 @@ exports.getUnifiedInbox = async (req, res, next) => {
     }
 
     const offerIds = await offerRestaurantIds(req.user.id, workspaces);
-    const [{ rows: offers }, { rows: assignments }] = await Promise.all([
+    const [{ rows: offerRows }, { rows: assignmentRows }] = await Promise.all([
       offerIds.length === 0 ? { rows: [] } : pool.query(
-        `SELECT t.*,
+        `SELECT ${runnerContract.RUNNER_TASK_SELECT},
                 w.business_id,
                 w.restaurant_name,
-                w.business_name,
-                o.guest_name AS customer_name,
-                o.fulfillment_type,
-                o.total_cents,
-                o.tip_cents,
-                o.metadata AS order_metadata
+                w.business_name
            FROM restaurant_runner_tasks t
+           ${runnerContract.RUNNER_TASK_JOINS}
            JOIN (VALUES ${offerIds.map((_, index) => `($${index + 2}::bigint)`).join(',')}) authorized(restaurant_id)
              ON authorized.restaurant_id = t.restaurant_id
            JOIN food_restaurants fr ON fr.id = t.restaurant_id
@@ -142,7 +139,6 @@ exports.getUnifiedInbox = async (req, res, next) => {
                     COALESCE(fr.display_name, b.business_name) AS restaurant_name,
                     b.business_name
            ) w
-           LEFT JOIN food_orders o ON o.id = t.food_order_id
           WHERE t.assigned_to IS NULL
             ${ASSIGNED_LOCATION_SCOPE_SQL}
             AND t.status IN ('Queued','Ready')
@@ -158,21 +154,16 @@ exports.getUnifiedInbox = async (req, res, next) => {
         [req.user.id, ...offerIds]
       ),
       pool.query(
-        `SELECT t.*,
+        `SELECT ${runnerContract.RUNNER_TASK_SELECT},
                 fr.business_id,
                 COALESCE(fr.display_name, b.business_name) AS restaurant_name,
-                b.business_name,
-                o.guest_name AS customer_name,
-                o.fulfillment_type,
-                o.total_cents,
-                o.tip_cents,
-                o.metadata AS order_metadata
+                b.business_name
            FROM restaurant_runner_tasks t
+           ${runnerContract.RUNNER_TASK_JOINS}
            JOIN (VALUES ${restaurantIds.map((_, index) => `($${index + 2}::bigint)`).join(',')}) authorized(restaurant_id)
              ON authorized.restaurant_id = t.restaurant_id
            JOIN food_restaurants fr ON fr.id = t.restaurant_id
            JOIN businesses b ON b.id = fr.business_id
-           LEFT JOIN food_orders o ON o.id = t.food_order_id
           WHERE t.assigned_to = $1
             ${ASSIGNED_LOCATION_SCOPE_SQL}
           ORDER BY CASE t.status
@@ -190,6 +181,22 @@ exports.getUnifiedInbox = async (req, res, next) => {
       ),
     ]);
 
+    // Narrow projections only: offers are pre-claim (area/cash/fee/expiry,
+    // no customer identity, address, or order metadata); assignments are
+    // the caller's own jobs with the assignee job card. No SELECT t.* and
+    // no order metadata (tracking token/address) ever leaves this endpoint.
+    const offers = offerRows.map((row) => ({
+      ...runnerContract.projectRunnerOffer(row),
+      business_id: row.business_id,
+      restaurant_name: row.restaurant_name,
+      business_name: row.business_name,
+    }));
+    const assignments = assignmentRows.map((row) => ({
+      ...runnerContract.projectRunnerTask(row, { userId: req.user.id, revealAddress: true }),
+      business_id: row.business_id,
+      restaurant_name: row.restaurant_name,
+      business_name: row.business_name,
+    }));
     res.json({ workspaces, offers, assignments });
   } catch (err) {
     next(err);

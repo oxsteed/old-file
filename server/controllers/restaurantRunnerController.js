@@ -10,6 +10,7 @@ const socketService = require('../services/socketService');
 const smsNotificationService = require('../services/smsNotificationService');
 const { consumeInventoryForOrder } = require('../services/restaurantInventoryOrderService');
 const { getLocationScope } = require('../services/restaurantLocationAccessService');
+const runnerContract = require('../services/runnerJobContract');
 
 // P2-8-F08: the per-type order_shipped SMS had zero callers. A runner picking
 // up a delivery food order is the food-order analog of "shipped".
@@ -92,18 +93,10 @@ function parseAmount(value, field = 'amount') {
 }
 
 const TASK_TYPES = new Set(['Delivery', 'Customer pickup', 'Catering', 'Logistics', 'Supplier return']);
-const TASK_STATUSES = new Set(['Queued', 'Assigned', 'Ready', 'Picked up', 'En route', 'Completed', 'Issue', 'Cancelled']);
+const TASK_STATUSES = new Set(runnerContract.TASK_STATUSES);
 const TASK_INITIAL_STATUSES = new Set(['Queued', 'Assigned', 'Ready']);
-const TASK_TRANSITIONS = {
-  Queued: new Set(['Assigned', 'Cancelled']),
-  Assigned: new Set(['Ready', 'Issue', 'Cancelled']),
-  Ready: new Set(['Picked up', 'Issue', 'Cancelled']),
-  'Picked up': new Set(['En route', 'Issue']),
-  'En route': new Set(['Completed', 'Issue']),
-  Issue: new Set(['Assigned', 'Ready', 'Picked up', 'En route', 'Cancelled']),
-  Completed: new Set(),
-  Cancelled: new Set(),
-};
+// D-2296: single shared state machine (runnerJobContract).
+const TASK_TRANSITIONS = runnerContract.TASK_TRANSITIONS;
 
 // M14: runner-driven order completion must respect the same transition map as
 // the generic status endpoint — only 'En route' may move to 'Completed'.
@@ -163,6 +156,16 @@ async function assertManage(restaurant, userId) {
   }
 }
 
+// D-2296: one permission gate for runner work, same codes offers/claim use.
+const RUNNER_WORK_CODES = ['runner.update', 'runner.manage', 'orders.manage'];
+async function assertRunnerWork(restaurant, userId) {
+  if (restaurant.effective_role === 'owner') return;
+  const allowed = await permissionsService.hasRestaurantPermission(restaurant, userId, RUNNER_WORK_CODES);
+  if (!allowed) {
+    throw new AppError('You do not have permission to work runner tasks', 403, 'forbidden');
+  }
+}
+
 async function assertTask(restaurantId, taskId, locationScope = null) {
   const locationPredicate = locationScope?.mode === 'assigned'
     ? ' AND location_id = ANY($3::bigint[])'
@@ -190,29 +193,40 @@ exports.getDashboard = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertRunnerWork(restaurant, req.user.id);
     const canManage = await permissionsService.hasRestaurantPermission(restaurant, req.user.id, MANAGE_PERMISSION_CODES);
     const locationScope = await getLocationScope(restaurant, req.user.id);
-    // Non-managers only see their own tasks.
-    const taskClauses = ['restaurant_id = $1'];
+    // Non-managers only see their own tasks and their own artifacts.
+    const taskClauses = ['t.restaurant_id = $1'];
     const taskParams = [restaurantId];
     if (!canManage) {
       taskParams.push(req.user.id);
-      taskClauses.push(`assigned_to = $${taskParams.length}`);
+      taskClauses.push(`t.assigned_to = $${taskParams.length}`);
     }
     if (locationScope.mode === 'assigned') {
       taskParams.push(locationScope.location_ids);
-      taskClauses.push(`location_id = ANY($${taskParams.length}::bigint[])`);
+      taskClauses.push(`t.location_id = ANY($${taskParams.length}::bigint[])`);
     }
     const taskScope = taskClauses.join(' AND ');
-    const artifactScope = locationScope.mode === 'assigned' ? ' AND t.location_id = ANY($2::bigint[])' : '';
-    const artifactParams = locationScope.mode === 'assigned' ? [restaurantId, locationScope.location_ids] : [restaurantId];
+    const artifactParams = [restaurantId];
+    let artifactScope = '';
+    if (locationScope.mode === 'assigned') {
+      artifactParams.push(locationScope.location_ids);
+      artifactScope += ` AND t.location_id = ANY($${artifactParams.length}::bigint[])`;
+    }
+    if (!canManage) {
+      artifactParams.push(req.user.id);
+      artifactScope += ` AND t.assigned_to = $${artifactParams.length}`;
+    }
 
-    const [{ rows: tasks }, { rows: contactRules }, { rows: proofs }, { rows: issues }, { rows: paymentNotes }] = await Promise.all([
+    const [{ rows: taskRows }, { rows: contactRules }, { rows: proofs }, { rows: issues }, { rows: paymentNotes }, { rows: [restaurantRow] }] = await Promise.all([
       pool.query(
-        `SELECT * FROM restaurant_runner_tasks
+        `SELECT ${runnerContract.RUNNER_TASK_SELECT}
+           FROM restaurant_runner_tasks t
+           ${runnerContract.RUNNER_TASK_JOINS}
           WHERE ${taskScope}
           ORDER BY
-            CASE status
+            CASE t.status
               WHEN 'Ready' THEN 0
               WHEN 'Assigned' THEN 1
               WHEN 'Queued' THEN 2
@@ -222,17 +236,18 @@ exports.getDashboard = async (req, res, next) => {
               WHEN 'Completed' THEN 6
               ELSE 7
             END,
-            created_at DESC`,
+            t.created_at DESC
+          LIMIT 200`,
         taskParams
       ),
       pool.query(
-        `SELECT * FROM restaurant_runner_contact_rules
+        `SELECT id, title, detail, sort_order FROM restaurant_runner_contact_rules
           WHERE restaurant_id = $1 AND is_active = TRUE
           ORDER BY sort_order ASC, id ASC`,
         [restaurantId]
       ),
       pool.query(
-        `SELECT p.*, t.order_reference, t.stop_name
+        `SELECT p.id, p.task_id, p.method, p.note, p.created_by, p.created_at, t.order_reference, t.stop_name
            FROM restaurant_runner_proofs p
            JOIN restaurant_runner_tasks t ON t.id = p.task_id
           WHERE p.restaurant_id = $1${artifactScope}
@@ -241,7 +256,7 @@ exports.getDashboard = async (req, res, next) => {
         artifactParams
       ),
       pool.query(
-        `SELECT i.*, t.order_reference, t.stop_name
+        `SELECT i.id, i.task_id, i.severity, i.note, i.created_by, i.created_at, t.order_reference, t.stop_name
            FROM restaurant_runner_issue_reports i
            JOIN restaurant_runner_tasks t ON t.id = i.task_id
           WHERE i.restaurant_id = $1${artifactScope}
@@ -250,7 +265,7 @@ exports.getDashboard = async (req, res, next) => {
         artifactParams
       ),
       pool.query(
-        `SELECT p.*, t.order_reference
+        `SELECT p.id, p.task_id, p.amount, p.note, p.created_by, p.created_at, t.order_reference
            FROM restaurant_runner_payment_notes p
            JOIN restaurant_runner_tasks t ON t.id = p.task_id
           WHERE p.restaurant_id = $1${artifactScope}
@@ -258,9 +273,25 @@ exports.getDashboard = async (req, res, next) => {
           LIMIT 50`,
         artifactParams
       ),
+      pool.query(
+        `SELECT id, display_name AS name, currency_code, timezone
+           FROM food_restaurants WHERE id = $1`,
+        [restaurantId]
+      ),
     ]);
 
-    res.json({ tasks, contactRules, proofs, issues, paymentNotes });
+    const tasks = taskRows.map((row) => runnerContract.projectRunnerTask(row, {
+      canManage, userId: req.user.id, revealAddress: true,
+    }));
+    res.json({
+      tasks,
+      contactRules,
+      proofs,
+      issues,
+      paymentNotes,
+      restaurant: restaurantRow || null,
+      viewer: { user_id: req.user.id, can_manage: canManage },
+    });
   } catch (err) {
     next(err);
   }
@@ -330,7 +361,7 @@ exports.createTask = async (req, res, next) => {
           route_window, customer_contact_rule, requires_proof, cash_collection_required,
           notes, assigned_to, created_by)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-       RETURNING *`,
+       RETURNING ${runnerContract.TASK_SUMMARY_RETURNING}`,
       [
         restaurantId,
         taskLocationId,
@@ -348,7 +379,7 @@ exports.createTask = async (req, res, next) => {
         req.user.id,
       ]
     );
-    res.status(201).json({ task });
+    res.status(201).json({ task: runnerContract.projectRunnerTaskSummary(task, { canManage: true, userId: req.user.id }) });
   } catch (err) {
     next(err);
   }
@@ -373,7 +404,7 @@ exports.createContactRule = async (req, res, next) => {
       `INSERT INTO restaurant_runner_contact_rules
          (restaurant_id, title, detail, sort_order, created_by)
        VALUES ($1,$2,$3,$4,$5)
-       RETURNING *`,
+       RETURNING id, title, detail, sort_order`,
       [restaurantId, title, detail, Number.parseInt(req.body.sortOrder, 10) || 0, req.user.id]
     );
     res.status(201).json({ contactRule: rule });
@@ -387,6 +418,7 @@ exports.updateTaskStatus = async (req, res, next) => {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertRunnerWork(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const currentTask = await assertTask(restaurantId, taskId, locationScope);
     await assertTaskActor(restaurant, currentTask, req.user.id);
@@ -399,7 +431,8 @@ exports.updateTaskStatus = async (req, res, next) => {
       throw new AppError(
         `Runner task cannot move from ${currentTask.status} to ${status}`,
         409,
-        'illegal_runner_status_transition'
+        'illegal_runner_status_transition',
+        { current_status: currentTask.status, allowed_actions: runnerContract.allowedActions(currentTask, { canManage: await permissionsService.hasRestaurantPermission(restaurant, req.user.id, MANAGE_PERMISSION_CODES), userId: req.user.id }) }
       );
     }
     const result = await withTransaction(pool, async (client) => {
@@ -441,7 +474,7 @@ exports.updateTaskStatus = async (req, res, next) => {
                 updated_at = NOW()
           WHERE restaurant_id = $2 AND id = $3 AND status = $4
             ${locationScope.mode === 'assigned' ? 'AND location_id = ANY($5::bigint[])' : ''}
-          RETURNING *`,
+          RETURNING ${runnerContract.TASK_SUMMARY_RETURNING}`,
         [status, restaurantId, taskId, lockedTask.status, ...(locationScope.mode === 'assigned' ? [locationScope.location_ids] : [])]
       );
       if (!task) throw new AppError('Runner task changed before the update completed', 409, 'runner_task_conflict');
@@ -467,7 +500,7 @@ exports.updateTaskStatus = async (req, res, next) => {
                   updated_at = NOW()
             WHERE id = $1 AND restaurant_id = $2 AND fulfillment_type = 'delivery'
               AND status IN ('accepted','preparing','ready')
-            RETURNING *`,
+            RETURNING id, restaurant_id, location_id, status, queue_number, completed_at, handed_off_at`,
           [task.food_order_id, restaurantId, req.user.id]
         );
         completedOrder = updatedOrder || null;
@@ -496,7 +529,8 @@ exports.updateTaskStatus = async (req, res, next) => {
     if (status === 'Picked up' && result.task?.task_type === 'Delivery' && result.task?.food_order_id) {
       notifyOrderPickedUpSms(result.task.food_order_id);
     }
-    res.json({ task: result.task });
+    const canManage = await permissionsService.hasRestaurantPermission(restaurant, req.user.id, MANAGE_PERMISSION_CODES);
+    res.json({ task: runnerContract.projectRunnerTaskSummary(result.task, { canManage, userId: req.user.id }) });
   } catch (err) {
     next(err);
   }
@@ -507,6 +541,7 @@ exports.logProof = async (req, res, next) => {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertRunnerWork(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const task = await assertTask(restaurantId, taskId, locationScope);
     await assertTaskActor(restaurant, task, req.user.id);
@@ -527,11 +562,26 @@ exports.logProof = async (req, res, next) => {
       throw new AppError('A proof note is required when logging delivery proof', 400, 'proof_note_required');
     }
     const result = await withTransaction(pool, async (client) => {
+      // Lock and re-check actor/status inside the transaction: a
+      // reassignment or completion racing the pre-checks must not let
+      // the previous runner complete the job.
+      const lockParams = [restaurantId, taskId];
+      const lockLocationPredicate = locationScope.mode === 'assigned'
+        ? ` AND location_id = ANY($${lockParams.push(locationScope.location_ids)}::bigint[])`
+        : '';
+      const { rows: [lockedTask] } = await client.query(
+        `SELECT id, assigned_to, status, food_order_id FROM restaurant_runner_tasks
+          WHERE restaurant_id = $1 AND id = $2${lockLocationPredicate} FOR UPDATE`,
+        lockParams
+      );
+      if (!lockedTask) throw new AppError('Runner task not found', 404, 'runner_task_not_found');
+      await assertTaskActor(restaurant, lockedTask, req.user.id);
+      assertLegalRunnerCompletion(lockedTask.status);
       const { rows: [proof] } = await client.query(
         `INSERT INTO restaurant_runner_proofs
            (restaurant_id, task_id, method, note, created_by)
          VALUES ($1,$2,$3,$4,$5)
-         RETURNING *`,
+         RETURNING id, task_id, method, note, created_by, created_at`,
         [restaurantId, taskId, proofMethod, proofNote, req.user.id]
       );
       const { rows: [updatedTask] } = await client.query(
@@ -539,8 +589,8 @@ exports.logProof = async (req, res, next) => {
             SET status = 'Completed', completed_at = NOW(), handoff_at = COALESCE(handoff_at, NOW()), updated_at = NOW()
           WHERE restaurant_id = $1 AND id = $2 AND status = $3
             ${locationScope.mode === 'assigned' ? 'AND location_id = ANY($4::bigint[])' : ''}
-          RETURNING *`,
-        [restaurantId, taskId, task.status, ...(locationScope.mode === 'assigned' ? [locationScope.location_ids] : [])]
+          RETURNING ${runnerContract.TASK_SUMMARY_RETURNING}`,
+        [restaurantId, taskId, lockedTask.status, ...(locationScope.mode === 'assigned' ? [locationScope.location_ids] : [])]
       );
       if (!updatedTask) throw new AppError('Runner task changed before proof was submitted', 409, 'runner_task_conflict');
       if (updatedTask.food_order_id) {
@@ -563,7 +613,7 @@ exports.logProof = async (req, res, next) => {
                   updated_at = NOW()
             WHERE id = $1 AND restaurant_id = $2 AND fulfillment_type = 'delivery'
               AND status IN ('accepted','preparing','ready')
-            RETURNING *`,
+            RETURNING id, restaurant_id, location_id, status, queue_number, completed_at, handed_off_at`,
           [updatedTask.food_order_id, restaurantId, req.user.id]
         );
         if (completedOrder) {
@@ -588,7 +638,12 @@ exports.logProof = async (req, res, next) => {
     if (result.order) {
       require('../services/foodCashbackService').hookFoodCashback(result.order.id, 'earn');
     }
-    res.status(201).json(result);
+    const canManage = await permissionsService.hasRestaurantPermission(restaurant, req.user.id, MANAGE_PERMISSION_CODES);
+    res.status(201).json({
+      proof: result.proof,
+      task: runnerContract.projectRunnerTaskSummary(result.task, { canManage, userId: req.user.id }),
+      order: result.order,
+    });
   } catch (err) {
     next(err);
   }
@@ -599,6 +654,7 @@ exports.reportIssue = async (req, res, next) => {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertRunnerWork(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const task = await assertTask(restaurantId, taskId, locationScope);
     await assertTaskActor(restaurant, task, req.user.id);
@@ -610,6 +666,23 @@ exports.reportIssue = async (req, res, next) => {
     if (!note) throw new AppError('Validation failed', 400, 'validation_failed', { note: 'Issue note is required' });
 
     const issue = await withTransaction(pool, async (client) => {
+      // Lock and re-check inside the transaction: a completion/cancel
+      // racing the pre-check must never be resurrected to Issue, and a
+      // reassignment must not let the previous runner report on the job.
+      const lockParams = [restaurantId, taskId];
+      const lockLocationPredicate = locationScope.mode === 'assigned'
+        ? ` AND location_id = ANY($${lockParams.push(locationScope.location_ids)}::bigint[])`
+        : '';
+      const { rows: [lockedTask] } = await client.query(
+        `SELECT id, assigned_to, status FROM restaurant_runner_tasks
+          WHERE restaurant_id = $1 AND id = $2${lockLocationPredicate} FOR UPDATE`,
+        lockParams
+      );
+      if (!lockedTask) throw new AppError('Runner task not found', 404, 'runner_task_not_found');
+      await assertTaskActor(restaurant, lockedTask, req.user.id);
+      if (lockedTask.status !== 'Issue' && !TASK_TRANSITIONS[lockedTask.status]?.has('Issue')) {
+        throw new AppError('A terminal runner task cannot report a new issue', 409, 'runner_task_terminal');
+      }
       // The issue report and the task's visible status are one runner-state
       // transition. A failed status update must not leave an untracked issue,
       // and a failed insert must not hide the task's problem state.
@@ -617,7 +690,7 @@ exports.reportIssue = async (req, res, next) => {
         `INSERT INTO restaurant_runner_issue_reports
            (restaurant_id, task_id, severity, note, created_by)
          VALUES ($1,$2,$3,$4,$5)
-         RETURNING *`,
+         RETURNING id, task_id, severity, note, created_by, created_at`,
         [
           restaurantId,
           taskId,
@@ -629,9 +702,9 @@ exports.reportIssue = async (req, res, next) => {
       const taskUpdate = await client.query(
         `UPDATE restaurant_runner_tasks
             SET status = 'Issue', updated_at = NOW()
-          WHERE restaurant_id = $1 AND id = $2
-            ${locationScope.mode === 'assigned' ? 'AND location_id = ANY($3::bigint[])' : ''}`,
-        [restaurantId, taskId, ...(locationScope.mode === 'assigned' ? [locationScope.location_ids] : [])]
+          WHERE restaurant_id = $1 AND id = $2 AND status = $3
+            ${locationScope.mode === 'assigned' ? 'AND location_id = ANY($4::bigint[])' : ''}`,
+        [restaurantId, taskId, lockedTask.status, ...(locationScope.mode === 'assigned' ? [locationScope.location_ids] : [])]
       );
       if (!taskUpdate.rowCount) {
         const error = new AppError('Runner task is no longer available', 409, 'runner_task_not_found');
@@ -650,6 +723,7 @@ exports.logPaymentNote = async (req, res, next) => {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertRunnerWork(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const task = await assertTask(restaurantId, taskId, locationScope);
     await assertTaskActor(restaurant, task, req.user.id);
@@ -672,7 +746,7 @@ exports.logPaymentNote = async (req, res, next) => {
       `INSERT INTO restaurant_runner_payment_notes
          (restaurant_id, task_id, amount, note, created_by)
        VALUES ($1,$2,$3,$4,$5)
-       RETURNING *`,
+       RETURNING id, task_id, amount, note, created_by, created_at`,
       [restaurantId, taskId, amount, note, req.user.id]
     );
     res.status(201).json({ paymentNote });

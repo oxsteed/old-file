@@ -128,6 +128,7 @@ const REVIEWED = {
   // Careers facts are computed from one worker's own records (keyed by user_id) across stores.
   'services/careers/profileFacts.js': CUSTOMER_OR_SELF,
   'services/cardStoreForward.js': SCOPED_CALLER,
+  'services/runnerJobContract.js': SCOPED_CALLER, // D-2296 SQL fragments/projection only; dashboard/offers callers scope restaurant + location and own-task for non-managers
   // Fix14 gift race locks: food_orders and gift tenders locked by
   // restaurant_id plus the original redemption's own order/tender ids;
   // gift cards are restaurant-level and callers already resolved access.

@@ -1,6 +1,12 @@
 // RestaurantRunnerPage — web runner/delivery management for restaurant operators.
 // Mirrors the OxSteed Runner iOS app: delivery dashboard, task claiming,
 // status updates, proof of delivery, issue reporting.
+//
+// Phase 0 contract: the server sends a narrow task/offer/settlement
+// projection with `status_key` and `allowed_actions` (only the actions
+// legal for this actor). The client renders actions from allowed_actions
+// and only falls back to deriving them from the status when the field is
+// absent (older payload), never when it is an empty array.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -9,10 +15,129 @@ import api from '../../api/axios';
 import { getFoodRestaurant } from '../../api/food';
 import { FoodBrand } from './foodShared';
 import { useDisplayPoller } from '../../hooks/useDisplayPoller';
+import { moneyMinor } from '../../lib/moneyExact';
+import { getCreditMinorUnits } from '../../lib/creditCurrency';
 import PageShell from '../../components/PageShell';
 import '../../styles/FoodPages.css';
 
-const TASK_STATUSES = ['Assigned', 'En route', 'Completed', 'Issue'];
+const STATUS_KEYS = [
+  'queued', 'assigned', 'ready', 'picked_up',
+  'en_route', 'completed', 'issue', 'cancelled',
+];
+
+const STATUS_KEY_BY_LABEL = {
+  Queued: 'queued',
+  Assigned: 'assigned',
+  Ready: 'ready',
+  'Picked up': 'picked_up',
+  'En route': 'en_route',
+  Completed: 'completed',
+  Issue: 'issue',
+  Cancelled: 'cancelled',
+  Canceled: 'cancelled',
+  Delivered: 'completed',
+  Failed: 'issue',
+};
+
+function statusKeyOf(task) {
+  if (task?.status_key && STATUS_KEYS.includes(task.status_key)) return task.status_key;
+  const status = task?.status;
+  if (STATUS_KEYS.includes(status)) return status;
+  return STATUS_KEY_BY_LABEL[status] || null;
+}
+
+function statusKeyForValue(value) {
+  if (STATUS_KEYS.includes(value)) return value;
+  return STATUS_KEY_BY_LABEL[value] || null;
+}
+
+// Localized status label; unknown server values render as-is rather than
+// as a missing translation key.
+function statusLabel(t, task) {
+  const key = statusKeyOf(task);
+  return key ? t(`food.runner.status_${key}`) : (task?.status || '');
+}
+
+function normalizeActions(raw) {
+  if (!Array.isArray(raw)) return null;
+  return raw
+    .map((entry) => (typeof entry === 'string'
+      ? { action: entry }
+      : { action: entry?.action, to_status: entry?.to_status }))
+    .filter((entry) => entry.action);
+}
+
+// Resilience fallback for payloads without allowed_actions: derive the
+// legal actions from the status with the same transition map the server
+// enforces. An explicit empty array means "no actions" and is honored.
+function fallbackTaskActions(task) {
+  const key = statusKeyOf(task);
+  switch (key) {
+    case 'assigned':
+      return [{ action: 'mark_ready' }, { action: 'report_issue' }];
+    case 'ready':
+      return [{ action: 'mark_picked_up' }, { action: 'report_issue' }];
+    case 'picked_up':
+      return [{ action: 'start_delivery' }, { action: 'report_issue' }];
+    case 'en_route':
+      return [
+        { action: 'mark_delivered' }, { action: 'share_location' },
+        { action: 'log_proof' }, { action: 'report_issue' },
+      ];
+    case 'completed':
+      return task.cash_collection_required === true
+        ? [{ action: 'create_settlement' }]
+        : [];
+    case 'issue':
+      return [
+        { action: 'recover', to_status: 'Assigned' },
+        { action: 'recover', to_status: 'Ready' },
+        { action: 'recover', to_status: 'Picked up' },
+        { action: 'recover', to_status: 'En route' },
+        { action: 'report_issue' },
+      ];
+    default:
+      return [];
+  }
+}
+
+function taskActions(task) {
+  return normalizeActions(task.allowed_actions) || fallbackTaskActions(task);
+}
+
+function hasAction(actions, name) {
+  return actions.some((entry) => entry.action === name);
+}
+
+// Parse a cash prompt answer into minor units respecting the currency
+// exponent (JPY 0, KWD 3, most 2) instead of assuming cents.
+function parseCashToMinor(raw, currency) {
+  const text = String(raw ?? '').trim();
+  if (!/^\d+(?:\.\d+)?$/.test(text)) return null;
+  const units = getCreditMinorUnits(currency || 'USD');
+  const [whole, fraction = ''] = text.split('.');
+  if (fraction.length > units) return null;
+  const minor = BigInt(whole) * (10n ** BigInt(units))
+    + (units ? BigInt(fraction.padEnd(units, '0')) : 0n);
+  return minor <= BigInt(Number.MAX_SAFE_INTEGER) ? Number(minor) : null;
+}
+
+function formatDateTime(value, language, timeZone) {
+  if (!value) return null;
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) return null;
+  const locale = language === 'ht' ? 'fr-HT' : language;
+  const options = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' };
+  try {
+    return new Intl.DateTimeFormat(locale, timeZone ? { ...options, timeZone } : options).format(date);
+  } catch {
+    try {
+      return new Intl.DateTimeFormat(locale, options).format(date);
+    } catch {
+      return null;
+    }
+  }
+}
 
 // F14: surface the proof-required 409 as a specific message instead of the
 // generic loadError toast.
@@ -37,10 +162,11 @@ function LocationShareToggle({ task, restaurantId }) {
   useEffect(() => () => stop(), [stop]);
   useEffect(() => {
     // Stop sharing once the task is no longer en route.
-    if (sharing && task.status !== 'En route') stop();
-  }, [task.status, sharing, stop]);
+    if (sharing && statusKeyOf(task) !== 'en_route') stop();
+  }, [task, sharing, stop]);
 
   const start = () => {
+    if (watchRef.current != null) return;
     if (!navigator.geolocation) {
       toast.error(t('food.runner.geoUnsupported'));
       return;
@@ -53,7 +179,12 @@ function LocationShareToggle({ task, restaurantId }) {
         latitude: coords.latitude,
         longitude: coords.longitude,
         accuracyMeters: coords.accuracy,
-      }).catch(() => {});
+      }).catch(() => {
+        // Server rejected the ping (task completed/reassigned): stop
+        // sharing instead of silently pretending location is live.
+        toast.error(t('food.common.loadError'));
+        stop();
+      });
     };
     watchRef.current = navigator.geolocation.watchPosition(
       (pos) => post(pos.coords),
@@ -66,7 +197,7 @@ function LocationShareToggle({ task, restaurantId }) {
     setSharing(true);
   };
 
-  if (task.status !== 'En route') return null;
+  if (statusKeyOf(task) !== 'en_route') return null;
   return (
     <button
       className={`fd-btn-secondary fd-btn-sm${sharing ? ' fd-active' : ''}`}
@@ -105,7 +236,7 @@ function ProofModal({ task, restaurantId, onSaved, onClose }) {
     <div className="fd-modal-overlay" role="presentation" onClick={onClose} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
       <div className="fd-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <h3>{t('food.runner.logProof')}</h3>
-        <p className="fd-card-meta">{t('food.runner.proofFor')}: {task.order_number || task.id}</p>
+        <p className="fd-card-meta">{t('food.runner.proofFor')}: {task.order_reference || task.order_number || task.id}</p>
         <div className="fd-field">
           <label>{t('food.runner.proofNote')}</label>
           <textarea aria-label={t('food.runner.proofNote')} rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('food.runner.proofPlaceholder')} />
@@ -169,13 +300,18 @@ function IssueModal({ task, restaurantId, onSaved, onClose }) {
   );
 }
 
-function TaskCard({ task, restaurantId, onRefresh }) {
-  const { t } = useTranslation();
+function TaskCard({ task, restaurantId, onRefresh, defaultCurrency, timeZone }) {
+  const { t, i18n } = useTranslation();
   const [showProof, setShowProof] = useState(false);
   const [showIssue, setShowIssue] = useState(false);
   const [busy, setBusy] = useState(false);
 
-  const advance = async (newStatus) => {    setBusy(true);
+  const actions = taskActions(task);
+  const currency = task.currency_code || defaultCurrency;
+  const money = (cents) => moneyMinor(cents, currency, i18n.language);
+
+  const advance = async (newStatus) => {
+    setBusy(true);
     try {
       await api.patch(`/restaurants/${restaurantId}/runner/tasks/${task.id}/status`, { status: newStatus });
       onRefresh();
@@ -192,81 +328,182 @@ function TaskCard({ task, restaurantId, onRefresh }) {
     }
   };
 
+  const createSettlement = async () => {
+    const raw = window.prompt(t('food.runner.cashCollectedPrompt'));
+    if (raw === null) return;
+    const cents = parseCashToMinor(raw, currency);
+    if (cents === null) {
+      toast.error(t('food.common.loadError'));
+      return;
+    }
+    setBusy(true);
+    try {
+      await api.post(`/restaurants/${restaurantId}/runner/tasks/${task.id}/settlements`, {
+        status: 'pending',
+        cashCollectedCents: cents,
+      });
+      toast.success(t('food.runner.settlementCreated'));
+      onRefresh();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || t('food.common.loadError'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const statusColor = {
+    queued: '#6b7280',
     assigned: '#f97316',
-    'En route': '#3b82f6',
-    'Completed': '#22c55e',
-    'Issue': '#ef4444',
-  }[task.status] || '#888';
+    ready: '#ca8a04',
+    picked_up: '#0891b2',
+    en_route: '#3b82f6',
+    completed: '#22c55e',
+    issue: '#ef4444',
+    cancelled: '#6b7280',
+  }[statusKeyOf(task)] || '#888';
+
+  const eta = formatDateTime(task.delivery_eta_at || task.pickup_eta_at, i18n.language, timeZone);
+  const promised = formatDateTime(task.promised_at, i18n.language, timeZone);
+  const feeParts = [];
+  if (task.delivery_fee_cents != null) feeParts.push(`${t('food.runner.deliveryFee')}: ${money(task.delivery_fee_cents)}`);
+  if (task.tip_cents != null) feeParts.push(`${t('food.runner.tip')}: ${money(task.tip_cents)}`);
+  const itemParts = [];
+  if (task.items_summary) itemParts.push(task.items_summary);
+  if (task.item_count != null) itemParts.push(t('food.runner.itemsCount', { count: task.item_count }));
 
   return (
     <div className="fd-runner-card">
       <div className="fd-runner-card-head">
         <div>
-          <strong>#{task.order_number || task.id}</strong>
+          <strong>#{task.order_reference || task.order_number || task.id}</strong>
           {task.customer_name && <span className="fd-card-meta"> · {task.customer_name}</span>}
+          {task.stop_name && task.stop_name !== task.customer_name && (
+            <span className="fd-card-meta"> · {task.stop_name}</span>
+          )}
         </div>
-        <span className="fd-tag" style={{ background: statusColor, color: '#fff' }}>{task.status}</span>
+        <span className="fd-tag" style={{ background: statusColor, color: '#fff' }}>{statusLabel(t, task)}</span>
       </div>
+
+      {task.store_name && (
+        <div className="fd-card-meta">{t('food.runner.store')}: {task.store_name}</div>
+      )}
 
       {task.delivery_address && (
         <div className="fd-runner-address">
-          📍 {task.delivery_address}
+          {task.delivery_address}{' '}
+          <a
+            href={`https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(task.delivery_address)}`}
+            target="_blank"
+            rel="noopener noreferrer" data-track="ui.42d5812ef7.19"
+          >
+            {t('food.runner.navigate')}
+          </a>
+        </div>
+      )}
+      {!task.delivery_address && task.delivery_area && (
+        <div className="fd-card-meta">{t('food.runner.deliveryArea')}: {task.delivery_area}</div>
+      )}
+
+      {task.delivery_instructions && (
+        <div className="fd-card-meta">{t('food.runner.instructions')}: {task.delivery_instructions}</div>
+      )}
+      {task.contact_rule && (
+        <div className="fd-card-meta">{t('food.runner.contactRule')}: {task.contact_rule}</div>
+      )}
+      {itemParts.length > 0 && (
+        <div className="fd-card-meta">{itemParts.join(' · ')}</div>
+      )}
+
+      {(task.cash_collection_required === true || task.cash_collection_required === false) && (
+        <div className="fd-card-meta">
+          {task.cash_collection_required
+            ? `${t('food.runner.cashDue')}: ${money(task.cash_due_cents ?? 0)}`
+            : t('food.runner.prepaid')}
+        </div>
+      )}
+      {feeParts.length > 0 && (
+        <div className="fd-card-meta">{feeParts.join(' · ')}</div>
+      )}
+      {(eta || promised || task.route_window) && (
+        <div className="fd-card-meta">
+          {[
+            eta ? `${t('food.runner.eta')}: ${eta}` : null,
+            promised ? `${t('food.runner.promised')}: ${promised}` : null,
+            task.route_window || null,
+          ].filter(Boolean).join(' · ')}
         </div>
       )}
 
-      {task.items_summary && (
-        <div className="fd-card-meta">{task.items_summary}</div>
-      )}
-
       <div className="fd-runner-actions">
-        {task.status === 'Assigned' && (
+        {hasAction(actions, 'mark_ready') && (
+          <button className="fd-btn fd-btn-sm" disabled={busy} onClick={() => advance('Ready')} data-track="ui.42d5812ef7.23">
+            {t('food.runner.action_mark_ready')}
+          </button>
+        )}
+        {hasAction(actions, 'mark_picked_up') && (
+          <button className="fd-btn fd-btn-sm" disabled={busy} onClick={() => advance('Picked up')} data-track="ui.42d5812ef7.24">
+            {t('food.runner.action_mark_picked_up')}
+          </button>
+        )}
+        {hasAction(actions, 'start_delivery') && (
           <button className="fd-btn fd-btn-sm" disabled={busy} onClick={() => advance('En route')} data-track="ui.42d5812ef7.6">
             {t('food.runner.startDelivery')}
           </button>
         )}
-        {task.status === 'En route' && (
+        {hasAction(actions, 'mark_delivered') && (
           <button className="fd-btn fd-btn-sm" disabled={busy} onClick={() => advance('Completed')} data-track="ui.42d5812ef7.7">
             {t('food.runner.markDelivered')}
           </button>
         )}
-        {task.status === 'Completed' && (
+        {actions
+          .filter((entry) => entry.action === 'recover' && entry.to_status)
+          .map((entry) => {
+            const targetKey = statusKeyForValue(entry.to_status);
+            const targetLabel = targetKey ? t(`food.runner.status_${targetKey}`) : entry.to_status;
+            return (
+              <button
+                key={`recover-${entry.to_status}`}
+                className="fd-btn fd-btn-sm"
+                disabled={busy}
+                onClick={() => advance(entry.to_status)} data-track="ui.42d5812ef7.20"
+              >
+                {t('food.runner.action_recover_to', { status: targetLabel })}
+              </button>
+            );
+          })}
+        {hasAction(actions, 'cancel') && (
+          <button
+            className="fd-btn-danger fd-btn-sm"
+            disabled={busy}
+            onClick={() => { if (window.confirm(t('food.runner.cancelTaskConfirm'))) advance('Cancelled'); }}
+            data-track="ui.42d5812ef7.25"
+          >
+            {t('food.runner.action_cancel_task')}
+          </button>
+        )}
+        {hasAction(actions, 'create_settlement') && (
           <button
             className="fd-btn-secondary fd-btn-sm"
             disabled={busy}
-            onClick={async () => {
-              const raw = window.prompt(t('food.runner.cashCollectedPrompt'));
-              if (raw === null) return;
-              const cents = Math.round(Number(raw) * 100);
-              if (!Number.isFinite(cents) || cents < 0) {
-                toast.error(t('food.common.loadError'));
-                return;
-              }
-              setBusy(true);
-              try {
-                await api.post(`/restaurants/${restaurantId}/runner/tasks/${task.id}/settlements`, {
-                  status: 'pending',
-                  cashCollectedCents: cents,
-                });
-                toast.success(t('food.runner.settlementCreated'));
-                onRefresh();
-              } catch (err) {
-                toast.error(err?.response?.data?.message || t('food.common.loadError'));
-              } finally {
-                setBusy(false);
-              }
-            }} data-track="ui.42d5812ef7.8"
+            onClick={createSettlement}
+            data-track="ui.42d5812ef7.8"
           >
             {t('food.runner.createSettlement')}
           </button>
         )}
-        <LocationShareToggle task={task} restaurantId={restaurantId} />
-        <button className="fd-btn-secondary fd-btn-sm" onClick={() => setShowProof(true)} data-track="ui.42d5812ef7.9">
-          {t('food.runner.logProof')}
-        </button>
-        <button className="fd-btn-danger fd-btn-sm" onClick={() => setShowIssue(true)} data-track="ui.42d5812ef7.10">
-          {t('food.runner.reportIssue')}
-        </button>
+        {hasAction(actions, 'share_location') && (
+          <LocationShareToggle task={task} restaurantId={restaurantId} />
+        )}
+        {hasAction(actions, 'log_proof') && (
+          <button className="fd-btn-secondary fd-btn-sm" onClick={() => setShowProof(true)} data-track="ui.42d5812ef7.9">
+            {t('food.runner.logProof')}
+          </button>
+        )}
+        {hasAction(actions, 'report_issue') && (
+          <button className="fd-btn-danger fd-btn-sm" onClick={() => setShowIssue(true)} data-track="ui.42d5812ef7.10">
+            {t('food.runner.reportIssue')}
+          </button>
+        )}
       </div>
 
       {showProof && (
@@ -279,127 +516,191 @@ function TaskCard({ task, restaurantId, onRefresh }) {
   );
 }
 
-function SettlementsSection({ restaurantId, refreshSignal }) {
-  const { t } = useTranslation();
+const SETTLEMENT_STATUSES = ['pending', 'approved', 'paid', 'disputed', 'voided'];
+const SETTLEMENT_BLOCKED_KEYS = ['same_approver', 'cash_remittance_required', 'approver_unknown'];
+
+// Resilience fallback when a settlement carries no allowed_actions.
+function settlementActions(settlement, viewer) {
+  const normalized = normalizeActions(settlement.allowed_actions);
+  if (normalized) return normalized.map((entry) => entry.action);
+  // Fallback mirrors the server role rules; without a manager viewer it
+  // offers nothing rather than approve/pay buttons the server rejects.
+  if (!viewer?.can_manage) return [];
+  const actions = [];
+  if (['pending', 'disputed'].includes(settlement.status)) actions.push('approve');
+  if (['pending', 'approved', 'disputed'].includes(settlement.status)
+    && Number(settlement.cash_collected_cents || 0) > Number(settlement.cash_remitted_cents || 0)) {
+    actions.push('record_remittance');
+  }
+  if (settlement.status === 'approved'
+    && settlement.approved_by
+    && String(settlement.approved_by) !== String(viewer.user_id)
+    && Number(settlement.cash_collected_cents || 0) <= Number(settlement.cash_remitted_cents || 0)) {
+    actions.push('mark_paid');
+  }
+  return actions;
+}
+
+function SettlementsSection({ restaurantId, refreshSignal, defaultCurrency }) {
+  const { t, i18n } = useTranslation();
   const [settlements, setSettlements] = useState([]);
-  const [busy, setBusy] = useState(false);
+  const [viewer, setViewer] = useState(null);
+  const [loadError, setLoadError] = useState(false);
+  const [busyId, setBusyId] = useState(null);
 
   const load = useCallback(async () => {
     try {
       const { data } = await api.get(`/restaurants/${restaurantId}/runner/settlements`);
       setSettlements(data?.settlements || []);
+      setViewer(data?.viewer || null);
+      setLoadError(false);
     } catch {
-      // Settlements are advisory; the runner page works without them.
+      // Keep last-good settlements; the error row below offers a retry
+      // instead of silently rendering an empty section.
+      setLoadError(true);
     }
   }, [restaurantId]);
 
   useEffect(() => { load(); }, [load, refreshSignal]);
 
-  const mutate = async (taskId, body, successKey) => {
-    setBusy(true);
+  // Settlement mutations omit cashCollectedCents on approve / paid / remit:
+  // the server preserves the recorded cash amount.
+  const mutate = async (settlement, body, successKey) => {
+    setBusyId(settlement.id);
     try {
-      await api.post(`/restaurants/${restaurantId}/runner/tasks/${taskId}/settlements`, body);
+      await api.post(`/restaurants/${restaurantId}/runner/tasks/${settlement.task_id}/settlements`, body);
       toast.success(t(successKey));
       load();
     } catch (err) {
       toast.error(err?.response?.data?.message || t('food.common.loadError'));
     } finally {
-      setBusy(false);
+      setBusyId(null);
     }
   };
-
-  const fmt = (cents) => `${(Number(cents || 0) / 100).toFixed(2)}`;
 
   return (
     <div style={{ marginTop: '2rem' }}>
       <h2 className="fd-runner-section-title">{t('food.runner.settlements')}</h2>
-      {settlements.length === 0 && <div className="fd-empty">{t('food.runner.noSettlements')}</div>}
-      {settlements.map((s) => (
-        <div key={s.id} className="fd-runner-card">
-          <div className="fd-runner-card-head">
-            <div>
-              <strong>#{s.task_id}</strong>
-              <span className="fd-card-meta"> · {t(`food.runner.settlement_${s.status}`, s.status)}</span>
-            </div>
-            <span className="fd-tag">{fmt(Number(s.delivery_fee_cents || 0) + Number(s.tip_cents || 0))}</span>
-          </div>
-          <div className="fd-card-meta">
-            {t('food.runner.cashCollected')}: {fmt(s.cash_collected_cents)} · {t('food.runner.cashRemitted')}: {fmt(s.cash_remitted_cents)}
-          </div>
-          <div className="fd-runner-actions">
-            {s.status === 'pending' && (
-              <button className="fd-btn fd-btn-sm" disabled={busy} onClick={() => {
-                const amount = fmt(Number(s.delivery_fee_cents || 0) + Number(s.tip_cents || 0));
-                const cash = fmt(s.cash_collected_cents);
-                if (!window.confirm(t('food.runner.settlementApproveConfirm', { task: s.task_id, cash, amount }))) return;
-                mutate(s.task_id, { status: 'approved' }, 'food.runner.settlementApproved');
-              }} data-track="ui.42d5812ef7.11">
-                {t('food.runner.approve')}
-              </button>
-            )}
-            {s.status === 'approved' && (
-              <button
-                className="fd-btn fd-btn-sm"
-                disabled={busy}
-                onClick={() => {
-                  const ref = window.prompt(t('food.runner.paymentReferencePrompt'));
-                  if (!ref) return;
-                  mutate(s.task_id, { status: 'paid', paymentReference: ref }, 'food.runner.settlementPaid');
-                }} data-track="ui.42d5812ef7.12"
-              >
-                {t('food.runner.markPaid')}
-              </button>
-            )}
-            {['pending', 'approved'].includes(s.status) && Number(s.cash_collected_cents || 0) > 0 && (
-              <button
-                className="fd-btn-secondary fd-btn-sm"
-                disabled={busy}
-                onClick={() => {
-                  const raw = window.prompt(t('food.runner.remitPrompt', { amount: fmt(s.cash_collected_cents) }));
-                  const cents = Math.round(Number(raw) * 100);
-                  if (!Number.isFinite(cents) || cents < 0) return;
-                  mutate(s.task_id, { status: s.status, cashRemittedCents: cents }, 'food.runner.remittanceRecorded');
-                }} data-track="ui.42d5812ef7.13"
-              >
-                {t('food.runner.recordRemittance')}
-              </button>
-            )}
-          </div>
+      {loadError && (
+        <div className="fd-empty" role="alert">
+          {t('food.runner.settlementsLoadError')}{' '}
+          <button type="button" className="fd-btn fd-btn-sm" onClick={load} data-track="ui.42d5812ef7.21">{t('food.common.retry')}</button>
         </div>
-      ))}
+      )}
+      {!loadError && settlements.length === 0 && <div className="fd-empty">{t('food.runner.noSettlements')}</div>}
+      {settlements.map((s) => {
+        const currency = s.currency_code || defaultCurrency;
+        const fmt = (cents) => moneyMinor(cents ?? 0, currency, i18n.language);
+        const actions = settlementActions(s, viewer);
+        const busy = busyId === s.id;
+        const statusText = SETTLEMENT_STATUSES.includes(s.status)
+          ? t(`food.runner.settlement_${s.status}`)
+          : s.status;
+        return (
+          <div key={s.id} className="fd-runner-card">
+            <div className="fd-runner-card-head">
+              <div>
+                <strong>#{s.task_id}</strong>
+                <span className="fd-card-meta"> · {statusText}</span>
+              </div>
+              <span className="fd-tag">{fmt(Number(s.delivery_fee_cents || 0) + Number(s.tip_cents || 0))}</span>
+            </div>
+            <div className="fd-card-meta">
+              {t('food.runner.cashCollected')}: {fmt(s.cash_collected_cents)} · {t('food.runner.cashRemitted')}: {fmt(s.cash_remitted_cents)}
+            </div>
+            {s.blocked_reason_key && SETTLEMENT_BLOCKED_KEYS.includes(s.blocked_reason_key) && (
+              <div className="fd-card-meta" role="alert">
+                {t(`food.runner.settlementBlocked_${s.blocked_reason_key}`)}
+              </div>
+            )}
+            <div className="fd-runner-actions">
+              {actions.includes('approve') && (
+                <button className="fd-btn fd-btn-sm" disabled={busy} onClick={() => {
+                  const amount = fmt(Number(s.delivery_fee_cents || 0) + Number(s.tip_cents || 0));
+                  const cash = fmt(s.cash_collected_cents);
+                  if (!window.confirm(t('food.runner.settlementApproveConfirm', { task: s.task_id, cash, amount }))) return;
+                  mutate(s, { status: 'approved' }, 'food.runner.settlementApproved');
+                }} data-track="ui.42d5812ef7.11">
+                  {t('food.runner.approve')}
+                </button>
+              )}
+              {actions.includes('mark_paid') && (
+                <button
+                  className="fd-btn fd-btn-sm"
+                  disabled={busy}
+                  onClick={() => {
+                    const ref = window.prompt(t('food.runner.paymentReferencePrompt'));
+                    if (!ref) return;
+                    mutate(s, { status: 'paid', paymentReference: ref }, 'food.runner.settlementPaid');
+                  }} data-track="ui.42d5812ef7.12"
+                >
+                  {t('food.runner.markPaid')}
+                </button>
+              )}
+              {actions.includes('record_remittance') && (
+                <button
+                  className="fd-btn-secondary fd-btn-sm"
+                  disabled={busy}
+                  onClick={() => {
+                    const raw = window.prompt(t('food.runner.remitPrompt', { amount: fmt(s.cash_collected_cents) }));
+                    if (raw === null) return;
+                    const cents = parseCashToMinor(raw, currency);
+                    if (cents === null) {
+                      toast.error(t('food.common.loadError'));
+                      return;
+                    }
+                    mutate(s, { status: s.status, cashRemittedCents: cents }, 'food.runner.remittanceRecorded');
+                  }} data-track="ui.42d5812ef7.13"
+                >
+                  {t('food.runner.recordRemittance')}
+                </button>
+              )}
+            </div>
+          </div>
+        );
+      })}
     </div>
   );
 }
 
 export default function RestaurantRunnerPage() {
   const { restaurantId } = useParams();
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
 
   const [restaurant, setRestaurant] = useState(null);
   const [dashboard, setDashboard] = useState(null);
   const [tasks, setTasks] = useState([]);
   const [offers, setOffers] = useState([]);
+  const [offersError, setOffersError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [statusFilter, setStatusFilter] = useState('all');
   const [settlementTick, setSettlementTick] = useState(0);
+  const [busyOfferId, setBusyOfferId] = useState(null);
 
   const settledRef = useRef(false);
   const POLL_MS = 8000;
 
-  // Kitchen/Queue board pattern: a failed poll keeps the last-good tasks,
-  // offers, and KPIs and raises the offline banner; it never blanks the
-  // runner's list mid-shift. The loader rejects on failure so the poller
-  // backs off instead of hammering a failing endpoint every 8s.
+  // Dashboard and offers load independently: an offers failure shows an
+  // offers error with retry while tasks keep rendering, and a dashboard
+  // failure keeps the last-good tasks/KPIs and raises the offline banner
+  // (the loader rejects so the poller backs off instead of hammering a
+  // failing endpoint every 8s).
   const loadData = useCallback(async () => {
     try {
-      const [dashRes, offersRes] = await Promise.all([
+      const [dashResult, offersResult] = await Promise.allSettled([
         api.get(`/restaurants/${restaurantId}/runner/dashboard`),
         api.get(`/restaurants/${restaurantId}/runner/offers`),
       ]);
-      const dash = dashRes.data?.dashboard || dashRes.data || {};
+      if (offersResult.status === 'fulfilled') {
+        setOffers(offersResult.value.data?.offers || []);
+        setOffersError(false);
+      } else {
+        setOffersError(true);
+      }
+      if (dashResult.status === 'rejected') throw dashResult.reason;
+      const dash = dashResult.value.data?.dashboard || dashResult.value.data || {};
       setDashboard(dash);
-      setTasks(dash.active_tasks || dash.tasks || []);
-      setOffers(offersRes.data?.offers || []);
+      setTasks(dash.tasks || dash.active_tasks || []);
       setSettlementTick((n) => n + 1);
     } finally {
       if (!settledRef.current) {
@@ -416,30 +717,53 @@ export default function RestaurantRunnerPage() {
   }, [restaurantId]);
 
   const claimOffer = async (offerId) => {
+    setBusyOfferId(offerId);
     try {
       await api.post(`/restaurants/${restaurantId}/runner/tasks/${offerId}/claim`);
       toast.success(t('food.runner.claimed'));
       retryNow();
     } catch {
       toast.error(t('food.common.loadError'));
+    } finally {
+      setBusyOfferId(null);
     }
   };
 
   const declineOffer = async (offerId) => {
+    if (!window.confirm(t('food.runner.declineConfirm'))) return;
+    setBusyOfferId(offerId);
     try {
       await api.post(`/restaurants/${restaurantId}/runner/tasks/${offerId}/decline`);
       retryNow();
     } catch {
       toast.error(t('food.common.loadError'));
+    } finally {
+      setBusyOfferId(null);
     }
   };
 
+  const dashRestaurant = dashboard?.restaurant || null;
+  const restaurantName = dashRestaurant?.name || restaurant?.name || null;
+  const defaultCurrency = dashRestaurant?.currency_code || restaurant?.currency_code || null;
+  const timeZone = dashRestaurant?.timezone || null;
+
   const filteredTasks = statusFilter === 'all'
     ? tasks
-    : tasks.filter((t) => t.status === statusFilter);
+    : tasks.filter((task) => statusKeyOf(task) === statusFilter);
 
-  const activeCount = tasks.filter((t) => ['Assigned', 'En route'].includes(t.status)).length;
-  const deliveredCount = tasks.filter((t) => t.status === 'Completed').length;
+  const activeCount = tasks.filter((task) => (
+    ['assigned', 'ready', 'picked_up', 'en_route', 'issue'].includes(statusKeyOf(task))
+  )).length;
+  const now = new Date();
+  const deliveredTodayCount = tasks.filter((task) => {
+    if (statusKeyOf(task) !== 'completed' || !task.completed_at) return false;
+    const completed = new Date(task.completed_at);
+    return !Number.isNaN(completed.getTime())
+      && completed.getFullYear() === now.getFullYear()
+      && completed.getMonth() === now.getMonth()
+      && completed.getDate() === now.getDate();
+  }).length;
+  const issueCount = tasks.filter((task) => statusKeyOf(task) === 'issue').length;
 
   if (loading) {
     return (
@@ -454,7 +778,9 @@ export default function RestaurantRunnerPage() {
       <div className="fd-page">
         <div className="fd-hero" style={{ marginBottom: '1.5rem' }}>
           <FoodBrand />
-          <h1 className="fd-hero-title">{restaurant?.name}: {t('food.runner.title')}</h1>
+          <h1 className="fd-hero-title">
+            {restaurantName ? `${restaurantName}: ${t('food.runner.title')}` : t('food.runner.title')}
+          </h1>
           <Link className="fd-btn-secondary fd-btn-sm" to="/restaurants/merchant">{t('food.common.back')}</Link>
         </div>
 
@@ -471,7 +797,7 @@ export default function RestaurantRunnerPage() {
             <div className="fd-inv-kpi-label">{t('food.runner.kpi_active')}</div>
           </div>
           <div className="fd-inv-kpi">
-            <div className="fd-inv-kpi-val">{deliveredCount}</div>
+            <div className="fd-inv-kpi-val">{deliveredTodayCount}</div>
             <div className="fd-inv-kpi-label">{t('food.runner.kpi_delivered')}</div>
           </div>
           <div className="fd-inv-kpi">
@@ -479,27 +805,82 @@ export default function RestaurantRunnerPage() {
             <div className="fd-inv-kpi-label">{t('food.runner.kpi_offers')}</div>
           </div>
           <div className="fd-inv-kpi">
-            <div className="fd-inv-kpi-val">{tasks.filter((t) => t.status === 'Issue').length}</div>
+            <div className="fd-inv-kpi-val">{issueCount}</div>
             <div className="fd-inv-kpi-label">{t('food.runner.kpi_failed')}</div>
           </div>
         </div>
 
-        {/* Open offers */}
-        {offers.length > 0 && (
+        {/* Open offers. Offer cards show the delivery area only, never a
+            full address, until the runner claims the task. */}
+        {(offers.length > 0 || offersError) && (
           <div style={{ marginBottom: '1.5rem' }}>
             <h2 className="fd-runner-section-title">{t('food.runner.newOffers')}</h2>
-            {offers.map((offer) => (
-              <div key={offer.id} className="fd-runner-offer">
-                <div className="fd-runner-card-head">
-                  <strong>#{offer.order_number || offer.id}</strong>
-                  {offer.delivery_address && <span className="fd-card-meta"> · {offer.delivery_address}</span>}
-                </div>
-                <div className="fd-runner-offer-actions">
-                  <button className="fd-btn fd-btn-sm" onClick={() => claimOffer(offer.id)} data-track="ui.42d5812ef7.14">{t('food.runner.claim')}</button>
-                  <button className="fd-btn-secondary fd-btn-sm" onClick={() => declineOffer(offer.id)} data-track="ui.42d5812ef7.15">{t('food.runner.decline')}</button>
-                </div>
+            {offersError && (
+              <div className="fd-empty" role="alert">
+                {t('food.runner.offersLoadError')}{' '}
+                <button type="button" className="fd-btn fd-btn-sm" onClick={retryNow} data-track="ui.42d5812ef7.22">{t('food.common.retry')}</button>
               </div>
-            ))}
+            )}
+            {offers.map((offer) => {
+              const offerActions = normalizeActions(offer.allowed_actions)
+                || [{ action: 'claim' }, { action: 'decline' }];
+              const currency = offer.currency_code || defaultCurrency;
+              const money = (cents) => moneyMinor(cents, currency, i18n.language);
+              const expires = formatDateTime(offer.offer_expires_at, i18n.language, timeZone);
+              const eta = formatDateTime(offer.delivery_eta_at, i18n.language, timeZone);
+              const promised = formatDateTime(offer.promised_at, i18n.language, timeZone);
+              const feeParts = [];
+              if (offer.delivery_fee_cents != null) feeParts.push(`${t('food.runner.deliveryFee')}: ${money(offer.delivery_fee_cents)}`);
+              if (offer.tip_cents != null) feeParts.push(`${t('food.runner.tip')}: ${money(offer.tip_cents)}`);
+              const itemParts = [];
+              if (offer.items_summary) itemParts.push(offer.items_summary);
+              if (offer.item_count != null) itemParts.push(t('food.runner.itemsCount', { count: offer.item_count }));
+              const busy = busyOfferId === offer.id;
+              return (
+                <div key={offer.id} className="fd-runner-offer">
+                  <div className="fd-runner-card-head">
+                    <strong>#{offer.order_reference || offer.order_number || offer.id}</strong>
+                    {offer.stop_name && <span className="fd-card-meta"> · {offer.stop_name}</span>}
+                    {offer.delivery_area && (
+                      <span className="fd-card-meta"> · {t('food.runner.deliveryArea')}: {offer.delivery_area}</span>
+                    )}
+                  </div>
+                  {offer.store_name && (
+                    <div className="fd-card-meta">{t('food.runner.store')}: {offer.store_name}</div>
+                  )}
+                  {itemParts.length > 0 && (
+                    <div className="fd-card-meta">{itemParts.join(' · ')}</div>
+                  )}
+                  {(offer.cash_collection_required === true || offer.cash_collection_required === false) && (
+                    <div className="fd-card-meta">
+                      {offer.cash_collection_required
+                        ? `${t('food.runner.cashDue')}: ${money(offer.cash_due_cents ?? 0)}`
+                        : t('food.runner.prepaid')}
+                    </div>
+                  )}
+                  {feeParts.length > 0 && (
+                    <div className="fd-card-meta">{feeParts.join(' · ')}</div>
+                  )}
+                  {(expires || eta || promised) && (
+                    <div className="fd-card-meta">
+                      {[
+                        expires ? `${t('food.runner.offerExpires')}: ${expires}` : null,
+                        eta ? `${t('food.runner.eta')}: ${eta}` : null,
+                        promised ? `${t('food.runner.promised')}: ${promised}` : null,
+                      ].filter(Boolean).join(' · ')}
+                    </div>
+                  )}
+                  <div className="fd-runner-offer-actions">
+                    {hasAction(offerActions, 'claim') && (
+                      <button className="fd-btn fd-btn-sm" disabled={busy} onClick={() => claimOffer(offer.id)} data-track="ui.42d5812ef7.14">{t('food.runner.claim')}</button>
+                    )}
+                    {hasAction(offerActions, 'decline') && (
+                      <button className="fd-btn-secondary fd-btn-sm" disabled={busy} onClick={() => declineOffer(offer.id)} data-track="ui.42d5812ef7.15">{t('food.runner.decline')}</button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
           </div>
         )}
 
@@ -508,9 +889,9 @@ export default function RestaurantRunnerPage() {
           <button className={`fd-inv-tab${statusFilter === 'all' ? ' fd-active' : ''}`} onClick={() => setStatusFilter('all')} data-track="ui.42d5812ef7.16">
             {t('food.runner.filterAll')}
           </button>
-          {TASK_STATUSES.map((s) => (
-            <button key={s} className={`fd-inv-tab${statusFilter === s ? ' fd-active' : ''}`} onClick={() => setStatusFilter(s)} data-track="ui.42d5812ef7.17">
-              {t(`food.runner.status_${s}`)}
+          {STATUS_KEYS.map((key) => (
+            <button key={key} className={`fd-inv-tab${statusFilter === key ? ' fd-active' : ''}`} onClick={() => setStatusFilter(key)} data-track="ui.42d5812ef7.17">
+              {t(`food.runner.status_${key}`)}
             </button>
           ))}
         </div>
@@ -521,13 +902,24 @@ export default function RestaurantRunnerPage() {
             ? <div className="fd-empty" role="alert">{t('food.common.loadError')}</div>
             : filteredTasks.length === 0 && <div className="fd-empty">{t('food.runner.noTasks')}</div>}
           {filteredTasks.map((task) => (
-            <TaskCard key={task.id} task={task} restaurantId={restaurantId} onRefresh={retryNow} />
+            <TaskCard
+              key={task.id}
+              task={task}
+              restaurantId={restaurantId}
+              onRefresh={retryNow}
+              defaultCurrency={defaultCurrency}
+              timeZone={timeZone}
+            />
           ))}
         </div>
 
         {/* Settlements (F05): approve / mark-paid / remittance UI for the
             settlement endpoints that were previously API-only. */}
-        <SettlementsSection restaurantId={restaurantId} refreshSignal={settlementTick} />
+        <SettlementsSection
+          restaurantId={restaurantId}
+          refreshSignal={settlementTick}
+          defaultCurrency={defaultCurrency}
+        />
       </div>
     </PageShell>
   );
