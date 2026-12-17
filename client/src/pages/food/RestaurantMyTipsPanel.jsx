@@ -21,11 +21,14 @@ export default function RestaurantMyTipsPanel({ restaurant }) {
   const [periodKey, setPeriodKey] = useState('current');
   const [tips, setTips] = useState(null);
   const [stubs, setStubs] = useState([]);
+  const [stubsError, setStubsError] = useState('');
+  const [stubsLoaded, setStubsLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [form, setForm] = useState({ amount: '', date: todayIso(), note: '' });
   const [submitting, setSubmitting] = useState(false);
   const [notice, setNotice] = useState('');
+  const [showAllDeclared, setShowAllDeclared] = useState(false);
 
   const options = periodOptionsFromStubs(stubs);
 
@@ -35,12 +38,23 @@ export default function RestaurantMyTipsPanel({ restaurant }) {
     setError('');
     try {
       const { from, to } = periodRangeForKey(options, periodKey);
-      const [mine, stubRows] = await Promise.all([
+      const [mineResult, stubResult] = await Promise.allSettled([
         getMyTips(restaurantId, { from, to }),
         listMyPayStubs(restaurantId),
       ]);
-      setTips(mine);
-      setStubs(Array.isArray(stubRows) ? stubRows : []);
+      if (mineResult.status === 'fulfilled') setTips(mineResult.value);
+      else setError(apiErrorMessage(mineResult.reason, t('food.employeePortal.shared.loadError')));
+      if (stubResult.status === 'fulfilled') {
+        const rows = Array.isArray(stubResult.value) ? stubResult.value : [];
+        setStubs(rows);
+        setStubsLoaded(true);
+        setStubsError('');
+        if (periodKey !== 'current' && !periodOptionsFromStubs(rows).some((o) => o.key === periodKey)) {
+          setPeriodKey('current');
+        }
+      } else {
+        setStubsError(apiErrorMessage(stubResult.reason, t('food.employeePortal.shared.loadError')));
+      }
     } catch (err) {
       setError(apiErrorMessage(err, t('food.employeePortal.shared.loadError')));
     } finally {
@@ -56,7 +70,10 @@ export default function RestaurantMyTipsPanel({ restaurant }) {
   const submitDeclaration = async (event) => {
     event.preventDefault();
     const amountCents = majorToMinorUnits(form.amount, currency);
-    if (amountCents == null || !form.date) return;
+    if (amountCents == null || !form.date) {
+      setError(t('food.employeePortal.myTips.declareInvalid'));
+      return;
+    }
     setSubmitting(true);
     setNotice('');
     setError('');
@@ -87,7 +104,7 @@ export default function RestaurantMyTipsPanel({ restaurant }) {
     <div className="ep-panel">
       <label className="ep-field">
         <span>{t('food.employeePortal.shared.period')}</span>
-        <select value={periodKey} onChange={(event) => setPeriodKey(event.target.value)}>
+        <select value={periodKey} onChange={(event) => { setTips(null); setPeriodKey(event.target.value); }}>
           {options.map((option) => (
             <option key={option.key} value={option.key}>
               {option.key === 'current'
@@ -98,11 +115,22 @@ export default function RestaurantMyTipsPanel({ restaurant }) {
         </select>
       </label>
       <p className="ep-period-label">{rangeLabel}</p>
+      <p className="ep-note">
+        {periodKey === 'current'
+          ? t('food.employeePortal.shared.currentPeriodNote')
+          : t('food.employeePortal.shared.stubPeriodNote')}
+      </p>
 
+      {stubsError && <p className="ep-empty" role="alert">{stubsError}</p>}
       {loading ? (
         <p className="ep-empty">{t('food.common.loading')}</p>
       ) : error ? (
-        <p className="ep-empty" role="alert">{error}</p>
+        <p className="ep-empty" role="alert">
+          {error}{' '}
+          <button type="button" className="fd-btn fd-btn-sm fd-btn-secondary" onClick={load}>
+            {t('food.common.retry')}
+          </button>
+        </p>
       ) : (
         <>
           {(tips?.currencies || []).length === 0 ? (
@@ -120,12 +148,14 @@ export default function RestaurantMyTipsPanel({ restaurant }) {
           )}
 
           <section className="ep-section">
-            <h2>{t('food.employeePortal.myTips.declaredCashTips')}</h2>
+            <h2>
+              {t('food.employeePortal.myTips.declaredCashTips')} ({(tips?.cash_tips || []).length})
+            </h2>
             {(tips?.cash_tips || []).length === 0 ? (
               <p className="ep-empty">{t('food.employeePortal.myTips.noDeclaredCashTips')}</p>
             ) : (
               <ul className="ep-list">
-                {(tips.cash_tips || []).map((declaration) => (
+                {(showAllDeclared ? (tips.cash_tips || []) : (tips.cash_tips || []).slice(0, 10)).map((declaration) => (
                   <li key={declaration.id} className="ep-list-row">
                     <span>{formatPortalDay(declaration.business_date, i18n.language)}</span>
                     <span>{money(declaration.amount_cents, currency)}</span>
@@ -135,6 +165,19 @@ export default function RestaurantMyTipsPanel({ restaurant }) {
                   </li>
                 ))}
               </ul>
+            )}
+            {(tips?.cash_tips || []).length > 10 && (
+              <div>
+                <button
+                  type="button"
+                  className="fd-btn fd-btn-sm fd-btn-secondary"
+                  onClick={() => setShowAllDeclared((value) => !value)}
+                >
+                  {showAllDeclared
+                    ? t('food.employeePortal.shared.showFewer')
+                    : t('food.employeePortal.shared.showAll', { count: (tips.cash_tips || []).length })}
+                </button>
+              </div>
             )}
             {((tips?.cash_tips || []).some((d) => d.status === 'pending')) && (
               <p className="ep-note">{t('food.employeePortal.myTips.pendingReview')}</p>

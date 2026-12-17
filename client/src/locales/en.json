@@ -33543,7 +33543,27 @@
       "attestationSkip": "Skip for now",
       "attestationPremium": "A meal-break premium may apply to this shift.",
       "attestationDisputed": "Your break statement differs from the punch record; a manager will review it.",
-      "attestationConfirmWaiver": "Confirm waiver"
+      "attestationConfirmWaiver": "Confirm waiver",
+      "storeLabel": "Store: {{store}}",
+      "checkingStatus": "Checking your clock status...",
+      "statusLoadError": "Could not check your clock status. You are not shown as clocked out; try again before clocking in or out.",
+      "sectionLoadError": "Could not load this section.",
+      "workedSoFar": "Worked so far:",
+      "workedSoFarNote": "not final pay hours",
+      "wrongStoreWarning": "You are clocked in at {{openStore}}, but {{selectedStore}} is selected. Switch the store above to match your punch.",
+      "staffPinRequired": "Staff PIN (required at this store)",
+      "staffPinWhy": "This store asks for your PIN so a punch can only be made by you.",
+      "pinRequiredError": "Enter your PIN to clock in at this store.",
+      "locationRequiredError": "This store needs your location to clock in. Allow location and try again.",
+      "locationWhy": "This store checks your location when you clock in, so the punch proves you are at the store. Your location is only used for this punch.",
+      "working": "Working...",
+      "breakClockOutTitle": "Clock out while on break?",
+      "breakClockOutBody": "You can clock out now; your break ends at clock-out. Your manager will be told, and any missed-break premium still applies.",
+      "breakClockOutReason": "Reason (optional)",
+      "breakClockOutReasonPlaceholder": "Short reason for your manager",
+      "breakClockOutConfirm": "Clock out now",
+      "nextShift": "Next shift",
+      "noRequests": "No time-off requests yet."
     },
     "employeePortal": {
       "title": "Employee portal",
@@ -33562,7 +33582,11 @@
       "shared": {
         "period": "Period",
         "currentPeriod": "Current period",
-        "loadError": "Could not load this. Try again."
+        "loadError": "Could not load this. Try again.",
+        "showAll": "Show all {{count}}",
+        "showFewer": "Show fewer",
+        "currentPeriodNote": "Current period means the last 30 days including today. It is not your pay period, so totals can differ from a pay stub.",
+        "stubPeriodNote": "This uses the same dates as a finalized pay run. Totals are recalculated and may differ from what was paid."
       },
       "myTips": {
         "grossTips": "Tips earned",
@@ -33584,7 +33608,8 @@
           "pending": "Pending",
           "confirmed": "Confirmed",
           "rejected": "Rejected"
-        }
+        },
+        "declareInvalid": "Enter an amount and a date, then try again."
       },
       "myPay": {
         "hours": "Hours worked",
@@ -33623,7 +33648,11 @@
         "saved": "Availability saved.",
         "saveError": "Could not save availability. Check the times and try again.",
         "maxReached": "You can set up to 42 time windows.",
-        "notCheckedNote": "Shifts are not checked against this yet."
+        "notCheckedNote": "Shifts are not checked against this yet.",
+        "savedOn": "Saved {{date}}.",
+        "neverSaved": "Not saved yet.",
+        "unsavedChanges": "You have unsaved changes.",
+        "loadBlocked": "Your saved availability could not be loaded, so editing is paused. Retry before making changes."
       },
       "swaps": {
         "title": "Shift swaps",
@@ -33651,7 +33680,36 @@
           "declined": "Declined",
           "rejected": "Rejected",
           "cancelled": "Cancelled"
-        }
+        },
+        "unknownMember": "A team member"
+      },
+      "pageTitle": "{{restaurant}} · Employee portal",
+      "loading": "Loading your portal...",
+      "loadError": "Could not load your portal. Check your connection, then try again.",
+      "roles": {
+        "owner": "Owner",
+        "manager": "Manager",
+        "employee": "Employee",
+        "staff": "Staff"
+      },
+      "online": "Online",
+      "offline": "Offline. Changes may not save until you reconnect.",
+      "restaurantPicker": "Restaurant",
+      "storePicker": "Store",
+      "signOut": "Sign out",
+      "storeUnavailable": "That store is not available to you. Pick one of your stores.",
+      "supportTitle": "Help with my shift",
+      "supportNote": "Support opens with your restaurant, store, and this page already filled in. You can come back here after.",
+      "supportButton": "Get help",
+      "supportContext": "I need help with my shift at {{restaurant}} ({{store}}). My role: {{role}}. Page: {{tab}}.",
+      "qrCaption": "Scan to open this employee portal. Scanning never clocks anyone in; you confirm who you are and your store on the next screen.",
+      "qrAlt": "QR code that opens this employee portal",
+      "home": {
+        "tasksTitle": "My open tasks",
+        "announcementsTitle": "Announcements",
+        "loadError": "Could not load this section.",
+        "due": "Due {{date}}",
+        "acknowledged": "Seen"
       }
     },
     "offlineCard": {

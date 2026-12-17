@@ -238,3 +238,51 @@
   font-size: 0.8rem;
   opacity: 0.6;
 }
+
+/* Portal Phase 0: header identity/actions, skeleton, support, QR,
+   contrast-adjusted accent text, visible focus, touch targets. */
+.ep-header { flex-wrap: wrap; }
+.ep-header-text { flex: 1 1 12rem; min-width: 0; }
+.ep-header-identity { font-weight: 600; opacity: 1 !important; }
+.ep-header-meta { font-size: 0.85rem; }
+.ep-header-actions {
+  display: flex; align-items: flex-end; gap: 0.5rem; flex-wrap: wrap;
+}
+.ep-header-picker select { min-height: 44px; }
+.ep-header-store { margin: 0; font-weight: 600; }
+.ep-tab { min-height: 48px; }
+.ep-tab-active {
+  color: var(--portal-accent-text, var(--portal-accent, #ff8c00));
+  box-shadow: inset 0 -3px 0 var(--portal-accent-text, var(--portal-accent, #ff8c00));
+}
+.ep-logo-fallback {
+  background: var(--portal-accent, #ff8c00);
+  color: var(--portal-accent-on, #fff);
+}
+.ep-root :focus-visible {
+  outline: 3px solid var(--portal-accent-text, var(--portal-accent, #ff8c00));
+  outline-offset: 2px;
+}
+.ep-skeleton {
+  height: 4.5rem; border-radius: 12px; margin-bottom: 0.5rem;
+  background: linear-gradient(90deg, rgba(128,128,128,0.18), rgba(128,128,128,0.32), rgba(128,128,128,0.18));
+  background-size: 200% 100%;
+  animation: ep-skeleton-pulse 1.4s ease-in-out infinite;
+}
+@keyframes ep-skeleton-pulse {
+  from { background-position: 100% 0; }
+  to { background-position: -100% 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ep-skeleton { animation: none; }
+}
+.ep-support { margin-top: 1rem; }
+.ep-qr { margin: 0.5rem 0 0; }
+.ep-qr figcaption { font-size: 0.85rem; opacity: 0.8; max-width: 22rem; }
+.ep-home-section { margin-top: 1rem; }
+.ep-content .fd-btn { min-height: 44px; }
+@media (max-width: 480px) {
+  .ep-header-actions { width: 100%; }
+  .ep-header-picker { flex: 1 1 10rem; }
+}
+.ep-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
