@@ -184,7 +184,8 @@ if (rawUrl) {
           restaurant_id,
           (COALESCE(supplier_id::text, 'name:' || LOWER(BTRIM(supplier_name)))),
           (LOWER(BTRIM(invoice_number))))
-        WHERE invoice_number IS NOT NULL AND BTRIM(invoice_number) <> '';
+        WHERE invoice_number IS NOT NULL AND BTRIM(invoice_number) <> ''
+          AND status NOT IN ('rejected', 'cancelled');
       CREATE TEMP TABLE restaurant_inventory_receipt_lines (id BIGSERIAL PRIMARY KEY,
         receipt_id BIGINT, restaurant_id BIGINT, item_id BIGINT, item_name TEXT,
         expected_quantity NUMERIC(12,3) DEFAULT 0, received_quantity NUMERIC(12,3) DEFAULT 0,
@@ -1524,6 +1525,16 @@ if (rawUrl) {
         lines: [{ itemId: item.id, receivedQuantity: 1, acceptedQuantity: 1 }] },
     });
     expect(redelivered.error).toBeNull();
+    await db.query(
+      `INSERT INTO restaurant_inventory_receipts
+         (restaurant_id, location_id, supplier_name, invoice_number, status)
+       VALUES (3,101,'Dairy Co','LINK-cancelled','cancelled')`
+    );
+    const cancelledRedelivery = await call(operations.createReceipt, {
+      body: { supplierName: 'Dairy Co', invoiceNumber: 'LINK-cancelled',
+        lines: [{ itemId: item.id, receivedQuantity: 1, acceptedQuantity: 1 }] },
+    });
+    expect(cancelledRedelivery.error).toBeNull();
     const { rows: [renamed] } = await db.query(
       `INSERT INTO restaurant_inventory_suppliers (restaurant_id, name) VALUES (3,'New Dairy') RETURNING *`
     );
@@ -1545,10 +1556,15 @@ if (rawUrl) {
          (restaurant_id, name, category, phone, status, is_active)
        VALUES (3,'Back Co','dairy','555-9','inactive',FALSE)`
     );
-    const supplier = await call(operations.createSupplier, {
+    const unconfirmed = await call(operations.createSupplier, {
       body: { name: 'Back Co', status: 'active', isActive: true },
     });
+    expect(unconfirmed.error).toMatchObject({ status: 409, code: 'supplier_reactivation_required' });
+    const supplier = await call(operations.createSupplier, {
+      body: { name: 'Back Co', status: 'active', isActive: true, reactivate: true },
+    });
     expect(supplier.error).toBeNull();
+    expect(supplier.payload.reactivated).toBe(true);
     expect(supplier.payload.supplier.is_active).toBe(true);
     expect(supplier.payload.supplier.status).toBe('active');
     expect(supplier.payload.supplier.phone).toBe('555-9');
@@ -1558,12 +1574,83 @@ if (rawUrl) {
          (restaurant_id, name, area_type, temperature_range, is_active)
        VALUES (3,'Back Cooler','walk_in_cooler','2C',FALSE)`
     );
-    const area = await call(operations.createArea, {
+    const unconfirmedArea = await call(operations.createArea, {
       body: { name: 'Back Cooler', areaType: 'walk_in_cooler', isActive: true },
     });
+    expect(unconfirmedArea.error).toMatchObject({ status: 409, code: 'area_reactivation_required' });
+    const area = await call(operations.createArea, {
+      body: { name: 'Back Cooler', areaType: 'walk_in_cooler', isActive: true, reactivate: true },
+    });
     expect(area.error).toBeNull();
+    expect(area.payload.reactivated).toBe(true);
     expect(area.payload.area.is_active).toBe(true);
     expect(area.payload.area.temperature_range).toBe('2C');
   });
 
+
+  test('issue_reported supplier surfaces only with includeInactive and needs explicit reactivation', async () => {
+    await db.query(
+      `INSERT INTO restaurant_inventory_suppliers (restaurant_id, name, status, is_active)
+       VALUES (3,'Flagged Co','issue_reported',TRUE)`
+    );
+    const plain = await call(operations.listSuppliers);
+    expect(plain.payload.suppliers.some((sup) => sup.name === 'Flagged Co')).toBe(false);
+    const withInactive = await call(operations.listSuppliers, { query: { includeInactive: '1' } });
+    expect(withInactive.payload.suppliers.find((sup) => sup.name === 'Flagged Co')?.status)
+      .toBe('issue_reported');
+    const unconfirmed = await call(operations.createSupplier, {
+      body: { name: 'Flagged Co', status: 'active', isActive: true },
+    });
+    expect(unconfirmed.error).toMatchObject({ code: 'supplier_reactivation_required' });
+  });
+
+  test('inactive item reactivation is explicit; empty-money invalid currency saves', async () => {
+    const item = await seedItem({ name: 'Old Milk', quantity: 0 });
+    await db.query('UPDATE restaurant_inventory_items SET is_active=FALSE WHERE id=$1', [item.id]);
+    const unconfirmed = await call(inventory.createItem, {
+      body: { name: 'Old Milk', unit: 'ea', quantity: 0, locationId: 101 },
+    });
+    expect(unconfirmed.error).toMatchObject({ status: 409, code: 'item_reactivation_required' });
+    const revived = await call(inventory.createItem, {
+      body: { name: 'Old Milk', unit: 'ea', quantity: 0, locationId: 101, reactivate: true, unitCost: '', unitCostCurrencyCode: 'XX' },
+    });
+    expect(revived.error).toBeNull();
+    expect(revived.payload.reactivated).toBe(true);
+    expect(Number(revived.payload.item.id)).toBe(Number(item.id));
+    expect(revived.payload.item.unit_cost_currency_code).toBeNull();
+
+    const edited = await call(inventory.updateItem, {
+      params: { itemId: item.id },
+      body: { parLevel: 5, unitCost: '', unitCostCurrencyCode: 'XX' },
+    });
+    expect(edited.error).toBeNull();
+    expect(edited.payload.item.unit_cost_currency_code).toBeNull();
+
+    const created = await call(inventory.createItem, {
+      body: { name: 'No Cost Item', unit: 'ea', quantity: 0, locationId: 101, unitCost: 0, unitCostCurrencyCode: 'XX' },
+    });
+    expect(created.error).toBeNull();
+    expect(created.payload.item.unit_cost_currency_code).toBeNull();
+  });
+
+  test('request and issue lists filter server-side with filtered totals', async () => {
+    await db.query(
+      `INSERT INTO restaurant_inventory_purchase_requests
+         (restaurant_id, location_id, item_name, requested_quantity, unit, status)
+       VALUES (3,101,'Pending One',1,'ea','pending'),(3,101,'Approved One',1,'ea','approved')`
+    );
+    const pending = await call(inventory.listPurchaseRequests, { query: { status: 'pending', limit: 50, offset: 0 } });
+    expect(pending.error).toBeNull();
+    expect(pending.payload.total).toBe(1);
+    expect(pending.payload.requests[0].item_name).toBe('Pending One');
+    await db.query(
+      `INSERT INTO restaurant_inventory_supplier_issues
+         (restaurant_id, location_id, supplier_name, issue, status)
+       VALUES (3,101,'Dairy Co','late','open'),(3,101,'Dairy Co','done','resolved')`
+    );
+    const open = await call(inventory.listSupplierIssues, { query: { status: 'open', limit: 50, offset: 0 } });
+    expect(open.error).toBeNull();
+    expect(open.payload.total).toBe(1);
+    expect(open.payload.issues[0].issue).toBe('late');
+  });
 });

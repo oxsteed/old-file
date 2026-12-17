@@ -20191,8 +20191,7 @@
     "showingRange": "Showing {{from}}–{{to}} of {{total}}",
     "previousPage": "Previous",
     "nextPage": "Next",
-    "pageOf": "Page {{page}} of {{pages}}",
-    "inventoryRestoreSignal": "Stock restored with a warning: check inventory for expired, held, or deleted items."
+    "pageOf": "Page {{page}} of {{pages}}"
   },
   "howOxsteedWorks": {
     "experience": {
@@ -33458,7 +33457,15 @@
       "areaType_receiving": "Receiving",
       "areaType_prep": "Prep",
       "areaType_other": "Other",
-      "restoreSignal": "Stock restored with a warning: check inventory for expired, held, or deleted items."
+      "restoreSignal": "Stock restored with a warning: check inventory for expired, held, or deleted items.",
+      "reactivateSupplierConfirm": "{{name}} is inactive or has a reported issue. Reactivate this supplier?",
+      "reactivateAreaConfirm": "{{name}} is inactive. Reactivate this storage area?",
+      "reactivateItemConfirm": "{{name}} is inactive or deleted. Reactivate this item?",
+      "supplierReactivated": "Supplier {{name}} reactivated",
+      "areaReactivated": "Storage area {{name}} reactivated",
+      "itemReactivated": "Item {{name}} reactivated",
+      "supplierIssueReported": "issue reported",
+      "inactive": "inactive"
     },
     "crew": {
       "title": "Crew",

@@ -836,7 +836,7 @@ exports.listAreas = async (req, res, next) => {
          LEFT JOIN ${lotTotalsSubquery('$1')} lots ON lots.inventory_item_id = i.id
          LEFT JOIN ${reservedQuantitySubquery('$1')} reserved ON reserved.inventory_item_id = i.id
          LEFT JOIN users u ON u.id = a.responsible_user_id
-        WHERE a.restaurant_id = $1 AND a.is_active = TRUE
+        WHERE a.restaurant_id = $1${req.query.includeInactive === '1' || req.query.includeInactive === 'true' ? '' : ' AND a.is_active = TRUE'}
         GROUP BY a.id, u.first_name, u.last_name
         ORDER BY a.name`,
       [restaurantId, ...(assigned ? [scope.location_ids] : [])]
@@ -861,6 +861,7 @@ exports.createArea = async (req, res, next) => {
       temperatureRange: has('temperatureRange') ? canonicalText(text(req.body.temperatureRange, 80), 80) : null,
       responsibleUserId: has('responsibleUserId') ? (req.body.responsibleUserId || null) : null,
       isActive: has('isActive') ? req.body.isActive !== false : null,
+      reactivate: req.body.reactivate === true,
     });
     const result = await withTransaction(pool, async (client) => {
       if (clientOperationId) {
@@ -889,6 +890,14 @@ exports.createArea = async (req, res, next) => {
         [restaurantId, name]
       );
       let upserted;
+      const reactivated = Boolean(existing && existing.is_active === false
+        && has('isActive') && req.body.isActive !== false);
+      if (reactivated && req.body.reactivate !== true) {
+        throw new AppError(
+          'Confirm reactivation to reactivate this storage area',
+          409, 'area_reactivation_required', { areaId: existing.id }
+        );
+      }
       if (existing) {
         // Name-only (or partial) upsert never wipes recorded fields and
         // never reactivates an inactive area: only supplied fields change.
@@ -932,9 +941,9 @@ exports.createArea = async (req, res, next) => {
       await recordOperationReplay(client, {
         restaurantId, clientOperationId, operationType: 'area_upsert', payloadHash: hash,
         entityType: 'area', entityId: Number(upserted.id), actorUserId: req.user.id,
-        response: { area: upserted },
+        response: { area: upserted, reactivated },
       });
-      return { area: upserted, replayed: false };
+      return { area: upserted, replayed: false, reactivated };
     });
     res.status(result.replayed ? 200 : 201).json(result);
   } catch (error) { next(error); }
@@ -957,7 +966,7 @@ exports.listSuppliers = async (req, res, next) => {
           AND i.is_active = TRUE AND i.deleted_at IS NULL${assigned ? ' AND i.location_id = ANY($2::bigint[])' : ''}
          LEFT JOIN restaurant_inventory_supplier_issues si
            ON si.restaurant_id = s.restaurant_id AND LOWER(si.supplier_name) = LOWER(s.name)${assigned ? ' AND si.location_id = ANY($2::bigint[])' : ''}
-        WHERE s.restaurant_id = $1 AND s.is_active = TRUE AND s.status = 'active'
+        WHERE s.restaurant_id = $1${req.query.includeInactive === '1' || req.query.includeInactive === 'true' ? '' : " AND s.is_active = TRUE AND s.status = 'active'"}
         GROUP BY s.id ORDER BY s.name`,
       [restaurantId, ...(assigned ? [scope.location_ids] : [])]
     );
@@ -984,7 +993,7 @@ exports.createSupplier = async (req, res, next) => {
     if (has('status')) fields.status = SUPPLIER_STATUSES.has(req.body.status) ? req.body.status : 'active';
     if (has('rating')) fields.rating = req.body.rating == null ? null : Math.max(0, Math.min(5, Number(req.body.rating)));
     if (has('isActive')) fields.is_active = req.body.isActive !== false;
-    const hash = payloadHash({ name: canonicalText(name, 160), ...fields });
+    const hash = payloadHash({ name: canonicalText(name, 160), ...fields, reactivate: req.body.reactivate === true });
     const result = await withTransaction(pool, async (client) => {
       if (clientOperationId) {
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`inventory-supplier:${restaurantId}:${clientOperationId}`]);
@@ -1010,6 +1019,17 @@ exports.createSupplier = async (req, res, next) => {
         [restaurantId, name]
       );
       let upserted;
+      const reactivated = Boolean(existing
+        && (existing.is_active === false || existing.status !== 'active')
+        && ((has('isActive') && req.body.isActive !== false)
+          || (has('status') && fields.status === 'active')));
+      if (reactivated && req.body.reactivate !== true) {
+        throw new AppError(
+          'Confirm reactivation to reactivate this supplier',
+          409, 'supplier_reactivation_required',
+          { supplierId: existing.id, previousStatus: existing.status }
+        );
+      }
       if (existing) {
         // Name-only (or partial) upsert never wipes contact/pricing fields
         // and never reactivates an inactive supplier.
@@ -1053,9 +1073,9 @@ exports.createSupplier = async (req, res, next) => {
       await recordOperationReplay(client, {
         restaurantId, clientOperationId, operationType: 'supplier_upsert', payloadHash: hash,
         entityType: 'supplier', entityId: Number(upserted.id), actorUserId: req.user.id,
-        response: { supplier: upserted },
+        response: { supplier: upserted, reactivated },
       });
-      return { supplier: upserted, replayed: false };
+      return { supplier: upserted, replayed: false, reactivated };
     });
     res.status(result.replayed ? 200 : 201).json(result);
   } catch (error) { next(error); }
@@ -1715,7 +1735,7 @@ exports.createReceipt = async (req, res, next) => {
     const invoiceCurrency = restaurantCurrency(
       restaurant, req.body.invoiceCurrencyCode || req.body.invoice_currency_code
     );
-    if (!invoiceCurrency) {
+    if (!invoiceCurrency && parsedInvoiceTotal != null) {
       throw new AppError('Validation failed', 400, 'validation_failed', { invoiceCurrencyCode: 'Currency must be a 3-letter code' });
     }
     const clientOperationId = operationId(req.body.clientOperationId);

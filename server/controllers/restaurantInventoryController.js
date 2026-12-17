@@ -208,6 +208,7 @@ exports.listItems = async (req, res, next) => {
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
     await requireInventoryPermission(req.user.id, restaurant, VIEW_INVENTORY);
     const lowOnly = req.query.lowStock === '1' || req.query.lowStock === 'true';
+    const includeInactive = req.query.includeInactive === '1' || req.query.includeInactive === 'true';
     const scope = locationScopeClause(restaurant.locationScope, 'i', 2);
 
     const usable = usableQuantitySql('i', 'lots');
@@ -251,7 +252,7 @@ exports.listItems = async (req, res, next) => {
          LEFT JOIN food_menu_items fmi
            ON fmi.id = m.menu_item_id
           AND fmi.restaurant_id = i.restaurant_id
-        WHERE i.restaurant_id = $1 AND i.is_active = TRUE AND i.deleted_at IS NULL${scope.sql}
+        WHERE i.restaurant_id = $1${includeInactive ? '' : ' AND i.is_active = TRUE AND i.deleted_at IS NULL'}${scope.sql}
           ${lowOnly ? `AND GREATEST(0, ${usable} - COALESCE(reserved.quantity, 0)) <= i.reorder_point AND i.reorder_point > 0` : ''}
         GROUP BY i.id, a.name, s.name, reserved.quantity,
                  lots.lot_quantity, lots.usable_lot_quantity, lots.expired_quantity,
@@ -653,9 +654,20 @@ exports.createItem = async (req, res, next) => {
     const reorderPoint = parseQty(req.body.reorderPoint ?? req.body.lowStockThreshold, 'reorderPoint') ?? 0;
     const criticalLevel = parseQty(req.body.criticalLevel, 'criticalLevel') ?? 0;
     const parLevel = parseQty(req.body.parLevel, 'parLevel') ?? 0;
-    const unitCostCurrencyCode = parseCurrencyCode(
-      req.body.unitCostCurrencyCode ?? req.body.currencyCode, 'unitCostCurrencyCode'
-    );
+    const rawUnitCost = req.body.unitCost;
+    const emptyMoney = rawUnitCost === undefined || rawUnitCost === null
+      || rawUnitCost === '' || Number(rawUnitCost) === 0;
+    let unitCostCurrencyCode;
+    try {
+      unitCostCurrencyCode = parseCurrencyCode(
+        req.body.unitCostCurrencyCode ?? req.body.currencyCode, 'unitCostCurrencyCode'
+      );
+    } catch (err) {
+      // Legacy invalid currency must not trap an empty-money save: the
+      // invalid code is dropped, never stored or assumed.
+      if (!emptyMoney) throw err;
+      unitCostCurrencyCode = null;
+    }
     const unitCost = parseMoneyMajor(req.body.unitCost, unitCostCurrencyCode, 'unitCost') ?? 0;
     if ([quantity, reorderPoint, criticalLevel, parLevel, unitCost].some((value) => value < 0)) {
       throw new AppError('Validation failed', 400, 'validation_failed', {
@@ -694,6 +706,7 @@ exports.createItem = async (req, res, next) => {
       locationId: requestedLocationId,
       lotNumber: canonicalText(lotNumber, 120), lotExpiresAt,
       note: canonicalText(note), openingStockClientOperationId,
+      reactivate: req.body.reactivate === true,
     });
     const openingHash = payloadHash({
       openingStock: true, quantity: canonicalQuantity(quantity),
@@ -738,7 +751,44 @@ exports.createItem = async (req, res, next) => {
           throw new AppError('Inventory reference not found', 404, 'inventory_reference_not_found');
         }
       }
-      const { rows: [created] } = await client.query(
+      const { rows: [inactiveMatch] } = await client.query(
+        `SELECT * FROM restaurant_inventory_items
+          WHERE restaurant_id = $1 AND LOWER(TRIM(name)) = LOWER(TRIM($2))
+            AND LOWER(TRIM(unit)) = LOWER(TRIM($3))
+            AND location_id IS NOT DISTINCT FROM $4
+            AND (is_active = FALSE OR deleted_at IS NOT NULL)
+          ORDER BY id LIMIT 1 FOR UPDATE`,
+        [restaurantId, name, unit, itemLocationId]
+      );
+      if (inactiveMatch && req.body.reactivate !== true) {
+        throw new AppError(
+          'An inactive or deleted item with this name exists; confirm reactivation to reuse it',
+          409, 'item_reactivation_required', { itemId: inactiveMatch.id }
+        );
+      }
+      let created;
+      let reactivated = false;
+      if (inactiveMatch) {
+        reactivated = true;
+        const { rows: [revived] } = await client.query(
+          `UPDATE restaurant_inventory_items
+              SET name = $2, category = $3, unit = $4, quantity = $5,
+                  low_stock_threshold = $6, reorder_point = $6,
+                  critical_level = $7, par_level = $8, sku = $9,
+                  supplier_name = $10, supplier_id = $11,
+                  storage_area_id = $12, unit_cost = $13,
+                  unit_cost_currency_code = $14,
+                  client_operation_id = $15, payload_hash = $16,
+                  is_active = TRUE, deleted_at = NULL, deleted_by = NULL, updated_at = NOW()
+            WHERE id = $1 RETURNING *`,
+          [inactiveMatch.id, name, category, unit, (Number(inactiveMatch.quantity) || 0) + quantity, reorderPoint,
+            criticalLevel, parLevel, sku, supplierName, supplierId,
+            storageAreaId, unitCost, unitCostCurrencyCode,
+            clientOperationId, clientOperationId ? hash : null]
+        );
+        created = revived;
+      } else {
+      const { rows: [inserted] } = await client.query(
         `INSERT INTO restaurant_inventory_items
            (restaurant_id, name, category, unit, quantity, low_stock_threshold,
             reorder_point, critical_level, par_level, sku, supplier_name,
@@ -765,6 +815,8 @@ exports.createItem = async (req, res, next) => {
           clientOperationId ? hash : null,
         ]
       );
+      created = inserted;
+      }
       if (quantity > 0) {
         // Opening stock arrives as a tracked lot so lots and on-hand agree
         // from the first write. Expiry stays null unless the operator
@@ -798,7 +850,7 @@ exports.createItem = async (req, res, next) => {
         supplierClientOperationId,
         openingStockClientOperationId,
       }, clientOperationId));
-      return { item: created, replayed: false };
+      return { item: created, replayed: false, reactivated };
     });
     res.status(result.replayed ? 200 : 201).json(result);
   } catch (err) {
@@ -885,9 +937,15 @@ exports.updateItem = async (req, res, next) => {
     }
     let suppliedCurrencyCode;
     if (req.body.unitCostCurrencyCode !== undefined || req.body.currencyCode !== undefined) {
-      suppliedCurrencyCode = parseCurrencyCode(
-        req.body.unitCostCurrencyCode ?? req.body.currencyCode, 'unitCostCurrencyCode'
-      );
+      try {
+        suppliedCurrencyCode = parseCurrencyCode(
+          req.body.unitCostCurrencyCode ?? req.body.currencyCode, 'unitCostCurrencyCode'
+        );
+      } catch (err) {
+        const emptyMoney = suppliedUnitCost !== undefined && Number(suppliedUnitCost) === 0;
+        if (!emptyMoney) throw err;
+        suppliedCurrencyCode = null;
+      }
       sets.push(`unit_cost_currency_code = $${i++}`);
       vals.push(suppliedCurrencyCode);
     }
@@ -903,7 +961,7 @@ exports.updateItem = async (req, res, next) => {
 
     const result = await withTransaction(pool, async (client) => {
       const { rows: [existing] } = await client.query(
-        `SELECT id, location_id, deleted_at, unit_cost, unit_cost_currency_code FROM restaurant_inventory_items WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
+        `SELECT id, location_id, deleted_at, is_active, unit_cost, unit_cost_currency_code FROM restaurant_inventory_items WHERE id = $1 AND restaurant_id = $2 FOR UPDATE`,
         [itemId, restaurantId]
       );
       if (!existing || existing.deleted_at) throw new AppError('Item not found', 404, 'inventory_item_not_found');
@@ -927,6 +985,14 @@ exports.updateItem = async (req, res, next) => {
       if (req.body.isActive === false) {
         await assertItemDeletable(client, restaurantId, itemId);
       }
+      const reactivated = existing.is_active === false
+        && req.body.isActive !== undefined && req.body.isActive !== false;
+      if (reactivated && req.body.reactivate !== true) {
+        throw new AppError(
+          'Confirm reactivation to reactivate this item',
+          409, 'item_reactivation_required', { itemId }
+        );
+      }
       const { rows: [item] } = await client.query(
         `UPDATE restaurant_inventory_items SET ${sets.join(', ')}
           WHERE id = $${i++} AND restaurant_id = $${i}
@@ -946,7 +1012,7 @@ exports.updateItem = async (req, res, next) => {
       await logInventoryAudit(client, auditEntry(restaurant, 'item_updated', 'item', item.id, req, {
         changedFields: sets.filter((set) => !set.startsWith('updated_at')).map((set) => set.split(' = ')[0]),
       }));
-      return { item, availability };
+      return { item, availability, reactivated };
     });
     res.json(result);
   } catch (err) {
@@ -1283,23 +1349,27 @@ exports.listPurchaseRequests = async (req, res, next) => {
     await requireInventoryPermission(req.user.id, restaurant, VIEW_INVENTORY);
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 100);
     const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+    const statusFilter = ['pending', 'approved', 'ordered', 'partially_received', 'received', 'rejected', 'cancelled']
+      .includes(req.query.status) ? req.query.status : null;
     const scope = locationScopeClause(restaurant.locationScope, 'r', 2);
+    const statusSql = statusFilter ? ` AND r.status = $${2 + scope.values.length}` : '';
+    const statusValues = statusFilter ? [statusFilter] : [];
 
     const [{ rows }, { rows: countRows }] = await Promise.all([
       pool.query(
         `SELECT r.*, NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') AS requested_by_name
            FROM restaurant_inventory_purchase_requests r
            LEFT JOIN users u ON u.id = r.requested_by
-          WHERE r.restaurant_id = $1${scope.sql}
+          WHERE r.restaurant_id = $1${scope.sql}${statusSql}
           ORDER BY r.created_at DESC
-          LIMIT $${2 + scope.values.length} OFFSET $${3 + scope.values.length}`,
-        [restaurantId, ...scope.values, limit, offset]
+          LIMIT $${2 + scope.values.length + statusValues.length} OFFSET $${3 + scope.values.length + statusValues.length}`,
+        [restaurantId, ...scope.values, ...statusValues, limit, offset]
       ),
       pool.query(
         `SELECT COUNT(*)::int AS total
            FROM restaurant_inventory_purchase_requests r
-          WHERE r.restaurant_id = $1${scope.sql}`,
-        [restaurantId, ...scope.values]
+          WHERE r.restaurant_id = $1${scope.sql}${statusSql}`,
+        [restaurantId, ...scope.values, ...statusValues]
       ),
     ]);
     res.json({ requests: rows, total: countRows[0]?.total || 0, limit, offset });
@@ -1696,14 +1766,16 @@ exports.listSupplierIssues = async (req, res, next) => {
     await requireInventoryPermission(req.user.id, restaurant, VIEW_INVENTORY);
     const limit = Math.min(Math.max(Number.parseInt(req.query.limit, 10) || 50, 1), 100);
     const offset = Math.max(Number.parseInt(req.query.offset, 10) || 0, 0);
+    const openOnly = req.query.status === 'open';
     const scope = locationScopeClause(restaurant.locationScope, 'i', 2);
+    const statusSql = openOnly ? ` AND i.status IN ('open', 'monitoring', 'in_progress')` : '';
 
     const [{ rows }, { rows: countRows }] = await Promise.all([
       pool.query(
         `SELECT i.*, NULLIF(TRIM(CONCAT(u.first_name, ' ', u.last_name)), '') AS reported_by_name
            FROM restaurant_inventory_supplier_issues i
            LEFT JOIN users u ON u.id = i.reported_by
-          WHERE i.restaurant_id = $1${scope.sql}
+          WHERE i.restaurant_id = $1${scope.sql}${statusSql}
           ORDER BY i.created_at DESC
           LIMIT $${2 + scope.values.length} OFFSET $${3 + scope.values.length}`,
         [restaurantId, ...scope.values, limit, offset]
@@ -1711,7 +1783,7 @@ exports.listSupplierIssues = async (req, res, next) => {
       pool.query(
         `SELECT COUNT(*)::int AS total
            FROM restaurant_inventory_supplier_issues i
-          WHERE i.restaurant_id = $1${scope.sql}`,
+          WHERE i.restaurant_id = $1${scope.sql}${statusSql}`,
         [restaurantId, ...scope.values]
       ),
     ]);

@@ -9380,6 +9380,16 @@ exports.cancelMyFoodOrder = async (req, res, next) => {
         orderId: order.id,
         locationId: order.location_id,
       });
+      // Restore any anomalously consumed stock (normal customer-cancel
+      // statuses never consumed). Signals are manager-review facts kept
+      // in the inventory audit trail, not shown to the customer.
+      await restoreInventoryForOrder(client, {
+        restaurantId: order.restaurant_id,
+        orderId: order.id,
+        locationId: order.location_id,
+        actorUserId: req.user?.id || null,
+        businessId: restaurant.business_id || null,
+      });
       await clawBackFoodLoyaltyOnRefund(client, order);
       // Only a refund that actually executed flips payment_status; an unpaid
       // order (pay at restaurant, direct payment) cancels with its payment

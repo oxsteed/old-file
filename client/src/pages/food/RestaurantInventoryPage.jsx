@@ -95,6 +95,11 @@ function availableQty(item) {
 
 // DB NUMERIC arrives as scaled strings ("12.5000"); normalize so an
 // untouched edit form is valid instead of failing money precision.
+const isActiveSupplier = (sup) => sup.is_active !== false && sup.status === 'active';
+const isActiveArea = (area) => area.is_active !== false;
+const isActiveItem = (item) => item.is_active !== false && !item.deleted_at;
+const sameName = (a, b) => String(a || '').trim().toLowerCase() === String(b || '').trim().toLowerCase();
+
 function normalizeNumericInput(value) {
   if (value == null || value === '') return '';
   const n = Number(value);
@@ -200,7 +205,7 @@ function AdjustModal({ item, initialType, onSave, onClose }) {
   );
 }
 
-function AddItemModal({ restaurantId, suppliers, areas, locations, canCreateSupplier, currencyCode, onSaved, onClose }) {
+function AddItemModal({ restaurantId, suppliers, areas, allSuppliers, allItems, locations, canCreateSupplier, currencyCode, onSaved, onClose }) {
   const { t } = useTranslation();
   const [form, setForm] = useState({
     name: '', unit: 'ea', category: 'general', quantity: '', reorderPoint: '',
@@ -219,11 +224,13 @@ function AddItemModal({ restaurantId, suppliers, areas, locations, canCreateSupp
     setForm((p) => ({ ...p, [k]: v }));
   };
 
+  const moneyEmpty = form.unitCost === '' || Number(form.unitCost) === 0;
   const currencyValid = form.currency.trim() === '' || isValidCurrencyCode(form.currency);
-  const costValid = form.unitCost === ''
-    || (currencyValid && form.currency.trim() !== '' && isValidMoneyInput(form.unitCost, form.currency))
-    || (form.currency.trim() === '' && Number(form.unitCost) === 0);
-  const moneyValid = currencyValid && costValid;
+  const costValid = moneyEmpty
+    || (currencyValid && form.currency.trim() !== '' && isValidMoneyInput(form.unitCost, form.currency));
+  // An invalid legacy currency never traps an empty-money save; it is
+  // dropped on save instead of stored or assumed.
+  const moneyValid = costValid && (currencyValid || moneyEmpty);
   const handle = async () => {
     if (!form.name.trim() || !moneyValid) return;
     itemOperation.markAttempted();
@@ -234,19 +241,29 @@ function AddItemModal({ restaurantId, suppliers, areas, locations, canCreateSupp
       let supplierId = form.supplierId ? Number(form.supplierId) : undefined;
       let supplierName;
       if (!supplierId && form.newSupplierName.trim()) {
-        const supplierResult = await createInventorySupplier(restaurantId, {
+        const inactiveSupplier = (allSuppliers || []).find(
+          (sup) => sameName(sup.name, form.newSupplierName) && !isActiveSupplier(sup)
+        );
+        if (inactiveSupplier && !window.confirm(t('food.inv.reactivateSupplierConfirm', { name: inactiveSupplier.name }))) return;
+        const supplier = await createInventorySupplier(restaurantId, {
           name: form.newSupplierName.trim(),
           status: 'active', isActive: true,
+          reactivate: Boolean(inactiveSupplier),
           clientOperationId: supplierOperation.id,
         });
-        const supplier = supplierResult?.supplier || supplierResult;
         if (!supplier?.id || supplier.is_active === false || supplier.status === 'inactive') {
           throw new Error(t('food.inv.supplierInactive'));
         }
+        if (supplier.reactivated) toast.success(t('food.inv.supplierReactivated', { name: supplier.name }));
         supplierId = Number(supplier.id);
         supplierName = form.newSupplierName.trim();
       }
-      await createInventoryItem(restaurantId, {
+      const inactiveItem = (allItems || []).find((item) => !isActiveItem(item)
+        && sameName(item.name, form.name)
+        && sameName(item.unit, form.unit || 'ea')
+        && String(item.location_id ?? '') === String(form.locationId || item.location_id || ''));
+      if (inactiveItem && !window.confirm(t('food.inv.reactivateItemConfirm', { name: inactiveItem.name }))) return;
+      const createdItem = await createInventoryItem(restaurantId, {
         name: form.name.trim(),
         unit: form.unit || 'ea',
         category: form.category,
@@ -255,7 +272,8 @@ function AddItemModal({ restaurantId, suppliers, areas, locations, canCreateSupp
         criticalLevel: form.criticalLevel === '' ? 0 : Number(form.criticalLevel),
         parLevel: form.parLevel === '' ? 0 : Number(form.parLevel),
         unitCost: form.unitCost === '' ? 0 : form.unitCost,
-        unitCostCurrencyCode: form.currency.trim().toUpperCase() || undefined,
+        unitCostCurrencyCode: currencyValid ? (form.currency.trim().toUpperCase() || undefined) : undefined,
+        reactivate: Boolean(inactiveItem),
         supplierId,
         supplierName,
         storageAreaId: form.storageAreaId ? Number(form.storageAreaId) : undefined,
@@ -266,7 +284,7 @@ function AddItemModal({ restaurantId, suppliers, areas, locations, canCreateSupp
         supplierClientOperationId: supplierOperation.id,
         openingStockClientOperationId: openingOperation.id,
       });
-      toast.success(t('food.inv.itemSaved'));
+      toast.success(createdItem?.reactivated ? t('food.inv.itemReactivated', { name: createdItem.name }) : t('food.inv.itemSaved'));
       onSaved();
       onClose();
     } catch (err) {
@@ -307,7 +325,7 @@ function AddItemModal({ restaurantId, suppliers, areas, locations, canCreateSupp
       </Field>
       <Field label={t('food.inv.currency')}>
         <input aria-label={t('food.inv.currency')} value={form.currency} maxLength={3} onChange={(e) => set('currency', e.target.value.toUpperCase())} />
-        {!currencyValid && <span className="fd-card-meta">{t('food.inv.invalidCurrency')}</span>}
+        {!currencyValid && !moneyEmpty && <span className="fd-card-meta">{t('food.inv.invalidCurrency')}</span>}
       </Field>
       <Field label={t('food.inv.supplier')}>
         <select aria-label={t('food.inv.supplier')} value={form.supplierId} onChange={(e) => set('supplierId', e.target.value)}>
@@ -407,7 +425,7 @@ function ReceiveModal({ restaurantId, request, items, suppliers, suppliersError,
     || isValidCurrencyCode(form.invoiceCurrency);
   const invoiceTotalValid = form.invoiceTotal === ''
     || (invoiceCurrencyValid && parseMoneyInput(form.invoiceTotal, effectiveInvoiceCurrency) != null);
-  const moneyValid = invoiceCurrencyValid && invoiceTotalValid;
+  const moneyValid = invoiceTotalValid && (invoiceCurrencyValid || form.invoiceTotal === '');
   const supplierKnown = !suppliersError || Boolean(request.supplier_id || request.supplier_name);
   const canSave = Boolean(form.itemId) && quantitiesValid && substituteValid && moneyValid && supplierKnown;
 
@@ -424,7 +442,7 @@ function ReceiveModal({ restaurantId, request, items, suppliers, suppliersError,
         invoiceTotalCents: form.invoiceTotal === ''
           ? undefined
           : parseMoneyInput(form.invoiceTotal, effectiveInvoiceCurrency),
-        invoiceCurrencyCode: form.invoiceCurrency.trim().toUpperCase() || undefined,
+        invoiceCurrencyCode: invoiceCurrencyValid ? (form.invoiceCurrency.trim().toUpperCase() || undefined) : undefined,
         substituteSupplierApproved: supplierMismatch ? form.substituteApproved : undefined,
         supplierMismatchReason: supplierMismatch ? form.substituteReason.trim() : undefined,
         clientOperationId: operation.id,
@@ -694,11 +712,11 @@ function EditItemModal({ restaurantId, item, onSaved, onClose }) {
   });
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setForm((p) => ({ ...p, [k]: v }));
+  const moneyEmpty = form.unitCost === '' || Number(form.unitCost) === 0;
   const currencyValid = form.currency.trim() === '' || isValidCurrencyCode(form.currency);
-  const costValid = form.unitCost === ''
-    || (currencyValid && form.currency.trim() !== '' && isValidMoneyInput(String(form.unitCost), form.currency))
-    || (form.currency.trim() === '' && Number(form.unitCost) === 0);
-  const valid = currencyValid && costValid
+  const costValid = moneyEmpty
+    || (currencyValid && form.currency.trim() !== '' && isValidMoneyInput(String(form.unitCost), form.currency));
+  const valid = (currencyValid || moneyEmpty) && costValid
     && [form.parLevel, form.reorderPoint, form.criticalLevel]
       .every((v) => v === '' || (Number.isFinite(Number(v)) && Number(v) >= 0));
   const handle = async () => {
@@ -710,7 +728,7 @@ function EditItemModal({ restaurantId, item, onSaved, onClose }) {
         reorderPoint: form.reorderPoint === '' ? 0 : Number(form.reorderPoint),
         criticalLevel: form.criticalLevel === '' ? 0 : Number(form.criticalLevel),
         unitCost: form.unitCost === '' ? 0 : String(form.unitCost),
-        unitCostCurrencyCode: form.currency.trim().toUpperCase() || null,
+        unitCostCurrencyCode: currencyValid ? (form.currency.trim().toUpperCase() || null) : null,
       });
       toast.success(t('food.inv.itemSaved'));
       onSaved();
@@ -750,7 +768,7 @@ function EditItemModal({ restaurantId, item, onSaved, onClose }) {
   );
 }
 
-function AreaModal({ restaurantId, onSaved, onClose }) {
+function AreaModal({ restaurantId, areas, onSaved, onClose }) {
   const { t } = useTranslation();
   const [name, setName] = useState('');
   const [areaType, setAreaType] = useState('other');
@@ -758,14 +776,17 @@ function AreaModal({ restaurantId, onSaved, onClose }) {
   const operation = useOperationId();
   const handle = async () => {
     if (!name.trim()) return;
+    const inactiveArea = (areas || []).find((a) => sameName(a.name, name) && !isActiveArea(a));
+    if (inactiveArea && !window.confirm(t('food.inv.reactivateAreaConfirm', { name: inactiveArea.name }))) return;
     operation.markAttempted();
     setSaving(true);
     try {
       const area = await createInventoryArea(restaurantId, {
-        name: name.trim(), areaType, isActive: true, clientOperationId: operation.id,
+        name: name.trim(), areaType, isActive: true,
+        reactivate: Boolean(inactiveArea), clientOperationId: operation.id,
       });
       if (!area?.id || area.is_active === false) throw new Error(t('food.inv.areaInactive'));
-      toast.success(t('food.inv.areaSaved'));
+      toast.success(area.reactivated ? t('food.inv.areaReactivated', { name: area.name }) : t('food.inv.areaSaved'));
       onSaved();
       onClose();
     } catch (err) {
@@ -796,23 +817,26 @@ function AreaModal({ restaurantId, onSaved, onClose }) {
   );
 }
 
-function SupplierModal({ restaurantId, onSaved, onClose }) {
+function SupplierModal({ restaurantId, suppliers, onSaved, onClose }) {
   const { t } = useTranslation();
   const [name, setName] = useState('');
   const [saving, setSaving] = useState(false);
   const operation = useOperationId();
   const handle = async () => {
     if (!name.trim()) return;
+    const inactiveSupplier = (suppliers || []).find((sup) => sameName(sup.name, name) && !isActiveSupplier(sup));
+    if (inactiveSupplier && !window.confirm(t('food.inv.reactivateSupplierConfirm', { name: inactiveSupplier.name }))) return;
     operation.markAttempted();
     setSaving(true);
     try {
       const supplier = await createInventorySupplier(restaurantId, {
-        name: name.trim(), status: 'active', isActive: true, clientOperationId: operation.id,
+        name: name.trim(), status: 'active', isActive: true,
+        reactivate: Boolean(inactiveSupplier), clientOperationId: operation.id,
       });
       if (!supplier?.id || supplier.is_active === false || supplier.status === 'inactive') {
         throw new Error(t('food.inv.supplierInactive'));
       }
-      toast.success(t('food.inv.supplierSaved'));
+      toast.success(supplier.reactivated ? t('food.inv.supplierReactivated', { name: supplier.name }) : t('food.inv.supplierSaved'));
       onSaved();
       onClose();
     } catch (err) {
@@ -908,15 +932,28 @@ export default function RestaurantInventoryPage() {
   const [busyKey, setBusyKey] = useState(null);
   const settledRef = useRef(false);
   const lotOperationIdsRef = useRef(new Map());
+  const restaurantIdRef = useRef(restaurantId);
+  const requestsSeqRef = useRef(0);
+  const issuesSeqRef = useRef(0);
+  const ledgerSeqRef = useRef(0);
+  const modifiersSeqRef = useRef(0);
+  const lotsSeqRef = useRef(0);
+  const activeItems = items.filter(isActiveItem);
+  const activeSuppliers = suppliers.filter(isActiveSupplier);
+  const activeAreas = areas.filter(isActiveArea);
 
   // Permissions are opt-in facts from the server: until the dashboard
   // proves them, every write control stays hidden.
   const permissions = dashboard?.permissions || { can_view: false, can_update: false, can_manage: false };
   const canUpdate = permissions.can_update === true && !dashboardError;
   const canManage = permissions.can_manage === true && !dashboardError;
+  // Stale slices never write: item actions need fresh items, supplier and
+  // area creation need their lists fresh so reactivation intent is known.
+  const canUpdateItems = canUpdate && !itemsError;
+  const canManageItems = canManage && !itemsError;
   const currentUserId = dashboard?.user?.id || null;
   const locations = dashboard?.locations || [];
-  const canCreateSupplier = canManage && dashboard?.location_scope !== 'assigned';
+  const canCreateSupplier = canManage && dashboard?.location_scope !== 'assigned' && !suppliersError && !areasError;
   const restaurantName = dashboard?.restaurant?.name
     || restaurant?.display_name || restaurant?.name || '';
 
@@ -927,11 +964,13 @@ export default function RestaurantInventoryPage() {
   }, [restaurantName, t]);
 
   const loadDash = useCallback(async () => {
+    const forRestaurant = restaurantId;
     try {
       const [dashResult, listResult] = await Promise.allSettled([
         getInventoryDashboard(restaurantId),
-        listInventoryItems(restaurantId),
+        listInventoryItems(restaurantId, { includeInactive: 1 }),
       ]);
+      if (restaurantIdRef.current !== forRestaurant) return;
       if (dashResult.status === 'fulfilled') setDashboard(dashResult.value);
       if (listResult.status === 'fulfilled') setItems(listResult.value);
       // Dashboard and items fail independently: one slice going stale
@@ -942,7 +981,7 @@ export default function RestaurantInventoryPage() {
         throw (dashResult.status === 'rejected' ? dashResult.reason : listResult.reason);
       }
     } finally {
-      if (!settledRef.current) {
+      if (restaurantIdRef.current === forRestaurant && !settledRef.current) {
         settledRef.current = true;
         setLoading(false);
       }
@@ -951,98 +990,168 @@ export default function RestaurantInventoryPage() {
 
   const { offline: pollOffline, retryNow } = useDisplayPoller(loadDash, { intervalMs: 10000 });
 
-  const loadRequests = useCallback(async (offset = requestsOffset) => {
+  const loadRequests = useCallback(async (offset = requestsOffset, filter = requestFilter) => {
+    const seq = ++requestsSeqRef.current;
+    const forRestaurant = restaurantId;
+    setRequestsLoading(true);
     try {
-      const page = await listInventoryPurchaseRequestPage(restaurantId, { limit: PAGE_SIZE, offset });
-      setRequests(page?.requests || []);
+      const page = await listInventoryPurchaseRequestPage(restaurantId, {
+        limit: PAGE_SIZE, offset, ...(filter ? { status: filter } : {}),
+      });
+      if (seq !== requestsSeqRef.current || restaurantIdRef.current !== forRestaurant) return;
       const total = page?.total ?? (page?.requests || []).length;
+      if (offset > 0 && offset >= total) {
+        const last = total === 0 ? 0 : Math.floor((total - 1) / PAGE_SIZE) * PAGE_SIZE;
+        if (last !== offset) return loadRequests(last, filter);
+      }
+      setRequests(page?.requests || []);
       setRequestsTotal(total);
-      if (offset > 0 && offset >= total) { const last = total === 0 ? 0 : Math.floor((total - 1) / PAGE_SIZE) * PAGE_SIZE; setRequestsOffset(last); if (last !== offset) return loadRequests(last); }
+      setRequestsOffset(offset);
       setRequestsError(false);
       setRequestsLoaded(true);
     } catch {
+      if (seq !== requestsSeqRef.current || restaurantIdRef.current !== forRestaurant) return;
+      // Failed page load: offset and rows stay on the last good page.
       setRequestsError(true);
     } finally {
-      setRequestsLoading(false);
+      if (seq === requestsSeqRef.current && restaurantIdRef.current === forRestaurant) {
+        setRequestsLoading(false);
+      }
     }
-  }, [restaurantId, requestsOffset]);
+  }, [restaurantId, requestsOffset, requestFilter]);
 
-  const loadIssues = useCallback(async (offset = issuesOffset) => {
+  const loadIssues = useCallback(async (offset = issuesOffset, filter = issueFilter) => {
+    const seq = ++issuesSeqRef.current;
+    const forRestaurant = restaurantId;
+    setIssuesLoading(true);
     try {
-      const page = await listInventorySupplierIssuePage(restaurantId, { limit: PAGE_SIZE, offset });
-      setIssues(page?.issues || []);
+      const page = await listInventorySupplierIssuePage(restaurantId, {
+        limit: PAGE_SIZE, offset, ...(filter ? { status: filter } : {}),
+      });
+      if (seq !== issuesSeqRef.current || restaurantIdRef.current !== forRestaurant) return;
       const total = page?.total ?? (page?.issues || []).length;
+      if (offset > 0 && offset >= total) {
+        const last = total === 0 ? 0 : Math.floor((total - 1) / PAGE_SIZE) * PAGE_SIZE;
+        if (last !== offset) return loadIssues(last, filter);
+      }
+      setIssues(page?.issues || []);
       setIssuesTotal(total);
-      if (offset > 0 && offset >= total) { const last = total === 0 ? 0 : Math.floor((total - 1) / PAGE_SIZE) * PAGE_SIZE; setIssuesOffset(last); if (last !== offset) return loadIssues(last); }
+      setIssuesOffset(offset);
       setIssuesError(false);
       setIssuesLoaded(true);
     } catch {
+      if (seq !== issuesSeqRef.current || restaurantIdRef.current !== forRestaurant) return;
       setIssuesError(true);
     } finally {
-      setIssuesLoading(false);
+      if (seq === issuesSeqRef.current && restaurantIdRef.current === forRestaurant) {
+        setIssuesLoading(false);
+      }
     }
-  }, [restaurantId, issuesOffset]);
+  }, [restaurantId, issuesOffset, issueFilter]);
 
   const loadLedger = useCallback(async () => {
+    const seq = ++ledgerSeqRef.current;
+    const forRestaurant = restaurantId;
     setLedgerLoading(true);
     try {
-      setLedger(await listInventoryAdjustments(restaurantId, { limit: 50 }));
+      const rows = await listInventoryAdjustments(restaurantId, { limit: 50 });
+      if (seq !== ledgerSeqRef.current || restaurantIdRef.current !== forRestaurant) return;
+      setLedger(rows);
       setLedgerError(false);
     } catch {
-      setLedgerError(true);
+      if (seq === ledgerSeqRef.current && restaurantIdRef.current === forRestaurant) setLedgerError(true);
     } finally {
-      setLedgerLoading(false);
+      if (seq === ledgerSeqRef.current && restaurantIdRef.current === forRestaurant) setLedgerLoading(false);
     }
   }, [restaurantId]);
 
   const loadSuppliers = useCallback(async () => {
+    const forRestaurant = restaurantId;
     try {
-      setSuppliers(await listInventorySuppliers(restaurantId));
+      const rows = await listInventorySuppliers(restaurantId, { includeInactive: 1 });
+      if (restaurantIdRef.current !== forRestaurant) return;
+      setSuppliers(rows);
       setSuppliersError(false);
     } catch {
-      setSuppliersError(true);
+      if (restaurantIdRef.current === forRestaurant) setSuppliersError(true);
     }
   }, [restaurantId]);
 
   const loadAreas = useCallback(async () => {
+    const forRestaurant = restaurantId;
     try {
-      setAreas(await listInventoryAreas(restaurantId));
+      const rows = await listInventoryAreas(restaurantId, { includeInactive: 1 });
+      if (restaurantIdRef.current !== forRestaurant) return;
+      setAreas(rows);
       setAreasError(false);
     } catch {
-      setAreasError(true);
+      if (restaurantIdRef.current === forRestaurant) setAreasError(true);
     }
   }, [restaurantId]);
 
   useEffect(() => {
+    const forRestaurant = restaurantId;
     getFoodRestaurant(restaurantId).then((r) => {
-      setRestaurant(r?.restaurant || r);
+      if (restaurantIdRef.current === forRestaurant) setRestaurant(r?.restaurant || r);
     }).catch(() => {});
     loadSuppliers();
     loadAreas();
   }, [restaurantId, loadSuppliers, loadAreas]);
 
+  // Restaurant switch: every slice, modal, and sequence resets so no
+  // state or in-flight response from the previous restaurant can render
+  // or write against the new one.
   useEffect(() => {
-    setRequestsOffset(0); setIssuesOffset(0); setRequestFilter(null); setIssueFilter(null);
-    setReceiveRequest(null); setAdjustItem(null); setEditItem(null);
+    restaurantIdRef.current = restaurantId;
+    requestsSeqRef.current += 1;
+    issuesSeqRef.current += 1;
+    ledgerSeqRef.current += 1;
+    modifiersSeqRef.current += 1;
+    lotsSeqRef.current += 1;
+    settledRef.current = false;
+    lotOperationIdsRef.current = new Map();
+    setRestaurant(null); setDashboard(null); setItems([]);
+    setSuppliers([]); setAreas([]); setRequests([]); setIssues([]);
+    setLedger([]); setModifierMappings([]); setModifierOptions([]);
+    setRequestsTotal(0); setIssuesTotal(0);
+    setRequestsOffset(0); setIssuesOffset(0);
+    setRequestsError(false); setIssuesError(false); setLedgerError(false);
+    setDashboardError(false); setItemsError(false);
+    setSuppliersError(false); setAreasError(false); setModifierError(false);
+    setRequestsLoaded(false); setIssuesLoaded(false);
+    setRequestsLoading(true); setIssuesLoading(true);
+    setLedgerLoading(false); setModifierLoading(false); setLotsLoading(false);
+    setLoading(true); setTab('items'); setStockFilter(null); setSearch('');
+    setRequestFilter(null); setIssueFilter(null);
+    setAdjustItem(null); setEditItem(null); setReceiveRequest(null);
+    setShowAddItem(false); setShowAddArea(false); setShowAddSupplier(false);
+    setShowRequest(false); setShowIssue(false); setLotsFor(null);
+    setModifierForm({ modifierId: '', inventoryItemId: '', requiredQuantity: '', usageLabel: '' });
+    setAutoReordering(false); setBusyKey(null);
   }, [restaurantId]);
-  useEffect(() => { loadRequests(); }, [loadRequests]);
-  useEffect(() => { loadIssues(); }, [loadIssues]);
+  useEffect(() => { loadRequests(0, null); }, [restaurantId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { loadIssues(0, null); }, [restaurantId]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (tab === 'ledger') loadLedger(); }, [tab, loadLedger]);
 
   const loadModifiers = useCallback(async () => {
+    const seq = ++modifiersSeqRef.current;
+    const forRestaurant = restaurantId;
     setModifierLoading(true);
     try {
       const [mappingsResult, optionsResult] = await Promise.allSettled([
         listInventoryModifierMappings(restaurantId),
         listInventoryModifierOptions(restaurantId),
       ]);
+      if (seq !== modifiersSeqRef.current || restaurantIdRef.current !== forRestaurant) return;
       if (mappingsResult.status === 'fulfilled') setModifierMappings(mappingsResult.value);
       if (optionsResult.status === 'fulfilled') setModifierOptions(optionsResult.value);
       setModifierError(
         mappingsResult.status === 'rejected' || optionsResult.status === 'rejected'
       );
     } finally {
-      setModifierLoading(false);
+      if (seq === modifiersSeqRef.current && restaurantIdRef.current === forRestaurant) {
+        setModifierLoading(false);
+      }
     }
   }, [restaurantId]);
 
@@ -1080,19 +1189,26 @@ export default function RestaurantInventoryPage() {
 
   const openLots = async (item) => {
     if (lotsFor?.itemId === item.id) { setLotsFor(null); return; }
+    const seq = ++lotsSeqRef.current;
+    const forRestaurant = restaurantId;
     setLotsLoading(true);
     try {
       const data = await listInventoryItemLots(restaurantId, item.id);
+      if (seq !== lotsSeqRef.current || restaurantIdRef.current !== forRestaurant) return;
       setLotsFor({ itemId: item.id, item: data?.item || item, lots: data?.lots || [], untracked: data?.untracked_quantity });
     } catch (err) {
-      toast.error(apiErrorMessage(err, t('food.common.loadError')));
+      if (seq === lotsSeqRef.current && restaurantIdRef.current === forRestaurant) {
+        toast.error(apiErrorMessage(err, t('food.common.loadError')));
+      }
     } finally {
-      setLotsLoading(false);
+      if (seq === lotsSeqRef.current && restaurantIdRef.current === forRestaurant) setLotsLoading(false);
     }
   };
 
   const refreshLots = async (item) => {
+    const forRestaurant = restaurantId;
     const data = await listInventoryItemLots(restaurantId, item.id);
+    if (restaurantIdRef.current !== forRestaurant) return;
     setLotsFor({ itemId: item.id, item: data?.item || item, lots: data?.lots || [], untracked: data?.untracked_quantity });
   };
 
@@ -1174,35 +1290,35 @@ export default function RestaurantInventoryPage() {
     }
   };
 
-  const filteredItems = items.filter((i) => {
+  const filteredItems = activeItems.filter((i) => {
     if (search && !i.name?.toLowerCase().includes(search.toLowerCase())) return false;
     if (stockFilter === 'low') return isLow(i);
     if (stockFilter === 'expiring') return num(i.expiring_soon_quantity) > 0 || num(i.expired_quantity) > 0;
     return true;
   });
 
-  const lowItems = items.filter(isLow);
+  const lowItems = activeItems.filter(isLow);
   const risk = dashboard?.risk || {};
   const setupChecks = [
     {
-      key: 'setupAddItem', done: itemsError ? null : items.length > 0,
-      action: canManage ? () => setShowAddItem(true) : null,
+      key: 'setupAddItem', done: itemsError ? null : activeItems.length > 0,
+      action: canManageItems ? () => setShowAddItem(true) : null,
     },
     {
-      key: 'setupSupplier', done: suppliersError ? null : suppliers.length > 0,
+      key: 'setupSupplier', done: suppliersError ? null : activeSuppliers.length > 0,
       action: canCreateSupplier ? () => setShowAddSupplier(true) : null,
     },
     {
-      key: 'setupArea', done: areasError ? null : areas.length > 0,
+      key: 'setupArea', done: areasError ? null : activeAreas.length > 0,
       action: canCreateSupplier ? () => setShowAddArea(true) : null,
     },
     {
       key: 'setupPar',
-      done: itemsError ? null : items.some((i) => num(i.par_level) > 0 && num(i.reorder_point) > 0),
-      action: canManage && items.length > 0 ? () => setEditItem(items[0]) : null,
+      done: itemsError ? null : activeItems.some((i) => num(i.par_level) > 0 && num(i.reorder_point) > 0),
+      action: canManageItems && activeItems.length > 0 ? () => setEditItem(activeItems[0]) : null,
     },
   ];
-  const setupIncomplete = setupChecks.some((c) => c.done === false);
+  const setupIncomplete = setupChecks.some((c) => c.done !== true);
 
   if (loading) {
     return (
@@ -1236,12 +1352,12 @@ export default function RestaurantInventoryPage() {
       key: 'pending', value: kpiValue(risk.pending_approvals),
       label: t('food.inv.kpi_pending_approvals'),
       warn: riskKnown && num(risk.pending_approvals) > 0,
-      onClick: () => { setTab('requests'); setRequestFilter('pending'); },
+      onClick: () => { setTab('requests'); setRequestFilter('pending'); loadRequests(0, 'pending'); },
     },
     {
       key: 'issues', value: kpiValue(risk.supplier_issues), label: t('food.inv.kpi_issues'),
       warn: riskKnown && num(risk.supplier_issues) > 0,
-      onClick: () => { setTab('issues'); setIssueFilter('open'); },
+      onClick: () => { setTab('issues'); setIssueFilter('open'); loadIssues(0, 'open'); },
     },
   ];
 
@@ -1296,7 +1412,7 @@ export default function RestaurantInventoryPage() {
         {!dashboard && !dashboardError && (
           <div className="fd-inv-alert" role="note">{t('food.inv.permissionUnknown')}</div>
         )}
-        {dashboard && !canUpdate && (
+        {dashboard && !dashboardError && permissions.can_update !== true && (
           <div className="fd-inv-alert" role="note">{t('food.inv.viewOnly')}</div>
         )}
 
@@ -1315,7 +1431,7 @@ export default function RestaurantInventoryPage() {
           ))}
         </div>
 
-        {setupIncomplete && !dashboardError && !itemsError && (
+        {setupIncomplete && !dashboardError && (
           <div className="fd-inv-setup">
             <strong>{t('food.inv.setupTitle')}</strong>
             <span className="fd-card-meta">{t('food.inv.setupHint')}</span>
@@ -1323,7 +1439,7 @@ export default function RestaurantInventoryPage() {
               {setupChecks.map((check) => (
                 <li key={check.key} className={check.done ? 'fd-inv-setup-done' : ''}>
                   {check.done ? '✓ ' : check.done === null ? '? ' : '○ '}{t(`food.inv.${check.key}`)}
-                  {!check.done && check.action && (
+                  {check.done === false && check.action && (
                     <button type="button" className="fd-btn-secondary fd-btn-sm" onClick={check.action} data-track="ui.a4070f708e.53">
                       {t('food.inv.setupAction')}
                     </button>
@@ -1331,6 +1447,19 @@ export default function RestaurantInventoryPage() {
                 </li>
               ))}
             </ul>
+          </div>
+        )}
+
+        {(suppliers.some((sup) => !isActiveSupplier(sup)) || areas.some((a) => !isActiveArea(a))) && (
+          <div className="fd-inv-alert" role="note">
+            {suppliers.filter((sup) => !isActiveSupplier(sup)).map((sup) => (
+              <span key={`sup-${sup.id}`} className="fd-tag">
+                {sup.name}: {sup.status === 'issue_reported' ? t('food.inv.supplierIssueReported') : t('food.inv.inactive')}
+              </span>
+            ))}
+            {areas.filter((a) => !isActiveArea(a)).map((a) => (
+              <span key={`area-${a.id}`} className="fd-tag">{a.name}: {t('food.inv.inactive')}</span>
+            ))}
           </div>
         )}
 
@@ -1346,7 +1475,7 @@ export default function RestaurantInventoryPage() {
           <div>
             <div className="fd-inv-bar">
               <input aria-label={t('food.inv.searchItems')} className="fd-searchbar" value={search} onChange={(e) => setSearch(e.target.value)} placeholder={t('food.inv.searchItems')} />
-              {canManage && (
+              {canManageItems && (
                 <button type="button" className="fd-btn fd-btn-sm" onClick={() => setShowAddItem(true)} data-track="ui.a4070f708e.31">
                   {t('food.inv.addItem')}
                 </button>
@@ -1364,14 +1493,14 @@ export default function RestaurantInventoryPage() {
               <button
                 type="button"
                 className="fd-btn-secondary fd-btn-sm"
-                disabled={autoReordering || !canUpdate || itemsError || items.length === 0 || lowItems.length === 0}
-                title={items.length === 0 || lowItems.length === 0 ? t('food.inv.draftReordersNoLow') : undefined}
+                disabled={autoReordering || !canUpdateItems || activeItems.length === 0 || lowItems.length === 0}
+                title={activeItems.length === 0 || lowItems.length === 0 ? t('food.inv.draftReordersNoLow') : undefined}
                 onClick={handleAutoReorder}
                 data-track="ui.a4070f708e.20"
               >
                 {autoReordering ? t('food.common.saving') : t('food.inv.autoReorder')}
               </button>
-              {!itemsError && (items.length === 0 || lowItems.length === 0) && (
+              {!itemsError && (activeItems.length === 0 || lowItems.length === 0) && (
                 <span className="fd-card-meta">{t('food.inv.draftReordersNoLow')}</span>
               )}
             </div>
@@ -1389,18 +1518,18 @@ export default function RestaurantInventoryPage() {
               </div>
             )}
             <div className="fd-inv-list">
-              {items.length === 0 && !itemsError && (
+              {activeItems.length === 0 && !itemsError && (
                 <EmptyState
                   icon={Package}
                   title={t('food.inv.nothingTracked')}
-                  actions={canManage ? (
+                  actions={canManageItems ? (
                     <button type="button" className="fd-btn" onClick={() => setShowAddItem(true)} data-track="ui.a4070f708e.33">
                       {t('food.inv.addItem')}
                     </button>
                   ) : undefined}
                 />
               )}
-              {items.length > 0 && filteredItems.length === 0 && !itemsError && (
+              {activeItems.length > 0 && filteredItems.length === 0 && !itemsError && (
                 <EmptyState icon={Package} title={t('food.inv.noItems')} />
               )}
               {filteredItems.map((item) => {
@@ -1426,17 +1555,17 @@ export default function RestaurantInventoryPage() {
                       <button className="fd-btn-sm fd-btn-secondary" onClick={() => openLots(item)} data-track="ui.a4070f708e.21">
                         {lotsFor?.itemId === item.id ? t('food.inv.hideLots') : t('food.inv.showLots')}
                       </button>
-                      {canUpdate && (
+                      {canUpdateItems && (
                         <button className="fd-btn-sm fd-btn-secondary" onClick={() => setAdjustItem({ item, initialType: 'receive' })} data-track="ui.a4070f708e.8">
                           {t('food.inv.adjust')}
                         </button>
                       )}
-                      {canManage && (
+                      {canManageItems && (
                         <button className="fd-btn-sm fd-btn-secondary" onClick={() => setEditItem(item)} data-track="ui.a4070f708e.56">
                           {t('food.inv.editItem')}
                         </button>
                       )}
-                      {canManage && (
+                      {canManageItems && (
                         <button className="fd-btn-sm fd-btn-secondary" disabled={Boolean(busyKey)} onClick={() => handleDeleteItem(item)} data-track="ui.a4070f708e.34">
                           {t('food.inv.deleteItem')}
                         </button>
@@ -1476,17 +1605,17 @@ export default function RestaurantInventoryPage() {
                                   )}
                                 </div>
                                 <div className="fd-inv-item-stock">{Number(lot.quantity)} {item.unit}</div>
-                                {canUpdate && lot.status === 'active' && num(lot.quantity) > 0 && (
+                                {canUpdateItems && lot.status === 'active' && num(lot.quantity) > 0 && (
                                   <button type="button" className="fd-btn-sm fd-btn-secondary" disabled={Boolean(busyKey)} onClick={() => handleLotAction(item, lot, 'quarantine')} data-track="ui.a4070f708e.35">
                                     {t('food.inv.quarantine')}
                                   </button>
                                 )}
-                                {canUpdate && lot.status === 'quarantined' && num(lot.quantity) > 0 && !lot.is_expired && (
+                                {canUpdateItems && lot.status === 'quarantined' && num(lot.quantity) > 0 && !lot.is_expired && (
                                   <button type="button" className="fd-btn-sm fd-btn-secondary" disabled={Boolean(busyKey)} onClick={() => handleLotAction(item, lot, 'release')} data-track="ui.a4070f708e.43">
                                     {t('food.inv.releaseQuarantine')}
                                   </button>
                                 )}
-                                {canManage && lot.status !== 'written_off' && num(lot.quantity) > 0 && (
+                                {canManageItems && lot.status !== 'written_off' && num(lot.quantity) > 0 && (
                                   <button type="button" className="fd-btn-sm fd-btn-danger" disabled={Boolean(busyKey)} onClick={() => handleLotAction(item, lot, 'writeOff')} data-track="ui.a4070f708e.36">
                                     {t('food.inv.writeOff')}
                                   </button>
@@ -1507,7 +1636,7 @@ export default function RestaurantInventoryPage() {
         {tab === 'requests' && (
           <div>
             <div className="fd-inv-bar">
-              {canUpdate && (
+              {canUpdate && !requestsError && (
                 <button className="fd-btn" onClick={() => setShowRequest(true)} data-track="ui.a4070f708e.9">{t('food.inv.newRequest')}</button>
               )}
             </div>
@@ -1519,12 +1648,12 @@ export default function RestaurantInventoryPage() {
             {requestFilter && (
               <div className="fd-inv-alert">
                 {t('food.inv.filterPendingApprovals')}
-                <button type="button" className="fd-btn-secondary fd-btn-sm" onClick={() => setRequestFilter(null)} data-track="ui.a4070f708e.57">
+                <button type="button" className="fd-btn-secondary fd-btn-sm" onClick={() => { setRequestFilter(null); loadRequests(0, null); }} data-track="ui.a4070f708e.57">
                   {t('food.inv.clearFilter')}
                 </button>
               </div>
             )}
-            <Pager offset={requestsOffset} total={requestsTotal} loaded={requestsLoaded} error={requestsError} loading={requestsLoading} onChange={(next) => { setRequestsOffset(next); loadRequests(next); }} />
+            <Pager offset={requestsOffset} total={requestsTotal} loaded={requestsLoaded} error={requestsError} loading={requestsLoading} onChange={(next) => loadRequests(next)} />
             <div className="fd-inv-list">
               {requestsLoading && requests.length === 0 && (
                 <div className="fd-card-meta">{t('food.common.loading')}</div>
@@ -1533,14 +1662,14 @@ export default function RestaurantInventoryPage() {
                 <EmptyState
                   icon={FileText}
                   title={t('food.inv.noRequests')}
-                  actions={canUpdate ? (
+                  actions={canUpdate && !requestsError ? (
                     <button type="button" className="fd-btn" onClick={() => setShowRequest(true)} data-track="ui.a4070f708e.10">
                       {t('food.inv.newRequest')}
                     </button>
                   ) : undefined}
                 />
               )}
-              {requests.filter((r) => !requestFilter || r.status === requestFilter).map((r) => (
+              {requests.map((r) => (
                 <div key={r.id} className="fd-inv-item">
                   <div className="fd-inv-item-main">
                     <strong>{r.item_name}</strong>
@@ -1557,7 +1686,7 @@ export default function RestaurantInventoryPage() {
                   <span className={`fd-tag fd-inv-status-${r.status || 'pending'}`}>
                     {t(`food.inv.status_${r.status || 'pending'}`)}
                   </span>
-                  {canManage && r.status === 'pending' && (
+                  {canManage && !requestsError && r.status === 'pending' && (
                     <>
                       {String(r.requested_by) !== String(currentUserId) && (
                         <button type="button" className="fd-btn-sm fd-btn-secondary" disabled={Boolean(busyKey)} onClick={() => handleRequestStatus(r, 'approved')} data-track="ui.a4070f708e.22">
@@ -1569,27 +1698,27 @@ export default function RestaurantInventoryPage() {
                       </button>
                     </>
                   )}
-                  {canManage && r.status === 'approved' && String(r.requested_by) !== String(currentUserId) && (
+                  {canManage && !requestsError && r.status === 'approved' && String(r.requested_by) !== String(currentUserId) && (
                     <button type="button" className="fd-btn-sm fd-btn-secondary" disabled={Boolean(busyKey)} onClick={() => handleRequestStatus(r, 'ordered')} data-track="ui.a4070f708e.23">
                       {t('food.inv.markOrdered')}
                     </button>
                   )}
-                  {canManage && r.status === 'approved' && (
+                  {canManage && !requestsError && r.status === 'approved' && (
                     <button type="button" className="fd-btn-sm fd-btn-secondary" disabled={Boolean(busyKey)} onClick={() => handleRequestStatus(r, 'rejected')} data-track="ui.a4070f708e.58">
                       {t('food.inv.reject')}
                     </button>
                   )}
-                  {canUpdate && ['approved', 'ordered', 'partially_received'].includes(r.status) && (
+                  {canUpdateItems && !requestsError && ['approved', 'ordered', 'partially_received'].includes(r.status) && (
                     <button type="button" className="fd-btn-sm fd-btn" onClick={() => setReceiveRequest(r)} data-track="ui.a4070f708e.38">
                       {t('food.inv.receive')}
                     </button>
                   )}
-                  {canManage && r.status === 'partially_received' && String(r.requested_by) !== String(currentUserId) && (
+                  {canManage && !requestsError && r.status === 'partially_received' && String(r.requested_by) !== String(currentUserId) && (
                     <button type="button" className="fd-btn-sm fd-btn-secondary" disabled={Boolean(busyKey)} onClick={() => handleRequestStatus(r, 'received')} data-track="ui.a4070f708e.39">
                       {t('food.inv.closeShort')}
                     </button>
                   )}
-                  {canManage && (['pending', 'approved', 'ordered'].includes(r.status)
+                  {canManage && !requestsError && (['pending', 'approved', 'ordered'].includes(r.status)
                     || (r.status === 'partially_received' && num(r.received_quantity) === 0)) && (
                     <button type="button" className="fd-btn-sm fd-btn-secondary" disabled={Boolean(busyKey)} onClick={() => handleRequestStatus(r, 'cancelled')} data-track="ui.a4070f708e.40">
                       {t('food.inv.cancelRequest')}
@@ -1604,7 +1733,7 @@ export default function RestaurantInventoryPage() {
         {tab === 'issues' && (
           <div>
             <div className="fd-inv-bar">
-              {canUpdate && (
+              {canUpdate && !issuesError && (
                 <button className="fd-btn" onClick={() => setShowIssue(true)} data-track="ui.a4070f708e.11">{t('food.inv.newIssue')}</button>
               )}
             </div>
@@ -1616,12 +1745,12 @@ export default function RestaurantInventoryPage() {
             {issueFilter && (
               <div className="fd-inv-alert">
                 {t('food.inv.filterOpenIssues')}
-                <button type="button" className="fd-btn-secondary fd-btn-sm" onClick={() => setIssueFilter(null)} data-track="ui.a4070f708e.59">
+                <button type="button" className="fd-btn-secondary fd-btn-sm" onClick={() => { setIssueFilter(null); loadIssues(0, null); }} data-track="ui.a4070f708e.59">
                   {t('food.inv.clearFilter')}
                 </button>
               </div>
             )}
-            <Pager offset={issuesOffset} total={issuesTotal} loaded={issuesLoaded} error={issuesError} loading={issuesLoading} onChange={(next) => { setIssuesOffset(next); loadIssues(next); }} />
+            <Pager offset={issuesOffset} total={issuesTotal} loaded={issuesLoaded} error={issuesError} loading={issuesLoading} onChange={(next) => loadIssues(next)} />
             <div className="fd-inv-list">
               {issuesLoading && issues.length === 0 && (
                 <div className="fd-card-meta">{t('food.common.loading')}</div>
@@ -1630,14 +1759,14 @@ export default function RestaurantInventoryPage() {
                 <EmptyState
                   icon={AlertTriangle}
                   title={t('food.inv.noIssues')}
-                  actions={canUpdate ? (
+                  actions={canUpdate && !issuesError ? (
                     <button type="button" className="fd-btn" onClick={() => setShowIssue(true)} data-track="ui.a4070f708e.12">
                       {t('food.inv.newIssue')}
                     </button>
                   ) : undefined}
                 />
               )}
-              {issues.filter((iss) => !issueFilter || ['open', 'monitoring', 'in_progress'].includes(iss.status)).map((iss) => (
+              {issues.map((iss) => (
                 <div key={iss.id} className="fd-inv-item">
                   <div className="fd-inv-item-main">
                     <strong>{iss.supplier_name || t('food.inv.unknownSupplier')}</strong>
@@ -1656,13 +1785,13 @@ export default function RestaurantInventoryPage() {
               <span className="fd-card-meta">{t('food.inv.wasteHint')}</span>
             </div>
             <div className="fd-inv-list">
-              {items.length === 0 && !itemsError && (
+              {activeItems.length === 0 && !itemsError && (
                 <EmptyState icon={Package} title={t('food.inv.nothingTracked')} />
               )}
-              {items.length > 0 && items.every((item) => availableQty(item) <= 0) && !itemsError && (
+              {activeItems.length > 0 && activeItems.every((item) => availableQty(item) <= 0) && !itemsError && (
                 <EmptyState icon={Package} title={t('food.inv.noWasteItems')} />
               )}
-              {items.filter((item) => availableQty(item) > 0).map((item) => (
+              {activeItems.filter((item) => availableQty(item) > 0).map((item) => (
                 <div key={item.id} className="fd-inv-item">
                   <div className="fd-inv-item-main">
                     <strong>{item.name}</strong>
@@ -1670,7 +1799,7 @@ export default function RestaurantInventoryPage() {
                       {t('food.inv.available')}: {availableQty(item)} {item.unit}
                     </span>
                   </div>
-                  {canUpdate && (
+                  {canUpdateItems && (
                     <button
                       className="fd-btn-sm fd-btn-danger"
                       onClick={() => { setAdjustItem({ item, initialType: 'waste' }); }} data-track="ui.a4070f708e.13"
@@ -1730,7 +1859,7 @@ export default function RestaurantInventoryPage() {
                 {t('food.common.loadError')} <button type="button" className="fd-btn fd-btn-sm" onClick={loadModifiers} data-track="ui.a4070f708e.42">{t('food.common.retry')}</button>
               </div>
             )}
-            {canManage && (
+            {canManage && !modifierError && (
               <div className="fd-inv-bar">
                 <select
                   aria-label={t('food.inv.modifierOption')}
@@ -1793,7 +1922,7 @@ export default function RestaurantInventoryPage() {
                     <span className="fd-card-meta">{mapping.usage_label} · {mapping.required_quantity} {mapping.required_unit || ''}</span>
                   </div>
                   <div className="fd-inv-item-stock">{mapping.inventory_item_name}</div>
-                  {canManage && (
+                  {canManage && !modifierError && (
                     <button
                       type="button"
                       className="fd-btn-sm fd-btn-secondary"
@@ -1822,7 +1951,7 @@ export default function RestaurantInventoryPage() {
         )}
       </div>
 
-      {adjustItem && (
+      {adjustItem && !itemsError && !dashboardError && (
         <AdjustModal
           item={adjustItem.item}
           initialType={adjustItem.initialType}
@@ -1830,11 +1959,13 @@ export default function RestaurantInventoryPage() {
           onClose={() => setAdjustItem(null)}
         />
       )}
-      {showAddItem && (
+      {showAddItem && !itemsError && !dashboardError && (
         <AddItemModal
           restaurantId={restaurantId}
-          suppliers={suppliers}
-          areas={areas}
+          suppliers={activeSuppliers}
+          areas={activeAreas}
+          allSuppliers={suppliers}
+          allItems={items}
           locations={locations}
           canCreateSupplier={canCreateSupplier}
           currencyCode={dashboard?.restaurant?.currency_code}
@@ -1845,22 +1976,22 @@ export default function RestaurantInventoryPage() {
           onClose={() => setShowAddItem(false)}
         />
       )}
-      {showRequest && (
+      {showRequest && !requestsError && !itemsError && !dashboardError && (
         <RequestModal
           restaurantId={restaurantId}
-          items={items}
-          suppliers={suppliers}
+          items={activeItems}
+          suppliers={activeSuppliers}
           locations={locations}
-          onSaved={() => { setRequestsOffset(0); loadRequests(0); }}
+          onSaved={() => { loadRequests(0); }}
           onClose={() => setShowRequest(false)}
         />
       )}
-      {receiveRequest && (
+      {receiveRequest && !requestsError && !itemsError && !dashboardError && (
         <ReceiveModal
           restaurantId={restaurantId}
           request={receiveRequest}
-          items={items}
-          suppliers={suppliers}
+          items={activeItems}
+          suppliers={activeSuppliers}
           suppliersError={suppliersError}
           onRetrySuppliers={loadSuppliers}
           locations={locations}
@@ -1870,7 +2001,7 @@ export default function RestaurantInventoryPage() {
           onClose={() => setReceiveRequest(null)}
         />
       )}
-      {editItem && (
+      {editItem && !itemsError && !dashboardError && (
         <EditItemModal
           restaurantId={restaurantId}
           item={editItem}
@@ -1878,24 +2009,26 @@ export default function RestaurantInventoryPage() {
           onClose={() => setEditItem(null)}
         />
       )}
-      {showAddArea && (
+      {showAddArea && !areasError && !dashboardError && (
         <AreaModal
           restaurantId={restaurantId}
+          areas={areas}
           onSaved={loadAreas}
           onClose={() => setShowAddArea(false)}
         />
       )}
-      {showAddSupplier && (
+      {showAddSupplier && !suppliersError && !dashboardError && (
         <SupplierModal
           restaurantId={restaurantId}
+          suppliers={suppliers}
           onSaved={loadSuppliers}
           onClose={() => setShowAddSupplier(false)}
         />
       )}
-      {showIssue && (
+      {showIssue && !issuesError && !dashboardError && (
         <IssueModal
           restaurantId={restaurantId}
-          onSaved={() => { setIssuesOffset(0); loadIssues(0); }}
+          onSaved={() => { loadIssues(0); }}
           onClose={() => setShowIssue(false)}
         />
       )}

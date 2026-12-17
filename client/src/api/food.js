@@ -395,7 +395,7 @@ export const updateRestaurantWaitlistEntry = (restaurantId, entryId, payload) =>
   api.patch(`/restaurants/${restaurantId}/waitlist/${entryId}`, payload).then((r) => r.data?.entry);
 
 export const getTrackedFoodOrder = (trackingToken) =>
-  api.get(`/food/orders/track/${trackingToken}`).then((r) => (r.data?.order ? { ...r.data.order, inventoryRestore: r.data.inventoryRestore || null } : r.data?.order));
+  api.get(`/food/orders/track/${trackingToken}`).then((r) => r.data?.order);
 
 export const listMyFoodOrders = (params = {}) =>
   api.get('/food/my/orders', { params, timeout: 15000 }).then((r) => ({
@@ -622,7 +622,7 @@ export const updateFoodOrderStatus = (restaurantId, orderId, status, options = {
         },
         { headers }
       )
-      .then((r) => r.data?.order)
+      .then((r) => (r.data?.order ? { ...r.data.order, inventoryRestore: r.data.inventoryRestore || null } : r.data?.order))
   );
 };
 

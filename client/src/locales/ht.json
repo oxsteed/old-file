@@ -20110,8 +20110,7 @@
     "showingRange": "Ap montre {{from}}–{{to}} sou {{total}}",
     "previousPage": "Anvan",
     "nextPage": "Apre",
-    "pageOf": "Paj {{page}} sou {{pages}}",
-    "inventoryRestoreSignal": "Stock la retounen ak yon avètisman: tcheke envantè a pou atik ki ekspire, bloke oswa efase."
+    "pageOf": "Paj {{page}} sou {{pages}}"
   },
   "cancellationSettings": {
     "pageTitle": "Règleman Peman ak Anilasyon",
@@ -33458,7 +33457,15 @@
       "areaType_receiving": "Resepsyon",
       "areaType_prep": "Preparasyon",
       "areaType_other": "Lòt",
-      "restoreSignal": "Stock la retounen ak yon avètisman: tcheke envantè a pou atik ki ekspire, bloke oswa efase."
+      "restoreSignal": "Stock la retounen ak yon avètisman: tcheke envantè a pou atik ki ekspire, bloke oswa efase.",
+      "reactivateSupplierConfirm": "{{name}} pa aktif oswa li gen yon pwoblèm yo rapòte. Reyaktive founisè sa a?",
+      "reactivateAreaConfirm": "{{name}} pa aktif. Reyaktive zòn depo sa a?",
+      "reactivateItemConfirm": "{{name}} pa aktif oswa yo efase li. Reyaktive atik sa a?",
+      "supplierReactivated": "Founisè {{name}} reyaktive",
+      "areaReactivated": "Zòn depo {{name}} reyaktive",
+      "itemReactivated": "Atik {{name}} reyaktive",
+      "supplierIssueReported": "pwoblèm rapòte",
+      "inactive": "pa aktif"
     },
     "crew": {
       "title": "Ekip",

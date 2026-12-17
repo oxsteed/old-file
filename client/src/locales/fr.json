@@ -20110,8 +20110,7 @@
     "showingRange": "Affichage de {{from}} à {{to}} sur {{total}}",
     "previousPage": "Précédent",
     "nextPage": "Suivant",
-    "pageOf": "Page {{page}} sur {{pages}}",
-    "inventoryRestoreSignal": "Stock restauré avec un avertissement : vérifiez l'inventaire pour les articles expirés, bloqués ou supprimés."
+    "pageOf": "Page {{page}} sur {{pages}}"
   },
   "cancellationSettings": {
     "pageTitle": "Politiques de paiement et d'annulation",
@@ -33458,7 +33457,15 @@
       "areaType_receiving": "Réception",
       "areaType_prep": "Préparation",
       "areaType_other": "Autre",
-      "restoreSignal": "Stock restauré avec un avertissement : vérifiez l'inventaire pour les articles expirés, bloqués ou supprimés."
+      "restoreSignal": "Stock restauré avec un avertissement : vérifiez l'inventaire pour les articles expirés, bloqués ou supprimés.",
+      "reactivateSupplierConfirm": "{{name}} est inactif ou a un problème signalé. Réactiver ce fournisseur ?",
+      "reactivateAreaConfirm": "{{name}} est inactive. Réactiver cette zone de stockage ?",
+      "reactivateItemConfirm": "{{name}} est inactif ou supprimé. Réactiver cet article ?",
+      "supplierReactivated": "Fournisseur {{name}} réactivé",
+      "areaReactivated": "Zone de stockage {{name}} réactivée",
+      "itemReactivated": "Article {{name}} réactivé",
+      "supplierIssueReported": "problème signalé",
+      "inactive": "inactif"
     },
     "crew": {
       "title": "Équipe",

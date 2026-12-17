@@ -18,6 +18,10 @@ const orderDetails = fs.readFileSync(
   path.join(__dirname, '../../client/src/pages/OrderDetailsPage.jsx'), 'utf8');
 const merchant = fs.readFileSync(
   path.join(__dirname, '../../client/src/pages/food/FoodMerchantPage.jsx'), 'utf8');
+const foodApi = fs.readFileSync(
+  path.join(__dirname, '../../client/src/api/food.js'), 'utf8');
+const foodController = fs.readFileSync(
+  path.join(__dirname, '../controllers/foodController.js'), 'utf8');
 const foodShared = fs.readFileSync(
   path.join(__dirname, '../../client/src/pages/food/foodShared.jsx'),
   'utf8'
@@ -71,7 +75,7 @@ describe('inventory re-review client contract', () => {
     expect(page).toContain("t('food.inv.setupAction')");
     expect(page).toContain("r.status === 'approved'");
     expect(page).toContain("handleRequestStatus(r, 'rejected')");
-    expect(page).toContain('items.filter((item) => availableQty(item) > 0)');
+    expect(page).toContain('activeItems.filter((item) => availableQty(item) > 0)');
     expect(page).toContain("t('food.inv.suppliersError')");
     expect(page).toContain("t('food.inv.areasError')");
   });
@@ -81,7 +85,7 @@ describe('inventory re-review client contract', () => {
     expect(page).toContain('loaded={requestsLoaded}');
     expect(page).toContain('loaded={issuesLoaded}');
     expect(page).toContain("status: 'active', isActive: true");
-    expect(page).toContain('isActive: true, clientOperationId: operation.id');
+    expect(page).toContain('reactivate: Boolean(inactiveArea), clientOperationId: operation.id');
     expect(page).toContain('suppliersError={suppliersError}');
     expect(page).toContain('disabled={Boolean(suppliersError)}');
     expect(page).toContain('const effectiveStore = request.location_id');
@@ -100,8 +104,37 @@ describe('inventory re-review client contract', () => {
     expect(page).toContain('const supplierKnown = !suppliersError');
     expect(page).toContain('const safeOffset =');
     expect(page).toContain('permissions.can_update === true && !dashboardError');
-    expect(orderDetails).toContain('inventoryRestore?.signals?.length');
-    expect(merchant).toContain('inventoryRestore?.signals?.length');
+    // MED5 end to end: status unwrap merges the sibling, merchant toasts
+    // on cancel and refund, customer cancel restores server-side with no
+    // dead customer alert, tracked merge removed.
+    expect(foodApi).toContain('inventoryRestore: r.data.inventoryRestore || null');
+    expect(foodApi).not.toContain('track/${trackingToken}`).then((r) => (r.data?.order ? { ...r.data.order, inventoryRestore');
+    expect(merchant).toContain('const notifyRestoreSignals');
+    expect(merchant.match(/notifyRestoreSignals\(/g)).toHaveLength(2);
+    expect(orderDetails).not.toContain('inventoryRestore');
+    expect(foodController).toContain('await restoreInventoryForOrder(client, {\n        restaurantId: order.restaurant_id,');
+  });
+
+  test('pager sequence, stale gating, switch reset, reactivation, currency escape', () => {
+    expect(page).toContain('const seq = ++requestsSeqRef.current;');
+    expect(page).toContain('const seq = ++issuesSeqRef.current;');
+    expect(page).toContain('setRequestsLoading(true);');
+    expect(page).toContain('onChange={(next) => loadRequests(next)}');
+    expect(page).not.toContain('setRequestsOffset(next); loadRequests(next)');
+    expect(page).toContain("loadRequests(0, 'pending')");
+    expect(page).toContain("loadIssues(0, 'open')");
+    expect(page).toContain('const canUpdateItems = canUpdate && !itemsError;');
+    expect(page).toContain('showAddItem && !itemsError && !dashboardError');
+    expect(page).toContain('check.done === false && check.action');
+    expect(page).toContain('permissions.can_update !== true');
+    expect(page).toContain('restaurantIdRef.current = restaurantId;');
+    expect(page).toContain('setShowAddItem(false); setShowAddArea(false); setShowAddSupplier(false);');
+    expect(page).toContain("t('food.inv.reactivateSupplierConfirm'");
+    expect(page).toContain("t('food.inv.reactivateAreaConfirm'");
+    expect(page).toContain("t('food.inv.reactivateItemConfirm'");
+    expect(page).toContain("t('food.inv.supplierIssueReported')");
+    expect(page).toContain('const moneyValid = costValid && (currencyValid || moneyEmpty);');
+    expect(page).toContain('const valid = (currencyValid || moneyEmpty) && costValid');
   });
 
   test('currency exponent helper covers JPY and KWD', () => {

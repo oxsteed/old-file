@@ -20110,8 +20110,7 @@
     "showingRange": "Mostrando {{from}}–{{to}} de {{total}}",
     "previousPage": "Anterior",
     "nextPage": "Siguiente",
-    "pageOf": "Página {{page}} de {{pages}}",
-    "inventoryRestoreSignal": "Stock restaurado con una advertencia: revise el inventario por artículos vencidos, retenidos o eliminados."
+    "pageOf": "Página {{page}} de {{pages}}"
   },
   "cancellationSettings": {
     "pageTitle": "Políticas de Pago y Cancelación",
@@ -33458,7 +33457,15 @@
       "areaType_receiving": "Recepción",
       "areaType_prep": "Preparación",
       "areaType_other": "Otro",
-      "restoreSignal": "Stock restaurado con una advertencia: revise el inventario por artículos vencidos, retenidos o eliminados."
+      "restoreSignal": "Stock restaurado con una advertencia: revise el inventario por artículos vencidos, retenidos o eliminados.",
+      "reactivateSupplierConfirm": "{{name}} está inactivo o tiene un problema reportado. ¿Reactivar este proveedor?",
+      "reactivateAreaConfirm": "{{name}} está inactiva. ¿Reactivar esta área de almacenamiento?",
+      "reactivateItemConfirm": "{{name}} está inactivo o eliminado. ¿Reactivar este artículo?",
+      "supplierReactivated": "Proveedor {{name}} reactivado",
+      "areaReactivated": "Área de almacenamiento {{name}} reactivada",
+      "itemReactivated": "Artículo {{name}} reactivado",
+      "supplierIssueReported": "problema reportado",
+      "inactive": "inactivo"
     },
     "crew": {
       "title": "Equipo",

@@ -692,9 +692,6 @@ function OrderDetailsPageContent() {
                   <p>{t('orders.cancelRefund', { amount: formatCents(cancelResult.refundCents, currencyOptions) })}</p>
                 )}
                 {cancelResult.replayed && <p>{t('orders.cancelReplayed')}</p>}
-                {cancelResult.inventoryRestore?.signals?.length > 0 && (
-                  <p role="alert">{t('orders.inventoryRestoreSignal')}</p>
-                )}
                 <button type="button" className="orders-btn orders-btn-primary" onClick={() => setCancelOpen(false)} data-track="ui.74ee342991.24">
                   {t('common.done')}
                 </button>

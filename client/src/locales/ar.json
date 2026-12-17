@@ -20202,8 +20202,7 @@
     "showingRange": "عرض {{from}}–{{to}} من أصل {{total}}",
     "previousPage": "السابق",
     "nextPage": "التالي",
-    "pageOf": "صفحة {{page}} من {{pages}}",
-    "inventoryRestoreSignal": "تمت استعادة المخزون مع تحذير: تحقق من المخزون بحثًا عن عناصر منتهية أو محتجزة أو محذوفة."
+    "pageOf": "صفحة {{page}} من {{pages}}"
   },
   "howOxsteedWorks": {
     "experience": {
@@ -33469,7 +33468,15 @@
       "areaType_receiving": "استلام",
       "areaType_prep": "تحضير",
       "areaType_other": "أخرى",
-      "restoreSignal": "تمت استعادة المخزون مع تحذير: تحقق من المخزون بحثًا عن عناصر منتهية أو محتجزة أو محذوفة."
+      "restoreSignal": "تمت استعادة المخزون مع تحذير: تحقق من المخزون بحثًا عن عناصر منتهية أو محتجزة أو محذوفة.",
+      "reactivateSupplierConfirm": "{{name}} غير نشط أو لديه مشكلة مبلغ عنها. إعادة تفعيل هذا المورد؟",
+      "reactivateAreaConfirm": "{{name}} غير نشطة. إعادة تفعيل منطقة التخزين هذه؟",
+      "reactivateItemConfirm": "{{name}} غير نشط أو محذوف. إعادة تفعيل هذا العنصر؟",
+      "supplierReactivated": "تمت إعادة تفعيل المورد {{name}}",
+      "areaReactivated": "تمت إعادة تفعيل منطقة التخزين {{name}}",
+      "itemReactivated": "تمت إعادة تفعيل العنصر {{name}}",
+      "supplierIssueReported": "مشكلة مبلغ عنها",
+      "inactive": "غير نشط"
     },
     "crew": {
       "title": "فريق العمل",
