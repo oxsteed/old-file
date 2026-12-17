@@ -126,7 +126,7 @@ test('projection navbar renders responsive priorities, accessible disclosures an
           // search label; the full tier shows both.
           const compact = width < 1280;
           assert.equal(await page.locator('.ox-persona-actions .ox-persona-secondary').isVisible(), !compact, `persona secondary ${width}`);
-          assert.equal(await page.locator('.ox-nav-search-label').isVisible(), width >= 1600, `search label ${width}`);
+          assert.equal(await page.locator('.ox-nav-search-label').isVisible(), width >= 1800, `search label ${width}`);
           assert.equal(await page.locator('.ox-nav-mobile-controls').isVisible(), false, `hamburger mobile-only ${width}`);
         } else {
           assert.equal(await page.locator('.ox-persona-mobile-bar').isVisible(), true, `persona mobile bar ${width}`);
