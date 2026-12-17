@@ -53,3 +53,18 @@ from memory. Old in-app page stays deployable until cutover soaks 14 days.
 Expected $0 to $5 per month excluding SMS. SMS notifications are phase 2.
 Set a Cloudflare billing alert. Watch the watcher with one external ping
 independent of Cloudflare, alerting Emile if status itself goes dark.
+
+## Probe and admin configuration
+
+- Admin fails closed until `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are set;
+  the Worker validates the Cloudflare Access JWT signature and audience.
+  Header-only identity is never trusted in production. workers.dev is off.
+- HTTP probes with defaults: web, API, database, support. Set
+  `PROBE_PAYMENTS_URL`, `PROBE_CREDIT_URL`, `PROBE_VERIFY_URL`,
+  `PROBE_SEARCH_URL` to safe read-only or provider-status endpoints before
+  claiming those components; unconfigured components stay Unknown and the
+  headline scope counts only reporting components.
+- Heartbeat components (email-sms, uploads, jobs, logistics): run
+  `node status-worker/scripts/heartbeat.mjs` from the app host cron every
+  minute with `STATUS_HEARTBEAT_SECRET` set.
+- Set `TURNSTILE_SECRET` to require Turnstile on subscribe.

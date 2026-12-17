@@ -9,21 +9,21 @@
 <form id="incident-form">
 <label>Title<input name="title" required></label>
 <label>Status<select name="status"><option>investigating</option><option>identified</option><option>monitoring</option><option>resolved</option></select></label>
-<label>Update<textarea name="body" rows="4" style="width:100%"></textarea></label>
+<fieldset><legend>Components</legend><label><input type="checkbox" name="componentIds" value="web"> web</label> <label><input type="checkbox" name="componentIds" value="api"> api</label> <label><input type="checkbox" name="componentIds" value="payments"> payments</label> <label><input type="checkbox" name="componentIds" value="email-sms"> email-sms</label> <label><input type="checkbox" name="componentIds" value="uploads"> uploads</label> <label><input type="checkbox" name="componentIds" value="jobs"> jobs</label> <label><input type="checkbox" name="componentIds" value="credit"> credit</label> <label><input type="checkbox" name="componentIds" value="verify"> verify</label> <label><input type="checkbox" name="componentIds" value="logistics"> logistics</label> <label><input type="checkbox" name="componentIds" value="database"> database</label> <label><input type="checkbox" name="componentIds" value="search-maps"> search-maps</label> <label><input type="checkbox" name="componentIds" value="support"> support</label> </fieldset><label>Update<textarea name="body" rows="4" style="width:100%"></textarea></label>
 <button class="primary" type="submit">Publish incident</button></form></section>
+<section class="card"><h2>Update incident</h2>
+<form id="update-form">
+<label>Incident ID<input name="incidentId" required></label>
+<label>Status<select name="status"><option>investigating</option><option>identified</option><option>monitoring</option><option>resolved</option></select></label>
+<label>Update<textarea name="body" rows="4" style="width:100%"></textarea></label>
+<button class="primary" type="submit">Publish update</button></form></section>
 <section class="card"><h2>Schedule maintenance</h2>
 <form id="maintenance-form">
 <label>Title<input name="title" required></label>
 <label>Starts<input name="startsAt" type="datetime-local" required></label>
 <label>Ends<input name="endsAt" type="datetime-local" required></label>
-<label>Description<textarea name="description" rows="3" style="width:100%"></textarea></label>
+<fieldset><legend>Components</legend><label><input type="checkbox" name="componentIds" value="web"> web</label> <label><input type="checkbox" name="componentIds" value="api"> api</label> <label><input type="checkbox" name="componentIds" value="payments"> payments</label> <label><input type="checkbox" name="componentIds" value="email-sms"> email-sms</label> <label><input type="checkbox" name="componentIds" value="uploads"> uploads</label> <label><input type="checkbox" name="componentIds" value="jobs"> jobs</label> <label><input type="checkbox" name="componentIds" value="credit"> credit</label> <label><input type="checkbox" name="componentIds" value="verify"> verify</label> <label><input type="checkbox" name="componentIds" value="logistics"> logistics</label> <label><input type="checkbox" name="componentIds" value="database"> database</label> <label><input type="checkbox" name="componentIds" value="search-maps"> search-maps</label> <label><input type="checkbox" name="componentIds" value="support"> support</label> </fieldset><label>Description<textarea name="description" rows="3" style="width:100%"></textarea></label>
 <button class="primary" type="submit">Schedule</button></form></section>
 <p id="result" role="status"></p>
 </main>
-<script type="module">
-const result=document.querySelector('#result');
-async function post(path,data){const r=await fetch(path,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(data)});const d=await r.json().catch(()=>({}));result.textContent=r.ok?'Published.':(d.error||'Failed');return d;}
-fetch('/api/admin/me').then(async r=>{const d=await r.json();document.querySelector('#me').textContent=r.ok?`Signed in as ${d.admin.email} (${d.admin.role})`:'No Access identity. Admin is locked.';});
-document.querySelector('#incident-form').addEventListener('submit',e=>{e.preventDefault();post('/api/admin/incidents',Object.fromEntries(new FormData(e.target)));});
-document.querySelector('#maintenance-form').addEventListener('submit',e=>{e.preventDefault();const d=Object.fromEntries(new FormData(e.target));d.startsAt=new Date(d.startsAt).toISOString();d.endsAt=new Date(d.endsAt).toISOString();post('/api/admin/maintenance',d);});
-</script></body></html>
+<script type="module" src="/admin.js"></script></body></html>

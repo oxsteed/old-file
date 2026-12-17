@@ -33,19 +33,23 @@ export function isStale(updatedAt, now = Date.now()) {
 // Honest headline: scope is named, "all" is never claimed beyond probed
 // components, stale means Unknown, money unknowns advise caution.
 export function deriveHeadline(components, { stale = false } = {}) {
-  const scope = `${components.length} components checked from Cloudflare edge probes`;
+  const checked = components.filter((c) => c.state !== 'unknown').length;
+  const scope = `${checked} of ${components.length} components reporting; edge probes and app heartbeats`;
   if (stale) return { state: 'unknown', title: 'Status unknown: checks are stale', scope };
   const major = components.filter((c) => c.state === 'major_outage');
   if (major.length) return { state: 'major_outage', title: `Major outage: ${major.map((c) => c.name).join(', ')}`, scope };
   const partial = components.filter((c) => c.state === 'partial_outage');
   if (partial.length) return { state: 'partial_outage', title: `Partial outage: ${partial.map((c) => c.name).join(', ')}`, scope };
   const degraded = components.filter((c) => c.state === 'degraded');
+  const unknown = components.filter((c) => c.state === 'unknown');
+  if (degraded.length && unknown.some((c) => c.money)) {
+    return { state: 'degraded', title: `Degraded performance: ${degraded.map((c) => c.name).join(', ')}; payments or Credit unknown, use caution`, scope };
+  }
   if (degraded.length) return { state: 'degraded', title: `Degraded performance: ${degraded.map((c) => c.name).join(', ')}`, scope };
   const maintenance = components.filter((c) => c.state === 'maintenance');
-  if (maintenance.length && maintenance.length === components.length) {
-    return { state: 'maintenance', title: 'Under maintenance', scope };
+  if (maintenance.length && !unknown.length) {
+    return { state: 'maintenance', title: `Under maintenance: ${maintenance.map((c) => c.name).join(', ')}`, scope };
   }
-  const unknown = components.filter((c) => c.state === 'unknown');
   if (unknown.length) {
     const moneyUnknown = unknown.some((c) => c.money);
     return {
@@ -56,6 +60,7 @@ export function deriveHeadline(components, { stale = false } = {}) {
       scope,
     };
   }
+  if (!components.length) return { state: 'unknown', title: 'Status unknown', scope };
   return { state: 'operational', title: 'Core systems operational', scope };
 }
 
@@ -68,23 +73,26 @@ export function applyStale(components, updatedAt, now = Date.now()) {
 }
 
 // 90-day bars from real daily rollups. No data is gray, never backfilled.
-export function uptimeBars(rollups, days = 90, now = new Date()) {
+export function uptimeBars(rollups, days = 90, now = new Date(), maintenanceDays = new Set()) {
   const byDay = new Map((rollups || []).map((r) => [r.day, r]));
   const bars = [];
   for (let i = days - 1; i >= 0; i -= 1) {
     const d = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - i));
     const day = d.toISOString().slice(0, 10);
     const r = byDay.get(day);
-    if (!r || !r.checks) bars.push({ day, state: 'no_data', uptime: null });
+    if (maintenanceDays.has(day)) bars.push({ day, state: 'maintenance', uptime: null, checks: 0, failures: 0 });
+    else if (!r || !r.checks) bars.push({ day, state: 'no_data', uptime: null });
     else {
       const uptime = r.checks ? ((r.checks - r.failures) / r.checks) * 100 : null;
-      bars.push({ day, state: r.failures === 0 ? 'operational' : uptime >= 99 ? 'degraded' : 'outage', uptime: round2(uptime) });
+      bars.push({ day, state: r.failures === 0 ? 'operational' : uptime >= 99 ? 'degraded' : 'outage', uptime: round2(uptime), checks: r.checks, failures: r.failures });
     }
   }
   const known = bars.filter((b) => b.uptime !== null);
+  const totalChecks = known.reduce((s, b) => s + (b.checks || 0), 0);
+  const totalFailures = known.reduce((s, b) => s + (b.failures || 0), 0);
   return {
     bars,
-    uptime90d: known.length ? round2(known.reduce((s, b) => s + b.uptime, 0) / known.length) : null,
+    uptime90d: totalChecks ? round2(((totalChecks - totalFailures) / totalChecks) * 100) : null,
     historySince: known.length ? known[0].day : null,
   };
 }

@@ -8,11 +8,12 @@
 name = "oxsteed-status"
 main = "src/index.js"
 compatibility_date = "2026-12-17"
-workers_dev = true
+workers_dev = false
 
 [assets]
 directory = "./public"
 binding = "ASSETS"
+run_worker_first = ["/api/*", "/admin", "/badge.svg", "/feed.rss", "/confirm", "/unsubscribe"]
 
 [triggers]
 crons = ["* * * * *"]
@@ -25,6 +26,9 @@ STATUS_ADMIN_OWNERS = ""
 STATUS_ADMIN_COMMANDERS = ""
 STATUS_ADMIN_EDITORS = ""
 STATUS_ADMIN_VIEWERS = ""
+# Cloudflare Access JWT validation (required for admin, fail closed)
+ACCESS_TEAM_DOMAIN = ""
+ACCESS_AUD = ""
 
 [[d1_databases]]
 binding = "STATUS_DB"

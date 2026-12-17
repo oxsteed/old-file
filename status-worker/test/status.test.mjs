@@ -66,14 +66,14 @@ test('subscribe double opt-in stores no plaintext email', async () => {
   assert.equal(res.status, 202);
   assert.ok(!JSON.stringify(store.subscribers).includes('person@example.com'));
   const token = sent[0].text.match(/token=([\w-]+)/)[1];
-  const confirm = await handleRequest(new Request(`https://status.oxsteed.com/confirm?token=${token}`), env, store);
+  const confirm = await handleRequest(new Request(`https://status.oxsteed.com/confirm?token=${token}`, { method: 'POST' }), env, store);
   assert.equal(confirm.status, 200);
   assert.equal(store.subscribers[0].confirmed, true);
 });
 
 test('admin requires Access identity and incident lifecycle notifies', async () => {
   const store = new MemoryStore();
-  const env = { STATUS_ADMIN_OWNERS: 'emile@example.com' };
+  const env = { STATUS_ADMIN_OWNERS: 'emile@example.com', STATUS_ALLOW_HEADER_AUTH: 'test-only' };
   const denied = await handleRequest(new Request('https://status.oxsteed.com/api/admin/incidents', { method: 'POST', body: '{}' }), env, store);
   assert.equal(denied.status, 403);
   const created = await handleRequest(new Request('https://status.oxsteed.com/api/admin/incidents', {
@@ -99,4 +99,54 @@ test('maintenance notifications fire once per phase', async () => {
   await maintenanceNotifications({}, store, now);
   assert.ok(store.maintenance[0].notified.before24h);
   assert.equal(store.notifications.filter((n) => n.kind === 'webhook').length, 0);
+});
+
+
+test('stale KV snapshot never renders green when store fails', async () => {
+  const store = new MemoryStore();
+  await store.publishSnapshot({
+    headline: { state: 'operational', title: 'Core systems operational', scope: 'x' },
+    stale: false, updatedAt: new Date(Date.now() - 3600e3).toISOString(),
+    generatedAt: new Date(Date.now() - 3600e3).toISOString(),
+    components: [{ id: 'web', name: 'Web app', state: 'operational' }],
+    incidents: [], recentIncidents: [], maintenance: [],
+  });
+  store.getComponents = async () => { throw new Error('d1 down'); };
+  const data = await (await handleRequest(new Request('https://status.oxsteed.com/api/v2/status.json'), {}, store)).json();
+  assert.equal(data.stale, true);
+  assert.equal(data.headline.state, 'unknown');
+});
+
+test('resubscribe after unsubscribe restores cipher and preferences', async () => {
+  const store = new MemoryStore();
+  const sent = [];
+  const fetchFn = async (_u, opts) => { sent.push(JSON.parse(opts.body)); return new Response('{}', { status: 200 }); };
+  const env = { STATUS_PII_KEY: KEY, RESEND_API_KEY: 'test', STATUS_SITE_URL: 'https://status.oxsteed.com' };
+  const subscribe = () => handleRequest(new Request('https://status.oxsteed.com/api/subscribe', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'a@example.com', componentIds: ['credit'], maintenance: false }),
+  }), env, store, fetchFn);
+  await subscribe();
+  let token = sent.at(-1).text.match(/token=([\w-]+)/)[1];
+  await handleRequest(new Request(`https://status.oxsteed.com/confirm?token=${token}`, { method: 'POST' }), env, store);
+  const { hmacHex } = await import('../src/crypto.js');
+  const unsub = `${store.subscribers[0].id}.${await hmacHex(KEY, `unsubscribe:${store.subscribers[0].id}`)}`;
+  await handleRequest(new Request(`https://status.oxsteed.com/unsubscribe?token=${unsub}`), env, store);
+  assert.equal(store.subscribers[0].emailCipher, null);
+  await subscribe();
+  token = sent.at(-1).text.match(/token=([\w-]+)/)[1];
+  await handleRequest(new Request(`https://status.oxsteed.com/confirm?token=${token}`, { method: 'POST' }), env, store);
+  assert.equal(store.subscribers[0].confirmed, true);
+  assert.ok(store.subscribers[0].emailCipher);
+  assert.deepEqual(store.subscribers[0].componentIds, ['credit']);
+  assert.equal(store.subscribers[0].maintenance, false);
+});
+
+test('public incidents strip admin author and hide auto drafts', async () => {
+  const store = new MemoryStore();
+  await store.saveIncident({ id: 'i1', title: 'T', status: 'investigating', startedAt: new Date().toISOString(), componentIds: [], updates: [{ at: new Date().toISOString(), status: 'investigating', body: 'b', author: 'emile@example.com' }] });
+  await store.saveIncident({ id: 'i2', title: 'Draft', status: 'investigating', autoDraft: true, startedAt: new Date().toISOString(), componentIds: [], updates: [] });
+  const data = await (await handleRequest(new Request('https://status.oxsteed.com/api/v2/incidents.json'), {}, store)).json();
+  assert.equal(data.incidents.length, 1);
+  assert.ok(!JSON.stringify(data).includes('emile@example.com'));
 });

@@ -2,7 +2,7 @@ import { latencyStats, nextComponentState } from './status.js';
 
 // Probes run from Cloudflare edge, outside the origin. A component with no
 // configured probe stays Unknown, never green. Only safe read-only GETs.
-export async function probeHttp(url, { fetchFn = fetch, timeoutMs = 8000 } = {}) {
+export async function probeHttp(url, { fetchFn = fetch, timeoutMs = 8000, expect = null } = {}) {
   const started = Date.now();
   try {
     const res = await fetchFn(url, {
@@ -11,13 +11,14 @@ export async function probeHttp(url, { fetchFn = fetch, timeoutMs = 8000 } = {})
       signal: AbortSignal.timeout(timeoutMs),
     });
     const latencyMs = Date.now() - started;
+    const text = (await res.text()).slice(0, 65536);
     let payloadStatus = null;
-    try {
-      const text = await res.text();
-      payloadStatus = JSON.parse(text)?.status || null;
-    } catch { /* html or empty body: status code decides */ }
+    try { payloadStatus = JSON.parse(text)?.status || null; } catch { /* html body */ }
     if (!res.ok) return { ok: false, rawState: res.status >= 500 ? 'major_outage' : 'degraded', latencyMs };
-    if (String(payloadStatus).toLowerCase() === 'degraded') return { ok: false, rawState: 'degraded', latencyMs };
+    const ps = String(payloadStatus || '').toLowerCase();
+    if (ps === 'degraded') return { ok: false, rawState: 'degraded', latencyMs };
+    if (ps && !['ok', 'healthy', 'operational', 'up'].includes(ps)) return { ok: false, rawState: 'major_outage', latencyMs };
+    if (expect && !text.includes(expect)) return { ok: false, rawState: 'degraded', latencyMs };
     return { ok: true, rawState: 'operational', latencyMs };
   } catch {
     return { ok: false, rawState: 'major_outage', latencyMs: Date.now() - started };
@@ -40,10 +41,13 @@ export async function probeComponent(component, env, store, now = new Date(), fe
   } else {
     const url = env?.[component.envUrl] || component.defaultUrl;
     if (!url) result = { ok: false, rawState: 'unknown', latencyMs: null };
-    else result = await probeHttp(url, { fetchFn });
+    else result = await probeHttp(url, { fetchFn, expect: env?.[`${component.envUrl}_EXPECT`] || component.expect || null });
   }
-  if (result.ok && degradedP95Ms && result.latencyMs > degradedP95Ms) {
-    result = { ...result, ok: false, rawState: 'degraded' };
+  if (result.ok && degradedP95Ms) {
+    const recent = (await store.recentSamples(component.id, 30)).map((x) => x.latencyMs).filter(Number.isFinite);
+    const { percentile } = await import('./status.js');
+    const p95 = percentile([...recent, result.latencyMs], 95);
+    if (recent.length >= 5 && p95 > degradedP95Ms) result = { ...result, ok: false, rawState: 'degraded' };
   }
   const checkedAt = now.toISOString();
   await store.addSample({ componentId: component.id, ...result, checkedAt });
@@ -53,8 +57,7 @@ export async function probeComponent(component, env, store, now = new Date(), fe
 
 export async function runProbes(env, store, { now = new Date(), fetchFn = fetch } = {}) {
   const components = await store.getComponents();
-  const updated = [];
-  for (const c of components) updated.push(await probeComponent(c, env, store, now, fetchFn));
+  const updated = await Promise.all(components.map((c) => probeComponent(c, env, store, now, fetchFn)));
   await store.saveComponents(updated);
   return updated;
 }

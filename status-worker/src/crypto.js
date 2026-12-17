@@ -16,8 +16,16 @@ export function unb64url(str) {
 }
 
 async function importKey(secret, usages) {
-  const raw = secret.length >= 43 ? unb64url(secret) : enc.encode(secret.padEnd(32, '0').slice(0, 32));
-  return crypto.subtle.importKey('raw', raw, 'AES-GCM', false, usages);
+  const base = await crypto.subtle.importKey('raw', enc.encode(secret), 'HKDF', false, ['deriveKey']);
+  return crypto.subtle.deriveKey(
+    { name: 'HKDF', hash: 'SHA-256', salt: enc.encode('oxsteed-status'), info: enc.encode('subscriber-pii-aes-gcm') },
+    base, { name: 'AES-GCM', length: 256 }, false, usages);
+}
+export async function deriveBlindSecret(secret) {
+  const base = await crypto.subtle.importKey('raw', enc.encode(secret), 'HKDF', false, ['deriveBits']);
+  const bits = await crypto.subtle.deriveBits(
+    { name: 'HKDF', hash: 'SHA-256', salt: enc.encode('oxsteed-status'), info: enc.encode('blind-index-hmac') }, base, 256);
+  return b64url(bits);
 }
 
 export async function encryptPII(secret, plaintext, aad) {
@@ -41,7 +49,7 @@ export async function hmacHex(secret, message) {
   return [...new Uint8Array(sig)].map((b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-export const blindIndex = (secret, value) => hmacHex(secret, `blind:${String(value).trim().toLowerCase()}`);
+export const blindIndex = async (secret, value) => hmacHex(await deriveBlindSecret(secret), `blind:${String(value).trim().toLowerCase()}`);
 export const hashToken = (token) => hmacHex('oxsteed-status-token', token);
 
 export function randomToken(bytes = 32) {

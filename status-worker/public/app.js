@@ -62,6 +62,8 @@ async function load() {
   } catch (error) {
     console.error('status load failed', error);
     $('#headline').textContent = t('unknown');
+    $('#state-pill').innerHTML = `? <span class="state unknown">${t('unknown')}</span>`;
+    document.querySelectorAll('#components .state').forEach((el) => { el.className = 'state unknown'; el.textContent = `? ${t('unknown')}`; });
     $('#stale').hidden = false;
     $('#stale').textContent = t('stale');
   }

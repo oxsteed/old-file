@@ -106,7 +106,7 @@ export class D1Store extends MemoryStore {
     return i;
   }
   async listMaintenance() {
-    const { results } = await this.db.prepare('SELECT data FROM maintenance ORDER BY starts_at DESC LIMIT 100').all();
+    const { results } = await this.db.prepare('SELECT data FROM maintenance ORDER BY starts_at ASC LIMIT 100').all();
     return results.map((r) => JSON.parse(r.data));
   }
   async saveMaintenance(m) {
@@ -119,7 +119,7 @@ export class D1Store extends MemoryStore {
     return row ? JSON.parse(row.data) : null;
   }
   async saveSubscriber(s) {
-    await this.db.prepare('INSERT INTO subscribers(id,blind_index,data) VALUES(?,?,?) ON CONFLICT(id) DO UPDATE SET blind_index=excluded.blind_index, data=excluded.data')
+    await this.db.prepare('INSERT INTO subscribers(id,blind_index,data) VALUES(?,?,?) ON CONFLICT(blind_index) DO UPDATE SET data=excluded.data')
       .bind(s.id, s.blindIndex, JSON.stringify(s)).run();
     return s;
   }

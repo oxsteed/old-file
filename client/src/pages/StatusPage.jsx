@@ -112,14 +112,15 @@ export default function StatusPage() {
   })));
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
+  const [nowTick, setNowTick] = useState(Date.now());
 
   const overallStatus = useMemo(() => {
-    if (lastUpdated && Date.now() - new Date(lastUpdated).getTime() > 3 * 60 * 1000) return 'unknown';
+    if (lastUpdated && nowTick - new Date(lastUpdated).getTime() > 3 * 60 * 1000) return 'unknown';
     if (checks.some((check) => check.status === 'checking')) return 'checking';
     if (checks.some((check) => check.critical && check.status === 'outage')) return 'outage';
     if (checks.some((check) => check.status !== 'operational')) return 'degraded';
     return 'operational';
-  }, [checks, lastUpdated]);
+  }, [checks, lastUpdated, nowTick]);
 
   const overall = STATUS_COPY[overallStatus];
   const OverallIcon = overall.icon;
@@ -132,6 +133,7 @@ export default function StatusPage() {
         const response = await fetch(`${check.url}?status_page=1&t=${Date.now()}`, {
           headers: { Accept: 'application/json' },
           cache: 'no-store',
+          signal: AbortSignal.timeout(8000),
         });
         const contentType = response.headers.get('content-type') || '';
         const payload = contentType.includes('application/json') ? await response.json() : null;
@@ -162,14 +164,15 @@ export default function StatusPage() {
     }));
 
     setChecks(nextChecks);
-    setLastUpdated(new Date().toISOString());
+    if (nextChecks.some((c) => c.status === 'operational')) setLastUpdated(new Date().toISOString());
     setRefreshing(false);
   }
 
   useEffect(() => {
     runChecks();
     const interval = window.setInterval(runChecks, 60_000);
-    return () => window.clearInterval(interval);
+    const tick = window.setInterval(() => setNowTick(Date.now()), 15_000);
+    return () => { window.clearInterval(interval); window.clearInterval(tick); };
   }, []);
 
   return (
