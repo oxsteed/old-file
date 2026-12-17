@@ -2,14 +2,14 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   Rocket, GitBranch, Plug, Gauge, Activity, Plus, RefreshCw, RotateCcw,
-  Send, AlertTriangle, CheckCircle, Loader2, ChevronRight,
+  Send, AlertTriangle, CheckCircle, Loader2, ChevronRight, KeyRound,
 } from 'lucide-react';
 import adminApi from '../../../lib/adminApi';
 import { useAbortableFetch } from '../../../lib/useAbortableFetch';
 import AdminErrorState from '../../../lib/AdminErrorState';
 import { adminDate } from '../../../lib/formatters';
 
-const TABS = ['releases', 'migrations', 'integrations', 'budgets', 'workers'];
+const TABS = ['releases', 'migrations', 'integrations', 'budgets', 'workers', 'encryption'];
 const QUEUE_KEYS = ['queue:payment-capture', 'queue:stripe-webhook', 'queue:notifications'];
 
 function ts(d, fallback = '-') {
@@ -643,6 +643,109 @@ function WorkersTab() {
   );
 }
 
+
+// ── Encryption tab ──────────────────────────────────────────────────────────
+// Keyring status and rotation sweep progress. The API returns key ids and
+// counts only; key material and plaintext never reach this surface.
+
+function EncryptionTab() {
+  const { t } = useTranslation();
+  const [busy, setBusy] = useState('');
+  const [result, setResult] = useState(null);
+  const { data, loading, error, reload } = useAbortableFetch(async (signal) => {
+    const { data: body } = await adminApi.get('/monitoring/encryption-rotation', { signal });
+    return body || null;
+  }, []);
+  const runSweep = async (dryRun) => {
+    setBusy(dryRun ? 'dry' : 'sweep');
+    setResult(null);
+    try {
+      const { data: body } = await adminApi.post('/monitoring/encryption-rotation/sweep', { dryRun });
+      setResult(body);
+      reload();
+    } catch {
+      setResult({ error: true });
+    } finally {
+      setBusy('');
+    }
+  };
+  const totals = data?.totals || {};
+  return (
+    <div className="space-y-4">
+      <div className="flex items-center justify-between gap-3 flex-wrap">
+        <p className="text-sm text-gray-600 dark:text-gray-400">{t('wsReliability.encryption.note')}</p>
+        <div className="flex gap-2">
+          <button type="button" disabled={Boolean(busy)} onClick={() => runSweep(true)}
+            className="px-3 py-1.5 rounded-md text-sm text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-50">
+            {busy === 'dry' ? t('wsReliability.encryption.running') : t('wsReliability.encryption.dryRun')}
+          </button>
+          <button type="button" disabled={Boolean(busy)} onClick={() => runSweep(false)}
+            className="px-3 py-1.5 rounded-md text-sm text-white bg-purple-600 hover:bg-purple-700 disabled:opacity-50">
+            {busy === 'sweep' ? t('wsReliability.encryption.running') : t('wsReliability.encryption.runSweep')}
+          </button>
+          <button type="button" onClick={reload}
+            className="inline-flex items-center gap-2 px-3 py-1.5 rounded-md text-sm text-gray-700 dark:text-gray-300 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700">
+            <RefreshCw size={15} /> {t('common.refresh')}
+          </button>
+        </div>
+      </div>
+      {loading && <p className="text-sm text-gray-500">{t('common.loading')}</p>}
+      {error && <AdminErrorState onRetry={reload} />}
+      {!loading && !error && data && (
+        <>
+          <Panel>
+            <div className="px-5 py-4 space-y-1 text-sm text-gray-700 dark:text-gray-300">
+              <p>{t('wsReliability.encryption.mode')}: <span className="font-medium">{data.keyring?.mode || '-'}</span>
+                {' · '}{t('wsReliability.encryption.kekSource')}: <span className="font-medium">{data.keyring?.kekSource || '-'}</span></p>
+              {data.keyring?.bootstrap && (
+                <p className="text-amber-600 dark:text-amber-400">{t('wsReliability.encryption.bootstrapWarning')}</p>
+              )}
+              <p>
+                {t('wsReliability.encryption.legacyV1')}: <span className="font-medium">{totals.v1 ?? '-'}</span>
+                {' · '}{t('wsReliability.encryption.active')}: <span className="font-medium">{totals.active ?? '-'}</span>
+                {' · '}{t('wsReliability.encryption.retired')}: <span className="font-medium">{totals.retired ?? '-'}</span>
+                {' · '}{t('wsReliability.encryption.unknown')}: <span className="font-medium">{totals.unknown ?? '-'}</span>
+                {' · '}{data.zeroV1 ? t('wsReliability.encryption.zeroV1') : t('wsReliability.encryption.v1Remain')}
+              </p>
+              {result && !result.error && (
+                <p>{t('wsReliability.encryption.converted')}: <span className="font-medium">{result.converted ?? 0}</span>
+                  {' · '}{t('wsReliability.encryption.errors')}: <span className="font-medium">{result.errors ?? 0}</span></p>
+              )}
+              {result?.error && <p className="text-red-600 dark:text-red-400">{t('wsReliability.encryption.sweepFailed')}</p>}
+            </div>
+          </Panel>
+          <Panel>
+            <div className="overflow-x-auto">
+              <table className="w-full text-sm">
+                <TableHead columns={[
+                  t('wsReliability.encryption.column'),
+                  t('wsReliability.encryption.purpose'),
+                  t('wsReliability.encryption.activeKey'),
+                  t('wsReliability.encryption.legacyV1'),
+                  t('wsReliability.encryption.active'),
+                  t('wsReliability.encryption.retired'),
+                ]} />
+                <tbody>
+                  {(data.columns || []).map((c) => (
+                    <tr key={`${c.table}.${c.column}`} className="border-b border-gray-200 dark:border-gray-800 last:border-0">
+                      <td className="px-5 py-3 font-medium text-gray-900 dark:text-white">{c.table}.{c.column}</td>
+                      <td className="px-5 py-3 text-gray-700 dark:text-gray-300">{c.purpose}</td>
+                      <td className="px-5 py-3 text-gray-700 dark:text-gray-300">{c.activeKeyId}</td>
+                      <td className="px-5 py-3 text-gray-700 dark:text-gray-300">{c.v1}</td>
+                      <td className="px-5 py-3 text-gray-700 dark:text-gray-300">{c.active}</td>
+                      <td className="px-5 py-3 text-gray-700 dark:text-gray-300">{c.retired}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </Panel>
+        </>
+      )}
+    </div>
+  );
+}
+
 // ── page ────────────────────────────────────────────────────────────────────
 
 const TAB_META = {
@@ -651,6 +754,7 @@ const TAB_META = {
   integrations: { icon: Plug,      labelKey: 'wsReliability.tabs.integrations' },
   budgets:      { icon: Gauge,     labelKey: 'wsReliability.tabs.budgets' },
   workers:      { icon: Activity,  labelKey: 'wsReliability.tabs.workers' },
+  encryption:   { icon: KeyRound,  labelKey: 'wsReliability.tabs.encryption' },
 };
 
 export default function ReliabilityPage() {
@@ -690,6 +794,7 @@ export default function ReliabilityPage() {
       {tab === 'integrations' && <IntegrationsTab />}
       {tab === 'budgets' && <BudgetsTab />}
       {tab === 'workers' && <WorkersTab />}
+      {tab === 'encryption' && <EncryptionTab />}
     </div>
   );
 }

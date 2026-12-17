@@ -309,7 +309,7 @@ describe('M6 attemptWebhookRedelivery delivery-time enforcement', () => {
     pinned_ip: '93.184.216.34',
     // Group 19 slice 2: the shared send path signs every delivery, so
     // the fixture carries the real stored form (encrypted secret).
-    webhook_secret_encrypted: encrypt('whsec_test'),
+    webhook_secret_encrypted: encrypt('whsec_test', { purpose: 'tokens', table: 'business_webhooks', column: 'webhook_secret_encrypted' }),
   };
 
   test('records a failed attempt without fetching when the target is not public', async () => {

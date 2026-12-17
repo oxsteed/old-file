@@ -30,11 +30,11 @@ function mockFetchSession(sessionId, extra = {}) {
   return () => { global.fetch = original; };
 }
 
-function pendingRowWithPayload(payload) {
+function pendingRowWithPayload(payload, userId) {
   return {
     didit_status: 'pending',
     didit_session_id: 'dead-1',
-    didit_session_payload_ciphertext: encrypt(JSON.stringify(payload)),
+    didit_session_payload_ciphertext: encrypt(JSON.stringify(payload), { purpose: 'identity', table: 'users', column: 'didit_session_payload_ciphertext', rowId: userId }),
     identity_verified: false,
     id_verified: false,
   };
@@ -51,7 +51,7 @@ test('reuse refuses a session past its stored expiry and mints fresh', async () 
   const restoreFetch = mockFetchSession('fresh-exp');
   const past = new Date(Date.now() - 60 * 1000).toISOString();
   mockQuery
-    .mockResolvedValueOnce({ rows: [pendingRowWithPayload({ ...LIVE_PAYLOAD, expiresAt: past, expires_at: past })] })
+    .mockResolvedValueOnce({ rows: [pendingRowWithPayload({ ...LIVE_PAYLOAD, expiresAt: past, expires_at: past }, 'user-exp')] })
     .mockResolvedValueOnce({ rows: [{ count: '0' }] })
     .mockResolvedValue({ rows: [], rowCount: 1 });
   const res = { json: jest.fn(), status: jest.fn().mockReturnThis() };
@@ -68,7 +68,7 @@ test('reuse refuses a legacy session with no stored expiry once its mint is olde
   const restoreFetch = mockFetchSession('fresh-legacy');
   const eightDaysAgo = new Date(Date.now() - 8 * 24 * 60 * 60 * 1000).toISOString();
   mockQuery
-    .mockResolvedValueOnce({ rows: [pendingRowWithPayload(LIVE_PAYLOAD)] })
+    .mockResolvedValueOnce({ rows: [pendingRowWithPayload(LIVE_PAYLOAD, 'user-legacy')] })
     .mockResolvedValueOnce({ rows: [{ minted_at: eightDaysAgo }] })
     .mockResolvedValueOnce({ rows: [{ count: '0' }] })
     .mockResolvedValue({ rows: [], rowCount: 1 });
@@ -85,7 +85,7 @@ test('reuse refuses a legacy session with no stored expiry once its mint is olde
 test('reuse still returns a live session whose mint is recent and whose payload has no expiry', async () => {
   const oneHourAgo = new Date(Date.now() - 60 * 60 * 1000).toISOString();
   mockQuery
-    .mockResolvedValueOnce({ rows: [pendingRowWithPayload(LIVE_PAYLOAD)] })
+    .mockResolvedValueOnce({ rows: [pendingRowWithPayload(LIVE_PAYLOAD, 'user-live')] })
     .mockResolvedValueOnce({ rows: [{ minted_at: oneHourAgo }] })
     .mockResolvedValue({ rows: [], rowCount: 1 });
   const res = { json: jest.fn(), status: jest.fn().mockReturnThis() };
@@ -107,7 +107,7 @@ test('mint stores the provider expires_at in the payload', async () => {
   }
   const updateCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes('UPDATE users SET didit_session_id'));
   expect(updateCall).toBeDefined();
-  const stored = JSON.parse(decrypt(updateCall[1][2]));
+  const stored = JSON.parse(decrypt(updateCall[1][2], { purpose: 'identity', table: 'users', column: 'didit_session_payload_ciphertext', rowId: 'user-prov' }));
   expect(stored.expiresAt).toBe('2030-01-01T00:00:00.000Z');
 });
 
@@ -126,7 +126,7 @@ test('mint without a provider expiry stores the 7-day default TTL', async () => 
   }
   const updateCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes('UPDATE users SET didit_session_id'));
   expect(updateCall).toBeDefined();
-  const stored = JSON.parse(decrypt(updateCall[1][2]));
+  const stored = JSON.parse(decrypt(updateCall[1][2], { purpose: 'identity', table: 'users', column: 'didit_session_payload_ciphertext', rowId: 'user-def' }));
   const storedMs = Date.parse(stored.expiresAt);
   expect(storedMs).toBeGreaterThanOrEqual(before + 7 * 24 * 60 * 60 * 1000 - 60 * 1000);
   expect(storedMs).toBeLessThanOrEqual(before + 7 * 24 * 60 * 60 * 1000 + 60 * 1000);
@@ -134,7 +134,7 @@ test('mint without a provider expiry stores the 7-day default TTL', async () => 
 
 test('getStatus derives expired for a pending session past its stored expiry', async () => {
   const past = new Date(Date.now() - 60 * 1000).toISOString();
-  mockQuery.mockResolvedValueOnce({ rows: [{ ...pendingRowWithPayload({ ...LIVE_PAYLOAD, expiresAt: past }), didit_verified_at: null }] });
+  mockQuery.mockResolvedValueOnce({ rows: [{ ...pendingRowWithPayload({ ...LIVE_PAYLOAD, expiresAt: past }, 'user-gs'), didit_verified_at: null }] });
   const res = { json: jest.fn(), status: jest.fn().mockReturnThis() };
   await getStatus({ user: { id: 'user-gs' } }, res);
   expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ status: 'expired', hasSession: true }));
@@ -142,7 +142,7 @@ test('getStatus derives expired for a pending session past its stored expiry', a
 
 test('getStatus keeps pending for a live session', async () => {
   const future = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-  mockQuery.mockResolvedValueOnce({ rows: [{ ...pendingRowWithPayload({ ...LIVE_PAYLOAD, expiresAt: future }), didit_verified_at: null }] });
+  mockQuery.mockResolvedValueOnce({ rows: [{ ...pendingRowWithPayload({ ...LIVE_PAYLOAD, expiresAt: future }, 'user-gs-live'), didit_verified_at: null }] });
   const res = { json: jest.fn(), status: jest.fn().mockReturnThis() };
   await getStatus({ user: { id: 'user-gs-live' } }, res);
   expect(res.json).toHaveBeenCalledWith(expect.objectContaining({ status: 'pending', hasSession: true }));

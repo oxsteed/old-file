@@ -59,7 +59,7 @@ test('the right password passes and is stripped before the handler', async () =>
 });
 
 test('with 2FA on, the password alone is not enough; a valid code is required', async () => {
-  account({ totp_enabled: true, totp_secret: encrypt('TESTSECRET') });
+  account({ totp_enabled: true, totp_secret: encrypt('TESTSECRET', { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: USER }) });
   const missing = await request(app()).delete('/delete').send({ currentPassword: 'correct horse battery' });
   expect(missing.body.code).toBe('reauth_totp_required');
   authenticator.verify.mockReturnValue(false);
@@ -125,7 +125,7 @@ describe('Domain 6 #7: TOTP replay guard at the sensitive-reauth site', () => {
         consumed.set(userId, counter);
         return { rows: [{ max_counter: counter }], rowCount: 1 };
       }
-      return { rows: [{ password_hash: passwordHash, totp_enabled: true, totp_secret: encrypt('TESTSECRET') }] };
+      return { rows: [{ password_hash: passwordHash, totp_enabled: true, totp_secret: encrypt('TESTSECRET', { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: USER }) }] };
     });
     return consumed;
   }
@@ -163,7 +163,7 @@ describe('Domain 6 #7: TOTP replay guard at the sensitive-reauth site', () => {
     pinClockMidStep(1780025200000);
     mockQuery.mockImplementation(async (text) => {
       if (String(text).includes('totp_used_counters')) throw new Error('guard store unavailable');
-      return { rows: [{ password_hash: passwordHash, totp_enabled: true, totp_secret: encrypt('TESTSECRET') }] };
+      return { rows: [{ password_hash: passwordHash, totp_enabled: true, totp_secret: encrypt('TESTSECRET', { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: USER }) }] };
     });
     const res = await request(app()).delete('/delete').send(deleteBody);
     expect(res.status).toBe(500);

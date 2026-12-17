@@ -394,6 +394,10 @@ jobs:
         with:
           chrome-version: stable
 
+      - name: Data classification registry gate
+        working-directory: server
+        run: node scripts/verifyDataClassificationRegistry.js
+
       - name: Migrate disposable statement test database
         working-directory: server
         env:

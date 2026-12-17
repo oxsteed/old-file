@@ -514,7 +514,7 @@ describe('POST /api/auth/login/2fa', () => {
           email: 'maya@example.com',
           role: 'helper',
           is_active: true,
-          totp_secret: encrypt('TESTSECRET'),
+          totp_secret: encrypt('TESTSECRET', { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: 8 }),
           totp_enabled: true,
           backup_codes: [],
         }] };
@@ -566,7 +566,7 @@ describe('POST /api/auth/login/2fa', () => {
           email: 'maya@example.com',
           role: 'helper',
           is_active: true,
-          totp_secret: encrypt('TESTSECRET'),
+          totp_secret: encrypt('TESTSECRET', { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: 9 }),
           totp_enabled: true,
           backup_codes: [],
         }] };
@@ -608,7 +608,7 @@ describe('POST /api/auth/login/2fa', () => {
           email: 'admin@example.com',
           role: 'admin',
           is_active: true,
-          totp_secret: encrypt('TESTSECRET'),
+          totp_secret: encrypt('TESTSECRET', { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: 10 }),
           totp_enabled: true,
           backup_codes: [],
         }] };

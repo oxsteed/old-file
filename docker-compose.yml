@@ -50,6 +50,12 @@ services:
       # Auth (M19b: no dev default - boot FAILS validation unless JWT_SECRET is set)
       JWT_SECRET: ${JWT_SECRET:-CHANGE-ME__set_JWT_SECRET_env_var}
       ENCRYPTION_KEY: ${ENCRYPTION_KEY:-dev-encryption-key-32-bytes}
+      OXSTEED_KEK: ${OXSTEED_KEK:-}
+      OXSTEED_DEK_KEYRING: ${OXSTEED_DEK_KEYRING:-}
+      OXSTEED_TIN_HMAC_KEY: ${OXSTEED_TIN_HMAC_KEY:-}
+      VERIFY_EMBEDDING_KEY_B64: ${VERIFY_EMBEDDING_KEY_B64:-}
+      VERIFY_EMBEDDING_KEY_VERSION: ${VERIFY_EMBEDDING_KEY_VERSION:-}
+      VERIFY_EMBEDDING_RETIRED_KEYS_B64: ${VERIFY_EMBEDDING_RETIRED_KEYS_B64:-}
       
       # Stripe (configure with real keys in production)
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-sk_test_placeholder}

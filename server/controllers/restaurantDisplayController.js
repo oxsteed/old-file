@@ -380,7 +380,7 @@ async function claimDisplay(req, res, next) {
               pairing_token_prev_expires_at = NULL
         WHERE id = $1 AND paired_at IS NULL AND expires_at > NOW()
         RETURNING id, restaurant_id, location_id, label, device_role, paired_at, created_at, pairing_token_expires_at`,
-      [candidate.id, label, hashSecret(token), encrypt(token), deviceRole, PAIRING_TOKEN_TTL_MS / 1000]
+      [candidate.id, label, hashSecret(token), encrypt(token, { purpose: 'tokens', table: 'display_pairings', column: 'pairing_token_encrypted', rowId: candidate.id }), deviceRole, PAIRING_TOKEN_TTL_MS / 1000]
     );
     if (!updated[0]) {
       throw new AppError('Pairing code not found or expired', 404, 'code_not_found');
@@ -445,7 +445,7 @@ async function pairingStatus(req, res, next) {
     // can retry instead of being stuck paired-but-tokenless forever.
     let token;
     try {
-      token = decrypt(row.pairing_token_encrypted);
+      token = decrypt(row.pairing_token_encrypted, { purpose: 'tokens', table: 'display_pairings', column: 'pairing_token_encrypted', rowId: row.id });
     } catch (decryptErr) {
       logger.error('display pairing token decrypt failed', { pairingId: row.id });
       throw new AppError('Pairing failed; request a new code', 500, 'delivery_failed');

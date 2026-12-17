@@ -89,7 +89,7 @@ dbDescribe('Domain 6 #7: totp_used_counters', () => {
     // Pin the clock mid-step so both presentations land in one step.
     const stepStart = 1780010800000 - (1780010800000 % 30000);
     jest.spyOn(Date, 'now').mockReturnValue(stepStart + 15000);
-    await pool.query('UPDATE users SET totp_secret = $1, totp_enabled = false WHERE id = $2', [encrypt('TESTSECRET'), userId]);
+    await pool.query('UPDATE users SET totp_secret = $1, totp_enabled = false WHERE id = $2', [encrypt('TESTSECRET', { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: userId }), userId]);
 
     const res = { json: jest.fn() };
     const next = jest.fn();
@@ -121,7 +121,7 @@ dbDescribe('Domain 6 #7: totp_used_counters', () => {
     // collide with them.
     const stepStart = 1780014400000 - (1780014400000 % 30000);
     jest.spyOn(Date, 'now').mockReturnValue(stepStart + 15000);
-    await pool.query('UPDATE users SET totp_secret = $1, totp_enabled = true WHERE id = $2', [encrypt('TESTSECRET'), userId]);
+    await pool.query('UPDATE users SET totp_secret = $1, totp_enabled = true WHERE id = $2', [encrypt('TESTSECRET', { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: userId }), userId]);
 
     const { requireSensitiveReauth } = require('../middleware/requireSensitiveReauth');
     const next = jest.fn();

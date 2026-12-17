@@ -69,7 +69,7 @@ describe('item 20: payout-method write routes require fresh TOTP step-up', () =>
 
 describe('item 20: requireUserTotpStepUp middleware', () => {
   const enrolledRow = () => ({
-    totp_secret: encrypt('TESTSECRET'),
+    totp_secret: encrypt('TESTSECRET', { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: 'u1' }),
     totp_enabled: true,
   });
 

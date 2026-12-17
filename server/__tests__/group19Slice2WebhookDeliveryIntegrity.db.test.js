@@ -210,7 +210,7 @@ ddescribe('Group 19 slice 2: delivery integrity (G19-A3/A4/A5/A13)', () => {
 
     const row = await loadWebhookRow(webhookAId);
     expect(row.webhook_secret).toBeNull();
-    expect(row.webhook_secret_encrypted).toMatch(/^[0-9a-f]+:[0-9a-f]+:[0-9a-f]+$/);
+    expect(row.webhook_secret_encrypted).toMatch(/^v2\.tokens-bootstrap-1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
     expect(row.webhook_secret_hash)
       .toBe(crypto.createHash('sha256').update(secretA).digest('hex'));
     expect(row.webhook_secret_last4).toBe(secretA.slice(-4));
@@ -381,7 +381,7 @@ ddescribe('Group 19 slice 2: delivery integrity (G19-A3/A4/A5/A13)', () => {
 
     const migrated = await loadWebhookRow(legacyWebhook.id);
     expect(migrated.webhook_secret).toBeNull();
-    expect(migrated.webhook_secret_encrypted).toMatch(/^[0-9a-f]+:[0-9a-f]+:[0-9a-f]+$/);
+    expect(migrated.webhook_secret_encrypted).toMatch(/^v2\.tokens-bootstrap-1\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+$/);
     expect(migrated.webhook_secret_hash)
       .toBe(crypto.createHash('sha256').update(legacySecret).digest('hex'));
   });

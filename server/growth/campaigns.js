@@ -93,7 +93,7 @@ async function approve(conn, campaign, user, totp, checklist) {
     !actor?.totp_enabled ||
     !require("@otplib/v12-adapter").authenticator.verify({
       token: totp,
-      secret: require("../utils/encryption").decrypt(actor.totp_secret),
+      secret: require("../utils/encryption").decrypt(actor.totp_secret, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: actor.id }),
     })
   )
     throw new Error("growth_stepup_invalid");

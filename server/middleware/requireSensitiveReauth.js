@@ -73,7 +73,7 @@ async function requireSensitiveReauth(req, res, next) {
       if (!code) return deny(res, 401, 'reauth_totp_required', 'Enter the code from your authenticator app to confirm.');
       let secret;
       try {
-        secret = decrypt(account.totp_secret);
+        secret = decrypt(account.totp_secret, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: userId });
       } catch {
         return deny(res, 500, 'reauth_failed', 'Verification failed');
       }

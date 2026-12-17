@@ -29,9 +29,11 @@ if(url){const u=new URL(url);if(!['postgres:','postgresql:'].includes(u.protocol
   beforeEach(()=>{process.env.RESTAURANT_ACCOUNTING_DELIVERY_ENABLED='true';});
   async function queued(date,amount='10.00'){
     const {rows:[integration]}=await pool.query(`INSERT INTO restaurant_accounting_integrations(restaurant_id,provider,status,external_company_id,credentials_ciphertext,token_expires_at)
-      VALUES($1,'xero','active','synthetic-tenant',$2,NOW()+INTERVAL '1 hour')
-      ON CONFLICT(restaurant_id,provider) DO UPDATE SET credentials_ciphertext=EXCLUDED.credentials_ciphertext,token_expires_at=EXCLUDED.token_expires_at RETURNING *`,
-      [restaurantId,encrypt(JSON.stringify({accessToken:'synthetic-access',refreshToken:'synthetic-refresh'}))]);
+      VALUES($1,'xero','active','synthetic-tenant',NULL,NOW()+INTERVAL '1 hour')
+      ON CONFLICT(restaurant_id,provider) DO UPDATE SET token_expires_at=EXCLUDED.token_expires_at RETURNING *`,
+      [restaurantId]);
+    await pool.query('UPDATE restaurant_accounting_integrations SET credentials_ciphertext=$2 WHERE id=$1',
+      [integration.id,encrypt(JSON.stringify({accessToken:'synthetic-access',refreshToken:'synthetic-refresh'}), { purpose: 'tokens', table: 'restaurant_accounting_integrations', column: 'credentials_ciphertext', rowId: integration.id })]);
     const lines=[{date,reference:'cycle',description:'Cash',account:'1000',debit:amount,credit:'0.00',currency:'USD',location:'A'},
       {date,reference:'cycle',description:'Sales',account:'4000',debit:'0.00',credit:amount,currency:'USD',location:'A'}];
     return accounting.queueExport(pool,{restaurantId,provider:'xero',periodFrom:date,periodTo:date,currencyCode:'USD',idempotencyKey:crypto.randomUUID(),lines,actorUserId:owner});

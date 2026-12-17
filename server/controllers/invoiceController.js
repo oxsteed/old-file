@@ -213,7 +213,7 @@ const createInvoice = async (req, res) => {
     try {
       // Try encrypted column first (new approach)
       if (paymentRow.payment_identifier_encrypted) {
-        decryptedIdentifier = decrypt(paymentRow.payment_identifier_encrypted);
+        decryptedIdentifier = decrypt(paymentRow.payment_identifier_encrypted, { purpose: 'payout', table: 'owner_payment_methods', column: 'payment_identifier_encrypted', rowId: ownerId });
       }
       // Fall back to plaintext for backward compatibility
       else if (paymentRow.payment_identifier) {
@@ -229,7 +229,7 @@ const createInvoice = async (req, res) => {
     }
 
     const maskedIdentifier = maskPaymentIdentifier(paymentRow.payment_type, decryptedIdentifier);
-    const encryptedIdentifier = encrypt(decryptedIdentifier);
+    const encryptedIdentifier = encrypt(decryptedIdentifier, { purpose: 'payout', table: 'tool_rental_invoices', column: 'payment_identifier_encrypted', rowId: ownerId });
 
     // Review P3-1068: the deposit snapshotted in the booking agreement is a
     // separate invoice line collected with the rental.

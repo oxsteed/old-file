@@ -16,7 +16,7 @@ const {createSingleFlightCache}=require('../utils/singleFlightCache');
 const {mapBounded}=require('../utils/boundedBatch');
 beforeEach(()=>{resetMocks();jest.clearAllMocks();});
 test('a pending Didit session reuses its encrypted URL without making a paid request',async()=>{
-  mockQuery.mockResolvedValueOnce({rows:[{didit_status:'pending',didit_session_id:'session-a',didit_session_payload_ciphertext:encrypt(JSON.stringify({verificationUrl:'https://verify.example.test/resume'}))}]});
+  mockQuery.mockResolvedValueOnce({rows:[{didit_status:'pending',didit_session_id:'session-a',didit_session_payload_ciphertext:encrypt(JSON.stringify({verificationUrl:'https://verify.example.test/resume'}), { purpose: 'identity', table: 'users', column: 'didit_session_payload_ciphertext', rowId: 'user-a' })}]});
   const original=global.fetch;global.fetch=jest.fn();
   const res={json:jest.fn(),status:jest.fn().mockReturnThis()};
   await createSession({user:{id:'user-a'}},res);

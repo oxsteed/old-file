@@ -1,62 +1,50 @@
-// Phase 2 - Encryption utility for W-9 TIN storage
-// OxSteed v2
+'use strict';
+/**
+ * Field encryption entry point (encryption hardening Phase 1).
+ *
+ * All new writes are v2 envelope ciphertexts (see encryptionKeyring.js):
+ *   v2.<keyId>.<iv>.<ciphertext>.<tag>, AES-256-GCM, AAD bound to
+ *   purpose + table + column + binding id.
+ * Legacy v1 blobs (ivHex:tagHex:cipherHex under ENCRYPTION_KEY) remain
+ * readable until the rotation sweeper converts them; nothing writes v1.
+ *
+ * Callers should pass context { purpose, table, column, rowId } where
+ * rowId is the row PK or owning entity id known at both write and read.
+ * Where no stable binding id exists at write time (pre-insert rows,
+ * generic secret helpers), purpose + table + column AAD is the minimum
+ * and is documented per call site in docs/encryption-keyring-runbook.md.
+ * Omitting context entirely defaults to purpose "tokens" with no table
+ * binding; new code must not rely on that default.
+ */
 const crypto = require('crypto');
 const logger = require('./logger');
+const keyring = require('./encryptionKeyring');
 
-const ALGORITHM = 'aes-256-gcm';
-const IV_LENGTH = 16;
-const TAG_LENGTH = 16;
-const SALT_LENGTH = 64;
-const KEY_LENGTH = 32;
-const ITERATIONS = 100000;
-
-// Validate ENCRYPTION_KEY at startup so a missing key fails fast
-// before any user request can reach encrypt() or decrypt().
-if (!process.env.ENCRYPTION_KEY) {
-  logger.error('FATAL: ENCRYPTION_KEY env variable is not set. Encryption features will not work.');
+if (!process.env.ENCRYPTION_KEY && !process.env.OXSTEED_KEK) {
+  logger.error('FATAL: neither OXSTEED_KEK nor ENCRYPTION_KEY is set. Encryption features will not work.');
 }
 
-function getKey() {
-  const secret = process.env.ENCRYPTION_KEY;
-  if (!secret) throw new Error('ENCRYPTION_KEY env variable is required');
-  const key = Buffer.from(secret, 'hex');
-  // AES-256 requires exactly 32 bytes (64 hex chars)
-  if (key.length !== KEY_LENGTH) {
-    throw new Error(
-      `ENCRYPTION_KEY must be ${KEY_LENGTH * 2} hex characters (${KEY_LENGTH} bytes). ` +
-      `Got ${key.length} bytes. Generate with: openssl rand -hex ${KEY_LENGTH}`
-    );
-  }
-  return key;
+function encrypt(plaintext, context) {
+  return keyring.encryptValue(plaintext, context);
 }
 
-function encrypt(plaintext) {
-  const key = getKey();
-  const iv = crypto.randomBytes(IV_LENGTH);
-  const cipher = crypto.createCipheriv(ALGORITHM, key, iv);
-  let encrypted = cipher.update(plaintext, 'utf8', 'hex');
-  encrypted += cipher.final('hex');
-  const tag = cipher.getAuthTag();
-  return iv.toString('hex') + ':' + tag.toString('hex') + ':' + encrypted;
+function decrypt(ciphertext, context) {
+  return keyring.decryptValue(ciphertext, context);
 }
 
-function decrypt(ciphertext) {
-  const key = getKey();
-  const parts = ciphertext.split(':');
-  if (parts.length !== 3) throw new Error('Invalid ciphertext format');
-  const iv = Buffer.from(parts[0], 'hex');
-  const tag = Buffer.from(parts[1], 'hex');
-  const encrypted = parts[2];
-  const decipher = crypto.createDecipheriv(ALGORITHM, key, iv);
-  decipher.setAuthTag(tag);
-  let decrypted = decipher.update(encrypted, 'hex', 'utf8');
-  decrypted += decipher.final('utf8');
-  return decrypted;
-}
-
+/**
+ * Versioned TIN/fingerprint HMAC under a dedicated key (never the
+ * encryption key). Format v2.<keyId>.<hex>; legacy bare-hex values verify
+ * through verifyTINHash / tinHashCandidates during the dual-read window.
+ */
 function hashTIN(tin) {
-  const key = getKey();
-  return crypto.createHmac('sha256', key).update(tin).digest('hex');
+  return keyring.hashTinValue(tin);
+}
+function verifyTINHash(tin, stored) {
+  return keyring.verifyTinHash(tin, stored);
+}
+function tinHashCandidates(tin) {
+  return keyring.tinHashCandidates(tin);
 }
 
 function maskTIN(tin) {
@@ -66,9 +54,21 @@ function maskTIN(tin) {
 
 function hashIP(ipStr) {
   if (!ipStr) return null;
-  // Normalize IPv6-mapped IPv4 addresses (::ffff:1.2.3.4 → 1.2.3.4) for consistent hashing
+  // Normalize IPv6-mapped IPv4 addresses (::ffff:1.2.3.4 -> 1.2.3.4) for consistent hashing
   const normalized = ipStr.replace(/^::ffff:/i, '');
   return crypto.createHash('sha256').update(normalized).digest('hex');
 }
 
-module.exports = { encrypt, decrypt, hashTIN, maskTIN, hashIP };
+module.exports = {
+  encrypt,
+  decrypt,
+  hashTIN,
+  verifyTINHash,
+  tinHashCandidates,
+  maskTIN,
+  hashIP,
+  classifyCiphertext: keyring.classifyCiphertext,
+  validateEncryptionKeyring: keyring.validateKeyringOrThrow,
+  getKeyringStatus: keyring.keyringStatus,
+  ENCRYPTION_PURPOSES: keyring.PURPOSES,
+};
