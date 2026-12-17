@@ -33543,7 +33543,25 @@
       "attestationSkip": "Ignorer pour l'instant",
       "attestationPremium": "Une prime de pause repas pourrait s’appliquer à ce poste.",
       "attestationDisputed": "Votre déclaration de pause diffère du pointage ; un responsable l’examinera.",
-      "attestationConfirmWaiver": "Confirmer la renonciation"
+      "attestationConfirmWaiver": "Confirmer la renonciation",
+      "storeLabel": "Magasin : {{store}}",
+      "checkingStatus": "Vérification de votre pointage...",
+      "statusLoadError": "Impossible de vérifier votre pointage. Vous n'êtes pas affiché comme parti ; réessayez avant de pointer.",
+      "sectionLoadError": "Impossible de charger cette section.",
+      "workedSoFar": "Travaillé jusqu'ici :",
+      "workedSoFarNote": "pas les heures de paie finales",
+      "wrongStoreWarning": "Vous avez pointé à {{openStore}}, mais {{selectedStore}} est sélectionné. Changez le magasin ci-dessus pour correspondre à votre pointage.",
+      "staffPinRequired": "Code PIN du personnel (requis dans ce magasin)",
+      "staffPinWhy": "Ce magasin demande votre code PIN pour que vous seul puissiez pointer.",
+      "locationWhy": "Ce magasin vérifie votre position à l'arrivée, pour prouver que vous êtes sur place. Votre position ne sert qu'à ce pointage.",
+      "working": "En cours...",
+      "breakClockOutTitle": "Pointer le départ pendant la pause ?",
+      "breakClockOutBody": "Vous pouvez partir maintenant ; votre pause se termine au départ. Votre responsable sera prévenu et toute prime de pause manquée s'applique toujours.",
+      "breakClockOutReason": "Raison (facultatif)",
+      "breakClockOutReasonPlaceholder": "Raison courte pour votre responsable",
+      "breakClockOutConfirm": "Pointer le départ",
+      "nextShift": "Prochain quart",
+      "noRequests": "Aucune demande de congé pour le moment."
     },
     "employeePortal": {
       "title": "Portail employé",
@@ -33562,7 +33580,11 @@
       "shared": {
         "period": "Période",
         "currentPeriod": "Période en cours",
-        "loadError": "Impossible de charger ceci. Réessayez."
+        "loadError": "Impossible de charger ceci. Réessayez.",
+        "showAll": "Tout afficher ({{count}})",
+        "showFewer": "Afficher moins",
+        "currentPeriodNote": "La période actuelle couvre les 30 derniers jours, aujourd'hui inclus. Ce n'est pas votre période de paie, les totaux peuvent donc différer d'un bulletin.",
+        "stubPeriodNote": "Cette période vient d'une paie finalisée, les chiffres correspondent donc à ce qui a été payé."
       },
       "myTips": {
         "grossTips": "Pourboires gagnés",
@@ -33584,7 +33606,8 @@
           "pending": "En attente",
           "confirmed": "Confirmé",
           "rejected": "Refusé"
-        }
+        },
+        "declareInvalid": "Saisissez un montant et une date, puis réessayez."
       },
       "myPay": {
         "hours": "Heures travaillées",
@@ -33623,7 +33646,10 @@
         "saved": "Disponibilités enregistrées.",
         "saveError": "Impossible d'enregistrer les disponibilités. Vérifiez les heures et réessayez.",
         "maxReached": "Vous pouvez définir jusqu'à 42 plages horaires.",
-        "notCheckedNote": "Les quarts ne sont pas encore comparés à ceci."
+        "notCheckedNote": "Les quarts ne sont pas encore comparés à ceci.",
+        "savedOn": "Enregistré le {{date}}.",
+        "neverSaved": "Pas encore enregistré.",
+        "unsavedChanges": "Vous avez des changements non enregistrés."
       },
       "swaps": {
         "title": "Échanges de quarts",
@@ -33651,7 +33677,35 @@
           "declined": "Refusé",
           "rejected": "Rejeté",
           "cancelled": "Annulé"
-        }
+        },
+        "unknownMember": "Un membre de l'équipe"
+      },
+      "pageTitle": "{{restaurant}} · Portail employé",
+      "loading": "Chargement de votre portail...",
+      "loadError": "Impossible de charger votre portail. Vérifiez votre connexion, puis réessayez.",
+      "roles": {
+        "owner": "Propriétaire",
+        "manager": "Responsable",
+        "employee": "Employé",
+        "staff": "Personnel"
+      },
+      "online": "En ligne",
+      "offline": "Hors ligne. Les changements peuvent ne pas être enregistrés avant la reconnexion.",
+      "restaurantPicker": "Restaurant",
+      "storePicker": "Magasin",
+      "signOut": "Se déconnecter",
+      "supportTitle": "Aide pour mon quart",
+      "supportNote": "Le support s'ouvre avec votre restaurant, votre magasin et cette page déjà remplis. Vous pourrez revenir ici ensuite.",
+      "supportButton": "Demander de l'aide",
+      "supportContext": "J'ai besoin d'aide pour mon quart chez {{restaurant}} ({{store}}). Mon rôle : {{role}}. Page : {{tab}}.",
+      "qrCaption": "Scannez pour ouvrir ce portail employé. Scanner ne pointe jamais personne ; vous confirmez votre identité et votre magasin à l'écran suivant.",
+      "qrAlt": "Code QR qui ouvre ce portail employé",
+      "home": {
+        "tasksTitle": "Mes tâches ouvertes",
+        "announcementsTitle": "Annonces",
+        "loadError": "Impossible de charger cette section.",
+        "due": "Échéance {{date}}",
+        "acknowledged": "Vu"
       }
     },
     "offlineCard": {

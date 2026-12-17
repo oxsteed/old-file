@@ -134,7 +134,9 @@ export function apiErrorMessage(err, fallback) {
   const message = err?.response?.data?.error?.message
     || err?.response?.data?.message
     || err?.response?.data?.error;
-  return typeof message === 'string' ? message : fallback;
+  // Portal Phase 0 blank-state errors: an empty server string is not
+  // an error message; fall back so the section never renders blank.
+  return typeof message === 'string' && message.trim() ? message : fallback;
 }
 
 // Connection-state pill for operational screens (KDS, queue board, merchant
