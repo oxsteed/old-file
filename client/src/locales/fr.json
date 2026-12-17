@@ -33415,7 +33415,16 @@
       "category_frozen": "Surgelés",
       "category_beverage": "Boissons",
       "category_packaging": "Emballages",
-      "category_cleaning": "Nettoyage"
+      "category_cleaning": "Nettoyage",
+      "releaseQuarantine": "Libérer la quarantaine",
+      "issueStatus_open": "Ouvert",
+      "issueStatus_monitoring": "Surveillance",
+      "issueStatus_in_progress": "En cours",
+      "issueStatus_resolved": "Résolu",
+      "ledgerLatest": "Dernières {{count}} entrées",
+      "store": "Magasin",
+      "correctionHint": "Utilisez un nombre négatif pour retirer du stock.",
+      "expiryEndOfDay": "Bon jusqu'à la fin de cette journée, heure du restaurant."
     },
     "crew": {
       "title": "Équipe",

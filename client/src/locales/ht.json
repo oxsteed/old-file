@@ -33415,7 +33415,16 @@
       "category_frozen": "Konjele",
       "category_beverage": "Bwason",
       "category_packaging": "Anbalaj",
-      "category_cleaning": "Netwayaj"
+      "category_cleaning": "Netwayaj",
+      "releaseQuarantine": "Retire nan karantèn",
+      "issueStatus_open": "Ouvè",
+      "issueStatus_monitoring": "Anba siveyans",
+      "issueStatus_in_progress": "An kou",
+      "issueStatus_resolved": "Rezoud",
+      "ledgerLatest": "Dènye {{count}} antre yo",
+      "store": "Magazen",
+      "correctionHint": "Itilize yon nonb negatif pou retire stock.",
+      "expiryEndOfDay": "Li bon jiska fen jounen sa a, lè restoran an."
     },
     "crew": {
       "title": "Ekip",

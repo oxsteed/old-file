@@ -33415,7 +33415,16 @@
       "category_frozen": "Congelados",
       "category_beverage": "Bebidas",
       "category_packaging": "Empaques",
-      "category_cleaning": "Limpieza"
+      "category_cleaning": "Limpieza",
+      "releaseQuarantine": "Liberar de cuarentena",
+      "issueStatus_open": "Abierto",
+      "issueStatus_monitoring": "En seguimiento",
+      "issueStatus_in_progress": "En curso",
+      "issueStatus_resolved": "Resuelto",
+      "ledgerLatest": "Últimas {{count}} entradas",
+      "store": "Tienda",
+      "correctionHint": "Usa un número negativo para retirar stock.",
+      "expiryEndOfDay": "Válido hasta el final de este día, hora del restaurante."
     },
     "crew": {
       "title": "Equipo",

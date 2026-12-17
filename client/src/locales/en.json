@@ -33415,7 +33415,16 @@
       "category_frozen": "Frozen",
       "category_beverage": "Beverage",
       "category_packaging": "Packaging",
-      "category_cleaning": "Cleaning"
+      "category_cleaning": "Cleaning",
+      "releaseQuarantine": "Release quarantine",
+      "issueStatus_open": "Open",
+      "issueStatus_monitoring": "Monitoring",
+      "issueStatus_in_progress": "In progress",
+      "issueStatus_resolved": "Resolved",
+      "ledgerLatest": "Latest {{count}} entries",
+      "store": "Store",
+      "correctionHint": "Use a negative number to remove stock.",
+      "expiryEndOfDay": "Good through the end of this day, restaurant time."
     },
     "crew": {
       "title": "Crew",

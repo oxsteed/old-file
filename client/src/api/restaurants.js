@@ -127,6 +127,8 @@ export const createInventoryReceipt = (restaurantId, payload) =>
   api.post(`/restaurants/${restaurantId}/inventory/receipts`, payload).then((r) => r.data);
 export const quarantineInventoryLot = (restaurantId, itemId, lotId, payload = {}) =>
   api.post(`/restaurants/${restaurantId}/inventory/items/${itemId}/lots/${lotId}/quarantine`, payload).then((r) => r.data?.lot);
+export const releaseQuarantineInventoryLot = (restaurantId, itemId, lotId, payload = {}) =>
+  api.post(`/restaurants/${restaurantId}/inventory/items/${itemId}/lots/${lotId}/release-quarantine`, payload).then((r) => r.data);
 export const writeOffInventoryLot = (restaurantId, itemId, lotId, payload = {}) =>
   api.post(`/restaurants/${restaurantId}/inventory/items/${itemId}/lots/${lotId}/write-off`, payload).then((r) => r.data);
 

@@ -33426,7 +33426,16 @@
       "category_frozen": "مجمدات",
       "category_beverage": "مشروبات",
       "category_packaging": "تغليف",
-      "category_cleaning": "تنظيف"
+      "category_cleaning": "تنظيف",
+      "releaseQuarantine": "إنهاء الحجر",
+      "issueStatus_open": "مفتوح",
+      "issueStatus_monitoring": "قيد المتابعة",
+      "issueStatus_in_progress": "قيد المعالجة",
+      "issueStatus_resolved": "تم الحل",
+      "ledgerLatest": "أحدث {{count}} إدخال",
+      "store": "المتجر",
+      "correctionHint": "استخدم رقما سالبا لإزالة المخزون.",
+      "expiryEndOfDay": "صالح حتى نهاية هذا اليوم بتوقيت المطعم."
     },
     "crew": {
       "title": "فريق العمل",
