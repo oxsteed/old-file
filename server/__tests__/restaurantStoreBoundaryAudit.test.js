@@ -179,6 +179,9 @@ const REVIEWED = {
   'services/restaurantPunchCloseout.js': BUSINESS_LEVEL,
   'services/restaurantInventoryAuditService.js': SCOPED_CALLER,
   'services/restaurantInventoryOrderService.js': SCOPED_CALLER,
+  // Shared usable-stock math: every query is restaurant-scoped and the
+  // lot consumption takes an explicit location filter from its caller.
+  'services/restaurantInventoryStockService.js': SCOPED_CALLER,
   'services/restaurantKitchenFireService.js': SCOPED_CALLER,
   'services/restaurantKitchenPrinterService.js': SCOPED_CALLER,
   'services/restaurantOrderTaxService.js': SCOPED_CALLER,

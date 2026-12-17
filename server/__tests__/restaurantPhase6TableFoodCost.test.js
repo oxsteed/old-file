@@ -459,7 +459,7 @@ describe('Phase 6: auto-reorder drafts', () => {
         return { rows: existing ? [existing] : [] };
       }
       if (sql.startsWith('INSERT INTO restaurant_inventory_purchase_requests')) {
-        return { rows: [{ id: 501, restaurant_id: 3, item_name: params[2], requested_quantity: params[3], status: 'pending', source: 'auto_reorder', inventory_item_id: params[7], auto_reorder_key: params[8] }] };
+        return { rows: [{ id: 501, restaurant_id: 3, item_name: params[2], requested_quantity: params[3], status: 'pending', source: 'auto_reorder', inventory_item_id: params[8], auto_reorder_key: params[9] }] };
       }
       return { rows: [] };
     });
@@ -477,7 +477,7 @@ describe('Phase 6: auto-reorder drafts', () => {
     expect(insert).toBeDefined();
     // par 10 - available 2 = 8 kg.
     expect(insert[1][3]).toBe(8);
-    expect(insert[1][8]).toBe('auto:3:17:7');
+    expect(insert[1][9]).toBe('auto:3:17:7');
     expect(result.created[0].status).toBe('pending');
     expect(result.created[0].source).toBe('auto_reorder');
   });
@@ -491,7 +491,7 @@ describe('Phase 6: auto-reorder drafts', () => {
     expect(result.created).toHaveLength(1);
     const insert = mockQuery.mock.calls.find(([sql]) => sql.startsWith('INSERT INTO restaurant_inventory_purchase_requests'));
     expect(insert[1][3]).toBe(9);
-    expect(insert[1][8]).toBe('auto:3:18:all');
+    expect(insert[1][9]).toBe('auto:3:18:all');
   });
 
   test('an item with an already-open request is skipped, never double-drafted', async () => {
@@ -510,37 +510,43 @@ describe('Phase 6: auto-reorder drafts', () => {
 
 describe('Phase 6: PO approval gate (requester != approver)', () => {
   // The mocked scopeModel access row is restaurant 3; the URLs use it too.
-  function mockUpdateQueries(updatedRow, withApproverRow = null) {
+  // The transition machine locks and reads the current row first, then
+  // writes status and approver in one UPDATE.
+  function mockUpdateQueries(currentRow, updatedRow) {
     mockQuery.mockImplementation(async (sql) => {
-      if (sql.includes('UPDATE restaurant_inventory_purchase_requests SET status')) return { rows: [updatedRow] };
-      if (sql.includes('SET approved_by = COALESCE')) {
-        return { rows: withApproverRow ? [withApproverRow] : [] };
+      if (sql.includes('FROM restaurant_inventory_purchase_requests')
+        && sql.includes('FOR UPDATE')) return { rows: [currentRow] };
+      if (sql.startsWith('UPDATE restaurant_inventory_purchase_requests SET')) {
+        return { rows: [updatedRow] };
       }
       return { rows: [] };
     });
   }
 
-  test('the requester cannot approve their own request: 409 and the move rolls back', async () => {
-    mockUpdateQueries({ id: 77, restaurant_id: 3, status: 'approved', requested_by: USER_ID, approved_by: null });
+  test('the requester cannot approve their own request: 409 and nothing is written', async () => {
+    mockUpdateQueries(
+      { id: 77, restaurant_id: 3, status: 'pending', requested_by: USER_ID, approved_by: null, location_id: null },
+      { id: 77, restaurant_id: 3, status: 'approved', requested_by: USER_ID, approved_by: USER_ID },
+    );
     const response = await request(inventoryApp()).patch('/3/inventory/purchase-requests/77').send({ status: 'approved' });
     expect(response.status).toBe(409);
     expect(response.body.code).toBe('purchase_approval_self_approval');
-    // The approver-recording UPDATE never ran: the status move rolled back.
-    expect(mockQuery.mock.calls.some(([sql]) => sql.includes('SET approved_by'))).toBe(false);
+    expect(mockQuery.mock.calls.some(([sql]) => sql.startsWith('UPDATE restaurant_inventory_purchase_requests'))).toBe(false);
   });
 
   test('a second manager approves and is recorded as the approver', async () => {
     const requesterId = '00000000-0000-4000-8000-000000000999';
     mockUpdateQueries(
-      { id: 77, restaurant_id: 3, status: 'approved', requested_by: requesterId, approved_by: null },
+      { id: 77, restaurant_id: 3, status: 'pending', requested_by: requesterId, approved_by: null, location_id: null },
       { id: 77, restaurant_id: 3, status: 'approved', requested_by: requesterId, approved_by: USER_ID },
     );
     const response = await request(inventoryApp()).patch('/3/inventory/purchase-requests/77').send({ status: 'approved' });
     expect(response.status).toBe(200);
     expect(response.body.request.approved_by).toBe(USER_ID);
-    const approverUpdate = mockQuery.mock.calls.find(([sql]) => sql.includes('SET approved_by'));
-    expect(approverUpdate).toBeDefined();
-    expect(approverUpdate[1]).toEqual([77, USER_ID, 3]);
+    const update = mockQuery.mock.calls.find(([sql]) => sql.startsWith('UPDATE restaurant_inventory_purchase_requests SET'));
+    expect(update).toBeDefined();
+    expect(update[0]).toContain('approved_by');
+    expect(update[1]).toContain(USER_ID);
   });
 
   test('a request cannot be created already approved', async () => {
@@ -550,12 +556,14 @@ describe('Phase 6: PO approval gate (requester != approver)', () => {
     expect(mockQuery.mock.calls.some(([sql]) => sql.startsWith('INSERT INTO restaurant_inventory_purchase_requests'))).toBe(false);
   });
 
-  test('moving a request to received is not gated: the requester may receive', async () => {
-    mockUpdateQueries({ id: 77, restaurant_id: 3, status: 'received', requested_by: USER_ID, approved_by: null });
+  test('received cannot be forged by status edit; only a receipt or close-short reaches it', async () => {
+    mockUpdateQueries(
+      { id: 77, restaurant_id: 3, status: 'ordered', requested_by: USER_ID, approved_by: null, location_id: null },
+      { id: 77, restaurant_id: 3, status: 'received', requested_by: USER_ID, approved_by: null },
+    );
     const response = await request(inventoryApp()).patch('/3/inventory/purchase-requests/77').send({ status: 'received' });
-    expect(response.status).toBe(200);
-    expect(response.body.request.status).toBe('received');
-    expect(mockQuery.mock.calls.some(([sql]) => sql.includes('SET approved_by'))).toBe(false);
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('purchase_request_invalid_transition');
   });
 });
 
