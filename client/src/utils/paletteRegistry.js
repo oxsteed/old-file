@@ -32,6 +32,14 @@ export const CLIENT_PAGE_EXTRAS = [
   // organizer pages are), so it stays a gated extra.
   { id: 'page:logistics', path: '/logistics', labelKey: 'nav.logistics', keywordsKey: 'commandPalette.keywords.logistics', requires: ['/logistics/buyer', '/logistics/organizer'] },
   { id: 'page:activity', path: '/activity', labelKey: 'commandPalette.pages.activity', keywordsKey: 'commandPalette.keywords.activity' },
+  // Parcels and the Verify identity center are signed-in pages (both
+  // routes are ProtectedRoute) with no nav destination, so they were
+  // URL-only. No `requires`: every signed-in account can open its own
+  // parcels and its own identity center. The Verify entry names the
+  // personal identity center only; it does not advertise the tenant
+  // verification API, which stays admin managed.
+  { id: 'page:parcels', path: '/parcels', labelKey: 'commandPalette.pages.parcels', keywordsKey: 'commandPalette.keywords.parcels' },
+  { id: 'page:verify-identity', path: '/verify', labelKey: 'commandPalette.pages.verifyIdentity', keywordsKey: 'commandPalette.keywords.verifyIdentity' },
 ];
 
 export const CLIENT_ACTIONS = [

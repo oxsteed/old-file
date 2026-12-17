@@ -117,12 +117,29 @@ async function buildWeeklyReport(db, driverUserId, weekStartDate, timezone) {
         AND DATE(cancelled_at AT TIME ZONE $2) BETWEEN $3 AND $4`,
     [driverUserId, zone, week.start, week.end],
   );
+  // D-2288: a payout belongs to the week it accrued (created_at) and,
+  // when it is voided in a different week, also to the week it was
+  // voided (voided_at), where it shows in the voided bucket. The OR
+  // keeps a payout created and voided in the same week counted once.
+  // Amounts never double count: earningsAccruedCents sums only live
+  // statuses, so the voided bucket is visibility, not earnings.
+  // Legacy voided rows have voided_at NULL (never backfilled from
+  // updated_at, which is not provably the void time), so they appear
+  // only in their created_at week, as before.
   const { rows: payoutRows } = await db.query(
     `SELECT status, COUNT(*)::int AS count, COALESCE(SUM(payout_cents), 0)::int AS cents
        FROM delivery_driver_payouts
       WHERE driver_user_id = $1
-        AND DATE(created_at AT TIME ZONE $2) BETWEEN $3 AND $4
+        AND (DATE(created_at AT TIME ZONE $2) BETWEEN $3 AND $4
+             OR DATE(voided_at AT TIME ZONE $2) BETWEEN $3 AND $4)
       GROUP BY status`,
+    [driverUserId, zone, week.start, week.end],
+  );
+  const { rows: [voidedInWeek] } = await db.query(
+    `SELECT COUNT(*)::int AS count, COALESCE(SUM(payout_cents), 0)::int AS cents
+       FROM delivery_driver_payouts
+      WHERE driver_user_id = $1
+        AND DATE(voided_at AT TIME ZONE $2) BETWEEN $3 AND $4`,
     [driverUserId, zone, week.start, week.end],
   );
   const { rows: [paid] } = await db.query(
@@ -188,6 +205,8 @@ async function buildWeeklyReport(db, driverUserId, weekStartDate, timezone) {
     workedMinutes,
     availability: profile ? { availableFrom: profile.available_from, availableUntil: profile.available_until } : null,
     payoutsByStatus: payoutRows.map((row) => ({ status: row.status, count: row.count, cents: Number(row.cents || 0) })),
+    payoutsVoidedCount: voidedInWeek?.count || 0,
+    payoutsVoidedCents: Number(voidedInWeek?.cents || 0),
     jobs: jobs.map((job) => ({
       id: job.id, reference: job.reference,
       originCity: job.origin_city, destinationCity: job.destination_city,
@@ -198,9 +217,12 @@ async function buildWeeklyReport(db, driverUserId, weekStartDate, timezone) {
     })),
     // G9-B12 (item 495, D-527): a week of only cancellations is
     // still activity — the driver gets a report showing them.
+    // A week whose only event is a payout void is still activity:
+    // the driver lost expected earnings that week and gets the report
+    // showing it (D-2288).
     hasActivity: jobsCompleted > 0 || earningsAccruedCents > 0
       || (adjustments?.count || 0) > 0 || exceptionsCount > 0
-      || (cancelled?.count || 0) > 0,
+      || (cancelled?.count || 0) > 0 || (voidedInWeek?.count || 0) > 0,
   };
 }
 
@@ -247,6 +269,9 @@ async function generateWeeklyReports(db, { now = new Date() } = {}) {
        UNION
        SELECT driver_user_id FROM delivery_driver_payouts
         WHERE created_at >= $1::timestamptz - INTERVAL '21 days'
+       UNION
+       SELECT driver_user_id FROM delivery_driver_payouts
+        WHERE voided_at >= $1::timestamptz - INTERVAL '21 days'
        UNION
        SELECT helper_user_id AS driver_user_id FROM delivery_jobs
         WHERE helper_user_id IS NOT NULL AND cancelled_at >= $1::timestamptz - INTERVAL '21 days'
