@@ -323,7 +323,7 @@ function TemplatePresentationShell({ slug = 'default', profileData, children }) 
   return (
     <div className="space-y-6">
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className={`relative overflow-hidden rounded-[32px] border px-6 py-6 sm:px-8 sm:py-8 shadow-[0_24px_80px_rgba(0,0,0,0.22)] ${presentation.bannerClass}`}>
+        <div data-surface="inverse" className={`relative overflow-hidden rounded-[32px] border px-6 py-6 sm:px-8 sm:py-8 shadow-[0_24px_80px_rgba(0,0,0,0.22)] ${presentation.bannerClass}`}>
           <div className="relative flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-3xl">
               <span className={`inline-flex items-center rounded-full px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] ${presentation.badgeClass}`}>
@@ -355,7 +355,7 @@ function TemplatePresentationShell({ slug = 'default', profileData, children }) 
       {children}
 
       <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className={`rounded-[28px] border p-5 sm:p-6 ${presentation.footerClass}`}>
+        <div data-surface="inverse" className={`rounded-[28px] border p-5 sm:p-6 ${presentation.footerClass}`}>
           <div className="grid gap-4 lg:grid-cols-[1.2fr_1.8fr] lg:items-start">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.22em] text-white/55">

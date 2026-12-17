@@ -15,16 +15,16 @@ export function EventsEntertainmentTemplate({ profileData }) {
   const { helper, services, gallery, reviews, faqs, phone, website } = profileData;
   const eventTypes = ['Corporate Events', 'Birthday Parties', 'Weddings', 'Baby Showers', 'Graduations', 'Holiday Parties', 'Fundraisers', 'Product Launches'];
   return (
-    <div className="min-h-screen font-sans" style={{ background: '#0d0a1a', color: '#f5f0ff' }}>
+    <div data-surface="inverse" className="min-h-screen font-sans" style={{ background: '#0d0a1a', color: '#f5f0ff' }}>
       {/* Celebration hero with gallery */}
       {gallery.length > 0 && (
         <div className="relative h-72 overflow-hidden">
           <img src={gallery[0].url} alt="event" className="w-full h-full object-cover opacity-70" />
-          <div className="absolute inset-0" style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.2) 0%, rgba(13,10,26,0.95) 85%)' }} />
+          <div data-surface="inverse" className="absolute inset-0" style={{ background: 'linear-gradient(to bottom, rgba(0,0,0,0.2) 0%, rgba(13,10,26,0.95) 85%)' }} />
         </div>
       )}
       {!gallery.length && (
-        <div className="h-40" style={{ background: 'linear-gradient(135deg, #4c1d95 0%, #6d28d9 50%, #7c3aed 100%)' }} />
+        <div data-surface="inverse" className="h-40" style={{ background: 'linear-gradient(135deg, #4c1d95 0%, #6d28d9 50%, #7c3aed 100%)' }} />
       )}
 
       <div className="max-w-5xl mx-auto px-6 py-6">
@@ -98,7 +98,7 @@ export function EventsEntertainmentTemplate({ profileData }) {
           </div>
 
           <div className="space-y-4">
-            <div className="rounded-2xl p-5 text-white" style={{ background: 'linear-gradient(135deg, #4c1d95, #6d28d9)' }}>
+            <div data-surface="inverse" className="rounded-2xl p-5 text-white" style={{ background: 'linear-gradient(135deg, #4c1d95, #6d28d9)' }}>
               <div className="grid grid-cols-3 gap-3 text-center">
                 {[
                   { v: helper.jobsCompleted ?? 0, l: 'Events' },
@@ -145,7 +145,7 @@ export function CateringFoodTemplate({ profileData }) {
   return (
     <div className="min-h-screen font-sans" style={{ background: '#faf6f1', color: '#2c1810' }}>
       {/* Warm restaurant header */}
-      <div style={{ background: 'linear-gradient(135deg, #78350f 0%, #92400e 60%, #b45309 100%)' }}>
+      <div data-surface="inverse" style={{ background: 'linear-gradient(135deg, #78350f 0%, #92400e 60%, #b45309 100%)' }}>
         <div className="max-w-5xl mx-auto px-6 py-10 text-white">
           <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-start">
             <Avatar src={helper.avatar} name={helper.ownerName} size={88}
@@ -273,7 +273,7 @@ export function WeddingServicesTemplate({ profileData }) {
   return (
     <div className="min-h-screen font-sans" style={{ background: '#fdf8f5', color: '#2d1515' }}>
       {/* Romantic hero */}
-      <div className="relative overflow-hidden" style={{ minHeight: 300 }}>
+      <div data-surface="inverse" className="relative overflow-hidden" style={{ minHeight: 300 }}>
         {gallery.length > 0
           ? <img src={gallery[0].url} alt="wedding" className="w-full h-80 object-cover" />
           : <div className="h-72" style={{ background: 'linear-gradient(135deg, #fce7f3 0%, #fda4af 50%, #fb7185 100%)' }} />}
@@ -391,13 +391,13 @@ export function BeautyStyleTemplate({ profileData }) {
   const { helper, services, gallery, reviews, faqs, phone, website } = profileData;
   const specialties = ['Balayage', 'Color Correction', 'Extensions', 'Keratin', 'Cuts & Styling', 'Highlights', 'Ombre', 'Bridal Hair'];
   return (
-    <div className="min-h-screen font-sans" style={{ background: '#0a0a0a', color: '#f5f5f5' }}>
+    <div data-surface="inverse" className="min-h-screen font-sans" style={{ background: '#0a0a0a', color: '#f5f5f5' }}>
       {/* Fashion dark header */}
       <div className="relative overflow-hidden">
         {helper.coverImage
           ? <img src={helper.coverImage} alt="beauty" className="w-full h-64 object-cover opacity-60" />
-          : <div className="h-48" style={{ background: 'linear-gradient(135deg, #1a0a12 0%, #3d0a24 100%)' }} />}
-        <div className="absolute inset-0" style={{ background: 'linear-gradient(to bottom, transparent 20%, rgba(10,10,10,0.95) 85%)' }} />
+          : <div data-surface="inverse" className="h-48" style={{ background: 'linear-gradient(135deg, #1a0a12 0%, #3d0a24 100%)' }} />}
+        <div data-surface="inverse" className="absolute inset-0" style={{ background: 'linear-gradient(to bottom, transparent 20%, rgba(10,10,10,0.95) 85%)' }} />
         <div className="absolute bottom-0 start-0 end-0 px-6 pb-6">
           <div className="max-w-4xl mx-auto flex items-end gap-4">
             <Avatar src={helper.avatar} name={helper.ownerName} size={80}
@@ -514,7 +514,7 @@ export function BarbershopTemplate({ profileData }) {
   const { helper, services, gallery, reviews, faqs, phone, website } = profileData;
   const cuts = ['Fade', 'Taper', 'Buzz Cut', 'Line Up', 'Beard Trim', 'Hot Towel Shave', 'Skin Fade', 'Dreadlocks', 'Designs'];
   return (
-    <div className="min-h-screen font-sans" style={{ background: '#111', color: '#fff' }}>
+    <div data-surface="inverse" className="min-h-screen font-sans" style={{ background: '#111', color: '#fff' }}>
       {/* Bold stripe header */}
       <div style={{ background: '#dc2626', borderBottom: '4px solid #fff' }}>
         <div className="max-w-5xl mx-auto px-6 py-8">
@@ -745,7 +745,7 @@ export function TechITTemplate({ profileData }) {
   ];
   const techStack = ['Windows Server', 'Active Directory', 'Microsoft 365', 'Cisco Networking', 'VMware', 'AWS', 'Azure', 'Bash/PowerShell'];
   return (
-    <div className="min-h-screen font-mono" style={{ background: '#0d1117', color: '#58d68d' }}>
+    <div data-surface="inverse" className="min-h-screen font-mono" style={{ background: '#0d1117', color: '#58d68d' }}>
       {/* Terminal header */}
       <div style={{ background: '#111', borderBottom: '1px solid #21262d' }}>
         <div className="max-w-5xl mx-auto px-6 py-8">
@@ -878,9 +878,9 @@ export function WebAppDevTemplate({ profileData }) {
   const stack = ['React', 'Next.js', 'Node.js', 'TypeScript', 'PostgreSQL', 'MongoDB', 'AWS', 'Docker', 'Figma', 'GraphQL'];
   const devTypes = ['Web Apps', 'Mobile Apps', 'E-commerce', 'SaaS Products', 'Landing Pages', 'API Development', 'UI/UX Design', 'Performance Optimization'];
   return (
-    <div className="min-h-screen font-sans" style={{ background: '#09090b', color: '#fafaf9' }}>
+    <div data-surface="inverse" className="min-h-screen font-sans" style={{ background: '#09090b', color: '#fafaf9' }}>
       {/* Dev header */}
-      <div style={{ background: 'linear-gradient(135deg, #18181b 0%, #27272a 100%)', borderBottom: '1px solid #3f3f46' }}>
+      <div data-surface="inverse" style={{ background: 'linear-gradient(135deg, #18181b 0%, #27272a 100%)', borderBottom: '1px solid #3f3f46' }}>
         <div className="max-w-5xl mx-auto px-6 py-8">
           <div className="flex items-center gap-5">
             <Avatar src={helper.avatar} name={helper.ownerName} size={80}
@@ -1016,7 +1016,7 @@ export function ConsultingCoachingTemplate({ profileData }) {
   return (
     <div className="min-h-screen font-sans" style={{ background: '#f8f9fc', color: '#0f1923' }}>
       {/* Authority header */}
-      <div style={{ background: 'linear-gradient(135deg, #0f1923 0%, #1e2d3d 60%, #243447 100%)' }}>
+      <div data-surface="inverse" style={{ background: 'linear-gradient(135deg, #0f1923 0%, #1e2d3d 60%, #243447 100%)' }}>
         <div className="max-w-5xl mx-auto px-6 py-10 text-white">
           <div className="flex flex-col sm:flex-row items-center gap-6 text-center sm:text-start">
             <Avatar src={helper.avatar} name={helper.ownerName} size={96}

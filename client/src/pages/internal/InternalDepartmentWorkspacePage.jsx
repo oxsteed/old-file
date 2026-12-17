@@ -59,7 +59,7 @@ export default function InternalDepartmentWorkspacePage() {
 
   if (state.loading) {
     return (
-      <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center px-6">
+      <div data-surface="inverse" className="min-h-screen bg-slate-950 text-white flex items-center justify-center px-6">
         <div className="flex items-center gap-3 rounded-3xl border border-white/10 bg-white/5 px-6 py-4 text-slate-300">
           <Loader2 className="h-4 w-4 animate-spin" />
           Loading {meta.label} workspace…
@@ -70,7 +70,7 @@ export default function InternalDepartmentWorkspacePage() {
 
   if (state.error) {
     return (
-      <div className="min-h-screen bg-slate-950 px-6 py-16 text-white">
+      <div data-surface="inverse" className="min-h-screen bg-slate-950 px-6 py-16 text-white">
         <div className="mx-auto max-w-3xl rounded-[2rem] border border-red-500/20 bg-red-500/10 p-8">
           <h1 className="text-2xl font-semibold">{meta.label} workspace unavailable</h1>
           <p className="mt-4 text-sm leading-7 text-red-100/90">{state.error}</p>
@@ -86,7 +86,7 @@ export default function InternalDepartmentWorkspacePage() {
   const titles = Array.isArray(data?.department_titles) ? data.department_titles : [];
 
   return (
-    <div className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(255,255,255,0.08),_transparent_35%),linear-gradient(180deg,_#020617_0%,_#0f172a_45%,_#111827_100%)] text-white">
+    <div data-surface="inverse" className="min-h-screen bg-[radial-gradient(circle_at_top,_rgba(255,255,255,0.08),_transparent_35%),linear-gradient(180deg,_#020617_0%,_#0f172a_45%,_#111827_100%)] text-white">
       <div className="mx-auto max-w-7xl px-6 py-10">
         <section className="overflow-hidden rounded-[2rem] border border-white/10 bg-white/[0.04] shadow-2xl shadow-black/20">
           <div className={`bg-gradient-to-r ${meta.accent} p-[1px]`}>

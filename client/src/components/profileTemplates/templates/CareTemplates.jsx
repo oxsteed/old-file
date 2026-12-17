@@ -16,7 +16,7 @@ export function CareTrustTemplate({ profileData }) {
   return (
     <div className="min-h-screen font-sans" style={{ background: '#faf5ff', color: '#1e1030' }}>
       {/* Trustworthy lavender header */}
-      <div style={{ background: 'linear-gradient(135deg, #6d28d9 0%, #5b21b6 100%)' }}>
+      <div data-surface="inverse" style={{ background: 'linear-gradient(135deg, #6d28d9 0%, #5b21b6 100%)' }}>
         <div className="max-w-5xl mx-auto px-6 py-10 text-white">
           <div className="flex flex-col sm:flex-row items-center gap-5">
             <Avatar src={helper.avatar} name={helper.ownerName} size={88}
@@ -151,7 +151,7 @@ export function PetServicesTemplate({ profileData }) {
   return (
     <div className="min-h-screen font-sans" style={{ background: '#f7fff7', color: '#0a2714' }}>
       {/* Playful nature hero */}
-      <div style={{ background: 'linear-gradient(135deg, #16a34a 0%, #15803d 60%, #14532d 100%)' }}>
+      <div data-surface="inverse" style={{ background: 'linear-gradient(135deg, #16a34a 0%, #15803d 60%, #14532d 100%)' }}>
         <div className="max-w-4xl mx-auto px-6 py-10 text-white">
           <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-start">
             <div className="relative">
@@ -273,7 +273,7 @@ export function TutoringEducationTemplate({ profileData }) {
   return (
     <div className="min-h-screen font-sans" style={{ background: '#f8f9ff', color: '#1e1b4b' }}>
       {/* Academic clean header */}
-      <div style={{ background: 'linear-gradient(135deg, #4f46e5 0%, #4338ca 100%)' }}>
+      <div data-surface="inverse" style={{ background: 'linear-gradient(135deg, #4f46e5 0%, #4338ca 100%)' }}>
         <div className="max-w-5xl mx-auto px-6 py-10 text-white">
           <div className="flex flex-col sm:flex-row items-center gap-5">
             <Avatar src={helper.avatar} name={helper.ownerName} size={88}

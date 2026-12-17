@@ -311,7 +311,7 @@ export function MassageTherapistTemplate({ profileData }) {
     <div style={{ background: SAND, fontFamily: 'Georgia, serif', minHeight: '100vh' }}>
 
       {/* HEADER — warm gradient */}
-      <div style={{ background: `linear-gradient(135deg, ${BROWN} 0%, ${WARM} 100%)` }}>
+      <div data-surface="inverse" style={{ background: `linear-gradient(135deg, ${BROWN} 0%, ${WARM} 100%)` }}>
         <div className="max-w-2xl mx-auto px-6 py-12 text-center text-white">
           <div className="flex justify-center mb-5">
             <Avatar src={helper.avatar} name={helper.ownerName} size={88}
@@ -421,7 +421,7 @@ export function MassageTherapistTemplate({ profileData }) {
           <div className="text-center">
             <a href={`tel:${phone}`}
               className="inline-block px-8 py-4 rounded-2xl font-black text-white text-sm shadow-lg"
-              style={{ background: `linear-gradient(135deg, ${BROWN}, ${WARM})` }} data-track="ui.783d14a6bc.3">
+              data-surface="inverse" style={{ background: `linear-gradient(135deg, ${BROWN}, ${WARM})` }} data-track="ui.783d14a6bc.3">
               Book Your Session: {phone}
             </a>
           </div>
@@ -1262,7 +1262,7 @@ export function MathTutorTemplate({ profileData }) {
     <div style={{ background: '#F8FAFF', fontFamily: 'system-ui, sans-serif', minHeight: '100vh' }}>
 
       {/* Header */}
-      <div style={{ background: `linear-gradient(135deg, ${INDIGO} 0%, #6366F1 100%)` }}>
+      <div data-surface="inverse" style={{ background: `linear-gradient(135deg, ${INDIGO} 0%, #6366F1 100%)` }}>
         <div className="max-w-3xl mx-auto px-6 py-10 text-center text-white">
           <div className="flex justify-center mb-4">
             <BookOpen size={32} className="opacity-80" />
@@ -1373,7 +1373,7 @@ export function MathTutorTemplate({ profileData }) {
 
         {/* Contact */}
         <div className="rounded-2xl p-6 text-center shadow-sm"
-          style={{ background: `linear-gradient(135deg, ${INDIGO} 0%, #6366F1 100%)` }}>
+          data-surface="inverse" style={{ background: `linear-gradient(135deg, ${INDIGO} 0%, #6366F1 100%)` }}>
           <p className="font-black text-white mb-1">Ready to improve your grades?</p>
           <p className="text-sm text-indigo-200 mb-4">First session free for new students</p>
           {phone && (
