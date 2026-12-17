@@ -215,6 +215,8 @@ function AddItemModal({ restaurantId, suppliers, areas, allSuppliers, allItems, 
   });
   const [saving, setSaving] = useState(false);
   const [categoryTouched, setCategoryTouched] = useState(false);
+  const [supplierTouched, setSupplierTouched] = useState(false);
+  const [areaTouched, setAreaTouched] = useState(false);
   const itemOperation = useOperationId();
   const supplierOperation = useOperationId();
   const openingOperation = useOperationId();
@@ -252,9 +254,16 @@ function AddItemModal({ restaurantId, suppliers, areas, allSuppliers, allItems, 
       // irrelevant: no prompt, and the twin is never reactivated into a
       // duplicate beside the live item.
       const activeTwin = (allItems || []).some((item) => isActiveItem(item) && matchesIdentity(item));
-      const inactiveItem = activeTwin ? null : (allItems || []).find(
-        (item) => !isActiveItem(item) && matchesIdentity(item)
-      );
+      // Mirror the server twin pick (ORDER BY active DESC,
+      // deleted_at NULLS FIRST, id): among inactive matches the
+      // non-deleted twin wins over a deleted one, lowest id first, so
+      // the quantity guard and confirm below take the same branch the
+      // server will. Picking list order could prompt "create new"
+      // while the server reactivates (and 409s on opening quantity).
+      const inactiveItem = activeTwin ? null : (allItems || [])
+        .filter((item) => !isActiveItem(item) && matchesIdentity(item))
+        .sort((a, b) => (Boolean(a.deleted_at) - Boolean(b.deleted_at))
+          || (Number(a.id) - Number(b.id)))[0] || null;
       if (inactiveItem && !inactiveItem.deleted_at && form.quantity !== '' && Number(form.quantity) > 0) {
         throw new Error(t('food.inv.reactivateItemQuantity'));
       }
@@ -302,9 +311,12 @@ function AddItemModal({ restaurantId, suppliers, areas, allSuppliers, allItems, 
         unitCost: form.unitCost === '' ? undefined : form.unitCost,
         unitCostCurrencyCode: currencyValid ? (form.currency.trim().toUpperCase() || undefined) : undefined,
         reactivate: Boolean(inactiveItem),
-        supplierId,
-        supplierName,
-        storageAreaId: form.storageAreaId ? Number(form.storageAreaId) : undefined,
+        // Untouched supplier/area stay omitted so reactivation
+        // preserves the recorded ones; a touched-then-emptied field is
+        // an explicit clear (null), never silently preserved.
+        supplierId: supplierId ?? (supplierTouched ? null : undefined),
+        supplierName: supplierName ?? (supplierTouched && !supplierId ? null : undefined),
+        storageAreaId: form.storageAreaId ? Number(form.storageAreaId) : (areaTouched ? null : undefined),
         locationId: form.locationId ? Number(form.locationId) : undefined,
         lotNumber: form.lotNumber || undefined,
         expiresAt: form.expiresAt || undefined,
@@ -356,14 +368,14 @@ function AddItemModal({ restaurantId, suppliers, areas, allSuppliers, allItems, 
         {!currencyValid && !moneyEmpty && <span className="fd-card-meta">{t('food.inv.invalidCurrency')}</span>}
       </Field>
       <Field label={t('food.inv.supplier')}>
-        <select aria-label={t('food.inv.supplier')} value={form.supplierId} disabled={Boolean(suppliersError) || !suppliersLoaded} onChange={(e) => set('supplierId', e.target.value)}>
+        <select aria-label={t('food.inv.supplier')} value={form.supplierId} disabled={Boolean(suppliersError) || !suppliersLoaded} onChange={(e) => { setSupplierTouched(true); set('supplierId', e.target.value); }}>
           <option value="">{t('food.inv.noSupplier')}</option>
           {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
       </Field>
       {!form.supplierId && canCreateSupplier && (
         <Field label={t('food.inv.newSupplierName')}>
-          <input aria-label={t('food.inv.newSupplierName')} value={form.newSupplierName} onChange={(e) => set('newSupplierName', e.target.value)} />
+          <input aria-label={t('food.inv.newSupplierName')} value={form.newSupplierName} onChange={(e) => { setSupplierTouched(true); set('newSupplierName', e.target.value); }} />
         </Field>
       )}
       {locations?.length > 0 && (
@@ -375,7 +387,7 @@ function AddItemModal({ restaurantId, suppliers, areas, allSuppliers, allItems, 
       )}
       {areas.length > 0 && (
         <Field label={t('food.inv.storageArea')}>
-          <select aria-label={t('food.inv.storageArea')} value={form.storageAreaId} disabled={Boolean(areasError) || !areasLoaded} onChange={(e) => set('storageAreaId', e.target.value)}>
+          <select aria-label={t('food.inv.storageArea')} value={form.storageAreaId} disabled={Boolean(areasError) || !areasLoaded} onChange={(e) => { setAreaTouched(true); set('storageAreaId', e.target.value); }}>
             <option value="">{t('food.inv.noArea')}</option>
             {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
@@ -968,6 +980,11 @@ function RestaurantInventoryPageInner() {
   const areasSeqRef = useRef(0);
   const requestsSeqRef = useRef(0);
   const issuesSeqRef = useRef(0);
+  // Last attempted page per list: filter/offset state commits only on
+  // success, so retry must replay the attempt that failed (a pending
+  // filter, a pager step, a filter clear), not the last good page.
+  const requestsAttemptRef = useRef({ offset: 0, filter: null });
+  const issuesAttemptRef = useRef({ offset: 0, filter: null });
   const ledgerSeqRef = useRef(0);
   const modifiersSeqRef = useRef(0);
   const lotsSeqRef = useRef(0);
@@ -1011,6 +1028,8 @@ function RestaurantInventoryPageInner() {
     modifiersSeqRef.current += 1;
     lotsSeqRef.current += 1;
     settledRef.current = false;
+    requestsAttemptRef.current = { offset: 0, filter: null };
+    issuesAttemptRef.current = { offset: 0, filter: null };
     lotOperationIdsRef.current = new Map();
     setRestaurant(null); setDashboard(null); setItems([]);
     setSuppliers([]); setAreas([]); setRequests([]); setIssues([]);
@@ -1068,6 +1087,7 @@ function RestaurantInventoryPageInner() {
   const loadRequests = useCallback(async (offset = requestsOffset, filter = requestFilter) => {
     const seq = ++requestsSeqRef.current;
     const forRestaurant = restaurantId;
+    requestsAttemptRef.current = { offset, filter };
     setRequestsLoading(true);
     try {
       const page = await listInventoryPurchaseRequestPage(restaurantId, {
@@ -1101,6 +1121,7 @@ function RestaurantInventoryPageInner() {
   const loadIssues = useCallback(async (offset = issuesOffset, filter = issueFilter) => {
     const seq = ++issuesSeqRef.current;
     const forRestaurant = restaurantId;
+    issuesAttemptRef.current = { offset, filter };
     setIssuesLoading(true);
     try {
       const page = await listInventorySupplierIssuePage(restaurantId, {
@@ -1701,7 +1722,7 @@ function RestaurantInventoryPageInner() {
             </div>
             {requestsError && (
               <div className="fd-inv-alert" role="alert">
-                {t('food.common.loadError')} <button type="button" className="fd-btn fd-btn-sm" onClick={() => loadRequests()} data-track="ui.a4070f708e.18">{t('food.common.retry')}</button>
+                {t('food.common.loadError')} <button type="button" className="fd-btn fd-btn-sm" onClick={() => loadRequests(requestsAttemptRef.current.offset, requestsAttemptRef.current.filter)} data-track="ui.a4070f708e.18">{t('food.common.retry')}</button>
               </div>
             )}
             {requestFilter && (
@@ -1798,7 +1819,7 @@ function RestaurantInventoryPageInner() {
             </div>
             {issuesError && (
               <div className="fd-inv-alert" role="alert">
-                {t('food.common.loadError')} <button type="button" className="fd-btn fd-btn-sm" onClick={() => loadIssues()} data-track="ui.a4070f708e.19">{t('food.common.retry')}</button>
+                {t('food.common.loadError')} <button type="button" className="fd-btn fd-btn-sm" onClick={() => loadIssues(issuesAttemptRef.current.offset, issuesAttemptRef.current.filter)} data-track="ui.a4070f708e.19">{t('food.common.retry')}</button>
               </div>
             )}
             {issueFilter && (

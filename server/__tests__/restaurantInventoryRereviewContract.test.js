@@ -186,6 +186,34 @@ describe('inventory re-review client contract', () => {
     expect(page).toContain('const supplierFieldsReady =');
   });
 
+  test('twin pick mirrors server, retry replays attempt, touched supplier/area clears', () => {
+    // Client twin pick: non-deleted first, then lowest id, matching
+    // the server ORDER BY deleted_at NULLS FIRST, id, so the quantity
+    // guard and confirm branch agree with the server branch.
+    expect(page).toContain('.filter((item) => !isActiveItem(item) && matchesIdentity(item))');
+    expect(page).toContain('.sort((a, b) => (Boolean(a.deleted_at) - Boolean(b.deleted_at))');
+    expect(page).toContain('|| (Number(a.id) - Number(b.id)))[0] || null;');
+    expect(page.indexOf('(Number(a.id) - Number(b.id))'))
+      .toBeLessThan(page.indexOf("t('food.inv.reactivateItemQuantity')"));
+    expect(page).not.toContain('const inactiveItem = activeTwin ? null : (allItems || []).find(');
+    // Filter/pager retry replays the last attempted offset+filter for
+    // both lists, never the last good committed page.
+    expect(page).toContain('const requestsAttemptRef = useRef({ offset: 0, filter: null });');
+    expect(page).toContain('const issuesAttemptRef = useRef({ offset: 0, filter: null });');
+    expect(page).toContain('requestsAttemptRef.current = { offset, filter };');
+    expect(page).toContain('issuesAttemptRef.current = { offset, filter };');
+    expect(page).toContain('onClick={() => loadRequests(requestsAttemptRef.current.offset, requestsAttemptRef.current.filter)}');
+    expect(page).toContain('onClick={() => loadIssues(issuesAttemptRef.current.offset, issuesAttemptRef.current.filter)}');
+    expect(page).not.toContain('onClick={() => loadRequests()} data-track="ui.a4070f708e.18"');
+    expect(page).not.toContain('onClick={() => loadIssues()} data-track="ui.a4070f708e.19"');
+    // Untouched supplier/area preserve on reactivation; touched and
+    // emptied is an explicit null clear.
+    expect(page).toContain('supplierId: supplierId ?? (supplierTouched ? null : undefined),');
+    expect(page).toContain('storageAreaId: form.storageAreaId ? Number(form.storageAreaId) : (areaTouched ? null : undefined),');
+    expect(page).toContain('setSupplierTouched(true); set(\'supplierId\', e.target.value);');
+    expect(page).toContain('setAreaTouched(true); set(\'storageAreaId\', e.target.value);');
+  });
+
   test('currency exponent helper covers JPY and KWD', () => {
     expect(foodShared).toContain('export function majorToMinorUnits');
     expect(foodShared).toContain("'JPY'");

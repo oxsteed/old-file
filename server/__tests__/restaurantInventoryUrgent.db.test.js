@@ -1772,6 +1772,62 @@ if (rawUrl) {
     expect(overwritten.payload.item.unit_cost_currency_code).toBe('USD');
   });
 
+  test('empty-string fields preserve on reactivation, reorderPoint empty falls through, explicit null clears', async () => {
+    const { rows: [supplier] } = await db.query(
+      `INSERT INTO restaurant_inventory_suppliers (restaurant_id, name, status, is_active)
+       VALUES (3,'Empty Dairy','active',TRUE) RETURNING *`
+    );
+    const { rows: [area] } = await db.query(
+      `INSERT INTO restaurant_inventory_storage_areas (restaurant_id, name, area_type, is_active)
+       VALUES (3,'Empty Cooler','walk_in_cooler',TRUE) RETURNING *`
+    );
+    const item = await seedItem({ name: 'Empty Milk', quantity: 4 });
+    await db.query(
+      `UPDATE restaurant_inventory_items
+          SET low_stock_threshold=3, reorder_point=4, sku='SKU-KEEP',
+              supplier_id=$1, supplier_name='Empty Dairy',
+              storage_area_id=$2, is_active=FALSE
+        WHERE id=$3`,
+      [supplier.id, area.id, item.id]
+    );
+
+    // Empty strings are empty inputs, not clears: sku, supplier, and
+    // area survive. reorderPoint '' falls through to the supplied
+    // lowStockThreshold instead of shadowing it with zero.
+    const revived = await call(inventory.createItem, {
+      body: {
+        name: 'Empty Milk', unit: 'ea', quantity: 0, locationId: 101, reactivate: true,
+        sku: '', supplierId: '', supplierName: '', storageAreaId: '',
+        reorderPoint: '', lowStockThreshold: 7,
+      },
+    });
+    expect(revived.error).toBeNull();
+    expect(revived.payload.reactivated).toBe(true);
+    expect(revived.payload.item.sku).toBe('SKU-KEEP');
+    expect(Number(revived.payload.item.supplier_id)).toBe(Number(supplier.id));
+    expect(revived.payload.item.supplier_name).toBe('Empty Dairy');
+    expect(Number(revived.payload.item.storage_area_id)).toBe(Number(area.id));
+    expect(Number(revived.payload.item.reorder_point)).toBe(7);
+    expect(Number(revived.payload.item.low_stock_threshold)).toBe(7);
+
+    // Explicit null is the clear instruction (client touched-then-
+    // emptied supplier/area): all three recorded fields clear.
+    await db.query('UPDATE restaurant_inventory_items SET is_active=FALSE WHERE id=$1', [item.id]);
+    const cleared = await call(inventory.createItem, {
+      body: {
+        name: 'Empty Milk', unit: 'ea', quantity: 0, locationId: 101, reactivate: true,
+        sku: null, supplierId: null, supplierName: null, storageAreaId: null,
+      },
+    });
+    expect(cleared.error).toBeNull();
+    expect(cleared.payload.item.sku).toBeNull();
+    expect(cleared.payload.item.supplier_id).toBeNull();
+    expect(cleared.payload.item.supplier_name).toBeNull();
+    expect(cleared.payload.item.storage_area_id).toBeNull();
+    // Untouched thresholds still preserve through the clear.
+    expect(Number(cleared.payload.item.reorder_point)).toBe(7);
+  });
+
   test('active twin makes deleted/inactive twin irrelevant to Add', async () => {
     const active = await seedItem({ name: 'Twin Milk', quantity: 5 });
     const inactiveTwin = await seedItem({ name: 'Twin Milk', quantity: 7 });

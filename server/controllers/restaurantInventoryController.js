@@ -654,20 +654,30 @@ exports.createItem = async (req, res, next) => {
     // explicitly supplied: an omitted field (or an empty input) is not
     // an instruction to wipe category, thresholds, sku, supplier, area,
     // or unit cost back to create-time defaults.
+    // An empty string is an empty input, not a clear instruction: it
+    // preserves like an omitted field. Only an explicit null (the
+    // client's touched-then-emptied supplier/area) clears a recorded
+    // sku, supplier, or storage area on reactivation.
+    const isEmptyString = (value) => typeof value === 'string' && value.trim() === '';
+    const suppliedValue = (key) => has(key) && !isEmptyString(req.body[key]);
     const supplied = {
       category: CATEGORIES.includes(req.body.category),
       reorderPoint: (has('reorderPoint') && req.body.reorderPoint !== null && req.body.reorderPoint !== '')
         || (has('lowStockThreshold') && req.body.lowStockThreshold !== null && req.body.lowStockThreshold !== ''),
       criticalLevel: has('criticalLevel') && req.body.criticalLevel !== null && req.body.criticalLevel !== '',
       parLevel: has('parLevel') && req.body.parLevel !== null && req.body.parLevel !== '',
-      sku: has('sku'),
-      supplier: has('supplierId') || has('supplierName'),
-      storageArea: has('storageAreaId'),
+      sku: suppliedValue('sku'),
+      supplier: suppliedValue('supplierId') || suppliedValue('supplierName'),
+      storageArea: suppliedValue('storageAreaId'),
       unitCost: has('unitCost') && req.body.unitCost !== null && req.body.unitCost !== '',
     };
     const category = supplied.category ? req.body.category : 'general';
     const quantity = parseQty(req.body.quantity) ?? 0;
-    const reorderPoint = parseQty(req.body.reorderPoint ?? req.body.lowStockThreshold, 'reorderPoint') ?? 0;
+    // reorderPoint ''/null falls through to lowStockThreshold instead
+    // of shadowing it with an empty input parsed as zero.
+    const reorderInput = [req.body.reorderPoint, req.body.lowStockThreshold]
+      .find((value) => value !== undefined && value !== null && value !== '');
+    const reorderPoint = parseQty(reorderInput, 'reorderPoint') ?? 0;
     const criticalLevel = parseQty(req.body.criticalLevel, 'criticalLevel') ?? 0;
     const parLevel = parseQty(req.body.parLevel, 'parLevel') ?? 0;
     const rawUnitCost = req.body.unitCost;
@@ -694,8 +704,8 @@ exports.createItem = async (req, res, next) => {
         unitCost: unitCost < 0 ? 'Cost cannot be negative' : undefined,
       });
     }
-    const supplierId = parsePositiveInt(req.body.supplierId);
-    const storageAreaId = parsePositiveInt(req.body.storageAreaId);
+    const supplierId = parsePositiveInt(isEmptyString(req.body.supplierId) ? null : req.body.supplierId);
+    const storageAreaId = parsePositiveInt(isEmptyString(req.body.storageAreaId) ? null : req.body.storageAreaId);
     const lotNumber = normalizeString(req.body.lotNumber, 120);
     const lotExpiresAt = parseLotExpiry(req.body.expiresAt ?? req.body.expiryDate, 'expiresAt', restaurant.timezone);
     // Stable operation ids for the whole AddItem act: the item, the supplier
