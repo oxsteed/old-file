@@ -9,7 +9,9 @@ const { AppError } = require('../../middleware/errorHandler');
 const { encrypt, decrypt } = require('../../utils/encryption');
 const { EEO_OPTIONS } = require('../careerCatalog');
 
-const KEY_VERSION = 'v1';
+// Ciphertext format marker: v2 envelope (keyId inside the blob is
+// authoritative; this column mirrors the format generation for queries).
+const KEY_VERSION = 'v2';
 
 function cleanResponses(input = {}) {
   const out = {};
