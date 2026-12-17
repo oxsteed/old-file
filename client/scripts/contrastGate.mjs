@@ -43,6 +43,9 @@ for (const hue of HUES) {
     failures.push(`missing dark-island restore for text-${hue}-200`);
   }
 }
+for (const needle of ['[class*="bg-[radial-gradient"]', '[data-surface="inverse"] .bg-purple-950', '[data-surface="inverse"] .from-slate-900', '[data-surface="inverse"] ::placeholder', '.text-violet-50', '.bg-brand-900', '.to-zinc-900', '.hover\\:bg-slate-700:hover', '.bg-purple-700.text-white', '[class*="bg-slate-950/"]']) {
+  if (!css.includes(needle)) failures.push(`missing contrast rule ${needle}`);
+}
 // Dark alpha surfaces flip light; disabled floor present.
 for (const cls of ['.bg-slate-950\\/90', '.bg-slate-900\\/70', '.bg-gray-950\\/70', '.bg-neutral-900\\/60']) {
   if (!css.includes(`html:not(.dark) ${cls}`)) failures.push(`missing dark-surface remap ${cls}`);

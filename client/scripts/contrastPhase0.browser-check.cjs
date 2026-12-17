@@ -30,7 +30,7 @@ const html = (dir) => `<!doctype html><html lang="en" dir="${dir}"><head><meta c
   <section data-surface="inverse" class="rounded-3xl p-5" style="background:linear-gradient(135deg,#78350f,#b45309)">
     <span class="text-xs font-bold uppercase tracking-[0.3em] text-amber-300">Template hero</span>
     <p class="text-amber-100 text-sm">Island tagline stays pale on dark.</p>
-    <span class="text-amber-200 text-xs">128 events catered</span><input data-island-input class="bg-slate-950 text-white" placeholder="Search">
+    <span class="text-amber-200 text-xs">128 events catered</span><div data-island-alpha class="bg-slate-950/40 text-slate-400 text-xs">Alpha panel</div><span data-island-badge class="bg-purple-950 text-purple-300 text-xs">Badge</span><input data-island-input class="bg-slate-950 text-white" placeholder="Search">
   </section>
 </main></body></html>`;
 
@@ -92,6 +92,10 @@ test('contrast phase 0: chips readable light and dark, island preserved', { time
           gradientHeading: parse(getComputedStyle(grad.querySelector('h2')).color),
           gradientBadge: parse(getComputedStyle(grad.querySelector('span')).color),
           islandPlaceholder: parse(getComputedStyle(islandInput, '::placeholder').color),
+          gradientBg: parse(getComputedStyle(grad).backgroundColor),
+          gradientImage: getComputedStyle(grad).backgroundImage,
+          islandBadgeBg: parse(getComputedStyle(document.querySelector('[data-island-badge]')).backgroundColor),
+          islandAlphaBg: parse(getComputedStyle(document.querySelector('[data-island-alpha]')).backgroundColor),
           disabledOpacity: Number(ds.opacity),
           panel: panelRgb,
         };
@@ -107,6 +111,9 @@ test('contrast phase 0: chips readable light and dark, island preserved', { time
         assert.ok(results.gradientHeading[0] < 80, `${name} gradient hero heading not dark on light: ${results.gradientHeading}`);
         assert.ok(results.gradientBadge[0] < 180, `${name} gradient badge not darkened: ${results.gradientBadge}`);
         assert.ok(results.islandPlaceholder[0] > 120, `${name} island placeholder too dark: ${results.islandPlaceholder}`);
+        assert.ok(results.gradientImage.includes('255, 247, 237') || results.gradientBg[0] > 200, `${name} gradient surface not flipped light: ${results.gradientImage}`);
+        assert.ok(results.islandAlphaBg[0] < 80, `${name} island alpha bg not restored dark: ${results.islandAlphaBg}`);
+        assert.ok(results.islandBadgeBg[0] < 80 && results.islandBadgeBg[2] > 50, `${name} island badge bg not restored dark: ${results.islandBadgeBg}`);
       }
       if (process.env.CONTRAST_SCREENSHOT_DIR) {
         await page.screenshot({ path: path.join(process.env.CONTRAST_SCREENSHOT_DIR, `${name}.png`), fullPage: true });
