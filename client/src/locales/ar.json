@@ -33454,6 +33454,8 @@
       "action_mark_ready": "وضع علامة جاهز",
       "action_mark_picked_up": "وضع علامة تم الاستلام",
       "action_recover_to": "الاسترداد إلى {{status}}",
+      "action_cancel_task": "إلغاء التوصيل",
+      "cancelTaskConfirm": "إلغاء مهمة التوصيل هذه؟",
       "cashDue": "النقد المستحق",
       "prepaid": "مدفوع مسبقًا",
       "deliveryFee": "رسوم التوصيل",

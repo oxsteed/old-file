@@ -33443,6 +33443,8 @@
       "action_mark_ready": "Mark ready",
       "action_mark_picked_up": "Mark picked up",
       "action_recover_to": "Recover to {{status}}",
+      "action_cancel_task": "Cancel delivery",
+      "cancelTaskConfirm": "Cancel this delivery task?",
       "cashDue": "Cash due",
       "prepaid": "Prepaid",
       "deliveryFee": "Delivery fee",

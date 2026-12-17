@@ -64,6 +64,7 @@ test('logProof accepts the legacy proof_type field and normalizes it', async () 
   mockQuery
     .mockResolvedValueOnce({ rows: [OWNER_RESTAURANT] })
     .mockResolvedValueOnce({ rows: [{ id: 5, status: 'En route', assigned_to: USER_ID }] })
+    .mockResolvedValueOnce({ rows: [{ id: 5, status: 'En route', assigned_to: USER_ID, food_order_id: null }] }) // locked task re-check
     .mockResolvedValueOnce({ rows: [{ id: 77, method: 'delivery' }] }) // proof INSERT
     .mockResolvedValueOnce({ rows: [{ id: 5, status: 'Completed', food_order_id: null }] }); // task UPDATE
 

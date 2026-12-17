@@ -33443,6 +33443,8 @@
       "action_mark_ready": "Marcar listo",
       "action_mark_picked_up": "Marcar recogido",
       "action_recover_to": "Recuperar a {{status}}",
+      "action_cancel_task": "Cancelar entrega",
+      "cancelTaskConfirm": "¿Cancelar esta tarea de entrega?",
       "cashDue": "Efectivo por cobrar",
       "prepaid": "Prepago",
       "deliveryFee": "Tarifa de entrega",

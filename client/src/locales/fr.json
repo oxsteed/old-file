@@ -33443,6 +33443,8 @@
       "action_mark_ready": "Marquer prêt",
       "action_mark_picked_up": "Marquer récupéré",
       "action_recover_to": "Rétablir à {{status}}",
+      "action_cancel_task": "Annuler la livraison",
+      "cancelTaskConfirm": "Annuler cette tâche de livraison ?",
       "cashDue": "Espèces à encaisser",
       "prepaid": "Prépayé",
       "deliveryFee": "Frais de livraison",

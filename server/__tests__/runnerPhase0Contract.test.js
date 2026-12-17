@@ -50,6 +50,15 @@ describe('runner Phase 0 allowed_actions', () => {
     expect(actions(task('Cancelled'))).toEqual([]);
   });
 
+  test('share_location is assignee-only; cancel manager-only; queued has no issue action', () => {
+    expect(actions(task('En route'), { canManage: true, userId: OTHER })).not.toContain('share_location');
+    expect(actions(task('En route'))).toContain('share_location');
+    const queuedManager = contract.allowedActions(task('Queued', { assigned_to: null }), { canManage: true, userId: OTHER });
+    expect(queuedManager.map((a) => a.action)).toEqual(['cancel']);
+    expect(actions(task('Assigned'), { canManage: true, userId: OTHER })).toContain('cancel');
+    expect(actions(task('Assigned'))).not.toContain('cancel');
+  });
+
   test('status keys are canonical snake_case for every status', () => {
     expect(contract.TASK_STATUSES.map(contract.statusKey)).toEqual([
       'queued', 'assigned', 'ready', 'picked_up', 'en_route', 'completed', 'issue', 'cancelled',
@@ -94,5 +103,23 @@ describe('runner Phase 0 projection privacy', () => {
     expect(projected.contact_rule).toBeNull();
     expect(projected.delivery_area).toBe('Springfield, OH');
     expect(projected.allowed_actions.map((a) => a.action)).toEqual(['claim', 'decline']);
+    expect(projected.customer_name).toBeNull();
+    expect(projected.stop_name).toBeNull();
+    for (const key of ['food_order_id', 'order_reference', 'order_number', 'items_summary',
+      'total_cents', 'payment_status', 'assigned_to', 'route_window', 'requires_proof']) {
+      expect(projected).not.toHaveProperty(key);
+    }
+  });
+
+  test('mutation summary carries no notes, stop, contact rule, or coordinates', () => {
+    const summary = contract.projectRunnerTaskSummary({
+      ...row, notes: 'internal', last_latitude: 39.9, last_longitude: -83.8,
+      created_by: OTHER, customer_contact_rule: 'Call on arrival',
+    }, { userId: RUNNER });
+    expect(summary.status_key).toBe('ready');
+    for (const key of ['notes', 'stop_name', 'customer_contact_rule', 'last_latitude',
+      'last_longitude', 'created_by', 'customer_name', 'delivery_address']) {
+      expect(summary).not.toHaveProperty(key);
+    }
   });
 });

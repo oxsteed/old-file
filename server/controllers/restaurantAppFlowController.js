@@ -10242,7 +10242,7 @@ exports.updateRunnerDispatch = async (req, res, next) => {
                 updated_at = NOW()
           WHERE restaurant_id = $7 AND id = $8
             ${locationScope.mode === 'assigned' ? 'AND location_id = ANY($9::bigint[])' : ''}
-          RETURNING *`,
+          RETURNING ${runnerContract.TASK_SUMMARY_RETURNING}`,
         [
           release,
           hasAssignedTo,
@@ -10258,8 +10258,8 @@ exports.updateRunnerDispatch = async (req, res, next) => {
       return updated;
     }, 'runner_dispatch_update');
     if (!task) throw new AppError('Runner task not found', 404, 'runner_task_not_found');
-    broadcastRestaurant(restaurant, 'food:runner:dispatch:updated', { task });
-    res.json({ task });
+    broadcastRestaurant(restaurant, 'food:runner:dispatch:updated', { taskId: task.id });
+    res.json({ task: runnerContract.projectRunnerTaskSummary(task, { canManage, userId: req.user.id }) });
   } catch (err) {
     next(err);
   }
@@ -10328,7 +10328,7 @@ exports.completeRunnerHandoff = async (req, res, next) => {
                 updated_at = NOW()
           WHERE restaurant_id = $2 AND id = $3
             ${locationScope.mode === 'assigned' ? 'AND location_id = ANY($4::bigint[])' : ''}
-          RETURNING *`,
+          RETURNING ${runnerContract.TASK_SUMMARY_RETURNING}`,
         [handoffAt, restaurantId, taskId, ...(locationScope.mode === 'assigned' ? [locationScope.location_ids] : [])]
       );
       let proof = null;
@@ -10340,7 +10340,7 @@ exports.completeRunnerHandoff = async (req, res, next) => {
           `INSERT INTO restaurant_runner_proofs
              (restaurant_id, task_id, method, note, created_by)
            VALUES ($1,$2,$3,$4,$5)
-           RETURNING *`,
+           RETURNING id, task_id, method, note, created_by, created_at`,
           [
             restaurantId,
             taskId,
@@ -10372,7 +10372,7 @@ exports.completeRunnerHandoff = async (req, res, next) => {
                   updated_at = NOW()
             WHERE id = $3 AND restaurant_id = $4 AND fulfillment_type = 'delivery'
               AND status IN ('accepted','preparing','ready')
-            RETURNING *`,
+            RETURNING id, restaurant_id, location_id, status, queue_number, completed_at, handed_off_at`,
           [handoffAt, req.user.id, task.food_order_id, restaurantId]
         );
         order = completedOrder || null;
@@ -10396,8 +10396,12 @@ exports.completeRunnerHandoff = async (req, res, next) => {
     if (result.order) {
       require('../services/foodCashbackService').hookFoodCashback(result.order.id, 'earn');
     }
-    broadcastRestaurant(restaurant, 'food:runner:handoff', result);
-    res.status(201).json(result);
+    broadcastRestaurant(restaurant, 'food:runner:handoff', { taskId: result.task.id, order: result.order });
+    res.status(201).json({
+      task: runnerContract.projectRunnerTaskSummary(result.task, { canManage, userId: req.user.id }),
+      proof: result.proof,
+      order: result.order,
+    });
   } catch (err) {
     next(err);
   }
@@ -10436,12 +10440,7 @@ exports.listRunnerOffers = async (req, res, next) => {
     );
     // D-2296: offers reveal area/cash/fee/expiry only, never full address,
     // instructions, contact rule, or customer identity before claim.
-    const offers = offerRows.map((row) => {
-      const projected = runnerContract.projectRunnerTask(row, { userId: req.user.id, revealAddress: false });
-      projected.customer_name = null;
-      projected.stop_name = projected.delivery_area || null;
-      return projected;
-    });
+    const offers = offerRows.map((row) => runnerContract.projectRunnerOffer(row));
     res.json({ offers });
   } catch (err) {
     next(err);
@@ -10479,7 +10478,7 @@ exports.claimRunnerTask = async (req, res, next) => {
                WHERE d.task_id = restaurant_runner_tasks.id
                  AND d.runner_user_id = $1
             )
-          RETURNING *`,
+          RETURNING ${runnerContract.TASK_SUMMARY_RETURNING}`,
         taskParams
       );
       if (!claimed) {
@@ -10498,8 +10497,8 @@ exports.claimRunnerTask = async (req, res, next) => {
       }
       return claimed;
     });
-    broadcastRestaurant(restaurant, 'food:runner:task:claimed', { task });
-    res.json({ task });
+    broadcastRestaurant(restaurant, 'food:runner:task:claimed', { taskId: task.id, runnerUserId: req.user.id });
+    res.json({ task: runnerContract.projectRunnerTaskSummary(task, { userId: req.user.id }) });
   } catch (err) {
     next(err);
   }
@@ -10528,7 +10527,7 @@ exports.declineRunnerTask = async (req, res, next) => {
           ${declineLocationFilter}
        ON CONFLICT (task_id, runner_user_id)
        DO UPDATE SET reason = EXCLUDED.reason, created_at = NOW()
-       RETURNING *`,
+       RETURNING id, task_id, runner_user_id, reason, created_at`,
       declineParams
     );
     if (!decline) throw new AppError('This delivery offer is no longer available', 409, 'runner_offer_unavailable');
@@ -10567,44 +10566,55 @@ exports.logRunnerLocation = async (req, res, next) => {
     if (!taskId) {
       throw new AppError('Validation failed', 400, 'validation_failed', { taskId: 'Runner task is required' });
     }
-    const taskParams = [taskId, restaurantId];
-    const taskLocationFilter = locationScope.mode === 'assigned'
-      ? ` AND location_id = ANY($${taskParams.push(locationScope.location_ids)}::bigint[])`
-      : '';
-    const { rows: [task] } = await pool.query(
-      `SELECT id, assigned_to, status FROM restaurant_runner_tasks WHERE id = $1 AND restaurant_id = $2${taskLocationFilter}`,
-      taskParams
-    );
-    if (!task) throw new AppError('Runner task not found', 404, 'runner_task_not_found');
-    if (String(task.assigned_to || '') !== String(req.user.id)) {
-      throw new AppError('This runner task is assigned to another user', 403, 'runner_task_not_assigned');
-    }
-    if (task.status !== 'En route') {
-      throw new AppError('Location sharing is only active while en route', 409, 'runner_location_not_en_route');
-    }
-    const runnerUserId = req.user.id;
-    // Always use server time; ignore client capturedAt (prevents backdating).
-    const { rows: [ping] } = await pool.query(
-      `INSERT INTO restaurant_runner_location_pings
-         (restaurant_id, task_id, runner_user_id, latitude, longitude, accuracy_meters, captured_at)
-       VALUES ($1,$2,$3,$4,$5,$6,NOW())
-       RETURNING id, task_id, runner_user_id, latitude, longitude, accuracy_meters, captured_at`,
-      [restaurantId, taskId, runnerUserId, latitude, longitude, accuracyMeters]
-    );
-    const updateParams = [latitude, longitude, ping.captured_at, taskId, restaurantId];
-    const updateLocationFilter = locationScope.mode === 'assigned'
-      ? ` AND location_id = ANY($${updateParams.push(locationScope.location_ids)}::bigint[])`
-      : '';
-    await pool.query(
-      `UPDATE restaurant_runner_tasks
-          SET last_latitude = $1,
-              last_longitude = $2,
-              last_location_at = $3,
-              updated_at = NOW()
-        WHERE id = $4 AND restaurant_id = $5${updateLocationFilter}`,
-      updateParams
-    );
-    broadcastRestaurant(restaurant, 'food:runner:location', { ping });
+    // Lock, re-check assignee + En route, insert ping, and update the
+    // task's last location in one transaction: a completion or
+    // reassignment racing the check must not record a ping afterwards.
+    const ping = await withTransaction(pool, async (client) => {
+      const taskParams = [taskId, restaurantId];
+      const taskLocationFilter = locationScope.mode === 'assigned'
+        ? ` AND location_id = ANY($${taskParams.push(locationScope.location_ids)}::bigint[])`
+        : '';
+      const { rows: [task] } = await client.query(
+        `SELECT id, assigned_to, status FROM restaurant_runner_tasks
+          WHERE id = $1 AND restaurant_id = $2${taskLocationFilter} FOR UPDATE`,
+        taskParams
+      );
+      if (!task) throw new AppError('Runner task not found', 404, 'runner_task_not_found');
+      if (String(task.assigned_to || '') !== String(req.user.id)) {
+        throw new AppError('This runner task is assigned to another user', 403, 'runner_task_not_assigned');
+      }
+      if (task.status !== 'En route') {
+        throw new AppError('Location sharing is only active while en route', 409, 'runner_location_not_en_route');
+      }
+      // Always use server time; ignore client capturedAt (prevents backdating).
+      const { rows: [createdPing] } = await client.query(
+        `INSERT INTO restaurant_runner_location_pings
+           (restaurant_id, task_id, runner_user_id, latitude, longitude, accuracy_meters, captured_at)
+         VALUES ($1,$2,$3,$4,$5,$6,NOW())
+         RETURNING id, task_id, runner_user_id, latitude, longitude, accuracy_meters, captured_at`,
+        [restaurantId, taskId, req.user.id, latitude, longitude, accuracyMeters]
+      );
+      const updateParams = [latitude, longitude, createdPing.captured_at, taskId, restaurantId];
+      const updateLocationFilter = locationScope.mode === 'assigned'
+        ? ` AND location_id = ANY($${updateParams.push(locationScope.location_ids)}::bigint[])`
+        : '';
+      await client.query(
+        `UPDATE restaurant_runner_tasks
+            SET last_latitude = $1,
+                last_longitude = $2,
+                last_location_at = $3,
+                updated_at = NOW()
+          WHERE id = $4 AND restaurant_id = $5 AND status = 'En route'${updateLocationFilter}`,
+        updateParams
+      );
+      return createdPing;
+    }, 'runner_location_ping');
+    // Identifiers only on the socket: precise coordinates never broadcast.
+    broadcastRestaurant(restaurant, 'food:runner:location', {
+      taskId: ping.task_id,
+      runnerUserId: ping.runner_user_id,
+      capturedAt: ping.captured_at,
+    });
     res.status(201).json({ ping });
   } catch (err) {
     next(err);
@@ -10652,8 +10662,8 @@ exports.listRunnerSettlements = async (req, res, next) => {
     const settlements = rows.map((row) => {
       const allowed = [];
       let blockedReasonKey = null;
-      if (canManage && row.status === 'pending') allowed.push('approve');
-      if (canManage && ['pending', 'approved'].includes(row.status)
+      if (canManage && ['pending', 'disputed'].includes(row.status)) allowed.push('approve');
+      if (canManage && ['pending', 'approved', 'disputed'].includes(row.status)
         && Number(row.cash_collected_cents || 0) > Number(row.cash_remitted_cents || 0)) {
         allowed.push('record_remittance');
       }
@@ -10752,6 +10762,23 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
       const effectiveRemitted = suppliedRemitted !== null
         ? suppliedRemitted
         : Number(existingSettlement?.cash_remitted_cents || 0);
+      // Recorded cash never decreases. Explicit zero (or any lower figure)
+      // from a second manager must not erase the runner's reported cash
+      // or recorded remittance; corrections go through dispute/void with
+      // the figures intact, never a silent rewrite. Once approved, the
+      // collected figure is frozen outright.
+      if (existingSettlement && suppliedCollected !== null
+        && suppliedCollected < Number(existingSettlement.cash_collected_cents || 0)) {
+        throw new AppError('Recorded cash collected cannot be reduced', 409, 'cash_collection_cannot_decrease');
+      }
+      if (existingSettlement && suppliedRemitted !== null
+        && suppliedRemitted < Number(existingSettlement.cash_remitted_cents || 0)) {
+        throw new AppError('Recorded cash remitted cannot be reduced', 409, 'cash_remittance_cannot_decrease');
+      }
+      if (existingSettlement?.status === 'approved' && suppliedCollected !== null
+        && suppliedCollected !== Number(existingSettlement.cash_collected_cents || 0)) {
+        throw new AppError('Approved settlement cash collected is frozen', 409, 'settlement_cash_frozen');
+      }
       if (effectiveCollected > 0 && !task.cash_collection_required) {
         throw new AppError('This delivery does not require cash collection', 409, 'cash_collection_not_required');
       }
@@ -10822,14 +10849,26 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
                                         ELSE restaurant_runner_settlements.remitted_by END,
                      status = EXCLUDED.status,
                      note = COALESCE(EXCLUDED.note, restaurant_runner_settlements.note),
-                     -- Approver is recorded on approve only; paid never overwrites it.
-                     approved_by = CASE WHEN EXCLUDED.status = 'approved' THEN EXCLUDED.approved_by
+                     -- Approver is recorded on the transition into approved
+                     -- only. Re-approving or recording remittance while
+                     -- already approved must not swap the approver (that
+                     -- would let the original approver mark it paid), and
+                     -- paid never overwrites it.
+                     approved_by = CASE WHEN EXCLUDED.status = 'approved'
+                                          AND restaurant_runner_settlements.status <> 'approved'
+                                        THEN EXCLUDED.approved_by
                                         ELSE restaurant_runner_settlements.approved_by END,
-                     approved_at = CASE WHEN EXCLUDED.status = 'approved' THEN NOW() ELSE restaurant_runner_settlements.approved_at END,
+                     approved_at = CASE WHEN EXCLUDED.status = 'approved'
+                                          AND restaurant_runner_settlements.status <> 'approved'
+                                        THEN NOW() ELSE restaurant_runner_settlements.approved_at END,
                      paid_at = CASE WHEN EXCLUDED.status = 'paid' AND restaurant_runner_settlements.status <> 'paid' THEN NOW() ELSE restaurant_runner_settlements.paid_at END,
                      payment_reference = COALESCE(EXCLUDED.payment_reference, restaurant_runner_settlements.payment_reference),
                      metadata = restaurant_runner_settlements.metadata || EXCLUDED.metadata
-       RETURNING *`,
+       RETURNING id, restaurant_id, location_id, task_id, food_order_id,
+                 runner_user_id, delivery_fee_cents, tip_cents,
+                 cash_collected_cents, cash_remitted_cents, remitted_at,
+                 status, note, approved_by, approved_at, paid_at,
+                 payment_reference, created_at, updated_at`,
         [
           restaurantId,
           task.location_id,

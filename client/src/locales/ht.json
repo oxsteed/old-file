@@ -33443,6 +33443,8 @@
       "action_mark_ready": "Make pare",
       "action_mark_picked_up": "Make ramase",
       "action_recover_to": "Retounen nan {{status}}",
+      "action_cancel_task": "Anile livrezon",
+      "cancelTaskConfirm": "Anile travay livrezon sa a?",
       "cashDue": "Lajan kach pou kolekte",
       "prepaid": "Peye davans",
       "deliveryFee": "Frè livrezon",

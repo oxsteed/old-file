@@ -54,7 +54,9 @@ function allowedActions(task, { canManage = false, userId = null } = {}) {
     case 'En route':
       actions.push({ action: 'mark_delivered', to_status: 'Completed' });
       actions.push({ action: 'log_proof' });
-      actions.push({ action: 'share_location' });
+      // Location is the assigned runner's own signal; a manager viewing
+      // the job must never be offered a share action the server rejects.
+      if (isAssignee) actions.push({ action: 'share_location' });
       break;
     case 'Issue':
       for (const target of TASK_TRANSITIONS.Issue) {
@@ -68,7 +70,15 @@ function allowedActions(task, { canManage = false, userId = null } = {}) {
     default:
       break;
   }
-  if (!['Completed', 'Cancelled'].includes(task.status)) {
+  // Cancel is a legal manager transition from these states; surface it
+  // instead of leaving managers with no allowed action on a Queued job.
+  if (canManage && ['Queued', 'Assigned', 'Ready'].includes(task.status)) {
+    actions.push({ action: 'cancel', to_status: 'Cancelled' });
+  }
+  // Report-issue is only offered where Issue is a legal transition (or
+  // the job is already in Issue and a further report is meaningful).
+  // Queued -> Issue is not in the state machine.
+  if (task.status === 'Issue' || TASK_TRANSITIONS[task.status]?.has('Issue')) {
     actions.push({ action: 'report_issue' });
   }
   return actions;
@@ -93,10 +103,45 @@ function deliveryArea(address) {
   return [city, state].filter(Boolean).join(', ') || null;
 }
 
-// Narrow job projection. `revealAddress` is true only for the assigned
-// runner and managers; offers get area only. No SELECT * fields, no
-// customer phone/email, no other-runner data, no precise coordinates.
+// Pre-claim offer projection: explicit whitelist. No customer identity,
+// stop/address/instructions/contact rule, order ids/references, item
+// detail, route window, totals, or assignee data before claim. Area,
+// item count, cash/fee/tip, currency, and timing are the fair-offer facts.
+function projectRunnerOffer(row) {
+  const address = row.delivery_address_json || null;
+  return {
+    id: row.id,
+    restaurant_id: row.restaurant_id,
+    location_id: row.location_id ?? null,
+    store_name: row.store_name || null,
+    task_type: row.task_type,
+    status: row.status,
+    status_key: statusKey(row.status),
+    customer_name: null,
+    stop_name: null,
+    delivery_address: null,
+    delivery_area: deliveryArea(address),
+    delivery_instructions: null,
+    contact_rule: null,
+    item_count: row.item_count == null ? null : Number(row.item_count),
+    cash_collection_required: Boolean(row.cash_collection_required),
+    cash_due_cents: row.cash_collection_required ? Number(row.total_cents || 0) : 0,
+    delivery_fee_cents: Number(row.delivery_fee_cents || 0),
+    tip_cents: Number(row.tip_cents || 0),
+    currency_code: row.currency_code || 'USD',
+    offer_expires_at: row.offer_expires_at || null,
+    pickup_eta_at: row.pickup_eta_at || null,
+    delivery_eta_at: row.delivery_eta_at || null,
+    promised_at: row.promised_at || null,
+    created_at: row.created_at,
+    allowed_actions: [{ action: 'claim' }, { action: 'decline' }],
+  };
+}
+
+// Narrow job projection for the assigned runner and managers.
+// No SELECT * fields, no customer phone/email, no precise coordinates.
 function projectRunnerTask(row, { canManage = false, userId = null, revealAddress = true } = {}) {
+  if (!revealAddress) return projectRunnerOffer(row);
   const address = row.delivery_address_json || null;
   const cashDue = row.cash_collection_required ? Number(row.total_cents || 0) : 0;
   return {
@@ -113,12 +158,10 @@ function projectRunnerTask(row, { canManage = false, userId = null, revealAddres
     status_key: statusKey(row.status),
     route_window: row.route_window || null,
     customer_name: row.customer_name || null,
-    delivery_address: revealAddress ? formatDeliveryAddress(address) : null,
+    delivery_address: formatDeliveryAddress(address),
     delivery_area: deliveryArea(address),
-    delivery_instructions: revealAddress
-      ? (address?.instructions || address?.notes || null)
-      : null,
-    contact_rule: revealAddress ? (row.customer_contact_rule || null) : null,
+    delivery_instructions: address?.instructions || address?.notes || null,
+    contact_rule: row.customer_contact_rule || null,
     items_summary: row.items_summary || null,
     item_count: row.item_count == null ? null : Number(row.item_count),
     cash_collection_required: Boolean(row.cash_collection_required),
@@ -137,9 +180,41 @@ function projectRunnerTask(row, { canManage = false, userId = null, revealAddres
     picked_up_at: row.picked_up_at || null,
     completed_at: row.completed_at || null,
     created_at: row.created_at,
-    allowed_actions: revealAddress
-      ? allowedActions(row, { canManage, userId })
-      : [{ action: 'claim' }, { action: 'decline' }],
+    allowed_actions: allowedActions(row, { canManage, userId }),
+  };
+}
+
+// Mutation receipt projection: identifiers, status, assignment, and
+// timing only. Never task notes, stop name, contact rule, last known
+// coordinates, creator, or other row internals. Clients refresh the
+// dashboard job card for the full assignee/manager projection.
+const TASK_SUMMARY_RETURNING = `id, restaurant_id, location_id, food_order_id,
+  order_reference, task_type, status, requires_proof,
+  cash_collection_required, assigned_to, offer_expires_at, pickup_eta_at,
+  delivery_eta_at, picked_up_at, completed_at, created_at, updated_at`;
+
+function projectRunnerTaskSummary(row, { canManage = false, userId = null } = {}) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    restaurant_id: row.restaurant_id,
+    location_id: row.location_id ?? null,
+    food_order_id: row.food_order_id ?? null,
+    order_reference: row.order_reference,
+    task_type: row.task_type,
+    status: row.status,
+    status_key: statusKey(row.status),
+    requires_proof: Boolean(row.requires_proof),
+    cash_collection_required: Boolean(row.cash_collection_required),
+    assigned_to: row.assigned_to ?? null,
+    offer_expires_at: row.offer_expires_at || null,
+    pickup_eta_at: row.pickup_eta_at || null,
+    delivery_eta_at: row.delivery_eta_at || null,
+    picked_up_at: row.picked_up_at || null,
+    completed_at: row.completed_at || null,
+    created_at: row.created_at,
+    updated_at: row.updated_at || null,
+    allowed_actions: allowedActions(row, { canManage, userId }),
   };
 }
 
@@ -173,6 +248,9 @@ module.exports = {
   formatDeliveryAddress,
   deliveryArea,
   projectRunnerTask,
+  projectRunnerOffer,
+  projectRunnerTaskSummary,
+  TASK_SUMMARY_RETURNING,
   RUNNER_TASK_SELECT,
   RUNNER_TASK_JOINS,
 };

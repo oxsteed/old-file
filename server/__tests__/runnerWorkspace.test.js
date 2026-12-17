@@ -192,14 +192,39 @@ test('returns restaurant-labelled offers and assigned tasks across workspaces', 
       { restaurant_id: 7, business_id: 40, restaurant_name: 'North Kitchen', business_name: 'Ox Group', role: 'employee' },
       { restaurant_id: 9, business_id: 41, restaurant_name: 'South Kitchen', business_name: 'South Foods', role: 'employee' },
     ] })
-    .mockResolvedValueOnce({ rows: [{ id: 81, restaurant_id: 9, business_id: 41, restaurant_name: 'South Kitchen', status: 'Ready' }] })
-    .mockResolvedValueOnce({ rows: [{ id: 72, restaurant_id: 7, business_id: 40, restaurant_name: 'North Kitchen', assigned_to: USER_ID }] });
+    .mockResolvedValueOnce({ rows: [{
+      id: 81, restaurant_id: 9, business_id: 41, restaurant_name: 'South Kitchen', status: 'Ready',
+      stop_name: '1 Main St', customer_name: 'Guest', customer_contact_rule: 'Call',
+      delivery_address_json: { line1: '1 Main St', city: 'Springfield', state: 'OH', instructions: 'Side door' },
+      order_metadata: { trackingToken: 'secret' }, notes: 'internal', last_latitude: 39.9,
+    }] })
+    .mockResolvedValueOnce({ rows: [{
+      id: 72, restaurant_id: 7, business_id: 40, restaurant_name: 'North Kitchen', assigned_to: USER_ID,
+      status: 'En route', stop_name: '2 Main St', customer_name: 'Guest Two',
+      delivery_address_json: { line1: '2 Main St', city: 'Springfield', state: 'OH' },
+      order_metadata: { trackingToken: 'secret' }, notes: 'internal', last_latitude: 39.9,
+    }] });
 
   const res = await request(buildApp()).get('/api/runner/inbox');
 
   expect(res.status).toBe(200);
   expect(res.body.offers[0]).toMatchObject({ restaurant_id: 9, restaurant_name: 'South Kitchen' });
   expect(res.body.assignments[0]).toMatchObject({ restaurant_id: 7, restaurant_name: 'North Kitchen' });
+  // Inbox PII: offers pre-claim hide identity/address; neither leg carries
+  // order metadata, task notes, or coordinates.
+  expect(res.body.offers[0].customer_name).toBeNull();
+  expect(res.body.offers[0].stop_name).toBeNull();
+  expect(res.body.offers[0].delivery_address).toBeNull();
+  expect(res.body.offers[0].delivery_area).toBe('Springfield, OH');
+  for (const row of [...res.body.offers, ...res.body.assignments]) {
+    expect(row).not.toHaveProperty('order_metadata');
+    expect(row).not.toHaveProperty('notes');
+    expect(row).not.toHaveProperty('last_latitude');
+  }
+  expect(mockQuery.mock.calls[1][0]).not.toMatch(/SELECT t\.\*/);
+  expect(mockQuery.mock.calls[1][0]).not.toMatch(/order_metadata/);
+  expect(mockQuery.mock.calls[2][0]).not.toMatch(/SELECT t\.\*/);
+  expect(mockQuery.mock.calls[2][0]).not.toMatch(/order_metadata/);
   expect(mockQuery.mock.calls[1][1]).toEqual([USER_ID, 7, 9]);
   expect(mockQuery.mock.calls[2][0]).toMatch(/t\.assigned_to = \$1/);
   spy.mockRestore();

@@ -73,31 +73,28 @@ function normalizeActions(raw) {
 function fallbackTaskActions(task) {
   const key = statusKeyOf(task);
   switch (key) {
-    case 'queued':
-      return [{ action: 'mark_ready' }, { action: 'report_issue' }];
     case 'assigned':
-      return [{ action: 'mark_ready' }, { action: 'log_proof' }, { action: 'report_issue' }];
+      return [{ action: 'mark_ready' }, { action: 'report_issue' }];
     case 'ready':
-      return [{ action: 'mark_picked_up' }, { action: 'log_proof' }, { action: 'report_issue' }];
+      return [{ action: 'mark_picked_up' }, { action: 'report_issue' }];
     case 'picked_up':
-      return [{ action: 'start_delivery' }, { action: 'log_proof' }, { action: 'report_issue' }];
+      return [{ action: 'start_delivery' }, { action: 'report_issue' }];
     case 'en_route':
       return [
         { action: 'mark_delivered' }, { action: 'share_location' },
         { action: 'log_proof' }, { action: 'report_issue' },
       ];
-    case 'completed': {
-      const actions = [];
-      if (task.cash_collection_required !== false) actions.push({ action: 'create_settlement' });
-      actions.push({ action: 'log_proof' });
-      return actions;
-    }
+    case 'completed':
+      return task.cash_collection_required === true
+        ? [{ action: 'create_settlement' }]
+        : [];
     case 'issue':
       return [
         { action: 'recover', to_status: 'Assigned' },
+        { action: 'recover', to_status: 'Ready' },
+        { action: 'recover', to_status: 'Picked up' },
         { action: 'recover', to_status: 'En route' },
-        { action: 'recover', to_status: 'Cancelled' },
-        { action: 'log_proof' },
+        { action: 'report_issue' },
       ];
     default:
       return [];
@@ -169,6 +166,7 @@ function LocationShareToggle({ task, restaurantId }) {
   }, [task, sharing, stop]);
 
   const start = () => {
+    if (watchRef.current != null) return;
     if (!navigator.geolocation) {
       toast.error(t('food.runner.geoUnsupported'));
       return;
@@ -181,7 +179,12 @@ function LocationShareToggle({ task, restaurantId }) {
         latitude: coords.latitude,
         longitude: coords.longitude,
         accuracyMeters: coords.accuracy,
-      }).catch(() => {});
+      }).catch(() => {
+        // Server rejected the ping (task completed/reassigned): stop
+        // sharing instead of silently pretending location is live.
+        toast.error(t('food.common.loadError'));
+        stop();
+      });
     };
     watchRef.current = navigator.geolocation.watchPosition(
       (pos) => post(pos.coords),
@@ -468,6 +471,16 @@ function TaskCard({ task, restaurantId, onRefresh, defaultCurrency, timeZone }) 
               </button>
             );
           })}
+        {hasAction(actions, 'cancel') && (
+          <button
+            className="fd-btn-danger fd-btn-sm"
+            disabled={busy}
+            onClick={() => { if (window.confirm(t('food.runner.cancelTaskConfirm'))) advance('Cancelled'); }}
+            data-track="ui.42d5812ef7.25"
+          >
+            {t('food.runner.action_cancel_task')}
+          </button>
+        )}
         {hasAction(actions, 'create_settlement') && (
           <button
             className="fd-btn-secondary fd-btn-sm"
@@ -507,20 +520,31 @@ const SETTLEMENT_STATUSES = ['pending', 'approved', 'paid', 'disputed', 'voided'
 const SETTLEMENT_BLOCKED_KEYS = ['same_approver', 'cash_remittance_required', 'approver_unknown'];
 
 // Resilience fallback when a settlement carries no allowed_actions.
-function settlementActions(settlement) {
+function settlementActions(settlement, viewer) {
   const normalized = normalizeActions(settlement.allowed_actions);
   if (normalized) return normalized.map((entry) => entry.action);
+  // Fallback mirrors the server role rules; without a manager viewer it
+  // offers nothing rather than approve/pay buttons the server rejects.
+  if (!viewer?.can_manage) return [];
   const actions = [];
-  if (settlement.status === 'pending') actions.push('approve');
-  if (settlement.status === 'approved') actions.push('mark_paid');
-  if (['pending', 'approved'].includes(settlement.status)
-    && Number(settlement.cash_collected_cents || 0) > 0) actions.push('record_remittance');
+  if (['pending', 'disputed'].includes(settlement.status)) actions.push('approve');
+  if (['pending', 'approved', 'disputed'].includes(settlement.status)
+    && Number(settlement.cash_collected_cents || 0) > Number(settlement.cash_remitted_cents || 0)) {
+    actions.push('record_remittance');
+  }
+  if (settlement.status === 'approved'
+    && settlement.approved_by
+    && String(settlement.approved_by) !== String(viewer.user_id)
+    && Number(settlement.cash_collected_cents || 0) <= Number(settlement.cash_remitted_cents || 0)) {
+    actions.push('mark_paid');
+  }
   return actions;
 }
 
 function SettlementsSection({ restaurantId, refreshSignal, defaultCurrency }) {
   const { t, i18n } = useTranslation();
   const [settlements, setSettlements] = useState([]);
+  const [viewer, setViewer] = useState(null);
   const [loadError, setLoadError] = useState(false);
   const [busyId, setBusyId] = useState(null);
 
@@ -528,6 +552,7 @@ function SettlementsSection({ restaurantId, refreshSignal, defaultCurrency }) {
     try {
       const { data } = await api.get(`/restaurants/${restaurantId}/runner/settlements`);
       setSettlements(data?.settlements || []);
+      setViewer(data?.viewer || null);
       setLoadError(false);
     } catch {
       // Keep last-good settlements; the error row below offers a retry
@@ -566,7 +591,7 @@ function SettlementsSection({ restaurantId, refreshSignal, defaultCurrency }) {
       {settlements.map((s) => {
         const currency = s.currency_code || defaultCurrency;
         const fmt = (cents) => moneyMinor(cents ?? 0, currency, i18n.language);
-        const actions = settlementActions(s);
+        const actions = settlementActions(s, viewer);
         const busy = busyId === s.id;
         const statusText = SETTLEMENT_STATUSES.includes(s.status)
           ? t(`food.runner.settlement_${s.status}`)

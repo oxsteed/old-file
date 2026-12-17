@@ -82,6 +82,7 @@ ddescribe('Runner Phase 0 backend', () => {
   beforeAll(async () => {
     const owner = await makeUser('Olivia', 'Owner');
     const manager = await makeUser('Manny', 'Manager');
+    const managerB = await makeUser('Bea', 'Manager');
     const runner = await makeUser('Rita', 'Runner');
     const otherRunner = await makeUser('Omar', 'Other');
     const { rows: [biz] } = await pool.query(
@@ -94,7 +95,7 @@ ddescribe('Runner Phase 0 backend', () => {
       [biz.id, owner]
     );
     const restaurantId = rest.id;
-    for (const [userId, role] of [[manager, 'manager'], [runner, 'employee'], [otherRunner, 'employee']]) {
+    for (const [userId, role] of [[manager, 'manager'], [managerB, 'manager'], [runner, 'employee'], [otherRunner, 'employee']]) {
       await pool.query(
         `INSERT INTO business_members (business_id, owner_id, member_id, role, invite_email, status)
          VALUES ($1, $2, $3, $4, $5, 'active')`,
@@ -176,7 +177,7 @@ ddescribe('Runner Phase 0 backend', () => {
       [restaurantId, otherTask.id, otherRunner, task.id, runner]
     );
     fx = {
-      owner, manager, runner, otherRunner,
+      owner, manager, managerB, runner, otherRunner,
       businessId: biz.id, restaurantId, locationId: primary.id,
       orderId: order.id, taskId: task.id, offerTaskId: offerTask.id, otherTaskId: otherTask.id,
     };
@@ -281,6 +282,95 @@ ddescribe('Runner Phase 0 backend', () => {
     expect(offer.delivery_area).toBe('Springfield, OH');
     expect(offer.cash_due_cents).toBe(2000);
     expect(offer.allowed_actions.map((a) => a.action)).toEqual(['claim', 'decline']);
+    expect(offer.stop_name).toBeNull();
+    for (const key of ['food_order_id', 'order_reference', 'items_summary', 'total_cents', 'assigned_to']) {
+      expect(offer).not.toHaveProperty(key);
+    }
+  });
+
+  test('A approves, B cannot zero or steal approver, A cannot pay', async () => {
+    const { rows: [order2] } = await pool.query(
+      `INSERT INTO food_orders
+         (restaurant_id, business_id, location_id, guest_name, fulfillment_type,
+          status, payment_status, subtotal_cents, tax_cents, tip_cents, total_cents,
+          delivery_fee_cents, currency_code, queue_number, metadata)
+       VALUES ($1,$2,$3,'Guest Three','delivery','completed','unpaid',
+               1500,100,400,2000,300,'USD',79,'{}'::jsonb)
+       RETURNING id`,
+      [fx.restaurantId, fx.businessId, fx.locationId]
+    );
+    const { rows: [task2] } = await pool.query(
+      `INSERT INTO restaurant_runner_tasks
+         (restaurant_id, location_id, food_order_id, order_reference, stop_name, task_type,
+          status, requires_proof, cash_collection_required, assigned_to, created_by,
+          handoff_at, completed_at)
+       VALUES ($1,$2,$3,'#79','Elsewhere','Delivery','Completed',TRUE,TRUE,$4,$5,NOW(),NOW())
+       RETURNING id`,
+      [fx.restaurantId, fx.locationId, order2.id, fx.runner, fx.owner]
+    );
+    const params = { restaurantId: fx.restaurantId, taskId: task2.id };
+    const created = await call(appFlow.upsertRunnerSettlement, mockReq({
+      params, body: { status: 'pending', cashCollectedCents: 2000 }, user: { id: fx.runner },
+    }));
+    expect(created.err).toBeNull();
+    expect(created.res.payload.settlement).not.toHaveProperty('metadata');
+
+    const approved = await call(appFlow.upsertRunnerSettlement, mockReq({
+      params, body: { status: 'approved' }, user: { id: fx.manager },
+    }));
+    expect(approved.err).toBeNull();
+    expect(String(approved.res.payload.settlement.approved_by)).toBe(String(fx.manager));
+
+    // B tries to zero the recorded cash while re-approving.
+    const zeroed = await call(appFlow.upsertRunnerSettlement, mockReq({
+      params,
+      body: { status: 'approved', cashCollectedCents: 0, cashRemittedCents: 0 },
+      user: { id: fx.managerB },
+    }));
+    expect(zeroed.err?.code).toBe('cash_collection_cannot_decrease');
+
+    // B records remittance while approved: approver must stay A.
+    const remitted = await call(appFlow.upsertRunnerSettlement, mockReq({
+      params, body: { status: 'approved', cashRemittedCents: 2000 }, user: { id: fx.managerB },
+    }));
+    expect(remitted.err).toBeNull();
+    expect(Number(remitted.res.payload.settlement.cash_collected_cents)).toBe(2000);
+    expect(String(remitted.res.payload.settlement.approved_by)).toBe(String(fx.manager));
+
+    // A (original approver) still cannot mark paid.
+    const aPays = await call(appFlow.upsertRunnerSettlement, mockReq({
+      params, body: { status: 'paid', paymentReference: 'ref-2' }, user: { id: fx.manager },
+    }));
+    expect(aPays.err?.code).toBe('runner_settlement_self_mark_paid');
+
+    const bPays = await call(appFlow.upsertRunnerSettlement, mockReq({
+      params, body: { status: 'paid', paymentReference: 'ref-2' }, user: { id: fx.managerB },
+    }));
+    expect(bPays.err).toBeNull();
+    expect(Number(bPays.res.payload.settlement.cash_collected_cents)).toBe(2000);
+    expect(String(bPays.res.payload.settlement.approved_by)).toBe(String(fx.manager));
+  });
+
+  test('issue report cannot resurrect a completed task', async () => {
+    const before = await pool.query(
+      'SELECT COUNT(*)::int AS n FROM restaurant_runner_issue_reports WHERE task_id = $1',
+      [fx.taskId]
+    );
+    const res = await call(runnerCtrl.reportIssue, mockReq({
+      params: { restaurantId: fx.restaurantId, taskId: fx.taskId },
+      body: { note: 'late issue', severity: 'high' },
+      user: { id: fx.runner },
+    }));
+    expect(res.err?.code).toBe('runner_task_terminal');
+    const { rows: [task] } = await pool.query(
+      'SELECT status FROM restaurant_runner_tasks WHERE id = $1', [fx.taskId]
+    );
+    expect(task.status).toBe('Completed');
+    const after = await pool.query(
+      'SELECT COUNT(*)::int AS n FROM restaurant_runner_issue_reports WHERE task_id = $1',
+      [fx.taskId]
+    );
+    expect(after.rows[0].n).toBe(before.rows[0].n);
   });
 
   test('location only from assigned runner while en route', async () => {
