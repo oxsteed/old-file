@@ -48,7 +48,7 @@
         /* Design system phase 1 (D-2091/D-2092): the navbar collapses
            below 1024px, the shared mobile token. The old 1500px
            threshold (D-1812, French guest spill) is retired because
-           language and theme moved into the account panel, the text
+           language and theme sit in the bar or hamburger (D-2305), the text
            links are four, and 1024-1279 is a compact tier below.
            Hamburger is mobile-only. */
         @media (max-width: 1023px) {
@@ -589,6 +589,11 @@
   .ox-nav-avatar-name { display: none; }
   .ox-navbar .ox-nav-brand-name { display: none; }
   .ox-navbar-container .ox-nav-desktop .ox-lang-code { display: none; }
+  /* French guest bar at 1024 overflowed in CI fonts (D-2305): trim
+     link and control padding in the compact tier for margin. */
+  .ox-navbar[data-guest='true'] .ox-nav-desktop .ox-nav-link { padding-inline: 0.125rem !important; }
+  .ox-navbar[data-guest='true'] .ox-nav-desktop .ox-btn-primary { padding-inline: 0.5rem; }
+  .ox-navbar-container .ox-nav-preferences button { padding-inline: 0.35rem; }
 }
 /* Intermediate tier 1280-1439: the full bar (four links, persona pair
    with a takeover label, search pill, bell, messages, avatar) does
