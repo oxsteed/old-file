@@ -1,6 +1,7 @@
 'use strict';
 
 const { AppError } = require('../middleware/errorHandler');
+const { lotTotalsSubquery, usableQuantitySql } = require('./restaurantInventoryStockService');
 
 function normalizeLocationId(value) {
   if (value === undefined || value === null || value === '') return null;
@@ -64,6 +65,7 @@ async function syncMappedMenuAvailability(db, restaurantId, {
     ? ', sm.is_available, sm.available_again_at, sm.inventory_available, sm.inventory_availability_state'
     : '';
 
+  const usableStock = usableQuantitySql('rii', 'lots');
   const { rows } = await db.query(
     `WITH active_reservations AS (
        SELECT inventory_item_id, SUM(quantity) AS reserved_quantity
@@ -82,24 +84,24 @@ async function syncMappedMenuAvailability(db, restaurantId, {
             ${storeManualAvailable} AS store_manual_available,
             COALESCE(BOOL_OR(
               rim.auto_manage = TRUE
-              AND (rii.id IS NULL OR GREATEST(0, rii.quantity - COALESCE(ar.reserved_quantity, 0)) < ${requiredStock})
+              AND (rii.id IS NULL OR GREATEST(0, ${usableStock} - COALESCE(ar.reserved_quantity, 0)) < ${requiredStock})
             ), FALSE) AS blocked_by_stock,
             COALESCE(BOOL_OR(
               rim.auto_manage = TRUE
-              AND rii.quantity >= ${requiredStock}
-              AND GREATEST(0, rii.quantity - COALESCE(ar.reserved_quantity, 0))
+              AND ${usableStock} >= ${requiredStock}
+              AND GREATEST(0, ${usableStock} - COALESCE(ar.reserved_quantity, 0))
                 <= GREATEST(rii.low_stock_threshold, ${requiredStock})
             ), FALSE) AS limited_by_stock,
             ARRAY_AGG(rii.name ORDER BY rii.name)
               FILTER (WHERE rim.auto_manage = TRUE
-                        AND (rii.id IS NULL OR GREATEST(0, rii.quantity - COALESCE(ar.reserved_quantity, 0)) < ${requiredStock})) AS blocking_items,
+                        AND (rii.id IS NULL OR GREATEST(0, ${usableStock} - COALESCE(ar.reserved_quantity, 0)) < ${requiredStock})) AS blocking_items,
             ARRAY_AGG(rii.name ORDER BY rii.name)
               FILTER (WHERE rim.auto_manage = TRUE
-                        AND rii.quantity >= ${requiredStock}
-                        AND GREATEST(0, rii.quantity - COALESCE(ar.reserved_quantity, 0))
+                        AND ${usableStock} >= ${requiredStock}
+                        AND GREATEST(0, ${usableStock} - COALESCE(ar.reserved_quantity, 0))
                           <= GREATEST(rii.low_stock_threshold, ${requiredStock})) AS limited_items,
             MIN(rii.id) FILTER (WHERE rim.auto_manage = TRUE
-                                  AND GREATEST(0, rii.quantity - COALESCE(ar.reserved_quantity, 0)) < ${requiredStock}) AS blocking_inventory_item_id
+                                  AND GREATEST(0, ${usableStock} - COALESCE(ar.reserved_quantity, 0)) < ${requiredStock}) AS blocking_inventory_item_id
        FROM food_menu_items fmi
        ${overrideJoin}
        LEFT JOIN restaurant_inventory_item_mappings rim
@@ -109,6 +111,7 @@ async function syncMappedMenuAvailability(db, restaurantId, {
          ON rii.id = rim.inventory_item_id
         AND rii.restaurant_id = rim.restaurant_id
         AND rii.is_active = TRUE${inventoryLocation}
+       LEFT JOIN ${lotTotalsSubquery('$1')} lots ON lots.inventory_item_id = rii.id
        LEFT JOIN active_reservations ar ON ar.inventory_item_id = rii.id
       WHERE fmi.restaurant_id = $1
         AND (

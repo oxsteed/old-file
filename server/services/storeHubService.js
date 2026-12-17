@@ -424,6 +424,11 @@ async function replayOneSale(client, { sale, restaurant, timezone, actorUserId }
   // money record — the order and payment still post, and the shortfall is
   // flagged in replay_metadata for manager review.
   let inventoryShortfall = null;
+  // Savepoint around the inventory leg only: a shortfall rolls back every
+  // reservation, consumption, lot draw, and availability write from this
+  // leg, so replay never commits a partial inventory movement. The order
+  // and payment above stay posted; the shortfall is recorded for review.
+  await client.query('SAVEPOINT store_hub_inventory_leg');
   try {
     await reserveInventoryForOrder(client, {
       restaurantId: sale.restaurant_id,
@@ -437,7 +442,10 @@ async function replayOneSale(client, { sale, restaurant, timezone, actorUserId }
       locationId: sale.location_id,
       actorUserId,
     });
+    await client.query('RELEASE SAVEPOINT store_hub_inventory_leg');
   } catch (error) {
+    await client.query('ROLLBACK TO SAVEPOINT store_hub_inventory_leg');
+    await client.query('RELEASE SAVEPOINT store_hub_inventory_leg');
     if (error && typeof error.code === 'string' && error.code.startsWith('inventory')) {
       inventoryShortfall = String(error.message || error.code).slice(0, 300);
     } else {

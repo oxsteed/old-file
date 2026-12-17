@@ -3,6 +3,9 @@
 const { AppError } = require('../middleware/errorHandler');
 const pool = require('../db');
 const { syncMappedMenuAvailability } = require('./restaurantInventoryAvailabilityService');
+const {
+  lotTotalsSubquery, usableFromParts, consumeUsableLots, round3,
+} = require('./restaurantInventoryStockService');
 
 function asPositiveNumber(value) {
   const number = Number(value);
@@ -93,6 +96,8 @@ async function loadModifierMappings(client, restaurantId, modifierIds, locationI
             rii.id AS active_inventory_item_id,
             rii.name AS inventory_item_name,
             rii.quantity AS on_hand_quantity,
+            COALESCE(lots.lot_quantity, 0) AS lot_quantity,
+            COALESCE(lots.usable_lot_quantity, 0) AS usable_lot_quantity,
             COALESCE(reserved.quantity, 0) AS reserved_quantity
        FROM restaurant_inventory_modifier_mappings mm
        LEFT JOIN restaurant_inventory_items rii
@@ -107,6 +112,7 @@ async function loadModifierMappings(client, restaurantId, modifierIds, locationI
             AND (expires_at IS NULL OR expires_at > NOW())${reservationLocation}
           GROUP BY inventory_item_id
        ) reserved ON reserved.inventory_item_id = mm.inventory_item_id
+       LEFT JOIN ${lotTotalsSubquery('$1')} lots ON lots.inventory_item_id = mm.inventory_item_id
       WHERE mm.restaurant_id = $1
         AND mm.auto_manage = TRUE
         AND mm.modifier_id = ANY($2::bigint[])${mappingLocation}
@@ -136,6 +142,8 @@ async function loadMappings(client, restaurantId, menuItemIds, locationId = null
             rii.id AS active_inventory_item_id,
             rii.name AS inventory_item_name,
             rii.quantity AS on_hand_quantity,
+            COALESCE(lots.lot_quantity, 0) AS lot_quantity,
+            COALESCE(lots.usable_lot_quantity, 0) AS usable_lot_quantity,
             COALESCE(reserved.quantity, 0) AS reserved_quantity
        FROM restaurant_inventory_item_mappings rim
        LEFT JOIN restaurant_inventory_items rii
@@ -150,6 +158,7 @@ async function loadMappings(client, restaurantId, menuItemIds, locationId = null
             AND (expires_at IS NULL OR expires_at > NOW())${reservationLocation}
           GROUP BY inventory_item_id
        ) reserved ON reserved.inventory_item_id = rim.inventory_item_id
+       LEFT JOIN ${lotTotalsSubquery('$1')} lots ON lots.inventory_item_id = rim.inventory_item_id
       WHERE rim.restaurant_id = $1
         AND rim.auto_manage = TRUE
         AND rim.menu_item_id = ANY($2::bigint[])${mappingLocation}
@@ -261,7 +270,12 @@ async function reserveInventoryForOrder(client, {
     if (!mapping.active_inventory_item_id) {
       throw unavailableError(mapping, requiredDemand, 0);
     }
-    const available = Number(mapping.on_hand_quantity || 0) - Number(mapping.reserved_quantity || 0);
+    const usable = usableFromParts({
+      quantity: mapping.on_hand_quantity,
+      lotQuantity: mapping.lot_quantity,
+      usableLotQuantity: mapping.usable_lot_quantity,
+    });
+    const available = usable - Number(mapping.reserved_quantity || 0);
     if (available < requiredDemand) {
       throw unavailableError(mapping, requiredDemand, available);
     }
@@ -310,57 +324,19 @@ async function releaseInventoryForOrder(client, { restaurantId, orderId, locatio
   return { released: rows.length };
 }
 
-// Phase 6 (gap 14): FEFO lot allocation. Consumption draws down the
-// earliest-expiring lots first (no-expiry lots last, ties by receipt order).
-// Expired lots are never consumed: they stay on hand for write-off, so an
-// expired lot with stock left cannot be served ahead of a fresh lot.
-// Lots are a breakdown of on-hand stock, never the authority: stock that
-// arrived before lots existed, or via a plain adjustment, has no lot row,
-// so any remainder is simply left unallocated instead of failing the order.
-async function consumeLotsForReservation(client, { restaurantId, orderId, inventoryItemId, quantity, locationId = null }) {
-  const params = [restaurantId, inventoryItemId];
-  const locationFilter = locationId ? ` AND location_id = $${params.push(locationId)}` : '';
-  const { rows: lots } = await client.query(
-    `SELECT id, quantity
-       FROM restaurant_inventory_lots
-      WHERE restaurant_id = $1 AND inventory_item_id = $2 AND quantity > 0
-        AND (expires_at IS NULL OR expires_at > NOW())${locationFilter}
-      ORDER BY expires_at ASC NULLS LAST, created_at ASC, id ASC
-      FOR UPDATE`,
-    params
-  );
-  let remaining = Number(quantity);
-  let allocated = 0;
-  for (const lot of lots) {
-    if (remaining <= 0) break;
-    const take = Math.min(Number(lot.quantity), remaining);
-    if (take <= 0) continue;
-    await client.query(
-      `UPDATE restaurant_inventory_lots SET quantity = quantity - $1, updated_at = NOW() WHERE id = $2`,
-      [take, lot.id]
-    );
-    await client.query(
-      `INSERT INTO restaurant_inventory_lot_consumptions
-         (restaurant_id, lot_id, inventory_item_id, food_order_id, quantity)
-       VALUES ($1,$2,$3,$4,$5)`,
-      [restaurantId, lot.id, inventoryItemId, orderId, take]
-    );
-    remaining -= take;
-    allocated += take;
-  }
-  return { allocated, unallocated: remaining };
-}
-
 async function consumeInventoryForOrder(client, { restaurantId, orderId, locationId = null, actorUserId = null }) {
   const params = [restaurantId, orderId];
   const locationFilter = locationId ? ` AND r.location_id = $${params.push(locationId)}` : '';
   const { rows: reservations } = await client.query(
     `SELECT r.id, r.inventory_item_id, r.quantity, r.expires_at,
             rii.name AS inventory_item_name,
-            rii.quantity AS on_hand_quantity
+            rii.quantity AS on_hand_quantity,
+            COALESCE(lots.lot_quantity, 0) AS lot_quantity,
+            COALESCE(lots.usable_lot_quantity, 0) AS usable_lot_quantity
        FROM restaurant_inventory_order_reservations r
        JOIN restaurant_inventory_items rii
          ON rii.id = r.inventory_item_id AND rii.restaurant_id = r.restaurant_id
+       LEFT JOIN ${lotTotalsSubquery('$1')} lots ON lots.inventory_item_id = r.inventory_item_id
       WHERE r.restaurant_id = $1 AND r.food_order_id = $2 AND r.status = 'reserved'${locationFilter}
       ORDER BY r.inventory_item_id, r.id
       FOR UPDATE OF r, rii`,
@@ -387,7 +363,11 @@ async function consumeInventoryForOrder(client, { restaurantId, orderId, locatio
   for (const reservation of reservations) {
     const id = Number(reservation.inventory_item_id);
     requiredByItem.set(id, (requiredByItem.get(id) || 0) + Math.round(Number(reservation.quantity) * 1000));
-    remainingByItem.set(id, Number(reservation.on_hand_quantity));
+    remainingByItem.set(id, usableFromParts({
+      quantity: reservation.on_hand_quantity,
+      lotQuantity: reservation.lot_quantity,
+      usableLotQuantity: reservation.usable_lot_quantity,
+    }));
   }
   for (const reservation of reservations) {
     const id = Number(reservation.inventory_item_id);
@@ -417,7 +397,7 @@ async function consumeInventoryForOrder(client, { restaurantId, orderId, locatio
       [quantity, reservation.inventory_item_id, restaurantId]
     );
     if (!updatedItem) throw new AppError('Inventory changed before this order could be completed', 409, 'inventory_consistency_conflict');
-    remainingByItem.set(inventoryItemId, Number(updatedItem.quantity));
+    remainingByItem.set(inventoryItemId, round3(onHand - quantity));
     await client.query(
       `INSERT INTO restaurant_inventory_adjustments
          (restaurant_id, item_id, item_name, adjustment_type, quantity_delta, quantity_after,
@@ -440,15 +420,16 @@ async function consumeInventoryForOrder(client, { restaurantId, orderId, locatio
         WHERE id = $1 AND status = 'reserved'`,
       [reservation.id]
     );
-    // Phase 6 (gap 14): draw the consumed quantity out of the
-    // earliest-expiring lots first. Best-effort: unallocated remainder
-    // (pre-lot stock) never blocks the order.
-    await consumeLotsForReservation(client, {
+    // Draw the consumed quantity out of the earliest-expiring usable lots
+    // first; the remainder comes from the untracked bucket. Cumulative
+    // usable validation above guarantees lots plus untracked cover this,
+    // so expired stock can never be what an order consumes.
+    await consumeUsableLots(client, {
       restaurantId,
-      orderId,
       inventoryItemId,
       quantity,
       locationId,
+      foodOrderId: orderId,
     });
     consumedInventoryItemIds.push(reservation.inventory_item_id);
   }

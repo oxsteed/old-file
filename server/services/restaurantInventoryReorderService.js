@@ -14,8 +14,9 @@
 
 const { AppError } = require('../middleware/errorHandler');
 const { logInventoryAudit } = require('./restaurantInventoryAuditService');
+const { lotTotalsSubquery, usableQuantitySql } = require('./restaurantInventoryStockService');
 
-const OPEN_REQUEST_STATUSES = ['pending', 'approved', 'ordered'];
+const OPEN_REQUEST_STATUSES = ['pending', 'approved', 'ordered', 'partially_received'];
 
 async function draftAutoReorderRequests(db, { restaurantId, locationIds = null, actorUserId = null }) {
   const { rows: [restaurant] } = await db.query(
@@ -29,11 +30,18 @@ async function draftAutoReorderRequests(db, { restaurantId, locationIds = null, 
     params.push(locationIds);
     locationFilter = ' AND i.location_id = ANY($2::bigint[])';
   }
+  const usable = usableQuantitySql('i', 'lots');
   const { rows: items } = await db.query(
-    `SELECT i.id, i.name, i.unit, i.supplier_name, i.location_id,
-            i.quantity, i.reorder_point, i.par_level,
-            GREATEST(0, i.quantity - COALESCE(reserved.quantity, 0)) AS available_quantity
+    `SELECT i.id, i.name, i.unit, i.supplier_name, i.supplier_id, i.location_id,
+            i.quantity, i.reorder_point, i.par_level, i.unit_cost,
+            i.unit_cost_currency_code,
+            GREATEST(0, ${usable} - COALESCE(reserved.quantity, 0)) AS available_quantity,
+            catalog.supplier_id AS catalog_supplier_id,
+            catalog.supplier_name AS catalog_supplier_name,
+            catalog.unit_cost AS catalog_unit_cost,
+            catalog.currency_code AS catalog_currency_code
        FROM restaurant_inventory_items i
+       LEFT JOIN ${lotTotalsSubquery('$1')} lots ON lots.inventory_item_id = i.id
        LEFT JOIN (
          SELECT inventory_item_id, SUM(quantity) AS quantity
            FROM restaurant_inventory_order_reservations
@@ -41,9 +49,18 @@ async function draftAutoReorderRequests(db, { restaurantId, locationIds = null, 
             AND (expires_at IS NULL OR expires_at > NOW())
           GROUP BY inventory_item_id
        ) reserved ON reserved.inventory_item_id = i.id
-      WHERE i.restaurant_id = $1 AND i.is_active = TRUE
+       LEFT JOIN LATERAL (
+         SELECT c.supplier_id, sup.name AS supplier_name, c.unit_cost, c.currency_code
+           FROM restaurant_inventory_supplier_catalog c
+           JOIN restaurant_inventory_suppliers sup
+             ON sup.id = c.supplier_id AND sup.restaurant_id = c.restaurant_id
+          WHERE c.restaurant_id = $1 AND c.inventory_item_id = i.id AND c.is_active = TRUE
+          ORDER BY c.is_preferred DESC, c.updated_at DESC, c.id DESC
+          LIMIT 1
+       ) catalog ON TRUE
+      WHERE i.restaurant_id = $1 AND i.is_active = TRUE AND i.deleted_at IS NULL
         AND i.reorder_point > 0
-        AND GREATEST(0, i.quantity - COALESCE(reserved.quantity, 0)) < i.reorder_point${locationFilter}
+        AND GREATEST(0, ${usable} - COALESCE(reserved.quantity, 0)) <= i.reorder_point${locationFilter}
       ORDER BY i.name ASC`,
     params
   );
@@ -55,8 +72,8 @@ async function draftAutoReorderRequests(db, { restaurantId, locationIds = null, 
     const reorderPoint = Number(item.reorder_point) || 0;
     const needed = parLevel > available
       ? parLevel - available
-      : reorderPoint - available;
-    const requestedQuantity = Math.max(Math.round(needed * 1000) / 1000, 0.001);
+      : Math.max(reorderPoint - available, 0);
+    const requestedQuantity = needed > 0 ? Math.round(needed * 1000) / 1000 : reorderPoint;
     const autoReorderKey = `auto:${restaurantId}:${item.id}:${item.location_id == null ? 'all' : item.location_id}`;
     const { rows: [existing] } = await db.query(
       `SELECT id, status, source FROM restaurant_inventory_purchase_requests
@@ -75,14 +92,25 @@ async function draftAutoReorderRequests(db, { restaurantId, locationIds = null, 
       });
       continue;
     }
+    // Price source: preferred supplier catalog first, then the item's own
+    // recorded unit cost, else honestly missing (null), never invented.
+    const catalogCost = item.catalog_unit_cost == null ? null : Number(item.catalog_unit_cost);
+    const itemCost = Number(item.unit_cost) || 0;
+    const estimatedUnitCostCents = catalogCost != null && catalogCost > 0
+      ? Math.round(catalogCost * 100)
+      : (itemCost > 0 ? Math.round(itemCost * 100) : null);
+    const estimatedCurrencyCode = estimatedUnitCostCents == null ? null
+      : (item.catalog_currency_code || item.unit_cost_currency_code || null);
     const { rows: [request] } = await db.query(
       `INSERT INTO restaurant_inventory_purchase_requests
          (restaurant_id, location_id, item_name, requested_quantity, unit,
-          supplier_name, status, requested_by, source, inventory_item_id,
-          auto_reorder_key)
-       VALUES ($1,$2,$3,$4,$5,$6,'pending',$7,'auto_reorder',$8,$9)
+          supplier_name, supplier_id, status, requested_by, source, inventory_item_id,
+          auto_reorder_key, estimated_unit_cost_cents, estimated_currency_code)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,'pending',$8,'auto_reorder',$9,$10,$11,$12)
        ON CONFLICT (restaurant_id, auto_reorder_key)
-         WHERE auto_reorder_key IS NOT NULL DO NOTHING
+         WHERE auto_reorder_key IS NOT NULL
+           AND status IN ('pending', 'approved', 'ordered', 'partially_received')
+         DO NOTHING
        RETURNING *`,
       [
         restaurantId,
@@ -90,10 +118,13 @@ async function draftAutoReorderRequests(db, { restaurantId, locationIds = null, 
         item.name,
         requestedQuantity,
         item.unit || 'units',
-        item.supplier_name,
+        item.catalog_supplier_name || item.supplier_name,
+        item.catalog_supplier_id || item.supplier_id || null,
         actorUserId,
         item.id,
         autoReorderKey,
+        estimatedUnitCostCents,
+        estimatedCurrencyCode,
       ]
     );
     if (!request) {
