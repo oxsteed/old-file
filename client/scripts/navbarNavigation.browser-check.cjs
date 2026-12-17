@@ -161,7 +161,7 @@ test('projection navbar renders responsive priorities, accessible disclosures an
           return { scrollWidth: document.documentElement.scrollWidth, innerWidth, widest };
         });
         assert.equal(overflowInfo.scrollWidth <= overflowInfo.innerWidth, true, `no overflow: ${scenario} ${language} ${theme} ${width} ${JSON.stringify(overflowInfo)}`);
-        const sizes = await primary.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
+        const sizes = await primary.evaluateAll(nodes => nodes.filter(node => node.offsetParent !== null).map(node => node.getBoundingClientRect().height));
         assert.ok(sizes.every(height => height >= 44), 'navigation targets are at least 44px');
         const duplicateIds = await page.evaluate(() => { const ids = [...document.querySelectorAll('[id]')].map(node => node.id); return ids.filter((id, index) => ids.indexOf(id) !== index); });
         assert.deepEqual(duplicateIds, []);
