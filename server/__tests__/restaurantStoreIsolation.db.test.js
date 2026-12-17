@@ -218,7 +218,7 @@ if (url) {
         const {
           rows: [item],
         } = await pool.query(
-          'INSERT INTO restaurant_inventory_items(restaurant_id,location_id,name,quantity,low_stock_threshold) VALUES($1,$2,$3,0,5) RETURNING *',
+          'INSERT INTO restaurant_inventory_items(restaurant_id,location_id,name,quantity,low_stock_threshold,reorder_point) VALUES($1,$2,$3,0,5,5) RETURNING *',
           [restaurantId, location, name],
         );
         if (location === locationA) itemA = item;
