@@ -33465,7 +33465,10 @@
       "areaReactivated": "Storage area {{name}} reactivated",
       "itemReactivated": "Item {{name}} reactivated",
       "supplierIssueReported": "issue reported",
-      "inactive": "inactive"
+      "inactive": "inactive",
+      "deletedItemConfirm": "{{name}} was deleted. Create a new item? Its history will not be restored.",
+      "itemCreatedAfterDeleted": "New item {{name}} created; deleted history was not restored",
+      "reactivateItemQuantity": "Reactivating restores existing stock. Clear the opening quantity first."
     },
     "crew": {
       "title": "Crew",

@@ -124,14 +124,16 @@ describe('inventory re-review client contract', () => {
     expect(page).toContain("loadRequests(0, 'pending')");
     expect(page).toContain("loadIssues(0, 'open')");
     expect(page).toContain('const canUpdateItems = canUpdate && !itemsError;');
-    expect(page).toContain('showAddItem && !itemsError && !dashboardError');
+    expect(page).toContain('showAddItem && canManageItems && !dashboardError');
+    expect(page).toContain('<RestaurantInventoryPageInner key={restaurantId} />');
     expect(page).toContain('check.done === false && check.action');
     expect(page).toContain('permissions.can_update !== true');
     expect(page).toContain('restaurantIdRef.current = restaurantId;');
     expect(page).toContain('setShowAddItem(false); setShowAddArea(false); setShowAddSupplier(false);');
     expect(page).toContain("t('food.inv.reactivateSupplierConfirm'");
     expect(page).toContain("t('food.inv.reactivateAreaConfirm'");
-    expect(page).toContain("t('food.inv.reactivateItemConfirm'");
+    expect(page).toContain("'food.inv.reactivateItemConfirm'");
+    expect(page).toContain("'food.inv.deletedItemConfirm'");
     expect(page).toContain("t('food.inv.supplierIssueReported')");
     expect(page).toContain('const moneyValid = costValid && (currencyValid || moneyEmpty);');
     expect(page).toContain('const valid = (currencyValid || moneyEmpty) && costValid');

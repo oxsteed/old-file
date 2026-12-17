@@ -33476,7 +33476,10 @@
       "areaReactivated": "تمت إعادة تفعيل منطقة التخزين {{name}}",
       "itemReactivated": "تمت إعادة تفعيل العنصر {{name}}",
       "supplierIssueReported": "مشكلة مبلغ عنها",
-      "inactive": "غير نشط"
+      "inactive": "غير نشط",
+      "deletedItemConfirm": "تم حذف {{name}}. إنشاء عنصر جديد؟ لن تتم استعادة سجله.",
+      "itemCreatedAfterDeleted": "تم إنشاء عنصر جديد {{name}}؛ لم تتم استعادة السجل المحذوف",
+      "reactivateItemQuantity": "إعادة التفعيل تستعيد المخزون الحالي. امسح كمية الافتتاح أولًا."
     },
     "crew": {
       "title": "فريق العمل",

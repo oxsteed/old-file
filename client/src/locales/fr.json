@@ -33465,7 +33465,10 @@
       "areaReactivated": "Zone de stockage {{name}} réactivée",
       "itemReactivated": "Article {{name}} réactivé",
       "supplierIssueReported": "problème signalé",
-      "inactive": "inactif"
+      "inactive": "inactif",
+      "deletedItemConfirm": "{{name}} a été supprimé. Créer un nouvel article ? Son historique ne sera pas restauré.",
+      "itemCreatedAfterDeleted": "Nouvel article {{name}} créé ; l’historique supprimé n’a pas été restauré",
+      "reactivateItemQuantity": "La réactivation restaure le stock existant. Effacez d’abord la quantité d’ouverture."
     },
     "crew": {
       "title": "Équipe",

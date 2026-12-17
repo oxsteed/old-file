@@ -205,7 +205,7 @@ function AdjustModal({ item, initialType, onSave, onClose }) {
   );
 }
 
-function AddItemModal({ restaurantId, suppliers, areas, allSuppliers, allItems, locations, canCreateSupplier, currencyCode, onSaved, onClose }) {
+function AddItemModal({ restaurantId, suppliers, areas, allSuppliers, allItems, locations, canCreateSupplier, suppliersError, areasError, currencyCode, onSaved, onClose }) {
   const { t } = useTranslation();
   const [form, setForm] = useState({
     name: '', unit: 'ea', category: 'general', quantity: '', reorderPoint: '',
@@ -262,7 +262,13 @@ function AddItemModal({ restaurantId, suppliers, areas, allSuppliers, allItems, 
         && sameName(item.name, form.name)
         && sameName(item.unit, form.unit || 'ea')
         && String(item.location_id ?? '') === String(form.locationId || item.location_id || ''));
-      if (inactiveItem && !window.confirm(t('food.inv.reactivateItemConfirm', { name: inactiveItem.name }))) return;
+      if (inactiveItem && !inactiveItem.deleted_at && form.quantity !== '' && Number(form.quantity) > 0) {
+        throw new Error(t('food.inv.reactivateItemQuantity'));
+      }
+      if (inactiveItem && !window.confirm(t(
+        inactiveItem.deleted_at ? 'food.inv.deletedItemConfirm' : 'food.inv.reactivateItemConfirm',
+        { name: inactiveItem.name }
+      ))) return;
       const createdItem = await createInventoryItem(restaurantId, {
         name: form.name.trim(),
         unit: form.unit || 'ea',
@@ -284,7 +290,7 @@ function AddItemModal({ restaurantId, suppliers, areas, allSuppliers, allItems, 
         supplierClientOperationId: supplierOperation.id,
         openingStockClientOperationId: openingOperation.id,
       });
-      toast.success(createdItem?.reactivated ? t('food.inv.itemReactivated', { name: createdItem.name }) : t('food.inv.itemSaved'));
+      toast.success(createdItem?.reactivated ? t('food.inv.itemReactivated', { name: createdItem.name }) : createdItem?.createdAfterDeleted ? t('food.inv.itemCreatedAfterDeleted', { name: createdItem.name }) : t('food.inv.itemSaved'));
       onSaved();
       onClose();
     } catch (err) {
@@ -328,7 +334,7 @@ function AddItemModal({ restaurantId, suppliers, areas, allSuppliers, allItems, 
         {!currencyValid && !moneyEmpty && <span className="fd-card-meta">{t('food.inv.invalidCurrency')}</span>}
       </Field>
       <Field label={t('food.inv.supplier')}>
-        <select aria-label={t('food.inv.supplier')} value={form.supplierId} onChange={(e) => set('supplierId', e.target.value)}>
+        <select aria-label={t('food.inv.supplier')} value={form.supplierId} disabled={Boolean(suppliersError)} onChange={(e) => set('supplierId', e.target.value)}>
           <option value="">{t('food.inv.noSupplier')}</option>
           {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
@@ -347,7 +353,7 @@ function AddItemModal({ restaurantId, suppliers, areas, allSuppliers, allItems, 
       )}
       {areas.length > 0 && (
         <Field label={t('food.inv.storageArea')}>
-          <select aria-label={t('food.inv.storageArea')} value={form.storageAreaId} onChange={(e) => set('storageAreaId', e.target.value)}>
+          <select aria-label={t('food.inv.storageArea')} value={form.storageAreaId} disabled={Boolean(areasError)} onChange={(e) => set('storageAreaId', e.target.value)}>
             <option value="">{t('food.inv.noArea')}</option>
             {areas.map((a) => <option key={a.id} value={a.id}>{a.name}</option>)}
           </select>
@@ -554,7 +560,7 @@ function ReceiveModal({ restaurantId, request, items, suppliers, suppliersError,
   );
 }
 
-function RequestModal({ restaurantId, items, suppliers, locations, onSaved, onClose }) {
+function RequestModal({ restaurantId, items, suppliers, suppliersError, locations, onSaved, onClose }) {
   const { t } = useTranslation();
   const [form, setForm] = useState({
     itemId: '', itemName: '', supplierId: '', supplierName: '', requestedQuantity: '',
@@ -619,7 +625,7 @@ function RequestModal({ restaurantId, items, suppliers, locations, onSaved, onCl
         <input aria-label={t('food.inv.req_item_name')} value={form.itemName} onChange={(e) => set('itemName', e.target.value)} />
       </Field>
       <Field label={t('food.inv.supplier')}>
-        <select aria-label={t('food.inv.supplier')} value={form.supplierId} onChange={(e) => set('supplierId', e.target.value)}>
+        <select aria-label={t('food.inv.supplier')} value={form.supplierId} disabled={Boolean(suppliersError)} onChange={(e) => set('supplierId', e.target.value)}>
           <option value="">{t('food.inv.noSupplier')}</option>
           {suppliers.map((s) => <option key={s.id} value={s.id}>{s.name}</option>)}
         </select>
@@ -877,7 +883,7 @@ function Pager({ offset, total, loaded, error, loading, onChange }) {
   );
 }
 
-export default function RestaurantInventoryPage() {
+function RestaurantInventoryPageInner() {
   const { restaurantId } = useParams();
   const { t } = useTranslation();
 
@@ -913,6 +919,8 @@ export default function RestaurantInventoryPage() {
   const [showAddSupplier, setShowAddSupplier] = useState(false);
   const [editItem, setEditItem] = useState(null);
   const [suppliersError, setSuppliersError] = useState(false);
+  const [suppliersLoaded, setSuppliersLoaded] = useState(false);
+  const [areasLoaded, setAreasLoaded] = useState(false);
   const [areasError, setAreasError] = useState(false);
   const [requestFilter, setRequestFilter] = useState(null);
   const [issueFilter, setIssueFilter] = useState(null);
@@ -1072,6 +1080,7 @@ export default function RestaurantInventoryPage() {
       if (restaurantIdRef.current !== forRestaurant) return;
       setSuppliers(rows);
       setSuppliersError(false);
+      setSuppliersLoaded(true);
     } catch {
       if (restaurantIdRef.current === forRestaurant) setSuppliersError(true);
     }
@@ -1084,6 +1093,7 @@ export default function RestaurantInventoryPage() {
       if (restaurantIdRef.current !== forRestaurant) return;
       setAreas(rows);
       setAreasError(false);
+      setAreasLoaded(true);
     } catch {
       if (restaurantIdRef.current === forRestaurant) setAreasError(true);
     }
@@ -1305,11 +1315,11 @@ export default function RestaurantInventoryPage() {
       action: canManageItems ? () => setShowAddItem(true) : null,
     },
     {
-      key: 'setupSupplier', done: suppliersError ? null : activeSuppliers.length > 0,
+      key: 'setupSupplier', done: suppliersError || !suppliersLoaded ? null : activeSuppliers.length > 0,
       action: canCreateSupplier ? () => setShowAddSupplier(true) : null,
     },
     {
-      key: 'setupArea', done: areasError ? null : activeAreas.length > 0,
+      key: 'setupArea', done: areasError || !areasLoaded ? null : activeAreas.length > 0,
       action: canCreateSupplier ? () => setShowAddArea(true) : null,
     },
     {
@@ -1372,7 +1382,7 @@ export default function RestaurantInventoryPage() {
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
             <Link className="fd-btn-secondary fd-btn-sm" to="/restaurants/merchant">{t('food.common.back')}</Link>
           </div>
-          {dashboard && (
+          {dashboard && !dashboardError && (
             <p className="fd-card-meta">
               {t('food.inv.scopeLine', {
                 role: dashboard.user?.role || '',
@@ -1431,7 +1441,7 @@ export default function RestaurantInventoryPage() {
           ))}
         </div>
 
-        {setupIncomplete && !dashboardError && (
+        {setupIncomplete && !dashboardError && canManage && (
           <div className="fd-inv-setup">
             <strong>{t('food.inv.setupTitle')}</strong>
             <span className="fd-card-meta">{t('food.inv.setupHint')}</span>
@@ -1951,7 +1961,7 @@ export default function RestaurantInventoryPage() {
         )}
       </div>
 
-      {adjustItem && !itemsError && !dashboardError && (
+      {adjustItem && canUpdateItems && !dashboardError && (
         <AdjustModal
           item={adjustItem.item}
           initialType={adjustItem.initialType}
@@ -1959,7 +1969,7 @@ export default function RestaurantInventoryPage() {
           onClose={() => setAdjustItem(null)}
         />
       )}
-      {showAddItem && !itemsError && !dashboardError && (
+      {showAddItem && canManageItems && !dashboardError && (
         <AddItemModal
           restaurantId={restaurantId}
           suppliers={activeSuppliers}
@@ -1968,6 +1978,8 @@ export default function RestaurantInventoryPage() {
           allItems={items}
           locations={locations}
           canCreateSupplier={canCreateSupplier}
+          suppliersError={suppliersError}
+          areasError={areasError}
           currencyCode={dashboard?.restaurant?.currency_code}
           onSaved={() => {
             retryNow();
@@ -1976,17 +1988,18 @@ export default function RestaurantInventoryPage() {
           onClose={() => setShowAddItem(false)}
         />
       )}
-      {showRequest && !requestsError && !itemsError && !dashboardError && (
+      {showRequest && canUpdate && !requestsError && !itemsError && !dashboardError && (
         <RequestModal
           restaurantId={restaurantId}
           items={activeItems}
           suppliers={activeSuppliers}
+          suppliersError={suppliersError}
           locations={locations}
           onSaved={() => { loadRequests(0); }}
           onClose={() => setShowRequest(false)}
         />
       )}
-      {receiveRequest && !requestsError && !itemsError && !dashboardError && (
+      {receiveRequest && canUpdateItems && !requestsError && !dashboardError && (
         <ReceiveModal
           restaurantId={restaurantId}
           request={receiveRequest}
@@ -2001,7 +2014,7 @@ export default function RestaurantInventoryPage() {
           onClose={() => setReceiveRequest(null)}
         />
       )}
-      {editItem && !itemsError && !dashboardError && (
+      {editItem && canManageItems && !dashboardError && (
         <EditItemModal
           restaurantId={restaurantId}
           item={editItem}
@@ -2009,7 +2022,7 @@ export default function RestaurantInventoryPage() {
           onClose={() => setEditItem(null)}
         />
       )}
-      {showAddArea && !areasError && !dashboardError && (
+      {showAddArea && canCreateSupplier && !areasError && !dashboardError && (
         <AreaModal
           restaurantId={restaurantId}
           areas={areas}
@@ -2017,7 +2030,7 @@ export default function RestaurantInventoryPage() {
           onClose={() => setShowAddArea(false)}
         />
       )}
-      {showAddSupplier && !suppliersError && !dashboardError && (
+      {showAddSupplier && canCreateSupplier && !suppliersError && !dashboardError && (
         <SupplierModal
           restaurantId={restaurantId}
           suppliers={suppliers}
@@ -2025,7 +2038,7 @@ export default function RestaurantInventoryPage() {
           onClose={() => setShowAddSupplier(false)}
         />
       )}
-      {showIssue && !issuesError && !dashboardError && (
+      {showIssue && canUpdate && !issuesError && !dashboardError && (
         <IssueModal
           restaurantId={restaurantId}
           onSaved={() => { loadIssues(0); }}
@@ -2034,4 +2047,9 @@ export default function RestaurantInventoryPage() {
       )}
     </PageShell>
   );
+}
+
+export default function RestaurantInventoryPage() {
+  const { restaurantId } = useParams();
+  return <RestaurantInventoryPageInner key={restaurantId} />;
 }

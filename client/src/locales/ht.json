@@ -33465,7 +33465,10 @@
       "areaReactivated": "Zòn depo {{name}} reyaktive",
       "itemReactivated": "Atik {{name}} reyaktive",
       "supplierIssueReported": "pwoblèm rapòte",
-      "inactive": "pa aktif"
+      "inactive": "pa aktif",
+      "deletedItemConfirm": "Yo te efase {{name}}. Kreye yon nouvo atik? Istorik li p ap retounen.",
+      "itemCreatedAfterDeleted": "Nouvo atik {{name}} kreye; istorik efase a pa retounen",
+      "reactivateItemQuantity": "Reyaktivasyon retounen stock ki egziste a. Efase kantite ouvèti a anvan."
     },
     "crew": {
       "title": "Ekip",

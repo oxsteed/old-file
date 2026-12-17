@@ -886,7 +886,7 @@ exports.createArea = async (req, res, next) => {
         ? await assertTeamUser(client, restaurant, req.body.responsibleUserId || null) : undefined;
       const { rows: [existing] } = await client.query(
         `SELECT * FROM restaurant_inventory_storage_areas
-          WHERE restaurant_id = $1 AND name = $2 FOR UPDATE`,
+          WHERE restaurant_id = $1 AND LOWER(BTRIM(name)) = LOWER(BTRIM($2)) FOR UPDATE`,
         [restaurantId, name]
       );
       let upserted;
@@ -937,6 +937,7 @@ exports.createArea = async (req, res, next) => {
       await logInventoryAudit(client, auditEntry(restaurant, 'area_upserted', 'area', upserted.id, req, {
         name: upserted.name,
         areaType: upserted.area_type,
+        reactivated,
       }, clientOperationId));
       await recordOperationReplay(client, {
         restaurantId, clientOperationId, operationType: 'area_upsert', payloadHash: hash,
@@ -990,7 +991,12 @@ exports.createSupplier = async (req, res, next) => {
     if (has('phone')) fields.phone = text(req.body.phone, 40);
     if (has('email')) fields.email = text(req.body.email, 320);
     if (has('leadTimeDays')) fields.lead_time_days = Math.max(0, Number.parseInt(req.body.leadTimeDays, 10) || 0);
-    if (has('status')) fields.status = SUPPLIER_STATUSES.has(req.body.status) ? req.body.status : 'active';
+    if (has('status')) {
+      if (!SUPPLIER_STATUSES.has(req.body.status)) {
+        throw new AppError('Validation failed', 400, 'validation_failed', { status: 'Unsupported supplier status' });
+      }
+      fields.status = req.body.status;
+    }
     if (has('rating')) fields.rating = req.body.rating == null ? null : Math.max(0, Math.min(5, Number(req.body.rating)));
     if (has('isActive')) fields.is_active = req.body.isActive !== false;
     const hash = payloadHash({ name: canonicalText(name, 160), ...fields, reactivate: req.body.reactivate === true });
@@ -1015,7 +1021,7 @@ exports.createSupplier = async (req, res, next) => {
       }
       const { rows: [existing] } = await client.query(
         `SELECT * FROM restaurant_inventory_suppliers
-          WHERE restaurant_id = $1 AND name = $2 FOR UPDATE`,
+          WHERE restaurant_id = $1 AND LOWER(BTRIM(name)) = LOWER(BTRIM($2)) FOR UPDATE`,
         [restaurantId, name]
       );
       let upserted;
@@ -1069,6 +1075,8 @@ exports.createSupplier = async (req, res, next) => {
         name: upserted.name,
         status: upserted.status,
         category: upserted.category,
+        reactivated,
+        previousStatus: existing?.status || null,
       }, clientOperationId));
       await recordOperationReplay(client, {
         restaurantId, clientOperationId, operationType: 'supplier_upsert', payloadHash: hash,
@@ -1419,9 +1427,9 @@ exports.updateReceiptInvoiceMatch = async (req, res, next) => {
     const invoiceCurrency = hasCurrency
       ? String(req.body.invoiceCurrencyCode || req.body.invoice_currency_code || '').trim().toUpperCase()
       : null;
-    if (hasCurrency && !/^[A-Z]{3}$/.test(invoiceCurrency)) {
+    if (hasCurrency && invoiceCurrency && !isValidCurrencyCode(invoiceCurrency)) {
       throw new AppError('Validation failed', 400, 'validation_failed', {
-        invoiceCurrencyCode: 'Currency must be a 3-letter code',
+        invoiceCurrencyCode: 'Currency must be a valid ISO 4217 code',
       });
     }
     const purchaseRequestId = positiveInt(req.body.purchaseRequestId || req.body.purchase_request_id);
@@ -1629,7 +1637,15 @@ exports.updateReceiptInvoiceMatch = async (req, res, next) => {
         throw new AppError('A receipt with nothing accepted cannot be invoice matched', 409, 'receipt_nothing_accepted');
       }
       const effectiveTotal = hasTotal ? parsedInvoiceTotal : current.invoice_total_cents;
-      const effectiveCurrency = hasCurrency ? invoiceCurrency : current.invoice_currency_code;
+      let effectiveCurrency = hasCurrency ? (invoiceCurrency || null) : current.invoice_currency_code;
+      const clearingLegacyCurrency = effectiveTotal == null
+        && effectiveCurrency && !isValidCurrencyCode(effectiveCurrency) && !hasCurrency;
+      if (effectiveTotal != null && !isValidCurrencyCode(effectiveCurrency)) {
+        throw new AppError('Validation failed', 400, 'validation_failed', {
+          invoiceCurrencyCode: 'Currency must be a valid ISO 4217 code',
+        });
+      }
+      if (clearingLegacyCurrency) effectiveCurrency = null;
       const invoiceMatch = request ? evaluateInvoiceMatch({
         restaurant, request, acceptedQuantity,
         invoiceTotalCents: effectiveTotal == null ? null : Number(effectiveTotal),
@@ -1668,7 +1684,7 @@ exports.updateReceiptInvoiceMatch = async (req, res, next) => {
                 status = $10,
                 invoice_match_status = $2::text,
                 invoice_total_cents = CASE WHEN $3::boolean THEN $4 ELSE invoice_total_cents END,
-                invoice_currency_code = CASE WHEN $5::boolean THEN $6 ELSE invoice_currency_code END,
+                invoice_currency_code = CASE WHEN $5::boolean THEN $6 WHEN $18::boolean THEN NULL ELSE invoice_currency_code END,
                 matched_at = CASE WHEN $2::text = 'unmatched' THEN NULL ELSE NOW() END,
                 matched_by = CASE WHEN $2::text = 'unmatched' THEN NULL ELSE $7::uuid END,
                 expected_supplier_id = COALESCE($11, expected_supplier_id),
@@ -1688,7 +1704,8 @@ exports.updateReceiptInvoiceMatch = async (req, res, next) => {
           supplierVariance?.approvedBy ?? null,
           invoiceMatch?.expectedTotalCents ?? null,
           invoiceMatch?.varianceCents ?? null,
-          invoiceMatch?.varianceBps ?? null]
+          invoiceMatch?.varianceBps ?? null,
+          clearingLegacyCurrency]
       );
       await logInventoryAudit(client, auditEntry(restaurant, 'receipt_invoice_match_updated', 'receipt', receiptId, req, {
         previousStatus: current.invoice_match_status,
@@ -1732,11 +1749,16 @@ exports.createReceipt = async (req, res, next) => {
     const invoiceTotalInput = req.body.invoiceTotalCents ?? req.body.invoice_total_cents;
     const parsedInvoiceTotal = invoiceTotalInput === undefined || invoiceTotalInput === null || invoiceTotalInput === ''
       ? null : invoiceTotalCents(invoiceTotalInput);
-    const invoiceCurrency = restaurantCurrency(
-      restaurant, req.body.invoiceCurrencyCode || req.body.invoice_currency_code
-    );
-    if (!invoiceCurrency && parsedInvoiceTotal != null) {
-      throw new AppError('Validation failed', 400, 'validation_failed', { invoiceCurrencyCode: 'Currency must be a 3-letter code' });
+    const suppliedInvoiceCurrency = String(
+      req.body.invoiceCurrencyCode || req.body.invoice_currency_code || ''
+    ).trim().toUpperCase();
+    if (suppliedInvoiceCurrency && !isValidCurrencyCode(suppliedInvoiceCurrency)) {
+      throw new AppError('Validation failed', 400, 'validation_failed', { invoiceCurrencyCode: 'Currency must be a valid ISO 4217 code' });
+    }
+    const hasLineCosts = lines.some((line) => line.unitCostCents != null || line.unit_cost_cents != null);
+    const invoiceCurrency = suppliedInvoiceCurrency || restaurantCurrency(restaurant, null);
+    if (!invoiceCurrency && (parsedInvoiceTotal != null || hasLineCosts)) {
+      throw new AppError('Validation failed', 400, 'validation_failed', { invoiceCurrencyCode: 'Currency must be a valid ISO 4217 code' });
     }
     const clientOperationId = operationId(req.body.clientOperationId);
     // Complete canonical payload: every field that changes what the

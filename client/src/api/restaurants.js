@@ -69,7 +69,7 @@ export const listInventoryItems = (restaurantId, params = {}) =>
   api.get(`/restaurants/${restaurantId}/inventory/items`, { params, timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data?.items || []);
 
 export const createInventoryItem = (restaurantId, payload) =>
-  api.post(`/restaurants/${restaurantId}/inventory/items`, payload).then((r) => (r.data?.item ? { ...r.data.item, reactivated: r.data.reactivated === true } : r.data?.item));
+  api.post(`/restaurants/${restaurantId}/inventory/items`, payload).then((r) => (r.data?.item ? { ...r.data.item, reactivated: r.data.reactivated === true, createdAfterDeleted: r.data.createdAfterDeleted === true } : r.data?.item));
 
 export const updateInventoryItem = (restaurantId, itemId, payload) =>
   api.patch(`/restaurants/${restaurantId}/inventory/items/${itemId}`, payload).then((r) => (r.data?.item ? { ...r.data.item, reactivated: r.data.reactivated === true } : r.data?.item));

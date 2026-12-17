@@ -1653,4 +1653,47 @@ if (rawUrl) {
     expect(open.payload.total).toBe(1);
     expect(open.payload.issues[0].issue).toBe('late');
   });
+
+  test('deleted item is never resurrected; case-variant supplier hits reactivation guard', async () => {
+    const item = await seedItem({ name: 'Gone Milk', quantity: 3 });
+    await db.query('UPDATE restaurant_inventory_items SET is_active=FALSE, deleted_at=NOW() WHERE id=$1', [item.id]);
+    const unconfirmed = await call(inventory.createItem, {
+      body: { name: 'Gone Milk', unit: 'ea', quantity: 0, locationId: 101 },
+    });
+    expect(unconfirmed.error).toMatchObject({ status: 409, code: 'item_deleted_name_exists' });
+    const created = await call(inventory.createItem, {
+      body: { name: 'Gone Milk', unit: 'ea', quantity: 0, locationId: 101, reactivate: true },
+    });
+    expect(created.error).toBeNull();
+    expect(created.payload.createdAfterDeleted).toBe(true);
+    expect(Number(created.payload.item.id)).not.toBe(Number(item.id));
+    const { rows: [old] } = await db.query(
+      'SELECT deleted_at FROM restaurant_inventory_items WHERE id=$1', [item.id]
+    );
+    expect(old.deleted_at).not.toBeNull();
+
+    await db.query(
+      `INSERT INTO restaurant_inventory_suppliers (restaurant_id, name, status, is_active)
+       VALUES (3,'Case Co','inactive',FALSE)`
+    );
+    const caseVariant = await call(operations.createSupplier, {
+      body: { name: 'case co', status: 'active', isActive: true },
+    });
+    expect(caseVariant.error).toMatchObject({ code: 'supplier_reactivation_required' });
+  });
+
+  test('supplied invalid invoice currency is rejected, never substituted', async () => {
+    const item = await seedItem({ quantity: 0 });
+    const bad = await call(operations.createReceipt, {
+      body: { supplierName: 'Dairy Co', invoiceCurrencyCode: 'ZZZ',
+        lines: [{ itemId: item.id, receivedQuantity: 1, acceptedQuantity: 1 }] },
+    });
+    expect(bad.error).toMatchObject({ status: 400, code: 'validation_failed' });
+    const noTotal = await call(operations.createReceipt, {
+      body: { supplierName: 'Dairy Co',
+        lines: [{ itemId: item.id, receivedQuantity: 1, acceptedQuantity: 1 }] },
+    });
+    expect(noTotal.error).toBeNull();
+    expect(noTotal.payload.receipt.invoice_currency_code).toBe('HTG');
+  });
 });

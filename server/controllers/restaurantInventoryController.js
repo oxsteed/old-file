@@ -757,18 +757,32 @@ exports.createItem = async (req, res, next) => {
             AND LOWER(TRIM(unit)) = LOWER(TRIM($3))
             AND location_id IS NOT DISTINCT FROM $4
             AND (is_active = FALSE OR deleted_at IS NOT NULL)
-          ORDER BY id LIMIT 1 FOR UPDATE`,
+          ORDER BY deleted_at NULLS FIRST, id LIMIT 1 FOR UPDATE`,
         [restaurantId, name, unit, itemLocationId]
       );
-      if (inactiveMatch && req.body.reactivate !== true) {
+      const deletedMatch = inactiveMatch?.deleted_at ? inactiveMatch : null;
+      if (deletedMatch && req.body.reactivate !== true) {
         throw new AppError(
-          'An inactive or deleted item with this name exists; confirm reactivation to reuse it',
+          'A deleted item with this name exists; confirm creating a new item without its history',
+          409, 'item_deleted_name_exists', { itemId: deletedMatch.id }
+        );
+      }
+      if (inactiveMatch && !deletedMatch && req.body.reactivate !== true) {
+        throw new AppError(
+          'An inactive item with this name exists; confirm reactivation to reuse it',
           409, 'item_reactivation_required', { itemId: inactiveMatch.id }
+        );
+      }
+      if (inactiveMatch && !deletedMatch && quantity > 0) {
+        throw new AppError(
+          'Reactivating an item restores its existing stock; opening quantity must be empty',
+          409, 'item_reactivation_quantity', { itemId: inactiveMatch.id }
         );
       }
       let created;
       let reactivated = false;
-      if (inactiveMatch) {
+      const createdAfterDeleted = Boolean(deletedMatch);
+      if (inactiveMatch && !deletedMatch) {
         reactivated = true;
         const { rows: [revived] } = await client.query(
           `UPDATE restaurant_inventory_items
@@ -779,9 +793,9 @@ exports.createItem = async (req, res, next) => {
                   storage_area_id = $12, unit_cost = $13,
                   unit_cost_currency_code = $14,
                   client_operation_id = $15, payload_hash = $16,
-                  is_active = TRUE, deleted_at = NULL, deleted_by = NULL, updated_at = NOW()
+                  is_active = TRUE, updated_at = NOW()
             WHERE id = $1 RETURNING *`,
-          [inactiveMatch.id, name, category, unit, (Number(inactiveMatch.quantity) || 0) + quantity, reorderPoint,
+          [inactiveMatch.id, name, category, unit, Number(inactiveMatch.quantity) || 0, reorderPoint,
             criticalLevel, parLevel, sku, supplierName, supplierId,
             storageAreaId, unitCost, unitCostCurrencyCode,
             clientOperationId, clientOperationId ? hash : null]
@@ -850,7 +864,7 @@ exports.createItem = async (req, res, next) => {
         supplierClientOperationId,
         openingStockClientOperationId,
       }, clientOperationId));
-      return { item: created, replayed: false, reactivated };
+      return { item: created, replayed: false, reactivated, createdAfterDeleted };
     });
     res.status(result.replayed ? 200 : 201).json(result);
   } catch (err) {
@@ -972,10 +986,15 @@ exports.updateItem = async (req, res, next) => {
         const effectiveCost = suppliedUnitCost !== undefined
           ? parseMoneyMajor(suppliedUnitCost, effectiveCurrency, 'unitCost') ?? 0
           : Number(existing.unit_cost) || 0;
-        if (suppliedUnitCost === undefined && effectiveCost > 0 && !effectiveCurrency) {
+        if (effectiveCost > 0 && !isValidCurrencyCode(effectiveCurrency)) {
           throw new AppError('Validation failed', 400, 'validation_failed', {
             unitCostCurrencyCode: 'Currency is required with a cost',
           });
+        }
+        if (effectiveCost === 0 && effectiveCurrency && !isValidCurrencyCode(effectiveCurrency)
+          && suppliedCurrencyCode === undefined) {
+          sets.push(`unit_cost_currency_code = $${i++}`);
+          vals.push(null);
         }
         if (suppliedUnitCost === undefined && effectiveCurrency) {
           parseMoneyMajor(String(effectiveCost), effectiveCurrency, 'unitCost');
@@ -1616,6 +1635,10 @@ exports.updatePurchaseRequest = async (req, res, next) => {
           estimatedCurrencyCode: 'Currency is required with an estimated unit cost',
         });
       }
+      const clearingLegacyCurrency = effectiveEstimateCents == null
+        && effectiveEstimateCurrency && !isValidCurrencyCode(effectiveEstimateCurrency)
+        && !('estimated_currency_code' in fields);
+      if (clearingLegacyCurrency) fields.estimated_currency_code = null;
       if (fields.estimated_cost != null && fields.estimated_cost < 0) {
         throw new AppError('Validation failed', 400, 'validation_failed', {
           estimatedCost: 'Estimated cost cannot be negative',
@@ -1623,6 +1646,7 @@ exports.updatePurchaseRequest = async (req, res, next) => {
       }
 
       const materialChanges = MATERIAL_FIELDS.filter((field) => {
+        if (clearingLegacyCurrency && field === 'estimated_currency_code') return false;
         if (!(field in fields)) return false;
         const before = current[field];
         const after = fields[field];
