@@ -156,7 +156,11 @@ test('projection navbar renders responsive priorities, accessible disclosures an
           assert.equal(await container.locator('.ox-biz-switcher').count(), 0, 'hamburger is primary navigation only');
         }
         assert.equal(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--color-bg').trim()), theme === 'dark' ? '#0a0f1a' : '#f8fafc');
-        assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, `no overflow: ${scenario} ${language} ${theme} ${width}`);
+        const overflowInfo = await page.evaluate(() => {
+          const widest = [...document.querySelectorAll('body *')].map(n => { const r = n.getBoundingClientRect(); return { tag: n.tagName, cls: String(n.className).slice(0, 60), right: Math.round(r.right), width: Math.round(r.width) }; }).sort((a, b) => b.right - a.right).slice(0, 5);
+          return { scrollWidth: document.documentElement.scrollWidth, innerWidth, widest };
+        });
+        assert.equal(overflowInfo.scrollWidth <= overflowInfo.innerWidth, true, `no overflow: ${scenario} ${language} ${theme} ${width} ${JSON.stringify(overflowInfo)}`);
         const sizes = await primary.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().height));
         assert.ok(sizes.every(height => height >= 44), 'navigation targets are at least 44px');
         const duplicateIds = await page.evaluate(() => { const ids = [...document.querySelectorAll('[id]')].map(node => node.id); return ids.filter((id, index) => ids.indexOf(id) !== index); });
