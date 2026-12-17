@@ -154,7 +154,7 @@ describe('restaurant inventory order service', () => {
       })
       .mockResolvedValueOnce({ rows: [{ quantity: '10' }] })
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ id: 11, lot_id: 5, quantity: '2' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 11, lot_id: 5, lot_status: 'active', quantity: '2' }] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] });
 
@@ -236,8 +236,8 @@ describe('restaurant inventory order service', () => {
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({
         rows: [
-          { id: 11, lot_id: 5, quantity: '2' },
-          { id: 12, lot_id: 5, quantity: '3' },
+          { id: 11, lot_id: 5, lot_status: 'active', quantity: '2' },
+          { id: 12, lot_id: 5, lot_status: 'active', quantity: '3' },
         ],
       })
       .mockResolvedValueOnce({ rows: [] })
@@ -247,8 +247,8 @@ describe('restaurant inventory order service', () => {
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({
         rows: [
-          { id: 11, lot_id: 5, quantity: '2' },
-          { id: 12, lot_id: 5, quantity: '3' },
+          { id: 11, lot_id: 5, lot_status: 'active', quantity: '2' },
+          { id: 12, lot_id: 5, lot_status: 'active', quantity: '3' },
         ],
       })
       .mockResolvedValueOnce({ rows: [] });
