@@ -546,7 +546,7 @@ export default function RestaurantTimeClockCard({ restaurant }) {
                   placeholder={t('food.timeClock.breakClockOutReasonPlaceholder')}
                 />
               </div>
-              <div className="fd-row" style={{ gap: 8, flexWrap: 'wrap' }}>
+              <div className="fd-row">
                 <button
                   type="button"
                   className="fd-btn fd-btn-sm"
