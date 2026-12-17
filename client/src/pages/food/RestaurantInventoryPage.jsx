@@ -93,6 +93,14 @@ function availableQty(item) {
   return Math.max(0, num(item.usable_quantity) - num(item.reserved_quantity));
 }
 
+// DB NUMERIC arrives as scaled strings ("12.5000"); normalize so an
+// untouched edit form is valid instead of failing money precision.
+function normalizeNumericInput(value) {
+  if (value == null || value === '') return '';
+  const n = Number(value);
+  return Number.isFinite(n) ? String(n) : String(value);
+}
+
 function isLow(item) {
   if (item.is_low === true) return true;
   if (num(item.reorder_point) > 0) return num(item.available_quantity ?? item.usable_quantity) <= num(item.reorder_point);
@@ -132,7 +140,7 @@ function AdjustModal({ item, initialType, onSave, onClose }) {
   const qtyValid = qtyNumber != null && Number.isFinite(qtyNumber)
     && (type === 'count' ? qtyNumber >= 0
       : type === 'correction' ? qtyNumber !== 0
-        : qtyNumber > 0 && qtyNumber <= availableQty(item));
+        : qtyNumber > 0 && (type === 'receive' || qtyNumber <= availableQty(item)));
   const edit = (setter) => (value) => { operation.payloadEdited(); setter(value); };
 
   const handle = async () => {
@@ -298,7 +306,7 @@ function AddItemModal({ restaurantId, suppliers, areas, locations, canCreateSupp
         {!costValid && <span className="fd-card-meta">{t('food.inv.invalidAmount')}</span>}
       </Field>
       <Field label={t('food.inv.currency')}>
-        <input aria-label={t('food.inv.currency')} value={form.currency} maxLength={3} onChange={(e) => set('currency', e.target.value)} />
+        <input aria-label={t('food.inv.currency')} value={form.currency} maxLength={3} onChange={(e) => set('currency', e.target.value.toUpperCase())} />
         {!currencyValid && <span className="fd-card-meta">{t('food.inv.invalidCurrency')}</span>}
       </Field>
       <Field label={t('food.inv.supplier')}>
@@ -400,7 +408,8 @@ function ReceiveModal({ restaurantId, request, items, suppliers, suppliersError,
   const invoiceTotalValid = form.invoiceTotal === ''
     || (invoiceCurrencyValid && parseMoneyInput(form.invoiceTotal, effectiveInvoiceCurrency) != null);
   const moneyValid = invoiceCurrencyValid && invoiceTotalValid;
-  const canSave = Boolean(form.itemId) && quantitiesValid && substituteValid && moneyValid;
+  const supplierKnown = !suppliersError || Boolean(request.supplier_id || request.supplier_name);
+  const canSave = Boolean(form.itemId) && quantitiesValid && substituteValid && moneyValid && supplierKnown;
 
   const handle = async () => {
     if (!canSave) return;
@@ -514,7 +523,7 @@ function ReceiveModal({ restaurantId, request, items, suppliers, suppliersError,
           : <span className="fd-card-meta">{t('food.inv.invoiceMatchHint')}</span>}
       </Field>
       <Field label={t('food.inv.currency')}>
-        <input aria-label={t('food.inv.currency')} value={form.invoiceCurrency} maxLength={3} onChange={(e) => set('invoiceCurrency', e.target.value)} />
+        <input aria-label={t('food.inv.currency')} value={form.invoiceCurrency} maxLength={3} onChange={(e) => set('invoiceCurrency', e.target.value.toUpperCase())} />
         {!invoiceCurrencyValid && <span className="fd-card-meta">{t('food.inv.invalidCurrency')}</span>}
       </Field>
       <div className="fd-pos-modal-actions">
@@ -677,9 +686,11 @@ function IssueModal({ restaurantId, onSaved, onClose }) {
 function EditItemModal({ restaurantId, item, onSaved, onClose }) {
   const { t } = useTranslation();
   const [form, setForm] = useState({
-    parLevel: item.par_level ?? '', reorderPoint: item.reorder_point ?? '',
-    criticalLevel: item.critical_level ?? '', unitCost: item.unit_cost ?? '',
-    currency: item.unit_cost_currency_code || '',
+    parLevel: normalizeNumericInput(item.par_level),
+    reorderPoint: normalizeNumericInput(item.reorder_point),
+    criticalLevel: normalizeNumericInput(item.critical_level),
+    unitCost: normalizeNumericInput(item.unit_cost),
+    currency: (item.unit_cost_currency_code || '').toUpperCase(),
   });
   const [saving, setSaving] = useState(false);
   const set = (k, v) => setForm((p) => ({ ...p, [k]: v }));
@@ -726,7 +737,7 @@ function EditItemModal({ restaurantId, item, onSaved, onClose }) {
         {!costValid && <span className="fd-card-meta">{t('food.inv.invalidAmount')}</span>}
       </Field>
       <Field label={t('food.inv.currency')}>
-        <input aria-label={t('food.inv.currency')} value={form.currency} maxLength={3} onChange={(e) => set('currency', e.target.value)} />
+        <input aria-label={t('food.inv.currency')} value={form.currency} maxLength={3} onChange={(e) => set('currency', e.target.value.toUpperCase())} />
         {!currencyValid && <span className="fd-card-meta">{t('food.inv.invalidCurrency')}</span>}
       </Field>
       <div className="fd-pos-modal-actions">
@@ -825,18 +836,19 @@ function SupplierModal({ restaurantId, onSaved, onClose }) {
   );
 }
 
-function Pager({ offset, total, loaded, onChange }) {
+function Pager({ offset, total, loaded, error, loading, onChange }) {
   const { t } = useTranslation();
   // Until the first page load succeeds the total is unknown, not zero:
   // never print a false "Showing 0-0 of 0".
   if (!loaded) return null;
-  const from = total === 0 ? 0 : Math.min(offset + 1, total);
-  const to = Math.min(total, offset + PAGE_SIZE);
+  const safeOffset = total === 0 ? 0 : Math.min(offset, Math.floor((total - 1) / PAGE_SIZE) * PAGE_SIZE);
+  const from = total === 0 ? 0 : safeOffset + 1;
+  const to = Math.min(total, safeOffset + PAGE_SIZE);
   return (
     <div className="fd-inv-bar">
       <span className="fd-card-meta">{t('food.inv.showing', { from, to, total })}</span>
-      <button type="button" className="fd-btn-secondary fd-btn-sm" disabled={offset === 0} onClick={() => onChange(Math.max(0, offset - PAGE_SIZE))} data-track="ui.a4070f708e.14">{t('food.inv.previous')}</button>
-      <button type="button" className="fd-btn-secondary fd-btn-sm" disabled={offset + PAGE_SIZE >= total} onClick={() => onChange(offset + PAGE_SIZE)} data-track="ui.a4070f708e.15">{t('food.inv.next')}</button>
+      <button type="button" className="fd-btn-secondary fd-btn-sm" disabled={loading || error || safeOffset === 0} onClick={() => onChange(Math.max(0, safeOffset - PAGE_SIZE))} data-track="ui.a4070f708e.14">{t('food.inv.previous')}</button>
+      <button type="button" className="fd-btn-secondary fd-btn-sm" disabled={loading || error || safeOffset + PAGE_SIZE >= total} onClick={() => onChange(safeOffset + PAGE_SIZE)} data-track="ui.a4070f708e.15">{t('food.inv.next')}</button>
     </div>
   );
 }
@@ -900,8 +912,8 @@ export default function RestaurantInventoryPage() {
   // Permissions are opt-in facts from the server: until the dashboard
   // proves them, every write control stays hidden.
   const permissions = dashboard?.permissions || { can_view: false, can_update: false, can_manage: false };
-  const canUpdate = permissions.can_update === true;
-  const canManage = permissions.can_manage === true;
+  const canUpdate = permissions.can_update === true && !dashboardError;
+  const canManage = permissions.can_manage === true && !dashboardError;
   const currentUserId = dashboard?.user?.id || null;
   const locations = dashboard?.locations || [];
   const canCreateSupplier = canManage && dashboard?.location_scope !== 'assigned';
@@ -943,7 +955,9 @@ export default function RestaurantInventoryPage() {
     try {
       const page = await listInventoryPurchaseRequestPage(restaurantId, { limit: PAGE_SIZE, offset });
       setRequests(page?.requests || []);
-      setRequestsTotal(page?.total ?? (page?.requests || []).length);
+      const total = page?.total ?? (page?.requests || []).length;
+      setRequestsTotal(total);
+      if (offset > 0 && offset >= total) { const last = total === 0 ? 0 : Math.floor((total - 1) / PAGE_SIZE) * PAGE_SIZE; setRequestsOffset(last); if (last !== offset) return loadRequests(last); }
       setRequestsError(false);
       setRequestsLoaded(true);
     } catch {
@@ -957,7 +971,9 @@ export default function RestaurantInventoryPage() {
     try {
       const page = await listInventorySupplierIssuePage(restaurantId, { limit: PAGE_SIZE, offset });
       setIssues(page?.issues || []);
-      setIssuesTotal(page?.total ?? (page?.issues || []).length);
+      const total = page?.total ?? (page?.issues || []).length;
+      setIssuesTotal(total);
+      if (offset > 0 && offset >= total) { const last = total === 0 ? 0 : Math.floor((total - 1) / PAGE_SIZE) * PAGE_SIZE; setIssuesOffset(last); if (last !== offset) return loadIssues(last); }
       setIssuesError(false);
       setIssuesLoaded(true);
     } catch {
@@ -1005,6 +1021,10 @@ export default function RestaurantInventoryPage() {
     loadAreas();
   }, [restaurantId, loadSuppliers, loadAreas]);
 
+  useEffect(() => {
+    setRequestsOffset(0); setIssuesOffset(0); setRequestFilter(null); setIssueFilter(null);
+    setReceiveRequest(null); setAdjustItem(null); setEditItem(null);
+  }, [restaurantId]);
   useEffect(() => { loadRequests(); }, [loadRequests]);
   useEffect(() => { loadIssues(); }, [loadIssues]);
   useEffect(() => { if (tab === 'ledger') loadLedger(); }, [tab, loadLedger]);
@@ -1504,7 +1524,7 @@ export default function RestaurantInventoryPage() {
                 </button>
               </div>
             )}
-            <Pager offset={requestsOffset} total={requestsTotal} loaded={requestsLoaded} onChange={(next) => { setRequestsOffset(next); loadRequests(next); }} />
+            <Pager offset={requestsOffset} total={requestsTotal} loaded={requestsLoaded} error={requestsError} loading={requestsLoading} onChange={(next) => { setRequestsOffset(next); loadRequests(next); }} />
             <div className="fd-inv-list">
               {requestsLoading && requests.length === 0 && (
                 <div className="fd-card-meta">{t('food.common.loading')}</div>
@@ -1601,7 +1621,7 @@ export default function RestaurantInventoryPage() {
                 </button>
               </div>
             )}
-            <Pager offset={issuesOffset} total={issuesTotal} loaded={issuesLoaded} onChange={(next) => { setIssuesOffset(next); loadIssues(next); }} />
+            <Pager offset={issuesOffset} total={issuesTotal} loaded={issuesLoaded} error={issuesError} loading={issuesLoading} onChange={(next) => { setIssuesOffset(next); loadIssues(next); }} />
             <div className="fd-inv-list">
               {issuesLoading && issues.length === 0 && (
                 <div className="fd-card-meta">{t('food.common.loading')}</div>

@@ -91,7 +91,7 @@ function parseMoneyMajor(value, currencyCode, field = 'unitCost') {
     });
   }
   if (currencyCode) {
-    const fractionDigits = raw.includes('.') ? raw.split('.')[1].length : 0;
+    const fractionDigits = raw.includes('.') ? raw.split('.')[1].replace(/0+$/, '').length : 0;
     if (fractionDigits > minorUnitDecimals(currencyCode)) {
       throw new AppError('Validation failed', 400, 'validation_failed', {
         [field]: `Amount has more decimal places than ${currencyCode} allows`,

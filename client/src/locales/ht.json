@@ -20110,7 +20110,8 @@
     "showingRange": "Ap montre {{from}}–{{to}} sou {{total}}",
     "previousPage": "Anvan",
     "nextPage": "Apre",
-    "pageOf": "Paj {{page}} sou {{pages}}"
+    "pageOf": "Paj {{page}} sou {{pages}}",
+    "inventoryRestoreSignal": "Stock la retounen ak yon avètisman: tcheke envantè a pou atik ki ekspire, bloke oswa efase."
   },
   "cancellationSettings": {
     "pageTitle": "Règleman Peman ak Anilasyon",
@@ -33456,7 +33457,8 @@
       "areaType_packaging": "Anbalaj",
       "areaType_receiving": "Resepsyon",
       "areaType_prep": "Preparasyon",
-      "areaType_other": "Lòt"
+      "areaType_other": "Lòt",
+      "restoreSignal": "Stock la retounen ak yon avètisman: tcheke envantè a pou atik ki ekspire, bloke oswa efase."
     },
     "crew": {
       "title": "Ekip",

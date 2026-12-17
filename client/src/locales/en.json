@@ -20191,7 +20191,8 @@
     "showingRange": "Showing {{from}}–{{to}} of {{total}}",
     "previousPage": "Previous",
     "nextPage": "Next",
-    "pageOf": "Page {{page}} of {{pages}}"
+    "pageOf": "Page {{page}} of {{pages}}",
+    "inventoryRestoreSignal": "Stock restored with a warning: check inventory for expired, held, or deleted items."
   },
   "howOxsteedWorks": {
     "experience": {
@@ -33456,7 +33457,8 @@
       "areaType_packaging": "Packaging",
       "areaType_receiving": "Receiving",
       "areaType_prep": "Prep",
-      "areaType_other": "Other"
+      "areaType_other": "Other",
+      "restoreSignal": "Stock restored with a warning: check inventory for expired, held, or deleted items."
     },
     "crew": {
       "title": "Crew",

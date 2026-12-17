@@ -30,6 +30,12 @@ CREATE INDEX IF NOT EXISTS idx_restaurant_inventory_operation_replays_entity
 CREATE OR REPLACE FUNCTION restaurant_inventory_operation_replays_append_only()
 RETURNS trigger AS $$
 BEGIN
+  -- FK actions (restaurant cascade delete, actor SET NULL) run nested
+  -- inside the parent delete; blocking them would make restaurants and
+  -- users undeletable. Direct rewrites remain refused.
+  IF pg_trigger_depth() > 1 THEN
+    RETURN COALESCE(NEW, OLD);
+  END IF;
   RAISE EXCEPTION 'restaurant_inventory_operation_replays is append-only';
 END;
 $$ LANGUAGE plpgsql;
@@ -46,10 +52,33 @@ CREATE TRIGGER trg_restaurant_inventory_operation_replays_append_only
 -- operator) is a duplicate, never a second receipt. Name-only receipts
 -- key on the normalized supplier name so omitting supplier_id cannot
 -- bypass the guard.
-CREATE UNIQUE INDEX IF NOT EXISTS uq_restaurant_inventory_receipts_supplier_invoice
-  ON restaurant_inventory_receipts (
-    restaurant_id,
-    (COALESCE(supplier_id::text, 'name:' || LOWER(BTRIM(supplier_name)))),
-    (LOWER(BTRIM(invoice_number)))
-  )
-  WHERE invoice_number IS NOT NULL AND BTRIM(invoice_number) <> '';
+-- Safe deploy: production may already hold duplicate invoice numbers
+-- from before this guard. Creating the index unconditionally would fail
+-- the migration and block deploy, so it is created only when eligible
+-- rows are already unique. The application advisory-lock check blocks
+-- new duplicates either way; rejected/cancelled receipts are excluded
+-- so a redelivery can reuse its invoice number.
+DO $$
+BEGIN
+  IF NOT EXISTS (
+    SELECT 1
+      FROM restaurant_inventory_receipts
+     WHERE invoice_number IS NOT NULL AND BTRIM(invoice_number) <> ''
+       AND status NOT IN ('rejected', 'cancelled')
+     GROUP BY restaurant_id,
+       COALESCE(supplier_id::text, 'name:' || LOWER(BTRIM(supplier_name))),
+       LOWER(BTRIM(invoice_number))
+    HAVING COUNT(*) > 1
+  ) THEN
+    CREATE UNIQUE INDEX IF NOT EXISTS uq_restaurant_inventory_receipts_supplier_invoice
+      ON restaurant_inventory_receipts (
+        restaurant_id,
+        (COALESCE(supplier_id::text, 'name:' || LOWER(BTRIM(supplier_name)))),
+        (LOWER(BTRIM(invoice_number)))
+      )
+      WHERE invoice_number IS NOT NULL AND BTRIM(invoice_number) <> ''
+        AND status NOT IN ('rejected', 'cancelled');
+  ELSE
+    RAISE NOTICE 'Skipping supplier invoice unique index: existing duplicates need cleanup';
+  END IF;
+END $$;

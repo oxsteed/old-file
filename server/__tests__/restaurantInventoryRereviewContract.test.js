@@ -14,6 +14,10 @@ const page = fs.readFileSync(
   path.join(__dirname, '../../client/src/pages/food/RestaurantInventoryPage.jsx'),
   'utf8'
 );
+const orderDetails = fs.readFileSync(
+  path.join(__dirname, '../../client/src/pages/OrderDetailsPage.jsx'), 'utf8');
+const merchant = fs.readFileSync(
+  path.join(__dirname, '../../client/src/pages/food/FoodMerchantPage.jsx'), 'utf8');
 const foodShared = fs.readFileSync(
   path.join(__dirname, '../../client/src/pages/food/foodShared.jsx'),
   'utf8'
@@ -87,6 +91,17 @@ describe('inventory re-review client contract', () => {
     expect(page).toContain("t('food.inv.invalidCurrency')");
     expect(foodShared).toContain('export function parseMoneyInput');
     expect(foodShared).toContain('export function isValidCurrencyCode');
+  });
+
+  test('receive exempt from available cap; edit numerics normalized; restore signals surfaced', () => {
+    expect(page).toContain("type === 'receive' || qtyNumber <= availableQty(item)");
+    expect(page).toContain('function normalizeNumericInput');
+    expect(page).toContain('unitCost: normalizeNumericInput(item.unit_cost)');
+    expect(page).toContain('const supplierKnown = !suppliersError');
+    expect(page).toContain('const safeOffset =');
+    expect(page).toContain('permissions.can_update === true && !dashboardError');
+    expect(orderDetails).toContain('inventoryRestore?.signals?.length');
+    expect(merchant).toContain('inventoryRestore?.signals?.length');
   });
 
   test('currency exponent helper covers JPY and KWD', () => {

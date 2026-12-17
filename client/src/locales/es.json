@@ -20110,7 +20110,8 @@
     "showingRange": "Mostrando {{from}}–{{to}} de {{total}}",
     "previousPage": "Anterior",
     "nextPage": "Siguiente",
-    "pageOf": "Página {{page}} de {{pages}}"
+    "pageOf": "Página {{page}} de {{pages}}",
+    "inventoryRestoreSignal": "Stock restaurado con una advertencia: revise el inventario por artículos vencidos, retenidos o eliminados."
   },
   "cancellationSettings": {
     "pageTitle": "Políticas de Pago y Cancelación",
@@ -33456,7 +33457,8 @@
       "areaType_packaging": "Embalaje",
       "areaType_receiving": "Recepción",
       "areaType_prep": "Preparación",
-      "areaType_other": "Otro"
+      "areaType_other": "Otro",
+      "restoreSignal": "Stock restaurado con una advertencia: revise el inventario por artículos vencidos, retenidos o eliminados."
     },
     "crew": {
       "title": "Equipo",

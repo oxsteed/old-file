@@ -20202,7 +20202,8 @@
     "showingRange": "عرض {{from}}–{{to}} من أصل {{total}}",
     "previousPage": "السابق",
     "nextPage": "التالي",
-    "pageOf": "صفحة {{page}} من {{pages}}"
+    "pageOf": "صفحة {{page}} من {{pages}}",
+    "inventoryRestoreSignal": "تمت استعادة المخزون مع تحذير: تحقق من المخزون بحثًا عن عناصر منتهية أو محتجزة أو محذوفة."
   },
   "howOxsteedWorks": {
     "experience": {
@@ -33467,7 +33468,8 @@
       "areaType_packaging": "تغليف",
       "areaType_receiving": "استلام",
       "areaType_prep": "تحضير",
-      "areaType_other": "أخرى"
+      "areaType_other": "أخرى",
+      "restoreSignal": "تمت استعادة المخزون مع تحذير: تحقق من المخزون بحثًا عن عناصر منتهية أو محتجزة أو محذوفة."
     },
     "crew": {
       "title": "فريق العمل",

@@ -1498,6 +1498,47 @@ if (rawUrl) {
     expect(byId.error).toMatchObject({ status: 409, code: 'duplicate_supplier_invoice' });
   });
 
+  test('draft/rejected receipts cannot link; rejected invoice can redeliver; renamed supplier duplicate blocked', async () => {
+    const item = await seedItem({ quantity: 0 });
+    const requestId = await approvedRequest(item, 10);
+    for (const status of ['draft', 'rejected']) {
+      const { rows: [receipt] } = await db.query(
+        `INSERT INTO restaurant_inventory_receipts
+           (restaurant_id, location_id, supplier_name, invoice_number, status)
+         VALUES (3,101,'Dairy Co',$1,$2) RETURNING *`,
+        [`LINK-${status}`, status]
+      );
+      await db.query(
+        `INSERT INTO restaurant_inventory_receipt_lines
+           (receipt_id, restaurant_id, item_id, item_name, received_quantity, accepted_quantity, unit)
+         VALUES ($1,3,$2,'Milk',1,1,'ea')`, [receipt.id, item.id]
+      );
+      const linked = await call(operations.updateReceiptInvoiceMatch, {
+        params: { receiptId: receipt.id },
+        body: { purchaseRequestId: requestId, invoiceMatchStatus: 'unmatched' },
+      });
+      expect(linked.error).toMatchObject({ status: 409, code: 'receipt_not_linkable' });
+    }
+    const redelivered = await call(operations.createReceipt, {
+      body: { supplierName: 'Dairy Co', invoiceNumber: 'LINK-rejected',
+        lines: [{ itemId: item.id, receivedQuantity: 1, acceptedQuantity: 1 }] },
+    });
+    expect(redelivered.error).toBeNull();
+    const { rows: [renamed] } = await db.query(
+      `INSERT INTO restaurant_inventory_suppliers (restaurant_id, name) VALUES (3,'New Dairy') RETURNING *`
+    );
+    await db.query(
+      `INSERT INTO restaurant_inventory_receipts
+         (restaurant_id, location_id, supplier_id, supplier_name, invoice_number, status)
+       VALUES (3,101,$1,'Old Dairy','REN-1','received')`, [renamed.id]
+    );
+    const renamedDuplicate = await call(operations.createReceipt, {
+      body: { supplierName: 'New Dairy', invoiceNumber: 'REN-1',
+        lines: [{ itemId: item.id, receivedQuantity: 1, acceptedQuantity: 1 }] },
+    });
+    expect(renamedDuplicate.error).toMatchObject({ status: 409, code: 'duplicate_supplier_invoice' });
+  });
+
   test('MED8 explicit reactivate of inactive supplier and area', async () => {
     await db.query(
       `INSERT INTO restaurant_inventory_suppliers

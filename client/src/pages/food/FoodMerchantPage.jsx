@@ -774,7 +774,10 @@ function OrdersTab({ t, restaurant }) {
     const label = order.queue_number ? `#${order.queue_number}` : `#${order.id}`;
     if (!window.confirm(t('food.merchant.orderCenter.cancelConfirm', { order: label, amount }))) return;
     try {
-      await updateFoodOrderStatus(restaurant.id, order.id, 'cancelled');
+      const result = await updateFoodOrderStatus(restaurant.id, order.id, 'cancelled');
+      if (result?.inventoryRestore?.signals?.length > 0) {
+        toast.error(t('food.inv.restoreSignal'));
+      }
       refreshOrderInView(order.id);
     } catch (err) {
       updateFailure(err);

@@ -20110,7 +20110,8 @@
     "showingRange": "Affichage de {{from}} à {{to}} sur {{total}}",
     "previousPage": "Précédent",
     "nextPage": "Suivant",
-    "pageOf": "Page {{page}} sur {{pages}}"
+    "pageOf": "Page {{page}} sur {{pages}}",
+    "inventoryRestoreSignal": "Stock restauré avec un avertissement : vérifiez l'inventaire pour les articles expirés, bloqués ou supprimés."
   },
   "cancellationSettings": {
     "pageTitle": "Politiques de paiement et d'annulation",
@@ -33456,7 +33457,8 @@
       "areaType_packaging": "Emballage",
       "areaType_receiving": "Réception",
       "areaType_prep": "Préparation",
-      "areaType_other": "Autre"
+      "areaType_other": "Autre",
+      "restoreSignal": "Stock restauré avec un avertissement : vérifiez l'inventaire pour les articles expirés, bloqués ou supprimés."
     },
     "crew": {
       "title": "Équipe",

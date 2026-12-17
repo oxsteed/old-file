@@ -957,7 +957,7 @@ exports.listSuppliers = async (req, res, next) => {
           AND i.is_active = TRUE AND i.deleted_at IS NULL${assigned ? ' AND i.location_id = ANY($2::bigint[])' : ''}
          LEFT JOIN restaurant_inventory_supplier_issues si
            ON si.restaurant_id = s.restaurant_id AND LOWER(si.supplier_name) = LOWER(s.name)${assigned ? ' AND si.location_id = ANY($2::bigint[])' : ''}
-        WHERE s.restaurant_id = $1 AND s.is_active = TRUE
+        WHERE s.restaurant_id = $1 AND s.is_active = TRUE AND s.status = 'active'
         GROUP BY s.id ORDER BY s.name`,
       [restaurantId, ...(assigned ? [scope.location_ids] : [])]
     );
@@ -1473,8 +1473,11 @@ exports.updateReceiptInvoiceMatch = async (req, res, next) => {
         // requested supplier, and the cumulative accepted quantity fits
         // the approved quantity. Only then does it count, in this same
         // transaction, toward the request's received quantity and status.
-        if (current.status === 'cancelled') {
-          throw new AppError('A cancelled receipt cannot be linked to a purchase request', 409, 'receipt_cancelled');
+        if (['draft', 'rejected', 'cancelled'].includes(current.status)) {
+          throw new AppError(
+            `A ${current.status} receipt cannot be linked to a purchase request`,
+            409, 'receipt_not_linkable', { status: current.status }
+          );
         }
         supplierVariance = await requireSubstituteApproval(
           req, restaurant,
@@ -1779,11 +1782,20 @@ exports.createReceipt = async (req, res, next) => {
         await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))',
           [`inventory-invoice:${restaurantId}:${invoiceNumber.trim().toLowerCase()}`]);
         const { rows: [duplicate] } = await client.query(
-          `SELECT id FROM restaurant_inventory_receipts
-            WHERE restaurant_id = $1
-              AND LOWER(BTRIM(invoice_number)) = LOWER(BTRIM($3))
-              AND (($2::bigint IS NOT NULL AND supplier_id = $2)
-                OR LOWER(BTRIM(supplier_name)) = LOWER(BTRIM($4)))
+          `SELECT r.id FROM restaurant_inventory_receipts r
+            LEFT JOIN restaurant_inventory_suppliers s
+              ON s.id = r.supplier_id AND s.restaurant_id = r.restaurant_id
+            WHERE r.restaurant_id = $1
+              AND r.status NOT IN ('rejected', 'cancelled')
+              AND LOWER(BTRIM(r.invoice_number)) = LOWER(BTRIM($3))
+              AND (($2::bigint IS NOT NULL AND r.supplier_id = $2)
+                OR LOWER(BTRIM(r.supplier_name)) = LOWER(BTRIM($4))
+                OR LOWER(BTRIM(s.name)) = LOWER(BTRIM($4))
+                OR ($2::bigint IS NOT NULL AND EXISTS (
+                  SELECT 1 FROM restaurant_inventory_receipts prior
+                   WHERE prior.restaurant_id = $1 AND prior.supplier_id = $2
+                     AND LOWER(BTRIM(prior.supplier_name)) = LOWER(BTRIM(r.supplier_name))
+                )))
             LIMIT 1`,
           [restaurantId, supplierId || null, invoiceNumber, receiptSupplierName]
         );
