@@ -160,7 +160,7 @@ const PreviewModal = ({ template, slug, isActive, onClose, onActivate, activatin
         {/* ── Left: live template render ── */}
         <div className="flex-1 overflow-y-auto bg-white min-h-0">
           {/* Sample-data notice banner */}
-          <div className="sticky top-0 z-10 flex items-center justify-center gap-2 px-4 py-2 bg-indigo-600/90 backdrop-blur-sm text-white text-xs font-medium">
+          <div className="sticky top-0 z-10 flex items-center justify-center gap-2 px-4 py-2 bg-indigo-600 text-white text-xs font-medium">
             <IcoEye size={13} cls="text-white" />
             {t('templatePicker.previewSampleNotice', { defaultValue: 'Preview using sample data, your real content will appear once activated' })}
           </div>

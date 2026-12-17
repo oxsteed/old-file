@@ -14,7 +14,7 @@ export function CreativeStudioTemplate({ profileData }) {
   const { helper, services, gallery, reviews, faqs, phone, website } = profileData;
   const industries = ['Startups', 'Fashion', 'Tech', 'Non-profit', 'Music', 'Hospitality', 'Real Estate', 'Fitness'];
   return (
-    <div className="min-h-screen font-sans" style={{ background: '#0a0a0a', color: '#f5f5f5' }}>
+    <div data-surface="inverse" className="min-h-screen font-sans" style={{ background: '#0a0a0a', color: '#f5f5f5' }}>
       {/* Minimal dark name plate */}
       <div className="max-w-2xl mx-auto px-6 pt-12 pb-0 text-center">
         <Avatar src={helper.avatar} name={helper.ownerName} size={72}
@@ -112,11 +112,11 @@ export function GraphicDesignTemplate({ profileData }) {
           {gallery.length > 0
             ? <img src={gallery[0].url} alt="portfolio" className="w-full h-full object-cover opacity-80" />
             : <div className="w-full h-full flex items-center justify-center"
-                style={{ background: 'linear-gradient(135deg, #111 0%, #1a1a2e 100%)' }}>
+                data-surface="inverse" style={{ background: 'linear-gradient(135deg, #111 0%, #1a1a2e 100%)' }}>
                 <Layers size={64} style={{ color: '#e11d48', opacity: 0.4 }} />
               </div>}
           <div className="absolute inset-0"
-            style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.1) 60%)' }} />
+            data-surface="inverse" style={{ background: 'linear-gradient(to top, rgba(0,0,0,0.85) 0%, rgba(0,0,0,0.1) 60%)' }} />
           <div className="absolute bottom-0 start-0 end-0 p-8">
             <span className="text-xs font-bold uppercase tracking-[0.3em]" style={{ color: '#e11d48' }}>Graphic Design</span>
             <h1 className="text-3xl font-black text-white mt-1">{helper.businessName}</h1>
@@ -223,13 +223,13 @@ export function MusicAudioTemplate({ profileData }) {
   const { helper, services, gallery, reviews, faqs, phone, website } = profileData;
   const genres = ['Jazz', 'R&B', 'Pop', 'Rock', 'Electronic', 'Classical', 'Hip-Hop', 'Soul', 'Latin'];
   return (
-    <div className="min-h-screen font-sans" style={{ background: '#080808', color: '#f5f5f5' }}>
+    <div data-surface="inverse" className="min-h-screen font-sans" style={{ background: '#080808', color: '#f5f5f5' }}>
       <div className="relative overflow-hidden" style={{ minHeight: 260 }}>
         {helper.coverImage
           ? <img src={helper.coverImage} alt="venue" className="w-full h-64 object-cover opacity-50" />
-          : <div className="h-64" style={{ background: 'linear-gradient(135deg, #0d001a 0%, #1a0030 50%, #2d0050 100%)' }} />}
+          : <div data-surface="inverse" className="h-64" style={{ background: 'linear-gradient(135deg, #0d001a 0%, #1a0030 50%, #2d0050 100%)' }} />}
         <div className="absolute inset-0"
-          style={{ background: 'linear-gradient(to bottom, transparent 0%, rgba(8,8,8,0.95) 85%)' }} />
+          data-surface="inverse" style={{ background: 'linear-gradient(to bottom, transparent 0%, rgba(8,8,8,0.95) 85%)' }} />
         <div className="absolute bottom-0 start-0 end-0 px-6 pb-6">
           <div className="max-w-4xl mx-auto flex items-end gap-5">
             <Avatar src={helper.avatar} name={helper.ownerName} size={80}

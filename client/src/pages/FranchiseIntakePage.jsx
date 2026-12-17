@@ -18,7 +18,7 @@ const fieldStyle = {
   borderRadius: '16px',
   border: '1px solid rgba(148, 163, 184, 0.16)',
   background: 'rgba(15, 23, 42, 0.72)',
-  color: 'var(--app-text)',
+  color: '#f8fafc',
   fontSize: '0.96rem',
 };
 
@@ -26,7 +26,7 @@ const sectionTitleStyle = {
   fontSize: '1.05rem',
   fontWeight: 700,
   margin: 0,
-  color: 'var(--app-text)',
+  color: '#f8fafc',
 };
 
 function capitalizeWords(value) {
@@ -203,7 +203,7 @@ export default function FranchiseIntakePage() {
         description={t('franchiseIntakePage.meta.description')}
         url={`${window.location.origin}/franchise/apply`}
       />
-      <div style={{ minHeight: '100vh', background: 'radial-gradient(circle at top left, rgba(249,115,22,0.18), transparent 34%), radial-gradient(circle at top right, rgba(59,130,246,0.18), transparent 28%), #020617', color: 'var(--app-text)' }}>
+      <div data-surface="inverse" style={{ minHeight: '100vh', background: 'radial-gradient(circle at top left, rgba(249,115,22,0.18), transparent 34%), radial-gradient(circle at top right, rgba(59,130,246,0.18), transparent 28%), #020617', color: '#f8fafc' }}>
         <main style={{ maxWidth: '1240px', margin: '0 auto', padding: '2rem 1.25rem 5rem' }}>
           <section style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1.1fr) minmax(320px, 0.9fr)', gap: '1.5rem', alignItems: 'start' }}>
             <div style={{ border: '1px solid rgba(148,163,184,0.16)', borderRadius: '32px', padding: '2rem', background: 'rgba(15,23,42,0.86)' }}>
@@ -214,14 +214,14 @@ export default function FranchiseIntakePage() {
               <h1 style={{ fontSize: 'clamp(2.5rem, 5vw, 4.6rem)', lineHeight: 0.98, margin: '1rem 0 0.9rem', letterSpacing: '-0.04em' }}>
                 {t('franchiseIntakePage.hero.heading')}
               </h1>
-              <p style={{ color: 'var(--muted-text)', fontSize: '1.02rem', lineHeight: 1.7, maxWidth: '58ch', margin: 0 }}>
+              <p style={{ color: '#cbd5e1', fontSize: '1.02rem', lineHeight: 1.7, maxWidth: '58ch', margin: 0 }}>
                 {t('franchiseIntakePage.hero.description')}
               </p>
               <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(180px, 1fr))', gap: '0.9rem', marginTop: '1.5rem' }}>
                 {heroCards.map((card) => (
                   <div key={card.title} style={{ border: '1px solid rgba(148,163,184,0.12)', borderRadius: '20px', padding: '1rem', background: 'rgba(255,255,255,0.03)' }}>
                     <div style={{ fontWeight: 700, marginBottom: '0.35rem' }}>{card.title}</div>
-                    <div style={{ color: 'var(--muted-text)', fontSize: '0.9rem', lineHeight: 1.55 }}>{card.body}</div>
+                    <div style={{ color: '#cbd5e1', fontSize: '0.9rem', lineHeight: 1.55 }}>{card.body}</div>
                   </div>
                 ))}
               </div>
@@ -237,7 +237,7 @@ export default function FranchiseIntakePage() {
                     </div>
                     <div>
                       <div style={{ fontWeight: 700 }}>{card.title}</div>
-                      <div style={{ color: 'var(--muted-text)', fontSize: '0.9rem', lineHeight: 1.55 }}>{card.body}</div>
+                      <div style={{ color: '#cbd5e1', fontSize: '0.9rem', lineHeight: 1.55 }}>{card.body}</div>
                     </div>
                   </div>
                 ))}
@@ -337,7 +337,7 @@ export default function FranchiseIntakePage() {
               </section>
 
               <section style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: '1rem', flexWrap: 'wrap', borderTop: '1px solid rgba(148,163,184,0.12)', paddingTop: '1.25rem' }}>
-                <div style={{ color: 'var(--muted-text)', maxWidth: '56ch', lineHeight: 1.6 }}>
+                <div style={{ color: '#cbd5e1', maxWidth: '56ch', lineHeight: 1.6 }}>
                   {t('franchiseIntakePage.formFooter')}
                 </div>
                 {/* G12-C4: the Didit refusal names the blocker and links
@@ -352,7 +352,7 @@ export default function FranchiseIntakePage() {
                   </div>
                 )}
                 <div style={{ display: 'flex', gap: '0.8rem', flexWrap: 'wrap' }}>
-                  <Link to="/franchise/status" style={{ padding: '0.95rem 1.15rem', borderRadius: '999px', border: '1px solid rgba(148,163,184,0.16)', color: 'var(--app-text)', textDecoration: 'none', fontWeight: 700 }}>
+                  <Link to="/franchise/status" style={{ padding: '0.95rem 1.15rem', borderRadius: '999px', border: '1px solid rgba(148,163,184,0.16)', color: '#f8fafc', textDecoration: 'none', fontWeight: 700 }}>
                     {t('franchiseIntakePage.footer.viewStatus')}
                   </Link>
                   <button type="submit" disabled={loading} style={{ padding: '0.95rem 1.25rem', borderRadius: '999px', border: 'none', background: loading ? '#fb923c' : '#f97316', color: '#fff', fontWeight: 800, cursor: loading ? 'wait' : 'pointer' }} data-track="ui.ecc5611e10.2">
@@ -365,7 +365,7 @@ export default function FranchiseIntakePage() {
           ) : authLoading ? null : (
           <section style={{ marginTop: '1.5rem', border: '1px solid rgba(148,163,184,0.16)', borderRadius: '32px', background: 'rgba(15,23,42,0.88)', padding: '1.5rem' }}>
             <h2 style={sectionTitleStyle}>{t('franchiseIntakePage.signInRequired.title')}</h2>
-            <p style={{ color: 'var(--muted-text)', fontSize: '1rem', lineHeight: 1.6, marginTop: '0.7rem' }}>
+            <p style={{ color: '#cbd5e1', fontSize: '1rem', lineHeight: 1.6, marginTop: '0.7rem' }}>
               {t('franchiseIntakePage.signInRequired.body')}
             </p>
             <div style={{ display: 'flex', gap: '0.8rem', flexWrap: 'wrap', marginTop: '1.2rem' }}>
@@ -373,7 +373,7 @@ export default function FranchiseIntakePage() {
                 {t('franchiseIntakePage.signInRequired.cta.signIn')}
               </Link>
               {/* Dec 2 B3 (D-1106): was /register, which has no bare route (only /register/:mode) and 404d */}
-              <Link to="/join" style={{ padding: '0.95rem 1.25rem', borderRadius: '999px', border: '1px solid rgba(148,163,184,0.16)', color: 'var(--app-text)', textDecoration: 'none', fontWeight: 700 }}>
+              <Link to="/join" style={{ padding: '0.95rem 1.25rem', borderRadius: '999px', border: '1px solid rgba(148,163,184,0.16)', color: '#f8fafc', textDecoration: 'none', fontWeight: 700 }}>
                 {t('franchiseIntakePage.signInRequired.cta.createAccount')}
               </Link>
             </div>

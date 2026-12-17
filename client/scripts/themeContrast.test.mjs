@@ -77,7 +77,7 @@ test('light: accent links and placeholders meet normal-text contrast', () => {
 test('neutral gradient remapping replaces the actual Tailwind via stops', () => {
   let checked = false;
   css.walkRules((rule) => {
-    if (!rule.selector.startsWith('html:not(.dark)') || !rule.selector.includes('.via-slate-900')) return;
+    if (!rule.selector.startsWith('html:not(.dark)') || rule.selector.includes('data-surface') || rule.selector.includes('\\/') || !rule.selector.includes('.via-slate-900')) return;
     const stops = rule.nodes.find((n) => n.prop === '--tw-gradient-stops');
     assert.ok(stops?.important);
     assert.match(stops.value, /var\(--color-bg\)/);
@@ -163,6 +163,7 @@ test('light: admin settlement figures meet 4.5:1 (LB-10)', () => {
     let color = null;
     css.walkRules((rule) => {
       if (!rule.selector.startsWith('html:not(.dark)') || !rule.selector.includes(utility)) return;
+      if (rule.selector.includes('data-surface')) return; // island restore, not the light override
       rule.walkDecls('color', (decl) => { color = decl.value.replace(/ !important$/, ''); });
     });
     return color;

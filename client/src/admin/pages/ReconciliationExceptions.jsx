@@ -522,7 +522,7 @@ export default function ReconciliationExceptions() {
                             disabled={busy || exception.status !== 'open'}
                             title={t('adminReconciliation.actions.acknowledge')}
                             aria-label={t('adminReconciliation.actions.acknowledge')}
-                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-blue-600/80 hover:bg-blue-600 text-white rounded text-xs transition disabled:opacity-40 disabled:cursor-not-allowed"
+                            className="inline-flex items-center gap-1 px-2.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white rounded text-xs transition disabled:opacity-40 disabled:cursor-not-allowed"
                           >
                             <CheckCheck size={14} />
                             <span className="hidden xl:inline">{t('adminReconciliation.actions.acknowledge')}</span>

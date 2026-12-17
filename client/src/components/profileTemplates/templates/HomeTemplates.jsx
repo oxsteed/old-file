@@ -100,9 +100,9 @@ export function DefaultTemplate({ profileData }) {
 export function TradesProTemplate({ profileData }) {
   const { helper, services, gallery, reviews, faqs, phone, website } = profileData;
   return (
-    <div className="min-h-screen font-sans" style={{ background: '#0d1117', color: '#e6edf3' }}>
+    <div data-surface="inverse" className="min-h-screen font-sans" style={{ background: '#0d1117', color: '#e6edf3' }}>
       {/* Heavy industrial banner */}
-      <div style={{ background: 'linear-gradient(90deg, #1c2333 0%, #21262d 100%)', borderBottom: '3px solid #3b82f6' }}>
+      <div data-surface="inverse" style={{ background: 'linear-gradient(90deg, #1c2333 0%, #21262d 100%)', borderBottom: '3px solid #3b82f6' }}>
         <div className="max-w-5xl mx-auto px-6 py-8">
           <div className="flex flex-col md:flex-row items-start gap-6">
             <div className="relative flex-shrink-0">
@@ -225,7 +225,7 @@ export function HandymanTemplate({ profileData }) {
   return (
     <div className="min-h-screen font-sans" style={{ background: '#faf5eb', color: '#1c1003' }}>
       {/* Warm hero with embedded phone CTA */}
-      <div style={{ background: 'linear-gradient(135deg, #92400e 0%, #b45309 50%, #d97706 100%)' }}>
+      <div data-surface="inverse" style={{ background: 'linear-gradient(135deg, #92400e 0%, #b45309 50%, #d97706 100%)' }}>
         <div className="max-w-3xl mx-auto px-6 py-10 text-white">
           <div className="flex flex-col sm:flex-row items-center gap-5 mb-6">
             <Avatar src={helper.avatar} name={helper.ownerName} size={88}
@@ -343,7 +343,7 @@ export function HomeGardenTemplate({ profileData }) {
       <div className="relative overflow-hidden" style={{ minHeight: 200 }}>
         {helper.coverImage
           ? <img src={helper.coverImage} alt="cover" className="w-full h-56 object-cover" />
-          : <div className="h-56" style={{ background: 'linear-gradient(135deg, #15803d 0%, #166534 60%, #052e16 100%)' }} />}
+          : <div data-surface="inverse" className="h-56" style={{ background: 'linear-gradient(135deg, #15803d 0%, #166534 60%, #052e16 100%)' }} />}
         <div className="absolute inset-0 bg-gradient-to-b from-black/10 to-black/60" />
         <div className="absolute bottom-0 start-0 end-0 px-6 py-5">
           <div className="max-w-5xl mx-auto flex items-end gap-4">
@@ -420,7 +420,7 @@ export function HomeGardenTemplate({ profileData }) {
         </div>
 
         <div className="space-y-4">
-          <div className="rounded-2xl p-5 text-white" style={{ background: 'linear-gradient(135deg, #15803d, #166534)' }}>
+          <div data-surface="inverse" className="rounded-2xl p-5 text-white" style={{ background: 'linear-gradient(135deg, #15803d, #166534)' }}>
             <StatsRow rating={helper.rating} reviewCount={helper.reviewCount} jobsCompleted={helper.jobsCompleted}
               statClass="text-green-200 text-2xl" labelClass="text-green-400 text-xs" />
           </div>
@@ -444,7 +444,7 @@ export function CleaningServiceTemplate({ profileData }) {
   return (
     <div className="min-h-screen font-sans" style={{ background: '#f0fdfa', color: '#134e4a' }}>
       {/* Crisp teal header */}
-      <div style={{ background: 'linear-gradient(135deg, #0d9488 0%, #0f766e 100%)' }}>
+      <div data-surface="inverse" style={{ background: 'linear-gradient(135deg, #0d9488 0%, #0f766e 100%)' }}>
         <div className="max-w-4xl mx-auto px-6 py-10 text-white">
           <div className="flex flex-col sm:flex-row items-center gap-5">
             <Avatar src={helper.avatar} name={helper.ownerName} size={88}
@@ -571,9 +571,9 @@ export function PestControlTemplate({ profileData }) {
   const { helper, services, gallery, reviews, faqs, phone, website } = profileData;
   const pestTypes = ['Ants', 'Roaches', 'Rodents', 'Termites', 'Bed Bugs', 'Wasps', 'Spiders', 'Mosquitoes'];
   return (
-    <div className="min-h-screen font-sans" style={{ background: '#111111', color: '#f5f5f5' }}>
+    <div data-surface="inverse" className="min-h-screen font-sans" style={{ background: '#111111', color: '#f5f5f5' }}>
       {/* Emergency-tone hero */}
-      <div style={{ background: 'linear-gradient(135deg, #7f1d1d 0%, #450a0a 100%)', borderBottom: '3px solid #ef4444' }}>
+      <div data-surface="inverse" style={{ background: 'linear-gradient(135deg, #7f1d1d 0%, #450a0a 100%)', borderBottom: '3px solid #ef4444' }}>
         <div className="max-w-5xl mx-auto px-6 py-10">
           <div className="flex flex-col md:flex-row items-center gap-6">
             <div className="relative">
@@ -701,7 +701,7 @@ export function MovingHaulingTemplate({ profileData }) {
   return (
     <div className="min-h-screen font-sans" style={{ background: '#f8faff', color: '#0f1b35' }}>
       {/* Bold navy hero */}
-      <div style={{ background: 'linear-gradient(135deg, #1e3a5f 0%, #1e40af 100%)' }}>
+      <div data-surface="inverse" style={{ background: 'linear-gradient(135deg, #1e3a5f 0%, #1e40af 100%)' }}>
         <div className="max-w-5xl mx-auto px-6 py-10 text-white">
           <div className="flex flex-col md:flex-row items-center gap-6">
             <div className="relative">
