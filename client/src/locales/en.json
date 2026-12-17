@@ -33553,6 +33553,8 @@
       "wrongStoreWarning": "You are clocked in at {{openStore}}, but {{selectedStore}} is selected. Switch the store above to match your punch.",
       "staffPinRequired": "Staff PIN (required at this store)",
       "staffPinWhy": "This store asks for your PIN so a punch can only be made by you.",
+      "pinRequiredError": "Enter your PIN to clock in at this store.",
+      "locationRequiredError": "This store needs your location to clock in. Allow location and try again.",
       "locationWhy": "This store checks your location when you clock in, so the punch proves you are at the store. Your location is only used for this punch.",
       "working": "Working...",
       "breakClockOutTitle": "Clock out while on break?",
@@ -33649,7 +33651,8 @@
         "notCheckedNote": "Shifts are not checked against this yet.",
         "savedOn": "Saved {{date}}.",
         "neverSaved": "Not saved yet.",
-        "unsavedChanges": "You have unsaved changes."
+        "unsavedChanges": "You have unsaved changes.",
+        "loadBlocked": "Your saved availability could not be loaded, so editing is paused. Retry before making changes."
       },
       "swaps": {
         "title": "Shift swaps",
@@ -33694,6 +33697,7 @@
       "restaurantPicker": "Restaurant",
       "storePicker": "Store",
       "signOut": "Sign out",
+      "storeUnavailable": "That store is not available to you. Pick one of your stores.",
       "supportTitle": "Help with my shift",
       "supportNote": "Support opens with your restaurant, store, and this page already filled in. You can come back here after.",
       "supportButton": "Get help",

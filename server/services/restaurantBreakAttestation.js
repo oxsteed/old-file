@@ -32,21 +32,32 @@
 
 const { AppError } = require('../middleware/errorHandler');
 const laborJurisdiction = require('./laborJurisdictionRules');
-const { breakSeconds, computedHours } = require('./restaurantPunchHours');
+const { computedHours } = require('./restaurantPunchHours');
 
-function entryBreakMinutes(entry, nowMs = Date.now()) {
-  return breakSeconds(entry?.breaks, nowMs) / 60;
+// Longest single continuous break, matching tierRows: two 15-minute
+// breaks do not add up to a 30-minute meal. Summing all break minutes
+// here made the clock-out response report no premium while payroll
+// still owed one.
+function longestBreakMinutes(entry, nowMs = Date.now()) {
+  let longest = 0;
+  for (const item of Array.isArray(entry?.breaks) ? entry.breaks : []) {
+    const start = Date.parse(item?.started_at || '');
+    const end = item?.ended_at ? Date.parse(item.ended_at) : nowMs;
+    if (Number.isFinite(start) && Number.isFinite(end) && end > start) {
+      longest = Math.max(longest, (end - start) / 60000);
+    }
+  }
+  return longest;
 }
 
 // Does this closed punch show a missed meal break under the
 // jurisdiction rules? Same test tierRows applies: shift long enough
-// that a meal break was due, recorded breaks shorter than required.
+// that a meal break was due, no single continuous break long enough.
 function punchShowsMissedMeal(entry, rules) {
   const hours = Math.max(0, Number(entry?.hours_worked) || computedHours(entry) || 0);
-  const breakMinutes = entryBreakMinutes(entry);
   if (rules.meal_break_after_minutes == null) return false;
   return hours * 60 >= Number(rules.meal_break_after_minutes)
-    && breakMinutes < Number(rules.meal_break_duration_minutes ?? 0);
+    && longestBreakMinutes(entry) < Number(rules.meal_break_duration_minutes ?? 0);
 }
 
 async function resolveRestaurantId(db, businessId, locationId) {
@@ -213,5 +224,5 @@ module.exports = {
   attestationSummaryByUser,
   listAttestations,
   punchShowsMissedMeal,
-  entryBreakMinutes,
+  longestBreakMinutes,
 };

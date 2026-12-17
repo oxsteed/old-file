@@ -33553,6 +33553,8 @@
       "wrongStoreWarning": "Registraste entrada en {{openStore}}, pero {{selectedStore}} está seleccionada. Cambia la tienda arriba para que coincida con tu registro.",
       "staffPinRequired": "PIN del personal (requerido en esta tienda)",
       "staffPinWhy": "Esta tienda pide tu PIN para que solo tú puedas registrar tu entrada.",
+      "pinRequiredError": "Ingresa tu PIN para registrar tu entrada en esta tienda.",
+      "locationRequiredError": "Esta tienda necesita tu ubicación para registrar la entrada. Permite la ubicación e inténtalo de nuevo.",
       "locationWhy": "Esta tienda comprueba tu ubicación al registrar la entrada, para probar que estás en la tienda. Tu ubicación solo se usa para este registro.",
       "working": "Procesando...",
       "breakClockOutTitle": "¿Registrar salida durante el descanso?",
@@ -33649,7 +33651,8 @@
         "notCheckedNote": "Los turnos aún no se comparan con esto.",
         "savedOn": "Guardado el {{date}}.",
         "neverSaved": "Aún no guardado.",
-        "unsavedChanges": "Tienes cambios sin guardar."
+        "unsavedChanges": "Tienes cambios sin guardar.",
+        "loadBlocked": "No se pudo cargar tu disponibilidad guardada, así que la edición está en pausa. Reintenta antes de hacer cambios."
       },
       "swaps": {
         "title": "Cambios de turno",
@@ -33694,6 +33697,7 @@
       "restaurantPicker": "Restaurante",
       "storePicker": "Tienda",
       "signOut": "Cerrar sesión",
+      "storeUnavailable": "Esa tienda no está disponible para ti. Elige una de tus tiendas.",
       "supportTitle": "Ayuda con mi turno",
       "supportNote": "El soporte se abre con tu restaurante, tu tienda y esta página ya completados. Puedes volver aquí después.",
       "supportButton": "Pedir ayuda",

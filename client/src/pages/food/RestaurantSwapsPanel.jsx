@@ -12,7 +12,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
 import { apiErrorMessage } from './foodShared';
-import { formatPortalDay, todayIso } from './RestaurantEmployeePortalShared';
+import { formatPortalDay, todayInTimeZone } from './RestaurantEmployeePortalShared';
 
 function memberName(member) {
   // Narrow swap-targets payload: { user_id, name } only.
@@ -52,7 +52,7 @@ export default function RestaurantSwapsPanel({ restaurant }) {
       // allSettled + mine=1: the portal shows only my swaps even for
       // a manager, and one failed leg does not blank the others.
       const [shiftResult, swapResult, memberResult] = await Promise.allSettled([
-        api.get(`${base}/shifts`, { params: { user_id: user?.id, from: todayIso() } }),
+        api.get(`${base}/shifts`, { params: { user_id: user?.id, from: todayInTimeZone(restaurant?.timezone) } }),
         api.get(`${base}/shift-swaps`, { params: { mine: '1' } }),
         api.get(`${base}/swap-targets`).then((res) => res.data?.members || []),
       ]);

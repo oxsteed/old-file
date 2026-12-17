@@ -6908,25 +6908,34 @@ exports.getEmployeePortalBootstrap = async (req, res, next) => {
                 WHEN fr.owner_user_id = $1 OR b.user_id = $1 THEN 'owner'
                 ELSE bm.role
               END AS effective_role,
+              bm.id AS effective_membership_id,
               -- display_name_preference is an enum (first_name/full_name/
               -- business_name), never a name itself.
               NULLIF(trim(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '')
                 AS employee_name
          FROM food_restaurants fr
          JOIN businesses b ON b.id = fr.business_id
-         JOIN users u ON u.id = $1
+         JOIN users u ON u.id = $1 AND u.deleted_at IS NULL
          LEFT JOIN business_members bm
            ON bm.business_id = fr.business_id
           AND bm.member_id = $1
           AND bm.status = 'active'
+          AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
         WHERE fr.id = $2
+          AND b.deleted_at IS NULL
           AND (fr.owner_user_id = $1 OR b.user_id = $1 OR bm.id IS NOT NULL)`,
       [req.user.id, restaurantId]
     );
     if (!restaurant) return res.status(404).json({ error: 'Restaurant not found' });
+    // Assigned-store employees only ever see (and can only pick) their
+    // granted stores; offering a store clock-in will 403 on is a dead
+    // end and discloses other stores' PIN/location requirements.
+    const locationScope = await getLocationScope(restaurant, req.user.id);
+    const scopedLocationIds = locationScope.mode === 'assigned'
+      ? locationScope.location_ids : null;
     const [{ rows: locations }, { rows: mine }] = await Promise.all([
       pool.query(
-        `SELECT l.id, l.name, l.is_primary, l.timezone,
+        `SELECT l.id, l.name, l.is_primary, l.timezone, l.status,
                 (l.latitude IS NOT NULL AND l.longitude IS NOT NULL) AS location_required,
                 EXISTS (
                   SELECT 1 FROM restaurant_staff_pins pin
@@ -6936,18 +6945,20 @@ exports.getEmployeePortalBootstrap = async (req, res, next) => {
                      AND (pin.location_id IS NOT DISTINCT FROM l.id OR pin.location_id IS NULL)
                 ) AS pin_required
            FROM restaurant_locations l
-          WHERE l.restaurant_id = $2 AND l.status <> 'archived'
+          WHERE l.restaurant_id = $2 AND l.status IN ('active', 'paused')
+            AND ($3::bigint[] IS NULL OR l.id = ANY($3::bigint[]))
           ORDER BY l.is_primary DESC, l.id`,
-        [req.user.id, restaurantId]
+        [req.user.id, restaurantId, scopedLocationIds]
       ),
       pool.query(
-        `SELECT fr.id, fr.display_name
+        `SELECT DISTINCT fr.id, fr.display_name
            FROM food_restaurants fr
-           JOIN businesses b ON b.id = fr.business_id
+           JOIN businesses b ON b.id = fr.business_id AND b.deleted_at IS NULL
            LEFT JOIN business_members bm
              ON bm.business_id = fr.business_id
             AND bm.member_id = $1
             AND bm.status = 'active'
+            AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
           WHERE fr.owner_user_id = $1 OR b.user_id = $1 OR bm.id IS NOT NULL
           ORDER BY fr.display_name, fr.id`,
         [req.user.id]

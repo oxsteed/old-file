@@ -730,7 +730,7 @@ const NOTIFICATION_TYPES = [
   { type: 'business_feedback_follow_up', group: 'work' },
   { type: 'business_feedback_for_you', group: 'work' },
   { type: 'business_shift_handover', group: 'work' },
-  // Portal Phase 0: clocking out while on break notifies the employee.
+  // Portal Phase 0: clocking out while on break notifies store managers.
   { type: 'business_clock_out_on_break', group: 'work' },
   { type: 'business_task_assigned_to_you', group: 'work' },
   { type: 'business_task_created_for_you', group: 'work' },

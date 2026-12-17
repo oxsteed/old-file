@@ -269,10 +269,97 @@ ddescribe('Portal Phase 0 backend', () => {
     // Manager notification is best-effort async; give it a beat.
     await new Promise((resolve) => { setTimeout(resolve, 500); });
     const { rows: notes } = await pool.query(
-      `SELECT user_id, type FROM notifications
+      `SELECT user_id, type, title, body FROM notifications
         WHERE type = 'business_clock_out_on_break' AND user_id = $1`,
       [fx.manager]
     );
     expect(notes.length).toBeGreaterThan(0);
+    // The free-text reason stays in punch_meta, never the notification.
+    expect(notes[0].body).not.toContain('Family emergency');
+    expect(notes[0].body).toContain('Sara Server');
+    expect(res.payload.punch_meta).toBeUndefined();
+  });
+
+  test('review fixes: assigned scope, expired targets, mine spelling, manager close', async () => {
+    // Expired-access member is not a swap target; owner is.
+    const expired = await makeUser('Eve', 'Expired');
+    await pool.query(
+      `INSERT INTO business_members (business_id, owner_id, member_id, role, invite_email, status, access_valid_until)
+       VALUES ($1, $2, $3, 'employee', $4, 'active', NOW() - INTERVAL '1 day')`,
+      [fx.businessId, fx.owner, expired, `portal0-expired-${expired.slice(0, 8)}@example.invalid`]
+    );
+    const targets = await call(staffCtrl.listSwapTargets, mockReq({
+      params: { businessId: fx.businessId }, user: { id: fx.server },
+    }));
+    const targetIds = targets.res.payload.members.map((m) => String(m.user_id));
+    expect(targetIds).not.toContain(String(expired));
+    expect(targetIds).toContain(String(fx.owner));
+
+    // ?mine=true (any truthy spelling) is own-only for a manager.
+    const balances = await call(staffCtrl.listTimeOffBalances, mockReq({
+      params: { businessId: fx.businessId }, query: { mine: 'true' }, user: { id: fx.manager },
+    }));
+    expect(balances.res.payload.balances.every(
+      (b) => String(b.user_id) === String(fx.manager)
+    )).toBe(true);
+    expect(balances.res.payload.balances[0].user_name).toBe('Manny Manager');
+
+    // Manager closes worker punch on break: reason not accepted from
+    // manager, all open breaks close, worker notified, actor not.
+    const clockIn = new Date(Date.now() - 2 * 3600 * 1000);
+    const b1 = new Date(Date.now() - 40 * 60 * 1000);
+    const b2 = new Date(Date.now() - 10 * 60 * 1000);
+    const { rows: [entry2] } = await pool.query(
+      `INSERT INTO business_time_entries
+         (business_id, user_id, entry_date, clock_in_at, breaks, location_id, source)
+       VALUES ($1, $2, CURRENT_DATE, $3, $4::jsonb, $5, 'web') RETURNING id`,
+      [fx.businessId, fx.server, clockIn.toISOString(), JSON.stringify([
+        { started_at: b1.toISOString(), ended_at: null },
+        { started_at: b2.toISOString(), ended_at: null },
+      ]), fx.primaryId]
+    );
+    const closedRes = await call(staffCtrl.clockOut, mockReq({
+      params: { businessId: fx.businessId, entryId: entry2.id },
+      body: { break_clock_out_reason: 'Manager supplied words' },
+      user: { id: fx.manager },
+    }));
+    expect(closedRes.err).toBeNull();
+    expect(closedRes.res.payload.clocked_out_on_break).toBe(true);
+    const { rows: [closed2] } = await pool.query(
+      'SELECT breaks, punch_meta FROM business_time_entries WHERE id = $1', [entry2.id]
+    );
+    expect(closed2.breaks.every((b) => b.ended_at)).toBe(true);
+    expect(closed2.punch_meta.break_clock_out.reason).toBe('');
+    await new Promise((resolve) => { setTimeout(resolve, 500); });
+    const { rows: workerNotes } = await pool.query(
+      `SELECT body FROM notifications
+        WHERE type = 'business_clock_out_on_break' AND user_id = $1
+          AND data->>'time_entry_id' = $2`,
+      [fx.server, String(entry2.id)]
+    );
+    expect(workerNotes.length).toBeGreaterThan(0);
+    const { rows: actorNotes } = await pool.query(
+      `SELECT id FROM notifications
+        WHERE type = 'business_clock_out_on_break' AND user_id = $1
+          AND data->>'time_entry_id' = $2`,
+      [fx.manager, String(entry2.id)]
+    );
+    expect(actorNotes).toHaveLength(0);
+
+    // Assigned-store employee bootstrap lists only the granted store.
+    const { rows: [membership] } = await pool.query(
+      'SELECT id FROM business_members WHERE business_id = $1 AND member_id = $2',
+      [fx.businessId, fx.server]
+    );
+    await pool.query(
+      `INSERT INTO restaurant_location_memberships (restaurant_id, location_id, membership_id, status)
+       VALUES ($1, $2, $3, 'active')`,
+      [fx.restaurantId, fx.primaryId, membership.id]
+    );
+    const boot = await call(foodCtrl.getEmployeePortalBootstrap, mockReq({
+      params: { restaurantId: fx.restaurantId }, user: { id: fx.server },
+    }));
+    expect(boot.res.payload.locations.map((l) => String(l.id)))
+      .toEqual([String(fx.primaryId)]);
   });
 });

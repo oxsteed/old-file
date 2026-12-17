@@ -285,3 +285,4 @@
   .ep-header-actions { width: 100%; }
   .ep-header-picker { flex: 1 1 10rem; }
 }
+.ep-fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }

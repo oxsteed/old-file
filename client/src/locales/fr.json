@@ -33553,6 +33553,8 @@
       "wrongStoreWarning": "Vous avez pointé à {{openStore}}, mais {{selectedStore}} est sélectionné. Changez le magasin ci-dessus pour correspondre à votre pointage.",
       "staffPinRequired": "Code PIN du personnel (requis dans ce magasin)",
       "staffPinWhy": "Ce magasin demande votre code PIN pour que vous seul puissiez pointer.",
+      "pinRequiredError": "Entrez votre code PIN pour pointer dans ce magasin.",
+      "locationRequiredError": "Ce magasin a besoin de votre position pour pointer. Autorisez la position et réessayez.",
       "locationWhy": "Ce magasin vérifie votre position à l'arrivée, pour prouver que vous êtes sur place. Votre position ne sert qu'à ce pointage.",
       "working": "En cours...",
       "breakClockOutTitle": "Pointer le départ pendant la pause ?",
@@ -33649,7 +33651,8 @@
         "notCheckedNote": "Les quarts ne sont pas encore comparés à ceci.",
         "savedOn": "Enregistré le {{date}}.",
         "neverSaved": "Pas encore enregistré.",
-        "unsavedChanges": "Vous avez des changements non enregistrés."
+        "unsavedChanges": "Vous avez des changements non enregistrés.",
+        "loadBlocked": "Vos disponibilités enregistrées n'ont pas pu être chargées, la modification est donc en pause. Réessayez avant de changer quoi que ce soit."
       },
       "swaps": {
         "title": "Échanges de quarts",
@@ -33694,6 +33697,7 @@
       "restaurantPicker": "Restaurant",
       "storePicker": "Magasin",
       "signOut": "Se déconnecter",
+      "storeUnavailable": "Ce magasin ne vous est pas accessible. Choisissez un de vos magasins.",
       "supportTitle": "Aide pour mon quart",
       "supportNote": "Le support s'ouvre avec votre restaurant, votre magasin et cette page déjà remplis. Vous pourrez revenir ici ensuite.",
       "supportButton": "Demander de l'aide",

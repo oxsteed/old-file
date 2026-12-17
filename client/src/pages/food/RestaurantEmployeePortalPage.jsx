@@ -135,6 +135,8 @@ export default function RestaurantEmployeePortalPage() {
     [bootstrap]
   );
   const requestedStore = searchParams.get('store');
+  const storeUnavailable = Boolean(requestedStore && locations.length
+    && !locations.some((loc) => String(loc.id) === String(requestedStore)));
   const selectedLocation = useMemo(() => {
     if (!locations.length) return null;
     return locations.find((loc) => String(loc.id) === String(requestedStore))
@@ -326,6 +328,9 @@ export default function RestaurantEmployeePortalPage() {
               </button>
             </div>
           </header>
+          {storeUnavailable && (
+            <p className="ep-empty" role="alert">{t('food.employeePortal.storeUnavailable')}</p>
+          )}
           <div
             className="ep-tabs"
             role="tablist"

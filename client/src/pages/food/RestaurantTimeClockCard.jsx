@@ -294,6 +294,10 @@ export default function RestaurantTimeClockCard({ restaurant }) {
   // requires it, and busy is set before geolocation so a double-tap
   // cannot start a second punch while the prompt is open.
   const clockIn = async () => {
+    if (pinRequired === true && !staffPin.trim()) {
+      toast.error(t('food.timeClock.pinRequiredError'));
+      return;
+    }
     if (!beginBusy()) return;
     try {
       let pos = null;
@@ -306,6 +310,10 @@ export default function RestaurantTimeClockCard({ restaurant }) {
             { timeout: 5000, maximumAge: 60000 }
           );
         });
+      }
+      if (locationRequired && !pos) {
+        toast.error(t('food.timeClock.locationRequiredError'));
+        return;
       }
       await api.post(`${base}/clock-in`, {
         source: 'web',

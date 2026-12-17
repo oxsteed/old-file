@@ -47,6 +47,7 @@ export default function RestaurantAvailabilityPanel({ restaurant }) {
   const [saving, setSaving] = useState(false);
   const [savedAt, setSavedAt] = useState(null);
   const [savedSnapshot, setSavedSnapshot] = useState(null);
+  const [loadFailed, setLoadFailed] = useState(false);
   const idRef = useRef(0);
   const nextId = () => { idRef.current += 1; return idRef.current; };
 
@@ -61,7 +62,11 @@ export default function RestaurantAvailabilityPanel({ restaurant }) {
       setDays(loaded.map((list) => list.map((w) => ({ ...w, id: nextId() }))));
       setSavedAt(res.data?.saved_at || null);
       setSavedSnapshot(JSON.stringify(loaded));
+      setLoadFailed(false);
     } catch (err) {
+      // Editing stays blocked until a load succeeds: saving the empty
+      // fallback form would wipe the saved availability.
+      setLoadFailed(true);
       setError(apiErrorMessage(err, t('food.employeePortal.shared.loadError')));
     } finally {
       setLoading(false);
@@ -98,6 +103,7 @@ export default function RestaurantAvailabilityPanel({ restaurant }) {
 
   const save = async (event) => {
     event.preventDefault();
+    if (loadFailed) return;
     setSaving(true);
     setNotice('');
     setError('');
@@ -146,7 +152,9 @@ export default function RestaurantAvailabilityPanel({ restaurant }) {
     <div className="ep-panel">
       <p className="ep-note">{t('food.employeePortal.availability.intro')}</p>
       <p className="ep-note" role="status">
-        {dirty ? t('food.employeePortal.availability.unsavedChanges') : savedLabel}
+        {loadFailed
+          ? t('food.employeePortal.availability.loadBlocked')
+          : (dirty ? t('food.employeePortal.availability.unsavedChanges') : savedLabel)}
       </p>
       {error && (
         <p className="ep-empty" role="alert">
@@ -157,6 +165,7 @@ export default function RestaurantAvailabilityPanel({ restaurant }) {
         </p>
       )}
       <form onSubmit={save} className="ep-form">
+        <fieldset disabled={loadFailed} className="ep-fieldset">
         {days.map((list, day) => (
           <section className="ep-section" key={day} aria-label={dayName(day, i18n.language)}>
             <h2>{dayName(day, i18n.language)}</h2>
@@ -208,8 +217,9 @@ export default function RestaurantAvailabilityPanel({ restaurant }) {
         {total >= MAX_WINDOWS && (
           <p className="ep-note">{t('food.employeePortal.availability.maxReached')}</p>
         )}
+        </fieldset>
         <div>
-          <button type="submit" className="fd-btn" disabled={saving}>
+          <button type="submit" className="fd-btn" disabled={saving || loadFailed}>
             {t('food.employeePortal.availability.save')}
           </button>
         </div>

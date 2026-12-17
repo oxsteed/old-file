@@ -45,6 +45,15 @@ const breakAttestationService = require('../services/restaurantBreakAttestation'
 // working. Shifts are keyed on user_id: the slot engine only treats a
 // staff member as shift-bound when shifts carry their user id, so user_id
 // is required (never null).
+// Portal own-only reads: any truthy spelling of ?mine scopes to the
+// caller. The contract must never hinge on exact string spelling, or
+// ?mine=true would hand a manager everyone else's PTO.
+function mineRequested(req) {
+  const v = req.query?.mine;
+  return v != null && !['', '0', 'false', 'no'].includes(String(v).toLowerCase());
+}
+// display_name_preference is an enum, never a name.
+const USER_NAME_SQL = "NULLIF(trim(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '')";
 const WALL_CLOCK_RE = /^(\d{4})-(\d{2})-(\d{2})[T ](\d{2}):(\d{2})(?::(\d{2}))?$/;
 
 // Parse two wall-clock datetimes into the (shift_date, start_time, end_time)
@@ -121,7 +130,7 @@ exports.listShifts = async (req, res, next) => {
     const rows = await pool.query(
       `SELECT s.*,
               ${manager ? 'u.email' : 'NULL'} AS user_email,
-              COALESCE(u.display_name_preference, u.first_name || ' ' || u.last_name) AS user_name,
+              ${USER_NAME_SQL} AS user_name,
               -- Derived wall-clock datetimes for the existing client, which
               -- renders new Date(shift_start)/new Date(shift_end).
               (s.shift_date::text || 'T' || s.start_time::text) AS shift_start,
@@ -405,14 +414,34 @@ exports.listSwapTargets = async (req, res, next) => {
     if (!await assertBusinessMember(businessId, req.user.id)) {
       return res.status(403).json({ error: 'Not a member of this business' });
     }
+    // Store-scoped like createShiftSwapRequest's assertStaff: offering
+    // another store's staff is a guaranteed dead-end pick and a
+    // cross-store roster disclosure. Expired-access, deleted, and
+    // non-staff roles cannot respond, so they are not targets. The
+    // owner is a valid target even without a member row.
+    const storeContext = await workforce.context(req);
+    const params = [businessId, req.user.id];
+    const staffFilter = workforce.staffClause(storeContext, 'bm.member_id', params);
     const { rows } = await pool.query(
-      `SELECT bm.member_id AS user_id,
-              NULLIF(trim(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '') AS name
-         FROM business_members bm
-         JOIN users u ON u.id = bm.member_id
-        WHERE bm.business_id = $1 AND bm.status = 'active' AND bm.member_id <> $2
-        ORDER BY name, bm.member_id`,
-      [businessId, req.user.id]
+      `SELECT user_id, name FROM (
+         SELECT bm.member_id AS user_id,
+                NULLIF(trim(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '') AS name
+           FROM business_members bm
+           JOIN users u ON u.id = bm.member_id AND u.deleted_at IS NULL
+          WHERE bm.business_id = $1 AND bm.status = 'active' AND bm.member_id <> $2
+            AND bm.role IN ('manager', 'employee', 'staff')
+            AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
+            ${staffFilter}
+         UNION
+         SELECT b.user_id,
+                NULLIF(trim(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '')
+           FROM businesses b
+           JOIN users u ON u.id = b.user_id AND u.deleted_at IS NULL
+          WHERE b.id = $1 AND b.user_id <> $2 AND b.deleted_at IS NULL
+       ) targets
+        ORDER BY name, user_id
+        LIMIT 500`,
+      params
     );
     return res.json({ members: rows });
   } catch (err) { return next(err); }
@@ -432,7 +461,7 @@ exports.listShiftSwapRequests = async (req, res, next) => {
     let filter = '';
     // Portal Phase 0: ?mine=1 scopes to the caller's own swaps even
     // when the caller is a manager (the portal is a self surface).
-    if (!manager || req.query.mine === '1') {
+    if (!manager || mineRequested(req)) {
       params.push(req.user.id);
       filter = ' AND (r.requester_user_id=$2 OR r.target_user_id=$2)';
     }
@@ -784,7 +813,7 @@ exports.listTimeEntries = async (req, res, next) => {
     where += workforce.clause(storeContext,'te',params);
     const rows = await pool.query(
       `SELECT te.*,
-              COALESCE(u.display_name_preference, u.first_name || ' ' || u.last_name) AS user_name
+              ${USER_NAME_SQL} AS user_name
        FROM business_time_entries te
        JOIN users u ON te.user_id = u.id
        ${where} ORDER BY COALESCE(te.clock_in_at, te.entry_date::timestamptz) DESC, te.id DESC`,
@@ -1192,99 +1221,99 @@ exports.clockOut = async (req, res, next) => {
     if (!entry || entry.voided_at || !entry.clock_in_at || entry.clock_out_at) {
       return res.status(404).json({ error: 'Active entry not found' });
     }
-    // S-05: clockOut previously never checked ownership — anyone could
-    // clock out anyone. Only the entry owner, or a manager, may close it.
+    // S-05: only the entry owner, or a manager, may close it.
     const isOwner = String(entry.user_id) === String(req.user.id);
     if (!isOwner && !await isBusinessManager(req, businessId, req.user.id)) {
       return res.status(403).json({ error: 'You can only clock out your own time entry' });
     }
-    const now = new Date();
-    // A punch closed within the same instant rounds to 0.00, which the
-    // hours_worked > 0 check rejects; a closed punch counts at minimum
-    // one centihour.
-    const hours = Math.max(0.01, computedHours({ ...entry, clock_out_at: now }, now.getTime()));
-    // Phase 7 (gap 17) + item 63: the meal-break premium is priced
-    // from the punch record here (hours + recorded breaks + jurisdiction
-    // rules), never from the attestation. The attestation is evidence
-    // only. A jurisdiction lookup failure cannot strand the worker:
-    // the shift is treated as not qualifying and the error is reported,
-    // and the premium itself is priced again from the punch record at
-    // pay time.
-    let restaurantId = null;
-    let rules = null;
-    let rulesError = null;
-    try {
-      if (entry.location_id != null) {
-        const { rows: [loc] } = await pool.query(
-          'SELECT restaurant_id FROM restaurant_locations WHERE id = $1',
-          [entry.location_id]
-        );
-        restaurantId = loc?.restaurant_id == null ? null : Number(loc.restaurant_id);
-      }
-      rules = await laborJurisdiction.getJurisdiction(pool, restaurantId, entry.location_id);
-    } catch (err) {
-      rulesError = err.message || 'Jurisdiction rules could not be loaded';
-    }
-    const closedEntry = { ...entry, clock_out_at: now, hours_worked: hours };
-    const missedByPunch = rules ? breakAttestationService.punchShowsMissedMeal(closedEntry, rules) : false;
-    const premiumHours = missedByPunch
-      ? (laborJurisdiction.mealBreakPremiumHours(rules) || 0) : 0;
-    const qualifies = rules != null && rules.meal_break_after_minutes != null
-      && hours * 60 >= Number(rules.meal_break_after_minutes);
     const body = req.body?.breakAttestation || req.body?.break_attestation || null;
-    // Item 63: the owner of a qualifying shift must attest or waive
-    // (with a reason) before clock-out completes. A waiver satisfies
-    // the requirement, so a worker is never stranded by the prompt. A
-    // manager closing someone else's punch cannot attest for them, so
-    // they are not blocked; the missing attestation is flagged and can
-    // be filed late through the standalone endpoint.
-    let existing = null;
-    if (isOwner && qualifies) {
-      existing = await breakAttestationService.latestAttestation(pool, { businessId, timeEntryId: entry.id });
-      if (!existing && !body) {
-        return res.status(409).json({
-          error: 'break_attestation_required',
-          code: 'break_attestation_required',
-          message: 'A meal-break statement is required before clock-out. Attest whether you took your break, or waive it with a reason.',
-          break_attestation_required: true,
-          meal_break_premium_hours: premiumHours,
-        });
-      }
-    }
-    // The punch close and the attestation record in one transaction:
-    // an invalid attestation (for example a waiver without a reason)
-    // fails the clock-out instead of closing the punch and losing the
-    // statement, so the worker retries with a complete statement.
-    // Portal Phase 0 break rule: clocking out while on break warns in
-    // the UI but never blocks. The open break closes at the clock-out
-    // instant inside the same transaction, so the punch record shows a
-    // finished break (premium math reads the same minutes either way)
-    // instead of a break left open forever. The optional reason rides
-    // in punch_meta; managers are notified after the close commits.
-    const openBreak = Array.isArray(entry.breaks)
-      ? entry.breaks.find((b) => b && !b.ended_at) : null;
-    const breakClockOutReason = typeof req.body?.break_clock_out_reason === 'string'
+    // A manager closing someone else's punch cannot put words in the
+    // worker's record: the break reason is accepted from the owner only.
+    const breakClockOutReason = isOwner && typeof req.body?.break_clock_out_reason === 'string'
       ? req.body.break_clock_out_reason.trim().slice(0, 500) || null : null;
-    const closedBreaks = openBreak
-      ? entry.breaks.map((b) => (b === openBreak
-        ? { ...b, ended_at: now.toISOString(), ended_by_clock_out: true } : b))
-      : null;
+    // Everything that prices or closes the punch is computed from the
+    // row locked FOR UPDATE, mirroring punchBreak. Computing breaks /
+    // hours / premium from the pre-transaction read let a concurrent
+    // break end/start be overwritten by the stale snapshot, deducting
+    // unpaid minutes never taken.
     const result = await withTransaction(pool, async (client) => {
+      const { rows: [locked] } = await client.query(
+        `SELECT * FROM business_time_entries
+          WHERE id = $1 AND business_id = $2 FOR UPDATE`,
+        [entryId, businessId]
+      );
+      if (!locked || locked.voided_at || !locked.clock_in_at || locked.clock_out_at) {
+        return { missing: true };
+      }
+      const now = new Date();
+      // Break rule: clocking out while on break warns in the UI but
+      // never blocks. Every open break closes at the clock-out instant
+      // in this transaction; none is left open forever.
+      const breaks = Array.isArray(locked.breaks) ? locked.breaks : [];
+      const openBreaks = breaks.filter((b) => b && !b.ended_at);
+      const closedBreaks = openBreaks.length
+        ? breaks.map((b) => (b && !b.ended_at
+          ? { ...b, ended_at: now.toISOString(), ended_by_clock_out: true } : b))
+        : null;
+      const effectiveBreaks = closedBreaks || breaks;
+      // A punch closed within the same instant rounds to 0.00, which
+      // the hours_worked > 0 check rejects; minimum one centihour.
+      const hours = Math.max(0.01, computedHours(
+        { ...locked, breaks: effectiveBreaks, clock_out_at: now }, now.getTime()
+      ));
+      // Meal-break premium priced from the locked punch record, never
+      // the attestation. A jurisdiction lookup failure cannot strand
+      // the worker: not qualifying, error reported, premium repriced
+      // at pay time.
+      let restaurantId = null;
+      let rules = null;
+      let rulesError = null;
+      try {
+        if (locked.location_id != null) {
+          const { rows: [loc] } = await client.query(
+            'SELECT restaurant_id FROM restaurant_locations WHERE id = $1',
+            [locked.location_id]
+          );
+          restaurantId = loc?.restaurant_id == null ? null : Number(loc.restaurant_id);
+        }
+        rules = await laborJurisdiction.getJurisdiction(client, restaurantId, locked.location_id);
+      } catch (err) {
+        rulesError = err.message || 'Jurisdiction rules could not be loaded';
+      }
+      const closedEntry = { ...locked, breaks: effectiveBreaks, clock_out_at: now, hours_worked: hours };
+      const missedByPunch = rules ? breakAttestationService.punchShowsMissedMeal(closedEntry, rules) : false;
+      const premiumHours = missedByPunch
+        ? (laborJurisdiction.mealBreakPremiumHours(rules) || 0) : 0;
+      const qualifies = rules != null && rules.meal_break_after_minutes != null
+        && hours * 60 >= Number(rules.meal_break_after_minutes);
+      // Owner of a qualifying shift must attest or waive (with reason)
+      // before clock-out completes; a waiver always satisfies it. A
+      // manager is not blocked; missing attestation is flagged for
+      // the late-attestation endpoint.
+      let existing = null;
+      if (isOwner && qualifies) {
+        existing = await breakAttestationService.latestAttestation(client, {
+          businessId, timeEntryId: locked.id,
+        });
+        if (!existing && !body) {
+          return { attestationRequired: true, premiumHours };
+        }
+      }
       const row = await client.query(
         `UPDATE business_time_entries
-            SET clock_out_at=NOW(), hours_worked=$1,
+            SET clock_out_at=$8, hours_worked=$1,
                 description = COALESCE($2, description),
                 breaks = COALESCE($5::jsonb, breaks),
                 punch_meta = CASE WHEN $6::text IS NULL THEN punch_meta
                   ELSE COALESCE(punch_meta, '{}'::jsonb)
                     || jsonb_build_object('break_clock_out', jsonb_build_object(
-                         'reason', $6::text, 'at', $7::text)) END
+                         'reason', $6::text, 'at', $7::text, 'by_user_id', $9::text)) END
           WHERE id=$3 AND business_id=$4 AND clock_out_at IS NULL AND voided_at IS NULL
           RETURNING *`,
         [hours, notes || null, entryId, businessId,
           closedBreaks ? JSON.stringify(closedBreaks) : null,
-          openBreak ? (breakClockOutReason || '') : null,
-          now.toISOString()]
+          openBreaks.length ? (breakClockOutReason || '') : null,
+          now.toISOString(), now.toISOString(), String(req.user.id)]
       );
       if (!row.rows.length) return { missing: true };
       const closed = row.rows[0];
@@ -1297,7 +1326,7 @@ exports.clockOut = async (req, res, next) => {
         const recorded = await breakAttestationService.recordBreakAttestation(client, {
           businessId,
           userId: req.user.id,
-          timeEntryId: entry.id,
+          timeEntryId: locked.id,
           mealBreakTaken: body.mealBreakTaken ?? body.meal_break_taken,
           restBreakTaken: body.restBreakTaken ?? body.rest_break_taken ?? false,
           waived: body.waived ?? false,
@@ -1307,44 +1336,95 @@ exports.clockOut = async (req, res, next) => {
         attestation = recorded.attestation;
         disputed = recorded.disputed;
       }
-      return { closed, attestation, disputed, attestationError };
+      return {
+        closed, attestation, disputed, attestationError,
+        openBreakCount: openBreaks.length, premiumHours, qualifies,
+      };
     });
     if (result.missing) return res.status(404).json({ error: 'Active entry not found' });
-    if (openBreak) {
-      // Best-effort manager notification; a failed send never un-closes
-      // the punch. The owner and active managers except the worker.
+    if (result.attestationRequired) {
+      return res.status(409).json({
+        error: 'break_attestation_required',
+        code: 'break_attestation_required',
+        message: 'A meal-break statement is required before clock-out. Attest whether you took your break, or waive it with a reason.',
+        break_attestation_required: true,
+        meal_break_premium_hours: result.premiumHours,
+      });
+    }
+    if (result.openBreakCount > 0) {
+      // Best-effort notification; a failed send never un-closes the
+      // punch. Recipients: the owner plus managers scoped to the
+      // entry's store (all-store managers included, other-store and
+      // access-expired managers excluded), never the actor. When a
+      // manager closed the punch, the worker is told too. The reason
+      // stays in punch_meta behind the manager surface; it is never
+      // broadcast into push/email bodies.
       try {
-        const { rows: managers } = await pool.query(
-          `SELECT member_id AS user_id FROM business_members
-            WHERE business_id = $1 AND status = 'active' AND role = 'manager'
-           UNION SELECT user_id FROM businesses WHERE id = $1`,
-          [businessId]
+        const closed = result.closed;
+        const { rows: [names] } = await pool.query(
+          `SELECT NULLIF(trim(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '') AS member_name,
+                  l.name AS store_name
+             FROM users u
+             LEFT JOIN restaurant_locations l ON l.id = $2
+            WHERE u.id = $1`,
+          [closed.user_id, closed.location_id]
         );
-        for (const manager of managers) {
-          if (String(manager.user_id) === String(entry.user_id)) continue;
+        const { rows: managers } = await pool.query(
+          `SELECT bm.member_id AS user_id
+             FROM business_members bm
+             JOIN users u ON u.id = bm.member_id AND u.deleted_at IS NULL
+            WHERE bm.business_id = $1 AND bm.status = 'active' AND bm.role = 'manager'
+              AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
+              AND ($2::bigint IS NULL
+                OR NOT EXISTS (
+                  SELECT 1 FROM restaurant_location_memberships lm
+                   WHERE lm.membership_id = bm.id AND lm.status = 'active')
+                OR EXISTS (
+                  SELECT 1 FROM restaurant_location_memberships lm
+                   WHERE lm.membership_id = bm.id AND lm.status = 'active'
+                     AND lm.location_id = $2))
+           UNION
+           SELECT b.user_id FROM businesses b
+            JOIN users u ON u.id = b.user_id AND u.deleted_at IS NULL
+            WHERE b.id = $1 AND b.deleted_at IS NULL`,
+          [businessId, closed.location_id]
+        );
+        const recipients = new Set(managers.map((m) => String(m.user_id)));
+        if (!isOwner) recipients.add(String(closed.user_id));
+        recipients.delete(String(req.user.id));
+        for (const userId of recipients) {
           sendNotification({
-            userId: manager.user_id,
+            userId,
             type: 'business_clock_out_on_break',
             title: 'Clocked out while on break',
-            body: breakClockOutReason
-              ? `A team member clocked out while on break. Reason: ${breakClockOutReason}`
-              : 'A team member clocked out while on break.',
+            body: 'A team member clocked out while on break.',
             action_url: `/business/${businessId}/workspace/my-work`,
-            data: { business_id: Number(businessId), time_entry_id: entry.id },
-            idempotencyKey: `clock-out-on-break:${entry.id}:${manager.user_id}`,
+            data: {
+              business_id: Number(businessId),
+              time_entry_id: closed.id,
+              params: {
+                memberName: names?.member_name || '',
+                storeName: names?.store_name || '',
+              },
+            },
+            idempotencyKey: `clock-out-on-break:${closed.id}:${userId}`,
           }).catch((err) => logger.warn('Clock-out-on-break notification failed', { businessId, error: err.message }));
         }
       } catch (err) {
         logger.warn('Clock-out-on-break manager lookup failed', { businessId, error: err.message });
       }
     }
+    const presented = presentTimeEntry(result.closed);
+    // punch_meta carries IP/device/coordinates; the clock-out response
+    // is not a manager audit surface.
+    delete presented.punch_meta;
     res.json({
-      ...presentTimeEntry(result.closed),
-      clocked_out_on_break: Boolean(openBreak),
+      ...presented,
+      clocked_out_on_break: result.openBreakCount > 0,
       break_attestation: result.attestation || null,
-      break_attestation_required: qualifies,
-      break_attestation_missing: qualifies && !result.attestation,
-      meal_break_premium_hours: premiumHours,
+      break_attestation_required: result.qualifies,
+      break_attestation_missing: result.qualifies && !result.attestation,
+      meal_break_premium_hours: result.premiumHours,
       break_attestation_disputed: result.disputed,
       break_attestation_error: result.attestationError || null,
     });
@@ -2625,7 +2705,7 @@ exports.listTimeOffRequests = async (req, res, next) => {
     let where = 'r.business_id = $1';
     // Portal Phase 0: ?mine=1 is own rows only, manager or not, and
     // fails closed to the caller (a foreign user_id is ignored).
-    if (!manager || req.query.mine === '1') {
+    if (!manager || mineRequested(req)) {
       params.push(req.user.id);
       where += ` AND r.user_id = $${params.length}`;
     } else if (user_id) {
@@ -2641,7 +2721,8 @@ exports.listTimeOffRequests = async (req, res, next) => {
     const { rows } = await pool.query(
       `SELECT r.id, r.business_id, r.user_id, r.restaurant_id, r.request_type,
               r.start_date, r.end_date, r.reason, r.status, r.created_at,
-              COALESCE(u.display_name_preference, u.first_name || ' ' || u.last_name) AS user_name
+              r.decided_by, r.decided_at, r.updated_at,
+              ${USER_NAME_SQL} AS user_name
          FROM business_time_off_requests r
          JOIN users u ON u.id = r.user_id
         WHERE ${where}
@@ -2966,7 +3047,7 @@ exports.listTimeOffBalances = async (req, res, next) => {
     const manager = await isBusinessManager(req, businessId, req.user.id);
     // Portal Phase 0: ?mine=1 returns only the caller's balances even
     // for a manager; the portal must never show another employee's PTO.
-    const ownOnly = !manager || req.query.mine === '1';
+    const ownOnly = !manager || mineRequested(req);
     const params = [businessId];
     let scope = 'p.business_id = $1';
     if (ownOnly) {
@@ -2981,7 +3062,7 @@ exports.listTimeOffBalances = async (req, res, next) => {
               COALESCE(b.balance, 0) AS balance,
               COALESCE(b.unit, p.accrual_unit) AS unit,
               p.accrual_amount, p.accrual_unit, p.accrual_period, p.carryover_cap,
-              COALESCE(u.display_name_preference, u.first_name || ' ' || u.last_name) AS user_name
+              ${USER_NAME_SQL} AS user_name
          FROM business_time_off_policies p
          LEFT JOIN business_time_off_balances b
            ON b.business_id = p.business_id AND b.user_id = p.user_id AND b.request_type = p.request_type
@@ -2990,7 +3071,7 @@ exports.listTimeOffBalances = async (req, res, next) => {
         UNION ALL
        SELECT b.user_id, b.request_type, b.balance, b.unit,
               NULL AS accrual_amount, NULL AS accrual_unit, NULL AS accrual_period, NULL AS carryover_cap,
-              COALESCE(u.display_name_preference, u.first_name || ' ' || u.last_name) AS user_name
+              ${USER_NAME_SQL} AS user_name
          FROM business_time_off_balances b
          LEFT JOIN business_time_off_policies p
            ON p.business_id = b.business_id AND p.user_id = b.user_id AND p.request_type = b.request_type

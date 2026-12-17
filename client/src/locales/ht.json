@@ -33553,6 +33553,8 @@
       "wrongStoreWarning": "Ou te anrejistre antre nan {{openStore}}, men se {{selectedStore}} ki chwazi. Chanje magazen anwo a pou l koresponn ak anrejistreman ou.",
       "staffPinRequired": "PIN anplwaye (obligatwa nan magazen sa a)",
       "staffPinWhy": "Magazen sa a mande PIN ou pou se ou menm sèl ki ka anrejistre antre ou.",
+      "pinRequiredError": "Mete PIN ou pou w anrejistre antre w nan magazen sa a.",
+      "locationRequiredError": "Magazen sa a bezwen kote w ye pou w anrejistre antre w. Pèmèt lokalizasyon epi eseye ankò.",
       "locationWhy": "Magazen sa a tcheke kote ou ye lè ou anrejistre antre, pou pwouve ou nan magazen an. Kote ou ye a sèvi sèlman pou anrejistreman sa a.",
       "working": "N ap travay...",
       "breakClockOutTitle": "Soti pandan poz la?",
@@ -33649,7 +33651,8 @@
         "notCheckedNote": "Yo poko tcheke orè yo ak sa a.",
         "savedOn": "Sove {{date}}.",
         "neverSaved": "Poko sove.",
-        "unsavedChanges": "Ou gen chanjman ki poko sove."
+        "unsavedChanges": "Ou gen chanjman ki poko sove.",
+        "loadBlocked": "Nou pa t ka chaje disponibilite ou te sove a, kidonk modifikasyon an kanpe. Eseye ankò anvan w fè chanjman."
       },
       "swaps": {
         "title": "Echanj orè",
@@ -33694,6 +33697,7 @@
       "restaurantPicker": "Restoran",
       "storePicker": "Magazen",
       "signOut": "Dekonekte",
+      "storeUnavailable": "Magazen sa a pa disponib pou ou. Chwazi youn nan magazen ou yo.",
       "supportTitle": "Èd ak chif mwen",
       "supportNote": "Sipò a ouvri ak restoran ou, magazen ou ak paj sa a deja ranpli. Ou ka tounen isit la apre.",
       "supportButton": "Mande èd",
