@@ -413,7 +413,7 @@ describe('restaurant Inventory operations backend', () => {
     expect(mockQuery.mock.calls[7][0]).toMatch(/invoice_match_status = \$2::text/);
     expect(mockQuery.mock.calls[7][1]).toEqual([
       21, 'matched', true, 4250, true, 'USD', USER_ID, 77, RESTAURANT_ID, 'received',
-      null, null, null, null, 4252, -2, -5,
+      null, null, null, null, 4252, -2, -5, false,
     ]);
   });
 
