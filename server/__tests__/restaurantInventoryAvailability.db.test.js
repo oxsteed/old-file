@@ -8,7 +8,7 @@ jest.mock('../db', () => ({ query: (...args) => require('./setup').mockQuery(...
 const { Client } = require('pg');
 const { mockQuery } = require('./setup');
 jest.mock('../services/scopeModel', () => ({ resolveRestaurantAccess: jest.fn(async () => ({
-  id: 3, business_id: 42, effective_role: 'manager', effective_membership_id: 8, timezone: 'America/New_York',
+  id: 3, business_id: 42, effective_role: 'manager', effective_membership_id: 8, timezone: 'America/New_York', currency_code: 'USD',
 })) }));
 jest.mock('../services/permissionsService', () => ({
   getEffectivePermissions: jest.fn(async () => ({ permissions: new Set(['inventory.view']) })),
@@ -190,7 +190,7 @@ if (rawUrl) {
   });
 
   test('food cost includes the local day after UTC midnight and never charges a sibling store recipe', async () => {
-    await db.query(`UPDATE restaurant_inventory_items SET unit_cost=1;
+    await db.query(`UPDATE restaurant_inventory_items SET unit_cost=1, unit_cost_currency_code='USD';
       INSERT INTO food_orders VALUES
         (7,3,101,1000,'2026-03-09T03:30:00Z','paid','completed'),
         (8,3,202,99000,'2026-03-09T03:30:00Z','paid','completed');
