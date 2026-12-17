@@ -253,9 +253,42 @@ ddescribe('F-23 vendor price history + PO-to-invoice matching', () => {
         lines: [{ itemId: F.itemId, receivedQuantity: 5, acceptedQuantity: 5, unitCostCents: 250 }],
       });
     expect(receipt2.status).toBe(201);
-    const rematch = await request(app)
+    // The first PO is already fully received (10 of 10), so linking this
+    // extra 5 lb receipt to it would exceed the approved quantity.
+    const overLink = await request(app)
       .patch(`/api/restaurants/${F.restaurantId}/inventory/receipts/${receipt2.body.receipt.id}/invoice-match`)
       .send({ invoiceMatchStatus: 'matched', purchaseRequestId: po.body.request.id });
+    expect(overLink.status).toBe(409);
+    expect(overLink.body.code).toBe('receipt_over_quantity');
+
+    // Link it instead to its own approved PO at the same estimate; the
+    // invoice-match update recomputes variances against that PO.
+    const po2 = await request(app)
+      .post(`/api/restaurants/${F.restaurantId}/inventory/purchase-requests`)
+      .send({
+        itemName: 'Chicken Breast',
+        requestedQuantity: 5,
+        unit: 'lb',
+        locationId: F.locationId,
+        inventoryItemId: F.itemId,
+        supplierId: F.supplierId,
+        estimatedUnitCostCents: 250,
+        estimatedCurrencyCode: 'USD',
+      });
+    expect(po2.status).toBe(201);
+    const approved2 = await request(invApp(F.approver))
+      .patch(`/api/restaurants/${F.restaurantId}/inventory/purchase-requests/${po2.body.request.id}`)
+      .send({ status: 'approved' });
+    expect(approved2.status).toBe(200);
+
+    const rematch = await request(app)
+      .patch(`/api/restaurants/${F.restaurantId}/inventory/receipts/${receipt2.body.receipt.id}/invoice-match`)
+      .send({
+        invoiceMatchStatus: 'matched',
+        purchaseRequestId: po2.body.request.id,
+        invoiceTotalCents: 1250,
+        invoiceCurrencyCode: 'USD',
+      });
     expect(rematch.status).toBe(200);
     expect(rematch.body.priceMatch.flagged).toBe(0);
     expect(rematch.body.priceMatch.variances[0]).toMatchObject({
