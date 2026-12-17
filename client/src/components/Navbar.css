@@ -48,7 +48,7 @@
         /* Design system phase 1 (D-2091/D-2092): the navbar collapses
            below 1024px, the shared mobile token. The old 1500px
            threshold (D-1812, French guest spill) is retired because
-           language and theme moved into the account panel, the text
+           language and theme sit in the bar or hamburger (D-2305), the text
            links are four, and 1024-1279 is a compact tier below.
            Hamburger is mobile-only. */
         @media (max-width: 1023px) {
@@ -85,23 +85,6 @@
           }
           .ox-nav-mobile-menu { text-align: end; }
           .ox-nav-mobile-menu .ox-nav-signout { text-align: end; }
-          /* Palette item 6 (D-726): labeled search entry at the top of the
-             expanded mobile menu. Full width, 44px target, themed tokens. */
-          .ox-nav-mobile-search {
-            display: flex; align-items: center; gap: 0.6rem;
-            width: 100%; min-height: 44px; padding: 0.5rem 0.75rem;
-            border: 1px solid var(--color-border); border-radius: var(--radius-md);
-            background: var(--color-surface-muted); color: var(--color-text);
-            font: inherit; font-size: var(--text-sm); font-weight: 600;
-            text-align: start; cursor: pointer;
-          }
-          .ox-nav-mobile-search:hover { background: var(--color-surface); }
-          .ox-nav-mobile-search svg { flex: none; color: var(--color-text-muted); }
-          .ox-nav-mobile-search kbd {
-            margin-inline-start: auto; font-size: 0.7rem; opacity: 0.75;
-            border: 1px solid var(--color-border); border-radius: var(--radius-sm);
-            padding: 0.1rem 0.35rem;
-          }
         }
         .ox-nav-join-option {
           display: flex;
@@ -551,7 +534,7 @@
 }
 
 /* Design system phase 1 (D-2091/D-2092): navbar search pill, persona
-   pair, avatar name, account-panel preferences, mobile persona bar. */
+   pair, avatar name, bar preferences, mobile persona bar. */
 .ox-nav-search-pill {
   display: inline-flex; align-items: center; gap: 0.45rem;
   min-height: 44px; padding: 0.4rem 0.8rem;
@@ -570,10 +553,10 @@
   max-width: 9rem; overflow: hidden; text-overflow: ellipsis;
   white-space: nowrap; font-size: var(--text-sm); font-weight: 600;
 }
-.ox-acct-preferences {
-  display: flex; align-items: center; justify-content: space-between;
-  gap: var(--space-2); padding: 0.25rem 0.5rem;
-}
+/* Single home (D-2305): desktop bar preferences sit inline top right;
+   the dropdown anchors to the trigger and opens below the bar, never
+   inside an overflow-hidden panel. */
+.ox-nav-preferences { display: inline-flex; align-items: center; gap: 2px; flex: none; }
 .ox-persona-mobile-bar { display: none; }
 @media (max-width: 1023px) {
   .ox-nav-avatar-name { display: none; }
@@ -606,6 +589,11 @@
   .ox-nav-avatar-name { display: none; }
   .ox-navbar .ox-nav-brand-name { display: none; }
   .ox-navbar-container .ox-nav-desktop .ox-lang-code { display: none; }
+  /* French signed-in bar at 1024 overflowed in CI fonts once language
+     and theme joined it (D-2305): Discover yields in the compact tier,
+     staying in the hamburger menu and footer. */
+  .ox-nav-desktop > a[href="/discover"] { display: none !important; }
+  .ox-navbar-container .ox-nav-preferences button { padding-inline: 0.35rem; }
 }
 /* Intermediate tier 1280-1439: the full bar (four links, persona pair
    with a takeover label, search pill, bell, messages, avatar) does
@@ -618,6 +606,8 @@
   .ox-nav-avatar-name { display: none; }
   .ox-navbar .ox-nav-brand-name { display: none; }
   .ox-navbar-container .ox-nav-desktop .ox-nav-link { padding-inline: 0.375rem !important; }
+  .ox-navbar-container .ox-nav-desktop .ox-lang-code { display: none; }
+  .ox-nav-desktop > a[href="/discover"] { display: none !important; }
 }
 /* Guest bar below 1600px keeps language and theme, so the search
    pill shrinks to its icon and the language code hides; the French
@@ -641,4 +631,13 @@
   .ox-guest-mobile-bar .ox-guest-mobile-secondary { display: inline-flex; }
   /* Wordmark beside the logo for guests on mobile. */
   .ox-navbar[data-guest='true'] .ox-nav-brand-name { display: inline; }
+}
+
+/* D-2305: with language and theme in the signed-in bar, the full
+   French bar overflowed at 1600 in CI fonts. Search label, avatar
+   name, and language code yield below 1800; all stay reachable. */
+@media (max-width: 1799px) {
+  .ox-nav-search-label, .ox-nav-search-pill kbd { display: none; }
+  .ox-nav-avatar-name { display: none; }
+  .ox-navbar-container .ox-nav-desktop .ox-lang-code { display: none; }
 }

@@ -245,19 +245,12 @@ test('My applications inbox: filters, invite accept, upload to In review, detail
     assert.equal(await page.locator('.ox-apps-row').count(), 5);
     assert.equal(await tabCount(page, 'Needs action'), 1);
 
-    // Language selector lives in the account panel (D-2092); it sets
-    // RTL on this page, and back to LTR.
+    // Language selector lives in the desktop bar top right (D-2305);
+    // it sets RTL on this page, and back to LTR.
     const setLanguage = async (name, dir) => {
-      await page.locator('.ox-nav-desktop .ox-nav-avatar-btn').click();
-      await page.locator('.ox-nav-account-panel').waitFor();
-      await page.locator('.ox-nav-account-panel button[aria-haspopup="listbox"]').click();
+      await page.locator('[data-nav-preferences="desktop"] button[aria-haspopup="listbox"]').click();
       await page.getByRole('option', { name }).click();
       await page.waitForFunction(expected => document.documentElement.dir === expected, dir);
-      await page.keyboard.press('Escape');
-      if (await page.locator('.ox-nav-account-panel').count()) {
-        await page.locator('.ox-nav-desktop .ox-nav-avatar-btn').click();
-      }
-      await page.waitForFunction(() => !document.querySelector('.ox-nav-account-panel'));
     };
     await setLanguage(/العربية/, 'rtl');
     assert.equal(await page.locator('.ox-apps-row').count(), 5);

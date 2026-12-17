@@ -11,29 +11,18 @@ const navbarCss = () => readFile(
   'utf8',
 );
 
-// Palette item 6 (D-726): an obvious labeled search entry in the mobile menu.
-test('mobile menu opens with a labeled search button that opens the palette', async () => {
+// D-2305 supersedes the D-726 hamburger Search row: the navbar search
+// button is the single mobile search entry, and language/theme sit at
+// the top of the hamburger menu.
+test('mobile search lives in the navbar, not a hamburger row', async () => {
   const source = await navbarSource();
-  assert.match(source, /className="ox-nav-mobile-search"/);
-  assert.match(source, /data-track="ui\.0b9e115b87\.7"/);
-  assert.match(source, /t\('commandPalette\.search'\)/);
-  assert.match(source, /onClick=\{\(\) => \{ setMobileOpen\(false\); openCommandPalette\(\); \}\}/);
-  // The button sits inside the expanded mobile menu, before the primary
-  // links, so signed-in and guest users both see it. (The old
-  // preferences block is gone: language and theme live in the bar since
-  // the account-menu redesign, so there is no preferences block to
-  // precede anymore.)
+  assert.doesNotMatch(source, /ox-nav-mobile-search/);
+  assert.match(source, /className="ox-nav-mobile-controls"/);
+  assert.match(source, /onClick=\{openCommandPalette\}/);
   const menuIndex = source.indexOf('className="ox-nav-mobile-menu"');
-  const buttonIndex = source.indexOf('ox-nav-mobile-search');
-  assert.ok(menuIndex > -1 && buttonIndex > menuIndex, 'button is inside the mobile menu');
-  assert.ok(buttonIndex < source.indexOf('navigation.primary.map', menuIndex), 'button precedes the primary links');
-  assert.ok(buttonIndex < source.indexOf('guestPrimaryLinks.map', menuIndex), 'button precedes the guest links');
-});
-
-test('mobile search button is full-width with a 44px target', async () => {
-  const css = await navbarCss();
-  assert.match(css, /\.ox-nav-mobile-search \{[^}]*width: 100%/s);
-  assert.match(css, /\.ox-nav-mobile-search \{[^}]*min-height: 44px/s);
+  const prefsIndex = source.indexOf('data-nav-preferences="mobile"', menuIndex);
+  assert.ok(prefsIndex > menuIndex, 'preferences inside hamburger');
+  assert.ok(prefsIndex < source.indexOf('navigation.primary.map', menuIndex), 'preferences precede primary links');
 });
 
 test('locale parity: commandPalette.search exists in all five locales', async () => {
@@ -48,12 +37,12 @@ test('locale parity: commandPalette.search exists in all five locales', async ()
   }
 });
 
-test('growth registries carry the new mobile search element key', async () => {
+test('growth registries no longer carry the removed mobile search element key', async () => {
   for (const file of [
     '../src/growth/elementKeys.json',
     '../../server/growth/events/elementKeys.json',
   ]) {
     const registry = JSON.parse(await readFile(new URL(file, import.meta.url), 'utf8'));
-    assert.ok(registry.includes('ui.0b9e115b87.7'), `${file}: missing ui.0b9e115b87.7`);
+    assert.ok(!registry.includes('ui.0b9e115b87.7'), `${file}: stale ui.0b9e115b87.7`);
   }
 });
