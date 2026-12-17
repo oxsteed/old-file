@@ -260,7 +260,7 @@ const PricingRow = ({ row, onSave, saving, onPreview, onEdit, t }) => {
             <button
               type="button"
               onClick={() => onEdit(row)}
-              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600/90 hover:bg-blue-500 text-white text-xs font-medium transition"
+              className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-medium transition"
             >
               <IcoEdit size={12} cls="text-white" /> {t('adminTemplates.edit')}
             </button>

@@ -79,6 +79,21 @@ for (const [file, hits] of Object.entries(perFile)) {
   const allowed = baseline.perFile[file] || 0;
   if (hits > allowed) failures.push(`pale text ratchet: ${file} has ${hits}, baseline ${allowed}. Use a 700-level light value with a dark: variant, or declare a dark island with data-surface="inverse".`);
 }
+// Alpha saturated bases (blue family) escape the solid white-text restore.
+for (const [file, hits] of Object.entries(perFile)) { void file; void hits; }
+{
+  const alphaSat = /bg-(?:blue|indigo|violet|purple)-(?:600|700)\/(?:80|85|90|95)\b[^"']*text-white/g;
+  const walkAlpha = (dir) => {
+    for (const name of readdirSync(dir)) {
+      const path = join(dir, name);
+      if (statSync(path).isDirectory()) { walkAlpha(path); continue; }
+      if (!/\.(jsx|tsx)$/.test(name)) continue;
+      if (alphaSat.test(readFileSync(path, 'utf8'))) failures.push(`alpha saturated base with text-white in ${path.slice(root.length)}: use solid bg-*-600 so white-text restore applies`);
+      alphaSat.lastIndex = 0;
+    }
+  };
+  walkAlpha(join(root, 'src'));
+}
 console.log(`contrast gate: pale text occurrences ${count} (baseline ${baselineTotal}), hues checked ${HUES.length}`);
 if (failures.length) {
   console.error(failures.map((f) => `FAIL ${f}`).join('\n'));
