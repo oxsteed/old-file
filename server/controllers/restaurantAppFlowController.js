@@ -10413,6 +10413,8 @@ exports.listRunnerOffers = async (req, res, next) => {
     const offerLocationFilter = locationScope.mode === 'assigned'
       ? ` AND t.location_id = ANY($${offerParams.push(locationScope.location_ids)}::bigint[])`
       : '';
+    // Narrow projection only: trackingToken stripped (never selected;
+    // it lives in order metadata, not exposed to runners).
     const { rows: offerRows } = await pool.query(
       `SELECT ${runnerContract.RUNNER_TASK_SELECT}
          FROM restaurant_runner_tasks t
