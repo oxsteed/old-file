@@ -66,17 +66,23 @@ test('manual sync without a selection only syncs assigned stores', async () => {
 });
 
 test.each(['create', 'delete'])('mapping %s cannot mutate stock in a sibling store', async (action) => {
-  mockQuery.mockResolvedValueOnce({ rows: [{ id: 7, location_id: 202, inventory_exists: true, menu_exists: true }] });
+  if (action === 'create') {
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: 17, location_id: 202 }] })
+      .mockResolvedValueOnce({ rows: [{ location_id: 202, inventory_exists: true, menu_exists: true }] });
+  } else {
+    mockQuery.mockResolvedValueOnce({ rows: [{ id: 7, location_id: 202 }] });
+  }
   const res = action === 'create'
     ? await request(app()).post('/3/mappings').send({ inventoryItemId: 17, menuItemId: 41, usageLabel: '1 bun' })
     : await request(app()).delete('/3/mappings/7');
   expect(res.status).toBe(403);
-  expect(mockQuery.mock.calls.some(([sql]) => /\b(INSERT|DELETE|UPDATE)\b/.test(sql.replace('FOR UPDATE OF rim', '')))).toBe(false);
+  expect(mockQuery.mock.calls.some(([sql]) => /\b(INSERT|DELETE|UPDATE)\b/.test(sql.replace(/FOR UPDATE[^)]*$/, '')))).toBe(false);
   expect(syncMappedMenuAvailability).not.toHaveBeenCalled();
 });
 
 test('mapping creation refreshes only the inventory item store', async () => {
-  mockQuery.mockResolvedValueOnce({ rows: [{ location_id: 101, inventory_exists: true, menu_exists: true }] })
+  mockQuery.mockResolvedValueOnce({ rows: [{ id: 17, location_id: 101 }] })
+    .mockResolvedValueOnce({ rows: [{ location_id: 101, inventory_exists: true, menu_exists: true }] })
     .mockResolvedValueOnce({ rows: [{ id: 7, inventory_item_id: 17, menu_item_id: 41 }] });
   expect((await request(app()).post('/3/mappings').send({ inventoryItemId: 17, menuItemId: 41, usageLabel: '1 bun' })).status).toBe(201);
   expect(syncMappedMenuAvailability).toHaveBeenCalledWith(expect.anything(), 3,

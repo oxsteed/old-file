@@ -174,6 +174,7 @@ describe('restaurant inventory order service', () => {
       'Restored after cancellation/refund of food order #7',
       '00000000-0000-0000-0000-000000000001',
       7,
+      null,
     ]);
     expect(mockQuery.mock.calls[3][0]).toMatch(/FROM restaurant_inventory_lot_consumptions/);
     expect(mockQuery.mock.calls[4][0]).toMatch(/UPDATE restaurant_inventory_lots SET quantity = quantity \+ \$1/);

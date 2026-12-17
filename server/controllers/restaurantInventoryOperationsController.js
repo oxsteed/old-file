@@ -399,7 +399,9 @@ async function inventoryReadContext(restaurant, userId) {
   const scope = await getTransferScope(restaurant, userId);
   const params = [restaurant.id, safeTimezone(restaurant.timezone)];
   if (scope?.mode === 'assigned') params.push(scope.location_ids);
+  params.push(restaurantCurrency(restaurant, null));
   return {
+    currencyParam: `$${params.length}`,
     filter: (alias = '') => scope?.mode === 'assigned'
       ? ` AND ${alias ? `${alias}.` : ''}location_id = ANY($3::bigint[])` : '',
     stores: scope?.mode === 'assigned' ? ' AND id = ANY($3::bigint[])' : '',
@@ -424,7 +426,7 @@ async function inventoryReadContext(restaurant, userId) {
            GROUP BY inventory_item_id
         ) holds ON holds.inventory_item_id = i.id
        WHERE i.restaurant_id = $1
-    ) ${sql}`, params),
+    ) ${sql}`, sql.includes(`$${params.length}`) ? params : params.slice(0, -1)),
   };
 }
 
@@ -573,10 +575,10 @@ exports.getReports = async (req, res, next) => {
                 COALESCE(SUM(ABS(a.quantity_delta)), 0) AS quantity,
                 COALESCE(SUM(ABS(a.quantity_delta) * i.unit_cost) FILTER (
                   WHERE i.id IS NOT NULL
-                    AND COALESCE(i.unit_cost_currency_code, (SELECT UPPER(currency_code) FROM food_restaurants WHERE id = $1)) = (SELECT UPPER(currency_code) FROM food_restaurants WHERE id = $1)), 0) AS estimated_cost,
+                    AND COALESCE(i.unit_cost_currency_code, ${context.currencyParam}) = ${context.currencyParam}), 0) AS estimated_cost,
                 COUNT(*) FILTER (
                   WHERE i.id IS NOT NULL
-                    AND COALESCE(i.unit_cost_currency_code, (SELECT UPPER(currency_code) FROM food_restaurants WHERE id = $1)) <> (SELECT UPPER(currency_code) FROM food_restaurants WHERE id = $1))::int AS estimated_cost_excluded_mixed_currency
+                    AND COALESCE(i.unit_cost_currency_code, ${context.currencyParam}) <> ${context.currencyParam})::int AS estimated_cost_excluded_mixed_currency
            FROM restaurant_inventory_adjustments a
            LEFT JOIN restaurant_inventory_items i ON i.id = a.item_id AND i.restaurant_id = a.restaurant_id AND i.is_active = TRUE AND i.deleted_at IS NULL
           WHERE a.restaurant_id = $1${context.filter('a')} AND a.adjustment_type = 'waste'
@@ -602,12 +604,12 @@ exports.getReports = async (req, res, next) => {
                 COALESCE(SUM(ABS(a.quantity_delta)), 0) AS quantity,
                 COALESCE(SUM(ABS(a.quantity_delta) * i.unit_cost) FILTER (
                   WHERE i.id IS NOT NULL
-                    AND COALESCE(i.unit_cost_currency_code, (SELECT UPPER(currency_code) FROM food_restaurants WHERE id = $1))
-                        = (SELECT UPPER(currency_code) FROM food_restaurants WHERE id = $1)), 0) AS estimated_cost,
+                    AND COALESCE(i.unit_cost_currency_code, ${context.currencyParam})
+                        = ${context.currencyParam}), 0) AS estimated_cost,
                 COUNT(*) FILTER (
                   WHERE i.id IS NOT NULL
-                    AND COALESCE(i.unit_cost_currency_code, (SELECT UPPER(currency_code) FROM food_restaurants WHERE id = $1))
-                        <> (SELECT UPPER(currency_code) FROM food_restaurants WHERE id = $1))::int AS estimated_cost_excluded_mixed_currency
+                    AND COALESCE(i.unit_cost_currency_code, ${context.currencyParam})
+                        <> ${context.currencyParam})::int AS estimated_cost_excluded_mixed_currency
            FROM restaurant_inventory_adjustments a
            LEFT JOIN restaurant_inventory_items i ON i.id = a.item_id AND i.restaurant_id = a.restaurant_id AND i.is_active = TRUE AND i.deleted_at IS NULL
           WHERE a.restaurant_id = $1${context.filter('a')} AND a.adjustment_type = 'waste'
