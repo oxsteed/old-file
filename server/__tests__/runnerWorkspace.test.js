@@ -110,8 +110,8 @@ test('keeps a paused restaurant workspace visible with truthful operating state'
 test('rejects a task update when the task belongs to another runner', async () => {
   mockQuery
     .mockResolvedValueOnce({ rows: [{ id: 7, business_id: 40, effective_role: 'employee' }] })
-    .mockResolvedValueOnce({ rows: [{ id: 81, restaurant_id: 7, assigned_to: 'another-user', status: 'Ready' }] })
-    .mockResolvedValueOnce({ rows: [] }); // S-08: role defaults (no runner.manage)
+    .mockResolvedValueOnce({ rows: [{ code: 'runner.update', allow: true }] }) // D-2296 runner-work gate defaults (no membership_id: no overrides query)
+    .mockResolvedValueOnce({ rows: [{ id: 81, restaurant_id: 7, assigned_to: 'another-user', status: 'Ready' }] });
 
   const res = await request(buildApp())
     .patch('/api/restaurants/7/runner/tasks/81/status')
@@ -120,13 +120,15 @@ test('rejects a task update when the task belongs to another runner', async () =
   expect(res.status).toBe(403);
   expect(res.body.code).toBe('runner_task_not_assigned');
   expect(mockQuery).toHaveBeenCalledTimes(3);
-  expect(mockQuery.mock.calls[1][0]).toMatch(/restaurant_id = \$1 AND id = \$2/);
-  expect(mockQuery.mock.calls[2][0]).toMatch(/team_role_permissions/);
+  expect(mockQuery.mock.calls[1][0]).toMatch(/team_role_permissions/);
+  expect(mockQuery.mock.calls[2][0]).toMatch(/restaurant_id = \$1 AND id = \$2/);
 });
 
 test('does not resolve a runner task outside the manager store assignment', async () => {
   mockQuery
     .mockResolvedValueOnce({ rows: [{ id: 7, business_id: 40, effective_role: 'manager', effective_membership_id: 88 }] })
+    .mockResolvedValueOnce({ rows: [{ code: 'runner.manage', allow: true }] }) // D-2296 gate defaults
+    .mockResolvedValueOnce({ rows: [] }) // permission overrides
     .mockResolvedValueOnce({ rows: [{ location_id: 101, membership_id: 88 }] })
     .mockResolvedValueOnce({ rows: [] });
 
@@ -136,16 +138,16 @@ test('does not resolve a runner task outside the manager store assignment', asyn
 
   expect(res.status).toBe(404);
   expect(res.body.code).toBe('runner_task_not_found');
-  expect(mockQuery.mock.calls[1][0]).toMatch(/restaurant_location_memberships/);
-  expect(mockQuery.mock.calls[2][0]).toMatch(/location_id = ANY\(\$3::bigint\[\]\)/);
-  expect(mockQuery.mock.calls[2][1]).toEqual([7, 81, [101]]);
+  expect(mockQuery.mock.calls[3][0]).toMatch(/restaurant_location_memberships/);
+  expect(mockQuery.mock.calls[4][0]).toMatch(/location_id = ANY\(\$3::bigint\[\]\)/);
+  expect(mockQuery.mock.calls[4][1]).toEqual([7, 81, [101]]);
 });
 
 test('rechecks the locked task before completing a delivery', async () => {
   mockQuery
     .mockResolvedValueOnce({ rows: [{ id: 7, business_id: 40, effective_role: 'employee' }] })
+    .mockResolvedValueOnce({ rows: [{ code: 'runner.update', allow: true }] }) // D-2296 runner-work gate defaults (no membership_id: no overrides query)
     .mockResolvedValueOnce({ rows: [{ id: 81, restaurant_id: 7, assigned_to: USER_ID, status: 'En route' }] })
-    .mockResolvedValueOnce({ rows: [] }) // S-08: role defaults (no runner.manage)
     .mockResolvedValueOnce({ rows: [{ id: 81, restaurant_id: 7, assigned_to: USER_ID, status: 'Ready' }] });
 
   const res = await request(buildApp())
@@ -161,8 +163,8 @@ test('rechecks the locked task before completing a delivery', async () => {
 test('completes the runner task, order, inventory, and kitchen event in one flow', async () => {
   mockQuery
     .mockResolvedValueOnce({ rows: [{ id: 7, business_id: 40, effective_role: 'employee' }] })
+    .mockResolvedValueOnce({ rows: [{ code: 'runner.update', allow: true }] }) // D-2296 runner-work gate defaults (no membership_id: no overrides query)
     .mockResolvedValueOnce({ rows: [{ id: 81, restaurant_id: 7, assigned_to: USER_ID, status: 'En route', food_order_id: 501, requires_proof: false }] })
-    .mockResolvedValueOnce({ rows: [] }) // S-08: role defaults (no runner.manage)
     .mockResolvedValueOnce({ rows: [{ id: 81, restaurant_id: 7, assigned_to: USER_ID, status: 'En route', food_order_id: 501, requires_proof: false }] })
     .mockResolvedValueOnce({ rows: [{ id: 81, status: 'Completed', food_order_id: 501 }] })
     .mockResolvedValueOnce({ rows: [{ id: 501, payment_status: 'paid', metadata: { paymentMode: 'pay_at_restaurant' } }] }) // M14 payment gate
@@ -190,14 +192,39 @@ test('returns restaurant-labelled offers and assigned tasks across workspaces', 
       { restaurant_id: 7, business_id: 40, restaurant_name: 'North Kitchen', business_name: 'Ox Group', role: 'employee' },
       { restaurant_id: 9, business_id: 41, restaurant_name: 'South Kitchen', business_name: 'South Foods', role: 'employee' },
     ] })
-    .mockResolvedValueOnce({ rows: [{ id: 81, restaurant_id: 9, business_id: 41, restaurant_name: 'South Kitchen', status: 'Ready' }] })
-    .mockResolvedValueOnce({ rows: [{ id: 72, restaurant_id: 7, business_id: 40, restaurant_name: 'North Kitchen', assigned_to: USER_ID }] });
+    .mockResolvedValueOnce({ rows: [{
+      id: 81, restaurant_id: 9, business_id: 41, restaurant_name: 'South Kitchen', status: 'Ready',
+      stop_name: '1 Main St', customer_name: 'Guest', customer_contact_rule: 'Call',
+      delivery_address_json: { line1: '1 Main St', city: 'Springfield', state: 'OH', instructions: 'Side door' },
+      order_metadata: { trackingToken: 'secret' }, notes: 'internal', last_latitude: 39.9,
+    }] })
+    .mockResolvedValueOnce({ rows: [{
+      id: 72, restaurant_id: 7, business_id: 40, restaurant_name: 'North Kitchen', assigned_to: USER_ID,
+      status: 'En route', stop_name: '2 Main St', customer_name: 'Guest Two',
+      delivery_address_json: { line1: '2 Main St', city: 'Springfield', state: 'OH' },
+      order_metadata: { trackingToken: 'secret' }, notes: 'internal', last_latitude: 39.9,
+    }] });
 
   const res = await request(buildApp()).get('/api/runner/inbox');
 
   expect(res.status).toBe(200);
   expect(res.body.offers[0]).toMatchObject({ restaurant_id: 9, restaurant_name: 'South Kitchen' });
   expect(res.body.assignments[0]).toMatchObject({ restaurant_id: 7, restaurant_name: 'North Kitchen' });
+  // Inbox PII: offers pre-claim hide identity/address; neither leg carries
+  // order metadata, task notes, or coordinates.
+  expect(res.body.offers[0].customer_name).toBeNull();
+  expect(res.body.offers[0].stop_name).toBeNull();
+  expect(res.body.offers[0].delivery_address).toBeNull();
+  expect(res.body.offers[0].delivery_area).toBe('Springfield, OH');
+  for (const row of [...res.body.offers, ...res.body.assignments]) {
+    expect(row).not.toHaveProperty('order_metadata');
+    expect(row).not.toHaveProperty('notes');
+    expect(row).not.toHaveProperty('last_latitude');
+  }
+  expect(mockQuery.mock.calls[1][0]).not.toMatch(/SELECT t\.\*/);
+  expect(mockQuery.mock.calls[1][0]).not.toMatch(/order_metadata/);
+  expect(mockQuery.mock.calls[2][0]).not.toMatch(/SELECT t\.\*/);
+  expect(mockQuery.mock.calls[2][0]).not.toMatch(/order_metadata/);
   expect(mockQuery.mock.calls[1][1]).toEqual([USER_ID, 7, 9]);
   expect(mockQuery.mock.calls[2][0]).toMatch(/t\.assigned_to = \$1/);
   spy.mockRestore();
