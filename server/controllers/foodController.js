@@ -6887,6 +6887,89 @@ exports.cancelCheckout = async (req, res, next) => {
   }
 };
 
+// Portal Phase 0: the narrow employee-portal bootstrap. The portal
+// used to load GET /food/my/restaurants (the merchant payload: every
+// restaurant column, Connect account ids, permissions, pay URL) just
+// to render a staff home. This returns only what the portal renders:
+// brand, currency, timezone, the caller's identity and role, the
+// stores they can pick, and per-store whether clock-in will ask for a
+// PIN or location (so the UI asks only when required, above the
+// button, with the reason). Non-members get 404 and nothing else.
+exports.getEmployeePortalBootstrap = async (req, res, next) => {
+  try {
+    const restaurantId = Number(req.params.restaurantId);
+    if (!Number.isInteger(restaurantId) || restaurantId <= 0) {
+      return res.status(404).json({ error: 'Restaurant not found' });
+    }
+    const { rows: [restaurant] } = await pool.query(
+      `SELECT fr.id, fr.business_id, fr.display_name, fr.logo_url,
+              fr.brand_accent_hex, fr.currency_code, fr.timezone,
+              CASE
+                WHEN fr.owner_user_id = $1 OR b.user_id = $1 THEN 'owner'
+                ELSE bm.role
+              END AS effective_role,
+              COALESCE(u.display_name_preference,
+                       NULLIF(trim(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), '')) AS employee_name
+         FROM food_restaurants fr
+         JOIN businesses b ON b.id = fr.business_id
+         JOIN users u ON u.id = $1
+         LEFT JOIN business_members bm
+           ON bm.business_id = fr.business_id
+          AND bm.member_id = $1
+          AND bm.status = 'active'
+        WHERE fr.id = $2
+          AND (fr.owner_user_id = $1 OR b.user_id = $1 OR bm.id IS NOT NULL)`,
+      [req.user.id, restaurantId]
+    );
+    if (!restaurant) return res.status(404).json({ error: 'Restaurant not found' });
+    const [{ rows: locations }, { rows: mine }] = await Promise.all([
+      pool.query(
+        `SELECT l.id, l.name, l.is_primary, l.timezone,
+                (l.latitude IS NOT NULL AND l.longitude IS NOT NULL) AS location_required,
+                EXISTS (
+                  SELECT 1 FROM restaurant_staff_pins pin
+                   WHERE pin.restaurant_id = l.restaurant_id
+                     AND pin.staff_user_id = $1
+                     AND pin.is_active = TRUE
+                     AND (pin.location_id IS NOT DISTINCT FROM l.id OR pin.location_id IS NULL)
+                ) AS pin_required
+           FROM restaurant_locations l
+          WHERE l.restaurant_id = $2 AND l.status <> 'archived'
+          ORDER BY l.is_primary DESC, l.id`,
+        [req.user.id, restaurantId]
+      ),
+      pool.query(
+        `SELECT fr.id, fr.display_name
+           FROM food_restaurants fr
+           JOIN businesses b ON b.id = fr.business_id
+           LEFT JOIN business_members bm
+             ON bm.business_id = fr.business_id
+            AND bm.member_id = $1
+            AND bm.status = 'active'
+          WHERE fr.owner_user_id = $1 OR b.user_id = $1 OR bm.id IS NOT NULL
+          ORDER BY fr.display_name, fr.id`,
+        [req.user.id]
+      ),
+    ]);
+    return res.json({
+      restaurant: {
+        id: restaurant.id,
+        business_id: restaurant.business_id,
+        display_name: restaurant.display_name,
+        logo_url: restaurant.logo_url,
+        brand_accent_hex: restaurant.brand_accent_hex,
+        currency_code: restaurant.currency_code,
+        timezone: restaurant.timezone,
+      },
+      employee: { name: restaurant.employee_name, role: restaurant.effective_role },
+      locations,
+      my_restaurants: mine,
+    });
+  } catch (err) {
+    return next(err);
+  }
+};
+
 exports.listMyRestaurants = async (req, res, next) => {
   try {
     const { rows } = await pool.query(

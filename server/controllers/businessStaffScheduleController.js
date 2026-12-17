@@ -327,13 +327,21 @@ exports.listAvailability = async (req, res, next) => {
       return res.status(403).json({ error: 'Only a manager can view another staff member availability' });
     }
     const { rows } = await pool.query(
-      `SELECT id, business_id, user_id, day_of_week, start_time, end_time, notes
+      `SELECT id, business_id, user_id, day_of_week, start_time, end_time, notes, created_at
          FROM business_staff_availability
         WHERE business_id=$1 AND user_id=$2
         ORDER BY day_of_week, start_time, id`,
       [businessId, requestedUserId]
     );
-    return res.json({ user_id: requestedUserId, windows: rows });
+    // Portal Phase 0 saved state: replace deletes and re-inserts, so
+    // the newest row's created_at is when this availability was saved.
+    // No windows means never saved (or saved empty): saved_at null and
+    // the client says so instead of inventing a date.
+    const savedAt = rows.reduce(
+      (max, row) => (row.created_at && (!max || row.created_at > max) ? row.created_at : max),
+      null
+    );
+    return res.json({ user_id: requestedUserId, windows: rows, saved_at: savedAt });
   } catch (err) { return next(err); }
 };
 
@@ -384,7 +392,7 @@ exports.replaceAvailability = async (req, res, next) => {
       target_id: req.user.id,
       after_state: { windows: rows },
     });
-    return res.json({ user_id: req.user.id, windows: rows });
+    return res.json({ user_id: req.user.id, windows: rows, saved_at: new Date().toISOString() });
   } catch (err) { return next(err); }
 };
 
@@ -400,7 +408,9 @@ exports.listShiftSwapRequests = async (req, res, next) => {
     const manager = await isBusinessManager(req, businessId, req.user.id);
     const params = [businessId];
     let filter = '';
-    if (!manager) {
+    // Portal Phase 0: ?mine=1 scopes to the caller's own swaps even
+    // when the caller is a manager (the portal is a self surface).
+    if (!manager || req.query.mine === '1') {
       params.push(req.user.id);
       filter = ' AND (r.requester_user_id=$2 OR r.target_user_id=$2)';
     }
@@ -775,7 +785,12 @@ exports.listMyTimeEntries = async (req, res, next) => {
     const from = dateRe.test(String(req.query.from || '')) ? req.query.from : null;
     const to = dateRe.test(String(req.query.to || '')) ? req.query.to : null;
     const { rows } = await pool.query(
-      `SELECT te.*
+      // Portal Phase 0 narrow payload: the employee's own punch list
+      // never carries punch_meta (IP, device label, punch coordinates).
+      `SELECT te.id, te.business_id, te.user_id, te.entry_date,
+              te.clock_in_at, te.clock_out_at, te.breaks, te.hours_worked,
+              te.source, te.location_id, te.description,
+              te.system_closed_at, te.system_closed_reason
          FROM business_time_entries te
         WHERE te.business_id = $1 AND te.user_id = $2 AND te.voided_at IS NULL
           AND (te.clock_out_at IS NULL AND te.clock_in_at IS NOT NULL
@@ -1218,14 +1233,36 @@ exports.clockOut = async (req, res, next) => {
     // an invalid attestation (for example a waiver without a reason)
     // fails the clock-out instead of closing the punch and losing the
     // statement, so the worker retries with a complete statement.
+    // Portal Phase 0 break rule: clocking out while on break warns in
+    // the UI but never blocks. The open break closes at the clock-out
+    // instant inside the same transaction, so the punch record shows a
+    // finished break (premium math reads the same minutes either way)
+    // instead of a break left open forever. The optional reason rides
+    // in punch_meta; managers are notified after the close commits.
+    const openBreak = Array.isArray(entry.breaks)
+      ? entry.breaks.find((b) => b && !b.ended_at) : null;
+    const breakClockOutReason = typeof req.body?.break_clock_out_reason === 'string'
+      ? req.body.break_clock_out_reason.trim().slice(0, 500) || null : null;
+    const closedBreaks = openBreak
+      ? entry.breaks.map((b) => (b === openBreak
+        ? { ...b, ended_at: now.toISOString(), ended_by_clock_out: true } : b))
+      : null;
     const result = await withTransaction(pool, async (client) => {
       const row = await client.query(
         `UPDATE business_time_entries
             SET clock_out_at=NOW(), hours_worked=$1,
-                description = COALESCE($2, description)
+                description = COALESCE($2, description),
+                breaks = COALESCE($5::jsonb, breaks),
+                punch_meta = CASE WHEN $6::text IS NULL THEN punch_meta
+                  ELSE COALESCE(punch_meta, '{}'::jsonb)
+                    || jsonb_build_object('break_clock_out', jsonb_build_object(
+                         'reason', $6::text, 'at', $7::text)) END
           WHERE id=$3 AND business_id=$4 AND clock_out_at IS NULL AND voided_at IS NULL
           RETURNING *`,
-        [hours, notes || null, entryId, businessId]
+        [hours, notes || null, entryId, businessId,
+          closedBreaks ? JSON.stringify(closedBreaks) : null,
+          openBreak ? (breakClockOutReason || '') : null,
+          now.toISOString()]
       );
       if (!row.rows.length) return { missing: true };
       const closed = row.rows[0];
@@ -1251,8 +1288,37 @@ exports.clockOut = async (req, res, next) => {
       return { closed, attestation, disputed, attestationError };
     });
     if (result.missing) return res.status(404).json({ error: 'Active entry not found' });
+    if (openBreak) {
+      // Best-effort manager notification; a failed send never un-closes
+      // the punch. The owner and active managers except the worker.
+      try {
+        const { rows: managers } = await pool.query(
+          `SELECT member_id AS user_id FROM business_members
+            WHERE business_id = $1 AND status = 'active' AND role = 'manager'
+           UNION SELECT user_id FROM businesses WHERE id = $1`,
+          [businessId]
+        );
+        for (const manager of managers) {
+          if (String(manager.user_id) === String(entry.user_id)) continue;
+          sendNotification({
+            userId: manager.user_id,
+            type: 'business_clock_out_on_break',
+            title: 'Clocked out while on break',
+            body: breakClockOutReason
+              ? `A team member clocked out while on break. Reason: ${breakClockOutReason}`
+              : 'A team member clocked out while on break.',
+            action_url: `/business/${businessId}/workspace/my-work`,
+            data: { business_id: Number(businessId), time_entry_id: entry.id },
+            idempotencyKey: `clock-out-on-break:${entry.id}:${manager.user_id}`,
+          }).catch((err) => logger.warn('Clock-out-on-break notification failed', { businessId, error: err.message }));
+        }
+      } catch (err) {
+        logger.warn('Clock-out-on-break manager lookup failed', { businessId, error: err.message });
+      }
+    }
     res.json({
       ...presentTimeEntry(result.closed),
+      clocked_out_on_break: Boolean(openBreak),
       break_attestation: result.attestation || null,
       break_attestation_required: qualifies,
       break_attestation_missing: qualifies && !result.attestation,
@@ -2535,7 +2601,9 @@ exports.listTimeOffRequests = async (req, res, next) => {
     const manager = await isBusinessManager(req, businessId, req.user.id);
     const params = [businessId];
     let where = 'r.business_id = $1';
-    if (!manager) {
+    // Portal Phase 0: ?mine=1 is own rows only, manager or not, and
+    // fails closed to the caller (a foreign user_id is ignored).
+    if (!manager || req.query.mine === '1') {
       params.push(req.user.id);
       where += ` AND r.user_id = $${params.length}`;
     } else if (user_id) {
@@ -2549,7 +2617,8 @@ exports.listTimeOffRequests = async (req, res, next) => {
     }
     where += workforce.staffClause(storeContext,'r.user_id',params);
     const { rows } = await pool.query(
-      `SELECT r.*,
+      `SELECT r.id, r.business_id, r.user_id, r.restaurant_id, r.request_type,
+              r.start_date, r.end_date, r.reason, r.status, r.created_at,
               COALESCE(u.display_name_preference, u.first_name || ' ' || u.last_name) AS user_name
          FROM business_time_off_requests r
          JOIN users u ON u.id = r.user_id
@@ -2873,9 +2942,12 @@ exports.listTimeOffBalances = async (req, res, next) => {
   const { user_id } = req.query;
   try {
     const manager = await isBusinessManager(req, businessId, req.user.id);
+    // Portal Phase 0: ?mine=1 returns only the caller's balances even
+    // for a manager; the portal must never show another employee's PTO.
+    const ownOnly = !manager || req.query.mine === '1';
     const params = [businessId];
     let scope = 'p.business_id = $1';
-    if (!manager) {
+    if (ownOnly) {
       params.push(req.user.id);
       scope += ` AND p.user_id = $${params.length}`;
     } else if (user_id) {
@@ -2902,7 +2974,7 @@ exports.listTimeOffBalances = async (req, res, next) => {
            ON p.business_id = b.business_id AND p.user_id = b.user_id AND p.request_type = b.request_type
          LEFT JOIN users u ON u.id = b.user_id
         WHERE b.business_id = $1 AND p.id IS NULL
-          ${!manager ? `AND b.user_id = $2` : (user_id ? `AND b.user_id = $2` : '')}
+          ${ownOnly ? `AND b.user_id = $2` : (user_id ? `AND b.user_id = $2` : '')}
         ORDER BY user_id, request_type`,
       params
     );
