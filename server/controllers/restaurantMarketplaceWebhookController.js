@@ -34,7 +34,7 @@ exports.receive=async(req,res,next)=>{try{
   const id=eventId||hash;
   const {rows:[inserted]}=await pool.query(`INSERT INTO restaurant_marketplace_webhook_receipts
     (integration_id,event_id,body_hash,event_type,payload_ciphertext) VALUES($1,$2,$3,$4,$5)
-    ON CONFLICT(integration_id,event_id) DO NOTHING RETURNING event_id`,[integration.id,id,hash,type,encrypt(JSON.stringify(payload))]);
+    ON CONFLICT(integration_id,event_id) DO NOTHING RETURNING event_id`,[integration.id,id,hash,type,encrypt(JSON.stringify(payload), { purpose: 'jsonb', table: 'restaurant_marketplace_webhook_receipts', column: 'payload_ciphertext', rowId: integration.id })]);
   if(!inserted){
     const {rows:[existing]}=await pool.query('SELECT body_hash FROM restaurant_marketplace_webhook_receipts WHERE integration_id=$1 AND event_id=$2',[integration.id,id]);
     if(existing?.body_hash!==hash)throw new AppError('Event identity changed',409,'delivery_webhook_replay_conflict');

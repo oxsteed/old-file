@@ -119,12 +119,12 @@ test('invalid password is counted even though challenge request is rejected', as
   committed(); expect(sendOTPEmail).not.toHaveBeenCalled();
 });
 test('enrolled MFA is required before email issuance', async () => {
-  user.totp_enabled = true; user.totp_secret = encrypt('SYNTHETIC'); authenticator.verify.mockReturnValue(false);
+  user.totp_enabled = true; user.totp_secret = encrypt('SYNTHETIC', { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: userId }); authenticator.verify.mockReturnValue(false);
   await expect(security.issueChallenge({ ...args, action: 'unfreeze', password: 'synthetic', mfaCode: '123456' })).rejects.toMatchObject({ code: 'credit_card_security_mfa_required' });
   expect(sendOTPEmail).not.toHaveBeenCalled(); committed();
 });
 test('Domain 6 #7: an MFA code that verified once cannot issue a second challenge in the same step', async () => {
-  user.totp_enabled = true; user.totp_secret = encrypt('SYNTHETIC'); authenticator.verify.mockReturnValue(true);
+  user.totp_enabled = true; user.totp_secret = encrypt('SYNTHETIC', { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: userId }); authenticator.verify.mockReturnValue(true);
   const first = await security.issueChallenge({ ...args, action: 'unfreeze', password: 'synthetic', mfaCode: '123456' });
   expect(first.challenge.id).toBeTruthy();
   expect(sendOTPEmail).toHaveBeenCalledTimes(1);

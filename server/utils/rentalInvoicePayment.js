@@ -21,7 +21,7 @@ function decryptStoredPaymentIdentifier(invoiceRow) {
   if (!invoiceRow) return null;
   if (invoiceRow.payment_identifier_encrypted) {
     try {
-      return decrypt(invoiceRow.payment_identifier_encrypted);
+      return decrypt(invoiceRow.payment_identifier_encrypted, { purpose: 'payout', table: 'tool_rental_invoices', column: 'payment_identifier_encrypted', rowId: invoiceRow.owner_id });
     } catch {
       return null;
     }

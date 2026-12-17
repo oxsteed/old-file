@@ -197,7 +197,7 @@ async function mintCardCredential() {
     securityCode,
     credentialHash: sha256Hex(number),
     credentialLast4: number.slice(-4),
-    credentialEncrypted: encrypt(number),
+    credentialEncrypted: encrypt(number, { purpose: 'payout', table: 'oxsteed_credit_cards', column: 'credential_encrypted' }),
     securityCodeHash,
     securityCodeSalt,
   };
@@ -810,7 +810,7 @@ async function revealCard(args) {
     }
     let number;
     try {
-      number = decrypt(card.credential_encrypted);
+      number = decrypt(card.credential_encrypted, { purpose: 'payout', table: 'oxsteed_credit_cards', column: 'credential_encrypted' });
     } catch {
       throw new AppError('This card number cannot be revealed right now', 503, 'credit_card_reveal_unavailable');
     }

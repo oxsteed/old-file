@@ -24,7 +24,7 @@ async function exportData(conn, userId) {
   const byApp = async (sql) => (ids.length ? (await conn.query(sql, [ids])).rows : []);
   const eeoRows = await byApp('SELECT application_id, ciphertext FROM careers_private.career_eeo_responses WHERE application_id = ANY($1::bigint[])');
   const eeo = eeoRows.map((r) => {
-    try { return { application_id: r.application_id, answers: JSON.parse(decrypt(r.ciphertext)) }; } catch { return { application_id: r.application_id, answers: null }; }
+    try { return { application_id: r.application_id, answers: JSON.parse(decrypt(r.ciphertext, { purpose: 'identity', table: 'careers_private.career_eeo_responses', column: 'ciphertext', rowId: r.application_id })) }; } catch { return { application_id: r.application_id, answers: null }; }
   });
   return {
     careers: {

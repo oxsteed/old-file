@@ -63,7 +63,7 @@ test('an expired session with a saved payload mints a fresh session instead of r
   const deadPayload = encrypt(JSON.stringify({
     verificationUrl: 'https://verify.example.test/dead', verification_url: 'https://verify.example.test/dead',
     sessionToken: 'dead-t', session_token: 'dead-t',
-  }));
+  }), { purpose: 'identity', table: 'users', column: 'didit_session_payload_ciphertext', rowId: 'user-a3' });
   mockQuery
     .mockResolvedValueOnce({ rows: [{ didit_status: 'expired', didit_session_id: 'dead-1', didit_session_payload_ciphertext: deadPayload, identity_verified: false, id_verified: false }] })
     .mockResolvedValue({ rows: [], rowCount: 1 });

@@ -63,7 +63,7 @@ const getPaymentMethod = async (req, res, next) => {
     try {
       // Try to decrypt from encrypted column first (new approach)
       if (paymentMethod.payment_identifier_encrypted) {
-        decryptedIdentifier = decrypt(paymentMethod.payment_identifier_encrypted);
+        decryptedIdentifier = decrypt(paymentMethod.payment_identifier_encrypted, { purpose: 'payout', table: 'owner_payment_methods', column: 'payment_identifier_encrypted', rowId: ownerId });
       }
       // Fall back to plaintext for backward compatibility (during migration)
       else if (paymentMethod.payment_identifier) {
@@ -118,7 +118,7 @@ const setPaymentMethod = async (req, res, next) => {
     // Encrypt the payment identifier
     let encryptedIdentifier;
     try {
-      encryptedIdentifier = encrypt(paymentIdentifier);
+      encryptedIdentifier = encrypt(paymentIdentifier, { purpose: 'payout', table: 'owner_payment_methods', column: 'payment_identifier_encrypted', rowId: ownerId });
     } catch (encryptErr) {
       throw new AppError('Encryption failed. Payment method not saved', 500, 'processing_error');
     }

@@ -394,7 +394,7 @@ async function verifyTotpPresentation(client, { challenge, actorUserId, code }) 
   }
   let secret;
   try {
-    secret = decrypt(encryptedSecret);
+    secret = decrypt(encryptedSecret, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: actorUserId });
   } catch {
     throw new AppError('TOTP verification is unavailable', 503, 'credit_stepup_totp_unavailable');
   }

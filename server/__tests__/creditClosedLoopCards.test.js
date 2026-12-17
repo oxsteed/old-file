@@ -51,7 +51,7 @@ test('minting a card credential returns the number and code once, hashed and enc
   expect(minted.securityCode).toMatch(/^[1-9]\d{2}$/);
   expect(minted.credentialHash).toBe(cardService.sha256Hex(minted.number));
   expect(minted.credentialLast4).toBe(minted.number.slice(-4));
-  expect(decrypt(minted.credentialEncrypted)).toBe(minted.number);
+  expect(decrypt(minted.credentialEncrypted, { purpose: 'payout', table: 'oxsteed_credit_cards', column: 'credential_encrypted' })).toBe(minted.number);
   expect(await cardService.verifySecurityCode(minted.securityCodeHash, minted.securityCode)).toBe(true);
 });
 

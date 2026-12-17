@@ -75,10 +75,10 @@ function requireDiditPayload(data) {
 // G13-A3-R1 (D-1926): true when the stored payload carries an expiry
 // that has passed. The provider session is dead even though no expiry
 // webhook arrived; the caller must mint fresh instead of reusing it.
-function diditStoredExpiryPassed(existing) {
+function diditStoredExpiryPassed(existing, userId) {
   if (!existing?.didit_session_payload_ciphertext) return false;
   try {
-    const saved = JSON.parse(decrypt(existing.didit_session_payload_ciphertext));
+    const saved = JSON.parse(decrypt(existing.didit_session_payload_ciphertext, { purpose: 'identity', table: 'users', column: 'didit_session_payload_ciphertext', rowId: userId }));
     const expiry = saved?.expiresAt || saved?.expires_at;
     return Boolean(expiry) && Number.isFinite(Date.parse(expiry)) && Date.parse(expiry) <= Date.now();
   } catch {
@@ -100,7 +100,7 @@ async function diditLegacySessionExpired(client, userId, sessionId) {
   return Date.now() - new Date(mintedAt).getTime() > DIDIT_SESSION_TTL_MS;
 }
 async function diditReusableSession(client, existing, userId) {
-  const saved = diditReusablePayload(existing);
+  const saved = diditReusablePayload(existing, userId);
   if (!saved) return null;
   const expiry = saved.expiresAt || saved.expires_at;
   if (!expiry && existing?.didit_session_id
@@ -114,12 +114,12 @@ async function diditReusableSession(client, existing, userId) {
 // fresh session is created instead.
 // G13-A3-R1: a stored expiry in the past also refuses reuse — the
 // provider session is dead even though no expiry webhook arrived.
-function diditReusablePayload(existing) {
+function diditReusablePayload(existing, userId) {
   if (!existing?.didit_session_id || !existing.didit_session_payload_ciphertext
     || DIDIT_TERMINAL_STATUSES.includes(String(existing.didit_status).toLowerCase())) return null;
-  if (diditStoredExpiryPassed(existing)) return null;
+  if (diditStoredExpiryPassed(existing, userId)) return null;
   try {
-    const saved = JSON.parse(decrypt(existing.didit_session_payload_ciphertext));
+    const saved = JSON.parse(decrypt(existing.didit_session_payload_ciphertext, { purpose: 'identity', table: 'users', column: 'didit_session_payload_ciphertext', rowId: userId }));
     return (saved && (saved.verificationUrl || saved.verification_url)) ? saved : null;
   } catch {
     return null;
@@ -228,7 +228,7 @@ async function createSession(req, res) {
       const storedExpiresAt = expiresAt || new Date(Date.now() + DIDIT_SESSION_TTL_MS).toISOString();
       await client.query(
         `UPDATE users SET didit_session_id = $1, didit_status = 'pending', didit_session_payload_ciphertext=$3 WHERE id = $2`,
-        [sessionId, userId, encrypt(JSON.stringify({ verificationUrl, verification_url: verificationUrl, sessionToken, session_token: sessionToken, expiresAt: storedExpiresAt, expires_at: storedExpiresAt }))]
+        [sessionId, userId, encrypt(JSON.stringify({ verificationUrl, verification_url: verificationUrl, sessionToken, session_token: sessionToken, expiresAt: storedExpiresAt, expires_at: storedExpiresAt }), { purpose: 'identity', table: 'users', column: 'didit_session_payload_ciphertext', rowId: userId })]
       );
       await client.query(`INSERT INTO didit_session_mints(user_id, session_id) VALUES ($1, $2)`, [userId, sessionId]);
       return { statusCode: 200, body: {
@@ -272,7 +272,7 @@ async function getStatus(req, res) {
     // as expired even when the webhook never arrived, so the panel offers
     // a fresh start instead of polling a dead session. The row itself is
     // left for the next create (which mints fresh) or the backfill.
-    const status = user.didit_status === 'pending' && diditStoredExpiryPassed(user)
+    const status = user.didit_status === 'pending' && diditStoredExpiryPassed(user, userId)
       ? 'expired'
       : user.didit_status;
     return res.json({

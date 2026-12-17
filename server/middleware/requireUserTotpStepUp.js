@@ -48,7 +48,7 @@ async function requireUserTotpStepUp(req, res, next) {
     }
     let secret;
     try {
-      secret = decrypt(rows[0].totp_secret);
+      secret = decrypt(rows[0].totp_secret, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: userId });
     } catch {
       return res.status(500).json({ error: 'Step-up check failed' });
     }

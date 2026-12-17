@@ -105,7 +105,7 @@ describeDatabase('global payout destinations (slice C)', () => {
       expect(dest.currency_code).toBe(c.currencyCode);
       expect(dest.account_last4).toBe(c.last4);
       const { rows: [stored] } = await pool.query(
-        'SELECT bank_code, encrypted_details FROM credit_payout_destinations WHERE id = $1', [dest.id]);
+        'SELECT bank_code, encrypted_details, user_id FROM credit_payout_destinations WHERE id = $1', [dest.id]);
       expect(stored.bank_code).toBe(c.storedBankCode);
       const details = destinations.decryptDetails(stored);
       expect(details.accountNumber).toBe(c.accountNumber.replace(/[\s-]/g, ''));

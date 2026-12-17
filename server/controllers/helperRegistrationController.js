@@ -618,7 +618,7 @@ async function saveW9(req, res) {
          VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), $9, $10, $11)`,
         [
           userId, legalName, businessName || null, taxClassification,
-          maskTIN(sanitizedTIN).slice(-4), encrypt(sanitizedTIN),
+          maskTIN(sanitizedTIN).slice(-4), encrypt(sanitizedTIN, { purpose: 'tax', table: 'w9_records', column: 'tin_encrypted', rowId: userId }),
           address, signatureData,
           hashIP(req.ip || 'unknown'), req.headers['user-agent'] || '',
           new Date().getUTCFullYear()

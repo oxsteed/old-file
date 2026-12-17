@@ -84,7 +84,7 @@ async function issueChallenge(args) {
       || !(await bcrypt.compare(args.password, user.password_hash))) return failedAttempt(client, args, 'credit_card_security_password_invalid');
     if (user.totp_enabled) {
       if (!/^\d{6}$/.test(String(args.mfaCode || ''))
-        || !authenticator.verify({ token: String(args.mfaCode), secret: decrypt(user.totp_secret) })) {
+        || !authenticator.verify({ token: String(args.mfaCode), secret: decrypt(user.totp_secret, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: user.id }) })) {
         return failedAttempt(client, args, 'credit_card_security_mfa_required');
       }
       // Domain 6 #7: consume this step's counter (inside this

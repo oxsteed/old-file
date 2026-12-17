@@ -120,7 +120,7 @@ function readPayload(row) {
       409,
       'gift_card_payload_expired',
     );
-  const payload = JSON.parse(decrypt(row.payload_ciphertext));
+  const payload = JSON.parse(decrypt(row.payload_ciphertext, { purpose: 'exports', table: 'restaurant_gift_card_fulfillments', column: 'payload_ciphertext', rowId: row.gift_card_id }));
   if (
     String(payload.cardId) !== String(row.gift_card_id) ||
     String(payload.restaurantId) !== String(row.restaurant_id)
@@ -214,7 +214,7 @@ async function create(client, { restaurant, result, input }) {
       card.id,
       card.deliveryType,
       card.deliveryType === 'physical' ? 'ready' : 'pending',
-      encrypt(JSON.stringify(payload)),
+      encrypt(JSON.stringify(payload), { purpose: 'exports', table: 'restaurant_gift_card_fulfillments', column: 'payload_ciphertext', rowId: card.id }),
       fingerprint(input),
     ],
   );
@@ -321,7 +321,7 @@ async function resolve(client, restaurantId, cardId, input) {
       restaurantId,
       cardId,
       retry ? 'pending' : 'delivered',
-      retry ? encrypt(JSON.stringify(payload)) : null,
+      retry ? encrypt(JSON.stringify(payload), { purpose: 'exports', table: 'restaurant_gift_card_fulfillments', column: 'payload_ciphertext', rowId: cardId }) : null,
       retry,
       retry ? 'operator_confirmed_not_sent' : 'operator_confirmed_delivered',
       resolutionHash,

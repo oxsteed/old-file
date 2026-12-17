@@ -26,7 +26,7 @@ const pool = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
-const { encrypt, decrypt, hashTIN } = require('../utils/encryption');
+const { encrypt, decrypt, hashTIN, tinHashCandidates, verifyTINHash } = require('../utils/encryption');
 const { nameSimilarity } = require('./creditCompliance/nameMatching');
 const notices = require('./creditCompliance/notices');
 const { insertComplianceAudit } = require('./creditCompliance/audit');
@@ -46,17 +46,21 @@ function normalizeAccountNumber(value) {
   return String(value ?? '').replace(/[\s-]/g, '').toUpperCase();
 }
 
-function fingerprintFor({ countryCode, bankCode, accountNumber }) {
-  return hashTIN(`credit-payout-destination:v1:${countryCode}:${(bankCode || '').toUpperCase()}:${normalizeAccountNumber(accountNumber)}`);
+function fingerprintInput({ countryCode, bankCode, accountNumber }) {
+  return `credit-payout-destination:v1:${countryCode}:${(bankCode || '').toUpperCase()}:${normalizeAccountNumber(accountNumber)}`;
+}
+function fingerprintFor(input) {
+  return hashTIN(fingerprintInput(input));
+}
+// Dual-read window: rows written before the dedicated TIN HMAC key carry
+// the legacy bare-hex fingerprint; dedupe lookups must match both forms
+// until the rotation sweeper/report proves zero legacy fingerprints.
+function fingerprintCandidatesFor(input) {
+  return tinHashCandidates(fingerprintInput(input));
 }
 
 function secretHash(destinationId, secret) {
   return hashTIN(`credit-payout-destination-secret:v1:${destinationId}:${secret}`);
-}
-
-function timingSafeEqualHex(a, b) {
-  if (!a || !b || a.length !== b.length) return false;
-  return crypto.timingSafeEqual(Buffer.from(a, 'hex'), Buffer.from(b, 'hex'));
 }
 
 function microDepositSecret(a, b) {
@@ -142,9 +146,9 @@ async function addDestination({ user, input, isImpersonated = false, requestIp =
     await client.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [`credit-payout-destination:${user.id}`]);
     const { rows: existing } = await client.query(
       `SELECT * FROM credit_payout_destinations
-        WHERE user_id = $1 AND account_fingerprint = $2
+        WHERE user_id = $1 AND account_fingerprint = ANY($2::text[])
           AND status IN ('pending_verification', 'verified', 'held_for_review')`,
-      [user.id, fingerprint]
+      [user.id, fingerprintCandidatesFor(v)]
     );
     if (existing[0]) return { row: existing[0], created: false };
     const { rows: liveCount } = await client.query(
@@ -160,8 +164,8 @@ async function addDestination({ user, input, isImpersonated = false, requestIp =
     const matchScore = legalName ? Number(nameSimilarity(legalName, v.holderName).toFixed(4)) : 0;
     const { rows: shared } = await client.query(
       `SELECT COUNT(DISTINCT user_id)::int AS n FROM credit_payout_destinations
-        WHERE account_fingerprint = $1 AND user_id <> $2 AND status <> 'failed'`,
-      [fingerprint, user.id]
+        WHERE account_fingerprint = ANY($1::text[]) AND user_id <> $2 AND status <> 'failed'`,
+      [fingerprintCandidatesFor(v), user.id]
     );
     const sharedWithOthers = Number(shared[0]?.n || 0) > 0;
     // Sanctions: the holder name is screened against the in-house lists once
@@ -177,7 +181,7 @@ async function addDestination({ user, input, isImpersonated = false, requestIp =
     const reviewReason = sanctionsMatch ? 'sanctions_name_match'
       : sharedWithOthers ? 'shared_destination'
         : matchScore < HOLDER_NAME_MATCH_THRESHOLD ? 'holder_name_mismatch' : null;
-    const encrypted = encrypt(JSON.stringify({ accountNumber: v.accountNumber, bankCode: v.bankCode, bankName: v.bankName, holderName: v.holderName }));
+    const encrypted = encrypt(JSON.stringify({ accountNumber: v.accountNumber, bankCode: v.bankCode, bankName: v.bankName, holderName: v.holderName }), { purpose: 'payout', table: 'credit_payout_destinations', column: 'encrypted_details', rowId: user.id });
     const { rows } = await client.query(
       `INSERT INTO credit_payout_destinations
          (user_id, country_code, currency_code, holder_name, bank_name, bank_code, account_last4,
@@ -300,7 +304,7 @@ async function verifyDestination({ user, destinationId, amounts = null, code = n
       secret = String(code).trim();
     }
     if (!secret) throw new AppError('Enter the deposit amounts or code', 400, 'validation_failed', { verification: 'destination_secret_required' });
-    const ok = timingSafeEqualHex(secretHash(row.id, secret), String(row.verification_secret_hash || ''));
+    const ok = verifyTINHash(`credit-payout-destination-secret:v1:${row.id}:${secret}`, String(row.verification_secret_hash || ''));
     if (!ok) {
       const attempts = Number(row.verification_attempts || 0) + 1;
       const { rows: updated } = await client.query(
@@ -413,7 +417,7 @@ async function loadPayableDestination(client, { userId, destinationId, currency,
 
 /** Decrypt for the bank export only. */
 function decryptDetails(row) {
-  return JSON.parse(decrypt(row.encrypted_details));
+  return JSON.parse(decrypt(row.encrypted_details, { purpose: 'payout', table: 'credit_payout_destinations', column: 'encrypted_details', rowId: row.destination_user_id || row.user_id }));
 }
 
 module.exports = {

@@ -78,7 +78,7 @@ async function setup2FA(req, res, next) {
     // Store secret temporarily (not yet verified)
     await pool.query(
       'UPDATE users SET totp_secret = $1, totp_enabled = false WHERE id = $2',
-      [encrypt(secretKey), userId]
+      [encrypt(secretKey, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: userId }), userId]
     );
 
     const qrCodeUrl = await QRCode.toDataURL(otpauthUrl);
@@ -112,7 +112,7 @@ async function verifySetup(req, res, next) {
       throw new AppError('2FA is already enabled.', 400, 'invalid_state');
     }
 
-    const decryptedSecret = decrypt(rows[0].totp_secret);
+    const decryptedSecret = decrypt(rows[0].totp_secret, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: userId });
 
     // otplib options window config
     authenticator.options = { window: 1 };
@@ -227,7 +227,7 @@ async function validate2FA(req, res, next) {
     }
 
     // Verify TOTP
-    const decryptedSecret = decrypt(rows[0].totp_secret);
+    const decryptedSecret = decrypt(rows[0].totp_secret, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: userId });
     authenticator.options = { window: 1 };
     const verified = authenticator.verify({
       secret: decryptedSecret,
@@ -269,7 +269,7 @@ async function disable2FA(req, res, next) {
       throw new AppError('2FA is not currently enabled', 400, 'invalid_state');
     }
 
-    const decryptedSecret = decrypt(rows[0].totp_secret);
+    const decryptedSecret = decrypt(rows[0].totp_secret, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: userId });
     authenticator.options = { window: 1 };
     const verified = authenticator.verify({
       secret: decryptedSecret,
@@ -337,7 +337,7 @@ async function regenerateBackupCodes(req, res, next) {
       throw new AppError('2FA is not enabled', 400, 'invalid_state');
     }
 
-    const decryptedSecret = decrypt(rows[0].totp_secret);
+    const decryptedSecret = decrypt(rows[0].totp_secret, { purpose: 'tokens', table: 'users', column: 'totp_secret', rowId: userId });
     authenticator.options = { window: 1 };
     const verified = authenticator.verify({
       secret: decryptedSecret,
