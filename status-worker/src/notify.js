@@ -1,0 +1,45 @@
+import { decryptPII, signWebhook } from './crypto.js';
+
+// Notifications send from the Worker through provider APIs, so they survive
+// an app outage. No provider secret configured means log-only, honestly.
+export async function sendEmail(env, { to, subject, text }, fetchFn = fetch) {
+  if (!env?.RESEND_API_KEY) return { sent: false, reason: 'no_provider_configured' };
+  const res = await fetchFn('https://api.resend.com/emails', {
+    method: 'POST',
+    headers: { authorization: `Bearer ${env.RESEND_API_KEY}`, 'content-type': 'application/json' },
+    body: JSON.stringify({ from: env.STATUS_FROM_EMAIL || 'OxSteed Status <status@oxsteed.com>', to, subject, text }),
+  });
+  return { sent: res.ok, status: res.status };
+}
+
+export async function notifySubscribers(env, store, { subject, text, componentIds = [], ref }, fetchFn = fetch) {
+  const subs = (await store.listSubscribers()).filter((s) => s.confirmed && !s.unsubscribedAt
+    && (!s.componentIds?.length || !componentIds.length || s.componentIds.some((id) => componentIds.includes(id))));
+  let sent = 0;
+  for (const sub of subs) {
+    try {
+      const email = await decryptPII(env.STATUS_PII_KEY, sub.emailCipher, 'subscriber-email');
+      const r = await sendEmail(env, { to: email, subject, text: `${text}\n\nUnsubscribe: ${env.STATUS_SITE_URL || 'https://status.oxsteed.com'}/unsubscribe?token=${sub.unsubscribeToken}` }, fetchFn);
+      if (r.sent) sent += 1;
+      await store.logNotification({ kind: 'email', ref, detail: { subscriberId: sub.id, sent: r.sent, reason: r.reason || null } });
+    } catch {
+      await store.logNotification({ kind: 'email', ref, detail: { subscriberId: sub.id, sent: false, reason: 'decrypt_or_send_failed' } });
+    }
+  }
+  const hooks = (await store.listWebhooks()).filter((w) => w.confirmed && !w.disabledAt);
+  for (const hook of hooks) {
+    const body = JSON.stringify({ subject, text, componentIds, ref, at: new Date().toISOString() });
+    const ts = Math.floor(Date.now() / 1000);
+    try {
+      const res = await fetchFn(hook.url, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'x-oxsteed-signature': await signWebhook(hook.secret, body, ts) },
+        body, signal: AbortSignal.timeout(8000),
+      });
+      await store.logNotification({ kind: 'webhook', ref, detail: { webhookId: hook.id, status: res.status } });
+    } catch {
+      await store.logNotification({ kind: 'webhook', ref, detail: { webhookId: hook.id, status: 0 } });
+    }
+  }
+  return { subscribers: subs.length, sent, webhooks: hooks.length };
+}

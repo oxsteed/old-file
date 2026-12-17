@@ -50,6 +50,10 @@ jobs:
         working-directory: client
         run: npm run build:ci
 
+      - name: Independent status Worker tests (tunnel-stopped and stale-unknown gates)
+        working-directory: status-worker
+        run: npm test
+
       - name: Share the validated client build
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

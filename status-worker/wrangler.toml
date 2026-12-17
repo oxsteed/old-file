@@ -1,0 +1,40 @@
+# OxSteed independent status Worker. DNS and deploy are Emile domain.
+# Before first deploy (Emile, Cloudflare dashboard or wrangler):
+#   wrangler d1 create oxsteed-status        -> paste database_id below
+#   wrangler kv namespace create STATUS_KV   -> paste id below
+#   wrangler r2 bucket create oxsteed-status-postmortems
+#   wrangler secret put STATUS_PII_KEY / STATUS_HEARTBEAT_SECRET / RESEND_API_KEY
+#   Cloudflare Access application on status.oxsteed.com/admin* and /api/admin/*
+name = "oxsteed-status"
+main = "src/index.js"
+compatibility_date = "2026-12-17"
+workers_dev = true
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+STATUS_SITE_URL = "https://status.oxsteed.com"
+STATUS_FROM_EMAIL = "OxSteed Status <status@oxsteed.com>"
+# Comma-separated Cloudflare Access emails by role. Emile fills owners.
+STATUS_ADMIN_OWNERS = ""
+STATUS_ADMIN_COMMANDERS = ""
+STATUS_ADMIN_EDITORS = ""
+STATUS_ADMIN_VIEWERS = ""
+
+[[d1_databases]]
+binding = "STATUS_DB"
+database_name = "oxsteed-status"
+database_id = "REPLACE_WITH_D1_DATABASE_ID"
+
+[[kv_namespaces]]
+binding = "STATUS_KV"
+id = "REPLACE_WITH_KV_NAMESPACE_ID"
+
+[[r2_buckets]]
+binding = "STATUS_R2"
+bucket_name = "oxsteed-status-postmortems"

@@ -1,0 +1,102 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { applyStale, badgeSvg, deriveHeadline, latencyStats, nextComponentState, uptimeBars } from '../src/status.js';
+import { decryptPII, encryptPII } from '../src/crypto.js';
+import { MemoryStore } from '../src/store.js';
+import { runProbes } from '../src/probes.js';
+import { handleRequest } from '../src/index.js';
+import { LOCALES } from '../public/app.js';
+
+const KEY = 'test-pii-key-material-0123456789abcdef';
+
+test('headline never overclaims and stale means unknown', () => {
+  const comps = [{ id: 'web', name: 'Web app', state: 'operational' }];
+  assert.equal(deriveHeadline(comps).title, 'Core systems operational');
+  assert.equal(deriveHeadline(comps, { stale: true }).state, 'unknown');
+  const { stale, components } = applyStale(comps, new Date(Date.now() - 4 * 60_000).toISOString());
+  assert.equal(stale, true);
+  assert.equal(components[0].state, 'unknown');
+  assert.match(badgeSvg('unknown'), /unknown/);
+});
+
+test('flap damping needs three confirming checks both ways', () => {
+  let s = { state: 'unknown', streak: 0, pending: null };
+  s = nextComponentState(s, 'operational'); assert.equal(s.state, 'unknown');
+  s = nextComponentState(s, 'operational'); assert.equal(s.state, 'unknown');
+  s = nextComponentState(s, 'operational'); assert.equal(s.state, 'operational');
+  s = nextComponentState(s, 'major_outage'); assert.equal(s.state, 'operational');
+});
+
+test('percentiles and honest uptime bars', () => {
+  assert.deepEqual(latencyStats([100, 200, 300, 400]), { p50: 200, p95: 400, p99: 400, samples: 4 });
+  const { bars, uptime90d } = uptimeBars([{ day: new Date().toISOString().slice(0, 10), checks: 100, failures: 1 }]);
+  assert.equal(bars.length, 90);
+  assert.equal(bars[0].state, 'no_data');
+  assert.equal(uptime90d, 99);
+});
+
+test('subscriber PII encrypts with AAD and decrypts only with right purpose', async () => {
+  const ct = await encryptPII(KEY, 'person@example.com', 'subscriber-email');
+  assert.ok(!ct.includes('person@example.com'));
+  assert.equal(await decryptPII(KEY, ct, 'subscriber-email'), 'person@example.com');
+  await assert.rejects(decryptPII(KEY, ct, 'webhook-email'));
+});
+
+test('tunnel-stopped drill: origin down, worker still serves honest status', async () => {
+  const store = new MemoryStore();
+  const originDown = async () => { throw new Error('tunnel stopped'); };
+  for (let i = 0; i < 3; i += 1) await runProbes({}, store, { fetchFn: originDown });
+  const res = await handleRequest(new Request('https://status.oxsteed.com/api/v2/status.json'), {}, store);
+  const data = await res.json();
+  assert.equal(res.status, 200);
+  assert.notEqual(data.headline.state, 'operational');
+  const badge = await (await handleRequest(new Request('https://status.oxsteed.com/badge.svg'), {}, store)).text();
+  assert.ok(!badge.includes('>operational<'));
+});
+
+test('subscribe double opt-in stores no plaintext email', async () => {
+  const store = new MemoryStore();
+  const sent = [];
+  const fetchFn = async (_url, opts) => { sent.push(JSON.parse(opts.body)); return new Response('{}', { status: 200 }); };
+  const env = { STATUS_PII_KEY: KEY, RESEND_API_KEY: 'test', STATUS_SITE_URL: 'https://status.oxsteed.com' };
+  const res = await handleRequest(new Request('https://status.oxsteed.com/api/subscribe', {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'Person@Example.com' }),
+  }), env, store, fetchFn);
+  assert.equal(res.status, 202);
+  assert.ok(!JSON.stringify(store.subscribers).includes('person@example.com'));
+  const token = sent[0].text.match(/token=([\w-]+)/)[1];
+  const confirm = await handleRequest(new Request(`https://status.oxsteed.com/confirm?token=${token}`), env, store);
+  assert.equal(confirm.status, 200);
+  assert.equal(store.subscribers[0].confirmed, true);
+});
+
+test('admin requires Access identity and incident lifecycle notifies', async () => {
+  const store = new MemoryStore();
+  const env = { STATUS_ADMIN_OWNERS: 'emile@example.com' };
+  const denied = await handleRequest(new Request('https://status.oxsteed.com/api/admin/incidents', { method: 'POST', body: '{}' }), env, store);
+  assert.equal(denied.status, 403);
+  const created = await handleRequest(new Request('https://status.oxsteed.com/api/admin/incidents', {
+    method: 'POST', headers: { 'cf-access-authenticated-user-email': 'emile@example.com', 'content-type': 'application/json' },
+    body: JSON.stringify({ title: 'API degraded', body: 'Investigating now.', componentIds: ['api'] }),
+  }), env, store);
+  assert.equal(created.status, 201);
+  assert.equal(store.auditLog.length, 1);
+});
+
+test('five locales complete with RTL Arabic keys', () => {
+  const enKeys = Object.keys(LOCALES.en).sort();
+  for (const loc of ['es', 'fr', 'ht', 'ar']) assert.deepEqual(Object.keys(LOCALES[loc]).sort(), enKeys);
+});
+
+test('maintenance notifications fire once per phase', async () => {
+  const { maintenanceNotifications } = await import('../src/index.js');
+  const store = new MemoryStore();
+  const now = new Date();
+  await store.saveMaintenance({ id: 'm1', title: 'DB upgrade', description: '', componentIds: ['database'],
+    startsAt: new Date(now.getTime() + 3600e3).toISOString(), endsAt: new Date(now.getTime() + 7200e3).toISOString() });
+  await maintenanceNotifications({}, store, now);
+  await maintenanceNotifications({}, store, now);
+  assert.ok(store.maintenance[0].notified.before24h);
+  assert.equal(store.notifications.filter((n) => n.kind === 'webhook').length, 0);
+});

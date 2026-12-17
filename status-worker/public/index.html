@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OxSteed Status</title>
+<meta name="description" content="Live status for OxSteed core systems, with incident history and maintenance notices.">
+<link rel="icon" href="/logo.png">
+<link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+<a class="skip" href="#main" data-i18n="skip">Skip to status</a>
+<header class="topbar">
+  <a class="brand" href="https://oxsteed.com"><img src="/logo.png" alt="OxSteed" width="42" height="42"><span>OxSteed <strong>Status</strong></span></a>
+  <div class="top-actions">
+    <label class="sr" for="locale">Language</label>
+    <select id="locale" aria-label="Language">
+      <option value="en">English</option><option value="es">Español</option><option value="fr">Français</option>
+      <option value="ht">Kreyòl</option><option value="ar">العربية</option>
+    </select>
+    <button id="theme" type="button" aria-label="Toggle theme">◐</button>
+    <button id="refresh" type="button" data-i18n="refresh">Refresh</button>
+    <button id="subscribe-open" class="primary" type="button" data-i18n="subscribe">Subscribe</button>
+  </div>
+</header>
+<main id="main">
+  <div id="stale" class="stale" role="alert" hidden></div>
+  <section class="hero" aria-live="polite">
+    <p id="state-pill" class="pill">● <span data-i18n="checking">Checking</span></p>
+    <h1 id="headline" data-i18n="checkingTitle">Checking core systems</h1>
+    <p id="scope" class="muted"></p>
+    <div class="hero-meta">
+      <span id="updated"></span><span data-i18n="autoRefresh">Auto-refreshes every 60 seconds</span>
+      <span id="incident-count"></span><span id="next-maintenance"></span>
+    </div>
+  </section>
+  <section aria-labelledby="components-h">
+    <h2 id="components-h" data-i18n="components">Components</h2>
+    <div id="components" class="grid"></div>
+    <p class="muted small" id="formula"></p>
+  </section>
+  <section aria-labelledby="incidents-h">
+    <h2 id="incidents-h" data-i18n="incidents">Incident history</h2>
+    <div id="incidents"></div>
+  </section>
+  <section aria-labelledby="maintenance-h">
+    <h2 id="maintenance-h" data-i18n="maintenance">Maintenance</h2>
+    <div id="maintenance"></div>
+  </section>
+  <section aria-labelledby="dev-h">
+    <h2 id="dev-h" data-i18n="developers">Developers</h2>
+    <ul class="dev">
+      <li><a href="/api/v2/status.json">/api/v2/status.json</a></li>
+      <li><a href="/api/v2/components.json">/api/v2/components.json</a></li>
+      <li><a href="/api/v2/incidents.json">/api/v2/incidents.json</a></li>
+      <li><a href="/feed.rss">RSS feed</a></li>
+      <li><img src="/badge.svg" alt="OxSteed status badge"></li>
+    </ul>
+  </section>
+</main>
+<footer>
+  <span>© OxSteed LLC</span>
+  <a href="https://oxsteed.com/support" data-i18n="support">Support</a>
+  <a href="mailto:support@oxsteed.com">support@oxsteed.com</a>
+</footer>
+<dialog id="subscribe-dialog">
+  <form id="subscribe-form" method="dialog">
+    <h2 data-i18n="subscribeTitle">Get status updates</h2>
+    <p class="muted" data-i18n="subscribeBody">Incident and maintenance email only. No marketing. Double opt-in.</p>
+    <label><span data-i18n="email">Email</span><input id="subscribe-email" type="email" required autocomplete="email"></label>
+    <p id="subscribe-result" role="status"></p>
+    <div class="row"><button type="button" id="subscribe-cancel" data-i18n="cancel">Cancel</button>
+    <button class="primary" type="submit" data-i18n="subscribe">Subscribe</button></div>
+  </form>
+</dialog>
+<script type="module" src="/app.js"></script>
+</body>
+</html>

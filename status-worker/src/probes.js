@@ -1,0 +1,70 @@
+import { latencyStats, nextComponentState } from './status.js';
+
+// Probes run from Cloudflare edge, outside the origin. A component with no
+// configured probe stays Unknown, never green. Only safe read-only GETs.
+export async function probeHttp(url, { fetchFn = fetch, timeoutMs = 8000 } = {}) {
+  const started = Date.now();
+  try {
+    const res = await fetchFn(url, {
+      method: 'GET', redirect: 'follow',
+      headers: { accept: 'application/json,text/html', 'user-agent': 'OxSteed-Status-Probe/1.0' },
+      signal: AbortSignal.timeout(timeoutMs),
+    });
+    const latencyMs = Date.now() - started;
+    let payloadStatus = null;
+    try {
+      const text = await res.text();
+      payloadStatus = JSON.parse(text)?.status || null;
+    } catch { /* html or empty body: status code decides */ }
+    if (!res.ok) return { ok: false, rawState: res.status >= 500 ? 'major_outage' : 'degraded', latencyMs };
+    if (String(payloadStatus).toLowerCase() === 'degraded') return { ok: false, rawState: 'degraded', latencyMs };
+    return { ok: true, rawState: 'operational', latencyMs };
+  } catch {
+    return { ok: false, rawState: 'major_outage', latencyMs: Date.now() - started };
+  }
+}
+
+export async function probeComponent(component, env, store, now = new Date(), fetchFn = fetch) {
+  const thresholds = await store.getThresholds();
+  const degradedP95Ms = thresholds[component.id]?.degradedP95Ms ?? component.degradedP95Ms;
+  let result;
+  if (component.probe === 'heartbeat') {
+    const last = await store.getHeartbeat(component.id);
+    if (!last) result = { ok: false, rawState: 'unknown', latencyMs: null };
+    else {
+      const ageSec = (now - new Date(last)) / 1000;
+      if (ageSec > 900) result = { ok: false, rawState: 'major_outage', latencyMs: null };
+      else if (ageSec > component.heartbeatIntervalSec * 2) result = { ok: false, rawState: 'degraded', latencyMs: null };
+      else result = { ok: true, rawState: 'operational', latencyMs: null };
+    }
+  } else {
+    const url = env?.[component.envUrl] || component.defaultUrl;
+    if (!url) result = { ok: false, rawState: 'unknown', latencyMs: null };
+    else result = await probeHttp(url, { fetchFn });
+  }
+  if (result.ok && degradedP95Ms && result.latencyMs > degradedP95Ms) {
+    result = { ...result, ok: false, rawState: 'degraded' };
+  }
+  const checkedAt = now.toISOString();
+  await store.addSample({ componentId: component.id, ...result, checkedAt });
+  const transition = nextComponentState(component, result.rawState);
+  return { ...component, ...transition, lastCheckedAt: checkedAt, lastRawState: result.rawState };
+}
+
+export async function runProbes(env, store, { now = new Date(), fetchFn = fetch } = {}) {
+  const components = await store.getComponents();
+  const updated = [];
+  for (const c of components) updated.push(await probeComponent(c, env, store, now, fetchFn));
+  await store.saveComponents(updated);
+  return updated;
+}
+
+export async function componentExtras(store, componentId) {
+  const samples = await store.recentSamples(componentId);
+  const { uptimeBars } = await import('./status.js');
+  const bars = uptimeBars(await store.getRollups(componentId));
+  return {
+    latency: latencyStats(samples.map((s) => s.latencyMs)),
+    uptime90d: bars.uptime90d, historySince: bars.historySince, bars: bars.bars,
+  };
+}
