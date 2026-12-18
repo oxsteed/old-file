@@ -1,0 +1,172 @@
+// Shared operator shell for restaurant merchant surfaces (merchant home v2).
+// Long-term home for operator identity, scope, role, connection and clock
+// state, and tab semantics, so merchant pages stop wrapping operator tools
+// in consumer chrome. The restaurant's own logo is shown when it has one;
+// otherwise the real OxSteed logo asset (OxSteedIcon) is the identity mark,
+// never a text tile substitute.
+import React, { useEffect, useRef, useState } from 'react';
+import { useTranslation } from 'react-i18next';
+import OxSteedIcon from '../../components/OxSteedIcon';
+import './RestaurantOperatorShell.css';
+
+function useOnline() {
+  const [online, setOnline] = useState(() => (
+    typeof navigator === 'undefined' ? true : navigator.onLine !== false
+  ));
+  useEffect(() => {
+    const on = () => setOnline(true);
+    const off = () => setOnline(false);
+    window.addEventListener('online', on);
+    window.addEventListener('offline', off);
+    return () => {
+      window.removeEventListener('online', on);
+      window.removeEventListener('offline', off);
+    };
+  }, []);
+  return online;
+}
+
+function useClock(timezone, locale) {
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(new Date()), 30000);
+    return () => window.clearInterval(timer);
+  }, []);
+  try {
+    return new Intl.DateTimeFormat(locale || undefined, {
+      hour: 'numeric',
+      minute: '2-digit',
+      ...(timezone ? { timeZone: timezone } : {}),
+    }).format(now);
+  } catch {
+    return new Intl.DateTimeFormat(locale || undefined, {
+      hour: 'numeric',
+      minute: '2-digit',
+    }).format(now);
+  }
+}
+
+/**
+ * @param {{
+ *   restaurant: object,
+ *   tabs: Array<{ key: string, label: string, icon?: React.ComponentType }>,
+ *   activeTab: string,
+ *   onTabChange: (key: string) => void,
+ *   scopeControl?: React.ReactNode,
+ *   actions?: React.ReactNode,
+ *   children: React.ReactNode,
+ * }} props
+ */
+export default function RestaurantOperatorShell({
+  restaurant,
+  tabs,
+  activeTab,
+  onTabChange,
+  scopeControl = null,
+  actions = null,
+  children,
+}) {
+  const { t, i18n } = useTranslation();
+  const online = useOnline();
+  const clock = useClock(restaurant?.timezone, i18n.language);
+  const tabRefs = useRef(new Map());
+  const knownRoles = ['owner', 'manager', 'representative', 'support_agent', 'employee', 'staff'];
+  const role = knownRoles.includes(restaurant?.effective_role) ? restaurant.effective_role : null;
+  const logoUrl = restaurant?.logo_url || null;
+  const place = restaurant?.address_city
+    ? `${restaurant.address_city}${restaurant.address_state ? `, ${restaurant.address_state}` : ''}`
+    : null;
+
+  const onTabKeyDown = (event, index) => {
+    const rtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
+    let nextIndex = null;
+    if (event.key === 'ArrowRight') nextIndex = index + (rtl ? -1 : 1);
+    else if (event.key === 'ArrowLeft') nextIndex = index + (rtl ? 1 : -1);
+    else if (event.key === 'Home') nextIndex = 0;
+    else if (event.key === 'End') nextIndex = tabs.length - 1;
+    if (nextIndex === null || tabs.length === 0) return;
+    event.preventDefault();
+    const wrapped = ((nextIndex % tabs.length) + tabs.length) % tabs.length;
+    const next = tabs[wrapped];
+    onTabChange(next.key);
+    tabRefs.current.get(next.key)?.focus();
+  };
+
+  return (
+    <div className="ros-shell">
+      <aside className="ros-side">
+        <div className="ros-identity">
+          {logoUrl ? (
+            <img className="ros-logo" src={logoUrl} alt="" width="48" height="48" />
+          ) : (
+            <span className="ros-logo ros-logo--brand">
+              <OxSteedIcon size={48} />
+            </span>
+          )}
+          <div className="ros-identity-text">
+            <h1 className="ros-name">{restaurant?.display_name || t('food.merchantHome.shell.fallbackName')}</h1>
+            {place && <p className="ros-place">{place}</p>}
+            <p className="ros-brand">
+              <OxSteedIcon size={16} />
+              <span>{t('food.merchantHome.shell.brand')}</span>
+            </p>
+          </div>
+        </div>
+
+        {scopeControl && <div className="ros-scope">{scopeControl}</div>}
+
+        <div
+          className="ros-tabs"
+          role="tablist"
+          aria-label={t('food.merchantHome.shell.tabsLabel')}
+          aria-orientation="vertical"
+        >
+          {tabs.map((tab, index) => {
+            const Icon = tab.icon;
+            const selected = tab.key === activeTab;
+            return (
+              <button
+                key={tab.key}
+                ref={(node) => {
+                  if (node) tabRefs.current.set(tab.key, node);
+                  else tabRefs.current.delete(tab.key);
+                }}
+                type="button"
+                role="tab"
+                id={`merchant-tab-${tab.key}`}
+                aria-selected={selected}
+                aria-controls={`merchant-panel-${tab.key}`}
+                tabIndex={selected ? 0 : -1}
+                className={`ros-tab${selected ? ' ros-tab--active' : ''}`}
+                onClick={() => onTabChange(tab.key)}
+                onKeyDown={(event) => onTabKeyDown(event, index)} data-track="ui.d5af5947bc.1"
+              >
+                {Icon ? <Icon size={18} aria-hidden="true" /> : null}
+                <span>{tab.label}</span>
+              </button>
+            );
+          })}
+        </div>
+
+        <div className="ros-meta">
+          {role && (
+            <span className="ros-chip">
+              {t('food.merchantHome.shell.role', { role: t(`food.merchantHome.shell.roles.${role}`) })}
+            </span>
+          )}
+          <span className={`ros-chip${online ? ' ros-chip--ok' : ' ros-chip--bad'}`} role="status">
+            <span className="ros-dot" aria-hidden="true" />
+            {online ? t('food.merchantHome.shell.online') : t('food.merchantHome.shell.offline')}
+          </span>
+          <span className="ros-chip" aria-label={t('food.merchantHome.shell.clockLabel')}>
+            {clock}
+          </span>
+        </div>
+
+        {actions && <div className="ros-actions">{actions}</div>}
+      </aside>
+
+      <div className="ros-main">{children}</div>
+    </div>
+  );
+}

@@ -33606,6 +33606,288 @@
       "severity_high": "Alta",
       "severity_critical": "Crítica"
     },
+      "merchantHome": {
+        "shell": {
+          "fallbackName": "Tu restaurante",
+          "brand": "Operador OxSteed",
+          "tabsLabel": "Secciones del comercio",
+          "role": "Rol: {{role}}",
+          "online": "En línea",
+          "offline": "Sin conexión",
+          "clockLabel": "Hora de la tienda",
+          "roles": {
+            "owner": "Propietario",
+            "manager": "Gerente",
+            "representative": "Representante",
+            "support_agent": "Agente de soporte",
+            "employee": "Empleado",
+            "staff": "Personal"
+          }
+        },
+        "title": "Centro de comando",
+        "loading": "Cargando la información más reciente de la tienda. Los números quedan desconocidos hasta cargar.",
+        "loadError": "No pudimos cargar el centro de comando, así que nada se muestra como cero ni como todo en orden. Revisa la conexión e inténtalo de nuevo.",
+        "retry": "Intentar de nuevo",
+        "refresh": "Actualizar",
+        "refreshing": "Actualizando",
+        "asOf": "Actualizado {{time}}",
+        "refreshFailed": "La última actualización falló. Se muestra la actualización anterior con su hora arriba.",
+        "unknown": "Desconocido",
+        "forbidden": "No disponible para tu rol en esta tienda.",
+        "unavailable": "Esta sección no se pudo cargar ahora. No es cero.",
+        "viewCustomer": "Ver página del cliente",
+        "screensLabel": "Pantallas en la tienda",
+        "scope": {
+          "label": "Alcance de tienda",
+          "allStores": "Todas las tiendas",
+          "assignedStores": "Mis tiendas asignadas",
+          "assignedNote": "Mostrando tus tiendas asignadas. Elige una tienda para reducir la vista.",
+          "allNote": "Mostrando todas las tiendas juntas. Elige una tienda para reducir la vista.",
+          "storeNote": "Mostrando solo {{store}}.",
+          "storeFallback": "Tienda {{id}}"
+        },
+        "truth": {
+          "title": "Abierto y aceptando",
+          "accepting": "Aceptando pedidos",
+          "notAccepting": "No acepta pedidos",
+          "suspended": "Pedidos suspendidos",
+          "notLive": "Restaurante aún no activo",
+          "openNow": "Abierto ahora",
+          "closedNow": "Cerrado ahora",
+          "closesAt": "Cierra {{time}}",
+          "opensAt": "Abre {{time}}",
+          "hoursUnknown": "Horario desconocido",
+          "channels": {
+            "online": "En línea",
+            "in_store": "En tienda",
+            "marketplace": "Marketplace"
+          },
+          "channelAccepting": "Aceptando",
+          "channelPaused": "Pausado",
+          "channelNotAccepting": "No acepta",
+          "pausedUntil": "Pausado hasta {{time}}",
+          "pauseReason": "Motivo: {{reason}}",
+          "storesAccepting": "{{accepting}} de {{total}} tiendas aceptando",
+          "pause": "Pausar canal",
+          "resume": "Reanudar",
+          "manageInSettings": "Gestionar en Configuración",
+          "source": {
+            "channel_disabled": "Este canal está desactivado en la configuración.",
+            "legacy_pause": "Los pedidos se pausaron desde el control de pausa anterior.",
+            "temporarily_closed": "El restaurante está cerrado temporalmente.",
+            "channel_pause": "Este canal está pausado.",
+            "store_inactive": "Esta tienda no está activa."
+          }
+        },
+        "pauseModal": {
+          "title": "Pausar pedidos de {{channel}}",
+          "duration": "Pausar por",
+          "minutes15": "15 minutos",
+          "minutes30": "30 minutos",
+          "minutes60": "1 hora",
+          "minutes240": "4 horas",
+          "customMinutes": "O minutos personalizados (5 a 4320)",
+          "reason": "Motivo (obligatorio)",
+          "reasonPlaceholder": "¿Por qué se pausa este canal? El personal y soporte lo verán.",
+          "store": "Tienda",
+          "chooseStore": "Elige una tienda",
+          "allStoresOption": "Todas las tiendas",
+          "openOrdersAck": "Entiendo que {{count}} pedidos abiertos en este canal no se cancelarán ni reembolsarán al pausar.",
+          "openOrdersKnown": "Entiendo que al menos {{count}} pedidos abiertos en este canal no se cancelarán ni reembolsarán al pausar.",
+          "submit": "Pausar canal",
+          "cancel": "Seguir aceptando",
+          "success": "Canal pausado.",
+          "resumeSuccess": "Canal reanudado.",
+          "error": "No se pudo actualizar la pausa del canal."
+        },
+        "kpis": {
+          "title": "Hoy hasta ahora",
+          "sales": "Ventas netas",
+          "orders": "Pedidos",
+          "avgTicket": "Ticket promedio",
+          "labor": "Mano de obra",
+          "foodCost": "Costo de alimentos",
+          "laborDetail": "{{cost}} en {{hours}} horas",
+          "foodDetail": "Real {{actual}}. Teórico {{theoretical}}.",
+          "businessDay": "Día comercial {{date}} · {{timezone}} · {{currency}}",
+          "excludedCurrency": "Las ventas en otras monedas no se incluyen en estos totales.",
+          "notYet": "Aún no hay pedidos pagados",
+          "managerOnly": "Gerente y superior",
+          "pctUnknown": "Aún no hay ventas"
+        },
+        "queue": {
+          "title": "Cola de pedidos en vivo",
+          "lanes": {
+            "new": "Nuevos",
+            "preparing": "Preparando",
+            "ready": "Listos"
+          },
+          "late": "{{count}} tarde",
+          "staleReady": "{{count}} esperando demasiado",
+          "scheduled": "{{count}} pedidos programados aún no vencen y quedan fuera de las filas.",
+          "emptyLane": "No hay pedidos en esta fila.",
+          "orderLabel": "Pedido {{number}}",
+          "ageMinutes": "{{count}} min de antigüedad",
+          "promisedAt": "Prometido {{time}}",
+          "lateBadge": "Tarde",
+          "staleBadge": "Esperando demasiado",
+          "openInOrders": "Abrir en Pedidos",
+          "viewAllOrders": "Todos los pedidos",
+          "marketplace": "Pedidos de marketplace",
+          "marketplaceOpen": "{{count}} pedidos de marketplace abiertos.",
+          "marketplaceEmpty": "No hay pedidos de marketplace abiertos.",
+          "actions": {
+            "accept": "Aceptar",
+            "start_preparing": "Empezar a preparar",
+            "mark_ready": "Marcar listo",
+            "complete": "Completar",
+            "cancel": "Cancelar pedido"
+          },
+          "completeInOrders": "Completar en Pedidos",
+          "cancelTitle": "¿Cancelar este pedido?",
+          "cancelMessage": "El pedido {{order}} por {{amount}} se cancelará. Un pedido pagado con tarjeta se reembolsará.",
+          "cancelConfirm": "Cancelar pedido",
+          "cancelKeep": "Mantener pedido",
+          "actionSuccess": "Pedido actualizado.",
+          "actionError": "No se pudo actualizar el pedido."
+        },
+        "exceptions": {
+          "title": "Necesita atención",
+          "allClear": "Todo en orden. No hay excepciones activas en este alcance.",
+          "snoozedNote": "{{count}} excepciones pospuestas",
+          "snooze": "Posponer",
+          "unsnooze": "Dejar de posponer",
+          "snoozedUntil": "Pospuesto hasta {{time}}",
+          "snoozeReasonLabel": "Motivo: {{reason}}",
+          "countLabel": "{{count}}",
+          "severity": {
+            "critical": "Crítica",
+            "high": "Alta",
+            "medium": "Media",
+            "low": "Baja"
+          },
+          "kinds": {
+            "late_orders": "Pedidos tarde",
+            "ready_orders_waiting": "Pedidos listos esperando",
+            "channel_paused": "Canal pausado",
+            "store_not_active": "Tienda no activa",
+            "low_stock": "Stock bajo",
+            "out_of_stock": "Sin stock",
+            "kitchen_problem_items": "Artículos con problema en cocina",
+            "devices_offline": "Dispositivos sin conexión",
+            "support_escalated": "Casos de soporte escalados",
+            "support_overdue": "Casos de soporte vencidos",
+            "payout_failed": "Pago fallido",
+            "payments_not_connected": "Pagos no conectados",
+            "marketplace_integration_error": "Error de integración de marketplace",
+            "setup_incomplete": "Configuración incompleta"
+          }
+        },
+        "snoozeModal": {
+          "title": "Posponer: {{exception}}",
+          "duration": "Posponer por",
+          "preset60": "1 hora",
+          "preset240": "4 horas",
+          "preset1440": "1 día",
+          "preset10080": "7 días",
+          "expiry": "Volverá {{time}} si no se resuelve antes.",
+          "reason": "Motivo (obligatorio)",
+          "reasonPlaceholder": "¿Quién se encarga y qué está pasando? El equipo lo verá.",
+          "submit": "Posponer excepción",
+          "cancel": "Mantener visible",
+          "success": "Excepción pospuesta.",
+          "unsnoozeSuccess": "La excepción está visible de nuevo.",
+          "error": "No se pudo actualizar la posposición."
+        },
+        "destinations": {
+          "orders": "Abrir pedidos",
+          "channels": "Revisar canales",
+          "stores": "Abrir configuración",
+          "settings": "Abrir configuración",
+          "setup": "Abrir configuración inicial",
+          "inventory": "Abrir inventario",
+          "kitchen": "Abrir pedidos",
+          "devices": "Abrir pantallas",
+          "support": "Abrir soporte",
+          "money": "Abrir pagos",
+          "marketplaces": "Abrir operaciones",
+          "menu": "Abrir menú"
+        },
+        "sections": {
+          "kitchen": {
+            "title": "Cocina",
+            "queued": "Artículos en cola",
+            "preparing": "Artículos preparándose",
+            "ready": "Artículos listos",
+            "held": "Artículos retenidos",
+            "delayed": "Artículos retrasados",
+            "problem": "Artículos con problema",
+            "devices": "{{online}} de {{paired}} dispositivos emparejados en línea"
+          },
+          "staff": {
+            "title": "Personal",
+            "members": "Miembros activos del equipo",
+            "openShifts": "Turnos POS abiertos",
+            "oldestShift": "Turno abierto más antiguo desde {{time}}"
+          },
+          "inventory": {
+            "title": "Inventario",
+            "total": "Artículos rastreados",
+            "low": "Stock bajo",
+            "out": "Sin stock",
+            "expiring": "Lotes por vencer",
+            "expired": "Cantidad vencida"
+          },
+          "money": {
+            "title": "Dinero",
+            "connectConnected": "Cuenta de pagos conectada",
+            "connectMissing": "Cuenta de pagos no conectada",
+            "chargesOn": "Cobros activos",
+            "chargesOff": "Cobros inactivos",
+            "payoutsOn": "Pagos activos",
+            "payoutsOff": "Pagos inactivos",
+            "noPayouts": "No hay pagos esperando ni fallidos.",
+            "payoutStatus": {
+              "requested": "Solicitado",
+              "approved": "Aprobado",
+              "processing": "Procesando",
+              "failed": "Fallido"
+            }
+          },
+          "stores": {
+            "title": "Tiendas",
+            "open": "Abierta",
+            "closed": "Cerrada",
+            "sales": "Ventas {{amount}}",
+            "openOrders": "{{count}} pedidos abiertos",
+            "lateOrders": "{{count}} tarde",
+            "unassigned": "Sin tienda asignada",
+            "viewStore": "Ver tienda"
+          },
+          "setup": {
+            "title": "Preparación inicial",
+            "progress": "{{done}} de {{total}} completos",
+            "done": "Listo",
+            "missing": "Falta",
+            "items": {
+              "menu_published": "Menú publicado",
+              "hours_set": "Horario definido",
+              "store_configured": "Tienda configurada",
+              "payments_connected": "Pagos conectados",
+              "device_paired": "Dispositivo emparejado",
+              "marketplace_enabled": "Marketplace activado",
+              "inventory_started": "Inventario iniciado"
+            }
+          },
+          "support": {
+            "title": "Soporte",
+            "open": "Casos abiertos",
+            "escalated": "Escalados",
+            "high": "Prioridad alta",
+            "overdue": "Vencidos"
+          }
+        }
+      },
     "ownerHome": {
       "allClear": "Todo en orden. Nada requiere tu atención ahora mismo.",
       "accepting": "Estás aceptando pedidos",

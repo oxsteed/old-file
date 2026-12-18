@@ -42,6 +42,7 @@ const localeLoaders = {
     import('../locales/generated/en-1.json'),
     import('../locales/generated/en-2.json'),
     import('../locales/generated/en-3.json'),
+    import('../locales/generated/en-4.json'),
     optionalLocaleModule(import('./locales/en/common.json')),
     optionalLocaleModule(import('./locales/en/translator.json')),
     optionalLocaleModule(import('./locales/en/credit.json')),
@@ -77,6 +78,7 @@ const localeLoaders = {
     import('../locales/generated/ht-1.json'),
     import('../locales/generated/ht-2.json'),
     import('../locales/generated/ht-3.json'),
+    import('../locales/generated/ht-4.json'),
     optionalLocaleModule(import('./locales/ht/common.json')),
     optionalLocaleModule(import('./locales/ht/translator.json')),
     optionalLocaleModule(import('./locales/ht/credit.json')),
@@ -268,7 +270,7 @@ const localeLoaders = {
   ]),
 };
 
-const localeLegacyShardCounts = { en: 4, es: 5, fr: 5, ht: 4, ar: 6, hi: 5, vi: 4, ru: 5, ja: 4, ur: 4, bn: 6, th: 5 };
+const localeLegacyShardCounts = { en: 5, es: 5, fr: 5, ht: 5, ar: 6, hi: 5, vi: 4, ru: 5, ja: 4, ur: 4, bn: 6, th: 5 };
 
 const legalLocaleLoaders = {
   en: () => Promise.all([
@@ -496,6 +498,7 @@ export function initializeEnglishFallback() {
     optionalLocaleModule(import('../locales/generated/en-1.json')),
     optionalLocaleModule(import('../locales/generated/en-2.json')),
     optionalLocaleModule(import('../locales/generated/en-3.json')),
+    optionalLocaleModule(import('../locales/generated/en-4.json')),
     optionalLocaleModule(import('./locales/en/common.json')),
     optionalLocaleModule(import('./locales/en/translator.json')),
     optionalLocaleModule(import('./locales/en/credit.json')),

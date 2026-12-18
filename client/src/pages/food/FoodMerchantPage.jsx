@@ -10,18 +10,8 @@ import api from '../../api/axios';
 import RestaurantOfflineCardQueue from './RestaurantOfflineCardQueue';
 import {
   listMyFoodRestaurants,
-  createFoodRestaurant,
   updateFoodRestaurant,
   uploadFoodAsset,
-  getFoodRestaurant,
-  getManagedFoodMenu,
-  createFoodCategory,
-  deleteFoodCategory,
-  createFoodMenuItem,
-  updateFoodMenuItem,
-  deleteFoodMenuItem,
-  createFoodModifierGroup,
-  listFoodRestaurantOrders,
   listFoodRestaurantOrdersPage,
   updateFoodOrderStatus,
   recordFoodOrderManualPayment,
@@ -56,7 +46,8 @@ import RestaurantOpsPanel from '../../components/businessHub/g56/RestaurantOpsPa
 import { syncPendingMutations, countPendingMutations, isDeviceOnline } from '../../api/restaurantsOffline';
 import { resolveOperationsDesk } from './merchantOperationsDesk';
 import PageShell from '../../components/PageShell';
-import AddressAutocomplete from '../../components/AddressAutocomplete';
+import MerchantHomeV2 from './MerchantHomeV2';
+import RestaurantOperatorShell from './RestaurantOperatorShell';
 import '../../styles/FoodPages.css';
 
 const NEXT_STATUS = {
@@ -65,133 +56,6 @@ const NEXT_STATUS = {
   preparing: 'ready',
   ready: 'completed',
 };
-
-// ── Onboarding form ──────────────────────────────────────────────────────────
-function CreateRestaurantForm({ t, onCreated }) {
-  const [form, setForm] = useState({
-    displayName: '', description: '', phone: '', cuisine: '',
-    addressStreet: '', addressCity: '', addressState: '', addressZip: '', addressCountry: 'US',
-    latitude: '', longitude: '', currencyCode: 'USD', timezone: DETECTED_TIMEZONE,
-  });
-  const [saving, setSaving] = useState(false);
-  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
-
-  const submit = async (e) => {
-    e.preventDefault();
-    if (!form.displayName.trim()) return;
-    setSaving(true);
-    try {
-      const restaurant = await createFoodRestaurant({
-        displayName: form.displayName.trim(),
-        description: form.description.trim() || undefined,
-        phone: form.phone.trim() || undefined,
-        cuisineTags: form.cuisine.split(',').map((s) => s.trim()).filter(Boolean),
-        addressStreet: form.addressStreet.trim() || undefined,
-        addressCity: form.addressCity.trim() || undefined,
-        addressState: form.addressState.trim() || undefined,
-        addressZip: form.addressZip.trim() || undefined,
-        addressCountry: form.addressCountry.trim() || 'US',
-        latitude: form.latitude !== '' ? Number(form.latitude) : undefined,
-        longitude: form.longitude !== '' ? Number(form.longitude) : undefined,
-        currencyCode: form.currencyCode.trim() || 'USD',
-        timezone: form.timezone || undefined,
-      });
-      toast.success(t('food.merchant.created'));
-      onCreated(restaurant);
-    } catch (err) {
-      toast.error(apiErrorMessage(err, t('food.merchant.createError')));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  return (
-    <form onSubmit={submit} className="fd-section" data-track="ui.17b0c32a57.1">
-      <h2>{t('food.merchant.addRestaurant')}</h2>
-      <div className="fd-field">
-        <label htmlFor="fd-r-name">{t('food.merchant.name')} *</label>
-        <input id="fd-r-name" value={form.displayName} onChange={set('displayName')} required maxLength={160} />
-      </div>
-      <div className="fd-field">
-        <label htmlFor="fd-r-desc">{t('food.merchant.description')}</label>
-        <textarea id="fd-r-desc" value={form.description} onChange={set('description')} rows={3} maxLength={2000} />
-      </div>
-      <div className="fd-row">
-        <div className="fd-field" style={{ flex: 1 }}>
-          <label htmlFor="fd-r-cuisine">{t('food.merchant.cuisineTags')}</label>
-          <input id="fd-r-cuisine" value={form.cuisine} onChange={set('cuisine')} placeholder={t('food.merchant.cuisinePlaceholder')} />
-        </div>
-        <div className="fd-field" style={{ flex: 1 }}>
-          <label htmlFor="fd-r-phone">{t('food.merchant.phone')}</label>
-          <input id="fd-r-phone" value={form.phone} onChange={set('phone')} maxLength={40} />
-        </div>
-      </div>
-      <div className="fd-row">
-        <div className="fd-field" style={{ flex: 2 }}>
-          <label htmlFor="fd-r-street">{t('food.merchant.street')}</label>
-          <AddressAutocomplete
-            id="fd-r-street"
-            value={form.addressStreet}
-            onChange={(value) => setForm((current) => ({ ...current, addressStreet: value, latitude: '', longitude: '' }))}
-            onSelect={(place) => setForm((current) => ({
-              ...current,
-              addressStreet: place.addressLine1 || place.display,
-              addressCity: place.city || current.addressCity,
-              addressState: place.state || current.addressState,
-              addressZip: place.zip || current.addressZip,
-              addressCountry: place.country || current.addressCountry,
-              latitude: place.lat ?? current.latitude,
-              longitude: place.lng ?? current.longitude,
-            }))}
-            inputClassName="fd-input"
-            autoComplete="street-address"
-            ariaLabel={t('food.merchant.street')}
-          />
-        </div>
-        <div className="fd-field" style={{ flex: 1 }}>
-          <label htmlFor="fd-r-city">{t('food.merchant.city')}</label>
-          <input id="fd-r-city" value={form.addressCity} onChange={set('addressCity')} />
-        </div>
-      </div>
-      <div className="fd-row">
-        <div className="fd-field" style={{ flex: 1 }}>
-          <label htmlFor="fd-r-state">{t('food.merchant.state')}</label>
-          <input id="fd-r-state" value={form.addressState} onChange={set('addressState')} />
-        </div>
-        <div className="fd-field" style={{ flex: 1 }}>
-          <label htmlFor="fd-r-zip">{t('food.merchant.zip')}</label>
-          <input id="fd-r-zip" value={form.addressZip} onChange={set('addressZip')} />
-        </div>
-        <div className="fd-field" style={{ flex: 1 }}>
-          <label htmlFor="fd-r-country">{t('food.merchant.country')}</label>
-          <input id="fd-r-country" value={form.addressCountry} onChange={set('addressCountry')} maxLength={2} />
-        </div>
-        <div className="fd-field" style={{ flex: 1 }}>
-          <label htmlFor="fd-r-currency">{t('food.merchant.currency')}</label>
-          <input id="fd-r-currency" value={form.currencyCode} onChange={set('currencyCode')} maxLength={3} />
-        </div>
-      </div>
-      <div className="fd-row">
-        <div className="fd-field" style={{ flex: 1 }}>
-          <label htmlFor="fd-r-lat">{t('food.merchant.latitude')}</label>
-          <input id="fd-r-lat" value={form.latitude} onChange={set('latitude')} inputMode="decimal" />
-        </div>
-        <div className="fd-field" style={{ flex: 1 }}>
-          <label htmlFor="fd-r-lng">{t('food.merchant.longitude')}</label>
-          <input id="fd-r-lng" value={form.longitude} onChange={set('longitude')} inputMode="decimal" />
-        </div>
-      </div>
-      <div className="fd-field">
-        <label htmlFor="fd-r-tz">{t('food.merchant.timezone')}</label>
-        <TimezoneSelect id="fd-r-tz" value={form.timezone} onChange={(value) => setForm((f) => ({ ...f, timezone: value }))} />
-        <p className="fd-card-meta">{t('food.merchant.timezoneHint')}</p>
-      </div>
-      <button type="submit" className="fd-btn" disabled={saving} data-track="ui.17b0c32a57.2">
-        {saving ? t('food.common.saving') : t('food.merchant.createBtn')}
-      </button>
-    </form>
-  );
-}
 
 const ORDER_PAGE_SIZE = 20;
 const ORDER_HISTORY_STATUSES = ['completed', 'cancelled', 'refunded'];
@@ -1046,220 +910,6 @@ function OrdersTab({ t, restaurant }) {
   );
 }
 
-
-// ── Menu manager tab ─────────────────────────────────────────────────────────
-function MenuTab({ t, restaurant }) {
-  const [menuData, setMenuData] = useState(null);
-  const [newCategory, setNewCategory] = useState('');
-  const [itemForm, setItemForm] = useState({ name: '', price: '', categoryId: '', description: '' });
-  const [modifierTarget, setModifierTarget] = useState(null);
-  const [modifierForm, setModifierForm] = useState({ name: '', maxSelect: 1, required: false, options: '' });
-
-  const load = useCallback(() => {
-    getFoodRestaurant(restaurant.id).then(setMenuData).catch(() => {});
-  }, [restaurant.id]);
-  useEffect(() => { load(); }, [load]);
-
-  const addCategory = async (e) => {
-    e.preventDefault();
-    if (!newCategory.trim()) return;
-    try {
-      await createFoodCategory(restaurant.id, { name: newCategory.trim() });
-      setNewCategory('');
-      load();
-    } catch (err) {
-      toast.error(apiErrorMessage(err, t('food.merchant.menuError')));
-    }
-  };
-
-  const addItem = async (e) => {
-    e.preventDefault();
-    const priceCents = Math.round(Number(itemForm.price) * 100);
-    if (!itemForm.name.trim() || !Number.isFinite(priceCents) || priceCents < 0) return;
-    try {
-      await createFoodMenuItem(restaurant.id, {
-        name: itemForm.name.trim(),
-        priceCents,
-        categoryId: itemForm.categoryId || undefined,
-        description: itemForm.description.trim() || undefined,
-      });
-      setItemForm({ name: '', price: '', categoryId: itemForm.categoryId, description: '' });
-      load();
-    } catch (err) {
-      toast.error(apiErrorMessage(err, t('food.merchant.menuError')));
-    }
-  };
-
-  const toggleAvailability = async (item) => {
-    try {
-      await updateFoodMenuItem(restaurant.id, item.id, { isAvailable: !item.is_available });
-      load();
-    } catch (err) {
-      toast.error(apiErrorMessage(err, t('food.merchant.menuError')));
-    }
-  };
-
-  const removeItem = async (item) => {
-    try {
-      await deleteFoodMenuItem(restaurant.id, item.id);
-      load();
-    } catch (err) {
-      toast.error(apiErrorMessage(err, t('food.merchant.menuError')));
-    }
-  };
-
-  const removeCategory = async (category) => {
-    try {
-      await deleteFoodCategory(restaurant.id, category.id);
-      load();
-    } catch (err) {
-      toast.error(apiErrorMessage(err, t('food.merchant.menuError')));
-    }
-  };
-
-  const addModifierGroup = async (e) => {
-    e.preventDefault();
-    if (!modifierTarget || !modifierForm.name.trim()) return;
-    try {
-      await createFoodModifierGroup(restaurant.id, modifierTarget.id, {
-        name: modifierForm.name.trim(),
-        maxSelect: Number(modifierForm.maxSelect) || 1,
-        minSelect: modifierForm.required ? 1 : 0,
-        isRequired: modifierForm.required,
-        // "Small:0, Medium:50, Large:100" -> [{name, priceDeltaCents}]
-        options: modifierForm.options
-          .split(',')
-          .map((chunk) => {
-            const [name, delta] = chunk.split(':').map((s) => s.trim());
-            return name ? { name, priceDeltaCents: Math.round(Number(delta || 0)) } : null;
-          })
-          .filter(Boolean),
-      });
-      setModifierTarget(null);
-      setModifierForm({ name: '', maxSelect: 1, required: false, options: '' });
-      load();
-      toast.success(t('food.merchant.modifierAdded'));
-    } catch (err) {
-      toast.error(apiErrorMessage(err, t('food.merchant.menuError')));
-    }
-  };
-
-  const categories = menuData?.menu || [];
-  const allSections = [
-    ...categories,
-    ...((menuData?.uncategorizedItems || []).length
-      ? [{ id: null, name: t('food.restaurant.otherItems'), items: menuData.uncategorizedItems }]
-      : []),
-  ];
-
-  return (
-    <div className="fd-section">
-      <h2>{t('food.merchant.menu')}</h2>
-
-      <form onSubmit={addCategory} className="fd-row" style={{ marginBottom: '1rem' }} data-track="ui.17b0c32a57.29">
-        <input
-          value={newCategory}
-          onChange={(e) => setNewCategory(e.target.value)}
-          placeholder={t('food.merchant.newCategoryPlaceholder')}
-          maxLength={120}
-          style={{ flex: 1, padding: '0.55rem 0.7rem', borderRadius: 8, border: '1px solid var(--border-color, #e5e7eb)', background: 'var(--card-bg, #fff)', color: 'inherit' }}
-        />
-        <button type="submit" className="fd-btn fd-btn-sm" data-track="ui.17b0c32a57.30">{t('food.merchant.addCategory')}</button>
-      </form>
-
-      <form onSubmit={addItem} className="fd-section" style={{ border: '1px dashed var(--border-color, #e5e7eb)', borderRadius: 12, padding: '0.9rem' }} data-track="ui.17b0c32a57.31">
-        <strong>{t('food.merchant.addItem')}</strong>
-        <div className="fd-row" style={{ marginTop: '0.6rem' }}>
-          <div className="fd-field" style={{ flex: 2 }}>
-            <label htmlFor="fd-i-name">{t('food.merchant.itemName')} *</label>
-            <input id="fd-i-name" value={itemForm.name} onChange={(e) => setItemForm((f) => ({ ...f, name: e.target.value }))} maxLength={160} />
-          </div>
-          <div className="fd-field" style={{ flex: 1 }}>
-            <label htmlFor="fd-i-price">{t('food.merchant.itemPrice')} *</label>
-            <input id="fd-i-price" value={itemForm.price} onChange={(e) => setItemForm((f) => ({ ...f, price: e.target.value }))} inputMode="decimal" />
-          </div>
-          <div className="fd-field" style={{ flex: 1 }}>
-            <label htmlFor="fd-i-cat">{t('food.merchant.itemCategory')}</label>
-            <select id="fd-i-cat" value={itemForm.categoryId} onChange={(e) => setItemForm((f) => ({ ...f, categoryId: e.target.value }))}>
-              <option value="">{t('food.merchant.noCategory')}</option>
-              {categories.map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
-            </select>
-          </div>
-        </div>
-        <div className="fd-field">
-          <label htmlFor="fd-i-desc">{t('food.merchant.itemDescription')}</label>
-          <input id="fd-i-desc" value={itemForm.description} onChange={(e) => setItemForm((f) => ({ ...f, description: e.target.value }))} maxLength={2000} />
-        </div>
-        <button type="submit" className="fd-btn fd-btn-sm" data-track="ui.17b0c32a57.32">{t('food.merchant.addItemBtn')}</button>
-      </form>
-
-      {allSections.map((section) => (
-        <div key={section.id ?? 'other'} style={{ marginTop: '1rem' }}>
-          <div className="fd-row" style={{ justifyContent: 'space-between' }}>
-            <h3 className="fd-cat-title" style={{ flex: 1 }}>{section.name}</h3>
-            {section.id && (
-              <button type="button" className="fd-btn fd-btn-danger fd-btn-sm" onClick={() => removeCategory(section)} data-track="ui.17b0c32a57.33">
-                {t('food.common.delete')}
-              </button>
-            )}
-          </div>
-          {(section.items || []).map((item) => (
-            <div key={item.id} className="fd-menu-item" style={{ cursor: 'default' }}>
-              <div>
-                <h4>{item.name}</h4>
-                <p>{formatFoodMoney(item.price_cents, restaurant.currency_code)}{!item.is_available && ` · ${t('food.restaurant.soldOut')}`}</p>
-              </div>
-              <span className="fd-row">
-                <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={() => setModifierTarget(item)} data-track="ui.17b0c32a57.34">
-                  {t('food.merchant.addModifiers')}
-                </button>
-                <button type="button" className="fd-btn fd-btn-secondary fd-btn-sm" onClick={() => toggleAvailability(item)} data-track="ui.17b0c32a57.35">
-                  {item.is_available ? t('food.merchant.markSoldOut') : t('food.merchant.markAvailable')}
-                </button>
-                <button type="button" className="fd-btn fd-btn-danger fd-btn-sm" onClick={() => removeItem(item)} data-track="ui.17b0c32a57.36">
-                  {t('food.common.delete')}
-                </button>
-              </span>
-            </div>
-          ))}
-        </div>
-      ))}
-
-      {modifierTarget && (
-        <div className="fd-modal-overlay" onClick={() => setModifierTarget(null)} role="presentation">
-          <form className="fd-modal" onClick={(e) => e.stopPropagation()} onSubmit={addModifierGroup} data-track="ui.17b0c32a57.37">
-            <h3>{t('food.merchant.modifiersFor', { item: modifierTarget.name })}</h3>
-            <div className="fd-field">
-              <label htmlFor="fd-m-name">{t('food.merchant.modifierGroupName')} *</label>
-              <input id="fd-m-name" value={modifierForm.name} onChange={(e) => setModifierForm((f) => ({ ...f, name: e.target.value }))} maxLength={120} />
-            </div>
-            <div className="fd-row">
-              <div className="fd-field" style={{ flex: 1 }}>
-                <label htmlFor="fd-m-max">{t('food.merchant.maxSelect')}</label>
-                <input id="fd-m-max" type="number" min={1} max={10} value={modifierForm.maxSelect} onChange={(e) => setModifierForm((f) => ({ ...f, maxSelect: e.target.value }))} />
-              </div>
-              <div className="fd-field" style={{ flex: 1 }}>
-                <label htmlFor="fd-m-req">{t('food.merchant.required')}</label>
-                <select id="fd-m-req" value={modifierForm.required ? '1' : '0'} onChange={(e) => setModifierForm((f) => ({ ...f, required: e.target.value === '1' }))}>
-                  <option value="0">{t('food.common.no')}</option>
-                  <option value="1">{t('food.common.yes')}</option>
-                </select>
-              </div>
-            </div>
-            <div className="fd-field">
-              <label htmlFor="fd-m-opts">{t('food.merchant.modifierOptions')}</label>
-              <input id="fd-m-opts" value={modifierForm.options} onChange={(e) => setModifierForm((f) => ({ ...f, options: e.target.value }))} placeholder={t('food.merchant.modifierOptionsPlaceholder')} />
-            </div>
-            <div className="fd-row" style={{ justifyContent: 'flex-end' }}>
-              <button type="button" className="fd-btn fd-btn-secondary" onClick={() => setModifierTarget(null)} data-track="ui.17b0c32a57.38">{t('food.common.cancel')}</button>
-              <button type="submit" className="fd-btn" data-track="ui.17b0c32a57.39">{t('food.common.save')}</button>
-            </div>
-          </form>
-        </div>
-      )}
-    </div>
-  );
-}
 
 // ── Settings tab ─────────────────────────────────────────────────────────────
 const WEEKDAY_KEYS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
@@ -2509,189 +2159,6 @@ function MerchantLanding({ t, onStart }) {
   );
 }
 
-function OwnerHomeTab({ t, restaurant, onGoTab, onUpdated }) {
-  const [summary, setSummary] = useState({ activeOrders: 0, menuItems: 0, drafts: 0, soldOut: 0 });
-  const [orders, setOrders] = useState([]);
-  // Review P2-3-F06: today's revenue is the server-computed orders-summary
-  // figure (paid sales today), the exact definition the Orders tab shows, so
-  // the two dashboard figures cannot disagree.
-  const [todayRevenue, setTodayRevenue] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const openCardRef = useRef(null);
-
-  useEffect(() => {
-    let cancelled = false;
-    setLoading(true);
-    Promise.all([
-      getManagedFoodMenu(restaurant.id).catch(() => ({ menu: [], uncategorizedItems: [] })),
-      listFoodRestaurantOrders(restaurant.id, { limit: 100 }).catch(() => []),
-      listFoodRestaurantOrdersPage(restaurant.id, { limit: 1, includeMeta: 1 }).catch(() => null),
-    ]).then(([menuData, fetchedOrders, ordersPage]) => {
-      if (cancelled) return;
-      const items = [...(menuData.menu || []).flatMap((category) => category.items || []), ...(menuData.uncategorizedItems || [])];
-      const orderList = Array.isArray(fetchedOrders) ? fetchedOrders : [];
-      setOrders(orderList);
-      const pageSummary = ordersPage?.summary || null;
-      setTodayRevenue(pageSummary ? {
-        cents: Number(pageSummary.paid_sales_cents || 0),
-        currency: restaurant.currency_code || 'USD',
-      } : null);
-      setSummary({
-        activeOrders: orderList.filter((order) => !['completed', 'cancelled', 'refunded'].includes(order.status)).length,
-        menuItems: items.filter((item) => !item.archived_at).length,
-        drafts: items.filter((item) => !item.archived_at && item.publication_status === 'draft').length,
-        soldOut: items.filter((item) => !item.archived_at && !item.is_available).length,
-      });
-    }).finally(() => { if (!cancelled) setLoading(false); });
-    return () => { cancelled = true; };
-  }, [restaurant.id]);
-
-  const todayStats = useMemo(() => {
-    const now = new Date();
-    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-    const todays = orders.filter((order) => {
-      if (['cancelled', 'refunded'].includes(order.status)) return false;
-      const ts = new Date(order.created_at).getTime();
-      return Number.isFinite(ts) && ts >= startOfToday;
-    });
-    const totals = todays.map((order) => Number(order.total_cents)).filter((n) => Number.isFinite(n));
-    return {
-      count: todays.length,
-      // P2-3-F06: prefer the server-computed figure (same as the Orders tab).
-      // Fall back to the client-side sum only if the summary fetch failed.
-      revenue: todayRevenue ? todayRevenue.cents : (totals.length > 0 ? totals.reduce((a, b) => a + b, 0) : null),
-      currency: todayRevenue ? todayRevenue.currency : (todays.find((order) => order.currency_code)?.currency_code || 'USD'),
-    };
-  }, [orders, todayRevenue]);
-
-  const attention = useMemo(() => {
-    const items = [];
-    if (restaurant.status === 'suspended') {
-      // A suspension is not "not live yet": ordering is disabled by the
-      // platform, and the operator must see that distinction.
-      items.push({
-        key: 'suspended',
-        label: t('food.ownerHome.suspendedAlert'),
-        onClick: () => onGoTab('settings'),
-      });
-    } else if (restaurant.status !== 'active') {
-      items.push({
-        key: 'not-live',
-        label: t('food.ownerHome.alertNotLive', 'Your restaurant is not live yet'),
-        onClick: () => onGoTab('settings'),
-      });
-    } else if (restaurant.is_accepting_orders_now === false) {
-      items.push({
-        key: 'paused',
-        label: t('food.ownerHome.alertPaused', 'Ordering is paused'),
-        onClick: () => openCardRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
-      });
-    }
-    if (summary.drafts > 0) {
-      items.push({
-        key: 'drafts',
-        label: t('food.ownerHome.alertDrafts', '{{count}} draft items are not published', { count: summary.drafts }),
-        onClick: () => onGoTab('menu'),
-      });
-    }
-    if (summary.soldOut > 0) {
-      items.push({
-        key: 'soldOut',
-        label: t('food.ownerHome.alertSoldOut', '{{count}} items are marked sold out', { count: summary.soldOut }),
-        onClick: () => onGoTab('menu'),
-      });
-    }
-    return items;
-  }, [onGoTab, restaurant.is_accepting_orders_now, restaurant.status, summary.drafts, summary.soldOut, t]);
-
-  const toggleOrders = async () => {
-    const pausing = restaurant.is_accepting_orders_now !== false;
-    if (pausing && summary.activeOrders > 0
-      && !window.confirm(t('food.ownerHome.pauseOpenOrdersConfirm', { count: summary.activeOrders }))) return;
-    setSaving(true);
-    try {
-      let updated;
-      try {
-        updated = await updateFoodRestaurant(restaurant.id, {
-          isAcceptingOrdersNow: !pausing,
-          ...(pausing && summary.activeOrders > 0 ? { acknowledgeOpenOrders: true } : {}),
-        });
-      } catch (error) {
-        if (error?.response?.data?.code !== 'pause_open_orders_acknowledgement_required') throw error;
-        const count = Number(error.response.data.fields?.openOrders || 0);
-        if (!window.confirm(t('food.ownerHome.pauseOpenOrdersConfirm', { count }))) return;
-        updated = await updateFoodRestaurant(restaurant.id, { isAcceptingOrdersNow: false, acknowledgeOpenOrders: true });
-      }
-      onUpdated(updated);
-      toast.success(updated.is_accepting_orders_now
-        ? t('food.ownerHome.ordersOn', 'Restaurant is accepting orders')
-        : t('food.ownerHome.ordersOff', 'Online ordering paused'));
-    } catch (error) {
-      toast.error(apiErrorMessage(error, t('food.common.error', 'Could not update the restaurant')));
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const accepting = restaurant.is_accepting_orders_now !== false && restaurant.status === 'active';
-  return (
-    <div className="fd-owner-home">
-      <section ref={openCardRef} className={`fd-owner-open-card${accepting ? ' fd-owner-open-card--live' : ''}`}>
-        <div>
-          <span className="fd-owner-open-dot" aria-hidden />
-          <div>
-            <p>{restaurant.status === 'active' ? t('food.ownerHome.liveKicker', 'Customer ordering') : restaurant.status === 'suspended' ? t('food.ownerHome.suspendedKicker') : t('food.ownerHome.draftKicker', 'Restaurant setup')}</p>
-            <h2>{accepting ? t('food.ownerHome.accepting', 'You are accepting orders') : restaurant.status === 'suspended' ? t('food.ownerHome.suspended') : restaurant.status === 'active' ? t('food.ownerHome.paused', 'Ordering is paused') : t('food.ownerHome.notLive', 'Your restaurant is not live yet')}</h2>
-            {restaurant.status === 'suspended' && <p>{t('food.ownerHome.suspendedDesc')}</p>}
-          </div>
-        </div>
-        {restaurant.status === 'active' && <button type="button" className={accepting ? 'fd-btn fd-btn-secondary' : 'fd-btn'} disabled={saving} onClick={toggleOrders} data-track="ui.17b0c32a57.56">{accepting ? t('food.ownerHome.pauseOrders', 'Pause orders') : t('food.ownerHome.resumeOrders', 'Resume orders')}</button>}
-      </section>
-
-      <section className="fd-owner-today" aria-label={t('food.ownerHome.today', 'Today')}>
-        <h3>{t('food.ownerHome.today', 'Today')}</h3>
-        <div className="fd-owner-today-stats">
-          <div><strong>{todayStats.revenue == null ? '—' : formatFoodMoney(todayStats.revenue, todayStats.currency)}</strong><span>{t('food.ownerHome.todayRevenue', 'Revenue')}</span></div>
-          <div><strong>{loading ? '—' : todayStats.count}</strong><span>{t('food.ownerHome.todayOrders', 'Orders')}</span></div>
-        </div>
-      </section>
-
-      <div className="fd-owner-home-stats" aria-busy={loading}>
-        <button type="button" onClick={() => onGoTab('orders')} data-track="ui.17b0c32a57.57"><strong>{loading ? '—' : summary.activeOrders}</strong><span>{t('food.ownerHome.activeOrders', 'Active orders')}</span></button>
-        <button type="button" onClick={() => onGoTab('menu')} data-track="ui.17b0c32a57.58"><strong>{loading ? '—' : summary.menuItems}</strong><span>{t('food.ownerHome.menuItems', 'Menu items')}</span></button>
-        <button type="button" onClick={() => onGoTab('menu')} data-track="ui.17b0c32a57.59"><strong>{loading ? '—' : summary.drafts}</strong><span>{t('food.ownerHome.draftItems', 'Draft items')}</span></button>
-        <button type="button" onClick={() => onGoTab('menu')} data-track="ui.17b0c32a57.60"><strong>{loading ? '—' : summary.soldOut}</strong><span>{t('food.ownerHome.soldOutItems', 'Sold out')}</span></button>
-      </div>
-
-      <section className="fd-owner-attention">
-        <h3>{t('food.ownerHome.needsAttention', 'Needs attention')}</h3>
-        {attention.length === 0 ? (
-          <p className="fd-owner-all-clear">{t('food.ownerHome.allClear', 'All clear. Nothing needs your attention right now.')}</p>
-        ) : (
-          <ul className="fd-owner-attention-list">
-            {attention.map((item) => (
-              <li key={item.key}>
-                <button type="button" onClick={item.onClick} data-track="ui.17b0c32a57.61">
-                  <span className="fd-owner-attention-dot" aria-hidden />
-                  <span>{item.label}</span>
-                  <span className="fd-owner-attention-go" aria-hidden>›</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-
-      <div id="in-store-screens"><ScreenControlCenter key={restaurant.id} restaurantId={restaurant.id} compact /></div>
-
-      <Link className="fd-owner-view-customer" to={`/restaurants/r/${restaurant.id}`} target="_blank" rel="noreferrer">
-        <span aria-hidden>↗</span><strong>{t('food.ownerHome.viewStore', 'View customer page')}</strong>
-      </Link>
-    </div>
-  );
-}
-
 // ── Tab icon map ──────────────────────────────────────────────────────────────
 const TAB_ICONS = { home: Home, myshift: UserCheck, schedule: CalendarDays, orders: Receipt, menu: UtensilsCrossed, payouts: Wallet, settings: Settings, operations: ClipboardList, displays: Tv };
 
@@ -2722,7 +2189,7 @@ export default function FoodMerchantPage() {
       setTab('settings'); // legacy deep link
       return;
     }
-    if (['home', 'myshift', 'orders', 'menu', 'payouts', 'settings', 'operations'].includes(requestedTab)) {
+    if (['home', 'myshift', 'schedule', 'orders', 'menu', 'payouts', 'settings', 'operations', 'displays'].includes(requestedTab)) {
       setTab(requestedTab);
     }
   }, [requestedTab]);
@@ -2742,7 +2209,7 @@ export default function FoodMerchantPage() {
   }, [requestedBusinessId]);
   useEffect(() => { load(); }, [load]);
 
-  const selected = restaurants.find((r) => r.id === selectedId) || null;
+  const selected = restaurants.find((r) => r.id === selectedId) || restaurants[0] || null;
   const canManageRestaurant = hasRestaurantPermission(selected, ['restaurant.manage', 'settings.manage']);
   const canManageCredit = hasRestaurantPermission(selected, ['credit.manage']);
   const canViewSettings = hasRestaurantPermission(selected, ['settings.view', 'settings.manage', 'restaurant.manage']);
@@ -2830,75 +2297,42 @@ export default function FoodMerchantPage() {
     );
   }
 
-  const hasDashboard = restaurants.length > 0;
+  const hasDashboard = restaurants.length > 0 && selected;
 
-  return (
-    <PageShell>
-      {showOnboarding && (
-        <RestaurantSetupGuide
-          t={t}
-          restaurants={restaurants}
-          selected={setupForNew ? null : selected}
-          onClose={() => {
-            sessionStorage.setItem('ox.food.onboarding.dismissed', '1');
-            setShowOnboarding(false);
-            setSetupForNew(false);
-          }}
-          onRefresh={refreshRestaurant}
-          onSelectRestaurant={setSelectedId}
-        />
-      )}
+  const onboarding = showOnboarding && (
+    <RestaurantSetupGuide
+      t={t}
+      restaurants={restaurants}
+      selected={setupForNew ? null : selected}
+      onClose={() => {
+        sessionStorage.setItem('ox.food.onboarding.dismissed', '1');
+        setShowOnboarding(false);
+        setSetupForNew(false);
+      }}
+      onRefresh={refreshRestaurant}
+      onSelectRestaurant={setSelectedId}
+    />
+  );
 
-      {/* ── Merchant hero ── */}
-      <div className={`fd-merchant-hero${hasDashboard ? ' fd-merchant-hero--dashboard' : ''}`}>
-        <div className="fd-merchant-hero-inner">
-          <div className="fd-merchant-hero-brand">
-            <FoodBrand size={38} />
-            <div>
-              <h1 className="fd-merchant-hero-title">
-                {hasDashboard && selected ? selected.display_name : t('food.merchant.title')}
-              </h1>
-              <p className="fd-merchant-hero-sub">
-                {hasDashboard && selected
-                  ? (selected.address_city
-                      ? `${selected.address_city}${selected.address_state ? `, ${selected.address_state}` : ''}`
-                      : t('food.merchant.subtitle'))
-                  : t('food.merchant.subtitle')}
-              </p>
+  if (!hasDashboard) {
+    // Merchant landing keeps consumer chrome; only the operator dashboard
+    // drops it for the shared operator shell.
+    return (
+      <PageShell>
+        {onboarding}
+        <div className="fd-merchant-hero">
+          <div className="fd-merchant-hero-inner">
+            <div className="fd-merchant-hero-brand">
+              <FoodBrand size={38} />
+              <div>
+                <h1 className="fd-merchant-hero-title">{t('food.merchant.title')}</h1>
+                <p className="fd-merchant-hero-sub">{t('food.merchant.subtitle')}</p>
+              </div>
             </div>
           </div>
-          {hasDashboard && selected && canManageRestaurant && (
-            <div className="fd-merchant-hero-actions">
-              <span className={`fd-merchant-status-badge fd-mstatus-${selected.status}`}>
-                {t(`food.restaurantStatus.${selected.status}`, selected.status)}
-              </span>
-              <button
-                type="button"
-                className="fd-btn fd-btn-secondary fd-btn-sm"
-                onClick={() => { setSetupForNew(false); setShowOnboarding(true); }} data-track="ui.17b0c32a57.62"
-              >
-                {t('food.merchant.openSetupGuide')}
-              </button>
-              {/* F-02: a second restaurant is its own business workspace
-                  (own payouts, tax and staff); stores inside one restaurant
-                  are added under Settings > Locations. */}
-              <button
-                type="button"
-                className="fd-btn fd-btn-secondary fd-btn-sm"
-                onClick={() => navigate('/business-hub?create=restaurant')}
-                data-track="food_merchant_add_another_restaurant"
-              >
-                {t('food.merchant.addAnotherRestaurant')}
-              </button>
-            </div>
-          )}
         </div>
-      </div>
-
-      {/* ── Page body ── */}
-      <div className="fd-merchant-body">
-        {!hasDashboard ? (
-          loadError ? (
+        <div className="fd-merchant-body">
+          {loadError ? (
             <div className="fd-section" role="alert">
               <div className="fd-order-feed-error" style={{ marginBottom: '1rem' }}>
                 {t('food.merchant.restaurantListError')}
@@ -2909,106 +2343,126 @@ export default function FoodMerchantPage() {
             </div>
           ) : (
             <MerchantLanding t={t} onStart={() => navigate('/business-hub?create=restaurant')} />
-          )
-        ) : (
-          /* ── Dashboard ── */
+          )}
+        </div>
+      </PageShell>
+    );
+  }
+
+  const shellTabs = availableTabs.map((key) => ({
+    key,
+    icon: TAB_ICONS[key],
+    label: t(`food.merchant.tab.${key}`, key === 'home' ? 'Home' : key),
+  }));
+
+  return (
+    <PageShell hideNav hideFooter>
+      {onboarding}
+      <RestaurantOperatorShell
+        restaurant={selected}
+        tabs={shellTabs}
+        activeTab={tab}
+        onTabChange={goToTab}
+        scopeControl={(
           <>
-            {/* Restaurant picker bar (hidden when there is nothing to pick or announce) */}
-            {(restaurants.length > 1 || (selected && selected.status !== 'active')) && (
-              <div className="fd-merchant-picker-bar">
-                <div className="fd-merchant-picker-left">
-                  {restaurants.length > 1 && (
-                    <select
-                      value={selectedId || ''}
-                      onChange={(e) => setSelectedId(Number(e.target.value))}
-                      className="fd-merchant-picker-select"
-                      aria-label={t('food.merchant.selectRestaurant')}
-                    >
-                      {restaurants.map((r) => (
-                        <option key={r.id} value={r.id}>{r.display_name}</option>
-                      ))}
-                    </select>
-                  )}
-                  {selected && selected.status !== 'active' && (
-                    <span className="fd-pay-note fd-merchant-not-live">{t('food.merchant.notLiveHint')}</span>
-                  )}
-                </div>
-              </div>
-            )}
-
-            {/* Tab navigation */}
-            <div className="fd-tabs fd-merchant-tabs" role="tablist">
-              {availableTabs.map((key) => {
-                const TabIcon = TAB_ICONS[key];
-                return (
-                  <button
-                    key={key}
-                    type="button"
-                    role="tab"
-                    aria-selected={tab === key}
-                    className={`fd-tab${tab === key ? ' fd-active' : ''}`}
-                    onClick={() => goToTab(key)} data-track="ui.17b0c32a57.64"
-                  >
-                    <span className="fd-tab-icon" aria-hidden="true">{TabIcon ? <TabIcon size={16} /> : null}</span>
-                    {t(`food.merchant.tab.${key}`, key === 'home' ? 'Home' : key)}
-                  </button>
-                );
-              })}
-            </div>
-
-            {/* Tab content */}
-            {selected && tab === 'home' && (
-              <OwnerHomeTab
-                t={t}
-                restaurant={selected}
-                onGoTab={goToTab}
-                onUpdated={(updated) => setRestaurants((prev) => prev.map((r) => (r.id === updated.id ? { ...r, ...updated } : r)))}
-              />
-            )}
-            {selected && tab === 'myshift' && (
-              <RestaurantMyShiftPanel
-                restaurant={selected}
-                canManageRestaurant={canManageRestaurant}
-              />
-            )}
-            {selected && tab === 'orders' && <OrdersTab t={t} restaurant={selected} />}
-            {selected && tab === 'menu' && <RestaurantMenuManager t={t} restaurant={selected} />}
-            {selected && tab === 'payouts' && (
-              <>
-                <RestaurantFinanceWorkspace key={selected.id} restaurant={selected} canManagePayouts={canManagePayouts} canReadPayouts={canReadPayouts} canManageCredit={canManageCredit} />
-                {canManageRestaurant && <RestaurantOfflineCardQueue key={`offline-${selected.id}`} restaurant={selected} />}
-              </>
-            )}
-            {selected && tab === 'settings' && canViewSettings && (
-              <SettingsTab
-                t={t}
-                i18n={i18n}
-                restaurant={selected}
-                onUpdated={(updated) =>
-                  setRestaurants((prev) => prev.map((r) => (r.id === updated.id ? { ...r, ...updated } : r)))
-                }
-                onSetupChanged={() => setSetupKey((k) => k + 1)}
-              />
-            )}
-            {selected && tab === 'schedule' && canManageRestaurant && selected.business_id && (
-              <div className="fd-section">
-                <StaffScheduler businessId={selected.business_id} isManager={canManageRestaurant} />
-              </div>
-            )}
-            {selected && tab === 'operations' && (
-              <OperationsView
-                key={selected.id}
-                t={t}
-                restaurant={selected}
-                canManageRestaurant={canManageRestaurant}
-              />
-            )}
-            {selected && tab === 'displays' && (
-              <DisplayFleetPanel t={t} restaurant={selected} />
+            <select
+              value={selectedId || ''}
+              onChange={(e) => setSelectedId(Number(e.target.value))}
+              aria-label={t('food.merchant.selectRestaurant')}
+            >
+              {restaurants.map((r) => (
+                <option key={r.id} value={r.id}>{r.display_name}</option>
+              ))}
+            </select>
+            {selected.status !== 'active' && (
+              <span className="fd-pay-note fd-merchant-not-live">{t('food.merchant.notLiveHint')}</span>
             )}
           </>
         )}
-      </div>
+        actions={canManageRestaurant ? (
+          <>
+            <span className={`fd-merchant-status-badge fd-mstatus-${selected.status}`}>
+              {t(`food.restaurantStatus.${selected.status}`, selected.status)}
+            </span>
+            <button
+              type="button"
+              className="fd-btn fd-btn-secondary fd-btn-sm"
+              onClick={() => { setSetupForNew(false); setShowOnboarding(true); }} data-track="ui.17b0c32a57.62"
+            >
+              {t('food.merchant.openSetupGuide')}
+            </button>
+            {/* F-02: a second restaurant is its own business workspace
+                (own payouts, tax and staff); stores inside one restaurant
+                are added under Settings > Locations. */}
+            <button
+              type="button"
+              className="fd-btn fd-btn-secondary fd-btn-sm"
+              onClick={() => navigate('/business-hub?create=restaurant')}
+              data-track="food_merchant_add_another_restaurant"
+            >
+              {t('food.merchant.addAnotherRestaurant')}
+            </button>
+          </>
+        ) : null}
+      >
+        <div
+          role="tabpanel"
+          id={`merchant-panel-${tab}`}
+          aria-labelledby={`merchant-tab-${tab}`}
+        >
+          {tab === 'home' && (
+            <MerchantHomeV2
+              key={selected.id}
+              t={t}
+              i18n={i18n}
+              restaurant={selected}
+              onGoTab={goToTab}
+              availableTabs={availableTabs}
+            />
+          )}
+          {tab === 'myshift' && (
+            <RestaurantMyShiftPanel
+              restaurant={selected}
+              canManageRestaurant={canManageRestaurant}
+            />
+          )}
+          {tab === 'orders' && <OrdersTab t={t} restaurant={selected} />}
+          {tab === 'menu' && <RestaurantMenuManager t={t} restaurant={selected} />}
+          {tab === 'payouts' && (
+            <>
+              <RestaurantFinanceWorkspace key={selected.id} restaurant={selected} canManagePayouts={canManagePayouts} canReadPayouts={canReadPayouts} canManageCredit={canManageCredit} />
+              {canManageRestaurant && <RestaurantOfflineCardQueue key={`offline-${selected.id}`} restaurant={selected} />}
+            </>
+          )}
+          {tab === 'settings' && canViewSettings && (
+            <SettingsTab
+              t={t}
+              i18n={i18n}
+              restaurant={selected}
+              onUpdated={(updated) =>
+                setRestaurants((prev) => prev.map((r) => (r.id === updated.id ? { ...r, ...updated } : r)))
+              }
+              onSetupChanged={() => setSetupKey((k) => k + 1)}
+            />
+          )}
+          {tab === 'schedule' && canManageRestaurant && selected.business_id && (
+            <div className="fd-section">
+              <StaffScheduler businessId={selected.business_id} isManager={canManageRestaurant} />
+            </div>
+          )}
+          {tab === 'operations' && (
+            <OperationsView
+              key={selected.id}
+              t={t}
+              restaurant={selected}
+              canManageRestaurant={canManageRestaurant}
+            />
+          )}
+          {tab === 'displays' && (
+            <DisplayFleetPanel t={t} restaurant={selected} />
+          )}
+        </div>
+      </RestaurantOperatorShell>
     </PageShell>
   );
 }

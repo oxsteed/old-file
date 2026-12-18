@@ -1,0 +1,266 @@
+'use strict';
+
+// Merchant home v2 (D-2313) unit coverage: channel mapping, legal
+// actions, null percentages, permission intersection, business dates,
+// exception keys/ranking, pause/snooze validation caps, legacy pause
+// truth, the enforcement gate, and scope resolution defaults.
+
+const svc = require('../services/restaurantMerchantHomeService');
+
+const OWNER_ID = '00000000-0000-4000-8000-000000000001';
+const MANAGER_ID = '00000000-0000-4000-8000-000000000002';
+
+function restaurant(overrides = {}) {
+  return {
+    id: 3, business_id: 42, display_name: 'Home Diner', slug: 'home-diner',
+    status: 'active', timezone: 'America/New_York', currency_code: 'USD',
+    effective_role: 'owner', effective_membership_id: null,
+    accepts_online_orders: true, accepts_in_store_orders: true,
+    is_accepting_orders_now: true, online_order_pause_reason: null,
+    temporarily_closed_until: null, operating_hours: {}, prep_time_min: 15,
+    ...overrides,
+  };
+}
+
+describe('merchant home pure helpers', () => {
+  test('channel mapping keeps kiosk/counter/tablet in store', () => {
+    expect(svc.channelForOrderSource('kiosk')).toBe('in_store');
+    expect(svc.channelForOrderSource('counter')).toBe('in_store');
+    expect(svc.channelForOrderSource('tablet')).toBe('in_store');
+    expect(svc.channelForOrderSource('mobile')).toBe('online');
+    expect(svc.channelForOrderSource('web')).toBe('online');
+  });
+
+  test('legal actions follow the order transition map and permission', () => {
+    const manager = new Set(['orders.manage']);
+    expect(svc.legalActionsForOrder('received', manager).map((a) => a.key))
+      .toEqual(['accept', 'start_preparing', 'mark_ready', 'cancel']);
+    expect(svc.legalActionsForOrder('ready', manager).map((a) => a.key))
+      .toEqual(['complete', 'cancel']);
+    expect(svc.legalActionsForOrder('completed', manager)).toEqual([]);
+    const kitchen = new Set(['kitchen.update']);
+    expect(svc.legalActionsForOrder('received', kitchen).map((a) => a.key))
+      .toEqual(['start_preparing', 'mark_ready']);
+    expect(svc.legalActionsForOrder('ready', kitchen)).toEqual([]);
+    expect(svc.legalActionsForOrder('received', new Set(['orders.view']))).toEqual([]);
+  });
+
+  test('percentages are null, never false zeros, when sales are zero', () => {
+    expect(svc.pctOrNull(500, 0)).toBeNull();
+    expect(svc.pctOrNull(0, 0)).toBeNull();
+    expect(svc.pctOrNull(2500, 10000)).toBe(25);
+    expect(svc.pctOrNull(333, 10000)).toBe(3.33);
+  });
+
+  test('permission sets intersect across scoped stores', () => {
+    const out = svc.intersectPermissionSets([
+      new Set(['orders.view', 'orders.manage', 'payroll.view']),
+      new Set(['orders.view', 'kitchen.view']),
+    ]);
+    expect([...out]).toEqual(['orders.view']);
+    expect(svc.intersectPermissionSets([]).size).toBe(0);
+  });
+
+  test('business date honors timezone and day-start shift', () => {
+    // 2026-12-17T04:30Z is 2026-12-16 23:30 in New York.
+    const instant = new Date('2026-12-17T04:30:00Z');
+    expect(svc.businessDateFor(instant, 'America/New_York', 0)).toBe('2026-12-16');
+    // A 4am day start keeps 01:30 local on the previous business date.
+    const early = new Date('2026-12-17T06:30:00Z'); // 01:30 EST
+    expect(svc.businessDateFor(early, 'America/New_York', 4)).toBe('2026-12-16');
+    expect(svc.businessDateFor(early, 'America/New_York', 0)).toBe('2026-12-17');
+    expect(svc.businessDateFor(instant, 'Not/AZone', 0)).toBe('2026-12-17');
+  });
+
+  test('exception keys parse and rank stably', () => {
+    expect(svc.parseExceptionKey('late_orders:7')).toMatchObject({ kind: 'late_orders', locationId: 7 });
+    expect(svc.parseExceptionKey('channel_paused:all:online'))
+      .toMatchObject({ kind: 'channel_paused', locationId: null, channel: 'online' });
+    expect(svc.parseExceptionKey('low_stock:unassigned').locationId).toBeNull();
+    expect(svc.parseExceptionKey('bogus')).toBeNull();
+    expect(svc.parseExceptionKey('late_orders:7; DROP TABLE')).toBeNull();
+    const ranked = svc.rankExceptions([
+      { key: 'low_stock:7', severity: 'medium', count: 9 },
+      { key: 'payout_failed:all', severity: 'critical', count: 1 },
+      { key: 'late_orders:8', severity: 'high', count: 2 },
+      { key: 'late_orders:7', severity: 'high', count: 2 },
+    ]);
+    expect(ranked.map((e) => e.key)).toEqual([
+      'payout_failed:all', 'late_orders:7', 'late_orders:8', 'low_stock:7',
+    ]);
+  });
+
+  test('pause and snooze expiry validation enforces caps and reason', () => {
+    const now = new Date('2026-12-17T12:00:00Z');
+    expect(svc.resolveExpiry({
+      durationMinutes: 60, maxMinutes: svc.PAUSE_MAX_MINUTES, minMinutes: 5, now,
+    }).toISOString()).toBe('2026-12-17T13:00:00.000Z');
+    expect(() => svc.resolveExpiry({
+      durationMinutes: svc.PAUSE_MAX_MINUTES + 1, maxMinutes: svc.PAUSE_MAX_MINUTES, minMinutes: 5, now,
+    })).toThrow(expect.objectContaining({ code: 'validation_failed' }));
+    expect(() => svc.resolveExpiry({
+      durationMinutes: 60, until: '2026-12-17T13:00:00Z',
+      maxMinutes: svc.PAUSE_MAX_MINUTES, minMinutes: 5, now,
+    })).toThrow(expect.objectContaining({ code: 'validation_failed' }));
+    expect(() => svc.resolveExpiry({
+      maxMinutes: svc.SNOOZE_MAX_MINUTES, minMinutes: 5, now,
+    })).toThrow(expect.objectContaining({ code: 'validation_failed' }));
+    expect(() => svc.resolveExpiry({
+      until: '2026-12-17T11:00:00Z', maxMinutes: svc.SNOOZE_MAX_MINUTES, minMinutes: 5, now,
+    })).toThrow(expect.objectContaining({ code: 'validation_failed' }));
+  });
+
+  test('legacy pause blocks online and marketplace, never in-store', () => {
+    const paused = restaurant({
+      is_accepting_orders_now: false, online_order_pause_reason: 'Kitchen flooded',
+    });
+    expect(svc.legacyChannelState(paused, 'online'))
+      .toMatchObject({ accepting: false, source: 'legacy_pause', reason: 'Kitchen flooded' });
+    expect(svc.legacyChannelState(paused, 'marketplace').accepting).toBe(false);
+    expect(svc.legacyChannelState(paused, 'in_store').accepting).toBe(true);
+    const closed = restaurant({
+      temporarily_closed_until: new Date(Date.now() + 3600000).toISOString(),
+    });
+    expect(svc.legacyChannelState(closed, 'online'))
+      .toMatchObject({ accepting: false, source: 'temporarily_closed' });
+    expect(svc.legacyChannelState(restaurant({ accepts_online_orders: false }), 'online'))
+      .toMatchObject({ accepting: false, source: 'channel_disabled' });
+    expect(svc.legacyChannelState(restaurant({ accepts_in_store_orders: false }), 'in_store'))
+      .toMatchObject({ accepting: false, source: 'channel_disabled' });
+  });
+});
+
+describe('assertChannelAccepting', () => {
+  function fakeDb(pauses) {
+    return {
+      query: jest.fn(async (sql, params) => {
+        if (sql.includes('restaurant_channel_pauses')) return { rows: pauses };
+        if (sql.includes('restaurant_locations')) return { rows: [{ id: params[0], status: 'active' }] };
+        return { rows: [] };
+      }),
+    };
+  }
+
+  test('store pause blocks only its channel at its store', async () => {
+    const db = fakeDb([{
+      id: 1, location_id: 7, channel: 'online', reason: 'Short staffed',
+      paused_until: new Date(Date.now() + 3600000), created_by: OWNER_ID,
+      created_at: new Date(),
+    }]);
+    await expect(svc.assertChannelAccepting(db, {
+      restaurant: restaurant(), locationId: 7, channel: 'online',
+    })).rejects.toMatchObject({
+      code: 'restaurant_not_accepting_orders', status: 409,
+      fields: { channel: 'online', source: 'channel_pause', reason: 'Short staffed' },
+    });
+    await expect(svc.assertChannelAccepting(db, {
+      restaurant: restaurant(), locationId: 7, channel: 'in_store',
+    })).resolves.toMatchObject({ accepting: true });
+    await expect(svc.assertChannelAccepting(db, {
+      restaurant: restaurant(), locationId: 8, channel: 'online',
+    })).resolves.toMatchObject({ accepting: true });
+  });
+
+  test('restaurant-wide pause blocks every store; missing table falls back to legacy', async () => {
+    const db = fakeDb([{
+      id: 2, location_id: null, channel: 'marketplace', reason: 'Driver shortage',
+      paused_until: new Date(Date.now() + 3600000), created_by: OWNER_ID,
+      created_at: new Date(),
+    }]);
+    await expect(svc.assertChannelAccepting(db, {
+      restaurant: restaurant(), locationId: 7, channel: 'marketplace',
+    })).rejects.toMatchObject({ fields: { source: 'channel_pause' } });
+
+    const missing = {
+      query: jest.fn(async (sql) => {
+        if (sql.includes('restaurant_channel_pauses')) {
+          const err = new Error('relation does not exist');
+          err.code = '42P01';
+          throw err;
+        }
+        return { rows: [{ id: 7, status: 'active' }] };
+      }),
+    };
+    await expect(svc.assertChannelAccepting(missing, {
+      restaurant: restaurant(), locationId: 7, channel: 'online',
+    })).resolves.toMatchObject({ accepting: true });
+    await expect(svc.assertChannelAccepting(missing, {
+      restaurant: restaurant({ is_accepting_orders_now: false }),
+      locationId: 7, channel: 'online',
+    })).rejects.toMatchObject({ fields: { source: 'legacy_pause' } });
+  });
+});
+
+describe('scope resolution defaults', () => {
+  const locations = [
+    {
+      id: 7, name: 'Main', status: 'active', is_primary: true,
+      timezone: 'America/New_York', operating_hours: {}, day_start_hour: 0,
+      currency_code: 'USD', address_city: null, address_state: null,
+    },
+    {
+      id: 8, name: 'Uptown', status: 'active', is_primary: false,
+      timezone: 'America/New_York', operating_hours: {}, day_start_hour: 0,
+      currency_code: 'USD', address_city: null, address_state: null,
+    },
+  ];
+
+  function fakeDb(assignments) {
+    return {
+      query: jest.fn(async (sql) => {
+        if (sql.includes('FROM restaurant_locations')) return { rows: locations };
+        if (sql.includes('restaurant_location_memberships')) return { rows: assignments };
+        return { rows: [] };
+      }),
+    };
+  }
+
+  test('owner without a store gets all-store aggregate scope', async () => {
+    const scope = await svc.resolveMerchantHomeScope(fakeDb([]), {
+      restaurant: restaurant(), userId: OWNER_ID, locationId: null,
+    });
+    expect(scope.mode).toBe('all');
+    expect(scope.locationIds).toBeNull();
+    expect(scope.locations.map((l) => l.id)).toEqual([7, 8]);
+  });
+
+  test('assigned member without a store gets the assigned set only', async () => {
+    const member = restaurant({ effective_role: 'manager', effective_membership_id: 55 });
+    const scope = await svc.resolveMerchantHomeScope(fakeDb([
+      { id: 1, location_id: 7, role_override: 'employee', membership_id: 55, location_name: 'Main' },
+    ]), { restaurant: member, userId: MANAGER_ID, locationId: null });
+    expect(scope.mode).toBe('assigned');
+    expect(scope.locationIds).toEqual([7]);
+    expect(scope.locations.map((l) => l.id)).toEqual([7]);
+    expect(scope.roles).toEqual(['employee']);
+  });
+
+  test('explicit store is validated against assignments and existence', async () => {
+    const member = restaurant({ effective_role: 'manager', effective_membership_id: 55 });
+    const db = fakeDb([
+      { id: 1, location_id: 7, role_override: null, membership_id: 55, location_name: 'Main' },
+    ]);
+    await expect(svc.resolveMerchantHomeScope(db, {
+      restaurant: member, userId: MANAGER_ID, locationId: 8,
+    })).rejects.toMatchObject({ code: 'location_scope_forbidden', status: 403 });
+    await expect(svc.resolveMerchantHomeScope(db, {
+      restaurant: member, userId: MANAGER_ID, locationId: 99,
+    })).rejects.toMatchObject({ code: 'location_not_found', status: 404 });
+    const scope = await svc.resolveMerchantHomeScope(db, {
+      restaurant: member, userId: MANAGER_ID, locationId: 7,
+    });
+    expect(scope.mode).toBe('store');
+    expect(scope.locationIds).toEqual([7]);
+  });
+
+  test('assigned snooze scope refuses restaurant-wide keys', () => {
+    const scope = { assigned: true, locationIds: [7] };
+    expect(svc.assertSnoozeScope(svc.parseExceptionKey('late_orders:7'), scope).locationId).toBe(7);
+    expect(() => svc.assertSnoozeScope(svc.parseExceptionKey('late_orders:all'), scope))
+      .toThrow(expect.objectContaining({ code: 'location_scope_forbidden' }));
+    expect(() => svc.assertSnoozeScope(svc.parseExceptionKey('late_orders:8'), scope))
+      .toThrow(expect.objectContaining({ code: 'location_scope_forbidden' }));
+    expect(() => svc.assertSnoozeScope(null, scope))
+      .toThrow(expect.objectContaining({ code: 'validation_failed' }));
+  });
+});

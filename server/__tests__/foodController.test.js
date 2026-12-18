@@ -71,6 +71,7 @@ describe('food controller', () => {
   test('rejects a modifier that belongs to another menu item', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [quoteRestaurant] })
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home channel pauses (D-2313)
       .mockResolvedValueOnce({
         rows: [{
           id: 10,
@@ -101,6 +102,7 @@ describe('food controller', () => {
   test('rejects a quote when an item contains an excluded allergen', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [quoteRestaurant] })
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home channel pauses (D-2313)
       .mockResolvedValueOnce({
         rows: [{
           id: 10,
@@ -128,6 +130,7 @@ describe('food controller', () => {
   test('applies item tax overrides and exemptions in the quote', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [{ ...quoteRestaurant, tax_rate_bps: 800 }] })
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home channel pauses (D-2313)
       .mockResolvedValueOnce({
         rows: [
           { id: 10, name: 'Taxed bowl', price_cents: 1000, currency_code: 'USD', is_available: true, tax_rate_bps: 1000, tax_exempt: false, modifier_groups: [] },
@@ -150,6 +153,7 @@ describe('food controller', () => {
   test('rejects a quote that omits a required modifier selection', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [quoteRestaurant] })
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home channel pauses (D-2313)
       .mockResolvedValueOnce({
         rows: [{
           id: 10,
