@@ -9,19 +9,19 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1605,
-   "columns": 19740,
+   "tables": 1606,
+   "columns": 19743,
    "jsonbColumns": 539,
    "byClass": {
-    "O1": 13843,
+    "O1": 13845,
     "S1": 301,
-    "S3": 4438,
+    "S3": 4439,
     "S2": 1158
    },
    "byProtection": {
-    "plaintext-justified": 13843,
+    "plaintext-justified": 13845,
     "encrypted": 18,
-    "plaintext-debt": 5683,
+    "plaintext-debt": 5684,
     "hashed": 196
    }
   }
@@ -1510,6 +1510,7 @@
   "public.conversation_mutes.conversation_key",
   "public.conversation_pins.conversation_key",
   "public.conversation_retention_settings.retention_days",
+  "public.conversation_stars.conversation_key",
   "public.conversations.archived_by",
   "public.conversion_metrics_snapshots.completed_sessions",
   "public.conversion_metrics_snapshots.intake_forms",
@@ -32948,6 +32949,23 @@
     "phase2-personal: default-deny classification; encrypt or justify in overrides"
    ],
    "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.conversation_stars": {
+   "conversation_key": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "created_at": [
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."

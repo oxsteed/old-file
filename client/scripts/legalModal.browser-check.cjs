@@ -22,6 +22,15 @@ test('legal modal: form preserved, history, full page, mobile sheet, media exclu
     './PageMeta': 'export default () => null;',
     '../i18n': 'export const ensureLegalContentLoaded = async () => {};',
     '../components/SuggestDropdown': 'export const SuggestDropdown = ({ ariaLabel, value, onQueryChange }) => <input aria-label={ariaLabel} value={value} onChange={(e) => onQueryChange(e.target.value)} />;',
+    // The modal now covers every footer legal document; the five added
+    // pages render embedded placeholders here (their real content is
+    // covered by their own page tests), so the fixture proves the modal
+    // routing for each without pulling their data dependencies in.
+    '../pages/CreditTermsPage': 'export default () => <div><h1>OxSteed Credit terms</h1></div>;',
+    '../pages/security': 'export default () => <div><h1>Security</h1></div>;',
+    '../pages/cookiepolicy': 'export default () => <div><h1>Cookie Policy</h1></div>;',
+    '../pages/donotsell': 'export default () => <div><h1>Do Not Sell My Info</h1></div>;',
+    '../pages/accessibility': 'export default () => <div><h1>Accessibility</h1></div>;',
   };
   const bundle = await build({
     stdin: {
@@ -49,6 +58,7 @@ test('legal modal: form preserved, history, full page, mobile sheet, media exclu
               <footer>
                 <Link to="/terms">Footer Terms</Link>
                 <Link to="/privacy">Footer Privacy</Link>
+                <Link to="/security">Footer Security</Link>
               </footer>
             </form>
           );
@@ -192,6 +202,15 @@ test('legal modal: form preserved, history, full page, mobile sheet, media exclu
     assert.equal(new URL(page.url()).hash, '');
     await page.waitForFunction(() => document.querySelector('.legal-modal-body').scrollTop > 0);
     await page.goBack();
+    await dialog.waitFor({ state: 'detached' });
+
+    // Every footer legal document opens in place, not only Terms/Privacy.
+    await page.goto(`${base}/join`);
+    await page.getByRole('link', { name: 'Footer Security' }).click();
+    await dialog.waitFor();
+    assert.equal(new URL(page.url()).pathname, '/join');
+    assert.equal(await dialog.locator('#legal-modal-title').textContent(), 'Security');
+    await page.keyboard.press('Escape');
     await dialog.waitFor({ state: 'detached' });
 
     // Media routes keep their own legal modal: no interception there.
