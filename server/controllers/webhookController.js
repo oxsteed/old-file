@@ -2569,7 +2569,7 @@ exports.diditWebhook = async (req, res, next) => {
     }
 
     // Didit sends capitalized status: "Approved", "Declined"
-    const normalizedStatus = (decision?.status || status || '').toLowerCase();
+    const normalizedStatus = (decision?.status || status || '').toLowerCase().replace(/[\s-]+/g, '_');
     const idVerification = decision?.id_verifications?.[0] || {};
     const livenessCheck = decision?.liveness_checks?.[0] || {};
     const faceMatch = decision?.face_matches?.[0] || {};
