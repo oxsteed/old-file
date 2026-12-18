@@ -2141,12 +2141,15 @@ async function shipSupplierOrder(req, res) {
     res.json({ success: true, data: shipment, alreadyShipped });
     if (buyerId) {
       try {
+        const isPickup = shipment.fulfillment_method === 'pickup';
         const result = await sendNotification({
           userId: buyerId,
-          type: 'supplier_order_shipped',
-          data: { order_id: orderId, trackingNumber: shipment.tracking_number || undefined, params: { orderId } },
+          type: isPickup ? 'supplier_order_ready' : 'supplier_order_shipped',
+          data: { order_id: orderId, trackingNumber: isPickup ? undefined : (shipment.tracking_number || undefined), params: { orderId } },
           action_url: `/marketplace/orders/${orderId}`,
-          idempotencyKey: `supplier-order:shipped:${programId}:${orderId}:${shipment.tracking_number || 'none'}`,
+          idempotencyKey: isPickup
+            ? `supplier-order:ready:${programId}:${orderId}`
+            : `supplier-order:shipped:${programId}:${orderId}:${shipment.tracking_number || 'none'}`,
         });
         if (result && result.success !== true) {
           logger.warn('Failed to notify buyer of supplier order shipment', { orderId, error: result.error || 'send_failed' });
@@ -2959,7 +2962,7 @@ async function exportApprovedEarnings(req, res) {
     if (!program) return sendError(res, 404, 'Program not found');
     const { rows } = await pool.query(
       `SELECT c.id, c.order_id, c.commission_cents, c.commission_rate,
-              c.status, c.created_at, c.payout_id,
+              c.status, c.created_at, c.payout_id, c.attribution_kind,
               COALESCE(p.name, '') AS product_name,
               ap.payout_reference
          FROM affiliate_commissions c
@@ -2969,7 +2972,7 @@ async function exportApprovedEarnings(req, res) {
         ORDER BY c.created_at ASC, c.id ASC`,
       [programId]
     );
-    const header = ['commission_id', 'order_id', 'product_name', 'commission_cents', 'commission_rate', 'status', 'earned_at', 'payout_id', 'payout_reference'];
+    const header = ['commission_id', 'order_id', 'product_name', 'commission_cents', 'commission_rate', 'status', 'earned_at', 'payout_id', 'payout_reference', 'payable', 'not_payable_reason'];
     const lines = [csvRow(header)];
     for (const row of rows) {
       lines.push(csvRow([
@@ -2984,6 +2987,10 @@ async function exportApprovedEarnings(req, res) {
         row.created_at ? new Date(row.created_at).toISOString() : '',
         row.payout_id == null ? '' : row.payout_id,
         row.payout_reference || '',
+        // PART-A3: legacy buyer-rebate rows are history, never approved
+        // earnings; label them in the export instead of implying payable.
+        row.attribution_kind !== 'legacy_buyer_rebate' ? 'yes' : 'no',
+        row.attribution_kind === 'legacy_buyer_rebate' ? 'legacy_buyer_rebate_not_payable' : '',
       ], { allowNumeric: true }));
     }
     const filename = `affiliate-earnings-${programId}.csv`;

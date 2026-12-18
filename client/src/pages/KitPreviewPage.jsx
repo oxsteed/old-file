@@ -168,10 +168,10 @@ export default function KitPreviewPage() {
                         </td>
                         <td className="py-2.5 pr-4 text-gray-300">{line.quantity}</td>
                         <td className="py-2.5 pr-4 text-gray-300">
-                          {line.effectiveUnitPriceCents == null ? '—' : formatCents(line.effectiveUnitPriceCents)}
+                          {line.effectiveUnitPriceCents == null ? '—' : formatCents(line.effectiveUnitPriceCents, { currency: line.effectiveCurrency || line.currency })}
                         </td>
                         <td className="py-2.5 pr-4 font-semibold text-white">
-                          {line.effectiveLineTotalCents == null ? '—' : formatCents(line.effectiveLineTotalCents)}
+                          {line.effectiveLineTotalCents == null ? '—' : formatCents(line.effectiveLineTotalCents, { currency: line.effectiveCurrency || line.currency })}
                         </td>
                         <td className="py-2.5 text-gray-300">
                           {/* Slice 7a (D-876): a paused line reads as paused, never silently unavailable. */}

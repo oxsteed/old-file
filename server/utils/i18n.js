@@ -101,6 +101,55 @@ const T = {
       ar: 'شحن المورّد طلبك. افتح طلبك لعرض رقم التتبع.',
     },
   },
+  // G15-B17: pickup orders are ready, never shipped.
+  credit_station_suspended: {
+    title: {
+      en: 'Your station {stationName} was suspended',
+      fr: 'Votre station {stationName} a été suspendue',
+      es: 'Tu estación {stationName} fue suspendida',
+      ht: 'Estasyon w {stationName} te sispann',
+      ar: 'تم إيقاف محطتك {stationName}',
+    },
+    body: {
+      en: 'Open Cashback and Stations to see your station status and contact support.',
+      fr: 'Ouvrez Cashback et Stations pour voir le statut de votre station et contacter le support.',
+      es: 'Abre Cashback y Estaciones para ver el estado de tu estación y contactar a soporte.',
+      ht: 'Louvri Cashback ak Estasyon pou w wè eta estasyon w epi kontakte sipò.',
+      ar: 'افتح الاسترداد النقدي والمحطات لعرض حالة محطتك والاتصال بالدعم.',
+    },
+  },
+  statement_report_updated: {
+    title: {
+      en: 'Your statement report was updated',
+      fr: 'Votre signalement de relevé a été mis à jour',
+      es: 'Tu informe de estado de cuenta fue actualizado',
+      ht: 'Rapò deklarasyon w lan te mete ajou',
+      ar: 'تم تحديث تقرير كشف حسابك',
+    },
+    body: {
+      en: 'Open your statements to see the outcome of your report.',
+      fr: 'Ouvrez vos relevés pour voir le résultat de votre signalement.',
+      es: 'Abre tus estados de cuenta para ver el resultado de tu informe.',
+      ht: 'Louvri deklarasyon w yo pou w wè rezilta rapò w la.',
+      ar: 'افتح كشوف حسابك لعرض نتيجة تقريرك.',
+    },
+  },
+  supplier_order_ready: {
+    title: {
+      en: 'Your order #{orderId} is ready for pickup',
+      fr: 'Votre commande nº {orderId} est prête à retirer',
+      es: 'Tu pedido n.º {orderId} está listo para recoger',
+      ht: 'Kòmand ou #{orderId} pare pou w vin pran l',
+      ar: 'طلبك رقم {orderId} جاهز للاستلام',
+    },
+    body: {
+      en: 'The supplier marked your order ready for pickup. Open your order for pickup details.',
+      fr: 'Le fournisseur a marqué votre commande prête à retirer. Ouvrez votre commande pour les détails du retrait.',
+      es: 'El proveedor marcó tu pedido listo para recoger. Abre tu pedido para ver los detalles de recogida.',
+      ht: 'Founisè a make kòmand ou a pare pou w vin pran l. Louvri kòmand ou a pou detay yo.',
+      ar: 'وضع المورّد علامة على طلبك بأنه جاهز للاستلام. افتح طلبك لعرض تفاصيل الاستلام.',
+    },
+  },
   // Slice 6f (D-841): the buyer hears when the supplier flags a delay
   // on their marketplace order.
   supplier_order_delayed: {
@@ -4926,6 +4975,13 @@ const EMAIL_TEMPLATES = {
     // G15-B4 (D-905): the shipped/delayed emails link to the order, the
     // same way as the accept/decline and return-resolution emails.
     supplier_order_shipped: {
+      en: 'View Order',
+      fr: 'Voir la commande',
+      es: 'Ver pedido',
+      ht: 'Gade kòmand lan',
+      ar: 'عرض الطلب',
+    },
+    supplier_order_ready: {
       en: 'View Order',
       fr: 'Voir la commande',
       es: 'Ver pedido',

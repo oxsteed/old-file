@@ -120,8 +120,17 @@ export function formatMoney(value, opts = {}) {
   try {
     return new Intl.NumberFormat(locale, intlOptions).format(n);
   } catch (_err) {
-    // Some unusual currency codes / locale combos throw - fall back to USD.
-    return new Intl.NumberFormat('en-US', { ...intlOptions, currency: DEFAULT_CURRENCY }).format(n);
+    // BOOK17: an invalid currency code must never silently relabel the
+    // amount as USD. Show the raw number with its original code.
+    try {
+      const raw = new Intl.NumberFormat(locale, {
+        minimumFractionDigits: intlOptions.minimumFractionDigits ?? 2,
+        maximumFractionDigits: intlOptions.maximumFractionDigits ?? 2,
+      }).format(n);
+      return `${raw} ${String(ccy).toUpperCase()}`;
+    } catch (_e2) {
+      return `${n} ${String(ccy).toUpperCase()}`;
+    }
   }
 }
 

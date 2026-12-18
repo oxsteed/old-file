@@ -198,7 +198,7 @@ function RunsTab({ t, canOperate, onLoaded }) {
                         {shortId(run.runId)}
                       </button>
                     </td>
-                    <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{run.product}</td>
+                    <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{PRODUCT_LABEL_KEYS[run.product] ? t(PRODUCT_LABEL_KEYS[run.product]) : run.product}</td>
                     <td className="px-4 py-3 text-gray-700 dark:text-gray-300 whitespace-nowrap">{run.period?.from} / {run.period?.to}</td>
                     <td className="px-4 py-3"><StatePill value={run.state} t={t} /></td>
                     <td className="px-4 py-3 text-right text-gray-700 dark:text-gray-200">{run.expected}</td>
@@ -739,7 +739,7 @@ function SnapshotsTab({ t, canDecide, onLoaded }) {
                 <tr key={s.id} className="border-t border-gray-200 dark:border-gray-800 hover:bg-white/50 dark:hover:bg-gray-900/50">
                   <td className="px-4 py-3 font-mono text-orange-300" title={s.id}>{shortId(s.id)}</td>
                   <td className="px-4 py-3 font-mono text-gray-600 dark:text-gray-400 max-w-xs truncate" title={s.issuanceKey}>{s.issuanceKey}</td>
-                  <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{s.product}</td>
+                  <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{PRODUCT_LABEL_KEYS[s.product] ? t(PRODUCT_LABEL_KEYS[s.product]) : s.product}</td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300 whitespace-nowrap">{s.period?.from} – {s.period?.to}</td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300 text-right">{s.rowCount}</td>
                   <td className="px-4 py-3 font-mono text-gray-600 dark:text-gray-400" title={s.approval?.decidedBy || ''}>{s.approval?.decidedByName || (s.approval?.decidedBy ? shortId(s.approval.decidedBy) : '–')}</td>
@@ -799,6 +799,13 @@ const REPORT_TYPE_LABEL_KEYS = {
   incomplete_period: 'statementOps.reportType_incomplete_period',
   other_statement_problem: 'statementOps.reportType_other_statement_problem',
 };
+const PRODUCT_LABEL_KEYS = {
+  oxsteed: 'statementOps.product_oxsteed',
+  restaurant: 'statementOps.product_restaurant',
+  restaurant_settlement: 'statementOps.product_restaurant_settlement',
+  helper_earnings: 'statementOps.product_helper_earnings',
+  business: 'statementOps.product_business',
+};
 const REPORT_STATUS_PILL = {
   open: 'stmtops-pill stmtops-pill-amber',
   under_review: 'stmtops-pill stmtops-pill-blue',
@@ -816,6 +823,15 @@ function ReportsTab({ t, onLoaded }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  const transition = async (report, status) => {
+    const note = (status === 'resolved' || status === 'closed')
+      ? window.prompt(t('statementOps.reportResolutionPrompt')) : '';
+    if ((status === 'resolved' || status === 'closed') && !note) return;
+    try {
+      await adminApi.patch(`${BASE}/ops/reports/${report.reportId}`, { status, resolutionNote: note || undefined });
+      await load();
+    } catch (err) { setError(err?.response?.data?.error || t('statementOps.errorLoad')); }
+  };
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
@@ -889,7 +905,7 @@ function ReportsTab({ t, onLoaded }) {
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300 max-w-xs truncate" title={r.reporterId || ''}>
                     {r.reporterName || (r.reporterId ? shortId(r.reporterId) : '-')}
                   </td>
-                  <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{r.product}</td>
+                  <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{PRODUCT_LABEL_KEYS[r.product] ? t(PRODUCT_LABEL_KEYS[r.product]) : r.product}</td>
                   <td className="px-4 py-3 font-mono text-gray-600 dark:text-gray-400" title={r.documentId || ''}>
                     {r.documentId ? shortId(r.documentId) : '-'}
                   </td>
@@ -901,6 +917,14 @@ function ReportsTab({ t, onLoaded }) {
                     <span className={REPORT_STATUS_PILL[r.status] || 'stmtops-pill stmtops-pill-gray'}>
                       {REPORT_STATUS_LABEL_KEYS[r.status] ? t(REPORT_STATUS_LABEL_KEYS[r.status]) : r.status}
                     </span>
+                    {r.resolutionNote ? <span className="block text-xs mt-1">{r.resolutionNote}</span> : null}
+                    {(r.status === 'open' || r.status === 'under_review') ? (
+                      <span className="flex gap-2 mt-1">
+                        {r.status === 'open' ? <button type="button" className="text-xs underline" onClick={() => transition(r, 'under_review')}>{t('statementOps.reportAction_review')}</button> : null}
+                        <button type="button" className="text-xs underline" onClick={() => transition(r, 'resolved')}>{t('statementOps.reportAction_resolve')}</button>
+                        <button type="button" className="text-xs underline" onClick={() => transition(r, 'closed')}>{t('statementOps.reportAction_close')}</button>
+                      </span>
+                    ) : null}
                   </td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300 whitespace-nowrap">{r.createdAt ? adminDate(r.createdAt) : '-'}</td>
                 </tr>

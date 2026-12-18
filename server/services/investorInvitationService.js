@@ -13,7 +13,7 @@ const { mintInvestorInviteGrants } = require('./access/inviteAutoGrant');
 const accessService = require('./access/accessService');
 const { logAdminAction } = require('./auditService');
 
-const SECRET = process.env.OTP_HMAC_SECRET || process.env.JWT_SECRET || 'development-only-investor-invitation-secret';
+const SECRET = process.env.OTP_HMAC_SECRET || process.env.JWT_SECRET || (process.env.NODE_ENV === 'production' ? null : 'development-only-investor-invitation-secret');
 const GENERIC_FAILURE = 'The invitation could not be verified.';
 const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 const CODE_TTL_MS = 15 * 60 * 1000;
@@ -25,6 +25,7 @@ function normalizeEmail(value) {
 }
 
 function hash(value, purpose) {
+  if (!SECRET) { const e = new Error('Investor invitations are not configured'); e.statusCode = 503; e.code = 'investor_invite_misconfigured'; throw e; }
   return crypto.createHmac('sha256', SECRET).update(`${purpose}:${String(value)}`).digest('hex');
 }
 

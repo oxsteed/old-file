@@ -1101,6 +1101,9 @@ function shapeStatementReport(row, namesById) {
     reportType: row.report_type,
     description: row.description,
     status: row.status,
+    resolutionNote: row.resolution_note || null,
+    decidedBy: row.decided_by || null,
+    decidedAt: row.decided_at ? new Date(row.decided_at).toISOString() : null,
     createdAt: new Date(row.created_at).toISOString(),
     updatedAt: new Date(row.updated_at).toISOString(),
   };
@@ -1123,7 +1126,7 @@ router.get('/ops/reports', requireAdmin, requirePermission('view_financials'), a
 
     const { rows } = await pool.query(
       `SELECT id, user_id, product, document_id, report_type, description,
-              status, created_at, updated_at
+              status, resolution_note, decided_by, decided_at, created_at, updated_at
          FROM statement_reports
          ${where}
         ORDER BY created_at DESC, id DESC
@@ -1140,12 +1143,60 @@ router.get('/ops/reports', requireAdmin, requirePermission('view_financials'), a
       total: count ? count.total : 0,
       meta: asOfMeta({
         statusCounts: statusRows.reduce((acc, row) => ({ ...acc, [row.status]: row.count }), {}),
-        note: 'Read-only queue. Reports are observations about an issued statement; this surface never moves money, edits documents, or changes a report status.',
+        note: 'Reports are observations about an issued statement; transitions never move money or edit documents.',
       }),
     });
   } catch (error) {
     next(error);
   }
+});
+
+// BOOK17-A2: report lifecycle. Forward-only transitions, note required
+// to resolve/close, reporter notified of the outcome. Never moves money.
+const REPORT_TRANSITIONS = { open: ['under_review', 'resolved', 'closed'], under_review: ['resolved', 'closed'], resolved: [], closed: [] };
+router.patch('/ops/reports/:id', requireAdmin, requirePermission('manage_financials'), async (req, res, next) => {
+  try {
+    const id = String(req.params.id || '');
+    if (!UUID_RE.test(id)) fail('statement_report_not_found', 'Report not found', 404);
+    const status = String(req.body?.status || '');
+    if (!REPORT_STATUSES.includes(status)) fail('statement_report_status_invalid', 'Unknown report status', 400);
+    const note = typeof req.body?.resolutionNote === 'string' ? req.body.resolutionNote.trim() : '';
+    if ((status === 'resolved' || status === 'closed') && !note) {
+      fail('statement_report_note_required', 'A resolution note is required', 400);
+    }
+    if (note.length > 2000) fail('statement_report_note_too_long', 'Resolution note is too long', 400);
+    const client = await pool.connect();
+    let updated;
+    try {
+      await client.query('BEGIN');
+      const { rows: [row] } = await client.query('SELECT * FROM statement_reports WHERE id = $1 FOR UPDATE', [id]);
+      if (!row) { await client.query('ROLLBACK'); fail('statement_report_not_found', 'Report not found', 404); }
+      if (row.status === status) { updated = row; await client.query('COMMIT'); }
+      else {
+        if (!(REPORT_TRANSITIONS[row.status] || []).includes(status)) {
+          await client.query('ROLLBACK');
+          fail('statement_report_transition_invalid', `Cannot move a ${row.status} report to ${status}`, 409);
+        }
+        const terminal = status === 'resolved' || status === 'closed';
+        const { rows: [u] } = await client.query(
+          `UPDATE statement_reports SET status = $2, resolution_note = COALESCE($3, resolution_note),
+             decided_by = CASE WHEN $4 THEN $5 ELSE decided_by END,
+             decided_at = CASE WHEN $4 THEN CURRENT_TIMESTAMP ELSE decided_at END,
+             updated_at = CURRENT_TIMESTAMP
+           WHERE id = $1 RETURNING *`,
+          [id, status, note || null, terminal, req.user.id]);
+        updated = u;
+        await client.query('COMMIT');
+      }
+    } catch (e) { try { await client.query('ROLLBACK'); } catch {} throw e; } finally { client.release(); }
+    try {
+      await sendNotification({ userId: updated.user_id, type: 'statement_report_updated',
+        data: { report_id: updated.id, status: updated.status, params: {} },
+        action_url: '/statements', idempotencyKey: `statement-report:${updated.id}:${updated.status}` });
+    } catch (e) { logger.warn('statement report notice failed', { error: e.message }); }
+    const namesById = await statementSnapshotService.displayNamesForUserIds(pool, [updated.user_id]);
+    res.json({ item: shapeStatementReport(updated, namesById) });
+  } catch (error) { next(error); }
 });
 
 // GET /audit — bounded, paginated statement audit events from the existing

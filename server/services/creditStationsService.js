@@ -980,6 +980,18 @@ async function confirmSession(input) {
     provisional = prov.rows[0] || null;
   }
   if (!customerUserId) fail('Customer identity is required', 'station_customer_required', 401);
+  // G13S-B1 (cash-in leg): a checkout-restricted customer cannot cash
+  // in at a station, same gate as top-ups/conversions. Cash-out leg
+  // stays open pending Emile's exit-right call (parked, not built).
+  if (session0.kind === 'cash_in') {
+    const { rows: restr } = await pool.query(
+      `SELECT 1 FROM user_restrictions WHERE user_id=$1 AND restriction_type IN ('checkout','all')
+         AND (expires_at IS NULL OR expires_at > NOW()) LIMIT 1`, [customerUserId]).catch(() => ({ rows: [] }));
+    const { rows: susp } = await pool.query(
+      `SELECT is_suspended, suspended_until FROM users WHERE id=$1`, [customerUserId]).catch(() => ({ rows: [] }));
+    const suspended = susp[0]?.is_suspended && (!susp[0].suspended_until || new Date(susp[0].suspended_until) > new Date());
+    if (restr[0] || suspended) fail('Your account is restricted from cashing in', 'station_cash_in_restricted', 403);
+  }
   const pinWeb = !input.customerUserId || Boolean(provisional && !provisional.verified_at);
   try {
   return await withTransaction(pool, async (client) => {
@@ -1251,6 +1263,14 @@ async function suspendStation({ stationId, reason }) {
   if (!rows[0]) fail('Station not found', 'station_not_found', 404);
   await pool.query('INSERT INTO credit_station_aml_flags (station_id, reason_code, detail) VALUES ($1,$2,$3::jsonb)',
     [stationId, 'station_suspended', JSON.stringify({ reason: reason || null })]);
+  // G13S-B2: owner hears about suspension with the reason (G13-C1 shape).
+  try {
+    const { sendNotification } = require('./notificationService');
+    await sendNotification({ userId: rows[0].owner_user_id, type: 'credit_station_suspended',
+      data: { station_id: rows[0].id, reason: reason || null, params: { stationName: rows[0].name || '' } },
+      action_url: '/oxsteed-credit/cashback-stations',
+      idempotencyKey: `station-suspended:${rows[0].id}:${rows[0].updated_at}` });
+  } catch (e) { /* notice failure never un-suspends */ }
   return rows[0];
 }
 async function myStations(ownerUserId) {

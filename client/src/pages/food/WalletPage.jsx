@@ -191,8 +191,13 @@ export default function WalletPage() {
               </div>
               {bonusBalances.length > 0 && (
                 <div className="ox-credit-balance-card">
-                  <div className="ox-credit-balance-top"><span className="ox-credit-wallet-icon"><WalletCards size={23} /></span><div><span>{t('cashback.bonusBalance')}</span><strong>{money(Number(bonusBalances[0].spendableMinor) || 0, bonusBalances[0].currencyCode)}</strong></div></div>
-                  <p className="ox-credit-panel-copy">{t('cashback.walletSummaryLine', { pending: money(Number(bonusBalances[0].pendingMinor) || 0, bonusBalances[0].currencyCode) })}</p>
+                  {bonusBalances.map((b) => (
+                    <div key={b.currencyCode}>
+                      <div className="ox-credit-balance-top"><span className="ox-credit-wallet-icon"><WalletCards size={23} /></span><div><span>{t('cashback.bonusBalance')}</span><strong>{money(Number(b.spendableMinor) || 0, b.currencyCode)}</strong></div></div>
+                      <p className="ox-credit-panel-copy">{t('cashback.walletSummaryLine', { pending: money(Number(b.pendingMinor) || 0, b.currencyCode) })}</p>
+                      {Number(b.negativeOffsetMinor) > 0 ? <p className="ox-credit-panel-copy">{t('cashback.negativeOffset', { amount: money(Number(b.negativeOffsetMinor), b.currencyCode) })}</p> : null}
+                    </div>
+                  ))}
                   <Link to="/oxsteed-credit/cashback-stations" className="ox-credit-detail-link">{t('cashback.viewCashback')} <ArrowUpRight size={14} /></Link>
                 </div>
               )}
