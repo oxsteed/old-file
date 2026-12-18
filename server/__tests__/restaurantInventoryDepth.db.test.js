@@ -106,6 +106,7 @@ if (rawUrl) {
         restaurant_id BIGINT, location_id BIGINT, name TEXT, category TEXT DEFAULT 'general',
         unit TEXT DEFAULT 'ea', quantity NUMERIC(12,3) DEFAULT 0,
         reorder_point NUMERIC(12,3) DEFAULT 0, par_level NUMERIC(12,3) DEFAULT 0,
+        low_stock_threshold NUMERIC(12,3) DEFAULT 0,
         supplier_name TEXT, supplier_id BIGINT, storage_area_id BIGINT,
         lead_time_days INTEGER, count_interval_days INTEGER,
         is_active BOOLEAN DEFAULT TRUE, deleted_at TIMESTAMPTZ,
@@ -140,7 +141,7 @@ if (rawUrl) {
         replenishment_basis JSONB, created_at TIMESTAMPTZ DEFAULT NOW(),
         updated_at TIMESTAMPTZ DEFAULT NOW());
       CREATE TEMP TABLE restaurant_inventory_order_reservations (id BIGSERIAL PRIMARY KEY,
-        restaurant_id BIGINT, inventory_item_id BIGINT, quantity NUMERIC(12,3),
+        restaurant_id BIGINT, location_id BIGINT, inventory_item_id BIGINT, quantity NUMERIC(12,3),
         status TEXT DEFAULT 'reserved', expires_at TIMESTAMPTZ);
       CREATE TEMP TABLE restaurant_inventory_count_sessions (id BIGSERIAL PRIMARY KEY,
         restaurant_id BIGINT, location_id BIGINT, storage_area_id BIGINT, name TEXT,
@@ -189,7 +190,7 @@ if (rawUrl) {
         auto_manage BOOLEAN DEFAULT TRUE, created_by UUID,
         created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
       CREATE TEMP TABLE restaurant_store_menu_overrides (restaurant_id BIGINT, location_id BIGINT,
-        menu_item_id BIGINT, is_available BOOLEAN, inventory_available BOOLEAN,
+        menu_item_id BIGINT, is_available BOOLEAN, available_again_at TIMESTAMPTZ, inventory_available BOOLEAN,
         inventory_availability_state TEXT, updated_by UUID, updated_at TIMESTAMPTZ,
         PRIMARY KEY (restaurant_id, location_id, menu_item_id));
       CREATE TEMP TABLE restaurant_inventory_availability_events (id BIGSERIAL PRIMARY KEY,

@@ -1117,12 +1117,12 @@ exports.draftReplenishment = async (req, res, next) => {
       const created = [];
       const skipped = [];
       for (const suggestion of suggestions) {
-        if (!suggestion.basis.needsOrder || suggestion.basis.suggestedQuantity <= 0) {
-          skipped.push({ inventoryItemId: suggestion.inventoryItemId, name: suggestion.name, reason: 'no_need' });
-          continue;
-        }
         if (suggestion.openRequestCount > 0) {
           skipped.push({ inventoryItemId: suggestion.inventoryItemId, name: suggestion.name, reason: 'open_request_exists' });
+          continue;
+        }
+        if (!suggestion.basis.needsOrder || suggestion.basis.suggestedQuantity <= 0) {
+          skipped.push({ inventoryItemId: suggestion.inventoryItemId, name: suggestion.name, reason: 'no_need' });
           continue;
         }
         const { rows: [locked] } = await client.query(
