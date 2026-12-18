@@ -793,6 +793,6 @@ const NOTIFICATION_TYPES = [
   { type: 'lender_invite_sent', group: 'account' },
 ];
 
-const NOTIFICATION_TYPE_GROUPS = ['work', 'payments', 'orders', 'appointments', 'messages', 'media', 'restaurant', 'credit', 'support', 'account', 'other'];
+const NOTIFICATION_TYPE_GROUPS = ['work', 'payments', 'orders', 'appointments', 'messages', 'media', 'restaurant', 'credit', 'statements', 'support', 'account', 'other'];
 
 module.exports = { NOTIFICATION_TYPES, NOTIFICATION_TYPE_GROUPS };

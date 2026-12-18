@@ -167,7 +167,7 @@ dbDescribe('approved earnings export against the real database', () => {
     expect(res.headers['content-type']).toMatch(/text\/csv/);
     expect(res.headers['content-disposition']).toContain(`affiliate-earnings-${program.id}.csv`);
     const lines = res.body.trim().split('\r\n');
-    expect(lines[0]).toBe('commission_id,order_id,product_name,commission_cents,commission_rate,status,earned_at,payout_id,payout_reference');
+    expect(lines[0]).toBe('commission_id,order_id,product_name,commission_cents,commission_rate,status,earned_at,payout_id,payout_reference,payable,not_payable_reason');
     // Exactly the two approved rows: 500 confirmed, 700 paid. (A naive
     // split(',') breaks on the quoted product name, so the amount is
     // read with the cents,rate,status shape instead.)
