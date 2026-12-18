@@ -54,7 +54,9 @@ CREATE TABLE IF NOT EXISTS pricing_quotes (
   rule_id         BIGINT       REFERENCES pricing_rules(id) ON DELETE SET NULL,
   rule_version    INTEGER      NOT NULL,
   quote           JSONB        NOT NULL,
-  created_by      UUID         REFERENCES users(id) ON DELETE SET NULL,
+  -- Historical creator id with no FK: ON DELETE SET NULL would UPDATE this
+  -- table, which the immutability rule below blocks, breaking user deletion.
+  created_by      UUID,
   created_at      TIMESTAMPTZ  NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS idx_pricing_quotes_subject
