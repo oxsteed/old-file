@@ -14,6 +14,7 @@
 const ENCRYPTED_COLUMNS = Object.freeze([
   { table: 'public.users', column: 'totp_secret', purpose: 'tokens', pkColumns: ['id'], bindingColumn: 'id' },
   { table: 'public.users', column: 'didit_session_payload_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'id' },
+  { table: 'public.verification_event_ledger', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.w9_records', column: 'tin_encrypted', purpose: 'tax', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.owner_payment_methods', column: 'payment_identifier_encrypted', purpose: 'payout', pkColumns: ['id'], bindingColumn: 'owner_id' },
   { table: 'public.tool_rental_invoices', column: 'payment_identifier_encrypted', purpose: 'payout', pkColumns: ['id'], bindingColumn: 'owner_id' },

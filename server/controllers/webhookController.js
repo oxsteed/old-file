@@ -1,4 +1,6 @@
 const diditEntityLink = require('../services/diditEntityLink');
+const verificationEventLedger = require('../services/verificationEventLedger');
+const { providerCostMinor } = require('../services/diditWorkflowRouting');
 const crypto = require('crypto');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
@@ -2426,6 +2428,53 @@ async function syncHelperIdentityBadge(userId) {
   }
 }
 
+// Encrypted 5-year verification event ledger (2026-12-17/18): every
+// terminal Didit verdict lands in OxSteed's own ledger with result,
+// time, document type/country, risk and consent as ciphertext only.
+// The mint-time pending event carries the workflow tier and purpose;
+// legacy sessions minted before the ledger fall back to base tier.
+// A ledger failure throws so the webhook receipt is marked failed and
+// the provider retries, instead of a verdict with no record.
+async function recordDiditLedgerVerdict(body, normalizedStatus) {
+  const known = ['approved', 'declined', 'expired', 'abandoned',
+    'canceled', 'cancelled', 'in_review'];
+  if (!known.includes(normalizedStatus)) return;
+  const sessionId = body.session_id;
+  const { rows } = await db.query(
+    `SELECT vel.user_id, vel.workflow_tier, vel.purpose, u.didit_status
+       FROM verification_event_ledger vel
+       LEFT JOIN users u ON u.id = vel.user_id
+      WHERE vel.provider = 'didit' AND vel.provider_session_hash = $1
+        AND vel.result = 'pending'
+      ORDER BY vel.event_at DESC LIMIT 1`,
+    [verificationEventLedger.sessionHash(sessionId)],
+  );
+  let owner = rows[0];
+  if (!owner) {
+    const { rows: legacy } = await db.query(
+      `SELECT COALESCE(
+          (SELECT id FROM users WHERE didit_session_id = $1 LIMIT 1),
+          (SELECT user_id FROM identity_verifications WHERE didit_session_id = $1 LIMIT 1)
+        ) AS user_id,
+        (SELECT didit_status FROM users WHERE didit_session_id = $1 LIMIT 1) AS didit_status`,
+      [sessionId],
+    );
+    if (!legacy[0]?.user_id) return;
+    owner = { user_id: legacy[0].user_id, workflow_tier: 'base', purpose: 'base', didit_status: legacy[0].didit_status };
+  }
+  const result = normalizedStatus === 'approved' && owner.didit_status === 'duplicate'
+    ? 'duplicate' : normalizedStatus;
+  await verificationEventLedger.recordVerificationEvent(db, {
+    userId: owner.user_id,
+    workflowTier: owner.workflow_tier,
+    purpose: owner.purpose,
+    result,
+    sessionId,
+    detail: verificationEventLedger.detailFromDecision(body),
+    providerCostMinor: providerCostMinor(owner.workflow_tier),
+  });
+}
+
 exports.diditWebhook = async (req, res, next) => {
   let receiptId = null;
   // Hoisted so the catch block can log the inner error with webhook context
@@ -2774,6 +2823,7 @@ exports.diditWebhook = async (req, res, next) => {
       });
     }
 
+    await recordDiditLedgerVerdict(body, normalizedStatus);
     await markWebhookEventProcessed(receiptId);
     res.json({ received: true });
   } catch (err) {

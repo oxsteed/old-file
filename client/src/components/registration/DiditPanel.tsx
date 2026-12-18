@@ -29,6 +29,9 @@ export default function DiditPanel({ onVerified, onBack }: Props) {
   // waiting" and offers a manual check instead of flipping to failed.
   const [pollTimedOut, setPollTimedOut] = useState(false);
   const [skipping, setSkipping] = useState(false);
+  // Server routing/pricing quote from /didit/status: workflow tier
+  // (base vs Money Tier AML) and the price that applies to this user.
+  const [quote, setQuote] = useState<{ workflowTier?: string; pricing?: { amountMinor?: number; creditAmountMinor?: number; firstRequiredFree?: boolean } } | null>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const { refreshUser } = useAuth();
   const { t } = useTranslation();
@@ -43,6 +46,7 @@ export default function DiditPanel({ onVerified, onBack }: Props) {
     const checkReturning = async () => {
       try {
         const { data } = await api.get('/didit/status');
+        if (data.workflowTier || data.pricing) setQuote(data);
         if (data.status === 'verified') {
           setStatus('verified');
           toast.success(t('didit.verifiedToast'));
@@ -83,7 +87,7 @@ export default function DiditPanel({ onVerified, onBack }: Props) {
         startPolling();
       }
     } catch (err: any) {
-      if (err.response?.data?.error === 'verification_unavailable') {
+      if (err.response?.data?.error === 'verification_unavailable' || err.response?.data?.code === 'didit_money_workflow_unconfigured') {
         setStatus('unavailable');
       } else {
         setStatus('failed');
@@ -315,6 +319,17 @@ export default function DiditPanel({ onVerified, onBack }: Props) {
             <Shield size={14} className="text-orange-500 shrink-0 mt-0.5" />
             <span>{t('didit.notice')}</span>
           </div>
+          {quote?.pricing && (
+            <p className="text-xs text-gray-400 text-center max-w-[36ch] leading-relaxed">
+              {quote.pricing.firstRequiredFree
+                ? t('didit.pricingFirstRequiredFree')
+                : t('didit.pricingOptional', {
+                    amount: ((quote.pricing.amountMinor ?? 100) / 100).toFixed(2),
+                    creditAmount: ((quote.pricing.creditAmountMinor ?? 90) / 100).toFixed(2),
+                  })}
+              {quote.workflowTier === 'money' && <> {t('didit.moneyTierNote')}</>}
+            </p>
+          )}
           <div className="w-full flex flex-col gap-3">
             <button
               type="button"
