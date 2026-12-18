@@ -291,6 +291,8 @@ const NOTIFICATION_TYPES = [
   { type: 'supplier_order_ready', group: 'orders' },
   { type: 'statement_report_updated', group: 'statements' },
   { type: 'credit_station_suspended', group: 'credit' },
+  { type: 'learn_mentor_matched', group: 'media' },
+  { type: 'learn_assessment_withdrawn', group: 'media' },
   // Slice 6f (D-841): the buyer hears when the supplier flags a delay
   // on their marketplace order.
   { type: 'supplier_order_delayed', group: 'orders' },

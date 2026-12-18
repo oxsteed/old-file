@@ -338,18 +338,32 @@ async function requestAssessment(req, res, next) {
 }
 
 async function attachLatestDecision(rows) {
-  const out = [];
-  for (const row of rows) {
-    const decision = await assessment.loadLatestDecision(pool, row.id);
-    const openAppeal = await assessment.loadOpenAppeal(pool, row.id);
+  // G16-A29: batched, one query per relation, no per-row N+1.
+  if (!rows.length) return [];
+  const ids = rows.map((r) => r.id);
+  const rubricIds = [...new Set(rows.map((r) => r.rubric_id).filter(Boolean))];
+  const [decisions, appeals, rubrics] = await Promise.all([
+    pool.query(
+      `SELECT DISTINCT ON (assessment_id) * FROM learner_assessment_decisions
+        WHERE assessment_id = ANY($1) ORDER BY assessment_id, created_at DESC`, [ids]),
+    pool.query(
+      `SELECT DISTINCT ON (assessment_id) id, assessment_id FROM learner_assessment_appeals
+        WHERE assessment_id = ANY($1) AND status = 'open' ORDER BY assessment_id, created_at DESC`, [ids]),
+    Promise.all(rubricIds.map((id) => assessment.loadRubricById(pool, id))),
+  ]);
+  const decisionBy = new Map(decisions.rows.map((d) => [String(d.assessment_id), d]));
+  const appealBy = new Map(appeals.rows.map((a) => [String(a.assessment_id), a]));
+  const rubricBy = new Map(rubrics.filter(Boolean).map((r) => [String(r.id), r]));
+  return rows.map((row) => {
+    const decision = decisionBy.get(String(row.id));
     const serialized = assessment.serializeAssessment(row);
     serialized.latestDecision = decision
-      ? assessment.serializeDecision(decision, (await assessment.loadRubricById(pool, row.rubric_id))?.criteria || [])
+      ? assessment.serializeDecision(decision, rubricBy.get(String(row.rubric_id))?.criteria || [])
       : null;
+    const openAppeal = appealBy.get(String(row.id));
     serialized.openAppealId = openAppeal ? String(openAppeal.id) : null;
-    out.push(serialized);
-  }
-  return out;
+    return serialized;
+  });
 }
 
 async function listMyAssessments(req, res, next) {
@@ -491,6 +505,16 @@ async function recordDecision(req, res, next) {
         code: 'match_not_active',
       });
     }
+    // G16-A21: consent revocation is fail-closed on the decision write
+    // that mints a verified skill, not only on the evidence read.
+    const consent = await mentoring.loadActiveConsent(client, row.learner_id, row.assessor_id);
+    if (!consent || !(consent.scope || []).includes('submissions')) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        error: 'The learner has not granted (or has revoked) consent to share practice work',
+        code: 'consent_required',
+      });
+    }
     const rubric = await assessment.loadRubricById(client, row.rubric_id);
     if (!rubric) {
       await client.query('ROLLBACK');
@@ -552,6 +576,8 @@ async function recordDecision(req, res, next) {
   }
 }
 
+// Decline is deliberately consent-free (G16-A21): it mints nothing, and
+// a revoked consent must not trap the assessor in an open request.
 async function declineAssessment(req, res, next) {
   const assessmentId = String(req.params.id || '');
   if (!UUID_RE.test(assessmentId)) {
@@ -638,6 +664,11 @@ async function withdrawAssessment(req, res, next) {
       });
     }
     const updated = await assessment.loadAssessment(pool, rows[0].id);
+    try {
+      await sendNotification({ userId: row.assessor_id, type: 'learn_assessment_withdrawn',
+        data: { learner_id: row.learner_id, assessor_id: row.assessor_id, assessment_id: assessmentId, skill_name: row.skill_name },
+        action_url: '/learn', idempotencyKey: `learn-assessment-withdrawn:${assessmentId}` });
+    } catch (notifyErr) { logger.warn('Assessment withdrawn notice failed (non-fatal)', { error: notifyErr.message }); }
     return res.json({ assessment: assessment.serializeAssessment(updated) });
   } catch (err) {
     logger.error('Error withdrawing skill assessment', { error: err });
@@ -1010,6 +1041,15 @@ async function decideAppeal(req, res, next) {
       });
     } catch (notifyErr) {
       logger.warn('Appeal decided notice failed (non-fatal)', { error: notifyErr.message });
+    }
+    // G16-A29: an overturned appeal returns the assessment to the
+    // assessor, who must hear they need to re-decide.
+    if (decision !== 'upheld') {
+      try {
+        await sendNotification({ userId: row.assessor_id, type: 'learn_assessment_requested',
+          data: { learner_id: appeal.learner_id, assessor_id: row.assessor_id, assessment_id: row.id, skill_name: row.skill_name },
+          action_url: '/learn', idempotencyKey: `learn-appeal-overturned-assessor:${appealId}` });
+      } catch (notifyErr) { logger.warn('Appeal overturned assessor notice failed (non-fatal)', { error: notifyErr.message }); }
     }
     return res.json({
       assessment: assessment.serializeAssessment(updated),

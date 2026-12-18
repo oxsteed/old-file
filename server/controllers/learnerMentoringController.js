@@ -142,7 +142,7 @@ async function putMyMentorProfile(req, res, next) {
         JOIN users u ON u.id = m.user_id WHERE m.id = $1`,
       [rows[0].id],
     );
-    return res.json({ mentor: mentoring.serializeMentorProfile(named[0]) });
+    return res.json({ mentor: mentoring.serializeMentorProfile(named[0], { includeReview: true }) });
   } catch (err) {
     logger.error('Error saving mentor profile', { error: err });
     return next(new AppError('Failed to save mentor profile', 500, 'mentor_profile_failed'));
@@ -155,7 +155,7 @@ async function getMyMentorProfile(req, res, next) {
     if (!row) {
       return next(new AppError('Mentor profile not found', 404, 'mentor_profile_not_found'));
     }
-    return res.json({ mentor: mentoring.serializeMentorProfile(row) });
+    return res.json({ mentor: mentoring.serializeMentorProfile(row, { includeReview: true }) });
   } catch (err) {
     logger.error('Error loading mentor profile', { error: err });
     return next(new AppError('Failed to load mentor profile', 500, 'mentor_profile_failed'));
@@ -215,7 +215,7 @@ async function adminListMentorProfiles(req, res, next) {
   }
   try {
     const rows = await mentoring.listMentorProfilesAdmin(pool, status === 'all' ? null : status);
-    return res.json({ mentors: rows.map(mentoring.serializeMentorProfile) });
+    return res.json({ mentors: rows.map((r) => mentoring.serializeMentorProfile(r, { includeReview: true })) });
   } catch (err) {
     logger.error('Error listing mentor profiles for admin', { error: err });
     return next(new AppError('Failed to list mentor profiles', 500, 'mentor_profiles_failed'));
@@ -268,7 +268,7 @@ async function adminReviewMentorProfile(req, res, next) {
         JOIN users u ON u.id = m.user_id WHERE m.user_id = $1`,
       [mentorId],
     );
-    return res.json({ mentor: mentoring.serializeMentorProfile(named[0]) });
+    return res.json({ mentor: mentoring.serializeMentorProfile(named[0], { includeReview: true }) });
   } catch (err) {
     logger.error('Error reviewing mentor profile', { error: err });
     return next(new AppError('Failed to review mentor profile', 500, 'mentor_profile_failed'));
@@ -336,6 +336,11 @@ async function getConsentPreview(req, res, next) {
       mentoring.buildShareableData(pool, req.user.id),
       mentoring.loadLatestConsent(pool, req.user.id, mentorId),
     ]);
+    // G16-A24: an unapproved mentor is invisible here too, unless the
+    // learner already holds a consent row for them.
+    if (mentor.approval_status !== 'approved' && !consent) {
+      return next(new AppError('Mentor not found', 404, 'mentor_not_found'));
+    }
     return res.json({
       mentor: mentoring.serializeMentorProfile(mentor),
       consent: mentoring.serializeConsent(consent),
@@ -491,6 +496,11 @@ async function createMatch(req, res, next) {
       [req.user.id, mentorId],
     );
     const created = await mentoring.loadMatch(pool, rows[0].id);
+    try {
+      await sendNotification({ userId: mentorId, type: 'learn_mentor_matched',
+        data: { learner_id: req.user.id, mentor_id: mentorId, match_id: rows[0].id },
+        action_url: '/learn', idempotencyKey: `learn-mentor-matched:${rows[0].id}` });
+    } catch (notifyErr) { logger.warn('Mentor matched notice failed (non-fatal)', { error: notifyErr.message }); }
     return res.status(201).json({ match: mentoring.serializeMatch(created) });
   } catch (err) {
     if (err?.code === '23505') {
@@ -922,6 +932,9 @@ async function createFeedback(req, res, next) {
     });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
+    if (err?.code === '23505') {
+      return res.status(409).json({ error: 'A revision request is already open for this practice work', code: 'revision_request_open' });
+    }
     logger.error('Error creating mentor feedback', { error: err });
     return next(new AppError('Failed to give mentor feedback', 500, 'mentor_feedback_failed'));
   } finally {
@@ -1059,6 +1072,11 @@ async function reassignMatch(req, res, next) {
         logger.warn('Reassignment notice to old mentor failed (non-fatal)', { error: notifyErr.message });
       }
     }
+    try {
+      await sendNotification({ userId: newMentorId, type: 'learn_mentor_matched',
+        data: { learner_id: req.user.id, mentor_id: newMentorId, match_id: newMatch.id },
+        action_url: '/learn', idempotencyKey: `learn-mentor-matched:${newMatch.id}` });
+    } catch (notifyErr) { logger.warn('New mentor matched notice failed (non-fatal)', { error: notifyErr.message }); }
     for (const stranded of strandedAssessments) {
       try {
         await sendNotification({

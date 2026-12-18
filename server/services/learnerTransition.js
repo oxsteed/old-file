@@ -208,7 +208,8 @@ async function loadOpenApplicationForLearner(client, learnerId, openingId) {
 }
 
 async function countMissingRequired(client, learnerId, openingId) {
-  const detail = await opportunities.getMatchedOpening(learnerId, openingId);
+  // G16-B27: promoted openings still have real gaps; never freeze 0.
+  const detail = await opportunities.getMatchedOpening(learnerId, openingId, { includePromoted: true });
   if (!detail) return 0;
   return detail.gaps.filter((g) => g.required && g.status !== 'met').length;
 }
@@ -343,7 +344,7 @@ async function retransferVerifiedProgress(learnerId, handoffId) {
 // ── 838: Missing evidence checklist ───────────────────────────────────
 
 async function buildEvidenceChecklist(learnerId, openingId) {
-  const detail = await opportunities.getMatchedOpening(learnerId, openingId);
+  const detail = await opportunities.getMatchedOpening(learnerId, openingId, { includePromoted: true });
   if (!detail) return null;
   const readiness = await opportunities.loadReadiness(pool, learnerId);
   const guides = readiness.allGuides || [];
@@ -546,9 +547,9 @@ function serializeFirstAssignment(row, items) {
   };
 }
 
-async function loadFirstAssignment(client, learnerId, assignmentId) {
+async function loadFirstAssignment(client, learnerId, assignmentId, { lock = false } = {}) {
   const { rows } = await client.query(
-    `SELECT * FROM learner_first_assignments WHERE id = $1 AND learner_id = $2`,
+    `SELECT * FROM learner_first_assignments WHERE id = $1 AND learner_id = $2${lock ? ' FOR UPDATE' : ''}`,
     [assignmentId, learnerId],
   );
   return rows[0] || null;
@@ -603,21 +604,23 @@ async function getFirstAssignment(learnerId, applicationId) {
 }
 
 async function addFirstAssignmentItem(learnerId, assignmentId, label) {
-  const assignment = await loadFirstAssignment(pool, learnerId, assignmentId);
+  return withTransaction(pool, async (client) => {
+  const assignment = await loadFirstAssignment(client, learnerId, assignmentId, { lock: true });
   if (!assignment) throw notFound('First assignment support not found', 'assignment_not_found');
   if (assignment.status !== 'active') throw conflict('This support is completed', 'assignment_completed');
-  const { rows: [row] } = await pool.query(
+  const { rows: [row] } = await client.query(
     `INSERT INTO learner_first_assignment_items (assignment_id, label, is_starter, sort)
        VALUES ($1, $2, FALSE, (SELECT COALESCE(MAX(sort), -1) + 1 FROM learner_first_assignment_items WHERE assignment_id = $1))
        RETURNING *`,
     [assignmentId, label],
   );
   return row;
+  }, 'learner_first_assignment_add');
 }
 
 async function setFirstAssignmentItemDone(learnerId, assignmentId, itemId, done) {
   return withTransaction(pool, async (client) => {
-    const assignment = await loadFirstAssignment(client, learnerId, assignmentId);
+    const assignment = await loadFirstAssignment(client, learnerId, assignmentId, { lock: true });
     if (!assignment) throw notFound('First assignment support not found', 'assignment_not_found');
     if (assignment.status !== 'active') throw conflict('This support is completed', 'assignment_completed');
     const { rows: [row] } = await client.query(
@@ -634,10 +637,11 @@ async function setFirstAssignmentItemDone(learnerId, assignmentId, itemId, done)
 }
 
 async function deleteFirstAssignmentItem(learnerId, assignmentId, itemId) {
-  const assignment = await loadFirstAssignment(pool, learnerId, assignmentId);
+  return withTransaction(pool, async (client) => {
+  const assignment = await loadFirstAssignment(client, learnerId, assignmentId, { lock: true });
   if (!assignment) throw notFound('First assignment support not found', 'assignment_not_found');
   if (assignment.status !== 'active') throw conflict('This support is completed', 'assignment_completed');
-  const { rows: [row] } = await pool.query(
+  const { rows: [row] } = await client.query(
     `SELECT * FROM learner_first_assignment_items WHERE id = $1 AND assignment_id = $2`,
     [itemId, assignmentId],
   );
@@ -645,13 +649,14 @@ async function deleteFirstAssignmentItem(learnerId, assignmentId, itemId) {
   if (row.is_starter) {
     throw conflict('Starter items stay on the checklist; mark them done instead', 'starter_item');
   }
-  await pool.query(`DELETE FROM learner_first_assignment_items WHERE id = $1`, [itemId]);
+  await client.query(`DELETE FROM learner_first_assignment_items WHERE id = $1`, [itemId]);
   return true;
+  }, 'learner_first_assignment_delete');
 }
 
 async function requestMentorCheckin(learnerId, assignmentId, mentorId, note) {
   return withTransaction(pool, async (client) => {
-    const assignment = await loadFirstAssignment(client, learnerId, assignmentId);
+    const assignment = await loadFirstAssignment(client, learnerId, assignmentId, { lock: true });
     if (!assignment) throw notFound('First assignment support not found', 'assignment_not_found');
     if (assignment.status !== 'active') throw conflict('This support is completed', 'assignment_completed');
     const { rows: [match] } = await client.query(
@@ -732,7 +737,7 @@ async function listMentorCheckins(mentorId) {
 
 async function completeFirstAssignment(learnerId, assignmentId) {
   return withTransaction(pool, async (client) => {
-    const assignment = await loadFirstAssignment(client, learnerId, assignmentId);
+    const assignment = await loadFirstAssignment(client, learnerId, assignmentId, { lock: true });
     if (!assignment) throw notFound('First assignment support not found', 'assignment_not_found');
     if (assignment.status !== 'active') throw conflict('This support is already completed', 'assignment_completed');
     const items = await loadFirstAssignmentItems(client, assignmentId);

@@ -9255,7 +9255,7 @@ export default function LearnModePage() {
               <button
                 type="button"
                 className="lrn-complete-btn"
-                disabled={!shareViewer || shareBusy}
+                disabled={!shareViewer || shareBusy || (shareSamples.length + shareSkills.length === 0)}
                 onClick={handleShareCreate} data-track="ui.97d473d449.98"
               >
                 {t('learn.recordExperience.shareCreate')}
@@ -9276,9 +9276,9 @@ export default function LearnModePage() {
                 <li key={link.id} className="lrn-learn-item">
                   <div className="lrn-learn-item-title">{t('learn.recordExperience.linkExpires', { date: new Date(link.expiresAt).toLocaleDateString() })}</div>
                   <span className="lrn-learn-item-state">
-                    {`${link.items.workSampleIds.length + link.items.skillNames.length} · ${link.revokedAt ? t('learn.recordExperience.linkRevoked') : ''}`}
+                    {`${link.items.workSampleIds.length + link.items.skillNames.length} · ${link.revokedAt ? t('learn.recordExperience.linkRevoked') : (new Date(link.expiresAt).getTime() <= Date.now() ? t('learn.recordExperience.linkExpired') : '')}`}
                   </span>
-                  {!link.revokedAt && (
+                  {!link.revokedAt && new Date(link.expiresAt).getTime() > Date.now() && (
                     <>
                       <button
                         type="button"
@@ -9322,7 +9322,7 @@ export default function LearnModePage() {
               <button
                 type="button"
                 className="lrn-complete-btn"
-                disabled={linkBusy}
+                disabled={linkBusy || (linkSamples.length + linkSkills.length === 0)}
                 onClick={handleLinkCreate} data-track="ui.97d473d449.100"
               >
                 {t('learn.recordExperience.linkCreate')}
@@ -9342,9 +9342,11 @@ export default function LearnModePage() {
                 <li key={p.id} className="lrn-learn-item">
                   <div className="lrn-learn-item-title">{p.title} — {p.learnerDisplayName}</div>
                   {(p.items || []).map((item) => (
-                    <p key={item.id} className="lrn-program-intro">
-                      {item.kind === 'work_sample' ? item.title : item.skillName}
-                    </p>
+                    <div key={item.id} className="lrn-program-intro">
+                      <p>{item.kind === 'work_sample' ? item.title : item.skillName}</p>
+                      {item.body && <p>{item.body}</p>}
+                      {item.linkUrl && <p><a href={item.linkUrl} target="_blank" rel="noreferrer">{item.linkUrl}</a></p>}
+                    </div>
                   ))}
                 </li>
               ))}

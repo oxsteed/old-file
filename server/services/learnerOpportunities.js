@@ -350,7 +350,7 @@ function publicOpeningSummary(opening) {
 // is refused here too, so detail, shortlist, and reminder reads by
 // id cannot bypass the matched list's promoted exclusion. Callers
 // already map a null here to the same 404 as a missing opening.
-async function loadOpenOpening(client, openingId) {
+async function loadOpenOpening(client, openingId, { includePromoted = false } = {}) {
   const { rows } = await client.query(
     `SELECT o.*
        FROM career_openings o
@@ -358,11 +358,11 @@ async function loadOpenOpening(client, openingId) {
         AND o.status = 'open'
         AND o.moderation_status = 'ok'
         AND o.is_internal = FALSE
-        AND (o.promoted_until IS NULL OR o.promoted_until <= NOW())
+        AND ($2::boolean OR o.promoted_until IS NULL OR o.promoted_until <= NOW())
         AND (o.opens_at IS NULL OR o.opens_at <= NOW())
         AND (COALESCE(o.applications_close_at, o.closes_at) IS NULL
              OR COALESCE(o.applications_close_at, o.closes_at) >= NOW())`,
-    [openingId],
+    [openingId, includePromoted],
   );
   return rows[0] || null;
 }
@@ -543,9 +543,9 @@ async function listMatchedOpenings(learnerId, query = {}) {
   };
 }
 
-async function getMatchedOpening(learnerId, openingId) {
+async function getMatchedOpening(learnerId, openingId, opts = {}) {
   const readiness = await loadReadiness(pool, learnerId);
-  const opening = await loadOpenOpening(pool, openingId);
+  const opening = await loadOpenOpening(pool, openingId, opts);
   if (!opening) return null;
   const row = await loadOpeningRow(pool, openingId);
   return {

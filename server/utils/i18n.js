@@ -102,6 +102,38 @@ const T = {
     },
   },
   // G15-B17: pickup orders are ready, never shipped.
+  learn_mentor_matched: {
+    title: {
+      en: 'A learner matched with you as mentor',
+      fr: 'Un apprenant vous a choisi comme mentor',
+      es: 'Un estudiante te eligió como mentor',
+      ht: 'Yon elèv chwazi w kòm mantò',
+      ar: 'اختارك متعلم كمرشد',
+    },
+    body: {
+      en: 'Open Learn to see your new mentor match.',
+      fr: 'Ouvrez Learn pour voir votre nouveau jumelage mentor.',
+      es: 'Abre Learn para ver tu nueva asignación de mentoría.',
+      ht: 'Louvri Learn pou w wè nouvo match mantò w la.',
+      ar: 'افتح التعلم لعرض تطابق الإرشاد الجديد.',
+    },
+  },
+  learn_assessment_withdrawn: {
+    title: {
+      en: 'An assessment request was withdrawn',
+      fr: "Une demande d'évaluation a été retirée",
+      es: 'Una solicitud de evaluación fue retirada',
+      ht: 'Yo retire yon demann evalyasyon',
+      ar: 'تم سحب طلب تقييم',
+    },
+    body: {
+      en: 'Open Learn to see your assessment list.',
+      fr: 'Ouvrez Learn pour voir votre liste d’évaluations.',
+      es: 'Abre Learn para ver tu lista de evaluaciones.',
+      ht: 'Louvri Learn pou w wè lis evalyasyon w yo.',
+      ar: 'افتح التعلم لعرض قائمة التقييمات.',
+    },
+  },
   credit_station_suspended: {
     title: {
       en: 'Your station {stationName} was suspended',

@@ -51,6 +51,7 @@ export default function LearnCohortsAdmin() {
   const [announcementTitle, setAnnouncementTitle] = useState('');
   const [announcementBody, setAnnouncementBody] = useState('');
   const [announcementBusy, setAnnouncementBusy] = useState(false);
+  const [announcementResult, setAnnouncementResult] = useState('');
 
   const { data: cohortsData, error: cohortsError, loading: cohortsLoading, reload: reloadCohorts } =
     useAbortableFetch(async (signal) => {
@@ -231,10 +232,16 @@ export default function LearnCohortsAdmin() {
     setAnnouncementBusy(true);
     setDetailError('');
     try {
-      await adminApi.post(`/learn/admin/cohorts/${selectedId}/announcements`, {
+      const { data } = await adminApi.post(`/learn/admin/cohorts/${selectedId}/announcements`, {
         title: announcementTitle.trim(),
         body: announcementBody.trim(),
       });
+      const n = data?.notifications || data?.announcement?.notifications;
+      if (n) {
+        setAnnouncementResult(t('adminLearnCohorts.announcementResult', {
+          sent: n.sent ?? 0, attempted: n.attempted ?? 0, failed: n.failed ?? 0,
+        }) + (n.complete === false ? ` ${t('adminLearnCohorts.announcementPartial')}` : ''));
+      }
       setAnnouncementTitle('');
       setAnnouncementBody('');
       loadDetail(selectedId);
@@ -478,6 +485,7 @@ export default function LearnCohortsAdmin() {
               {t('adminLearnCohorts.announcementBodyLabel')}
               <textarea value={announcementBody} maxLength={5000} onChange={(e) => setAnnouncementBody(e.target.value)} placeholder={t('adminLearnCohorts.announcementBodyPlaceholder')} required />
             </label>
+            {announcementResult && <p role="status">{announcementResult}</p>}
             <button type="submit" disabled={announcementBusy}>
               <Plus size={16} /> {t('adminLearnCohorts.createAnnouncement')}
             </button>
