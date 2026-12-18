@@ -18,7 +18,7 @@ const STAFF_ROLES = new Set(['admin', 'super_admin']);
  * badges) is staff information and is shown to admins only; members read
  * the terms as they are.
  */
-export default function CreditTermsPage() {
+export default function CreditTermsPage({ embedded = false } = {}) {
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   const isStaff = STAFF_ROLES.has(user?.role);
@@ -37,9 +37,7 @@ export default function CreditTermsPage() {
   }, [lang, currency, retryNonce]);
 
   const pending = pendingLegalApproval(state.items);
-  return (
-    <PageShell>
-      <PageMeta title={t('creditTermsPage.metaTitle')} description={t('creditTermsPage.metaDescription')} noIndex={state.status !== 'ready' || pending} />
+  const body = (
       <article className="ox-licence-panel mx-auto max-w-3xl px-4 py-10" dir={i18n.dir?.()} data-page="credit-terms">
         <h1 className="text-2xl font-bold">{t('creditTermsPage.title')}</h1>
         <p className="ox-licence-copy">{t('creditTermsPage.intro')}</p>
@@ -80,6 +78,12 @@ export default function CreditTermsPage() {
           {t('creditTermsPage.acceptNote')} <Link to="/login">{t('creditTermsPage.signIn')}</Link>
         </p>
       </article>
+  );
+  if (embedded) return body;
+  return (
+    <PageShell>
+      <PageMeta title={t('creditTermsPage.metaTitle')} description={t('creditTermsPage.metaDescription')} noIndex={state.status !== 'ready' || pending} />
+      {body}
     </PageShell>
   );
 }

@@ -501,6 +501,7 @@ const getConversations = async (req, res) => {
               -- Slice A (items 3, 4): per-user pin/mute state for this row.
               EXISTS (SELECT 1 FROM conversation_pins p WHERE p.user_id = $1 AND p.conversation_key = c.id::text) AS is_pinned,
               EXISTS (SELECT 1 FROM conversation_mutes m WHERE m.user_id = $1 AND m.conversation_key = c.id::text) AS is_muted,
+              EXISTS (SELECT 1 FROM conversation_stars st WHERE st.user_id = $1 AND st.conversation_key = c.id::text) AS is_starred,
               lm.content AS last_message,
               lm.sender_id AS last_message_sender_id,
               -- helper's primary business name
@@ -2394,6 +2395,42 @@ const listStarredMessages = async (req, res) => {
   }
 };
 
+// GET /api/messages/stars
+// The viewer's starred messages across every thread (the list-pane
+// Starred slot in the messages shell). Scoped to the viewer's own stars
+// and to conversations the viewer still participates in, so a star left
+// behind in a thread the viewer was removed from never leaks content.
+const listAllStarredMessages = async (req, res) => {
+  try {
+    const userId = req.user.id;
+    const { rows } = await pool.query(
+      `SELECT m.id, m.conversation_id, m.content, m.created_at, m.sender_id,
+              u.first_name || ' ' || u.last_name AS sender_name,
+              s.created_at AS starred_at
+       FROM message_stars s
+       JOIN messages m ON m.id = s.message_id AND m.deleted_at IS NULL
+       JOIN conversations c ON c.id = m.conversation_id
+       LEFT JOIN users u ON u.id = m.sender_id
+       WHERE s.user_id = $1
+         AND (c.customer_id = $1
+              OR ${businessHelperPartySql({ alias: 'c', userParam: '$1', action: 'view' })}
+              OR (c.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam: '$1', action: 'view' })})
+              OR (c.business_id IS NOT NULL AND EXISTS (
+                SELECT 1 FROM businesses b
+                WHERE b.id = c.business_id AND b.user_id = $1 AND b.is_active = TRUE
+              ))
+              ${bookingSiteContactClause('c.id', '$1')})
+       ORDER BY s.created_at DESC
+       LIMIT 100`,
+      [userId]
+    );
+    res.json(rows.map((row) => ({ ...row, starred_by_me: true })));
+  } catch (error) {
+    logger.error('Error listing all starred messages', { err: error.message });
+    res.status(500).json({ error: 'Failed to load starred messages' });
+  }
+};
+
 // GET /api/messages/conversations/:conversationId/:messageId/edit-history
 // Previous versions of an edited message, oldest first after the current
 // text. Both participants may read it: the original text was already
@@ -2517,6 +2554,7 @@ module.exports = {
   starMessage,
   unstarMessage,
   listStarredMessages,
+  listAllStarredMessages,
   getEditHistory,
   getThreadGallery,
   listConversationAttachments,

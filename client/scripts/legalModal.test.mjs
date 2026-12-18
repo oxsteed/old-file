@@ -11,7 +11,7 @@ import {
 
 const origin = 'https://oxsteed.com';
 
-test('only plain Terms and Privacy document links open in the modal', () => {
+test('only plain legal document links open in the modal', () => {
   assert.equal(legalDocForHref('/terms', origin), 'terms');
   assert.equal(legalDocForHref('/privacy', origin), 'privacy');
   assert.equal(legalDocForHref('/terms/', origin), 'terms');
@@ -19,8 +19,13 @@ test('only plain Terms and Privacy document links open in the modal', () => {
   // Deep links keep their meaning on the full page.
   assert.equal(legalDocForHref('/privacy?lang=es', origin), null);
   assert.equal(legalDocForHref('/terms#terms-section-3', origin), null);
-  // Other legal and account surfaces are not this modal.
-  assert.equal(legalDocForHref('/security', origin), null);
+  // Every footer legal document opens in place.
+  assert.equal(legalDocForHref('/security', origin), 'security');
+  assert.equal(legalDocForHref('/legal/credit-terms', origin), 'creditTerms');
+  assert.equal(legalDocForHref('/cookie-policy', origin), 'cookiePolicy');
+  assert.equal(legalDocForHref('/do-not-sell', origin), 'doNotSell');
+  assert.equal(legalDocForHref('/accessibility', origin), 'accessibility');
+  // Other account surfaces are not this modal.
   assert.equal(legalDocForHref('/settings/privacy', origin), null);
   assert.equal(legalDocForHref('/privacy/upcoming', origin), null);
   assert.equal(legalDocForHref('https://example.com/terms', origin), null);
@@ -54,7 +59,8 @@ test('history marker merges router state and validates on read', () => {
   assert.deepEqual(readLegalModalMarker(pushed), { doc: 'terms', depth: 1 });
   assert.deepEqual(readLegalModalMarker({ oxLegalModal: { doc: 'privacy', depth: 2 } }), { doc: 'privacy', depth: 2 });
   assert.deepEqual(readLegalModalMarker({ oxLegalModal: { doc: 'terms', depth: 0 } }), { doc: 'terms', depth: 1 });
-  assert.equal(readLegalModalMarker({ oxLegalModal: { doc: 'security', depth: 1 } }), null);
+  assert.deepEqual(readLegalModalMarker({ oxLegalModal: { doc: 'security', depth: 1 } }), { doc: 'security', depth: 1 });
+  assert.equal(readLegalModalMarker({ oxLegalModal: { doc: 'settings', depth: 1 } }), null);
   assert.equal(readLegalModalMarker(routerState), null);
   assert.equal(readLegalModalMarker(null), null);
 });

@@ -405,7 +405,7 @@
   font-size: 0.9rem;
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1023px) {
   .messages-hero,
   .messages-toolbar {
     flex-direction: column;
@@ -1222,7 +1222,7 @@ html:not(.dark) .messages-page .messages-guest-quick-actions .messages-quote-sha
   display: grid;
 }
 
-@media (max-width: 980px) {
+@media (max-width: 1023px) {
   .messages-workspace {
     grid-template-columns: 1fr;
   }

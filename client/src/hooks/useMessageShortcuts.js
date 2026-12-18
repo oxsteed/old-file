@@ -9,19 +9,26 @@ import { resolveMessageShortcut } from '../components/messaging/msgSearchUtils';
 //
 // `listSearchRef` is a ref to the list search input element.
 // `onOpenThreadSearch` is called when Ctrl/Cmd+F fires with a thread open.
-export default function useMessageShortcuts({ listSearchRef = null, onOpenThreadSearch = null, threadOpen = false } = {}) {
+export default function useMessageShortcuts({ listSearchRef = null, onOpenThreadSearch = null, onOpenListSearch = null, threadOpen = false } = {}) {
   useEffect(() => {
     const onKeyDown = (event) => {
       const action = resolveMessageShortcut(event, { threadOpen });
       if (!action) return;
       if (action === 'list') {
         event.preventDefault();
-        const input = listSearchRef?.current
-          || document.getElementById('msg-list-search-input');
-        if (input) {
-          input.focus();
-          input.select?.();
-        }
+        // The list search row starts closed in the v2 shell; opening it
+        // first, then focusing, keeps Ctrl/Cmd+K working.
+        onOpenListSearch?.();
+        const focusInput = () => {
+          const input = listSearchRef?.current
+            || document.getElementById('msg-list-search-input');
+          if (input) {
+            input.focus();
+            input.select?.();
+          }
+        };
+        focusInput();
+        setTimeout(focusInput, 0);
         return;
       }
       if (action === 'thread') {
@@ -31,5 +38,5 @@ export default function useMessageShortcuts({ listSearchRef = null, onOpenThread
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [listSearchRef, onOpenThreadSearch, threadOpen]);
+  }, [listSearchRef, onOpenThreadSearch, onOpenListSearch, threadOpen]);
 }

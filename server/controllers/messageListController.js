@@ -121,6 +121,18 @@ const unmuteConversation = (req, res) => setListFlag(req, res, {
   table: 'conversation_mutes', flag: 'muted', on: false,
 });
 
+// POST /api/messages/conversations/:conversationId/star-conversation
+// Per-user conversation star (row overflow in the v2 shell). Distinct
+// from message stars: this marks the whole thread for the viewer.
+const starConversation = (req, res) => setListFlag(req, res, {
+  table: 'conversation_stars', flag: 'starred', on: true,
+});
+
+// DELETE /api/messages/conversations/:conversationId/star-conversation
+const unstarConversation = (req, res) => setListFlag(req, res, {
+  table: 'conversation_stars', flag: 'starred', on: false,
+});
+
 // POST /api/messages/conversations/:conversationId/read (D-1463)
 // Same UPDATE + messages:read broadcast as GET ...?mark_read=true, without
 // returning the message list, so bulk mark-read does not pay for a thread
@@ -194,5 +206,7 @@ module.exports = {
   unpinConversation,
   muteConversation,
   unmuteConversation,
+  starConversation,
+  unstarConversation,
   markConversationRead,
 };

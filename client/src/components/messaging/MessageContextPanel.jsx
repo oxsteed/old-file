@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Bell, Calculator, ChevronLeft, ChevronRight, FileText, Folder, Image, Phone, ShieldCheck } from 'lucide-react';
+import { Bell, Calculator, ChevronDown, ChevronLeft, ChevronRight, FileText, Folder, Image, Phone, ShieldCheck } from 'lucide-react';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import useMoneyContext from './useMoneyContext';
@@ -72,6 +72,23 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
   const [filesTotal, setFilesTotal] = useState(0);
   const [filesLoading, setFilesLoading] = useState(false);
   const [filesError, setFilesError] = useState(false);
+  // Mobile refactor v2: details sections are collapsed, single-open.
+  const [openDetailSection, setOpenDetailSection] = useState('contact');
+  const sectionClass = (id) => `msg-money-section${openDetailSection === id ? '' : ' is-closed'}`;
+  const sectionHead = (id, label) => (
+    <h3>
+      <button
+        type="button"
+        className="msg-money-section-toggle"
+        aria-expanded={openDetailSection === id}
+        onClick={() => setOpenDetailSection(openDetailSection === id ? null : id)}
+        data-track-private
+      >
+        <span>{label}</span>
+        <ChevronDown size={15} aria-hidden className={openDetailSection === id ? 'is-open' : ''} />
+      </button>
+    </h3>
+  );
 
   useEffect(() => {
     if (!conversationId) return undefined;
@@ -197,8 +214,8 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
       ) : null}
       {data ? (
         <div className="msg-money-panel-body">
-          <section className="msg-money-section" aria-label={t('msgMoney.panel.contact')}>
-            <h3>{t('msgMoney.panel.contact')}</h3>
+          <section className={sectionClass('contact')} aria-label={t('msgMoney.panel.contact')}>
+            {sectionHead('contact', t('msgMoney.panel.contact'))}
             <p className="msg-money-contact-name">
               {data.contact?.name || t('msgMoney.panel.unknownContact')}
               {/* D-1636: Verified badge from money-context contact.verified
@@ -287,8 +304,8 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
               no-job state keeps "No job linked" and the provider's
               Create booking (D-1669, same provider-only gate). */}
           {!data.job || (data.booking?.serviceLocation && (role === 'helper' || isBusinessConversation)) ? (
-            <section className="msg-money-section" aria-label={t('msgMoney.panel.booking')}>
-              <h3>{t('msgMoney.panel.booking')}</h3>
+            <section className={sectionClass('booking')} aria-label={t('msgMoney.panel.booking')}>
+              {sectionHead('booking', t('msgMoney.panel.booking'))}
               {!data.job ? (
                 <p className="msg-money-note">{t('msgMoney.panel.noJob')}</p>
               ) : null}
@@ -353,8 +370,8 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
           {/* D-1639: quote history list, rendered from the money-context
               quotes array (status, total, valid date, version). The link
               opens the existing quote-history view in the workspace. */}
-          <section className="msg-money-section" aria-label={t('msgMoney.panel.quoteHistory')}>
-            <h3>{t('msgMoney.panel.quoteHistory')}</h3>
+          <section className={sectionClass('quoteHistory')} aria-label={t('msgMoney.panel.quoteHistory')}>
+            {sectionHead('quoteHistory', t('msgMoney.panel.quoteHistory'))}
             {data.quotes?.length ? (
               <>
                 <ul className="msg-money-quote-list">
@@ -398,8 +415,8 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
           </section>
 
           {role === 'helper' || data.isProvider ? (
-            <section className="msg-money-section" aria-label={t('msgMoney.panel.payout')}>
-              <h3>{t('msgMoney.panel.payout')}</h3>
+            <section className={sectionClass('payout')} aria-label={t('msgMoney.panel.payout')}>
+              {sectionHead('payout', t('msgMoney.panel.payout'))}
               {data.payouts?.length ? data.payouts.map((payout) => (
                 <p key={payout.id} className="msg-money-note">
                   {t(`msgMoney.payout.${payout.payoutStatus}`, {
@@ -416,8 +433,8 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
               sizes and download links, plus the total count). Not a second
               files manager: search, filters, and download-all stay in
               SharedFilesPanel. */}
-          <section className="msg-money-section" aria-label={t('msgMedia.sharedFiles.title')}>
-            <h3>{t('msgMedia.sharedFiles.title')}</h3>
+          <section className={sectionClass('files')} aria-label={t('msgMedia.sharedFiles.title')}>
+            {sectionHead('files', t('msgMedia.sharedFiles.title'))}
             {filesLoading ? (
               <p className="msg-money-note">{t('msgMedia.sharedFiles.loading')}</p>
             ) : filesError ? (
@@ -455,8 +472,8 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
           </section>
 
           {data.tipEligible ? (
-            <section className="msg-money-section" aria-label={t('msgMoney.tip.title')}>
-              <h3>{t('msgMoney.tip.title')}</h3>
+            <section className={sectionClass('tip')} aria-label={t('msgMoney.tip.title')}>
+              {sectionHead('tip', t('msgMoney.tip.title'))}
               <p className="msg-money-note">{t('msgMoney.tip.hint')}</p>
               <div className="msg-money-tip-presets" role="group" aria-label={t('msgMoney.tip.title')}>
                 {TIP_PRESETS_CENTS.map((cents) => (
@@ -495,6 +512,17 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
               </div>
             </section>
           ) : null}
+          <section className={sectionClass('support')} aria-label={t('msgShell.support')}>
+            {sectionHead('support', t('msgShell.support'))}
+            <button
+              type="button"
+              className="msg-money-link"
+              onClick={() => window.dispatchEvent(new CustomEvent('oxs:msg-open-help'))}
+              data-track-private
+            >
+              {t('msgShell.help')}
+            </button>
+          </section>
         </div>
       ) : null}
 
