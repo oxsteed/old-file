@@ -68,6 +68,8 @@ const STORE_TABLES = [
   'restaurant_printer_settings',
   'restaurant_reservations',
   'restaurant_retention_policies',
+  'restaurant_runner_dispatch_events',
+  'restaurant_runner_presence',
   'restaurant_runner_settlements',
   'restaurant_runner_tasks',
   'restaurant_schedule_versions',
