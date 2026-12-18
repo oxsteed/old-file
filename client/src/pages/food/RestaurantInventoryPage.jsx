@@ -46,9 +46,10 @@ import {
   isValidCurrencyCode, isValidMoneyInput,
 } from './foodShared';
 import PageShell from '../../components/PageShell';
+import RestaurantInventoryDepth from './RestaurantInventoryDepth';
 import '../../styles/FoodPages.css';
 
-const TABS = ['items', 'requests', 'issues', 'waste', 'ledger', 'modifiers'];
+const TABS = ['items', 'requests', 'issues', 'waste', 'ledger', 'depth', 'modifiers'];
 const ADJ_TYPES = ['receive', 'waste', 'usage', 'count', 'correction'];
 const CATEGORIES = ['general', 'produce', 'meat', 'dairy', 'dry_goods', 'frozen', 'beverage', 'packaging', 'cleaning'];
 const PAGE_SIZE = 25;
@@ -1927,6 +1928,16 @@ function RestaurantInventoryPageInner() {
               ))}
             </div>
           </div>
+        )}
+
+        {tab === 'depth' && (
+          <RestaurantInventoryDepth
+            key={restaurantId}
+            restaurantId={restaurantId}
+            canUpdate={canUpdate}
+            canManage={canManage}
+            onChanged={loadDash}
+          />
         )}
 
         {tab === 'modifiers' && (

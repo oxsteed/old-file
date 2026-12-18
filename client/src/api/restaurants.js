@@ -134,6 +134,43 @@ export const releaseQuarantineInventoryLot = (restaurantId, itemId, lotId, paylo
 export const writeOffInventoryLot = (restaurantId, itemId, lotId, payload = {}) =>
   api.post(`/restaurants/${restaurantId}/inventory/items/${itemId}/lots/${lotId}/write-off`, payload).then((r) => r.data);
 
+// Inventory depth: count program, expiry/recall, replenishment.
+export const listInventoryCountDue = (restaurantId) =>
+  api.get(`/restaurants/${restaurantId}/inventory/count-due`, { timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data);
+export const createInventoryCountSession = (restaurantId, payload) =>
+  api.post(`/restaurants/${restaurantId}/inventory/count-sessions`, payload).then((r) => r.data);
+export const listInventoryCountSessions = (restaurantId) =>
+  api.get(`/restaurants/${restaurantId}/inventory/count-sessions`, { timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data?.sessions || []);
+export const getInventoryCountSession = (restaurantId, sessionId) =>
+  api.get(`/restaurants/${restaurantId}/inventory/count-sessions/${sessionId}`, { timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data);
+export const countInventoryLine = (restaurantId, sessionId, lineId, payload) =>
+  api.post(`/restaurants/${restaurantId}/inventory/count-sessions/${sessionId}/lines/${lineId}/count`, payload).then((r) => r.data);
+export const recountInventoryLine = (restaurantId, sessionId, lineId) =>
+  api.post(`/restaurants/${restaurantId}/inventory/count-sessions/${sessionId}/lines/${lineId}/recount`).then((r) => r.data);
+export const submitInventoryCountSession = (restaurantId, sessionId) =>
+  api.post(`/restaurants/${restaurantId}/inventory/count-sessions/${sessionId}/submit`).then((r) => r.data);
+export const approveInventoryCountSession = (restaurantId, sessionId) =>
+  api.post(`/restaurants/${restaurantId}/inventory/count-sessions/${sessionId}/approve`).then((r) => r.data);
+export const cancelInventoryCountSession = (restaurantId, sessionId) =>
+  api.post(`/restaurants/${restaurantId}/inventory/count-sessions/${sessionId}/cancel`).then((r) => r.data);
+export const getInventoryExpiryWatchlist = (restaurantId, params = {}) =>
+  api.get(`/restaurants/${restaurantId}/inventory/expiry-watchlist`, { params, timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data);
+export const writeOffExpiredInventory = (restaurantId, payload = {}) =>
+  api.post(`/restaurants/${restaurantId}/inventory/expiry/write-off-expired`, payload).then((r) => r.data);
+export const createInventoryRecall = (restaurantId, payload) =>
+  api.post(`/restaurants/${restaurantId}/inventory/recalls`, payload).then((r) => r.data);
+export const listInventoryRecalls = (restaurantId) =>
+  api.get(`/restaurants/${restaurantId}/inventory/recalls`, { timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data?.recalls || []);
+export const getInventoryRecall = (restaurantId, recallId) =>
+  api.get(`/restaurants/${restaurantId}/inventory/recalls/${recallId}`, { timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data);
+export const dispositionInventoryRecallLot = (restaurantId, recallId, lotId, payload) =>
+  api.post(`/restaurants/${restaurantId}/inventory/recalls/${recallId}/lots/${lotId}/disposition`, payload).then((r) => r.data);
+export const closeInventoryRecall = (restaurantId, recallId) =>
+  api.post(`/restaurants/${restaurantId}/inventory/recalls/${recallId}/close`).then((r) => r.data);
+export const getInventoryReplenishment = (restaurantId, params = {}) =>
+  api.get(`/restaurants/${restaurantId}/inventory/replenishment/suggestions`, { params, timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data);
+export const draftInventoryReplenishment = (restaurantId, payload = {}) =>
+  api.post(`/restaurants/${restaurantId}/inventory/replenishment/draft`, payload).then((r) => r.data);
 export const listInventorySupplierIssuePage = (restaurantId, params = {}) =>
   api.get(`/restaurants/${restaurantId}/inventory/supplier-issues`, { params, timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data);
 
