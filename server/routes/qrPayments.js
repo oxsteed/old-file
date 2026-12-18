@@ -18,6 +18,7 @@ const rateLimit = require('express-rate-limit');
 const crypto = require('crypto');
 const router = express.Router();
 const { scopeExempt } = require('../middleware/scopeGates');
+const { resolveStripeTaxCode } = require('../pricing/pricingRegistry');
 const { authenticate } = require('../middleware/auth');
 const { isImpersonatedRequest } = require('../middleware/rejectImpersonated');
 const { paymentsLimiter, strictLimiter, generalLimiter } = require('../middleware/rateLimiter');
@@ -631,7 +632,10 @@ router.post('/pay/:code/checkout', qrCheckoutLimiter, async (req, res, next) => 
           {
             price_data: {
               currency: code.currency || 'usd',
-              product_data: { name: code.label },
+              // QR codes price a service today (Tier 3 fee model); the code
+              // carries no product/food category, so service is explicit here
+              // rather than inherited from the account preset.
+              product_data: { name: code.label, tax_code: resolveStripeTaxCode('service') },
               unit_amount: amountCents,
             },
             quantity: 1,
