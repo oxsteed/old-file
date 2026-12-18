@@ -292,7 +292,11 @@ describeDb('audit fix 2026-12-10 group 11 slice D', () => {
       const renter = await addUser();
       await grantToolOwner(owner);
       const tool = await insertTool(owner, { name: 'December drill' });
+      const tool2 = await insertTool(owner, { name: 'December drill 2' });
+      const tool3 = await insertTool(owner, { name: 'December drill 3' });
       // Created Dec 28, paid Jan 5: revenue belongs to January.
+      // Separate tools: the overdue-unreturned trigger rejects a second
+      // booking on one tool once the earlier window is in the past.
       await insertBooking(tool.id, renter, owner, '2026-12-28', '2026-12-30', 'payment_confirmed', {
         created_at: '2026-12-28T10:00:00Z',
         payment_confirmed_at: '2027-01-05T10:00:00Z',
@@ -300,13 +304,13 @@ describeDb('audit fix 2026-12-10 group 11 slice D', () => {
       });
       // Created Dec 15, confirmed but never stamped: falls back to its
       // creation month so it stays in the series instead of vanishing.
-      await insertBooking(tool.id, renter, owner, '2026-12-15', '2026-12-17', 'payment_confirmed', {
+      await insertBooking(tool2.id, renter, owner, '2026-12-15', '2026-12-17', 'payment_confirmed', {
         created_at: '2026-12-15T10:00:00Z',
         payment_confirmed_at: null,
         total_price: 20,
       });
       // Invoiced but unpaid: invoiced in its creation month.
-      await insertBooking(tool.id, renter, owner, '2026-12-20', '2026-12-22', 'invoice_sent', {
+      await insertBooking(tool3.id, renter, owner, '2026-12-20', '2026-12-22', 'invoice_sent', {
         created_at: '2026-12-20T10:00:00Z',
         total_price: 50,
       });
