@@ -23,6 +23,7 @@ const franchiseReports = require('../controllers/restaurantReportsController');
 const payrollReports = require('../controllers/restaurantPayrollController');
 const inventory = require('../controllers/restaurantInventoryController');
 const inventoryOperations = require('../controllers/restaurantInventoryOperationsController');
+const inventoryDepth = require('../controllers/restaurantInventoryDepthController');
 const runner = require('../controllers/restaurantRunnerController');
 const crew = require('../controllers/restaurantCrewController');
 const help = require('../controllers/restaurantHelpController');
@@ -522,6 +523,26 @@ router.patch('/:restaurantId/inventory/receipts/:receiptId/invoice-match', requi
 // F-23: vendor price history (receipt postings are automatic; manual entries here).
 router.get('/:restaurantId/inventory/price-history', requireRestaurantAccess(), inventoryOperations.listVendorPriceHistory);
 router.post('/:restaurantId/inventory/price-history', requireRestaurantAccess(), inventoryOperations.recordVendorPrice);
+// Inventory depth: count program, expiry safety / recall, replenishment.
+router.get('/:restaurantId/inventory/count-due', requireRestaurantAccess(), inventoryDepth.listCountDue);
+router.post('/:restaurantId/inventory/count-sessions', requireRestaurantAccess(), inventoryDepth.createCountSession);
+router.get('/:restaurantId/inventory/count-sessions', requireRestaurantAccess(), inventoryDepth.listCountSessions);
+router.get('/:restaurantId/inventory/count-sessions/:sessionId', requireRestaurantAccess(), inventoryDepth.getCountSession);
+router.post('/:restaurantId/inventory/count-sessions/:sessionId/lines/:lineId/count', requireRestaurantAccess(), inventoryDepth.countLine);
+router.post('/:restaurantId/inventory/count-sessions/:sessionId/lines/:lineId/recount', requireRestaurantAccess(), inventoryDepth.requestRecount);
+router.post('/:restaurantId/inventory/count-sessions/:sessionId/submit', requireRestaurantAccess(), inventoryDepth.submitCountSession);
+router.post('/:restaurantId/inventory/count-sessions/:sessionId/approve', requireRestaurantAccess(), inventoryDepth.approveCountSession);
+router.post('/:restaurantId/inventory/count-sessions/:sessionId/cancel', requireRestaurantAccess(), inventoryDepth.cancelCountSession);
+router.get('/:restaurantId/inventory/expiry-watchlist', requireRestaurantAccess(), inventoryDepth.expiryWatchlist);
+router.post('/:restaurantId/inventory/expiry/write-off-expired', requireRestaurantAccess(), inventoryDepth.writeOffExpired);
+router.post('/:restaurantId/inventory/recalls', requireRestaurantAccess(), inventoryDepth.createRecall);
+router.get('/:restaurantId/inventory/recalls', requireRestaurantAccess(), inventoryDepth.listRecalls);
+router.get('/:restaurantId/inventory/recalls/:recallId', requireRestaurantAccess(), inventoryDepth.getRecall);
+router.post('/:restaurantId/inventory/recalls/:recallId/lots/:lotId/disposition', requireRestaurantAccess(), inventoryDepth.dispositionRecallLot);
+router.post('/:restaurantId/inventory/recalls/:recallId/close', requireRestaurantAccess(), inventoryDepth.closeRecall);
+router.get('/:restaurantId/inventory/replenishment/suggestions', requireRestaurantAccess(), inventoryDepth.replenishmentSuggestions);
+router.post('/:restaurantId/inventory/replenishment/draft', requireRestaurantAccess(), inventoryDepth.draftReplenishment);
+router.patch('/:restaurantId/inventory/items/:itemId/depth-settings', requireRestaurantAccess(), inventoryDepth.updateDepthSettings);
 
 // Crew training / certifications (App 6)
 router.get('/:restaurantId/crew/dashboard', requireRestaurantAccess(), crew.getDashboard);
