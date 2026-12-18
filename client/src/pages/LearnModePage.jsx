@@ -9345,7 +9345,7 @@ export default function LearnModePage() {
                     <div key={item.id} className="lrn-program-intro">
                       <p>{item.kind === 'work_sample' ? item.title : item.skillName}</p>
                       {item.body && <p>{item.body}</p>}
-                      {item.linkUrl && <p><a href={item.linkUrl} target="_blank" rel="noreferrer">{item.linkUrl}</a></p>}
+                      {item.linkUrl && <p><a href={item.linkUrl} target="_blank" rel="noreferrer" data-track="ui.97d473d449.168">{item.linkUrl}</a></p>}
                     </div>
                   ))}
                 </li>
