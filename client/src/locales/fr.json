@@ -4515,7 +4515,10 @@
     "errorStart": "Impossible de démarrer la vérification",
     "expiredTitle": "La session de vérification a expiré",
     "expiredSubtitle": "Votre session de vérification s’est terminée avant d’être complétée. Lancez une nouvelle vérification pour continuer.",
-    "startFreshButton": "Lancer une nouvelle vérification"
+    "startFreshButton": "Lancer une nouvelle vérification",
+    "pricingFirstRequiredFree": "Votre première vérification obligatoire est gratuite.",
+    "pricingOptional": "Vérification facultative : ${{amount}} $, ou ${{creditAmount}} $ en OxSteed Credit.",
+    "moneyTierNote": "Ce contrôle comprend la vérification supplémentaire requise pour les rôles liés à l'argent."
   },
   "footer": {
     "explore": "Explorer",

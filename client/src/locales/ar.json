@@ -4515,7 +4515,10 @@
     "errorStart": "تعذر بدء التحقق",
     "expiredTitle": "انتهت صلاحية جلسة التحقق",
     "expiredSubtitle": "انتهت جلسة التحقق قبل اكتمالها. ابدأ عملية تحقق جديدة للمتابعة.",
-    "startFreshButton": "بدء عملية تحقق جديدة"
+    "startFreshButton": "بدء عملية تحقق جديدة",
+    "pricingFirstRequiredFree": "التحقق الإلزامي الأول مجاني.",
+    "pricingOptional": "التحقق الاختياري: ${{amount}}، أو ${{creditAmount}} في OxSteed Credit.",
+    "moneyTierNote": "يشمل هذا التحقق الفحص الإضافي المطلوب للأدوار المالية."
   },
   "footer": {
     "explore": "استكشف",
