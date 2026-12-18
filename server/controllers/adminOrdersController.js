@@ -307,7 +307,7 @@ async function markShipped(req, res) {
       await client.query(
         `INSERT INTO order_action_log (order_id, action_type, action_details, performed_by)
          VALUES ($1, $2, $3, $4)`,
-        [orderId, 'shipped', JSON.stringify({ trackingNumber, carrier }), adminId]
+        [orderId, isPickup ? 'pickup_ready' : 'shipped', JSON.stringify(isPickup ? { fulfillmentMethod: 'pickup' } : { trackingNumber, carrier }), adminId]
       );
 
       return updateResult.rows[0];

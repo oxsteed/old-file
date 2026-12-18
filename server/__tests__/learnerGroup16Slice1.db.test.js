@@ -166,6 +166,9 @@ dbDescribe('group 16 slice 1 against the real database', () => {
       .send({ title: 'My plumbing record', summary: 'First fixes, verified.' });
     expect(createdPortfolio.status).toBe(201);
     portfolioId = createdPortfolio.body.portfolio.id;
+    const skillItem = await auth(request(app).post('/api/learn/learner/portfolio/items'), learnerUser)
+      .send({ kind: 'verified_skill', skill_name: SKILL });
+    expect(skillItem.status).toBe(201);
     const published = await auth(request(app).patch('/api/learn/learner/portfolio'), learnerUser)
       .send({ status: 'published' });
     expect(published.status).toBe(200);
@@ -195,10 +198,10 @@ dbDescribe('group 16 slice 1 against the real database', () => {
   // ── G16-B1 / D-1936: unpublishing revokes shares and links ─────────
   test('B1: PATCHing a published portfolio to draft revokes every open share and link in the same transaction', async () => {
     const share = await auth(request(app).post('/api/learn/learner/portfolio/shares'), learnerUser)
-      .send({ viewer_id: mentorUser.id, items: { workSampleIds: [], skillNames: [] } });
+      .send({ viewer_id: mentorUser.id, items: { workSampleIds: [], skillNames: [SKILL] } });
     expect(share.status).toBe(201);
     const link = await auth(request(app).post('/api/learn/learner/portfolio/links'), learnerUser)
-      .send({ items: { workSampleIds: [], skillNames: [] } });
+      .send({ items: { workSampleIds: [], skillNames: [SKILL] } });
     expect(link.status).toBe(201);
 
     const unpublished = await auth(request(app).patch('/api/learn/learner/portfolio'), learnerUser)
@@ -236,19 +239,19 @@ dbDescribe('group 16 slice 1 against the real database', () => {
   test('A4: shares go only to approved mentors and the learner assessor; strangers and unapproved mentors are refused', async () => {
     // A plain user with no mentor profile and no assessment is refused.
     const strangerShare = await auth(request(app).post('/api/learn/learner/portfolio/shares'), learnerUser)
-      .send({ viewer_id: stranger.id, items: { workSampleIds: [], skillNames: [] } });
+      .send({ viewer_id: stranger.id, items: { workSampleIds: [], skillNames: [SKILL] } });
     expect(strangerShare.status).toBe(403);
     expect(strangerShare.body.code).toBe('viewer_not_eligible');
 
     // An unapproved mentor who never assessed the learner is refused.
     const pendingShare = await auth(request(app).post('/api/learn/learner/portfolio/shares'), learnerUser)
-      .send({ viewer_id: pendingMentorUser.id, items: { workSampleIds: [], skillNames: [] } });
+      .send({ viewer_id: pendingMentorUser.id, items: { workSampleIds: [], skillNames: [SKILL] } });
     expect(pendingShare.status).toBe(403);
     expect(pendingShare.body.code).toBe('viewer_not_eligible');
 
     // An approved mentor is accepted.
     const mentorShare = await auth(request(app).post('/api/learn/learner/portfolio/shares'), learnerUser)
-      .send({ viewer_id: mentorUser.id, items: { workSampleIds: [], skillNames: [] } });
+      .send({ viewer_id: mentorUser.id, items: { workSampleIds: [], skillNames: [SKILL] } });
     expect(mentorShare.status).toBe(201);
     expect(mentorShare.body.share.viewerDisplayName).toMatch(/Morgan/);
 
@@ -262,7 +265,7 @@ dbDescribe('group 16 slice 1 against the real database', () => {
     expect(directory.status).toBe(200);
     expect(directory.body.mentors.some((m) => m.mentorId === assessorAdminUser.id)).toBe(false);
     const assessorShare = await auth(request(app).post('/api/learn/learner/portfolio/shares'), learnerUser)
-      .send({ viewer_id: assessorAdminUser.id, items: { workSampleIds: [], skillNames: [] } });
+      .send({ viewer_id: assessorAdminUser.id, items: { workSampleIds: [], skillNames: [SKILL] } });
     expect(assessorShare.status).toBe(201);
     expect(assessorShare.body.share.viewerDisplayName).toMatch(/Avery/);
   });

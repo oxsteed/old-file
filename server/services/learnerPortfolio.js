@@ -170,6 +170,10 @@ function serializePortfolioItem(row, verifiedBySkill) {
       title: row.sample_title || null,
       caption: row.sample_caption || null,
       guideTitle: row.guide_title || null,
+      // G16-A23: selection is the learner's explicit grant, so shared
+      // views carry the work itself, not only its title.
+      body: row.submission_body || null,
+      linkUrl: row.submission_link_url || null,
       createdAt: row.created_at,
     };
   }
@@ -191,6 +195,7 @@ async function loadPortfolioItems(client, portfolioId, verifiedBySkill) {
   const { rows } = await client.query(
     `SELECT i.*,
             w.title AS sample_title, w.caption AS sample_caption,
+            s.body AS submission_body, s.link_url AS submission_link_url,
             g.title AS guide_title
        FROM learner_portfolio_items i
        LEFT JOIN learner_work_samples w ON w.id = i.work_sample_id
@@ -278,6 +283,8 @@ function cleanSelection(value, portfolioItems) {
     if (typeof name !== 'string' || !skillSet.has(name) || seenSkills.has(name)) return false;
     seenSkills.add(name);
   }
+  // G16-A28: an empty grant shares nothing and must not be created.
+  if (!seenSamples.size && !seenSkills.size) return false;
   return { workSampleIds: [...seenSamples], skillNames: [...seenSkills] };
 }
 
@@ -370,7 +377,7 @@ async function listSharedPortfoliosForViewer(client, viewerId) {
     `${portfolioSelect()}
        JOIN learner_portfolio_shares s ON s.portfolio_id = p.id
       WHERE s.viewer_id = $1 AND s.revoked_at IS NULL AND p.status = 'published'
-      ORDER BY s.created_at DESC`,
+      ORDER BY s.created_at DESC LIMIT 100`,
     [viewerId],
   );
   return rows;

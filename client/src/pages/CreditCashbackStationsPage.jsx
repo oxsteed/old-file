@@ -211,6 +211,9 @@ export default function CreditCashbackStationsPage() {
           <div key={b.currencyCode}>
             <strong>{money(b.spendableMinor, b.currencyCode, i18n.language)}</strong>
             {' '}{t('cashback.spendable')} · {t('cashback.pending')}: {money(b.pendingMinor, b.currencyCode, i18n.language)}
+            {Number(b.negativeOffsetMinor) > 0 ? (
+              <div>{t('cashback.negativeOffset', { amount: money(b.negativeOffsetMinor, b.currencyCode, i18n.language) })}</div>
+            ) : null}
             <div>{b.expiryAt
               ? t('cashback.expiryOn', { date: new Date(b.expiryAt).toLocaleDateString(i18n.language) })
               : t('cashback.expiry')}</div>
@@ -223,12 +226,20 @@ export default function CreditCashbackStationsPage() {
               {t(`cashback.source.${h.source}`, { defaultValue: t('cashback.source.cashback') })}
               {' · '}{money(Number(h.amount_minor), h.currency_code, i18n.language)}
               {' · '}{t(`cashback.status.${h.status}`, { defaultValue: t('cashback.status.pending') })}
+              {' · '}{t('cashback.remainingLine', { remaining: money(Number(h.remaining_minor || 0), h.currency_code, i18n.language) })}
               {h.status === 'pending' && h.vest_at
                 ? ` · ${t('cashback.vestsOn', { date: new Date(h.vest_at).toLocaleDateString(i18n.language) })}`
                 : ''}
             </li>
           ))}
         </ul>
+      </section>
+
+      <section aria-label={t('cashback.pin')}>
+        <h2>{t('cashback.pin')}</h2>
+        <p>{pinStatus == null ? t('cashback.pinStatusUnknown')
+          : pinStatus.pinLocked ? t('cashback.pinLockedStatus')
+          : pinStatus.pinSet ? t('cashback.pinSetStatus') : t('cashback.pinNotSetStatus')}</p>
       </section>
 
       <section aria-label={t('cashback.stations')}>

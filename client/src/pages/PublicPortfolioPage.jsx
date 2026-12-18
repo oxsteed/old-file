@@ -63,6 +63,8 @@ export default function PublicPortfolioPage() {
                     <strong>{item.title}</strong>
                     {item.caption && <p>{item.caption}</p>}
                     {item.guideTitle && <p>{item.guideTitle}</p>}
+                    {item.body && <p>{item.body}</p>}
+                    {item.linkUrl && <p><a href={item.linkUrl} target="_blank" rel="noreferrer">{item.linkUrl}</a></p>}
                   </>
                 ) : (
                   <>

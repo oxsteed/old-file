@@ -487,7 +487,7 @@ describe('statement reports queue (D-2097)', () => {
       status: 'open', createdAt: '2026-12-01T12:00:00.000Z',
     });
     expect(res.body.meta.statusCounts).toEqual({ open: 1, closed: 2 });
-    expect(res.body.meta.note).toMatch(/Read-only/);
+    expect(res.body.meta.note).toMatch(/never move money/);
     const listQuery = scenario.reportQueries.find((q) => q.sql.includes('ORDER BY created_at DESC, id DESC'));
     expect(listQuery).toBeDefined();
     expect(listQuery.params).toEqual(['open', 50, 0]);

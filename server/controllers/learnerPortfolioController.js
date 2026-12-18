@@ -39,7 +39,12 @@ function cleanOptionalText(value, max) {
   return text.length >= 1 && text.length <= max ? text : false;
 }
 
-async function loadOwnPortfolioOr404(client, learnerId) {
+async function loadOwnPortfolioOr404(client, learnerId, { lock = false } = {}) {
+  // G16-A22: grant creation and unpublish serialize on the portfolio row.
+  if (lock) {
+    await client.query(
+      'SELECT id FROM learner_portfolios WHERE learner_id = $1 FOR UPDATE', [learnerId]);
+  }
   const portfolio = await record.loadPortfolioForLearner(client, learnerId);
   if (!portfolio) throw notFound('Portfolio not found', 'portfolio_not_found');
   return portfolio;
@@ -204,7 +209,7 @@ async function updatePortfolio(req, res, next) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const portfolio = await loadOwnPortfolioOr404(client, req.user.id);
+    const portfolio = await loadOwnPortfolioOr404(client, req.user.id, { lock: true });
     const sets = [];
     const values = [portfolio.id];
     if (title !== undefined) { values.push(title); sets.push(`title = $${values.length}`); }
@@ -259,7 +264,7 @@ async function withdrawPortfolio(req, res, next) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const portfolio = await loadOwnPortfolioOr404(client, req.user.id);
+    const portfolio = await loadOwnPortfolioOr404(client, req.user.id, { lock: true });
     if (portfolio.status !== 'published') {
       await client.query('ROLLBACK');
       return res.status(409).json({
@@ -315,7 +320,7 @@ async function addPortfolioItem(req, res, next) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const portfolio = await loadOwnPortfolioOr404(client, req.user.id);
+    const portfolio = await loadOwnPortfolioOr404(client, req.user.id, { lock: true });
     let workSampleId = null;
     let skillName = null;
     if (kind === 'work_sample') {
@@ -414,7 +419,7 @@ async function createShare(req, res, next) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const portfolio = await loadOwnPortfolioOr404(client, req.user.id);
+    const portfolio = await loadOwnPortfolioOr404(client, req.user.id, { lock: true });
     if (portfolio.status !== 'published') {
       await client.query('ROLLBACK');
       return res.status(409).json({
@@ -487,7 +492,7 @@ async function revokeShare(req, res, next) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const portfolio = await loadOwnPortfolioOr404(client, req.user.id);
+    const portfolio = await loadOwnPortfolioOr404(client, req.user.id, { lock: true });
     const share = await record.loadShare(client, shareId);
     if (!share || String(share.portfolio_id) !== String(portfolio.id)) {
       await client.query('ROLLBACK');
@@ -574,7 +579,7 @@ async function createLink(req, res, next) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const portfolio = await loadOwnPortfolioOr404(client, req.user.id);
+    const portfolio = await loadOwnPortfolioOr404(client, req.user.id, { lock: true });
     if (portfolio.status !== 'published') {
       await client.query('ROLLBACK');
       return res.status(409).json({
@@ -613,7 +618,7 @@ async function revokeLink(req, res, next) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
-    const portfolio = await loadOwnPortfolioOr404(client, req.user.id);
+    const portfolio = await loadOwnPortfolioOr404(client, req.user.id, { lock: true });
     const link = await record.loadLink(client, linkId);
     if (!link || String(link.portfolio_id) !== String(portfolio.id)) {
       await client.query('ROLLBACK');

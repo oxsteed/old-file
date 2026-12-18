@@ -80,10 +80,11 @@ const DEFAULT_PAGE_SIZE = 20;
 // stored, only its hash; verification compares in constant time. A code
 // is 8 digits; 5 wrong attempts lock the invitation for 1 hour.
 const INVITE_SECRET = process.env.OTP_HMAC_SECRET || process.env.JWT_SECRET
-  || 'development-only-audit-accountant-invitation-secret';
+  || (process.env.NODE_ENV === 'production' ? null : 'development-only-audit-accountant-invitation-secret');
 const INVITE_MAX_ATTEMPTS = 5;
 
 function hashInviteCode(value) {
+  if (!INVITE_SECRET) { const e = new Error('Accountant invitations are not configured'); e.statusCode = 503; e.code = 'audit_invite_misconfigured'; throw e; }
   return crypto.createHmac('sha256', INVITE_SECRET)
     .update(`audit-accountant-invite:${String(value)}`).digest('hex');
 }

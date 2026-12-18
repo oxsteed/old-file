@@ -44,7 +44,7 @@ async function notify({ userId, type, amountMinor, currencyCode, idempotencyKey,
       title: 'OxSteed Credit Bonus',
       body: `${amount} in Bonus Credit.`,
       data: { ...data, params: { amount, ...params } },
-      action_url: '/oxsteed-credit',
+      action_url: '/oxsteed-credit/cashback-stations',
       idempotencyKey: String(idempotencyKey).slice(0, 255),
     });
     return { sent: !!(result && result.success), result };

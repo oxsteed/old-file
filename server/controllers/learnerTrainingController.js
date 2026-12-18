@@ -191,6 +191,9 @@ async function requestPracticeRevision(req, res, next) {
     );
     return res.status(201).json({ revisionRequest: training.serializeRevisionRequest(rows[0]) });
   } catch (err) {
+    if (err?.code === '23505') {
+      return res.status(409).json({ error: 'A revision request is already open for this practice work', code: 'revision_request_open' });
+    }
     logger.error('Error requesting practice revision', { error: err });
     return next(new AppError('Failed to request a revision', 500, 'practice_revision_failed'));
   }

@@ -151,8 +151,17 @@ async function createLearnerGoal(req, res, next) {
       [req.user.id, kind, programId, categoryValue, skillValue],
     );
     if (existing.length) {
+      // G16-A20: re-picking a previous goal makes it current again;
+      // returning it unchanged left the selector silently on the old goal.
+      await client.query(
+        `UPDATE learner_goals SET is_current = FALSE, updated_at = NOW()
+          WHERE user_id = $1 AND is_current = TRUE AND id <> $2`,
+        [req.user.id, existing[0].id]);
+      await client.query(
+        `UPDATE learner_goals SET is_current = TRUE, updated_at = NOW() WHERE id = $1`,
+        [existing[0].id]);
       await client.query('COMMIT');
-      return res.json({ goal: learner.serializeGoal(existing[0]), alreadyExists: true });
+      return res.json({ goal: learner.serializeGoal({ ...existing[0], is_current: true }), alreadyExists: true });
     }
     await client.query(
       `UPDATE learner_goals SET is_current = FALSE, updated_at = NOW()

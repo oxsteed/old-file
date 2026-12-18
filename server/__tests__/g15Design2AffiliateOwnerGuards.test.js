@@ -82,14 +82,16 @@ test('every owner mutation route mounts rejectImpersonated', () => {
   expect(unguarded).toEqual([]);
 });
 
-test('owner reads stay open while impersonated (no guard on GETs)', () => {
+test('owner reads stay open while impersonated (no guard on GETs except earnings export)', () => {
   const ownerReads = routeLayers().filter(
     (route) => route.method === 'get' && !ADMIN_PATHS.includes(route.path),
   );
   const guarded = ownerReads
     .filter((route) => route.handlers.includes(rejectImpersonated))
     .map((route) => `GET ${route.path}`);
-  expect(guarded).toEqual([]);
+  // PART-A4: the earnings CSV export is a data exfiltration surface,
+  // so it is the one owner GET that refuses impersonation.
+  expect(guarded).toEqual(['GET /:programId/earnings-export.csv']);
 });
 
 function app() {
