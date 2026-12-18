@@ -468,10 +468,10 @@ exports.updateTaskStatus = async (req, res, next) => {
 
       const { rows: [task] } = await client.query(
         `UPDATE restaurant_runner_tasks
-            SET status = $1,
-                picked_up_at = CASE WHEN $1 = 'Picked up' AND picked_up_at IS NULL THEN NOW() ELSE picked_up_at END,
-                completed_at = CASE WHEN $1 = 'Completed' THEN NOW() ELSE completed_at END,
-                handoff_at = CASE WHEN $1 = 'Completed' THEN COALESCE(handoff_at, NOW()) ELSE handoff_at END,
+            SET status = $1::varchar,
+                picked_up_at = CASE WHEN $1::varchar = 'Picked up' AND picked_up_at IS NULL THEN NOW() ELSE picked_up_at END,
+                completed_at = CASE WHEN $1::varchar = 'Completed' THEN NOW() ELSE completed_at END,
+                handoff_at = CASE WHEN $1::varchar = 'Completed' THEN COALESCE(handoff_at, NOW()) ELSE handoff_at END,
                 updated_at = NOW()
           WHERE restaurant_id = $2 AND id = $3 AND status = $4
             ${locationScope.mode === 'assigned' ? 'AND location_id = ANY($5::bigint[])' : ''}

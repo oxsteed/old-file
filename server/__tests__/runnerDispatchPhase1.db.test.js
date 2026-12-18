@@ -114,7 +114,7 @@ ddescribe('Runner Phase 1 dispatch backend', () => {
             status, requires_proof, cash_collection_required, assigned_to, created_by,
             completed_at)
          VALUES ($1,$2,$3,$4,'1 Main St','Delivery',$5,TRUE,TRUE,$6,$7,
-                 CASE WHEN $5 = 'Completed' THEN NOW() ELSE NULL END)
+                 CASE WHEN $5::varchar = 'Completed' THEN NOW() ELSE NULL END)
          RETURNING id`,
         [restaurantId, primary.id, orderId, ref, status, assignedTo, owner]
       );
