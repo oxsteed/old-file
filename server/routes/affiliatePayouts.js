@@ -300,7 +300,7 @@ router.get('/:programId/earnings-adjustments', requireAuth, requireHelperCapabil
 router.post('/:programId/statements/:payoutId/disputes', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.createStatementDispute);
 router.post('/:programId/statement-disputes/:disputeId/withdraw', strictLimiter, requireAuth, rejectImpersonated, requireHelperCapability, affiliatePayoutsController.withdrawStatementDispute);
 router.get('/:programId/statement-disputes', requireAuth, requireHelperCapability, affiliatePayoutsController.listStatementDisputes);
-router.get('/:programId/earnings-export.csv', requireAuth, requireHelperCapability, creditExportLimiter, affiliatePayoutsController.exportApprovedEarnings);
+router.get('/:programId/earnings-export.csv', requireAuth, rejectImpersonated, requireHelperCapability, creditExportLimiter, affiliatePayoutsController.exportApprovedEarnings);
 
 // ── Supplier orders (Group 15 Slice 6e, D-833/D-835) ────────────────────
 router.get('/:programId/supplier-orders', requireAuth, requireHelperCapability, affiliatePayoutsController.listSupplierOrders);

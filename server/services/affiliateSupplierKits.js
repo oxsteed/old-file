@@ -180,6 +180,11 @@ async function resolveKitItems(kitId) {
     const effectiveUnitPriceCents = substitution && substitution.effectiveAvailable
       ? substitution.unitPriceCents
       : unitPriceCents;
+    // G15-B18: effective currency follows the effective product, so a
+    // cross-currency substitute cannot escape the mixed-currency guard.
+    const effectiveCurrency = substitution && substitution.effectiveAvailable
+      ? substitution.currency
+      : (row.currency || 'USD');
     return {
       id: row.item_id,
       productId: row.product_id,
@@ -201,6 +206,7 @@ async function resolveKitItems(kitId) {
       effectiveProductId,
       effectiveAvailable,
       effectiveUnitPriceCents,
+      effectiveCurrency,
       effectiveLineTotalCents: effectiveAvailable && effectiveUnitPriceCents != null
         ? Number(row.quantity) * Number(effectiveUnitPriceCents)
         : null,
@@ -235,7 +241,7 @@ async function addKitToCart({ kitId, buyerId }) {
   if (unavailable.length) {
     throw new AppError('This kit is not fully available', 409, 'kit_not_fully_available');
   }
-  const currencies = [...new Set(lines.map((l) => l.currency || 'USD'))];
+  const currencies = [...new Set(lines.map((l) => l.effectiveCurrency || l.currency || 'USD'))];
   if (currencies.length !== 1) {
     throw new AppError('This kit mixes currencies', 409, 'kit_mixed_currency');
   }

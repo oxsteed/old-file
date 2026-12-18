@@ -57,7 +57,7 @@ function displayName(user) {
   return last ? `${first} ${last[0].toUpperCase()}.` : first;
 }
 
-function serializeMentorProfile(row) {
+function serializeMentorProfile(row, { includeReview = false } = {}) {
   return {
     id: String(row.id),
     mentorId: String(row.user_id),
@@ -70,8 +70,8 @@ function serializeMentorProfile(row) {
     // D-1301 (24): the directory shows approved profiles only; the
     // status is visible so the owner knows where their profile stands.
     approvalStatus: row.approval_status || 'pending_approval',
-    reviewedAt: row.reviewed_at || null,
-    reviewNote: row.review_note || null,
+    // G16-A24: admin review fields are owner/admin only, never public.
+    ...(includeReview ? { reviewedAt: row.reviewed_at || null, reviewNote: row.review_note || null } : {}),
     createdAt: row.created_at,
     updatedAt: row.updated_at,
   };
@@ -136,7 +136,7 @@ async function listActiveMentors(client, viewerId, filters) {
     conditions.push(`$${params.length} = ANY(m.languages)`);
   }
   const { rows } = await client.query(
-    `${mentorProfileSelect()} WHERE ${conditions.join(' AND ')} ORDER BY m.created_at ASC`,
+    `${mentorProfileSelect()} WHERE ${conditions.join(' AND ')} ORDER BY m.created_at ASC LIMIT 200`,
     params,
   );
   return rows;
@@ -515,14 +515,14 @@ function feedbackSelect() {
        LEFT JOIN learn_guides g ON g.id = sub.guide_id
        LEFT JOIN learner_mentor_sessions s ON s.id = f.session_id
        LEFT JOIN learner_practice_revision_requests rr
-         ON rr.submission_id = f.submission_id
+         ON rr.submission_id = COALESCE(sub.revision_of_id, f.submission_id)
         AND rr.requested_by = f.mentor_id
         AND rr.status = 'open'`;
 }
 
 async function listFeedbackForLearner(client, learnerId) {
   const { rows } = await client.query(
-    `${feedbackSelect()} WHERE f.learner_id = $1 ORDER BY f.created_at DESC`,
+    `${feedbackSelect()} WHERE f.learner_id = $1 ORDER BY f.created_at DESC LIMIT 200`,
     [learnerId],
   );
   return rows;
@@ -530,7 +530,7 @@ async function listFeedbackForLearner(client, learnerId) {
 
 async function listFeedbackSentByMentor(client, mentorId) {
   const { rows } = await client.query(
-    `${feedbackSelect()} WHERE f.mentor_id = $1 ORDER BY f.created_at DESC`,
+    `${feedbackSelect()} WHERE f.mentor_id = $1 ORDER BY f.created_at DESC LIMIT 200`,
     [mentorId],
   );
   return rows;

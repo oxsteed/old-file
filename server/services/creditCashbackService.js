@@ -1515,7 +1515,7 @@ async function walletSummary(userId) {
     `SELECT currency_code,
        COALESCE(SUM(remaining_minor) FILTER (WHERE status='vested'),0)::bigint AS vested,
        COALESCE(SUM(remaining_minor) FILTER (WHERE status='pending'),0)::bigint AS pending
-     FROM credit_bonus_lots WHERE user_id=$1 GROUP BY currency_code`, [userId]);
+     FROM credit_bonus_lots WHERE user_id=$1 GROUP BY currency_code ORDER BY currency_code`, [userId]);
   const cfg = await getConfig();
   const out = [];
   for (const r of rows) {

@@ -418,16 +418,34 @@ async function maybeCompleteEnrollments(client, userId, guideId) {
  * Idempotent — duplicate calls return 200 without re-awarding XP.
  */
 exports.recordCompletion = async (req, res, next) => {
-  const { guide_id, difficulty } = req.body;
+  const { guide_id } = req.body;
 
   if (!guide_id || typeof guide_id !== 'string') {
     return next(new AppError('guide_id is required', 400, 'validation_failed'));
   }
-  if (!KNOWN_GUIDE_IDS.has(guide_id)) {
-    return next(new AppError('Unknown guide_id', 400, 'unknown_guide'));
+  // G16-A19/A27: completion validates against published learn_guides
+  // (admin/UGC guides included), JSON catalog only as fallback when the
+  // table is absent/empty. XP/difficulty/category derive from the guide
+  // row, never the request body.
+  let guide = null;
+  try {
+    const { rows } = await pool.query(
+      `SELECT id, category, difficulty, xp FROM learn_guides WHERE id = $1 AND status = 'published'`,
+      [guide_id]);
+    if (rows[0]) guide = rows[0];
+    else {
+      const { rows: anyRows } = await pool.query(`SELECT 1 FROM learn_guides WHERE status = 'published' LIMIT 1`);
+      if (anyRows.length) return next(new AppError('Unknown guide_id', 400, 'unknown_guide'));
+    }
+  } catch (_) { /* table absent: JSON fallback below */ }
+  if (!guide) {
+    const jsonGuide = GUIDES.find((g) => String(g.id) === guide_id);
+    if (!jsonGuide) return next(new AppError('Unknown guide_id', 400, 'unknown_guide'));
+    guide = { id: guide_id, category: jsonGuide.category, difficulty: jsonGuide.difficulty, xp: jsonGuide.xp };
   }
-
-  const xp = XP_BY_DIFFICULTY[difficulty] ?? 10;
+  const difficulty = VALID_DIFFICULTIES.includes(guide.difficulty) ? guide.difficulty : 'Easy';
+  const xp = Number.isFinite(Number(guide.xp)) && Number(guide.xp) > 0
+    ? Math.round(Number(guide.xp)) : (XP_BY_DIFFICULTY[difficulty] ?? 10);
 
   const client = await pool.connect();
   try {
@@ -493,8 +511,17 @@ exports.recordCompletion = async (req, res, next) => {
       }
 
       // Check for category badge — all guides in the category now complete?
-      const category = GUIDE_CATEGORY[guide_id];
-      const categoryGuides = category ? GUIDES_BY_CATEGORY[category] : null;
+      const category = guide.category || GUIDE_CATEGORY[guide_id];
+      let categoryGuides = category ? GUIDES_BY_CATEGORY[category] : null;
+      try {
+        await client.query('SAVEPOINT sp_cat_guides');
+        const { rows: catRows } = await client.query(
+          `SELECT id FROM learn_guides WHERE status = 'published' AND category = $1`, [category]);
+        await client.query('RELEASE SAVEPOINT sp_cat_guides');
+        if (catRows.length) categoryGuides = catRows.map((r) => String(r.id));
+      } catch (_) {
+        await client.query('ROLLBACK TO SAVEPOINT sp_cat_guides').catch(() => {});
+      }
       if (categoryGuides) {
         const { rows: completedRows } = await client.query(
           `SELECT guide_id FROM user_guide_completions

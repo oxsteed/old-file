@@ -288,6 +288,11 @@ const NOTIFICATION_TYPES = [
   // Slice 6f (D-838): the buyer hears when the supplier ships their
   // marketplace order, with the tracking number when one was provided.
   { type: 'supplier_order_shipped', group: 'orders' },
+  { type: 'supplier_order_ready', group: 'orders' },
+  { type: 'statement_report_updated', group: 'statements' },
+  { type: 'credit_station_suspended', group: 'credit' },
+  { type: 'learn_mentor_matched', group: 'media' },
+  { type: 'learn_assessment_withdrawn', group: 'media' },
   // Slice 6f (D-841): the buyer hears when the supplier flags a delay
   // on their marketplace order.
   { type: 'supplier_order_delayed', group: 'orders' },
@@ -788,6 +793,6 @@ const NOTIFICATION_TYPES = [
   { type: 'lender_invite_sent', group: 'account' },
 ];
 
-const NOTIFICATION_TYPE_GROUPS = ['work', 'payments', 'orders', 'appointments', 'messages', 'media', 'restaurant', 'credit', 'support', 'account', 'other'];
+const NOTIFICATION_TYPE_GROUPS = ['work', 'payments', 'orders', 'appointments', 'messages', 'media', 'restaurant', 'credit', 'statements', 'support', 'account', 'other'];
 
 module.exports = { NOTIFICATION_TYPES, NOTIFICATION_TYPE_GROUPS };

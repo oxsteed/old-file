@@ -1215,7 +1215,7 @@ async function linkInvoicePayment(req, res) {
         return res.status(400).json({ error: 'paymentReference must be a credit transaction id' });
       }
       const { rows: [tx] } = await client.query(
-        `SELECT t.id FROM oxsteed_credit_transactions t
+        `SELECT t.id, t.amount_cents, t.currency_code FROM oxsteed_credit_transactions t
           WHERE t.id = $1
             AND EXISTS (
               SELECT 1 FROM oxsteed_credit_accounts a
@@ -1232,6 +1232,18 @@ async function linkInvoicePayment(req, res) {
       if (!tx) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'Credit transaction not found', code: 'business_invoice_payment_not_found' });
+      }
+      // BOOK17-A1: the link amount/currency are the transaction's facts,
+      // never caller-asserted. A partial link may name less than the tx
+      // amount, never more; currency must match the invoice.
+      const txAmount = round2(Number(tx.amount_cents) / 100);
+      if (!Number.isFinite(txAmount) || linkAmount > txAmount + 0.005) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'Linked amount exceeds the credit transaction amount', code: 'business_invoice_payment_amount_mismatch' });
+      }
+      if (String(tx.currency_code || '').toUpperCase() !== String(invoice.currency_code || 'USD').toUpperCase()) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'Credit transaction currency does not match the invoice currency', code: 'business_invoice_payment_currency_mismatch' });
       }
     }
     const { rows: [{ linked_total }] } = await client.query(

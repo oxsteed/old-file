@@ -186,7 +186,7 @@ async function loadOpenAssessment(client, learnerId, skillName, assessorId) {
 
 async function listAssessmentsForLearner(client, learnerId) {
   const { rows } = await client.query(
-    `${assessmentSelect()} WHERE a.learner_id = $1 ORDER BY a.created_at DESC`,
+    `${assessmentSelect()} WHERE a.learner_id = $1 ORDER BY a.created_at DESC LIMIT 200`,
     [learnerId],
   );
   return rows;
@@ -194,7 +194,7 @@ async function listAssessmentsForLearner(client, learnerId) {
 
 async function listAssessmentsForAssessor(client, assessorId) {
   const { rows } = await client.query(
-    `${assessmentSelect()} WHERE a.assessor_id = $1 ORDER BY a.created_at DESC`,
+    `${assessmentSelect()} WHERE a.assessor_id = $1 ORDER BY a.created_at DESC LIMIT 200`,
     [assessorId],
   );
   return rows;

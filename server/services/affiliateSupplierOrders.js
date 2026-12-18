@@ -416,6 +416,8 @@ function serializeShipment(row) {
   return {
     id: String(row.id),
     status: row.status,
+    fulfillment_method: row.fulfillment_method || 'shipping',
+    pickup_ready_at: row.pickup_ready_at || null,
     shipped_at: row.shipped_at || null,
     tracking_number: row.tracking_number || null,
     delivered_at: row.delivered_at || null,
@@ -481,13 +483,21 @@ async function shipSupplierOrder({ pool, program, orderId, userId, trackingNumbe
       );
       updated = row;
     } else if (order.status === 'processing') {
-      // Tracking update (777, D-839): the shipment already happened, so
-      // shipped_at is untouched and only the tracking number moves.
+      // Tracking update (777, D-839): shipped_at untouched. Pickup
+      // orders (G15-B17) never take a tracking number; re-marking ready
+      // is idempotent and keeps the original pickup_ready_at.
+      const isPickup = order.fulfillment_method === 'pickup';
       const { rows: [row] } = await client.query(
-        `UPDATE marketplace_orders
-            SET tracking_number = $1, updated_at = CURRENT_TIMESTAMP
-          WHERE id = $2
-          RETURNING *`,
+        isPickup
+          ? `UPDATE marketplace_orders
+                SET pickup_ready_at = COALESCE(pickup_ready_at, CURRENT_TIMESTAMP),
+                    updated_at = CURRENT_TIMESTAMP
+              WHERE id = $2
+              RETURNING *`
+          : `UPDATE marketplace_orders
+                SET tracking_number = $1, updated_at = CURRENT_TIMESTAMP
+              WHERE id = $2
+              RETURNING *`,
         [cleanTracking || null, orderId]
       );
       updated = row;
@@ -502,8 +512,8 @@ async function shipSupplierOrder({ pool, program, orderId, userId, trackingNumbe
     await resolveOpenOrderDelays(client, { orderId, programId: program.id, resolution: 'resolved_by_shipment', userId });
     await client.query(
       `INSERT INTO order_action_log (order_id, action_type, action_details, performed_by)
-       VALUES ($1, 'shipped', $2, $3)`,
-      [orderId, JSON.stringify({ trackingNumber: cleanTracking || null, carrier: cleanCarrier || null, shippedBy: 'supplier' }), userId]
+       VALUES ($1, $4, $2, $3)`,
+      [orderId, JSON.stringify({ trackingNumber: updated.fulfillment_method === 'pickup' ? null : (cleanTracking || null), carrier: updated.fulfillment_method === 'pickup' ? null : (cleanCarrier || null), shippedBy: 'supplier', fulfillmentMethod: updated.fulfillment_method || 'shipping' }), userId, updated.fulfillment_method === 'pickup' ? 'pickup_ready' : 'shipped']
     );
     await client.query('COMMIT');
     return {

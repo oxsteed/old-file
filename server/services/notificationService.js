@@ -507,7 +507,7 @@ exports.sendNotification = async ({
       'supplier_order_accepted', 'supplier_order_declined',
       // G15-B4 (D-905): the buyer learns by email when the supplier
       // ships the order or flags a delay, the same way as accept/decline.
-      'supplier_order_shipped', 'supplier_order_delayed',
+      'supplier_order_shipped', 'supplier_order_ready', 'supplier_order_delayed',
       // G15-B3 (D-906): the supplier learns by email when the buyer ships
       // an approved return back, and the buyer is nudged by email when an
       // approved return sits unshipped for a week.
