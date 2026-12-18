@@ -78,6 +78,17 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
     setPayload(null);
     setFetchError(null);
     setLoading(Boolean(inquiryUuid));
+    // Wrong-person leak guard: a draft (and every share panel / send error)
+    // composed for one guest must never carry into another guest's thread.
+    setDraft('');
+    setSendError('');
+    setMessages([]);
+    setShowQuoteShare(false);
+    setShowPopShare(false);
+    setShowAgreementShare(false);
+    setShowIntakeShare(false);
+    setFollowUpIntakeId(null);
+    pendingMessageIdRef.current = null;
   }, [inquiryUuid]);
 
   useEffect(() => {

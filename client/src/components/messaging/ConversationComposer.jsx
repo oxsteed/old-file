@@ -135,8 +135,26 @@ const ConversationComposer = forwardRef(function ConversationComposer({
     }
   }, [conversationId]);
 
+  // Wrong-person leak guard: every piece of composer state is per thread.
+  // Switching threads aborts an in-flight upload and clears attachments,
+  // captions, alt text, the safety intercept, the schedule draft, and the
+  // size warning, so nothing composed for one person can surface (or send)
+  // in another person's thread. Async completions re-check the thread id
+  // they started in before touching state (see runUpload).
+  const conversationIdRef = useRef(conversationId);
+  conversationIdRef.current = conversationId;
   useEffect(() => {
+    uploadAbortRef.current?.abort();
     setPendingAttachments([]);
+    setAltTexts({});
+    setCaptions({});
+    setSafetyCheck(null);
+    setSizeWarning(null);
+    setScheduleText('');
+    setScheduleTime('');
+    setEditingScheduledId(null);
+    setUploadProgress(null);
+    setUploadName('');
     setMembers(null);
     closePopovers();
     loadScheduled();
@@ -224,6 +242,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
   };
 
   const runUpload = async (file) => {
+    const uploadConversationId = conversationId;
     const controller = new AbortController();
     uploadAbortRef.current = controller;
     setUploadingCount((count) => count + 1);
@@ -237,8 +256,13 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         signal: controller.signal,
       });
       const stored = toStoredAttachment(meta) || meta;
-      if (stored) setPendingAttachments((prev) => [...prev, stored]);
+      // The upload finished after a thread switch: it belongs to the old
+      // thread and must never land in the new thread's composer.
+      if (stored && conversationIdRef.current === uploadConversationId) {
+        setPendingAttachments((prev) => [...prev, stored]);
+      }
     } catch (error) {
+      if (conversationIdRef.current !== uploadConversationId) return;
       if (error?.code === 'ERR_CANCELED' || error?.name === 'CanceledError') {
         toast(t('msgMedia.errors.uploadCancelled'));
       } else {
@@ -329,11 +353,12 @@ const ConversationComposer = forwardRef(function ConversationComposer({
       toast.error(t('messages.attachNeedsConversation'));
       return;
     }
+    const uploadConversationId = conversationId;
     setUploadingCount((count) => count + 1);
     try {
       const meta = await uploadAttachment(conversationId, file);
       const stored = toStoredAttachment(meta) || meta;
-      if (stored) {
+      if (stored && conversationIdRef.current === uploadConversationId) {
         setPendingAttachments((prev) => [
           ...prev,
           { ...stored, durationSeconds, filename: stored.filename || 'voice-note.webm' },

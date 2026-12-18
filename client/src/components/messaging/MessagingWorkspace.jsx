@@ -1369,12 +1369,14 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           <div className="messages-thread-pane" onKeyDown={keyboardNav.handleThreadKeyDown}>
             {inquiryId || selectedGuestId ? (
               <GuestInquiryPanel
+                key={`guest-${selectedGuestId}`}
                 inquiryId={selectedGuestId}
                 embedded
                 onBack={closeThread}
               />
             ) : conversationId ? (
               <ConversationThread
+                key={`thread-${conversationId}`}
                 conversationId={conversationId}
                 role={threadRole}
                 providerMode={helperRoute}
@@ -1412,6 +1414,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           {/* Slice E (item 41): persistent right-hand context panel. */}
           {hasThread && conversationId && !selectedGuestId ? (
             <MessageContextPanel
+              key={`details-${conversationId}`}
               conversationId={conversationId}
               role={threadRole}
               collapsed={contextPanelCollapsed}
