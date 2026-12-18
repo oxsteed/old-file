@@ -10,7 +10,7 @@ import Footer from '../components/Footer';
 // Dec 2 audit batch (A11/D-1104): the CCPA access-download page. The
 // emailed link carries the request id + download token; the export itself
 // is served by the API as a file attachment (authenticated as the subject
-// user, token-checked, 72-hour expiry). No privacy data is ever rendered
+// user, token-checked, 24-hour single-use expiry). No privacy data is ever rendered
 // on this page or sent in an email body.
 export default function PrivacyDataDownloadPage() {
   const [searchParams] = useSearchParams();

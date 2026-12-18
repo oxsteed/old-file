@@ -100,6 +100,11 @@ beforeEach(() => {
     id: 'pi_test_123',
     client_secret: 'cs_test_secret_123',
   });
+  // Replay re-fetches the client secret from Stripe (spec 6.5); it is
+  // never read from the database.
+  stripeInstance.paymentIntents.retrieve.mockImplementation(async (id) => ({
+    id, status: 'requires_payment_method', client_secret: 'cs_test_secret_123',
+  }));
 });
 
 afterEach(() => {

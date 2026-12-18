@@ -4362,11 +4362,11 @@
     "downloadingTitle": "Descargando tus datos…",
     "downloadingBody": "Tu exportación se está descargando ahora.",
     "downloadedTitle": "Descarga iniciada",
-    "downloadedBody": "Tu archivo de datos de privacidad se ha descargado. Guárdalo en un lugar seguro: el enlace caduca 72 horas después de su envío.",
+    "downloadedBody": "Tu archivo de datos de privacidad se ha descargado. Guárdalo en un lugar seguro: el enlace funciona una vez y caduca 24 horas después de su envío.",
     "successToast": "Tus datos de privacidad se están descargando.",
     "errorTitle": "Enlace no válido o caducado",
     "errorInvalidLink": "Este enlace de descarga no es válido. Pide a soporte una nueva exportación.",
-    "errorExpired": "Este enlace de descarga ha caducado (los enlaces duran 72 horas). Pide a soporte una nueva exportación.",
+    "errorExpired": "Este enlace de descarga ha caducado o ya se usó (los enlaces funcionan una vez y duran 24 horas). Pide a soporte una nueva exportación.",
     "backToPrivacy": "Volver a la configuración de privacidad"
   },
   "register": {

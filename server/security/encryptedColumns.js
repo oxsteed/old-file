@@ -29,6 +29,13 @@ const ENCRYPTED_COLUMNS = Object.freeze([
   { table: 'public.oxsteed_credit_cards', column: 'credential_encrypted', purpose: 'payout', pkColumns: ['id'], bindingColumn: null },
   { table: 'public.restaurant_accounting_integrations', column: 'credentials_ciphertext', purpose: 'tokens', pkColumns: ['id'], bindingColumn: 'id' },
   { table: 'public.restaurant_gift_card_fulfillments', column: 'payload_ciphertext', purpose: 'exports', pkColumns: ['id'], bindingColumn: 'gift_card_id' },
+  // Phase 2 checkpoint 2A (spec 6.5). Legacy plaintext in these columns
+  // is converted by the plaintext sweeper; rotation then keeps them on
+  // the active key like every other registered column.
+  { table: 'public.ccpa_data_exports', column: 'content', purpose: 'exports', pkColumns: ['id'], bindingColumn: 'user_id' },
+  { table: 'public.mobile_push_tokens', column: 'token_encrypted', purpose: 'tokens', pkColumns: ['id'], bindingColumn: 'user_id' },
+  { table: 'public.business_integrations', column: 'auth_token', purpose: 'tokens', pkColumns: ['id'], bindingColumn: 'business_id' },
+  { table: 'public.business_integrations', column: 'auth_refresh_token', purpose: 'tokens', pkColumns: ['id'], bindingColumn: 'business_id' },
 ]);
 
 function contextFor(entry, row) {

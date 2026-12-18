@@ -4362,11 +4362,11 @@
     "downloadingTitle": "Téléchargement de vos données…",
     "downloadingBody": "Votre export est en cours de téléchargement.",
     "downloadedTitle": "Téléchargement démarré",
-    "downloadedBody": "Votre fichier de données personnelles a été téléchargé. Conservez-le en lieu sûr : le lien expire 72 heures après son envoi.",
+    "downloadedBody": "Votre fichier de données personnelles a été téléchargé. Conservez-le en lieu sûr : le lien fonctionne une fois et expire 24 heures après son envoi.",
     "successToast": "Vos données personnelles sont en cours de téléchargement.",
     "errorTitle": "Lien invalide ou expiré",
     "errorInvalidLink": "Ce lien de téléchargement est invalide. Demandez une nouvelle exportation au support.",
-    "errorExpired": "Ce lien de téléchargement a expiré (les liens durent 72 heures). Demandez une nouvelle exportation au support.",
+    "errorExpired": "Ce lien de téléchargement a expiré ou a déjà été utilisé (les liens fonctionnent une fois et durent 24 heures). Demandez une nouvelle exportation au support.",
     "backToPrivacy": "Retour aux paramètres de confidentialité"
   },
   "register": {
