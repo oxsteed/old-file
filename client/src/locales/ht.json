@@ -3195,7 +3195,16 @@
     "referralLink": {
       "termsTitle": "Yon patnè te refere ou",
       "referredBy": "{name} te refere ou.",
-      "termsLine": "Referans sou lyen sa a touche yon komisyon {rate}% dapre kondisyon pwogram nan vèsyon {version}."
+      "termsLine": "Referans sou lyen sa a touche yon komisyon {rate}% dapre kondisyon pwogram nan vèsyon {version}.",
+      "claimTitle": "Sipòte patnè sa a?",
+      "claimBody": "Ou deja gen yon kont. Konfime pou achte ou yo ale bay {name} pandan 90 jou. Li ka touche yon komisyon sou acha ki kalifye.",
+      "claimButton": "Konfime patnè a",
+      "claimDecline": "Pa kounye a",
+      "claimDone": "Patnè konfime. Acha ou yo atribiye pandan 90 jou.",
+      "claimAlready": "Patnè sa a deja konfime pou kont ou.",
+      "claimConflict": "Yon lòt patnè deja gen atribisyon aktif ou, anyen pa chanje.",
+      "claimSelf": "Ou pa ka atribiye acha ou yo bay pwòp lyen patnè ou.",
+      "claimFailed": "Nou pa t ka konfime patnè sa a. Anyen pa chanje."
     }
   },
   "statementCenter": {
@@ -27868,6 +27877,8 @@
       "earnedNote": "Lajan ou genyen an montre komisyon moun ou te refere yo te fè, pa lajan yo dwe ou.",
       "performanceEmpty": "Pa gen kanpay pou kounye a. Kreye yon lyen referans pou kòmanse swiv.",
       "outcomesButton": "Rezilta",
+      "sourceSignup": "Nouvo enskripsyon",
+      "sourceExistingCustomer": "Kliyan ki deja la",
       "noOutcomes": "Pa gen enskripsyon nan lyen sa a pou kounye a.",
       "pendingAge": "{days} jou an atant",
       "firstCommission": "Premye komisyon {amount}",
@@ -48712,12 +48723,16 @@
     "approve": "Apwouve",
     "decline": "Refize",
     "resolve": "Rezoud",
+    "release": "Lage",
+    "void": "Anile",
+    "noteRequired": "Yon nòt desizyon obligatwa pou lage oswa anile yon komisyon yo kenbe.",
     "confirmTitle": "Konfime desizyon an",
     "confirmBody": "Anrejistre desizyon sa a?",
     "tab": {
       "corrections": "Koreksyon",
       "disputes": "Diskisyon",
-      "escalations": "Eskalasyon"
+      "escalations": "Eskalasyon",
+      "held": "Komisyon yo kenbe"
     },
     "filter": {
       "all": "Tout"
@@ -48727,7 +48742,10 @@
       "open": "Louvri",
       "approved": "Apwouve",
       "declined": "Refize",
-      "resolved": "Rezoud"
+      "resolved": "Rezoud",
+      "disputed": "Yo kenbe l pou revizyon",
+      "released": "Lage",
+      "voided": "Anile"
     },
     "field": {
       "referred": "Moun yo te refere a",
@@ -48735,7 +48753,9 @@
       "reason": "Rezon",
       "payout": "Peman",
       "order": "Kòmand",
-      "raisedBy": "Moun ki te leve l"
+      "raisedBy": "Moun ki te leve l",
+      "commission": "Komisyon",
+      "partner": "Patnè"
     },
     "action": {
       "reverse": "Anile",
