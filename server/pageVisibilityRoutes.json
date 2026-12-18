@@ -1235,6 +1235,11 @@
     "title": "Press"
   },
   {
+    "path": "/pricing",
+    "section": "pricing",
+    "title": "Pricing"
+  },
+  {
     "path": "/privacy",
     "section": "privacy",
     "title": "Privacy"
