@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
-  CalendarClock, Clock, Image, Loader2, MessageSquare, Paperclip, Send, Smile, X,
+  CalendarClock, Clock, Image, Loader2, MessageSquare, Paperclip, Plus, Send, Smile, X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -84,6 +84,9 @@ const ConversationComposer = forwardRef(function ConversationComposer({
   const [altTexts, setAltTexts] = useState({});
   const [uploadingCount, setUploadingCount] = useState(0);
   const [popover, setPopover] = useState(null); // emoji | gif | templates | schedule | null
+  // Mobile refactor v2: quick replies and job (deal) tools live behind
+  // the + door, closed by default; attach stays pinned beside the field.
+  const [plusOpen, setPlusOpen] = useState(false);
   const [mention, setMention] = useState(null); // { query, start, activeIndex }
   const [members, setMembers] = useState(null);
   const [scheduled, setScheduled] = useState([]);
@@ -155,6 +158,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
     setEditingScheduledId(null);
     setUploadProgress(null);
     setUploadName('');
+    setPlusOpen(false);
     setMembers(null);
     closePopovers();
     loadScheduled();
@@ -575,7 +579,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         </div>
       )}
 
-      {jobActions.length > 0 && !disabled && (
+      {plusOpen && jobActions.length > 0 && !disabled && (
         <div className="messages-quick-replies messages-job-actions" role="group" aria-label={t('messages.quickReplies.title')}>
           {jobActions.map((action, index) => (
             <button
@@ -590,7 +594,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         </div>
       )}
 
-      {quickReplies.length > 0 && !disabled && (
+      {plusOpen && quickReplies.length > 0 && !disabled && (
         <div className="messages-quick-replies" role="group" aria-label={t('messages.quickReplies.title')}>
           {quickReplies.map((reply, index) => (
             <button
@@ -748,6 +752,16 @@ const ConversationComposer = forwardRef(function ConversationComposer({
       <div className="messages-composer-tools">
         <button
           type="button"
+          onClick={() => setPlusOpen((value) => !value)}
+          disabled={disabled}
+          aria-expanded={plusOpen}
+          aria-label={t('messages.shell.moreActions')}
+          title={t('messages.shell.moreActions')} data-track-private
+        >
+          <Plus size={16} aria-hidden className={plusOpen ? 'msg-plus-open' : ''} />
+        </button>
+        <button
+          type="button"
           onClick={() => imageInputRef.current?.click()}
           disabled={disabled || uploading || !conversationId}
           aria-label={t('messages.attachImage')}
@@ -764,6 +778,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         >
           <Paperclip size={16} />
         </button>
+        {plusOpen && (
         <span className="msg-composer-extra-tools">
           <button
             type="button"
@@ -865,6 +880,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
             />
           )}
         </span>
+        )}
         <span>{t('messages.shiftEnter')}</span>
         {footer.showDraftSaved && (
           <span className="msg-draft-saved">{t('msgComposer.draftSaved')}</span>

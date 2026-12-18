@@ -139,3 +139,22 @@ describe('listStarredMessages', () => {
     expect(res.status).toBe(403);
   });
 });
+
+describe('listAllStarredMessages (messages shell Starred slot)', () => {
+  test('returns only the viewer stars in threads they can still read', async () => {
+    mockQuery.mockResolvedValueOnce({
+      rows: [{ id: 'msg-9', conversation_id: 'conv-1', content: 'hi', sender_name: 'A B' }],
+    });
+    const app = express();
+    app.use(express.json());
+    app.use((req, _res, next) => { req.user = { id: 'customer-1' }; next(); });
+    app.get('/api/messages/stars', messageController.listAllStarredMessages);
+    const res = await request(app).get('/api/messages/stars');
+    expect(res.status).toBe(200);
+    expect(res.body[0]).toMatchObject({ id: 'msg-9', starred_by_me: true });
+    const [sql, params] = mockQuery.mock.calls[0];
+    expect(sql).toMatch(/s\.user_id = \$1/);
+    expect(sql).toMatch(/c\.customer_id = \$1/);
+    expect(params).toEqual(['customer-1']);
+  });
+});

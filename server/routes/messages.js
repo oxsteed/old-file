@@ -36,6 +36,7 @@ const {
   starMessage,
   unstarMessage,
   listStarredMessages,
+  listAllStarredMessages,
   getEditHistory,
   getThreadGallery,
   listConversationAttachments,
@@ -56,6 +57,8 @@ const {
   unpinConversation,
   muteConversation,
   unmuteConversation,
+  starConversation,
+  unstarConversation,
   markConversationRead,
 } = require('../controllers/messageListController');
 
@@ -132,6 +135,7 @@ router.delete('/saved-searches/:id', userChatLimiter, deleteSavedSearch);
 router.post('/conversations/:conversationId/:messageId/star', userChatLimiter, starMessage);
 router.delete('/conversations/:conversationId/:messageId/star', userChatLimiter, unstarMessage);
 router.get('/conversations/:conversationId/stars', listStarredMessages);
+router.get('/stars', listAllStarredMessages);
 router.get('/conversations/:conversationId/:messageId/edit-history', getEditHistory);
 router.get('/conversations/:conversationId/gallery', getThreadGallery);
 
@@ -174,6 +178,8 @@ router.post('/conversations/:conversationId/pin', userChatLimiter, pinConversati
 router.delete('/conversations/:conversationId/pin', userChatLimiter, unpinConversation);
 router.post('/conversations/:conversationId/mute', userChatLimiter, muteConversation);
 router.delete('/conversations/:conversationId/mute', userChatLimiter, unmuteConversation);
+router.post('/conversations/:conversationId/star-conversation', userChatLimiter, starConversation);
+router.delete('/conversations/:conversationId/star-conversation', userChatLimiter, unstarConversation);
 router.post('/conversations/:conversationId/read', userChatLimiter, markConversationRead);
 
 // POST /api/messages/conversations/:conversationId/attachments - Upload a file/image attachment

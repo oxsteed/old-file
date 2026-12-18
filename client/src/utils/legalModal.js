@@ -2,9 +2,17 @@
 // LegalModalHost interception and its history entries. Kept free of React
 // and DOM globals so the rules are unit-testable in plain node.
 
+// Every legal document the footer links to opens in place (messages shell
+// footer, brief Dec 17): Terms, Credit terms, Privacy, Security, Cookie
+// Policy, Do Not Sell, Accessibility. Keys match the footer.* title keys.
 export const LEGAL_MODAL_PATHS = {
   terms: '/terms',
+  creditTerms: '/legal/credit-terms',
   privacy: '/privacy',
+  security: '/security',
+  cookiePolicy: '/cookie-policy',
+  doNotSell: '/do-not-sell',
+  accessibility: '/accessibility',
 };
 
 // History-entry marker. The modal pushes a same-URL entry carrying this

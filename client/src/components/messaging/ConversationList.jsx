@@ -4,8 +4,10 @@ import {
   Archive,
   CheckCheck,
   MessageSquare,
+  MoreVertical,
   Pin,
   RotateCcw,
+  Star,
   VolumeX,
 } from 'lucide-react';
 import { formatInboxTime } from '../../utils/inboxTimeFormat';
@@ -75,6 +77,7 @@ export default function ConversationList({
   showGroups = true,
   onTogglePin = null,
   onToggleMute = null,
+  onToggleStar = null,
   onMarkRead = null,
   onArchive = null,
   selectMode = false,
@@ -126,7 +129,7 @@ export default function ConversationList({
     ? selectedIds
     : new Set(Array.isArray(selectedIds) ? selectedIds.map(String) : []);
   const selectedCount = selectedSet.size;
-  const hasRowActions = Boolean(onTogglePin || onToggleMute || onMarkRead || onArchive);
+  const hasRowActions = Boolean(onTogglePin || onToggleMute || onToggleStar || onMarkRead || onArchive);
   const sections = persona
     ? groupPersonaConversations(visibleItems, persona, { userId, newInbound })
     : showGroups && !renderItem
@@ -146,13 +149,19 @@ export default function ConversationList({
     onSelect?.(conv);
   };
 
-  const handleTouchStart = (event) => {
+  const longPressRef = useRef(null);
+  const handleTouchStart = (conv) => (event) => {
     const touch = event.touches?.[0];
     if (!touch) return;
     touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+    // Long-press is a shortcut to the same menu the visible overflow
+    // button opens; no action is gesture-only.
+    clearTimeout(longPressRef.current);
+    longPressRef.current = setTimeout(() => setSwipedId(String(conv.id)), 550);
   };
 
   const handleTouchEnd = (conv) => (event) => {
+    clearTimeout(longPressRef.current);
     const start = touchStartRef.current;
     touchStartRef.current = null;
     const touch = event.changedTouches?.[0];
@@ -179,6 +188,7 @@ export default function ConversationList({
             title={pinned ? t('msgList.unpin') : t('msgList.pin')}
           >
             <Pin size={15} aria-hidden />
+            <span>{pinned ? t('msgList.unpin') : t('msgList.pin')}</span>
           </button>
         )}
         {onToggleMute && (
@@ -190,6 +200,20 @@ export default function ConversationList({
             title={muted ? t('msgList.unmute') : t('msgList.mute')}
           >
             <VolumeX size={15} aria-hidden />
+            <span>{muted ? t('msgList.unmute') : t('msgList.mute')}</span>
+          </button>
+        )}
+        {onToggleStar && (
+          <button
+            type="button"
+            className="msg-list-row-action" data-track-private
+            onClick={(event) => { event.stopPropagation(); onToggleStar(conv); setSwipedId(null); }}
+            aria-label={`${conv.is_starred ? t('msgShell.unstarConversation') : t('msgShell.starConversation')} ${name}`}
+            aria-pressed={Boolean(conv.is_starred)}
+            title={conv.is_starred ? t('msgShell.unstarConversation') : t('msgShell.starConversation')}
+          >
+            <Star size={15} aria-hidden fill={conv.is_starred ? 'currentColor' : 'none'} />
+            <span>{conv.is_starred ? t('msgShell.unstarConversation') : t('msgShell.starConversation')}</span>
           </button>
         )}
         {onMarkRead && unread && (
@@ -201,6 +225,7 @@ export default function ConversationList({
             title={t('msgList.markRead')}
           >
             <CheckCheck size={15} aria-hidden />
+            <span>{t('msgList.markRead')}</span>
           </button>
         )}
         {onArchive && (
@@ -212,6 +237,24 @@ export default function ConversationList({
             title={t('msgList.archive')}
           >
             <Archive size={15} aria-hidden />
+            <span>{t('msgList.archive')}</span>
+          </button>
+        )}
+        {onSelectModeChange && (
+          <button
+            type="button"
+            className="msg-list-row-action" data-track-private
+            onClick={(event) => {
+              event.stopPropagation();
+              onSelectModeChange(true);
+              onToggleSelect?.(conv);
+              setSwipedId(null);
+            }}
+            aria-label={`${t('msgShell.selectBulk')} ${name}`}
+            title={t('msgShell.selectBulk')}
+          >
+            <CheckCheck size={15} aria-hidden />
+            <span>{t('msgShell.selectBulk')}</span>
           </button>
         )}
       </div>
@@ -294,6 +337,9 @@ export default function ConversationList({
               {pinned && (
                 <Pin size={13} aria-hidden className="msg-list-pin-ico" />
               )}
+              {conv.is_starred && (
+                <Star size={13} aria-hidden className="msg-list-pin-ico" fill="currentColor" />
+              )}
               {name}
               {isGuestRow && <em className="messages-guest-badge">{t('messages.guestInquiryBadge')}</em>}
               {dualRole && !isGuestRow && (
@@ -374,7 +420,7 @@ export default function ConversationList({
       <div
         key={conv.id}
         className={`msg-list-row-wrap${swiped ? ' msg-list-row--swiped' : ''}${isSelected ? ' msg-list-row--selected' : ''}`}
-        onTouchStart={hasRowActions && !selectMode ? handleTouchStart : undefined}
+        onTouchStart={hasRowActions && !selectMode ? handleTouchStart(conv) : undefined}
         onTouchEnd={hasRowActions && !selectMode ? handleTouchEnd(conv) : undefined}
       >
         {selectMode && (
@@ -387,6 +433,22 @@ export default function ConversationList({
           />
         )}
         {row}
+        {hasRowActions && !selectMode && (
+          <button
+            type="button"
+            className="msg-list-row-overflow"
+            aria-label={t('msgShell.rowActionsFor', { name })}
+            aria-expanded={swiped}
+            title={t('msgShell.rowActionsFor', { name })}
+            onClick={(event) => {
+              event.stopPropagation();
+              setSwipedId(swiped ? null : String(conv.id));
+            }}
+            data-track-private
+          >
+            <MoreVertical size={17} aria-hidden />
+          </button>
+        )}
         {renderRowActions(conv, { name, unread })}
       </div>
     );

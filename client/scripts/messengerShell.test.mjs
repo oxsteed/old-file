@@ -190,7 +190,7 @@ test('zero-conversation onboarding uses the full canvas and stacks cleanly on mo
   assert.ok(workspace.indexOf('{showStandaloneEmpty ? (') < workspace.indexOf('<div className="messages-inbox-pane">'));
   assert.match(styles, /\.messages-page\.workspace \.messages-workspace--empty\s*\{\s*display:\s*block;/);
   assert.match(styles, /\.messages-page\.workspace \.messages-workspace--empty > \.messages-empty\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1\.2fr\) minmax\(270px, 0\.8fr\)/s);
-  assert.match(styles, /@media \(max-width: 980px\)[\s\S]*?\.messages-page\.workspace \.messages-workspace\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\);/s);
+  assert.match(styles, /@media \(max-width: 1023px\)[\s\S]*?\.messages-page\.workspace \.messages-workspace\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\);/s);
   assert.match(styles, /@media \(max-width: 640px\)[\s\S]*?\.messages-page\.workspace \.messages-workspace--empty > \.messages-empty\s*\{[^}]*grid-template-columns:\s*minmax\(0, 1fr\)/s);
   assert.match(styles, /\.messages-workspace--empty > \.messages-empty\.messages-empty--error\s*\{\s*grid-template-columns:\s*minmax\(0, 1fr\);/);
 });
