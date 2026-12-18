@@ -96,6 +96,7 @@ jobs:
         run: |
           node --test scripts/check-migration-history.test.cjs
           node scripts/check-migration-history.cjs
+          node scripts/check-hardcoded-fees.cjs
 
       - name: Install client dependencies
         working-directory: client

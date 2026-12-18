@@ -4,6 +4,7 @@ const { assertScopedLocation } = require('../services/restaurantStoreBoundary');
 const { attributePromotionConversion } = require('../analytics/promotionAttribution');
 
 const pool = require('../db');
+const { resolveStripeTaxCode } = require('../pricing/pricingRegistry');
 const promoRedemption = require('../services/promoRedemptionService');
 const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
@@ -1916,6 +1917,9 @@ async function createFoodCheckoutSession({
       // remainder; the bonus portion tops up by transfer once paid.
       unit_amount: payable.cashDueCents,
       product_data: {
+        // Registry tax code: prepared food must never fall back to the
+        // account General - Services preset.
+        tax_code: resolveStripeTaxCode('food'),
         name: `Restaurant order #${order.queue_number}`,
         description: orderItems
           .map((item) => `${item.quantity}x ${item.menuItem.name}`)
