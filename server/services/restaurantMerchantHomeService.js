@@ -107,6 +107,39 @@ const SECTION_GATES = {
 const PAUSE_PERMISSION_CODES = ['orders.manage', 'settings.manage', 'restaurant.manage'];
 const SNOOZE_PERMISSION_CODES = ['orders.manage', 'settings.manage', 'restaurant.manage'];
 
+// Snooze authorization is per exception domain, never one generic
+// manage code: an orders manager must not snooze a failed payout, and
+// only whitelisted kinds with the segment/channel shape the generator
+// actually emits are snoozable at all.
+const EXCEPTION_KINDS = {
+  late_orders: { permissions: ['orders.manage'], segments: ['store', 'unassigned'] },
+  ready_orders_waiting: { permissions: ['orders.manage'], segments: ['store', 'unassigned'] },
+  channel_paused: { permissions: PAUSE_PERMISSION_CODES, segments: ['store', 'all'], channel: true },
+  store_not_active: { permissions: ['settings.manage', 'restaurant.manage'], segments: ['store'] },
+  low_stock: { permissions: ['inventory.manage', 'inventory.update'], segments: ['store', 'unassigned'] },
+  out_of_stock: { permissions: ['inventory.manage', 'inventory.update'], segments: ['store', 'unassigned'] },
+  kitchen_problem_items: {
+    permissions: ['kitchen.update', 'kitchen.manage', 'orders.manage'],
+    segments: ['store', 'unassigned'],
+  },
+  devices_offline: {
+    permissions: ['display.manage', 'settings.manage', 'restaurant.manage'],
+    segments: ['store', 'unassigned'],
+  },
+  support_escalated: { permissions: ['support.manage', 'restaurant.manage'], segments: ['store', 'unassigned'] },
+  support_overdue: { permissions: ['support.manage', 'restaurant.manage'], segments: ['store', 'unassigned'] },
+  payout_failed: { permissions: ['payouts.manage', 'payouts.view'], segments: ['all'] },
+  payments_not_connected: {
+    permissions: ['settings.manage', 'restaurant.manage', 'payouts.view'],
+    segments: ['all'],
+  },
+  marketplace_integration_error: {
+    permissions: ['settings.manage', 'settings.integrations', 'restaurant.manage'],
+    segments: ['store', 'unassigned'],
+  },
+  setup_incomplete: { permissions: ['settings.manage', 'restaurant.manage'], segments: ['store', 'all'] },
+};
+
 // ── Pure helpers (unit-tested) ──────────────────────────────────────────────
 
 function channelForOrderSource(source) {
@@ -176,6 +209,27 @@ function parseExceptionKey(key) {
     locationSegment,
     channel: channel || null,
   };
+}
+
+/**
+ * Whitelist-check a parsed exception key against the kinds, segments,
+ * and channels the exception generator can emit. Returns the parsed
+ * key or throws validation_failed.
+ */
+function validateExceptionKey(parsed) {
+  const spec = parsed ? EXCEPTION_KINDS[parsed.kind] : null;
+  const segment = !parsed ? null
+    : parsed.locationSegment === 'all' ? 'all'
+      : parsed.locationSegment === 'unassigned' ? 'unassigned' : 'store';
+  const channelOk = spec && (spec.channel
+    ? CHANNELS.includes(parsed.channel)
+    : parsed.channel === null);
+  if (!spec || !spec.segments.includes(segment) || !channelOk) {
+    throw new AppError('Validation failed', 400, 'validation_failed', {
+      exceptionKey: 'Must be a merchant-home exception key',
+    });
+  }
+  return parsed;
 }
 
 const SEVERITY_RANK = { critical: 0, high: 1, medium: 2, low: 3 };
@@ -251,11 +305,15 @@ function validateChannel(value) {
 // ── Scope resolution ────────────────────────────────────────────────────────
 
 async function listLocations(db, restaurantId) {
+  // Archived stores stay listed (marked by status) so an assigned
+  // member whose store was archived sees an honest unavailable store
+  // instead of an empty picker over data scoped to a vanished store.
+  // All-store aggregate scope filters them out of its scoped set.
   const { rows } = await db.query(
     `SELECT id, name, status, is_primary, timezone, operating_hours,
             day_start_hour, currency_code, address_city, address_state
        FROM restaurant_locations
-      WHERE restaurant_id = $1 AND status <> 'archived'
+      WHERE restaurant_id = $1
       ORDER BY is_primary DESC, name ASC, id ASC`,
     [restaurantId]
   );
@@ -275,9 +333,10 @@ async function resolveMerchantHomeScope(db, { restaurant, userId, locationId = n
   ]);
   const assigned = locationScope.mode === 'assigned';
   const assignedIds = assigned ? locationScope.location_ids.map(Number) : null;
+  const activeLocations = locations.filter((loc) => loc.status !== 'archived');
   const visibleLocations = assigned
     ? locations.filter((loc) => assignedIds.includes(loc.id))
-    : locations;
+    : activeLocations;
   const roleByLocation = new Map();
   for (const assignment of locationScope.assignments || []) {
     roleByLocation.set(Number(assignment.location_id), assignment.role_override || restaurant.effective_role);
@@ -321,7 +380,7 @@ async function resolveMerchantHomeScope(db, { restaurant, userId, locationId = n
     locationIds: null,
     selectedLocationId: null,
     locations: visibleLocations,
-    scopedLocations: visibleLocations,
+    scopedLocations: activeLocations,
     roles: [restaurant.effective_role],
     roleFor,
   };
@@ -333,18 +392,40 @@ async function resolveMerchantHomeScope(db, { restaurant, userId, locationId = n
  * with several must choose; an all-store member with no store targets
  * the restaurant as a whole (locationId null).
  */
-async function resolveMutationTarget(db, { restaurant, userId, locationId = null }) {
+async function resolveMutationTarget(db, {
+  restaurant, userId, locationId = null, restaurantWide = false,
+}) {
   const scope = await resolveMerchantHomeScope(db, { restaurant, userId, locationId });
+  if (restaurantWide === true) {
+    // A restaurant-wide pause is an explicit target, never the silent
+    // default of an omitted store: an assigned member cannot create or
+    // clear one, and a store selection contradicts the marker.
+    if (scope.assigned) {
+      throw new AppError('You do not have access to this store', 403, 'location_scope_forbidden');
+    }
+    if (scope.mode === 'store') {
+      throw new AppError('Validation failed', 400, 'validation_failed', {
+        locationId: 'Choose either one store or all stores, not both',
+      });
+    }
+    return { locationId: null, roles: scope.roles, assigned: false, restaurantWide: true };
+  }
   if (scope.mode === 'store') {
+    if (scope.scopedLocations[0]?.status === 'archived') {
+      throw new AppError('This store is archived', 409, 'location_archived');
+    }
     return { locationId: scope.selectedLocationId, roles: scope.roles, assigned: scope.assigned };
   }
   if (scope.mode === 'assigned') {
     if (scope.locationIds.length !== 1) {
       throw new AppError('Choose a store', 400, 'location_required');
     }
+    if (scope.scopedLocations[0]?.status === 'archived') {
+      throw new AppError('This store is archived', 409, 'location_archived');
+    }
     return { locationId: scope.locationIds[0], roles: scope.roles, assigned: true };
   }
-  return { locationId: null, roles: scope.roles, assigned: false };
+  return { locationId: null, roles: scope.roles, assigned: false, restaurantWide: true };
 }
 
 async function resolvePermissions(restaurant, userId, roles, deps = {}) {
@@ -376,21 +457,53 @@ function locationPredicate(scope, alias, params) {
 
 // ── Channel truth + enforcement ─────────────────────────────────────────────
 
-function legacyChannelState(restaurant, channel, now = new Date()) {
+function hoursForStore(restaurant, location) {
+  const operatingHours = location && location.operating_hours
+    && Object.keys(location.operating_hours).length
+    ? location.operating_hours
+    : restaurant.operating_hours;
+  const timezone = safeTimezone(location?.timezone || restaurant.timezone);
+  return { operatingHours, timezone };
+}
+
+/**
+ * Legacy restaurant-level channel state. Restaurant status gates every
+ * channel; the manual pause and temporary closure gate online and
+ * marketplace only (the legacy pause never blocked in-store selling);
+ * operating hours gate online and marketplace, evaluated at
+ * `evaluateAt` (the scheduled fulfillment instant when one is given,
+ * else now). In-store ordering is not hours-gated by the POS/kiosk
+ * paths, so its state carries hoursOpen for honest display instead of
+ * pretending closed hours block the counter.
+ */
+function legacyChannelState(restaurant, channel, now = new Date(), location = null) {
+  const { operatingHours, timezone } = hoursForStore(restaurant, location);
+  const evaluated = evaluateOperatingHours(operatingHours, timezone, now);
+  const hours = {
+    hoursOpen: evaluated.isOpen,
+    hoursOpensAt: evaluated.opensAt,
+    hoursClosesAt: evaluated.closesAt,
+    hoursMessageCode: evaluated.messageCode,
+    hoursMessageParams: evaluated.messageParams,
+  };
+  if (restaurant.status && restaurant.status !== 'active') {
+    return {
+      accepting: false, source: 'restaurant_not_active', reason: null,
+      pausedUntil: null, restaurantStatus: restaurant.status, ...hours,
+    };
+  }
   const closureUntil = restaurant.temporarily_closed_until
     ? new Date(restaurant.temporarily_closed_until)
     : null;
   const temporarilyClosed = closureUntil
     && !Number.isNaN(closureUntil.getTime()) && closureUntil > now;
   if (channel === 'in_store') {
-    // The legacy manual pause never blocked in-store ordering (POS kept
-    // selling); only the accepts flag gates this channel.
     return restaurant.accepts_in_store_orders === false
-      ? { accepting: false, source: 'channel_disabled', reason: null, pausedUntil: null }
-      : { accepting: true, source: null, reason: null, pausedUntil: null };
+      ? { accepting: false, source: 'channel_disabled', reason: null, pausedUntil: null, ...hours }
+      : { accepting: true, source: null, reason: null, pausedUntil: null, ...hours };
   }
   if (channel === 'online' && restaurant.accepts_online_orders === false) {
-    return { accepting: false, source: 'channel_disabled', reason: null, pausedUntil: null };
+    return { accepting: false, source: 'channel_disabled', reason: null, pausedUntil: null, ...hours };
   }
   if (restaurant.is_accepting_orders_now === false) {
     return {
@@ -398,6 +511,7 @@ function legacyChannelState(restaurant, channel, now = new Date()) {
       source: 'legacy_pause',
       reason: restaurant.online_order_pause_reason || null,
       pausedUntil: null,
+      ...hours,
     };
   }
   if (temporarilyClosed) {
@@ -406,9 +520,15 @@ function legacyChannelState(restaurant, channel, now = new Date()) {
       source: 'temporarily_closed',
       reason: restaurant.online_order_pause_reason || null,
       pausedUntil: closureUntil.toISOString(),
+      ...hours,
     };
   }
-  return { accepting: true, source: null, reason: null, pausedUntil: null };
+  if (!evaluated.isOpen) {
+    return {
+      accepting: false, source: 'hours_closed', reason: null, pausedUntil: null, ...hours,
+    };
+  }
+  return { accepting: true, source: null, reason: null, pausedUntil: null, ...hours };
 }
 
 async function listActivePauses(db, restaurantId) {
@@ -442,25 +562,33 @@ function pauseFor(pauses, channel, locationId) {
 }
 
 function channelStateAtStore(restaurant, pauses, channel, location, now = new Date()) {
-  const legacy = legacyChannelState(restaurant, channel, now);
+  const legacy = legacyChannelState(restaurant, channel, now, location);
   const pause = pauseFor(pauses, channel, location ? location.id : null);
+  const base = {
+    locationId: location ? location.id : null,
+    hoursOpen: legacy.hoursOpen,
+    hoursOpensAt: legacy.hoursOpensAt,
+    hoursClosesAt: legacy.hoursClosesAt,
+  };
   const storeInactive = location && location.status !== 'active';
   if (storeInactive) {
     return {
-      locationId: location.id, accepting: false, paused: false,
+      ...base, accepting: false, paused: false,
       source: 'store_inactive', reason: null, pausedUntil: null, pause,
+      storeStatus: location.status,
     };
   }
   if (pause) {
     return {
-      locationId: location ? location.id : null, accepting: false, paused: true,
+      ...base, accepting: false, paused: true,
       source: 'channel_pause', reason: pause.reason, pausedUntil: pause.pausedUntil, pause,
     };
   }
   return {
-    locationId: location ? location.id : null,
+    ...base,
     accepting: legacy.accepting,
-    paused: !legacy.accepting && legacy.source !== 'channel_disabled',
+    paused: !legacy.accepting
+      && !['channel_disabled', 'hours_closed', 'restaurant_not_active'].includes(legacy.source),
     source: legacy.source,
     reason: legacy.reason,
     pausedUntil: legacy.pausedUntil,
@@ -469,32 +597,74 @@ function channelStateAtStore(restaurant, pauses, channel, location, now = new Da
 }
 
 /**
+ * Advisory-lock keys shared by order creation (the gate) and pause
+ * writes, so a pause and an order for the same restaurant+channel+
+ * store serialize instead of both passing their checks. An order at a
+ * store takes the restaurant-wide key and its store key (in that
+ * order); a pause write takes exactly its target key. Transaction-
+ * scoped: callers inside a transaction hold the lock until commit,
+ * which is what makes the pause acknowledgement count and the order
+ * insert mutually truthful.
+ */
+function channelLockKeys(restaurantId, channel, locationId) {
+  const wide = `merchant-home:pause:${restaurantId}:${channel}:all`;
+  if (locationId == null) return [wide];
+  return [wide, `merchant-home:pause:${restaurantId}:${channel}:${Number(locationId)}`];
+}
+
+async function lockChannelKeys(db, keys) {
+  for (const key of keys) {
+    // eslint-disable-next-line no-await-in-loop
+    await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1, 0))', [key]);
+  }
+}
+
+/**
  * The single channel-acceptance gate for order creation paths.
  * `restaurant` is the food_restaurants row when the caller already has
  * it; otherwise it is loaded. Throws 409 restaurant_not_accepting_orders
  * with the channel, source, reason, and resume time in the details.
+ * `inTransaction` callers get a savepoint around the pause read so a
+ * missing pause table (pre-migration deploy) cannot poison their
+ * transaction, plus the advisory lock held to commit. `evaluateAt`
+ * is the scheduled fulfillment instant for hours evaluation; pauses
+ * and status always evaluate now.
  */
-async function assertChannelAccepting(db, { restaurant = null, restaurantId, locationId = null, channel }) {
+async function assertChannelAccepting(db, {
+  restaurant = null, restaurantId, locationId = null, channel,
+  inTransaction = false, evaluateAt = null, now = new Date(),
+}) {
   const validChannel = validateChannel(channel);
   let row = restaurant;
   if (!row) {
     const { rows } = await db.query(
       `SELECT id, status, accepts_online_orders, accepts_in_store_orders,
               is_accepting_orders_now, online_order_pause_reason,
-              temporarily_closed_until
+              temporarily_closed_until, operating_hours, timezone
          FROM food_restaurants WHERE id = $1`,
       [restaurantId]
     );
     row = rows[0];
     if (!row) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
   }
+  if (inTransaction) {
+    await lockChannelKeys(db, channelLockKeys(row.id, validChannel, locationId));
+  }
   let pauses = [];
+  if (inTransaction) await db.query('SAVEPOINT merchant_home_pause_read', []);
   try {
     pauses = await listActivePauses(db, row.id);
+    if (inTransaction) await db.query('RELEASE SAVEPOINT merchant_home_pause_read', []);
   } catch (err) {
     // Deploy sequencing: before the merchant-home migration lands there
-    // are no pause rows to enforce; legacy flags below still gate.
+    // are no pause rows to enforce; legacy flags below still gate. In a
+    // transaction the failed read must roll back to the savepoint or
+    // every later statement fails with 25P02.
     if (err && err.code === '42P01') {
+      if (inTransaction) {
+        await db.query('ROLLBACK TO SAVEPOINT merchant_home_pause_read', []);
+        await db.query('RELEASE SAVEPOINT merchant_home_pause_read', []);
+      }
       logger.warn('merchant home: channel pause table missing, legacy flags only');
     } else {
       throw err;
@@ -503,12 +673,33 @@ async function assertChannelAccepting(db, { restaurant = null, restaurantId, loc
   let location = null;
   if (locationId != null) {
     const { rows } = await db.query(
-      'SELECT id, status FROM restaurant_locations WHERE id = $1 AND restaurant_id = $2',
+      `SELECT id, status, operating_hours, timezone
+         FROM restaurant_locations WHERE id = $1 AND restaurant_id = $2`,
       [locationId, row.id]
     );
-    location = rows[0] ? { id: Number(rows[0].id), status: rows[0].status } : null;
+    location = rows[0]
+      ? {
+        id: Number(rows[0].id), status: rows[0].status,
+        operating_hours: rows[0].operating_hours, timezone: rows[0].timezone,
+      }
+      : null;
+    if (!location) {
+      throw new AppError('Store not found', 404, 'location_not_found');
+    }
   }
-  const state = channelStateAtStore(row, pauses, validChannel, location);
+  const hoursInstant = evaluateAt && !Number.isNaN(new Date(evaluateAt).getTime())
+    ? new Date(evaluateAt)
+    : now;
+  // Pauses/status/legacy evaluate now; only hours move to the
+  // scheduled instant, so evaluate the state twice and merge.
+  const stateNow = channelStateAtStore(row, pauses, validChannel, location, now);
+  let state = stateNow;
+  if (hoursInstant.getTime() !== now.getTime()
+    && (stateNow.accepting || stateNow.source === 'hours_closed')) {
+    const scheduled = channelStateAtStore(row, pauses, validChannel, location, hoursInstant);
+    state = { ...scheduled, paused: stateNow.paused, pause: stateNow.pause };
+    if (stateNow.source === 'channel_pause') state = stateNow;
+  }
   if (!state.accepting) {
     throw new AppError(
       'Restaurant is not accepting orders from this channel',
@@ -538,7 +729,7 @@ async function countOpenOrdersForChannel(db, { restaurantId, locationId, channel
       `SELECT COUNT(*)::int AS open_count
          FROM restaurant_delivery_marketplace_orders
         WHERE restaurant_id = $1
-          AND status IN ('received', 'accepted', 'preparing')${locationFilter}`,
+          AND status IN ('received', 'accepted', 'preparing', 'ready')${locationFilter}`,
       params
     );
     return Number(rows[0]?.open_count || 0);
@@ -561,10 +752,31 @@ async function countOpenOrdersForChannel(db, { restaurantId, locationId, channel
   return Number(rows[0]?.open_count || 0);
 }
 
+function shapePauseRow(row) {
+  if (!row) return null;
+  return {
+    id: Number(row.id),
+    locationId: row.location_id == null ? null : Number(row.location_id),
+    channel: row.channel,
+    reason: row.reason,
+    pausedUntil: new Date(row.paused_until).toISOString(),
+    openOrderCount: Number(row.open_order_count || 0),
+    createdBy: row.created_by || null,
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : null,
+    updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null,
+  };
+}
+
 /**
- * Create or replace the active pause for one channel at one store (or
- * restaurant-wide when locationId is null). Open orders on the channel
- * must be explicitly acknowledged; the count at pause time is recorded.
+ * Create the active pause for one channel at one store (or
+ * restaurant-wide when locationId is null), preserving any prior
+ * active row as cleared history instead of overwriting it. The
+ * advisory lock (shared with the order gate) is taken before the
+ * open-order count so the acknowledged count cannot miss an order
+ * being created concurrently; callers run this in a transaction.
+ * Open orders on the channel must be explicitly acknowledged; the
+ * count at pause time is recorded. Returns the new pause plus
+ * `previous` (the superseded row, for audit before_state).
  */
 async function setChannelPause(db, {
   restaurant, userId, channel, locationId = null,
@@ -576,6 +788,7 @@ async function setChannelPause(db, {
     durationMinutes, until: pausedUntil,
     maxMinutes: PAUSE_MAX_MINUTES, minMinutes: PAUSE_MIN_MINUTES, now,
   });
+  await lockChannelKeys(db, channelLockKeys(restaurant.id, validChannel, locationId).slice(-1));
   const openOrderCount = await countOpenOrdersForChannel(db, {
     restaurantId: restaurant.id, locationId, channel: validChannel,
   });
@@ -587,59 +800,61 @@ async function setChannelPause(db, {
       { channel: validChannel, locationId, openOrderCount }
     );
   }
-  // Expired uncleared rows release the partial-unique slot; stamp them
-  // cleared at their expiry so history stays truthful.
-  await db.query(
-    `UPDATE restaurant_channel_pauses
-        SET cleared_at = paused_until, updated_at = NOW()
+  const { rows: priorRows } = await db.query(
+    `SELECT id, location_id, channel, reason, paused_until,
+            open_order_count, created_by, created_at, updated_at
+       FROM restaurant_channel_pauses
       WHERE restaurant_id = $1 AND channel = $2
         AND COALESCE(location_id, 0) = COALESCE($3::bigint, 0)
-        AND cleared_at IS NULL AND paused_until <= NOW()`,
+        AND cleared_at IS NULL
+      FOR UPDATE`,
     [restaurant.id, validChannel, locationId]
+  );
+  const previous = shapePauseRow(priorRows[0]);
+  // Supersede, never overwrite: expired rows clear at their expiry,
+  // a live prior row clears now with this actor recorded.
+  await db.query(
+    `UPDATE restaurant_channel_pauses
+        SET cleared_at = LEAST(paused_until, NOW()),
+            cleared_by = CASE WHEN paused_until > NOW() THEN $4::uuid ELSE cleared_by END,
+            updated_at = NOW()
+      WHERE restaurant_id = $1 AND channel = $2
+        AND COALESCE(location_id, 0) = COALESCE($3::bigint, 0)
+        AND cleared_at IS NULL`,
+    [restaurant.id, validChannel, locationId, userId]
   );
   const { rows } = await db.query(
     `INSERT INTO restaurant_channel_pauses
        (restaurant_id, location_id, channel, reason, paused_until,
         open_order_count, open_orders_acknowledged, created_by)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
-     ON CONFLICT (restaurant_id, channel, COALESCE(location_id, 0))
-       WHERE cleared_at IS NULL
-     DO UPDATE SET reason = EXCLUDED.reason,
-                   paused_until = EXCLUDED.paused_until,
-                   open_order_count = EXCLUDED.open_order_count,
-                   open_orders_acknowledged = EXCLUDED.open_orders_acknowledged,
-                   created_by = EXCLUDED.created_by,
-                   updated_at = NOW()
      RETURNING id, location_id, channel, reason, paused_until,
-               open_order_count, created_at, updated_at`,
+               open_order_count, created_by, created_at, updated_at`,
     [restaurant.id, locationId, validChannel, cleanReason, expiry.toISOString(),
       openOrderCount, acknowledgeOpenOrders === true, userId]
   );
-  const row = rows[0];
-  return {
-    id: Number(row.id),
-    locationId: row.location_id == null ? null : Number(row.location_id),
-    channel: row.channel,
-    reason: row.reason,
-    pausedUntil: new Date(row.paused_until).toISOString(),
-    openOrderCount: Number(row.open_order_count),
-    createdAt: new Date(row.created_at).toISOString(),
-    updatedAt: new Date(row.updated_at).toISOString(),
-  };
+  return { ...shapePauseRow(rows[0]), previous };
 }
 
 async function clearChannelPause(db, { restaurant, userId, channel, locationId = null }) {
   const validChannel = validateChannel(channel);
+  await lockChannelKeys(db, channelLockKeys(restaurant.id, validChannel, locationId).slice(-1));
   const { rows } = await db.query(
     `UPDATE restaurant_channel_pauses
         SET cleared_at = NOW(), cleared_by = $4, updated_at = NOW()
       WHERE restaurant_id = $1 AND channel = $2
         AND COALESCE(location_id, 0) = COALESCE($3::bigint, 0)
         AND cleared_at IS NULL
-      RETURNING id`,
+      RETURNING id, location_id, channel, reason, paused_until,
+                open_order_count, created_by, created_at, updated_at`,
     [restaurant.id, validChannel, locationId, userId]
   );
-  return { channel: validChannel, locationId, cleared: rows.length };
+  return {
+    channel: validChannel,
+    locationId,
+    cleared: rows.length,
+    previous: shapePauseRow(rows[0]),
+  };
 }
 
 // ── Exception snoozes ───────────────────────────────────────────────────────
@@ -667,11 +882,7 @@ async function listActiveSnoozes(db, restaurantId) {
  * restaurant-wide ('all') or unassigned-store exception.
  */
 function assertSnoozeScope(parsed, scope) {
-  if (!parsed) {
-    throw new AppError('Validation failed', 400, 'validation_failed', {
-      exceptionKey: 'Must be a merchant-home exception key',
-    });
-  }
+  validateExceptionKey(parsed);
   if (scope.assigned) {
     if (parsed.locationId == null || !scope.locationIds.includes(parsed.locationId)) {
       throw new AppError('You do not have access to this store', 403, 'location_scope_forbidden');
@@ -680,75 +891,140 @@ function assertSnoozeScope(parsed, scope) {
   return parsed;
 }
 
+/**
+ * Full snooze authorization: whitelisted kind/segment/channel, caller
+ * scope, the store belongs to this restaurant, the caller holds the
+ * exception domain's permission (at that store's effective role), and
+ * the key matches an exception currently generated in a scope the
+ * caller can see (their default scope, or that store's scope).
+ * Clearing uses the same checks but also accepts an existing active
+ * snooze whose exception has since resolved, so it can always be
+ * unsnoozed by a domain-authorized caller.
+ */
+async function authorizeExceptionSnooze(db, {
+  restaurant, userId, exceptionKey, deps = {}, requireCurrent = true,
+}) {
+  const parsed = validateExceptionKey(parseExceptionKey(exceptionKey));
+  const scope = await resolveMerchantHomeScope(db, { restaurant, userId, locationId: null });
+  assertSnoozeScope(parsed, scope);
+  if (parsed.locationId != null) {
+    const locations = await listLocations(db, restaurant.id);
+    if (!locations.some((loc) => loc.id === parsed.locationId)) {
+      throw new AppError('Store not found', 404, 'location_not_found');
+    }
+  }
+  const roles = parsed.locationId != null ? [scope.roleFor(parsed.locationId)] : scope.roles;
+  const permissions = await resolvePermissions(restaurant, userId, roles, deps);
+  if (!hasAnyPermission(permissions, EXCEPTION_KINDS[parsed.kind].permissions)) {
+    throw new AppError('Permission denied', 403, 'forbidden');
+  }
+  const generatedKeys = new Set();
+  const collect = (payload) => {
+    const data = payload?.sections?.exceptions?.data;
+    for (const entry of [...(data?.active || []), ...(data?.snoozed || [])]) {
+      generatedKeys.add(entry.key);
+    }
+  };
+  collect(await getMerchantHome(db, { restaurant, userId, locationId: null, deps }));
+  if (!generatedKeys.has(parsed.key) && parsed.locationId != null) {
+    collect(await getMerchantHome(db, {
+      restaurant, userId, locationId: parsed.locationId, deps,
+    }));
+  }
+  if (!generatedKeys.has(parsed.key)) {
+    if (!requireCurrent) {
+      const snoozes = await listActiveSnoozes(db, restaurant.id);
+      if (snoozes.has(parsed.key)) return { parsed, scope, permissions };
+    }
+    throw new AppError('Exception not found', 404, 'exception_not_found');
+  }
+  return { parsed, scope, permissions };
+}
+
+function shapeSnoozeRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id == null ? null : Number(row.id),
+    exceptionKey: row.exception_key,
+    locationId: row.location_id == null ? null : Number(row.location_id),
+    reason: row.reason,
+    snoozedUntil: new Date(row.snoozed_until).toISOString(),
+    createdBy: row.created_by || null,
+    createdAt: row.created_at ? new Date(row.created_at).toISOString() : null,
+    updatedAt: row.updated_at ? new Date(row.updated_at).toISOString() : null,
+  };
+}
+
 async function snoozeException(db, {
   restaurant, userId, exceptionKey, durationMinutes, snoozedUntil, reason, now = new Date(),
 }) {
-  const parsed = parseExceptionKey(exceptionKey);
-  if (!parsed) {
-    throw new AppError('Validation failed', 400, 'validation_failed', {
-      exceptionKey: 'Must be a merchant-home exception key',
-    });
-  }
+  const parsed = validateExceptionKey(parseExceptionKey(exceptionKey));
   const cleanReason = normalizeReason(reason);
   const expiry = resolveExpiry({
     durationMinutes, until: snoozedUntil,
     maxMinutes: SNOOZE_MAX_MINUTES, minMinutes: 5, now,
   });
+  const { rows: priorRows } = await db.query(
+    `SELECT id, exception_key, location_id, reason, snoozed_until,
+            created_by, created_at, updated_at
+       FROM restaurant_exception_snoozes
+      WHERE restaurant_id = $1 AND exception_key = $2 AND cleared_at IS NULL
+      FOR UPDATE`,
+    [restaurant.id, parsed.key]
+  );
+  const previous = shapeSnoozeRow(priorRows[0]);
+  // Supersede, never overwrite: the prior snooze stays as history.
   await db.query(
     `UPDATE restaurant_exception_snoozes
-        SET cleared_at = snoozed_until, updated_at = NOW()
-      WHERE restaurant_id = $1 AND exception_key = $2
-        AND cleared_at IS NULL AND snoozed_until <= NOW()`,
-    [restaurant.id, parsed.key]
+        SET cleared_at = LEAST(snoozed_until, NOW()),
+            cleared_by = CASE WHEN snoozed_until > NOW() THEN $3::uuid ELSE cleared_by END,
+            updated_at = NOW()
+      WHERE restaurant_id = $1 AND exception_key = $2 AND cleared_at IS NULL`,
+    [restaurant.id, parsed.key, userId]
   );
   const { rows } = await db.query(
     `INSERT INTO restaurant_exception_snoozes
        (restaurant_id, location_id, exception_key, reason, snoozed_until, created_by)
      VALUES ($1, $2, $3, $4, $5, $6)
-     ON CONFLICT (restaurant_id, exception_key) WHERE cleared_at IS NULL
-     DO UPDATE SET reason = EXCLUDED.reason,
-                   snoozed_until = EXCLUDED.snoozed_until,
-                   location_id = EXCLUDED.location_id,
-                   created_by = EXCLUDED.created_by,
-                   updated_at = NOW()
-     RETURNING exception_key, location_id, reason, snoozed_until, created_at, updated_at`,
+     RETURNING id, exception_key, location_id, reason, snoozed_until,
+               created_by, created_at, updated_at`,
     [restaurant.id, parsed.locationId, parsed.key, cleanReason, expiry.toISOString(), userId]
   );
-  const row = rows[0];
-  return {
-    exceptionKey: row.exception_key,
-    locationId: row.location_id == null ? null : Number(row.location_id),
-    reason: row.reason,
-    snoozedUntil: new Date(row.snoozed_until).toISOString(),
-    createdAt: new Date(row.created_at).toISOString(),
-    updatedAt: new Date(row.updated_at).toISOString(),
-  };
+  return { ...shapeSnoozeRow(rows[0]), previous };
 }
 
 async function clearExceptionSnooze(db, { restaurant, userId, exceptionKey }) {
-  const parsed = parseExceptionKey(exceptionKey);
-  if (!parsed) {
-    throw new AppError('Validation failed', 400, 'validation_failed', {
-      exceptionKey: 'Must be a merchant-home exception key',
-    });
-  }
+  const parsed = validateExceptionKey(parseExceptionKey(exceptionKey));
   const { rows } = await db.query(
     `UPDATE restaurant_exception_snoozes
         SET cleared_at = NOW(), cleared_by = $3, updated_at = NOW()
       WHERE restaurant_id = $1 AND exception_key = $2 AND cleared_at IS NULL
-      RETURNING id`,
+      RETURNING id, exception_key, location_id, reason, snoozed_until,
+                created_by, created_at, updated_at`,
     [restaurant.id, parsed.key, userId]
   );
-  return { exceptionKey: parsed.key, cleared: rows.length };
+  return {
+    exceptionKey: parsed.key,
+    cleared: rows.length,
+    previous: shapeSnoozeRow(rows[0]),
+  };
 }
 
 // ── Read sections ───────────────────────────────────────────────────────────
 
 function effectiveCurrency(restaurant, scope) {
-  if (scope.mode === 'store') {
-    const store = scope.scopedLocations[0];
-    if (store && store.currency_code) return String(store.currency_code).toUpperCase();
+  // A single scoped store (explicit store view or an assigned member
+  // with one store) prices in that store's currency; an aggregate
+  // whose stores all share one currency uses it too. Only a genuinely
+  // mixed aggregate falls back to the restaurant currency, with the
+  // other currencies reported as excluded, never summed in.
+  const scoped = scope.scopedLocations || [];
+  if (scoped.length === 1 && scoped[0].currency_code) {
+    return String(scoped[0].currency_code).toUpperCase();
   }
+  const currencies = new Set(scoped
+    .map((loc) => String(loc.currency_code || restaurant.currency_code || 'USD').toUpperCase()));
+  if (currencies.size === 1) return [...currencies][0];
   return String(restaurant.currency_code || 'USD').toUpperCase();
 }
 
@@ -772,6 +1048,12 @@ async function truthSection(db, { restaurant, scope, now }) {
       source: acceptingStores > 0 ? null : (blocking ? blocking.source : null),
       reason: acceptingStores > 0 ? null : (blocking ? blocking.reason : null),
       pausedUntil: acceptingStores > 0 ? null : (blocking ? blocking.pausedUntil : null),
+      blockedStoreCount: perStore.length - acceptingStores,
+      // Partial truth stays visible: some stores blocked (paused,
+      // closed, inactive) while others accept.
+      partialSource: acceptingStores > 0 && blocking ? blocking.source : null,
+      hoursOpenStoreCount: perStore.filter((state) => state.hoursOpen).length,
+      anyHoursOpen: perStore.some((state) => state.hoursOpen),
       stores: perStore.map((state) => ({
         locationId: state.locationId,
         accepting: state.accepting,
@@ -780,6 +1062,9 @@ async function truthSection(db, { restaurant, scope, now }) {
         reason: state.reason,
         pausedUntil: state.pausedUntil,
         pauseId: state.pause ? state.pause.id : null,
+        hoursOpen: state.hoursOpen,
+        hoursOpensAt: state.hoursOpensAt,
+        hoursClosesAt: state.hoursClosesAt,
       })),
     };
   }
@@ -817,13 +1102,25 @@ async function truthSection(db, { restaurant, scope, now }) {
 async function kpisSection(db, { restaurant, scope, permissions, effectiveRoleRank, now, deps }) {
   const currency = effectiveCurrency(restaurant, scope);
   const timezone = safeTimezone(restaurant.timezone);
-  const primaryStore = scope.scopedLocations.find((loc) => loc.is_primary)
-    || scope.scopedLocations[0] || null;
+  const primaryStore = scope.scopedLocations.length === 1
+    ? scope.scopedLocations[0]
+    : scope.scopedLocations.find((loc) => loc.is_primary)
+      || scope.scopedLocations[0] || null;
+  const storeTimezone = safeTimezone(primaryStore?.timezone || timezone);
   const businessDate = businessDateFor(
-    now,
-    primaryStore?.timezone || timezone,
-    primaryStore?.day_start_hour || 0
+    now, storeTimezone, primaryStore?.day_start_hour || 0
   );
+  // Labor/food take one date window; when scoped stores sit on
+  // different business dates or timezones that window cannot align
+  // with every store's sales day, so the payload says so (partial)
+  // instead of presenting a clean percentage.
+  const scopedBusinessDates = new Set(scope.scopedLocations.map((loc) => businessDateFor(
+    now, loc.timezone || timezone, loc.day_start_hour || 0
+  )));
+  const scopedTimezones = new Set(scope.scopedLocations.map(
+    (loc) => safeTimezone(loc.timezone || timezone)
+  ));
+  const windowMismatch = scopedBusinessDates.size > 1 || scopedTimezones.size > 1;
   // Sales facts with a wide date window; the outer filter pins each row
   // to its own store's business date (timezone + day-start shift).
   const fromDate = new Date(now.getTime() - 2 * 86400000).toISOString().slice(0, 10);
@@ -833,6 +1130,8 @@ async function kpisSection(db, { restaurant, scope, permissions, effectiveRoleRa
   if (cteScope.mode === 'assigned') params.push(scope.locationIds);
   params.push(String(restaurant.currency_code || currency).toUpperCase());
   const fallbackCurrencyParam = params.length;
+  params.push(now.toISOString());
+  const nowParam = params.length;
   const { rows } = await db.query(
     `${orderFinancialsCte(cteScope)}
      SELECT COALESCE(NULLIF(UPPER(currency_code), ''), $${fallbackCurrencyParam}) AS currency_code,
@@ -842,7 +1141,7 @@ async function kpisSection(db, { restaurant, scope, permissions, effectiveRoleRa
             COALESCE(SUM(total_cents) FILTER (WHERE status NOT IN ('cancelled', 'refunded')), 0)::bigint AS gross_order_value_cents,
             COALESCE(SUM(refunded_cents), 0)::bigint AS refunded_cents
        FROM order_financials
-      WHERE business_date = ((NOW() AT TIME ZONE store_timezone)
+      WHERE business_date = ((($${nowParam}::timestamptz) AT TIME ZONE store_timezone)
               - (store_day_start_hour * INTERVAL '1 hour'))::date
       GROUP BY 1`,
     params
@@ -866,7 +1165,7 @@ async function kpisSection(db, { restaurant, scope, permissions, effectiveRoleRa
   }
   const data = {
     businessDate,
-    timezone: primaryStore?.timezone || timezone,
+    timezone: storeTimezone,
     currencyCode: currency,
     salesCents: sales.salesCents,
     orderCount: sales.orderCount,
@@ -878,6 +1177,11 @@ async function kpisSection(db, { restaurant, scope, permissions, effectiveRoleRa
       ? Math.round(sales.salesCents / sales.paidOrderCount)
       : null,
     excludedByCurrency,
+    partial: excludedByCurrency.length > 0 || windowMismatch,
+    partialReasons: [
+      ...(excludedByCurrency.length ? ['excluded_currency'] : []),
+      ...(windowMismatch ? ['window_mismatch'] : []),
+    ],
     labor: { status: 'forbidden', costCents: null, hours: null, pct: null },
     food: {
       status: 'forbidden', actualCostCents: null, actualPct: null,
@@ -885,45 +1189,88 @@ async function kpisSection(db, { restaurant, scope, permissions, effectiveRoleRa
     },
   };
   if (effectiveRoleRank < MANAGER_RANK) return data;
+  const locationIds = Array.isArray(scope.locationIds)
+    ? scope.locationIds
+    : (scope.scopedLocations.length === 1 ? [scope.scopedLocations[0].id] : null);
+  const computeLabor = deps.computeLabor
+    || require('./restaurantPayrollService').computeLabor;
+  const computeFoodCostTotals = deps.computeFoodCostTotals
+    || require('./restaurantPrimeCostService').computeFoodCostTotals;
+  // Labor and food degrade independently: one failing must not blank
+  // the other, and neither renders zeros a manager would act on.
   try {
-    const computeLabor = deps.computeLabor
-      || require('./restaurantPayrollService').computeLabor;
-    const computeFoodCostTotals = deps.computeFoodCostTotals
-      || require('./restaurantPrimeCostService').computeFoodCostTotals;
-    const locationIds = Array.isArray(scope.locationIds) ? scope.locationIds : null;
-    const [labor, food] = await Promise.all([
-      computeLabor({ restaurant, fromDate: businessDate, toDate: businessDate, locationIds }),
-      computeFoodCostTotals(db, {
-        restaurantId: restaurant.id, fromDate: businessDate, toDate: businessDate,
-        timezone, locationIds, currencyCode: currency,
-      }),
-    ]);
+    const labor = await computeLabor({
+      restaurant, fromDate: businessDate, toDate: businessDate, locationIds,
+    });
+    const laborCurrency = String(labor.currency || currency).toUpperCase();
+    const currencyMismatch = laborCurrency !== currency;
+    const partialReasons = [
+      ...((labor.missing_wage_user_ids || []).length ? ['missing_wages'] : []),
+      ...(Number(labor.unpriced_premium_hours) > 0 ? ['unpriced_premium_hours'] : []),
+      ...(Number(labor.excluded_predictability_premium_cents) !== 0
+        ? ['excluded_premiums'] : []),
+      ...((labor.tips_by_currency || []).some(
+        (bucket) => String(bucket.currency).toUpperCase() !== currency
+          && Number(bucket.net_tips_cents) !== 0
+      ) ? ['excluded_tips'] : []),
+      ...(currencyMismatch ? ['currency_mismatch'] : []),
+      ...(windowMismatch ? ['window_mismatch'] : []),
+    ];
     data.labor = {
       status: 'ok',
       costCents: Number(labor.labor_cost_cents) || 0,
       hours: Number(labor.total_hours) || 0,
       overtimeHours: Number(labor.overtime_hours) || 0,
-      pct: pctOrNull(labor.labor_cost_cents, sales.salesCents),
-      currencyCode: labor.currency || currency,
+      // A percentage across currencies is a fabricated number.
+      pct: currencyMismatch ? null : pctOrNull(labor.labor_cost_cents, sales.salesCents),
+      currencyCode: laborCurrency,
+      missingWageCount: (labor.missing_wage_user_ids || []).length,
+      partial: partialReasons.length > 0,
+      partialReasons,
     };
+  } catch (err) {
+    logger.warn('merchant home: labor unavailable', { message: err.message });
+    data.labor = { status: 'unavailable', costCents: null, hours: null, pct: null };
+  }
+  try {
+    const food = await computeFoodCostTotals(db, {
+      restaurantId: restaurant.id, fromDate: businessDate, toDate: businessDate,
+      timezone: storeTimezone, locationIds, currencyCode: currency,
+      dayStartHour: primaryStore?.day_start_hour || 0,
+    });
+    const foodCurrency = String(food.currency_code || currency).toUpperCase();
+    const currencyMismatch = foodCurrency !== currency;
+    const excludedNetSales = Array.isArray(food.excluded_net_sales)
+      ? food.excluded_net_sales : [];
+    const partialReasons = [
+      ...(excludedNetSales.length ? ['excluded_currency'] : []),
+      ...(currencyMismatch ? ['currency_mismatch'] : []),
+      ...(windowMismatch ? ['window_mismatch'] : []),
+    ];
     data.food = {
       status: 'ok',
       actualCostCents: Number(food.actual_cost_cents) || 0,
-      actualPct: pctOrNull(food.actual_cost_cents, sales.salesCents),
+      actualPct: currencyMismatch ? null : pctOrNull(food.actual_cost_cents, sales.salesCents),
       theoreticalCostCents: Number(food.theoretical_cost_cents) || 0,
-      theoreticalPct: pctOrNull(food.theoretical_cost_cents, sales.salesCents),
-      currencyCode: food.currency_code || currency,
+      theoreticalPct: currencyMismatch
+        ? null : pctOrNull(food.theoretical_cost_cents, sales.salesCents),
+      currencyCode: foodCurrency,
+      excludedNetSales: excludedNetSales.map((entry) => ({
+        currencyCode: String(entry.currency_code || '').toUpperCase(),
+        netSalesCents: Number(entry.net_sales_cents) || 0,
+      })),
+      partial: partialReasons.length > 0,
+      partialReasons,
     };
   } catch (err) {
-    // Sales truth stands; labor/food degrade honestly instead of
-    // rendering zeros a manager would act on.
-    logger.warn('merchant home: labor/food unavailable', { message: err.message });
-    data.labor = { status: 'unavailable', costCents: null, hours: null, pct: null };
+    logger.warn('merchant home: food cost unavailable', { message: err.message });
     data.food = {
       status: 'unavailable', actualCostCents: null, actualPct: null,
       theoreticalCostCents: null, theoreticalPct: null,
     };
   }
+  data.partial = data.partial || data.labor.partial === true || data.food.partial === true
+    || data.labor.status === 'unavailable' || data.food.status === 'unavailable';
   void permissions;
   return data;
 }
@@ -987,6 +1334,7 @@ async function queueSection(db, { restaurant, scope, permissions, now }) {
   };
   let scheduledCount = 0;
   const lateByLocation = new Map();
+  const staleReadyByLocation = new Map();
   for (const row of countRows) {
     scheduledCount += Number(row.scheduled_count) || 0;
     const lane = LANE_BY_STATUS[row.status];
@@ -998,6 +1346,12 @@ async function queueSection(db, { restaurant, scope, permissions, now }) {
     if (Number(row.late_count) > 0) {
       const key = row.location_id == null ? 'unassigned' : String(Number(row.location_id));
       lateByLocation.set(key, (lateByLocation.get(key) || 0) + Number(row.late_count));
+    }
+    if (Number(row.stale_ready_count) > 0) {
+      const key = row.location_id == null ? 'unassigned' : String(Number(row.location_id));
+      staleReadyByLocation.set(
+        key, (staleReadyByLocation.get(key) || 0) + Number(row.stale_ready_count)
+      );
     }
   }
   const itemParams = [restaurant.id, OPEN_ORDER_STATUSES, prepLead, QUEUE_LANE_CAP];
@@ -1072,6 +1426,7 @@ async function queueSection(db, { restaurant, scope, permissions, now }) {
     laneCap: QUEUE_LANE_CAP,
     scheduledCount,
     lateByLocation: Object.fromEntries(lateByLocation),
+    staleReadyByLocation: Object.fromEntries(staleReadyByLocation),
     marketplace,
   };
 }
@@ -1079,8 +1434,9 @@ async function queueSection(db, { restaurant, scope, permissions, now }) {
 async function kitchenSection(db, { restaurant, scope }) {
   const params = [restaurant.id, OPEN_ORDER_STATUSES];
   const location = locationPredicate(scope, 'fo', params);
-  const { rows: [items] } = await db.query(
-    `SELECT COUNT(*)::int AS item_count,
+  const { rows: itemRows } = await db.query(
+    `SELECT fo.location_id,
+            COUNT(*)::int AS item_count,
             COUNT(*) FILTER (WHERE foi.kitchen_status = 'queued')::int AS queued_items,
             COUNT(*) FILTER (WHERE foi.kitchen_status = 'preparing')::int AS preparing_items,
             COUNT(*) FILTER (WHERE foi.kitchen_status = 'ready')::int AS ready_items,
@@ -1089,9 +1445,23 @@ async function kitchenSection(db, { restaurant, scope }) {
             COUNT(*) FILTER (WHERE foi.kitchen_status = 'problem')::int AS problem_items
        FROM food_order_items foi
        JOIN food_orders fo ON fo.id = foi.order_id
-      WHERE fo.restaurant_id = $1 AND fo.status = ANY($2::text[])${location}`,
+      WHERE fo.restaurant_id = $1 AND fo.status = ANY($2::text[])${location}
+      GROUP BY fo.location_id`,
     params
   );
+  const items = itemRows.reduce((acc, row) => {
+    for (const key of ['item_count', 'queued_items', 'preparing_items', 'ready_items',
+      'held_items', 'delayed_items', 'problem_items']) {
+      acc[key] = (acc[key] || 0) + (Number(row[key]) || 0);
+    }
+    return acc;
+  }, {});
+  const problemByLocation = Object.fromEntries(itemRows
+    .filter((row) => Number(row.problem_items) > 0)
+    .map((row) => [
+      row.location_id == null ? 'unassigned' : String(Number(row.location_id)),
+      Number(row.problem_items),
+    ]));
   const deviceParams = [restaurant.id, DEVICE_OFFLINE_MINUTES];
   const deviceLocation = locationPredicate(scope, 'd', deviceParams);
   const { rows: devices } = await db.query(
@@ -1118,6 +1488,7 @@ async function kitchenSection(db, { restaurant, scope }) {
       held: Number(items.held_items) || 0,
       delayed: Number(items.delayed_items) || 0,
       problem: Number(items.problem_items) || 0,
+      problemByLocation,
     },
     devices: {
       paired,
@@ -1135,7 +1506,29 @@ async function kitchenSection(db, { restaurant, scope }) {
 
 async function staffSection(db, { restaurant, scope }) {
   let activeMembers;
-  if (scope.assigned) {
+  if (scope.mode === 'store' && !scope.assigned) {
+    // One-store view for an all-store member: members assigned to this
+    // store plus all-store members (no assignments) who work everywhere.
+    const { rows } = await db.query(
+      `SELECT COUNT(*)::int AS active_members
+         FROM business_members bm
+        WHERE bm.business_id = $1 AND bm.status = 'active'
+          AND (
+            EXISTS (
+              SELECT 1 FROM restaurant_location_memberships lm
+               WHERE lm.membership_id = bm.id AND lm.restaurant_id = $2
+                 AND lm.status = 'active' AND lm.location_id = $3
+            )
+            OR NOT EXISTS (
+              SELECT 1 FROM restaurant_location_memberships lm
+               WHERE lm.membership_id = bm.id AND lm.restaurant_id = $2
+                 AND lm.status = 'active'
+            )
+          )`,
+      [restaurant.business_id, restaurant.id, scope.selectedLocationId]
+    );
+    activeMembers = Number(rows[0]?.active_members) || 0;
+  } else if (scope.assigned) {
     // Only members assigned to the caller's stores; the restaurant-wide
     // roster would leak other stores' staffing.
     const { rows } = await db.query(
@@ -1202,6 +1595,7 @@ async function inventorySection(db, { restaurant, scope }) {
     expiringSoonLots: 0, expiredQuantity: 0,
   };
   const lowStockByLocation = {};
+  const outOfStockByLocation = {};
   for (const row of rows) {
     totals.totalItems += Number(row.total_items) || 0;
     totals.lowStockItems += Number(row.low_stock_items) || 0;
@@ -1212,8 +1606,12 @@ async function inventorySection(db, { restaurant, scope }) {
       const key = row.location_id == null ? 'unassigned' : String(Number(row.location_id));
       lowStockByLocation[key] = Number(row.low_stock_items);
     }
+    if (Number(row.out_of_stock_items) > 0) {
+      const key = row.location_id == null ? 'unassigned' : String(Number(row.location_id));
+      outOfStockByLocation[key] = Number(row.out_of_stock_items);
+    }
   }
-  return { ...totals, lowStockByLocation };
+  return { ...totals, lowStockByLocation, outOfStockByLocation };
 }
 
 async function moneySection(db, { restaurant }) {
@@ -1273,22 +1671,45 @@ async function storesSection(db, { restaurant, scope, now }) {
   if (cteScope.mode === 'assigned') params.push(scope.locationIds);
   params.push(currency);
   const currencyParam = params.length;
+  params.push(now.toISOString());
+  const nowParam = params.length;
   const { rows: salesRows } = await db.query(
     `${orderFinancialsCte(cteScope)}
      SELECT location_id,
+            COALESCE(NULLIF(UPPER(currency_code), ''), $${currencyParam}) AS currency_code,
             COUNT(*) FILTER (WHERE status NOT IN ('cancelled', 'refunded'))::int AS order_count,
             COALESCE(SUM(net_collected_cents), 0)::bigint AS sales_cents
        FROM order_financials
-      WHERE business_date = ((NOW() AT TIME ZONE store_timezone)
+      WHERE business_date = ((($${nowParam}::timestamptz) AT TIME ZONE store_timezone)
               - (store_day_start_hour * INTERVAL '1 hour'))::date
-        AND COALESCE(NULLIF(UPPER(currency_code), ''), $${currencyParam}) = $${currencyParam}
-      GROUP BY location_id`,
+      GROUP BY location_id, 2`,
     params
   );
-  const salesByLocation = new Map(salesRows.map((row) => [
-    row.location_id == null ? 'unassigned' : Number(row.location_id),
-    { orderCount: Number(row.order_count) || 0, salesCents: Number(row.sales_cents) || 0 },
-  ]));
+  // Each card prices in its own store currency; other-currency sales
+  // at that store are listed as excluded, never folded in or hidden
+  // behind a zero in the restaurant currency.
+  const salesByLocation = new Map();
+  for (const row of salesRows) {
+    const key = row.location_id == null ? 'unassigned' : Number(row.location_id);
+    if (!salesByLocation.has(key)) salesByLocation.set(key, []);
+    salesByLocation.get(key).push({
+      currencyCode: String(row.currency_code || '').toUpperCase(),
+      orderCount: Number(row.order_count) || 0,
+      salesCents: Number(row.sales_cents) || 0,
+    });
+  }
+  const pickSales = (key, ownCurrency) => {
+    const entries = salesByLocation.get(key) || [];
+    const own = entries.find((entry) => entry.currencyCode === ownCurrency)
+      || { orderCount: 0, salesCents: 0 };
+    return {
+      ...own,
+      excludedByCurrency: entries.filter(
+        (entry) => entry.currencyCode !== ownCurrency
+          && (entry.salesCents !== 0 || entry.orderCount !== 0)
+      ),
+    };
+  };
   const openParams = [restaurant.id, OPEN_ORDER_STATUSES];
   const openLocation = locationPredicate(scope, 'fo', openParams);
   const { rows: openRows } = await db.query(
@@ -1312,6 +1733,7 @@ async function storesSection(db, { restaurant, scope, now }) {
       return [channel, {
         accepting: state.accepting, paused: state.paused,
         source: state.source, pausedUntil: state.pausedUntil,
+        hoursOpen: state.hoursOpen,
       }];
     }));
     const evaluated = evaluateOperatingHours(
@@ -1321,7 +1743,8 @@ async function storesSection(db, { restaurant, scope, now }) {
       safeTimezone(location.timezone || timezone),
       now
     );
-    const sales = salesByLocation.get(location.id) || { orderCount: 0, salesCents: 0 };
+    const ownCurrency = String(location.currency_code || currency).toUpperCase();
+    const sales = pickSales(location.id, ownCurrency);
     const open = openByLocation.get(location.id) || { openOrders: 0, lateOrders: 0 };
     return {
       locationId: location.id,
@@ -1329,17 +1752,19 @@ async function storesSection(db, { restaurant, scope, now }) {
       status: location.status,
       isPrimary: location.is_primary === true,
       timezone: safeTimezone(location.timezone || timezone),
-      currencyCode: String(location.currency_code || currency).toUpperCase(),
+      currencyCode: ownCurrency,
       businessDate: businessDateFor(now, location.timezone || timezone, location.day_start_hour || 0),
       isOpen: evaluated.isOpen,
       channels: channelStates,
       salesCents: sales.salesCents,
       orderCount: sales.orderCount,
+      excludedByCurrency: sales.excludedByCurrency,
       openOrders: open.openOrders,
       lateOrders: open.lateOrders,
     };
   });
-  const unassignedSales = salesByLocation.get('unassigned') || null;
+  const unassignedEntries = salesByLocation.get('unassigned') || null;
+  const unassignedSales = unassignedEntries ? pickSales('unassigned', currency) : null;
   const unassignedOpen = openByLocation.get('unassigned') || null;
   return {
     currencyCode: currency,
@@ -1348,8 +1773,10 @@ async function storesSection(db, { restaurant, scope, now }) {
     // is labeled, never folded into a store card.
     unassigned: scope.mode === 'all' && (unassignedSales || unassignedOpen)
       ? {
+        currencyCode: currency,
         salesCents: unassignedSales ? unassignedSales.salesCents : 0,
         orderCount: unassignedSales ? unassignedSales.orderCount : 0,
+        excludedByCurrency: unassignedSales ? unassignedSales.excludedByCurrency : [],
         openOrders: unassignedOpen ? unassignedOpen.openOrders : 0,
         lateOrders: unassignedOpen ? unassignedOpen.lateOrders : 0,
       }
@@ -1362,10 +1789,12 @@ async function setupSection(db, { restaurant, scope }) {
   const deviceLocation = locationPredicate(scope, 'd', locationParams);
   const integrationParams = [restaurant.id];
   const integrationLocation = locationPredicate(scope, 'mi', integrationParams);
+  const inventoryParams = [restaurant.id];
+  const inventoryLocation = locationPredicate(scope, 'i', inventoryParams);
   const [
     { rows: [menu] },
     { rows: [devices] },
-    { rows: [integrations] },
+    { rows: integrationRows },
     { rows: [connect] },
     { rows: [inventory] },
   ] = await Promise.all([
@@ -1383,10 +1812,12 @@ async function setupSection(db, { restaurant, scope }) {
       locationParams
     ),
     db.query(
-      `SELECT COUNT(*) FILTER (WHERE mi.status = 'enabled')::int AS enabled_integrations,
+      `SELECT mi.location_id,
+              COUNT(*) FILTER (WHERE mi.status = 'enabled')::int AS enabled_integrations,
               COUNT(*) FILTER (WHERE mi.status = 'error')::int AS error_integrations
          FROM restaurant_delivery_marketplace_integrations mi
-        WHERE mi.restaurant_id = $1${integrationLocation}`,
+        WHERE mi.restaurant_id = $1${integrationLocation}
+        GROUP BY mi.location_id`,
       integrationParams
     ),
     db.query(
@@ -1395,28 +1826,53 @@ async function setupSection(db, { restaurant, scope }) {
     ),
     db.query(
       `SELECT COUNT(*)::int AS total_items
-         FROM restaurant_inventory_items
-        WHERE restaurant_id = $1 AND is_active = TRUE AND deleted_at IS NULL`,
-      [restaurant.id]
+         FROM restaurant_inventory_items i
+        WHERE i.restaurant_id = $1 AND i.is_active = TRUE
+          AND i.deleted_at IS NULL${inventoryLocation}`,
+      inventoryParams
     ),
   ]);
-  const hoursSet = scope.scopedLocations.some((location) => location.operating_hours
-    && Object.keys(location.operating_hours).length > 0)
-    || Boolean(restaurant.operating_hours && Object.keys(restaurant.operating_hours).length > 0);
+  const enabledIntegrations = integrationRows.reduce(
+    (sum, row) => sum + (Number(row.enabled_integrations) || 0), 0
+  );
+  const marketplaceErrorByLocation = Object.fromEntries(integrationRows
+    .filter((row) => Number(row.error_integrations) > 0)
+    .map((row) => [
+      row.location_id == null ? 'unassigned' : String(Number(row.location_id)),
+      Number(row.error_integrations),
+    ]));
+  const marketplaceErrorCount = Object.values(marketplaceErrorByLocation)
+    .reduce((sum, count) => sum + count, 0);
+  // Hours truth is scoped: in store view only that store's hours (or
+  // the restaurant hours it inherits) count, never a sibling's.
+  const hoursSet = scope.scopedLocations.length > 0
+    && scope.scopedLocations.every((location) => (
+      (location.operating_hours && Object.keys(location.operating_hours).length > 0)
+      || Boolean(restaurant.operating_hours
+        && Object.keys(restaurant.operating_hours).length > 0)
+    ));
+  // Menu and payments are restaurant-level facts; label them as such
+  // instead of presenting them as this store's setup. The rest are
+  // scoped to the selected/assigned stores.
   const items = [
-    { key: 'menu_published', done: Number(menu.published_items) > 0, destination: 'menu' },
-    { key: 'hours_set', done: hoursSet, destination: 'settings' },
-    { key: 'store_configured', done: scope.locations.length > 0, destination: 'stores' },
-    { key: 'payments_connected', done: Boolean(connect && connect.charges_enabled), destination: 'money' },
-    { key: 'device_paired', done: Number(devices.paired_devices) > 0, destination: 'devices' },
-    { key: 'marketplace_enabled', done: Number(integrations.enabled_integrations) > 0, destination: 'marketplaces' },
-    { key: 'inventory_started', done: Number(inventory.total_items) > 0, destination: 'inventory' },
+    { key: 'menu_published', done: Number(menu.published_items) > 0, destination: 'menu', scope: 'restaurant' },
+    { key: 'hours_set', done: hoursSet, destination: 'settings', scope: 'store' },
+    {
+      key: 'store_configured',
+      done: scope.scopedLocations.some((loc) => loc.status !== 'archived'),
+      destination: 'stores', scope: 'store',
+    },
+    { key: 'payments_connected', done: Boolean(connect && connect.charges_enabled), destination: 'money', scope: 'restaurant' },
+    { key: 'device_paired', done: Number(devices.paired_devices) > 0, destination: 'devices', scope: 'store' },
+    { key: 'marketplace_enabled', done: enabledIntegrations > 0, destination: 'marketplaces', scope: 'store' },
+    { key: 'inventory_started', done: Number(inventory.total_items) > 0, destination: 'inventory', scope: 'store' },
   ];
   return {
     items,
     completeCount: items.filter((item) => item.done).length,
     totalCount: items.length,
-    marketplaceErrorCount: Number(integrations.error_integrations) || 0,
+    marketplaceErrorCount,
+    marketplaceErrorByLocation,
   };
 }
 
@@ -1429,22 +1885,33 @@ async function supportSection(db, { restaurant, scope }) {
     params.push(scope.locationIds);
     locationFilter = ` AND fo.location_id = ANY($${params.length}::bigint[])`;
   }
-  const { rows: [row] } = await db.query(
-    `SELECT COUNT(*)::int AS open_cases,
+  const { rows } = await db.query(
+    `SELECT fo.location_id,
+            COUNT(*)::int AS open_cases,
             COUNT(*) FILTER (WHERE sc.is_escalated = TRUE)::int AS escalated_cases,
             COUNT(*) FILTER (WHERE sc.priority IN ('high', 'urgent'))::int AS high_priority_cases,
             COUNT(*) FILTER (WHERE sc.due_at IS NOT NULL AND sc.due_at < NOW())::int AS overdue_cases
        FROM restaurant_support_cases sc
        LEFT JOIN food_orders fo ON fo.id = sc.order_id
       WHERE sc.restaurant_id = $1
-        AND sc.status NOT IN ('resolved', 'closed', 'canceled')${locationFilter}`,
+        AND sc.status NOT IN ('resolved', 'closed', 'canceled')${locationFilter}
+      GROUP BY fo.location_id`,
     params
   );
+  const sum = (key) => rows.reduce((total, row) => total + (Number(row[key]) || 0), 0);
+  const byLocation = (key) => Object.fromEntries(rows
+    .filter((row) => Number(row[key]) > 0)
+    .map((row) => [
+      row.location_id == null ? 'unassigned' : String(Number(row.location_id)),
+      Number(row[key]),
+    ]));
   return {
-    openCases: Number(row.open_cases) || 0,
-    escalatedCases: Number(row.escalated_cases) || 0,
-    highPriorityCases: Number(row.high_priority_cases) || 0,
-    overdueCases: Number(row.overdue_cases) || 0,
+    openCases: sum('open_cases'),
+    escalatedCases: sum('escalated_cases'),
+    highPriorityCases: sum('high_priority_cases'),
+    overdueCases: sum('overdue_cases'),
+    escalatedByLocation: byLocation('escalated_cases'),
+    overdueByLocation: byLocation('overdue_cases'),
   };
 }
 
@@ -1474,11 +1941,10 @@ async function exceptionsSection(db, { restaurant, scope, permissions, sections 
         count, destination: 'orders',
       }));
     }
-    if (queue.lanes.ready.staleCount > 0) {
+    for (const [segment, count] of Object.entries(queue.staleReadyByLocation || {})) {
       found.push(exceptionEntry({
-        kind: 'ready_orders_waiting',
-        locationSegment: scope.mode === 'store' ? String(scope.selectedLocationId) : 'all',
-        severity: 'medium', count: queue.lanes.ready.staleCount, destination: 'orders',
+        kind: 'ready_orders_waiting', locationSegment: segment,
+        severity: 'medium', count, destination: 'orders',
       }));
     }
   }
@@ -1511,21 +1977,19 @@ async function exceptionsSection(db, { restaurant, scope, permissions, sections 
         count, destination: 'inventory',
       }));
     }
-    if (inventory.outOfStockItems > 0) {
+    for (const [segment, count] of Object.entries(inventory.outOfStockByLocation || {})) {
       found.push(exceptionEntry({
-        kind: 'out_of_stock',
-        locationSegment: scope.mode === 'store' ? String(scope.selectedLocationId) : 'all',
-        severity: 'high', count: inventory.outOfStockItems, destination: 'inventory',
+        kind: 'out_of_stock', locationSegment: segment,
+        severity: 'high', count, destination: 'inventory',
       }));
     }
   }
   const kitchen = sections.kitchen.status === 'ok' ? sections.kitchen.data : null;
   if (kitchen && can(SECTION_GATES.kitchen)) {
-    if (kitchen.items.problem > 0) {
+    for (const [segment, count] of Object.entries(kitchen.items.problemByLocation || {})) {
       found.push(exceptionEntry({
-        kind: 'kitchen_problem_items',
-        locationSegment: scope.mode === 'store' ? String(scope.selectedLocationId) : 'all',
-        severity: 'high', count: kitchen.items.problem, destination: 'kitchen',
+        kind: 'kitchen_problem_items', locationSegment: segment,
+        severity: 'high', count, destination: 'kitchen',
       }));
     }
     for (const [segment, count] of Object.entries(kitchen.devices.offlineByLocation)) {
@@ -1537,16 +2001,16 @@ async function exceptionsSection(db, { restaurant, scope, permissions, sections 
   }
   const support = sections.support.status === 'ok' ? sections.support.data : null;
   if (support && can(SECTION_GATES.support)) {
-    if (support.escalatedCases > 0) {
+    for (const [segment, count] of Object.entries(support.escalatedByLocation || {})) {
       found.push(exceptionEntry({
-        kind: 'support_escalated', locationSegment: 'all', severity: 'high',
-        count: support.escalatedCases, destination: 'support',
+        kind: 'support_escalated', locationSegment: segment, severity: 'high',
+        count, destination: 'support',
       }));
     }
-    if (support.overdueCases > 0) {
+    for (const [segment, count] of Object.entries(support.overdueByLocation || {})) {
       found.push(exceptionEntry({
-        kind: 'support_overdue', locationSegment: 'all', severity: 'medium',
-        count: support.overdueCases, destination: 'support',
+        kind: 'support_overdue', locationSegment: segment, severity: 'medium',
+        count, destination: 'support',
       }));
     }
   }
@@ -1567,40 +2031,73 @@ async function exceptionsSection(db, { restaurant, scope, permissions, sections 
   }
   const setup = sections.setup.status === 'ok' ? sections.setup.data : null;
   if (setup && can(SECTION_GATES.setup)) {
-    if (setup.marketplaceErrorCount > 0) {
+    for (const [segment, count] of Object.entries(setup.marketplaceErrorByLocation || {})) {
       found.push(exceptionEntry({
-        kind: 'marketplace_integration_error',
-        locationSegment: scope.mode === 'store' ? String(scope.selectedLocationId) : 'all',
-        severity: 'high', count: setup.marketplaceErrorCount, destination: 'marketplaces',
+        kind: 'marketplace_integration_error', locationSegment: segment,
+        severity: 'high', count, destination: 'marketplaces',
       }));
     }
     const incomplete = setup.totalCount - setup.completeCount;
     if (incomplete > 0) {
+      // Setup readiness is scoped (store items), so its key is scoped
+      // to the single store in view; only a multi-store aggregate
+      // uses the restaurant-wide segment.
+      const segment = scope.mode === 'store'
+        ? String(scope.selectedLocationId)
+        : (scope.assigned && scope.locationIds.length === 1
+          ? String(scope.locationIds[0]) : 'all');
       found.push(exceptionEntry({
-        kind: 'setup_incomplete', locationSegment: 'all', severity: 'low',
+        kind: 'setup_incomplete', locationSegment: segment, severity: 'low',
         count: incomplete, destination: 'setup',
       }));
     }
+  }
+  // Domains that could not be checked (forbidden, unavailable, or a
+  // failed sub-read) are named, so an empty active list is only an
+  // all clear when every domain was actually checked.
+  const domainChecks = [
+    ['queue', sections.queue, SECTION_GATES.queue],
+    ['truth', sections.truth, SECTION_GATES.truth],
+    ['inventory', sections.inventory, SECTION_GATES.inventory],
+    ['kitchen', sections.kitchen, SECTION_GATES.kitchen],
+    ['support', sections.support, SECTION_GATES.support],
+    ['money', sections.money, SECTION_GATES.money],
+    ['setup', sections.setup, SECTION_GATES.setup],
+  ];
+  const uncheckedDomains = domainChecks
+    .filter(([, section, gate]) => section.status !== 'ok' || !can(gate))
+    .map(([domain]) => domain);
+  if (queue && queue.marketplace && queue.marketplace.status !== 'ok') {
+    uncheckedDomains.push('marketplace');
   }
   const snoozes = await listActiveSnoozes(db, restaurant.id);
   const active = [];
   const snoozed = [];
   for (const entry of rankExceptions(found)) {
     const snooze = snoozes.get(entry.key) || null;
-    // An assigned member can only snooze their own stores' exceptions;
-    // restaurant-wide keys are visible but not snoozable for them.
-    const snoozable = !scope.assigned
+    // Snoozable mirrors server authorization for this view: assigned
+    // members only their stores' keys, and the caller must hold the
+    // exception domain's permission in the intersected set.
+    const inScope = !scope.assigned
       || (entry.locationId != null && scope.locationIds.includes(entry.locationId));
+    const snoozable = inScope
+      && can(EXCEPTION_KINDS[entry.kind]?.permissions || []);
     const shaped = { ...entry, snoozable, snooze };
     if (snooze) snoozed.push(shaped);
     else active.push(shaped);
   }
+  const shown = active.slice(0, EXCEPTION_CAP);
   return {
-    active: active.slice(0, EXCEPTION_CAP),
+    active: shown,
     activeCount: active.length,
+    shownCount: shown.length,
+    truncated: active.length > shown.length,
     snoozed,
     snoozedCount: snoozed.length,
     cap: EXCEPTION_CAP,
+    uncheckedDomains,
+    partial: uncheckedDomains.length > 0,
+    allClear: active.length === 0 && uncheckedDomains.length === 0,
   };
 }
 
@@ -1683,6 +2180,12 @@ async function getMerchantHome(db = pool, {
       assigned: scope.assigned,
       selectedLocationId: scope.selectedLocationId,
       locationIds: scope.locationIds,
+      // An archived store in scope is honestly unavailable, not a
+      // silently empty aggregate.
+      archivedStoreIds: scope.scopedLocations
+        .filter((loc) => loc.status === 'archived').map((loc) => loc.id),
+      allScopedArchived: scope.scopedLocations.length > 0
+        && scope.scopedLocations.every((loc) => loc.status === 'archived'),
       // Store picker: identity only, already assignment-filtered.
       stores: scope.locations.map((location) => ({
         locationId: location.id,
@@ -1712,6 +2215,8 @@ module.exports = {
   intersectPermissionSets,
   businessDateFor,
   parseExceptionKey,
+  validateExceptionKey,
+  EXCEPTION_KINDS,
   rankExceptions,
   resolveExpiry,
   validateChannel,
@@ -1721,7 +2226,10 @@ module.exports = {
   resolvePermissions,
   assertMutationPermission,
   assertSnoozeScope,
+  authorizeExceptionSnooze,
   assertChannelAccepting,
+  channelStateAtStore,
+  effectiveCurrency,
   listActivePauses,
   setChannelPause,
   clearChannelPause,

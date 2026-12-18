@@ -9,19 +9,19 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1598,
-   "columns": 19647,
+   "tables": 1600,
+   "columns": 19671,
    "jsonbColumns": 537,
    "byClass": {
-    "O1": 13771,
+    "O1": 13793,
     "S1": 301,
-    "S3": 4419,
+    "S3": 4421,
     "S2": 1156
    },
    "byProtection": {
-    "plaintext-justified": 13771,
+    "plaintext-justified": 13793,
     "encrypted": 18,
-    "plaintext-debt": 5662,
+    "plaintext-debt": 5664,
     "hashed": 196
    }
   }
@@ -4384,6 +4384,7 @@
   "public.restaurant_brands.updated_by",
   "public.restaurant_break_attestations.attested_by",
   "public.restaurant_break_attestations.waiver_reason",
+  "public.restaurant_channel_pauses.reason",
   "public.restaurant_checklist_run_items.done_by",
   "public.restaurant_checklist_run_items.instructions",
   "public.restaurant_checklist_run_items.label",
@@ -4471,6 +4472,7 @@
   "public.restaurant_erasure_requests.outcome",
   "public.restaurant_erasure_requests.reason",
   "public.restaurant_erasure_requests.requested_by",
+  "public.restaurant_exception_snoozes.reason",
   "public.restaurant_fx_policies.created_by",
   "public.restaurant_fx_policies.rate_date_mode",
   "public.restaurant_fx_policies.rate_source",
@@ -84845,6 +84847,73 @@
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
    ]
   },
+  "public.restaurant_channel_pauses": {
+   "channel": [
+    "O1",
+    "plaintext-justified",
+    "Closed channel enum (online/in_store/marketplace), check-constrained; not user content."
+   ],
+   "cleared_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "cleared_by": [
+    "O1",
+    "plaintext-justified",
+    "Actor user foreign key needed for audit attribution; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by": [
+    "O1",
+    "plaintext-justified",
+    "Actor user foreign key needed for audit attribution; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "location_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "open_order_count": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "open_orders_acknowledged": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "paused_until": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "reason": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: operator-authored pause reason, field-encrypt"
+   ],
+   "restaurant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
   "public.restaurant_checklist_run_items": {
    "done_at": [
     "O1",
@@ -86731,6 +86800,63 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.restaurant_exception_snoozes": {
+   "cleared_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "cleared_by": [
+    "O1",
+    "plaintext-justified",
+    "Actor user foreign key needed for audit attribution; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by": [
+    "O1",
+    "plaintext-justified",
+    "Actor user foreign key needed for audit attribution; carries no user content."
+   ],
+   "exception_key": [
+    "O1",
+    "plaintext-justified",
+    "Service-generated exception key (whitelisted kind, store segment, channel); not user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "location_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "reason": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: operator-authored snooze reason, field-encrypt"
+   ],
+   "restaurant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "snoozed_until": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ]
   },
   "public.restaurant_fx_policies": {

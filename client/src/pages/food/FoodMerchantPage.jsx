@@ -2236,12 +2236,16 @@ export default function FoodMerchantPage() {
     return tabs;
   }, [canManageCredit, canManageDisplays, canManagePayouts, canManageRestaurant, canReadPayouts, canViewSettings, selected]);
 
-  const goToTab = useCallback((nextTab) => {
+  const goToTab = useCallback((nextTab, params) => {
     if (!availableTabs.includes(nextTab)) return;
     setTab(nextTab);
     const next = new URLSearchParams(searchParams);
     next.set('tab', nextTab);
     if (selected?.business_id) next.set('business', String(selected.business_id));
+    // Destination sub-surfaces ride in params (ops module); a plain
+    // tab change clears any stale ops selection.
+    if (params && params.ops) next.set('ops', params.ops);
+    else next.delete('ops');
     setSearchParams(next, { replace: true });
   }, [availableTabs, searchParams, selected?.business_id, setSearchParams]);
 
@@ -2418,6 +2422,10 @@ export default function FoodMerchantPage() {
               restaurant={selected}
               onGoTab={goToTab}
               availableTabs={availableTabs}
+              onOpenSetupGuide={canManageRestaurant ? () => {
+                setSetupForNew(false);
+                setShowOnboarding(true);
+              } : null}
             />
           )}
           {tab === 'myshift' && (

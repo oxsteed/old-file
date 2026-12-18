@@ -256,11 +256,128 @@ describe('scope resolution defaults', () => {
   test('assigned snooze scope refuses restaurant-wide keys', () => {
     const scope = { assigned: true, locationIds: [7] };
     expect(svc.assertSnoozeScope(svc.parseExceptionKey('late_orders:7'), scope).locationId).toBe(7);
+    // late_orders is never generated restaurant-wide: whitelist rejects it.
     expect(() => svc.assertSnoozeScope(svc.parseExceptionKey('late_orders:all'), scope))
+      .toThrow(expect.objectContaining({ code: 'validation_failed' }));
+    expect(() => svc.assertSnoozeScope(svc.parseExceptionKey('payout_failed:all'), scope))
       .toThrow(expect.objectContaining({ code: 'location_scope_forbidden' }));
     expect(() => svc.assertSnoozeScope(svc.parseExceptionKey('late_orders:8'), scope))
       .toThrow(expect.objectContaining({ code: 'location_scope_forbidden' }));
     expect(() => svc.assertSnoozeScope(null, scope))
       .toThrow(expect.objectContaining({ code: 'validation_failed' }));
+  });
+});
+
+describe('fix-round server truth', () => {
+  test('exception key whitelist rejects unknown kinds, segments, and channels', () => {
+    const bad = [
+      'bogus_kind:7', 'late_orders:all', 'payout_failed:7',
+      'channel_paused:7', 'channel_paused:7:bogus', 'late_orders:7:online',
+      'support_escalated:all', 'setup_incomplete:unassigned',
+    ];
+    for (const key of bad) {
+      expect(() => svc.validateExceptionKey(svc.parseExceptionKey(key)))
+        .toThrow(expect.objectContaining({ code: 'validation_failed' }));
+    }
+    for (const key of [
+      'late_orders:7', 'late_orders:unassigned', 'channel_paused:all:online',
+      'payout_failed:all', 'support_escalated:unassigned', 'setup_incomplete:7',
+    ]) {
+      expect(svc.validateExceptionKey(svc.parseExceptionKey(key)).key).toBe(key);
+    }
+    // Domain permission map: orders manager is not a money snoozer.
+    expect(svc.EXCEPTION_KINDS.payout_failed.permissions).not.toContain('orders.manage');
+    expect(svc.EXCEPTION_KINDS.low_stock.permissions).toContain('inventory.manage');
+  });
+
+  test('restaurant status and hours fold into channel truth honestly', () => {
+    const suspended = restaurant({ status: 'suspended' });
+    for (const channel of svc.CHANNELS) {
+      expect(svc.legacyChannelState(suspended, channel))
+        .toMatchObject({ accepting: false, source: 'restaurant_not_active' });
+    }
+    // Open Mondays only; evaluated on a Sunday in New York.
+    const closed = restaurant({
+      operating_hours: { weekly: { mon: { open: '09:00', close: '17:00' } } },
+    });
+    const sunday = new Date('2026-12-20T17:00:00Z');
+    expect(svc.legacyChannelState(closed, 'online', sunday))
+      .toMatchObject({ accepting: false, source: 'hours_closed', hoursOpen: false });
+    expect(svc.legacyChannelState(closed, 'marketplace', sunday))
+      .toMatchObject({ accepting: false, source: 'hours_closed' });
+    // In-store is not hours-gated; it reports hoursOpen instead.
+    expect(svc.legacyChannelState(closed, 'in_store', sunday))
+      .toMatchObject({ accepting: true, source: null, hoursOpen: false });
+  });
+
+  test('effective currency follows a single scoped store', () => {
+    const eurStore = { id: 8, currency_code: 'EUR' };
+    expect(svc.effectiveCurrency(restaurant(), {
+      mode: 'assigned', scopedLocations: [eurStore],
+    })).toBe('EUR');
+    expect(svc.effectiveCurrency(restaurant(), {
+      mode: 'store', scopedLocations: [eurStore],
+    })).toBe('EUR');
+    expect(svc.effectiveCurrency(restaurant(), {
+      mode: 'all', scopedLocations: [eurStore, { id: 9, currency_code: 'EUR' }],
+    })).toBe('EUR');
+    expect(svc.effectiveCurrency(restaurant(), {
+      mode: 'all', scopedLocations: [eurStore, { id: 9, currency_code: 'USD' }],
+    })).toBe('USD');
+  });
+
+  test('missing pause table inside a transaction rolls back to the savepoint', async () => {
+    const queries = [];
+    const db = {
+      query: jest.fn(async (sql) => {
+        queries.push(sql);
+        if (sql.includes('FROM restaurant_channel_pauses')) {
+          const err = new Error('relation does not exist');
+          err.code = '42P01';
+          throw err;
+        }
+        if (sql.includes('restaurant_locations')) {
+          return { rows: [{ id: 7, status: 'active', operating_hours: {}, timezone: 'UTC' }] };
+        }
+        return { rows: [] };
+      }),
+    };
+    await expect(svc.assertChannelAccepting(db, {
+      restaurant: restaurant(), locationId: 7, channel: 'online', inTransaction: true,
+    })).resolves.toMatchObject({ accepting: true });
+    expect(queries.some((q) => q.includes('pg_advisory_xact_lock'))).toBe(true);
+    expect(queries).toContain('SAVEPOINT merchant_home_pause_read');
+    expect(queries).toContain('ROLLBACK TO SAVEPOINT merchant_home_pause_read');
+    expect(queries).toContain('RELEASE SAVEPOINT merchant_home_pause_read');
+  });
+
+  test('restaurant-wide pause target is explicit and assigned members cannot use it', async () => {
+    const locations = [{
+      id: 7, name: 'Main', status: 'active', is_primary: true,
+      timezone: 'America/New_York', operating_hours: {}, day_start_hour: 0,
+      currency_code: 'USD', address_city: null, address_state: null,
+    }];
+    const assignedDb = {
+      query: jest.fn(async (sql) => {
+        if (sql.includes('FROM restaurant_locations')) return { rows: locations };
+        if (sql.includes('restaurant_location_memberships')) {
+          return {
+            rows: [{
+              id: 1, location_id: 7, role_override: null,
+              membership_id: 55, location_name: 'Main',
+            }],
+          };
+        }
+        return { rows: [] };
+      }),
+    };
+    const member = restaurant({ effective_role: 'manager', effective_membership_id: 55 });
+    await expect(svc.resolveMutationTarget(assignedDb, {
+      restaurant: member, userId: MANAGER_ID, restaurantWide: true,
+    })).rejects.toMatchObject({ code: 'location_scope_forbidden' });
+    const ownerTarget = await svc.resolveMutationTarget(assignedDb, {
+      restaurant: restaurant(), userId: OWNER_ID, restaurantWide: true,
+    });
+    expect(ownerTarget).toMatchObject({ locationId: null, restaurantWide: true });
   });
 });

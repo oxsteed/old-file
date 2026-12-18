@@ -15,6 +15,11 @@
   --mh-ok-bg: var(--color-success-bg, rgba(22, 163, 74, 0.1));
   --mh-bad: var(--color-error, #b91c1c);
   --mh-bad-bg: var(--color-error-bg, rgba(220, 38, 38, 0.1));
+  /* Solid danger pair: --color-error is a pale text token in dark
+     mode (#f87171), so white text on it fails contrast. The solid
+     fill stays a deep red in both themes. */
+  --mh-bad-solid: #b91c1c;
+  --mh-on-bad-solid: #ffffff;
   --mh-warn: var(--color-warning, #854d0e);
   --mh-warn-bg: var(--color-warning-bg, rgba(202, 138, 4, 0.12));
   display: grid;
@@ -115,9 +120,13 @@
 }
 
 .mh-btn--danger {
-  background: var(--mh-bad);
-  border-color: var(--mh-bad);
-  color: #ffffff;
+  background: var(--mh-bad-solid);
+  border-color: var(--mh-bad-solid);
+  color: var(--mh-on-bad-solid);
+}
+
+.mh-btn--danger:hover {
+  background: #991b1b;
 }
 
 .mh-btn:focus-visible,
@@ -578,7 +587,22 @@
   background: rgba(5, 10, 20, 0.62);
 }
 
+.mh-modal-backdrop {
+  position: absolute;
+  inset: 0;
+  border: 0;
+  padding: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.mh-modal-backdrop:focus-visible {
+  outline: 2px solid var(--color-info, #1d4ed8);
+  outline-offset: -2px;
+}
+
 .mh-modal {
+  position: relative;
   width: min(560px, 100%);
   max-height: calc(100vh - 2rem);
   overflow-y: auto;
@@ -704,4 +728,13 @@
   .mh-card {
     padding: 0.9rem;
   }
+}
+
+.mh-partial-note {
+  margin: 0.5rem 0;
+  padding: 0.7rem 0.9rem;
+  border-radius: 12px;
+  background: var(--mh-warn-bg);
+  color: var(--mh-warn);
+  font-weight: 600;
 }

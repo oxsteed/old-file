@@ -26,6 +26,11 @@ function bodyLocationId(req) {
     ?? req.query?.locationId ?? req.query?.location_id ?? null;
 }
 
+function bodyRestaurantWide(req) {
+  return req.body?.restaurantWide === true || req.body?.restaurant_wide === true
+    || req.query?.restaurantWide === 'true' || req.query?.restaurant_wide === 'true';
+}
+
 exports.getMerchantHome = async (req, res, next) => {
   try {
     const restaurant = await loadRestaurant(req);
@@ -45,6 +50,7 @@ exports.putChannelPause = async (req, res, next) => {
     const restaurant = await loadRestaurant(req);
     const target = await merchantHome.resolveMutationTarget(pool, {
       restaurant, userId: req.user.id, locationId: bodyLocationId(req),
+      restaurantWide: bodyRestaurantWide(req),
     });
     await merchantHome.assertMutationPermission(
       restaurant, req.user.id, target.roles, merchantHome.PAUSE_PERMISSION_CODES
@@ -68,8 +74,8 @@ exports.putChannelPause = async (req, res, next) => {
         action: 'restaurant.merchant_home.channel_paused',
         target_type: 'restaurant_channel_pause',
         target_id: created.id,
-        before_state: {},
-        after_state: created,
+        before_state: created.previous || {},
+        after_state: { ...created, previous: undefined },
         metadata: { restaurantId: Number(restaurant.id) },
         throwOnError: true,
       });
@@ -86,6 +92,7 @@ exports.deleteChannelPause = async (req, res, next) => {
     const restaurant = await loadRestaurant(req);
     const target = await merchantHome.resolveMutationTarget(pool, {
       restaurant, userId: req.user.id, locationId: bodyLocationId(req),
+      restaurantWide: bodyRestaurantWide(req),
     });
     await merchantHome.assertMutationPermission(
       restaurant, req.user.id, target.roles, merchantHome.PAUSE_PERMISSION_CODES
@@ -101,9 +108,9 @@ exports.deleteChannelPause = async (req, res, next) => {
         actor_role: restaurant.effective_role,
         action: 'restaurant.merchant_home.channel_pause_cleared',
         target_type: 'restaurant_channel_pause',
-        target_id: null,
-        before_state: {},
-        after_state: cleared,
+        target_id: cleared.previous ? cleared.previous.id : null,
+        before_state: cleared.previous || {},
+        after_state: { ...cleared, previous: undefined },
         metadata: { restaurantId: Number(restaurant.id) },
         throwOnError: true,
       });
@@ -118,18 +125,12 @@ exports.deleteChannelPause = async (req, res, next) => {
 exports.postExceptionSnooze = async (req, res, next) => {
   try {
     const restaurant = await loadRestaurant(req);
-    const scope = await merchantHome.resolveMerchantHomeScope(pool, {
-      restaurant, userId: req.user.id, locationId: null,
+    const { parsed } = await merchantHome.authorizeExceptionSnooze(pool, {
+      restaurant,
+      userId: req.user.id,
+      exceptionKey: req.body?.exceptionKey ?? req.body?.exception_key,
+      requireCurrent: true,
     });
-    const parsed = merchantHome.assertSnoozeScope(
-      merchantHome.parseExceptionKey(req.body?.exceptionKey ?? req.body?.exception_key),
-      scope
-    );
-    await merchantHome.assertMutationPermission(
-      restaurant, req.user.id,
-      parsed.locationId != null ? [scope.roleFor(parsed.locationId)] : scope.roles,
-      merchantHome.SNOOZE_PERMISSION_CODES
-    );
     const snooze = await withTransaction(pool, async (client) => {
       const created = await merchantHome.snoozeException(client, {
         restaurant,
@@ -145,9 +146,9 @@ exports.postExceptionSnooze = async (req, res, next) => {
         actor_role: restaurant.effective_role,
         action: 'restaurant.merchant_home.exception_snoozed',
         target_type: 'restaurant_exception_snooze',
-        target_id: null,
-        before_state: {},
-        after_state: created,
+        target_id: created.id,
+        before_state: created.previous || {},
+        after_state: { ...created, previous: undefined },
         metadata: { restaurantId: Number(restaurant.id) },
         throwOnError: true,
       });
@@ -162,21 +163,13 @@ exports.postExceptionSnooze = async (req, res, next) => {
 exports.deleteExceptionSnooze = async (req, res, next) => {
   try {
     const restaurant = await loadRestaurant(req);
-    const scope = await merchantHome.resolveMerchantHomeScope(pool, {
-      restaurant, userId: req.user.id, locationId: null,
+    const { parsed } = await merchantHome.authorizeExceptionSnooze(pool, {
+      restaurant,
+      userId: req.user.id,
+      exceptionKey: req.body?.exceptionKey ?? req.body?.exception_key
+        ?? req.query?.exceptionKey ?? req.query?.exception_key,
+      requireCurrent: false,
     });
-    const parsed = merchantHome.assertSnoozeScope(
-      merchantHome.parseExceptionKey(
-        req.body?.exceptionKey ?? req.body?.exception_key
-        ?? req.query?.exceptionKey ?? req.query?.exception_key
-      ),
-      scope
-    );
-    await merchantHome.assertMutationPermission(
-      restaurant, req.user.id,
-      parsed.locationId != null ? [scope.roleFor(parsed.locationId)] : scope.roles,
-      merchantHome.SNOOZE_PERMISSION_CODES
-    );
     const result = await withTransaction(pool, async (client) => {
       const cleared = await merchantHome.clearExceptionSnooze(client, {
         restaurant, userId: req.user.id, exceptionKey: parsed.key,
@@ -187,9 +180,9 @@ exports.deleteExceptionSnooze = async (req, res, next) => {
         actor_role: restaurant.effective_role,
         action: 'restaurant.merchant_home.exception_snooze_cleared',
         target_type: 'restaurant_exception_snooze',
-        target_id: null,
-        before_state: {},
-        after_state: cleared,
+        target_id: cleared.previous ? cleared.previous.id : null,
+        before_state: cleared.previous || {},
+        after_state: { ...cleared, previous: undefined },
         metadata: { restaurantId: Number(restaurant.id) },
         throwOnError: true,
       });

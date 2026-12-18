@@ -5,8 +5,11 @@
 // otherwise the real OxSteed logo asset (OxSteedIcon) is the identity mark,
 // never a text tile substitute.
 import React, { useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import OxSteedIcon from '../../components/OxSteedIcon';
+import LanguageSelector from '../../components/LanguageSelector';
+import ThemeToggle from '../../components/ThemeToggle';
 import './RestaurantOperatorShell.css';
 
 function useOnline() {
@@ -77,12 +80,33 @@ export default function RestaurantOperatorShell({
     ? `${restaurant.address_city}${restaurant.address_state ? `, ${restaurant.address_state}` : ''}`
     : null;
 
+  // The tab rail is vertical on desktop and a horizontal bottom bar
+  // on mobile; aria-orientation and arrow keys follow the layout.
+  const [horizontal, setHorizontal] = useState(() => (
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      ? window.matchMedia('(max-width: 1023px)').matches
+      : false
+  ));
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return undefined;
+    }
+    const query = window.matchMedia('(max-width: 1023px)');
+    const onChange = (event) => setHorizontal(event.matches);
+    setHorizontal(query.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+
   const onTabKeyDown = (event, index) => {
     const rtl = typeof document !== 'undefined' && document.documentElement.dir === 'rtl';
     let nextIndex = null;
-    if (event.key === 'ArrowRight') nextIndex = index + (rtl ? -1 : 1);
-    else if (event.key === 'ArrowLeft') nextIndex = index + (rtl ? 1 : -1);
-    else if (event.key === 'Home') nextIndex = 0;
+    if (horizontal) {
+      if (event.key === 'ArrowRight') nextIndex = index + (rtl ? -1 : 1);
+      else if (event.key === 'ArrowLeft') nextIndex = index + (rtl ? 1 : -1);
+    } else if (event.key === 'ArrowDown') nextIndex = index + 1;
+    else if (event.key === 'ArrowUp') nextIndex = index - 1;
+    if (event.key === 'Home') nextIndex = 0;
     else if (event.key === 'End') nextIndex = tabs.length - 1;
     if (nextIndex === null || tabs.length === 0) return;
     event.preventDefault();
@@ -119,7 +143,7 @@ export default function RestaurantOperatorShell({
           className="ros-tabs"
           role="tablist"
           aria-label={t('food.merchantHome.shell.tabsLabel')}
-          aria-orientation="vertical"
+          aria-orientation={horizontal ? 'horizontal' : 'vertical'}
         >
           {tabs.map((tab, index) => {
             const Icon = tab.icon;
@@ -146,6 +170,16 @@ export default function RestaurantOperatorShell({
               </button>
             );
           })}
+        </div>
+
+        <div className="ros-preferences">
+          <Link className="ros-exit" to="/">
+            {t('food.merchantHome.shell.exitHome')}
+          </Link>
+          <span className="ros-preference-controls">
+            <LanguageSelector />
+            <ThemeToggle />
+          </span>
         </div>
 
         <div className="ros-meta">

@@ -32,11 +32,13 @@ const PERMISSIONS_BY_ROLE = {
   owner: ['orders.view', 'orders.manage', 'kitchen.view', 'kitchen.update',
     'inventory.view', 'settings.view', 'settings.manage', 'restaurant.manage',
     'analytics.view_financial', 'payments.view', 'payouts.view', 'team.view',
-    'support.view', 'pos.use', 'pos.manage', 'payroll.view'],
+    'support.view', 'support.manage', 'pos.use', 'pos.manage', 'payroll.view',
+    'inventory.manage', 'display.manage'],
   manager: ['orders.view', 'orders.manage', 'kitchen.view', 'kitchen.update',
     'inventory.view', 'settings.view', 'settings.manage', 'restaurant.manage',
     'analytics.view_financial', 'payments.view', 'payouts.view', 'team.view',
-    'support.view', 'pos.use', 'pos.manage'],
+    'support.view', 'support.manage', 'pos.use', 'pos.manage',
+    'inventory.manage', 'display.manage'],
   employee: ['orders.view', 'kitchen.view', 'kitchen.update', 'inventory.view', 'pos.use'],
 };
 
@@ -377,5 +379,223 @@ function restaurantRow(overrides = {}) {
     expect(payload.sections.exceptions.status).toBe('ok');
     expect(payload.sections.exceptions.data.active.map((e) => e.key))
       .not.toContain('payout_failed:all');
+  });
+
+  test('fix round: snooze authorization is per-domain with a generated key', async () => {
+    const restaurant = restaurantRow();
+    // Owner can snooze the generated critical payout exception.
+    const ok = await svc.authorizeExceptionSnooze(db, {
+      restaurant, userId: OWNER_ID, exceptionKey: 'payout_failed:all', deps,
+    });
+    expect(ok.parsed.kind).toBe('payout_failed');
+    // Unknown kind / bad channel / foreign store are rejected before
+    // any write, and a non-generated key is not snoozable.
+    await expect(svc.authorizeExceptionSnooze(db, {
+      restaurant, userId: OWNER_ID, exceptionKey: 'bogus_kind:7', deps,
+    })).rejects.toMatchObject({ code: 'validation_failed' });
+    await expect(svc.authorizeExceptionSnooze(db, {
+      restaurant, userId: OWNER_ID, exceptionKey: 'channel_paused:7:bogus', deps,
+    })).rejects.toMatchObject({ code: 'validation_failed' });
+    await expect(svc.authorizeExceptionSnooze(db, {
+      restaurant, userId: OWNER_ID, exceptionKey: 'late_orders:999', deps,
+    })).rejects.toMatchObject({ code: 'location_not_found' });
+    await expect(svc.authorizeExceptionSnooze(db, {
+      restaurant, userId: OWNER_ID, exceptionKey: 'late_orders:8', deps,
+    })).rejects.toMatchObject({ code: 'exception_not_found' });
+    // Employee has orders.view but not orders.manage: no snooze.
+    await expect(svc.authorizeExceptionSnooze(db, {
+      restaurant: restaurantRow({ effective_role: 'employee', effective_membership_id: 56 }),
+      userId: EMPLOYEE_ID, exceptionKey: 'late_orders:7', deps,
+    })).rejects.toMatchObject({ code: 'forbidden' });
+    // Assigned manager cannot snooze a sibling store or a wide key.
+    const manager = restaurantRow({ effective_role: 'manager', effective_membership_id: 55 });
+    await expect(svc.authorizeExceptionSnooze(db, {
+      restaurant: manager, userId: MANAGER_ID, exceptionKey: 'payout_failed:all', deps,
+    })).rejects.toMatchObject({ code: 'location_scope_forbidden' });
+    const managerOk = await svc.authorizeExceptionSnooze(db, {
+      restaurant: manager, userId: MANAGER_ID, exceptionKey: 'late_orders:7', deps,
+    });
+    expect(managerOk.parsed.locationId).toBe(7);
+  });
+
+  test('fix round: pause and snooze supersede preserves history rows', async () => {
+    const restaurant = restaurantRow();
+    const first = await svc.setChannelPause(db, {
+      restaurant, userId: OWNER_ID, channel: 'online', locationId: 8,
+      durationMinutes: 60, reason: 'First reason', acknowledgeOpenOrders: true,
+    });
+    const second = await svc.setChannelPause(db, {
+      restaurant, userId: OWNER_ID, channel: 'online', locationId: 8,
+      durationMinutes: 120, reason: 'Second reason', acknowledgeOpenOrders: true,
+    });
+    expect(second.previous).toMatchObject({ id: first.id, reason: 'First reason' });
+    const { rows: pauseRows } = await db.query(
+      'SELECT reason, cleared_at FROM restaurant_channel_pauses ORDER BY id'
+    );
+    expect(pauseRows).toHaveLength(2);
+    expect(pauseRows[0].reason).toBe('First reason');
+    expect(pauseRows[0].cleared_at).not.toBeNull();
+    expect(pauseRows[1].cleared_at).toBeNull();
+    const cleared = await svc.clearChannelPause(db, {
+      restaurant, userId: OWNER_ID, channel: 'online', locationId: 8,
+    });
+    expect(cleared).toMatchObject({ cleared: 1 });
+    expect(cleared.previous).toMatchObject({ reason: 'Second reason' });
+
+    const snooze1 = await svc.snoozeException(db, {
+      restaurant, userId: OWNER_ID, exceptionKey: 'late_orders:7',
+      durationMinutes: 60, reason: 'First snooze',
+    });
+    const snooze2 = await svc.snoozeException(db, {
+      restaurant, userId: OWNER_ID, exceptionKey: 'late_orders:7',
+      durationMinutes: 120, reason: 'Second snooze',
+    });
+    expect(snooze2.previous).toMatchObject({ id: snooze1.id, reason: 'First snooze' });
+    const { rows: snoozeRows } = await db.query(
+      'SELECT reason, cleared_at FROM restaurant_exception_snoozes ORDER BY id'
+    );
+    expect(snoozeRows.map((row) => row.reason)).toEqual(['First snooze', 'Second snooze']);
+    expect(snoozeRows[0].cleared_at).not.toBeNull();
+  });
+
+  test('fix round: marketplace pause acknowledgement counts ready orders', async () => {
+    await db.query(
+      `INSERT INTO restaurant_delivery_marketplace_orders
+         (integration_id, restaurant_id, location_id, external_order_id, status, total_cents)
+       VALUES (1, 3, 7, 'ext-ready', 'ready', 900)`
+    );
+    await expect(svc.setChannelPause(db, {
+      restaurant: restaurantRow(), userId: OWNER_ID, channel: 'marketplace',
+      locationId: 7, durationMinutes: 60, reason: 'No drivers',
+    })).rejects.toMatchObject({
+      code: 'channel_pause_open_orders',
+      fields: { openOrderCount: 2 },
+    });
+  });
+
+  test('fix round: store currency, partial labor, scoped exception keys', async () => {
+    await db.query("UPDATE restaurant_locations SET currency_code = 'EUR' WHERE id = 8");
+    const payload = await svc.getMerchantHome(db, {
+      restaurant: restaurantRow(), userId: OWNER_ID, locationId: 8,
+      deps: {
+        ...deps,
+        computeLabor: async () => ({
+          labor_cost_cents: 3000, total_hours: 5, overtime_hours: 0,
+          currency: 'USD', missing_wage_user_ids: ['user-1'],
+        }),
+      },
+    });
+    const kpis = payload.sections.kpis.data;
+    expect(kpis.currencyCode).toBe('EUR');
+    expect(kpis.salesCents).toBe(20000);
+    // Labor priced in USD against EUR sales: no fabricated percentage.
+    expect(kpis.labor.pct).toBeNull();
+    expect(kpis.labor.partial).toBe(true);
+    expect(kpis.labor.partialReasons).toEqual(
+      expect.arrayContaining(['missing_wages', 'currency_mismatch'])
+    );
+    const stores = payload.sections.stores.data.stores;
+    expect(stores[0]).toMatchObject({ locationId: 8, currencyCode: 'EUR', salesCents: 20000 });
+
+    const all = await svc.getMerchantHome(db, {
+      restaurant: restaurantRow(), userId: OWNER_ID, deps,
+    });
+    const keys = all.sections.exceptions.data.active.map((entry) => entry.key);
+    expect(keys).toContain('ready_orders_waiting:7');
+    expect(keys).toContain('kitchen_problem_items:8');
+    expect(keys).toContain('out_of_stock:unassigned');
+    expect(keys).toContain('marketplace_integration_error:8');
+    expect(keys).not.toContain('ready_orders_waiting:all');
+    expect(all.sections.exceptions.data.uncheckedDomains).toEqual([]);
+    expect(all.sections.exceptions.data.allClear).toBe(false);
+    const uptown = all.sections.stores.data.stores.find((store) => store.locationId === 8);
+    expect(uptown).toMatchObject({ currencyCode: 'EUR', salesCents: 20000 });
+  });
+
+  test('fix round: assigned single store prices in its currency; staff/setup store scope', async () => {
+    await db.query("UPDATE restaurant_locations SET currency_code = 'EUR' WHERE id = 8");
+    await db.query(
+      'UPDATE restaurant_location_memberships SET location_id = 8 WHERE id = 1'
+    );
+    const assigned = await svc.getMerchantHome(db, {
+      restaurant: restaurantRow({ effective_role: 'manager', effective_membership_id: 55 }),
+      userId: MANAGER_ID, deps,
+    });
+    expect(assigned.sections.kpis.data.currencyCode).toBe('EUR');
+    expect(assigned.sections.kpis.data.salesCents).toBe(20000);
+
+    // Staff in one-store view: assigned-to-store plus all-store members.
+    await db.query(
+      `INSERT INTO business_members VALUES (57, 42, '${OWNER_ID}', 'manager', 'active')`
+    );
+    const storeView = await svc.getMerchantHome(db, {
+      restaurant: restaurantRow(), userId: OWNER_ID, locationId: 7, deps,
+    });
+    // Employee is assigned to store 7 and the owner is all-store; the
+    // manager moved to store 8 above and must not count here.
+    expect(storeView.sections.staff.data.activeMembers).toBe(2);
+    const otherStore = await svc.getMerchantHome(db, {
+      restaurant: restaurantRow(), userId: OWNER_ID, locationId: 8, deps,
+    });
+    expect(otherStore.sections.staff.data.activeMembers).toBe(2);
+    // Setup inventory is scoped to the viewed store.
+    await db.query('DELETE FROM restaurant_inventory_items WHERE location_id = 7');
+    const storeSetup = await svc.getMerchantHome(db, {
+      restaurant: restaurantRow(), userId: OWNER_ID, locationId: 7, deps,
+    });
+    const inventoryItem = storeSetup.sections.setup.data.items
+      .find((item) => item.key === 'inventory_started');
+    expect(inventoryItem.done).toBe(false);
+    const menuItem = storeSetup.sections.setup.data.items
+      .find((item) => item.key === 'menu_published');
+    expect(menuItem.scope).toBe('restaurant');
+  });
+
+  test('fix round: archived assigned store is honestly unavailable; unchecked domains named', async () => {
+    await db.query("UPDATE restaurant_locations SET status = 'archived' WHERE id = 7");
+    const assigned = await svc.getMerchantHome(db, {
+      restaurant: restaurantRow({ effective_role: 'manager', effective_membership_id: 55 }),
+      userId: MANAGER_ID, deps,
+    });
+    expect(assigned.scope.archivedStoreIds).toEqual([7]);
+    expect(assigned.scope.allScopedArchived).toBe(true);
+    expect(assigned.scope.stores.map((store) => store.status)).toEqual(['archived']);
+    expect(assigned.sections.truth.data.channels.online)
+      .toMatchObject({ accepting: false, source: 'store_inactive' });
+    const owner = await svc.getMerchantHome(db, {
+      restaurant: restaurantRow(), userId: OWNER_ID, deps,
+    });
+    expect(owner.scope.stores.map((store) => store.locationId)).toEqual([8]);
+
+    const employee = await svc.getMerchantHome(db, {
+      restaurant: restaurantRow({ effective_role: 'employee', effective_membership_id: 56 }),
+      userId: EMPLOYEE_ID, deps,
+    });
+    expect(employee.sections.exceptions.data.uncheckedDomains)
+      .toEqual(expect.arrayContaining(['money', 'setup', 'support']));
+    expect(employee.sections.exceptions.data.allClear).toBe(false);
+    expect(employee.sections.exceptions.data.partial).toBe(true);
+  });
+
+  test('fix round: truth folds restaurant status and hours', async () => {
+    const suspended = await svc.getMerchantHome(db, {
+      restaurant: restaurantRow({ status: 'suspended' }), userId: OWNER_ID, deps,
+    });
+    for (const channel of ['online', 'in_store', 'marketplace']) {
+      expect(suspended.sections.truth.data.channels[channel])
+        .toMatchObject({ accepting: false, source: 'restaurant_not_active' });
+    }
+    const closed = await svc.getMerchantHome(db, {
+      restaurant: restaurantRow({
+        operating_hours: { weekly: { mon: { open: '09:00', close: '17:00' } } },
+      }),
+      userId: OWNER_ID,
+      now: new Date('2026-12-20T17:00:00Z'),
+      deps,
+    });
+    expect(closed.sections.truth.data.channels.online)
+      .toMatchObject({ accepting: false, source: 'hours_closed' });
+    expect(closed.sections.truth.data.channels.in_store)
+      .toMatchObject({ accepting: true, anyHoursOpen: false });
   });
 });

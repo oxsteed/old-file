@@ -19,6 +19,7 @@ import { MemoryRouter, useLocation } from 'react-router-dom';
 import i18n from 'i18next';
 import { initReactI18next, I18nextProvider } from 'react-i18next';
 import Page from './src/pages/food/FoodMerchantPage';
+import { Toaster } from 'react-hot-toast';
 
 const instance = i18n.createInstance();
 instance.use(initReactI18next).init({
@@ -38,6 +39,7 @@ window.render = (route) => root.render(
   <I18nextProvider i18n={instance}>
     <MemoryRouter key={route + Date.now()} initialEntries={[route]}>
       <LocationProbe />
+      <Toaster />
       <Page />
     </MemoryRouter>
   </I18nextProvider>
@@ -60,6 +62,9 @@ function section(data) {
 function merchantHomePayload(overrides = {}) {
   const paused = overrides.paused === true;
   const snoozed = overrides.snoozed === true;
+  const partialClear = overrides.partialClear === true;
+  const truncated = overrides.truncated === true;
+  const hoursClosed = overrides.hoursClosed === true;
   const storeSales = overrides.salesCents ?? 123456;
   const lateException = {
     key: 'late_orders:1', kind: 'late_orders', severity: 'high', count: 2,
@@ -68,6 +73,7 @@ function merchantHomePayload(overrides = {}) {
       ? { reason: 'Runner dispatched', snoozedUntil: '2026-12-18T00:00:00.000Z' }
       : null,
   };
+  if (overrides.snoozable === false) lateException.snoozable = false;
   return {
     restaurantId: 9,
     generatedAt: '2026-12-17T20:00:00.000Z',
@@ -92,7 +98,9 @@ function merchantHomePayload(overrides = {}) {
         channels: {
           online: paused
             ? { accepting: false, acceptingStoreCount: 0, storeCount: 2, paused: true, source: 'channel_pause', reason: 'Kitchen backed up', pausedUntil: '2026-12-17T20:30:00.000Z', stores: [] }
-            : { accepting: true, acceptingStoreCount: 2, storeCount: 2, paused: false, source: null, reason: null, pausedUntil: null, stores: [] },
+            : hoursClosed
+              ? { accepting: false, acceptingStoreCount: 0, storeCount: 2, paused: false, source: 'hours_closed', reason: null, pausedUntil: null, anyHoursOpen: false, stores: [] }
+              : { accepting: true, acceptingStoreCount: 2, storeCount: 2, paused: false, source: null, reason: null, pausedUntil: null, anyHoursOpen: true, stores: [] },
           in_store: { accepting: true, acceptingStoreCount: 2, storeCount: 2, paused: false, source: null, reason: null, pausedUntil: null, stores: [] },
           marketplace: { accepting: false, acceptingStoreCount: 0, storeCount: 2, paused: true, source: 'channel_pause', reason: 'No driver', pausedUntil: '2026-12-17T21:00:00.000Z', stores: [] },
         },
@@ -176,11 +184,16 @@ function merchantHomePayload(overrides = {}) {
       }),
       support: section({ openCases: 3, escalatedCases: 1, highPriorityCases: 1, overdueCases: 0 }),
       exceptions: section({
-        active: snoozed ? [] : [lateException],
-        activeCount: snoozed ? 0 : 1,
+        active: snoozed || partialClear ? [] : [lateException],
+        activeCount: truncated ? 30 : (snoozed || partialClear ? 0 : 1),
+        shownCount: snoozed || partialClear ? 0 : 1,
+        truncated,
         snoozed: snoozed ? [lateException] : [],
         snoozedCount: snoozed ? 1 : 0,
         cap: 25,
+        uncheckedDomains: partialClear ? ['money'] : [],
+        partial: partialClear,
+        allClear: false,
       }),
     },
   };
@@ -204,6 +217,8 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
         build.onResolve({ filter: /\/context\/AuthContext$/ }, () => ({ path: 'auth', namespace: 'mock' }));
         build.onResolve({ filter: /\/components\/PageShell$/ }, () => ({ path: 'shell', namespace: 'mock' }));
         build.onResolve({ filter: /\/api\/restaurantDisplaySocket$/ }, () => ({ path: 'socket', namespace: 'mock' }));
+        build.onResolve({ filter: /\/context\/LanguageContext$/ }, () => ({ path: 'language', namespace: 'mock' }));
+        build.onResolve({ filter: /\/context\/ThemeContext$/ }, () => ({ path: 'theme', namespace: 'mock' }));
         build.onLoad({ filter: /.*/, namespace: 'mock' }, (args) => ({
           loader: 'jsx',
           resolveDir: root,
@@ -212,6 +227,8 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
             auth: `import { createContext } from 'react'; export const AuthContext = createContext({ user: { id: 'synthetic-manager' } }); export const useAuth = () => ({ user: { id: 'synthetic-manager' } });`,
             shell: `import React from 'react'; export default function PageShell({ children, hideNav, hideFooter }) { return <div data-hide-nav={String(Boolean(hideNav))} data-hide-footer={String(Boolean(hideFooter))}>{children}</div>; }`,
             socket: `export const subscribeRestaurantDisplay = () => () => {};`,
+            language: `export const useLanguage = () => ({ language: 'en', setLanguage: () => {}, preferredLanguage: 'en', setPreferredLanguage: () => {}, availableLanguages: [{ code: 'en', name: 'English', nativeName: 'English' }, { code: 'es', name: 'Spanish', nativeName: 'Español' }] });`,
+            theme: `import React, { useState } from 'react'; export const useTheme = () => { const [isDark, setDark] = useState(false); return { isDark, toggleTheme: () => { setDark(!isDark); document.documentElement.classList.toggle('dark', !isDark); } }; };`,
           }[args.path],
         }));
       },
@@ -229,8 +246,8 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
     }
     res.setHeader('content-type', 'text/html');
     res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
-      :root{--primary-color:#9a3412;--app-text:#142036;--muted-text:#475569;--card-bg:#fff;--border-color:#dbe3ef;--soft-bg:#f1f5f9;--app-bg:#f7f9fc}
-      html.dark{--primary-color:#fb923c;--app-text:#e2e8f0;--muted-text:#cbd5e1;--card-bg:#162133;--border-color:#475569;--soft-bg:#1e293b;--app-bg:#0b1220}
+      :root{--primary-color:#9a3412;--app-text:#142036;--muted-text:#475569;--card-bg:#fff;--border-color:#dbe3ef;--soft-bg:#f1f5f9;--app-bg:#f7f9fc;--color-text:#0f172a;--color-text-faint:#374151;--color-surface:#ffffff;--color-surface-2:#f1f5f9;--color-border-strong:#cbd5e1;--color-action:#c2410c;--color-action-hover:#9a3412;--color-success:#166534;--color-success-bg:rgba(22,163,74,.08);--color-error:#b91c1c;--color-error-bg:rgba(220,38,38,.08);--color-warning:#854d0e;--color-warning-bg:rgba(202,138,4,.08);--color-info:#1d4ed8}
+      html.dark{--primary-color:#fb923c;--app-text:#e2e8f0;--muted-text:#cbd5e1;--card-bg:#162133;--border-color:#475569;--soft-bg:#1e293b;--app-bg:#0b1220;--color-text:#f1f5f9;--color-text-faint:#c0cedd;--color-surface:#111827;--color-surface-2:#1a2235;--color-border-strong:#374151;--color-success:#22c55e;--color-success-bg:rgba(34,197,94,.12);--color-error:#f87171;--color-error-bg:rgba(239,68,68,.12);--color-warning:#eab308;--color-warning-bg:rgba(234,179,8,.12);--color-info:#60a5fa}
       body{margin:0;background:var(--app-bg);color:var(--app-text);font-family:Arial,sans-serif}
       *{box-sizing:border-box}
       ${styles}
@@ -277,11 +294,20 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
             throw error;
           }
           if (method === 'put') window.state.paused = true;
-          if (method === 'delete') window.state.paused = false;
+          if (method === 'delete') {
+            const cleared = window.state.clearedCount ?? 1;
+            if (cleared > 0) window.state.paused = false;
+            return { data: { cleared } };
+          }
           return { data: {} };
         }
         if (url.includes('/merchant-home/exception-snoozes')) {
-          window.state.snoozed = method === 'post';
+          if (method === 'delete') {
+            const cleared = window.state.clearedCount ?? 1;
+            if (cleared > 0) window.state.snoozed = false;
+            return { data: { cleared } };
+          }
+          window.state.snoozed = true;
           return { data: {} };
         }
         if (url.includes('/merchant-home')) {
@@ -294,6 +320,7 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
           const locationId = config && config.params && config.params.locationId;
           const pick = () => {
             if (locationId === 2) return window.payloads.uptown;
+            if (window.state.variant) return window.payloads[window.state.variant];
             if (window.state.paused) return window.payloads.paused;
             if (window.state.snoozed) return window.payloads.snoozed;
             return window.payloads.base;
@@ -317,6 +344,10 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
         paused: merchantHomePayload({ paused: true }),
         snoozed: merchantHomePayload({ snoozed: true }),
         uptown: merchantHomePayload({ locationId: 2, salesCents: 33456 }),
+        partialClear: merchantHomePayload({ partialClear: true }),
+        truncated: merchantHomePayload({ truncated: true }),
+        hoursClosed: merchantHomePayload({ hoursClosed: true }),
+        snoozedLocked: merchantHomePayload({ snoozed: true, snoozable: false }),
       },
       state: initialState,
     });
@@ -360,6 +391,25 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
     await page.getByText('This section could not be loaded right now. It is not zero.').waitFor();
     await page.getByText('Manager and above').waitFor();
     assert.equal(await page.locator('#in-store-screens').count(), 1, 'in-store screens anchor preserved');
+    // Shell: exit home, language and theme access, vertical tab rail.
+    assert.equal(
+      await page.getByRole('link', { name: 'Exit to OxSteed home' }).getAttribute('href'), '/'
+    );
+    assert.equal(await page.getByRole('button', { name: /Current language|English/ }).count() >= 1, true);
+    assert.equal(await page.getByRole('button', { name: /dark mode|light mode/i }).count(), 1);
+    assert.equal(
+      await page.getByRole('tablist', { name: 'Merchant sections' })
+        .getAttribute('aria-orientation'),
+      'vertical'
+    );
+    // Assigned member cannot resume the restaurant-wide marketplace
+    // pause: note instead of a button that would clear nothing.
+    await page.getByText(/Restaurant-wide pause/).waitFor();
+    assert.equal(await page.getByRole('button', { name: 'Resume', exact: true }).count(), 0);
+    // Support destination carries the restaurant id.
+    const supportHref = await page.getByRole('link', { name: 'Open support' })
+      .first().getAttribute('href');
+    assert.equal(supportHref, '/restaurants/merchant/support?restaurantId=9');
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1), false);
     await page.screenshot({ path: path.join(artifactDir, 'merchant-home-desktop.png'), fullPage: true });
 
@@ -372,10 +422,28 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
     // Pause flow: reason required, server open-order acknowledgement, then paused truth.
     await page.getByRole('button', { name: 'Pause channel', exact: true }).first().click();
     await page.getByRole('dialog', { name: 'Pause Online orders' }).waitFor();
+    // Focus is trapped in the dialog; Escape closes and restores focus.
+    for (let i = 0; i < 14; i += 1) await page.keyboard.press('Tab');
+    assert.equal(await page.evaluate(() => {
+      const dialog = document.querySelector('[role="dialog"]');
+      return Boolean(dialog && dialog.contains(document.activeElement));
+    }), true, 'modal focus trap');
+    await page.keyboard.press('Escape');
+    await page.getByRole('dialog', { name: 'Pause Online orders' }).waitFor({ state: 'detached' });
+    assert.equal(await page.evaluate(
+      () => document.activeElement?.textContent?.trim()
+    ), 'Pause channel', 'modal restores focus');
+    await page.getByRole('button', { name: 'Pause channel', exact: true }).first().click();
+    await page.getByRole('dialog', { name: 'Pause Online orders' }).waitFor();
     await page.getByRole('dialog', { name: 'Pause Online orders' }).locator('select').selectOption('1');
     await page.getByLabel('Reason (required)').fill('Kitchen backed up');
-    // Known open online orders require acknowledgement before submit.
+    // Known open online orders require acknowledgement before submit,
+    // and changing the target resets that acknowledgement.
     const ack = page.getByLabel(/open orders on this channel/);
+    await ack.check();
+    await page.getByRole('dialog', { name: 'Pause Online orders' }).locator('select').selectOption('2');
+    assert.equal(await ack.isChecked(), false, 'ack resets on target change');
+    await page.getByRole('dialog', { name: 'Pause Online orders' }).locator('select').selectOption('1');
     await ack.check();
     await page.getByRole('button', { name: 'Pause channel', exact: true }).last().click();
     // Server exact count replaces the known count and needs a fresh ack.
@@ -390,6 +458,14 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
     assert.equal(pauseCall.body.locationId, 1);
     assert.equal(pauseCall.body.acknowledgeOpenOrders, true);
     assert.equal(pauseCall.body.reason, 'Kitchen backed up');
+
+    // Resume checks the cleared count: zero is not a success toast.
+    await page.evaluate(() => { window.state.clearedCount = 0; });
+    await page.getByRole('button', { name: 'Resume', exact: true }).first().click();
+    await page.getByText(/No active pause was cleared/).waitFor();
+    await page.evaluate(() => { window.state.clearedCount = 1; });
+    await page.getByRole('button', { name: 'Resume', exact: true }).first().click();
+    await page.getByText('Channel resumed.').waitFor();
 
     // Snooze flow with reason and expiry, then unsnooze affordance in the rail.
     await page.evaluate(() => { window.state.paused = false; });
@@ -420,6 +496,29 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
     ).at(-1));
     assert.equal(switchCall.params.locationId, 2);
 
+    // Partial all-clear, truncation, hours-closed badge, locked unsnooze.
+    await page.evaluate(() => { window.state.variant = 'partialClear'; });
+    await page.getByLabel('Store scope').selectOption('');
+    await page.getByText(/No active exceptions in the areas checked/).waitFor();
+    bodyText = await page.evaluate(() => document.body.innerText);
+    assert.equal(bodyText.includes('All clear'), false, 'partial check is not all clear');
+    await page.evaluate(() => { window.state.variant = 'truncated'; });
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await page.getByText('Showing 1 of 30 exceptions.').waitFor();
+    await page.evaluate(() => { window.state.variant = 'hoursClosed'; });
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await page.getByText('Outside operating hours for this channel.').waitFor();
+    await page.evaluate(() => { window.state.variant = 'snoozedLocked'; });
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await page.getByText('1 snoozed exceptions').click();
+    assert.equal(
+      await page.getByRole('button', { name: 'Unsnooze', exact: true }).count(), 0,
+      'unsnooze gated by snoozable'
+    );
+    await page.evaluate(() => { window.state.variant = null; });
+    await page.getByRole('button', { name: 'Refresh', exact: true }).click();
+    await page.getByText('Late orders').first().waitFor();
+
     // Dark, mobile, RTL.
     await page.setViewportSize({ width: 390, height: 844 });
     await page.evaluate(async () => {
@@ -430,6 +529,27 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
       await window.i18n.changeLanguage('ar');
     });
     await page.getByRole('heading', { name: 'مركز القيادة' }).waitFor();
+    // Mobile: horizontal bottom navigation.
+    const tablist = page.locator('[role="tablist"]');
+    assert.equal(await tablist.getAttribute('aria-orientation'), 'horizontal');
+    const tabBox = await tablist.boundingBox();
+    assert.equal(tabBox.y + tabBox.height > 844 - 90, true, 'tabs are a bottom bar');
+    // Dark danger button contrast with the real token values.
+    const dangerContrast = await page.evaluate(() => {
+      const el = document.querySelector('.mh-btn--danger');
+      if (!el) return null;
+      const parse = (value) => value.match(/\d+(\.\d+)?/g).slice(0, 3).map(Number);
+      const lum = ([r, g, b]) => [r, g, b].reduce((sum, v, i) => {
+        const c = v / 255;
+        return sum + [0.2126, 0.7152, 0.0722][i]
+          * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+      }, 0);
+      const style = getComputedStyle(el);
+      const fg = lum(parse(style.color));
+      const bg = lum(parse(style.backgroundColor));
+      return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+    });
+    assert.equal(dangerContrast >= 4.5, true, `dark danger contrast ${dangerContrast}`);
     assert.equal(
       await page.evaluate(() => document.documentElement.scrollWidth > innerWidth + 1),
       false,
@@ -444,6 +564,30 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
       await window.i18n.changeLanguage('en');
     });
     await page.setViewportSize({ width: 1440, height: 1000 });
+
+    // Vertical rail: Up/Down arrows move selection.
+    await page.waitForFunction(() => document.querySelector('[role="tablist"]')
+      ?.getAttribute('aria-orientation') === 'vertical');
+    await page.getByRole('tab', { name: 'Home', exact: true }).focus();
+    // ArrowUp wraps to the last rail entry (Displays); ArrowDown from
+    // there wraps back to Home. (ArrowDown from Home lands on My
+    // shift, whose panel is outside this fixture's mocks.)
+    await page.keyboard.press('ArrowUp');
+    await page.waitForFunction(() => window.currentSearch.includes('tab=displays'));
+    await page.keyboard.press('ArrowDown');
+    await page.waitForFunction(() => window.currentSearch.includes('tab=home'));
+    await page.getByRole('heading', { name: 'Accepting orders' }).waitFor();
+
+    // Inventory destination opens the operations inventory module.
+    await page.getByRole('button', { name: 'Open inventory', exact: true }).first().click();
+    await page.waitForFunction(() => window.currentSearch.includes('tab=operations')
+      && window.currentSearch.includes('ops=inventory'));
+    await page.getByRole('tab', { name: 'Home', exact: true }).click();
+    await page.getByRole('heading', { name: 'Accepting orders' }).waitFor();
+    // Setup destination opens the setup guide.
+    await page.getByRole('button', { name: 'Open setup', exact: true }).first().click();
+    await page.locator('#restaurant-setup-title').waitFor();
+    await page.getByRole('button', { name: 'Close', exact: true }).click();
 
     // Other tabs smoke plus schedule/displays deep links.
     for (const label of ['Orders', 'Menu', 'Displays', 'Home']) {

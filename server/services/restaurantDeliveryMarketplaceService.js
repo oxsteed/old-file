@@ -145,7 +145,7 @@ async function ingestOrder(client, { restaurantId, provider, externalOrderId, cu
   const currency=normalizeCurrency(currencyCode),amount=normalizeAmount(totalCents);
   const {rows:[prior]}=await client.query('SELECT id FROM restaurant_delivery_marketplace_orders WHERE integration_id=$1 AND external_order_id=$2',[integration.id,externalId]);
   if(!prior){
-    await assertChannelAccepting(client,{restaurantId,locationId:integration.location_id,channel:'marketplace'});
+    await assertChannelAccepting(client,{restaurantId,locationId:integration.location_id,channel:'marketplace',inTransaction:true});
   }
   const {rows:[inserted]}=await client.query(`INSERT INTO restaurant_delivery_marketplace_orders
     (integration_id,restaurant_id,external_order_id,currency_code,total_cents,payload,location_id)

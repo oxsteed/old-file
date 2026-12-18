@@ -33622,7 +33622,8 @@
             "support_agent": "Ajan sipò",
             "employee": "Anplwaye",
             "staff": "Anplwaye yo"
-          }
+          },
+          "exitHome": "Soti ale nan paj akèy OxSteed"
         },
         "title": "Sant kòmand",
         "loading": "N ap chaje dènye enfòmasyon magazen an. Chif yo rete enkoni jiskaske yo chaje.",
@@ -33644,7 +33645,9 @@
           "assignedNote": "N ap montre magazen yo ba ou yo. Chwazi yon magazen pou wè pi piti.",
           "allNote": "N ap montre tout magazen ansanm. Chwazi yon magazen pou wè pi piti.",
           "storeNote": "N ap montre {{store}} sèlman.",
-          "storeFallback": "Magazen {{id}}"
+          "storeFallback": "Magazen {{id}}",
+          "archivedStore": "{{store}} (achive)",
+          "archivedNote": "Magazen sa a achive epi li pa ka pran kòmand. Chif li yo parèt pou referans sèlman."
         },
         "truth": {
           "title": "Louvri epi l ap pran kòmand",
@@ -33676,8 +33679,16 @@
             "legacy_pause": "Yo te mete kòmand yo an poz ak ansyen kontwòl poz la.",
             "temporarily_closed": "Restoran an fèmen pou yon ti tan.",
             "channel_pause": "Kanal sa a an poz.",
-            "store_inactive": "Magazen sa a pa aktif."
-          }
+            "store_inactive": "Magazen sa a pa aktif.",
+            "hours_closed": "Deyò lè operasyon pou kanal sa a.",
+            "restaurant_not_active": "Restoran an pa aktif, kidonk okenn kanal pa ka pran kòmand."
+          },
+          "channelClosed": "Fèmen",
+          "channelDisabled": "Dezaktive",
+          "channelNotLive": "Pa aktif",
+          "partialBlocked": "{{count}} magazen pa ka pran kanal sa a kounye a.",
+          "inStoreOutsideHours": "Deyò lè yo afiche yo. Kòmand anndan magazen pa bloke pa lè yo.",
+          "resumeRestaurantWide": "Poz pou tout restoran an. Yon manadjè tout magazen ka relanse li."
         },
         "pauseModal": {
           "title": "Mete kòmand {{channel}} an poz",
@@ -33698,7 +33709,8 @@
           "cancel": "Kontinye pran kòmand",
           "success": "Kanal la an poz.",
           "resumeSuccess": "Kanal la reprann.",
-          "error": "Nou pa t ka mete poz kanal la ajou."
+          "error": "Nou pa t ka mete poz kanal la ajou.",
+          "resumeNone": "Yo pa retire okenn poz aktif. Li ka deja fini."
         },
         "kpis": {
           "title": "Jodi a jiskaprezan",
@@ -33713,7 +33725,11 @@
           "excludedCurrency": "Vant nan lòt lajan pa antre nan total sa yo.",
           "notYet": "Poko gen kòmand peye",
           "managerOnly": "Manadjè ak pi wo",
-          "pctUnknown": "Poko gen vant"
+          "pctUnknown": "Poko gen vant",
+          "laborPartial": "Travay la pasyèl: kèk montan prim oswa poubwa eskli oswa san pri.",
+          "laborMissingWages": "Travay la pasyèl: {{count}} manm ekip ki te travay pa gen salè anrejistre.",
+          "foodPartial": "Pri manje a pasyèl: lavant oswa depans nan lòt lajan eskli.",
+          "windowMismatch": "Magazen yo sou diferan jou biznis oswa zòn lè, kidonk fenèt travay ak manje ka pa koresponn ak chak magazen."
         },
         "queue": {
           "title": "Liy kòmand an dirèk",
@@ -33781,6 +33797,19 @@
             "payments_not_connected": "Peman pa konekte",
             "marketplace_integration_error": "Erè entegrasyon marketplace",
             "setup_incomplete": "Konfigirasyon pa fini"
+          },
+          "partialClear": "Pa gen eksepsyon aktif nan zòn yo tcheke yo. Yo pa tcheke: {{domains}}.",
+          "partialUnchecked": "Yo pa t ka tcheke kèk zòn: {{domains}}.",
+          "showingCount": "Y ap montre {{shown}} sou {{total}} eksepsyon.",
+          "domains": {
+            "queue": "liy kòmand",
+            "truth": "louvri epi k ap aksepte",
+            "inventory": "envantè",
+            "kitchen": "kwizin",
+            "support": "sipò",
+            "money": "lajan",
+            "setup": "konfigirasyon",
+            "marketplace": "kòmand marketplace"
           }
         },
         "snoozeModal": {
@@ -33797,7 +33826,8 @@
           "cancel": "Kenbe l vizib",
           "success": "Eksepsyon an ranvwaye.",
           "unsnoozeSuccess": "Eksepsyon an vizib ankò.",
-          "error": "Nou pa t ka mete ranvwa a ajou."
+          "error": "Nou pa t ka mete ranvwa a ajou.",
+          "unsnoozeNone": "Yo pa retire okenn rapèl aktif. Li ka deja fini."
         },
         "destinations": {
           "orders": "Louvri kòmand",
@@ -33807,7 +33837,7 @@
           "setup": "Louvri konfigirasyon",
           "inventory": "Louvri envantè",
           "kitchen": "Louvri kòmand",
-          "devices": "Louvri ekran",
+          "devices": "Louvri ekran yo",
           "support": "Louvri sipò",
           "money": "Louvri peman",
           "marketplaces": "Louvri operasyon",
@@ -33862,7 +33892,8 @@
             "openOrders": "{{count}} kòmand louvri",
             "lateOrders": "{{count}} an reta",
             "unassigned": "Pa gen magazen yo ba li",
-            "viewStore": "Gade magazen"
+            "viewStore": "Gade magazen",
+            "excludedCurrency": "Lavant an {{currencies}} pa enkli nan kat sa a."
           },
           "setup": {
             "title": "Preparasyon",
@@ -33877,7 +33908,8 @@
               "device_paired": "Aparèy konekte",
               "marketplace_enabled": "Marketplace aktive",
               "inventory_started": "Envantè kòmanse"
-            }
+            },
+            "restaurantScope": "tout restoran an"
           },
           "support": {
             "title": "Sipò",

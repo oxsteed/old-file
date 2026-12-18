@@ -33622,7 +33622,8 @@
             "support_agent": "Support agent",
             "employee": "Employee",
             "staff": "Staff"
-          }
+          },
+          "exitHome": "Exit to OxSteed home"
         },
         "title": "Command center",
         "loading": "Loading the latest store truth. Numbers stay unknown until they load.",
@@ -33644,7 +33645,9 @@
           "assignedNote": "Showing your assigned stores. Pick one store to narrow the view.",
           "allNote": "Showing all stores together. Pick one store to narrow the view.",
           "storeNote": "Showing {{store}} only.",
-          "storeFallback": "Store {{id}}"
+          "storeFallback": "Store {{id}}",
+          "archivedStore": "{{store}} (archived)",
+          "archivedNote": "This store is archived and unavailable for ordering. Its numbers are shown for reference only."
         },
         "truth": {
           "title": "Open and accepting",
@@ -33676,8 +33679,16 @@
             "legacy_pause": "Ordering was paused from the older pause control.",
             "temporarily_closed": "The restaurant is temporarily closed.",
             "channel_pause": "This channel is paused.",
-            "store_inactive": "This store is not active."
-          }
+            "store_inactive": "This store is not active.",
+            "hours_closed": "Outside operating hours for this channel.",
+            "restaurant_not_active": "The restaurant is not active, so no channel can take orders."
+          },
+          "channelClosed": "Closed",
+          "channelDisabled": "Turned off",
+          "channelNotLive": "Not live",
+          "partialBlocked": "{{count}} stores cannot take this channel right now.",
+          "inStoreOutsideHours": "Outside posted hours. In-store ordering is not blocked by hours.",
+          "resumeRestaurantWide": "Restaurant-wide pause. An all-store manager can resume it."
         },
         "pauseModal": {
           "title": "Pause {{channel}} orders",
@@ -33698,7 +33709,8 @@
           "cancel": "Keep accepting",
           "success": "Channel paused.",
           "resumeSuccess": "Channel resumed.",
-          "error": "Could not update the channel pause."
+          "error": "Could not update the channel pause.",
+          "resumeNone": "No active pause was cleared. It may have already ended."
         },
         "kpis": {
           "title": "Today so far",
@@ -33713,7 +33725,11 @@
           "excludedCurrency": "Sales in other currencies are not folded into these totals.",
           "notYet": "No paid orders yet",
           "managerOnly": "Manager and above",
-          "pctUnknown": "No sales yet"
+          "pctUnknown": "No sales yet",
+          "laborPartial": "Labor is partial: some premium or tip amounts are excluded or unpriced.",
+          "laborMissingWages": "Labor is partial: {{count}} team members who worked have no wage on file.",
+          "foodPartial": "Food cost is partial: sales or costs in other currencies are excluded.",
+          "windowMismatch": "Stores are on different business days or timezones, so labor and food windows may not line up with every store."
         },
         "queue": {
           "title": "Live order queue",
@@ -33781,6 +33797,19 @@
             "payments_not_connected": "Payments not connected",
             "marketplace_integration_error": "Marketplace integration error",
             "setup_incomplete": "Setup incomplete"
+          },
+          "partialClear": "No active exceptions in the areas checked. Not checked: {{domains}}.",
+          "partialUnchecked": "Some areas could not be checked: {{domains}}.",
+          "showingCount": "Showing {{shown}} of {{total}} exceptions.",
+          "domains": {
+            "queue": "order queue",
+            "truth": "open and accepting",
+            "inventory": "inventory",
+            "kitchen": "kitchen",
+            "support": "support",
+            "money": "money",
+            "setup": "setup",
+            "marketplace": "marketplace orders"
           }
         },
         "snoozeModal": {
@@ -33797,7 +33826,8 @@
           "cancel": "Keep visible",
           "success": "Exception snoozed.",
           "unsnoozeSuccess": "Exception is visible again.",
-          "error": "Could not update the snooze."
+          "error": "Could not update the snooze.",
+          "unsnoozeNone": "No active snooze was cleared. It may have already ended."
         },
         "destinations": {
           "orders": "Open orders",
@@ -33807,7 +33837,7 @@
           "setup": "Open setup",
           "inventory": "Open inventory",
           "kitchen": "Open orders",
-          "devices": "Open displays",
+          "devices": "Open screens",
           "support": "Open support",
           "money": "Open payouts",
           "marketplaces": "Open operations",
@@ -33862,7 +33892,8 @@
             "openOrders": "{{count}} open orders",
             "lateOrders": "{{count}} late",
             "unassigned": "No store assigned",
-            "viewStore": "View store"
+            "viewStore": "View store",
+            "excludedCurrency": "Sales in {{currencies}} are not included in this card."
           },
           "setup": {
             "title": "Setup readiness",
@@ -33877,7 +33908,8 @@
               "device_paired": "Device paired",
               "marketplace_enabled": "Marketplace enabled",
               "inventory_started": "Inventory started"
-            }
+            },
+            "restaurantScope": "restaurant-wide"
           },
           "support": {
             "title": "Support",

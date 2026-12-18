@@ -33622,7 +33622,8 @@
             "support_agent": "Agente de soporte",
             "employee": "Empleado",
             "staff": "Personal"
-          }
+          },
+          "exitHome": "Salir al inicio de OxSteed"
         },
         "title": "Centro de comando",
         "loading": "Cargando la información más reciente de la tienda. Los números quedan desconocidos hasta cargar.",
@@ -33644,7 +33645,9 @@
           "assignedNote": "Mostrando tus tiendas asignadas. Elige una tienda para reducir la vista.",
           "allNote": "Mostrando todas las tiendas juntas. Elige una tienda para reducir la vista.",
           "storeNote": "Mostrando solo {{store}}.",
-          "storeFallback": "Tienda {{id}}"
+          "storeFallback": "Tienda {{id}}",
+          "archivedStore": "{{store}} (archivada)",
+          "archivedNote": "Esta tienda está archivada y no acepta pedidos. Sus cifras se muestran solo como referencia."
         },
         "truth": {
           "title": "Abierto y aceptando",
@@ -33676,8 +33679,16 @@
             "legacy_pause": "Los pedidos se pausaron desde el control de pausa anterior.",
             "temporarily_closed": "El restaurante está cerrado temporalmente.",
             "channel_pause": "Este canal está pausado.",
-            "store_inactive": "Esta tienda no está activa."
-          }
+            "store_inactive": "Esta tienda no está activa.",
+            "hours_closed": "Fuera del horario de operación para este canal.",
+            "restaurant_not_active": "El restaurante no está activo, así que ningún canal puede aceptar pedidos."
+          },
+          "channelClosed": "Cerrado",
+          "channelDisabled": "Desactivado",
+          "channelNotLive": "No activo",
+          "partialBlocked": "{{count}} tiendas no pueden aceptar este canal ahora.",
+          "inStoreOutsideHours": "Fuera del horario publicado. Los pedidos en tienda no se bloquean por el horario.",
+          "resumeRestaurantWide": "Pausa para todo el restaurante. Un gerente de todas las tiendas puede reanudarla."
         },
         "pauseModal": {
           "title": "Pausar pedidos de {{channel}}",
@@ -33698,7 +33709,8 @@
           "cancel": "Seguir aceptando",
           "success": "Canal pausado.",
           "resumeSuccess": "Canal reanudado.",
-          "error": "No se pudo actualizar la pausa del canal."
+          "error": "No se pudo actualizar la pausa del canal.",
+          "resumeNone": "No se eliminó ninguna pausa activa. Puede que ya haya terminado."
         },
         "kpis": {
           "title": "Hoy hasta ahora",
@@ -33713,7 +33725,11 @@
           "excludedCurrency": "Las ventas en otras monedas no se incluyen en estos totales.",
           "notYet": "Aún no hay pedidos pagados",
           "managerOnly": "Gerente y superior",
-          "pctUnknown": "Aún no hay ventas"
+          "pctUnknown": "Aún no hay ventas",
+          "laborPartial": "La mano de obra es parcial: algunos montos de primas o propinas están excluidos o sin precio.",
+          "laborMissingWages": "La mano de obra es parcial: {{count}} miembros del equipo que trabajaron no tienen salario registrado.",
+          "foodPartial": "El costo de alimentos es parcial: se excluyen ventas o costos en otras monedas.",
+          "windowMismatch": "Las tiendas están en días comerciales o zonas horarias distintas, así que las ventanas de mano de obra y alimentos pueden no coincidir con cada tienda."
         },
         "queue": {
           "title": "Cola de pedidos en vivo",
@@ -33781,6 +33797,19 @@
             "payments_not_connected": "Pagos no conectados",
             "marketplace_integration_error": "Error de integración de marketplace",
             "setup_incomplete": "Configuración incompleta"
+          },
+          "partialClear": "Sin excepciones activas en las áreas revisadas. Sin revisar: {{domains}}.",
+          "partialUnchecked": "Algunas áreas no se pudieron revisar: {{domains}}.",
+          "showingCount": "Mostrando {{shown}} de {{total}} excepciones.",
+          "domains": {
+            "queue": "cola de pedidos",
+            "truth": "abierto y aceptando",
+            "inventory": "inventario",
+            "kitchen": "cocina",
+            "support": "soporte",
+            "money": "dinero",
+            "setup": "configuración",
+            "marketplace": "pedidos de marketplace"
           }
         },
         "snoozeModal": {
@@ -33797,7 +33826,8 @@
           "cancel": "Mantener visible",
           "success": "Excepción pospuesta.",
           "unsnoozeSuccess": "La excepción está visible de nuevo.",
-          "error": "No se pudo actualizar la posposición."
+          "error": "No se pudo actualizar la posposición.",
+          "unsnoozeNone": "No se eliminó ninguna pausa de aviso activa. Puede que ya haya terminado."
         },
         "destinations": {
           "orders": "Abrir pedidos",
@@ -33862,7 +33892,8 @@
             "openOrders": "{{count}} pedidos abiertos",
             "lateOrders": "{{count}} tarde",
             "unassigned": "Sin tienda asignada",
-            "viewStore": "Ver tienda"
+            "viewStore": "Ver tienda",
+            "excludedCurrency": "Las ventas en {{currencies}} no están incluidas en esta tarjeta."
           },
           "setup": {
             "title": "Preparación inicial",
@@ -33877,7 +33908,8 @@
               "device_paired": "Dispositivo emparejado",
               "marketplace_enabled": "Marketplace activado",
               "inventory_started": "Inventario iniciado"
-            }
+            },
+            "restaurantScope": "todo el restaurante"
           },
           "support": {
             "title": "Soporte",

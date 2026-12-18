@@ -19,17 +19,19 @@ const PAUSE_PRESETS = [15, 30, 60, 240];
 const SNOOZE_PRESETS = [60, 240, 1440, 10080];
 const POLL_MS = 30000;
 
+// Destinations carry their sub-surface: inventory and devices open
+// the matching operations module, setup opens the setup guide, and
+// marketplaces has no merchant surface yet, so it renders no button
+// rather than a dead operations landing.
 const DESTINATION_TABS = {
-  orders: 'orders',
-  kitchen: 'orders',
-  stores: 'settings',
-  settings: 'settings',
-  setup: 'settings',
-  inventory: 'operations',
-  marketplaces: 'operations',
-  devices: 'displays',
-  money: 'payouts',
-  menu: 'menu',
+  orders: { tab: 'orders' },
+  kitchen: { tab: 'orders' },
+  stores: { tab: 'settings' },
+  settings: { tab: 'settings' },
+  inventory: { tab: 'operations', ops: 'inventory' },
+  devices: { tab: 'operations', ops: 'screens' },
+  money: { tab: 'payouts' },
+  menu: { tab: 'menu' },
 };
 
 function sectionOf(payload, name) {
@@ -43,28 +45,66 @@ function sectionOf(payload, name) {
   return section;
 }
 
-function Modal({ title, onClose, children }) {
+function Modal({ title, closeLabel, onClose, children }) {
   const ref = useRef(null);
+  const onCloseRef = useRef(onClose);
+  onCloseRef.current = onClose;
   useEffect(() => {
     const node = ref.current;
-    const focusable = node?.querySelector('textarea, input, select, button:not([data-modal-close])');
-    (focusable || node)?.focus();
+    const previouslyFocused = document.activeElement;
+    const focusable = () => [...(node?.querySelectorAll(
+      'button:not([disabled]), textarea:not([disabled]), input:not([disabled]), '
+      + 'select:not([disabled]), a[href], [tabIndex]:not([tabIndex="-1"])'
+    ) || [])].filter((el) => el.offsetParent !== null || el === document.activeElement);
+    const firstField = node?.querySelector('textarea, input, select');
+    (firstField || focusable()[0] || node)?.focus();
     const onKey = (event) => {
-      if (event.key === 'Escape') onClose();
+      if (event.key === 'Escape') {
+        onCloseRef.current();
+        return;
+      }
+      if (event.key !== 'Tab') return;
+      const items = focusable();
+      if (!items.length) return;
+      const first = items[0];
+      const last = items[items.length - 1];
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     };
     document.addEventListener('keydown', onKey);
-    return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      if (previouslyFocused && typeof previouslyFocused.focus === 'function') {
+        previouslyFocused.focus();
+      }
+    };
+    // Mount-only: a poll refresh re-render must not refocus the first
+    // field or steal the caret from the reason textarea.
+  }, []);
+  const titleId = useRef(`mh-modal-${Math.random().toString(36).slice(2, 9)}`).current;
   return (
-    <div
-      className="mh-modal-overlay"
-      onClick={(event) => {
-        if (event.target === event.currentTarget) onClose();
-      }}
-    >
-      <div ref={ref} className="mh-modal" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1}>
+    <div className="mh-modal-overlay">
+      <button
+        type="button"
+        className="mh-modal-backdrop"
+        aria-label={closeLabel}
+        onClick={() => onCloseRef.current()} data-track="ui.fcaf0acc5f.24"
+      />
+      <div
+        ref={ref}
+        className="mh-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby={titleId}
+        tabIndex={-1}
+      >
         <div className="mh-modal-head">
-          <h3>{title}</h3>
+          <h3 id={titleId}>{title}</h3>
         </div>
         {children}
       </div>
@@ -81,7 +121,9 @@ function SectionState({ t, status }) {
   );
 }
 
-export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, availableTabs = [] }) {
+export default function MerchantHomeV2({
+  t, i18n, restaurant, onGoTab, availableTabs = [], onOpenSetupGuide = null,
+}) {
   const [locationId, setLocationId] = useState(null);
   const [payload, setPayload] = useState(null);
   const [phase, setPhase] = useState('loading');
@@ -179,18 +221,30 @@ export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, available
       document.getElementById('merchant-home-truth')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
       return;
     }
-    const tab = DESTINATION_TABS[destination];
-    if (tab && canGo(tab)) onGoTab(tab);
-  }, [canGo, onGoTab]);
+    if (destination === 'setup') {
+      if (onOpenSetupGuide) onOpenSetupGuide();
+      return;
+    }
+    const target = DESTINATION_TABS[destination];
+    if (target && canGo(target.tab)) {
+      onGoTab(target.tab, target.ops ? { ops: target.ops } : undefined);
+    }
+  }, [canGo, onGoTab, onOpenSetupGuide]);
   const destinationButton = (destination) => {
     if (destination === 'support') {
       return (
-        <Link className="mh-btn mh-btn--ghost" to="/restaurants/merchant/support">
+        <Link
+          className="mh-btn mh-btn--ghost"
+          to={`/restaurants/merchant/support?restaurantId=${restaurant.id}`}
+        >
           {t('food.merchantHome.destinations.support')}
         </Link>
       );
     }
-    if (destination !== 'channels' && !canGo(DESTINATION_TABS[destination])) return null;
+    if (destination === 'marketplaces') return null;
+    if (destination === 'setup' && !onOpenSetupGuide) return null;
+    if (destination !== 'channels' && destination !== 'setup'
+      && !canGo(DESTINATION_TABS[destination]?.tab)) return null;
     return (
       <button type="button" className="mh-btn mh-btn--ghost" onClick={() => goDestination(destination)} data-track="ui.fcaf0acc5f.1">
         {t(`food.merchantHome.destinations.${destination}`)}
@@ -238,7 +292,9 @@ export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, available
         durationMinutes: duration,
         reason: pauseDraft.reason.trim(),
         acknowledgeOpenOrders: pauseDraft.acknowledge === true,
-        ...(targetLocationId ? { locationId: targetLocationId } : {}),
+        ...(targetLocationId
+          ? { locationId: targetLocationId }
+          : { restaurantWide: true }),
       });
       setPauseDraft(null);
       toast.success(t('food.merchantHome.pauseModal.success'));
@@ -261,13 +317,24 @@ export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, available
   const resumePause = async (channel, pause) => {
     setBusy(`resume-${channel}-${pause?.locationId ?? 'all'}`);
     try {
-      await api.delete(`/restaurants/${restaurant.id}/merchant-home/channel-pauses`, {
-        data: {
-          channel,
-          ...(pause?.locationId != null ? { locationId: pause.locationId } : {}),
-        },
-      });
-      toast.success(t('food.merchantHome.pauseModal.resumeSuccess'));
+      const response = await api.delete(
+        `/restaurants/${restaurant.id}/merchant-home/channel-pauses`,
+        {
+          data: {
+            channel,
+            ...(pause?.locationId != null
+              ? { locationId: pause.locationId }
+              : { restaurantWide: true }),
+          },
+        }
+      );
+      // A cleared count of zero means nothing was resumed (already
+      // cleared or expired); never toast a false success.
+      if (Number(response?.data?.cleared) > 0) {
+        toast.success(t('food.merchantHome.pauseModal.resumeSuccess'));
+      } else {
+        toast.error(t('food.merchantHome.pauseModal.resumeNone'));
+      }
       await load(true);
     } catch (error) {
       toast.error(apiErrorMessage(error, t('food.merchantHome.pauseModal.error')));
@@ -309,10 +376,15 @@ export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, available
   const unsnooze = async (exception) => {
     setBusy(`unsnooze-${exception.key}`);
     try {
-      await api.delete(`/restaurants/${restaurant.id}/merchant-home/exception-snoozes`, {
-        data: { exceptionKey: exception.key },
-      });
-      toast.success(t('food.merchantHome.snoozeModal.unsnoozeSuccess'));
+      const response = await api.delete(
+        `/restaurants/${restaurant.id}/merchant-home/exception-snoozes`,
+        { data: { exceptionKey: exception.key } }
+      );
+      if (Number(response?.data?.cleared) > 0) {
+        toast.success(t('food.merchantHome.snoozeModal.unsnoozeSuccess'));
+      } else {
+        toast.error(t('food.merchantHome.snoozeModal.unsnoozeNone'));
+      }
       await load(true);
     } catch (error) {
       toast.error(apiErrorMessage(error, t('food.merchantHome.snoozeModal.error')));
@@ -382,7 +454,11 @@ export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, available
               {assigned ? t('food.merchantHome.scope.assignedStores') : t('food.merchantHome.scope.allStores')}
             </option>
             {stores.map((store) => (
-              <option key={store.locationId} value={store.locationId}>{store.name}</option>
+              <option key={store.locationId} value={store.locationId}>
+                {store.status === 'archived'
+                  ? t('food.merchantHome.scope.archivedStore', { store: store.name })
+                  : store.name}
+              </option>
             ))}
           </select>
         </label>
@@ -451,11 +527,15 @@ export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, available
   const hoursStore = truthData?.hours?.stores?.find(
     (store) => (locationId ? Number(store.locationId) === Number(locationId) : store.isOpen)
   ) || truthData?.hours?.stores?.[0];
+  const hoursLabel = (value) => {
+    if (!value) return null;
+    return Number.isNaN(new Date(value).getTime()) ? value : formatTime(value);
+  };
   const hoursLine = !truthData
     ? t('food.merchantHome.truth.hoursUnknown')
     : truthData.hours?.anyOpen
-      ? `${t('food.merchantHome.truth.openNow')}${hoursStore?.closesAt ? ` · ${t('food.merchantHome.truth.closesAt', { time: formatTime(hoursStore.closesAt) })}` : ''}`
-      : `${t('food.merchantHome.truth.closedNow')}${hoursStore?.opensAt ? ` · ${t('food.merchantHome.truth.opensAt', { time: formatTime(hoursStore.opensAt) })}` : ''}`;
+      ? `${t('food.merchantHome.truth.openNow')}${hoursStore?.closesAt ? ` · ${t('food.merchantHome.truth.closesAt', { time: hoursLabel(hoursStore.closesAt) })}` : ''}`
+      : `${t('food.merchantHome.truth.closedNow')}${hoursStore?.opensAt ? ` · ${t('food.merchantHome.truth.opensAt', { time: hoursLabel(hoursStore.opensAt) })}` : ''}`;
 
   const renderSection = (name, titleKey, render, destination) => {
     const section = sectionOf(payload, name);
@@ -494,6 +574,12 @@ export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, available
             ? t('food.merchantHome.scope.assignedNote')
             : t('food.merchantHome.scope.allNote')}
       </p>
+      {(scope?.allScopedArchived || (locationId
+        && (scope?.archivedStoreIds || []).includes(Number(locationId)))) && (
+        <p className="mh-refresh-failed" role="status">
+          {t('food.merchantHome.scope.archivedNote')}
+        </p>
+      )}
 
       <section id="merchant-home-truth" className="mh-card mh-hero" aria-label={t('food.merchantHome.truth.title')}>
         <div className="mh-hero-head">
@@ -524,11 +610,29 @@ export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, available
                     <span className={`mh-badge${state.accepting ? ' mh-badge--ok' : ' mh-badge--bad'}`}>
                       {state.accepting
                         ? t('food.merchantHome.truth.channelAccepting')
-                        : state.paused
-                          ? t('food.merchantHome.truth.channelPaused')
-                          : t('food.merchantHome.truth.channelNotAccepting')}
+                        : state.source === 'hours_closed'
+                          ? t('food.merchantHome.truth.channelClosed')
+                          : state.source === 'channel_disabled'
+                            ? t('food.merchantHome.truth.channelDisabled')
+                            : ['restaurant_not_active', 'store_inactive'].includes(state.source)
+                              ? t('food.merchantHome.truth.channelNotLive')
+                              : state.paused
+                                ? t('food.merchantHome.truth.channelPaused')
+                                : t('food.merchantHome.truth.channelNotAccepting')}
                     </span>
                   </div>
+                  {state.accepting && state.partialSource && (
+                    <p className="mh-channel-meta">
+                      {t('food.merchantHome.truth.partialBlocked', {
+                        count: state.blockedStoreCount,
+                      })}
+                    </p>
+                  )}
+                  {channel === 'in_store' && state.accepting && state.anyHoursOpen === false && (
+                    <p className="mh-channel-meta">
+                      {t('food.merchantHome.truth.inStoreOutsideHours')}
+                    </p>
+                  )}
                   {state.storeCount > 1 && (
                     <p className="mh-channel-meta">
                       {t('food.merchantHome.truth.storesAccepting', {
@@ -557,14 +661,20 @@ export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, available
                         {' · '}
                         {t('food.merchantHome.truth.pausedUntil', { time: formatTime(pause.pausedUntil) })}
                       </span>
-                      <button
-                        type="button"
-                        className="mh-btn mh-btn--ghost"
-                        disabled={busy === `resume-${channel}-${pause.locationId ?? 'all'}`}
-                        onClick={() => resumePause(channel, pause)} data-track="ui.fcaf0acc5f.4"
-                      >
-                        {t('food.merchantHome.truth.resume')}
-                      </button>
+                      {assigned && pause.locationId == null ? (
+                        <span className="mh-channel-meta">
+                          {t('food.merchantHome.truth.resumeRestaurantWide')}
+                        </span>
+                      ) : (
+                        <button
+                          type="button"
+                          className="mh-btn mh-btn--ghost"
+                          disabled={busy === `resume-${channel}-${pause.locationId ?? 'all'}`}
+                          onClick={() => resumePause(channel, pause)} data-track="ui.fcaf0acc5f.4"
+                        >
+                          {t('food.merchantHome.truth.resume')}
+                        </button>
+                      )}
                     </div>
                   ))}
                   <div className="mh-channel-actions">
@@ -657,6 +767,25 @@ export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, available
             </div>
             {Array.isArray(kpis.data.excludedByCurrency) && kpis.data.excludedByCurrency.length > 0 && (
               <p className="mh-card-meta">{t('food.merchantHome.kpis.excludedCurrency')}</p>
+            )}
+            {kpis.data.labor?.partial && (
+              <p className="mh-partial-note" role="status">
+                {kpis.data.labor.missingWageCount > 0
+                  ? t('food.merchantHome.kpis.laborMissingWages', {
+                    count: kpis.data.labor.missingWageCount,
+                  })
+                  : t('food.merchantHome.kpis.laborPartial')}
+              </p>
+            )}
+            {kpis.data.food?.partial && (
+              <p className="mh-partial-note" role="status">
+                {t('food.merchantHome.kpis.foodPartial')}
+              </p>
+            )}
+            {(kpis.data.partialReasons || []).includes('window_mismatch') && (
+              <p className="mh-partial-note" role="status">
+                {t('food.merchantHome.kpis.windowMismatch')}
+              </p>
             )}
           </>
         )}
@@ -794,9 +923,18 @@ export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, available
             <SectionState t={t} status={exceptions.status} />
           ) : (
             <>
-              {exceptions.data.active.length === 0 ? (
-                <p className="mh-all-clear">{t('food.merchantHome.exceptions.allClear')}</p>
-              ) : (
+              {exceptions.data.active.length === 0 && exceptions.data.allClear !== false
+                && !(exceptions.data.uncheckedDomains || []).length ? (
+                  <p className="mh-all-clear">{t('food.merchantHome.exceptions.allClear')}</p>
+                ) : exceptions.data.active.length === 0 ? (
+                  <p className="mh-partial-note" role="status">
+                    {t('food.merchantHome.exceptions.partialClear', {
+                      domains: (exceptions.data.uncheckedDomains || [])
+                        .map((domain) => t(`food.merchantHome.exceptions.domains.${domain}`))
+                        .join(', '),
+                    })}
+                  </p>
+                ) : (
                 <ul className="mh-exception-list">
                   {exceptions.data.active.map((exception) => (
                     <li key={exception.key} className={`mh-exception mh-exception--${exception.severity}`}>
@@ -830,6 +968,24 @@ export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, available
                   ))}
                 </ul>
               )}
+              {exceptions.data.truncated && (
+                <p className="mh-card-meta" role="status">
+                  {t('food.merchantHome.exceptions.showingCount', {
+                    shown: exceptions.data.shownCount ?? exceptions.data.active.length,
+                    total: exceptions.data.activeCount,
+                  })}
+                </p>
+              )}
+              {(exceptions.data.uncheckedDomains || []).length > 0
+                && exceptions.data.active.length > 0 && (
+                <p className="mh-partial-note" role="status">
+                  {t('food.merchantHome.exceptions.partialUnchecked', {
+                    domains: (exceptions.data.uncheckedDomains || [])
+                      .map((domain) => t(`food.merchantHome.exceptions.domains.${domain}`))
+                      .join(', '),
+                  })}
+                </p>
+              )}
               {exceptions.data.snoozedCount > 0 && (
                 <details className="mh-snoozed">
                   <summary>
@@ -853,14 +1009,16 @@ export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, available
                             </p>
                           )}
                         </div>
-                        <button
-                          type="button"
-                          className="mh-btn mh-btn--ghost"
-                          disabled={busy === `unsnooze-${exception.key}`}
-                          onClick={() => unsnooze(exception)} data-track="ui.fcaf0acc5f.11"
-                        >
-                          {t('food.merchantHome.exceptions.unsnooze')}
-                        </button>
+                        {exception.snoozable && (
+                          <button
+                            type="button"
+                            className="mh-btn mh-btn--ghost"
+                            disabled={busy === `unsnooze-${exception.key}`}
+                            onClick={() => unsnooze(exception)} data-track="ui.fcaf0acc5f.11"
+                          >
+                            {t('food.merchantHome.exceptions.unsnooze')}
+                          </button>
+                        )}
                       </li>
                     ))}
                   </ul>
@@ -957,13 +1115,23 @@ export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, available
                   </p>
                   <p className="mh-card-meta">
                     {t('food.merchantHome.sections.stores.sales', {
-                      amount: formatFoodMoney(store.salesCents, data.currencyCode),
+                      amount: formatFoodMoney(
+                        store.salesCents, store.currencyCode || data.currencyCode
+                      ),
                     })}
                     {' · '}
                     {t('food.merchantHome.sections.stores.openOrders', { count: store.openOrders })}
                     {' · '}
                     {t('food.merchantHome.sections.stores.lateOrders', { count: store.lateOrders })}
                   </p>
+                  {(store.excludedByCurrency || []).length > 0 && (
+                    <p className="mh-card-meta">
+                      {t('food.merchantHome.sections.stores.excludedCurrency', {
+                        currencies: store.excludedByCurrency
+                          .map((entry) => entry.currencyCode).join(', '),
+                      })}
+                    </p>
+                  )}
                 </div>
                 <button
                   type="button"
@@ -980,7 +1148,10 @@ export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, available
                   <p className="mh-store-name">{t('food.merchantHome.sections.stores.unassigned')}</p>
                   <p className="mh-card-meta">
                     {t('food.merchantHome.sections.stores.sales', {
-                      amount: formatFoodMoney(data.unassigned.salesCents, data.currencyCode),
+                      amount: formatFoodMoney(
+                        data.unassigned.salesCents,
+                        data.unassigned.currencyCode || data.currencyCode
+                      ),
                     })}
                     {' · '}
                     {t('food.merchantHome.sections.stores.openOrders', { count: data.unassigned.openOrders })}
@@ -1001,7 +1172,15 @@ export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, available
             <ul className="mh-plain-list">
               {data.items.map((item) => (
                 <li key={item.key}>
-                  <span>{t(`food.merchantHome.sections.setup.items.${item.key}`)}</span>
+                  <span>
+                    {t(`food.merchantHome.sections.setup.items.${item.key}`)}
+                    {item.scope === 'restaurant' && (
+                      <span className="mh-card-meta">
+                        {' · '}
+                        {t('food.merchantHome.sections.setup.restaurantScope')}
+                      </span>
+                    )}
+                  </span>
                   <span className={`mh-badge${item.done ? ' mh-badge--ok' : ' mh-badge--bad'}`}>
                     {item.done
                       ? t('food.merchantHome.sections.setup.done')
@@ -1027,6 +1206,7 @@ export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, available
 
       {pauseDraft && (
         <Modal
+          closeLabel={t('food.merchantHome.pauseModal.cancel')}
           title={t('food.merchantHome.pauseModal.title', {
             channel: t(`food.merchantHome.truth.channels.${pauseDraft.channel}`),
           })}
@@ -1044,7 +1224,14 @@ export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, available
                 <span>{t('food.merchantHome.pauseModal.store')}</span>
                 <select
                   value={pauseDraft.target}
-                  onChange={(event) => setPauseDraft({ ...pauseDraft, target: event.target.value })}
+                  onChange={(event) => setPauseDraft({
+                    ...pauseDraft,
+                    target: event.target.value,
+                    // The acknowledged open-order count belongs to the
+                    // previous target; a new target needs a fresh ack.
+                    acknowledge: false,
+                    serverOpenCount: null,
+                  })}
                   required
                 >
                   <option value="">{t('food.merchantHome.pauseModal.chooseStore')}</option>
@@ -1135,6 +1322,7 @@ export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, available
 
       {snoozeDraft && (
         <Modal
+          closeLabel={t('food.merchantHome.snoozeModal.cancel')}
           title={t('food.merchantHome.snoozeModal.title', {
             exception: t(`food.merchantHome.exceptions.kinds.${snoozeDraft.exception.kind}`),
           })}
@@ -1199,7 +1387,11 @@ export default function MerchantHomeV2({ t, i18n, restaurant, onGoTab, available
       )}
 
       {cancelOrder && (
-        <Modal title={t('food.merchantHome.queue.cancelTitle')} onClose={() => setCancelOrder(null)}>
+        <Modal
+          closeLabel={t('food.merchantHome.queue.cancelKeep')}
+          title={t('food.merchantHome.queue.cancelTitle')}
+          onClose={() => setCancelOrder(null)}
+        >
           <p>
             {t('food.merchantHome.queue.cancelMessage', {
               order: cancelOrder.queueNumber ?? cancelOrder.id,

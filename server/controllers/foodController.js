@@ -3294,11 +3294,17 @@ exports.quoteOrder = async (req, res, next) => {
       throw new AppError('Restaurant is not accepting orders from this channel', 409, 'restaurant_not_accepting_orders');
     }
     // D-2313: a quote must never succeed where creation would be
-    // rejected, including legacy and per-channel pauses.
+    // rejected, including legacy and per-channel pauses. Hours
+    // evaluate at the scheduled fulfillment instant when one is given.
+    const quoteScheduledRawEarly = req.body.scheduledFor ?? req.body.scheduled_for;
+    const quoteScheduledEarly = quoteScheduledRawEarly
+      ? new Date(quoteScheduledRawEarly) : null;
     await assertChannelAccepting(pool, {
       restaurant,
       locationId: selectedStore ? Number(selectedStore.id) : selectedLocationId,
       channel: isInStore ? 'in_store' : 'online',
+      evaluateAt: quoteScheduledEarly
+        && !Number.isNaN(quoteScheduledEarly.getTime()) ? quoteScheduledEarly : null,
     });
     const restaurantFulfillmentModes = Array.isArray(restaurant.fulfillment_modes) && restaurant.fulfillment_modes.length
       ? restaurant.fulfillment_modes
@@ -3913,13 +3919,24 @@ exports.createOrder = async (req, res, next) => {
       // pauses, evaluated inside the order transaction at the resolved
       // store. The legacy manual pause still never blocks in-store
       // ordering; an explicit in_store pause does.
+      const createScheduledRawEarly = req.body.scheduledFor ?? req.body.scheduled_for;
+      const createScheduledEarly = createScheduledRawEarly
+        ? new Date(createScheduledRawEarly) : null;
+      const createEvaluateAt = createScheduledEarly
+        && !Number.isNaN(createScheduledEarly.getTime())
+        && createScheduledEarly.getTime() > Date.now()
+        ? createScheduledEarly : null;
       await assertChannelAccepting(client, {
         restaurant,
         locationId: orderLocationId,
         channel: isInStore ? 'in_store' : 'online',
+        inTransaction: true,
+        evaluateAt: createEvaluateAt,
       });
       if (!isInStore) {
-        const hoursStatus = evaluateOperatingHours(orderOperatingHours, orderTimezone);
+        const hoursStatus = evaluateOperatingHours(
+          orderOperatingHours, orderTimezone, createEvaluateAt || new Date()
+        );
         if (!hoursStatus.isOpen) {
           throw new AppError(
             hoursStatus.message || 'Restaurant is closed',

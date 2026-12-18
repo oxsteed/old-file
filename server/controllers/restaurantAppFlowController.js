@@ -4633,6 +4633,7 @@ exports.createPosOrder = async (req, res, next) => {
         restaurant: restaurantRow,
         locationId: posLocationId,
         channel: 'in_store',
+        inTransaction: true,
       });
       const posTimezone = posLocation?.timezone || restaurantRow.timezone;
       // F-04: per-store fire-on-pay setting (store column, else the

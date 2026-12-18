@@ -218,3 +218,97 @@
 .ros-actions .fd-btn:hover {
   background: rgba(255, 255, 255, 0.16);
 }
+
+.ros-preferences {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ros-exit {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid #2a3a50;
+  border-radius: 10px;
+  color: #eef2f8;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.ros-exit:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.ros-exit:focus-visible {
+  outline: 2px solid #6ea8ff;
+  outline-offset: 2px;
+}
+
+.ros-preference-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  /* Language/theme controls inherit the dark rail surface. */
+  --color-text: #eef2f8;
+  --color-border: #2a3a50;
+}
+
+.ros-preference-controls button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* Mobile: compact identity/preferences header, tabs become a fixed
+   bottom navigation bar so the primary sections stay one thumb tap
+   away instead of scrolling off with the header. */
+@media (max-width: 767px) {
+  .ros-side {
+    gap: 0.6rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .ros-logo {
+    width: 36px;
+    height: 36px;
+  }
+
+  .ros-name {
+    font-size: 1rem;
+  }
+
+  .ros-brand,
+  .ros-meta {
+    display: none;
+  }
+
+  .ros-tabs {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: var(--z-sticky-bar, 45);
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 0.15rem;
+    padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom, 0px));
+    background: #0d1522;
+    border-top: 1px solid #2a3a50;
+  }
+
+  .ros-tab {
+    flex: 1 0 auto;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-height: 52px;
+    padding: 0.35rem 0.5rem;
+    font-size: 0.72rem;
+    text-align: center;
+  }
+
+  .ros-main {
+    padding-bottom: 6.5rem;
+  }
+}
