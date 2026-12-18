@@ -822,8 +822,9 @@ test('G14 (721/722): the investor KPI surface carries a freshness stamp and a mi
 test('franchise pipeline rows localize every server status and never render a raw slug', async () => {
   const src = await read('src/pages/InvestorDashboardPage.jsx');
   // The status set is the server contract: APPLICATION_STATUSES in the
-  // franchise controller is what the pipeline endpoint can group by.
-  const franchise = await read('../server/controllers/franchiseController.js');
+  // franchise territory lifecycle service (D-2314) is what the pipeline
+  // endpoint can group by.
+  const franchise = await read('../server/services/franchiseTerritoryLifecycle.js');
   const setMatch = franchise.match(/const APPLICATION_STATUSES = new Set\(\[([\s\S]*?)\]\);/);
   assert.ok(setMatch, 'APPLICATION_STATUSES set found');
   const statuses = [...setMatch[1].matchAll(/'([a-z_]+)'/g)].map((m) => m[1]);
