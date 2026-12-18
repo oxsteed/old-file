@@ -33,6 +33,7 @@ const pool = require('../../db');
 const logger = require('../../utils/logger');
 const registry = require('./featureRegistry');
 const { getSectorDefinition, stricterLevel } = require('./sectorCatalog');
+const { DEAD_STATUSES: FRANCHISE_CLOSED } = require('../franchiseTerritoryLifecycle');
 
 const APPLY = (capability) => `/settings/access?apply=${encodeURIComponent(capability)}`;
 
@@ -217,7 +218,6 @@ async function loadStatuses(userId) {
 const IN_REVIEW_REQUEST = new Set(['submitted', 'in_review']);
 const CONTINUE_REQUEST = new Set(['draft', 'needs_information']);
 const FRANCHISE_READY = new Set(['approved', 'launched']);
-const FRANCHISE_CLOSED = new Set(['rejected', 'archived']);
 
 /** Status and next step for one area from the existing application states. */
 function areaStatus(area, statuses) {
