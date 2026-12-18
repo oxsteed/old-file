@@ -113,6 +113,11 @@ beforeEach(() => {
     id: 'pi_test_123',
     client_secret: 'secret_test_123',
   });
+  // Replay re-fetches the client secret from Stripe (spec 6.5); it is
+  // never read from the database.
+  stripeInstance.paymentIntents.retrieve.mockImplementation(async (id) => ({
+    id, status: 'requires_payment_method', client_secret: 'secret_test_123',
+  }));
 });
 
 async function flushNotifications() {
@@ -292,15 +297,19 @@ describe('idempotent replay returns the persisted client secret', () => {
     const replay = await paymentsService.createPaymentAttempt(BUYER, input);
     expect(replay.idempotentReplay).toBe(true);
     expect(replay.attempt.id).toBe(first.attempt.id);
-    // The secret is persisted at intent creation and returned on replay
-    // (previously null), so stripe.js can resume confirmation.
+    // The secret is re-fetched from Stripe on replay (never stored,
+    // spec 6.5), so stripe.js can resume confirmation.
     expect(replay.clientSecret).toBe('secret_test_123');
+    expect(stripeInstance.paymentIntents.retrieve).toHaveBeenCalledWith('pi_test_123');
 
     const row = store.attempts.find((a) => a.id === first.attempt.id);
-    expect(row.stripe_client_secret).toBe('secret_test_123');
+    expect(row.stripe_client_secret).toBeNull();
   });
 
-  test('active Stripe replay fails closed when its persisted secret is missing', async () => {
+  test('active Stripe replay fails closed when Stripe returns no usable secret', async () => {
+    stripeInstance.paymentIntents.retrieve.mockResolvedValue({
+      id: 'pi_missing_secret', status: 'requires_payment_method', client_secret: null,
+    });
     const { po, quote } = seedPoFlow();
     fakeDb.seedAttempt(store, {
       buyer_user_id: BUYER,

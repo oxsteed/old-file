@@ -24,6 +24,7 @@ const {
   LEGACY_MODE_TO_INTENT,
 } = require('../services/access/policyRegistry');
 const logger = require('../utils/logger');
+const { hashPushToken, encryptPushToken } = require('../security/usableSecrets');
 const accessService = require('../services/access/accessService');
 const accessFlags = require('../services/access/flags');
 const { isHelperActor } = require('../middleware/requireAccess');
@@ -1608,15 +1609,23 @@ exports.registerPushToken = async (req, res, next) => {
       });
     }
 
+    // Encryption Phase 2 (spec 6.5): the push token is a bearer
+    // credential to a device. Store v2 ciphertext (AAD bound to the
+    // owning user, re-encrypted here on every register so an ownership
+    // move rebinds it) plus a SHA-256 hash for dedupe; plaintext is
+    // never persisted by new code.
     const { rows } = await pool.query(
       `INSERT INTO mobile_push_tokens (
-         user_id, token, provider, platform, device_id, app_version, device,
+         user_id, token, token_encrypted, token_hash, provider, platform,
+         device_id, app_version, device,
          enabled, disabled_at, updated_at, last_seen_at
        )
-       VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb, TRUE, NULL, NOW(), NOW())
-       ON CONFLICT (token)
+       VALUES ($1, NULL, $2, $3, $4, $5, $6, $7, $8::jsonb, TRUE, NULL, NOW(), NOW())
+       ON CONFLICT (token_hash) WHERE token_hash IS NOT NULL
        DO UPDATE SET
          user_id = EXCLUDED.user_id,
+         token = NULL,
+         token_encrypted = EXCLUDED.token_encrypted,
          provider = EXCLUDED.provider,
          platform = EXCLUDED.platform,
          device_id = EXCLUDED.device_id,
@@ -1629,7 +1638,8 @@ exports.registerPushToken = async (req, res, next) => {
        RETURNING id, provider, platform, enabled, last_seen_at`,
       [
         req.user.id,
-        token,
+        encryptPushToken(token, req.user.id),
+        hashPushToken(token),
         provider,
         platform,
         deviceId,
@@ -1656,8 +1666,8 @@ exports.unregisterPushToken = async (req, res, next) => {
     await pool.query(
       `UPDATE mobile_push_tokens
        SET enabled = FALSE, disabled_at = NOW(), updated_at = NOW()
-       WHERE user_id = $1 AND token = $2`,
-      [req.user.id, token]
+       WHERE user_id = $1 AND (token_hash = $2 OR token = $3)`,
+      [req.user.id, hashPushToken(token), token]
     );
 
     res.json({ success: true });

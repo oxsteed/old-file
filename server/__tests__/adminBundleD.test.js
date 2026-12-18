@@ -154,7 +154,11 @@ describe('ADM-045: CCPA export never leaks credential columns', () => {
     // only — the credential/secret columns never enter it).
     const stored = mockQuery.mock.calls.find(([sql]) => /INSERT INTO ccpa_data_exports/.test(sql));
     expect(stored).toBeDefined();
-    const profile = JSON.parse(stored[1][4]).profile;
+    // Phase 2 (spec 6.5): stored content is v2 ciphertext bound to the
+    // subject user; decrypt through the same contract the download uses.
+    expect(stored[1][4]).toMatch(/^v2\.exports-/);
+    const { decryptCcpaContent } = require('../security/usableSecrets');
+    const profile = JSON.parse(decryptCcpaContent(stored[1][4], stored[1][1])).profile;
     expect(profile).toBeDefined();
     // Credential/secret columns must not be present
     for (const secret of ['password_hash', 'totp_secret', 'reset_token', 'reset_token_expires',

@@ -4,6 +4,7 @@ const http2 = require('http2');
 const https = require('https');
 const db = require('../db');
 const logger = require('../utils/logger');
+const { resolvePushToken } = require('../security/usableSecrets');
 
 const APNS_ENV = (process.env.APNS_ENV || 'production').toLowerCase();
 const APNS_BUNDLE_ID = process.env.APNS_BUNDLE_ID || process.env.IOS_BUNDLE_ID || 'com.oxsteed.app';
@@ -329,12 +330,26 @@ function shouldDisableFcm(statusCode, json) {
 }
 
 exports.sendToUser = async (userId, { title, body, data = {}, action_url = null, notifId = null }) => {
-  const { rows } = await db.query(
-    `SELECT id, token, provider
+  const { rows: storedRows } = await db.query(
+    `SELECT id, token, token_encrypted, user_id, provider
      FROM mobile_push_tokens
      WHERE user_id = $1 AND enabled = TRUE ORDER BY updated_at DESC, id DESC LIMIT 50`,
     [userId]
   );
+  // Decrypt per device, fail closed per row: an undecryptable token is
+  // skipped and logged, never guessed; legacy plaintext dual-reads
+  // until the sweeper converts it.
+  const rows = [];
+  for (const stored of storedRows) {
+    try {
+      const token = resolvePushToken(stored);
+      if (token) rows.push({ ...stored, token });
+    } catch (err) {
+      logger.warn('[MobilePush] Stored push token could not be decrypted; device skipped', {
+        userId, tokenId: stored.id, error: err.message,
+      });
+    }
+  }
 
   if (!rows.length) return { sent: 0, failed: 0, skipped: 0 };
 

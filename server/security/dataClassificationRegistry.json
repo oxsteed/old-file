@@ -10,19 +10,20 @@
   ],
   "summary": {
    "tables": 1610,
-   "columns": 19819,
+   "columns": 19821,
    "jsonbColumns": 540,
    "byClass": {
     "O1": 13898,
-    "S1": 304,
+    "S1": 307,
     "S3": 4458,
-    "S2": 1159
+    "S2": 1158
    },
    "byProtection": {
     "plaintext-justified": 13898,
-    "encrypted": 18,
-    "plaintext-debt": 5704,
-    "hashed": 199
+    "encrypted": 22,
+    "plaintext-debt": 5698,
+    "hashed": 200,
+    "never-stored": 3
    }
   }
  },
@@ -544,7 +545,6 @@
   "public.business_access_codes.created_by",
   "public.business_access_codes.label",
   "public.business_access_codes.role",
-  "public.business_advanced_settings.api_webhook_secret",
   "public.business_advanced_settings.email_from_address",
   "public.business_advanced_settings.email_from_name",
   "public.business_advanced_settings.sms_from_number",
@@ -673,8 +673,6 @@
   "public.business_integration_promotions.checklist",
   "public.business_integration_test_runs.detail",
   "public.business_integration_test_runs.tested_by",
-  "public.business_integrations.auth_refresh_token",
-  "public.business_integrations.auth_token",
   "public.business_integrations.config_json",
   "public.business_integrations.environment",
   "public.business_integrations.last_error",
@@ -1182,7 +1180,6 @@
   "public.categories.name",
   "public.categories.slug",
   "public.categories.suggested_reqs",
-  "public.ccpa_data_exports.content",
   "public.ccpa_data_exports.content_sha256",
   "public.ccpa_data_exports.download_count",
   "public.ccpa_data_requests.admin_notes",
@@ -3270,7 +3267,6 @@
   "public.logistics_payment_attempts.idempotency_key",
   "public.logistics_payment_attempts.installment",
   "public.logistics_payment_attempts.method",
-  "public.logistics_payment_attempts.stripe_client_secret",
   "public.logistics_payment_attempts.subject_type",
   "public.logistics_reconciliation_queue.claimed_by",
   "public.logistics_reconciliation_queue.payload",
@@ -3362,7 +3358,6 @@
   "public.marketplace_transaction_refunds.last_error",
   "public.marketplace_transaction_refunds.provider_payload",
   "public.marketplace_transaction_refunds.reason",
-  "public.marketplace_transactions.client_secret",
   "public.marketplace_transactions.last_payment_error",
   "public.marketplace_transactions.metadata",
   "public.marketplace_transactions.receipt_email",
@@ -14944,8 +14939,8 @@
    ],
    "api_webhook_secret": [
     "S1",
-    "plaintext-debt",
-    "phase2-usable-secrets: hash at rest or encrypt; bearer value must not be usable from a DB copy"
+    "never-stored",
+    "No reader or writer exists; CHECK (api_webhook_secret IS NULL) blocks re-storage"
    ],
    "auto_confirm_bookings": [
     "O1",
@@ -17775,13 +17770,13 @@
    ],
    "auth_refresh_token": [
     "S1",
-    "plaintext-debt",
-    "phase2-usable-secrets: hash at rest or encrypt; bearer value must not be usable from a DB copy"
+    "encrypted",
+    "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
    ],
    "auth_token": [
     "S1",
-    "plaintext-debt",
-    "phase2-usable-secrets: hash at rest or encrypt; bearer value must not be usable from a DB copy"
+    "encrypted",
+    "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
    ],
    "business_id": [
     "O1",
@@ -22575,7 +22570,7 @@
    "webhook_secret": [
     "S1",
     "plaintext-debt",
-    "phase2-usable-secrets: hash at rest or encrypt; bearer value must not be usable from a DB copy"
+    "phase2-usable-secrets: legacy plaintext dual-read only; new writes use webhook_secret_encrypted, sweeper nulls this column, drop after zero-plaintext proof"
    ],
    "webhook_secret_encrypted": [
     "S1",
@@ -27903,9 +27898,9 @@
   },
   "public.ccpa_data_exports": {
    "content": [
-    "S2",
-    "plaintext-debt",
-    "phase2-usable-secrets: full-user export dump, encrypt + 7d expiry"
+    "S1",
+    "encrypted",
+    "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
    ],
    "content_sha256": [
     "S2",
@@ -65063,8 +65058,8 @@
    ],
    "stripe_client_secret": [
     "S1",
-    "plaintext-debt",
-    "phase2-usable-secrets: hash at rest or encrypt; bearer value must not be usable from a DB copy"
+    "never-stored",
+    "CHECK (stripe_client_secret IS NULL); re-fetched from Stripe by PaymentIntent id on replay"
    ],
    "stripe_payment_intent_id": [
     "O1",
@@ -66854,8 +66849,8 @@
    ],
    "client_secret": [
     "S1",
-    "plaintext-debt",
-    "phase2-usable-secrets: hash at rest or encrypt; bearer value must not be usable from a DB copy"
+    "never-stored",
+    "CHECK (client_secret IS NULL); re-fetched from Stripe by PaymentIntent id on resume"
    ],
    "completed_at": [
     "O1",
@@ -69331,7 +69326,17 @@
    "token": [
     "S1",
     "plaintext-debt",
-    "phase2-usable-secrets: hash at rest or encrypt; bearer value must not be usable from a DB copy"
+    "phase2-usable-secrets: legacy plaintext dual-read only; new writes use token_encrypted + token_hash, sweeper nulls this column, drop after zero-plaintext proof"
+   ],
+   "token_encrypted": [
+    "S1",
+    "encrypted",
+    "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
+   ],
+   "token_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
    ],
    "updated_at": [
     "O1",

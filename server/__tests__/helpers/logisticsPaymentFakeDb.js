@@ -104,7 +104,7 @@ function seedAttempt(store, overrides = {}) {
     method: 'stripe',
     status: 'processing',
     stripe_payment_intent_id: `pi_seed_${id}`,
-    stripe_client_secret: `secret_seed_${id}`,
+    stripe_client_secret: null, // never stored (spec 6.5); replay re-fetches from Stripe
     failure_code: null,
     failure_message: null,
     created_at: nowIso(store),
@@ -437,7 +437,6 @@ function installRoutes(mockQuery, store) {
       const a = store.attempts.find((r) => r.id === params[0]);
       if (!a) return { rows: [] };
       a.stripe_payment_intent_id = params[1];
-      a.stripe_client_secret = params[2] ?? null;
       a.status = 'processing';
       a.updated_at = nowIso(store);
       return { rows: [copy(a)] };

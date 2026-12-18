@@ -386,7 +386,7 @@ async function createPaymentIntent(req, res) {
     const reuse = await withTransaction(pool, async (client) => {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`marketplace-cart-checkout:${cartId}`]);
       const { rows } = await client.query(
-        `SELECT o.id, o.bonus_paid_minor, mt.payment_intent_id, mt.client_secret
+        `SELECT o.id, o.bonus_paid_minor, mt.payment_intent_id
            FROM marketplace_orders o
            JOIN marketplace_transactions mt ON mt.order_id = o.id
           WHERE o.cart_id = $1 AND o.customer_id = $2 AND o.status = 'pending'
@@ -424,7 +424,36 @@ async function createPaymentIntent(req, res) {
         });
       }
     } else if (reuse) {
-      if (!reuse.payment_intent_id || !reuse.client_secret) {
+      // Encryption Phase 2 (spec 6.5): the client secret is never
+      // warehoused; resume re-fetches it from Stripe by PaymentIntent
+      // id. A transient retrieve failure leaves order and bonus reserve
+      // untouched for retry; only a retrieved-but-unusable intent
+      // retires the order below.
+      let reuseClientSecret = null;
+      if (reuse.payment_intent_id) {
+        let intent = null;
+        try {
+          intent = stripe?.paymentIntents?.retrieve
+            ? await stripe.paymentIntents.retrieve(reuse.payment_intent_id)
+            : null;
+        } catch (retrieveErr) {
+          logger.warn('[checkout] PaymentIntent re-fetch failed; resume left retryable', {
+            orderId: reuse.id, error: retrieveErr.message,
+          });
+          return sendError(
+            res,
+            503,
+            'Payment processor is unavailable; try again shortly',
+            'payment_intent_unavailable'
+          );
+        }
+        if (intent?.id === reuse.payment_intent_id
+          && ['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(intent.status)
+          && typeof intent.client_secret === 'string' && intent.client_secret.trim()) {
+          reuseClientSecret = intent.client_secret.trim();
+        }
+      }
+      if (!reuse.payment_intent_id || !reuseClientSecret) {
         await cancelIntentVerified(reuse.payment_intent_id);
         await pool.query(
           `UPDATE marketplace_transactions
@@ -466,7 +495,7 @@ async function createPaymentIntent(req, res) {
         success: true,
         data: {
           orderId: reuse.id,
-          clientSecret: reuse.client_secret,
+          clientSecret: reuseClientSecret,
           paymentIntentId: reuse.payment_intent_id,
           total,
           charge_total: chargeTotal,
@@ -576,8 +605,8 @@ async function createPaymentIntent(req, res) {
       await withTransaction(pool, async (client) => {
         await client.query(
           `INSERT INTO marketplace_transactions
-             (order_id, payment_intent_id, amount_cents, currency, status, client_secret, completed_at)
-           VALUES ($1, $2, 0, 'usd', 'succeeded', NULL, CURRENT_TIMESTAMP)`,
+             (order_id, payment_intent_id, amount_cents, currency, status, completed_at)
+           VALUES ($1, $2, 0, 'usd', 'succeeded', CURRENT_TIMESTAMP)`,
           [order.id, `bonus:${order.id}`],
         );
         const transitioned = await client.query(
@@ -656,9 +685,9 @@ async function createPaymentIntent(req, res) {
     // caps and earn reconcile key on it).
     await pool.query(
       `INSERT INTO marketplace_transactions
-       (order_id, payment_intent_id, amount_cents, currency, status, client_secret)
-       VALUES ($1, $2, $3, $4, $5, $6)`,
-      [order.id, validatedPaymentIntent.id, chargeTotal, 'usd', validatedPaymentIntent.status, validatedPaymentIntent.clientSecret]
+       (order_id, payment_intent_id, amount_cents, currency, status)
+       VALUES ($1, $2, $3, $4, $5)`,
+      [order.id, validatedPaymentIntent.id, chargeTotal, 'usd', validatedPaymentIntent.status]
     );
 
     res.json({

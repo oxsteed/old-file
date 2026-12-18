@@ -4663,11 +4663,11 @@
     "downloadingTitle": "Ap telechaje done ou yo…",
     "downloadingBody": "Ekspò ou a ap telechaje kounye a.",
     "downloadedTitle": "Telechajman an kòmanse",
-    "downloadedBody": "Fichye done konfidansyalite ou a telechaje. Kenbe l yon kote ki an sekirite: lyen an ekspire 72 èdtan apre yo te voye l.",
+    "downloadedBody": "Fichye done konfidansyalite ou a telechaje. Kenbe l yon kote ki an sekirite: lyen an mache yon sèl fwa epi li ekspire 24 èdtan apre yo te voye l.",
     "successToast": "Done konfidansyalite ou yo ap telechaje.",
     "errorTitle": "Lyen an pa valid oswa li ekspire",
     "errorInvalidLink": "Lyen telechajman sa a pa valid. Mande sipò pou yon nouvo ekspò.",
-    "errorExpired": "Lyen telechajman sa a ekspire (lyen yo dire 72 èdtan). Mande sipò pou yon nouvo ekspò.",
+    "errorExpired": "Lyen telechajman sa a ekspire oswa yo deja itilize l (lyen yo mache yon sèl fwa epi yo dire 24 èdtan). Mande sipò pou yon nouvo ekspò.",
     "backToPrivacy": "Retounen nan paramèt konfidansyalite"
   },
   "register": {
