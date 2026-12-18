@@ -171,8 +171,8 @@ dbDescribe('sector marketplace and affiliate against the real database', () => {
     const buyer = await makeUser('mk03');
     const orderId = await makeOrder(buyer, 'cancelled');
     await pool.query(
-      `INSERT INTO marketplace_transactions(order_id, payment_intent_id, amount_cents, currency, status, client_secret)
-       VALUES ($1, $2, 1000, 'usd', 'requires_payment_method', 'secret')`,
+      `INSERT INTO marketplace_transactions(order_id, payment_intent_id, amount_cents, currency, status)
+       VALUES ($1, $2, 1000, 'usd', 'requires_payment_method')`,
       [orderId, `pi_sector_${tag}`]
     );
     const cancel = jest.fn().mockResolvedValue({ id: `pi_sector_${tag}`, status: 'canceled' });
@@ -321,8 +321,8 @@ dbDescribe('sector marketplace and affiliate against the real database', () => {
     ]));
     const piId = `pi_high1_${tag}`;
     await pool.query(
-      `INSERT INTO marketplace_transactions(order_id, payment_intent_id, amount_cents, currency, status, client_secret)
-       VALUES ($1, $2, 1000, 'usd', 'requires_payment_method', 'secret')`,
+      `INSERT INTO marketplace_transactions(order_id, payment_intent_id, amount_cents, currency, status)
+       VALUES ($1, $2, 1000, 'usd', 'requires_payment_method')`,
       [orderId, piId]
     );
     const stripe = {
@@ -365,8 +365,8 @@ dbDescribe('sector marketplace and affiliate against the real database', () => {
     ]));
     const piId = `pi_high1exp_${tag}`;
     await pool.query(
-      `INSERT INTO marketplace_transactions(order_id, payment_intent_id, amount_cents, currency, status, client_secret)
-       VALUES ($1, $2, 1000, 'usd', 'requires_payment_method', 'secret')`,
+      `INSERT INTO marketplace_transactions(order_id, payment_intent_id, amount_cents, currency, status)
+       VALUES ($1, $2, 1000, 'usd', 'requires_payment_method')`,
       [orderId, piId]
     );
     const { runMarketplacePendingOrderExpiry } = require('../jobs/marketplacePendingOrderExpiry');

@@ -97,7 +97,9 @@ test('disables an unregistered Expo token in the current mobile token registry',
   expect(cleanupCall).toBeDefined();
   expect(cleanupCall[0]).toContain('UPDATE mobile_push_tokens');
   expect(cleanupCall[0]).not.toContain('helper_profiles');
-  expect(cleanupCall[1]).toEqual(['ExponentPushToken[test-token]']);
+  // Lookup by token_hash (spec 6.5) with legacy plaintext dual-read.
+  expect(cleanupCall[1][0]).toMatch(/^[a-f0-9]{64}$/);
+  expect(cleanupCall[1][1]).toBe('ExponentPushToken[test-token]');
 });
 
 test('reuses an existing delivery-keyed notification without broadcasting twice', async () => {
