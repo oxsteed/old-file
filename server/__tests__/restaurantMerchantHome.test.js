@@ -351,6 +351,49 @@ describe('fix-round server truth', () => {
     expect(queries).toContain('RELEASE SAVEPOINT merchant_home_pause_read');
   });
 
+  test('inTransaction caller on an autocommit connection falls back to the plain pause read', async () => {
+    // A pool handed to the gate (marketplace ingest called directly)
+    // or a wrapper that never issued BEGIN: SAVEPOINT fails 25P01.
+    // The gate must still enforce pauses, and a missing pause table
+    // on that connection still falls back to the legacy flags, with
+    // no RELEASE/ROLLBACK against a savepoint that never existed.
+    const queries = [];
+    const autocommit = (pauseRows) => ({
+      query: jest.fn(async (sql) => {
+        queries.push(sql);
+        if (sql.startsWith('SAVEPOINT')) {
+          const err = new Error('SAVEPOINT can only be used in transaction blocks');
+          err.code = '25P01';
+          throw err;
+        }
+        if (sql.includes('FROM restaurant_channel_pauses')) {
+          if (pauseRows === null) {
+            const err = new Error('relation does not exist');
+            err.code = '42P01';
+            throw err;
+          }
+          return { rows: pauseRows };
+        }
+        if (sql.includes('restaurant_locations')) {
+          return { rows: [{ id: 7, status: 'active', operating_hours: {}, timezone: 'UTC' }] };
+        }
+        return { rows: [] };
+      }),
+    });
+    await expect(svc.assertChannelAccepting(autocommit([{
+      id: 3, location_id: null, channel: 'marketplace', reason: 'Driver shortage',
+      paused_until: new Date(Date.now() + 3600000), created_by: OWNER_ID,
+      created_at: new Date(),
+    }]), {
+      restaurant: restaurant(), locationId: 7, channel: 'marketplace', inTransaction: true,
+    })).rejects.toMatchObject({ code: 'restaurant_not_accepting_orders', fields: { source: 'channel_pause' } });
+    await expect(svc.assertChannelAccepting(autocommit(null), {
+      restaurant: restaurant(), locationId: 7, channel: 'online', inTransaction: true,
+    })).resolves.toMatchObject({ accepting: true });
+    expect(queries.some((q) => q.startsWith('RELEASE SAVEPOINT'))).toBe(false);
+    expect(queries.some((q) => q.startsWith('ROLLBACK TO SAVEPOINT'))).toBe(false);
+  });
+
   test('restaurant-wide pause target is explicit and assigned members cannot use it', async () => {
     const locations = [{
       id: 7, name: 'Main', status: 'active', is_primary: true,

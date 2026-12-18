@@ -673,17 +673,33 @@ async function assertChannelAccepting(db, {
     await lockChannelKeys(db, channelLockKeys(row.id, validChannel, locationId));
   }
   let pauses = [];
-  if (inTransaction) await db.query('SAVEPOINT merchant_home_pause_read', []);
+  // The savepoint doubles as the transaction probe: some callers hand
+  // the gate a pool (marketplace ingest called directly) or a client
+  // whose wrapper never issued BEGIN, and SAVEPOINT outside a
+  // transaction block fails with 25P01. That caller gets the plain
+  // pause read instead of a 500; the advisory lock above was
+  // statement-scoped there, so nothing is held either way. A caller
+  // really inside a transaction keeps the savepoint, the lock held to
+  // commit, and the 42P01 rollback below.
+  let savepoint = false;
+  if (inTransaction) {
+    try {
+      await db.query('SAVEPOINT merchant_home_pause_read', []);
+      savepoint = true;
+    } catch (err) {
+      if (!err || err.code !== '25P01') throw err;
+    }
+  }
   try {
     pauses = await listActivePauses(db, row.id);
-    if (inTransaction) await db.query('RELEASE SAVEPOINT merchant_home_pause_read', []);
+    if (savepoint) await db.query('RELEASE SAVEPOINT merchant_home_pause_read', []);
   } catch (err) {
     // Deploy sequencing: before the merchant-home migration lands there
     // are no pause rows to enforce; legacy flags below still gate. In a
     // transaction the failed read must roll back to the savepoint or
     // every later statement fails with 25P02.
     if (err && err.code === '42P01') {
-      if (inTransaction) {
+      if (savepoint) {
         await db.query('ROLLBACK TO SAVEPOINT merchant_home_pause_read', []);
         await db.query('RELEASE SAVEPOINT merchant_home_pause_read', []);
       }
