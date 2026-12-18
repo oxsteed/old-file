@@ -10,18 +10,18 @@
   ],
   "summary": {
    "tables": 1611,
-   "columns": 19837,
+   "columns": 19840,
    "jsonbColumns": 540,
    "byClass": {
-    "O1": 13909,
+    "O1": 13910,
     "S1": 309,
-    "S3": 4460,
-    "S2": 1159
+    "S3": 4461,
+    "S2": 1160
    },
    "byProtection": {
-    "plaintext-justified": 13909,
+    "plaintext-justified": 13910,
     "encrypted": 23,
-    "plaintext-debt": 5701,
+    "plaintext-debt": 5703,
     "hashed": 201,
     "never-stored": 3
    }
@@ -5150,8 +5150,10 @@
   "public.statement_publication_attempts.attempt",
   "public.statement_publication_attempts.error",
   "public.statement_publication_attempts.outcome",
+  "public.statement_reports.decided_by",
   "public.statement_reports.description",
   "public.statement_reports.product",
+  "public.statement_reports.resolution_note",
   "public.statement_saved_views.filters",
   "public.statement_saved_views.name",
   "public.statement_saved_views.product",
@@ -100978,6 +100980,16 @@
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
+   "decided_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "decided_by": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: default-deny classification; encrypt or justify in overrides"
+   ],
    "description": [
     "S2",
     "plaintext-debt",
@@ -101002,6 +101014,11 @@
     "O1",
     "plaintext-justified",
     "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "resolution_note": [
+    "S2",
+    "plaintext-debt",
+    "phase-messages/phase2-personal: user-authored content, field-encrypt"
    ],
    "status": [
     "O1",
