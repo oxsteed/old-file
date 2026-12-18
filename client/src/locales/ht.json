@@ -33647,7 +33647,8 @@
           "storeNote": "N ap montre {{store}} sèlman.",
           "storeFallback": "Magazen {{id}}",
           "archivedStore": "{{store}} (achive)",
-          "archivedNote": "Magazen sa a achive epi li pa ka pran kòmand. Chif li yo parèt pou referans sèlman."
+          "archivedNote": "Magazen sa a achive epi li pa ka pran kòmand. Chif li yo parèt pou referans sèlman.",
+          "archivedAggregateNote": "Total yo gen ladan yo {{count}} magazen ki achive, yo montre yo kòm referans. Magazen ki achive yo pa ka resevwa nouvo kòmand."
         },
         "truth": {
           "title": "Louvri epi l ap pran kòmand",

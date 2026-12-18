@@ -337,6 +337,12 @@ async function resolveMerchantHomeScope(db, { restaurant, userId, locationId = n
   const visibleLocations = assigned
     ? locations.filter((loc) => assignedIds.includes(loc.id))
     : activeLocations;
+  // Archived stores whose rows still fold into an aggregate payload
+  // (all-store queries carry no location filter; an assigned aggregate
+  // includes its archived assignments). Labeled in the payload so the
+  // totals never silently include a store with no card.
+  const archivedLocations = locations.filter((loc) => loc.status === 'archived'
+    && (!assigned || assignedIds.includes(loc.id)));
   const roleByLocation = new Map();
   for (const assignment of locationScope.assignments || []) {
     roleByLocation.set(Number(assignment.location_id), assignment.role_override || restaurant.effective_role);
@@ -354,6 +360,8 @@ async function resolveMerchantHomeScope(db, { restaurant, userId, locationId = n
     return {
       mode: 'store',
       assigned,
+      archivedStoreIds: archivedLocations.map((loc) => loc.id),
+      aggregateIncludesArchived: false,
       locationIds: [id],
       selectedLocationId: id,
       locations: visibleLocations,
@@ -366,6 +374,8 @@ async function resolveMerchantHomeScope(db, { restaurant, userId, locationId = n
     return {
       mode: 'assigned',
       assigned,
+      archivedStoreIds: archivedLocations.map((loc) => loc.id),
+      aggregateIncludesArchived: archivedLocations.length > 0,
       locationIds: assignedIds,
       selectedLocationId: null,
       locations: visibleLocations,
@@ -377,6 +387,8 @@ async function resolveMerchantHomeScope(db, { restaurant, userId, locationId = n
   return {
     mode: 'all',
     assigned,
+    archivedStoreIds: archivedLocations.map((loc) => loc.id),
+    aggregateIncludesArchived: archivedLocations.length > 0,
     locationIds: null,
     selectedLocationId: null,
     locations: visibleLocations,
@@ -389,8 +401,9 @@ async function resolveMerchantHomeScope(db, { restaurant, userId, locationId = n
 /**
  * Resolve the target store for a mutation (pause/snooze). An explicit
  * store is validated; an assigned member with one store defaults to it,
- * with several must choose; an all-store member with no store targets
- * the restaurant as a whole (locationId null).
+ * with several must choose. An all-store member must choose too: one
+ * store, or the explicit restaurantWide marker. An omitted store never
+ * silently targets the restaurant as a whole.
  */
 async function resolveMutationTarget(db, {
   restaurant, userId, locationId = null, restaurantWide = false,
@@ -425,7 +438,7 @@ async function resolveMutationTarget(db, {
     }
     return { locationId: scope.locationIds[0], roles: scope.roles, assigned: true };
   }
-  return { locationId: null, roles: scope.roles, assigned: false, restaurantWide: true };
+  throw new AppError('Choose a store or all stores', 400, 'location_required');
 }
 
 async function resolvePermissions(restaurant, userId, roles, deps = {}) {
@@ -627,12 +640,21 @@ async function lockChannelKeys(db, keys) {
  * `inTransaction` callers get a savepoint around the pause read so a
  * missing pause table (pre-migration deploy) cannot poison their
  * transaction, plus the advisory lock held to commit. `evaluateAt`
- * is the scheduled fulfillment instant for hours evaluation; pauses
- * and status always evaluate now.
+ * is the scheduled fulfillment instant: hours, timed pauses, and the
+ * temporary closure evaluate at that instant (a pause or closure that
+ * ends before fulfillment does not block a scheduled order), while
+ * indefinite blocks (legacy pause flag, disabled channel, inactive
+ * restaurant/store) block at any instant. A past `evaluateAt` is not
+ * a scheduled instant and evaluates as now, matching createOrder.
+ * `location` is the caller-resolved store row (quote/create/POS
+ * already resolved it against this restaurant); when supplied and it
+ * matches `locationId`, it is trusted instead of re-queried. Callers
+ * without a resolved row (marketplace ingest) get the lookup and its
+ * location_not_found contract.
  */
 async function assertChannelAccepting(db, {
-  restaurant = null, restaurantId, locationId = null, channel,
-  inTransaction = false, evaluateAt = null, now = new Date(),
+  restaurant = null, restaurantId, locationId = null, location: resolvedLocation = null,
+  channel, inTransaction = false, evaluateAt = null, now = new Date(),
 }) {
   const validChannel = validateChannel(channel);
   let row = restaurant;
@@ -672,33 +694,57 @@ async function assertChannelAccepting(db, {
   }
   let location = null;
   if (locationId != null) {
-    const { rows } = await db.query(
-      `SELECT id, status, operating_hours, timezone
-         FROM restaurant_locations WHERE id = $1 AND restaurant_id = $2`,
-      [locationId, row.id]
-    );
-    location = rows[0]
-      ? {
-        id: Number(rows[0].id), status: rows[0].status,
-        operating_hours: rows[0].operating_hours, timezone: rows[0].timezone,
-      }
-      : null;
-    if (!location) {
+    if (resolvedLocation && Number(resolvedLocation.id) === Number(locationId)
+      && (resolvedLocation.restaurant_id == null
+        || Number(resolvedLocation.restaurant_id) === Number(row.id))) {
+      location = {
+        id: Number(resolvedLocation.id),
+        status: resolvedLocation.status,
+        operating_hours: resolvedLocation.operating_hours,
+        timezone: resolvedLocation.timezone,
+      };
+    } else if (resolvedLocation) {
       throw new AppError('Store not found', 404, 'location_not_found');
+    } else {
+      const { rows } = await db.query(
+        `SELECT id, status, operating_hours, timezone
+           FROM restaurant_locations WHERE id = $1 AND restaurant_id = $2`,
+        [locationId, row.id]
+      );
+      location = rows[0]
+        ? {
+          id: Number(rows[0].id), status: rows[0].status,
+          operating_hours: rows[0].operating_hours, timezone: rows[0].timezone,
+        }
+        : null;
+      if (!location) {
+        throw new AppError('Store not found', 404, 'location_not_found');
+      }
     }
   }
-  const hoursInstant = evaluateAt && !Number.isNaN(new Date(evaluateAt).getTime())
+  const scheduledInstant = evaluateAt
+    && !Number.isNaN(new Date(evaluateAt).getTime())
+    && new Date(evaluateAt).getTime() > now.getTime()
     ? new Date(evaluateAt)
-    : now;
-  // Pauses/status/legacy evaluate now; only hours move to the
-  // scheduled instant, so evaluate the state twice and merge.
-  const stateNow = channelStateAtStore(row, pauses, validChannel, location, now);
-  let state = stateNow;
-  if (hoursInstant.getTime() !== now.getTime()
-    && (stateNow.accepting || stateNow.source === 'hours_closed')) {
-    const scheduled = channelStateAtStore(row, pauses, validChannel, location, hoursInstant);
-    state = { ...scheduled, paused: stateNow.paused, pause: stateNow.pause };
-    if (stateNow.source === 'channel_pause') state = stateNow;
+    : null;
+  // Scheduled fulfillment evaluates the whole timed state at that
+  // instant: only pauses still running then block, and the temporary
+  // closure/hours checks read the same instant. Indefinite legacy and
+  // status blocks are instant-independent in legacyChannelState.
+  const state = scheduledInstant
+    ? channelStateAtStore(
+      row,
+      pauses.filter((pause) => new Date(pause.pausedUntil) > scheduledInstant),
+      validChannel, location, scheduledInstant
+    )
+    : channelStateAtStore(row, pauses, validChannel, location, now);
+  if (scheduledInstant && !state.accepting && state.source === 'hours_closed') {
+    // Scheduled-hours rejection keeps the established F-11 contract
+    // (400 validation_failed on scheduledFor) in both quote and
+    // create, instead of the gate's 409 channel contract.
+    throw new AppError('Validation failed', 400, 'validation_failed', {
+      scheduledFor: 'The restaurant is closed at the scheduled time',
+    });
   }
   if (!state.accepting) {
     throw new AppError(
@@ -921,14 +967,19 @@ async function authorizeExceptionSnooze(db, {
   const generatedKeys = new Set();
   const collect = (payload) => {
     const data = payload?.sections?.exceptions?.data;
+    // generatedKeys is the uncapped auth collection; active/snoozed
+    // stay as a fallback shape.
+    for (const key of data?.generatedKeys || []) generatedKeys.add(key);
     for (const entry of [...(data?.active || []), ...(data?.snoozed || [])]) {
       generatedKeys.add(entry.key);
     }
   };
-  collect(await getMerchantHome(db, { restaurant, userId, locationId: null, deps }));
+  collect(await getMerchantHome(db, {
+    restaurant, userId, locationId: null, deps, forExceptionAuth: true,
+  }));
   if (!generatedKeys.has(parsed.key) && parsed.locationId != null) {
     collect(await getMerchantHome(db, {
-      restaurant, userId, locationId: parsed.locationId, deps,
+      restaurant, userId, locationId: parsed.locationId, deps, forExceptionAuth: true,
     }));
   }
   if (!generatedKeys.has(parsed.key)) {
@@ -964,6 +1015,10 @@ async function snoozeException(db, {
     durationMinutes, until: snoozedUntil,
     maxMinutes: SNOOZE_MAX_MINUTES, minMinutes: 5, now,
   });
+  // Serialize concurrent first snoozes for this key: the FOR UPDATE
+  // below locks nothing when no active row exists yet, so two writers
+  // would race the partial unique index and one would 500.
+  await lockChannelKeys(db, [`merchant-home:snooze:${restaurant.id}:${parsed.key}`]);
   const { rows: priorRows } = await db.query(
     `SELECT id, exception_key, location_id, reason, snoozed_until,
             created_by, created_at, updated_at
@@ -995,6 +1050,7 @@ async function snoozeException(db, {
 
 async function clearExceptionSnooze(db, { restaurant, userId, exceptionKey }) {
   const parsed = validateExceptionKey(parseExceptionKey(exceptionKey));
+  await lockChannelKeys(db, [`merchant-home:snooze:${restaurant.id}:${parsed.key}`]);
   const { rows } = await db.query(
     `UPDATE restaurant_exception_snoozes
         SET cleared_at = NOW(), cleared_by = $3, updated_at = NOW()
@@ -1110,17 +1166,31 @@ async function kpisSection(db, { restaurant, scope, permissions, effectiveRoleRa
   const businessDate = businessDateFor(
     now, storeTimezone, primaryStore?.day_start_hour || 0
   );
-  // Labor/food take one date window; when scoped stores sit on
-  // different business dates or timezones that window cannot align
-  // with every store's sales day, so the payload says so (partial)
-  // instead of presenting a clean percentage.
+  // Labor takes one calendar-date window in the restaurant timezone
+  // (computeLabor entry_date + restaurant-tz buckets); sales take each
+  // store's business date (store timezone + day-start shift). The two
+  // windows align only when every scoped store shares the restaurant
+  // timezone and a zero day-start. Any other shape (store timezone
+  // differs from the restaurant's, a day-start shift, stores on
+  // different business dates/timezones/day-starts) is labeled partial
+  // instead of presenting a clean percentage across mismatched days.
   const scopedBusinessDates = new Set(scope.scopedLocations.map((loc) => businessDateFor(
     now, loc.timezone || timezone, loc.day_start_hour || 0
   )));
   const scopedTimezones = new Set(scope.scopedLocations.map(
     (loc) => safeTimezone(loc.timezone || timezone)
   ));
-  const windowMismatch = scopedBusinessDates.size > 1 || scopedTimezones.size > 1;
+  const scopedDayStarts = new Set(scope.scopedLocations.map(
+    (loc) => Number(loc.day_start_hour) || 0
+  ));
+  const windowMismatch = scopedBusinessDates.size > 1 || scopedTimezones.size > 1
+    || scopedDayStarts.size > 1;
+  // Food cost takes the primary store's timezone + day-start, so a
+  // single store aligns; labor's restaurant-timezone calendar window
+  // does not align with a shifted or differently-zoned store day.
+  const laborWindowMismatch = windowMismatch
+    || [...scopedDayStarts].some((hour) => hour !== 0)
+    || [...scopedTimezones].some((tz) => tz !== timezone);
   // Sales facts with a wide date window; the outer filter pins each row
   // to its own store's business date (timezone + day-start shift).
   const fromDate = new Date(now.getTime() - 2 * 86400000).toISOString().slice(0, 10);
@@ -1214,7 +1284,7 @@ async function kpisSection(db, { restaurant, scope, permissions, effectiveRoleRa
           && Number(bucket.net_tips_cents) !== 0
       ) ? ['excluded_tips'] : []),
       ...(currencyMismatch ? ['currency_mismatch'] : []),
-      ...(windowMismatch ? ['window_mismatch'] : []),
+      ...(laborWindowMismatch ? ['window_mismatch'] : []),
     ];
     data.labor = {
       status: 'ok',
@@ -1930,8 +2000,14 @@ function exceptionEntry({ kind, locationSegment, channel = null, severity, count
   };
 }
 
-async function exceptionsSection(db, { restaurant, scope, permissions, sections }) {
-  const can = (codes) => hasAnyPermission(permissions, codes);
+async function exceptionsSection(db, {
+  restaurant, scope, permissions, sections, collectAllKeys = false,
+}) {
+  // Auth collection (collectAllKeys) generates every exception the
+  // caller's scope can produce: the domain permission was already
+  // checked by authorizeExceptionSnooze, so section view gates must
+  // not hide a snoozable key from its own authorization check.
+  const can = (codes) => collectAllKeys || hasAnyPermission(permissions, codes);
   const found = [];
   const queue = sections.queue.status === 'ok' ? sections.queue.data : null;
   if (queue && can(SECTION_GATES.queue)) {
@@ -2088,6 +2164,11 @@ async function exceptionsSection(db, { restaurant, scope, permissions, sections 
   }
   const shown = active.slice(0, EXCEPTION_CAP);
   return {
+    // Internal auth collection only: every generated key, past the
+    // display cap, so a ranked-below-the-cap exception stays snoozable.
+    ...(collectAllKeys
+      ? { generatedKeys: [...active, ...snoozed].map((entry) => entry.key) }
+      : {}),
     active: shown,
     activeCount: active.length,
     shownCount: shown.length,
@@ -2115,6 +2196,11 @@ async function runSection(name, allowed, asOf, load) {
 
 async function getMerchantHome(db = pool, {
   restaurant, userId, locationId = null, now = new Date(), deps = {},
+  // Internal only (snooze authorization): load exception-domain
+  // sections without view gates and collect every generated key.
+  // Never set from request input; the payload is not returned to the
+  // caller in that mode, only the key set is read.
+  forExceptionAuth = false,
 } = {}) {
   const scope = await resolveMerchantHomeScope(db, { restaurant, userId, locationId });
   const permissions = await resolvePermissions(restaurant, userId, scope.roles, deps);
@@ -2138,28 +2224,29 @@ async function getMerchantHome(db = pool, {
     },
   };
 
+  const domainAllowed = (codes) => forExceptionAuth || can(codes);
   const [truth, kpis, queue, kitchen, staff, inventory, money, stores, setup, support] =
     await Promise.all([
-      runSection('truth', can(SECTION_GATES.truth), asOf,
+      runSection('truth', domainAllowed(SECTION_GATES.truth), asOf,
         () => truthSection(db, { restaurant, scope, now })),
       runSection('kpis', can(SECTION_GATES.kpis), asOf,
         () => kpisSection(db, { restaurant, scope, permissions, effectiveRoleRank, now, deps })),
-      runSection('queue', can(SECTION_GATES.queue), asOf,
+      runSection('queue', domainAllowed(SECTION_GATES.queue), asOf,
         () => queueSection(db, { restaurant, scope, permissions, now })),
-      runSection('kitchen', can(SECTION_GATES.kitchen), asOf,
+      runSection('kitchen', domainAllowed(SECTION_GATES.kitchen), asOf,
         () => kitchenSection(db, { restaurant, scope })),
       runSection('staff', can(SECTION_GATES.staff), asOf,
         () => staffSection(db, { restaurant, scope })),
-      runSection('inventory', can(SECTION_GATES.inventory), asOf,
+      runSection('inventory', domainAllowed(SECTION_GATES.inventory), asOf,
         () => inventorySection(db, { restaurant, scope })),
       // Restaurant-level money never reaches an assigned member.
-      runSection('money', can(SECTION_GATES.money) && !scope.assigned, asOf,
+      runSection('money', domainAllowed(SECTION_GATES.money) && !scope.assigned, asOf,
         () => moneySection(db, { restaurant })),
       runSection('stores', can(SECTION_GATES.stores), asOf,
         () => storesSection(db, { restaurant, scope, now })),
-      runSection('setup', can(SECTION_GATES.setup), asOf,
+      runSection('setup', domainAllowed(SECTION_GATES.setup), asOf,
         () => setupSection(db, { restaurant, scope })),
-      runSection('support', can(SECTION_GATES.support), asOf,
+      runSection('support', domainAllowed(SECTION_GATES.support), asOf,
         () => supportSection(db, { restaurant, scope })),
     ]);
   const sections = {
@@ -2169,8 +2256,12 @@ async function getMerchantHome(db = pool, {
     SECTION_GATES.queue, SECTION_GATES.truth, SECTION_GATES.inventory,
     SECTION_GATES.kitchen, SECTION_GATES.support, SECTION_GATES.money, SECTION_GATES.setup,
   ].some((codes) => can(codes));
-  sections.exceptions = await runSection('exceptions', anyExceptionDomain, asOf,
-    () => exceptionsSection(db, { restaurant, scope, permissions, sections }));
+  sections.exceptions = await runSection(
+    'exceptions', forExceptionAuth || anyExceptionDomain, asOf,
+    () => exceptionsSection(db, {
+      restaurant, scope, permissions, sections, collectAllKeys: forExceptionAuth,
+    })
+  );
 
   return {
     restaurantId: Number(restaurant.id),
@@ -2180,10 +2271,12 @@ async function getMerchantHome(db = pool, {
       assigned: scope.assigned,
       selectedLocationId: scope.selectedLocationId,
       locationIds: scope.locationIds,
-      // An archived store in scope is honestly unavailable, not a
-      // silently empty aggregate.
-      archivedStoreIds: scope.scopedLocations
-        .filter((loc) => loc.status === 'archived').map((loc) => loc.id),
+      // Archived stores are labeled, never silently folded in: in an
+      // aggregate their rows are included (stranded orders stay
+      // visible) and aggregateIncludesArchived says so; a selected
+      // archived store is honestly unavailable, not an empty page.
+      archivedStoreIds: scope.archivedStoreIds || [],
+      aggregateIncludesArchived: scope.aggregateIncludesArchived === true,
       allScopedArchived: scope.scopedLocations.length > 0
         && scope.scopedLocations.every((loc) => loc.status === 'archived'),
       // Store picker: identity only, already assignment-filtered.

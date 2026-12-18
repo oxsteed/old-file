@@ -580,6 +580,13 @@ export default function MerchantHomeV2({
           {t('food.merchantHome.scope.archivedNote')}
         </p>
       )}
+      {!locationId && scope?.aggregateIncludesArchived && !scope?.allScopedArchived && (
+        <p className="mh-refresh-failed" role="status">
+          {t('food.merchantHome.scope.archivedAggregateNote', {
+            count: (scope.archivedStoreIds || []).length,
+          })}
+        </p>
+      )}
 
       <section id="merchant-home-truth" className="mh-card mh-hero" aria-label={t('food.merchantHome.truth.title')}>
         <div className="mh-hero-head">

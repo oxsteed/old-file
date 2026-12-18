@@ -33647,7 +33647,8 @@
           "storeNote": "Mostrando solo {{store}}.",
           "storeFallback": "Tienda {{id}}",
           "archivedStore": "{{store}} (archivada)",
-          "archivedNote": "Esta tienda está archivada y no acepta pedidos. Sus cifras se muestran solo como referencia."
+          "archivedNote": "Esta tienda está archivada y no acepta pedidos. Sus cifras se muestran solo como referencia.",
+          "archivedAggregateNote": "Los totales incluyen {{count}} tienda(s) archivada(s), mostradas como referencia. Las tiendas archivadas no pueden recibir pedidos nuevos."
         },
         "truth": {
           "title": "Abierto y aceptando",

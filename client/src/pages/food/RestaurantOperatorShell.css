@@ -252,7 +252,13 @@
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  /* Language/theme controls inherit the dark rail surface. */
+}
+
+/* Only the triggers sit on the dark rail. The language menu is a
+   sibling of its trigger and keeps the page theme tokens, so in
+   light mode its near-white card never inherits rail text color. */
+.ros-preference-controls > button,
+.ros-preference-controls > div > button[aria-haspopup='listbox'] {
   --color-text: #eef2f8;
   --color-border: #2a3a50;
 }

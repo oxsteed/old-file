@@ -33647,7 +33647,8 @@
           "storeNote": "Showing {{store}} only.",
           "storeFallback": "Store {{id}}",
           "archivedStore": "{{store}} (archived)",
-          "archivedNote": "This store is archived and unavailable for ordering. Its numbers are shown for reference only."
+          "archivedNote": "This store is archived and unavailable for ordering. Its numbers are shown for reference only.",
+          "archivedAggregateNote": "Totals include {{count}} archived store(s), shown for reference. Archived stores cannot take new orders."
         },
         "truth": {
           "title": "Open and accepting",

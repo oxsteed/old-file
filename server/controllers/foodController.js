@@ -3294,17 +3294,39 @@ exports.quoteOrder = async (req, res, next) => {
       throw new AppError('Restaurant is not accepting orders from this channel', 409, 'restaurant_not_accepting_orders');
     }
     // D-2313: a quote must never succeed where creation would be
-    // rejected, including legacy and per-channel pauses. Hours
-    // evaluate at the scheduled fulfillment instant when one is given.
+    // rejected, including legacy and per-channel pauses. The
+    // scheduled instant validates exactly as in createOrder (invalid,
+    // past, or beyond 48 hours rejects) and timed blocks evaluate at
+    // that instant. selectedStore is already resolved against this
+    // restaurant above, so the gate trusts it instead of re-querying.
     const quoteScheduledRawEarly = req.body.scheduledFor ?? req.body.scheduled_for;
-    const quoteScheduledEarly = quoteScheduledRawEarly
-      ? new Date(quoteScheduledRawEarly) : null;
+    let quoteScheduledEarly = null;
+    if (quoteScheduledRawEarly !== undefined && quoteScheduledRawEarly !== null
+      && quoteScheduledRawEarly !== '') {
+      quoteScheduledEarly = new Date(quoteScheduledRawEarly);
+      if (Number.isNaN(quoteScheduledEarly.getTime())) {
+        throw new AppError('Validation failed', 400, 'validation_failed', {
+          scheduledFor: 'Invalid scheduled fulfillment time',
+        });
+      }
+      const quoteMsFromNow = quoteScheduledEarly.getTime() - Date.now();
+      if (quoteMsFromNow <= 0) {
+        throw new AppError('Validation failed', 400, 'validation_failed', {
+          scheduledFor: 'Scheduled time must be in the future',
+        });
+      }
+      if (quoteMsFromNow > 48 * 60 * 60 * 1000) {
+        throw new AppError('Validation failed', 400, 'validation_failed', {
+          scheduledFor: 'Scheduled time must be within 48 hours',
+        });
+      }
+    }
     await assertChannelAccepting(pool, {
       restaurant,
       locationId: selectedStore ? Number(selectedStore.id) : selectedLocationId,
+      location: selectedStore || null,
       channel: isInStore ? 'in_store' : 'online',
-      evaluateAt: quoteScheduledEarly
-        && !Number.isNaN(quoteScheduledEarly.getTime()) ? quoteScheduledEarly : null,
+      evaluateAt: quoteScheduledEarly,
     });
     const restaurantFulfillmentModes = Array.isArray(restaurant.fulfillment_modes) && restaurant.fulfillment_modes.length
       ? restaurant.fulfillment_modes
@@ -3920,22 +3942,41 @@ exports.createOrder = async (req, res, next) => {
       // store. The legacy manual pause still never blocks in-store
       // ordering; an explicit in_store pause does.
       const createScheduledRawEarly = req.body.scheduledFor ?? req.body.scheduled_for;
-      const createScheduledEarly = createScheduledRawEarly
-        ? new Date(createScheduledRawEarly) : null;
-      const createEvaluateAt = createScheduledEarly
-        && !Number.isNaN(createScheduledEarly.getTime())
-        && createScheduledEarly.getTime() > Date.now()
-        ? createScheduledEarly : null;
+      let createEvaluateAt = null;
+      if (createScheduledRawEarly !== undefined && createScheduledRawEarly !== null
+        && createScheduledRawEarly !== '') {
+        createEvaluateAt = new Date(createScheduledRawEarly);
+        if (Number.isNaN(createEvaluateAt.getTime())) {
+          throw new AppError('Validation failed', 400, 'validation_failed', {
+            scheduledFor: 'Invalid scheduled fulfillment time',
+          });
+        }
+        const createMsFromNow = createEvaluateAt.getTime() - Date.now();
+        if (createMsFromNow <= 0) {
+          throw new AppError('Validation failed', 400, 'validation_failed', {
+            scheduledFor: 'Scheduled time must be in the future',
+          });
+        }
+        if (createMsFromNow > 48 * 60 * 60 * 1000) {
+          throw new AppError('Validation failed', 400, 'validation_failed', {
+            scheduledFor: 'Scheduled time must be within 48 hours',
+          });
+        }
+      }
       await assertChannelAccepting(client, {
         restaurant,
         locationId: orderLocationId,
+        location: orderLocation || null,
         channel: isInStore ? 'in_store' : 'online',
         inTransaction: true,
         evaluateAt: createEvaluateAt,
       });
-      if (!isInStore) {
+      if (!isInStore && !createEvaluateAt) {
+        // Scheduled orders already passed the gate's scheduled-hours
+        // check (and the F-11 validation below); only immediate
+        // orders gate on hours right now.
         const hoursStatus = evaluateOperatingHours(
-          orderOperatingHours, orderTimezone, createEvaluateAt || new Date()
+          orderOperatingHours, orderTimezone, new Date()
         );
         if (!hoursStatus.isOpen) {
           throw new AppError(

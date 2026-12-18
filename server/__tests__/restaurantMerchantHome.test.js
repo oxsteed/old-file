@@ -381,3 +381,165 @@ describe('fix-round server truth', () => {
     expect(ownerTarget).toMatchObject({ locationId: null, restaurantWide: true });
   });
 });
+
+describe('round2 review fixes', () => {
+  const locations = [
+    {
+      id: 7, name: 'Main', status: 'active', is_primary: true,
+      timezone: 'America/New_York', operating_hours: {}, day_start_hour: 0,
+      currency_code: 'USD', address_city: null, address_state: null,
+    },
+    {
+      id: 9, name: 'Old', status: 'archived', is_primary: false,
+      timezone: 'America/New_York', operating_hours: {}, day_start_hour: 0,
+      currency_code: 'USD', address_city: null, address_state: null,
+    },
+  ];
+  function scopeDb(assignments = []) {
+    return {
+      query: jest.fn(async (sql) => {
+        if (sql.includes('FROM restaurant_locations')) return { rows: locations };
+        if (sql.includes('restaurant_location_memberships')) return { rows: assignments };
+        return { rows: [] };
+      }),
+    };
+  }
+
+  test('M2: all-store member must choose a store or the explicit marker', async () => {
+    await expect(svc.resolveMutationTarget(scopeDb(), {
+      restaurant: restaurant(), userId: OWNER_ID,
+    })).rejects.toMatchObject({ code: 'location_required', status: 400 });
+    await expect(svc.resolveMutationTarget(scopeDb(), {
+      restaurant: restaurant(), userId: OWNER_ID, locationId: 7,
+    })).resolves.toMatchObject({ locationId: 7 });
+    await expect(svc.resolveMutationTarget(scopeDb(), {
+      restaurant: restaurant(), userId: OWNER_ID, restaurantWide: true,
+    })).resolves.toMatchObject({ locationId: null, restaurantWide: true });
+  });
+
+  test('L2: archived rows in an aggregate are labeled, not silent', async () => {
+    const all = await svc.resolveMerchantHomeScope(scopeDb(), {
+      restaurant: restaurant(), userId: OWNER_ID, locationId: null,
+    });
+    expect(all.scopedLocations.map((loc) => loc.id)).toEqual([7]);
+    expect(all.archivedStoreIds).toEqual([9]);
+    expect(all.aggregateIncludesArchived).toBe(true);
+    const store = await svc.resolveMerchantHomeScope(scopeDb(), {
+      restaurant: restaurant(), userId: OWNER_ID, locationId: 7,
+    });
+    expect(store.aggregateIncludesArchived).toBe(false);
+  });
+
+  test('H2: caller-resolved location is trusted; unresolved keeps 404', async () => {
+    const queries = [];
+    const db = {
+      query: jest.fn(async (sql) => {
+        queries.push(sql);
+        return { rows: [] };
+      }),
+    };
+    await expect(svc.assertChannelAccepting(db, {
+      restaurant: restaurant(), locationId: 7,
+      location: { id: 7, restaurant_id: 3, status: 'active', timezone: 'UTC' },
+      channel: 'online',
+    })).resolves.toMatchObject({ accepting: true, locationId: 7 });
+    expect(queries.some((q) => q.includes('FROM restaurant_locations'))).toBe(false);
+    await expect(svc.assertChannelAccepting(db, {
+      restaurant: restaurant(), locationId: 7,
+      location: { id: 8, restaurant_id: 3, status: 'active' },
+      channel: 'online',
+    })).rejects.toMatchObject({ code: 'location_not_found', status: 404 });
+    await expect(svc.assertChannelAccepting(db, {
+      restaurant: restaurant(), locationId: 7, channel: 'online',
+    })).rejects.toMatchObject({ code: 'location_not_found', status: 404 });
+  });
+
+  test('L1: timed pause/closure evaluate at the scheduled instant', async () => {
+    const now = new Date('2026-12-17T15:00:00Z');
+    const scheduled = new Date('2026-12-17T18:00:00Z');
+    const pauseDb = (pausedUntil) => ({
+      query: jest.fn(async (sql) => {
+        if (sql.includes('restaurant_channel_pauses')) {
+          return {
+            rows: [{
+              id: 1, location_id: null, channel: 'online', reason: 'Backed up',
+              paused_until: pausedUntil, created_by: OWNER_ID, created_at: now,
+            }],
+          };
+        }
+        return { rows: [] };
+      }),
+    });
+    // Pause ends before fulfillment: scheduled order accepts.
+    await expect(svc.assertChannelAccepting(pauseDb(new Date('2026-12-17T16:00:00Z')), {
+      restaurant: restaurant(), channel: 'online', evaluateAt: scheduled, now,
+    })).resolves.toMatchObject({ accepting: true });
+    // Pause covers fulfillment: blocks.
+    await expect(svc.assertChannelAccepting(pauseDb(new Date('2026-12-17T19:00:00Z')), {
+      restaurant: restaurant(), channel: 'online', evaluateAt: scheduled, now,
+    })).rejects.toMatchObject({ fields: { source: 'channel_pause' } });
+    const emptyDb = { query: jest.fn(async () => ({ rows: [] })) };
+    // Temporary closure ending before fulfillment accepts; covering blocks.
+    await expect(svc.assertChannelAccepting(emptyDb, {
+      restaurant: restaurant({ temporarily_closed_until: '2026-12-17T16:00:00Z' }),
+      channel: 'online', evaluateAt: scheduled, now,
+    })).resolves.toMatchObject({ accepting: true });
+    await expect(svc.assertChannelAccepting(emptyDb, {
+      restaurant: restaurant({ temporarily_closed_until: '2026-12-17T19:00:00Z' }),
+      channel: 'online', evaluateAt: scheduled, now,
+    })).rejects.toMatchObject({ fields: { source: 'temporarily_closed' } });
+    // Indefinite legacy pause blocks at any instant.
+    await expect(svc.assertChannelAccepting(emptyDb, {
+      restaurant: restaurant({ is_accepting_orders_now: false }),
+      channel: 'online', evaluateAt: scheduled, now,
+    })).rejects.toMatchObject({ fields: { source: 'legacy_pause' } });
+    // A past evaluateAt evaluates as now (closure already ended).
+    await expect(svc.assertChannelAccepting(emptyDb, {
+      restaurant: restaurant({ temporarily_closed_until: '2026-12-17T14:00:00Z' }),
+      channel: 'online', evaluateAt: new Date('2026-12-17T13:00:00Z'), now,
+    })).resolves.toMatchObject({ accepting: true });
+    // Scheduled hours-closed keeps the F-11 400 contract.
+    await expect(svc.assertChannelAccepting(emptyDb, {
+      restaurant: restaurant({
+        operating_hours: { weekly: { thu: { open: '09:00', close: '17:00' } } },
+      }),
+      channel: 'online',
+      evaluateAt: new Date('2026-12-17T23:00:00Z'), // Thu 18:00 EST, closed
+      now,
+    })).rejects.toMatchObject({
+      code: 'validation_failed', status: 400,
+      fields: { scheduledFor: 'The restaurant is closed at the scheduled time' },
+    });
+  });
+
+  test('M3: snooze create/clear take the per-key advisory lock first', async () => {
+    const calls = [];
+    const db = {
+      query: jest.fn(async (sql, params) => {
+        calls.push({ sql, params });
+        if (sql.includes('INSERT INTO restaurant_exception_snoozes')) {
+          return {
+            rows: [{
+              id: 5, exception_key: 'late_orders:7', location_id: 7,
+              reason: 'Runner dispatched', snoozed_until: new Date(Date.now() + 3600000),
+              created_by: OWNER_ID, created_at: new Date(), updated_at: new Date(),
+            }],
+          };
+        }
+        return { rows: [] };
+      }),
+    };
+    await svc.snoozeException(db, {
+      restaurant: restaurant(), userId: OWNER_ID, exceptionKey: 'late_orders:7',
+      durationMinutes: 60, reason: 'Runner dispatched',
+    });
+    expect(calls[0].sql).toContain('pg_advisory_xact_lock');
+    expect(calls[0].params).toEqual(['merchant-home:snooze:3:late_orders:7']);
+    calls.length = 0;
+    await svc.clearExceptionSnooze(db, {
+      restaurant: restaurant(), userId: OWNER_ID, exceptionKey: 'late_orders:7',
+    });
+    expect(calls[0].sql).toContain('pg_advisory_xact_lock');
+    expect(calls[0].params).toEqual(['merchant-home:snooze:3:late_orders:7']);
+  });
+});

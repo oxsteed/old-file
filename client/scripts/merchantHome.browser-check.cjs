@@ -246,8 +246,8 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
     }
     res.setHeader('content-type', 'text/html');
     res.end(`<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
-      :root{--primary-color:#9a3412;--app-text:#142036;--muted-text:#475569;--card-bg:#fff;--border-color:#dbe3ef;--soft-bg:#f1f5f9;--app-bg:#f7f9fc;--color-text:#0f172a;--color-text-faint:#374151;--color-surface:#ffffff;--color-surface-2:#f1f5f9;--color-border-strong:#cbd5e1;--color-action:#c2410c;--color-action-hover:#9a3412;--color-success:#166534;--color-success-bg:rgba(22,163,74,.08);--color-error:#b91c1c;--color-error-bg:rgba(220,38,38,.08);--color-warning:#854d0e;--color-warning-bg:rgba(202,138,4,.08);--color-info:#1d4ed8}
-      html.dark{--primary-color:#fb923c;--app-text:#e2e8f0;--muted-text:#cbd5e1;--card-bg:#162133;--border-color:#475569;--soft-bg:#1e293b;--app-bg:#0b1220;--color-text:#f1f5f9;--color-text-faint:#c0cedd;--color-surface:#111827;--color-surface-2:#1a2235;--color-border-strong:#374151;--color-success:#22c55e;--color-success-bg:rgba(34,197,94,.12);--color-error:#f87171;--color-error-bg:rgba(239,68,68,.12);--color-warning:#eab308;--color-warning-bg:rgba(234,179,8,.12);--color-info:#60a5fa}
+      :root{--primary-color:#9a3412;--app-text:#142036;--muted-text:#475569;--card-bg:#fff;--border-color:#dbe3ef;--soft-bg:#f1f5f9;--app-bg:#f7f9fc;--color-text:#0f172a;--color-text-faint:#374151;--color-surface:#ffffff;--color-surface-2:#f1f5f9;--color-border-strong:#cbd5e1;--color-action:#c2410c;--color-action-hover:#9a3412;--color-success:#166534;--color-success-bg:rgba(22,163,74,.08);--color-error:#b91c1c;--color-error-bg:rgba(220,38,38,.08);--color-warning:#854d0e;--color-warning-bg:rgba(202,138,4,.08);--color-info:#1d4ed8;--color-card-bg:#ffffff;--color-border:rgba(203,213,225,0.7);--color-primary:#9a3412;--color-text-muted:#1f2937}
+      html.dark{--primary-color:#fb923c;--app-text:#e2e8f0;--muted-text:#cbd5e1;--card-bg:#162133;--border-color:#475569;--soft-bg:#1e293b;--app-bg:#0b1220;--color-text:#f1f5f9;--color-text-faint:#c0cedd;--color-surface:#111827;--color-surface-2:#1a2235;--color-border-strong:#374151;--color-success:#22c55e;--color-success-bg:rgba(34,197,94,.12);--color-error:#f87171;--color-error-bg:rgba(239,68,68,.12);--color-warning:#eab308;--color-warning-bg:rgba(234,179,8,.12);--color-info:#60a5fa;--color-card-bg:rgba(17,24,39,0.7);--color-border:rgba(55,65,81,0.5);--color-primary:#f97316;--color-text-muted:#dbe4ef}
       body{margin:0;background:var(--app-bg);color:var(--app-text);font-family:Arial,sans-serif}
       *{box-sizing:border-box}
       ${styles}
@@ -397,6 +397,44 @@ test('merchant home v2 command center states and writes', { timeout: 120000 }, a
     );
     assert.equal(await page.getByRole('button', { name: /Current language|English/ }).count() >= 1, true);
     assert.equal(await page.getByRole('button', { name: /dark mode|light mode/i }).count(), 1);
+    // Language menu in light mode: the trigger sits on the dark rail,
+    // but the open menu keeps page tokens (dark text on the white
+    // card), never the rail's near-white text color.
+    await page.getByRole('button', { name: /Current language|English/ }).first().click();
+    await page.locator('[role="listbox"]').waitFor();
+    const languageContrast = await page.evaluate(() => {
+      const parse = (value) => {
+        const parts = value.match(/\d+(\.\d+)?/g).map(Number);
+        return { rgb: parts.slice(0, 3), alpha: parts.length > 3 ? parts[3] : 1 };
+      };
+      const over = (fg, bg) => fg.rgb.map((v, i) => v * fg.alpha + bg[i] * (1 - fg.alpha));
+      const lum = (rgb) => rgb.reduce((sum, v, i) => {
+        const c = v / 255;
+        return sum + [0.2126, 0.7152, 0.0722][i]
+          * (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
+      }, 0);
+      const ratio = (fgRgb, bgRgb) => {
+        const fg = lum(fgRgb);
+        const bg = lum(bgRgb);
+        return (Math.max(fg, bg) + 0.05) / (Math.min(fg, bg) + 0.05);
+      };
+      const menu = document.querySelector('[role="listbox"]');
+      const menuBg = over(parse(getComputedStyle(menu).backgroundColor), [255, 255, 255]);
+      const entries = [...menu.querySelectorAll('button[role="option"], input')].map((el) => {
+        const style = getComputedStyle(el);
+        const bg = over(parse(style.backgroundColor), menuBg);
+        return { text: el.textContent.trim() || el.placeholder, ratio: ratio(parse(style.color).rgb, bg) };
+      });
+      const trigger = document.querySelector('.ros-preference-controls > div > button');
+      return { entries, triggerColor: getComputedStyle(trigger).color, menuBg };
+    });
+    assert.equal(languageContrast.triggerColor, 'rgb(238, 242, 248)', 'language trigger keeps rail color');
+    assert.deepEqual(languageContrast.menuBg, [255, 255, 255], 'light language menu card is white');
+    for (const entry of languageContrast.entries) {
+      assert.equal(entry.ratio >= 4.5, true, `light language menu contrast ${entry.text} ${entry.ratio}`);
+    }
+    await page.keyboard.press('Escape');
+    await page.locator('[role="listbox"]').waitFor({ state: 'detached' });
     assert.equal(
       await page.getByRole('tablist', { name: 'Merchant sections' })
         .getAttribute('aria-orientation'),

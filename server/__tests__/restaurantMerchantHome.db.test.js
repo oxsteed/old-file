@@ -598,4 +598,84 @@ function restaurantRow(overrides = {}) {
     expect(closed.sections.truth.data.channels.in_store)
       .toMatchObject({ accepting: true, anyHoursOpen: false });
   });
+
+  test('round2 M1: labor window mismatch is partial for day-start and store timezone', async () => {
+    await db.query('UPDATE restaurant_locations SET day_start_hour = 4 WHERE id = 7');
+    const shifted = await svc.getMerchantHome(db, {
+      restaurant: restaurantRow(), userId: OWNER_ID, locationId: 7, deps,
+    });
+    expect(shifted.sections.kpis.data.labor.partial).toBe(true);
+    expect(shifted.sections.kpis.data.labor.partialReasons).toContain('window_mismatch');
+    // Food cost takes the store day-start, so it stays aligned here.
+    expect(shifted.sections.kpis.data.food.partialReasons || [])
+      .not.toContain('window_mismatch');
+
+    await db.query(
+      "UPDATE restaurant_locations SET day_start_hour = 0, timezone = 'America/Chicago' WHERE id = 7"
+    );
+    const rezoned = await svc.getMerchantHome(db, {
+      restaurant: restaurantRow(), userId: OWNER_ID, locationId: 7, deps,
+    });
+    expect(rezoned.sections.kpis.data.labor.partialReasons).toContain('window_mismatch');
+  });
+
+  test('round2 M4: snooze auth collects past the cap and past section gates', async () => {
+    // 30 extra stores each with a low-stock exception: the ranked
+    // display cap is 25, so some generated keys are never shown.
+    await db.query(`
+      INSERT INTO restaurant_locations (id, restaurant_id, name)
+      SELECT 100 + g, 3, 'Store ' || g FROM generate_series(1, 30) AS g;
+      INSERT INTO restaurant_inventory_items (restaurant_id, location_id, name, quantity, reorder_point)
+      SELECT 3, 100 + g, 'Item ' || g, 1, 10 FROM generate_series(1, 30) AS g;
+    `);
+    const payload = await svc.getMerchantHome(db, {
+      restaurant: restaurantRow(), userId: OWNER_ID, deps,
+    });
+    const exceptions = payload.sections.exceptions.data;
+    expect(exceptions.truncated).toBe(true);
+    expect(exceptions.active).toHaveLength(25);
+    expect(exceptions.generatedKeys).toBeUndefined();
+    const shown = new Set(exceptions.active.map((entry) => entry.key));
+    const hiddenKey = Array.from({ length: 30 }, (_, i) => `low_stock:${101 + i}`)
+      .find((key) => !shown.has(key));
+    expect(hiddenKey).toBeDefined();
+    await expect(svc.authorizeExceptionSnooze(db, {
+      restaurant: restaurantRow(), userId: OWNER_ID, exceptionKey: hiddenKey, deps,
+    })).resolves.toMatchObject({ parsed: { key: hiddenKey } });
+
+    // Domain permission without the section view gate still authorizes:
+    // inventory.manage alone (no inventory.view) can snooze low stock.
+    const domainOnlyDeps = {
+      ...deps,
+      getRestaurantPermissions: async () => new Set(['inventory.manage']),
+    };
+    await expect(svc.authorizeExceptionSnooze(db, {
+      restaurant: restaurantRow(), userId: OWNER_ID,
+      exceptionKey: 'low_stock:7', deps: domainOnlyDeps,
+    })).resolves.toMatchObject({ parsed: { key: 'low_stock:7' } });
+    // And a caller without the domain permission still cannot.
+    await expect(svc.authorizeExceptionSnooze(db, {
+      restaurant: restaurantRow(), userId: OWNER_ID,
+      exceptionKey: 'low_stock:7',
+      deps: { ...deps, getRestaurantPermissions: async () => new Set(['inventory.view']) },
+    })).rejects.toMatchObject({ code: 'forbidden' });
+  });
+
+  test('round2 L2: archived store rows in the aggregate are labeled', async () => {
+    await db.query(`
+      INSERT INTO restaurant_locations (id, restaurant_id, name, status)
+      VALUES (9, 3, 'Old Store', 'archived');
+      INSERT INTO food_orders (restaurant_id, business_id, location_id, status, payment_status, order_source, total_cents, queue_number)
+      VALUES (3, 42, 9, 'completed', 'paid', 'mobile', 7000, 99);
+    `);
+    const payload = await svc.getMerchantHome(db, {
+      restaurant: restaurantRow(), userId: OWNER_ID, deps,
+    });
+    expect(payload.scope.archivedStoreIds).toEqual([9]);
+    expect(payload.scope.aggregateIncludesArchived).toBe(true);
+    expect(payload.scope.stores.map((store) => store.locationId)).toEqual([7, 8]);
+    // Labeled, not excluded: base USD sales 17900 (incl. open paid
+    // orders) + archived 7000.
+    expect(payload.sections.kpis.data.salesCents).toBe(24900);
+  });
 });

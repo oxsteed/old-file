@@ -4632,6 +4632,7 @@ exports.createPosOrder = async (req, res, next) => {
       await assertChannelAccepting(client, {
         restaurant: restaurantRow,
         locationId: posLocationId,
+        location: posLocation || null,
         channel: 'in_store',
         inTransaction: true,
       });
