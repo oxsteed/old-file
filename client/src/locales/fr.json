@@ -3195,7 +3195,16 @@
     "referralLink": {
       "termsTitle": "Parrainé par un partenaire",
       "referredBy": "Vous avez été parrainé par {name}.",
-      "termsLine": "Les parrainages de ce lien rapportent une commission de {rate} % selon les conditions du programme version {version}."
+      "termsLine": "Les parrainages de ce lien rapportent une commission de {rate} % selon les conditions du programme version {version}.",
+      "claimTitle": "Soutenir ce partenaire ?",
+      "claimBody": "Vous avez déjà un compte. Confirmez pour attribuer vos achats à {name} pendant 90 jours. Il peut gagner une commission sur les achats admissibles.",
+      "claimButton": "Confirmer le partenaire",
+      "claimDecline": "Pas maintenant",
+      "claimDone": "Partenaire confirmé. Vos achats sont attribués pendant 90 jours.",
+      "claimAlready": "Ce partenaire est déjà confirmé pour votre compte.",
+      "claimConflict": "Un autre partenaire détient déjà votre attribution active, rien n’a changé.",
+      "claimSelf": "Vous ne pouvez pas attribuer vos achats à votre propre lien partenaire.",
+      "claimFailed": "Nous n’avons pas pu confirmer ce partenaire. Rien n’a changé."
     }
   },
   "statementCenter": {
@@ -27868,6 +27877,8 @@
       "earnedNote": "Les gains correspondent aux commissions gagnées par les personnes que vous avez parrainées, pas à l'argent qui vous est dû.",
       "performanceEmpty": "Aucune campagne pour l'instant. Créez un lien de parrainage pour commencer le suivi.",
       "outcomesButton": "Résultats",
+      "sourceSignup": "Nouvelle inscription",
+      "sourceExistingCustomer": "Client existant",
       "noOutcomes": "Aucune inscription via ce lien pour l'instant.",
       "pendingAge": "{days} jours en attente",
       "firstCommission": "Première commission {amount}",
@@ -48712,12 +48723,16 @@
     "approve": "Approuver",
     "decline": "Refuser",
     "resolve": "Résoudre",
+    "release": "Libérer",
+    "void": "Annuler",
+    "noteRequired": "Une note de décision est requise pour libérer ou annuler une commission retenue.",
     "confirmTitle": "Confirmer la décision",
     "confirmBody": "Enregistrer cette décision ?",
     "tab": {
       "corrections": "Corrections",
       "disputes": "Litiges",
-      "escalations": "Escalades"
+      "escalations": "Escalades",
+      "held": "Commissions retenues"
     },
     "filter": {
       "all": "Toutes"
@@ -48727,7 +48742,10 @@
       "open": "Ouverte",
       "approved": "Approuvée",
       "declined": "Refusée",
-      "resolved": "Résolue"
+      "resolved": "Résolue",
+      "disputed": "Retenue pour examen",
+      "released": "Libérée",
+      "voided": "Annulée"
     },
     "field": {
       "referred": "Parrainé",
@@ -48735,7 +48753,9 @@
       "reason": "Motif",
       "payout": "Paiement",
       "order": "Commande",
-      "raisedBy": "Signalé par"
+      "raisedBy": "Signalé par",
+      "commission": "Commission",
+      "partner": "Partenaire"
     },
     "action": {
       "reverse": "Annuler",

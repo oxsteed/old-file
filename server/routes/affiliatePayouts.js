@@ -73,6 +73,35 @@ router.post(
   strictLimiter,
   affiliatePayoutsController.decideStatementDispute
 );
+// PART-A2 (D-2322): disputed-commission admin release. Same grant
+// split as the other affiliate queues: view grant lists, manage
+// grant decides. Registered before /:programId.
+router.get(
+  '/disputed-commissions',
+  requireAdmin,
+  rejectImpersonated,
+  requirePermission('view_financials'),
+  affiliatePayoutsController.listAdminDisputedCommissions
+);
+router.post(
+  '/disputed-commissions/:commissionId/decide',
+  requireAdmin,
+  rejectImpersonated,
+  requireSuperAdminOrPermission('manage_financials'),
+  strictLimiter,
+  affiliatePayoutsController.decideDisputedCommission
+);
+// PART-A1 (D-2319): a signed-in existing customer explicitly claims
+// the partner whose link brought them. A buyer action, not a helper
+// capability: any authenticated customer may claim, impersonated
+// sessions may not.
+router.post(
+  '/referral-attributions/claim',
+  strictLimiter,
+  requireAuth,
+  rejectImpersonated,
+  affiliatePayoutsController.claimReferralAttribution
+);
 // Group 15 Slice 6e (D-837): admin queue for supplier order
 // escalations. Same grant split as the statement disputes (D-831):
 // the read-only list keeps the view grant, resolving needs the manage

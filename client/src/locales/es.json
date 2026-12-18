@@ -3195,7 +3195,16 @@
     "referralLink": {
       "termsTitle": "Referido por un socio",
       "referredBy": "Te refirió {name}.",
-      "termsLine": "Las referencias de este enlace ganan una comisión del {rate}% según los términos del programa versión {version}."
+      "termsLine": "Las referencias de este enlace ganan una comisión del {rate}% según los términos del programa versión {version}.",
+      "claimTitle": "¿Apoyar a este socio?",
+      "claimBody": "Ya tienes una cuenta. Confirma para atribuir tus compras a {name} durante los próximos 90 días. Puede ganar una comisión por compras que califiquen.",
+      "claimButton": "Confirmar socio",
+      "claimDecline": "Ahora no",
+      "claimDone": "Socio confirmado. Tus compras quedan atribuidas durante los próximos 90 días.",
+      "claimAlready": "Este socio ya está confirmado para tu cuenta.",
+      "claimConflict": "Otro socio ya tiene tu atribución activa, así que nada cambió.",
+      "claimSelf": "No puedes atribuir tus compras a tu propio enlace de socio.",
+      "claimFailed": "No pudimos confirmar a este socio. Nada cambió."
     }
   },
   "statementCenter": {
@@ -27868,6 +27877,8 @@
       "earnedNote": "Lo ganado muestra la comisión que ganaron las personas que recomendaste, no el dinero que se te debe.",
       "performanceEmpty": "Aún no hay campañas. Crea un enlace de referencia para empezar a seguir.",
       "outcomesButton": "Resultados",
+      "sourceSignup": "Registro nuevo",
+      "sourceExistingCustomer": "Cliente existente",
       "noOutcomes": "Aún no hay registros con este enlace.",
       "pendingAge": "{days} días pendiente",
       "firstCommission": "Primera comisión {amount}",
@@ -48712,12 +48723,16 @@
     "approve": "Aprobar",
     "decline": "Rechazar",
     "resolve": "Resolver",
+    "release": "Liberar",
+    "void": "Anular",
+    "noteRequired": "Se requiere una nota de decisión para liberar o anular una comisión retenida.",
     "confirmTitle": "Confirmar decisión",
     "confirmBody": "¿Registrar esta decisión?",
     "tab": {
       "corrections": "Correcciones",
       "disputes": "Disputas",
-      "escalations": "Escalaciones"
+      "escalations": "Escalaciones",
+      "held": "Comisiones retenidas"
     },
     "filter": {
       "all": "Todas"
@@ -48727,7 +48742,10 @@
       "open": "Abierta",
       "approved": "Aprobada",
       "declined": "Rechazada",
-      "resolved": "Resuelta"
+      "resolved": "Resuelta",
+      "disputed": "Retenida para revisión",
+      "released": "Liberada",
+      "voided": "Anulada"
     },
     "field": {
       "referred": "Referido",
@@ -48735,7 +48753,9 @@
       "reason": "Motivo",
       "payout": "Pago",
       "order": "Pedido",
-      "raisedBy": "Planteado por"
+      "raisedBy": "Planteado por",
+      "commission": "Comisión",
+      "partner": "Socio"
     },
     "action": {
       "reverse": "Revertir",

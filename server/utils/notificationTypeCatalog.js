@@ -522,6 +522,7 @@ const NOTIFICATION_TYPES = [
   { type: 'affiliate_statement_dispute_created', group: 'payments' },
   { type: 'affiliate_correction_request_decided', group: 'payments' },
   { type: 'affiliate_statement_dispute_decided', group: 'payments' },
+  { type: 'affiliate_disputed_commission_decided', group: 'payments' },
   { type: 'supplier_order_escalation_resolved', group: 'support' },
   { type: 'statement_ready', group: 'credit' },
   // G14-B12 (D-857): a snapshot decision notifies the snapshot's account owner.

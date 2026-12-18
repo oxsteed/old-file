@@ -1808,7 +1808,16 @@
     "referralLink": {
       "termsTitle": "Parrainé par un partenaire",
       "referredBy": "Vous avez été parrainé par {name}.",
-      "termsLine": "Les parrainages de ce lien rapportent une commission de {rate} % selon les conditions du programme version {version}."
+      "termsLine": "Les parrainages de ce lien rapportent une commission de {rate} % selon les conditions du programme version {version}.",
+      "claimTitle": "Soutenir ce partenaire ?",
+      "claimBody": "Vous avez déjà un compte. Confirmez pour attribuer vos achats à {name} pendant 90 jours. Il peut gagner une commission sur les achats admissibles.",
+      "claimButton": "Confirmer le partenaire",
+      "claimDecline": "Pas maintenant",
+      "claimDone": "Partenaire confirmé. Vos achats sont attribués pendant 90 jours.",
+      "claimAlready": "Ce partenaire est déjà confirmé pour votre compte.",
+      "claimConflict": "Un autre partenaire détient déjà votre attribution active, rien n’a changé.",
+      "claimSelf": "Vous ne pouvez pas attribuer vos achats à votre propre lien partenaire.",
+      "claimFailed": "Nous n’avons pas pu confirmer ce partenaire. Rien n’a changé."
     },
     "inviteAccept": "Accepter l'invitation",
     "inviteAccepted": "Bienvenue dans l’équipe. Votre invitation est acceptée.",

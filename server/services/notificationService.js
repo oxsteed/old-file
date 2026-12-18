@@ -519,6 +519,7 @@ exports.sendNotification = async ({
       // correction request, statement dispute, or escalation.
       'affiliate_correction_request_created', 'affiliate_statement_dispute_created',
       'affiliate_correction_request_decided', 'affiliate_statement_dispute_decided',
+      'affiliate_disputed_commission_decided',
       'supplier_order_escalation_resolved',
       // Slice 6h (790, D-870): a resolved return emails the buyer the
       // same way as the order decision notices — one event, outcome

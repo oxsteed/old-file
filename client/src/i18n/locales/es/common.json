@@ -1808,7 +1808,16 @@
     "referralLink": {
       "termsTitle": "Referido por un socio",
       "referredBy": "Te refirió {name}.",
-      "termsLine": "Las referencias de este enlace ganan una comisión del {rate}% según los términos del programa versión {version}."
+      "termsLine": "Las referencias de este enlace ganan una comisión del {rate}% según los términos del programa versión {version}.",
+      "claimTitle": "¿Apoyar a este socio?",
+      "claimBody": "Ya tienes una cuenta. Confirma para atribuir tus compras a {name} durante los próximos 90 días. Puede ganar una comisión por compras que califiquen.",
+      "claimButton": "Confirmar socio",
+      "claimDecline": "Ahora no",
+      "claimDone": "Socio confirmado. Tus compras quedan atribuidas durante los próximos 90 días.",
+      "claimAlready": "Este socio ya está confirmado para tu cuenta.",
+      "claimConflict": "Otro socio ya tiene tu atribución activa, así que nada cambió.",
+      "claimSelf": "No puedes atribuir tus compras a tu propio enlace de socio.",
+      "claimFailed": "No pudimos confirmar a este socio. Nada cambió."
     },
     "inviteAccept": "Aceptar invitación",
     "inviteAccepted": "Bienvenido al equipo. Tu invitación fue aceptada.",

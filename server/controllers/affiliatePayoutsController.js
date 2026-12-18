@@ -28,6 +28,7 @@ const {
   listReferralAttributions: listReferralAttributionsFromDb,
   serializeReferralAttribution,
   referralPerformance,
+  claimExistingCustomerAttribution,
 } = require('../services/affiliateReferralLinks');
 const { issueStepupChallenge } = require('../services/stepupChallengeService');
 const { sendNotification } = require('../services/notificationService');
@@ -3208,6 +3209,7 @@ async function calculateAndCreatePayout(req, res, next) {
       const candidates = await client.query(
         `SELECT affiliate_commissions.id,
            affiliate_commissions.order_id,
+           affiliate_commissions.disputed_decision,
            (CASE
              WHEN oi.order_id IS NULL THEN (
                CASE
@@ -3280,7 +3282,15 @@ async function calculateAndCreatePayout(req, res, next) {
       // kept share cannot be computed; either way it is not claimable.
       // Number(null) is 0, so uncomputable rows fall out here too.
       const claimable = (candidates.rows || [])
-        .map((row) => ({ id: row.id, orderId: row.order_id, keptCents: Number(row.kept_cents) }))
+        .map((row) => ({
+          id: row.id,
+          orderId: row.order_id,
+          keptCents: Number(row.kept_cents),
+          // PART-A2 (D-2322): an admin-released row carries its
+          // clearance; the screen must not re-block what an admin
+          // already decided, or release would be a dead end again.
+          adminReleased: row.disputed_decision === 'released',
+        }))
         .filter((row) => Number.isSafeInteger(row.keptCents) && row.keptCents > 0);
 
       // G15-A8 (D-907): the fraud screen gates the claim. Each claimable
@@ -3296,6 +3306,10 @@ async function calculateAndCreatePayout(req, res, next) {
       const fraudScreen = { blocked: [], held: [], legacyRebateExcluded };
       const screenedClaimable = [];
       for (const row of claimable) {
+        if (row.adminReleased) {
+          screenedClaimable.push(row);
+          continue;
+        }
         let analysis = null;
         try {
           analysis = await detectAffiliateeFraud(row.orderId, userId, client);
@@ -3883,6 +3897,201 @@ async function getAffiliateStats(req, res) {
   }
 }
 
+// ── Existing-customer claim + disputed-commission release ──────────
+// PART-A1 (D-2319..D-2321): a signed-in existing customer explicitly
+// claims the partner whose link brought them; the service enforces
+// consent-by-tap, first-touch, and the signup guards. PART-A2
+// (D-2322..D-2324): an admin releases a fraud-screened ('disputed')
+// commission back to 'confirmed' for the normal payout claim, or
+// voids it terminally. The decision itself moves no money, requires
+// a note, is audited in the same transaction, and notifies the
+// partner. Release records the clearance the claim screen honors.
+async function claimReferralAttribution(req, res) {
+  const userId = req.user?.id;
+  if (!userId) return sendError(res, 401, 'Unauthorized');
+  const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+  if (!isValidReferralLinkCode(code)) {
+    return sendError(res, 404, 'Referral link not found', 'referral_link_not_found');
+  }
+  try {
+    const { attribution, alreadyClaimed } = await claimExistingCustomerAttribution(pool, {
+      linkCode: code,
+      userId,
+    });
+    res.status(alreadyClaimed ? 200 : 201).json({
+      success: true,
+      data: { ...serializeReferralAttribution(attribution), alreadyClaimed },
+    });
+  } catch (error) {
+    if (error?.statusCode) return sendError(res, error.statusCode, error.message, error.code);
+    logger.error('Error claiming existing-customer attribution', { error });
+    sendError(res, 500, 'Failed to claim partner attribution');
+  }
+}
+
+const DISPUTED_COMMISSION_FILTERS = ['disputed', 'released', 'voided'];
+
+function serializeDisputedCommission(row) {
+  return {
+    id: row.id,
+    orderId: row.order_id,
+    affiliateProgramId: row.affiliate_program_id,
+    programType: row.program_type,
+    partnerId: row.helper_id,
+    partnerFirstName: row.partner_first_name || null,
+    commissionCents: Number(row.commission_cents),
+    status: row.status,
+    decision: row.disputed_decision || null,
+    decidedBy: row.disputed_decided_by || null,
+    decidedAt: row.disputed_decided_at || null,
+    decisionNote: row.disputed_decision_note || null,
+    createdAt: row.created_at,
+  };
+}
+
+async function listAdminDisputedCommissions(req, res) {
+  try {
+    const status = req.query?.status || 'disputed';
+    if (!DISPUTED_COMMISSION_FILTERS.includes(status)) {
+      return sendValidationError(res, { status: 'Status must be disputed, released, or voided' });
+    }
+    const where = status === 'disputed'
+      ? `ac.status = 'disputed'`
+      : `ac.disputed_decision = $1`;
+    const params = status === 'disputed' ? [] : [status];
+    const { rows } = await pool.query(
+      `SELECT ac.*, ap.program_type, ap.helper_id,
+              u.first_name AS partner_first_name
+         FROM affiliate_commissions ac
+         JOIN affiliate_programs ap ON ap.id = ac.affiliate_program_id
+         JOIN users u ON u.id = ap.helper_id
+        WHERE ${where}
+        ORDER BY ac.created_at DESC
+        LIMIT 200`,
+      params
+    );
+    res.json({ success: true, data: rows.map(serializeDisputedCommission) });
+  } catch (error) {
+    logger.error('Error listing admin disputed commissions', { error });
+    sendError(res, 500, 'Failed to list disputed commissions');
+  }
+}
+
+async function decideDisputedCommission(req, res) {
+  const adminId = req.user?.id;
+  if (!adminId) return sendError(res, 401, 'Unauthorized');
+  const { commissionId } = req.params;
+  const { decision, note } = req.body || {};
+  if (!['released', 'voided'].includes(decision)) {
+    return sendValidationError(res, { decision: 'Decision must be released or voided' });
+  }
+  // D-2323: a money decision always carries its reason.
+  if (typeof note !== 'string' || note.trim().length < 1 || note.trim().length > 500) {
+    return sendValidationError(res, { note: 'A decision note of 1 to 500 characters is required' });
+  }
+  try {
+    const decided = await withTransaction(pool, async (client) => {
+      const { rows: [commission] } = await client.query(
+        `SELECT ac.*, ap.helper_id
+           FROM affiliate_commissions ac
+           JOIN affiliate_programs ap ON ap.id = ac.affiliate_program_id
+          WHERE ac.id = $1
+          FOR UPDATE OF ac`,
+        [commissionId]
+      );
+      if (!commission) {
+        const err = new Error('Commission not found');
+        err.statusCode = 404;
+        throw err;
+      }
+      // Fail closed: only a still-disputed, never-claimed row can be
+      // decided, exactly once. A paid/confirmed/void row is not
+      // rewritable through this path.
+      // No self-release: the partner who earns the commission can
+      // never be the admin who clears it, even holding a grant.
+      if (String(commission.helper_id) === String(adminId)) {
+        const err = new Error('You cannot decide a disputed commission on your own partner program');
+        err.statusCode = 403;
+        throw err;
+      }
+      if (commission.status !== 'disputed' || commission.payout_id != null) {
+        const err = new Error('Commission is not awaiting a disputed-commission decision');
+        err.statusCode = 409;
+        throw err;
+      }
+      const nextStatus = decision === 'released' ? 'confirmed' : 'void';
+      const { rows: [updated] } = await client.query(
+        `UPDATE affiliate_commissions
+            SET status = $1,
+                disputed_decision = $2,
+                disputed_decided_by = $3,
+                disputed_decided_at = NOW(),
+                disputed_decision_note = $4
+          WHERE id = $5 AND status = 'disputed' AND payout_id IS NULL
+          RETURNING *`,
+        [nextStatus, decision, adminId, note.trim(), commission.id]
+      );
+      if (!updated) {
+        const err = new Error('Commission is not awaiting a disputed-commission decision');
+        err.statusCode = 409;
+        throw err;
+      }
+      await logAdminAction({
+        client,
+        adminId,
+        action: 'affiliate_disputed_commission_decided',
+        targetType: 'affiliate_commission',
+        targetBigint: commission.id,
+        description: `Disputed commission ${commission.id} ${decision} (${commission.commission_cents} cents)`,
+        before: { status: 'disputed', commissionCents: Number(commission.commission_cents) },
+        after: { status: nextStatus, decision, note: note.trim() },
+        req,
+        throwOnError: true,
+      });
+      return { ...updated, helper_id: commission.helper_id };
+    }, 'affiliate_disputed_commission_decide');
+    const { rows: [named] } = await pool.query(
+      `SELECT ac.*, ap.program_type, ap.helper_id,
+              u.first_name AS partner_first_name
+         FROM affiliate_commissions ac
+         JOIN affiliate_programs ap ON ap.id = ac.affiliate_program_id
+         JOIN users u ON u.id = ap.helper_id
+        WHERE ac.id = $1`,
+      [decided.id]
+    );
+    res.json({ success: true, data: serializeDisputedCommission(named) });
+    try {
+      const result = await sendNotification({
+        userId: decided.helper_id,
+        type: 'affiliate_disputed_commission_decided',
+        data: {
+          commission_id: decided.id,
+          decision,
+          params: { decision },
+        },
+        action_url: '/affiliate',
+        idempotencyKey: `affiliate-disputed-commission-decided:${decided.id}`,
+      });
+      if (result && result.success !== true) {
+        logger.warn('Failed to notify partner of disputed commission decision', {
+          commissionId: decided.id, error: result.error || 'send_failed',
+        });
+      }
+    } catch (err) {
+      logger.warn('Failed to notify partner of disputed commission decision', {
+        commissionId: decided.id, error: err.message,
+      });
+    }
+  } catch (error) {
+    if (error?.statusCode === 403) return sendError(res, 403, error.message);
+    if (error?.statusCode === 404) return sendError(res, 404, error.message);
+    if (error?.statusCode === 409) return sendError(res, 409, error.message);
+    logger.error('Error deciding disputed commission', { error });
+    sendError(res, 500, 'Failed to decide disputed commission');
+  }
+}
+
+
 module.exports = {
   getAffiliateProgram,
   getAffiliatePrograms,
@@ -3911,6 +4120,9 @@ module.exports = {
   listAdminCorrectionRequests,
   decideCorrectionRequest,
   withdrawCorrectionRequest,
+  claimReferralAttribution,
+  listAdminDisputedCommissions,
+  decideDisputedCommission,
   getReferralPerformance,
   listStatements,
   getStatementDetail,

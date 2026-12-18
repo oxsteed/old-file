@@ -27,6 +27,14 @@ const QUEUES = {
     statuses: ['open', 'resolved'],
     openStatus: 'open',
   },
+  // PART-A2 (D-2322): fraud-screened commissions held as 'disputed'.
+  // Release returns the row to the normal payout claim; void is
+  // terminal. A decision note is required (server-enforced too).
+  held: {
+    list: '/affiliate/disputed-commissions',
+    statuses: ['disputed', 'released', 'voided'],
+    openStatus: 'disputed',
+  },
 };
 
 function formatDate(value) {
@@ -92,6 +100,11 @@ export default function AffiliateQueues() {
           decision: action.decision,
           note: action.note || undefined,
         });
+      } else if (action.queue === 'held') {
+        await adminApi.post(`/affiliate/disputed-commissions/${action.row.id}/decide`, {
+          decision: action.decision,
+          note: action.note,
+        });
       } else {
         await adminApi.post(`/affiliate/supplier-order-escalations/${action.row.id}/resolve`, {
           decision_note: action.note || undefined,
@@ -122,6 +135,9 @@ export default function AffiliateQueues() {
     } else if (queue === 'disputes') {
       buttons.push({ decision: 'resolved', label: t('affiliateQueues.resolve') });
       buttons.push({ decision: 'declined', label: t('affiliateQueues.decline') });
+    } else if (queue === 'held') {
+      buttons.push({ decision: 'released', label: t('affiliateQueues.release') });
+      buttons.push({ decision: 'voided', label: t('affiliateQueues.void') });
     } else {
       buttons.push({ decision: 'resolved', label: t('affiliateQueues.resolve') });
     }
@@ -139,7 +155,7 @@ export default function AffiliateQueues() {
             <button
               key={b.decision}
               onClick={() => setConfirm({ queue, row, decision: b.decision, note })}
-              disabled={busyId === row.id}
+              disabled={busyId === row.id || (queue === 'held' && !note.trim())}
               className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-orange-500 text-white disabled:opacity-50"
             >
               {b.label}
@@ -159,6 +175,9 @@ export default function AffiliateQueues() {
     } else if (queue === 'disputes') {
       title = `#${row.id} · ${t('affiliateQueues.field.payout')}: ${row.payout_id}`;
       detail = `${t('affiliateQueues.field.reason')}: ${row.reason || ''} · ${row.description || ''}`;
+    } else if (queue === 'held') {
+      title = `#${row.id} · ${t('affiliateQueues.field.partner')}: ${row.partnerFirstName || row.partnerId || ''}`;
+      detail = `${t('affiliateQueues.field.commission')}: ${(Number(row.commissionCents || 0) / 100).toFixed(2)} · ${t('affiliateQueues.field.order')}: ${row.orderId}`;
     } else {
       title = `#${row.id} · ${t('affiliateQueues.field.order')}: ${row.order_id}`;
       detail = `${t('affiliateQueues.field.reason')}: ${row.reason || ''} · ${row.description || ''}`;
@@ -171,7 +190,9 @@ export default function AffiliateQueues() {
             <p className="text-white font-semibold">{title}</p>
             <p className="text-gray-400 text-sm">{detail}</p>
             <p className="text-gray-500 text-xs mt-1">
-              {t(`affiliateQueues.status.${row.status}`)}
+              {queue === 'held' && row.decision
+                ? t(`affiliateQueues.status.${row.decision}`)
+                : t(`affiliateQueues.status.${row.status}`)}
               {' · '}
               {formatDate(row.createdAt || row.created_at)}
               {raisedBy ? ` · ${t('affiliateQueues.field.raisedBy')}: ${raisedBy}` : ''}
@@ -244,7 +265,7 @@ export default function AffiliateQueues() {
         open={!!confirm}
         title={t('affiliateQueues.confirmTitle')}
         message={t('affiliateQueues.confirmBody')}
-        confirmLabel={confirm ? t(`affiliateQueues.${confirm.decision === 'approved' ? 'approve' : confirm.decision === 'resolved' ? 'resolve' : 'decline'}`) : ''}
+        confirmLabel={confirm ? t(`affiliateQueues.${confirm.decision === 'approved' ? 'approve' : confirm.decision === 'resolved' ? 'resolve' : confirm.decision === 'released' ? 'release' : confirm.decision === 'voided' ? 'void' : 'decline'}`) : ''}
         onConfirm={() => runAction(confirm)}
         onClose={() => setConfirm(null)}
       />
