@@ -992,7 +992,7 @@ export default function RestaurantRunnerPage() {
                 ? `#${nextTask.order_reference || nextTask.order_number || nextTask.id} · ${statusLabel(t, nextTask)}`
                 : t('food.runner.noNextStop')}
             </strong>
-            {nextTask?.delivery_address && <div className="fd-card-meta">{nextTask.delivery_address}</div>}
+            {nextTask?.store_name && <div className="fd-card-meta">{nextTask.store_name}</div>}
           </div>
           <div className="fd-runner-home-card">
             <div className="fd-card-meta">{t('food.runner.earningsToday')}</div>

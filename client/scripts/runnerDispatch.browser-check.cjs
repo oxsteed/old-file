@@ -180,7 +180,7 @@ test('runner mode and dispatch board work on mobile and RTL', { timeout: 60000 }
     // Dispatch board: lanes, exception owner, roster; ineligible not assignable.
     await page.getByText(tr.dispatchBoard).waitFor();
     await page.getByText(/Gate locked/).waitFor();
-    await page.getByText(/Rita Runner/).first().waitFor();
+    await page.locator('.fd-runner-roster-row strong', { hasText: 'Rita Runner' }).waitFor();
     const assignOptions = await page.getByLabel(tr.selectRunner).locator('option').allTextContents();
     assert.ok(assignOptions.some((o) => o.includes('Rita Runner')));
     assert.ok(!assignOptions.some((o) => o.includes('Rob Rep')));
