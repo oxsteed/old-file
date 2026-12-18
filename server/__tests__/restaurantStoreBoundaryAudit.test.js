@@ -37,6 +37,8 @@ const STORE_TABLES = [
   'restaurant_exception_snoozes',
   'restaurant_help_requests',
   'restaurant_inventory_adjustments',
+  'restaurant_inventory_count_lines',
+  'restaurant_inventory_count_sessions',
   'restaurant_inventory_audit_events',
   'restaurant_inventory_availability_events',
   'restaurant_inventory_items',
