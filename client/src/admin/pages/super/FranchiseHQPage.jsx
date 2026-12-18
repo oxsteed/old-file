@@ -290,6 +290,9 @@ export default function FranchiseHQPage() {
     timeline_window: '',
   });
   const [editForm, setEditForm] = useState(null);
+  // G12S-A1 (D-2315): restoring a rejected/archived territory is an
+  // explicit audited action with a reason, never a bare status change.
+  const [restoreReason, setRestoreReason] = useState('');
   const [agreementForm, setAgreementForm] = useState(null);
   const [activationForm, setActivationForm] = useState({ business_name: '', business_type: 'corp', website: '', description: '' });
 
@@ -800,9 +803,19 @@ export default function FranchiseHQPage() {
 
   async function saveApplication() {
     if (!selectedApplication || !editForm) return;
+    const restoring = ['rejected', 'archived'].includes(selectedApplication.status)
+      && !['rejected', 'archived'].includes(editForm.status);
+    if (restoring && !restoreReason.trim()) {
+      toast.error(t('adminFranchiseRestoreReasonRequired'));
+      return;
+    }
     try {
       setSaving(true);
-      const res = await axios.patch(`/franchise/applications/${selectedApplication.id}`, editForm);
+      const payload = restoring
+        ? { ...editForm, restore_territory: true, restore_reason: restoreReason.trim() }
+        : editForm;
+      const res = await axios.patch(`/franchise/applications/${selectedApplication.id}`, payload);
+      setRestoreReason('');
       setSelectedBundle(res.data);
       toast.success(t('adminFranchiseUpdated'));
       await loadApplications(selectedApplication.id);
@@ -1713,7 +1726,10 @@ export default function FranchiseHQPage() {
                     <div style={{ fontSize: '1.08rem', fontWeight: 700, color: '#f8fafc' }}>{t('adminFranchiseHqReview')}</div>
                     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: 12 }}>
                       <select style={fieldStyle} value={editForm.status} onChange={(e) => setEditForm((v) => ({ ...v, status: e.target.value }))}>
-                        {STATUS_OPTIONS.map((value) => <option key={value} value={value}>{formatLabel(value, t)}</option>)}
+                        {STATUS_OPTIONS
+                          .filter((value) => !['rejected', 'archived'].includes(selectedApplication.status)
+                            || !['approved', 'launched'].includes(value))
+                          .map((value) => <option key={value} value={value}>{formatLabel(value, t)}</option>)}
                       </select>
                       <input style={fieldStyle} placeholder={t('adminFranchiseOwnerUuid')} value={editForm.owner_user_id} onChange={(e) => setEditForm((v) => ({ ...v, owner_user_id: e.target.value }))} />
                       <select style={fieldStyle} value={editForm.training_status} onChange={(e) => setEditForm((v) => ({ ...v, training_status: e.target.value }))}>
@@ -1735,6 +1751,13 @@ export default function FranchiseHQPage() {
                     {/* Group 12 Slice 3c (613): `ready` is set by a passed
                         readiness review, not from this form. */}
                     <div className="frhq-row-meta">{t('adminFranchiseReadinessViaReview')}</div>
+                    {['rejected', 'archived'].includes(selectedApplication.status)
+                      && !['rejected', 'archived'].includes(editForm.status) && (
+                      <>
+                        <div className="frhq-row-meta">{t('adminFranchiseRestoreHint')}</div>
+                        <input style={fieldStyle} placeholder={t('adminFranchiseRestoreReasonPlaceholder')} value={restoreReason} onChange={(e) => setRestoreReason(e.target.value)} />
+                      </>
+                    )}
                     <textarea style={{ ...fieldStyle, minHeight: 90 }} placeholder={t('adminFranchiseTerritorySummary')} value={editForm.territory_summary} onChange={(e) => setEditForm((v) => ({ ...v, territory_summary: e.target.value }))} />
                     <textarea style={{ ...fieldStyle, minHeight: 90 }} placeholder={t('adminFranchiseMarketAssessment')} value={editForm.market_assessment} onChange={(e) => setEditForm((v) => ({ ...v, market_assessment: e.target.value }))} />
                     <textarea style={{ ...fieldStyle, minHeight: 90 }} placeholder={t('adminFranchiseHqRecommendation')} value={editForm.hq_recommendation} onChange={(e) => setEditForm((v) => ({ ...v, hq_recommendation: e.target.value }))} />
