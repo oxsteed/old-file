@@ -986,9 +986,9 @@ async function confirmSession(input) {
   if (session0.kind === 'cash_in') {
     const { rows: restr } = await pool.query(
       `SELECT 1 FROM user_restrictions WHERE user_id=$1 AND restriction_type IN ('checkout','all')
-         AND (expires_at IS NULL OR expires_at > NOW()) LIMIT 1`, [customerUserId]).catch(() => ({ rows: [] }));
+         AND is_active = TRUE AND (expires_at IS NULL OR expires_at > NOW()) LIMIT 1`, [customerUserId]);
     const { rows: susp } = await pool.query(
-      `SELECT is_suspended, suspended_until FROM users WHERE id=$1`, [customerUserId]).catch(() => ({ rows: [] }));
+      `SELECT is_suspended, suspended_until FROM users WHERE id=$1`, [customerUserId]);
     const suspended = susp[0]?.is_suspended && (!susp[0].suspended_until || new Date(susp[0].suspended_until) > new Date());
     if (restr[0] || suspended) fail('Your account is restricted from cashing in', 'station_cash_in_restricted', 403);
   }
