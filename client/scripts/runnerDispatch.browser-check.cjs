@@ -1,0 +1,204 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const { build } = require('esbuild');
+const { chromium } = require('playwright-core');
+
+// Runner Phase 1 (D-2318): runner mode + dispatch board fixture.
+// Offer privacy (area only), presence truth, next stop/earnings/cash,
+// manager board/roster/exceptions, decline undo, mobile + RTL no overflow.
+test('runner mode and dispatch board work on mobile and RTL', { timeout: 60000 }, async () => {
+  const root = path.resolve(__dirname, '..');
+  const en = JSON.parse(fs.readFileSync(path.join(root, 'src/locales/en.json')));
+  const ar = JSON.parse(fs.readFileSync(path.join(root, 'src/locales/ar.json')));
+  const bundle = await build({
+    stdin: {
+      resolveDir: root,
+      loader: 'jsx',
+      contents: `
+        import React from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { MemoryRouter, Routes, Route } from 'react-router-dom';
+        import { createInstance } from 'i18next';
+        import { I18nextProvider } from 'react-i18next';
+        import RestaurantRunnerPage from './src/pages/food/RestaurantRunnerPage';
+        const i = createInstance();
+        await i.init({ lng: 'en', resources: {
+          en: { translation: ${JSON.stringify(en)} },
+          ar: { translation: ${JSON.stringify(ar)} },
+        }});
+        window.arabic = async () => {
+          await i.changeLanguage('ar');
+          document.documentElement.dir = 'rtl';
+        };
+        createRoot(document.getElementById('root')).render(
+          <I18nextProvider i18n={i}>
+            <MemoryRouter initialEntries={['/restaurants/runner/2']}>
+              <Routes>
+                <Route path="/restaurants/runner/:restaurantId" element={<RestaurantRunnerPage />} />
+              </Routes>
+            </MemoryRouter>
+          </I18nextProvider>
+        );`,
+    },
+    bundle: true,
+    write: false,
+    format: 'esm',
+    jsx: 'automatic',
+    loader: { '.css': 'empty' },
+    define: { 'import.meta.env': '{}' },
+    plugins: [{
+      name: 'runner-fixture',
+      setup(p) {
+        const mocks = {
+          '../../api/axios': `
+            window.calls = [];
+            window.online = true;
+            const task = {
+              id: 11, order_reference: '#11', status: 'Assigned', status_key: 'assigned',
+              store_name: 'Downtown', customer_name: 'Guest', delivery_address: '1 Main St, Springfield',
+              delivery_area: 'Springfield, OH', cash_collection_required: true, cash_due_cents: 2000,
+              delivery_fee_cents: 300, tip_cents: 400, currency_code: 'USD', item_count: 2,
+              assigned_to: 'runner-1',
+              allowed_actions: [{ action: 'mark_ready', to_status: 'Ready' }, { action: 'reassign' }, { action: 'unassign' }, { action: 'report_issue' }],
+            };
+            const offer = {
+              id: 12, status: 'Ready', status_key: 'ready', store_name: 'Downtown',
+              delivery_area: 'Springfield, OH', delivery_address: null, customer_name: null,
+              cash_collection_required: false, cash_due_cents: 0, delivery_fee_cents: 300,
+              tip_cents: 400, currency_code: 'USD', item_count: 1,
+              allowed_actions: [{ action: 'claim' }, { action: 'decline' }],
+            };
+            const context = () => ({
+              restaurant: { id: 2, name: 'Phase1 Diner', currency_code: 'USD', timezone: 'America/New_York' },
+              viewer: { user_id: 'manager-1', can_manage: true },
+              presence: { online: window.online, explicit: true, gps_status: 'granted' },
+              setup_blockers: window.online ? [] : ['offline'],
+              lanes: { ready_pool: 1, assigned: 1, at_store: 0, picked_up: 0, en_route: 0, exception: 1, delivered_today: 3, cancelled: 0 },
+              offers_available: window.online ? 1 : 0,
+              earnings_today_cents: 700, delivered_today: 1, cash_owed_cents: 1500,
+              open_settlements: 1, currency_code: 'USD', next_task: task,
+            });
+            const api = {
+              get: async (url) => {
+                if (url.endsWith('/runner/dashboard')) return { data: {
+                  tasks: [task],
+                  restaurant: { id: 2, name: 'Phase1 Diner', currency_code: 'USD', timezone: 'America/New_York' },
+                  viewer: { user_id: 'manager-1', can_manage: true },
+                }};
+                if (url.endsWith('/runner/offers')) return { data: { offers: window.online ? [offer] : [] } };
+                if (url.endsWith('/runner/context')) return { data: context() };
+                if (url.endsWith('/runner/dispatch')) return { data: {
+                  lanes: context().lanes,
+                  tasks: [task],
+                  roster: [
+                    { user_id: 'runner-1', role: 'employee', display_name: 'Rita Runner', can_take_runner_work: true,
+                      presence: { online: true, gps_status: 'granted' }, active_custody: 1, cash_outstanding_cents: 1500 },
+                    { user_id: 'rep-1', role: 'representative', display_name: 'Rob Rep', can_take_runner_work: false,
+                      presence: { online: false, gps_status: 'unknown' }, active_custody: 0, cash_outstanding_cents: 0 },
+                  ],
+                  exceptions: [{ task_id: 13, issue_type: 'unsafe_location', severity: 'high',
+                    note: 'Gate locked', owner_user_id: null, owner_name: null }],
+                  viewer: { user_id: 'manager-1', can_manage: true },
+                }};
+                if (url.endsWith('/runner/settlements')) return { data: { settlements: [], viewer: { user_id: 'manager-1', can_manage: true } } };
+                return { data: {} };
+              },
+              patch: async (url, body) => {
+                window.calls.push({ method: 'patch', url, body });
+                if (url.endsWith('/runner/presence')) {
+                  if (typeof body.online === 'boolean') window.online = body.online;
+                  return { data: { presence: { online: window.online, explicit: true, gps_status: body.gpsStatus || 'granted' },
+                    setup_blockers: window.online ? [] : ['offline'] } };
+                }
+                return { data: {} };
+              },
+              post: async (url, body) => {
+                window.calls.push({ method: 'post', url, body });
+                return { data: {} };
+              },
+            };
+            export default api;`,
+          '../../api/food': `export const getFoodRestaurant = async () => ({ restaurant: { id: 2, name: 'Phase1 Diner', currency_code: 'USD' } });`,
+          './foodShared': `import React from 'react'; export const FoodBrand = () => <div>OxSteed Food</div>;`,
+          '../../hooks/useDisplayPoller': `
+            import { useEffect, useRef } from 'react';
+            export function useDisplayPoller(load) {
+              const ref = useRef(load); ref.current = load;
+              useEffect(() => { ref.current().catch(() => {}); }, []);
+              return { offline: false, retryNow: () => ref.current().catch(() => {}) };
+            }`,
+          '../../components/PageShell': `
+            import React from 'react';
+            export default function PageShell({ children, hideNav, hideFooter }) {
+              return <div data-hide-nav={String(Boolean(hideNav))} data-hide-footer={String(Boolean(hideFooter))}>
+                {!hideNav && <nav>Consumer nav</nav>}{children}{!hideFooter && <footer>Marketing footer</footer>}
+              </div>;
+            }`,
+          'react-hot-toast': `export default { success: () => {}, error: () => {} };`,
+        };
+        p.onResolve({ filter: /.*/ }, (a) => (mocks[a.path] ? { path: a.path, namespace: 'fixture' } : undefined));
+        p.onLoad({ filter: /.*/, namespace: 'fixture' }, (a) => ({
+          contents: mocks[a.path], loader: 'jsx', resolveDir: root,
+        }));
+      },
+    }],
+  });
+
+  const browser = await chromium.launch({ headless: true, channel: 'chrome' });
+  try {
+    const page = await browser.newPage({ viewport: { width: 360, height: 800 } });
+    page.setDefaultTimeout(7000);
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('dialog', (dialog) => dialog.accept(''));
+    const css = fs.readFileSync(path.join(root, 'src/styles/FoodPages.css'), 'utf8');
+    await page.route('http://runner.test/**', (route) => (
+      new URL(route.request().url()).pathname === '/app.js'
+        ? route.fulfill({ contentType: 'text/javascript', body: bundle.outputFiles[0].text })
+        : route.fulfill({
+          contentType: 'text/html',
+          body: `<style>${css}</style><div id="root"></div><script type="module" src="/app.js"></script>`,
+        })
+    ));
+    const tr = en.food.runner;
+    await page.goto('http://runner.test');
+    await page.getByText(`Phase1 Diner: ${tr.title}`).waitFor();
+    // Branded shell: no consumer nav/footer.
+    assert.equal(await page.getByText('Consumer nav').count(), 0);
+    assert.equal(await page.getByText('Marketing footer').count(), 0);
+    await page.getByText(tr.poweredBy).waitFor();
+    // Presence + home truth.
+    await page.getByText(tr.visibleToDispatch, { exact: false }).waitFor();
+    await page.getByText(tr.nextStop).waitFor();
+    await page.getByText(tr.earningsToday).waitFor();
+    await page.getByText(tr.cashOwed).waitFor();
+    // Offer shows area only, never the full address.
+    await page.getByText(new RegExp(tr.deliveryArea)).first().waitFor();
+    assert.equal(await page.getByText(/1 Main St/).count(), 1); // assigned task only
+    // Dispatch board: lanes, exception owner, roster; ineligible not assignable.
+    await page.getByText(tr.dispatchBoard).waitFor();
+    await page.getByText(/Gate locked/).waitFor();
+    await page.locator('.fd-runner-roster-row strong', { hasText: 'Rita Runner' }).waitFor();
+    const assignOptions = await page.getByLabel(tr.selectRunner).locator('option').allTextContents();
+    assert.ok(assignOptions.some((o) => o.includes('Rita Runner')));
+    assert.ok(!assignOptions.some((o) => o.includes('Rob Rep')));
+    // Decline then undo.
+    await page.getByRole('button', { name: tr.decline, exact: true }).click();
+    await page.getByRole('button', { name: tr.undoDecline, exact: true }).waitFor();
+    await page.getByRole('button', { name: tr.undoDecline, exact: true }).click();
+    await page.waitForFunction(() => window.calls.some((c) => c.url.endsWith('/decline/undo')));
+    // Go offline: setup truth names the blocker.
+    await page.getByRole('button', { name: tr.goOffline, exact: true }).click();
+    await page.getByText(tr.notVisibleToDispatch, { exact: false }).waitFor();
+    // RTL + dark, no horizontal overflow on mobile.
+    await page.evaluate(() => { document.documentElement.classList.add('dark'); });
+    await page.evaluate(() => window.arabic());
+    await page.getByText(ar.food.runner.dispatchBoard).waitFor();
+    assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false);
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser.close();
+  }
+});

@@ -3535,3 +3535,54 @@ html.dark .fd-pos-86 { color: #fbbf24; border-color: #92400e; }
 }
 html.dark .food-track-substitution { border-color: #92400e; }
 .food-track-substitution-q button { min-height: 40px; padding: 6px 14px; }
+
+/* Runner Phase 1 (D-2318): branded runner mode + dispatch board.
+   Logical properties keep RTL correct; primary targets are 48px. */
+.fd-runner-mode { max-width: 1100px; margin-inline: auto; padding-inline: 1rem; }
+.fd-runner-shell-head { text-align: start; }
+.fd-runner-presence {
+  display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;
+  margin-top: 0.75rem;
+}
+.fd-runner-presence-dot {
+  width: 12px; height: 12px; border-radius: 50%;
+  background: #94a3b8; flex: none;
+}
+.fd-runner-presence-dot.fd-online { background: #16a34a; }
+.fd-runner-touch { min-height: 48px; min-width: 48px; }
+.fd-runner-mode .fd-runner-actions button,
+.fd-runner-mode .fd-runner-offer-actions button { min-height: 48px; }
+.fd-runner-home {
+  display: grid; grid-template-columns: repeat(3, 1fr);
+  gap: 0.75rem; margin-bottom: 1.25rem;
+}
+.fd-runner-home-card {
+  background: var(--card-bg, #fff);
+  border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 12px; padding: 0.9rem 1rem;
+  overflow-wrap: anywhere;
+}
+html.dark .fd-runner-home-card { background: #1e293b; border-color: #334155; }
+.fd-runner-dispatch { margin-top: 2rem; }
+.fd-runner-lanes { display: flex; gap: 0.5rem; flex-wrap: wrap; margin-bottom: 1rem; }
+.fd-runner-roster { display: flex; flex-direction: column; gap: 0.5rem; }
+.fd-runner-roster-row {
+  display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap;
+  padding: 0.6rem 0.8rem; border: 1px solid var(--border-color, #e2e8f0);
+  border-radius: 10px; background: var(--card-bg, #fff);
+}
+html.dark .fd-runner-roster-row { background: #1e293b; border-color: #334155; }
+.fd-runner-assign-select { min-height: 48px; max-width: 100%; }
+.fd-runner-powered {
+  margin-top: 2rem; padding-bottom: 1.5rem; text-align: center;
+  font-size: 0.8rem; color: var(--muted-text, #64748b);
+}
+.fd-runner-mode button:focus-visible,
+.fd-runner-mode select:focus-visible,
+.fd-runner-mode a:focus-visible {
+  outline: 3px solid var(--focus-ring, #2563eb); outline-offset: 2px;
+}
+@media (max-width: 768px) {
+  .fd-runner-home { grid-template-columns: 1fr; }
+  .fd-runner-presence .fd-btn-secondary { flex: 1 1 auto; }
+}

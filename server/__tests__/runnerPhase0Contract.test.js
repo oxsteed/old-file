@@ -54,7 +54,7 @@ describe('runner Phase 0 allowed_actions', () => {
     expect(actions(task('En route'), { canManage: true, userId: OTHER })).not.toContain('share_location');
     expect(actions(task('En route'))).toContain('share_location');
     const queuedManager = contract.allowedActions(task('Queued', { assigned_to: null }), { canManage: true, userId: OTHER });
-    expect(queuedManager.map((a) => a.action)).toEqual(['cancel']);
+    expect(queuedManager.map((a) => a.action)).toEqual(['assign', 'cancel']);
     expect(actions(task('Assigned'), { canManage: true, userId: OTHER })).toContain('cancel');
     expect(actions(task('Assigned'))).not.toContain('cancel');
   });
