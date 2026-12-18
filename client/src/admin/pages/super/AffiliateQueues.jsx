@@ -197,7 +197,6 @@ export default function AffiliateQueues() {
               {formatDate(row.createdAt || row.created_at)}
               {raisedBy ? ` · ${t('affiliateQueues.field.raisedBy')}: ${raisedBy}` : ''}
               {row.decisionNote ? ` · ${row.decisionNote}` : ''}
-              {queue === 'held' && row.decision ? ` · ${t(`affiliateQueues.status.${row.decision}`)}` : ''}
               {row.decision_note ? ` · ${row.decision_note}` : ''}
             </p>
           </div>
