@@ -2202,6 +2202,23 @@ async function updateFranchiseApplication(req, res) {
         });
       }
       const resultingStatus = body.status !== undefined ? body.status : before.rows[0].status;
+      // Sub-statuses are territory mutations too: on a territory that
+      // stays dead, agreement/training/readiness cannot change (the HQ
+      // form re-sends current values, which pass as no-ops).
+      if (isDeadTerritoryStatus(resultingStatus)) {
+        const subStatusChanged = [
+          ['agreement_status', before.rows[0].agreement_status],
+          ['training_status', before.rows[0].training_status],
+          ['launch_readiness_status', before.rows[0].launch_readiness_status],
+        ].some(([field, current]) => body[field] !== undefined && body[field] !== current);
+        if (subStatusChanged) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            error: 'Agreement, training, and readiness cannot change on a rejected or archived territory. Restore it first.',
+            code: 'franchise_territory_closed',
+          });
+        }
+      }
       if (ownerUserId !== undefined
         && String(ownerUserId) !== String(before.rows[0].owner_user_id)
         && isDeadTerritoryStatus(resultingStatus)) {
