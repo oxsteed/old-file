@@ -2446,7 +2446,7 @@ export default function AffiliateDashboardPage() {
                                             <div key={a.id} className="bg-gray-800/60 rounded-xl px-4 py-3">
                                               <div className="flex items-center gap-3">
                                                 <div className="flex-1 min-w-0">
-                                                  <p className="text-xs text-white font-medium">{a.referredFirstName || '—'}</p>
+                                                  <p className="text-xs text-white font-medium">{a.referredFirstName || '—'} <span className="text-[11px] text-gray-500">{t(a.sourceKind === 'existing_customer' ? 'affiliateDashboard.referral.sourceExistingCustomer' : 'affiliateDashboard.referral.sourceSignup')}</span></p>
                                                   <p className="text-[11px] text-gray-500 mt-0.5">
                                                     {a.status === 'pending' && t('affiliateDashboard.referral.pendingAge', { days: a.ageDays })}
                                                     {a.status === 'confirmed' && t('affiliateDashboard.referral.firstCommission', { amount: fmt$(a.firstCommissionCents) })}

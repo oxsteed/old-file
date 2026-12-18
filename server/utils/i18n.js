@@ -285,6 +285,22 @@ const T = {
       ar: 'نزاع كشف الحساب الخاص بك {{decision}}. افتح لوحة تحكم الشركاء لعرض القرار.',
     },
   },
+  affiliate_disputed_commission_decided: {
+    title: {
+      en: 'Held commission decided',
+      fr: 'Commission retenue décidée',
+      es: 'Comisión retenida decidida',
+      ht: 'Komisyon yo te kenbe a deside',
+      ar: 'تم البت في العمولة المحتجزة',
+    },
+    body: {
+      en: 'A held commission was {{decision}} after review. Open your affiliate dashboard to see the decision.',
+      fr: 'Une commission retenue a été {{decision}} après examen. Ouvrez votre tableau de bord affilié pour voir la décision.',
+      es: 'Una comisión retenida fue {{decision}} después de la revisión. Abre tu panel de afiliados para ver la decisión.',
+      ht: 'Yon komisyon yo te kenbe te {{decision}} apre revizyon. Louvri tablodbò afilye ou pou wè desizyon an.',
+      ar: 'تم {{decision}} عمولة محتجزة بعد المراجعة. افتح لوحة تحكم الشركاء لعرض القرار.',
+    },
+  },
   supplier_order_escalation_resolved: {
     title: {
       en: 'Escalation resolved',
@@ -4970,6 +4986,13 @@ const EMAIL_TEMPLATES = {
       ar: 'عرض لوحة تحكم الشركاء',
     },
     affiliate_statement_dispute_decided: {
+      en: 'View Affiliate Dashboard',
+      fr: 'Voir le tableau de bord affilié',
+      es: 'Ver panel de afiliados',
+      ht: 'Gade tablodbò afilye a',
+      ar: 'عرض لوحة تحكم الشركاء',
+    },
+    affiliate_disputed_commission_decided: {
       en: 'View Affiliate Dashboard',
       fr: 'Voir le tableau de bord affilié',
       es: 'Ver panel de afiliados',

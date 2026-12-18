@@ -171,12 +171,18 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
   // link (archived, unknown) resolves to nothing and the block stays
   // hidden; signup itself never depends on this fetch.
   const [referralPreview, setReferralPreview] = useState(null);
+  // PART-A1 (D-2319): a signed-in existing customer arriving through a
+  // partner link is offered an explicit claim instead of being
+  // redirected past it. Nothing is recorded without the tap.
+  const [claimState, setClaimState] = useState('idle'); // idle|busy|done|already|error
+  const [claimErrorKey, setClaimErrorKey] = useState('claimFailed');
+  const [referralPreviewSettled, setReferralPreviewSettled] = useState(false);
   useEffect(() => {
     if (!referralLinkCode) return;
     let cancelled = false;
     api.get('/affiliate/referral-links/preview', { params: { code: referralLinkCode } })
-      .then((r) => { if (!cancelled) setReferralPreview(r.data.data || null); })
-      .catch(() => { if (!cancelled) setReferralPreview(null); });
+      .then((r) => { if (!cancelled) { setReferralPreview(r.data.data || null); setReferralPreviewSettled(true); } })
+      .catch(() => { if (!cancelled) { setReferralPreview(null); setReferralPreviewSettled(true); } });
     return () => { cancelled = true; };
   }, [referralLinkCode]);
   // G-31: resume a signup started on another device. The typed draft is
@@ -203,13 +209,15 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
     } catch { /* Tab-scoped recovery is optional when storage is unavailable. */ }
   }, [form, registrationToken, otpSent, metadata]);
   useEffect(() => {
+    if (user?.email_verified && referralLinkCode && !embedded
+      && (!referralPreviewSettled || (referralPreview && claimState !== 'dismissed'))) return;
     if (user?.email_verified && !inviteId && (!completed.current || (continuation && !isCurrentAuthEpoch(continuation.epoch)))) {
       // WP-104: every account lands in the customer workspace; the intent
       // application (if any) is handled by the continuation panel, not by a
       // mode-specific landing route.
       navigate('/dashboard', { replace: true });
     }
-  }, [user, navigate, continuation, inviteId]);
+  }, [user, navigate, continuation, inviteId, referralLinkCode, claimState, embedded, referralPreview, referralPreviewSettled]);
   useEffect(() => {
     if (!registrationToken) return undefined;
     const timer = window.setInterval(() => setNow(Date.now()), 1000);
@@ -389,6 +397,22 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
     } catch (error) { setOtpError(recoveryMessage(error)); setOtpDigits(Array(6).fill('')); }
     finally { operation.current = false; setBusy(''); }
   };
+  const handleClaimPartner = async () => {
+    if (!referralLinkCode || claimState === 'busy') return;
+    setClaimState('busy');
+    try {
+      const { data } = await api.post('/affiliate/referral-attributions/claim', { code: referralLinkCode });
+      setClaimState(data?.data?.alreadyClaimed ? 'already' : 'done');
+    } catch (error) {
+      const code = error?.response?.data?.code;
+      setClaimErrorKey(code === 'attribution_already_active' || code === 'attribution_already_recorded'
+        ? 'claimConflict'
+        : code === 'self_attribution' || code === 'same_device_attribution'
+          ? 'claimSelf'
+          : 'claimFailed');
+      setClaimState('error');
+    }
+  };
   const handleResend = async () => {
     if (operation.current || registrationExpired || waitSeconds > 0) return;
     operation.current = true; setBusy('resend'); setOtpError(''); setNotice('');
@@ -469,6 +493,23 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
           <section className="signup-referral-terms" aria-label={msg('referralLink.termsTitle')}>
             <p>{msg('referralLink.referredBy', { name: referralPreview.referrerFirstName || '' })}</p>
             <p>{msg('referralLink.termsLine', { rate: referralPreview.commissionRate ?? '—', version: referralPreview.termsVersion || '' })}</p>
+          </section>
+        )}
+        {user?.email_verified && referralLinkCode && referralPreview && !embedded && (
+          <section className="signup-referral-terms" aria-label={msg('referralLink.claimTitle')}>
+            <p>{msg('referralLink.claimTitle')}</p>
+            <p>{msg('referralLink.claimBody', { name: referralPreview.referrerFirstName || '' })}</p>
+            {claimState === 'done' && <p role="status">{msg('referralLink.claimDone')}</p>}
+            {claimState === 'already' && <p role="status">{msg('referralLink.claimAlready')}</p>}
+            {claimState === 'error' && <p role="alert">{msg(`referralLink.${claimErrorKey}`)}</p>}
+            {(claimState === 'idle' || claimState === 'busy' || claimState === 'error') && (
+              <button type="button" className="signup-primary" disabled={claimState === 'busy'} onClick={handleClaimPartner} data-track="ui.663f47c956.16">
+                {msg('referralLink.claimButton')}
+              </button>
+            )}
+            <button type="button" className="signup-secondary" onClick={() => { setClaimState('dismissed'); navigate('/dashboard', { replace: true }); }} data-track="ui.663f47c956.17">
+              {msg('referralLink.claimDecline')}
+            </button>
           </section>
         )}
         {continuation && isCurrentAuthEpoch(continuation.epoch) && continuation.step?.type === 'application' && (

@@ -3195,7 +3195,16 @@
     "referralLink": {
       "termsTitle": "Referred by a partner",
       "referredBy": "You were referred by {name}.",
-      "termsLine": "Referrals under this link earn a {rate}% commission under program terms version {version}."
+      "termsLine": "Referrals under this link earn a {rate}% commission under program terms version {version}.",
+      "claimTitle": "Support this partner?",
+      "claimBody": "You already have an account. Confirm to attribute your purchases to {name} for the next 90 days. They may earn a commission on qualifying purchases.",
+      "claimButton": "Confirm partner",
+      "claimDecline": "Not now",
+      "claimDone": "Partner confirmed. Your purchases are attributed for the next 90 days.",
+      "claimAlready": "This partner is already confirmed for your account.",
+      "claimConflict": "Another partner already holds your active attribution, so nothing changed.",
+      "claimSelf": "You cannot attribute your purchases to your own partner link.",
+      "claimFailed": "We could not confirm this partner. Nothing changed."
     }
   },
   "statementCenter": {
@@ -27868,6 +27877,8 @@
       "earnedNote": "Earned shows commission earned by the people you referred, not money owed to you.",
       "performanceEmpty": "No campaigns yet. Create a referral link to start tracking.",
       "outcomesButton": "Outcomes",
+      "sourceSignup": "New signup",
+      "sourceExistingCustomer": "Existing customer",
       "noOutcomes": "No signups through this link yet.",
       "pendingAge": "{days} days pending",
       "firstCommission": "First commission {amount}",
@@ -48712,12 +48723,16 @@
     "approve": "Approve",
     "decline": "Decline",
     "resolve": "Resolve",
+    "release": "Release",
+    "void": "Void",
+    "noteRequired": "A decision note is required to release or void a held commission.",
     "confirmTitle": "Confirm decision",
     "confirmBody": "Record this decision?",
     "tab": {
       "corrections": "Corrections",
       "disputes": "Disputes",
-      "escalations": "Escalations"
+      "escalations": "Escalations",
+      "held": "Held commissions"
     },
     "filter": {
       "all": "All"
@@ -48727,7 +48742,10 @@
       "open": "Open",
       "approved": "Approved",
       "declined": "Declined",
-      "resolved": "Resolved"
+      "resolved": "Resolved",
+      "disputed": "Held for review",
+      "released": "Released",
+      "voided": "Voided"
     },
     "field": {
       "referred": "Referred",
@@ -48735,7 +48753,9 @@
       "reason": "Reason",
       "payout": "Payout",
       "order": "Order",
-      "raisedBy": "Raised by"
+      "raisedBy": "Raised by",
+      "commission": "Commission",
+      "partner": "Partner"
     },
     "action": {
       "reverse": "Reverse",

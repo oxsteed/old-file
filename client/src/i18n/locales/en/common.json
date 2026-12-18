@@ -1808,7 +1808,16 @@
     "referralLink": {
       "termsTitle": "Referred by a partner",
       "referredBy": "You were referred by {name}.",
-      "termsLine": "Referrals under this link earn a {rate}% commission under program terms version {version}."
+      "termsLine": "Referrals under this link earn a {rate}% commission under program terms version {version}.",
+      "claimTitle": "Support this partner?",
+      "claimBody": "You already have an account. Confirm to attribute your purchases to {name} for the next 90 days. They may earn a commission on qualifying purchases.",
+      "claimButton": "Confirm partner",
+      "claimDecline": "Not now",
+      "claimDone": "Partner confirmed. Your purchases are attributed for the next 90 days.",
+      "claimAlready": "This partner is already confirmed for your account.",
+      "claimConflict": "Another partner already holds your active attribution, so nothing changed.",
+      "claimSelf": "You cannot attribute your purchases to your own partner link.",
+      "claimFailed": "We could not confirm this partner. Nothing changed."
     },
     "inviteAccept": "Accept invitation",
     "inviteAccepted": "Welcome to the team. Your invitation is accepted.",

@@ -12,14 +12,17 @@
  * affiliate_referral_attributions row (status pending) at OTP verify.
  *
  * Nothing here moves money: attributions are records only. The
- * commission batch does not read affiliate_referral_attributions yet;
- * converting a referral attribution into a commission belongs to the
- * referral-outcomes slice (761-765). Preview payloads never invent a
+ * checkout resolver (affiliateAttribution) reads this ledger inside
+ * the 90-day window (D-2212) for both signup attributions and, since
+ * PART-A1 (D-2319), existing-customer claims recorded by
+ * claimExistingCustomerAttribution. Preview payloads never invent a
  * conversion: counts come from stored attribution rows only.
  */
 
 const crypto = require('crypto');
 const logger = require('../utils/logger');
+const { PAYABLE_PROGRAM_TYPES } = require('./affiliateProgramReadiness');
+const { withTransaction } = require('../utils/transaction');
 
 const REFERRAL_LINK_CODE_LENGTH = 12;
 const REFERRAL_LINK_CODE_ALPHABET =
@@ -137,8 +140,8 @@ async function recordReferralAttribution(pool, { linkCode, referrerId, referredU
     if (!link) return null;
     const { rows } = await pool.query(
       `INSERT INTO affiliate_referral_attributions
-           (referral_link_id, affiliate_program_id, referrer_id, referred_user_id, status)
-         VALUES ($1, $2, $3, $4, 'pending')
+           (referral_link_id, affiliate_program_id, referrer_id, referred_user_id, status, source_kind)
+         VALUES ($1, $2, $3, $4, 'pending', 'signup')
          ON CONFLICT (referred_user_id, referral_link_id) DO NOTHING
          RETURNING *`,
       [link.id, link.affiliate_program_id, referrerId, referredUserId]
@@ -223,6 +226,7 @@ function serializeReferralAttribution(row) {
     referredUserId: row.referred_user_id,
     referredFirstName: row.referred_first_name || null,
     status: row.status,
+    sourceKind: row.source_kind || 'signup',
     createdAt: row.created_at,
     // Days since the signup, so a pending row shows its age instead of
     // reading as stalled or lost. A pending row is never paid or payable.
@@ -330,6 +334,89 @@ async function referralPerformance(pool, programId) {
   return { links, totals };
 }
 
+
+// ── Existing-customer attribution (PART-A1, D-2319..D-2321) ─────────
+// A signed-in existing customer who arrives through a partner link
+// can explicitly claim that partner: one pending attribution row with
+// source_kind='existing_customer', which the checkout resolver then
+// honors inside the same 90-day window as a signup attribution.
+// Guarded and fail closed (flippable decisions):
+//   D-2319 explicit consent only: the claim is a deliberate tap by
+//     the signed-in customer, never a silent page-load write.
+//   D-2320 first touch wins: while any pending/confirmed attribution
+//     for this customer is inside the 90-day window, a different
+//     partner cannot take the attribution over (409). Re-claiming
+//     the same link is idempotent and returns the existing row.
+//   D-2321 the signup guards apply unchanged: no self-attribution,
+//     no same-signup-device attribution, link and program active,
+//     program type payable. Anything else records nothing.
+const EXISTING_CUSTOMER_WINDOW_DAYS = 90;
+
+function claimError(statusCode, code, message) {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  err.code = code;
+  return err;
+}
+
+async function claimExistingCustomerAttribution(pool, { linkCode, userId }) {
+  if (!isValidReferralLinkCode(linkCode)) {
+    throw claimError(404, 'referral_link_not_found', 'Referral link not found');
+  }
+  return withTransaction(pool, async (client) => {
+    // Serialize claims per customer so two partners cannot both pass
+    // the first-touch check in concurrent transactions.
+    const { rows: [customer] } = await client.query(
+      'SELECT id, signup_device_fingerprint FROM users WHERE id = $1 FOR UPDATE',
+      [userId]
+    );
+    if (!customer) throw claimError(401, 'unauthorized', 'Unauthorized');
+    const link = await resolveReferralLink(client, { code: linkCode });
+    if (!link) throw claimError(404, 'referral_link_not_found', 'Referral link not found');
+    if (!PAYABLE_PROGRAM_TYPES.has(String(link.program_type || ''))) {
+      throw claimError(422, 'program_not_payable', 'This partner program cannot earn commissions');
+    }
+    if (String(link.helper_id) === String(userId)) {
+      throw claimError(422, 'self_attribution', 'You cannot attribute your purchases to your own partner link');
+    }
+    const { rows: [referrer] } = await client.query(
+      'SELECT signup_device_fingerprint FROM users WHERE id = $1',
+      [link.helper_id]
+    );
+    if (customer.signup_device_fingerprint
+      && referrer?.signup_device_fingerprint
+      && customer.signup_device_fingerprint === referrer.signup_device_fingerprint) {
+      throw claimError(422, 'same_device_attribution', 'This partner link cannot be claimed from this account');
+    }
+    const { rows: active } = await client.query(
+      `SELECT * FROM affiliate_referral_attributions
+        WHERE referred_user_id = $1
+          AND status IN ('pending', 'confirmed')
+          AND created_at > NOW() - ($2 || ' days')::interval
+        ORDER BY created_at DESC`,
+      [userId, String(EXISTING_CUSTOMER_WINDOW_DAYS)]
+    );
+    const sameLink = active.find((row) => String(row.referral_link_id) === String(link.id));
+    if (sameLink) return { attribution: sameLink, alreadyClaimed: true };
+    if (active.length) {
+      throw claimError(409, 'attribution_already_active', 'Another partner already holds your active attribution');
+    }
+    const { rows: [inserted] } = await client.query(
+      `INSERT INTO affiliate_referral_attributions
+           (referral_link_id, affiliate_program_id, referrer_id, referred_user_id, status, source_kind)
+         VALUES ($1, $2, $3, $4, 'pending', 'existing_customer')
+         ON CONFLICT (referred_user_id, referral_link_id) DO NOTHING
+         RETURNING *`,
+      [link.id, link.affiliate_program_id, link.helper_id, userId]
+    );
+    if (inserted) return { attribution: inserted, alreadyClaimed: false };
+    // A reversed/expired row for this link already exists: the unique
+    // pair blocks a fresh row, and silently reviving a reversed
+    // attribution would rewrite the reversal audit. Fail closed.
+    throw claimError(409, 'attribution_already_recorded', 'This partner link already has a recorded attribution for your account');
+  }, 'affiliate_existing_customer_claim');
+}
+
 module.exports = {
   REFERRAL_LINK_CODE_LENGTH,
   REFERRAL_LINK_LABEL_MAX,
@@ -345,4 +432,6 @@ module.exports = {
   serializeReferralAttribution,
   listReferralAttributions,
   referralPerformance,
+  claimExistingCustomerAttribution,
+  EXISTING_CUSTOMER_WINDOW_DAYS,
 };

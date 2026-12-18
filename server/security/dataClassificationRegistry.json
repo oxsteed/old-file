@@ -10,18 +10,18 @@
   ],
   "summary": {
    "tables": 1610,
-   "columns": 19821,
+   "columns": 19826,
    "jsonbColumns": 540,
    "byClass": {
-    "O1": 13898,
+    "O1": 13900,
     "S1": 307,
-    "S3": 4458,
-    "S2": 1158
+    "S3": 4460,
+    "S2": 1159
    },
    "byProtection": {
-    "plaintext-justified": 13898,
+    "plaintext-justified": 13900,
     "encrypted": 22,
-    "plaintext-debt": 5698,
+    "plaintext-debt": 5701,
     "hashed": 200,
     "never-stored": 3
    }
@@ -215,6 +215,9 @@
   "public.affiliate_clicks.ip_address",
   "public.affiliate_clicks.referrer",
   "public.affiliate_clicks.user_agent",
+  "public.affiliate_commissions.disputed_decided_by",
+  "public.affiliate_commissions.disputed_decision",
+  "public.affiliate_commissions.disputed_decision_note",
   "public.affiliate_conversions.fraud_flags",
   "public.affiliate_daily_metrics.mobile_clicks",
   "public.affiliate_daily_metrics.top_referrer",
@@ -8784,6 +8787,26 @@
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
+   "disputed_decided_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "disputed_decided_by": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: default-deny classification; encrypt or justify in overrides"
+   ],
+   "disputed_decision": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "disputed_decision_note": [
+    "S2",
+    "plaintext-debt",
+    "phase-messages/phase2-personal: user-authored content, field-encrypt"
+   ],
    "id": [
     "O1",
     "plaintext-justified",
@@ -9854,6 +9877,11 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: default-deny classification; encrypt or justify in overrides"
+   ],
+   "source_kind": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
    ],
    "status": [
     "O1",
