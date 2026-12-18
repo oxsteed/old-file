@@ -45,6 +45,12 @@ const ENCRYPTED_COLUMNS = new Set([
   'public.restaurant_accounting_integrations.credentials_ciphertext',
   'public.restaurant_gift_card_fulfillments.payload_ciphertext',
   'public.verify_embeddings.ciphertext',
+  // Phase 2 checkpoint 2A (spec 6.5): writers encrypt, legacy plaintext
+  // dual-reads until the plaintext sweeper reports zero remaining.
+  'public.ccpa_data_exports.content',
+  'public.mobile_push_tokens.token_encrypted',
+  'public.business_integrations.auth_token',
+  'public.business_integrations.auth_refresh_token',
 ]);
 
 /**
@@ -53,7 +59,14 @@ const ENCRYPTED_COLUMNS = new Set([
  */
 const OVERRIDES = {
   'public.businesses.ein': ['S2', 'plaintext-debt', 'phase2-identity-tax: comment once claimed encrypted; it is not'],
-  'public.ccpa_data_exports.content': ['S2', 'plaintext-debt', 'phase2-usable-secrets: full-user export dump, encrypt + 7d expiry'],
+  // Phase 2 checkpoint 2A (spec 6.5): client secrets and the dead
+  // api_webhook_secret are nulled by migration and CHECK-blocked from
+  // ever being stored again; checkout resume re-fetches from Stripe.
+  'public.marketplace_transactions.client_secret': ['S1', 'never-stored', 'CHECK (client_secret IS NULL); re-fetched from Stripe by PaymentIntent id on resume'],
+  'public.logistics_payment_attempts.stripe_client_secret': ['S1', 'never-stored', 'CHECK (stripe_client_secret IS NULL); re-fetched from Stripe by PaymentIntent id on replay'],
+  'public.business_advanced_settings.api_webhook_secret': ['S1', 'never-stored', 'No reader or writer exists; CHECK (api_webhook_secret IS NULL) blocks re-storage'],
+  'public.mobile_push_tokens.token': ['S1', 'plaintext-debt', 'phase2-usable-secrets: legacy plaintext dual-read only; new writes use token_encrypted + token_hash, sweeper nulls this column, drop after zero-plaintext proof'],
+  'public.business_webhooks.webhook_secret': ['S1', 'plaintext-debt', 'phase2-usable-secrets: legacy plaintext dual-read only; new writes use webhook_secret_encrypted, sweeper nulls this column, drop after zero-plaintext proof'],
   'public.messages.content': ['S2', 'plaintext-debt', 'phase-messages: field-encrypt with messaging DEK'],
   'public.users.email': ['S2', 'plaintext-debt', 'phase2-contact: encrypt + blind index'],
   'public.users.phone': ['S2', 'plaintext-debt', 'phase2-contact: encrypt + blind index'],

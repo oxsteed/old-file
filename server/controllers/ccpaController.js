@@ -8,11 +8,15 @@ const { sendEmail } = require('../utils/email');
 const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const escapeHtml = require('../utils/escapeHtml');
 const crypto = require('crypto');
+const { encryptCcpaContent, decryptCcpaContent } = require('../security/usableSecrets');
 
-// Dec 2 audit batch (A11, D-1104): a prepared access export is downloadable
-// for 72 hours through a short-lived, authenticated link. The raw data
-// never travels in an email body.
-const CCPA_EXPORT_TTL_MS = 72 * 60 * 60 * 1000;
+// Dec 2 audit batch (A11, D-1104) + encryption Phase 2 (spec 6.5): a
+// prepared access export is stored as v2 envelope ciphertext (purpose
+// "exports", AAD bound to the subject user), downloadable once within
+// 24 hours through an authenticated link, and the row is deleted 7 days
+// after creation by the plaintext sweeper. The raw data never travels
+// in an email body and never sits plaintext in the database.
+const CCPA_EXPORT_TTL_MS = 24 * 60 * 60 * 1000;
 
 const VALID_REQUEST_TYPES = ['access', 'deletion', 'opt_out'];
 const CCPA_DEADLINE_DAYS = 45;
@@ -479,7 +483,7 @@ async function sendCCPANotification(req, res, next) {
         const { rows: [exportRow] } = await pool.query(
           `INSERT INTO ccpa_data_exports (request_id, user_id, token_hash, content_sha256, content, expires_at)
            VALUES ($1, $2, $3, $4, $5, $6) RETURNING id`,
-          [requestId, request.user_id, tokenHash, sha256, content, expiresAt]
+          [requestId, request.user_id, tokenHash, sha256, encryptCcpaContent(content, request.user_id), expiresAt]
         );
         // Fail closed with a clear error instead of a TypeError on
         // exportRow.id below when the store returns no row (Dec 2 C9 gate).
@@ -488,7 +492,7 @@ async function sendCCPANotification(req, res, next) {
         const subjects = { en: 'Your requested privacy data', es: 'Tus datos de privacidad solicitados', fr: 'Vos données personnelles demandées', ht: 'Done konfidansyalite ou te mande yo', ar: 'بيانات الخصوصية التي طلبتها' };
         const rendered = renderOxSteedEmail({
           title: 'Your requested privacy data is ready',
-          intro: 'Your privacy data export is ready to download. The download link below expires in 72 hours.',
+          intro: 'Your privacy data export is ready to download. The download link below works once and expires in 24 hours.',
           cta: { label: 'Download your data', url: downloadPath },
           details: [
             { label: 'Request ID', value: String(requestId) },
@@ -706,9 +710,12 @@ async function compileUserData(userId, requestType) {
  * Download a prepared access export (Dec 2 audit batch, A11/D-1104).
  * GET /api/legal/ccpa-requests/:requestId/download?token=...
  * The requester must be signed in as the subject user, present the token
- * from the emailed link, and download within 72 hours of preparation.
- * Each download is logged. The token is compared by hash with a
- * timing-safe compare; expiry is only reported to a valid token holder.
+ * from the emailed link, and download once within 24 hours of
+ * preparation (spec 6.5). The single download is claimed atomically so
+ * concurrent requests cannot both succeed. The token is compared by
+ * hash with a timing-safe compare; expiry is only reported to a valid
+ * token holder. Stored content decrypts fail-closed and must match the
+ * recorded SHA-256 before any byte is sent.
  */
 async function downloadCCPAExport(req, res, next) {
   try {
@@ -740,14 +747,35 @@ async function downloadCCPAExport(req, res, next) {
     if (new Date(exportRow.expires_at) <= new Date()) {
       throw new AppError('This download link has expired', 410, 'ccpa_export_expired');
     }
-    await pool.query(
-      `UPDATE ccpa_data_exports SET downloaded_at = NOW(), download_count = download_count + 1 WHERE id = $1`,
+    let content;
+    try {
+      content = decryptCcpaContent(exportRow.content, exportRow.user_id);
+    } catch (decryptErr) {
+      logger.error('CCPA export could not be decrypted; download refused', {
+        requestId, exportId: exportRow.id, error: decryptErr.message,
+      });
+      throw new AppError('This export is unavailable. Ask support for a new export.', 503, 'ccpa_export_unavailable');
+    }
+    if (crypto.createHash('sha256').update(content).digest('hex') !== String(exportRow.content_sha256)) {
+      logger.error('CCPA export content hash mismatch; download refused', {
+        requestId, exportId: exportRow.id,
+      });
+      throw new AppError('This export is unavailable. Ask support for a new export.', 503, 'ccpa_export_unavailable');
+    }
+    const { rows: claimed } = await pool.query(
+      `UPDATE ccpa_data_exports
+          SET downloaded_at = NOW(), download_count = download_count + 1
+        WHERE id = $1 AND download_count = 0
+        RETURNING id`,
       [exportRow.id]
     );
+    if (!claimed.length) {
+      throw new AppError('This download link has already been used. Ask support for a new export.', 410, 'ccpa_export_already_downloaded');
+    }
     res.setHeader('Content-Type', 'application/json');
     res.setHeader('Content-Disposition', `attachment; filename="oxsteed-privacy-data-${requestId}.json"`);
     res.setHeader('Cache-Control', 'no-store');
-    return res.send(String(exportRow.content));
+    return res.send(content);
   } catch (err) {
     next(err);
   }

@@ -150,9 +150,27 @@ only before v2 writes begin, or with the keyring build kept for reads.
 Plan deploys accordingly: once the sweeper has converted production
 rows, forward-fix is the rollback path.
 
+## Phase 2 checkpoint 2A: usable secrets (spec 6.5)
+
+Writers now encrypt CCPA export content (purpose `exports`, AAD bound to
+the subject user; single-use 24h download, row deleted at 7 days) and
+mobile push tokens (`token_encrypted`, purpose `tokens`, AAD bound to
+the owning user, `token_hash` for dedupe). Stripe client secrets and
+the dead `api_webhook_secret` are nulled by migration and CHECK-blocked
+from re-storage; checkout resume re-fetches from Stripe by
+PaymentIntent id. The rotation sweep now also runs the plaintext
+sweeper over legacy CCPA content, push tokens, integration auth
+tokens, and webhook secrets, reporting per-surface remaining-plaintext
+counts. Run it after deploy until `plaintextSecrets.zeroPlaintext` is
+true; only then may a later checkpoint drop
+`mobile_push_tokens.token` and `business_webhooks.webhook_secret`
+(D-2316). Rollback note: the CHECK constraints reject the previous
+build's client-secret writes, so rollback after this migration is
+forward-fix only on those paths.
+
 ## Known debt this phase names but does not fix
 
-Later phases per spec sequencing: Phase 2 field encryption of plaintext
+Later phases per spec sequencing: remaining Phase 2 field encryption of plaintext
 S1/S2/S3 columns (registry `debtBaseline`, phase-tagged), JSONB key-path
 classification and encryption, message content encryption, encrypted
 backups with mandatory off-host mirror, transport/session/hashing

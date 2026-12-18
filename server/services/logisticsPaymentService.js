@@ -340,30 +340,27 @@ async function attachStripeIntent(client, attempt) {
     );
     throw new AppError('Stripe returned an unusable payment session', 502, 'processor_response_invalid');
   }
-  // Persist the client secret: an interrupted checkout (browser closed
-  // after intent creation, before card confirmation) recovers by replaying
-  // the attempt, and the replay response returns this stored secret. The
-  // secret alone cannot move money; only the signed webhook settles.
+  // Encryption Phase 2 (spec 6.5): the client secret is never
+  // warehoused. An interrupted checkout recovers by replaying the
+  // attempt, and the replay re-fetches the secret from Stripe by
+  // PaymentIntent id. Only the signed webhook settles.
   const { rows } = await client.query(
     `UPDATE logistics_payment_attempts
-        SET stripe_payment_intent_id = $2, stripe_client_secret = $3,
+        SET stripe_payment_intent_id = $2,
             status = 'processing', updated_at = NOW()
       WHERE id = $1
       RETURNING *`,
-    [attempt.id, providerId, clientSecret]
+    [attempt.id, providerId]
   );
   return { attempt: rows[0], clientSecret };
 }
 
-async function requirePersistedStripeSecret(client, attempt) {
+async function requireStripeClientSecret(client, attempt) {
   if (attempt?.method !== 'stripe' || !['pending', 'processing'].includes(attempt.status)) {
-    return attempt?.method === 'stripe' ? attempt.stripe_client_secret || null : null;
+    return null;
   }
   const providerId = typeof attempt.stripe_payment_intent_id === 'string'
     ? attempt.stripe_payment_intent_id.trim()
-    : '';
-  const clientSecret = typeof attempt.stripe_client_secret === 'string'
-    ? attempt.stripe_client_secret.trim()
     : '';
   if (!providerId) {
     throw new AppError(
@@ -372,10 +369,39 @@ async function requirePersistedStripeSecret(client, attempt) {
       'processor_unavailable'
     );
   }
-  if (clientSecret) return clientSecret;
+  // Re-fetch, never read from the database (spec 6.5). A transient
+  // retrieve failure is retryable and changes no state; only a
+  // retrieved-but-unusable intent fails the attempt below.
+  let intent = null;
   try {
     const stripe = getStripe();
-    if (typeof stripe?.paymentIntents?.cancel === 'function') {
+    if (typeof stripe?.paymentIntents?.retrieve !== 'function') {
+      throw new Error('Stripe PaymentIntent retrieve is unavailable');
+    }
+    intent = await stripe.paymentIntents.retrieve(providerId);
+  } catch (retrieveError) {
+    if (retrieveError instanceof AppError) throw retrieveError;
+    logger.warn('[logistics-payments] Stripe client secret re-fetch failed; attempt left retryable', {
+      attemptId: attempt.id, paymentIntentId: providerId, error: retrieveError.message,
+    });
+    throw new AppError(
+      'Payment processor unavailable; retry with the same idempotency key',
+      502,
+      'processor_unavailable'
+    );
+  }
+  const clientSecret = typeof intent?.client_secret === 'string'
+    ? intent.client_secret.trim()
+    : '';
+  if (intent?.id === providerId
+    && ['requires_payment_method', 'requires_confirmation', 'requires_action', 'processing'].includes(intent.status)
+    && clientSecret) {
+    return clientSecret;
+  }
+  try {
+    const stripe = getStripe();
+    if (typeof stripe?.paymentIntents?.cancel === 'function'
+      && !['succeeded', 'canceled'].includes(intent?.status)) {
       await stripe.paymentIntents.cancel(providerId);
     }
   } catch (cancelError) {
@@ -394,8 +420,7 @@ async function requirePersistedStripeSecret(client, attempt) {
   throw new AppError('Stripe returned an unusable payment session', 502, 'processor_response_invalid');
 }
 
-/**
- * Create a payment attempt. Idempotent on the client idempotency key:
+/** Create a payment attempt. Idempotent on the client idempotency key:
  * a repeated submission returns the existing attempt instead of a
  * duplicate. The amount is always server-computed; a client-supplied
  * amount that does not match is rejected.
@@ -433,7 +458,7 @@ async function createPaymentAttempt(userId, input) {
         if(result.creationError)return result;
         return {attempt:publicAttempt(result.attempt),clientSecret:result.clientSecret,idempotentReplay:true,credit:null};
       }
-      const replaySecret = await requirePersistedStripeSecret(client, keyed);
+      const replaySecret = await requireStripeClientSecret(client, keyed);
       return {attempt:publicAttempt(keyed), clientSecret:replaySecret,
         idempotentReplay:true,credit:null};
       }
@@ -447,7 +472,7 @@ async function createPaymentAttempt(userId, input) {
       const prior=reserved[0];
       if (String(prior.buyer_user_id)!==String(userId) || prior.method!==input.method || prior.method!=='stripe')
         throw new AppError('Resume the existing payment before changing payment method',409,'payment_in_progress');
-      const result=prior.stripe_payment_intent_id?{attempt:prior,clientSecret:await requirePersistedStripeSecret(client, prior)}:
+      const result=prior.stripe_payment_intent_id?{attempt:prior,clientSecret:await requireStripeClientSecret(client, prior)}:
         await startCardAttempt(client,prior);
       if(result.creationError)return result;
       return {attempt:publicAttempt(result.attempt),clientSecret:result.clientSecret,idempotentReplay:true,credit:null};
@@ -509,10 +534,10 @@ async function createPaymentAttempt(userId, input) {
       logger.info('[logistics-payments] idempotent replay of payment attempt', {
         attemptId: attempt.id, idempotencyKey: request.idempotencyKey,
       });
-      // Return the persisted client secret so an interrupted checkout can
-      // resume card confirmation with stripe.js. Never expose it for
-      // credit-method attempts (there is no secret to resume with).
-      const replaySecret = await requirePersistedStripeSecret(client, attempt);
+      // Re-fetch the client secret from Stripe so an interrupted
+      // checkout can resume card confirmation with stripe.js. Never
+      // expose one for credit-method attempts.
+      const replaySecret = await requireStripeClientSecret(client, attempt);
       return { attempt: publicAttempt(attempt), idempotentReplay: true, clientSecret: replaySecret, credit: null };
     }
 

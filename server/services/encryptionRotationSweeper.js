@@ -22,6 +22,10 @@ const pool = require('../db');
 const logger = require('../utils/logger');
 const { encrypt, decrypt, classifyCiphertext, getKeyringStatus } = require('../utils/encryption');
 const { ENCRYPTED_COLUMNS, contextFor } = require('../security/encryptedColumns');
+const {
+  encryptCcpaContent, hashPushToken, encryptPushToken, encryptIntegrationToken,
+} = require('../security/usableSecrets');
+const { hashWebhookSecret } = require('./businessWebhookSecrets');
 
 const V1_SQL_PATTERN = '^[0-9a-fA-F]{32}:[0-9a-fA-F]{32}:';
 
@@ -159,6 +163,213 @@ async function sweepLegacyFingerprints(db, { batchSize, dryRun }) {
   return result;
 }
 
+/**
+ * Phase 2 checkpoint 2A plaintext sweep (spec 6.5): convert legacy
+ * plaintext usable secrets to v2 ciphertext (or delete expired CCPA
+ * exports) across the surfaces whose writers now encrypt. Batched,
+ * idempotent, resumable; every UPDATE is guarded on the exact old
+ * plaintext so a concurrent writer wins. A row that cannot convert is
+ * counted as an error and left untouched, never nulled or guessed.
+ * The report carries per-surface remaining-plaintext counts: the
+ * zero-plaintext proof a later checkpoint needs before dropping the
+ * legacy columns.
+ */
+async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRun }) {
+  const surfaces = {
+    ccpaExports: { converted: 0, deletedExpired: 0, errors: 0, remainingPlaintext: 0 },
+    pushTokens: { converted: 0, errors: 0, remainingPlaintext: 0 },
+    integrationTokens: { converted: 0, errors: 0, remainingPlaintext: 0 },
+    webhookSecrets: { converted: 0, errors: 0, remainingPlaintext: 0 },
+  };
+  const limit = batchSize * maxBatches;
+
+  // CCPA exports: rows die 7 days after creation (spec 6.5); younger
+  // legacy plaintext rows encrypt in place.
+  if (dryRun) {
+    const { rows } = await db.query(
+      `SELECT
+         COUNT(*) FILTER (WHERE created_at < NOW() - INTERVAL '7 days')::int AS expired,
+         COUNT(*) FILTER (WHERE created_at >= NOW() - INTERVAL '7 days'
+           AND content NOT LIKE 'v2.%' AND content !~ $1)::int AS plaintext
+       FROM ccpa_data_exports`, [V1_SQL_PATTERN]);
+    surfaces.ccpaExports.deletedExpired = rows[0].expired;
+    surfaces.ccpaExports.converted = rows[0].plaintext;
+    surfaces.ccpaExports.remainingPlaintext = rows[0].plaintext;
+  } else {
+    const { rowCount: deleted } = await db.query(
+      `DELETE FROM ccpa_data_exports WHERE created_at < NOW() - INTERVAL '7 days'`);
+    surfaces.ccpaExports.deletedExpired = deleted;
+    for (let batch = 0; batch < maxBatches; batch += 1) {
+      const { rows } = await db.query(
+        `SELECT id, user_id, content FROM ccpa_data_exports
+          WHERE content NOT LIKE 'v2.%' AND content !~ $1 LIMIT $2`,
+        [V1_SQL_PATTERN, batchSize]);
+      if (!rows.length) break;
+      let progressed = 0;
+      for (const row of rows) {
+        try {
+          const { rowCount } = await db.query(
+            `UPDATE ccpa_data_exports SET content = $1 WHERE id = $2 AND content = $3`,
+            [encryptCcpaContent(row.content, row.user_id), row.id, row.content]);
+          if (rowCount === 1) { surfaces.ccpaExports.converted += 1; progressed += 1; }
+        } catch (err) {
+          surfaces.ccpaExports.errors += 1;
+          logger.error('Plaintext sweep: CCPA export left untouched', { exportId: row.id, error: err.message });
+        }
+      }
+      if (!progressed) break;
+      if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+    }
+  }
+
+  // Push tokens: plaintext token -> token_encrypted + token_hash, then
+  // the plaintext column nulls in the same guarded update.
+  {
+    const { rows } = await db.query(
+      `SELECT id, user_id, token FROM mobile_push_tokens WHERE token IS NOT NULL LIMIT $1`,
+      [dryRun ? limit : batchSize]);
+    if (dryRun) {
+      surfaces.pushTokens.converted = rows.length;
+    } else {
+      let remaining = rows;
+      for (let batch = 0; batch < maxBatches && remaining.length; batch += 1) {
+        let progressed = 0;
+        for (const row of remaining) {
+          try {
+            const { rowCount } = await db.query(
+              `UPDATE mobile_push_tokens
+                  SET token_encrypted = $1, token_hash = $2, token = NULL, updated_at = NOW()
+                WHERE id = $3 AND token = $4`,
+              [encryptPushToken(row.token, row.user_id), hashPushToken(row.token), row.id, row.token]);
+            if (rowCount === 1) { surfaces.pushTokens.converted += 1; progressed += 1; }
+          } catch (err) {
+            surfaces.pushTokens.errors += 1;
+            logger.error('Plaintext sweep: push token left untouched', { tokenId: row.id, error: err.message });
+          }
+        }
+        if (!progressed) break;
+        if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+        ({ rows: remaining } = await db.query(
+          `SELECT id, user_id, token FROM mobile_push_tokens WHERE token IS NOT NULL LIMIT $1`,
+          [batchSize]));
+      }
+    }
+  }
+
+  // Integration auth tokens: legacy plaintext encrypts in place.
+  for (const column of ['auth_token', 'auth_refresh_token']) {
+    const { rows } = await db.query(
+      `SELECT id, business_id, ${quoteIdent(column)} AS value FROM business_integrations
+        WHERE ${quoteIdent(column)} IS NOT NULL AND ${quoteIdent(column)} <> ''
+          AND ${quoteIdent(column)} NOT LIKE 'v2.%' AND ${quoteIdent(column)} !~ $1
+        LIMIT $2`,
+      [V1_SQL_PATTERN, dryRun ? limit : batchSize]);
+    if (dryRun) {
+      surfaces.integrationTokens.converted += rows.length;
+      continue;
+    }
+    let remaining = rows;
+    for (let batch = 0; batch < maxBatches && remaining.length; batch += 1) {
+      let progressed = 0;
+      for (const row of remaining) {
+        try {
+          const { rowCount } = await db.query(
+            `UPDATE business_integrations SET ${quoteIdent(column)} = $1
+              WHERE id = $2 AND ${quoteIdent(column)} = $3`,
+            [encryptIntegrationToken(row.value, row.business_id, column), row.id, row.value]);
+          if (rowCount === 1) { surfaces.integrationTokens.converted += 1; progressed += 1; }
+        } catch (err) {
+          surfaces.integrationTokens.errors += 1;
+          logger.error('Plaintext sweep: integration token left untouched', {
+            integrationId: row.id, column, error: err.message,
+          });
+        }
+      }
+      if (!progressed) break;
+      if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+      ({ rows: remaining } = await db.query(
+        `SELECT id, business_id, ${quoteIdent(column)} AS value FROM business_integrations
+          WHERE ${quoteIdent(column)} IS NOT NULL AND ${quoteIdent(column)} <> ''
+            AND ${quoteIdent(column)} NOT LIKE 'v2.%' AND ${quoteIdent(column)} !~ $1
+          LIMIT $2`,
+        [V1_SQL_PATTERN, batchSize]));
+    }
+  }
+
+  // Legacy webhook secrets: encrypt into webhook_secret_encrypted (or
+  // null the redundant plaintext when ciphertext already exists, since
+  // signing reads the ciphertext), in one guarded update.
+  {
+    const { rows } = await db.query(
+      `SELECT id, webhook_secret, webhook_secret_encrypted FROM business_webhooks
+        WHERE webhook_secret IS NOT NULL AND webhook_secret <> '' LIMIT $1`,
+      [dryRun ? limit : batchSize]);
+    if (dryRun) {
+      surfaces.webhookSecrets.converted = rows.length;
+    } else {
+      let remaining = rows;
+      for (let batch = 0; batch < maxBatches && remaining.length; batch += 1) {
+        let progressed = 0;
+        for (const row of remaining) {
+          try {
+            const encrypted = row.webhook_secret_encrypted
+              || encrypt(row.webhook_secret, {
+                purpose: 'tokens', table: 'business_webhooks', column: 'webhook_secret_encrypted',
+              });
+            const { rowCount } = await db.query(
+              `UPDATE business_webhooks
+                  SET webhook_secret_encrypted = $1, webhook_secret_hash = $2,
+                      webhook_secret_last4 = $3, webhook_secret = NULL, updated_at = NOW()
+                WHERE id = $4 AND webhook_secret = $5`,
+              [encrypted, hashWebhookSecret(row.webhook_secret),
+                String(row.webhook_secret).slice(-4), row.id, row.webhook_secret]);
+            if (rowCount === 1) { surfaces.webhookSecrets.converted += 1; progressed += 1; }
+          } catch (err) {
+            surfaces.webhookSecrets.errors += 1;
+            logger.error('Plaintext sweep: webhook secret left untouched', {
+              webhookId: row.id, error: err.message,
+            });
+          }
+        }
+        if (!progressed) break;
+        if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+        ({ rows: remaining } = await db.query(
+          `SELECT id, webhook_secret, webhook_secret_encrypted FROM business_webhooks
+            WHERE webhook_secret IS NOT NULL AND webhook_secret <> '' LIMIT $1`,
+          [batchSize]));
+      }
+    }
+  }
+
+  if (!dryRun) {
+    const counts = await db.query(
+      `SELECT
+         (SELECT COUNT(*)::int FROM ccpa_data_exports
+           WHERE content NOT LIKE 'v2.%' AND content !~ $1) AS ccpa,
+         (SELECT COUNT(*)::int FROM mobile_push_tokens WHERE token IS NOT NULL) AS push,
+         (SELECT COUNT(*)::int FROM business_integrations
+           WHERE (auth_token IS NOT NULL AND auth_token <> '' AND auth_token NOT LIKE 'v2.%' AND auth_token !~ $1)
+              OR (auth_refresh_token IS NOT NULL AND auth_refresh_token <> ''
+                  AND auth_refresh_token NOT LIKE 'v2.%' AND auth_refresh_token !~ $1)) AS integrations,
+         (SELECT COUNT(*)::int FROM business_webhooks
+           WHERE webhook_secret IS NOT NULL AND webhook_secret <> '') AS webhooks`,
+      [V1_SQL_PATTERN]);
+    surfaces.ccpaExports.remainingPlaintext = counts.rows[0].ccpa;
+    surfaces.pushTokens.remainingPlaintext = counts.rows[0].push;
+    surfaces.integrationTokens.remainingPlaintext = counts.rows[0].integrations;
+    surfaces.webhookSecrets.remainingPlaintext = counts.rows[0].webhooks;
+  } else {
+    surfaces.pushTokens.remainingPlaintext = surfaces.pushTokens.converted;
+    surfaces.integrationTokens.remainingPlaintext = surfaces.integrationTokens.converted;
+    surfaces.webhookSecrets.remainingPlaintext = surfaces.webhookSecrets.converted;
+  }
+
+  const converted = Object.values(surfaces).reduce((n, x) => n + x.converted, 0);
+  const errors = Object.values(surfaces).reduce((n, x) => n + x.errors, 0);
+  const remainingPlaintext = Object.values(surfaces).reduce((n, x) => n + x.remainingPlaintext, 0);
+  return { surfaces, converted, errors, remainingPlaintext, zeroPlaintext: remainingPlaintext === 0 };
+}
+
 async function recordRun(db, run) {
   try {
     const { rows } = await db.query(
@@ -203,16 +414,23 @@ async function runEncryptionRotationSweep(options = {}) {
   const fingerprints = options.skipFingerprints
     ? { converted: 0, errors: 0, remaining: 0 }
     : await sweepLegacyFingerprints(db, { batchSize: batchSize * maxBatches, dryRun });
+  // Plaintext usable-secret sweep runs on full sweeps; injected-column
+  // test runs opt out implicitly, explicit skip wins either way.
+  const plaintextSecrets = (options.skipPlaintextSecrets || options.columns)
+    ? { surfaces: {}, converted: 0, errors: 0, remainingPlaintext: 0, zeroPlaintext: true, skipped: true }
+    : await sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRun });
   const after = dryRun ? before : await countCiphertextGenerations(db, columns);
-  const converted = perColumn.reduce((n, r) => n + r.converted, 0) + fingerprints.converted;
+  const converted = perColumn.reduce((n, r) => n + r.converted, 0)
+    + fingerprints.converted + plaintextSecrets.converted;
   const skippedConcurrent = perColumn.reduce((n, r) => n + r.skippedConcurrent, 0);
-  const errors = perColumn.reduce((n, r) => n + r.errors, 0) + fingerprints.errors;
+  const errors = perColumn.reduce((n, r) => n + r.errors, 0)
+    + fingerprints.errors + plaintextSecrets.errors;
   const report = {
     mode: dryRun ? 'dry-run' : 'sweep',
     keyring: getKeyringStatus(),
     before: before.totals, after: after.totals,
     zeroV1: after.zeroV1, zeroRetired: after.zeroRetired,
-    perColumn, fingerprints,
+    perColumn, fingerprints, plaintextSecrets,
   };
   const runRow = dryRun ? null : await recordRun(db, {
     mode: report.mode, actorUserId: options.actorUserId,
@@ -233,5 +451,5 @@ module.exports = {
   countCiphertextGenerations,
   runEncryptionRotationSweep,
   recentRotationRuns,
-  _internals: { sweepColumn, sweepLegacyFingerprints, V1_SQL_PATTERN },
+  _internals: { sweepColumn, sweepLegacyFingerprints, sweepPlaintextSecrets, V1_SQL_PATTERN },
 };

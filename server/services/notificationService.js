@@ -7,6 +7,7 @@ const { Expo }          = require('expo-server-sdk');
 const escapeHtml        = require('../utils/escapeHtml');
 const webPushService    = require('./webPushService');
 const mobilePushService = require('./mobilePushService');
+const { hashPushToken } = require('../security/usableSecrets');
 const { tNotif, tNotifEmail } = require('../utils/i18n');
 const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { maskEmail } = require('../utils/directQuote');
@@ -884,8 +885,8 @@ async function sendPushNotification(token, title, body, data, notifId) {
           await db.query(
             `UPDATE mobile_push_tokens
                 SET enabled = FALSE, disabled_at = NOW(), updated_at = NOW()
-              WHERE token = $1`,
-            [token]
+              WHERE token_hash = $1 OR token = $2`,
+            [hashPushToken(token), token]
           );
         }
       }

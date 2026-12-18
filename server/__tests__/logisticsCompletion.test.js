@@ -10,7 +10,7 @@ const key=n=>`11111111-2222-4333-8555-${String(n).padStart(12,'0')}`;
 let store,po,quote;
 beforeEach(()=>{resetMocks();jest.clearAllMocks();store=fake.createStore();fake.installRoutes(mockQuery,store);
  po=fake.seedPurchaseOrder(store,{id:101,buyer_user_id:'buyer-1'});
- quote=fake.seedQuote(store,{subject_type:'purchase_order',purchase_order_id:101});process.env.STRIPE_SECRET_KEY='sk_test_synthetic';stripe.paymentIntents.create.mockResolvedValue({id:'pi_synthetic',client_secret:'synthetic_confirmation'});});
+ quote=fake.seedQuote(store,{subject_type:'purchase_order',purchase_order_id:101});process.env.STRIPE_SECRET_KEY='sk_test_synthetic';stripe.paymentIntents.create.mockResolvedValue({id:'pi_synthetic',client_secret:'synthetic_confirmation'});stripe.paymentIntents.retrieve.mockImplementation(async id=>({id,status:'requires_payment_method',client_secret:'synthetic_confirmation'}));});
 const pay=(id=1,method='stripe',amount)=>payments.createPaymentAttempt('buyer-1',{idempotencyKey:key(id),subjectType:'purchase_order',purchaseOrderId:101,installment:'deposit',method,amountCents:amount});
 test('two confirmations with different keys reuse the existing card intent',async()=>{
  const a=await pay(1);const b=await pay(2);expect(b.attempt.id).toBe(a.attempt.id);expect(stripe.paymentIntents.create).toHaveBeenCalledTimes(1);expect(store.attempts).toHaveLength(1);

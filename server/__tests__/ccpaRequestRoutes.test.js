@@ -180,8 +180,14 @@ describe('CCPA access export download (Dec 2 A11, D-1104)', () => {
         return { rows: [{ id: 7, user_id: requestUserId, request_type: 'access', email: 'user@example.com', status: 'completed' }] };
       }
       if (sql.includes('FROM ccpa_data_exports')) {
-        return { rows: [{ id: 'export-1', request_id: 7, token_hash: tokenHash, content: CONTENT, expires_at: expiresAt }] };
+        return { rows: [{
+          id: 'export-1', request_id: 7, user_id: 'user-1', token_hash: tokenHash,
+          content: CONTENT,
+          content_sha256: crypto.createHash('sha256').update(CONTENT).digest('hex'),
+          expires_at: expiresAt,
+        }] };
       }
+      if (sql.includes('UPDATE ccpa_data_exports')) return { rows: [{ id: 'export-1' }], rowCount: 1 };
       return { rows: [], rowCount: 0 };
     });
   }
@@ -196,8 +202,10 @@ describe('CCPA access export download (Dec 2 A11, D-1104)', () => {
     expect(response.headers['content-disposition']).toContain('attachment');
     expect(response.headers['content-disposition']).toContain('oxsteed-privacy-data-7.json');
     expect(response.text).toBe(CONTENT);
-    const updateCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes('UPDATE ccpa_data_exports SET downloaded_at'));
+    const updateCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes('UPDATE ccpa_data_exports'));
     expect(updateCall).toBeDefined();
+    // Single-use claim: only the first download wins (spec 6.5).
+    expect(String(updateCall[0])).toContain('download_count = 0');
   });
 
   test('a wrong token is refused without revealing expiry', async () => {
@@ -243,11 +251,17 @@ describe('CCPA access export download (Dec 2 A11, D-1104)', () => {
     expect(emailArg.html).toContain('privacy/data-download?request=7&amp;token=');
     expect(emailArg.html).not.toContain('"profile"');
     expect(emailArg.text).not.toContain('"profile"');
-    // The export was stored server-side with a hashed token + 72h expiry.
+    // The export was stored server-side as v2 ciphertext with a hashed
+    // token + 24h single-use expiry (spec 6.5); plaintext never persists.
     const exportInsert = mockQuery.mock.calls.find(([sql]) => String(sql).includes('INSERT INTO ccpa_data_exports'));
     expect(exportInsert).toBeDefined();
     expect(exportInsert[1][2]).toMatch(/^[a-f0-9]{64}$/); // token_hash
     expect(exportInsert[1][3]).toMatch(/^[a-f0-9]{64}$/); // content sha256
+    expect(exportInsert[1][4]).toMatch(/^v2\./); // content ciphertext, not the dump
+    expect(exportInsert[1][4]).not.toContain('user@example.com');
+    const ttlMs = new Date(exportInsert[1][5]).getTime() - Date.now();
+    expect(ttlMs).toBeGreaterThan(23 * 3600000);
+    expect(ttlMs).toBeLessThanOrEqual(24 * 3600000);
     const deliveryUpdate = mockQuery.mock.calls.find(([sql]) => String(sql).includes('UPDATE ccpa_data_requests SET data_provided'));
     const delivery = JSON.parse(deliveryUpdate[1][1]);
     expect(delivery).toMatchObject({ status: 'accepted', provider_reference: 'email-test', export_id: 'export-1' });
