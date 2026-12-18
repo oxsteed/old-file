@@ -67,6 +67,7 @@ const ADMIN_PATHS = [
   '/statement-disputes', '/statement-disputes/:disputeId/decide',
   '/supplier-order-escalations', '/supplier-order-escalations/:escalationId/resolve',
   '/rate-configs', '/rate-configs/:programType', '/programs/:programId/rate',
+  '/disputed-commissions', '/disputed-commissions/:commissionId/decide',
   '/:payoutId/process', '/:payoutId/stepup-challenges',
 ];
 
