@@ -1,6 +1,6 @@
 import useAppResume from '../../hooks/useAppResume';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Link, useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import {
@@ -9,14 +9,14 @@ import {
   CheckCheck,
   ChevronDown,
   FileText,
-  Keyboard,
   MessageSquare,
   RefreshCw,
   Search,
   Settings,
-  SlidersHorizontal,
+  Star,
   UserCheck,
   UserRoundCheck,
+  X,
 } from 'lucide-react';
 import api from '../../api/axios';
 import { useAuth } from '../../context/AuthContext';
@@ -43,8 +43,9 @@ import { usePresence } from './usePresence';
 import { SuggestDropdown } from '../SuggestDropdown';
 import QuoteHistoryPanel from './QuoteHistoryPanel';
 import GuestInquiryPanel from './GuestInquiryPanel';
+import MessagesListFooter from './MessagesListFooter';
+import MessagesStarredList from './MessagesStarredList';
 import {
-  resolveShellChrome,
   applyIncomingConversationUpdate,
   applySentConversationUpdate,
   loadConversationDraftPreview,
@@ -72,6 +73,7 @@ import {
 } from '../../api/businessMessaging';
 import '../../pages/MessagesPage.css';
 import './SharedMessengerShell.css';
+import './MsgShellV2.css';
 
 const ARCHIVE_PAGE_SIZE = 50;
 const CONVERSATIONS_PAGE_SIZE = 25;
@@ -131,9 +133,21 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const convPageRef = useRef({ offset: 0, hasMore: false, loadingMore: false });
   const [convHasMore, setConvHasMore] = useState(false);
   const [convLoadingMore, setConvLoadingMore] = useState(false);
-  const [query, setQuery] = useState('');
-  const [filter, setFilter] = useState('all');
-  const [sideFilter, setSideFilter] = useState('all');
+  // Mobile refactor v2: pane, conversation, search, and filter live in
+  // the URL. The conversation is the route; search/filter/scope are
+  // query params, so Back returns to the list with state kept and a
+  // shared link lands on the same filtered list. Embedded workspaces
+  // (Business Hub, media) keep local state and never touch the URL.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [query, setQueryState] = useState(() => (embedded ? '' : searchParams.get('q') || ''));
+  const [filter, setFilterState] = useState(() => {
+    const value = embedded ? 'all' : searchParams.get('filter') || 'all';
+    return ['all', 'unread', 'needs-reply', 'bookings', 'guests'].includes(value) ? value : 'all';
+  });
+  const [sideFilter, setSideFilterState] = useState(() => {
+    const value = embedded ? 'all' : searchParams.get('side') || 'all';
+    return ['all', 'helper', 'customer'].includes(value) ? value : 'all';
+  });
   const [newInbound, setNewInbound] = useState(new Set());
   // Slice A (item 9): bulk select mode for triaging many leads.
   const [selectMode, setSelectMode] = useState(false);
@@ -164,6 +178,56 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // v2 slice 3 (D-1666): Ctrl/Cmd+K focuses the left-pane search input.
   // The hook falls back to the advanced-search input when this ref is empty.
   const listSearchInputRef = useRef(null);
+  // Mobile refactor v2 shell state. The expand arrow state is remembered
+  // per user; the search row and the single-open accordion sections are
+  // session state. The gesture hint shows once per user.
+  const shellUserKey = user?.id || 'anon';
+  const [filtersOpen, setFiltersOpen] = useState(() => {
+    try { return localStorage.getItem(`oxs:msg-filters-open:${shellUserKey}`) === 'on'; } catch { return false; }
+  });
+  const [searchOpen, setSearchOpen] = useState(false);
+  const [openSection, setOpenSection] = useState(null); // advanced | archived | starred | settings
+  const [hintSeen, setHintSeen] = useState(() => {
+    try { return localStorage.getItem(`oxs:msg-hint-seen:${shellUserKey}`) === 'on'; } catch { return false; }
+  });
+  const [detailsOpen, setDetailsOpen] = useState(false);
+  useEffect(() => {
+    try { localStorage.setItem(`oxs:msg-filters-open:${shellUserKey}`, filtersOpen ? 'on' : 'off'); } catch { /* ignore */ }
+  }, [filtersOpen, shellUserKey]);
+  const dismissHint = () => {
+    setHintSeen(true);
+    try { localStorage.setItem(`oxs:msg-hint-seen:${shellUserKey}`, 'on'); } catch { /* ignore */ }
+  };
+  const toggleSection = (section) => {
+    const next = openSection === section ? null : section;
+    setOpenSection(next);
+    setShowAdvancedFilters(next === 'advanced');
+  };
+  // URL-held list state writers (replace, never push, so typing in
+  // search does not flood history; opening a thread pushes one entry).
+  const writeListParams = (patch) => {
+    if (embedded) return;
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      for (const [key, value] of Object.entries(patch)) {
+        if (!value || value === 'all') next.delete(key);
+        else next.set(key, value);
+      }
+      return next;
+    }, { replace: true });
+  };
+  const setQuery = (value) => { setQueryState(value); writeListParams({ q: value }); };
+  const setFilter = (value) => { setFilterState(value); writeListParams({ filter: value }); };
+  const setSideFilter = (value) => { setSideFilterState(value); writeListParams({ side: value }); };
+  const listSearchString = () => {
+    if (embedded) return '';
+    const params = new URLSearchParams();
+    if (query) params.set('q', query);
+    if (filter !== 'all') params.set('filter', filter);
+    if (sideFilter !== 'all') params.set('side', sideFilter);
+    const text = params.toString();
+    return text ? `?${text}` : '';
+  };
 
   useEffect(() => {
     try { localStorage.setItem('oxs:msg-context-collapsed', contextPanelCollapsed ? 'on' : 'off'); } catch { /* ignore */ }
@@ -184,6 +248,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     : null);
   const selectedId = selectedGuestId ? `guest-${selectedGuestId}` : conversationId || null;
   const hasThread = Boolean(conversationId || selectedInquiryId);
+  useEffect(() => { setDetailsOpen(false); }, [conversationId, selectedInquiryId]);
   // Slice G (item 70): Ctrl/Cmd+K focuses the list search, Ctrl/Cmd+F
   // opens in-thread search (dispatched as an event; the thread owns its
   // panel). v2 slice 3 (D-1666): the hook now takes the left-pane search
@@ -193,6 +258,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     threadOpen: hasThread,
     listSearchRef: listSearchInputRef,
     onOpenThreadSearch: () => window.dispatchEvent(new CustomEvent('oxs:msg-open-thread-search')),
+    onOpenListSearch: () => setSearchOpen(true),
   });
   const userId = user?.id || null;
   const showHelperInbox = hasHelperInboxWork(userId, conversations, hasHelperAccess || helperRoute);
@@ -620,9 +686,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     const convId = String(toastItem.conversationId || '');
     const hash = toastItem.messageId ? `#msg-${toastItem.messageId}` : '';
     if (convId.startsWith('guest-')) {
-      navigate(`${basePath}/guest/${convId.replace(/^guest-/i, '')}${hash}`);
+      navigate(`${basePath}/guest/${convId.replace(/^guest-/i, '')}${listSearchString()}${hash}`);
     } else if (convId) {
-      navigate(`${basePath}/${convId}${hash}`);
+      navigate(`${basePath}/${convId}${listSearchString()}${hash}`);
     }
   };
 
@@ -648,7 +714,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       } else {
         // Route-aware: customer inbox rows land on /messages/guest/:id (the
         // customer workspace) and helper inbox rows on /helper/messages/guest/:id.
-        navigate(`${basePath}/guest/${uuid}`);
+        navigate(`${basePath}/guest/${uuid}${listSearchString()}`);
       }
       return;
     }
@@ -659,7 +725,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         try { window.history.replaceState(null, '', `#msg-${messageId}`); } catch { /* hash is best-effort */ }
       }
     } else {
-      navigate(`${basePath}/${convId}${messageId ? `#msg-${messageId}` : ''}`);
+      navigate(`${basePath}/${convId}${listSearchString()}${messageId ? `#msg-${messageId}` : ''}`);
     }
   };
 
@@ -692,7 +758,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           setEmbeddedConversationId(null);
           setEmbeddedInquiryId(null);
         }
-        else navigate(basePath);
+        else navigate(`${basePath}${listSearchString()}`);
       }
     } catch (err) {
       toast.error(err.response?.data?.error || t('messages.restoreFailed', { defaultValue: 'Failed to restore conversation' }));
@@ -717,7 +783,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           setEmbeddedConversationId(null);
           setEmbeddedInquiryId(null);
         }
-        else navigate(basePath);
+        else navigate(`${basePath}${listSearchString()}`);
       }
     } catch (err) {
       toast.error(err.response?.data?.error || t('messages.archiveFailed', { defaultValue: 'Failed to archive conversation' }));
@@ -747,6 +813,20 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       toast.success(t(next ? 'msgList.pinnedToast' : 'msgList.unpinnedToast'));
     } catch (err) {
       patchConversation(id, { is_pinned: !next });
+      toast.error(err.response?.data?.error || t('messages.loadFailed'));
+    }
+  };
+
+  const toggleStar = async (conv) => {
+    const id = String(conv.id);
+    const next = !conv.is_starred;
+    patchConversation(id, { is_starred: next });
+    try {
+      if (next) await api.post(`/messages/conversations/${encodeURIComponent(id)}/star-conversation`);
+      else await api.delete(`/messages/conversations/${encodeURIComponent(id)}/star-conversation`);
+      toast.success(t(next ? 'msgShell.starredToast' : 'msgShell.unstarredToast'));
+    } catch (err) {
+      patchConversation(id, { is_starred: !next });
       toast.error(err.response?.data?.error || t('messages.loadFailed'));
     }
   };
@@ -850,7 +930,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       setEmbeddedConversationId(null);
       setEmbeddedInquiryId(null);
     }
-    else navigate(basePath);
+    else navigate(`${basePath}${listSearchString()}`);
   };
 
   // v2 slice 3 (D-1659): the archived toggle and the quote-history toggle
@@ -870,11 +950,6 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     setShowQuoteHistory(next);
     setShowArchived(false);
     if (next && hasThread) closeThread();
-  };
-
-  // A menu item inside a <details> dropdown closes its own menu.
-  const closeDetailsMenu = (event) => {
-    event.currentTarget.closest('details')?.removeAttribute('open');
   };
 
   // Slice I (item 81): arrow keys move between conversations, Enter opens,
@@ -898,7 +973,10 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const isSelectedArchived = archivedConversations
     .some((conv) => String(conv.id) === String(selectedId));
   const threadRole = conversationSide(userId, selectedConversation);
-  const chrome = resolveShellChrome({ hasThread, compact: true });
+  const activeFilterCount = (filter !== 'all' ? 1 : 0)
+    + (sideFilter !== 'all' ? 1 : 0)
+    + (businessFilter !== 'all' ? 1 : 0)
+    + (showArchived ? 1 : 0);
   const showStandaloneEmpty = !loading && !starting && !hasThread && !showArchived && conversations.length === 0;
 
   const workspaceContent = (
@@ -906,30 +984,6 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       className={`messages-page workspace${hasThread ? ' has-thread' : ''}${showStandaloneEmpty ? ' inbox-empty' : ''} ${displayPrefClasses(displayPrefs)}`.trim()}
       dir={workspaceDir}
     >
-        <header className="messages-hero compact shell-compact">
-          <div>
-            <p className="messages-kicker">
-              {dualRole ? t('messages.unifiedKicker') : showHelperInbox ? t('messages.helperKicker') : t('messages.kicker')}
-            </p>
-            <h1>{dualRole ? t('messages.unifiedTitle') : showHelperInbox ? t('messages.helperTitle') : t('messages.title')}</h1>
-          </div>
-          {chrome.showCompactSummary && (
-            <div className="messages-shell-summary" aria-label={t('messages.shell.summaryAria')}>
-              <span className="messages-shell-summary-chip">
-                {conversations.length} {t('messages.stats.conversations')}
-              </span>
-              <span className="messages-shell-summary-chip">
-                {unreadCount} {showHelperInbox ? t('messages.stats.needsReply') : t('messages.stats.unread')}
-              </span>
-              {showHelperInbox ? (
-                <span className="messages-shell-summary-chip">
-                  {guestCount} {t('messages.stats.guestLeads')}
-                </span>
-              ) : null}
-            </div>
-          )}
-        </header>
-
         {showWorkspaceSettings && (
           <MessageSettingsPanel
             open={showWorkspaceSettings}
@@ -970,211 +1024,218 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 live here, with their data-track ids and handlers unchanged.
                 Pills filter, the v2 persona grouping (slice 1) still
                 organizes the rows inside the filtered list. */}
+            {/* Mobile refactor v2 list head: title, expand arrow with the
+                active-filter badge, mark-all-read beside search. Search
+                and filters are separate doors; both areas start closed
+                (arrow state remembered per user). */}
             <div className="msg-inbox-head">
-              <div className="msg-inbox-search-row">
-                <label
-                  className="messages-search"
-                  ref={(element) => { listSearchInputRef.current = element?.querySelector('input') || null; }}
-                >
-                  <Search size={18} aria-hidden />
-                  <SuggestDropdown
-                    id="messages-conversation-search"
-                    items={conversationSuggestItems}
-                    value={query}
-                    onQueryChange={setQuery}
-                    onSelect={(item) => setQuery(item?.title || '')}
-                    recentsKey="oxsteed_messages_search_recents"
-                    placeholder={showHelperInbox ? t('messages.helperSearchPlaceholder') : t('messages.searchPlaceholder')}
-                    ariaLabel={showHelperInbox ? t('messages.helperSearchPlaceholder') : t('messages.searchPlaceholder')}
-                    className="messages-search-suggest"
-                  />
-                </label>
+              <div className="msg-list-title-row">
+                <h1>{dualRole ? t('messages.unifiedTitle') : showHelperInbox ? t('messages.helperTitle') : t('messages.title')}</h1>
                 <button
                   type="button"
-                  className={`msg-inbox-filter-btn${showAdvancedFilters ? ' on' : ''}`}
-                  onClick={() => setShowAdvancedFilters((value) => !value)}
-                  aria-pressed={showAdvancedFilters}
-                  aria-expanded={showAdvancedFilters}
-                  aria-controls="msg-advanced-filters"
-                  aria-label={t('msgSearch.filters')}
-                  title={t('msgSearch.filters')} data-track="ui.ff5a46a66a.20"
+                  className="msg-list-expand-btn"
+                  aria-expanded={filtersOpen}
+                  aria-controls="msg-list-expand-area"
+                  aria-label={filtersOpen ? t('msgShell.collapseFilters') : t('msgShell.expandFilters')}
+                  title={filtersOpen ? t('msgShell.collapseFilters') : t('msgShell.expandFilters')}
+                  onClick={() => setFiltersOpen((value) => !value)}
+                  data-track-private
                 >
-                  <SlidersHorizontal size={16} aria-hidden />
+                  <ChevronDown size={18} aria-hidden className={filtersOpen ? 'is-open' : ''} />
+                  {activeFilterCount > 0 && (
+                    <span className="msg-list-filter-badge" aria-label={t('msgShell.activeFilters', { count: activeFilterCount })}>
+                      {activeFilterCount}
+                    </span>
+                  )}
                 </button>
+                <span className="msg-list-title-spacer" />
+                {unreadCount > 0 && (
+                  <button
+                    type="button"
+                    className="msg-list-mark-read-btn"
+                    onClick={handleMarkAllRead}
+                    disabled={loading}
+                    data-track="ui.ff5a46a66a.8a"
+                  >
+                    <CheckCheck size={15} aria-hidden />
+                    {t('msgNotify.markAllRead')}
+                  </button>
+                )}
                 <button
                   type="button"
-                  className="msg-inbox-select-btn"
-                  onClick={() => handleSelectModeChange(!selectMode)}
-                  aria-pressed={selectMode} data-track="ui.ff5a46a66a.21"
+                  className={`msg-list-search-btn${searchOpen ? ' on' : ''}`}
+                  aria-expanded={searchOpen}
+                  aria-label={searchOpen ? t('msgShell.closeSearch') : t('msgShell.openSearch')}
+                  title={searchOpen ? t('msgShell.closeSearch') : t('msgShell.openSearch')}
+                  onClick={() => {
+                    setSearchOpen((value) => !value);
+                    if (!searchOpen) setTimeout(() => listSearchInputRef.current?.focus(), 0);
+                  }}
+                  data-track-private
                 >
-                  {selectMode ? t('msgList.selectDone') : t('msgList.select')}
+                  <Search size={17} aria-hidden />
+                  {query.trim() && <span className="msg-list-filter-badge" aria-hidden>1</span>}
                 </button>
-                <details className="msg-inbox-help-details">
-                  <summary aria-label={t('msgA11y.keyboardHelp')} title={t('msgA11y.keyboardHelp')}>
-                    <Keyboard size={16} aria-hidden />
-                  </summary>
-                  <div className="msg-inbox-help-popover" role="note">
-                    <p>{t('msgA11y.keyboardHint')}</p>
-                    <p>{t('msgA11y.shortcutListSearch')}</p>
-                    <p>{t('msgA11y.shortcutThreadSearch')}</p>
-                  </div>
-                </details>
               </div>
-              <div className="messages-filter" role="group" aria-label={t('messages.filterAriaLabel')}>
-                <button
-                  type="button"
-                  className={filter === 'all' ? 'active' : ''}
-                  onClick={() => setFilter('all')} data-track="ui.ff5a46a66a.1"
-                >
-                  {t('messages.allFilter')}
-                  <em>{conversations.length}</em>
-                </button>
-                <button
-                  type="button"
-                  className={filter === 'unread' ? 'active' : ''}
-                  onClick={() => setFilter('unread')} data-track="ui.ff5a46a66a.2"
-                >
-                  {t('messages.unreadFilter')}
-                  {unreadCount > 0 && <em>{unreadCount}</em>}
-                </button>
-                <button
-                  type="button"
-                  className={filter === 'needs-reply' ? 'active' : ''}
-                  onClick={() => setFilter('needs-reply')} data-track="ui.ff5a46a66a.13"
-                >
-                  {t('msgList.filterNeedsReply')}
-                  {needsReplyCount > 0 && <em>{needsReplyCount}</em>}
-                </button>
-                <button
-                  type="button"
-                  className={filter === 'bookings' ? 'active' : ''}
-                  onClick={() => setFilter('bookings')} data-track="ui.ff5a46a66a.17"
-                >
-                  {t('msgList.filterBookings')}
-                  {bookingsCount > 0 && <em>{bookingsCount}</em>}
-                </button>
-                <button
-                  type="button"
-                  className={filter === 'guests' ? 'active' : ''}
-                  onClick={() => setFilter('guests')} data-track="ui.ff5a46a66a.18"
-                >
-                  {t('msgList.filterGuestLeads')}
-                  {guestCount > 0 && <em>{guestCount}</em>}
-                </button>
-                <details className="msg-inbox-more-details">
-                  <summary>
-                    {t('messages.shell.moreActions')}
-                    <ChevronDown size={13} aria-hidden />
-                  </summary>
-                  <div className="msg-inbox-more-menu" role="menu">
-                    {(showHelperInbox || businessId) && (
-                      <button
-                        type="button"
-                        role="menuitem"
-                        className={showQuoteHistory ? 'active' : ''}
-                        aria-pressed={showQuoteHistory}
-                        onClick={(event) => { toggleQuoteHistory(); closeDetailsMenu(event); }} data-track="ui.ff5a46a66a.3"
-                      >
-                        <FileText size={14} aria-hidden />
-                        {t('messages.quoteHistory.button')}
-                      </button>
-                    )}
-                    {dualRole && (
-                      <>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className={sideFilter === 'all' ? 'active' : ''}
-                          aria-pressed={sideFilter === 'all'}
-                          onClick={(event) => { setSideFilter('all'); closeDetailsMenu(event); }} data-track="ui.ff5a46a66a.4"
-                        >
-                          {t('messages.sideAll')}
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className={sideFilter === 'helper' ? 'active' : ''}
-                          aria-pressed={sideFilter === 'helper'}
-                          onClick={(event) => { setSideFilter('helper'); closeDetailsMenu(event); }} data-track="ui.ff5a46a66a.5"
-                        >
-                          {t('messages.sideHelper')}
-                        </button>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className={sideFilter === 'customer' ? 'active' : ''}
-                          aria-pressed={sideFilter === 'customer'}
-                          onClick={(event) => { setSideFilter('customer'); closeDetailsMenu(event); }} data-track="ui.ff5a46a66a.6"
-                        >
-                          {t('messages.sideCustomer')}
-                        </button>
-                      </>
-                    )}
-                    {!businessId && managedBusinesses.length > 0 && (
-                      <>
-                        <button
-                          type="button"
-                          role="menuitem"
-                          className={businessFilter === 'all' ? 'active' : ''}
-                          aria-pressed={businessFilter === 'all'}
-                          onClick={(event) => { setBusinessFilter('all'); setLoading(true); closeDetailsMenu(event); }} data-track="ui.ff5a46a66a.22"
-                        >
-                          {t('messages.allConversations')}
-                        </button>
-                        {managedBusinesses.map((business) => (
-                          <button
-                            key={business.id}
-                            type="button"
-                            role="menuitem"
-                            className={businessFilter === business.id ? 'active' : ''}
-                            aria-pressed={businessFilter === business.id}
-                            onClick={(event) => { setBusinessFilter(business.id); setLoading(true); closeDetailsMenu(event); }} data-track="ui.ff5a46a66a.23"
-                          >
-                            {business.name}
+              {searchOpen && (
+                <div className="msg-inbox-search-row">
+                  <label
+                    className="messages-search"
+                    ref={(element) => { listSearchInputRef.current = element?.querySelector('input') || null; }}
+                  >
+                    <Search size={18} aria-hidden />
+                    <SuggestDropdown
+                      id="messages-conversation-search"
+                      items={conversationSuggestItems}
+                      value={query}
+                      onQueryChange={setQuery}
+                      onSelect={(item) => setQuery(item?.title || '')}
+                      recentsKey="oxsteed_messages_search_recents"
+                      placeholder={t('msgShell.searchAllMessages')}
+                      ariaLabel={t('msgShell.searchAllMessages')}
+                      className="messages-search-suggest"
+                    />
+                  </label>
+                  {query && (
+                    <button
+                      type="button"
+                      className="msg-list-search-clear"
+                      aria-label={t('msgShell.closeSearch')}
+                      onClick={() => setQuery('')}
+                      data-track-private
+                    >
+                      <X size={15} aria-hidden />
+                    </button>
+                  )}
+                </div>
+              )}
+              {!hintSeen && (
+                <div className="msg-gesture-hint" role="note">
+                  <p>{t('msgShell.gestureHint')}</p>
+                  <button type="button" onClick={dismissHint} aria-label={t('msgShell.dismissHint')} data-track-private>
+                    <X size={14} aria-hidden />
+                  </button>
+                </div>
+              )}
+              {filtersOpen && (
+                <div className="msg-list-expand-area" id="msg-list-expand-area">
+                  {(dualRole || (!businessId && managedBusinesses.length > 0)) && (
+                    <div className="msg-list-scope" role="group" aria-label={t('msgShell.allWork')}>
+                      {dualRole && (
+                        <>
+                          <button type="button" className={sideFilter === 'all' ? 'active' : ''} aria-pressed={sideFilter === 'all'} onClick={() => setSideFilter('all')} data-track="ui.ff5a46a66a.4">
+                            {t('msgShell.allWork')}
                           </button>
-                        ))}
-                      </>
-                    )}
-                    <div className="msg-inbox-more-sep" role="separator" />
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={(event) => { fetchConversations(); closeDetailsMenu(event); }}
-                      disabled={loading} data-track="ui.ff5a46a66a.8"
-                    >
-                      <RefreshCw size={14} aria-hidden />
-                      {t('messages.refresh')}
+                          <button type="button" className={sideFilter === 'helper' ? 'active' : ''} aria-pressed={sideFilter === 'helper'} onClick={() => setSideFilter('helper')} data-track="ui.ff5a46a66a.5">
+                            {t('messages.sideHelper')}
+                          </button>
+                          <button type="button" className={sideFilter === 'customer' ? 'active' : ''} aria-pressed={sideFilter === 'customer'} onClick={() => setSideFilter('customer')} data-track="ui.ff5a46a66a.6">
+                            {t('messages.sideCustomer')}
+                          </button>
+                        </>
+                      )}
+                      {!businessId && managedBusinesses.length > 0 && (
+                        <>
+                          <button type="button" className={businessFilter === 'all' ? 'active' : ''} aria-pressed={businessFilter === 'all'} onClick={() => { setBusinessFilter('all'); setLoading(true); }} data-track="ui.ff5a46a66a.22">
+                            {t('messages.allConversations')}
+                          </button>
+                          {managedBusinesses.map((business) => (
+                            <button key={business.id} type="button" className={businessFilter === business.id ? 'active' : ''} aria-pressed={businessFilter === business.id} onClick={() => { setBusinessFilter(business.id); setLoading(true); }} data-track="ui.ff5a46a66a.23">
+                              {business.name}
+                            </button>
+                          ))}
+                        </>
+                      )}
+                    </div>
+                  )}
+                  <div className="messages-filter" role="group" aria-label={t('messages.filterAriaLabel')}>
+                    <button type="button" className={filter === 'all' ? 'active' : ''} onClick={() => setFilter('all')} data-track="ui.ff5a46a66a.1">
+                      {t('messages.allFilter')}
+                      <em>{conversations.length}</em>
                     </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={(event) => { handleMarkAllRead(); closeDetailsMenu(event); }}
-                      disabled={loading || unreadCount === 0} data-track="ui.ff5a46a66a.8a"
-                    >
-                      <CheckCheck size={14} aria-hidden />
-                      {t('msgNotify.markAllRead')}
+                    <button type="button" className={filter === 'needs-reply' ? 'active' : ''} onClick={() => setFilter('needs-reply')} data-track="ui.ff5a46a66a.13">
+                      {t('msgList.filterNeedsReply')}
+                      {needsReplyCount > 0 && <em>{needsReplyCount}</em>}
                     </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      aria-pressed={showInboxNotify}
-                      onClick={(event) => { setShowInboxNotify((value) => !value); closeDetailsMenu(event); }} data-track="ui.ff5a46a66a.8b"
-                    >
-                      <Bell size={14} aria-hidden />
-                      {t('msgNotify.notifications')}
+                    <button type="button" className={filter === 'guests' ? 'active' : ''} onClick={() => setFilter('guests')} data-track="ui.ff5a46a66a.18">
+                      {t('msgList.filterGuestLeads')}
+                      {guestCount > 0 && <em>{guestCount}</em>}
                     </button>
-                    <button
-                      type="button"
-                      role="menuitem"
-                      onClick={(event) => { setCompactListMode((value) => !value); closeDetailsMenu(event); }}
-                      aria-pressed={compactListMode}
-                      title={compactListMode ? t('msgMobile.comfortableList') : t('msgMobile.compactList')} data-track="ui.ff5a46a66a.19"
-                    >
-                      {compactListMode ? t('msgMobile.comfortableList') : t('msgMobile.compactList')}
+                    <button type="button" className={filter === 'bookings' ? 'active' : ''} onClick={() => setFilter('bookings')} data-track="ui.ff5a46a66a.17">
+                      {t('msgShell.jobsFilter')}
+                      {bookingsCount > 0 && <em>{bookingsCount}</em>}
+                    </button>
+                    <button type="button" className={filter === 'unread' ? 'active' : ''} onClick={() => setFilter('unread')} data-track="ui.ff5a46a66a.2">
+                      {t('messages.unreadFilter')}
+                      {unreadCount > 0 && <em>{unreadCount}</em>}
                     </button>
                   </div>
-                </details>
-              </div>
+                  <div className="msg-list-sections">
+                    <section>
+                      <button type="button" className="msg-list-section-btn" aria-expanded={openSection === 'advanced'} onClick={() => toggleSection('advanced')} data-track="ui.ff5a46a66a.20">
+                        <span>{t('msgShell.advancedSearch')}</span>
+                        <ChevronDown size={15} aria-hidden className={openSection === 'advanced' ? 'is-open' : ''} />
+                      </button>
+                    </section>
+                    <section>
+                      <button type="button" className="msg-list-section-btn" aria-expanded={openSection === 'archived'} aria-pressed={showArchived} onClick={() => { if (showArchived && openSection === 'archived') toggleArchived(); toggleSection('archived'); if (!showArchived) toggleArchived(); }} data-track="ui.ff5a46a66a.7">
+                        <span><Archive size={15} aria-hidden /> {t('messages.viewArchived')}</span>
+                        <ChevronDown size={15} aria-hidden className={openSection === 'archived' ? 'is-open' : ''} />
+                      </button>
+                      {openSection === 'archived' && showArchived && (
+                        <button type="button" className="msg-list-section-action" onClick={toggleArchived} data-track-private>
+                          {t('messages.allFilter')}
+                        </button>
+                      )}
+                    </section>
+                    <section>
+                      <button type="button" className="msg-list-section-btn" aria-expanded={openSection === 'starred'} onClick={() => toggleSection('starred')} data-track-private>
+                        <span><Star size={15} aria-hidden /> {t('msgThread.starred')}</span>
+                        <ChevronDown size={15} aria-hidden className={openSection === 'starred' ? 'is-open' : ''} />
+                      </button>
+                      {openSection === 'starred' && (
+                        <MessagesStarredList onOpen={handleOpen} />
+                      )}
+                    </section>
+                    <section>
+                      <button type="button" className="msg-list-section-btn" aria-expanded={openSection === 'settings'} onClick={() => toggleSection('settings')} data-track-private>
+                        <span><Settings size={15} aria-hidden /> {t('msgShell.settingsSection')}</span>
+                        <ChevronDown size={15} aria-hidden className={openSection === 'settings' ? 'is-open' : ''} />
+                      </button>
+                      {openSection === 'settings' && (
+                        <div className="msg-list-settings-actions">
+                          <button type="button" aria-pressed={showInboxNotify} onClick={() => setShowInboxNotify((value) => !value)} data-track="ui.ff5a46a66a.8b">
+                            <Bell size={14} aria-hidden /> {t('msgNotify.notifications')}
+                          </button>
+                          <button type="button" aria-pressed={showWorkspaceSettings} onClick={() => setShowWorkspaceSettings((value) => !value)} data-track="ui.ff5a46a66a.16">
+                            <Settings size={14} aria-hidden /> {t('msgA11y.settingsButton')}
+                          </button>
+                          {(showHelperInbox || businessId) && (
+                            <button type="button" aria-pressed={showQuoteHistory} onClick={toggleQuoteHistory} data-track="ui.ff5a46a66a.3">
+                              <FileText size={14} aria-hidden /> {t('messages.quoteHistory.button')}
+                            </button>
+                          )}
+                          <button type="button" aria-pressed={selectMode} onClick={() => handleSelectModeChange(!selectMode)} data-track="ui.ff5a46a66a.21">
+                            {selectMode ? t('msgList.selectDone') : t('msgShell.selectBulk')}
+                          </button>
+                          <button type="button" aria-pressed={compactListMode} onClick={() => setCompactListMode((value) => !value)} data-track="ui.ff5a46a66a.19">
+                            {compactListMode ? t('msgMobile.comfortableList') : t('msgMobile.compactList')}
+                          </button>
+                          <button type="button" onClick={() => fetchConversations()} disabled={loading} data-track="ui.ff5a46a66a.8">
+                            <RefreshCw size={14} aria-hidden /> {t('messages.refresh')}
+                          </button>
+                          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('oxs:msg-open-help'))} data-track-private>
+                            {t('msgShell.support')}
+                          </button>
+                          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('oxs:msg-expand-legal'))} data-track-private>
+                            {t('msgShell.legal')}
+                          </button>
+                        </div>
+                      )}
+                    </section>
+                  </div>
+                </div>
+              )}
             </div>
             {showQuoteHistory ? (
               <QuoteHistoryPanel
@@ -1314,6 +1375,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   newInbound={newInbound}
                   onTogglePin={businessId ? null : togglePin}
                   onToggleMute={businessId ? null : toggleMute}
+                  onToggleStar={businessId ? null : toggleStar}
                   onMarkRead={businessId ? null : markReadRow}
                   onArchive={archiveRow}
                   selectMode={selectMode}
@@ -1340,41 +1402,20 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             )}
               </>
             )}
-            {/* v2 slice 3 (D-1661): the picture's bottom bar. Message
-                Settings and Archived relocate here from the removed
-                toolbar; they are not duplicated anywhere else. */}
-            <div className="msg-inbox-foot">
-              <button
-                type="button"
-                onClick={() => setShowWorkspaceSettings((value) => !value)}
-                aria-pressed={showWorkspaceSettings}
-                aria-label={t('msgA11y.settingsButton')}
-                title={t('msgA11y.settingsButton')} data-track="ui.ff5a46a66a.16"
-              >
-                <Settings size={15} aria-hidden />
-                {t('msgA11y.settingsButton')}
-              </button>
-              <button
-                type="button"
-                onClick={toggleArchived}
-                aria-pressed={showArchived}
-                title={t('messages.viewArchived')} data-track="ui.ff5a46a66a.7"
-              >
-                <Archive size={15} aria-hidden />
-                {t('messages.viewArchived')}
-              </button>
-            </div>
+            <MessagesListFooter userId={userId} />
           </div>
 
           <div className="messages-thread-pane" onKeyDown={keyboardNav.handleThreadKeyDown}>
             {inquiryId || selectedGuestId ? (
               <GuestInquiryPanel
+                key={`guest-${selectedGuestId}`}
                 inquiryId={selectedGuestId}
                 embedded
                 onBack={closeThread}
               />
             ) : conversationId ? (
               <ConversationThread
+                key={`thread-${conversationId}`}
                 conversationId={conversationId}
                 role={threadRole}
                 providerMode={helperRoute}
@@ -1384,6 +1425,9 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 businessId={businessId}
                 displayPrefs={displayPrefs}
                 onDisplayPrefsChange={saveDisplayPrefs}
+                onOpenDetails={() => setDetailsOpen(true)}
+                isMuted={Boolean(selectedConversation?.is_muted)}
+                onToggleMute={businessId || !selectedConversation ? null : () => toggleMute(selectedConversation)}
               />
             ) : showArchived ? (
               <div className="messages-thread-empty desktop-only">
@@ -1411,7 +1455,18 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
 
           {/* Slice E (item 41): persistent right-hand context panel. */}
           {hasThread && conversationId && !selectedGuestId ? (
+            <div className={`msg-details-pane${detailsOpen ? ' is-open' : ''}`}>
+              <button
+                type="button"
+                className="msg-details-sheet-close"
+                aria-label={t('common.close')}
+                onClick={() => setDetailsOpen(false)}
+                data-track-private
+              >
+                <X size={16} aria-hidden />
+              </button>
             <MessageContextPanel
+              key={`details-${conversationId}`}
               conversationId={conversationId}
               role={threadRole}
               collapsed={contextPanelCollapsed}
@@ -1428,11 +1483,17 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 if (hasThread) closeThread();
               }}
             />
+            </div>
           ) : null}
             </>
           )}
         </div>
-
+        {showStandaloneEmpty && (
+          <>
+            <h1 className="msg-sr-only">{dualRole ? t('messages.unifiedTitle') : showHelperInbox ? t('messages.helperTitle') : t('messages.title')}</h1>
+            <MessagesListFooter userId={userId} />
+          </>
+        )}
     </div>
   );
 
@@ -1446,7 +1507,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       {embedded ? (
         <div className="messages-embedded-workspace">{workspaceContent}</div>
       ) : (
-        <PageShell>{workspaceContent}</PageShell>
+        <PageShell hideFooter>{workspaceContent}</PageShell>
       )}
       <MessageToast toasts={messageToasts} onReply={replyToMessageToast} onDismiss={dismissMessageToast} />
     </>

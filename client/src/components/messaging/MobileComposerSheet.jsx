@@ -272,7 +272,7 @@ export default function MobileComposerSheet({
         </div>
       )}
 
-      {jobActions.length > 0 && !disabled && (
+      {expanded && jobActions.length > 0 && !disabled && (
         <div className="messages-quick-replies messages-job-actions" role="group" aria-label={t('messages.quickReplies.title')}>
           {jobActions.map((action, index) => (
             <button
@@ -287,7 +287,7 @@ export default function MobileComposerSheet({
         </div>
       )}
 
-      {quickReplies.length > 0 && !disabled && (
+      {expanded && quickReplies.length > 0 && !disabled && (
         <div className="messages-quick-replies" role="group" aria-label={t('messages.quickReplies.title')}>
           {quickReplies.map((reply, index) => (
             <button

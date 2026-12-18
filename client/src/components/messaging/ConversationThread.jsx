@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState, Fragment } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { Archive, ArrowLeft, Bell, Calculator, ChevronDown, Files, Globe, Image, MoreHorizontal, Paperclip, Phone, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, WifiOff } from 'lucide-react';
+import { Archive, ArrowLeft, Bell, Calculator, ChevronDown, Files, Globe, Image, Info, MoreHorizontal, Paperclip, Phone, Receipt, RotateCcw, Search, Settings, ShieldAlert, Star, Volume2, VolumeX, WifiOff } from 'lucide-react';
 
 import { useConversationChat } from '../../hooks/useConversationChat';
 import AutoTranslatedMessage from '../AutoTranslatedMessage';
@@ -121,6 +121,9 @@ export default function ConversationThread({
   // Slice I (items 83, 88): display prefs owned by the workspace.
   displayPrefs = null,
   onDisplayPrefsChange,
+  onOpenDetails = null,
+  isMuted = false,
+  onToggleMute = null,
 }) {
   const { t, i18n } = useTranslation();
   const isBusinessConversation = Boolean(workspaceBusinessId);
@@ -1008,18 +1011,6 @@ export default function ConversationThread({
               the existing starred view; there is no video-call capability
               anywhere (the file imports Phone but no Video icon), so no dead
               video button is rendered (D-1663). */}
-          {!isBusinessConversation && (
-            <button
-              type="button"
-              className={`messages-thread-action-icon${showStarred ? ' on' : ''}`}
-              onClick={() => { setShowStarred((value) => !value); setShowGallery(false); }}
-              aria-label={t('msgThread.starred')}
-              title={t('msgThread.starred')}
-              aria-pressed={showStarred} data-track="ui.5e3226263f.31"
-            >
-              <Star size={16} aria-hidden fill={showStarred ? 'currentColor' : 'none'} />
-            </button>
-          )}
           <button
             type="button"
             className={`messages-thread-action-icon${showThreadSearch ? ' on' : ''}`}
@@ -1035,22 +1026,105 @@ export default function ConversationThread({
           >
             <Search size={16} aria-hidden />
           </button>
-          {archiveAction ? (
+          {onOpenDetails && (
             <button
               type="button"
               className="messages-thread-action-icon"
-              onClick={archiveAction}
-              aria-label={isArchived ? t('messages.restore') : t('messages.archive')}
-              title={isArchived ? t('messages.restore') : t('messages.archive')} data-track="ui.5e3226263f.5"
+              onClick={onOpenDetails}
+              aria-label={t('msgShell.details')}
+              title={t('msgShell.details')}
+              data-track-private
             >
-              {isArchived ? <RotateCcw size={16} aria-hidden /> : <Archive size={16} aria-hidden />}
+              <Info size={16} aria-hidden />
             </button>
-          ) : null}
+          )}
           <details className="messages-thread-overflow">
             <summary aria-label={t('messages.shell.moreActions')} title={t('messages.shell.moreActions')}>
               <MoreHorizontal size={16} aria-hidden />
             </summary>
             <div className="messages-thread-overflow-menu" role="menu">
+              <button
+                type="button"
+                role="menuitem"
+                onClick={(event) => {
+                  setShowThreadSearch(true);
+                  setTimeout(() => threadSearchInputRef.current?.focus(), 0);
+                  closeThreadMenu(event);
+                }} data-track-private
+              >
+                <Search size={15} aria-hidden />
+                {t('msgSearch.inThreadSearch')}
+              </button>
+              {onOpenDetails && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={(event) => { onOpenDetails(); closeThreadMenu(event); }} data-track-private
+                >
+                  <Info size={15} aria-hidden />
+                  {t('msgShell.contact')}
+                </button>
+              )}
+              {!isBusinessConversation && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  aria-pressed={showStarred}
+                  onClick={(event) => { setShowStarred((value) => !value); setShowGallery(false); closeThreadMenu(event); }} data-track="ui.5e3226263f.31"
+                >
+                  <Star size={15} aria-hidden />
+                  {t('msgThread.starred')}
+                </button>
+              )}
+              {onToggleMute && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  aria-pressed={isMuted}
+                  onClick={(event) => { onToggleMute(); closeThreadMenu(event); }} data-track-private
+                >
+                  {isMuted ? <Volume2 size={15} aria-hidden /> : <VolumeX size={15} aria-hidden />}
+                  {isMuted ? t('msgShell.unmuteConversation') : t('msgShell.muteConversation')}
+                </button>
+              )}
+              {archiveAction ? (
+                <button
+                  type="button"
+                  role="menuitem"
+                  onClick={(event) => { archiveAction(); closeThreadMenu(event); }} data-track="ui.5e3226263f.5"
+                >
+                  {isArchived ? <RotateCcw size={15} aria-hidden /> : <Archive size={15} aria-hidden />}
+                  {isArchived ? t('messages.restore') : t('messages.archive')}
+                </button>
+              ) : null}
+              {!isBusinessConversation && otherUserId ? (
+                <>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={(event) => {
+                      const latestInbound = [...messages].reverse().find((msg) => String(msg.sender_id) !== String(user?.id));
+                      if (latestInbound) setReportMessage({ id: latestInbound.id, preview: latestInbound.content || '' });
+                      closeThreadMenu(event);
+                    }} data-track-private
+                  >
+                    <ShieldAlert size={15} aria-hidden />
+                    {t('msgShell.reportConversation')}
+                  </button>
+                  <button
+                    type="button"
+                    role="menuitem"
+                    onClick={(event) => {
+                      if (blockedByMe) handleUnblockUser();
+                      else handleBlockUser();
+                      closeThreadMenu(event);
+                    }} data-track-private
+                  >
+                    <ShieldAlert size={15} aria-hidden />
+                    {blockedByMe ? t('messages.unblockUser') : t('messages.blockUser')}
+                  </button>
+                </>
+              ) : null}
               {!isBusinessConversation && !isArchived ? (
                 <button
                   type="button"
@@ -1963,12 +2037,6 @@ export default function ConversationThread({
                 </span>
               )}
             </div>
-          )}
-          {onBack && (
-            <button type="button" className="msg-back-fab" onClick={onBack} data-track="ui.5e3226263f.21">
-              <ArrowLeft size={16} aria-hidden />
-              {t('msgMobile.backToInbox')}
-            </button>
           )}
           <div className="msg-desktop-composer">
         <ConversationComposer

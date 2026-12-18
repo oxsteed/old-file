@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useRef, useState } from 'react';
 import {
-  CalendarClock, Clock, Image, Loader2, MessageSquare, Paperclip, Send, Smile, X,
+  CalendarClock, Clock, Image, Loader2, MessageSquare, Paperclip, Plus, Send, Smile, X,
 } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
@@ -84,6 +84,9 @@ const ConversationComposer = forwardRef(function ConversationComposer({
   const [altTexts, setAltTexts] = useState({});
   const [uploadingCount, setUploadingCount] = useState(0);
   const [popover, setPopover] = useState(null); // emoji | gif | templates | schedule | null
+  // Mobile refactor v2: quick replies and job (deal) tools live behind
+  // the + door, closed by default; attach stays pinned beside the field.
+  const [plusOpen, setPlusOpen] = useState(false);
   const [mention, setMention] = useState(null); // { query, start, activeIndex }
   const [members, setMembers] = useState(null);
   const [scheduled, setScheduled] = useState([]);
@@ -135,8 +138,27 @@ const ConversationComposer = forwardRef(function ConversationComposer({
     }
   }, [conversationId]);
 
+  // Wrong-person leak guard: every piece of composer state is per thread.
+  // Switching threads aborts an in-flight upload and clears attachments,
+  // captions, alt text, the safety intercept, the schedule draft, and the
+  // size warning, so nothing composed for one person can surface (or send)
+  // in another person's thread. Async completions re-check the thread id
+  // they started in before touching state (see runUpload).
+  const conversationIdRef = useRef(conversationId);
+  conversationIdRef.current = conversationId;
   useEffect(() => {
+    uploadAbortRef.current?.abort();
     setPendingAttachments([]);
+    setAltTexts({});
+    setCaptions({});
+    setSafetyCheck(null);
+    setSizeWarning(null);
+    setScheduleText('');
+    setScheduleTime('');
+    setEditingScheduledId(null);
+    setUploadProgress(null);
+    setUploadName('');
+    setPlusOpen(false);
     setMembers(null);
     closePopovers();
     loadScheduled();
@@ -224,6 +246,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
   };
 
   const runUpload = async (file) => {
+    const uploadConversationId = conversationId;
     const controller = new AbortController();
     uploadAbortRef.current = controller;
     setUploadingCount((count) => count + 1);
@@ -237,8 +260,13 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         signal: controller.signal,
       });
       const stored = toStoredAttachment(meta) || meta;
-      if (stored) setPendingAttachments((prev) => [...prev, stored]);
+      // The upload finished after a thread switch: it belongs to the old
+      // thread and must never land in the new thread's composer.
+      if (stored && conversationIdRef.current === uploadConversationId) {
+        setPendingAttachments((prev) => [...prev, stored]);
+      }
     } catch (error) {
+      if (conversationIdRef.current !== uploadConversationId) return;
       if (error?.code === 'ERR_CANCELED' || error?.name === 'CanceledError') {
         toast(t('msgMedia.errors.uploadCancelled'));
       } else {
@@ -329,11 +357,12 @@ const ConversationComposer = forwardRef(function ConversationComposer({
       toast.error(t('messages.attachNeedsConversation'));
       return;
     }
+    const uploadConversationId = conversationId;
     setUploadingCount((count) => count + 1);
     try {
       const meta = await uploadAttachment(conversationId, file);
       const stored = toStoredAttachment(meta) || meta;
-      if (stored) {
+      if (stored && conversationIdRef.current === uploadConversationId) {
         setPendingAttachments((prev) => [
           ...prev,
           { ...stored, durationSeconds, filename: stored.filename || 'voice-note.webm' },
@@ -550,7 +579,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         </div>
       )}
 
-      {jobActions.length > 0 && !disabled && (
+      {plusOpen && jobActions.length > 0 && !disabled && (
         <div className="messages-quick-replies messages-job-actions" role="group" aria-label={t('messages.quickReplies.title')}>
           {jobActions.map((action, index) => (
             <button
@@ -565,7 +594,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         </div>
       )}
 
-      {quickReplies.length > 0 && !disabled && (
+      {plusOpen && quickReplies.length > 0 && !disabled && (
         <div className="messages-quick-replies" role="group" aria-label={t('messages.quickReplies.title')}>
           {quickReplies.map((reply, index) => (
             <button
@@ -723,6 +752,16 @@ const ConversationComposer = forwardRef(function ConversationComposer({
       <div className="messages-composer-tools">
         <button
           type="button"
+          onClick={() => setPlusOpen((value) => !value)}
+          disabled={disabled}
+          aria-expanded={plusOpen}
+          aria-label={t('messages.shell.moreActions')}
+          title={t('messages.shell.moreActions')} data-track-private
+        >
+          <Plus size={16} aria-hidden className={plusOpen ? 'msg-plus-open' : ''} />
+        </button>
+        <button
+          type="button"
           onClick={() => imageInputRef.current?.click()}
           disabled={disabled || uploading || !conversationId}
           aria-label={t('messages.attachImage')}
@@ -739,6 +778,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         >
           <Paperclip size={16} />
         </button>
+        {plusOpen && (
         <span className="msg-composer-extra-tools">
           <button
             type="button"
@@ -840,6 +880,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
             />
           )}
         </span>
+        )}
         <span>{t('messages.shiftEnter')}</span>
         {footer.showDraftSaved && (
           <span className="msg-draft-saved">{t('msgComposer.draftSaved')}</span>

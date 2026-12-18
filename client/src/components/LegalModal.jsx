@@ -28,7 +28,12 @@ import './LegalModal.css';
 
 const LEGAL_PAGES = {
   terms: lazy(() => import('../pages/terms')),
+  creditTerms: lazy(() => import('../pages/CreditTermsPage')),
   privacy: lazy(() => import('../pages/privacy')),
+  security: lazy(() => import('../pages/security')),
+  cookiePolicy: lazy(() => import('../pages/cookiepolicy')),
+  doNotSell: lazy(() => import('../pages/donotsell')),
+  accessibility: lazy(() => import('../pages/accessibility')),
 };
 
 class LegalModalErrorBoundary extends Component {

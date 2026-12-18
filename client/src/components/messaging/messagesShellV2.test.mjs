@@ -1,0 +1,115 @@
+// Messages mobile refactor v2 contract tests (brief parity checklist gate).
+// Source-level assertions for the shell invariants that unit tests cannot
+// reach without a browser: per-thread state isolation, one breakpoint
+// scale, single-pane stack, essential footer/help, visible doors.
+//
+// Run: node --test client/src/components/messaging/messagesShellV2.test.mjs
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import test from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+const here = dirname(fileURLToPath(import.meta.url));
+const read = (name) => readFileSync(join(here, name), 'utf8');
+
+test('wrong-person leak: thread, guest, and details panels are keyed per conversation', () => {
+  const workspace = read('MessagingWorkspace.jsx');
+  assert.match(workspace, /key=\{`guest-\$\{selectedGuestId\}`\}/);
+  assert.match(workspace, /key=\{`thread-\$\{conversationId\}`\}/);
+  assert.match(workspace, /key=\{`details-\$\{conversationId\}`\}/);
+});
+
+test('wrong-person leak: composer clears and guards every per-thread state', () => {
+  const composer = read('ConversationComposer.jsx');
+  for (const clear of [
+    'setPendingAttachments([])',
+    'setAltTexts({})',
+    'setCaptions({})',
+    'setSafetyCheck(null)',
+    'setSizeWarning(null)',
+    'uploadAbortRef.current?.abort()',
+  ]) {
+    assert.ok(composer.includes(clear), `composer must clear ${clear} on thread switch`);
+  }
+  assert.match(composer, /conversationIdRef\.current === uploadConversationId/);
+});
+
+test('wrong-person leak: guest draft resets when the guest changes', () => {
+  const guest = read('GuestInquiryPanel.jsx');
+  const reset = guest.slice(guest.indexOf('Wrong-person leak guard'));
+  assert.match(reset.slice(0, 600), /setDraft\(''\)/);
+  assert.match(reset.slice(0, 600), /setMessages\(\[\]\)/);
+});
+
+import { readdirSync } from 'node:fs';
+
+test('one breakpoint scale: 640, 1024, 1280 only', () => {
+  const cssFiles = readdirSync(here).filter((name) => name.endsWith('.css'));
+  const allowed = new Set(['640', '1023', '1024', '1279', '1280']);
+  for (const file of cssFiles) {
+    const css = read(file);
+    for (const match of css.matchAll(/@media \((?:max|min)-width: (\d+)px\)/g)) {
+      assert.ok(allowed.has(match[1]), `${file} uses off-scale breakpoint ${match[1]}px`);
+    }
+  }
+});
+
+test('shell: no hero, summary pills, More drawer, bottom bar, or back FAB', () => {
+  const workspace = read('MessagingWorkspace.jsx');
+  const thread = read('ConversationThread.jsx');
+  for (const dead of ['messages-hero', 'messages-shell-summary', 'msg-inbox-more', 'msg-inbox-foot']) {
+    assert.ok(!workspace.includes(dead), `workspace must not render ${dead}`);
+  }
+  assert.ok(!thread.includes('msg-back-fab'), 'floating back pill deleted');
+  assert.match(workspace, /<PageShell hideFooter>/);
+  assert.match(workspace, /MessagesListFooter/);
+});
+
+test('list head: expand arrow persisted, mark-all-read beside search, separate doors', () => {
+  const workspace = read('MessagingWorkspace.jsx');
+  assert.match(workspace, /oxs:msg-filters-open:/);
+  assert.match(workspace, /activeFilterCount/);
+  assert.match(workspace, /unreadCount > 0 && \(/);
+  assert.match(workspace, /msgShell\.searchAllMessages/);
+  assert.match(workspace, /toggleSection\('advanced'\)/);
+  assert.match(workspace, /MessagesStarredList/);
+  assert.match(workspace, /oxs:msg-hint-seen:/);
+});
+
+test('URL-held state: search, filter, scope in params; thread keeps them', () => {
+  const workspace = read('MessagingWorkspace.jsx');
+  assert.match(workspace, /useSearchParams/);
+  assert.match(workspace, /listSearchString\(\)/);
+  assert.match(workspace, /replace: true/);
+});
+
+test('visible doors: row overflow, thread More safety, details sheet', () => {
+  const list = read('ConversationList.jsx');
+  const thread = read('ConversationThread.jsx');
+  const workspace = read('MessagingWorkspace.jsx');
+  assert.match(list, /msg-list-row-overflow/);
+  assert.match(list, /onToggleStar/);
+  assert.match(thread, /msgShell\.reportConversation/);
+  assert.match(thread, /msgShell\.muteConversation/);
+  assert.match(thread, /onOpenDetails/);
+  assert.match(workspace, /msg-details-pane/);
+});
+
+test('footer and help: collapsed legal bar, legal links, simple support modal', () => {
+  const footer = read('MessagesListFooter.jsx');
+  for (const path of ['/terms', '/legal/credit-terms', '/privacy', '/security', '/cookie-policy', '/do-not-sell', '/accessibility']) {
+    assert.ok(footer.includes(`'${path}'`), `legal link ${path}`);
+  }
+  assert.match(footer, /openSettings/);
+  assert.match(footer, /chat-escalation/);
+  assert.match(footer, /my-tickets/);
+  assert.match(footer, /support\/escalation/);
+  assert.ok(!/subject.*input|category/i.test(footer), 'no ticket subject or category field in the modal');
+});
+
+test('composer: deal tools behind the plus door only', () => {
+  const composer = read('ConversationComposer.jsx');
+  assert.match(composer, /plusOpen && jobActions\.length > 0/);
+  assert.match(composer, /plusOpen && quickReplies\.length > 0/);
+});

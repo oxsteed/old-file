@@ -56,6 +56,7 @@ test('customer, helper, and business workspaces render without state initializat
         useLocation: () => ({ pathname: scenario.pathname, search: '' }),
         useParams: () => ({ conversationId: scenario.conversationId, inquiryId: scenario.inquiryId }),
         useNavigate: () => () => {},
+        useSearchParams: () => [new URLSearchParams(), () => {}],
         useAppResume: () => {}, // SSR does not run lifecycle subscriptions.
         useSocket: () => ({ socket: null, connected }),
         // Slice H/I/J hooks the workspace now calls during render; stub them
@@ -97,8 +98,10 @@ test('customer, helper, and business workspaces render without state initializat
         MobilePullToRefresh: placeholder,
         SkeletonRows: placeholder,
         MessageToast: placeholder,
+        MessagesListFooter: placeholder,
+        MessagesStarredList: placeholder,
         PresenceDot: () => null,
-        ...Object.fromEntries(['Archive', 'Bell', 'CheckCheck', 'ChevronDown', 'FileText', 'Keyboard', 'MessageSquare', 'RefreshCw', 'Search', 'Settings', 'SlidersHorizontal', 'UserCheck', 'UserRoundCheck'].map(name => [name, () => null])),
+        ...Object.fromEntries(['Archive', 'Bell', 'CheckCheck', 'ChevronDown', 'FileText', 'MessageSquare', 'RefreshCw', 'Search', 'Settings', 'Star', 'UserCheck', 'UserRoundCheck', 'X'].map(name => [name, () => null])),
       });
       vm.runInContext(compiled, context);
       const html = renderToStaticMarkup(React.createElement(context.workspace, {
@@ -107,7 +110,8 @@ test('customer, helper, and business workspaces render without state initializat
         embedded: scenario.embedded,
       }));
       assert.match(html, /messages-workspace/, `${scenario.pathname}, connected=${connected}`);
-      assert.match(html, /messages-conversation-search|conversation search/);
+      // v2 shell: search is a closed door by default, opened from the title row.
+      assert.match(html, /msg-list-search-btn/);
       if (scenario.conversationId) assert.match(html, /data-thread="conversation"/);
       if (scenario.inquiryId) assert.match(html, /data-thread="guest"/);
     }

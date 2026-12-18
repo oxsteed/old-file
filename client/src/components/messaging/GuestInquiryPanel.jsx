@@ -78,6 +78,17 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
     setPayload(null);
     setFetchError(null);
     setLoading(Boolean(inquiryUuid));
+    // Wrong-person leak guard: a draft (and every share panel / send error)
+    // composed for one guest must never carry into another guest's thread.
+    setDraft('');
+    setSendError('');
+    setMessages([]);
+    setShowQuoteShare(false);
+    setShowPopShare(false);
+    setShowAgreementShare(false);
+    setShowIntakeShare(false);
+    setFollowUpIntakeId(null);
+    pendingMessageIdRef.current = null;
   }, [inquiryUuid]);
 
   useEffect(() => {
@@ -343,6 +354,12 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
       ) : (
         <div className="messages-guest-card messages-guest-card--live" style={{ position: 'relative' }}>
           <div className="messages-guest-card-head">
+            {embedded && onBack && (
+              <button type="button" className="messages-back msg-guest-back" onClick={onBack} data-track-private>
+                <ArrowLeft size={16} aria-hidden />
+                {t('common.back')}
+              </button>
+            )}
             <div>
               <p className="messages-kicker">{t('messages.guestInquiryBadge')}</p>
               <h1>{guestName}</h1>
@@ -369,6 +386,22 @@ export default function GuestInquiryPanel({ inquiryId, embedded = false, onBack 
             {heroQuoteParts.length > 0 ? (
               <p className="messages-guest-hero-quote">{heroQuoteParts.join(' · ')}</p>
             ) : null}
+          </section>
+
+          <section className="msg-guest-invite-banner" aria-label={t('msgShell.guestInviteTitle')}>
+            <div>
+              <strong>{t('msgShell.guestInviteTitle')}</strong>
+              <p>{t('msgShell.guestInviteBody', { name: guestName || t('messages.guestInquiryBadge') })}</p>
+            </div>
+            <button
+              type="button"
+              onClick={() => insertComposerText(t('msgShell.guestInviteText', {
+                url: `${window.location.origin}/join`,
+              }))}
+              data-track-private
+            >
+              {t('msgShell.guestInviteAction')}
+            </button>
           </section>
 
           <div className="messages-guest-thread" role="log" aria-live="polite">
