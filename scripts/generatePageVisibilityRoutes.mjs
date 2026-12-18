@@ -125,6 +125,7 @@ export const SECTION_NAMES = {
   'planned-needs': 'Planned Needs',
   'post-job': 'Post a Job',
   press: 'Press',
+  pricing: 'Pricing',
   privacy: 'Privacy',
   pro: 'Pro',
   products: 'Products',

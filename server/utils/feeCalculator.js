@@ -9,6 +9,10 @@
  */
 
 // ─── Fee Constants ────────────────────────────────────────────
+// Rates come from the pricing registry (server/pricing/pricingRegistry.js),
+// the single pricing truth. Do not reintroduce literals here.
+const { SEED_RULES } = require('../pricing/pricingRegistry');
+const _rule = (channel) => SEED_RULES.find((r) => r.channel === channel);
 const FEES = {
 
   // Tier 1 - Free directory. No platform fees ever.
@@ -21,7 +25,7 @@ const FEES = {
   // Tier 2 - Subscription only. If parties voluntarily use
   // platform payment, Tier 3 rates apply automatically.
   TIER_2_SUBSCRIPTION: {
-    monthly_cents: 1499,   // $14.99/month
+    monthly_cents: _rule('pro_subscription').flatMinorUsd,
     description:   'Pro helper subscription',
   },
 
@@ -30,8 +34,8 @@ const FEES = {
   // OxSteed's entire cut is the application_fee: 7.1% or $5 minimum.
   // That's it - one simple fee to run the platform.
   TIER_3: {
-    platform_pct: 0.071,  // 7.1% - OxSteed's total platform fee
-    platform_min: 500,    // $5.00 minimum (cents)
+    platform_pct: _rule('job').rateBps / 10000,
+    platform_min: _rule('job').minMinorUsd,
     description:  'OxSteed Protection - coordinated card payment with dispute mediation',
   },
 };

@@ -1,12 +1,15 @@
 const db = require('../db');
 const logger = require('../utils/logger');
 
-// In-memory cache - refreshed by admin setting changes
+// In-memory cache - refreshed by admin setting changes.
+// Defaults come from the pricing registry, the single pricing truth.
+const { SEED_RULES } = require('../pricing/pricingRegistry');
+const _bps = (channel) => SEED_RULES.find((r) => r.channel === channel).rateBps / 10000;
 let FEES = {
-  starter:    0.18,
-  pro:        0.14,
-  elite:      0.10,
-  broker:     0.22,
+  starter:    _bps('consulting_starter'),
+  pro:        _bps('consulting_pro'),
+  elite:      _bps('consulting_elite'),
+  broker:     _bps('consulting_broker'),
   broker_cut: 0.35
 };
 

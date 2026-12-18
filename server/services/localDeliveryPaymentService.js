@@ -4,6 +4,7 @@ const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
 const { AppError } = require('../middleware/errorHandler');
 const { logAdminAction } = require('./auditService');
+const { resolveStripeTaxCode } = require('../pricing/pricingRegistry');
 
 const SOURCE = 'local_delivery_v1';
 const RETRY_WINDOW_MS = 23 * 60 * 60 * 1000;
@@ -286,7 +287,7 @@ paymentsEnabled = () => /^(true|1)$/i.test(process.env.FEATURE_PAYMENTS_ENABLED 
       const request = {
         mode: 'payment', payment_method_types: ['card'], client_reference_id: String(payment.id),
         line_items: [{ price_data: { currency: currency.toLowerCase(),
-          product_data: { name: extraId == null ? 'Local delivery' : 'Approved delivery extra' },
+          product_data: { name: extraId == null ? 'Local delivery' : 'Approved delivery extra', tax_code: resolveStripeTaxCode('service') },
           unit_amount: amount }, quantity: 1 }],
         metadata: meta, payment_intent_data: { metadata: meta },
         success_url: `${origin}/delivery/jobs/${job.id}?payment=success`,

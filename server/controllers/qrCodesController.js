@@ -9,6 +9,7 @@ const fs = require('fs').promises;
 const crypto = require('crypto');
 
 const { QR_UPLOAD_DIR } = require('../utils/qrCodeStorage');
+const { resolveStripeTaxCode } = require('../pricing/pricingRegistry');
 
 const QR_EXPORT_PRICE_CENTS = 100;
 const QR_EXPORT_CURRENCY = 'usd';
@@ -605,6 +606,7 @@ exports.createQrExportCheckout = async (req, res) => {
             currency: QR_EXPORT_CURRENCY,
             unit_amount: QR_EXPORT_PRICE_CENTS,
             product_data: {
+              tax_code: resolveStripeTaxCode('verify'),
               name: 'OxSteed QR watermark removal',
               description: 'One-time watermark-free export for one QR configuration',
             },

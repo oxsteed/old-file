@@ -12,7 +12,7 @@ const expected = [['/helpers', '/restaurants', '/jobs', '/helpers', '/discover',
   ['/how-it-works', '/community', '/tool-rentals', '/learn', '/blog', '/trust'],
   ['/about', '/careers', '/careers/employers', '/careers/salaries', '/careers/interview-tips', '/press'],
   ['/login', '/join', '/dashboard', '/dashboard', '/oxsteed-credit', '/referrals'],
-  ['/support', '/support', '/trust', '/support/report', '/faqs', '/safety']];
+  ['/support', '/support', '/trust', '/support/report', '/faqs', '/pricing', '/safety']];
 test('footer destinations and order stay consistent for guests, current modes and legacy accounts', () => {
   // Public footer links describe customer discovery and public products.
   // Team, staff, and specialist workspaces are never advertised as guest tools.

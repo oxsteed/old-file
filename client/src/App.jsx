@@ -102,6 +102,7 @@ const CommunityPage = lazyWithRetry(() => import('./pages/CommunityPage'));
 const BlogPage = lazyWithRetry(() => import('./pages/BlogPage'));
 const PressPage = lazyWithRetry(() => import('./pages/PressPage'));
 const FaqsPage = lazyWithRetry(() => import('./pages/FaqsPage'));
+const PricingPage = lazyWithRetry(() => import('./pages/PricingPage'));
 const ReferralsPage = lazyWithRetry(() => import('./pages/ReferralsPage'));
 const SupportReportPage = lazyWithRetry(() => import('./pages/SupportReportPage'));
 const SafetyPage = lazyWithRetry(() => import('./pages/SafetyPage'));
@@ -666,6 +667,7 @@ export default function App() {
                     <Route path="/community"             element={<Guarded><CommunityPage /></Guarded>} />
                     <Route path="/blog"                  element={<Guarded><BlogPage /></Guarded>} />
                     <Route path="/press"                 element={<Guarded><PressPage /></Guarded>} />
+                    <Route path="/pricing"                 element={<Guarded><PricingPage /></Guarded>} />
                     <Route path="/faqs"                  element={<Guarded><FaqsPage /></Guarded>} />
                     <Route path="/referrals"             element={<Guarded><ReferralsPage /></Guarded>} />
                     <Route path="/support/report"         element={<Guarded><SupportReportPage /></Guarded>} />

@@ -1,116 +1,173 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import api from '../../../api/axios';
-import { useAuth } from '../../../hooks/useAuth';
 import { useTranslation } from 'react-i18next';
-import { useAbortableFetch } from '../../lib/useAbortableFetch';
-import ConfirmDialog from '../../lib/ConfirmDialog';
 
+/**
+ * Pricing registry admin. Replaces the old tier price form, which kept
+ * hardcoded display prices that could drift from charged rates. Every
+ * number here comes from GET /api/pricing/admin/rules; changes are drafts
+ * that a second super admin must approve before they take effect.
+ */
 export default function PricingConfig() {
   const { t } = useTranslation();
-  const { user } = useAuth();
-  const [form, setForm] = useState({
-    tier1_price: '0',
-    tier1_label: 'Free',
-    tier2_price: '19.99',
-    tier2_label: '/month',
-    tier3_price: 'up to 17%',
-    tier3_label: 'per transaction'
-  });
-  const [saved, setSaved] = useState(false);
-  const [saveError, setSaveError] = useState('');
-  const [confirmSave, setConfirmSave] = useState(false);
+  const [rules, setRules] = useState([]);
+  const [drafts, setDrafts] = useState([]);
+  const [audit, setAudit] = useState([]);
+  const [channel, setChannel] = useState('job');
+  const [rateBps, setRateBps] = useState('');
+  const [flatMinorUsd, setFlatMinorUsd] = useState('');
+  const [impact, setImpact] = useState(null);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
 
-  const { data, loading, error: fetchError, reload } = useAbortableFetch(async (signal) => {
-    const res = await api.get('/config/pricing', { signal });
-    return res.data;
-  }, []);
-
-  useEffect(() => {
-    if (data) setForm(prev => ({ ...prev, ...data }));
-  }, [data]);
-
-  const loadError = !loading && fetchError
-    ? (fetchError.response?.data?.error || t('superPricingConfig.errorLoad'))
-    : '';
-
-  const doSave = async () => {
-    setSaved(false);
-    setSaveError('');
+  const load = useCallback(async () => {
     try {
-      await api.put('/config/pricing', form);
-      setSaved(true);
+      const [active, draft, log] = await Promise.all([
+        api.get('/pricing/admin/rules', { params: { status: 'active' } }),
+        api.get('/pricing/admin/rules', { params: { status: 'draft' } }),
+        api.get('/pricing/admin/audit'),
+      ]);
+      setRules(active.data.rules || []);
+      setDrafts(draft.data.rules || []);
+      setAudit(log.data.audit || []);
     } catch (err) {
-      setSaveError(err.response?.data?.error || t('superPricingConfig.errorSave'));
-      throw err; // keep the dialog open on failure
+      setError(err.response?.data?.error || t('pricingPage.admin.loadError'));
+    }
+  }, [t]);
+
+  useEffect(() => { load(); }, [load]);
+
+  const createDraft = async () => {
+    setError(''); setMessage('');
+    const changes = {};
+    if (rateBps !== '') changes.rateBps = Number(rateBps);
+    if (flatMinorUsd !== '') changes.flatMinorUsd = Number(flatMinorUsd);
+    try {
+      const { data } = await api.post('/pricing/admin/drafts', { channel, changes });
+      setImpact(data.impact || null);
+      setMessage(t('pricingPage.admin.draftCreated'));
+      await load();
+    } catch (err) {
+      setError(err.response?.data?.error || t('pricingPage.admin.loadError'));
     }
   };
 
-  if (user?.role !== 'super_admin') {
-    return <div className="p-8 text-center text-red-500">{t('superPricingConfig.accessDenied')}</div>;
-  }
+  const approve = async (id) => {
+    setError(''); setMessage('');
+    try {
+      await api.post(`/pricing/admin/drafts/${id}/approve`);
+      setMessage(t('pricingPage.admin.approved'));
+      await load();
+    } catch (err) {
+      setError(err.response?.data?.error || t('pricingPage.admin.loadError'));
+    }
+  };
 
-  if (loading) return <div className="p-8 text-center">{t('superFinancials.loading')}</div>;
+  const rollback = async () => {
+    setError(''); setMessage('');
+    try {
+      await api.post('/pricing/admin/rollback', { channel });
+      setMessage(t('pricingPage.admin.rollbackDrafted'));
+      await load();
+    } catch (err) {
+      setError(err.response?.data?.error || t('pricingPage.admin.loadError'));
+    }
+  };
 
-  if (loadError) {
-    return (
-      <div className="p-8 text-center text-gray-700 dark:text-gray-300">
-        <p className="text-red-400">{loadError}</p>
-        <button
-          onClick={() => { setSaveError(''); reload(); }}
-          className="mt-4 bg-orange-500 hover:bg-orange-600 text-white px-5 py-2 rounded font-medium"
-        >
-          {t('superFinancials.retry')}
-        </button>
-      </div>
-    );
-  }
-
-  const fields = [
-    { key: 'tier1_price', labelKey: 'superPricingConfig.tier1Price' },
-    { key: 'tier1_label', labelKey: 'superPricingConfig.tier1Label' },
-    { key: 'tier2_price', labelKey: 'superPricingConfig.tier2Price' },
-    { key: 'tier2_label', labelKey: 'superPricingConfig.tier2Label' },
-    { key: 'tier3_price', labelKey: 'superPricingConfig.tier3Price' },
-    { key: 'tier3_label', labelKey: 'superPricingConfig.tier3Label' },
-  ];
+  const valueLabel = (rule) => {
+    if (rule.feeType === 'flat') {
+      return rule.flatMinorUsd == null ? t('pricingPage.pricedInDashboard') : String(rule.flatMinorUsd);
+    }
+    if (rule.feeType === 'band') return String(rule.maxRateBps ?? '');
+    return String(rule.rateBps ?? '');
+  };
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-white p-8">
-      <div className="max-w-2xl mx-auto">
-        <h1 className="text-2xl font-bold mb-6">{t('superPricingConfig.title')}</h1>
-        <p className="text-gray-600 dark:text-gray-400 text-sm mb-8">{t('superPricingConfig.subtitle')}</p>
-        <div className="space-y-4">
-          {fields.map(f => (
-            <div key={f.key} className="flex items-center gap-4">
-              <label className="w-32 text-sm text-gray-700 dark:text-gray-300">{t(f.labelKey)}</label>
-              <input
-                type="text"
-                value={form[f.key] || ''}
-                onChange={e => setForm(prev => ({ ...prev, [f.key]: e.target.value }))}
-                className="flex-1 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded px-3 py-2 text-gray-900 dark:text-white"
-              />
-            </div>
-          ))}
-        </div>
-        <div className="mt-8 flex items-center gap-4">
-          <button
-            onClick={() => setConfirmSave(true)}
-            className="bg-orange-500 hover:bg-orange-600 text-white px-6 py-2 rounded font-medium"
-          >
-            {t('superPricingConfig.saveChanges')}
-          </button>
-          {saved && <span className="text-green-400 text-sm">{t('superPricingConfig.saved')}</span>}
-          {saveError && <span className="text-red-400 text-sm">{saveError}</span>}
+      <div className="max-w-4xl mx-auto">
+        <h1 className="text-2xl font-bold mb-2">{t('pricingPage.admin.title')}</h1>
+        <p className="text-gray-600 dark:text-gray-400 text-sm mb-8">{t('pricingPage.admin.subtitle')}</p>
+        {error && <p role="alert" className="text-red-500 mb-4">{error}</p>}
+        {message && <p className="text-green-600 mb-4">{message}</p>}
+
+        <h2 className="font-semibold mb-3">{t('pricingPage.admin.activeRules')}</h2>
+        <div className="overflow-x-auto mb-10">
+          <table className="w-full text-sm">
+            <thead>
+              <tr className="text-left">
+                <th className="py-2">{t('pricingPage.channel')}</th>
+                <th>{t('pricingPage.admin.value')}</th>
+                <th>{t('pricingPage.admin.taxCode')}</th>
+                <th>{t('pricingPage.admin.version')}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rules.map((rule) => (
+                <tr key={`${rule.channel}-${rule.version}`} className="border-t border-gray-200 dark:border-gray-800">
+                  <td className="py-2">{rule.channel}</td>
+                  <td>{valueLabel(rule)}</td>
+                  <td>{rule.stripeTaxCode}</td>
+                  <td>{rule.version}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
         </div>
 
-        <ConfirmDialog
-          open={confirmSave}
-          title={t('superPricingConfig.confirmTitle', { defaultValue: 'Save pricing changes' })}
-          message={t('superPricingConfig.confirmMessage', { defaultValue: 'Save these pricing changes? They take effect immediately across the platform.' })}
-          confirmLabel={t('superPricingConfig.saveChanges')}
-          onConfirm={doSave}
-          onClose={() => setConfirmSave(false)}
-        />
+        <h2 className="font-semibold mb-3">{t('pricingPage.admin.newDraft')}</h2>
+        <div className="flex flex-wrap gap-3 mb-4">
+          <label>
+            {t('pricingPage.channel')}
+            <select value={channel} onChange={(e) => setChannel(e.target.value)} className="ml-2 bg-gray-100 dark:bg-gray-800 rounded px-3 py-2">
+              {rules.map((rule) => <option key={rule.channel} value={rule.channel}>{rule.channel}</option>)}
+            </select>
+          </label>
+          <label>
+            {t('pricingPage.admin.rateBps')}
+            <input inputMode="numeric" value={rateBps} onChange={(e) => setRateBps(e.target.value)} className="ml-2 bg-gray-100 dark:bg-gray-800 rounded px-3 py-2" />
+          </label>
+          <label>
+            {t('pricingPage.admin.flatMinor')}
+            <input inputMode="numeric" value={flatMinorUsd} onChange={(e) => setFlatMinorUsd(e.target.value)} className="ml-2 bg-gray-100 dark:bg-gray-800 rounded px-3 py-2" />
+          </label>
+          <button type="button" onClick={createDraft} className="bg-orange-500 hover:bg-orange-600 text-white px-5 py-2 rounded font-medium">
+            {t('pricingPage.admin.createDraft')}
+          </button>
+          <button type="button" onClick={rollback} className="border border-gray-300 dark:border-gray-700 px-5 py-2 rounded font-medium">
+            {t('pricingPage.admin.rollback')}
+          </button>
+        </div>
+
+        {impact && (
+          <div className="mb-10">
+            <h3 className="font-semibold mb-2">{t('pricingPage.admin.impact')}</h3>
+            <ul className="text-sm">
+              {impact.map((row, i) => (
+                <li key={i}>{row.channel} {row.currency}: {row.beforeFeeMinor} to {row.afterFeeMinor}</li>
+              ))}
+            </ul>
+          </div>
+        )}
+
+        <h2 className="font-semibold mb-3">{t('pricingPage.admin.pendingDrafts')}</h2>
+        {drafts.length === 0 && <p className="text-sm mb-10">{t('pricingPage.admin.noDrafts')}</p>}
+        <ul className="mb-10">
+          {drafts.map((draft) => (
+            <li key={draft.id} className="flex items-center gap-4 py-2 border-t border-gray-200 dark:border-gray-800">
+              <span>{draft.channel} v{draft.version}: {valueLabel(draft)}</span>
+              <button type="button" onClick={() => approve(draft.id)} className="bg-orange-500 hover:bg-orange-600 text-white px-4 py-1 rounded">
+                {t('pricingPage.admin.approve')}
+              </button>
+            </li>
+          ))}
+        </ul>
+
+        <h2 className="font-semibold mb-3">{t('pricingPage.admin.audit')}</h2>
+        <ul className="text-sm">
+          {audit.map((row) => (
+            <li key={row.id} className="py-1">{row.action} · {new Date(row.created_at).toLocaleString()}</li>
+          ))}
+        </ul>
       </div>
     </div>
   );
