@@ -21,6 +21,7 @@ const pool = require('../db');
 const logger = require('../utils/logger');
 const { withFencedJobLock } = require('./jobLockingService');
 const { sendNotification } = require('../services/notificationService');
+const { notDeadSql } = require('../services/franchiseTerritoryLifecycle');
 
 const JOB_NAME = 'franchise-standard-reminders';
 const CRON_EXPRESSION = '0 30 8 * * *'; // daily at 08:30 server time
@@ -63,8 +64,8 @@ async function sendFranchiseStandardReminders({ db: dbClient, force = false, sta
     // status filter at all.
     const { rows: applications } = await db.query(
       standard.application_id
-        ? `SELECT id FROM franchise_applications WHERE id = $1 AND status NOT IN ('rejected', 'archived')`
-        : `SELECT id FROM franchise_applications WHERE status NOT IN ('rejected', 'archived')`,
+        ? `SELECT id FROM franchise_applications WHERE id = $1 AND ${notDeadSql('status')}`
+        : `SELECT id FROM franchise_applications WHERE ${notDeadSql('status')}`,
       standard.application_id ? [standard.application_id] : []
     );
     for (const application of applications) {

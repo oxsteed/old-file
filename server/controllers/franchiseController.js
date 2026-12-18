@@ -15,18 +15,16 @@ const { sendFranchiseStandardReminders } = require('../jobs/franchiseStandardRem
 // G12-A1 (D-640): territory invitation delivery — in-app + email through
 // the shared notification path for invitees who already have an account.
 const { sendNotification } = require('../services/notificationService');
-
-const APPLICATION_STATUSES = new Set([
-  'inquiry',
-  'screening',
-  'application_review',
-  'diligence',
-  'agreement_pending',
-  'approved',
-  'rejected',
-  'archived',
-  'launched',
-]);
+// G12S-A1/B1 (D-2314): the territory lifecycle state machine is the one
+// shared definition of dead (rejected/archived) territories and of the
+// audited restore transition; no ad hoc status arrays in this file.
+const {
+  APPLICATION_STATUSES,
+  isDeadTerritoryStatus,
+  notDeadSql,
+  classifyTerritoryTransition,
+  loadOpenTerritory,
+} = require('../services/franchiseTerritoryLifecycle');
 
 const AGREEMENT_STATUSES = new Set(['draft', 'sent', 'signed', 'waived']);
 const TRAINING_STATUSES = new Set(['not_started', 'scheduled', 'in_progress', 'completed']);
@@ -1064,9 +1062,13 @@ function buildComplianceChecklist({ standards, readinessStatus, perspective }) {
 // against a role label.
 async function isTerritoryMember(client, applicationId, userId) {
   if (!userId) return false;
+  const { rows: [territory] } = await client.query(
+    'SELECT status FROM franchise_applications WHERE id = $1', [applicationId]);
+  if (!territory || isDeadTerritoryStatus(territory.status)) return false;
   const { rows } = await client.query(
+    // G12S-A1 (D-2314): membership on a dead territory grants nothing.
     `SELECT 1 FROM franchise_applications
-      WHERE id = $1 AND owner_user_id = $2
+      WHERE id = $1 AND owner_user_id = $2 AND ${notDeadSql('status')}
      UNION
      SELECT 1 FROM franchise_territory_invitations
       WHERE application_id = $1 AND lower(email) = lower((SELECT email FROM users WHERE id = $2))
@@ -1291,12 +1293,15 @@ async function fetchApplicantApplicationDetail(applicationId, userId) {
          FROM franchise_application_checklist_items
          GROUP BY application_id
        ) progress ON progress.application_id = fa.id
+      -- G12S-B1 (D-2317): the owner leg is closed on a dead territory;
+      -- the applicant leg below still serves a rejected applicant their
+      -- own application status.
       -- G12-B1 (D-638): the applicant leg is admitted only while the
       -- application is pre-approval. Once approved/launched, only the
       -- owner reads the bundle, so an approved handoff revokes the
       -- outgoing operator's read (the applicant leg used to serve the
       -- whole bundle, including HQ-only risk notes, indefinitely).
-      WHERE fa.id = $1 AND (fa.owner_user_id = $2 OR (fa.applicant_user_id = $2 AND fa.status NOT IN ('approved', 'launched')))`,
+      WHERE fa.id = $1 AND ((fa.owner_user_id = $2 AND ${notDeadSql('fa.status')}) OR (fa.applicant_user_id = $2 AND fa.status NOT IN ('approved', 'launched')))`,
     [applicationId, userId]
   );
 
@@ -1604,16 +1609,18 @@ async function loadOwnedApplication(client, applicationId, userId) {
 // franchise_operator_only) without leaking existence.
 async function loadOperatorApplication(client, applicationId, userId) {
   const { rows } = await client.query(
-    `SELECT id, applicant_user_id, owner_user_id
+    `SELECT id, applicant_user_id, owner_user_id, status
        FROM franchise_applications
       WHERE id = $1`,
     [applicationId]
   );
   const application = rows[0] || null;
   if (!application) return { application: null, isOperator: false, isAssociated: false };
-  // G12R-B11: a rejected/archived territory grants no operator access.
+  // G12S-A1/B1 (D-2314): a rejected/archived territory grants no
+  // operator access. Status is selected above; the G12R-B11 guard
+  // tested a column it never selected and never fired.
   const isOperator = String(application.owner_user_id) === String(userId)
-    && !['rejected', 'archived'].includes(application.status);
+    && !isDeadTerritoryStatus(application.status);
   const isAssociated = isOperator
     || String(application.applicant_user_id) === String(userId);
   return { application, isOperator, isAssociated };
@@ -2165,12 +2172,61 @@ async function updateFranchiseApplication(req, res) {
                 acceptance_decided_by, agreement_status, email,
                 launch_readiness_status, launch_requested_by, launch_requested_at, training_status
            FROM franchise_applications
-          WHERE id = $1`,
+          WHERE id = $1
+          FOR UPDATE`,
         [applicationId],
       );
       if (!before.rows.length) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'Franchise application not found.' });
+      }
+
+      // G12S-A1/B1 (D-2314/D-2315): dead territories are terminal. The
+      // only way back is the explicit audited restore to a pre-approval
+      // pipeline status with a reason; approved/launched must be
+      // re-earned. Owner assignment on a territory that stays dead is
+      // refused: restore first, then assign.
+      const transition = body.status !== undefined
+        ? classifyTerritoryTransition(before.rows[0].status, body.status, {
+          restore: body.restore_territory === true,
+          restoreReason: body.restore_reason,
+        })
+        : { allowed: true, kind: 'same' };
+      if (!transition.allowed) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: transition.code === 'territory_restore_target'
+            ? 'A rejected or archived territory cannot move straight to approved or launched. Restore it to the pipeline first.'
+            : 'Restoring a rejected or archived territory requires restore_territory and a restore_reason.',
+          code: transition.code,
+        });
+      }
+      const resultingStatus = body.status !== undefined ? body.status : before.rows[0].status;
+      // Sub-statuses are territory mutations too: on a territory that
+      // stays dead, agreement/training/readiness cannot change (the HQ
+      // form re-sends current values, which pass as no-ops).
+      if (isDeadTerritoryStatus(resultingStatus)) {
+        const subStatusChanged = [
+          ['agreement_status', before.rows[0].agreement_status],
+          ['training_status', before.rows[0].training_status],
+          ['launch_readiness_status', before.rows[0].launch_readiness_status],
+        ].some(([field, current]) => body[field] !== undefined && body[field] !== current);
+        if (subStatusChanged) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({
+            error: 'Agreement, training, and readiness cannot change on a rejected or archived territory. Restore it first.',
+            code: 'franchise_territory_closed',
+          });
+        }
+      }
+      if (ownerUserId !== undefined
+        && String(ownerUserId) !== String(before.rows[0].owner_user_id)
+        && isDeadTerritoryStatus(resultingStatus)) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({
+          error: 'An operator cannot be assigned to a rejected or archived territory. Restore it first.',
+          code: 'franchise_territory_closed',
+        });
       }
 
       // Group 12 Slice 3c (613, D-313): readiness moves to `ready` only
@@ -2404,7 +2460,7 @@ async function updateFranchiseApplication(req, res) {
       statusAfter = updateResult.rows[0].status;
       ownerAfter = nextOwnerId;
       updatedAtAfter = updateResult.rows[0].updated_at;
-      if (nextOwnerId && !['rejected', 'archived'].includes(nextStatus) && (ownerChanged || newlyApproved)) {
+      if (nextOwnerId && !isDeadTerritoryStatus(nextStatus) && (ownerChanged || newlyApproved)) {
         offeredAfter = true;
         await client.query(
           `UPDATE franchise_applications
@@ -2443,6 +2499,17 @@ async function updateFranchiseApplication(req, res) {
         `Application updated from status ${before.rows[0].status} to ${updateResult.rows[0].status}.`,
         body
       );
+      if (transition.kind === 'restore') {
+        // D-2315: the restore is its own audited event with the reason.
+        await logActivity(
+          client,
+          applicationId,
+          req.user?.id || null,
+          'territory_restored',
+          `Territory restored from ${before.rows[0].status} to ${updateResult.rows[0].status}: ${asTrimmed(body.restore_reason)}`,
+          { from_status: before.rows[0].status, to_status: updateResult.rows[0].status, reason: asTrimmed(body.restore_reason) }
+        );
+      }
 
       await client.query('COMMIT');
     } catch (err) {
@@ -2797,7 +2864,7 @@ async function signFranchiseAgreement(req, res) {
       // agreement is not a live commitment, so signing it would put a
       // signed agreement on a record HQ already closed. Activation
       // already refuses dead applications; signing must too.
-      if (['rejected', 'archived'].includes(application.status)) {
+      if (isDeadTerritoryStatus(application.status)) {
         await client.query('ROLLBACK');
         return res.status(409).json({
           error: `This application is ${application.status}, so its agreement cannot be signed.`,
@@ -2921,7 +2988,7 @@ async function recordFranchiseFeeCollection(req, res) {
       // collection after waiver.
       const { rows: [feeApp] } = await client.query(
         'SELECT status FROM franchise_applications WHERE id = $1 FOR UPDATE', [id]);
-      if (feeApp && ['rejected', 'archived'].includes(feeApp.status)) {
+      if (feeApp && isDeadTerritoryStatus(feeApp.status)) {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'The initial fee cannot change on a rejected or archived application.', code: 'fee_application_closed' });
       }
@@ -4874,6 +4941,10 @@ async function updateLocationMilestoneStatus(req, res) {
  * or `{ error }` with an HTTP status and code.
  */
 async function assignOpeningTeamMemberCore(client, { applicationId, locationId, helperUserId, role, actorId }) {
+  // G12S-A1 (D-2314): assignment on a dead territory is refused,
+  // locked against a concurrent HQ close/restore.
+  const territory = await loadOpenTerritory(client, applicationId, { lock: true });
+  if (territory.error) return { error: territory.error };
   if (locationId) {
     const location = await loadLocation(client, applicationId, locationId);
     if (!location) {
@@ -5574,7 +5645,7 @@ async function submitReadinessReview(req, res) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'Franchise application not found.' });
       }
-      if (['launched', 'rejected', 'archived'].includes(appRows[0].status)) {
+      if (appRows[0].status === 'launched' || isDeadTerritoryStatus(appRows[0].status)) {
         await client.query('ROLLBACK');
         return res.status(409).json({
           error: `This application is ${appRows[0].status}; readiness can no longer be reviewed.`,
@@ -5650,6 +5721,10 @@ function parseExpiry(value) {
 // invitee's account email must match, so a forwarded token is useless to
 // anyone else. Invites expire after 14 days.
 async function createTerritoryInvitationCore(client, { applicationId, email, role, invitedBy }) {
+  // G12S-A1 (D-2314): assignment on a dead territory is refused,
+  // locked against a concurrent HQ close/restore.
+  const territory = await loadOpenTerritory(client, applicationId, { lock: true });
+  if (territory.error) return { error: territory.error };
   const normalizedEmail = email.trim().toLowerCase();
   const { rows: pending } = await client.query(
     `SELECT id FROM franchise_territory_invitations
@@ -6079,7 +6154,7 @@ async function respondToTerritoryInvitation(req, res) {
       // G12R-A4: an invite to a dead territory cannot be answered.
       const { rows: [inviteApp] } = await client.query(
         'SELECT status FROM franchise_applications WHERE id = $1', [invite.application_id]);
-      if (inviteApp && ['rejected', 'archived'].includes(inviteApp.status)) {
+      if (inviteApp && isDeadTerritoryStatus(inviteApp.status)) {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'This territory is no longer active.', code: 'territory_invite_application_closed' });
       }
@@ -6129,6 +6204,10 @@ async function respondToTerritoryInvitation(req, res) {
 // assignee must be a territory member (owner, accepted invitee, or
 // opening-team helper); one manager per location, reassignment replaces.
 async function assignLocationManagerCore(client, { applicationId, locationId, managerUserId, actorId }) {
+  // G12S-A1 (D-2314): assignment on a dead territory is refused,
+  // locked against a concurrent HQ close/restore.
+  const territory = await loadOpenTerritory(client, applicationId, { lock: true });
+  if (territory.error) return { error: territory.error };
   const location = await loadLocation(client, applicationId, locationId);
   if (!location) {
     return { error: { status: 404, body: { error: 'Franchise location not found.' } } };
@@ -6315,6 +6394,10 @@ async function listTrainingModulesAsAdmin(req, res) {
 }
 
 async function assignTrainingCore(client, { applicationId, locationId, assigneeUserId, moduleId, moduleTitle, category, dueDate, actorId }) {
+  // G12S-A1 (D-2314): assignment on a dead territory is refused,
+  // locked against a concurrent HQ close/restore.
+  const territory = await loadOpenTerritory(client, applicationId, { lock: true });
+  if (territory.error) return { error: territory.error };
   if (locationId) {
     const location = await loadLocation(client, applicationId, locationId);
     if (!location) {
@@ -7455,6 +7538,10 @@ async function fetchRemediations(applicationId, { ownerId = null } = {}) {
 }
 
 async function setRemediationCore(client, { applicationId, ticketId, ownerUserId, dueDate, actorId }) {
+  // G12S-A1 (D-2314): assignment on a dead territory is refused,
+  // locked against a concurrent HQ close/restore.
+  const territory = await loadOpenTerritory(client, applicationId, { lock: true });
+  if (territory.error) return { error: territory.error };
   const ticket = await findTicketByIdOrNumber(
     client, ticketId, 'id, ticket_number, user_id, franchise_application_id');
   if (!ticket) {
@@ -7634,6 +7721,10 @@ async function listMyRemediations(req, res) {
          LEFT JOIN franchise_locations l ON l.id = t.franchise_location_id
          LEFT JOIN users u ON u.id = r.owner_user_id
         WHERE r.owner_user_id = $1
+          AND EXISTS (
+            SELECT 1 FROM franchise_applications fa2
+             WHERE fa2.id = t.franchise_application_id AND ${notDeadSql('fa2.status')}
+          )
           AND EXISTS (
             SELECT 1 FROM franchise_applications fa
              WHERE fa.id = t.franchise_application_id AND fa.owner_user_id = $1
@@ -10303,7 +10394,8 @@ async function getMyLocations(req, res) {
       `SELECT l.id AS location_id, l.application_id
          FROM franchise_location_managers m
          JOIN franchise_locations l ON l.id = m.location_id
-        WHERE m.manager_user_id = $1
+         JOIN franchise_applications fa ON fa.id = l.application_id
+        WHERE m.manager_user_id = $1 AND ${notDeadSql('fa.status')}
         ORDER BY l.application_id, l.created_at ASC, l.id ASC`,
       [userId]
     );
