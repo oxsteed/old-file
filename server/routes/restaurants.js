@@ -656,6 +656,11 @@ router.patch('/:restaurantId/kitchen/printer-jobs/:jobId', requireRestaurantAcce
 
 // Runner / delivery operations (App 8)
 router.get('/:restaurantId/runner/dashboard', requireRestaurantAccess(), runner.getDashboard);
+router.get('/:restaurantId/runner/context', requireRestaurantAccess(), runner.getRunnerContext);
+router.patch('/:restaurantId/runner/presence', requireRestaurantAccess(), runner.updateRunnerPresence);
+router.get('/:restaurantId/runner/dispatch', requireRestaurantAccess(), runner.getDispatchBoard);
+router.post('/:restaurantId/runner/tasks/:taskId/decline/undo', requireRestaurantAccess(), runner.undoDecline);
+router.patch('/:restaurantId/runner/tasks/:taskId/issue-owner', requireRestaurantAccess(), runner.assignIssueOwner);
 router.get('/:restaurantId/runner/offers', requireRestaurantAccess(), appFlow.listRunnerOffers);
 router.post('/:restaurantId/runner/tasks', requireRestaurantAccess(), runner.createTask);
 router.post('/:restaurantId/runner/contact-rules', requireRestaurantAccess(), runner.createContactRule);

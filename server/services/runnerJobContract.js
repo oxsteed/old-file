@@ -70,6 +70,20 @@ function allowedActions(task, { canManage = false, userId = null } = {}) {
     default:
       break;
   }
+  // Phase 1 dispatch (D-2318): managers assign from the ready pool and
+  // reassign/unassign only before pickup, while custody is still at the
+  // store. Picked-up/en-route custody is physical and never reassigned
+  // from the board; Issue gets a named exception owner instead.
+  if (canManage && task.status === 'Queued' && task.assigned_to == null) {
+    actions.push({ action: 'assign' });
+  }
+  if (canManage && ['Assigned', 'Ready'].includes(task.status) && task.assigned_to != null) {
+    actions.push({ action: 'reassign' });
+    actions.push({ action: 'unassign' });
+  }
+  if (canManage && task.status === 'Issue') {
+    actions.push({ action: 'assign_issue_owner' });
+  }
   // Cancel is a legal manager transition from these states; surface it
   // instead of leaving managers with no allowed action on a Queued job.
   if (canManage && ['Queued', 'Assigned', 'Ready'].includes(task.status)) {

@@ -68,6 +68,7 @@ const { nextQueueNumber } = require('../services/restaurantQueueCounter');
 const restaurantLocationService = require('../services/restaurantLocationService');
 const { getLocationScope } = require('../services/restaurantLocationAccessService');
 const runnerContract = require('../services/runnerJobContract');
+const runnerDispatch = require('../services/runnerDispatch');
 const { assertScopedLocation, assertScopedResource } = require('../services/restaurantStoreBoundary');
 const { attachScope, requireBrand, assertStaff } = require('../services/restaurantReviewScope');
 const storeMenu = require('../services/restaurantStoreMenuService');
@@ -10209,16 +10210,44 @@ exports.updateRunnerDispatch = async (req, res, next) => {
       }
       if (assignedTo) {
         const { rows: [eligible] } = await client.query(
-          `SELECT 1
+          `SELECT CASE WHEN b.user_id = $2 THEN 'owner' ELSE bm.role END AS role,
+                  bm.id AS membership_id
              FROM businesses b
-            WHERE b.id = $1
-              AND (b.user_id = $2 OR EXISTS (
-                SELECT 1 FROM business_members bm
-                 WHERE bm.business_id = b.id AND bm.member_id = $2 AND bm.status = 'active'
-              ))`,
+             LEFT JOIN business_members bm
+               ON bm.business_id = b.id AND bm.member_id = $2 AND bm.status = 'active'
+            WHERE b.id = $1 AND (b.user_id = $2 OR bm.id IS NOT NULL)`,
           [restaurant.business_id, assignedTo]
         );
         if (!eligible) throw new AppError('Assigned runner is not an active restaurant member', 400, 'runner_not_eligible');
+        // Completable assignment only: the assignee must hold a runner-work
+        // permission (role default or override), or the job dead-ends.
+        const { permissions: assigneePermissions } = await permissionsService.getEffectivePermissions({
+          businessId: restaurant.business_id,
+          userId: assignedTo,
+          role: eligible.role,
+          membershipId: eligible.membership_id || null,
+        });
+        if (!['runner.update', 'runner.manage', 'orders.manage']
+          .some((code) => assigneePermissions.has(code))) {
+          throw new AppError('Assigned runner cannot work runner tasks', 400, 'runner_not_eligible');
+        }
+      }
+      // Phase 1 (D-2318): custody guard. Assign/reassign/unassign only
+      // before pickup; picked-up/en-route food is physically with the
+      // current runner, Issue recovers through the state machine, and
+      // terminal jobs are history. ETA/route-window-only updates by the
+      // assignee or a manager remain allowed in any live state.
+      const changesAssignment = release || (hasAssignedTo && String(assignedTo || '') !== String(currentTask.assigned_to || ''));
+      if (changesAssignment && !runnerDispatch.ASSIGNABLE_STATUSES.has(currentTask.status)) {
+        throw new AppError(
+          'This delivery can no longer be reassigned',
+          409,
+          'runner_dispatch_not_assignable',
+          { current_status: currentTask.status }
+        );
+      }
+      if (changesAssignment && !canManage) {
+        throw new AppError('You do not have permission to reassign runner tasks', 403, 'forbidden');
       }
       const { rows: [updated] } = await client.query(
         `UPDATE restaurant_runner_tasks
@@ -10273,6 +10302,20 @@ exports.updateRunnerDispatch = async (req, res, next) => {
           ...(locationScope.mode === 'assigned' ? [locationScope.location_ids] : []),
         ]
       );
+      if (updated && changesAssignment) {
+        const eventType = !updated.assigned_to
+          ? 'unassigned'
+          : (currentTask.assigned_to ? 'reassigned' : 'assigned');
+        await client.query(
+          `INSERT INTO restaurant_runner_dispatch_events
+             (restaurant_id, location_id, task_id, actor_user_id, event_type,
+              from_assigned_to, to_assigned_to, reason)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8)`,
+          [restaurantId, updated.location_id, taskId, req.user.id, eventType,
+            currentTask.assigned_to, updated.assigned_to,
+            normalizeString(req.body.reason, 1000)]
+        );
+      }
       return updated;
     }, 'runner_dispatch_update');
     if (!task) throw new AppError('Runner task not found', 404, 'runner_task_not_found');
@@ -10431,6 +10474,17 @@ exports.listRunnerOffers = async (req, res, next) => {
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     await assertRestaurantPermission(restaurant, req.user.id, ['runner.update', 'runner.manage', 'orders.manage']);
+    // Phase 1 (D-2318): explicit offline means not visible to dispatch.
+    const { rows: [presenceRow] } = await pool.query(
+      `SELECT is_online, gps_status, location_id, online_since, last_seen_at
+         FROM restaurant_runner_presence
+        WHERE restaurant_id = $1 AND runner_user_id = $2`,
+      [restaurantId, req.user.id]
+    );
+    const presence = runnerDispatch.projectPresence(presenceRow || null);
+    if (!presence.online) {
+      return res.json({ offers: [], presence, setup_blockers: runnerDispatch.setupBlockers(presence) });
+    }
     const offerParams = [restaurantId, req.user.id];
     const offerLocationFilter = locationScope.mode === 'assigned'
       ? ` AND t.location_id = ANY($${offerParams.push(locationScope.location_ids)}::bigint[])`
@@ -10459,7 +10513,7 @@ exports.listRunnerOffers = async (req, res, next) => {
     // D-2296: offers reveal area/cash/fee/expiry only, never full address,
     // instructions, contact rule, or customer identity before claim.
     const offers = offerRows.map((row) => runnerContract.projectRunnerOffer(row));
-    res.json({ offers });
+    res.json({ offers, presence, setup_blockers: runnerDispatch.setupBlockers(presence) });
   } catch (err) {
     next(err);
   }
@@ -10473,6 +10527,14 @@ exports.claimRunnerTask = async (req, res, next) => {
     const locationScope = await getLocationScope(restaurant, req.user.id);
     await assertRestaurantPermission(restaurant, req.user.id, ['runner.update', 'runner.manage', 'orders.manage']);
     const task = await withTransaction(pool, async (client) => {
+      const { rows: [claimPresence] } = await client.query(
+        `SELECT is_online FROM restaurant_runner_presence
+          WHERE restaurant_id = $1 AND runner_user_id = $2 FOR UPDATE`,
+        [restaurantId, req.user.id]
+      );
+      if (claimPresence && claimPresence.is_online === false) {
+        throw new AppError('You are offline and not visible to dispatch', 409, 'runner_offline');
+      }
       const taskParams = [req.user.id, restaurantId, taskId];
       const taskLocationFilter = locationScope.mode === 'assigned'
         ? ` AND location_id = ANY($${taskParams.push(locationScope.location_ids)}::bigint[])`

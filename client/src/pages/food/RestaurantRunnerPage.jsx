@@ -252,9 +252,16 @@ function ProofModal({ task, restaurantId, onSaved, onClose }) {
   );
 }
 
+const ISSUE_TYPES = [
+  'customer_unreachable', 'wrong_address', 'customer_absent', 'damaged',
+  'delivery_failure', 'vehicle_failure', 'unsafe_location', 'accident',
+  'cash_dispute', 'app_failure', 'other',
+];
+
 function IssueModal({ task, restaurantId, onSaved, onClose }) {
   const { t } = useTranslation();
   const [note, setNote] = useState('');
+  const [issueType, setIssueType] = useState('customer_unreachable');
   const [severity, setSeverity] = useState('medium');
   const [saving, setSaving] = useState(false);
 
@@ -262,7 +269,7 @@ function IssueModal({ task, restaurantId, onSaved, onClose }) {
     if (!note.trim()) return;
     setSaving(true);
     try {
-      await api.post(`/restaurants/${restaurantId}/runner/tasks/${task.id}/issues`, { note, severity });
+      await api.post(`/restaurants/${restaurantId}/runner/tasks/${task.id}/issues`, { note, severity, issueType });
       toast.success(t('food.runner.issueSent'));
       onSaved();
       onClose();
@@ -277,6 +284,14 @@ function IssueModal({ task, restaurantId, onSaved, onClose }) {
     <div className="fd-modal-overlay" role="presentation" onClick={onClose} onKeyDown={(e) => { if (e.key === 'Escape') onClose(); }}>
       <div className="fd-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <h3>{t('food.runner.reportIssue')}</h3>
+        <div className="fd-field">
+          <label>{t('food.runner.issueType')}</label>
+          <select aria-label={t('food.runner.issueType')} value={issueType} onChange={(e) => setIssueType(e.target.value)}>
+            {ISSUE_TYPES.map((type) => (
+              <option key={type} value={type}>{t(`food.runner.issueType_${type}`)}</option>
+            ))}
+          </select>
+        </div>
         <div className="fd-field">
           <label>{t('food.runner.issueSeverity')}</label>
           <select aria-label={t('food.runner.issueSeverity')} value={severity} onChange={(e) => setSeverity(e.target.value)}>
@@ -300,11 +315,12 @@ function IssueModal({ task, restaurantId, onSaved, onClose }) {
   );
 }
 
-function TaskCard({ task, restaurantId, onRefresh, defaultCurrency, timeZone }) {
+function TaskCard({ task, restaurantId, onRefresh, defaultCurrency, timeZone, roster = [], onDispatch }) {
   const { t, i18n } = useTranslation();
   const [showProof, setShowProof] = useState(false);
   const [showIssue, setShowIssue] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [assignTo, setAssignTo] = useState('');
 
   const actions = taskActions(task);
   const currency = task.currency_code || defaultCurrency;
@@ -471,6 +487,40 @@ function TaskCard({ task, restaurantId, onRefresh, defaultCurrency, timeZone }) 
               </button>
             );
           })}
+        {(hasAction(actions, 'assign') || hasAction(actions, 'reassign')) && roster.length > 0 && (
+          <>
+            <select
+              aria-label={t('food.runner.selectRunner')}
+              value={assignTo}
+              onChange={(e) => setAssignTo(e.target.value)}
+              className="fd-runner-assign-select"
+            >
+              <option value="">{t('food.runner.selectRunner')}</option>
+              {roster.filter((person) => person.can_take_runner_work !== false).map((person) => (
+                <option key={person.user_id} value={person.user_id}>
+                  {person.display_name || person.user_id}
+                  {person.presence?.online === false ? ` (${t('food.runner.offline')})` : ''}
+                </option>
+              ))}
+            </select>
+            <button
+              className="fd-btn-secondary fd-btn-sm"
+              disabled={busy || !assignTo}
+              onClick={() => onDispatch?.(task, { assignedTo: assignTo })} data-track="ui.42d5812ef7.26"
+            >
+              {hasAction(actions, 'reassign') ? t('food.runner.reassign') : t('food.runner.assign')}
+            </button>
+          </>
+        )}
+        {hasAction(actions, 'unassign') && (
+          <button
+            className="fd-btn-secondary fd-btn-sm"
+            disabled={busy}
+            onClick={() => onDispatch?.(task, { release: true })} data-track="ui.42d5812ef7.27"
+          >
+            {t('food.runner.unassign')}
+          </button>
+        )}
         {hasAction(actions, 'cancel') && (
           <button
             className="fd-btn-danger fd-btn-sm"
@@ -501,7 +551,7 @@ function TaskCard({ task, restaurantId, onRefresh, defaultCurrency, timeZone }) 
         )}
         {hasAction(actions, 'report_issue') && (
           <button className="fd-btn-danger fd-btn-sm" onClick={() => setShowIssue(true)} data-track="ui.42d5812ef7.10">
-            {t('food.runner.reportIssue')}
+            {t('food.runner.urgentSupport')}
           </button>
         )}
       </div>
@@ -676,6 +726,12 @@ export default function RestaurantRunnerPage() {
   const [statusFilter, setStatusFilter] = useState('all');
   const [settlementTick, setSettlementTick] = useState(0);
   const [busyOfferId, setBusyOfferId] = useState(null);
+  const [context, setContext] = useState(null);
+  const [contextError, setContextError] = useState(false);
+  const [dispatch, setDispatch] = useState(null);
+  const [dispatchError, setDispatchError] = useState(false);
+  const [presenceBusy, setPresenceBusy] = useState(false);
+  const [lastDeclinedId, setLastDeclinedId] = useState(null);
 
   const settledRef = useRef(false);
   const POLL_MS = 8000;
@@ -687,10 +743,25 @@ export default function RestaurantRunnerPage() {
   // failing endpoint every 8s).
   const loadData = useCallback(async () => {
     try {
-      const [dashResult, offersResult] = await Promise.allSettled([
+      const [dashResult, offersResult, contextResult, dispatchResult] = await Promise.allSettled([
         api.get(`/restaurants/${restaurantId}/runner/dashboard`),
         api.get(`/restaurants/${restaurantId}/runner/offers`),
+        api.get(`/restaurants/${restaurantId}/runner/context`),
+        api.get(`/restaurants/${restaurantId}/runner/dispatch`),
       ]);
+      if (contextResult.status === 'fulfilled') {
+        setContext(contextResult.value.data || null);
+        setContextError(false);
+      } else {
+        setContextError(true);
+      }
+      if (dispatchResult.status === 'fulfilled') {
+        setDispatch(dispatchResult.value.data || null);
+        setDispatchError(false);
+      } else if (dispatchResult.reason?.response?.status !== 403) {
+        // Non-managers get 403 by design; only managers see a board error.
+        setDispatchError(true);
+      }
       if (offersResult.status === 'fulfilled') {
         setOffers(offersResult.value.data?.offers || []);
         setOffersError(false);
@@ -716,6 +787,66 @@ export default function RestaurantRunnerPage() {
     getFoodRestaurant(restaurantId).then((r) => setRestaurant(r?.restaurant || r)).catch(() => {});
   }, [restaurantId]);
 
+  useEffect(() => {
+    let cancelled = false;
+    const report = (gpsStatus) => {
+      if (!cancelled) {
+        api.patch(`/restaurants/${restaurantId}/runner/presence`, { gpsStatus })
+          .then(({ data }) => {
+            if (!cancelled && data?.presence) {
+              setContext((prev) => (prev ? { ...prev, presence: data.presence, setup_blockers: data.setup_blockers } : prev));
+            }
+          })
+          .catch(() => {});
+      }
+    };
+    if (!navigator.geolocation) {
+      report('unavailable');
+    } else if (navigator.permissions?.query) {
+      navigator.permissions.query({ name: 'geolocation' })
+        .then((status) => report(status.state === 'granted' ? 'granted' : status.state === 'denied' ? 'denied' : 'unknown'))
+        .catch(() => report('unknown'));
+    }
+    return () => { cancelled = true; };
+  }, [restaurantId]);
+
+  const togglePresence = async () => {
+    const online = context?.presence?.online !== false;
+    setPresenceBusy(true);
+    try {
+      const { data } = await api.patch(`/restaurants/${restaurantId}/runner/presence`, { online: !online });
+      setContext((prev) => (prev ? { ...prev, presence: data.presence, setup_blockers: data.setup_blockers } : prev));
+      retryNow();
+    } catch {
+      toast.error(t('food.common.loadError'));
+    } finally {
+      setPresenceBusy(false);
+    }
+  };
+
+  const dispatchTask = async (task, body) => {
+    const reason = window.prompt(t('food.runner.dispatchReasonPrompt'));
+    if (reason === null) return;
+    try {
+      await api.patch(`/restaurants/${restaurantId}/runner/tasks/${task.id}/dispatch`, {
+        ...body, reason: reason || undefined,
+      });
+      toast.success(t(body.release ? 'food.runner.unassignedToast' : 'food.runner.assignedToast'));
+      retryNow();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || t('food.common.loadError'));
+    }
+  };
+
+  const assignExceptionToMe = async (exception) => {
+    try {
+      await api.patch(`/restaurants/${restaurantId}/runner/tasks/${exception.task_id}/issue-owner`, {});
+      retryNow();
+    } catch {
+      toast.error(t('food.common.loadError'));
+    }
+  };
+
   const claimOffer = async (offerId) => {
     setBusyOfferId(offerId);
     try {
@@ -730,15 +861,32 @@ export default function RestaurantRunnerPage() {
   };
 
   const declineOffer = async (offerId) => {
-    if (!window.confirm(t('food.runner.declineConfirm'))) return;
+    const reason = window.prompt(t('food.runner.declineReasonPrompt'));
+    if (reason === null) return;
     setBusyOfferId(offerId);
     try {
-      await api.post(`/restaurants/${restaurantId}/runner/tasks/${offerId}/decline`);
+      await api.post(`/restaurants/${restaurantId}/runner/tasks/${offerId}/decline`, {
+        reason: reason || undefined,
+      });
+      setLastDeclinedId(offerId);
       retryNow();
     } catch {
       toast.error(t('food.common.loadError'));
     } finally {
       setBusyOfferId(null);
+    }
+  };
+
+  const undoDecline = async () => {
+    if (!lastDeclinedId) return;
+    try {
+      await api.post(`/restaurants/${restaurantId}/runner/tasks/${lastDeclinedId}/decline/undo`);
+      toast.success(t('food.runner.declineUndone'));
+      setLastDeclinedId(null);
+      retryNow();
+    } catch {
+      toast.error(t('food.common.loadError'));
+      setLastDeclinedId(null);
     }
   };
 
@@ -751,9 +899,12 @@ export default function RestaurantRunnerPage() {
     ? tasks
     : tasks.filter((task) => statusKeyOf(task) === statusFilter);
 
-  const activeCount = tasks.filter((task) => (
-    ['assigned', 'ready', 'picked_up', 'en_route', 'issue'].includes(statusKeyOf(task))
-  )).length;
+  const lanes = context?.lanes || null;
+  const activeCount = lanes
+    ? (lanes.assigned + lanes.at_store + lanes.picked_up + lanes.en_route + lanes.exception)
+    : tasks.filter((task) => (
+      ['assigned', 'ready', 'picked_up', 'en_route', 'issue'].includes(statusKeyOf(task))
+    )).length;
   const now = new Date();
   const deliveredTodayCount = tasks.filter((task) => {
     if (statusKeyOf(task) !== 'completed' || !task.completed_at) return false;
@@ -765,23 +916,92 @@ export default function RestaurantRunnerPage() {
   }).length;
   const issueCount = tasks.filter((task) => statusKeyOf(task) === 'issue').length;
 
+  const presence = context?.presence || { online: true, gps_status: 'unknown' };
+  const canManage = Boolean(context?.viewer?.can_manage || dashboard?.viewer?.can_manage);
+  const contextCurrency = context?.currency_code || defaultCurrency;
+  const contextMoney = (cents) => moneyMinor(cents ?? 0, contextCurrency, i18n.language);
+  const gpsLabel = {
+    granted: t('food.runner.gpsGranted'),
+    denied: t('food.runner.gpsDenied'),
+    unavailable: t('food.runner.gpsUnavailable'),
+  }[presence.gps_status] || t('food.runner.gpsUnknown');
+  const nextTask = context?.next_task || null;
+
   if (loading) {
     return (
-      <PageShell>
+      <PageShell hideNav hideFooter>
         <div className="fd-page fd-empty">{t('food.common.loading')}</div>
       </PageShell>
     );
   }
 
   return (
-    <PageShell>
-      <div className="fd-page">
-        <div className="fd-hero" style={{ marginBottom: '1.5rem' }}>
+    <PageShell hideNav hideFooter>
+      <div className="fd-page fd-runner-mode">
+        <div className="fd-hero fd-runner-shell-head" style={{ marginBottom: '1.5rem' }}>
           <FoodBrand />
           <h1 className="fd-hero-title">
             {restaurantName ? `${restaurantName}: ${t('food.runner.title')}` : t('food.runner.title')}
           </h1>
-          <Link className="fd-btn-secondary fd-btn-sm" to="/restaurants/merchant">{t('food.common.back')}</Link>
+          <div className="fd-runner-presence">
+            <span className={`fd-runner-presence-dot${presence.online ? ' fd-online' : ''}`} aria-hidden="true" />
+            <span>{presence.online ? t('food.runner.online') : t('food.runner.offline')}</span>
+            <span className="fd-card-meta">
+              {presence.online ? t('food.runner.visibleToDispatch') : t('food.runner.notVisibleToDispatch')}
+              {' · '}{gpsLabel}
+            </span>
+            <button
+              type="button"
+              className="fd-btn-secondary fd-btn-sm fd-runner-touch"
+              aria-pressed={presence.online}
+              disabled={presenceBusy}
+              onClick={togglePresence} data-track="ui.42d5812ef7.28"
+            >
+              {presence.online ? t('food.runner.goOffline') : t('food.runner.goOnline')}
+            </button>
+            <Link className="fd-btn-secondary fd-btn-sm" to="/restaurants/merchant">{t('food.common.back')}</Link>
+          </div>
+        </div>
+
+        {contextError && (
+          <div className="fd-inv-alert" role="alert">
+            {t('food.runner.contextLoadError')}{' '}
+            <button type="button" className="fd-btn fd-btn-sm" onClick={retryNow} data-track="ui.42d5812ef7.29">{t('food.common.retry')}</button>
+          </div>
+        )}
+        {(context?.setup_blockers || []).map((blocker) => (
+          <div key={blocker} className="fd-inv-alert" role="alert">
+            {t(`food.runner.setup_${blocker}`)}
+          </div>
+        ))}
+        {lastDeclinedId && (
+          <div className="fd-inv-alert" role="status">
+            {t('food.runner.declinedOffer')}{' '}
+            <button type="button" className="fd-btn fd-btn-sm" onClick={undoDecline} data-track="ui.42d5812ef7.30">
+              {t('food.runner.undoDecline')}
+            </button>
+          </div>
+        )}
+
+        {/* Runner home truth: next stop, earnings today, cash to remit. */}
+        <div className="fd-runner-home" aria-live="polite">
+          <div className="fd-runner-home-card">
+            <div className="fd-card-meta">{t('food.runner.nextStop')}</div>
+            <strong>
+              {nextTask
+                ? `#${nextTask.order_reference || nextTask.order_number || nextTask.id} · ${statusLabel(t, nextTask)}`
+                : t('food.runner.noNextStop')}
+            </strong>
+            {nextTask?.delivery_address && <div className="fd-card-meta">{nextTask.delivery_address}</div>}
+          </div>
+          <div className="fd-runner-home-card">
+            <div className="fd-card-meta">{t('food.runner.earningsToday')}</div>
+            <strong>{contextMoney(context?.earnings_today_cents)}</strong>
+          </div>
+          <div className="fd-runner-home-card">
+            <div className="fd-card-meta">{t('food.runner.cashOwed')}</div>
+            <strong>{contextMoney(context?.cash_owed_cents)}</strong>
+          </div>
         </div>
 
         {pollOffline && (
@@ -813,7 +1033,7 @@ export default function RestaurantRunnerPage() {
         {/* Open offers. Offer cards show the delivery area only, never a
             full address, until the runner claims the task. */}
         {(offers.length > 0 || offersError) && (
-          <div style={{ marginBottom: '1.5rem' }}>
+          <div style={{ marginBottom: '1.5rem' }} aria-live="polite">
             <h2 className="fd-runner-section-title">{t('food.runner.newOffers')}</h2>
             {offersError && (
               <div className="fd-empty" role="alert">
@@ -886,11 +1106,11 @@ export default function RestaurantRunnerPage() {
 
         {/* Status filter */}
         <div className="fd-inv-tabs" style={{ marginBottom: '1rem' }}>
-          <button className={`fd-inv-tab${statusFilter === 'all' ? ' fd-active' : ''}`} onClick={() => setStatusFilter('all')} data-track="ui.42d5812ef7.16">
+          <button className={`fd-inv-tab${statusFilter === 'all' ? ' fd-active' : ''}`} aria-pressed={statusFilter === 'all'} onClick={() => setStatusFilter('all')} data-track="ui.42d5812ef7.16">
             {t('food.runner.filterAll')}
           </button>
           {STATUS_KEYS.map((key) => (
-            <button key={key} className={`fd-inv-tab${statusFilter === key ? ' fd-active' : ''}`} onClick={() => setStatusFilter(key)} data-track="ui.42d5812ef7.17">
+            <button key={key} className={`fd-inv-tab${statusFilter === key ? ' fd-active' : ''}`} aria-pressed={statusFilter === key} onClick={() => setStatusFilter(key)} data-track="ui.42d5812ef7.17">
               {t(`food.runner.status_${key}`)}
             </button>
           ))}
@@ -900,7 +1120,13 @@ export default function RestaurantRunnerPage() {
         <div className="fd-runner-list">
           {filteredTasks.length === 0 && dashboard === null && pollOffline
             ? <div className="fd-empty" role="alert">{t('food.common.loadError')}</div>
-            : filteredTasks.length === 0 && <div className="fd-empty">{t('food.runner.noTasks')}</div>}
+            : filteredTasks.length === 0 && (
+              <div className="fd-empty">
+                {statusFilter !== 'all'
+                  ? t('food.runner.noTasks')
+                  : (presence.online ? t('food.runner.emptyOnline') : t('food.runner.emptyOffline'))}
+              </div>
+            )}
           {filteredTasks.map((task) => (
             <TaskCard
               key={task.id}
@@ -909,9 +1135,73 @@ export default function RestaurantRunnerPage() {
               onRefresh={retryNow}
               defaultCurrency={defaultCurrency}
               timeZone={timeZone}
+              roster={dispatch?.roster || []}
+              onDispatch={dispatchTask}
             />
           ))}
         </div>
+
+        {canManage && (
+          <section className="fd-runner-dispatch" aria-label={t('food.runner.dispatchBoard')}>
+            <h2 className="fd-runner-section-title">{t('food.runner.dispatchBoard')}</h2>
+            {dispatchError && (
+              <div className="fd-empty" role="alert">
+                {t('food.runner.dispatchLoadError')}{' '}
+                <button type="button" className="fd-btn fd-btn-sm" onClick={retryNow} data-track="ui.42d5812ef7.31">{t('food.common.retry')}</button>
+              </div>
+            )}
+            {dispatch && (
+              <>
+                <div className="fd-runner-lanes">
+                  {Object.entries(dispatch.lanes || {}).map(([lane, count]) => (
+                    <span key={lane} className="fd-tag">
+                      {t(`food.runner.lane_${lane}`)}: {count}
+                    </span>
+                  ))}
+                </div>
+                <h3 className="fd-runner-section-title">{t('food.runner.exceptions')}</h3>
+                {(dispatch.exceptions || []).length === 0 && (
+                  <div className="fd-empty">{t('food.runner.noExceptions')}</div>
+                )}
+                {(dispatch.exceptions || []).map((exception) => (
+                  <div key={exception.task_id} className="fd-runner-card">
+                    <div className="fd-runner-card-head">
+                      <strong>#{exception.task_id}</strong>
+                      <span className="fd-card-meta">
+                        {t(`food.runner.issueType_${exception.issue_type || 'other'}`)}
+                        {' · '}{t('food.runner.exceptionOwner')}: {exception.owner_name || t('food.runner.unowned')}
+                      </span>
+                    </div>
+                    {exception.note && <div className="fd-card-meta">{exception.note}</div>}
+                    <div className="fd-runner-actions">
+                      <button
+                        type="button"
+                        className="fd-btn fd-btn-sm fd-runner-touch"
+                        onClick={() => assignExceptionToMe(exception)} data-track="ui.42d5812ef7.32"
+                      >
+                        {t('food.runner.assignToMe')}
+                      </button>
+                    </div>
+                  </div>
+                ))}
+                <h3 className="fd-runner-section-title">{t('food.runner.roster')}</h3>
+                <div className="fd-runner-roster">
+                  {(dispatch.roster || []).map((person) => (
+                    <div key={person.user_id} className="fd-runner-roster-row">
+                      <span className={`fd-runner-presence-dot${person.presence?.online ? ' fd-online' : ''}`} aria-hidden="true" />
+                      <strong>{person.display_name || person.user_id}</strong>
+                      <span className="fd-card-meta">
+                        {person.presence?.online ? t('food.runner.online') : t('food.runner.offline')}
+                        {' · '}{t('food.runner.activeCustody')}: {person.active_custody}
+                        {' · '}{t('food.runner.cashOutstanding')}: {contextMoney(person.cash_outstanding_cents)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+        )}
 
         {/* Settlements (F05): approve / mark-paid / remittance UI for the
             settlement endpoints that were previously API-only. */}
@@ -920,6 +1210,7 @@ export default function RestaurantRunnerPage() {
           refreshSignal={settlementTick}
           defaultCurrency={defaultCurrency}
         />
+        <footer className="fd-runner-powered">{t('food.runner.poweredBy')}</footer>
       </div>
     </PageShell>
   );

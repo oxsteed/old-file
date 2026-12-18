@@ -11,6 +11,7 @@ const smsNotificationService = require('../services/smsNotificationService');
 const { consumeInventoryForOrder } = require('../services/restaurantInventoryOrderService');
 const { getLocationScope } = require('../services/restaurantLocationAccessService');
 const runnerContract = require('../services/runnerJobContract');
+const runnerDispatch = require('../services/runnerDispatch');
 
 // P2-8-F08: the per-type order_shipped SMS had zero callers. A runner picking
 // up a delivery food order is the food-order analog of "shipped".
@@ -256,7 +257,7 @@ exports.getDashboard = async (req, res, next) => {
         artifactParams
       ),
       pool.query(
-        `SELECT i.id, i.task_id, i.severity, i.note, i.created_by, i.created_at, t.order_reference, t.stop_name
+        `SELECT i.id, i.task_id, i.severity, i.note, i.created_by, i.created_at, i.issue_type, i.owner_user_id, i.resolved_at, t.order_reference, t.stop_name
            FROM restaurant_runner_issue_reports i
            JOIN restaurant_runner_tasks t ON t.id = i.task_id
           WHERE i.restaurant_id = $1${artifactScope}
@@ -479,6 +480,32 @@ exports.updateTaskStatus = async (req, res, next) => {
       );
       if (!task) throw new AppError('Runner task changed before the update completed', 409, 'runner_task_conflict');
 
+      // Leaving Issue resolves the open exception reports in the same
+      // transaction, with an append-only dispatch event naming the actor.
+      if (lockedTask.status === 'Issue' && status !== 'Issue') {
+        await client.query(
+          `UPDATE restaurant_runner_issue_reports
+              SET resolved_at = NOW(), resolved_by = $1
+            WHERE restaurant_id = $2 AND task_id = $3 AND resolved_at IS NULL`,
+          [req.user.id, restaurantId, taskId]
+        );
+        await client.query(
+          `INSERT INTO restaurant_runner_dispatch_events
+             (restaurant_id, location_id, task_id, actor_user_id, event_type, reason)
+           VALUES ($1,$2,$3,$4,'issue_resolved',$5)`,
+          [restaurantId, task.location_id, taskId, req.user.id, normalizeString(req.body.note, 1000)]
+        );
+      }
+      if (status === 'Cancelled' && lockedTask.status !== 'Cancelled') {
+        await client.query(
+          `INSERT INTO restaurant_runner_dispatch_events
+             (restaurant_id, location_id, task_id, actor_user_id, event_type, from_assigned_to, reason)
+           VALUES ($1,$2,$3,$4,'cancelled',$5,$6)`,
+          [restaurantId, task.location_id, taskId, req.user.id, lockedTask.assigned_to,
+            normalizeString(req.body.reason ?? req.body.note, 1000)]
+        );
+      }
+
       let completedOrder = null;
       if (status === 'Completed' && task.food_order_id) {
         // M14: unpaid pay_now orders must not complete via status transition.
@@ -686,17 +713,21 @@ exports.reportIssue = async (req, res, next) => {
       // The issue report and the task's visible status are one runner-state
       // transition. A failed status update must not leave an untracked issue,
       // and a failed insert must not hide the task's problem state.
+      const severity = ['low', 'medium', 'high', 'critical'].includes(
+        String(req.body.severity || '').toLowerCase()
+      ) ? String(req.body.severity).toLowerCase() : 'medium';
       const { rows: [createdIssue] } = await client.query(
         `INSERT INTO restaurant_runner_issue_reports
-           (restaurant_id, task_id, severity, note, created_by)
-         VALUES ($1,$2,$3,$4,$5)
-         RETURNING id, task_id, severity, note, created_by, created_at`,
+           (restaurant_id, task_id, severity, note, created_by, issue_type)
+         VALUES ($1,$2,$3,$4,$5,$6)
+         RETURNING id, task_id, severity, note, created_by, created_at, issue_type, owner_user_id`,
         [
           restaurantId,
           taskId,
-          normalizeString(req.body.severity, 40) || 'Needs follow-up',
+          severity,
           note,
           req.user.id,
+          runnerDispatch.normalizeIssueType(req.body.issueType ?? req.body.issue_type),
         ]
       );
       const taskUpdate = await client.query(
@@ -750,6 +781,418 @@ exports.logPaymentNote = async (req, res, next) => {
       [restaurantId, taskId, amount, note, req.user.id]
     );
     res.status(201).json({ paymentNote });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Runner Phase 1 (D-2318): runner mode context, presence, dispatch board.
+// One server truth for online/GPS/setup, earnings today, cash owed, next
+// stop, board lanes, roster custody/cash, and the exception queue. The
+// client renders this; it never derives visibility or money from lists.
+// ---------------------------------------------------------------------------
+function scopeClause(locationScope, params, column = 't.location_id') {
+  if (locationScope.mode !== 'assigned') return '';
+  params.push(locationScope.location_ids);
+  return ` AND ${column} = ANY($${params.length}::bigint[])`;
+}
+
+async function loadPresence(restaurantId, userId) {
+  const { rows: [row] } = await pool.query(
+    `SELECT restaurant_id, location_id, runner_user_id, is_online, gps_status,
+            online_since, last_seen_at
+       FROM restaurant_runner_presence
+      WHERE restaurant_id = $1 AND runner_user_id = $2`,
+    [restaurantId, userId]
+  );
+  return runnerDispatch.projectPresence(row || null);
+}
+exports.loadRunnerPresence = loadPresence;
+
+exports.getRunnerContext = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertRunnerWork(restaurant, req.user.id);
+    const canManage = await permissionsService.hasRestaurantPermission(restaurant, req.user.id, MANAGE_PERMISSION_CODES);
+    const locationScope = await getLocationScope(restaurant, req.user.id);
+    const presence = await loadPresence(restaurantId, req.user.id);
+
+    const countParams = [restaurantId];
+    let countScope = scopeClause(locationScope, countParams);
+    if (!canManage) {
+      countParams.push(req.user.id);
+      countScope += ` AND t.assigned_to = $${countParams.length}`;
+    }
+    const offerParams = [restaurantId, req.user.id];
+    const offerScope = scopeClause(locationScope, offerParams);
+    const nextParams = [restaurantId, req.user.id];
+    const nextScope = scopeClause(locationScope, nextParams);
+
+    const [
+      { rows: countRows },
+      { rows: [offerRow] },
+      { rows: [earnRow] },
+      { rows: [cashRow] },
+      { rows: nextRows },
+      { rows: [restaurantRow] },
+    ] = await Promise.all([
+      pool.query(
+        `SELECT t.status, COUNT(*)::int AS count
+           FROM restaurant_runner_tasks t
+           JOIN food_restaurants fr ON fr.id = t.restaurant_id
+          WHERE t.restaurant_id = $1${countScope}
+            AND (t.status NOT IN ('Completed','Cancelled')
+                 OR (t.completed_at AT TIME ZONE COALESCE(fr.timezone, 'UTC'))::date
+                    = (NOW() AT TIME ZONE COALESCE(fr.timezone, 'UTC'))::date)
+          GROUP BY t.status`,
+        countParams
+      ),
+      pool.query(
+        `SELECT COUNT(*)::int AS count
+           FROM restaurant_runner_tasks t
+          WHERE t.restaurant_id = $1 AND t.assigned_to IS NULL
+            AND t.status IN ('Queued','Ready')
+            AND (t.offer_expires_at IS NULL OR t.offer_expires_at > NOW())
+            AND NOT EXISTS (SELECT 1 FROM restaurant_runner_task_declines d
+                             WHERE d.task_id = t.id AND d.runner_user_id = $2)${offerScope}`,
+        offerParams
+      ),
+      // Earnings today in the restaurant timezone, own completed jobs only.
+      pool.query(
+        `SELECT COALESCE(SUM(COALESCE(o.delivery_fee_cents,0) + COALESCE(o.tip_cents,0)),0)::bigint AS earnings_cents,
+                COUNT(*)::int AS delivered_today,
+                COALESCE(MAX(fr.currency_code), 'USD') AS currency_code
+           FROM restaurant_runner_tasks t
+           JOIN food_restaurants fr ON fr.id = t.restaurant_id
+           LEFT JOIN food_orders o ON o.id = t.food_order_id
+          WHERE t.restaurant_id = $1 AND t.assigned_to = $2 AND t.status = 'Completed'
+            AND (t.completed_at AT TIME ZONE COALESCE(fr.timezone, 'UTC'))::date
+              = (NOW() AT TIME ZONE COALESCE(fr.timezone, 'UTC'))::date`,
+        [restaurantId, req.user.id]
+      ),
+      pool.query(
+        `SELECT COALESCE(SUM(GREATEST(s.cash_collected_cents - s.cash_remitted_cents, 0)),0)::bigint AS cash_owed_cents,
+                COUNT(*)::int AS open_settlements
+           FROM restaurant_runner_settlements s
+          WHERE s.restaurant_id = $1 AND s.runner_user_id = $2
+            AND s.status IN ('pending','approved','disputed')`,
+        [restaurantId, req.user.id]
+      ),
+      pool.query(
+        `SELECT ${runnerContract.RUNNER_TASK_SELECT}
+           FROM restaurant_runner_tasks t
+           ${runnerContract.RUNNER_TASK_JOINS}
+          WHERE t.restaurant_id = $1 AND t.assigned_to = $2
+            AND t.status IN ('Assigned','Ready','Picked up','En route','Issue')${nextScope}
+          ORDER BY CASE t.status WHEN 'En route' THEN 0 WHEN 'Picked up' THEN 1
+                     WHEN 'Ready' THEN 2 WHEN 'Assigned' THEN 3 ELSE 4 END,
+                   COALESCE(t.delivery_eta_at, t.pickup_eta_at, t.created_at) ASC
+          LIMIT 1`,
+        nextParams
+      ),
+      pool.query(
+        `SELECT id, display_name AS name, currency_code, timezone
+           FROM food_restaurants WHERE id = $1`,
+        [restaurantId]
+      ),
+    ]);
+
+    res.json({
+      restaurant: restaurantRow || null,
+      viewer: { user_id: req.user.id, can_manage: canManage },
+      presence,
+      setup_blockers: runnerDispatch.setupBlockers(presence),
+      lanes: runnerDispatch.laneCounts(countRows),
+      offers_available: presence.online ? Number(offerRow?.count || 0) : 0,
+      earnings_today_cents: Number(earnRow?.earnings_cents || 0),
+      delivered_today: Number(earnRow?.delivered_today || 0),
+      cash_owed_cents: Number(cashRow?.cash_owed_cents || 0),
+      open_settlements: Number(cashRow?.open_settlements || 0),
+      currency_code: earnRow?.currency_code || restaurantRow?.currency_code || 'USD',
+      next_task: nextRows[0]
+        ? runnerContract.projectRunnerTask(nextRows[0], { canManage, userId: req.user.id })
+        : null,
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.updateRunnerPresence = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertRunnerWork(restaurant, req.user.id);
+    const locationScope = await getLocationScope(restaurant, req.user.id);
+    const hasOnline = Object.prototype.hasOwnProperty.call(req.body, 'online')
+      || Object.prototype.hasOwnProperty.call(req.body, 'is_online');
+    const online = hasOnline ? asBool(req.body.online ?? req.body.is_online, true) : null;
+    const gpsStatus = runnerDispatch.normalizeGpsStatus(req.body.gpsStatus ?? req.body.gps_status);
+    if ((req.body.gpsStatus ?? req.body.gps_status) != null && !gpsStatus) {
+      throw new AppError('Validation failed', 400, 'validation_failed', { gpsStatus: 'Unsupported GPS status' });
+    }
+    if (!hasOnline && !gpsStatus) {
+      throw new AppError('Validation failed', 400, 'validation_failed', { online: 'online or gpsStatus is required' });
+    }
+    const locationId = resolveTaskLocation(locationScope, req.body.locationId ?? req.body.location_id);
+    if (locationId) {
+      const { rows: [loc] } = await pool.query(
+        'SELECT id FROM restaurant_locations WHERE id = $1 AND restaurant_id = $2',
+        [locationId, restaurantId]
+      );
+      if (!loc) throw new AppError('Store not found', 404, 'location_not_found');
+    }
+    const { rows: [row] } = await pool.query(
+      `INSERT INTO restaurant_runner_presence
+         (restaurant_id, location_id, runner_user_id, is_online, gps_status, online_since, last_seen_at)
+       VALUES ($1, $2, $3, COALESCE($4, TRUE), COALESCE($5, 'unknown'),
+               CASE WHEN COALESCE($4, TRUE) THEN NOW() ELSE NULL END, NOW())
+       ON CONFLICT (restaurant_id, runner_user_id) DO UPDATE SET
+         location_id = COALESCE(EXCLUDED.location_id, restaurant_runner_presence.location_id),
+         is_online = COALESCE($4, restaurant_runner_presence.is_online),
+         gps_status = COALESCE($5, restaurant_runner_presence.gps_status),
+         online_since = CASE
+           WHEN $4 = TRUE AND restaurant_runner_presence.is_online = FALSE THEN NOW()
+           WHEN $4 = FALSE THEN NULL
+           ELSE restaurant_runner_presence.online_since END,
+         last_seen_at = NOW(),
+         updated_at = NOW()
+       RETURNING restaurant_id, location_id, runner_user_id, is_online, gps_status, online_since, last_seen_at`,
+      [restaurantId, locationId, req.user.id, online, gpsStatus]
+    );
+    const presence = runnerDispatch.projectPresence(row);
+    res.json({ presence, setup_blockers: runnerDispatch.setupBlockers(presence) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.getDispatchBoard = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertManage(restaurant, req.user.id);
+    const locationScope = await getLocationScope(restaurant, req.user.id);
+
+    const taskParams = [restaurantId];
+    const taskScope = scopeClause(locationScope, taskParams);
+    const rosterParams = [restaurantId, restaurant.business_id];
+    const rosterScope = locationScope.mode === 'assigned'
+      ? ` AND (p.location_id IS NULL OR p.location_id = ANY($${rosterParams.push(locationScope.location_ids)}::bigint[]))`
+      : '';
+    const cashScopeParams = locationScope.mode === 'assigned' ? locationScope.location_ids : null;
+
+    const [{ rows: taskRows }, { rows: rosterRows }, { rows: exceptionRows }, { rows: laneRows }] = await Promise.all([
+      pool.query(
+        `SELECT ${runnerContract.RUNNER_TASK_SELECT}
+           FROM restaurant_runner_tasks t
+           ${runnerContract.RUNNER_TASK_JOINS}
+          JOIN food_restaurants fr ON fr.id = t.restaurant_id
+          WHERE t.restaurant_id = $1${taskScope}
+            AND (t.status NOT IN ('Completed','Cancelled')
+                 OR (t.completed_at AT TIME ZONE COALESCE(fr.timezone, 'UTC'))::date
+                    = (NOW() AT TIME ZONE COALESCE(fr.timezone, 'UTC'))::date)
+          ORDER BY CASE t.status WHEN 'Issue' THEN 0 WHEN 'Ready' THEN 1
+                     WHEN 'Queued' THEN 2 WHEN 'Assigned' THEN 3
+                     WHEN 'Picked up' THEN 4 WHEN 'En route' THEN 5 ELSE 6 END,
+                   COALESCE(t.delivery_eta_at, t.pickup_eta_at, t.created_at) ASC
+          LIMIT 200`,
+        taskParams
+      ),
+      // Roster: owner + active members, presence, live custody, cash owed.
+      // Names only; never email or phone on the dispatch board.
+      pool.query(
+        `WITH people AS (
+           SELECT b.user_id AS user_id, 'owner' AS role, NULL::bigint AS membership_id
+             FROM businesses b WHERE b.id = $2
+           UNION
+           SELECT bm.member_id, bm.role, bm.id
+             FROM business_members bm
+            WHERE bm.business_id = $2 AND bm.status = 'active' AND bm.member_id IS NOT NULL
+         )
+         SELECT pe.user_id, pe.role, pe.membership_id,
+                NULLIF(TRIM(COALESCE(u.first_name,'') || ' ' || COALESCE(u.last_name,'')), '') AS display_name,
+                p.is_online, p.gps_status, p.location_id AS presence_location_id,
+                p.online_since, p.last_seen_at,
+                (SELECT COUNT(*)::int FROM restaurant_runner_tasks t
+                  WHERE t.restaurant_id = $1 AND t.assigned_to = pe.user_id
+                    AND t.status IN ('Assigned','Ready','Picked up','En route','Issue')) AS active_custody,
+                (SELECT COALESCE(SUM(GREATEST(s.cash_collected_cents - s.cash_remitted_cents,0)),0)::bigint
+                   FROM restaurant_runner_settlements s
+                  WHERE s.restaurant_id = $1 AND s.runner_user_id = pe.user_id
+                    AND s.status IN ('pending','approved','disputed')
+                    ${cashScopeParams ? 'AND s.location_id = ANY($4::bigint[])' : ''}) AS cash_outstanding_cents
+           FROM people pe
+           JOIN users u ON u.id = pe.user_id
+           LEFT JOIN restaurant_runner_presence p
+             ON p.restaurant_id = $1 AND p.runner_user_id = pe.user_id
+          WHERE TRUE${rosterScope}
+          ORDER BY COALESCE(p.is_online, TRUE) DESC, display_name ASC NULLS LAST
+          LIMIT 200`,
+        cashScopeParams ? [...rosterParams, cashScopeParams] : rosterParams
+      ),
+      pool.query(
+        `SELECT t.id AS task_id, t.status, t.assigned_to, t.location_id,
+                i.id AS issue_id, i.issue_type, i.severity, i.note,
+                i.owner_user_id, i.created_by, i.created_at,
+                NULLIF(TRIM(COALESCE(ou.first_name,'') || ' ' || COALESCE(ou.last_name,'')), '') AS owner_name
+           FROM restaurant_runner_tasks t
+           LEFT JOIN LATERAL (
+             SELECT * FROM restaurant_runner_issue_reports ir
+              WHERE ir.task_id = t.id AND ir.restaurant_id = t.restaurant_id
+                AND ir.resolved_at IS NULL
+              ORDER BY ir.created_at DESC LIMIT 1
+           ) i ON TRUE
+           LEFT JOIN users ou ON ou.id = i.owner_user_id
+          WHERE t.restaurant_id = $1 AND t.status = 'Issue'${taskScope}
+          ORDER BY i.created_at ASC NULLS LAST
+          LIMIT 100`,
+        taskParams
+      ),
+      pool.query(
+        `SELECT t.status, COUNT(*)::int AS count
+           FROM restaurant_runner_tasks t
+           JOIN food_restaurants fr ON fr.id = t.restaurant_id
+          WHERE t.restaurant_id = $1${taskScope}
+            AND (t.status NOT IN ('Completed','Cancelled')
+                 OR (t.completed_at AT TIME ZONE COALESCE(fr.timezone, 'UTC'))::date
+                    = (NOW() AT TIME ZONE COALESCE(fr.timezone, 'UTC'))::date)
+          GROUP BY t.status`,
+        taskParams
+      ),
+    ]);
+
+    // Only people who can actually work runner tasks are assignable;
+    // the board names the rest as roster truth, never as a dead option.
+    const rosterEligibility = await Promise.all(rosterRows.map(async (row) => {
+      const { permissions } = await permissionsService.getEffectivePermissions({
+        businessId: restaurant.business_id,
+        userId: row.user_id,
+        role: row.role,
+        membershipId: row.membership_id || null,
+      });
+      return ['runner.update', 'runner.manage', 'orders.manage']
+        .some((code) => permissions.has(code));
+    }));
+    const tasks = taskRows.map((row) => runnerContract.projectRunnerTask(row, {
+      canManage: true, userId: req.user.id,
+    }));
+    res.json({
+      lanes: runnerDispatch.laneCounts(laneRows),
+      tasks,
+      roster: rosterRows.map((row, index) => ({
+        user_id: row.user_id,
+        role: row.role,
+        can_take_runner_work: rosterEligibility[index],
+        display_name: row.display_name || null,
+        presence: runnerDispatch.projectPresence(
+          row.last_seen_at ? row : null
+        ),
+        active_custody: Number(row.active_custody || 0),
+        cash_outstanding_cents: Number(row.cash_outstanding_cents || 0),
+      })),
+      exceptions: exceptionRows.map((row) => ({
+        task_id: row.task_id,
+        location_id: row.location_id ?? null,
+        assigned_to: row.assigned_to ?? null,
+        issue_id: row.issue_id ?? null,
+        issue_type: row.issue_type || 'other',
+        severity: row.severity || null,
+        note: row.note || null,
+        owner_user_id: row.owner_user_id ?? null,
+        owner_name: row.owner_name || null,
+        reported_by: row.created_by ?? null,
+        created_at: row.created_at || null,
+        allowed_actions: [{ action: 'assign_issue_owner' }],
+      })),
+      viewer: { user_id: req.user.id, can_manage: true },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.undoDecline = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    const taskId = parsePositiveInt(req.params.taskId);
+    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertRunnerWork(restaurant, req.user.id);
+    const locationScope = await getLocationScope(restaurant, req.user.id);
+    const params = [restaurantId, taskId, req.user.id];
+    const scope = scopeClause(locationScope, params);
+    // Undo only while the offer is still open for this runner: claimed,
+    // expired, or cancelled offers stay declined history.
+    const { rows: [deleted] } = await pool.query(
+      `DELETE FROM restaurant_runner_task_declines d
+        USING restaurant_runner_tasks t
+        WHERE d.restaurant_id = $1 AND d.task_id = $2 AND d.runner_user_id = $3
+          AND t.id = d.task_id AND t.restaurant_id = $1
+          AND t.assigned_to IS NULL AND t.status IN ('Queued','Ready')
+          AND (t.offer_expires_at IS NULL OR t.offer_expires_at > NOW())${scope}
+        RETURNING d.task_id`,
+      params
+    );
+    if (!deleted) {
+      throw new AppError('This delivery offer is no longer available', 409, 'runner_offer_unavailable');
+    }
+    res.json({ task_id: deleted.task_id, decline_undone: true });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.assignIssueOwner = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    const taskId = parsePositiveInt(req.params.taskId);
+    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertManage(restaurant, req.user.id);
+    const locationScope = await getLocationScope(restaurant, req.user.id);
+    const ownerUserId = req.body.ownerUserId || req.body.owner_user_id || req.user.id;
+    const result = await withTransaction(pool, async (client) => {
+      const taskParams = [restaurantId, taskId];
+      const taskScope = scopeClause(locationScope, taskParams, 'location_id');
+      const { rows: [task] } = await client.query(
+        `SELECT id, location_id, status, assigned_to FROM restaurant_runner_tasks
+          WHERE restaurant_id = $1 AND id = $2${taskScope} FOR UPDATE`,
+        taskParams
+      );
+      if (!task) throw new AppError('Runner task not found', 404, 'runner_task_not_found');
+      if (task.status !== 'Issue') {
+        throw new AppError('Only an issue task can take an exception owner', 409, 'runner_task_not_issue');
+      }
+      const { rows: [eligible] } = await client.query(
+        `SELECT 1 FROM businesses b
+          WHERE b.id = $1
+            AND (b.user_id = $2 OR EXISTS (
+              SELECT 1 FROM business_members bm
+               WHERE bm.business_id = b.id AND bm.member_id = $2 AND bm.status = 'active'))`,
+        [restaurant.business_id, ownerUserId]
+      );
+      if (!eligible) throw new AppError('Exception owner is not an active restaurant member', 400, 'runner_not_eligible');
+      const { rows: [issue] } = await client.query(
+        `UPDATE restaurant_runner_issue_reports
+            SET owner_user_id = $1
+          WHERE id = (SELECT id FROM restaurant_runner_issue_reports
+                       WHERE restaurant_id = $2 AND task_id = $3 AND resolved_at IS NULL
+                       ORDER BY created_at DESC LIMIT 1)
+          RETURNING id, task_id, issue_type, severity, owner_user_id, created_at`,
+        [ownerUserId, restaurantId, taskId]
+      );
+      if (!issue) throw new AppError('No open issue report for this task', 409, 'runner_issue_not_found');
+      await client.query(
+        `INSERT INTO restaurant_runner_dispatch_events
+           (restaurant_id, location_id, task_id, actor_user_id, event_type, to_assigned_to, reason)
+         VALUES ($1,$2,$3,$4,'issue_owner_assigned',$5,$6)`,
+        [restaurantId, task.location_id, taskId, req.user.id, ownerUserId,
+          normalizeString(req.body.reason, 1000)]
+      );
+      return issue;
+    }, 'runner_issue_owner');
+    res.json({ issue: result });
   } catch (err) {
     next(err);
   }
