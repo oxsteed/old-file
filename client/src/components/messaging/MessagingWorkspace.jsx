@@ -1178,7 +1178,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                       </button>
                     </section>
                     <section>
-                      <button type="button" className="msg-list-section-btn" aria-expanded={openSection === 'archived'} aria-pressed={showArchived} onClick={() => { toggleSection('archived'); if (!showArchived) toggleArchived(); }} data-track="ui.ff5a46a66a.7">
+                      <button type="button" className="msg-list-section-btn" aria-expanded={openSection === 'archived'} aria-pressed={showArchived} onClick={() => { if (showArchived && openSection === 'archived') toggleArchived(); toggleSection('archived'); if (!showArchived) toggleArchived(); }} data-track="ui.ff5a46a66a.7">
                         <span><Archive size={15} aria-hidden /> {t('messages.viewArchived')}</span>
                         <ChevronDown size={15} aria-hidden className={openSection === 'archived' ? 'is-open' : ''} />
                       </button>

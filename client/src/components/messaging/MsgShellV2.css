@@ -42,6 +42,24 @@ body:has(.messages-page.workspace) .support-contact-fab {
   display: none !important;
 }
 
+.messages-embedded-workspace > .messages-page.workspace {
+  height: calc(100dvh - 180px);
+  min-height: 520px;
+  display: flex;
+  flex-direction: column;
+}
+
+.messages-embedded-workspace .messages-workspace {
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.msg-inbox-head {
+  flex: 0 1 auto;
+  max-height: 62%;
+  overflow-y: auto;
+}
+
 /* Panes scroll internally; the list pane is a column so the legal
    footer sits at its end and never under the thread. */
 .messages-page.workspace .messages-inbox-pane {
