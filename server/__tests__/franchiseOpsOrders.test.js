@@ -139,6 +139,7 @@ describe('F-11 daypart enforcement', () => {
   test('quoteOrder rejects an item outside its daypart window', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [restaurantRow()] })
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 active channel pauses (none)
       .mockResolvedValueOnce({ rows: [menuItemRow({ availability_schedule: NEVER_AVAILABLE })] });
     mockQuery.mockResolvedValue({ rows: [] });
 
@@ -154,6 +155,7 @@ describe('F-11 daypart enforcement', () => {
   test('quoteOrder accepts an item inside its daypart window', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [restaurantRow()] })
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 active channel pauses (none)
       .mockResolvedValueOnce({ rows: [menuItemRow({ availability_schedule: ALWAYS_AVAILABLE })] });
     mockQuery.mockResolvedValue({ rows: [] });
 
@@ -171,6 +173,10 @@ describe('F-11 daypart enforcement', () => {
       .mockResolvedValueOnce({ rows: [restaurantRow()] }) // restaurant FOR UPDATE
       .mockResolvedValueOnce({ rows: [] }) // idempotency recheck
       .mockResolvedValueOnce({ rows: [] }) // F-02 location resolution (no locations -> restaurant fallback)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 channel gate advisory lock
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 pause-read savepoint
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 active channel pauses (none)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 release pause-read savepoint
       .mockResolvedValueOnce({ rows: [menuItemRow({ availability_schedule: NEVER_AVAILABLE })] });
     mockQuery.mockResolvedValue({ rows: [] });
 
@@ -191,6 +197,10 @@ describe('F-11 daypart enforcement', () => {
       .mockResolvedValueOnce({ rows: [restaurantRow()] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] }) // F-02 location resolution (no locations)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 channel gate advisory lock
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 pause-read savepoint
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 active channel pauses (none)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 release pause-read savepoint
       .mockResolvedValueOnce({ rows: [menuItemRow({ availability_schedule: ALWAYS_AVAILABLE })] });
     mockOrderSuccess();
 
@@ -230,6 +240,10 @@ describe('F-11 scheduled orders', () => {
       .mockResolvedValueOnce({ rows: [restaurantRow({ operating_hours: hoursClosedTomorrow() })] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] }) // F-02 location resolution (no locations)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 channel gate advisory lock
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 pause-read savepoint
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 active channel pauses (none)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 release pause-read savepoint
       .mockResolvedValueOnce({ rows: [menuItemRow()] });
     mockQuery.mockResolvedValue({ rows: [] });
 
@@ -252,6 +266,10 @@ describe('F-11 scheduled orders', () => {
       .mockResolvedValueOnce({ rows: [restaurantRow({ operating_hours: openWeekly })] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] }) // F-02 location resolution (no locations)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 channel gate advisory lock
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 pause-read savepoint
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 active channel pauses (none)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 release pause-read savepoint
       .mockResolvedValueOnce({ rows: [menuItemRow()] });
     mockOrderSuccess();
 
@@ -273,6 +291,10 @@ describe('F-33 order pacing', () => {
       }) // restaurant FOR UPDATE
       .mockResolvedValueOnce({ rows: [] }) // idempotency recheck
       .mockResolvedValueOnce({ rows: [] }) // F-02 location resolution (no locations)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 channel gate advisory lock
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 pause-read savepoint
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 active channel pauses (none)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 release pause-read savepoint
       .mockResolvedValueOnce({ rows: [countRow] }); // pacing count
   }
 
@@ -312,6 +334,10 @@ describe('F-33 order pacing', () => {
       .mockResolvedValueOnce({ rows: [restaurantRow({ settings: {} })] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] }) // F-02 location resolution (no locations)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 channel gate advisory lock
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 pause-read savepoint
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 active channel pauses (none)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 release pause-read savepoint
       .mockResolvedValueOnce({ rows: [menuItemRow()] });
     mockOrderSuccess();
 
@@ -341,6 +367,11 @@ describe('F-33 order pacing', () => {
         online_order_pacing_max_per_15_min: null,
         prep_time_extension_min: 8,
       }] })
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 channel gate advisory lock (restaurant-wide)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 channel gate advisory lock (store)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 pause-read savepoint
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 active channel pauses (none)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 release pause-read savepoint
       .mockResolvedValueOnce({ rows: [{ accepted_count: 1, oldest_at: new Date(Date.now() - 60 * 1000) }] });
     mockQuery.mockResolvedValue({ rows: [] });
 

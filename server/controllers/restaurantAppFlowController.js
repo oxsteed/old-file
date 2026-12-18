@@ -4,6 +4,9 @@ const crypto = require('crypto');
 const bcrypt = require('bcrypt');
 const pool = require('../db');
 const { resolveDeliveryFeeCents, resolveDeliveryRadiusMeters } = require('../services/restaurantDeliveryPricing');
+// Merchant home v2 (D-2313): POS order creation honors the in_store
+// channel pause through the same gate as online ordering.
+const { assertChannelAccepting } = require('../services/restaurantMerchantHomeService');
 const { AppError } = require('../middleware/errorHandler');
 // Canonical restaurant access gate (analytics scope model, Phase 1 Item 6).
 const { resolveRestaurantAccess } = require('../services/scopeModel');
@@ -4624,6 +4627,15 @@ exports.createPosOrder = async (req, res, next) => {
       storeMenu.assertLocation(posLocation, null);
       storeMenu.useStoreDetails(restaurantRow, posLocation);
       const posLocationId = posLocation ? Number(posLocation.id) : null;
+      // D-2313: an explicit in_store channel pause stops new POS
+      // tickets at this store (legacy manual pause never did).
+      await assertChannelAccepting(client, {
+        restaurant: restaurantRow,
+        locationId: posLocationId,
+        location: posLocation || null,
+        channel: 'in_store',
+        inTransaction: true,
+      });
       const posTimezone = posLocation?.timezone || restaurantRow.timezone;
       // F-04: per-store fire-on-pay setting (store column, else the
       // restaurant-level kitchenFireMode settings key, else on_send).

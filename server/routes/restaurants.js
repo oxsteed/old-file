@@ -174,6 +174,15 @@ router.post('/:restaurantId/screens/offline-tickets/:ticketId/dismiss', requireR
 router.get('/app/bootstrap', appFlow.discoverBootstrap);
 router.get('/:restaurantId/app/bootstrap', requireRestaurantAccess(), appFlow.getBootstrap);
 router.get('/:restaurantId/manager/dashboard', requireRestaurantAccess(), appFlow.getManagerDashboard);
+// Merchant home v2 (D-2313): scoped truth read model, per-channel
+// pauses, and exception snoozes. Authorization is per-section inside
+// the service; mutations additionally require a manage permission.
+const merchantHome = require('../controllers/restaurantMerchantHomeController');
+router.get('/:restaurantId/merchant-home', requireRestaurantAccess(), merchantHome.getMerchantHome);
+router.put('/:restaurantId/merchant-home/channel-pauses', requireRestaurantAccess(), merchantHome.putChannelPause);
+router.delete('/:restaurantId/merchant-home/channel-pauses', requireRestaurantAccess(), merchantHome.deleteChannelPause);
+router.post('/:restaurantId/merchant-home/exception-snoozes', requireRestaurantAccess(), merchantHome.postExceptionSnooze);
+router.delete('/:restaurantId/merchant-home/exception-snoozes', requireRestaurantAccess(), merchantHome.deleteExceptionSnooze);
 router.get('/:restaurantId/display/stats', requireRestaurantAccess(), appFlow.getDisplayStats);
 router.get('/:restaurantId/manager/reports', requireRestaurantAccess(), appFlow.getManagerReports);
 router.get('/:restaurantId/publishing', requireRestaurantAccess(), appFlow.getPublishing);

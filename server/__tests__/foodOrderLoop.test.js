@@ -123,6 +123,10 @@ function mockKioskCreateOrderQueries(orderOverrides = {}) {
     .mockResolvedValueOnce({ rows: [restaurantRow()] })
     .mockResolvedValueOnce({ rows: [] }) // H12 replay lookup (post-lock recheck)
     .mockResolvedValueOnce({ rows: [] }) // F-02 location resolution (no locations -> restaurant fallback)
+    .mockResolvedValueOnce({ rows: [] }) // D-2313 channel gate advisory lock
+    .mockResolvedValueOnce({ rows: [] }) // D-2313 pause-read savepoint
+    .mockResolvedValueOnce({ rows: [] }) // D-2313 active channel pauses (none)
+    .mockResolvedValueOnce({ rows: [] }) // D-2313 release pause-read savepoint
     .mockResolvedValueOnce({
       rows: [{
         id: MENU_ITEM_ID,
@@ -186,6 +190,10 @@ describe('food order loop E2E (F7)', () => {
       .mockResolvedValueOnce({ rows: [restaurantRow()] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] }) // F-02 location resolution (no locations)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 channel gate advisory lock
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 pause-read savepoint
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 active channel pauses (none)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 release pause-read savepoint
       .mockResolvedValueOnce({
         rows: [{
           id: MENU_ITEM_ID,

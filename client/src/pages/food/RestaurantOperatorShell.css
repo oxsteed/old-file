@@ -1,0 +1,320 @@
+/* Restaurant operator shell: navy identity rail + operator content column.
+   Logical properties throughout so RTL mirrors without overrides. */
+
+.ros-shell {
+  --ros-ink: var(--color-text, var(--app-text, #0f172a));
+  --ros-muted: var(--color-text-faint, var(--muted-text, #475569));
+  --ros-surface: var(--color-surface, var(--card-bg, #ffffff));
+  --ros-line: var(--color-border-strong, var(--border-color, #cbd5e1));
+  display: grid;
+  grid-template-columns: 248px minmax(0, 1fr);
+  min-height: 100vh;
+  background: var(--color-bg, var(--app-bg, #f8fafc));
+  color: var(--ros-ink);
+}
+
+.ros-side {
+  position: sticky;
+  top: 0;
+  height: 100vh;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem 1rem;
+  background: linear-gradient(180deg, #0d1522, #16233a);
+  color: #dbe5f2;
+}
+
+.ros-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+}
+
+.ros-logo {
+  width: 48px;
+  height: 48px;
+  flex: none;
+  border-radius: 13px;
+  object-fit: cover;
+}
+
+.ros-logo--brand {
+  display: inline-flex;
+  overflow: hidden;
+}
+
+.ros-identity-text {
+  min-width: 0;
+}
+
+.ros-name {
+  margin: 0;
+  font-family: var(--font-display, Georgia, serif);
+  font-size: 1.2rem;
+  line-height: 1.2;
+  color: #ffffff;
+  overflow-wrap: anywhere;
+}
+
+.ros-place {
+  margin: 0.15rem 0 0;
+  font-size: 0.85rem;
+  color: #aebfd6;
+}
+
+.ros-brand {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  margin: 0.35rem 0 0;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #aebfd6;
+}
+
+.ros-scope select {
+  width: 100%;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid #2a3a50;
+  background: #111c2e;
+  color: #eef2f8;
+  padding-inline: 0.6rem;
+  font: inherit;
+}
+
+.ros-tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.ros-tab {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-height: 44px;
+  padding: 0.55rem 0.75rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: #c3d2e6;
+  font: inherit;
+  font-weight: 600;
+  text-align: start;
+  cursor: pointer;
+}
+
+.ros-tab:hover {
+  background: rgba(255, 255, 255, 0.07);
+  color: #ffffff;
+}
+
+.ros-tab--active {
+  background: rgba(249, 115, 22, 0.18);
+  color: #ffffff;
+  box-shadow: inset 3px 0 0 #f97316;
+}
+
+[dir='rtl'] .ros-tab--active {
+  box-shadow: inset -3px 0 0 #f97316;
+}
+
+.ros-tab:focus-visible,
+.ros-scope select:focus-visible,
+.ros-actions button:focus-visible,
+.ros-actions a:focus-visible {
+  outline: 2px solid #6ea8ff;
+  outline-offset: 2px;
+}
+
+.ros-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin-top: auto;
+}
+
+.ros-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 32px;
+  padding: 0.25rem 0.6rem;
+  border: 1px solid #2a3a50;
+  border-radius: 999px;
+  font-size: 0.8rem;
+  color: #c3d2e6;
+}
+
+.ros-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+
+.ros-chip--ok .ros-dot {
+  background: #2fbf8f;
+}
+
+.ros-chip--bad .ros-dot {
+  background: #ff7a7a;
+}
+
+.ros-actions {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.ros-actions button,
+.ros-actions a {
+  min-height: 44px;
+}
+
+.ros-main {
+  min-width: 0;
+  padding: 1.25rem clamp(1rem, 2.5vw, 2rem) 3rem;
+}
+
+@media (max-width: 1023px) {
+  .ros-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .ros-side {
+    position: static;
+    height: auto;
+    overflow: visible;
+    padding: 1rem;
+  }
+
+  .ros-tabs {
+    flex-direction: row;
+    overflow-x: auto;
+    padding-bottom: 0.25rem;
+  }
+
+  .ros-tab {
+    flex: none;
+  }
+
+  .ros-meta {
+    margin-top: 0;
+  }
+}
+
+.ros-actions .fd-btn {
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid #2a3a50;
+  color: #eef2f8;
+}
+
+.ros-actions .fd-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+}
+
+.ros-preferences {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.ros-exit {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 0.4rem 0.7rem;
+  border: 1px solid #2a3a50;
+  border-radius: 10px;
+  color: #eef2f8;
+  font-weight: 650;
+  text-decoration: none;
+}
+
+.ros-exit:hover {
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.ros-exit:focus-visible {
+  outline: 2px solid #6ea8ff;
+  outline-offset: 2px;
+}
+
+.ros-preference-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+/* Only the triggers sit on the dark rail. The language menu is a
+   sibling of its trigger and keeps the page theme tokens, so in
+   light mode its near-white card never inherits rail text color. */
+.ros-preference-controls > button,
+.ros-preference-controls > div > button[aria-haspopup='listbox'] {
+  --color-text: #eef2f8;
+  --color-border: #2a3a50;
+}
+
+.ros-preference-controls button {
+  min-height: 44px;
+  min-width: 44px;
+}
+
+/* Mobile: compact identity/preferences header, tabs become a fixed
+   bottom navigation bar so the primary sections stay one thumb tap
+   away instead of scrolling off with the header. */
+@media (max-width: 767px) {
+  .ros-side {
+    gap: 0.6rem;
+    padding: 0.75rem 1rem;
+  }
+
+  .ros-logo {
+    width: 36px;
+    height: 36px;
+  }
+
+  .ros-name {
+    font-size: 1rem;
+  }
+
+  .ros-brand,
+  .ros-meta {
+    display: none;
+  }
+
+  .ros-tabs {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: var(--z-sticky-bar, 45);
+    flex-direction: row;
+    overflow-x: auto;
+    gap: 0.15rem;
+    padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom, 0px));
+    background: #0d1522;
+    border-top: 1px solid #2a3a50;
+  }
+
+  .ros-tab {
+    flex: 1 0 auto;
+    flex-direction: column;
+    gap: 0.15rem;
+    min-height: 52px;
+    padding: 0.35rem 0.5rem;
+    font-size: 0.72rem;
+    text-align: center;
+  }
+
+  .ros-main {
+    padding-bottom: 6.5rem;
+  }
+}

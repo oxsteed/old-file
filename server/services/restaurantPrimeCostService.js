@@ -63,7 +63,12 @@ function daypartForHour(hour) {
 // never assumed to be the effective currency.
 async function computeFoodCostTotals(db, {
   restaurantId, fromDate, toDate, timezone, locationIds = null, currencyCode,
+  dayStartHour = 0,
 } = {}) {
+  // Business-day window: [fromDate + dayStartHour, toDate + 1 day +
+  // dayStartHour) in `timezone`, matching the sales-facts business
+  // date. Default 0 keeps the calendar-day window for existing callers.
+  const dayStart = Math.min(23, Math.max(0, Math.floor(Number(dayStartHour) || 0)));
   const minorUnits = minorUnitsPerMajor(currencyCode);
   const params = [restaurantId, fromDate, toDate, timezone];
   let salesLocationFilter = '';
@@ -78,6 +83,10 @@ async function computeFoodCostTotals(db, {
   // the COALESCE only guards rows written before that column existed.
   params.push(currencyCode);
   const currencyParam = params.length;
+  params.push(dayStart);
+  const dayStartParam = params.length;
+  const windowStart = `(($2::date + ($${dayStartParam}::int * INTERVAL '1 hour'))::timestamp AT TIME ZONE $4)`;
+  const windowEnd = `((($3::date + 1) + ($${dayStartParam}::int * INTERVAL '1 hour'))::timestamp AT TIME ZONE $4)`;
   const currencyExpr = `COALESCE(NULLIF(UPPER(fo.currency_code), ''), 'USD')`;
   const salesCurrencyFilter = ` AND ${currencyExpr} = UPPER($${currencyParam})`;
   const { rows: [row] } = await db.query(
@@ -85,8 +94,8 @@ async function computeFoodCostTotals(db, {
        SELECT COALESCE(SUM(fo.total_cents), 0)::bigint AS net_sales_cents
          FROM food_orders fo
         WHERE fo.restaurant_id = $1
-          AND fo.created_at >= (($2::date)::timestamp AT TIME ZONE $4)
-          AND fo.created_at < ((($3::date + 1))::timestamp AT TIME ZONE $4)
+          AND fo.created_at >= ${windowStart}
+          AND fo.created_at < ${windowEnd}
           AND fo.payment_status = 'paid'
           AND fo.status NOT IN ('cancelled', 'refunded')${salesLocationFilter}${salesCurrencyFilter}
      ), excluded_sales AS (
@@ -94,8 +103,8 @@ async function computeFoodCostTotals(db, {
               COALESCE(SUM(fo.total_cents), 0)::bigint AS net_sales_cents
          FROM food_orders fo
         WHERE fo.restaurant_id = $1
-          AND fo.created_at >= (($2::date)::timestamp AT TIME ZONE $4)
-          AND fo.created_at < ((($3::date + 1))::timestamp AT TIME ZONE $4)
+          AND fo.created_at >= ${windowStart}
+          AND fo.created_at < ${windowEnd}
           AND fo.payment_status = 'paid'
           AND fo.status NOT IN ('cancelled', 'refunded')${salesLocationFilter}
           AND ${currencyExpr} <> UPPER($${currencyParam})
@@ -112,8 +121,8 @@ async function computeFoodCostTotals(db, {
           AND mapped_stock.location_id = fo.location_id
           AND UPPER(mapped_stock.unit_cost_currency_code) = UPPER($${currencyParam})
         WHERE fo.restaurant_id = $1
-          AND fo.created_at >= (($2::date)::timestamp AT TIME ZONE $4)
-          AND fo.created_at < ((($3::date + 1))::timestamp AT TIME ZONE $4)
+          AND fo.created_at >= ${windowStart}
+          AND fo.created_at < ${windowEnd}
           AND fo.payment_status = 'paid'
           AND fo.status NOT IN ('cancelled', 'refunded')${salesLocationFilter}${salesCurrencyFilter}
      ), actual AS (
@@ -122,8 +131,8 @@ async function computeFoodCostTotals(db, {
          JOIN restaurant_inventory_items i ON i.id = a.item_id
         WHERE a.restaurant_id = $1 AND a.adjustment_type = 'usage'
           AND UPPER(i.unit_cost_currency_code) = UPPER($${currencyParam})${itemLocationFilter.replaceAll('i.location_id', 'a.location_id')}
-          AND a.created_at >= (($2::date)::timestamp AT TIME ZONE $4)
-          AND a.created_at < ((($3::date + 1))::timestamp AT TIME ZONE $4)
+          AND a.created_at >= ${windowStart}
+          AND a.created_at < ${windowEnd}
      )
      SELECT sales.net_sales_cents,
             theoretical.cost_major AS theoretical_cost_major,

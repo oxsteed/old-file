@@ -857,6 +857,7 @@ describe('restaurant app-flow backend', () => {
           fulfillment_modes: ['pickup', 'dine_in', 'delivery'],
         })],
       })
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home channel pauses (D-2313)
       .mockResolvedValueOnce({
         rows: [{ id: 11, name: 'Classic Burger', price_cents: 1000, currency_code: 'USD', is_available: true }],
       });
@@ -887,6 +888,10 @@ describe('restaurant app-flow backend', () => {
       .mockResolvedValueOnce({ rows: [{ id: 55, restaurant_id: RESTAURANT_ID, status: 'open', staff_user_id: USER_ID }] })
       .mockResolvedValueOnce({ rows: [accessRow()] })
       .mockResolvedValueOnce({ rows: [] }) // F-02 location resolution (no locations -> restaurant fallback)
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home advisory lock (D-2313 fix round)
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home savepoint
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home channel pauses (D-2313)
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home release savepoint
       .mockResolvedValueOnce({ rows: [{ id: 11, name: 'Classic Burger', price_cents: 899,
         currency_code: 'USD', is_available: brandAvailable, manual_available: true,
         inventory_available: brandAvailable, store_override: { inventory_available: true } }] })
@@ -936,6 +941,10 @@ describe('restaurant app-flow backend', () => {
       .mockResolvedValueOnce({ rows: [{ id: 55, restaurant_id: RESTAURANT_ID, status: 'open', staff_user_id: USER_ID }] })
       .mockResolvedValueOnce({ rows: [accessRow()] })
       .mockResolvedValueOnce({ rows: [] }) // F-02 location resolution (no locations -> restaurant timezone)
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home advisory lock (D-2313 fix round)
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home savepoint
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home channel pauses (D-2313)
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home release savepoint
       .mockResolvedValueOnce({
         rows: [{
           id: 11, name: 'Breakfast Plate', price_cents: 899, currency_code: 'USD',
@@ -963,6 +972,10 @@ describe('restaurant app-flow backend', () => {
       .mockResolvedValueOnce({ rows: [{ id: 55, restaurant_id: RESTAURANT_ID, status: 'open', staff_user_id: USER_ID }] })
       .mockResolvedValueOnce({ rows: [accessRow()] })
       .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home advisory lock (D-2313 fix round)
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home savepoint
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home channel pauses (D-2313)
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home release savepoint
       .mockResolvedValueOnce({ rows: [{ id: 11, name: 'Classic Burger', price_cents: 899, currency_code: 'USD', is_available: true }] });
 
     const res = await request(buildApp())
@@ -985,6 +998,10 @@ describe('restaurant app-flow backend', () => {
       .mockResolvedValueOnce({ rows: [{ id: 55, restaurant_id: RESTAURANT_ID, status: 'open', staff_user_id: USER_ID }] })
       .mockResolvedValueOnce({ rows: [accessRow()] })
       .mockResolvedValueOnce({ rows: [] })
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home advisory lock (D-2313 fix round)
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home savepoint
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home channel pauses (D-2313)
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home release savepoint
       .mockResolvedValueOnce({ rows: [{ id: 11, name: 'Classic Burger', price_cents: 899, currency_code: 'USD', is_available: true }] });
 
     const res = await request(buildApp())
@@ -1007,6 +1024,10 @@ describe('restaurant app-flow backend', () => {
       .mockResolvedValueOnce({ rows: [{ id: 55, restaurant_id: RESTAURANT_ID, status: 'open', staff_user_id: USER_ID }] })
       .mockResolvedValueOnce({ rows: [accessRow()] })
       .mockResolvedValueOnce({ rows: [] }) // F-02 location resolution (no locations)
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home advisory lock (D-2313 fix round)
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home savepoint
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home channel pauses (D-2313)
+      .mockResolvedValueOnce({ rows: [] }) // merchant-home release savepoint
       .mockResolvedValueOnce({ rows: [{
         id: 11,
         name: 'Classic Burger',

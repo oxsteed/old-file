@@ -109,6 +109,10 @@ function mockPreInsert(restaurantOverrides = {}, menuOverrides = {}) {
     .mockResolvedValueOnce({ rows: [restaurantRow(restaurantOverrides)] }) // restaurant FOR UPDATE
     .mockResolvedValueOnce({ rows: [] }) // idempotency replay recheck (post-lock)
     .mockResolvedValueOnce({ rows: [] }) // F-02 location resolution (no locations -> restaurant fallback)
+    .mockResolvedValueOnce({ rows: [] }) // D-2313 channel gate advisory lock
+    .mockResolvedValueOnce({ rows: [] }) // D-2313 pause-read savepoint
+    .mockResolvedValueOnce({ rows: [] }) // D-2313 active channel pauses (none)
+    .mockResolvedValueOnce({ rows: [] }) // D-2313 release pause-read savepoint
     .mockResolvedValueOnce({ rows: [menuItemRow(menuOverrides)] }); // menu items
 }
 
