@@ -4816,7 +4816,10 @@
     "errorStart": "Pa kapab kòmanse verifikasyon",
     "expiredTitle": "Sesyon verifikasyon an ekspire",
     "expiredSubtitle": "Sesyon verifikasyon ou an te fini anvan li te konplete. Kòmanse yon nouvo verifikasyon pou kontinye.",
-    "startFreshButton": "Kòmanse yon nouvo verifikasyon"
+    "startFreshButton": "Kòmanse yon nouvo verifikasyon",
+    "pricingFirstRequiredFree": "Premye verifikasyon obligatwa ou a gratis.",
+    "pricingOptional": "Verifikasyon opsyonèl: ${{amount}}, oswa ${{creditAmount}} nan OxSteed Credit.",
+    "moneyTierNote": "Verifikasyon sa a gen kontwòl anplis yo mande pou wòl ki manyen lajan."
   },
   "footer": {
     "explore": "Eksplore",

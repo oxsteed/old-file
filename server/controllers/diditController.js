@@ -17,8 +17,44 @@ const pool = require('../db');
 const logger = require('../utils/logger');
 
 const DIDIT_API_URL = 'https://verification.didit.me/v3/session/';
-const DEFAULT_DIDIT_WORKFLOW_ID = '3d74f89a-8a9a-4a0a-a401-1501baaf2b7d';
 const { diditAllowUserSkip, isDiditIdentitySatisfied } = require('../utils/diditGate');
+// Money-tier routing + encrypted event ledger (2026-12-17/18): one
+// routing authority picks base ($0.43) vs Money Tier AML ($0.63);
+// money fails closed when DIDIT_MONEY_WORKFLOW_ID is unset.
+const {
+  resolveRouting, pricingQuote, workflowIdForTier,
+  SIGNAL_COLUMNS_SQL, signalsFromRow,
+} = require('../services/diditWorkflowRouting');
+const { recordVerificationEvent } = require('../services/verificationEventLedger');
+
+// Locked user read plus server-derived money signals and ledger counts,
+// in one query so routing can never race the mint it gates.
+const DIDIT_USER_ROUTING_SQL = `SELECT didit_status, didit_verified_at, didit_session_id,
+    didit_session_payload_ciphertext, identity_verified, id_verified,
+    didit_enforcement_required, ${'${SIGNAL_COLUMNS_SQL}'}
+  FROM users WHERE id = $1 FOR UPDATE`;
+
+function routingFor(existing, purpose) {
+  const routing = resolveRouting({
+    purpose,
+    signals: signalsFromRow(existing || {}),
+    enforcementRequired: Boolean(existing?.didit_enforcement_required),
+  });
+  const pricing = pricingQuote(routing, {
+    priorVerifiedCount: Number(existing?.ledger_verified_count || 0),
+  });
+  return { ...routing, pricing };
+}
+
+function routingBody(routing) {
+  return {
+    workflowTier: routing.tier,
+    verificationPurpose: routing.purpose,
+    routingReasons: routing.reasons,
+    providerCostMinor: routing.providerCostMinor,
+    pricing: routing.pricing,
+  };
+}
 
 // ── Create a Didit session for a user ────────────────────
 // Called by the frontend before launching the Didit SDK.
@@ -125,8 +161,23 @@ function diditReusablePayload(existing, userId) {
     return null;
   }
 }
-function diditReuseBody(existing, saved) {
-  return { ...saved, sessionId: existing.didit_session_id, session_id: existing.didit_session_id, reused: true, status: existing.didit_status };
+function diditReuseBody(existing, saved, routing) {
+  return { ...saved, sessionId: existing.didit_session_id, session_id: existing.didit_session_id, reused: true, status: existing.didit_status, ...(routing ? routingBody(routing) : {}) };
+}
+// A session minted on the base workflow never satisfies a money-tier
+// requirement: reuse is refused so the AML workflow actually runs.
+// Legacy payloads carry no tier and count as base.
+function diditReusableForTier(saved, routing) {
+  if (!saved) return null;
+  if (routing?.tier === 'money' && saved.workflowTier !== 'money') return null;
+  return saved;
+}
+// Verified on base is not verified for money: a money-tier user with no
+// money-tier verified ledger event may mint an AML upgrade session.
+function diditVerifiedSatisfies(existing, routing) {
+  if (!diditAlreadyVerified(existing)) return false;
+  if (routing?.tier !== 'money') return true;
+  return Number(existing?.ledger_money_verified_count || 0) > 0;
 }
 async function diditMintsToday(client, userId) {
   const { rows } = await client.query(
@@ -138,38 +189,50 @@ async function diditMintsToday(client, userId) {
 async function createSession(req, res) {
   try {
     const userId = req.user.id;
+    const purpose = req.body?.purpose || req.body?.verificationPurpose;
     // Phase 1: short locked read. Decides verified / reuse / cap, then
     // releases the lock before any network call.
     const phase1 = await withTransaction(pool, async (client) => {
-      const { rows: existingRows } = await client.query(
-        `SELECT didit_status, didit_verified_at, didit_session_id, didit_session_payload_ciphertext, identity_verified, id_verified
-           FROM users WHERE id = $1 FOR UPDATE`, [userId]
-      );
+      const { rows: existingRows } = await client.query(DIDIT_USER_ROUTING_SQL, [userId]);
       const existing = existingRows[0];
-      if (diditAlreadyVerified(existing)) {
+      const routing = routingFor(existing, purpose);
+      if (diditVerifiedSatisfies(existing, routing)) {
         return { statusCode: 409, body: {
           error: 'identity_already_verified',
           message: 'Identity verification is already approved. A new session is not required.',
           status: 'verified',
         } };
       }
-      const saved = await diditReusableSession(client, existing, userId);
-      if (saved) return { statusCode: 200, body: diditReuseBody(existing, saved) };
+      const saved = diditReusableForTier(
+        await diditReusableSession(client, existing, userId), routing);
+      if (saved) return { statusCode: 200, body: diditReuseBody(existing, saved, routing) };
       if ((await diditMintsToday(client, userId)) >= DIDIT_DAILY_MINT_CAP()) {
         return { statusCode: 429, body: {
           error: 'didit_daily_mint_cap',
           message: 'Too many new verification sessions created today. Reuse the pending session or try again tomorrow.',
         } };
       }
-      return { mint: true };
+      return { mint: true, routing, alreadyVerified: diditAlreadyVerified(existing) };
     }, 'didit_session_create');
     if (!phase1.mint) return res.status(phase1.statusCode).json(phase1.body);
 
     // Guard: if Didit is not configured, tell the client so it can offer a skip
     // path instead of showing a generic 502 error.
     const apiKey = process.env.DIDIT_API_KEY;
-    const workflowId = process.env.DIDIT_WORKFLOW_ID || DEFAULT_DIDIT_WORKFLOW_ID;
+    const routing = phase1.routing;
+    const workflowId = workflowIdForTier(routing.tier);
     const callbackUrl = process.env.DIDIT_CALLBACK_URL;
+    if (!workflowId) {
+      // Money tier without its AML workflow configured: fail closed.
+      // Minting on the base workflow would silently skip AML.
+      logger.error('[Didit] Money-tier session refused: DIDIT_MONEY_WORKFLOW_ID unset', { userId });
+      return res.status(503).json({
+        error: 'verification_unavailable',
+        code: 'didit_money_workflow_unconfigured',
+        message: 'Money-tier identity verification is not configured on this server.',
+        ...routingBody(routing),
+      });
+    }
     if (!apiKey) {
       return res.status(503).json({
         error: 'verification_unavailable',
@@ -201,20 +264,18 @@ async function createSession(req, res) {
     // Phase 2: store under the row lock, re-checking everything a
     // concurrent mint may have changed while the provider call ran.
     const result = await withTransaction(pool, async (client) => {
-      const { rows: existingRows } = await client.query(
-        `SELECT didit_status, didit_verified_at, didit_session_id, didit_session_payload_ciphertext, identity_verified, id_verified
-           FROM users WHERE id = $1 FOR UPDATE`, [userId]
-      );
+      const { rows: existingRows } = await client.query(DIDIT_USER_ROUTING_SQL, [userId]);
       const existing = existingRows[0];
-      if (diditAlreadyVerified(existing)) {
+      if (diditVerifiedSatisfies(existing, routing)) {
         return { statusCode: 409, body: {
           error: 'identity_already_verified',
           message: 'Identity verification is already approved. A new session is not required.',
           status: 'verified',
         } };
       }
-      const saved = await diditReusableSession(client, existing, userId);
-      if (saved) return { statusCode: 200, body: diditReuseBody(existing, saved) };
+      const saved = diditReusableForTier(
+        await diditReusableSession(client, existing, userId), routing);
+      if (saved) return { statusCode: 200, body: diditReuseBody(existing, saved, routing) };
       if ((await diditMintsToday(client, userId)) >= DIDIT_DAILY_MINT_CAP()) {
         return { statusCode: 429, body: {
           error: 'didit_daily_mint_cap',
@@ -226,11 +287,23 @@ async function createSession(req, res) {
       // never arrives. The provider value is exact when present; the
       // 7-day default TTL is the fallback.
       const storedExpiresAt = expiresAt || new Date(Date.now() + DIDIT_SESSION_TTL_MS).toISOString();
+      // A money-tier upgrade mint must not downgrade an already-verified
+      // user to pending (that would lock them out mid-upgrade); the
+      // webhook verdict settles the final status.
+      const keepVerified = phase1.alreadyVerified || diditAlreadyVerified(existing);
       await client.query(
-        `UPDATE users SET didit_session_id = $1, didit_status = 'pending', didit_session_payload_ciphertext=$3 WHERE id = $2`,
-        [sessionId, userId, encrypt(JSON.stringify({ verificationUrl, verification_url: verificationUrl, sessionToken, session_token: sessionToken, expiresAt: storedExpiresAt, expires_at: storedExpiresAt }), { purpose: 'identity', table: 'users', column: 'didit_session_payload_ciphertext', rowId: userId })]
+        `UPDATE users SET didit_session_id = $1,
+           didit_status = CASE WHEN $4 THEN didit_status ELSE 'pending' END,
+           didit_session_payload_ciphertext=$3 WHERE id = $2`,
+        [sessionId, userId, encrypt(JSON.stringify({ verificationUrl, verification_url: verificationUrl, sessionToken, session_token: sessionToken, expiresAt: storedExpiresAt, expires_at: storedExpiresAt, workflowTier: routing.tier, verificationPurpose: routing.purpose }), { purpose: 'identity', table: 'users', column: 'didit_session_payload_ciphertext', rowId: userId }), keepVerified]
       );
       await client.query(`INSERT INTO didit_session_mints(user_id, session_id) VALUES ($1, $2)`, [userId, sessionId]);
+      await recordVerificationEvent(client, {
+        userId, workflowTier: routing.tier, purpose: routing.purpose,
+        result: 'pending', sessionId, pricing: routing.pricing,
+        providerCostMinor: routing.providerCostMinor,
+        detail: { consentStatus: 'provider_consent_always' },
+      });
       return { statusCode: 200, body: {
         sessionId,
         sessionToken,
@@ -238,6 +311,7 @@ async function createSession(req, res) {
         session_id: sessionId,
         session_token: sessionToken,
         verification_url: verificationUrl,
+        ...routingBody(routing),
       } };
     }, 'didit_session_store');
     return res.status(result.statusCode).json(result.body);
@@ -260,7 +334,9 @@ async function getStatus(req, res) {
   try {
     const userId = req.user.id;
     const { rows: [user] } = await pool.query(
-      `SELECT didit_status, didit_verified_at, didit_session_id, didit_session_payload_ciphertext FROM users WHERE id = $1`,
+      `SELECT didit_status, didit_verified_at, didit_session_id, didit_session_payload_ciphertext,
+              didit_enforcement_required, ${'${SIGNAL_COLUMNS_SQL}'}
+         FROM users WHERE id = $1`,
       [userId]
     );
 
@@ -279,6 +355,7 @@ async function getStatus(req, res) {
             status,
             hasSession: !!user.didit_session_id,
       verifiedAt: user.didit_verified_at,
+      ...routingBody(routingFor(user, req.query?.purpose)),
     });
 
   } catch (err) {

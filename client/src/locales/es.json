@@ -4515,7 +4515,10 @@
     "errorStart": "No se pudo iniciar la verificación",
     "expiredTitle": "La sesión de verificación caducó",
     "expiredSubtitle": "Tu sesión de verificación terminó antes de completarse. Inicia una verificación nueva para continuar.",
-    "startFreshButton": "Iniciar una verificación nueva"
+    "startFreshButton": "Iniciar una verificación nueva",
+    "pricingFirstRequiredFree": "Tu primera verificación obligatoria es gratuita.",
+    "pricingOptional": "Verificación opcional: ${{amount}}, o ${{creditAmount}} en OxSteed Credit.",
+    "moneyTierNote": "Esta verificación incluye la revisión adicional requerida para funciones con dinero."
   },
   "footer": {
     "explore": "Explorar",

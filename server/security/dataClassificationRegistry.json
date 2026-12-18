@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1610,
-   "columns": 19826,
+   "tables": 1611,
+   "columns": 19837,
    "jsonbColumns": 540,
    "byClass": {
-    "O1": 13900,
-    "S1": 307,
+    "O1": 13909,
+    "S1": 309,
     "S3": 4460,
     "S2": 1159
    },
    "byProtection": {
-    "plaintext-justified": 13900,
-    "encrypted": 22,
+    "plaintext-justified": 13909,
+    "encrypted": 23,
     "plaintext-debt": 5701,
-    "hashed": 200,
+    "hashed": 201,
     "never-stored": 3
    }
   }
@@ -108575,6 +108575,63 @@
     "S2",
     "plaintext-debt",
     "phase2-address: field-encrypt per spec section 6"
+   ]
+  },
+  "public.verification_event_ledger": {
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "detail_ciphertext": [
+    "S1",
+    "encrypted",
+    "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
+   ],
+   "event_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "provider": [
+    "O1",
+    "plaintext-justified",
+    "Closed provider enum (didit); not user content."
+   ],
+   "provider_session_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "purpose": [
+    "O1",
+    "plaintext-justified",
+    "Service-normalized routing purpose label; not user content."
+   ],
+   "result": [
+    "O1",
+    "plaintext-justified",
+    "Closed verification-result enum, check-constrained; not user content."
+   ],
+   "retain_until": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "workflow_tier": [
+    "O1",
+    "plaintext-justified",
+    "Closed workflow-tier enum (base/money), check-constrained; not user content."
    ]
   },
   "public.verify_adapter_nonces": {
