@@ -28,6 +28,10 @@ const { resolveLocationRow } = require('../services/restaurantLocationService');
 const { pickupInfo: getRestaurantPickupInfo } = require('../services/restaurantPersona/ownerService');
 const { pendingQuestions: getPendingSubstitutionQuestions } = require('../services/restaurantPersona/teamService');
 const storeMenu = require('../services/restaurantStoreMenuService');
+// Merchant home v2 (D-2313): single channel-acceptance gate (legacy
+// pause flags + per-channel pauses) for quote and order creation,
+// which also covers kiosk/screens order paths that funnel here.
+const { assertChannelAccepting } = require('../services/restaurantMerchantHomeService');
 const { resolveDeliveryFeeCents, resolveDeliveryRadiusMeters } = require('../services/restaurantDeliveryPricing');
 const { listBusinessCategories } = require('../services/businessCategories');
 // Canonical business subtype values (businessCategories.js) keyed by
@@ -3289,6 +3293,41 @@ exports.quoteOrder = async (req, res, next) => {
     if (isInStore ? !restaurant.accepts_in_store_orders : !restaurant.accepts_online_orders) {
       throw new AppError('Restaurant is not accepting orders from this channel', 409, 'restaurant_not_accepting_orders');
     }
+    // D-2313: a quote must never succeed where creation would be
+    // rejected, including legacy and per-channel pauses. The
+    // scheduled instant validates exactly as in createOrder (invalid,
+    // past, or beyond 48 hours rejects) and timed blocks evaluate at
+    // that instant. selectedStore is already resolved against this
+    // restaurant above, so the gate trusts it instead of re-querying.
+    const quoteScheduledRawEarly = req.body.scheduledFor ?? req.body.scheduled_for;
+    let quoteScheduledEarly = null;
+    if (quoteScheduledRawEarly !== undefined && quoteScheduledRawEarly !== null
+      && quoteScheduledRawEarly !== '') {
+      quoteScheduledEarly = new Date(quoteScheduledRawEarly);
+      if (Number.isNaN(quoteScheduledEarly.getTime())) {
+        throw new AppError('Validation failed', 400, 'validation_failed', {
+          scheduledFor: 'Invalid scheduled fulfillment time',
+        });
+      }
+      const quoteMsFromNow = quoteScheduledEarly.getTime() - Date.now();
+      if (quoteMsFromNow <= 0) {
+        throw new AppError('Validation failed', 400, 'validation_failed', {
+          scheduledFor: 'Scheduled time must be in the future',
+        });
+      }
+      if (quoteMsFromNow > 48 * 60 * 60 * 1000) {
+        throw new AppError('Validation failed', 400, 'validation_failed', {
+          scheduledFor: 'Scheduled time must be within 48 hours',
+        });
+      }
+    }
+    await assertChannelAccepting(pool, {
+      restaurant,
+      locationId: selectedStore ? Number(selectedStore.id) : selectedLocationId,
+      location: selectedStore || null,
+      channel: isInStore ? 'in_store' : 'online',
+      evaluateAt: quoteScheduledEarly,
+    });
     const restaurantFulfillmentModes = Array.isArray(restaurant.fulfillment_modes) && restaurant.fulfillment_modes.length
       ? restaurant.fulfillment_modes
       : ['pickup'];
@@ -3898,24 +3937,47 @@ exports.createOrder = async (req, res, next) => {
       if (isInStore ? !restaurant.accepts_in_store_orders : !restaurant.accepts_online_orders) {
         throw new AppError('Restaurant is not accepting orders from this channel', 409, 'restaurant_not_accepting_orders');
       }
-      if (!isInStore) {
-        // The restaurant page folds the manual pause flags into is_open for
-        // display; enforce them here too so a paused restaurant cannot be
-        // ordered from at submit time.
-        const closureUntil = restaurant.temporarily_closed_until
-          ? new Date(restaurant.temporarily_closed_until)
-          : null;
-        const isTemporarilyClosed = closureUntil
-          && !Number.isNaN(closureUntil.getTime())
-          && closureUntil > new Date();
-        if (restaurant.is_accepting_orders_now === false || isTemporarilyClosed) {
-          throw new AppError(
-            'This restaurant is not accepting orders right now',
-            409,
-            'restaurant_not_accepting_orders'
-          );
+      // D-2313: one channel gate for legacy pause flags and per-channel
+      // pauses, evaluated inside the order transaction at the resolved
+      // store. The legacy manual pause still never blocks in-store
+      // ordering; an explicit in_store pause does.
+      const createScheduledRawEarly = req.body.scheduledFor ?? req.body.scheduled_for;
+      let createEvaluateAt = null;
+      if (createScheduledRawEarly !== undefined && createScheduledRawEarly !== null
+        && createScheduledRawEarly !== '') {
+        createEvaluateAt = new Date(createScheduledRawEarly);
+        if (Number.isNaN(createEvaluateAt.getTime())) {
+          throw new AppError('Validation failed', 400, 'validation_failed', {
+            scheduledFor: 'Invalid scheduled fulfillment time',
+          });
         }
-        const hoursStatus = evaluateOperatingHours(orderOperatingHours, orderTimezone);
+        const createMsFromNow = createEvaluateAt.getTime() - Date.now();
+        if (createMsFromNow <= 0) {
+          throw new AppError('Validation failed', 400, 'validation_failed', {
+            scheduledFor: 'Scheduled time must be in the future',
+          });
+        }
+        if (createMsFromNow > 48 * 60 * 60 * 1000) {
+          throw new AppError('Validation failed', 400, 'validation_failed', {
+            scheduledFor: 'Scheduled time must be within 48 hours',
+          });
+        }
+      }
+      await assertChannelAccepting(client, {
+        restaurant,
+        locationId: orderLocationId,
+        location: orderLocation || null,
+        channel: isInStore ? 'in_store' : 'online',
+        inTransaction: true,
+        evaluateAt: createEvaluateAt,
+      });
+      if (!isInStore && !createEvaluateAt) {
+        // Scheduled orders already passed the gate's scheduled-hours
+        // check (and the F-11 validation below); only immediate
+        // orders gate on hours right now.
+        const hoursStatus = evaluateOperatingHours(
+          orderOperatingHours, orderTimezone, new Date()
+        );
         if (!hoursStatus.isOpen) {
           throw new AppError(
             hoursStatus.message || 'Restaurant is closed',

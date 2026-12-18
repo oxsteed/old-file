@@ -1,6 +1,10 @@
 'use strict';
 
 const storeMenu=require('./restaurantStoreMenuService');
+// Merchant home v2 (D-2313): new marketplace orders honor the
+// marketplace channel pause; provider replays of an existing order
+// still return that order (checked before the gate in ingestOrder).
+const { assertChannelAccepting } = require('./restaurantMerchantHomeService');
 const AppError = require('../utils/appError');
 const { strictInteger } = require('../utils/strictInteger');
 
@@ -139,6 +143,10 @@ async function ingestOrder(client, { restaurantId, provider, externalOrderId, cu
   );
   if (!integration) throw new AppError('Delivery marketplace is not enabled', 409, 'delivery_provider_disabled');
   const currency=normalizeCurrency(currencyCode),amount=normalizeAmount(totalCents);
+  const {rows:[prior]}=await client.query('SELECT id FROM restaurant_delivery_marketplace_orders WHERE integration_id=$1 AND external_order_id=$2',[integration.id,externalId]);
+  if(!prior){
+    await assertChannelAccepting(client,{restaurantId,locationId:integration.location_id,channel:'marketplace',inTransaction:true});
+  }
   const {rows:[inserted]}=await client.query(`INSERT INTO restaurant_delivery_marketplace_orders
     (integration_id,restaurant_id,external_order_id,currency_code,total_cents,payload,location_id)
     VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(integration_id,external_order_id) DO NOTHING RETURNING *`,

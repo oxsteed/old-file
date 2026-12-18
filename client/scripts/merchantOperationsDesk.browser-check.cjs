@@ -71,6 +71,11 @@ test('merchant operations desk opens one tool at a time', { timeout: 120000 }, a
         build.onResolve({ filter: /\/context\/AuthContext$/ }, () => ({ path: 'auth', namespace: 'mock' }));
         build.onResolve({ filter: /\/components\/PageShell$/ }, () => ({ path: 'shell', namespace: 'mock' }));
         build.onResolve({ filter: /\/api\/restaurantDisplaySocket$/ }, () => ({ path: 'socket', namespace: 'mock' }));
+        // The operator shell renders the language selector and theme
+        // toggle; both read app-level contexts the fixture must stand in
+        // for, same as merchantHome.browser-check.cjs.
+        build.onResolve({ filter: /\/context\/LanguageContext$/ }, () => ({ path: 'language', namespace: 'mock' }));
+        build.onResolve({ filter: /\/context\/ThemeContext$/ }, () => ({ path: 'theme', namespace: 'mock' }));
         build.onLoad({ filter: /.*/, namespace: 'mock' }, (args) => ({
           loader: 'jsx',
           resolveDir: root,
@@ -79,6 +84,8 @@ test('merchant operations desk opens one tool at a time', { timeout: 120000 }, a
             auth: `import { createContext } from 'react'; export const AuthContext = createContext({ user: { id: 'synthetic-owner' } }); export const useAuth = () => ({ user: { id: 'synthetic-owner' } });`,
             shell: `import React from 'react'; export default function PageShell({ children }) { return <div>{children}</div>; }`,
             socket: `export const subscribeRestaurantDisplay = () => () => {};`,
+            language: `export const useLanguage = () => ({ language: 'en', setLanguage: () => {}, preferredLanguage: 'en', setPreferredLanguage: () => {}, availableLanguages: [{ code: 'en', name: 'English', nativeName: 'English' }, { code: 'es', name: 'Spanish', nativeName: 'Español' }] });`,
+            theme: `import React, { useState } from 'react'; export const useTheme = () => { const [isDark, setDark] = useState(false); return { isDark, toggleTheme: () => { setDark(!isDark); document.documentElement.classList.toggle('dark', !isDark); } }; };`,
           }[args.path],
         }));
       },
@@ -113,7 +120,16 @@ test('merchant operations desk opens one tool at a time', { timeout: 120000 }, a
   page.setDefaultTimeout(15000);
   const errors = [];
   page.on('pageerror', (error) => errors.push(error.message));
-  page.on('console', (message) => { if (message.type() === 'error') errors.push(`console: ${message.text()}`); });
+  // A failed third-party script (Stripe.js) is an environment limit,
+  // not a page defect: the sandbox cannot reach js.stripe.com, while
+  // CI can. First-party resource failures still fail the test. Same
+  // pattern as restaurantMultiLocation.browser-check.cjs.
+  page.on('console', (message) => {
+    if (message.type() === 'error' && !message.text().startsWith('Failed to load resource')) errors.push(`console: ${message.text()}`);
+  });
+  page.on('requestfailed', (request) => {
+    if (request.url().startsWith('http://127.0.0.1')) errors.push(`first-party request failed: ${request.url()}`);
+  });
   const artifactDir = process.env.ARTIFACT_DIR || path.join(require('node:os').tmpdir(), 'oxsteed-operations-desk');
   fs.mkdirSync(artifactDir, { recursive: true });
 

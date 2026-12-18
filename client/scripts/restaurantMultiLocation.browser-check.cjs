@@ -71,6 +71,11 @@ test('multi-location HQ: converted rollup, FX policy, pay-run approval, labor bo
         build.onResolve({ filter: /\/context\/AuthContext$/ }, () => ({ path: 'auth', namespace: 'mock' }));
         build.onResolve({ filter: /\/components\/PageShell$/ }, () => ({ path: 'shell', namespace: 'mock' }));
         build.onResolve({ filter: /\/api\/restaurantDisplaySocket$/ }, () => ({ path: 'socket', namespace: 'mock' }));
+        // The operator shell renders the language selector and theme
+        // toggle; both read app-level contexts the fixture must stand in
+        // for, same as merchantHome.browser-check.cjs.
+        build.onResolve({ filter: /\/context\/LanguageContext$/ }, () => ({ path: 'language', namespace: 'mock' }));
+        build.onResolve({ filter: /\/context\/ThemeContext$/ }, () => ({ path: 'theme', namespace: 'mock' }));
         build.onLoad({ filter: /.*/, namespace: 'mock' }, (args) => ({
           loader: 'jsx',
           resolveDir: root,
@@ -79,6 +84,8 @@ test('multi-location HQ: converted rollup, FX policy, pay-run approval, labor bo
             auth: `import { createContext } from 'react'; export const AuthContext = createContext({ user: { id: 'synthetic-owner' } }); export const useAuth = () => ({ user: { id: 'synthetic-owner' } });`,
             shell: `import React from 'react'; export default function PageShell({ children }) { return <div>{children}</div>; }`,
             socket: `export const subscribeRestaurantDisplay = () => () => {};`,
+            language: `export const useLanguage = () => ({ language: 'en', setLanguage: () => {}, preferredLanguage: 'en', setPreferredLanguage: () => {}, availableLanguages: [{ code: 'en', name: 'English', nativeName: 'English' }, { code: 'es', name: 'Spanish', nativeName: 'Español' }] });`,
+            theme: `import React, { useState } from 'react'; export const useTheme = () => { const [isDark, setDark] = useState(false); return { isDark, toggleTheme: () => { setDark(!isDark); document.documentElement.classList.toggle('dark', !isDark); } }; };`,
           }[args.path],
         }));
       },

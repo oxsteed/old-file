@@ -54,6 +54,10 @@ describe('food loyalty redeem (B4)', () => {
       .mockResolvedValueOnce({ rows: [restaurantRow()] })
       .mockResolvedValueOnce({ rows: [] }) // replay lookup (post-lock recheck): no existing order
       .mockResolvedValueOnce({ rows: [] }) // F-02 location resolution (no locations -> restaurant fallback)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 channel gate advisory lock
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 pause-read savepoint
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 active channel pauses (none)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 release pause-read savepoint
       .mockResolvedValueOnce({
         rows: [{
           id: MENU_ITEM_ID,
@@ -100,8 +104,9 @@ describe('food loyalty redeem (B4)', () => {
     expect(res.status).toBe(201);
     expect(res.body.order.discount_cents).toBe(500);
     expect(res.body.order.total_cents).toBe(399);
-    expect(mockQuery.mock.calls[5][0]).toMatch(/FROM food_loyalty_accounts/);
-    expect(mockQuery.mock.calls[5][0]).toMatch(/FOR UPDATE/);
+    const loyaltyAccountRead = mockQuery.mock.calls.find(([sql]) => /FROM food_loyalty_accounts/.test(sql));
+    expect(loyaltyAccountRead).toBeDefined();
+    expect(loyaltyAccountRead[0]).toMatch(/FOR UPDATE/);
     const loyaltyAccountUpdateCall = mockQuery.mock.calls.find(([sql]) => /UPDATE food_loyalty_accounts/.test(sql));
     const loyaltyLedgerInsertCall = mockQuery.mock.calls.find(([sql]) => /INSERT INTO food_loyalty_ledger/.test(sql));
     expect(loyaltyAccountUpdateCall?.[0]).toMatch(/UPDATE food_loyalty_accounts/);
@@ -115,6 +120,10 @@ describe('food loyalty redeem (B4)', () => {
       .mockResolvedValueOnce({ rows: [restaurantRow()] })
       .mockResolvedValueOnce({ rows: [] }) // replay lookup (post-lock recheck): no existing order
       .mockResolvedValueOnce({ rows: [] }) // F-02 location resolution (no locations -> restaurant fallback)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 channel gate advisory lock
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 pause-read savepoint
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 active channel pauses (none)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 release pause-read savepoint
       .mockResolvedValueOnce({
         rows: [{
           id: MENU_ITEM_ID,
@@ -163,6 +172,10 @@ describe('food loyalty redeem (B4)', () => {
       .mockResolvedValueOnce({ rows: [restaurantRow()] })
       .mockResolvedValueOnce({ rows: [] }) // replay lookup (post-lock recheck): no existing order
       .mockResolvedValueOnce({ rows: [] }) // F-02 location resolution (no locations -> restaurant fallback)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 channel gate advisory lock
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 pause-read savepoint
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 active channel pauses (none)
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 release pause-read savepoint
       .mockResolvedValueOnce({
         rows: [{
           id: MENU_ITEM_ID,

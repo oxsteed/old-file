@@ -200,6 +200,7 @@ describe('P3-9-F01 loyalty redemption in the quote', () => {
           tax_rate_bps: 0, service_fee_bps: 0, settings: {},
         }],
       })
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 active channel pauses (none)
       .mockResolvedValueOnce({
         rows: [{
           id: 11, name: 'Classic Burger', price_cents: 899,
@@ -239,6 +240,7 @@ describe('P3-9-F01 loyalty redemption in the quote', () => {
           tax_rate_bps: 0, service_fee_bps: 0, settings: {},
         }],
       })
+      .mockResolvedValueOnce({ rows: [] }) // D-2313 active channel pauses (none)
       .mockResolvedValueOnce({
         rows: [{
           id: 11, name: 'Classic Burger', price_cents: 899,
