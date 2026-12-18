@@ -1,0 +1,11 @@
+{
+  "description": "Independent OxSteed status page on Cloudflare Workers. Zero runtime dependencies by design.",
+  "name": "oxsteed-status-worker",
+  "private": true,
+  "scripts": {
+    "deploy": "wrangler deploy",
+    "dev": "wrangler dev",
+    "test": "node --test test/*.test.mjs"
+  },
+  "type": "module"
+}

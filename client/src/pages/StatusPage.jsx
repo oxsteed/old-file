@@ -30,8 +30,8 @@ const CHECKS = [
 
 const STATUS_COPY = {
   operational: {
-    title: 'All OxSteed systems operational',
-    message: 'Core OxSteed services are responding normally.',
+    title: 'Core systems operational',
+    message: 'Three public checks are responding normally: web app, core API, database and cache.',
     color: '#16a34a',
     icon: CheckCircle2,
   },
@@ -46,6 +46,12 @@ const STATUS_COPY = {
     message: 'A critical service is currently unavailable.',
     color: '#dc2626',
     icon: XCircle,
+  },
+  unknown: {
+    title: 'Status unknown',
+    message: 'Checks are stale or could not complete. Unknown is never shown as operational.',
+    color: '#64748b',
+    icon: AlertTriangle,
   },
   checking: {
     title: 'Checking OxSteed systems',
@@ -66,11 +72,8 @@ function classifyResult(response, payload) {
 function formatTimestamp(value) {
   if (!value) return 'Not checked yet';
   return new Intl.DateTimeFormat(undefined, {
-    month: 'short',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-    second: '2-digit',
+    year: 'numeric', month: 'short', day: 'numeric',
+    hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short',
   }).format(new Date(value));
 }
 
@@ -109,13 +112,15 @@ export default function StatusPage() {
   })));
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
+  const [nowTick, setNowTick] = useState(Date.now());
 
   const overallStatus = useMemo(() => {
+    if (lastUpdated && nowTick - new Date(lastUpdated).getTime() > 3 * 60 * 1000) return 'unknown';
     if (checks.some((check) => check.status === 'checking')) return 'checking';
     if (checks.some((check) => check.critical && check.status === 'outage')) return 'outage';
     if (checks.some((check) => check.status !== 'operational')) return 'degraded';
     return 'operational';
-  }, [checks]);
+  }, [checks, lastUpdated, nowTick]);
 
   const overall = STATUS_COPY[overallStatus];
   const OverallIcon = overall.icon;
@@ -128,6 +133,7 @@ export default function StatusPage() {
         const response = await fetch(`${check.url}?status_page=1&t=${Date.now()}`, {
           headers: { Accept: 'application/json' },
           cache: 'no-store',
+          signal: AbortSignal.timeout(8000),
         });
         const contentType = response.headers.get('content-type') || '';
         const payload = contentType.includes('application/json') ? await response.json() : null;
@@ -158,14 +164,15 @@ export default function StatusPage() {
     }));
 
     setChecks(nextChecks);
-    setLastUpdated(new Date().toISOString());
+    if (nextChecks.some((c) => c.status === 'operational')) setLastUpdated(new Date().toISOString());
     setRefreshing(false);
   }
 
   useEffect(() => {
     runChecks();
     const interval = window.setInterval(runChecks, 60_000);
-    return () => window.clearInterval(interval);
+    const tick = window.setInterval(() => setNowTick(Date.now()), 15_000);
+    return () => { window.clearInterval(interval); window.clearInterval(tick); };
   }, []);
 
   return (
@@ -202,18 +209,7 @@ export default function StatusPage() {
             fontSize: 24,
             letterSpacing: '-.04em',
           }} data-track="ui.e42bf47766.1">
-            <span style={{
-              width: 42,
-              height: 42,
-              borderRadius: 14,
-              display: 'grid',
-              placeItems: 'center',
-              background: 'linear-gradient(135deg, #ff7a1a, #f97316)',
-              color: '#08111f',
-              boxShadow: '0 18px 45px rgba(249,115,22,.28)',
-            }}>
-              Ox
-            </span>
+            <img src="/icons/icon-192.png" alt="OxSteed" width={42} height={42} style={{ borderRadius: 12, display: 'block' }} />
             {t('statusPage.brand', { defaultValue: 'OxSteed Status' })}
           </a>
 
@@ -297,7 +293,7 @@ export default function StatusPage() {
                 </span>
                 <span style={metricPillStyle}>
                   <ShieldCheck size={16} />
-                  {t('statusPage.publicOnly', { defaultValue: 'Public health checks only' })}
+                  {t('statusPage.publicOnly', { defaultValue: '3 public health checks only' })}
                 </span>
               </div>
             </div>
