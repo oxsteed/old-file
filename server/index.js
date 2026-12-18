@@ -75,6 +75,7 @@ const twoFactorRoutes = require('./routes/twoFactor');
 const passkeyRoutes = require('./routes/passkeys');
 const helperRegistrationRoutes = require('./routes/helperRegistration');
 const feeConfigRoutes = require('./routes/feeConfig');
+const pricingRegistryRoutes = require('./routes/pricing');
 const pricingOverridesRoutes = require('./routes/pricingOverrides');
 const oneTruthRoutes        = require('./routes/oneTruth');
 const treasuryRoutes          = require('./routes/treasury');
@@ -635,6 +636,7 @@ app.use('/api/auth/helper/register', helperRegistrationRoutes); // alias for fro
 app.use('/api/subscription/background-check', verificationRoutes);
 app.use('/api/subscription/identity', verificationRoutes);
 app.use('/api/fee-config', feeConfigRoutes);
+app.use('/api/pricing', pricingRegistryRoutes);
 app.use('/api/admin/pricing-overrides', pricingOverridesRoutes);
 app.use('/api/admin/one-truth',        oneTruthRoutes);
 app.use('/api/admin/treasury',         treasuryRoutes);

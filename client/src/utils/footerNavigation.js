@@ -73,6 +73,7 @@ export function footerNavigation(user, { showSupportWorkspace = false, visibilit
     link('/trust', 'footer.trustVerification'),
     link('/support/report', 'footer.reportIssue'),
     link('/faqs', 'footer.faqs'),
+    link('/pricing', 'pricingPage.title'),
     link('/safety', 'footer.safetyCenter'),
   ];
   if (visibility.genericQrGenerator && canUseQrGenerator(user)) resources.push(link('/qr-generator', 'footer.qrGenerator'));
