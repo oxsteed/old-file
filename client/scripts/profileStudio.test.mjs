@@ -90,9 +90,10 @@ test('applySectionCompleteness maps flags onto shell sections', () => {
 test('preview place, rates, radius meta helpers', () => {
   assert.equal(formatHelperPlace({ service_city: 'Austin', service_state: 'TX' }), 'Austin, TX');
   assert.equal(formatHelperPlace({}), '');
-  assert.deepEqual(formatHelperRateBits({ hourly_rate_min: 45, hourly_rate_max: 85 }), ['$45', '$85']);
+  assert.deepEqual(formatHelperRateBits({ hourly_rate_min: 45, hourly_rate_max: 85, currency_code: 'USD' }, 'en-US'), ['$45', '$85']);
+  assert.deepEqual(formatHelperRateBits({ hourly_rate_min: 45 }), ['45']);
   assert.deepEqual(formatHelperRateBits({ hourly_rate_min: '', hourly_rate_max: null }), []);
-  assert.deepEqual(formatHelperRateBits({ hourly_rate_min: 50 }), ['$50']);
+  assert.deepEqual(formatHelperRateBits({ hourly_rate_min: 50, currency_code: 'HTG' }, 'en-US'), ['HTG\u00a050']);
 
   assert.equal(
     formatHelperPreviewMeta({
@@ -798,7 +799,8 @@ test('slice B: qualifications verified callout renders from real flags', () => {
 
   // The flags arrive on /me (D-1210): additive select columns, no migration.
   const route = read('../server/routes/helperProfile.js');
-  assert.match(route, /is_identity_verified, is_background_checked,/);
+  assert.match(route, /is_identity_verified,/);
+  assert.match(route, /background_check_passed/);
   assert.match(src, /is_identity_verified/);
   assert.match(src, /is_background_checked/);
 });

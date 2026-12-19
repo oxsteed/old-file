@@ -28,6 +28,9 @@ const RESERVED = new Set([
   'www', 'mail', 'ftp', 'root', 'system', 'null', 'undefined',
   'test', 'demo', 'example', 'official', 'verified', 'staff', 'team',
   'new', 'edit', 'create', 'delete', 'update',
+  // Root-slug readiness (item 17): every top-level route segment is reserved
+  // so a future /:slug namespace can never collide with app routes.
+  'join','learn','food','restaurant','restaurants','marketplace','credit','verify','invest','logistics','stations','pricing-plans','terms','privacy','legal','safety','trust','community','stories','press-kit','download','mobile','pro','plus','premium','elite','top','best','near','local','city','state','country','oxsteed','support-center','help-center','faq','faqs','how-it-works','for-helpers','for-businesses','become-helper','post-job','find-helper','find-helpers','gift','gifts','referral','referrals','affiliate','partner','partners','franchise','enterprise','status','health','ready','sitemap','robots','favicon','manifest','sw','offline','onboarding','verify-identity','helper-dashboard','business-dashboard','my-bookings','my-jobs','saved','favorites','reviews','review','quote','quotes','estimate','estimates','schedule','calendar','availability','services','service','categories','category','gallery','photos','media','video','videos','live','chat','call','calls','voice','ai','assistant','ox','h2','b2',
 ]);
 
 // Change cooldown: a claimed slug can be changed again after this long.
@@ -63,7 +66,7 @@ async function suggestSlugs(base, { count = 3, isTaken } = {}) {
     candidates.push(`${base}-${i}`);
   }
   // Location-flavored fallbacks help humans pick something memorable.
-  for (const suffix of ['hq', 'pro', 'co', 'official']) {
+  for (const suffix of ['hq', 'pro', 'co']) {
     candidates.push(`${base}-${suffix}`);
   }
   for (const candidate of candidates) {

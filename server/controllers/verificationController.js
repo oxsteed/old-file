@@ -188,6 +188,12 @@ exports.checkrWebhook = async (req, res, next) => {
           [passed ? 'passed' : 'failed', userId, passed]
         );
 
+        // Item 17/4: helper_profiles flag is a synced projection of the
+        // users pair, never a dead second truth.
+        await db.query(
+          `UPDATE helper_profiles SET is_background_checked = $2 WHERE user_id = $1`,
+          [userId, passed]
+        ).catch(() => {});
         if (passed) {
           // Award verified badge
           await db.query(

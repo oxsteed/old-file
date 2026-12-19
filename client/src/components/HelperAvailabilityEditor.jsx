@@ -24,19 +24,14 @@ import '../styles/HelperAvailabilityEditor.css';
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 // Slice B (mockup): the week grid reads Monday first, Sunday last.
 const RENDER_ORDER = [1, 2, 3, 4, 5, 6, 0];
-const COMMON_TIMES = [
-  '06:00', '07:00', '08:00', '09:00', '10:00', '11:00', '12:00',
-  '13:00', '14:00', '15:00', '16:00', '17:00', '18:00', '19:00',
-  '20:00', '21:00', '22:00',
-];
+const COMMON_TIMES = Array.from({ length: 48 }, (_, i) =>
+  `${String(Math.floor(i / 2)).padStart(2, '0')}:${i % 2 ? '30' : '00'}`);
 
 function makeDefaultSlots() {
-  // Mon–Fri 9am–5pm by default; Sat–Sun off
+  // Item 2/8: no invented schedule. Every day starts off until the
+  // helper turns it on; times are only a picker starting point.
   return DAY_NAMES.map((_, i) => ({
-    day: i,
-    active: i >= 1 && i <= 5,
-    start: '09:00',
-    end:   '17:00',
+    day: i, active: false, start: '09:00', end: '17:00', start2: '', end2: '',
   }));
 }
 
@@ -47,7 +42,7 @@ function to12(hhmm) {
   return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${ampm}`;
 }
 
-export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef } = {}) {
+export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef, onDirtyChange } = {}) {
   const onTemplateLoadedRef = useRef(onTemplateLoaded);
   onTemplateLoadedRef.current = onTemplateLoaded;
   const { t } = useTranslation();
@@ -56,6 +51,8 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef } =
   const [overrides, setOverrides] = useState([]);
   const [saving, setSaving]       = useState(false);
   const [loading, setLoading]     = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const baselineRef = useRef('');
 
   // Override form state
   const [showOverrideForm, setShowOverrideForm] = useState(false);
@@ -80,22 +77,32 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef } =
         const newSlots = makeDefaultSlots().map(s => ({ ...s, active: false }));
         tplRows.forEach(row => {
           const s = newSlots[row.day_of_week];
-          if (s) {
+          if (!s) return;
+          if (!s.active) {
             s.active = true;
             s.start  = String(row.start_time).substring(0, 5);
             s.end    = String(row.end_time).substring(0, 5);
+          } else if (!s.start2) {
+            s.start2 = String(row.start_time).substring(0, 5);
+            s.end2   = String(row.end_time).substring(0, 5);
           }
         });
         setSlots(newSlots);
+        baselineRef.current = JSON.stringify(newSlots);
+      } else {
+        baselineRef.current = JSON.stringify(makeDefaultSlots());
       }
 
       setOverrides(ovrRes.data?.overrides || []);
       onTemplateLoadedRef.current?.(tplRows);
-    } catch { /* silently fail — user will see empty defaults */ }
+    } catch { setLoadError(true); }
     finally { setLoading(false); }
   }, []);
 
   useEffect(() => { loadTemplate(); }, [loadTemplate]);
+  useEffect(() => {
+    if (baselineRef.current) onDirtyChange?.(JSON.stringify(slots) !== baselineRef.current);
+  }, [slots, onDirtyChange]);
 
   function toggleDay(i) {
     setSlots(prev => prev.map((s, idx) => idx === i ? { ...s, active: !s.active } : s));
@@ -123,12 +130,14 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef } =
     setSaving(true);
     try {
       await api.put('/helper-profile/availability/template', {
-        slots: activeSlots.map(s => ({
-          day_of_week: s.day,
-          start_time:  s.start,
-          end_time:    s.end,
-        })),
+        slots: activeSlots.flatMap(s => [
+          { day_of_week: s.day, start_time: s.start, end_time: s.end },
+          ...(s.start2 && s.end2 && s.end2 > s.start2
+            ? [{ day_of_week: s.day, start_time: s.start2, end_time: s.end2 }] : []),
+        ]),
       });
+      baselineRef.current = JSON.stringify(slots);
+      onDirtyChange?.(false);
       onTemplateLoadedRef.current?.(activeSlots);
       toast.success(t('availability.saved', { defaultValue: 'Availability saved! Customers can now see your open slots when accepting your bids.' }));
     } catch (err) {
@@ -201,6 +210,17 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef } =
     );
   }
 
+  if (loadError) {
+    return (
+      <div className="hae-root" role="alert">
+        <p>{t('availability.loadError')}</p>
+        <button type="button" className="hae-save-btn" onClick={() => { setLoadError(false); setLoading(true); loadTemplate(); }} data-track="ui.008c76b67b.8">
+          {t('profileStudio.retryLoad')}
+        </button>
+      </div>
+    );
+  }
+
   return (
     <div className="hae-root">
       <HelperCapacitySettings />
@@ -208,6 +228,9 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef } =
       <div className="hae-header">
         <div>
           <h2 className="hae-title">{t('availability.title', { defaultValue: 'Your Weekly Availability' })}</h2>
+          <p className="hae-subtitle">
+            {t('availability.timezoneLabel', { tz: Intl.DateTimeFormat().resolvedOptions().timeZone || '' })}
+          </p>
           <p className="hae-subtitle">
             {t('availability.subtitle', { defaultValue: 'Set your typical working hours. Customers see these slots when they accept your bids, giving you the perfect job at the right time.' })}
           </p>
@@ -265,6 +288,26 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef } =
                     <span className="hae-error-badge" aria-live="polite">
                       {t('availability.endAfterStart', { defaultValue: 'End must be after start' })}
                     </span>
+                  )}
+                  {slot.start2 ? (
+                    <>
+                      <select value={slot.start2} onChange={e => updateSlot(i, 'start2', e.target.value)}
+                        aria-label={`${DAY_NAMES[i]} second start time`} className="hae-time-select">
+                        {COMMON_TIMES.map(t => <option key={t} value={t}>{to12(t)}</option>)}
+                      </select>
+                      <span className="hae-time-dash">–</span>
+                      <select value={slot.end2} onChange={e => updateSlot(i, 'end2', e.target.value)}
+                        aria-label={`${DAY_NAMES[i]} second end time`} className="hae-time-select">
+                        {COMMON_TIMES.filter(t => t > slot.start2).map(t => <option key={t} value={t}>{to12(t)}</option>)}
+                      </select>
+                      <button type="button" onClick={() => { updateSlot(i, 'start2', ''); updateSlot(i, 'end2', ''); }} data-track="ui.008c76b67b.9">
+                        {t('availability.removeSplit')}
+                      </button>
+                    </>
+                  ) : (
+                    <button type="button" onClick={() => { updateSlot(i, 'start2', '18:00'); updateSlot(i, 'end2', '20:00'); }} data-track="ui.008c76b67b.10">
+                      {t('availability.addSplit')}
+                    </button>
                   )}
                 </div>
               ) : (

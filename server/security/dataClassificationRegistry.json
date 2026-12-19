@@ -9,19 +9,19 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1611,
-   "columns": 19840,
+   "tables": 1612,
+   "columns": 19848,
    "jsonbColumns": 540,
    "byClass": {
-    "O1": 13910,
+    "O1": 13916,
     "S1": 309,
-    "S3": 4461,
+    "S3": 4463,
     "S2": 1160
    },
    "byProtection": {
-    "plaintext-justified": 13910,
+    "plaintext-justified": 13916,
     "encrypted": 23,
-    "plaintext-debt": 5703,
+    "plaintext-debt": 5705,
     "hashed": 201,
     "never-stored": 3
    }
@@ -4081,6 +4081,8 @@
   "public.professional_service_packages.deliverables",
   "public.professional_service_packages.description",
   "public.professional_service_packages.target_templates",
+  "public.profile_slug_history.profile_key",
+  "public.profile_slug_history.slug",
   "public.profile_visibility_appeals.message",
   "public.profile_visibility_appeals.review_note",
   "public.profile_visibility_appeals.reviewed_by",
@@ -53819,6 +53821,11 @@
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
    ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
    "daily_job_limit": [
     "O1",
     "plaintext-justified",
@@ -54013,6 +54020,11 @@
     "plaintext-justified",
     "Coarse operational geography (city/state/country level) needed for service-area matching."
    ],
+   "service_country": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
    "service_lat": [
     "S2",
     "plaintext-debt",
@@ -54059,6 +54071,11 @@
     "Boolean operational flag needed for workflow gating."
    ],
    "show_policies": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "show_reviews": [
     "O1",
     "plaintext-justified",
     "Boolean operational flag needed for workflow gating."
@@ -80163,6 +80180,33 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.profile_slug_history": {
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "profile_key": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "profile_type": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "replaced_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "slug": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
    ]
   },
   "public.profile_visibility_appeals": {

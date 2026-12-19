@@ -18,9 +18,11 @@ import PriceGuidance from './PriceGuidance';
 import QuickProfileDrafter from './quick/QuickProfileDrafter';
 import ProfilePreviewCard from './profileStudio/ProfilePreviewCard';
 import HelperAvailabilityEditor from './HelperAvailabilityEditor';
+import { LAUNCH_VISIBILITY } from '../utils/launchScope';
 import {
   applySectionCompleteness,
   buildCompletenessStrip,
+  buildHelperCompletenessChecks,
   buildHelperSectionCompleteness,
   formatHelperPlace,
   formatHelperPreviewMeta,
@@ -55,6 +57,9 @@ export default function EditProfileTab() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
+  const [skillsError, setSkillsError] = useState(false);
+  const [savedCore, setSavedCore] = useState(null);
   const [saving,  setSaving]  = useState(false);
   const [saveError, setSaveError] = useState(null);
   const [lastSavedAt, setLastSavedAt] = useState(null);
@@ -83,6 +88,7 @@ export default function EditProfileTab() {
     show_policies: true,
     show_gallery: true,
     show_hours: true,
+    show_reviews: true,
   });
 
   // PS-7: draft/publish listing flag. GET /helper-profile/me returns
@@ -93,7 +99,8 @@ export default function EditProfileTab() {
 
   const [core, setCore] = useState({
     profile_headline: '', bio_long: '', hourly_rate_min: '', hourly_rate_max: '',
-    service_radius_miles: 10, service_city: '', service_state: '',
+    service_radius_miles: '', service_city: '', service_state: '', service_country: '', currency_code: '',
+    contact_for_pricing: false, flat_rate_available: false, rate_preference: '',
     is_available_now: false,
     // Item 159: qualifications ride the core save.
     is_licensed: false,
@@ -104,6 +111,7 @@ export default function EditProfileTab() {
   // True weekly schedule lives in the ONE availability system (helper_availability
   // + availability_blocks); the editor below owns it and reports back here.
   const [hasSchedule, setHasSchedule] = useState(false);
+  const [hoursDirty, setHoursDirty] = useState(false);
   const [services,  setServices]  = useState([]);
   const [faqs,      setFaqs]      = useState([]);
   const [policies,  setPolicies]  = useState([]);
@@ -139,7 +147,9 @@ export default function EditProfileTab() {
   // "Save Schedule" button (PUT /helper-profile/availability/template).
   const hoursSaveRef = useRef(null);
 
-  useEffect(() => {
+  const loadProfile = useCallback(() => {
+    setLoading(true);
+    setLoadError(false);
     api.get('/helper-profile/me')
       .then(r => {
         const d = r.data;
@@ -148,7 +158,12 @@ export default function EditProfileTab() {
           bio_long:             d.bio_long              || '',
           hourly_rate_min:      d.hourly_rate_min       || '',
           hourly_rate_max:      d.hourly_rate_max       || '',
-          service_radius_miles: d.service_radius_miles  || 10,
+          service_radius_miles: d.service_radius_miles ?? '',
+          service_country:      d.service_country       || '',
+          currency_code:        d.currency_code         || '',
+          contact_for_pricing:  !!d.contact_for_pricing,
+          flat_rate_available:  !!d.flat_rate_available,
+          rate_preference:      d.rate_preference       || '',
           service_city:         d.service_city          || '',
           service_state:        d.service_state         || '',
           is_available_now:     !!d.is_available_now,
@@ -159,6 +174,8 @@ export default function EditProfileTab() {
           insurance_details:    Array.isArray(d.insurance_details) ? d.insurance_details : [],
         };
         setCore(nextCore);
+        setSavedCore(nextCore);
+        setHasSchedule(!!d.has_availability_template);
         coreBaselineRef.current = serializeHelperCore(nextCore);
         coreSnapRef.current = { ...nextCore };
         setVisibility({
@@ -167,6 +184,7 @@ export default function EditProfileTab() {
           show_policies: d.show_policies !== false,
           show_gallery: d.show_gallery !== false,
           show_hours: d.show_hours !== false,
+          show_reviews: d.show_reviews !== false,
         });
         setIsListed(d.is_listed !== false);
         setServices(d.services  || []);
@@ -181,16 +199,17 @@ export default function EditProfileTab() {
           bgChecked: !!d.is_background_checked,
         });
       })
-      .catch(() => toast.error(t('helperDashboard.failedLoadProfile')))
+      .catch(() => { setLoadError(true); toast.error(t('helperDashboard.failedLoadProfile')); })
       .finally(() => setLoading(false));
     // Item 156: skills and their categories load alongside the profile.
     api.get('/helper-profile/skills')
       .then(r => setSkills(Array.isArray(r.data) ? r.data : []))
-      .catch(() => {});
+      .catch(() => setSkillsError(true));
     api.get('/helper-profile/skills/categories')
       .then(r => setSkillCategories(Array.isArray(r.data) ? r.data : []))
       .catch(() => {});
   }, [t]);
+  useEffect(() => { loadProfile(); }, [loadProfile]);
 
   const coreDirty = isHelperCoreDirty(core, coreBaselineRef.current);
 
@@ -229,6 +248,7 @@ export default function EditProfileTab() {
       await api.put('/helper-profile/core', core);
       coreBaselineRef.current = serializeHelperCore(core);
       coreSnapRef.current = { ...core };
+      setSavedCore({ ...core });
       markSaved();
       toast.success(t('helperDashboard.profileSaved'));
     } catch (err) {
@@ -465,7 +485,7 @@ export default function EditProfileTab() {
       setNewImg({ url:'', caption:'' });
       markSaved();
       toast.success(t('helperDashboard.photoAdded'));
-    } catch { toast.error(t('helperDashboard.failedAddPhoto')); }
+    } catch (err) { toast.error(err.response?.data?.error || t('helperDashboard.failedAddPhoto')); }
     finally { setUploadingImage(false); }
   };
   const deleteImage = (id) => {
@@ -543,17 +563,11 @@ export default function EditProfileTab() {
     }
   };
 
-  // ── Profile completeness ─────────────────────────────────────────────────────
-  const checks = [
-    !!core.bio_long,
-    !!core.profile_headline,
-    !!core.hourly_rate_min,
-    services.length > 0,
-    faqs.length > 0,
-    policies.length > 0,
-    gallery.length > 0,
-    hasSchedule,
-  ];
+  // ── Profile completeness (item 7: saved, visible, non-whitespace) ──
+  const completenessChecks = buildHelperCompletenessChecks({
+    savedCore: savedCore || {}, services, faqs, policies, gallery, hasSchedule, visibility,
+  });
+  const checks = completenessChecks.map((c) => c.done);
   const pct = Math.round((checks.filter(Boolean).length / checks.length) * 100);
 
   const sectionFlags = useMemo(() => buildHelperSectionCompleteness({
@@ -578,22 +592,15 @@ export default function EditProfileTab() {
     { id: 'faqs',       label: t('helperDashboard.sectionFaqs'), group: t('profileStudio.groupTrustDetails') },
     { id: 'policies',   label: t('helperDashboard.sectionPolicies'), group: t('profileStudio.groupTrustDetails') },
     { id: 'gallery',    label: t('helperDashboard.sectionPhotos'), group: t('profileStudio.groupTrustDetails') },
-    { id: 'media',      label: t('profileStudio.sectionMedia'), group: t('profileStudio.groupTrustDetails') },
+    ...(LAUNCH_VISIBILITY.oxsteedMedia ? [{ id: 'media', label: t('profileStudio.sectionMedia'), group: t('profileStudio.groupTrustDetails') }] : []),
     { id: 'visibility', label: t('helperDashboard.sectionVisibility'), group: t('profileStudio.groupTrustDetails') },
   ], sectionFlags), [t, sectionFlags, services.length, skills.length]);
 
   // Completeness strip: the same 8 checks as the readiness pill, labeled
   // with their jump targets. Next jumps via handleSectionChange.
-  const completenessStrip = useMemo(() => buildCompletenessStrip([
-    { label: t('profileStudio.checkBio'), done: !!core.bio_long, target: 'basics' },
-    { label: t('profileStudio.checkHeadline'), done: !!core.profile_headline, target: 'basics' },
-    { label: t('profileStudio.checkMinRate'), done: !!core.hourly_rate_min, target: 'basics' },
-    { label: t('profileStudio.checkService'), done: services.length > 0, target: 'services' },
-    { label: t('profileStudio.checkFaq'), done: faqs.length > 0, target: 'faqs' },
-    { label: t('profileStudio.checkPolicy'), done: policies.length > 0, target: 'policies' },
-    { label: t('profileStudio.checkPhoto'), done: gallery.length > 0, target: 'gallery' },
-    { label: t('profileStudio.checkSchedule'), done: hasSchedule, target: 'hours' },
-  ]), [t, core.bio_long, core.profile_headline, core.hourly_rate_min, services.length, faqs.length, policies.length, gallery.length, hasSchedule]);
+  const completenessStrip = useMemo(() => buildCompletenessStrip(
+    completenessChecks.map((c) => ({ label: { bio: t('profileStudio.checkBio'), headline: t('profileStudio.checkHeadline'), rate: t('profileStudio.checkMinRate'), service: t('profileStudio.checkService'), faq: t('profileStudio.checkFaq'), policy: t('profileStudio.checkPolicy'), photo: t('profileStudio.checkPhoto'), schedule: t('profileStudio.checkSchedule') }[c.key], done: c.done, target: c.target })),
+  ), [t, completenessChecks]);
 
   const panelHints = {
     cover: t('helperDashboard.profileCoverHint'),
@@ -610,7 +617,7 @@ export default function EditProfileTab() {
 
   const saveBar = resolveHelperSaveBar({
     section,
-    coreDirty,
+    coreDirty: coreDirty || (section === 'hours' && hoursDirty),
     saving,
     error: saveError,
     lastSavedAt,
@@ -645,7 +652,7 @@ export default function EditProfileTab() {
   const radiusLine = core.service_radius_miles
     ? t('profileStudio.radiusMeta', { miles: core.service_radius_miles })
     : '';
-  const meta = formatHelperPreviewMeta({ place, ratesLine: rateLine, radiusLine });
+  const meta = formatHelperPreviewMeta({ place, ratesLine: rateLine, radiusLine }) + (coreDirty ? ` · ${t('profileStudio.previewUnsaved')}` : '') + (!isListed ? ` · ${t('profileStudio.previewUnlisted')}` : '');
 
   const publicHref = user?.id ? helperProfilePath({ id: user.id, profileSlug }) : '';
 
@@ -680,6 +687,12 @@ export default function EditProfileTab() {
   ) : null;
 
   if (loading) return <div className="py-16 text-center text-gray-500 text-sm">{t('helperDashboard.loadingProfile')}</div>;
+  if (loadError) return (
+    <div className="py-16 text-center space-y-3" role="alert">
+      <p className="text-gray-700 dark:text-gray-400 text-sm">{t('helperDashboard.failedLoadProfile')}</p>
+      <Btn type="button" onClick={loadProfile}>{t('profileStudio.retryLoad')}</Btn>
+    </div>
+  );
 
   let sectionBody = null;
 
@@ -779,17 +792,37 @@ export default function EditProfileTab() {
           <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500 mb-1.5">
             {t('helperDashboard.serviceRadius')}
             {' · '}
-            {t('profileStudio.radiusMiles', { miles: Number(core.service_radius_miles) || 10 })}
+            {core.service_radius_miles === '' || core.service_radius_miles == null ? t('profileStudio.radiusNotSet') : t('profileStudio.radiusMiles', { miles: Number(core.service_radius_miles) })}
           </label>
           <input
             type="range"
             min="1"
             max="100"
-            value={Number(core.service_radius_miles) || 10}
+            value={Number(core.service_radius_miles) || 1}
             onChange={e => setCore({ ...core, service_radius_miles: Number(e.target.value) })}
             className="w-full accent-orange-500"
             aria-label={t('helperDashboard.serviceRadius')}
           />
+        </div>
+        <div className="grid grid-cols-2 gap-3">
+          <Input label={t('profileStudio.countryLabel')} value={core.service_country}
+            onChange={e => setCore({ ...core, service_country: e.target.value.toUpperCase().slice(0, 2) })}
+            placeholder="HT" maxLength={2} />
+          <Input label={t('profileStudio.currencyLabel')} value={core.currency_code}
+            onChange={e => setCore({ ...core, currency_code: e.target.value.toUpperCase().slice(0, 3) })}
+            placeholder="HTG" maxLength={3} />
+        </div>
+        <div className="flex flex-wrap gap-4">
+          <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+            <input type="checkbox" checked={!!core.contact_for_pricing}
+              onChange={e => setCore({ ...core, contact_for_pricing: e.target.checked })} className="accent-orange-500" data-track="ui.c78adb519b.17" />
+            {t('profileStudio.contactForPricing')}
+          </label>
+          <label className="flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+            <input type="checkbox" checked={!!core.flat_rate_available}
+              onChange={e => setCore({ ...core, flat_rate_available: e.target.checked })} className="accent-orange-500" data-track="ui.c78adb519b.18" />
+            {t('profileStudio.flatRateAvailable')}
+          </label>
         </div>
         <div className="flex items-center gap-2">
           <input type="checkbox" id="avail-now" checked={!!core.is_available_now}
@@ -897,6 +930,7 @@ export default function EditProfileTab() {
       <HelperAvailabilityEditor
         onTemplateLoaded={(tpl) => setHasSchedule((tpl || []).length > 0)}
         saveRef={hoursSaveRef}
+        onDirtyChange={setHoursDirty}
       />
     );
   } else if (section === 'services') {
@@ -1166,6 +1200,27 @@ export default function EditProfileTab() {
             </div>
           ))}
         </div>
+        <div className="border-t border-gray-800 pt-4 mb-4">
+          <label className="block text-xs font-semibold text-gray-700 dark:text-gray-400 uppercase tracking-wider mb-2">{t('profileStudio.uploadPhoto')}</label>
+          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploadingImage}
+            aria-label={t('profileStudio.uploadPhoto')}
+            onChange={async (e) => {
+              const file = e.target.files?.[0];
+              if (!file) return;
+              setUploadingImage(true);
+              try {
+                const fd = new FormData();
+                fd.append('image', file);
+                if (newImg.caption) fd.append('caption', newImg.caption);
+                const r = await api.post('/helper-profile/gallery/upload', fd, { headers: { 'Content-Type': 'multipart/form-data' } });
+                setGallery((g) => [...g, r.data]);
+                markSaved();
+                toast.success(t('helperDashboard.photoAdded'));
+              } catch (err) {
+                toast.error(err.response?.data?.error || t('helperDashboard.failedAddPhoto'));
+              } finally { setUploadingImage(false); e.target.value = ''; }
+            }} />
+        </div>
         <form onSubmit={addImage} className="space-y-3 border-t border-gray-800 pt-4" data-track="ui.c78adb519b.13">
           <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{t('helperDashboard.addPhotoHeader')}</p>
           <Input label={t('helperDashboard.imageUrl')} type="url" value={newImg.url}
@@ -1216,6 +1271,7 @@ export default function EditProfileTab() {
             { key: 'show_policies', label: t('helperDashboard.sectionPolicies') },
             { key: 'show_gallery', label: t('helperDashboard.sectionPhotos') },
             { key: 'show_hours', label: t('helperDashboard.sectionAvailability') },
+            { key: 'show_reviews', label: t('profileStudio.showReviews') },
           ].map(({ key, label }) => (
             <div key={key} className="flex items-center justify-between p-3 bg-gray-800/40 rounded-lg border border-gray-700/40">
               <label className="text-sm font-medium text-gray-300">{label}</label>
