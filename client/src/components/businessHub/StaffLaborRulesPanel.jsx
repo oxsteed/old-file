@@ -13,6 +13,28 @@ export default function StaffLaborRulesPanel({ businessId, staffMembers, staffNa
   const [profile, setProfile] = useState({ minor_band: '', minor_until: '' });
   const [changes, setChanges] = useState([]);
   const [saving, setSaving] = useState(false);
+  // Portal Phase 5: rule-pack rollout. State is proven or labeled
+  // unknown: loading, error with retry, and empty are distinct, never
+  // a false zero-store report.
+  const [rollout, setRollout] = useState({ status: 'loading', data: null });
+  const loadRollout = useCallback(async () => {
+    setRollout((r) => ({ status: 'loading', data: r.data }));
+    try {
+      const res = await api.get(`/businesses/${businessId}/staff/labor-jurisdiction/rollout`);
+      setRollout({ status: 'ok', data: res.data });
+    } catch { setRollout({ status: 'error', data: null }); }
+  }, [businessId]);
+  useEffect(() => { loadRollout(); }, [loadRollout]);
+  const exportRollout = () => {
+    if (!rollout.data) return;
+    const blob = new Blob([JSON.stringify(rollout.data, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = 'labor-rule-pack-rollout.json';
+    a.click();
+    URL.revokeObjectURL(url);
+  };
 
   const loadChanges = useCallback(async () => {
     try { const res = await api.get(`/businesses/${businessId}/staff/schedule-changes`); setChanges(res.data?.changes || []); }
@@ -95,6 +117,61 @@ export default function StaffLaborRulesPanel({ businessId, staffMembers, staffNa
               </li>
             ))}
           </ul>
+        )}
+      </section>
+
+      <section aria-labelledby={`${ids.until}-rollout`}>
+        <h4 id={`${ids.until}-rollout`} style={{ margin: '0 0 0.5rem' }}>{t('businessHub.staffScheduler.labor.rolloutTitle')}</h4>
+        <p style={{ margin: '0 0 1rem', color: 'var(--muted-text)', fontSize: '0.875rem' }}>{t('businessHub.staffScheduler.labor.rolloutHelp')}</p>
+        {rollout.status === 'loading' && (
+          <p style={{ color: 'var(--muted-text)' }} role="status">{t('businessHub.staffScheduler.labor.rolloutLoading')}</p>
+        )}
+        {rollout.status === 'error' && (
+          <p style={{ color: 'var(--muted-text)' }}>
+            {t('businessHub.staffScheduler.labor.rolloutError')}{' '}
+            <button type="button" onClick={loadRollout} data-track="business.staff.labor.rolloutRetry" style={{ padding: '0.35rem 0.75rem', borderRadius: '0.5rem', border: '1px solid var(--border-color)', background: 'var(--card-bg)', color: 'var(--app-text)', cursor: 'pointer' }}>
+              {t('businessHub.staffScheduler.labor.rolloutRetry')}
+            </button>
+          </p>
+        )}
+        {rollout.status === 'ok' && rollout.data && (
+          <>
+            <p style={{ margin: '0 0 0.75rem', fontSize: '0.875rem' }}>
+              {t('businessHub.staffScheduler.labor.rolloutSummary', {
+                total: rollout.data.summary.total_stores,
+                configured: rollout.data.summary.configured,
+                unconfigured: rollout.data.summary.unconfigured_default,
+              })}
+              {rollout.data.truncated ? ` ${t('businessHub.staffScheduler.labor.rolloutTruncated')}` : ''}
+            </p>
+            {rollout.data.stores.length === 0 ? (
+              <p style={{ color: 'var(--muted-text)' }}>{t('businessHub.staffScheduler.labor.rolloutEmpty')}</p>
+            ) : (
+              <ul style={{ listStyle: 'none', margin: 0, padding: 0, display: 'grid', gap: '0.5rem' }}>
+                {rollout.data.stores.map((s) => (
+                  <li key={`${s.restaurant_id}-${s.location_id}`} style={{ border: '1px solid var(--border-color)', borderRadius: '0.5rem', padding: '0.75rem' }}>
+                    <strong>{s.location_name}</strong>
+                    {s.restaurant_name ? <> · {s.restaurant_name}</> : null}
+                    {' · '}{s.pack_version == null
+                      ? s.jurisdiction_code
+                      : t('businessHub.staffScheduler.labor.rolloutPack', { code: s.jurisdiction_code, version: s.pack_version })}
+                    <div style={{ fontSize: '0.8125rem', color: 'var(--muted-text)' }}>
+                      {[
+                        s.exceptions.includes('unconfigured_default') ? t('businessHub.staffScheduler.labor.rolloutUnconfigured') : null,
+                        s.exceptions.includes('custom_rules') ? t('businessHub.staffScheduler.labor.rolloutCustom') : null,
+                        s.exceptions.includes('unverified_pack') ? t('businessHub.staffScheduler.labor.rolloutUnverified') : null,
+                        s.exceptions.includes('unknown_code') ? t('businessHub.staffScheduler.labor.rolloutUnknown') : null,
+                        s.override_count > 0 ? t('businessHub.staffScheduler.labor.rolloutOverrides', { count: s.override_count }) : null,
+                      ].filter(Boolean).join(' · ')}
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+            <button type="button" onClick={exportRollout} data-track="business.staff.labor.rolloutExport" style={{ marginTop: '0.75rem', padding: '0.5rem 1rem', borderRadius: '0.5rem', border: '1px solid var(--border-color)', background: 'var(--card-bg)', color: 'var(--app-text)', cursor: 'pointer', fontWeight: 600 }}>
+              {t('businessHub.staffScheduler.labor.rolloutExport')}
+            </button>
+          </>
         )}
       </section>
     </div>

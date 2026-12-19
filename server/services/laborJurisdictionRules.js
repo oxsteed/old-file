@@ -264,6 +264,154 @@ const RULE_COLUMNS = [
   'workweek_start_day',
 ];
 
+// ── Portal Phase 5: versioned rule-pack registry (D-2349) ────────────
+// The presets above stay the single parameter truth; the registry wraps
+// each preset in versioned, effective-dated pack metadata so a rule
+// change ships as a new pack version with an effective date instead of
+// silently rewriting the parameters past work was priced under. Every
+// seed pack is status 'unverified_seed': a starting point an operator
+// must confirm against current local law, never a compliance claim.
+// CUSTOM is 'custom_unverified': parameters are whatever the location
+// stored, with the same no-legal-claim rule. Adding a version means
+// appending an entry with effective_from and closing the prior entry's
+// effective_to (exclusive); resolution fails closed on an unknown code,
+// a work date no version covers, or overlapping versions.
+const crypto = require('crypto');
+
+const PACK_SOURCES = {
+  'US-FED': 'FLSA weekly overtime baseline (seed, unverified)',
+  'US-CA': 'California daily overtime and meal premium baseline (seed, unverified)',
+  'US-NYC': 'NYC Fair Workweek predictability baseline (seed, unverified)',
+  'US-SFO': 'San Francisco Fair Workweek family baseline (seed, unverified)',
+  'US-SEA': 'Seattle Fair Workweek family baseline (seed, unverified)',
+  'US-CHI': 'Chicago Fair Workweek family baseline (seed, unverified)',
+  'US-OR': 'Oregon Fair Workweek family baseline (seed, unverified)',
+  'GB-UK': 'UK Working Time Regulations baseline (seed, unverified)',
+  'CA-ON': 'Ontario ESA baseline (seed, unverified)',
+  HT: 'Haiti Labour Code baseline (seed, unverified, counsel validation parked)',
+  CUSTOM: null,
+};
+
+const RULE_PACK_VERSIONS = Object.fromEntries(
+  Object.keys(PRESETS).map((code) => [code, [{
+    version: 1,
+    effective_from: null, // unbounded past: the seed pack
+    effective_to: null, // exclusive; null = still current
+    status: code === 'CUSTOM' ? 'custom_unverified' : 'unverified_seed',
+    source: PACK_SOURCES[code] || null,
+  }]])
+);
+
+const WORK_DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
+
+function packView(code, entry) {
+  return {
+    code,
+    version: entry.version,
+    effective_from: entry.effective_from,
+    effective_to: entry.effective_to,
+    status: entry.status,
+    source: entry.source,
+    parameters: { ...PRESETS[code] },
+  };
+}
+
+// Every registered pack version, oldest first per code. Parameters are
+// the preset itself, so the registry can never drift from the engine.
+function listRulePacks(versions = RULE_PACK_VERSIONS) {
+  return Object.keys(versions).sort().flatMap((code) => (
+    [...versions[code]]
+      .sort((a, b) => a.version - b.version)
+      .map((entry) => packView(code, entry))
+  ));
+}
+
+// The pack version in force for `code` on `workDate` (YYYY-MM-DD; null
+// means the current version). Fail closed: unknown code, malformed
+// date, no version covering the date, or two versions covering it all
+// throw naming the code, instead of pricing under a guessed pack.
+function resolveRulePack(code, workDate = null, versions = RULE_PACK_VERSIONS) {
+  const entries = versions[code];
+  if (!entries || !entries.length) throw new Error(`Unknown jurisdiction code: ${code}`);
+  if (workDate != null && !WORK_DATE_RE.test(String(workDate))) {
+    throw new Error(`Invalid work date for jurisdiction ${code}: ${workDate}`);
+  }
+  const date = workDate == null ? null : String(workDate);
+  const covering = entries.filter((e) => (
+    date == null
+      ? e.effective_to == null
+      : (e.effective_from == null || e.effective_from <= date)
+        && (e.effective_to == null || date < e.effective_to)
+  ));
+  if (!covering.length) {
+    throw new Error(`No ${code} rule pack version is effective on ${date}`);
+  }
+  if (covering.length > 1) {
+    throw new Error(`Overlapping ${code} rule pack versions cover ${date}`);
+  }
+  return packView(code, covering[0]);
+}
+
+// Franchise rollout truth (D-2350): one row per store in scope, with
+// the exceptions a franchise operator must see. A store with no stored
+// jurisdiction row prices under the US-FED preset today; the rollout
+// names that 'unconfigured_default' instead of letting it look
+// configured. CUSTOM stores and every unverified pack are named too.
+function rolloutSummary(stores, workDate = null) {
+  const rows = (stores || []).map((s) => {
+    const configured = !!s.configured;
+    const code = configured ? s.jurisdiction_code : 'US-FED';
+    // A stored code the registry does not know is named per store, not
+    // a 500 for the whole franchise: the pay path already fails closed
+    // on it, and the rollout is where an operator finds it.
+    let pack = null;
+    try { pack = resolveRulePack(code, workDate); } catch { pack = null; }
+    const exceptions = [];
+    if (!configured) exceptions.push('unconfigured_default');
+    if (code === 'CUSTOM') exceptions.push('custom_rules');
+    if (!pack) exceptions.push('unknown_code');
+    else if (pack.status !== 'verified') exceptions.push('unverified_pack');
+    return {
+      restaurant_id: s.restaurant_id == null ? null : Number(s.restaurant_id),
+      restaurant_name: s.restaurant_name || null,
+      location_id: s.location_id == null ? null : Number(s.location_id),
+      location_name: s.location_name || null,
+      configured,
+      jurisdiction_code: code,
+      pack_version: pack ? pack.version : null,
+      pack_status: pack ? pack.status : 'unknown',
+      override_count: Number(s.override_count) || 0,
+      exceptions,
+    };
+  });
+  const byCode = {};
+  for (const r of rows) byCode[r.jurisdiction_code] = (byCode[r.jurisdiction_code] || 0) + 1;
+  return {
+    stores: rows,
+    summary: {
+      total_stores: rows.length,
+      configured: rows.filter((r) => r.configured).length,
+      unconfigured_default: rows.filter((r) => !r.configured).length,
+      custom: rows.filter((r) => r.jurisdiction_code === 'CUSTOM').length,
+      by_code: byCode,
+    },
+  };
+}
+
+// Stable evidence fingerprint: SHA-256 over canonical JSON (object keys
+// sorted recursively), so an exported rollout snapshot can be verified
+// later and any assignment change changes the fingerprint.
+function canonicalJson(value) {
+  if (value === null || typeof value !== 'object') return JSON.stringify(value);
+  if (Array.isArray(value)) return `[${value.map(canonicalJson).join(',')}]`;
+  const keys = Object.keys(value).sort();
+  return `{${keys.map((k) => `${JSON.stringify(k)}:${canonicalJson(value[k])}`).join(',')}}`;
+}
+
+function evidenceFingerprint(payload) {
+  return crypto.createHash('sha256').update(canonicalJson(payload)).digest('hex');
+}
+
 // Predictability premium owed for one late schedule change, in hours at
 // the regular rate. The stored/preset rule wins when set. Where a
 // jurisdiction has a notice statute but no premium amount of its own,
@@ -815,6 +963,11 @@ function evaluateMinorPunch({
 module.exports = {
   PRESETS,
   RULE_COLUMNS,
+  RULE_PACK_VERSIONS,
+  listRulePacks,
+  resolveRulePack,
+  rolloutSummary,
+  evidenceFingerprint,
   resolveRules,
   getJurisdiction,
   getJurisdictions,

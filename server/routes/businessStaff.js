@@ -15,6 +15,8 @@ router.post  ('/:businessId/staff/shifts/publish',       requireAuth, rejectImpe
 // S-20: native labor-law jurisdiction rules per location.
 router.get   ('/:businessId/staff/labor-jurisdiction',    requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('business.view'),     ctrl.getLaborJurisdiction);
 router.put   ('/:businessId/staff/labor-jurisdiction',    requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'manager' }), requirePermission('settings.general'), ctrl.setLaborJurisdiction);
+// Portal Phase 5: franchise rule-pack rollout report (manager, read-only).
+router.get   ('/:businessId/staff/labor-jurisdiction/rollout', requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('payroll.view'), ctrl.getLaborJurisdictionRollout);
 router.get   ('/:businessId/staff/members/:userId/labor-profile', requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('payroll.view'), ctrl.getLaborProfile);
 router.put   ('/:businessId/staff/members/:userId/labor-profile', requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'manager' }), requirePermission('payroll.view'), ctrl.setLaborProfile);
 router.get   ('/:businessId/staff/schedule-changes',      requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission(['calendar.view_all', 'calendar.view_self']), ctrl.listScheduleChanges);

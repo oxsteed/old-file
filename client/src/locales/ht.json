@@ -10828,7 +10828,22 @@
         "premiumDue": "Yo dwe peye konpansasyon previzibilite ({{code}})",
         "employeeRequested": "Anplwaye a te mande l: pa gen konpansasyon",
         "noPremium": "Andeyò delè avètisman an: pa gen konpansasyon",
-        "premiumToast": "Orè sa a te anndan delè avètisman {{code}}: yo dwe peye konpansasyon previzibilite."
+        "premiumToast": "Orè sa a te anndan delè avètisman {{code}}: yo dwe peye konpansasyon previzibilite.",
+        "rolloutTitle": "Pakè règ pa magazen",
+        "rolloutHelp": "Chak magazen kalkile orè ak peman ak yon pakè règ jiridiksyon ki gen vèsyon. Pakè yo se yon pwen depa, se pa konsèy legal: konfime yo ak lwa lokal ki an vigè.",
+        "rolloutLoading": "N ap chaje pakè règ yo...",
+        "rolloutError": "Nou pa t ka chaje pakè règ yo.",
+        "rolloutRetry": "Eseye ankò",
+        "rolloutEmpty": "Pa gen magazen ankò.",
+        "rolloutSummary": "{{total}} magazen: {{configured}} konfigire, {{unconfigured}} sou pakè pa defo a.",
+        "rolloutTruncated": "N ap montre 500 premye magazen yo.",
+        "rolloutPack": "Pakè {{code}} v{{version}}",
+        "rolloutUnconfigured": "Pa konfigire: pakè pa defo a aplike",
+        "rolloutCustom": "Règ pèsonalize magazen sa a mete",
+        "rolloutUnverified": "Pakè a pa verifye ak lwa lokal la",
+        "rolloutOverrides": "{{count}} ajisteman lokal",
+        "rolloutExport": "Ekspòte prèv (JSON)",
+        "rolloutUnknown": "Kòd pakè a pa konnen: peman bloke jiskaske yo korije l"
       }
     },
     "integrations": {
