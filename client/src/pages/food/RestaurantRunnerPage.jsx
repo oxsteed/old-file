@@ -64,6 +64,34 @@ function statusLabel(t, task) {
   return key ? t(`food.runner.status_${key}`) : (task?.status || '');
 }
 
+// Phase 5 (D-2341..D-2344): advisory optimization labels. Reason codes are
+// allowlisted client-side so an unknown server code never renders a raw key.
+const ETA_CONFIDENCE_KEYS = ['high', 'medium', 'low', 'unknown'];
+const ETA_RISK_KEYS = ['on_time', 'at_risk', 'late', 'unknown'];
+const FAIR_REASON_KEYS = ['ready_now', 'waiting_longest', 'expiring_soon', 'promised_soon', 'eta_risk'];
+const DISPATCH_REASON_KEYS = ['eligible', 'online', 'lowest_custody'];
+const BATCH_REASON_KEYS = ['same_store', 'same_area', 'promised_window'];
+
+function EtaAssessmentLine({ assessment }) {
+  const { t } = useTranslation();
+  if (!assessment) return null;
+  const confidence = ETA_CONFIDENCE_KEYS.includes(assessment.confidence)
+    ? assessment.confidence : 'unknown';
+  const risk = ETA_RISK_KEYS.includes(assessment.risk) ? assessment.risk : 'unknown';
+  return (
+    <div className="fd-card-meta">
+      {t('food.runner.etaConfidence')}: {t(`food.runner.etaConfidence_${confidence}`)}
+      {' · '}{t('food.runner.etaRisk')}: {t(`food.runner.etaRisk_${risk}`)}
+    </div>
+  );
+}
+
+function reasonLabels(t, prefix, reasons, allowed) {
+  return (Array.isArray(reasons) ? reasons : [])
+    .filter((reason) => allowed.includes(reason))
+    .map((reason) => t(`food.runner.${prefix}_${reason}`));
+}
+
 function normalizeActions(raw) {
   if (!Array.isArray(raw)) return null;
   return raw
@@ -511,6 +539,7 @@ function TaskCard({ task, restaurantId, onRefresh, defaultCurrency, timeZone, ro
           ].filter(Boolean).join(' · ')}
         </div>
       )}
+      <EtaAssessmentLine assessment={task.eta_assessment} />
 
       <div className="fd-runner-actions">
         {hasAction(actions, 'mark_ready') && (
@@ -1392,6 +1421,15 @@ export default function RestaurantRunnerPage() {
                       ].filter(Boolean).join(' · ')}
                     </div>
                   )}
+                  {offer.fair_rank != null && (
+                    <div className="fd-card-meta">
+                      {t('food.runner.fairRank', { rank: offer.fair_rank })}
+                      {reasonLabels(t, 'fairReason', offer.fair_reasons, FAIR_REASON_KEYS).length > 0
+                        ? ` · ${reasonLabels(t, 'fairReason', offer.fair_reasons, FAIR_REASON_KEYS).join(' · ')}`
+                        : ''}
+                    </div>
+                  )}
+                  <EtaAssessmentLine assessment={offer.eta_assessment} />
                   <div className="fd-runner-offer-actions">
                     {hasAction(offerActions, 'claim') && (
                       <button className="fd-btn fd-btn-sm" disabled={busy} onClick={() => claimOffer(offer.id)} data-track="ui.42d5812ef7.14">{t('food.runner.claim')}</button>
@@ -1464,6 +1502,56 @@ export default function RestaurantRunnerPage() {
                     </span>
                   ))}
                 </div>
+                {dispatch.optimization && (
+                  <>
+                    <h3 className="fd-runner-section-title">{t('food.runner.optimizationTitle')}</h3>
+                    <div className="fd-card-meta">
+                      {dispatch.optimization.enabled === false
+                        ? t('food.runner.optimizationDisabled')
+                        : t('food.runner.optimizationAdvisory')}
+                    </div>
+                    {dispatch.optimization.enabled !== false
+                      && (dispatch.optimization.batch_suggestions || []).length === 0
+                      && (dispatch.optimization.dispatch_suggestions || []).length === 0 && (
+                      <div className="fd-empty">{t('food.runner.optimizationNoSuggestions')}</div>
+                    )}
+                    {(dispatch.optimization.batch_suggestions || []).map((batch) => (
+                      <div key={(batch.task_ids || []).join('-')} className="fd-runner-card">
+                        <div className="fd-runner-card-head">
+                          <strong>{t('food.runner.batchSuggestion')}</strong>
+                          <span className="fd-card-meta">
+                            {t('food.runner.batchTasks', { count: (batch.task_ids || []).length })}
+                            {batch.delivery_area ? ` · ${batch.delivery_area}` : ''}
+                            {batch.item_count != null
+                              ? ` · ${t('food.runner.itemsCount', { count: batch.item_count })}` : ''}
+                          </span>
+                        </div>
+                        <div className="fd-card-meta">
+                          {(batch.task_ids || []).map((id) => `#${id}`).join(' · ')}
+                          {reasonLabels(t, 'batchReason', batch.reasons, BATCH_REASON_KEYS).length > 0
+                            ? ` · ${reasonLabels(t, 'batchReason', batch.reasons, BATCH_REASON_KEYS).join(' · ')}`
+                            : ''}
+                        </div>
+                        {batch.cash_collection_required && (
+                          <div className="fd-card-meta">{t('food.runner.batchCash')}</div>
+                        )}
+                        <div className="fd-card-meta">{t('food.runner.batchConsent')}</div>
+                      </div>
+                    ))}
+                    {(dispatch.optimization.dispatch_suggestions || []).map((suggestion) => (
+                      <div key={suggestion.task_id} className="fd-runner-roster-row">
+                        <strong>{t('food.runner.dispatchSuggestion')}</strong>
+                        <span className="fd-card-meta">
+                          {t('food.runner.suggestedForTask', { taskId: suggestion.task_id })}
+                          {': '}{suggestion.suggested_display_name || suggestion.suggested_user_id}
+                          {reasonLabels(t, 'dispatchReason', suggestion.reasons, DISPATCH_REASON_KEYS).length > 0
+                            ? ` · ${reasonLabels(t, 'dispatchReason', suggestion.reasons, DISPATCH_REASON_KEYS).join(' · ')}`
+                            : ''}
+                        </span>
+                      </div>
+                    ))}
+                  </>
+                )}
                 <h3 className="fd-runner-section-title">{t('food.runner.exceptions')}</h3>
                 {(dispatch.exceptions || []).length === 0 && (
                   <div className="fd-empty">{t('food.runner.noExceptions')}</div>

@@ -12,6 +12,7 @@ const { getLocationScope } = require('../services/restaurantLocationAccessServic
 const runnerContract = require('../services/runnerJobContract');
 const runnerDispatch = require('../services/runnerDispatch');
 const runnerOffline = require('../services/runnerOffline');
+const runnerOptimization = require('../services/runnerOptimization');
 
 // P2-8-F08: the per-type order_shipped SMS had zero callers. A runner picking
 // up a delivery food order is the food-order analog of "shipped".
@@ -264,8 +265,11 @@ exports.getDashboard = async (req, res, next) => {
       ),
     ]);
 
-    const tasks = taskRows.map((row) => runnerContract.projectRunnerTask(row, {
-      canManage, userId: req.user.id, revealAddress: true,
+    const tasks = taskRows.map((row) => ({
+      ...runnerContract.projectRunnerTask(row, {
+        canManage, userId: req.user.id, revealAddress: true,
+      }),
+      eta_assessment: runnerOptimization.assessEta(row),
     }));
     res.json({
       tasks,
@@ -849,23 +853,30 @@ exports.getDispatchBoard = async (req, res, next) => {
       return ['runner.update', 'runner.manage', 'orders.manage']
         .some((code) => permissions.has(code));
     }));
-    const tasks = taskRows.map((row) => runnerContract.projectRunnerTask(row, {
-      canManage: true, userId: req.user.id,
+    // Phase 5 (D-2341..D-2344): advisory optimization only. Suggestions
+    // never assign; the manager still uses the existing dispatch action.
+    const roster = rosterRows.map((row, index) => ({
+      user_id: row.user_id,
+      role: row.role,
+      can_take_runner_work: rosterEligibility[index],
+      display_name: row.display_name || null,
+      presence: runnerDispatch.projectPresence(
+        row.last_seen_at ? row : null
+      ),
+      active_custody: Number(row.active_custody || 0),
+      cash_outstanding_cents: Number(row.cash_outstanding_cents || 0),
+    }));
+    const tasks = taskRows.map((row) => ({
+      ...runnerContract.projectRunnerTask(row, {
+        canManage: true, userId: req.user.id,
+      }),
+      eta_assessment: runnerOptimization.assessEta(row),
     }));
     res.json({
+      optimization: runnerOptimization.buildOptimization({ tasks, roster }),
       lanes: runnerDispatch.laneCounts(laneRows),
       tasks,
-      roster: rosterRows.map((row, index) => ({
-        user_id: row.user_id,
-        role: row.role,
-        can_take_runner_work: rosterEligibility[index],
-        display_name: row.display_name || null,
-        presence: runnerDispatch.projectPresence(
-          row.last_seen_at ? row : null
-        ),
-        active_custody: Number(row.active_custody || 0),
-        cash_outstanding_cents: Number(row.cash_outstanding_cents || 0),
-      })),
+      roster,
       exceptions: exceptionRows.map((row) => ({
         task_id: row.task_id,
         location_id: row.location_id ?? null,
