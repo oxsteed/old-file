@@ -70,7 +70,10 @@ const STORE_TABLES = [
   'restaurant_printer_settings',
   'restaurant_reservations',
   'restaurant_retention_policies',
+  'restaurant_runner_devices',
   'restaurant_runner_dispatch_events',
+  'restaurant_runner_offline_conflict_resolutions',
+  'restaurant_runner_offline_events',
   'restaurant_runner_presence',
   'restaurant_runner_settlements',
   'restaurant_runner_tasks',
@@ -136,6 +139,7 @@ const REVIEWED = {
   'services/careers/profileFacts.js': CUSTOMER_OR_SELF,
   'services/cardStoreForward.js': SCOPED_CALLER,
   'services/runnerJobContract.js': SCOPED_CALLER, // D-2296 SQL fragments/projection only; dashboard/offers callers scope restaurant + location and own-task for non-managers
+  'services/runnerOffline.js': SCOPED_CALLER, // D-2337 shared apply path; online/offline callers resolve restaurant + location scope and pass locationIds, apply re-checks assignment under the task lock
   // Fix14 gift race locks: food_orders and gift tenders locked by
   // restaurant_id plus the original redemption's own order/tender ids;
   // gift cards are restaurant-level and callers already resolved access.

@@ -10824,6 +10824,29 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
       if (status !== 'voided' && (task.task_status !== 'Completed' || !task.handoff_at)) {
         throw new AppError('Settlement requires a completed customer handoff', 409, 'runner_handoff_incomplete');
       }
+      // D-2339: an unresolved offline conflict on this job blocks
+      // settlement approval/payment until a manager acknowledges it.
+      // Money fails closed; pending/disputed creation stays available
+      // so the runner's cash record is never stranded.
+      if (['approved', 'paid'].includes(status)) {
+        const { rows: [unresolved] } = await client.query(
+          `SELECT 1 FROM restaurant_runner_offline_events e
+            WHERE e.restaurant_id = $1 AND e.task_id = $2
+              AND e.result = 'conflict'
+              AND NOT EXISTS (
+                SELECT 1 FROM restaurant_runner_offline_conflict_resolutions r
+                 WHERE r.event_id = e.event_id)
+            LIMIT 1`,
+          [restaurantId, taskId]
+        );
+        if (unresolved) {
+          throw new AppError(
+            'Settlement is blocked by an unresolved offline sync conflict',
+            409,
+            'runner_offline_conflict_unresolved'
+          );
+        }
+      }
       const { rows: [existingSettlement] } = await client.query(
         `SELECT * FROM restaurant_runner_settlements
           WHERE restaurant_id = $1 AND task_id = $2

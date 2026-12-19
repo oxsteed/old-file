@@ -18,6 +18,12 @@ import { useDisplayPoller } from '../../hooks/useDisplayPoller';
 import { moneyMinor } from '../../lib/moneyExact';
 import { getCreditMinorUnits } from '../../lib/creditCurrency';
 import PageShell from '../../components/PageShell';
+import { isNetworkFailure } from '../../api/offlineOutbox';
+import {
+  loadOfflineState, saveOfflineState, ensureDevice, markDeviceRegistered,
+  queueOfflineEvent, applySyncResults, pendingStatusFor, pendingCountFor,
+  cacheActiveTasks, markCachedTerminal,
+} from '../../lib/runnerOfflineQueue';
 import '../../styles/FoodPages.css';
 
 const STATUS_KEYS = [
@@ -173,6 +179,10 @@ function LocationShareToggle({ task, restaurantId }) {
     }
     const post = (coords) => {
       const now = Date.now();
+      // Location events are lower priority than custody and droppable
+      // under bandwidth pressure: skip offline instead of queueing a
+      // stale trail, and say so in the toggle label below.
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
       if (now - lastPingRef.current < 15000) return;
       lastPingRef.current = now;
       api.post(`/restaurants/${restaurantId}/runner/tasks/${task.id}/location`, {
@@ -203,12 +213,16 @@ function LocationShareToggle({ task, restaurantId }) {
       className={`fd-btn-secondary fd-btn-sm${sharing ? ' fd-active' : ''}`}
       onClick={() => (sharing ? stop() : start())} data-track="ui.42d5812ef7.1"
     >
-      {sharing ? t('food.runner.stopSharing') : t('food.runner.shareLocation')}
+      {sharing
+        ? (typeof navigator !== 'undefined' && navigator.onLine === false
+          ? t('food.runner.offlineLocationDegraded')
+          : t('food.runner.stopSharing'))
+        : t('food.runner.shareLocation')}
     </button>
   );
 }
 
-function ProofModal({ task, restaurantId, onSaved, onClose }) {
+function ProofModal({ task, restaurantId, onSaved, onClose, onQueue }) {
   const { t } = useTranslation();
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
@@ -216,13 +230,23 @@ function ProofModal({ task, restaurantId, onSaved, onClose }) {
   const handle = async () => {
     setSaving(true);
     try {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        await onQueue(task, 'proof', { method: 'delivery', note });
+        onSaved();
+        onClose();
+        return;
+      }
       // F17: the server reads `method` (accepts legacy `proof_type` too).
       await api.post(`/restaurants/${restaurantId}/runner/tasks/${task.id}/proofs`, { note, method: 'delivery' });
       toast.success(t('food.runner.proofSaved'));
       onSaved();
       onClose();
     } catch (err) {
-      if (runnerActionErrorKey(err) === 'runner_proof_required') {
+      if (isNetworkFailure(err)) {
+        await onQueue(task, 'proof', { method: 'delivery', note });
+        onSaved();
+        onClose();
+      } else if (runnerActionErrorKey(err) === 'runner_proof_required') {
         toast.error(t('food.runner.proofRequired'));
       } else {
         toast.error(t('food.common.loadError'));
@@ -258,7 +282,7 @@ const ISSUE_TYPES = [
   'cash_dispute', 'app_failure', 'other',
 ];
 
-function IssueModal({ task, restaurantId, onSaved, onClose }) {
+function IssueModal({ task, restaurantId, onSaved, onClose, onQueue }) {
   const { t } = useTranslation();
   const [note, setNote] = useState('');
   const [issueType, setIssueType] = useState('customer_unreachable');
@@ -269,12 +293,24 @@ function IssueModal({ task, restaurantId, onSaved, onClose }) {
     if (!note.trim()) return;
     setSaving(true);
     try {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        await onQueue(task, 'issue', { note, severity, issue_type: issueType });
+        onSaved();
+        onClose();
+        return;
+      }
       await api.post(`/restaurants/${restaurantId}/runner/tasks/${task.id}/issues`, { note, severity, issueType });
       toast.success(t('food.runner.issueSent'));
       onSaved();
       onClose();
-    } catch {
-      toast.error(t('food.common.loadError'));
+    } catch (err) {
+      if (isNetworkFailure(err)) {
+        await onQueue(task, 'issue', { note, severity, issue_type: issueType });
+        onSaved();
+        onClose();
+      } else {
+        toast.error(t('food.common.loadError'));
+      }
     } finally {
       setSaving(false);
     }
@@ -315,23 +351,43 @@ function IssueModal({ task, restaurantId, onSaved, onClose }) {
   );
 }
 
-function TaskCard({ task, restaurantId, onRefresh, defaultCurrency, timeZone, roster = [], onDispatch }) {
+function TaskCard({ task, restaurantId, onRefresh, defaultCurrency, timeZone, roster = [], onDispatch, pendingStatus = null, pendingCount = 0, onQueue }) {
   const { t, i18n } = useTranslation();
   const [showProof, setShowProof] = useState(false);
   const [showIssue, setShowIssue] = useState(false);
   const [busy, setBusy] = useState(false);
   const [assignTo, setAssignTo] = useState('');
 
-  const actions = taskActions(task);
+  // Pending offline actions project the next legal step locally so the
+  // runner can keep moving through a dead zone; the badge below keeps
+  // it honest that the restaurant has not confirmed it yet.
+  const actions = pendingStatus
+    ? fallbackTaskActions({ ...task, status: pendingStatus })
+      .filter((entry) => !['share_location', 'create_settlement'].includes(entry.action))
+    : taskActions(task);
   const currency = task.currency_code || defaultCurrency;
   const money = (cents) => moneyMinor(cents, currency, i18n.language);
 
   const advance = async (newStatus) => {
     setBusy(true);
     try {
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        if (!['Ready', 'Picked up', 'En route', 'Assigned'].includes(newStatus)) {
+          toast.error(t('food.common.loadError'));
+          return;
+        }
+        await onQueue(task, 'status', { to_status: newStatus });
+        onRefresh();
+        return;
+      }
       await api.patch(`/restaurants/${restaurantId}/runner/tasks/${task.id}/status`, { status: newStatus });
       onRefresh();
     } catch (err) {
+      if (isNetworkFailure(err)
+        && ['Ready', 'Picked up', 'En route', 'Assigned'].includes(newStatus)) {
+        await onQueue(task, 'status', { to_status: newStatus });
+        onRefresh();
+      } else 
       // F14: the proof-required 409 must not surface as a generic load error.
       if (runnerActionErrorKey(err) === 'runner_proof_required') {
         toast.error(t('food.runner.proofRequired'));
@@ -398,6 +454,12 @@ function TaskCard({ task, restaurantId, onRefresh, defaultCurrency, timeZone, ro
           )}
         </div>
         <span className="fd-tag" style={{ background: statusColor, color: '#fff' }}>{statusLabel(t, task)}</span>
+        {pendingCount > 0 && (
+          <span className="fd-tag fd-runner-pending-tag" role="status">
+            {t('food.runner.offlinePendingBadge')}
+            {pendingStatus ? `: ${statusLabel(t, { status: pendingStatus })}` : ''}
+          </span>
+        )}
       </div>
 
       {task.store_name && (
@@ -557,10 +619,10 @@ function TaskCard({ task, restaurantId, onRefresh, defaultCurrency, timeZone, ro
       </div>
 
       {showProof && (
-        <ProofModal task={task} restaurantId={restaurantId} onSaved={onRefresh} onClose={() => setShowProof(false)} />
+        <ProofModal task={task} restaurantId={restaurantId} onSaved={onRefresh} onClose={() => setShowProof(false)} onQueue={onQueue} />
       )}
       {showIssue && (
-        <IssueModal task={task} restaurantId={restaurantId} onSaved={onRefresh} onClose={() => setShowIssue(false)} />
+        <IssueModal task={task} restaurantId={restaurantId} onSaved={onRefresh} onClose={() => setShowIssue(false)} onQueue={onQueue} />
       )}
     </div>
   );
@@ -732,6 +794,45 @@ export default function RestaurantRunnerPage() {
   const [dispatchError, setDispatchError] = useState(false);
   const [presenceBusy, setPresenceBusy] = useState(false);
   const [lastDeclinedId, setLastDeclinedId] = useState(null);
+  // Phase 3 offline: signed queue state, server conflict surface, and
+  // cached-job honesty. The queue is keyed by restaurant + runner so a
+  // shared device never mixes two runners' pending custody actions.
+  const [offlineState, setOfflineState] = useState(null);
+  const [serverConflicts, setServerConflicts] = useState(null);
+  const [syncing, setSyncing] = useState(false);
+  const [usingCache, setUsingCache] = useState(false);
+  const offlineRef = useRef(null);
+  const userIdRef = useRef(null);
+  try {
+    if (!userIdRef.current) {
+      userIdRef.current = globalThis.localStorage?.getItem(
+        `oxsteed.runnerOffline.lastUser.${restaurantId}`
+      ) || null;
+    }
+  } catch { /* private mode */ }
+
+  const persistOffline = useCallback((next) => {
+    offlineRef.current = next;
+    setOfflineState(next);
+    if (userIdRef.current) {
+      saveOfflineState({ restaurantId, userId: userIdRef.current }, next);
+    }
+    return next;
+  }, [restaurantId]);
+
+  const queueAction = useCallback(async (task, action, payload) => {
+    const current = offlineRef.current
+      || loadOfflineState({ restaurantId, userId: userIdRef.current });
+    const expected = pendingStatusFor(current, task.id) || task.status;
+    const { state } = await queueOfflineEvent(current, {
+      restaurantId,
+      taskId: task.id,
+      action,
+      payload: { ...payload, expected_status: expected },
+    });
+    persistOffline(state);
+    toast.success(t('food.runner.offlineQueuedToast'));
+  }, [restaurantId, persistOffline, t]);
 
   const settledRef = useRef(false);
   const POLL_MS = 8000;
@@ -743,12 +844,16 @@ export default function RestaurantRunnerPage() {
   // failing endpoint every 8s).
   const loadData = useCallback(async () => {
     try {
-      const [dashResult, offersResult, contextResult, dispatchResult] = await Promise.allSettled([
+      const [dashResult, offersResult, contextResult, dispatchResult, conflictsResult] = await Promise.allSettled([
         api.get(`/restaurants/${restaurantId}/runner/dashboard`),
         api.get(`/restaurants/${restaurantId}/runner/offers`),
         api.get(`/restaurants/${restaurantId}/runner/context`),
         api.get(`/restaurants/${restaurantId}/runner/dispatch`),
+        api.get(`/restaurants/${restaurantId}/runner/offline/conflicts`),
       ]);
+      if (conflictsResult.status === 'fulfilled') {
+        setServerConflicts(conflictsResult.value.data?.conflicts || []);
+      }
       if (contextResult.status === 'fulfilled') {
         setContext(contextResult.value.data || null);
         setContextError(false);
@@ -768,18 +873,49 @@ export default function RestaurantRunnerPage() {
       } else {
         setOffersError(true);
       }
-      if (dashResult.status === 'rejected') throw dashResult.reason;
+      if (dashResult.status === 'rejected') {
+        // Cached active jobs keep the runner working through a dead
+        // zone; the banner names the cache age instead of pretending
+        // the list is live.
+        const cached = offlineRef.current
+          || loadOfflineState({ restaurantId, userId: userIdRef.current });
+        if (cached.cached_tasks?.length) {
+          offlineRef.current = cached;
+          setOfflineState(cached);
+          setTasks(cached.cached_tasks);
+          setUsingCache(true);
+          setLoading(false);
+          settledRef.current = true;
+          return;
+        }
+        throw dashResult.reason;
+      }
       const dash = dashResult.value.data?.dashboard || dashResult.value.data || {};
       setDashboard(dash);
       setTasks(dash.tasks || dash.active_tasks || []);
+      setUsingCache(false);
       setSettlementTick((n) => n + 1);
+      const viewerId = dash.viewer?.user_id
+        || (contextResult.status === 'fulfilled'
+          ? contextResult.value.data?.viewer?.user_id : null);
+      if (viewerId) {
+        userIdRef.current = viewerId;
+        try {
+          globalThis.localStorage?.setItem(
+            `oxsteed.runnerOffline.lastUser.${restaurantId}`, viewerId
+          );
+        } catch { /* private mode */ }
+        const current = offlineRef.current
+          || loadOfflineState({ restaurantId, userId: viewerId });
+        persistOffline(cacheActiveTasks(current, dash.tasks || []));
+      }
     } finally {
       if (!settledRef.current) {
         settledRef.current = true;
         setLoading(false);
       }
     }
-  }, [restaurantId]);
+  }, [restaurantId, persistOffline]);
 
   const { offline: pollOffline, retryNow } = useDisplayPoller(loadData, { intervalMs: POLL_MS });
 
@@ -809,6 +945,76 @@ export default function RestaurantRunnerPage() {
     }
     return () => { cancelled = true; };
   }, [restaurantId]);
+
+  const syncOffline = useCallback(async () => {
+    const current = offlineRef.current;
+    if (!current || syncing) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+    setSyncing(true);
+    try {
+      let state = await ensureDevice(current);
+      if (!state.device.registered || state.pending.length > 0) {
+        const { data } = await api.post(
+          `/restaurants/${restaurantId}/runner/offline/devices`,
+          {
+            deviceId: state.device.device_id,
+            publicKeyJwk: state.device.public_jwk,
+          }
+        );
+        state = markDeviceRegistered(state, data?.device);
+        persistOffline(state);
+      }
+      if (state.pending.length === 0) return;
+      const { data } = await api.post(
+        `/restaurants/${restaurantId}/runner/offline/sync`,
+        { deviceId: state.device.device_id, events: state.pending }
+      );
+      let next = applySyncResults(state, data?.results || [], data?.device);
+      for (const result of data?.results || []) {
+        if (result.result === 'applied' && result.applied_status === 'Completed') {
+          const event = state.pending.find((e) => e.event_id === result.event_id);
+          if (event) next = markCachedTerminal(next, event.task_id);
+        }
+      }
+      persistOffline(next);
+      if ((data?.results || []).some((r) => r.result === 'applied')) {
+        toast.success(t('food.runner.offlineAppliedToast'));
+      }
+      retryNow();
+    } catch (err) {
+      // Network failure keeps the queue intact; a revoked device or
+      // other server refusal surfaces through the conflict list after
+      // the next successful load instead of a generic dead end.
+      if (!isNetworkFailure(err)) {
+        toast.error(err?.response?.data?.message || t('food.common.loadError'));
+      }
+    } finally {
+      setSyncing(false);
+    }
+  }, [restaurantId, persistOffline, retryNow, syncing, t]);
+
+  useEffect(() => {
+    const onOnline = () => { syncOffline(); };
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [syncOffline]);
+
+  useEffect(() => {
+    if (offlineState?.pending?.length && !pollOffline) syncOffline();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [offlineState?.pending?.length, pollOffline]);
+
+  const acknowledgeConflict = async (conflict) => {
+    try {
+      await api.post(
+        `/restaurants/${restaurantId}/runner/offline/conflicts/${conflict.event_id}/acknowledge`,
+        {}
+      );
+      retryNow();
+    } catch {
+      toast.error(t('food.common.loadError'));
+    }
+  };
 
   const togglePresence = async () => {
     const online = context?.presence?.online !== false;
@@ -937,7 +1143,7 @@ export default function RestaurantRunnerPage() {
 
   return (
     <PageShell hideNav hideFooter>
-      <div className="fd-page fd-runner-mode">
+      <div className={`fd-page fd-runner-mode${offlineState?.text_first ? ' fd-runner-text-first' : ''}`}>
         <div className="fd-hero fd-runner-shell-head" style={{ marginBottom: '1.5rem' }}>
           <FoodBrand />
           <h1 className="fd-hero-title">
@@ -1003,6 +1209,102 @@ export default function RestaurantRunnerPage() {
             <strong>{contextMoney(context?.cash_owed_cents)}</strong>
           </div>
         </div>
+
+
+        {/* Phase 3 offline: pending queue, conflicts, cached-job and
+            text-first truth. Pending is never shown as confirmed. */}
+        <section className="fd-runner-offline" aria-label={t('food.runner.offlineQueueTitle')}>
+          <div className="fd-runner-offline-head">
+            <strong>{t('food.runner.offlineQueueTitle')}</strong>
+            <span className="fd-card-meta">
+              {t('food.runner.offlinePending', { count: offlineState?.pending?.length || 0 })}
+            </span>
+            {(offlineState?.pending?.length || 0) > 0 && (
+              <button
+                type="button" className="fd-btn fd-btn-sm fd-runner-touch"
+                disabled={syncing} onClick={syncOffline} data-track="ui.runner-offline.sync"
+              >
+                {syncing ? t('food.runner.offlineSyncing') : t('food.runner.offlineSyncNow')}
+              </button>
+            )}
+            <button
+              type="button" className="fd-btn-secondary fd-btn-sm fd-runner-touch"
+              aria-pressed={Boolean(offlineState?.text_first)}
+              onClick={() => {
+                const current = offlineRef.current
+                  || loadOfflineState({ restaurantId, userId: userIdRef.current });
+                persistOffline({ ...current, text_first: !current.text_first });
+              }} data-track="ui.runner-offline.text-first"
+            >
+              {t('food.runner.offlineTextFirst')}
+            </button>
+          </div>
+          {(offlineState?.pending?.length || 0) > 0 && (
+            <>
+              <p className="fd-card-meta">{t('food.runner.offlinePendingNote')}</p>
+              <ul className="fd-runner-offline-list">
+                {offlineState.pending.map((event) => (
+                  <li key={event.event_id}>
+                    {t(`food.runner.offlineAction_${event.action}`)}
+                    {' · #'}{event.task_id}
+                    {' · '}{formatDateTime(event.client_ts, i18n.language, timeZone) || event.client_ts}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {usingCache && offlineState?.cached_at && (
+            <div className="fd-inv-alert" role="alert">
+              {t('food.runner.offlineCachedNote', {
+                time: formatDateTime(new Date(offlineState.cached_at).toISOString(), i18n.language, timeZone) || '',
+              })}
+            </div>
+          )}
+          {(() => {
+            const conflicts = serverConflicts
+              || (offlineState?.conflicts || []).map((event) => ({
+                event_id: event.event_id, task_id: event.task_id,
+                action: event.action, reason: event.reason,
+                client_ts: event.client_ts, resolved: false, allowed_actions: [],
+              }));
+            if (!conflicts.length) return null;
+            return (
+              <div className="fd-runner-conflicts" role="alert">
+                <h3 className="fd-runner-section-title">{t('food.runner.offlineConflictTitle')}</h3>
+                <p className="fd-card-meta">{t('food.runner.offlineConflictNote')}</p>
+                {conflicts.map((conflict) => (
+                  <div key={conflict.event_id} className="fd-runner-card">
+                    <div className="fd-card-meta">
+                      {t(`food.runner.offlineAction_${conflict.action}`)}
+                      {' · #'}{conflict.order_reference || conflict.task_id}
+                      {' · '}
+                      {t(`food.runner.offlineConflictReason_${
+                        ['state_conflict', 'illegal_runner_status_transition',
+                          'runner_task_not_assigned', 'runner_proof_required',
+                          'order_unpaid', 'device_revoked', 'sequence_gap',
+                          'sequence_replay', 'chain_mismatch', 'payload_tampered',
+                          'clock_skew', 'late_sync', 'bad_signature',
+                        ].includes(conflict.reason) ? conflict.reason : 'generic'
+                      }`)}
+                      {conflict.resolved ? ` · ${t('food.runner.offlineResolved')}` : ''}
+                    </div>
+                    {(conflict.allowed_actions || []).some((a) => a.action === 'acknowledge_conflict') && (
+                      <div className="fd-runner-actions">
+                        <button
+                          type="button" className="fd-btn fd-btn-sm fd-runner-touch"
+                          onClick={() => acknowledgeConflict(conflict)}
+                          data-track="ui.runner-offline.acknowledge"
+                        >
+                          {t('food.runner.offlineAcknowledge')}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            );
+          })()}
+        </section>
 
         {pollOffline && (
           <div className="fd-inv-alert" role="alert">
@@ -1137,6 +1439,9 @@ export default function RestaurantRunnerPage() {
               timeZone={timeZone}
               roster={dispatch?.roster || []}
               onDispatch={dispatchTask}
+              pendingStatus={offlineState ? pendingStatusFor(offlineState, task.id) : null}
+              pendingCount={offlineState ? pendingCountFor(offlineState, task.id) : 0}
+              onQueue={queueAction}
             />
           ))}
         </div>
