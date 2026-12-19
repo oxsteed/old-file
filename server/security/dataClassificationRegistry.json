@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1613,
-   "columns": 19855,
-   "jsonbColumns": 540,
+   "tables": 1616,
+   "columns": 19890,
+   "jsonbColumns": 542,
    "byClass": {
-    "O1": 13922,
-    "S1": 310,
-    "S3": 4463,
-    "S2": 1160
+    "O1": 13943,
+    "S1": 314,
+    "S3": 4472,
+    "S2": 1161
    },
    "byProtection": {
-    "plaintext-justified": 13922,
+    "plaintext-justified": 13943,
     "encrypted": 23,
-    "plaintext-debt": 5705,
-    "hashed": 202,
+    "plaintext-debt": 5715,
+    "hashed": 206,
     "never-stored": 3
    }
   }
@@ -4771,6 +4771,9 @@
   "public.restaurant_runner_contact_rules.created_by",
   "public.restaurant_runner_contact_rules.detail",
   "public.restaurant_runner_contact_rules.title",
+  "public.restaurant_runner_devices.label",
+  "public.restaurant_runner_devices.public_key_jwk",
+  "public.restaurant_runner_devices.revoked_by",
   "public.restaurant_runner_dispatch_events.from_assigned_to",
   "public.restaurant_runner_dispatch_events.reason",
   "public.restaurant_runner_dispatch_events.to_assigned_to",
@@ -4780,6 +4783,13 @@
   "public.restaurant_runner_issue_reports.severity",
   "public.restaurant_runner_location_pings.latitude",
   "public.restaurant_runner_location_pings.longitude",
+  "public.restaurant_runner_offline_conflict_resolutions.note",
+  "public.restaurant_runner_offline_conflict_resolutions.resolution",
+  "public.restaurant_runner_offline_conflict_resolutions.resolved_by",
+  "public.restaurant_runner_offline_events.action",
+  "public.restaurant_runner_offline_events.conflict_reason",
+  "public.restaurant_runner_offline_events.payload",
+  "public.restaurant_runner_offline_events.result",
   "public.restaurant_runner_payment_notes.created_by",
   "public.restaurant_runner_payment_notes.note",
   "public.restaurant_runner_proofs.created_by",
@@ -93224,6 +93234,72 @@
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
    ]
   },
+  "public.restaurant_runner_devices": {
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "label": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "last_event_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "last_seen_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "last_sequence": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "public_key_jwk": [
+    "S3",
+    "plaintext-debt",
+    "phase-jsonb: key-path classification pending; per-value encrypt S2/S3 keys, strict write gate",
+    {
+     "jsonb": true,
+     "keyPathStatus": "unclassified-pending-jsonb-phase"
+    }
+   ],
+   "restaurant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "revoked_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "revoked_by": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: default-deny classification; encrypt or justify in overrides"
+   ],
+   "runner_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
   "public.restaurant_runner_dispatch_events": {
    "actor_user_id": [
     "O1",
@@ -93373,6 +93449,129 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "task_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.restaurant_runner_offline_conflict_resolutions": {
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "event_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "note": [
+    "S2",
+    "plaintext-debt",
+    "phase-messages/phase2-personal: user-authored content, field-encrypt"
+   ],
+   "resolution": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "resolved_by": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: default-deny classification; encrypt or justify in overrides"
+   ],
+   "restaurant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.restaurant_runner_offline_events": {
+   "action": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "applied_status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "client_ts": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "conflict_reason": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "device_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "event_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "event_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "location_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "payload": [
+    "S3",
+    "plaintext-debt",
+    "phase-jsonb: key-path classification pending; per-value encrypt S2/S3 keys, strict write gate",
+    {
+     "jsonb": true,
+     "keyPathStatus": "unclassified-pending-jsonb-phase"
+    }
+   ],
+   "payload_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "prev_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "received_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "restaurant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "result": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "runner_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "sequence": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
    ],
    "task_id": [
     "O1",

@@ -29,6 +29,17 @@ const STATUS_KEYS = {
   Cancelled: 'cancelled',
 };
 
+// Proof must be an attested method, not an arbitrary string. One
+// allowlist for the online proof endpoint, the handoff path, and
+// offline signed proof events.
+const RUNNER_PROOF_METHODS = new Set(['photo', 'signature', 'customer_name', 'delivery', 'note']);
+
+function normalizeProofMethod(value) {
+  if (value === undefined || value === null) return null;
+  const canonical = String(value).trim().toLowerCase().replace(/[\s-]+/g, '_');
+  return RUNNER_PROOF_METHODS.has(canonical) ? canonical : null;
+}
+
 function statusKey(status) {
   return STATUS_KEYS[status] || 'queued';
 }
@@ -258,6 +269,8 @@ module.exports = {
   TASK_TRANSITIONS,
   STATUS_KEYS,
   statusKey,
+  RUNNER_PROOF_METHODS,
+  normalizeProofMethod,
   allowedActions,
   formatDeliveryAddress,
   deliveryArea,

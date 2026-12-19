@@ -2183,6 +2183,7 @@ describe('restaurant app-flow backend', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [accessRow()] })
       .mockResolvedValueOnce({ rows: [{ id: 901, food_order_id: ORDER_ID, assigned_to: USER_ID, task_status: 'Completed', handoff_at: '2026-06-21T04:10:00.000Z' }] })
+      .mockResolvedValueOnce({ rows: [] }) // no unresolved offline conflict (D-2339)
       .mockResolvedValueOnce({ rows: [{ id: 1100, status: 'pending' }] })
       .mockResolvedValueOnce({ rows: [{ id: 1101, task_id: 901, delivery_fee_cents: 300, tip_cents: 200, status: 'approved' }] });
 
@@ -2202,6 +2203,7 @@ describe('restaurant app-flow backend', () => {
       .mockResolvedValueOnce({ rows: [{ code: 'runner.manage', allow: true }] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ id: 901, location_id: 77, food_order_id: ORDER_ID, assigned_to: USER_ID, task_status: 'Completed', handoff_at: '2026-06-21T04:10:00.000Z' }] })
+      .mockResolvedValueOnce({ rows: [] }) // no unresolved offline conflict (D-2339)
       .mockResolvedValueOnce({ rows: [{ id: 1100, status: 'pending' }] })
       .mockResolvedValueOnce({ rows: [{ id: 1101, location_id: 77, task_id: 901, delivery_fee_cents: 300, tip_cents: 200, status: 'approved' }] });
 

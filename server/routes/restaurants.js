@@ -713,5 +713,13 @@ router.patch('/:restaurantId/runner/tasks/:taskId/status', requireRestaurantAcce
 router.post('/:restaurantId/runner/tasks/:taskId/proofs', requireRestaurantAccess(), runner.logProof);
 router.post('/:restaurantId/runner/tasks/:taskId/issues', requireRestaurantAccess(), runner.reportIssue);
 router.post('/:restaurantId/runner/tasks/:taskId/payment-notes', rejectImpersonated, requireRestaurantAccess(), runner.logPaymentNote);
+// Runner Phase 3 offline (D-2337): signed custody event sync. Device
+// enrollment, sync, revocation, and conflict acknowledgement are
+// custody/manager actions, never impersonated sessions.
+router.post('/:restaurantId/runner/offline/devices', rejectImpersonated, requireRestaurantAccess(), runner.registerRunnerDevice);
+router.delete('/:restaurantId/runner/offline/devices/:deviceId', rejectImpersonated, requireRestaurantAccess(), runner.revokeRunnerDevice);
+router.post('/:restaurantId/runner/offline/sync', rejectImpersonated, requireRestaurantAccess(), runner.syncRunnerOfflineEvents);
+router.get('/:restaurantId/runner/offline/conflicts', requireRestaurantAccess(), runner.listRunnerOfflineConflicts);
+router.post('/:restaurantId/runner/offline/conflicts/:eventId/acknowledge', rejectImpersonated, requireRestaurantAccess(), runner.acknowledgeRunnerOfflineConflict);
 
 module.exports = router;

@@ -103,6 +103,7 @@ test('runner mode and dispatch board work on mobile and RTL', { timeout: 60000 }
                   viewer: { user_id: 'manager-1', can_manage: true },
                 }};
                 if (url.endsWith('/runner/settlements')) return { data: { settlements: [], viewer: { user_id: 'manager-1', can_manage: true } } };
+                if (url.endsWith('/runner/offline/conflicts')) return { data: { conflicts: window.conflicts || [], viewer: { user_id: 'manager-1', can_manage: true } } };
                 return { data: {} };
               },
               patch: async (url, body) => {
@@ -116,6 +117,19 @@ test('runner mode and dispatch board work on mobile and RTL', { timeout: 60000 }
               },
               post: async (url, body) => {
                 window.calls.push({ method: 'post', url, body });
+                if (url.endsWith('/runner/offline/devices')) {
+                  return { data: { device: { device_id: body.deviceId, last_sequence: 0, last_event_hash: null, revoked: false } } };
+                }
+                if (url.endsWith('/runner/offline/sync')) {
+                  return { data: {
+                    results: body.events.map((e) => ({ event_id: e.event_id, result: 'applied', reason: null, applied_status: 'Ready' })),
+                    device: { device_id: body.deviceId, last_sequence: body.events.length, last_event_hash: 'a'.repeat(64), revoked: false },
+                  } };
+                }
+                if (url.includes('/offline/conflicts/')) {
+                  window.conflicts = (window.conflicts || []).map((c) => ({ ...c, resolved: true, allowed_actions: [] }));
+                  return { data: { resolved: true } };
+                }
                 return { data: {} };
               },
             };
@@ -154,7 +168,7 @@ test('runner mode and dispatch board work on mobile and RTL', { timeout: 60000 }
     page.on('pageerror', (e) => errors.push(e.message));
     page.on('dialog', (dialog) => dialog.accept(''));
     const css = fs.readFileSync(path.join(root, 'src/styles/FoodPages.css'), 'utf8');
-    await page.route('http://runner.test/**', (route) => (
+    await page.route('http://localhost/**', (route) => (
       new URL(route.request().url()).pathname === '/app.js'
         ? route.fulfill({ contentType: 'text/javascript', body: bundle.outputFiles[0].text })
         : route.fulfill({
@@ -163,7 +177,7 @@ test('runner mode and dispatch board work on mobile and RTL', { timeout: 60000 }
         })
     ));
     const tr = en.food.runner;
-    await page.goto('http://runner.test');
+    await page.goto('http://localhost/');
     await page.getByText(`Phase1 Diner: ${tr.title}`).waitFor();
     // Branded shell: no consumer nav/footer.
     assert.equal(await page.getByText('Consumer nav').count(), 0);
@@ -189,6 +203,28 @@ test('runner mode and dispatch board work on mobile and RTL', { timeout: 60000 }
     await page.getByRole('button', { name: tr.undoDecline, exact: true }).waitFor();
     await page.getByRole('button', { name: tr.undoDecline, exact: true }).click();
     await page.waitForFunction(() => window.calls.some((c) => c.url.endsWith('/decline/undo')));
+    // Phase 3 offline: panel + text-first, queue through network loss,
+    // pending badge is honest, sync on reconnect applies and clears.
+    await page.getByText(tr.offlineQueueTitle).waitFor();
+    await page.getByRole('button', { name: tr.offlineTextFirst, exact: true }).click();
+    assert.equal(await page.locator('.fd-runner-text-first').count(), 1);
+    await page.getByRole('button', { name: tr.offlineTextFirst, exact: true }).click();
+    await page.context().setOffline(true);
+    await page.getByRole('button', { name: tr.action_mark_ready, exact: true }).click();
+    await page.getByText(new RegExp(tr.offlinePendingBadge)).waitFor();
+    await page.getByText(tr.offlinePendingNote).waitFor();
+    await page.context().setOffline(false);
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await page.waitForFunction(() => window.calls.some((c) => c.url.endsWith('/runner/offline/sync')));
+    const syncCall = await page.evaluate(() => window.calls.find((c) => c.url.endsWith('/runner/offline/sync')));
+    assert.equal(syncCall.body.events.length, 1);
+    assert.equal(syncCall.body.events[0].action, 'status');
+    assert.ok(syncCall.body.events[0].signature);
+    assert.equal(syncCall.body.events[0].payload.expected_status, 'Assigned');
+    await page.waitForFunction(
+      (note) => !document.body.textContent.includes(note), tr.offlinePendingNote
+    );
+
     // Go offline: setup truth names the blocker.
     await page.getByRole('button', { name: tr.goOffline, exact: true }).click();
     await page.getByText(tr.notVisibleToDispatch, { exact: false }).waitFor();
