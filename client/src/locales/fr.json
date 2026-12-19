@@ -17778,7 +17778,110 @@
     "reviews": "Avis",
     "jobsDone": "Emplois réalisés",
     "verified": "Vérifié",
-    "ratingStars": "{{count}} étoiles"
+    "ratingStars": "{{count}} étoiles",
+    "aboutMe": "À propos de moi",
+    "services": "Services",
+    "servicesRates": "Services et tarifs",
+    "faq": "FAQ",
+    "certifications": "Certifications",
+    "licensesCertifications": "Licences et certifications",
+    "care": {
+      "trustedCaregiver": "Aidant de confiance",
+      "familiesServed": "{{count}} familles accompagnées",
+      "specialties": "Spécialités de soins",
+      "familyReviews": "Avis des familles",
+      "types": {
+        "elderCare": "Soins aux aînés",
+        "disabilitySupport": "Soutien au handicap",
+        "postSurgeryRecovery": "Récupération post-opératoire",
+        "companionship": "Compagnie",
+        "medicationReminders": "Rappels de médicaments",
+        "mealPreparation": "Préparation des repas",
+        "lightHousekeeping": "Ménage léger",
+        "transportation": "Transport"
+      }
+    },
+    "pet": {
+      "professionalPetCare": "Soins professionnels pour animaux",
+      "happyPetParents": "{{count}} propriétaires d'animaux heureux",
+      "happyPetsCaredFor": "Animaux heureux pris en charge",
+      "petsIWorkWith": "Animaux avec lesquels je travaille",
+      "aboutMeAnimals": "À propos de moi et de mon amour des animaux",
+      "furryFriends": "Mes amis à fourrure",
+      "happyParentsSay": "Ce que disent les propriétaires heureux",
+      "types": {
+        "smallDogs": "Petits chiens",
+        "mediumDogs": "Chiens moyens",
+        "largeDogs": "Grands chiens",
+        "cats": "Chats",
+        "puppies": "Chiots",
+        "seniorPets": "Animaux âgés",
+        "multiplePets": "Plusieurs animaux",
+        "exoticPets": "Animaux exotiques"
+      }
+    },
+    "tutoring": {
+      "academicTutor": "Tuteur académique et éducateur",
+      "students": "{{count}} élèves",
+      "gradeLevels": "Niveaux que j'enseigne",
+      "subjectsTitle": "Matières",
+      "sessionTypesRates": "Types de séances et tarifs",
+      "studentReviews": "Avis des élèves",
+      "qualifications": "Qualifications",
+      "grades": {
+        "elementary": "Primaire (maternelle-5e)",
+        "middleSchool": "Collège (6e-8e)",
+        "highSchool": "Lycée (9e-12e)",
+        "college": "Niveau universitaire",
+        "adultLearners": "Apprenants adultes"
+      },
+      "subjects": {
+        "math": "Mathématiques",
+        "algebra": "Algèbre",
+        "calculus": "Calcul",
+        "physics": "Physique",
+        "chemistry": "Chimie",
+        "biology": "Biologie",
+        "english": "Anglais",
+        "essayWriting": "Rédaction d'essais",
+        "history": "Histoire",
+        "spanish": "Espagnol",
+        "french": "Français",
+        "satPrep": "Préparation au SAT",
+        "actPrep": "Préparation à l'ACT",
+        "apCourses": "Cours AP"
+      }
+    },
+    "child": {
+      "specialist": "Spécialiste du développement de l'enfant",
+      "families": "{{count}} familles",
+      "ageGroups": "Groupes d'âge avec lesquels je travaille",
+      "activitiesTitle": "Activités et domaines d'intervention",
+      "programsSessions": "Programmes et séances",
+      "learningInAction": "L'apprentissage en action",
+      "whatParentsSay": "Ce que disent les parents",
+      "safetyCertifications": "Certifications de sécurité",
+      "ages": {
+        "infants": "Nourrissons",
+        "infantsRange": "0-12 mois",
+        "toddlers": "Tout-petits",
+        "toddlersRange": "1-3 ans",
+        "preschool": "Maternelle",
+        "preschoolRange": "3-5 ans",
+        "schoolAge": "Âge scolaire",
+        "schoolAgeRange": "6-12 ans"
+      },
+      "activities": {
+        "sensoryPlay": "Jeu sensoriel",
+        "creativeArts": "Arts créatifs",
+        "storytelling": "Contes",
+        "musicMovement": "Musique et mouvement",
+        "outdoorExploration": "Exploration en plein air",
+        "learningThroughPlay": "Apprendre en jouant",
+        "socialSkills": "Compétences sociales",
+        "fineMotor": "Motricité fine"
+      }
+    }
   },
   "payment": {
     "consultingCardStart": "Payer par carte",

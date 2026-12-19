@@ -24,7 +24,23 @@ Brief (long-term fix always, Emile 2026-12-17). Quality prioritized.
   `profileTemplates` strings in en/es/fr/ht/ar.
 
 Default ON: no flag; the renderer always shows only the owner-chosen
-template with owner-set data. Remaining template-internal hardcoded
-dark surfaces and English section heads migrate onto tokens/primitives
-as each template family is touched; the gate ratchets the shared layer
-so new page patches cannot reintroduce the deleted shells.
+template with owner-set data.
+
+Per-template internal migration checkpoint (2026-12-19, quality
+prioritized, smallest safe family first): the Care family
+(care_trust, pet_services, tutoring_education, child_development)
+migrated onto verified violet/indigo accent tone pairs plus the
+success/warning tones, shared `ox-template-*` surfaces, and
+`profileTemplates.*` keys in en/es/fr/ht/ar (83 new keys, none
+unused; the gate proves both). Deleted in this family: every hex and
+pale-hue class, every inline style, hardcoded dollar prices
+(services now render through the shared currency-aware bar),
+invented credentials/availability/requirements, and invented or
+zero stats (shared StatsRow omits them). Shared-piece color defaults
+are token vars now, and BadgeList/SpecialtyPill take a tone.
+Gate ratchet: `MIGRATED_FAMILIES` in the design-system test fails on
+hex, rgba, inline style, palette class, dollar price, or invented
+claim regressing into a migrated family, and verifies accent
+contrast in both themes. Remaining families (Batch1,
+EventsBeautyTech, Home, Creative, Health) migrate the same way, one
+family per checkpoint, appending to that list.

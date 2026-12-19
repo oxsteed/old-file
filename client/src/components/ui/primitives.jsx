@@ -58,7 +58,7 @@ export function StatTile({ label, value, hint }) {
   );
 }
 
-const TONES = ['neutral', 'primary', 'success', 'warning', 'error', 'info'];
+const TONES = ['neutral', 'primary', 'success', 'warning', 'error', 'info', 'violet', 'indigo'];
 function toneClass(tone) {
   return `ox-tone-${TONES.includes(tone) ? tone : 'neutral'}`;
 }

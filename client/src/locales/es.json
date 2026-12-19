@@ -17778,7 +17778,110 @@
     "reviews": "Reseñas",
     "jobsDone": "Trabajos completados",
     "verified": "Verificado",
-    "ratingStars": "{{count}} estrellas"
+    "ratingStars": "{{count}} estrellas",
+    "aboutMe": "Sobre mí",
+    "services": "Servicios",
+    "servicesRates": "Servicios y tarifas",
+    "faq": "Preguntas frecuentes",
+    "certifications": "Certificaciones",
+    "licensesCertifications": "Licencias y certificaciones",
+    "care": {
+      "trustedCaregiver": "Cuidador de confianza",
+      "familiesServed": "{{count}} familias atendidas",
+      "specialties": "Especialidades de cuidado",
+      "familyReviews": "Reseñas de familias",
+      "types": {
+        "elderCare": "Cuidado de adultos mayores",
+        "disabilitySupport": "Apoyo por discapacidad",
+        "postSurgeryRecovery": "Recuperación posquirúrgica",
+        "companionship": "Compañía",
+        "medicationReminders": "Recordatorios de medicamentos",
+        "mealPreparation": "Preparación de comidas",
+        "lightHousekeeping": "Limpieza ligera del hogar",
+        "transportation": "Transporte"
+      }
+    },
+    "pet": {
+      "professionalPetCare": "Cuidado profesional de mascotas",
+      "happyPetParents": "{{count}} dueños de mascotas felices",
+      "happyPetsCaredFor": "Mascotas felices atendidas",
+      "petsIWorkWith": "Mascotas con las que trabajo",
+      "aboutMeAnimals": "Sobre mí y mi amor por los animales",
+      "furryFriends": "Mis amigos peludos",
+      "happyParentsSay": "Lo que dicen los dueños felices",
+      "types": {
+        "smallDogs": "Perros pequeños",
+        "mediumDogs": "Perros medianos",
+        "largeDogs": "Perros grandes",
+        "cats": "Gatos",
+        "puppies": "Cachorros",
+        "seniorPets": "Mascotas mayores",
+        "multiplePets": "Varias mascotas",
+        "exoticPets": "Mascotas exóticas"
+      }
+    },
+    "tutoring": {
+      "academicTutor": "Tutor académico y educador",
+      "students": "{{count}} estudiantes",
+      "gradeLevels": "Niveles que enseño",
+      "subjectsTitle": "Materias",
+      "sessionTypesRates": "Tipos de sesión y tarifas",
+      "studentReviews": "Reseñas de estudiantes",
+      "qualifications": "Calificaciones",
+      "grades": {
+        "elementary": "Primaria (K-5)",
+        "middleSchool": "Escuela intermedia (6-8)",
+        "highSchool": "Escuela secundaria (9-12)",
+        "college": "Nivel universitario",
+        "adultLearners": "Estudiantes adultos"
+      },
+      "subjects": {
+        "math": "Matemáticas",
+        "algebra": "Álgebra",
+        "calculus": "Cálculo",
+        "physics": "Física",
+        "chemistry": "Química",
+        "biology": "Biología",
+        "english": "Inglés",
+        "essayWriting": "Redacción de ensayos",
+        "history": "Historia",
+        "spanish": "Español",
+        "french": "Francés",
+        "satPrep": "Preparación para el SAT",
+        "actPrep": "Preparación para el ACT",
+        "apCourses": "Cursos AP"
+      }
+    },
+    "child": {
+      "specialist": "Especialista en desarrollo infantil",
+      "families": "{{count}} familias",
+      "ageGroups": "Grupos de edad con los que trabajo",
+      "activitiesTitle": "Actividades y áreas de enfoque",
+      "programsSessions": "Programas y sesiones",
+      "learningInAction": "Aprendizaje en acción",
+      "whatParentsSay": "Lo que dicen los padres",
+      "safetyCertifications": "Certificaciones de seguridad",
+      "ages": {
+        "infants": "Bebés",
+        "infantsRange": "0-12 meses",
+        "toddlers": "Niños pequeños",
+        "toddlersRange": "1-3 años",
+        "preschool": "Preescolar",
+        "preschoolRange": "3-5 años",
+        "schoolAge": "Edad escolar",
+        "schoolAgeRange": "6-12 años"
+      },
+      "activities": {
+        "sensoryPlay": "Juego sensorial",
+        "creativeArts": "Artes creativas",
+        "storytelling": "Narración de cuentos",
+        "musicMovement": "Música y movimiento",
+        "outdoorExploration": "Exploración al aire libre",
+        "learningThroughPlay": "Aprendizaje a través del juego",
+        "socialSkills": "Habilidades sociales",
+        "fineMotor": "Desarrollo de la motricidad fina"
+      }
+    }
   },
   "payment": {
     "consultingCardStart": "Pagar con tarjeta",
