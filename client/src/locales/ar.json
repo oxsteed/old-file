@@ -17778,7 +17778,110 @@
     "reviews": "المراجعات",
     "jobsDone": "أعمال مكتملة",
     "verified": "موثّق",
-    "ratingStars": "{{count}} نجوم"
+    "ratingStars": "{{count}} نجوم",
+    "aboutMe": "نبذة عني",
+    "services": "الخدمات",
+    "servicesRates": "الخدمات والأسعار",
+    "faq": "الأسئلة الشائعة",
+    "certifications": "الشهادات",
+    "licensesCertifications": "التراخيص والشهادات",
+    "care": {
+      "trustedCaregiver": "مقدم رعاية موثوق",
+      "familiesServed": "خدم {{count}} أسرة",
+      "specialties": "تخصصات الرعاية",
+      "familyReviews": "تقييمات الأسر",
+      "types": {
+        "elderCare": "رعاية كبار السن",
+        "disabilitySupport": "دعم ذوي الإعاقة",
+        "postSurgeryRecovery": "التعافي بعد الجراحة",
+        "companionship": "المرافقة",
+        "medicationReminders": "تذكير بالأدوية",
+        "mealPreparation": "تحضير الوجبات",
+        "lightHousekeeping": "أعمال منزلية خفيفة",
+        "transportation": "النقل"
+      }
+    },
+    "pet": {
+      "professionalPetCare": "رعاية احترافية للحيوانات الأليفة",
+      "happyPetParents": "{{count}} من أصحاب الحيوانات السعداء",
+      "happyPetsCaredFor": "حيوانات سعيدة تمت رعايتها",
+      "petsIWorkWith": "الحيوانات التي أعمل معها",
+      "aboutMeAnimals": "نبذة عني وحبي للحيوانات",
+      "furryFriends": "أصدقائي ذوو الفراء",
+      "happyParentsSay": "ماذا يقول أصحاب الحيوانات السعداء",
+      "types": {
+        "smallDogs": "كلاب صغيرة",
+        "mediumDogs": "كلاب متوسطة",
+        "largeDogs": "كلاب كبيرة",
+        "cats": "قطط",
+        "puppies": "جراء",
+        "seniorPets": "حيوانات مسنة",
+        "multiplePets": "حيوانات متعددة",
+        "exoticPets": "حيوانات غريبة"
+      }
+    },
+    "tutoring": {
+      "academicTutor": "مدرس أكاديمي ومعلم",
+      "students": "{{count}} طالب",
+      "gradeLevels": "المستويات التي أدرّسها",
+      "subjectsTitle": "المواد",
+      "sessionTypesRates": "أنواع الجلسات والأسعار",
+      "studentReviews": "تقييمات الطلاب",
+      "qualifications": "المؤهلات",
+      "grades": {
+        "elementary": "الابتدائية (روضة-5)",
+        "middleSchool": "المتوسطة (6-8)",
+        "highSchool": "الثانوية (9-12)",
+        "college": "المستوى الجامعي",
+        "adultLearners": "المتعلمون البالغون"
+      },
+      "subjects": {
+        "math": "الرياضيات",
+        "algebra": "الجبر",
+        "calculus": "حساب التفاضل والتكامل",
+        "physics": "الفيزياء",
+        "chemistry": "الكيمياء",
+        "biology": "الأحياء",
+        "english": "اللغة الإنجليزية",
+        "essayWriting": "كتابة المقالات",
+        "history": "التاريخ",
+        "spanish": "اللغة الإسبانية",
+        "french": "اللغة الفرنسية",
+        "satPrep": "التحضير لاختبار SAT",
+        "actPrep": "التحضير لاختبار ACT",
+        "apCourses": "دورات AP"
+      }
+    },
+    "child": {
+      "specialist": "أخصائي نمو الطفل",
+      "families": "{{count}} أسرة",
+      "ageGroups": "الفئات العمرية التي أعمل معها",
+      "activitiesTitle": "الأنشطة ومجالات التركيز",
+      "programsSessions": "البرامج والجلسات",
+      "learningInAction": "التعلم أثناء الممارسة",
+      "whatParentsSay": "ماذا يقول الآباء",
+      "safetyCertifications": "شهادات السلامة",
+      "ages": {
+        "infants": "الرضّع",
+        "infantsRange": "0-12 شهرًا",
+        "toddlers": "الأطفال الصغار",
+        "toddlersRange": "1-3 سنوات",
+        "preschool": "مرحلة ما قبل المدرسة",
+        "preschoolRange": "3-5 سنوات",
+        "schoolAge": "سن المدرسة",
+        "schoolAgeRange": "6-12 سنة"
+      },
+      "activities": {
+        "sensoryPlay": "اللعب الحسي",
+        "creativeArts": "الفنون الإبداعية",
+        "storytelling": "سرد القصص",
+        "musicMovement": "الموسيقى والحركة",
+        "outdoorExploration": "الاستكشاف في الهواء الطلق",
+        "learningThroughPlay": "التعلم من خلال اللعب",
+        "socialSkills": "المهارات الاجتماعية",
+        "fineMotor": "تنمية المهارات الحركية الدقيقة"
+      }
+    }
   },
   "payment": {
     "consultingCardStart": "الدفع بالبطاقة",

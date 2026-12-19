@@ -90,3 +90,75 @@ test('profileTemplates strings exist in all five locales', () => {
     }
   }
 });
+
+test('template accent pairs pass 4.5:1 in dark and light', () => {
+  for (const accent of ['violet', 'indigo']) {
+    const fgs = [...css.matchAll(new RegExp(`--accent-${accent}-fg:\\s*(#[0-9a-f]{6})`, 'gi'))].map((m) => m[1]);
+    const bgs = [...css.matchAll(new RegExp(`--accent-${accent}-bg:\\s*(#[0-9a-f]{6})`, 'gi'))].map((m) => m[1]);
+    assert.equal(fgs.length, 2, `${accent} fg must exist in both themes`);
+    assert.equal(bgs.length, 2, `${accent} bg must exist in both themes`);
+    for (let i = 0; i < 2; i += 1) {
+      assert.ok(contrast(fgs[i], bgs[i]) >= 4.5, `${accent} theme ${i} below 4.5:1`);
+    }
+    assert.ok(css.includes(`.ox-tone-${accent}`), `missing .ox-tone-${accent}`);
+    assert.ok(primitives.includes(`'${accent}'`), `primitives must accept ${accent} tone`);
+  }
+  for (const cls of ['ox-template-page', 'ox-template-hero', 'ox-template-tone-card', 'ox-template-eyebrow', 'ox-template-avatar', 'ox-template-link']) {
+    assert.ok(css.includes(`.${cls}`), `missing .${cls}`);
+  }
+});
+
+// Ratchet: a migrated family stays migrated. CareTemplates is the
+// first; add each family here as its checkpoint lands.
+const MIGRATED_FAMILIES = ['CareTemplates.jsx'];
+test('migrated template families carry no hex, inline style, palette class, or invented copy', () => {
+  assert.ok(!/#[0-9a-f]{3,8}\b/i.test(shared), 'shared template pieces must use token vars, not hex');
+  for (const file of MIGRATED_FAMILIES) {
+    const src = read(`src/components/profileTemplates/templates/${file}`);
+    assert.ok(!/#[0-9a-f]{3,8}\b/i.test(src), `${file}: hex color regressed`);
+    assert.ok(!/rgba?\(/.test(src), `${file}: rgb/rgba regressed`);
+    assert.ok(!/style\s*=\s*\{/.test(src), `${file}: inline style regressed`);
+    assert.ok(!/\b(?:bg|text|border)-(?:purple|green|indigo|amber|yellow|orange|slate|zinc|gray|white|black)\b/.test(src),
+      `${file}: pale-hue Tailwind class regressed`);
+    assert.ok(!src.includes('$${') && !/\$\{s\.price/.test(src), `${file}: hardcoded dollar price regressed`);
+    for (const invented of ['Background Checked', 'CPR Certified', 'First Aid', 'Mandated Reporter',
+      'Mornings (7am', 'Up-to-date vaccinations', 'Online via Zoom', "?? '5.0'"]) {
+      assert.ok(!src.includes(invented), `${file}: invented claim "${invented}" regressed`);
+    }
+    assert.ok(src.includes('ox-template-page') && src.includes('ox-template-hero'), `${file} must compose template surfaces`);
+    assert.ok(src.includes('useTranslation'), `${file} must localize its copy`);
+  }
+});
+
+test('every profileTemplates key used by migrated families exists in five locales, none unused', () => {
+  const resolve = (catalog, dotted) => dotted.split('.').reduce((node, part) => node?.[part], catalog);
+  const catalogs = Object.fromEntries(['en', 'es', 'fr', 'ht', 'ar']
+    .map((locale) => [locale, JSON.parse(read(`src/locales/${locale}.json`))]));
+  const dir = join(root, 'src/components/profileTemplates/templates');
+  const corpus = [shared, index, ...readdirSync(dir).filter((f) => f.endsWith('.jsx'))
+    .map((f) => readFileSync(join(dir, f), 'utf8'))].join('\n');
+  for (const file of MIGRATED_FAMILIES) {
+    const src = read(`src/components/profileTemplates/templates/${file}`);
+    const keys = [...src.matchAll(/t\('(profileTemplates\.[^']+)'\)/g)].map((m) => m[1]);
+    assert.ok(keys.length >= 40, `${file} should localize its section heads and taxonomy`);
+    for (const key of keys) {
+      for (const [locale, catalog] of Object.entries(catalogs)) {
+        assert.ok(resolve(catalog, key), `${locale} missing ${key}`);
+      }
+    }
+  }
+  // Unused-locale cleanup guard: every leaf in the namespace is
+  // referenced by a template or the shared layer, so dead keys
+  // cannot accumulate silently.
+  const leaves = [];
+  const walk = (node, prefix) => {
+    for (const [k, v] of Object.entries(node)) {
+      if (v && typeof v === 'object') walk(v, `${prefix}.${k}`);
+      else leaves.push(`${prefix}.${k}`);
+    }
+  };
+  walk(catalogs.en.profileTemplates, 'profileTemplates');
+  for (const leaf of leaves) {
+    assert.ok(corpus.includes(`'${leaf}'`), `unused locale key ${leaf} (delete it or reference it)`);
+  }
+});

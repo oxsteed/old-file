@@ -17778,7 +17778,110 @@
     "reviews": "Revizyon",
     "jobsDone": "Travay fini",
     "verified": "Verifye",
-    "ratingStars": "{{count}} etwal"
+    "ratingStars": "{{count}} etwal",
+    "aboutMe": "Sou mwen",
+    "services": "Sèvis",
+    "servicesRates": "Sèvis ak pri",
+    "faq": "Kesyon yo poze souvan",
+    "certifications": "Sètifikasyon",
+    "licensesCertifications": "Lisans ak sètifikasyon",
+    "care": {
+      "trustedCaregiver": "Moun k ap bay swen ou ka fè konfyans",
+      "familiesServed": "{{count}} fanmi sèvi",
+      "specialties": "Espesyalite swen",
+      "familyReviews": "Revizyon fanmi yo",
+      "types": {
+        "elderCare": "Swen granmoun aje",
+        "disabilitySupport": "Sipò pou andikap",
+        "postSurgeryRecovery": "Rekiperasyon apre operasyon",
+        "companionship": "Konpayi",
+        "medicationReminders": "Rapèl medikaman",
+        "mealPreparation": "Preparasyon manje",
+        "lightHousekeeping": "Ti netwayaj kay",
+        "transportation": "Transpò"
+      }
+    },
+    "pet": {
+      "professionalPetCare": "Swen pwofesyonèl pou bèt",
+      "happyPetParents": "{{count}} pwopriyetè bèt kontan",
+      "happyPetsCaredFor": "Bèt kontan yo pran swen",
+      "petsIWorkWith": "Bèt mwen travay avèk yo",
+      "aboutMeAnimals": "Sou mwen ak lanmou mwen pou bèt",
+      "furryFriends": "Zanmi mwen ki gen fouri",
+      "happyParentsSay": "Sa pwopriyetè bèt kontan yo di",
+      "types": {
+        "smallDogs": "Ti chen",
+        "mediumDogs": "Chen mwayen",
+        "largeDogs": "Gwo chen",
+        "cats": "Chat",
+        "puppies": "Ti chen ki fèk fèt",
+        "seniorPets": "Bèt ki granmoun",
+        "multiplePets": "Plizyè bèt",
+        "exoticPets": "Bèt ekzotik"
+      }
+    },
+    "tutoring": {
+      "academicTutor": "Titè akademik ak edikatè",
+      "students": "{{count}} elèv",
+      "gradeLevels": "Nivo mwen anseye",
+      "subjectsTitle": "Matyè",
+      "sessionTypesRates": "Kalite sesyon ak pri",
+      "studentReviews": "Revizyon elèv yo",
+      "qualifications": "Kalifikasyon",
+      "grades": {
+        "elementary": "Elemantè (K-5)",
+        "middleSchool": "Lekòl mwayen (6-8)",
+        "highSchool": "Lekòl segondè (9-12)",
+        "college": "Nivo inivèsite",
+        "adultLearners": "Elèv granmoun"
+      },
+      "subjects": {
+        "math": "Matematik",
+        "algebra": "Aljèb",
+        "calculus": "Kalkil",
+        "physics": "Fizik",
+        "chemistry": "Chimi",
+        "biology": "Byoloji",
+        "english": "Angle",
+        "essayWriting": "Ekri redaksyon",
+        "history": "Istwa",
+        "spanish": "Panyòl",
+        "french": "Fransè",
+        "satPrep": "Preparasyon SAT",
+        "actPrep": "Preparasyon ACT",
+        "apCourses": "Kou AP"
+      }
+    },
+    "child": {
+      "specialist": "Espesyalis devlopman timoun",
+      "families": "{{count}} fanmi",
+      "ageGroups": "Gwoup laj mwen travay avèk yo",
+      "activitiesTitle": "Aktivite ak domèn konsantrasyon",
+      "programsSessions": "Pwogram ak sesyon",
+      "learningInAction": "Aprantisaj an aksyon",
+      "whatParentsSay": "Sa paran yo di",
+      "safetyCertifications": "Sètifikasyon sekirite",
+      "ages": {
+        "infants": "Tibebe",
+        "infantsRange": "0-12 mwa",
+        "toddlers": "Timoun piti",
+        "toddlersRange": "1-3 an",
+        "preschool": "Preskolè",
+        "preschoolRange": "3-5 an",
+        "schoolAge": "Laj lekòl",
+        "schoolAgeRange": "6-12 an"
+      },
+      "activities": {
+        "sensoryPlay": "Jwèt sansoryèl",
+        "creativeArts": "Atizay kreyatif",
+        "storytelling": "Rakonte istwa",
+        "musicMovement": "Mizik ak mouvman",
+        "outdoorExploration": "Eksplorasyon deyò",
+        "learningThroughPlay": "Aprann nan jwèt",
+        "socialSkills": "Konpetans sosyal",
+        "fineMotor": "Devlopman motrisite fen"
+      }
+    }
   },
   "payment": {
     "consultingCardStart": "Peye ak kat",

@@ -17778,7 +17778,110 @@
     "reviews": "Reviews",
     "jobsDone": "Jobs Done",
     "verified": "Verified",
-    "ratingStars": "{{count}} stars"
+    "ratingStars": "{{count}} stars",
+    "aboutMe": "About Me",
+    "services": "Services",
+    "servicesRates": "Services & Rates",
+    "faq": "FAQ",
+    "certifications": "Certifications",
+    "licensesCertifications": "Licenses & Certifications",
+    "care": {
+      "trustedCaregiver": "Trusted Caregiver",
+      "familiesServed": "{{count}} families served",
+      "specialties": "Care Specialties",
+      "familyReviews": "Family Reviews",
+      "types": {
+        "elderCare": "Elder Care",
+        "disabilitySupport": "Disability Support",
+        "postSurgeryRecovery": "Post-Surgery Recovery",
+        "companionship": "Companionship",
+        "medicationReminders": "Medication Reminders",
+        "mealPreparation": "Meal Preparation",
+        "lightHousekeeping": "Light Housekeeping",
+        "transportation": "Transportation"
+      }
+    },
+    "pet": {
+      "professionalPetCare": "Professional Pet Care",
+      "happyPetParents": "{{count}} happy pet parents",
+      "happyPetsCaredFor": "Happy Pets Cared For",
+      "petsIWorkWith": "Pets I Work With",
+      "aboutMeAnimals": "About Me & My Love for Animals",
+      "furryFriends": "My Furry Friends",
+      "happyParentsSay": "Happy Pet Parents Say",
+      "types": {
+        "smallDogs": "Small Dogs",
+        "mediumDogs": "Medium Dogs",
+        "largeDogs": "Large Dogs",
+        "cats": "Cats",
+        "puppies": "Puppies",
+        "seniorPets": "Senior Pets",
+        "multiplePets": "Multiple Pets",
+        "exoticPets": "Exotic Pets"
+      }
+    },
+    "tutoring": {
+      "academicTutor": "Academic Tutor & Educator",
+      "students": "{{count}} students",
+      "gradeLevels": "Grade Levels I Teach",
+      "subjectsTitle": "Subjects",
+      "sessionTypesRates": "Session Types & Rates",
+      "studentReviews": "Student Reviews",
+      "qualifications": "Qualifications",
+      "grades": {
+        "elementary": "Elementary (K-5)",
+        "middleSchool": "Middle School (6-8)",
+        "highSchool": "High School (9-12)",
+        "college": "College Level",
+        "adultLearners": "Adult Learners"
+      },
+      "subjects": {
+        "math": "Math",
+        "algebra": "Algebra",
+        "calculus": "Calculus",
+        "physics": "Physics",
+        "chemistry": "Chemistry",
+        "biology": "Biology",
+        "english": "English",
+        "essayWriting": "Essay Writing",
+        "history": "History",
+        "spanish": "Spanish",
+        "french": "French",
+        "satPrep": "SAT Prep",
+        "actPrep": "ACT Prep",
+        "apCourses": "AP Courses"
+      }
+    },
+    "child": {
+      "specialist": "Child Development Specialist",
+      "families": "{{count}} families",
+      "ageGroups": "Age Groups I Work With",
+      "activitiesTitle": "Activities & Focus Areas",
+      "programsSessions": "Programs & Sessions",
+      "learningInAction": "Learning in Action",
+      "whatParentsSay": "What Parents Say",
+      "safetyCertifications": "Safety Certifications",
+      "ages": {
+        "infants": "Infants",
+        "infantsRange": "0-12 mo",
+        "toddlers": "Toddlers",
+        "toddlersRange": "1-3 yrs",
+        "preschool": "Preschool",
+        "preschoolRange": "3-5 yrs",
+        "schoolAge": "School Age",
+        "schoolAgeRange": "6-12 yrs"
+      },
+      "activities": {
+        "sensoryPlay": "Sensory Play",
+        "creativeArts": "Creative Arts",
+        "storytelling": "Storytelling",
+        "musicMovement": "Music & Movement",
+        "outdoorExploration": "Outdoor Exploration",
+        "learningThroughPlay": "Learning Through Play",
+        "socialSkills": "Social Skills",
+        "fineMotor": "Fine Motor Development"
+      }
+    }
   },
   "payment": {
     "consultingCardStart": "Pay by card",
