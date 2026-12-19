@@ -192,7 +192,9 @@ describe('trusted face adapter attestation', () => {
   });
   test('recovery PIN hashes and verifies without storing the PIN', () => {
     const stored = vc.hashPin('4821');
-    expect(stored).not.toContain('4821');
+    // Salted scrypt format proves the PIN is not stored in plaintext.
+    // (A substring check is flaky: random base64 can contain '4821' by chance.)
+    expect(stored).toMatch(/^scrypt:[A-Za-z0-9+/]{22}==:[A-Za-z0-9+/]{43}=$/);
     expect(vc.verifyPin('4821', stored)).toBe(true);
     expect(vc.verifyPin('0000', stored)).toBe(false);
     expect(vc.verifyPin('4821', 'garbage')).toBe(false);

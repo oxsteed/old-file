@@ -59,7 +59,9 @@ describe('station pricing', () => {
     const h = hashPin('1234');
     expect(verifyPinHash(h, '1234')).toBe(true);
     expect(verifyPinHash(h, '9999')).toBe(false);
-    expect(h).not.toContain('1234');
+    // Salted scrypt format proves the PIN is not stored in plaintext.
+    // (A substring check is flaky: random hex can contain '1234' by chance.)
+    expect(h).toMatch(/^scrypt:[0-9a-f]{32}:[0-9a-f]{128}$/);
   });
 });
 
