@@ -13,7 +13,7 @@ const { assertScopedLocation } = require('../services/restaurantStoreBoundary');
 const { getLocationScope, assertLocationAccess } = require('../services/restaurantLocationAccessService');
 const {
   lotTotalsSubquery, usableQuantitySql, reservedQuantitySubquery,
-  availableQuantitySql, round3, payloadHash,
+  availableQuantitySql, round3, payloadHash, getStockBreakdown, createLot,
   parseLotExpiryValue, canonicalQuantity, canonicalText,
 } = require('../services/restaurantInventoryStockService');
 const { minorUnitsPerMajor, minorUnitDecimals, isValidCurrencyCode } = require('../utils/currencyPrecision');
@@ -1212,20 +1212,118 @@ exports.upsertSupplierCatalog = async (req, res, next) => {
   } catch (error) { next(error); }
 };
 
+// ── Transfers: area moves and inter-store lot moves ────────────────────────
+// One lot ledger. An area transfer records stock moving between storage
+// areas of one store and never changes on-hand; its quantity is still
+// bounded by available stock so the record can never claim more than the
+// store holds. A store transfer moves real stock: FEFO usable lots are
+// re-homed to an explicit destination item at a different store (lot
+// number and expiry preserved, untracked remainder stays untracked, no
+// invented lot), both items' on-hand move in the same transaction, and
+// transfer_out / transfer_in ledger adjustments record both legs.
+// Expired, quarantined, and reserved stock never transfers. Status is
+// forward-only: pending may complete or cancel, terminal rows are
+// immutable, and a store transfer is born completed because the stock
+// already moved atomically.
+
+const TRANSFER_TRANSITIONS = {
+  pending: new Set(['completed', 'cancelled']),
+  completed: new Set(),
+  cancelled: new Set(),
+};
+
 exports.listTransfers = async (req, res, next) => {
   try {
     const restaurantId = positiveInt(req.params.restaurantId);
     const restaurant = await restaurantAccess(req.user.id, restaurantId);
     await requireInventoryPermission(req.user.id, restaurant, VIEW_INVENTORY);
-    const scope = transferScopeClause(await getTransferScope(restaurant, req.user.id), 2);
+    const transferScope = await getTransferScope(restaurant, req.user.id);
+    const scope = transferScope?.mode === 'assigned'
+      ? { sql: ' AND (t.location_id = ANY($2::bigint[]) OR t.to_location_id = ANY($2::bigint[]))', values: [transferScope.location_ids] }
+      : { sql: '', values: [] };
     const { rows } = await pool.query(
-      `SELECT t.*, TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS transferred_by_name
+      `SELECT t.*, TRIM(CONCAT(u.first_name, ' ', u.last_name)) AS transferred_by_name,
+              fl.name AS from_location_name, tl.name AS to_location_name,
+              di.name AS destination_item_name
          FROM restaurant_inventory_transfers t
          LEFT JOIN users u ON u.id = t.transferred_by
-        WHERE t.restaurant_id = $1${scope.sql} ORDER BY t.created_at DESC LIMIT 200`,
+         LEFT JOIN restaurant_locations fl
+           ON fl.id = t.from_location_id AND fl.restaurant_id = t.restaurant_id
+         LEFT JOIN restaurant_locations tl
+           ON tl.id = t.to_location_id AND tl.restaurant_id = t.restaurant_id
+         LEFT JOIN restaurant_inventory_items di
+           ON di.id = t.destination_item_id AND di.restaurant_id = t.restaurant_id
+        WHERE t.restaurant_id = $1${scope.sql} ORDER BY t.created_at DESC LIMIT 201`,
       [restaurantId, ...scope.values]
     );
-    res.json({ transfers: rows });
+    res.json({ transfers: rows.slice(0, 200), truncated: rows.length > 200 });
+  } catch (error) { next(error); }
+};
+
+// Per-store rollup for HQ: usable / reserved / expired / quarantined / low
+// per location, scoped to the caller's stores. Stock value is only summed
+// when every priced item at the store shares one currency; mixed
+// currencies report the codes and a null value, never an invented FX rate.
+exports.getStoreRollup = async (req, res, next) => {
+  try {
+    const restaurantId = positiveInt(req.params.restaurantId);
+    const restaurant = await restaurantAccess(req.user.id, restaurantId);
+    await requireInventoryPermission(req.user.id, restaurant, VIEW_INVENTORY);
+    const scope = await getTransferScope(restaurant, req.user.id);
+    const params = [restaurantId];
+    let scopeSql = '';
+    if (scope?.mode === 'assigned') {
+      params.push(scope.location_ids);
+      scopeSql = ` AND i.location_id = ANY($${params.length}::bigint[])`;
+    }
+    const usable = usableQuantitySql('i', 'lots');
+    const { rows } = await pool.query(
+      `SELECT i.location_id, loc.name AS location_name,
+              COUNT(*)::int AS item_count,
+              COALESCE(SUM(${usable}), 0) AS usable_quantity,
+              COALESCE(SUM(COALESCE(reserved.quantity, 0)), 0) AS reserved_quantity,
+              COALESCE(SUM(COALESCE(lots.expired_quantity, 0)), 0) AS expired_quantity,
+              COALESCE(SUM(COALESCE(lots.quarantined_quantity, 0)), 0) AS quarantined_quantity,
+              COUNT(*) FILTER (
+                WHERE GREATEST(0, ${usable} - COALESCE(reserved.quantity, 0)) <= i.reorder_point
+                  AND i.reorder_point > 0
+              )::int AS low_count,
+              COALESCE(
+                jsonb_agg(DISTINCT i.unit_cost_currency_code)
+                  FILTER (WHERE i.unit_cost_currency_code IS NOT NULL AND i.unit_cost > 0),
+                '[]'::jsonb
+              ) AS cost_currencies,
+              COALESCE(SUM(${usable} * i.unit_cost)
+                FILTER (WHERE i.unit_cost > 0 AND i.unit_cost_currency_code IS NOT NULL), 0) AS stock_value
+         FROM restaurant_inventory_items i
+         LEFT JOIN restaurant_locations loc
+           ON loc.id = i.location_id AND loc.restaurant_id = i.restaurant_id
+         LEFT JOIN ${lotTotalsSubquery('$1')} lots ON lots.inventory_item_id = i.id
+         LEFT JOIN ${reservedQuantitySubquery('$1')} reserved
+           ON reserved.inventory_item_id = i.id
+        WHERE i.restaurant_id = $1 AND i.is_active = TRUE AND i.deleted_at IS NULL${scopeSql}
+        GROUP BY i.location_id, loc.name
+        ORDER BY loc.name ASC NULLS LAST
+        LIMIT 501`,
+      params
+    );
+    const stores = rows.slice(0, 500).map((row) => {
+      const currencies = Array.isArray(row.cost_currencies) ? row.cost_currencies : [];
+      return {
+        locationId: row.location_id == null ? null : Number(row.location_id),
+        locationName: row.location_name || null,
+        itemCount: Number(row.item_count) || 0,
+        usableQuantity: round3(row.usable_quantity),
+        reservedQuantity: round3(row.reserved_quantity),
+        expiredQuantity: round3(row.expired_quantity),
+        quarantinedQuantity: round3(row.quarantined_quantity),
+        lowCount: Number(row.low_count) || 0,
+        costCurrencies: currencies,
+        stockValue: currencies.length === 1 ? round3(row.stock_value) : null,
+        stockValueCurrency: currencies.length === 1 ? currencies[0] : null,
+      };
+    });
+    res.json({ stores, truncated: rows.length > 500 });
   } catch (error) { next(error); }
 };
 
@@ -1236,17 +1334,30 @@ exports.createTransfer = async (req, res, next) => {
     await requireInventoryPermission(req.user.id, restaurant, UPDATE_INVENTORY);
     const scope = await getTransferScope(restaurant, req.user.id);
     const itemId = positiveInt(req.body.itemId);
+    const destinationItemId = positiveInt(req.body.destinationItemId);
     const amount = quantity(req.body.quantity);
     if (!itemId || amount <= 0) throw new AppError('Validation failed', 400, 'validation_failed', { itemId: 'Item is required', quantity: 'Must be greater than zero' });
+    if (destinationItemId && destinationItemId === itemId) {
+      throw new AppError('Validation failed', 400, 'validation_failed', { destinationItemId: 'Destination must be a different item' });
+    }
+    const kind = destinationItemId ? 'store' : 'area';
+    const requestedStatus = TRANSFER_STATUSES.has(req.body.status) ? req.body.status : 'completed';
+    if (kind === 'store' && requestedStatus !== 'completed') {
+      throw new AppError('Validation failed', 400, 'validation_failed', {
+        status: 'A store transfer moves stock immediately and cannot be pending or cancelled',
+      });
+    }
     const clientOperationId = operationId(req.body.clientOperationId);
     const hash = payloadHash({
       itemId,
+      destinationItemId: destinationItemId || null,
+      kind,
       quantity: canonicalQuantity(amount),
       fromAreaId: positiveInt(req.body.fromAreaId),
       toAreaId: positiveInt(req.body.toAreaId),
       fromAreaName: canonicalText(text(req.body.fromAreaName, 160), 160),
       toAreaName: canonicalText(text(req.body.toAreaName, 160), 160),
-      status: TRANSFER_STATUSES.has(req.body.status) ? req.body.status : 'completed',
+      status: requestedStatus,
       note: canonicalText(text(req.body.note, 1000)),
     });
     const result = await withTransaction(pool, async (client) => {
@@ -1261,53 +1372,227 @@ exports.createTransfer = async (req, res, next) => {
             && !scope.location_ids.includes(Number(existing.location_id))) {
             throw new AppError('Transfer not found', 404, 'inventory_transfer_not_found');
           }
-          if (!existing.payload_hash || existing.payload_hash !== hash) {
+          const legacyHash = kind === 'area' ? payloadHash({
+            itemId,
+            quantity: canonicalQuantity(amount),
+            fromAreaId: positiveInt(req.body.fromAreaId),
+            toAreaId: positiveInt(req.body.toAreaId),
+            fromAreaName: canonicalText(text(req.body.fromAreaName, 160), 160),
+            toAreaName: canonicalText(text(req.body.toAreaName, 160), 160),
+            status: requestedStatus,
+            note: canonicalText(text(req.body.note, 1000)),
+          }) : null;
+          if (!existing.payload_hash || (existing.payload_hash !== hash && existing.payload_hash !== legacyHash)) {
             throw new AppError('Transfer retry payload does not match the recorded operation', 409, 'idempotency_conflict');
           }
           return { transfer: existing, replayed: true };
         }
       }
-      const { rows: [item] } = await client.query(
-        `SELECT id, name, unit, location_id FROM restaurant_inventory_items
-          WHERE id = $1 AND restaurant_id = $2 AND is_active = TRUE AND deleted_at IS NULL
-          FOR UPDATE`,
-        [itemId, restaurantId]
+      // Lock both items in id order so opposing transfers cannot deadlock.
+      const lockIds = destinationItemId ? [itemId, destinationItemId].sort((a, b) => a - b) : [itemId];
+      const { rows: lockedItems } = await client.query(
+        `SELECT id, name, unit, location_id, quantity FROM restaurant_inventory_items
+          WHERE id = ANY($1::bigint[]) AND restaurant_id = $2
+            AND is_active = TRUE AND deleted_at IS NULL
+          ORDER BY id ASC FOR UPDATE`,
+        [lockIds, restaurantId]
       );
+      const item = lockedItems.find((row) => Number(row.id) === itemId);
       if (!item) throw new AppError('Item not found', 404, 'inventory_item_not_found');
+      const destination = destinationItemId
+        ? lockedItems.find((row) => Number(row.id) === destinationItemId)
+        : null;
+      if (destinationItemId && !destination) {
+        throw new AppError('Destination item not found', 404, 'inventory_item_not_found');
+      }
       if (restaurant.effective_role !== 'owner' && restaurant.effective_membership_id) {
-        assertScopedLocation(await getLocationScope(restaurant,req.user.id,client),item.location_id);
+        const locationScope = await getLocationScope(restaurant, req.user.id, client);
+        assertScopedLocation(locationScope, item.location_id);
+        if (destination) assertScopedLocation(locationScope, destination.location_id);
       }
-      const fromAreaId = positiveInt(req.body.fromAreaId);
-      const toAreaId = positiveInt(req.body.toAreaId);
-      const { rows: areas } = await client.query(
-        `SELECT id, name FROM restaurant_inventory_storage_areas
-          WHERE restaurant_id = $1 AND id = ANY($2::bigint[]) AND is_active = TRUE`,
-        [restaurantId, [fromAreaId, toAreaId].filter(Boolean)]
+      const breakdown = await getStockBreakdown(client, restaurantId, itemId);
+      if (!breakdown || amount > breakdown.availableQuantity) {
+        throw new AppError(
+          'Transfer quantity exceeds available stock at the source store',
+          409, 'inventory_insufficient_available',
+          {
+            requestedQuantity: amount,
+            availableQuantity: breakdown ? breakdown.availableQuantity : 0,
+            reservedQuantity: breakdown ? breakdown.reservedQuantity : 0,
+            expiredQuantity: breakdown ? breakdown.expiredQuantity : 0,
+            quarantinedQuantity: breakdown ? breakdown.quarantinedQuantity : 0,
+          }
+        );
+      }
+
+      if (kind === 'area') {
+        const fromAreaId = positiveInt(req.body.fromAreaId);
+        const toAreaId = positiveInt(req.body.toAreaId);
+        const { rows: areas } = await client.query(
+          `SELECT id, name FROM restaurant_inventory_storage_areas
+            WHERE restaurant_id = $1 AND id = ANY($2::bigint[]) AND is_active = TRUE`,
+          [restaurantId, [fromAreaId, toAreaId].filter(Boolean)]
+        );
+        const fromName = areas.find((area) => Number(area.id) === fromAreaId)?.name || text(req.body.fromAreaName, 160);
+        const toName = areas.find((area) => Number(area.id) === toAreaId)?.name || text(req.body.toAreaName, 160);
+        if (!fromName || !toName || fromName === toName) {
+          throw new AppError('Validation failed', 400, 'validation_failed', { areas: 'Different source and destination areas are required' });
+        }
+        const { rows: [transfer] } = await client.query(
+          `INSERT INTO restaurant_inventory_transfers
+             (restaurant_id, location_id, item_id, item_name, quantity, unit, from_area_id, to_area_id,
+              from_area_name, to_area_name, status, note, transferred_by, client_operation_id, payload_hash,
+              kind, completed_at)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,'area',
+                   CASE WHEN $11::varchar = 'completed' THEN NOW() ELSE NULL END) RETURNING *`,
+          [restaurantId, item.location_id || null, item.id, item.name, amount, item.unit, fromAreaId, toAreaId,
+            fromName, toName, requestedStatus, text(req.body.note, 1000), req.user.id, clientOperationId, hash]
+        );
+        await logInventoryAudit(client, auditEntry(restaurant, 'transfer_created', 'transfer', transfer.id, req, {
+          itemId: transfer.item_id,
+          itemName: transfer.item_name,
+          quantity: transfer.quantity,
+          unit: transfer.unit,
+          fromAreaName: transfer.from_area_name,
+          toAreaName: transfer.to_area_name,
+          status: transfer.status,
+          kind: 'area',
+        }, clientOperationId));
+        return { transfer, replayed: false };
+      }
+
+      // Store transfer: explicit destination, different store, same unit.
+      if (item.location_id == null || destination.location_id == null
+        || Number(item.location_id) === Number(destination.location_id)) {
+        throw new AppError('Validation failed', 400, 'validation_failed', {
+          destinationItemId: 'Source and destination items must belong to different stores',
+        });
+      }
+      if (!sameUnit(item.unit, destination.unit)) {
+        throw new AppError('Validation failed', 400, 'validation_failed', {
+          destinationItemId: 'Source and destination items must share a unit',
+        });
+      }
+      const { rows: locations } = await client.query(
+        `SELECT id, name FROM restaurant_locations
+          WHERE restaurant_id = $1 AND id = ANY($2::bigint[])`,
+        [restaurantId, [item.location_id, destination.location_id]]
       );
-      const fromName = areas.find((area) => Number(area.id) === fromAreaId)?.name || text(req.body.fromAreaName, 160);
-      const toName = areas.find((area) => Number(area.id) === toAreaId)?.name || text(req.body.toAreaName, 160);
-      if (!fromName || !toName || fromName === toName) {
-        throw new AppError('Validation failed', 400, 'validation_failed', { areas: 'Different source and destination areas are required' });
+      const fromLocationName = locations.find((l) => Number(l.id) === Number(item.location_id))?.name || null;
+      const toLocationName = locations.find((l) => Number(l.id) === Number(destination.location_id))?.name || null;
+      if (!fromLocationName || !toLocationName) {
+        throw new AppError('Store not found', 404, 'restaurant_location_not_found');
       }
-      const status = TRANSFER_STATUSES.has(req.body.status) ? req.body.status : 'completed';
+
+      // FEFO usable lots move first, preserving lot number and expiry.
+      // Lots pinned to another store are not this item's stock to move;
+      // a shortfall against the lot-backed share fails closed.
+      const lotBacked = round3(Math.min(amount, breakdown.usableLotQuantity));
+      const { rows: lots } = await client.query(
+        `SELECT id, lot_number, quantity, expires_at FROM restaurant_inventory_lots
+          WHERE restaurant_id = $1 AND inventory_item_id = $2 AND quantity > 0
+            AND status = 'active'
+            AND (expires_at IS NULL OR expires_at > NOW())
+            AND (location_id = $3 OR location_id IS NULL)
+          ORDER BY expires_at ASC NULLS LAST, created_at ASC, id ASC
+          FOR UPDATE`,
+        [restaurantId, itemId, item.location_id]
+      );
+      let remainingLot = lotBacked;
+      const movedLots = [];
+      for (const lot of lots) {
+        if (remainingLot <= 0) break;
+        const take = round3(Math.min(Number(lot.quantity), remainingLot));
+        if (take <= 0) continue;
+        await client.query(
+          `UPDATE restaurant_inventory_lots SET quantity = quantity - $1, updated_at = NOW() WHERE id = $2`,
+          [take, lot.id]
+        );
+        const created = await createLot(client, {
+          restaurantId,
+          inventoryItemId: destination.id,
+          locationId: destination.location_id,
+          lotNumber: lot.lot_number,
+          quantity: take,
+          expiresAt: lot.expires_at,
+          receivedBy: req.user.id,
+        });
+        movedLots.push({ fromLotId: Number(lot.id), toLotId: Number(created.id), quantity: take, lotNumber: lot.lot_number, expiresAt: lot.expires_at });
+        remainingLot = round3(remainingLot - take);
+      }
+      if (remainingLot > 0) {
+        throw new AppError(
+          'Lot stock for this item is recorded at a different store. Reconcile the lots before transferring stock.',
+          409, 'inventory_consistency_conflict',
+          { inventoryItemId: itemId, expectedLotQuantity: lotBacked, allocatedLotQuantity: round3(lotBacked - remainingLot) }
+        );
+      }
+      const untrackedMoved = round3(amount - lotBacked);
+
+      const sourceAfter = round3(Number(item.quantity) - amount);
+      const destinationAfter = round3(Number(destination.quantity) + amount);
+      await client.query(
+        `UPDATE restaurant_inventory_items SET quantity = $1, updated_at = NOW() WHERE id = $2`,
+        [sourceAfter, item.id]
+      );
+      await client.query(
+        `UPDATE restaurant_inventory_items SET quantity = $1, updated_at = NOW() WHERE id = $2`,
+        [destinationAfter, destination.id]
+      );
+
       const { rows: [transfer] } = await client.query(
         `INSERT INTO restaurant_inventory_transfers
-           (restaurant_id, location_id, item_id, item_name, quantity, unit, from_area_id, to_area_id,
-            from_area_name, to_area_name, status, note, transferred_by, client_operation_id, payload_hash)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15) RETURNING *`,
-        [restaurantId, item.location_id || null, item.id, item.name, amount, item.unit, fromAreaId, toAreaId,
-          fromName, toName, status, text(req.body.note, 1000), req.user.id, clientOperationId, hash]
+           (restaurant_id, location_id, item_id, item_name, quantity, unit,
+            from_area_name, to_area_name, status, note, transferred_by,
+            client_operation_id, payload_hash, kind, destination_item_id,
+            from_location_id, to_location_id, lot_quantity, completed_at)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,'completed',$9,$10,$11,$12,'store',$13,$14,$15,$16,NOW())
+         RETURNING *`,
+        [restaurantId, item.location_id, item.id, item.name, amount, item.unit,
+          fromLocationName, toLocationName, text(req.body.note, 1000), req.user.id,
+          clientOperationId, hash, destination.id, item.location_id,
+          destination.location_id, lotBacked]
       );
+      await client.query(
+        `INSERT INTO restaurant_inventory_adjustments
+           (restaurant_id, location_id, item_id, item_name, adjustment_type, quantity_delta,
+            quantity_after, note, reason, adjusted_by, source_type, source_id)
+         VALUES ($1,$2,$3,$4,'transfer_out',$5,$6,$7,'store_transfer',$8,'transfer',$9)`,
+        [restaurantId, item.location_id, item.id, item.name, -amount, sourceAfter,
+          `Transferred ${amount} ${item.unit} to ${toLocationName} (${destination.name}).`,
+          req.user.id, transfer.id]
+      );
+      await client.query(
+        `INSERT INTO restaurant_inventory_adjustments
+           (restaurant_id, location_id, item_id, item_name, adjustment_type, quantity_delta,
+            quantity_after, note, reason, adjusted_by, source_type, source_id)
+         VALUES ($1,$2,$3,$4,'transfer_in',$5,$6,$7,'store_transfer',$8,'transfer',$9)`,
+        [restaurantId, destination.location_id, destination.id, destination.name, amount, destinationAfter,
+          `Received ${amount} ${destination.unit} from ${fromLocationName} (${item.name}).`,
+          req.user.id, transfer.id]
+      );
+      await syncMappedMenuAvailability(client, restaurantId, {
+        inventoryItemId: item.id, locationId: item.location_id, apply: true, createdBy: req.user.id,
+      });
+      await syncMappedMenuAvailability(client, restaurantId, {
+        inventoryItemId: destination.id, locationId: destination.location_id, apply: true, createdBy: req.user.id,
+      });
       await logInventoryAudit(client, auditEntry(restaurant, 'transfer_created', 'transfer', transfer.id, req, {
         itemId: transfer.item_id,
         itemName: transfer.item_name,
+        destinationItemId: Number(destination.id),
+        destinationItemName: destination.name,
         quantity: transfer.quantity,
         unit: transfer.unit,
-        fromAreaName: transfer.from_area_name,
-        toAreaName: transfer.to_area_name,
+        fromLocationId: Number(item.location_id),
+        toLocationId: Number(destination.location_id),
+        lotQuantity: lotBacked,
+        untrackedQuantity: untrackedMoved,
+        movedLots,
         status: transfer.status,
+        kind: 'store',
       }, clientOperationId));
-      return { transfer, replayed: false };
+      return { transfer, replayed: false, movedLots, untrackedQuantity: untrackedMoved };
     });
     res.status(result.replayed ? 200 : 201).json(result);
   } catch (error) { next(error); }
@@ -1327,18 +1612,35 @@ exports.updateTransfer = async (req, res, next) => {
       });
     }
     const scopeClause = scope?.mode === 'assigned'
-      ? ' AND (location_id = ANY($4::bigint[]))' : '';
+      ? ' AND (location_id = ANY($3::bigint[]))' : '';
     const transfer = await withTransaction(pool, async (client) => {
+      const { rows: [existing] } = await client.query(
+        `SELECT * FROM restaurant_inventory_transfers
+          WHERE id = $1 AND restaurant_id = $2${scopeClause} FOR UPDATE`,
+        [transferId, restaurantId, ...(scope?.mode === 'assigned' ? [scope.location_ids] : [])]
+      );
+      if (!existing) throw new AppError('Transfer not found', 404, 'inventory_transfer_not_found');
+      const allowed = TRANSFER_TRANSITIONS[existing.status] || new Set();
+      if (existing.status !== req.body.status && !allowed.has(req.body.status)) {
+        throw new AppError(
+          `A ${existing.status} transfer cannot become ${req.body.status}`,
+          409, 'inventory_transfer_transition_invalid',
+          { fromStatus: existing.status, toStatus: req.body.status, kind: existing.kind || 'area' }
+        );
+      }
+      if (existing.status === req.body.status) return existing;
       const { rows: [updated] } = await client.query(
         `UPDATE restaurant_inventory_transfers
-            SET status = $1, updated_at = NOW()
-          WHERE id = $2 AND restaurant_id = $3${scopeClause}
+            SET status = $1, updated_at = NOW(),
+                completed_at = CASE WHEN $1::varchar = 'completed' THEN NOW() ELSE completed_at END
+          WHERE id = $2 AND restaurant_id = $3
           RETURNING *`,
-        [req.body.status, transferId, restaurantId, ...(scope?.mode === 'assigned' ? [scope.location_ids] : [])]
+        [req.body.status, transferId, restaurantId]
       );
-      if (!updated) throw new AppError('Transfer not found', 404, 'inventory_transfer_not_found');
       await logInventoryAudit(client, auditEntry(restaurant, 'transfer_updated', 'transfer', updated.id, req, {
         status: updated.status,
+        fromStatus: existing.status,
+        kind: updated.kind || 'area',
       }));
       return updated;
     });
@@ -1807,7 +2109,17 @@ exports.createReceipt = async (req, res, next) => {
         );
         if (existing) {
           await assertLocationAccess(restaurant, req.user.id, existing.location_id, client);
-          if (!existing.payload_hash || existing.payload_hash !== hash) {
+          const legacyHash = kind === 'area' ? payloadHash({
+            itemId,
+            quantity: canonicalQuantity(amount),
+            fromAreaId: positiveInt(req.body.fromAreaId),
+            toAreaId: positiveInt(req.body.toAreaId),
+            fromAreaName: canonicalText(text(req.body.fromAreaName, 160), 160),
+            toAreaName: canonicalText(text(req.body.toAreaName, 160), 160),
+            status: requestedStatus,
+            note: canonicalText(text(req.body.note, 1000)),
+          }) : null;
+          if (!existing.payload_hash || (existing.payload_hash !== hash && existing.payload_hash !== legacyHash)) {
             throw new AppError('Receipt retry payload does not match the recorded operation', 409, 'idempotency_conflict');
           }
           return { receipt: await receiptWithLines(client, restaurantId, existing.id), replayed: true };

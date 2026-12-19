@@ -109,10 +109,10 @@ exports.listCountDue = async (req, res, next) => {
           AND (i.last_counted_at IS NULL
                OR i.last_counted_at <= NOW() - (COALESCE(i.count_interval_days, $2) || ' days')::interval)${scope.sql}
         ORDER BY i.last_counted_at ASC NULLS FIRST, i.name ASC
-        LIMIT 200`,
+        LIMIT 201`,
       [restaurantId, defaultDays, ...scope.values]
     );
-    res.json({ due: rows, defaultIntervalDays: defaultDays });
+    res.json({ due: rows.slice(0, 200), truncated: rows.length > 200, defaultIntervalDays: defaultDays });
   } catch (err) { next(err); }
 };
 
@@ -587,6 +587,20 @@ exports.expiryWatchlist = async (req, res, next) => {
     await requirePerm(req, restaurant, VIEW);
     const horizonDays = Math.min(90, Math.max(1, Number.parseInt(req.query.horizonDays, 10) || 7));
     const scope = scopeClause(restaurant.locationScope, 'i', 3);
+    const { rows: [summaryRow] } = await pool.query(
+      `SELECT COUNT(*) FILTER (WHERE l.expires_at <= NOW())::int AS expired_lots,
+              COALESCE(SUM(l.quantity) FILTER (WHERE l.expires_at <= NOW()), 0) AS expired_quantity,
+              COUNT(*) FILTER (WHERE l.expires_at > NOW())::int AS expiring_lots,
+              COUNT(*)::int AS total_lots
+         FROM restaurant_inventory_lots l
+         JOIN restaurant_inventory_items i
+           ON i.id = l.inventory_item_id AND i.restaurant_id = l.restaurant_id
+        WHERE l.restaurant_id = $1 AND l.quantity > 0 AND l.status <> 'written_off'
+          AND i.is_active = TRUE AND i.deleted_at IS NULL
+          AND l.expires_at IS NOT NULL
+          AND l.expires_at <= NOW() + ($2 || ' days')::interval${scope.sql}`,
+      [restaurantId, horizonDays, ...scope.values]
+    );
     const { rows } = await pool.query(
       `SELECT l.id AS lot_id, l.inventory_item_id, i.name AS item_name, i.unit,
               i.location_id, l.lot_number, l.quantity, l.expires_at, l.status,
@@ -603,14 +617,14 @@ exports.expiryWatchlist = async (req, res, next) => {
         LIMIT 300`,
       [restaurantId, horizonDays, ...scope.values]
     );
-    const expired = rows.filter((r) => r.is_expired);
     res.json({
       horizonDays,
       lots: rows,
+      truncated: (Number(summaryRow?.total_lots) || 0) > rows.length,
       summary: {
-        expiredLots: expired.length,
-        expiredQuantity: round3(expired.reduce((s, r) => s + (Number(r.quantity) || 0), 0)),
-        expiringLots: rows.length - expired.length,
+        expiredLots: Number(summaryRow?.expired_lots) || 0,
+        expiredQuantity: round3(summaryRow?.expired_quantity),
+        expiringLots: Number(summaryRow?.expiring_lots) || 0,
       },
     });
   } catch (err) { next(err); }
@@ -1062,10 +1076,11 @@ async function loadSuggestions(client, { restaurant, restaurantId, windowDays, i
           GROUP BY inventory_item_id
        ) open_requests ON open_requests.inventory_item_id = i.id
       WHERE ${where}
-      ORDER BY i.name ASC LIMIT 300`,
+      ORDER BY i.name ASC LIMIT 301`,
     params
   );
-  return rows.map((row) => ({
+  const truncated = rows.length > 300;
+  const suggestions = rows.slice(0, 300).map((row) => ({
     inventoryItemId: Number(row.id),
     name: row.name,
     unit: row.unit,
@@ -1087,6 +1102,7 @@ async function loadSuggestions(client, { restaurant, restaurantId, windowDays, i
       parLevel: row.par_level,
     }),
   }));
+  return { suggestions, truncated };
 }
 
 exports.replenishmentSuggestions = async (req, res, next) => {
@@ -1094,9 +1110,10 @@ exports.replenishmentSuggestions = async (req, res, next) => {
     const { restaurantId, restaurant } = await restaurantFor(req);
     await requirePerm(req, restaurant, VIEW);
     const windowDays = Math.min(90, Math.max(7, Number.parseInt(req.query.windowDays, 10) || 28));
-    const suggestions = await loadSuggestions(pool, { restaurant, restaurantId, windowDays });
+    const { suggestions, truncated } = await loadSuggestions(pool, { restaurant, restaurantId, windowDays });
     res.json({
       windowDays,
+      truncated,
       suggestions: suggestions.filter((s) => s.basis.needsOrder || s.basis.dailyUsage > 0),
     });
   } catch (err) { next(err); }
@@ -1113,7 +1130,7 @@ exports.draftReplenishment = async (req, res, next) => {
       ? [...new Set(req.body.itemIds.map((v) => parsePositiveInt(v)).filter(Boolean))].slice(0, 100)
       : null;
     const result = await withTransaction(pool, async (client) => {
-      const suggestions = await loadSuggestions(client, { restaurant, restaurantId, windowDays, itemIds });
+      const { suggestions } = await loadSuggestions(client, { restaurant, restaurantId, windowDays, itemIds });
       const created = [];
       const skipped = [];
       for (const suggestion of suggestions) {

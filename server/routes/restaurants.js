@@ -518,6 +518,7 @@ router.post('/:restaurantId/inventory/suppliers', requireRestaurantAccess(), inv
 router.get('/:restaurantId/inventory/supplier-catalog', requireRestaurantAccess(), inventoryOperations.listSupplierCatalog);
 router.put('/:restaurantId/inventory/supplier-catalog', requireRestaurantAccess(), inventoryOperations.upsertSupplierCatalog);
 router.get('/:restaurantId/inventory/transfers', requireRestaurantAccess(), inventoryOperations.listTransfers);
+router.get('/:restaurantId/inventory/store-rollup', requireRestaurantAccess(), inventoryOperations.getStoreRollup);
 router.post('/:restaurantId/inventory/transfers', requireRestaurantAccess(), inventoryOperations.createTransfer);
 router.patch('/:restaurantId/inventory/transfers/:transferId', requireRestaurantAccess(), inventoryOperations.updateTransfer);
 router.get('/:restaurantId/inventory/receipts', requireRestaurantAccess(), inventoryOperations.listReceipts);

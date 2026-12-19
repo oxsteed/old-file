@@ -280,9 +280,10 @@ describe('restaurant Inventory operations backend', () => {
   test('creates a restaurant-scoped transfer without changing total on-hand stock', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [access()] })
-      .mockResolvedValueOnce({ rows: [{ id: 5, name: 'Rice', unit: 'bag' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 5, name: 'Rice', unit: 'bag', location_id: 11, quantity: 10 }] })
+      .mockResolvedValueOnce({ rows: [{ quantity: 10, lot_quantity: 0, usable_lot_quantity: 0, expired_quantity: 0, quarantined_quantity: 0, expiring_soon_quantity: 0, reserved_quantity: 0 }] })
       .mockResolvedValueOnce({ rows: [{ id: 2, name: 'Dry Storage' }, { id: 3, name: 'Prep Kitchen' }] })
-      .mockResolvedValueOnce({ rows: [{ id: 12, item_name: 'Rice', status: 'completed' }] });
+      .mockResolvedValueOnce({ rows: [{ id: 12, item_name: 'Rice', status: 'completed', kind: 'area' }] });
 
     const response = await request(app())
       .post(`/api/restaurants/${RESTAURANT_ID}/inventory/transfers`)
@@ -291,6 +292,43 @@ describe('restaurant Inventory operations backend', () => {
     expect(response.status).toBe(201);
     expect(response.body.transfer.item_name).toBe('Rice');
     expect(mockQuery.mock.calls.some(([sql]) => /UPDATE restaurant_inventory_items/.test(sql))).toBe(false);
+  });
+
+  test('refuses an area transfer larger than available stock', async () => {
+    mockQuery
+      .mockResolvedValueOnce({ rows: [access()] })
+      .mockResolvedValueOnce({ rows: [{ id: 5, name: 'Rice', unit: 'bag', location_id: 11, quantity: 2 }] })
+      .mockResolvedValueOnce({ rows: [{ quantity: 2, lot_quantity: 0, usable_lot_quantity: 0, expired_quantity: 0, quarantined_quantity: 0, expiring_soon_quantity: 0, reserved_quantity: 1 }] });
+    const response = await request(app())
+      .post(`/api/restaurants/${RESTAURANT_ID}/inventory/transfers`)
+      .send({ itemId: 5, quantity: 5, fromAreaId: 2, toAreaId: 3 });
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('inventory_insufficient_available');
+    expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO restaurant_inventory_transfers/.test(sql))).toBe(false);
+  });
+
+  test('refuses a pending store transfer before touching stock', async () => {
+    mockQuery.mockResolvedValueOnce({ rows: [access()] });
+    const response = await request(app())
+      .post(`/api/restaurants/${RESTAURANT_ID}/inventory/transfers`)
+      .send({ itemId: 5, destinationItemId: 6, quantity: 1, status: 'pending' });
+    expect(response.status).toBe(400);
+    expect(mockQuery.mock.calls).toHaveLength(1);
+  });
+
+  test('terminal transfers cannot flip status', async () => {
+    permissions.getEffectivePermissions.mockResolvedValue({
+      permissions: new Set(['inventory.view', 'inventory.update', 'inventory.manage']), raw: {},
+    });
+    mockQuery
+      .mockResolvedValueOnce({ rows: [access({ effective_role: 'manager', effective_membership_id: 88 })] })
+      .mockResolvedValueOnce({ rows: [{ id: 12, status: 'completed', kind: 'store' }] });
+    const response = await request(app())
+      .patch(`/api/restaurants/${RESTAURANT_ID}/inventory/transfers/12`)
+      .send({ status: 'pending' });
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('inventory_transfer_transition_invalid');
+    expect(mockQuery.mock.calls.some(([sql]) => /UPDATE restaurant_inventory_transfers/.test(sql))).toBe(false);
   });
 
   test('filters transfers to assigned stores and preserves the location predicate', async () => {
@@ -304,7 +342,7 @@ describe('restaurant Inventory operations backend', () => {
     expect(response.status).toBe(200);
     expect(response.body.transfers[0].location_id).toBe(11);
     const [sql, params] = mockQuery.mock.calls[1];
-    expect(sql).toMatch(/t\.location_id = ANY\(\$2::bigint\[\]\)/);
+    expect(sql).toContain('(t.location_id = ANY($2::bigint[]) OR t.to_location_id = ANY($2::bigint[]))');
     expect(params).toEqual([RESTAURANT_ID, [11]]);
   });
 
