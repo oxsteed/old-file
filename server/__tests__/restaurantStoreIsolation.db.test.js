@@ -747,6 +747,11 @@ if (url) {
       ).toBe('queued');
     });
     test('transfer reads and retries cannot reveal sibling stock', async () => {
+      // Transfers are bounded by available stock; seed real stock first.
+      await pool.query(
+        'UPDATE restaurant_inventory_items SET quantity=5 WHERE id IN ($1,$2)',
+        [itemA.id, itemB.id],
+      );
       const key = crypto.randomUUID();
       const other = success(
         await call(inventoryOps.createTransfer, {
@@ -779,6 +784,10 @@ if (url) {
           params: { transferId: String(other.transfer.id) },
           body: { status: 'cancelled' },
         }),
+      );
+      await pool.query(
+        'UPDATE restaurant_inventory_items SET quantity=0 WHERE id IN ($1,$2)',
+        [itemA.id, itemB.id],
       );
     });
     test('receiving rejects sibling inventory before stock writes', async () => {

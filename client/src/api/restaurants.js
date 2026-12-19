@@ -171,6 +171,12 @@ export const getInventoryReplenishment = (restaurantId, params = {}) =>
   api.get(`/restaurants/${restaurantId}/inventory/replenishment/suggestions`, { params, timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data);
 export const draftInventoryReplenishment = (restaurantId, payload = {}) =>
   api.post(`/restaurants/${restaurantId}/inventory/replenishment/draft`, payload).then((r) => r.data);
+export const listInventoryTransfers = (restaurantId) =>
+  api.get(`/restaurants/${restaurantId}/inventory/transfers`, { timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data);
+export const createInventoryTransfer = (restaurantId, payload) =>
+  api.post(`/restaurants/${restaurantId}/inventory/transfers`, payload).then((r) => r.data);
+export const getInventoryStoreRollup = (restaurantId) =>
+  api.get(`/restaurants/${restaurantId}/inventory/store-rollup`, { timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data);
 export const listInventorySupplierIssuePage = (restaurantId, params = {}) =>
   api.get(`/restaurants/${restaurantId}/inventory/supplier-issues`, { params, timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data);
 
