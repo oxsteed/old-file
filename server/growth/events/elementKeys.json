@@ -4336,5 +4336,8 @@
   "ui.helperG4.reschedule.propose",
   "ui.helperG4.reschedule.withdraw",
   "ui.helperG4.workspace.dismiss",
-  "ui.learn.programs.enroll"
+  "ui.learn.programs.enroll",
+  "ui.runner-offline.acknowledge",
+  "ui.runner-offline.sync",
+  "ui.runner-offline.text-first"
 ]

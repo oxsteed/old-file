@@ -8,10 +8,10 @@ const permissionsService = require('../services/permissionsService');
 const { withTransaction } = require('../utils/transaction');
 const socketService = require('../services/socketService');
 const smsNotificationService = require('../services/smsNotificationService');
-const { consumeInventoryForOrder } = require('../services/restaurantInventoryOrderService');
 const { getLocationScope } = require('../services/restaurantLocationAccessService');
 const runnerContract = require('../services/runnerJobContract');
 const runnerDispatch = require('../services/runnerDispatch');
+const runnerOffline = require('../services/runnerOffline');
 
 // P2-8-F08: the per-type order_shipped SMS had zero callers. A runner picking
 // up a delivery food order is the food-order analog of "shipped".
@@ -72,17 +72,11 @@ function resolveTaskLocation(locationScope, value) {
   return locationId;
 }
 
-// Delivery proof must be an attested method, not an arbitrary string. The
-// runner page posts `method` (older clients post `proof_type`); both are
-// accepted and normalized to the allowlist.
-const RUNNER_PROOF_METHODS = new Set(['photo', 'signature', 'customer_name', 'delivery', 'note']);
-
-function normalizeProofMethod(value) {
-  const raw = normalizeString(value, 40);
-  if (!raw) return null;
-  const canonical = raw.toLowerCase().replace(/[\s-]+/g, '_');
-  return RUNNER_PROOF_METHODS.has(canonical) ? canonical : null;
-}
+// Delivery proof must be an attested method, not an arbitrary string.
+// The allowlist lives in runnerJobContract so online, handoff, and
+// offline proof paths validate identically.
+const RUNNER_PROOF_METHODS = runnerContract.RUNNER_PROOF_METHODS;
+const normalizeProofMethod = runnerContract.normalizeProofMethod;
 
 function parseAmount(value, field = 'amount') {
   if (value === undefined || value === null || value === '') return 0;
@@ -112,21 +106,10 @@ function assertLegalRunnerCompletion(currentStatus) {
   }
 }
 
-// M14: an order the customer pays online (pay_now) must actually be paid
-// before a runner handoff can mark it completed. Cash/pay-later orders are
-// settled at handoff by design and are unaffected.
-function assertFoodOrderPaidForHandoff(order) {
-  const paymentMode = order?.metadata?.paymentMode || order?.metadata?.payment_mode || null;
-  // All prepaid modes must be paid before handoff. COD is the only exception.
-  const prepaidModes = ['pay_now', 'oxsteed_credit', 'wallet_credit', 'wallet'];
-  if (prepaidModes.includes(paymentMode) && order.payment_status !== 'paid') {
-    throw new AppError(
-      'This order has not been paid yet and cannot be completed',
-      409,
-      'order_unpaid'
-    );
-  }
-}
+// M14: prepaid orders must be paid before handoff. The gate lives in
+// runnerOffline.applyRunnerAction so online and offline completion
+// enforce it identically.
+const assertFoodOrderPaidForHandoff = runnerOffline.assertFoodOrderPaidForHandoff;
 
 exports.TASK_TRANSITIONS = TASK_TRANSITIONS;
 exports.assertLegalRunnerCompletion = assertLegalRunnerCompletion;
@@ -414,6 +397,29 @@ exports.createContactRule = async (req, res, next) => {
   }
 };
 
+// Phase 3 (D-2337): online custody actions and offline signed events
+// share runnerOffline.applyRunnerAction. These handlers keep their
+// pre-checks and response shapes; the transaction body is the shared
+// apply path, so state/proof/paid gates cannot drift offline.
+async function applyOnlineAction(req, restaurant, restaurantId, taskId, locationScope, action, txName) {
+  const canManage = await permissionsService.hasRestaurantPermission(
+    restaurant, req.user.id, MANAGE_PERMISSION_CODES
+  );
+  const result = await withTransaction(pool, (client) => runnerOffline.applyRunnerAction(client, {
+    restaurantId,
+    taskId,
+    userId: req.user.id,
+    canManage,
+    locationIds: locationScope.mode === 'assigned' ? locationScope.location_ids : null,
+    action,
+  }), txName);
+  emitDeliveryHandoff(restaurantId, result.completedOrder);
+  if (result.completedOrder) {
+    require('../services/foodCashbackService').hookFoodCashback(result.completedOrder.id, 'earn');
+  }
+  return { ...result, canManage };
+}
+
 exports.updateTaskStatus = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
@@ -436,128 +442,16 @@ exports.updateTaskStatus = async (req, res, next) => {
         { current_status: currentTask.status, allowed_actions: runnerContract.allowedActions(currentTask, { canManage: await permissionsService.hasRestaurantPermission(restaurant, req.user.id, MANAGE_PERMISSION_CODES), userId: req.user.id }) }
       );
     }
-    const result = await withTransaction(pool, async (client) => {
-      const lockLocationPredicate = locationScope.mode === 'assigned'
-        ? ' AND location_id = ANY($3::bigint[])'
-        : '';
-      const lockParams = [restaurantId, taskId];
-      if (locationScope.mode === 'assigned') lockParams.push(locationScope.location_ids);
-      const { rows: [lockedTask] } = await client.query(
-        `SELECT *
-           FROM restaurant_runner_tasks
-          WHERE restaurant_id = $1 AND id = $2${lockLocationPredicate}
-          FOR UPDATE`,
-        lockParams
-      );
-      if (!lockedTask) throw new AppError('Runner task not found', 404, 'runner_task_not_found');
-      await assertTaskActor(restaurant, lockedTask, req.user.id);
-      if (status !== lockedTask.status && !TASK_TRANSITIONS[lockedTask.status]?.has(status)) {
-        throw new AppError(
-          `Runner task cannot move from ${lockedTask.status} to ${status}`,
-          409,
-          'illegal_runner_status_transition'
-        );
-      }
-      if (status === 'Completed' && lockedTask.requires_proof) {
-        const { rows: [proof] } = await client.query(
-          `SELECT 1 FROM restaurant_runner_proofs WHERE restaurant_id = $1 AND task_id = $2 LIMIT 1`,
-          [restaurantId, taskId]
-        );
-        if (!proof) throw new AppError('Handoff proof is required before completion', 409, 'runner_proof_required');
-      }
-
-      const { rows: [task] } = await client.query(
-        `UPDATE restaurant_runner_tasks
-            SET status = $1::varchar,
-                picked_up_at = CASE WHEN $1::varchar = 'Picked up' AND picked_up_at IS NULL THEN NOW() ELSE picked_up_at END,
-                completed_at = CASE WHEN $1::varchar = 'Completed' THEN NOW() ELSE completed_at END,
-                handoff_at = CASE WHEN $1::varchar = 'Completed' THEN COALESCE(handoff_at, NOW()) ELSE handoff_at END,
-                updated_at = NOW()
-          WHERE restaurant_id = $2 AND id = $3 AND status = $4
-            ${locationScope.mode === 'assigned' ? 'AND location_id = ANY($5::bigint[])' : ''}
-          RETURNING ${runnerContract.TASK_SUMMARY_RETURNING}`,
-        [status, restaurantId, taskId, lockedTask.status, ...(locationScope.mode === 'assigned' ? [locationScope.location_ids] : [])]
-      );
-      if (!task) throw new AppError('Runner task changed before the update completed', 409, 'runner_task_conflict');
-
-      // Leaving Issue resolves the open exception reports in the same
-      // transaction, with an append-only dispatch event naming the actor.
-      if (lockedTask.status === 'Issue' && status !== 'Issue') {
-        await client.query(
-          `UPDATE restaurant_runner_issue_reports
-              SET resolved_at = NOW(), resolved_by = $1
-            WHERE restaurant_id = $2 AND task_id = $3 AND resolved_at IS NULL`,
-          [req.user.id, restaurantId, taskId]
-        );
-        await client.query(
-          `INSERT INTO restaurant_runner_dispatch_events
-             (restaurant_id, location_id, task_id, actor_user_id, event_type, reason)
-           VALUES ($1,$2,$3,$4,'issue_resolved',$5)`,
-          [restaurantId, task.location_id, taskId, req.user.id, normalizeString(req.body.note, 1000)]
-        );
-      }
-      if (status === 'Cancelled' && lockedTask.status !== 'Cancelled') {
-        await client.query(
-          `INSERT INTO restaurant_runner_dispatch_events
-             (restaurant_id, location_id, task_id, actor_user_id, event_type, from_assigned_to, reason)
-           VALUES ($1,$2,$3,$4,'cancelled',$5,$6)`,
-          [restaurantId, task.location_id, taskId, req.user.id, lockedTask.assigned_to,
-            normalizeString(req.body.reason ?? req.body.note, 1000)]
-        );
-      }
-
-      let completedOrder = null;
-      if (status === 'Completed' && task.food_order_id) {
-        // M14: unpaid pay_now orders must not complete via status transition.
-        const { rows: [orderForHandoff] } = await client.query(
-          `SELECT id, payment_status, metadata
-             FROM food_orders
-            WHERE id = $1 AND restaurant_id = $2 AND fulfillment_type = 'delivery'
-            FOR UPDATE`,
-          [task.food_order_id, restaurantId]
-        );
-        if (orderForHandoff) assertFoodOrderPaidForHandoff(orderForHandoff);
-        const { rows: [updatedOrder] } = await client.query(
-          `UPDATE food_orders
-              SET status = 'completed',
-                  kitchen_stage = 'handed_off',
-                  completed_at = COALESCE(completed_at, NOW()),
-                  handed_off_at = COALESCE(handed_off_at, NOW()),
-                  handed_off_by = COALESCE(handed_off_by, $3),
-                  updated_at = NOW()
-            WHERE id = $1 AND restaurant_id = $2 AND fulfillment_type = 'delivery'
-              AND status IN ('accepted','preparing','ready')
-            RETURNING id, restaurant_id, location_id, status, queue_number, completed_at, handed_off_at`,
-          [task.food_order_id, restaurantId, req.user.id]
-        );
-        completedOrder = updatedOrder || null;
-        if (completedOrder) {
-          await consumeInventoryForOrder(client, {
-            restaurantId,
-            orderId: completedOrder.id,
-            locationId: completedOrder.location_id,
-            actorUserId: req.user.id,
-          });
-          await client.query(
-            `INSERT INTO restaurant_kitchen_events
-               (restaurant_id, food_order_id, event_type, from_status, to_status, reason, metadata, created_by)
-             VALUES ($1,$2,'order_delivery_handoff','ready','completed',$3,$4::jsonb,$5)`,
-            [restaurantId, completedOrder.id, normalizeString(req.body.note, 1000), JSON.stringify({ runnerTaskId: task.id }), req.user.id]
-          );
-        }
-      }
-      return { task, completedOrder };
-    }, 'restaurant_runner_status_update');
-    emitDeliveryHandoff(restaurantId, result.completedOrder);
-    if (result.completedOrder) {
-      require('../services/foodCashbackService').hookFoodCashback(result.completedOrder.id, 'earn');
-    }
+    const result = await applyOnlineAction(
+      req, restaurant, restaurantId, taskId, locationScope,
+      { type: 'status', toStatus: status, note: req.body.note, reason: req.body.reason },
+      'restaurant_runner_status_update'
+    );
     // P2-8-F08: wire the dead per-type order_shipped SMS for delivery orders.
     if (status === 'Picked up' && result.task?.task_type === 'Delivery' && result.task?.food_order_id) {
       notifyOrderPickedUpSms(result.task.food_order_id);
     }
-    const canManage = await permissionsService.hasRestaurantPermission(restaurant, req.user.id, MANAGE_PERMISSION_CODES);
-    res.json({ task: runnerContract.projectRunnerTaskSummary(result.task, { canManage, userId: req.user.id }) });
+    res.json({ task: runnerContract.projectRunnerTaskSummary(result.task, { canManage: result.canManage, userId: req.user.id }) });
   } catch (err) {
     next(err);
   }
@@ -575,9 +469,6 @@ exports.logProof = async (req, res, next) => {
     // M14: logProof completes the task, so it must obey the transition map
     // (only 'En route' -> 'Completed' is legal), not a wider allowlist.
     assertLegalRunnerCompletion(task.status);
-    // Proof is self-attested, so require both a known method and a written
-    // note. An unknown method or an empty note is a formally bypassable
-    // proof and is rejected.
     const proofMethod = normalizeProofMethod(req.body.method ?? req.body.proof_type);
     if (!proofMethod) {
       throw new AppError('Validation failed', 400, 'validation_failed', {
@@ -588,88 +479,15 @@ exports.logProof = async (req, res, next) => {
     if (!proofNote) {
       throw new AppError('A proof note is required when logging delivery proof', 400, 'proof_note_required');
     }
-    const result = await withTransaction(pool, async (client) => {
-      // Lock and re-check actor/status inside the transaction: a
-      // reassignment or completion racing the pre-checks must not let
-      // the previous runner complete the job.
-      const lockParams = [restaurantId, taskId];
-      const lockLocationPredicate = locationScope.mode === 'assigned'
-        ? ` AND location_id = ANY($${lockParams.push(locationScope.location_ids)}::bigint[])`
-        : '';
-      const { rows: [lockedTask] } = await client.query(
-        `SELECT id, assigned_to, status, food_order_id FROM restaurant_runner_tasks
-          WHERE restaurant_id = $1 AND id = $2${lockLocationPredicate} FOR UPDATE`,
-        lockParams
-      );
-      if (!lockedTask) throw new AppError('Runner task not found', 404, 'runner_task_not_found');
-      await assertTaskActor(restaurant, lockedTask, req.user.id);
-      assertLegalRunnerCompletion(lockedTask.status);
-      const { rows: [proof] } = await client.query(
-        `INSERT INTO restaurant_runner_proofs
-           (restaurant_id, task_id, method, note, created_by)
-         VALUES ($1,$2,$3,$4,$5)
-         RETURNING id, task_id, method, note, created_by, created_at`,
-        [restaurantId, taskId, proofMethod, proofNote, req.user.id]
-      );
-      const { rows: [updatedTask] } = await client.query(
-        `UPDATE restaurant_runner_tasks
-            SET status = 'Completed', completed_at = NOW(), handoff_at = COALESCE(handoff_at, NOW()), updated_at = NOW()
-          WHERE restaurant_id = $1 AND id = $2 AND status = $3
-            ${locationScope.mode === 'assigned' ? 'AND location_id = ANY($4::bigint[])' : ''}
-          RETURNING ${runnerContract.TASK_SUMMARY_RETURNING}`,
-        [restaurantId, taskId, lockedTask.status, ...(locationScope.mode === 'assigned' ? [locationScope.location_ids] : [])]
-      );
-      if (!updatedTask) throw new AppError('Runner task changed before proof was submitted', 409, 'runner_task_conflict');
-      if (updatedTask.food_order_id) {
-        // M14: unpaid pay_now orders must not complete on proof submission.
-        const { rows: [orderForHandoff] } = await client.query(
-          `SELECT id, payment_status, metadata
-             FROM food_orders
-            WHERE id = $1 AND restaurant_id = $2 AND fulfillment_type = 'delivery'
-            FOR UPDATE`,
-          [updatedTask.food_order_id, restaurantId]
-        );
-        if (orderForHandoff) assertFoodOrderPaidForHandoff(orderForHandoff);
-        const { rows: [completedOrder] } = await client.query(
-          `UPDATE food_orders
-              SET status = 'completed',
-                  kitchen_stage = 'handed_off',
-                  completed_at = COALESCE(completed_at, NOW()),
-                  handed_off_at = COALESCE(handed_off_at, NOW()),
-                  handed_off_by = COALESCE(handed_off_by, $3),
-                  updated_at = NOW()
-            WHERE id = $1 AND restaurant_id = $2 AND fulfillment_type = 'delivery'
-              AND status IN ('accepted','preparing','ready')
-            RETURNING id, restaurant_id, location_id, status, queue_number, completed_at, handed_off_at`,
-          [updatedTask.food_order_id, restaurantId, req.user.id]
-        );
-        if (completedOrder) {
-          await consumeInventoryForOrder(client, {
-            restaurantId,
-            orderId: completedOrder.id,
-            locationId: completedOrder.location_id,
-            actorUserId: req.user.id,
-          });
-          await client.query(
-            `INSERT INTO restaurant_kitchen_events
-               (restaurant_id, food_order_id, event_type, from_status, to_status, reason, metadata, created_by)
-             VALUES ($1,$2,'order_delivery_handoff','ready','completed',$3,$4::jsonb,$5)`,
-            [restaurantId, completedOrder.id, normalizeString(req.body.note, 1000), JSON.stringify({ runnerTaskId: updatedTask.id, proofId: proof.id }), req.user.id]
-          );
-        }
-        return { proof, task: updatedTask, order: completedOrder || null };
-      }
-      return { proof, task: updatedTask, order: null };
-    });
-    emitDeliveryHandoff(restaurantId, result.order);
-    if (result.order) {
-      require('../services/foodCashbackService').hookFoodCashback(result.order.id, 'earn');
-    }
-    const canManage = await permissionsService.hasRestaurantPermission(restaurant, req.user.id, MANAGE_PERMISSION_CODES);
+    const result = await applyOnlineAction(
+      req, restaurant, restaurantId, taskId, locationScope,
+      { type: 'proof', method: proofMethod, note: proofNote },
+      'restaurant_runner_proof'
+    );
     res.status(201).json({
       proof: result.proof,
-      task: runnerContract.projectRunnerTaskSummary(result.task, { canManage, userId: req.user.id }),
-      order: result.order,
+      task: runnerContract.projectRunnerTaskSummary(result.task, { canManage: result.canManage, userId: req.user.id }),
+      order: result.completedOrder,
     });
   } catch (err) {
     next(err);
@@ -688,62 +506,17 @@ exports.reportIssue = async (req, res, next) => {
     if (['Completed', 'Cancelled'].includes(task.status)) {
       throw new AppError('A terminal runner task cannot report a new issue', 409, 'runner_task_terminal');
     }
-
     const note = normalizeString(req.body.note, 2000);
     if (!note) throw new AppError('Validation failed', 400, 'validation_failed', { note: 'Issue note is required' });
-
-    const issue = await withTransaction(pool, async (client) => {
-      // Lock and re-check inside the transaction: a completion/cancel
-      // racing the pre-check must never be resurrected to Issue, and a
-      // reassignment must not let the previous runner report on the job.
-      const lockParams = [restaurantId, taskId];
-      const lockLocationPredicate = locationScope.mode === 'assigned'
-        ? ` AND location_id = ANY($${lockParams.push(locationScope.location_ids)}::bigint[])`
-        : '';
-      const { rows: [lockedTask] } = await client.query(
-        `SELECT id, assigned_to, status FROM restaurant_runner_tasks
-          WHERE restaurant_id = $1 AND id = $2${lockLocationPredicate} FOR UPDATE`,
-        lockParams
-      );
-      if (!lockedTask) throw new AppError('Runner task not found', 404, 'runner_task_not_found');
-      await assertTaskActor(restaurant, lockedTask, req.user.id);
-      if (lockedTask.status !== 'Issue' && !TASK_TRANSITIONS[lockedTask.status]?.has('Issue')) {
-        throw new AppError('A terminal runner task cannot report a new issue', 409, 'runner_task_terminal');
-      }
-      // The issue report and the task's visible status are one runner-state
-      // transition. A failed status update must not leave an untracked issue,
-      // and a failed insert must not hide the task's problem state.
-      const severity = ['low', 'medium', 'high', 'critical'].includes(
-        String(req.body.severity || '').toLowerCase()
-      ) ? String(req.body.severity).toLowerCase() : 'medium';
-      const { rows: [createdIssue] } = await client.query(
-        `INSERT INTO restaurant_runner_issue_reports
-           (restaurant_id, task_id, severity, note, created_by, issue_type)
-         VALUES ($1,$2,$3,$4,$5,$6)
-         RETURNING id, task_id, severity, note, created_by, created_at, issue_type, owner_user_id`,
-        [
-          restaurantId,
-          taskId,
-          severity,
-          note,
-          req.user.id,
-          runnerDispatch.normalizeIssueType(req.body.issueType ?? req.body.issue_type),
-        ]
-      );
-      const taskUpdate = await client.query(
-        `UPDATE restaurant_runner_tasks
-            SET status = 'Issue', updated_at = NOW()
-          WHERE restaurant_id = $1 AND id = $2 AND status = $3
-            ${locationScope.mode === 'assigned' ? 'AND location_id = ANY($4::bigint[])' : ''}`,
-        [restaurantId, taskId, lockedTask.status, ...(locationScope.mode === 'assigned' ? [locationScope.location_ids] : [])]
-      );
-      if (!taskUpdate.rowCount) {
-        const error = new AppError('Runner task is no longer available', 409, 'runner_task_not_found');
-        throw error;
-      }
-      return createdIssue;
-    }, 'report_runner_issue');
-    res.status(201).json({ issue });
+    const result = await applyOnlineAction(
+      req, restaurant, restaurantId, taskId, locationScope,
+      {
+        type: 'issue', note, severity: req.body.severity,
+        issueType: req.body.issueType ?? req.body.issue_type,
+      },
+      'report_runner_issue'
+    );
+    res.status(201).json({ issue: result.issue });
   } catch (err) {
     next(err);
   }
@@ -1193,6 +966,376 @@ exports.assignIssueOwner = async (req, res, next) => {
       return issue;
     }, 'runner_issue_owner');
     res.json({ issue: result });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Runner Phase 3 offline checkpoint (D-2337..D-2340): device keys,
+// signed event sync, conflict surface, revocation. Server state is
+// authority; a queued event is pending until sync returns applied.
+// ---------------------------------------------------------------------------
+function projectDevice(row) {
+  if (!row) return null;
+  return {
+    device_id: row.id,
+    restaurant_id: row.restaurant_id,
+    label: row.label || null,
+    last_sequence: Number(row.last_sequence || 0),
+    last_event_hash: row.last_event_hash || null,
+    revoked: Boolean(row.revoked_at),
+    revoked_at: row.revoked_at || null,
+    last_seen_at: row.last_seen_at || null,
+  };
+}
+
+exports.registerRunnerDevice = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertRunnerWork(restaurant, req.user.id);
+    const deviceId = normalizeString(req.body.deviceId ?? req.body.device_id, 64);
+    const publicKeyJwk = req.body.publicKeyJwk ?? req.body.public_key_jwk;
+    if (!deviceId || !/^[0-9a-f-]{36}$/i.test(deviceId)
+      || !runnerOffline.isValidPublicKeyJwk(publicKeyJwk)) {
+      throw new AppError('Validation failed', 400, 'validation_failed', {
+        deviceId: 'A device id and ECDSA P-256 public key are required',
+      });
+    }
+    const { rows: [existing] } = await pool.query(
+      `SELECT * FROM restaurant_runner_devices WHERE id = $1`,
+      [deviceId]
+    );
+    if (existing) {
+      // Re-registration is idempotent for the same runner/restaurant/key
+      // and returns the chain head so the client can re-anchor. A
+      // revoked device or a different key must enroll as a new device.
+      if (Number(existing.restaurant_id) !== restaurantId
+        || String(existing.runner_user_id) !== String(req.user.id)
+        || existing.public_key_jwk.x !== publicKeyJwk.x
+        || existing.public_key_jwk.y !== publicKeyJwk.y) {
+        throw new AppError('This device id is already registered to another runner or key', 409, 'runner_device_conflict');
+      }
+      if (existing.revoked_at) {
+        throw new AppError('This device was revoked; register a new device', 409, 'runner_device_revoked');
+      }
+      const { rows: [row] } = await pool.query(
+        `UPDATE restaurant_runner_devices SET last_seen_at = NOW(), updated_at = NOW()
+          WHERE id = $1 RETURNING *`,
+        [deviceId]
+      );
+      return res.json({ device: projectDevice(row) });
+    }
+    const { rows: [row] } = await pool.query(
+      `INSERT INTO restaurant_runner_devices
+         (id, restaurant_id, runner_user_id, public_key_jwk, label)
+       VALUES ($1,$2,$3,$4::jsonb,$5) RETURNING *`,
+      [deviceId, restaurantId, req.user.id, JSON.stringify(publicKeyJwk),
+        normalizeString(req.body.label, 120)]
+    );
+    return res.status(201).json({ device: projectDevice(row) });
+  } catch (err) {
+    return next(err);
+  }
+};
+
+exports.revokeRunnerDevice = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertRunnerWork(restaurant, req.user.id);
+    const canManage = await permissionsService.hasRestaurantPermission(
+      restaurant, req.user.id, MANAGE_PERMISSION_CODES
+    );
+    const deviceId = normalizeString(req.params.deviceId, 64);
+    // Own device, or any device at this restaurant for a manager.
+    const { rows: [row] } = await pool.query(
+      `UPDATE restaurant_runner_devices
+          SET revoked_at = COALESCE(revoked_at, NOW()), revoked_by = $3,
+              updated_at = NOW()
+        WHERE id = $1 AND restaurant_id = $2
+          AND ($4::boolean OR runner_user_id = $3)
+        RETURNING *`,
+      [deviceId, restaurantId, req.user.id, canManage]
+    );
+    if (!row) throw new AppError('Runner device not found', 404, 'runner_device_not_found');
+    res.json({ device: projectDevice(row) });
+  } catch (err) {
+    next(err);
+  }
+};
+
+function offlineActionFromEvent(event) {
+  const payload = event.payload || {};
+  if (event.action === 'status') {
+    return { type: 'status', toStatus: payload.to_status, note: payload.note };
+  }
+  if (event.action === 'proof') {
+    return { type: 'proof', method: payload.method, note: payload.note };
+  }
+  return {
+    type: 'issue', note: payload.note, severity: payload.severity,
+    issueType: payload.issue_type,
+  };
+}
+
+// One event, one transaction: duplicate check, signature, chain/timing
+// classification, apply under savepoint, append-only inbox row, and the
+// device head advance commit or roll back together.
+async function syncOneOfflineEvent({
+  restaurantId, userId, canManage, locationScope, device, event,
+}) {
+  const shapeError = runnerOffline.validateEventShape(event, {
+    restaurantId, deviceId: device.id,
+  });
+  if (shapeError) {
+    return { event_id: event?.event_id || null, result: 'rejected', reason: shapeError };
+  }
+  if (!runnerOffline.verifyEventSignature(device.public_key_jwk, event)) {
+    // Unauthenticated bytes are never recorded as runner history.
+    return { event_id: event.event_id, result: 'rejected', reason: 'bad_signature' };
+  }
+  const result = await withTransaction(pool, async (client) => {
+    const { rows: [lockedDevice] } = await client.query(
+      `SELECT * FROM restaurant_runner_devices WHERE id = $1 FOR UPDATE`,
+      [device.id]
+    );
+    const { rows: [duplicate] } = await client.query(
+      `SELECT event_id, result, conflict_reason, applied_status
+         FROM restaurant_runner_offline_events WHERE event_id = $1`,
+      [event.event_id]
+    );
+    if (duplicate) {
+      return {
+        event_id: duplicate.event_id, result: duplicate.result,
+        reason: duplicate.conflict_reason, applied_status: duplicate.applied_status,
+        duplicate: true, device: projectDevice(lockedDevice),
+      };
+    }
+
+    let conflict = null;
+    if (lockedDevice.revoked_at) conflict = 'device_revoked';
+    else if (Number(event.sequence) <= Number(lockedDevice.last_sequence)) conflict = 'sequence_replay';
+    else if (Number(event.sequence) > Number(lockedDevice.last_sequence) + 1) conflict = 'sequence_gap';
+    else if ((event.prev_hash || null) !== (lockedDevice.last_event_hash || null)) conflict = 'chain_mismatch';
+    else if (runnerOffline.payloadHash(event.payload) !== event.payload_hash) conflict = 'payload_tampered';
+    else conflict = runnerOffline.timingConflict(event.client_ts);
+
+    let applied = null;
+    if (!conflict) {
+      // Expected-state guard: the runner queued against a known status.
+      // If server state moved (reassign, manager action, another
+      // device), surface a conflict instead of overwriting it.
+      const expected = event.payload.expected_status || null;
+      await client.query('SAVEPOINT runner_offline_apply');
+      try {
+        if (expected) {
+          const { rows: [taskRow] } = await client.query(
+            `SELECT status FROM restaurant_runner_tasks
+              WHERE restaurant_id = $1 AND id = $2`,
+            [restaurantId, Number(event.task_id)]
+          );
+          if (!taskRow) throw new AppError('Runner task not found', 404, 'runner_task_not_found');
+          if (taskRow.status !== expected) {
+            throw new AppError('Runner task state changed before sync', 409, 'state_conflict');
+          }
+        }
+        applied = await runnerOffline.applyRunnerAction(client, {
+          restaurantId,
+          taskId: Number(event.task_id),
+          userId,
+          canManage,
+          locationIds: locationScope.mode === 'assigned' ? locationScope.location_ids : null,
+          action: offlineActionFromEvent(event),
+        });
+        await client.query('RELEASE SAVEPOINT runner_offline_apply');
+      } catch (err) {
+        await client.query('ROLLBACK TO SAVEPOINT runner_offline_apply');
+        await client.query('RELEASE SAVEPOINT runner_offline_apply');
+        conflict = err.code || 'apply_failed';
+        applied = null;
+      }
+    }
+
+    const eventHash = runnerOffline.eventHash(event);
+    const { rows: [taskMeta] } = await client.query(
+      `SELECT location_id FROM restaurant_runner_tasks
+        WHERE restaurant_id = $1 AND id = $2`,
+      [restaurantId, Number(event.task_id)]
+    );
+    await client.query(
+      `INSERT INTO restaurant_runner_offline_events
+         (event_id, restaurant_id, location_id, device_id, runner_user_id,
+          task_id, action, payload, payload_hash, prev_hash, event_hash,
+          sequence, client_ts, result, conflict_reason, applied_status)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8::jsonb,$9,$10,$11,$12,$13,$14,$15,$16)`,
+      [event.event_id, restaurantId, taskMeta?.location_id ?? null, device.id,
+        userId, Number(event.task_id), event.action, JSON.stringify(event.payload),
+        event.payload_hash, event.prev_hash || null, eventHash,
+        Number(event.sequence), event.client_ts,
+        applied ? 'applied' : 'conflict', conflict,
+        applied ? applied.task.status : null]
+    );
+    // D-2340: authenticated events advance the head even on conflict,
+    // except replays at or below the head, which must not rewind it.
+    let head = lockedDevice;
+    if (Number(event.sequence) > Number(lockedDevice.last_sequence)) {
+      const { rows: [updated] } = await client.query(
+        `UPDATE restaurant_runner_devices
+            SET last_sequence = $2, last_event_hash = $3,
+                last_seen_at = NOW(), updated_at = NOW()
+          WHERE id = $1 RETURNING *`,
+        [device.id, Number(event.sequence), eventHash]
+      );
+      head = updated;
+    }
+    return {
+      event_id: event.event_id,
+      result: applied ? 'applied' : 'conflict',
+      reason: conflict,
+      applied_status: applied ? applied.task.status : null,
+      completed_order: applied?.completedOrder || null,
+      device: projectDevice(head),
+    };
+  }, 'runner_offline_sync_event');
+  if (result.completed_order) {
+    emitDeliveryHandoff(restaurantId, result.completed_order);
+    require('../services/foodCashbackService').hookFoodCashback(result.completed_order.id, 'earn');
+    delete result.completed_order;
+  }
+  return result;
+}
+
+exports.syncRunnerOfflineEvents = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertRunnerWork(restaurant, req.user.id);
+    const canManage = await permissionsService.hasRestaurantPermission(
+      restaurant, req.user.id, MANAGE_PERMISSION_CODES
+    );
+    const locationScope = await getLocationScope(restaurant, req.user.id);
+    const deviceId = normalizeString(req.body.deviceId ?? req.body.device_id, 64);
+    const events = Array.isArray(req.body.events) ? req.body.events : null;
+    if (!deviceId || !events || events.length === 0 || events.length > runnerOffline.MAX_BATCH) {
+      throw new AppError('Validation failed', 400, 'validation_failed', {
+        events: `deviceId and 1-${runnerOffline.MAX_BATCH} events are required`,
+      });
+    }
+    const { rows: [device] } = await pool.query(
+      `SELECT * FROM restaurant_runner_devices
+        WHERE id = $1 AND restaurant_id = $2 AND runner_user_id = $3`,
+      [deviceId, restaurantId, req.user.id]
+    );
+    if (!device) {
+      throw new AppError('Runner device is not registered', 404, 'runner_device_not_registered');
+    }
+    const results = [];
+    let head = projectDevice(device);
+    for (const event of events) {
+      // Sequential on purpose: chain order is the apply order.
+      // eslint-disable-next-line no-await-in-loop
+      const result = await syncOneOfflineEvent({
+        restaurantId, userId: req.user.id, canManage, locationScope, device, event,
+      });
+      if (result.device) head = result.device;
+      delete result.device;
+      results.push(result);
+    }
+    res.json({ results, device: head });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.listRunnerOfflineConflicts = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertRunnerWork(restaurant, req.user.id);
+    const canManage = await permissionsService.hasRestaurantPermission(
+      restaurant, req.user.id, MANAGE_PERMISSION_CODES
+    );
+    const locationScope = await getLocationScope(restaurant, req.user.id);
+    const params = [restaurantId];
+    let scope = '';
+    if (!canManage) {
+      params.push(req.user.id);
+      scope += ` AND e.runner_user_id = $${params.length}`;
+    }
+    if (locationScope.mode === 'assigned') {
+      params.push(locationScope.location_ids);
+      scope += ` AND (e.location_id IS NULL OR e.location_id = ANY($${params.length}::bigint[]))`;
+    }
+    const { rows } = await pool.query(
+      `SELECT e.event_id, e.task_id, e.action, e.payload, e.sequence,
+              e.client_ts, e.received_at, e.conflict_reason,
+              e.runner_user_id, t.status AS current_status,
+              t.order_reference,
+              r.resolved_by, r.created_at AS resolved_at
+         FROM restaurant_runner_offline_events e
+         LEFT JOIN restaurant_runner_tasks t ON t.id = e.task_id
+         LEFT JOIN restaurant_runner_offline_conflict_resolutions r
+           ON r.event_id = e.event_id
+        WHERE e.restaurant_id = $1 AND e.result = 'conflict'${scope}
+        ORDER BY r.created_at IS NOT NULL, e.received_at DESC
+        LIMIT 100`,
+      params
+    );
+    res.json({
+      conflicts: rows.map((row) => ({
+        event_id: row.event_id,
+        task_id: row.task_id,
+        order_reference: row.order_reference || null,
+        action: row.action,
+        payload: row.payload,
+        sequence: Number(row.sequence),
+        client_ts: row.client_ts,
+        received_at: row.received_at,
+        reason: row.conflict_reason,
+        current_status: row.current_status || null,
+        runner_user_id: row.runner_user_id,
+        resolved: Boolean(row.resolved_at),
+        resolved_by: row.resolved_by || null,
+        resolved_at: row.resolved_at || null,
+        allowed_actions: canManage && !row.resolved_at
+          ? [{ action: 'acknowledge_conflict' }] : [],
+      })),
+      viewer: { user_id: req.user.id, can_manage: canManage },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.acknowledgeRunnerOfflineConflict = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertManage(restaurant, req.user.id);
+    const eventId = normalizeString(req.params.eventId, 64);
+    const { rows: [event] } = await pool.query(
+      `SELECT event_id FROM restaurant_runner_offline_events
+        WHERE event_id = $1 AND restaurant_id = $2 AND result = 'conflict'`,
+      [eventId, restaurantId]
+    );
+    if (!event) throw new AppError('Offline conflict not found', 404, 'runner_offline_conflict_not_found');
+    const { rows: [resolution] } = await pool.query(
+      `INSERT INTO restaurant_runner_offline_conflict_resolutions
+         (event_id, restaurant_id, resolved_by, note)
+       VALUES ($1,$2,$3,$4)
+       ON CONFLICT (event_id) DO NOTHING
+       RETURNING event_id, resolved_by, created_at`,
+      [eventId, restaurantId, req.user.id, normalizeString(req.body.note, 1000)]
+    );
+    res.json({
+      event_id: eventId,
+      resolved: true,
+      already_resolved: !resolution,
+      resolved_by: resolution?.resolved_by || null,
+      resolved_at: resolution?.created_at || null,
+    });
   } catch (err) {
     next(err);
   }

@@ -3586,3 +3586,21 @@ html.dark .fd-runner-roster-row { background: #1e293b; border-color: #334155; }
   .fd-runner-home { grid-template-columns: 1fr; }
   .fd-runner-presence .fd-btn-secondary { flex: 1 1 auto; }
 }
+
+/* Runner Phase 3 offline (D-2337): queue/conflict surface + text-first
+   low-bandwidth mode. Logical properties keep RTL intact. */
+.fd-runner-offline {
+  margin-bottom: 1.5rem; padding: 1rem;
+  border: 1px solid var(--border-color, #e2e8f0); border-radius: 12px;
+}
+.fd-runner-offline-head {
+  display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;
+}
+.fd-runner-offline-list { margin: 0.5rem 0 0; padding-inline-start: 1.25rem; }
+.fd-runner-pending-tag { background: #b45309; color: #fff; margin-inline-start: 0.5rem; }
+.fd-runner-conflicts { margin-top: 1rem; }
+.fd-runner-text-first { font-size: 1.125rem; line-height: 1.6; }
+.fd-runner-text-first .fd-inv-kpis,
+.fd-runner-text-first .fd-runner-address a { display: none; }
+.fd-runner-text-first .fd-runner-card,
+.fd-runner-text-first .fd-runner-offer { box-shadow: none; }
