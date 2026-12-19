@@ -109,6 +109,12 @@ test('marks collected when the helper transfer succeeds', async () => {
     feeToHelper: 500,
   });
 
+  // Through the payout rail with a deterministic idempotency key, so a
+  // retry dedupes instead of paying the helper twice.
+  expect(stripeMock.transfers.create).toHaveBeenCalledWith(
+    expect.objectContaining({ amount: 500, destination: 'acct_helper', source_transaction: 'ch_1' }),
+    { idempotencyKey: 'cancellation-fee-transfer:44' },
+  );
   const [, params] = feeUpdateCall();
   expect(params[0]).toBe('ch_1');
   expect(params[1]).toBe('tr_1');
