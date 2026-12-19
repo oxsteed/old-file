@@ -58,6 +58,8 @@
   "restaurant_time_correction_request",
   "restaurant_time_correction_send",
   "restaurant_time_off_request",
+  "restaurant_time_offline_sync",
+  "staff_offline_conflict_acknowledge",
   "ui.006bbf9fdf.1",
   "ui.006bbf9fdf.2",
   "ui.008c76b67b.1",

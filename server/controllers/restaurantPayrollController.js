@@ -1216,6 +1216,33 @@ exports.finalizePayRun = async (req, res, next) => {
           { count: Number(pendingCorrectionRow.n) }
         );
       }
+      // Portal Phase 2 (D-2347): an unresolved offline punch conflict
+      // whose claimed time falls in the period (widened a day each
+      // side: claimed instants are UTC, periods are store-local, and
+      // money fails closed) means the pay basis is
+      // not settled; the manager acknowledges (and corrects the punch
+      // through the correction flow where needed) before finalizing.
+      const { rows: [offlineConflictRow] } = await client.query(
+        `SELECT COUNT(*)::int AS n
+           FROM business_staff_offline_punch_events e
+           LEFT JOIN business_staff_offline_punch_resolutions r
+             ON r.event_id = e.event_id
+          WHERE e.business_id = $1 AND e.result = 'conflict'
+            AND r.event_id IS NULL
+            AND e.client_ts::date >= $2::date - 1 AND e.client_ts::date <= $3::date + 1
+            ${scoped ? 'AND (e.location_id IS NULL OR e.location_id = ANY($4::bigint[]))' : ''}`,
+        scoped
+          ? [restaurant.business_id, periodFrom, periodTo, runLocationIds]
+          : [restaurant.business_id, periodFrom, periodTo]
+      );
+      if (Number(offlineConflictRow?.n || 0) > 0) {
+        throw new AppError(
+          'Some offline punches in this period need manager review; review them before finalizing',
+          409,
+          'pay_run_finalize_offline_punch_conflicts',
+          { count: Number(offlineConflictRow.n) }
+        );
+      }
       const { rows: [pendingTipRow] } = await client.query(
         `SELECT COUNT(*)::int AS n FROM restaurant_declared_cash_tips
           WHERE restaurant_id = $1 AND business_date >= $2 AND business_date <= $3
