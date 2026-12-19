@@ -18,6 +18,8 @@ export function StaffScheduler({ businessId, isManager = false }) {
   const [timeOff, setTimeOff] = useState([]);
   // Phase 2: pending punch corrections awaiting a manager decision.
   const [corrections, setCorrections] = useState([]);
+  // Portal Phase 2: offline punches that need manager review.
+  const [offlineConflicts, setOfflineConflicts] = useState([]);
   const [loading, setLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ user_id: '', shift_start: '', shift_end: '', role: '', notes: '' });
@@ -186,6 +188,10 @@ export function StaffScheduler({ businessId, isManager = false }) {
           const corr = await api.get(`/businesses/${businessId}/staff/time-entry-corrections`, { params: { status: 'pending' } });
           setCorrections(Array.isArray(corr.data) ? corr.data : []);
         } catch { setCorrections([]); }
+        try {
+          const conf = await api.get(`/businesses/${businessId}/staff/offline-punch/conflicts`);
+          setOfflineConflicts((conf.data?.conflicts || []).filter((c) => !c.resolved));
+        } catch { setOfflineConflicts([]); }
       }
     }
     catch { toast.error(t('businessHub.staffScheduler.toastLoadTimeFail')); }
@@ -208,6 +214,14 @@ export function StaffScheduler({ businessId, isManager = false }) {
       toast.success(t('businessHub.staffScheduler.corrections.decided'));
       loadTime();
     } catch { toast.error(t('businessHub.staffScheduler.corrections.decideFail')); }
+  };
+
+  const acknowledgeOfflineConflict = async (eventId) => {
+    try {
+      await api.post(`/businesses/${businessId}/staff/offline-punch/conflicts/${eventId}/acknowledge`, {});
+      toast.success(t('businessHub.staffScheduler.offlineConflicts.acknowledged'));
+      loadTime();
+    } catch { toast.error(t('businessHub.staffScheduler.offlineConflicts.acknowledgeFail')); }
   };
 
   const loadTimeOff = async () => {
@@ -960,6 +974,42 @@ export function StaffScheduler({ businessId, isManager = false }) {
                   <div className="staff-sched-correction-actions">
                     <button onClick={() => decideCorrection(c.id, 'approved')} className="staff-sched-correction-approve" data-track="ui.34ed3b0a4c.15">{t('businessHub.staffScheduler.corrections.approve')}</button>
                     <button onClick={() => decideCorrection(c.id, 'rejected')} className="staff-sched-correction-reject" data-track="ui.34ed3b0a4c.16">{t('businessHub.staffScheduler.corrections.reject')}</button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {isManager && offlineConflicts.length > 0 && (
+            <div className="staff-sched-corrections">
+              <div className="staff-sched-corrections-head">
+                <h4>{t('businessHub.staffScheduler.offlineConflicts.title')}</h4>
+              </div>
+              <p className="staff-sched-corrections-empty">
+                {t('businessHub.staffScheduler.offlineConflicts.body')}
+              </p>
+              {offlineConflicts.map((c) => (
+                <div key={c.event_id} className="staff-sched-correction-row">
+                  <div className="staff-sched-correction-text">
+                    <div className="staff-sched-correction-title">
+                      {c.user_name || ''} · {t(`businessHub.staffScheduler.offlineConflicts.actions.${['clock_in', 'clock_out', 'break_start', 'break_end'].includes(c.action) ? c.action : 'generic'}`)}
+                    </div>
+                    <div className="staff-sched-correction-detail">
+                      {new Date(c.client_ts).toLocaleString(i18n.language)}
+                      {' · '}{t(`businessHub.staffScheduler.offlineConflicts.reasons.${[
+                        'pin_required_offline', 'geofence_unverified', 'outside_geofence',
+                        'minor_review_required', 'already_clocked_in', 'no_open_punch',
+                        'break_already_started', 'no_open_break', 'punch_out_of_order',
+                        'punch_too_long', 'break_attestation_required', 'location_required',
+                        'location_not_found', 'invalid_location_id', 'invalid_entry',
+                        'device_revoked', 'sequence_replay', 'sequence_gap',
+                        'chain_mismatch', 'payload_tampered', 'clock_skew', 'late_sync',
+                      ].includes(c.reason) ? c.reason : 'generic'}`)}
+                    </div>
+                  </div>
+                  <div className="staff-sched-correction-actions">
+                    <button onClick={() => acknowledgeOfflineConflict(c.event_id)} className="staff-sched-correction-approve" data-track="staff_offline_conflict_acknowledge">
+                      {t('businessHub.staffScheduler.offlineConflicts.acknowledge')}
+                    </button>
                   </div>
                 </div>
               ))}

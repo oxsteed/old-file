@@ -11082,6 +11082,45 @@
         "decided": "Correction decided",
         "decideFail": "Failed to decide the correction"
       },
+      "offlineConflicts": {
+        "title": "Offline punches needing review",
+        "body": "These punches were recorded offline and could not be applied automatically. Acknowledging closes the review item; it does not change the punch. Use a punch correction if the record itself must change.",
+        "acknowledge": "Acknowledge",
+        "acknowledged": "Offline punch review closed",
+        "acknowledgeFail": "Could not close the review item",
+        "actions": {
+          "clock_in": "Clock in",
+          "clock_out": "Clock out",
+          "break_start": "Start break",
+          "break_end": "End break",
+          "generic": "Punch"
+        },
+        "reasons": {
+          "pin_required_offline": "This store requires a staff PIN, which is never stored offline, so the punch needs review.",
+          "geofence_unverified": "The store location check could not be verified offline.",
+          "outside_geofence": "The punch location was outside this store.",
+          "minor_review_required": "Minor labor rules need a manager check for this punch.",
+          "already_clocked_in": "The employee was already clocked in when this synced.",
+          "no_open_punch": "No open punch matched this action when it synced.",
+          "break_already_started": "A break was already in progress.",
+          "no_open_break": "No break was in progress to end.",
+          "punch_out_of_order": "The punch time was out of order with the open punch.",
+          "punch_too_long": "The shift was longer than a day and needs review.",
+          "break_attestation_required": "A meal-break statement is still needed.",
+          "location_required": "No single authorized store could be determined.",
+          "location_not_found": "The store on this punch was not found.",
+          "invalid_location_id": "The store on this punch was not valid.",
+          "invalid_entry": "The punch reference was not valid.",
+          "device_revoked": "This device was revoked, so its queued punches were not applied.",
+          "sequence_replay": "This punch was already recorded from the device.",
+          "sequence_gap": "An earlier queued punch from this device is missing.",
+          "chain_mismatch": "The queued punch chain did not match the record.",
+          "payload_tampered": "The queued punch did not match its signature record.",
+          "clock_skew": "The device clock was ahead, so this punch needs review.",
+          "late_sync": "This punch synced more than 72 hours after it happened.",
+          "generic": "The punch record changed before this synced."
+        }
+      },
       "closeStale": {
         "button": "Run close-of-day check",
         "done": "{{count}} forgotten punches closed and flagged as system-closed.",
@@ -34357,7 +34396,15 @@
       "breakClockOutReasonPlaceholder": "Short reason for your manager",
       "breakClockOutConfirm": "Clock out now",
       "nextShift": "Next shift",
-      "noRequests": "No time-off requests yet."
+      "noRequests": "No time-off requests yet.",
+      "offlineQueuedToast": "Saved on this device. It will sync when you are back online; it is not confirmed yet.",
+      "offlineAppliedToast": "Your offline punches synced.",
+      "offlineConflictToast": "An offline punch needs manager review.",
+      "offlineQueued": "{{count}} punch(es) queued on this device since {{time}}. Not confirmed yet; they sync when you are back online.",
+      "offlineQueuedClockIn": "Clock-in queued on this device since {{time}}. Not confirmed yet.",
+      "offlineNeedsReview": "{{count}} offline punch(es) need manager review. Your manager can see them; nothing was overwritten.",
+      "offlineSyncNow": "Sync now",
+      "offlineSyncing": "Syncing..."
     },
     "employeePortal": {
       "title": "Employee portal",

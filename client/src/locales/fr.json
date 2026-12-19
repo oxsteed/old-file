@@ -11082,6 +11082,45 @@
         "decided": "Correction traitée",
         "decideFail": "Impossible de traiter la correction"
       },
+      "offlineConflicts": {
+        "title": "Pointages hors ligne à revoir",
+        "body": "Ces pointages ont été enregistrés hors ligne et n'ont pas pu être appliqués automatiquement. Confirmer ferme la révision ; cela ne change pas le pointage. Utilisez une correction si le registre doit changer.",
+        "acknowledge": "Confirmer",
+        "acknowledged": "Révision fermée",
+        "acknowledgeFail": "Impossible de fermer la révision",
+        "actions": {
+          "clock_in": "Arrivée",
+          "clock_out": "Départ",
+          "break_start": "Début de pause",
+          "break_end": "Fin de pause",
+          "generic": "Pointage"
+        },
+        "reasons": {
+          "pin_required_offline": "Ce magasin exige un code PIN jamais stocké hors ligne ; le pointage doit être revu.",
+          "geofence_unverified": "La vérification du lieu du magasin n'a pas pu être faite hors ligne.",
+          "outside_geofence": "Le lieu du pointage était hors de ce magasin.",
+          "minor_review_required": "Les règles pour mineurs exigent un contrôle du manager.",
+          "already_clocked_in": "La personne était déjà pointée à la synchronisation.",
+          "no_open_punch": "Aucun pointage ouvert ne correspondait à la synchronisation.",
+          "break_already_started": "Une pause était déjà en cours.",
+          "no_open_break": "Aucune pause en cours à terminer.",
+          "punch_out_of_order": "L'heure du pointage ne correspondait pas au pointage ouvert.",
+          "punch_too_long": "Le service a duré plus d'une journée et doit être revu.",
+          "break_attestation_required": "Une déclaration de pause repas est encore requise.",
+          "location_required": "Aucun magasin autorisé unique n'a pu être déterminé.",
+          "location_not_found": "Le magasin de ce pointage est introuvable.",
+          "invalid_location_id": "Le magasin de ce pointage n'était pas valide.",
+          "invalid_entry": "La référence du pointage n'était pas valide.",
+          "device_revoked": "Cet appareil a été révoqué ; ses pointages n'ont pas été appliqués.",
+          "sequence_replay": "Ce pointage était déjà enregistré depuis l'appareil.",
+          "sequence_gap": "Un pointage antérieur en file de cet appareil est manquant.",
+          "chain_mismatch": "La chaîne de pointages en file ne correspondait pas au registre.",
+          "payload_tampered": "Le pointage en file ne correspondait pas à sa signature.",
+          "clock_skew": "L'horloge de l'appareil était en avance ; révision requise.",
+          "late_sync": "Ce pointage s'est synchronisé plus de 72 heures après.",
+          "generic": "Le registre a changé avant la synchronisation."
+        }
+      },
       "closeStale": {
         "button": "Lancer la vérification de fin de journée",
         "done": "{{count}} pointages oubliés fermés et marqués comme fermés par le système.",
@@ -34357,7 +34396,15 @@
       "breakClockOutReasonPlaceholder": "Raison courte pour votre responsable",
       "breakClockOutConfirm": "Pointer le départ",
       "nextShift": "Prochain quart",
-      "noRequests": "Aucune demande de congé pour le moment."
+      "noRequests": "Aucune demande de congé pour le moment.",
+      "offlineQueuedToast": "Enregistré sur cet appareil. Il se synchronisera au retour de la connexion ; ce n'est pas encore confirmé.",
+      "offlineAppliedToast": "Vos pointages hors ligne sont synchronisés.",
+      "offlineConflictToast": "Un pointage hors ligne doit être revu par un manager.",
+      "offlineQueued": "{{count}} pointage(s) en file sur cet appareil depuis {{time}}. Pas encore confirmés ; ils se synchronisent au retour de la connexion.",
+      "offlineQueuedClockIn": "Arrivée en file sur cet appareil depuis {{time}}. Pas encore confirmée.",
+      "offlineNeedsReview": "{{count}} pointage(s) hors ligne doivent être revus par un manager. Votre manager peut les voir ; rien n'a été écrasé.",
+      "offlineSyncNow": "Synchroniser",
+      "offlineSyncing": "Synchronisation..."
     },
     "employeePortal": {
       "title": "Portail employé",

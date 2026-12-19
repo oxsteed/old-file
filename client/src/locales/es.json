@@ -10401,6 +10401,45 @@
         "decided": "Corrección decidida",
         "decideFail": "No se pudo decidir la corrección"
       },
+      "offlineConflicts": {
+        "title": "Fichajes sin conexión por revisar",
+        "body": "Estos fichajes se registraron sin conexión y no pudieron aplicarse automáticamente. Confirmar cierra la revisión; no cambia el fichaje. Usa una corrección si el registro debe cambiar.",
+        "acknowledge": "Confirmar",
+        "acknowledged": "Revisión cerrada",
+        "acknowledgeFail": "No se pudo cerrar la revisión",
+        "actions": {
+          "clock_in": "Entrada",
+          "clock_out": "Salida",
+          "break_start": "Inicio de descanso",
+          "break_end": "Fin de descanso",
+          "generic": "Fichaje"
+        },
+        "reasons": {
+          "pin_required_offline": "Esta tienda exige un PIN que nunca se guarda sin conexión; el fichaje necesita revisión.",
+          "geofence_unverified": "No se pudo verificar la ubicación de la tienda sin conexión.",
+          "outside_geofence": "La ubicación del fichaje estaba fuera de esta tienda.",
+          "minor_review_required": "Las reglas de menores necesitan revisión del gerente.",
+          "already_clocked_in": "La persona ya estaba fichada cuando se sincronizó.",
+          "no_open_punch": "Ningún fichaje abierto coincidía al sincronizar.",
+          "break_already_started": "Ya había un descanso en curso.",
+          "no_open_break": "No había descanso en curso para terminar.",
+          "punch_out_of_order": "La hora del fichaje no coincidía con el fichaje abierto.",
+          "punch_too_long": "El turno duró más de un día y necesita revisión.",
+          "break_attestation_required": "Aún falta la declaración de descanso para comer.",
+          "location_required": "No se pudo determinar una única tienda autorizada.",
+          "location_not_found": "No se encontró la tienda de este fichaje.",
+          "invalid_location_id": "La tienda de este fichaje no era válida.",
+          "invalid_entry": "La referencia del fichaje no era válida.",
+          "device_revoked": "Este dispositivo fue revocado; sus fichajes no se aplicaron.",
+          "sequence_replay": "Este fichaje ya estaba registrado desde el dispositivo.",
+          "sequence_gap": "Falta un fichaje anterior en cola de este dispositivo.",
+          "chain_mismatch": "La cadena de fichajes en cola no coincidía con el registro.",
+          "payload_tampered": "El fichaje en cola no coincidía con su firma.",
+          "clock_skew": "El reloj del dispositivo iba adelantado; necesita revisión.",
+          "late_sync": "Este fichaje se sincronizó más de 72 horas después.",
+          "generic": "El registro cambió antes de sincronizar."
+        }
+      },
       "closeStale": {
         "button": "Ejecutar revisión de cierre del día",
         "done": "{{count}} fichajes olvidados cerrados y marcados como cerrados por el sistema.",
@@ -34357,7 +34396,15 @@
       "breakClockOutReasonPlaceholder": "Motivo breve para tu gerente",
       "breakClockOutConfirm": "Registrar salida ahora",
       "nextShift": "Próximo turno",
-      "noRequests": "Aún no hay solicitudes de tiempo libre."
+      "noRequests": "Aún no hay solicitudes de tiempo libre.",
+      "offlineQueuedToast": "Guardado en este dispositivo. Se sincronizará cuando vuelva la conexión; aún no está confirmado.",
+      "offlineAppliedToast": "Tus fichajes sin conexión se sincronizaron.",
+      "offlineConflictToast": "Un fichaje sin conexión necesita revisión del gerente.",
+      "offlineQueued": "{{count}} fichaje(s) en cola en este dispositivo desde {{time}}. Aún no confirmados; se sincronizan al volver la conexión.",
+      "offlineQueuedClockIn": "Entrada en cola en este dispositivo desde {{time}}. Aún no confirmada.",
+      "offlineNeedsReview": "{{count}} fichaje(s) sin conexión necesitan revisión del gerente. Tu gerente puede verlos; nada se sobrescribió.",
+      "offlineSyncNow": "Sincronizar ahora",
+      "offlineSyncing": "Sincronizando..."
     },
     "employeePortal": {
       "title": "Portal del empleado",

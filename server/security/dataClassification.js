@@ -90,6 +90,16 @@ const OVERRIDES = {
   'public.restaurant_exception_snoozes.exception_key': ['O1', 'plaintext-justified', 'Service-generated exception key (whitelisted kind, store segment, channel); not user content.'],
   'public.restaurant_exception_snoozes.created_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
   'public.restaurant_exception_snoozes.cleared_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  // Portal Phase 2 offline punches (D-2345): closed enums, actor FKs,
+  // and the device PUBLIC key are operational; payload (coordinates,
+  // attestation), device label, and manager note stay named S3 debt.
+  'public.business_staff_offline_devices.public_key_jwk': ['O1', 'plaintext-justified', 'ECDSA P-256 public key only; the private key never leaves the device and no signing secret is stored.'],
+  'public.business_staff_offline_devices.revoked_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.business_staff_offline_punch_events.action': ['O1', 'plaintext-justified', 'Closed punch-action enum (clock_in/clock_out/break_start/break_end), check-constrained; not user content.'],
+  'public.business_staff_offline_punch_events.result': ['O1', 'plaintext-justified', 'Closed sync-result enum (applied/conflict), check-constrained; not user content.'],
+  'public.business_staff_offline_punch_events.conflict_reason': ['O1', 'plaintext-justified', 'Service-generated conflict reason code from a closed set; not user content.'],
+  'public.business_staff_offline_punch_resolutions.resolution': ['O1', 'plaintext-justified', 'Closed resolution enum (acknowledged), check-constrained; not user content.'],
+  'public.business_staff_offline_punch_resolutions.resolved_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
   'public.restaurant_exception_snoozes.reason': ['S3', 'plaintext-debt', 'phase2-personal: operator-authored snooze reason, field-encrypt'],
 };
 

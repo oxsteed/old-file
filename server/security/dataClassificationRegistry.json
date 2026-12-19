@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1616,
-   "columns": 19890,
-   "jsonbColumns": 542,
+   "tables": 1619,
+   "columns": 19924,
+   "jsonbColumns": 544,
    "byClass": {
-    "O1": 13943,
-    "S1": 314,
-    "S3": 4472,
-    "S2": 1161
+    "O1": 13970,
+    "S1": 318,
+    "S3": 4474,
+    "S2": 1162
    },
    "byProtection": {
-    "plaintext-justified": 13943,
+    "plaintext-justified": 13970,
     "encrypted": 23,
-    "plaintext-debt": 5715,
-    "hashed": 206,
+    "plaintext-debt": 5718,
+    "hashed": 210,
     "never-stored": 3
    }
   }
@@ -836,6 +836,9 @@
   "public.business_staff_availability.notes",
   "public.business_staff_labor_profiles.minor_band",
   "public.business_staff_labor_profiles.updated_by",
+  "public.business_staff_offline_devices.label",
+  "public.business_staff_offline_punch_events.payload",
+  "public.business_staff_offline_punch_resolutions.note",
   "public.business_staff_schedule_changes.after_state",
   "public.business_staff_schedule_changes.before_state",
   "public.business_staff_schedule_changes.changed_by",
@@ -21638,6 +21641,190 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.business_staff_offline_devices": {
+   "business_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "label": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "last_event_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "last_seen_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "last_sequence": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "public_key_jwk": [
+    "O1",
+    "plaintext-justified",
+    "ECDSA P-256 public key only; the private key never leaves the device and no signing secret is stored.",
+    {
+     "jsonb": true,
+     "keyPathStatus": "unclassified-pending-jsonb-phase"
+    }
+   ],
+   "revoked_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "revoked_by": [
+    "O1",
+    "plaintext-justified",
+    "Actor user foreign key needed for audit attribution; carries no user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.business_staff_offline_punch_events": {
+   "action": [
+    "O1",
+    "plaintext-justified",
+    "Closed punch-action enum (clock_in/clock_out/break_start/break_end), check-constrained; not user content."
+   ],
+   "business_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "client_ts": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "conflict_reason": [
+    "O1",
+    "plaintext-justified",
+    "Service-generated conflict reason code from a closed set; not user content."
+   ],
+   "device_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "event_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "event_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "location_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "payload": [
+    "S3",
+    "plaintext-debt",
+    "phase-jsonb: key-path classification pending; per-value encrypt S2/S3 keys, strict write gate",
+    {
+     "jsonb": true,
+     "keyPathStatus": "unclassified-pending-jsonb-phase"
+    }
+   ],
+   "payload_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "prev_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "received_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "result": [
+    "O1",
+    "plaintext-justified",
+    "Closed sync-result enum (applied/conflict), check-constrained; not user content."
+   ],
+   "sequence": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "time_entry_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.business_staff_offline_punch_resolutions": {
+   "business_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "event_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "note": [
+    "S2",
+    "plaintext-debt",
+    "phase-messages/phase2-personal: user-authored content, field-encrypt"
+   ],
+   "resolution": [
+    "O1",
+    "plaintext-justified",
+    "Closed resolution enum (acknowledged), check-constrained; not user content."
+   ],
+   "resolved_by": [
+    "O1",
+    "plaintext-justified",
+    "Actor user foreign key needed for audit attribution; carries no user content."
    ]
   },
   "public.business_staff_schedule_changes": {

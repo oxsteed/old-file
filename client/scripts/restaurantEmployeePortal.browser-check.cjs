@@ -393,3 +393,52 @@ test('phase 0: ticking worked-so-far and break warn never blocks clock-out', { t
     server.close();
   }
 });
+
+test('phase 2: offline clock-in queues signed on device, labeled not confirmed', { timeout: 120_000 }, async () => {
+  const bundle = await buildBundle([
+    { id: 7, business_id: 42, display_name: 'Test Bistro', logo_url: '', brand_accent_hex: '#0e7490', currency_code: 'USD' },
+  ]);
+  const server = await serve(bundle);
+  let browser;
+  try {
+    browser = await chromium.launch({ headless: true, channel: 'chrome' });
+    const context = await browser.newContext();
+    const page = await context.newPage();
+    const errors = []; page.on('pageerror', error => errors.push(error.message));
+    await page.goto(`http://127.0.0.1:${server.address().port}/`);
+    await page.getByRole('button', { name: 'Clock in' }).waitFor({ state: 'visible', timeout: 10_000 });
+    // Network drops: the tap queues instead of erroring or vanishing.
+    await context.setOffline(true);
+    await page.getByRole('button', { name: 'Clock in' }).click();
+    await page.getByText(/queued on this device/).first()
+      .waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText(/Not confirmed yet/).first()
+      .waitFor({ state: 'visible', timeout: 10_000 });
+    // The queued shift can keep moving: break and clock-out offered,
+    // and no second clock-in to double-queue.
+    assert.equal(await page.getByRole('button', { name: 'Clock in' }).count(), 0);
+    await page.getByRole('button', { name: 'Start break' })
+      .waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByRole('button', { name: 'Clock out', exact: true })
+      .waitFor({ state: 'visible', timeout: 10_000 });
+    // Queue persists on the device under the employee scope, PIN-free.
+    const queued = await page.evaluate(() => {
+      const key = Object.keys(localStorage)
+        .find((k) => k.startsWith('oxsteed.portalPunchOffline.v1.'));
+      const state = key ? JSON.parse(localStorage.getItem(key)) : null;
+      return state ? {
+        pending: state.pending.length,
+        action: state.pending[0]?.action,
+        signed: Boolean(state.pending[0]?.signature),
+        hasPin: JSON.stringify(state.pending).includes('staff_pin'),
+      } : null;
+    });
+    assert.deepEqual(queued, {
+      pending: 1, action: 'clock_in', signed: true, hasPin: false,
+    });
+    assert.deepEqual(errors, []);
+  } finally {
+    if (browser) await browser.close();
+    server.close();
+  }
+});
