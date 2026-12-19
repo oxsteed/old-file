@@ -2109,17 +2109,7 @@ exports.createReceipt = async (req, res, next) => {
         );
         if (existing) {
           await assertLocationAccess(restaurant, req.user.id, existing.location_id, client);
-          const legacyHash = kind === 'area' ? payloadHash({
-            itemId,
-            quantity: canonicalQuantity(amount),
-            fromAreaId: positiveInt(req.body.fromAreaId),
-            toAreaId: positiveInt(req.body.toAreaId),
-            fromAreaName: canonicalText(text(req.body.fromAreaName, 160), 160),
-            toAreaName: canonicalText(text(req.body.toAreaName, 160), 160),
-            status: requestedStatus,
-            note: canonicalText(text(req.body.note, 1000)),
-          }) : null;
-          if (!existing.payload_hash || (existing.payload_hash !== hash && existing.payload_hash !== legacyHash)) {
+          if (!existing.payload_hash || existing.payload_hash !== hash) {
             throw new AppError('Receipt retry payload does not match the recorded operation', 409, 'idempotency_conflict');
           }
           return { receipt: await receiptWithLines(client, restaurantId, existing.id), replayed: true };
