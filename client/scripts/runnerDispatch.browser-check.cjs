@@ -8,6 +8,8 @@ const { chromium } = require('playwright-core');
 // Runner Phase 1 (D-2318): runner mode + dispatch board fixture.
 // Offer privacy (area only), presence truth, next stop/earnings/cash,
 // manager board/roster/exceptions, decline undo, mobile + RTL no overflow.
+// Phase 5 (D-2341..D-2344): advisory optimization section, fair offer
+// rank/reasons, and honest ETA confidence/risk render with no auto-assign.
 test('runner mode and dispatch board work on mobile and RTL', { timeout: 60000 }, async () => {
   const root = path.resolve(__dirname, '..');
   const en = JSON.parse(fs.readFileSync(path.join(root, 'src/locales/en.json')));
@@ -61,6 +63,7 @@ test('runner mode and dispatch board work on mobile and RTL', { timeout: 60000 }
               delivery_area: 'Springfield, OH', cash_collection_required: true, cash_due_cents: 2000,
               delivery_fee_cents: 300, tip_cents: 400, currency_code: 'USD', item_count: 2,
               assigned_to: 'runner-1',
+              eta_assessment: { confidence: 'high', risk: 'on_time' },
               allowed_actions: [{ action: 'mark_ready', to_status: 'Ready' }, { action: 'reassign' }, { action: 'unassign' }, { action: 'report_issue' }],
             };
             const offer = {
@@ -68,6 +71,8 @@ test('runner mode and dispatch board work on mobile and RTL', { timeout: 60000 }
               delivery_area: 'Springfield, OH', delivery_address: null, customer_name: null,
               cash_collection_required: false, cash_due_cents: 0, delivery_fee_cents: 300,
               tip_cents: 400, currency_code: 'USD', item_count: 1,
+              fair_rank: 1, fair_reasons: ['ready_now', 'waiting_longest'],
+              eta_assessment: { confidence: 'medium', risk: 'at_risk' },
               allowed_actions: [{ action: 'claim' }, { action: 'decline' }],
             };
             const context = () => ({
@@ -98,6 +103,23 @@ test('runner mode and dispatch board work on mobile and RTL', { timeout: 60000 }
                     { user_id: 'rep-1', role: 'representative', display_name: 'Rob Rep', can_take_runner_work: false,
                       presence: { online: false, gps_status: 'unknown' }, active_custody: 0, cash_outstanding_cents: 0 },
                   ],
+                  optimization: {
+                    enabled: true, mode: 'advisory', auto_assign: false,
+                    manual_dispatch_available: true, ranked_task_ids: [12],
+                    batch_suggestions: [{
+                      task_ids: [12, 14], location_id: 1, store_name: 'Downtown',
+                      delivery_area: 'Springfield, OH', currency_code: 'USD',
+                      item_count: 3, cash_collection_required: true,
+                      consent_required: true, auto_assign: false,
+                      reasons: ['same_store', 'same_area', 'promised_window'],
+                    }],
+                    dispatch_suggestions: [{
+                      task_id: 12, suggested_user_id: 'runner-1',
+                      suggested_display_name: 'Rita Runner', active_custody_before: 1,
+                      fair_rank: 1, auto_assign: false,
+                      reasons: ['eligible', 'online', 'lowest_custody'],
+                    }],
+                  },
                   exceptions: [{ task_id: 13, issue_type: 'unsafe_location', severity: 'high',
                     note: 'Gate locked', owner_user_id: null, owner_name: null }],
                   viewer: { user_id: 'manager-1', can_manage: true },
@@ -191,6 +213,17 @@ test('runner mode and dispatch board work on mobile and RTL', { timeout: 60000 }
     // Offer shows area only, never the full address.
     await page.getByText(new RegExp(tr.deliveryArea)).first().waitFor();
     assert.equal(await page.getByText(/1 Main St/).count(), 1); // assigned task only
+    // Phase 5: fair rank/reasons + ETA truth on the offer, advisory
+    // optimization on the board, and no auto-assign control anywhere.
+    await page.getByText(new RegExp(tr.fairRank.replace('{{rank}}', '1'))).waitFor();
+    await page.getByText(new RegExp(tr.fairReason_ready_now)).waitFor();
+    await page.getByText(new RegExp(tr.etaConfidence)).first().waitFor();
+    await page.getByText(tr.optimizationTitle).waitFor();
+    await page.getByText(tr.optimizationAdvisory).waitFor();
+    await page.getByText(tr.batchSuggestion).waitFor();
+    await page.getByText(tr.batchConsent).waitFor();
+    await page.getByText(tr.batchCash).waitFor();
+    await page.getByText(new RegExp(tr.dispatchSuggestion)).waitFor();
     // Dispatch board: lanes, exception owner, roster; ineligible not assignable.
     await page.getByText(tr.dispatchBoard).waitFor();
     await page.getByText(/Gate locked/).waitFor();
@@ -232,6 +265,7 @@ test('runner mode and dispatch board work on mobile and RTL', { timeout: 60000 }
     await page.evaluate(() => { document.documentElement.classList.add('dark'); });
     await page.evaluate(() => window.arabic());
     await page.getByText(ar.food.runner.dispatchBoard).waitFor();
+    await page.getByText(ar.food.runner.optimizationTitle).waitFor();
     assert.equal(await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth), false);
     assert.deepEqual(errors, []);
   } finally {
