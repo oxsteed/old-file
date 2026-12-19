@@ -1,262 +1,206 @@
 // CareTemplates.jsx — Care & Education templates (4 templates)
-// Each designed with trust signals, age-appropriate feel, and industry-specific sections.
+// Per-template internal migration checkpoint (2026-12-19): this family
+// composes semantic tone pairs (violet/success/indigo/warning) and the
+// shared template surfaces in index.css. No hex, pale-hue Tailwind
+// class, inline style, hardcoded price, or English copy lives here;
+// every string is a profileTemplates.* key in en/es/fr/ht/ar, and
+// invented credentials, availability, requirements, and zero stats
+// were deleted rather than localized (page honesty).
+import { useTranslation } from 'react-i18next';
 import {
   StarRating, Avatar, BadgeList, GalleryGrid, ReviewCard, FAQList,
-  LocationChip, ContactRow, SectionHead, ChecklistRow,
-  HorizontalServiceBar, SpecialtyPill, QuoteBlock, CredentialItem, ProcessStep,
+  LocationChip, ContactRow, SectionHead, StatsRow,
+  HorizontalServiceBar, SpecialtyPill,
 } from '../shared.jsx';
-import { Heart, Shield, Users, BookOpen, Star, CheckCircle, Clock, Baby } from 'lucide-react';
+import { Heart, Star, Baby, BookOpen } from 'lucide-react';
 
-// ─── 17. CARE & TRUST ────────────────────────────────────────────────────────
-// Caregiver profile. Certifications FIRST — this is a trust-critical role.
-// Warm lavender palette. Availability schedule. Background check badge prominent.
-export function CareTrustTemplate({ profileData }) {
-  const { helper, services, gallery, reviews, faqs, phone, website } = profileData;
-  const careTypes = ['Elder Care', 'Disability Support', 'Post-Surgery Recovery', 'Companionship', 'Medication Reminders', 'Meal Preparation', 'Light Housekeeping', 'Transportation'];
+function Hero({ tone, eyebrow, icon: Icon, helper, countText, children }) {
   return (
-    <div className="min-h-screen font-sans" style={{ background: '#faf5ff', color: '#1e1030' }}>
-      {/* Trustworthy lavender header */}
-      <div data-surface="inverse" style={{ background: 'linear-gradient(135deg, #6d28d9 0%, #5b21b6 100%)' }}>
-        <div className="max-w-5xl mx-auto px-6 py-10 text-white">
-          <div className="flex flex-col sm:flex-row items-center gap-5">
-            <Avatar src={helper.avatar} name={helper.ownerName} size={88}
-              className="border-4 flex-shrink-0" style={{ borderColor: 'rgba(255,255,255,0.4)', background: '#3b0764', color: '#ddd6fe' }} />
-            <div className="text-center sm:text-start flex-1">
-              <span className="text-xs font-bold uppercase tracking-[0.3em] text-purple-200 block mb-1">
-                Trusted Caregiver
-              </span>
-              <h1 className="text-3xl font-black">{helper.businessName}</h1>
-              <p className="text-purple-100 text-sm mt-1">{helper.tagline}</p>
-              <div className="flex items-center gap-3 mt-2 justify-center sm:justify-start">
-                <StarRating rating={helper.rating} color="#ddd6fe" size={13} />
-                <span className="text-purple-200 text-xs">{helper.reviewCount} families served</span>
-                <LocationChip city={helper.city} state={helper.state} className="text-purple-200 text-xs" />
-              </div>
-            </div>
-            {/* Trust badges strip */}
-            <div className="flex flex-col gap-2">
-              {['Background Checked', 'CPR Certified', 'First Aid'].map(b => (
-                <div key={b} className="flex items-center gap-2 px-3 py-1.5 rounded-lg text-xs font-semibold"
-                  style={{ background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)' }}>
-                  <Shield size={11} className="text-purple-200" />{b}
-                </div>
-              ))}
+    <div className={`ox-tone-${tone} ox-template-hero`}>
+      <div className="max-w-5xl mx-auto px-6 py-10">
+        <div className="flex flex-col sm:flex-row items-center gap-5">
+          <Avatar src={helper.avatar} name={helper.ownerName} size={88}
+            className="ox-template-avatar flex-shrink-0" />
+          <div className="text-center sm:text-start flex-1">
+            <span className="ox-template-eyebrow flex items-center gap-2 justify-center sm:justify-start mb-1">
+              {Icon ? <Icon size={13} aria-hidden="true" /> : null}{eyebrow}
+            </span>
+            <h1 className="text-3xl font-black">{helper.businessName}</h1>
+            {helper.tagline ? <p className="text-sm mt-1">{helper.tagline}</p> : null}
+            <div className="flex flex-wrap items-center gap-3 mt-2 justify-center sm:justify-start">
+              <StarRating rating={helper.rating} size={13} />
+              {countText ? <span className="text-xs">{countText}</span> : null}
+              <LocationChip city={helper.city} state={helper.state} className="text-xs" />
             </div>
           </div>
-        </div>
-      </div>
-
-      <div className="max-w-5xl mx-auto px-4 py-8 grid lg:grid-cols-3 gap-6">
-        <div className="lg:col-span-2 space-y-5">
-          {/* Certifications — leads above bio for trust */}
-          {helper.badges.length > 0 && (
-            <section className="bg-white rounded-2xl p-5 shadow-sm border border-purple-100">
-              <p className="text-xs font-bold uppercase tracking-wider text-purple-600 mb-3">Licenses & Certifications</p>
-              <BadgeList badges={helper.badges} badgeClass="bg-purple-50 text-purple-700 border border-purple-200" />
-            </section>
-          )}
-
-          {helper.bio && (
-            <section className="bg-white rounded-2xl p-5 shadow-sm border border-purple-100">
-              <SectionHead className="text-purple-700">About Me</SectionHead>
-              <p style={{ color: '#1e1030' }} className="leading-relaxed text-sm">{helper.bio}</p>
-            </section>
-          )}
-
-          {/* Care specialties */}
-          <section className="bg-white rounded-2xl p-5 shadow-sm border border-purple-100">
-            <SectionHead className="text-purple-700">Care Specialties</SectionHead>
-            <div className="grid grid-cols-2 gap-2">
-              {careTypes.map(c => (
-                <div key={c} className="flex items-center gap-2 py-1">
-                  <Heart size={13} className="flex-shrink-0 text-purple-400" />
-                  <span className="text-sm text-purple-900">{c}</span>
-                </div>
-              ))}
-            </div>
-          </section>
-
-          {services.length > 0 && (
-            <section className="bg-white rounded-2xl p-5 shadow-sm border border-purple-100">
-              <SectionHead className="text-purple-700">Services & Rates</SectionHead>
-              <div className="space-y-2">
-                {services.map(s => (
-                  <HorizontalServiceBar key={s.id} service={s} accentColor="#6d28d9"
-                    bgClass="bg-purple-50" textClass="text-purple-900" priceClass="text-purple-700" />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {reviews.length > 0 && (
-            <section className="bg-white rounded-2xl p-5 shadow-sm border border-purple-100">
-              <SectionHead className="text-purple-700">Family Reviews</SectionHead>
-              <div className="space-y-3">
-                {reviews.slice(0, 4).map(r => (
-                  <ReviewCard key={r.id} review={r} cardClass="bg-purple-50 text-purple-900 border border-purple-100" />
-                ))}
-              </div>
-            </section>
-          )}
-        </div>
-
-        <div className="space-y-4">
-          <div className="rounded-2xl p-5" style={{ background: '#6d28d9' }}>
-            <div className="grid grid-cols-3 gap-3 text-center text-white">
-              {[
-                { v: helper.jobsCompleted ?? 0, l: 'Clients' },
-                { v: helper.rating?.toFixed(1) ?? '5.0', l: 'Rating' },
-                { v: `${helper.reviewCount}+`, l: 'Reviews' },
-              ].map(s => (
-                <div key={s.l}>
-                  <div className="text-xl font-black">{s.v}</div>
-                  <div className="text-xs text-purple-200">{s.l}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Availability */}
-          <div className="bg-white rounded-2xl p-5 border border-purple-100 shadow-sm">
-            <p className="text-xs font-bold uppercase tracking-wider text-purple-600 mb-3">
-              <Clock size={11} className="inline me-1" />Availability
-            </p>
-            {['Mornings (7am-12pm)', 'Afternoons (12pm-6pm)', 'Evenings (6pm-10pm)', 'Weekends'].map(a => (
-              <ChecklistRow key={a} iconColor="#6d28d9" textClass="text-purple-900 text-xs">{a}</ChecklistRow>
-            ))}
-          </div>
-
-          <div className="bg-white rounded-2xl p-5 border border-purple-100 shadow-sm">
-            <ContactRow phone={phone} website={website} linkClass="text-purple-600 hover:text-purple-800" />
-          </div>
-
-          {faqs.length > 0 && (
-            <div className="bg-white rounded-2xl p-5 border border-purple-100 shadow-sm">
-              <SectionHead className="text-purple-700 text-sm">FAQ</SectionHead>
-              <FAQList faqs={faqs} itemClass="bg-purple-50" questionClass="text-purple-900" answerClass="text-purple-700" />
-            </div>
-          )}
+          {children}
         </div>
       </div>
     </div>
   );
 }
 
-// ─── 18. PET SERVICES ────────────────────────────────────────────────────────
-// Playful, outdoor-nature feel. Pet type/size chips lead. Bright green/yellow.
-// Service cards per service type (walking, sitting, grooming). Photo-heavy.
-export function PetServicesTemplate({ profileData }) {
-  const { helper, services, gallery, reviews, faqs, phone, website } = profileData;
-  const petTypes = ['Small Dogs', 'Medium Dogs', 'Large Dogs', 'Cats', 'Puppies', 'Senior Pets', 'Multiple Pets', 'Exotic Pets'];
+function Panel({ title, titleClass = '', children }) {
   return (
-    <div className="min-h-screen font-sans" style={{ background: '#f7fff7', color: '#0a2714' }}>
-      {/* Playful nature hero */}
-      <div data-surface="inverse" style={{ background: 'linear-gradient(135deg, #16a34a 0%, #15803d 60%, #14532d 100%)' }}>
-        <div className="max-w-4xl mx-auto px-6 py-10 text-white">
-          <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-start">
-            <div className="relative">
-              <Avatar src={helper.avatar} name={helper.ownerName} size={88}
-                className="border-4 flex-shrink-0" style={{ borderColor: '#86efac', background: '#14532d', color: '#bbf7d0' }} />
-            </div>
-            <div className="flex-1">
-              <span className="text-xs font-bold uppercase tracking-[0.3em] text-green-200 block mb-1">
-                Professional Pet Care
-              </span>
-              <h1 className="text-3xl font-black">{helper.businessName}</h1>
-              <p className="text-green-100 text-sm mt-1">{helper.tagline}</p>
-              <div className="flex items-center gap-3 mt-2 justify-center sm:justify-start">
-                <StarRating rating={helper.rating} color="#86efac" size={13} />
-                <span className="text-green-200 text-xs">{helper.reviewCount} happy pet parents</span>
-                <LocationChip city={helper.city} state={helper.state} className="text-green-200 text-xs" />
-              </div>
-            </div>
-            <div className="rounded-2xl p-4 text-center" style={{ background: 'rgba(255,255,255,0.12)', border: '1px solid rgba(255,255,255,0.2)' }}>
-              <div className="text-3xl font-black">{helper.jobsCompleted}</div>
-              <div className="text-xs text-green-200">Happy Pets Cared For</div>
-            </div>
-          </div>
-        </div>
+    <section className="ox-template-section">
+      {title ? <SectionHead className={titleClass}>{title}</SectionHead> : null}
+      {children}
+    </section>
+  );
+}
+
+function Services({ title, services, tone }) {
+  if (!services.length) return null;
+  return (
+    <Panel title={title}>
+      <div className="space-y-2">
+        {services.map((s) => (
+          <HorizontalServiceBar key={s.id} service={s}
+            accentColor={`var(--${tone === 'violet' || tone === 'indigo' ? 'accent' : 'tone'}-${tone}-border)`}
+            bgClass={`ox-tone-${tone} ox-template-tone-card`} />
+        ))}
       </div>
+    </Panel>
+  );
+}
 
-      <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
-        {/* Pet type chips */}
-        <section className="bg-white rounded-2xl p-5 shadow-sm border border-green-100">
-          <SectionHead className="text-green-700">Pets I Work With</SectionHead>
-          <div className="flex flex-wrap gap-2">
-            {petTypes.map(p => (
-              <span key={p} className="px-3 py-1.5 rounded-full text-xs font-semibold"
-                style={{ background: '#f0fdf4', border: '1px solid #86efac', color: '#15803d' }}>{p}</span>
-            ))}
-          </div>
-        </section>
+function Reviews({ title, reviews, tone, cols = false }) {
+  if (!reviews.length) return null;
+  return (
+    <Panel title={title}>
+      <div className={cols ? 'grid sm:grid-cols-2 gap-3' : 'space-y-3'}>
+        {reviews.slice(0, 4).map((r) => (
+          <ReviewCard key={r.id} review={r} cardClass={`ox-tone-${tone} ox-template-tone-card`} />
+        ))}
+      </div>
+    </Panel>
+  );
+}
 
-        <div className="grid lg:grid-cols-3 gap-6">
-          <div className="lg:col-span-2 space-y-5">
-            {services.length > 0 && (
-              <section className="bg-white rounded-2xl p-5 shadow-sm border border-green-100">
-                <SectionHead className="text-green-700">Services</SectionHead>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  {services.map(s => (
-                    <div key={s.id} className="rounded-xl p-4"
-                      style={{ background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
-                      <p className="font-bold text-sm text-green-900">{s.name}</p>
-                      {s.description && <p className="text-xs text-green-700 mt-1">{s.description}</p>}
-                      {s.price > 0 && <p className="text-sm font-black mt-2 text-green-600">${s.price.toFixed(0)}/{s.priceUnit}</p>}
-                    </div>
-                  ))}
+function Sidebar({ helper, phone, website, faqs, tone, badgesTitle, faqTitle }) {
+  const hasStats = Number(helper.rating) > 0 || Number(helper.reviewCount) > 0 || Number(helper.jobsCompleted) > 0;
+  return (
+    <div className="space-y-4">
+      {hasStats ? (
+        <Panel>
+          <StatsRow rating={helper.rating} reviewCount={helper.reviewCount}
+            jobsCompleted={helper.jobsCompleted} labelClass="ox-template-muted" />
+        </Panel>
+      ) : null}
+      {helper.badges.length > 0 ? (
+        <Panel title={badgesTitle} titleClass="text-sm">
+          <BadgeList badges={helper.badges} tone={tone} />
+        </Panel>
+      ) : null}
+      {phone || website ? (
+        <Panel>
+          <ContactRow phone={phone} website={website} linkClass="ox-template-link" />
+        </Panel>
+      ) : null}
+      {faqs.length > 0 ? (
+        <Panel title={faqTitle} titleClass="text-sm">
+          <FAQList faqs={faqs} itemClass={`ox-tone-${tone} ox-template-tone-card`} />
+        </Panel>
+      ) : null}
+    </div>
+  );
+}
+
+// ─── 17. CARE & TRUST ────────────────────────────────────────────────────────
+export function CareTrustTemplate({ profileData }) {
+  const { t } = useTranslation();
+  const { helper, services, reviews, faqs, phone, website } = profileData;
+  const careTypes = [
+    t('profileTemplates.care.types.elderCare'),
+    t('profileTemplates.care.types.disabilitySupport'),
+    t('profileTemplates.care.types.postSurgeryRecovery'),
+    t('profileTemplates.care.types.companionship'),
+    t('profileTemplates.care.types.medicationReminders'),
+    t('profileTemplates.care.types.mealPreparation'),
+    t('profileTemplates.care.types.lightHousekeeping'),
+    t('profileTemplates.care.types.transportation'),
+  ];
+  return (
+    <div className="ox-template-page font-sans">
+      <Hero tone="violet" helper={helper} eyebrow={t('profileTemplates.care.trustedCaregiver')}
+        countText={Number(helper.reviewCount) > 0
+          ? t('profileTemplates.care.familiesServed', { count: helper.reviewCount }) : ''} />
+      <div className="max-w-5xl mx-auto px-4 py-8 grid lg:grid-cols-3 gap-6">
+        <div className="lg:col-span-2 space-y-5">
+          {helper.bio ? (
+            <Panel title={t('profileTemplates.aboutMe')}>
+              <p className="leading-relaxed text-sm">{helper.bio}</p>
+            </Panel>
+          ) : null}
+          <Panel title={t('profileTemplates.care.specialties')}>
+            <div className="grid grid-cols-2 gap-2">
+              {careTypes.map((c) => (
+                <div key={c} className="flex items-center gap-2 py-1">
+                  <Heart size={13} className="flex-shrink-0" aria-hidden="true" />
+                  <span className="text-sm">{c}</span>
                 </div>
-              </section>
-            )}
-
-            {helper.bio && (
-              <section className="bg-white rounded-2xl p-5 shadow-sm border border-green-100">
-                <SectionHead className="text-green-700">About Me & My Love for Animals</SectionHead>
-                <p style={{ color: '#0a2714' }} className="leading-relaxed text-sm">{helper.bio}</p>
-              </section>
-            )}
-
-            {gallery.length > 0 && (
-              <section className="bg-white rounded-2xl p-5 shadow-sm border border-green-100">
-                <SectionHead className="text-green-700">My Furry Friends</SectionHead>
-                <GalleryGrid gallery={gallery} cols={3} rounded="rounded-xl" />
-              </section>
-            )}
-
-            {reviews.length > 0 && (
-              <section className="bg-white rounded-2xl p-5 shadow-sm border border-green-100">
-                <SectionHead className="text-green-700">Happy Pet Parents Say</SectionHead>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  {reviews.slice(0, 4).map(r => (
-                    <ReviewCard key={r.id} review={r} cardClass="bg-green-50 text-green-900 border border-green-100" />
-                  ))}
-                </div>
-              </section>
-            )}
-          </div>
-
-          <div className="space-y-4">
-            {helper.badges.length > 0 && (
-              <div className="bg-white rounded-2xl p-5 border border-green-100 shadow-sm">
-                <p className="text-xs font-bold uppercase tracking-wider text-green-600 mb-3">Certifications</p>
-                <BadgeList badges={helper.badges} badgeClass="bg-green-50 text-green-700 border border-green-200" />
-              </div>
-            )}
-            <div className="rounded-2xl p-5" style={{ background: '#f0fdf4', border: '1px solid #bbf7d0' }}>
-              <p className="text-xs font-bold uppercase tracking-wider text-green-600 mb-3">Requirements</p>
-              {['Up-to-date vaccinations', 'Flea treatment required', 'Well-behaved pets welcome'].map(r => (
-                <ChecklistRow key={r} iconColor="#16a34a" textClass="text-green-800 text-xs">{r}</ChecklistRow>
               ))}
             </div>
-            <div className="bg-white rounded-2xl p-5 border border-green-100 shadow-sm">
-              <ContactRow phone={phone} website={website} linkClass="text-green-700 hover:text-green-900" />
-            </div>
-            {faqs.length > 0 && (
-              <div className="bg-white rounded-2xl p-5 border border-green-100 shadow-sm">
-                <SectionHead className="text-green-700 text-sm">FAQ</SectionHead>
-                <FAQList faqs={faqs} itemClass="bg-green-50" questionClass="text-green-900" answerClass="text-green-700" />
-              </div>
-            )}
+          </Panel>
+          <Services title={t('profileTemplates.servicesRates')} services={services} tone="violet" />
+          <Reviews title={t('profileTemplates.care.familyReviews')} reviews={reviews} tone="violet" />
+        </div>
+        <Sidebar helper={helper} phone={phone} website={website} faqs={faqs} tone="violet"
+          badgesTitle={t('profileTemplates.licensesCertifications')} faqTitle={t('profileTemplates.faq')} />
+      </div>
+    </div>
+  );
+}
+
+// ─── 18. PET SERVICES ────────────────────────────────────────────────────────
+export function PetServicesTemplate({ profileData }) {
+  const { t } = useTranslation();
+  const { helper, services, gallery, reviews, faqs, phone, website } = profileData;
+  const petTypes = [
+    t('profileTemplates.pet.types.smallDogs'),
+    t('profileTemplates.pet.types.mediumDogs'),
+    t('profileTemplates.pet.types.largeDogs'),
+    t('profileTemplates.pet.types.cats'),
+    t('profileTemplates.pet.types.puppies'),
+    t('profileTemplates.pet.types.seniorPets'),
+    t('profileTemplates.pet.types.multiplePets'),
+    t('profileTemplates.pet.types.exoticPets'),
+  ];
+  return (
+    <div className="ox-template-page font-sans">
+      <Hero tone="success" helper={helper} eyebrow={t('profileTemplates.pet.professionalPetCare')}
+        countText={Number(helper.reviewCount) > 0
+          ? t('profileTemplates.pet.happyPetParents', { count: helper.reviewCount }) : ''}>
+        {Number(helper.jobsCompleted) > 0 ? (
+          <div className="ox-tone-success ox-template-tone-card rounded-2xl p-4 text-center">
+            <div className="text-3xl font-black">{helper.jobsCompleted}</div>
+            <div className="text-xs">{t('profileTemplates.pet.happyPetsCaredFor')}</div>
           </div>
+        ) : null}
+      </Hero>
+      <div className="max-w-4xl mx-auto px-4 py-8 space-y-6">
+        <Panel title={t('profileTemplates.pet.petsIWorkWith')}>
+          <div className="flex flex-wrap gap-2">
+            {petTypes.map((p) => <SpecialtyPill key={p} label={p} tone="success" />)}
+          </div>
+        </Panel>
+        <div className="grid lg:grid-cols-3 gap-6">
+          <div className="lg:col-span-2 space-y-5">
+            <Services title={t('profileTemplates.services')} services={services} tone="success" />
+            {helper.bio ? (
+              <Panel title={t('profileTemplates.pet.aboutMeAnimals')}>
+                <p className="leading-relaxed text-sm">{helper.bio}</p>
+              </Panel>
+            ) : null}
+            {gallery.length > 0 ? (
+              <Panel title={t('profileTemplates.pet.furryFriends')}>
+                <GalleryGrid gallery={gallery} cols={3} rounded="rounded-xl" />
+              </Panel>
+            ) : null}
+            <Reviews title={t('profileTemplates.pet.happyParentsSay')} reviews={reviews} tone="success" cols />
+          </div>
+          <Sidebar helper={helper} phone={phone} website={website} faqs={faqs} tone="success"
+            badgesTitle={t('profileTemplates.certifications')} faqTitle={t('profileTemplates.faq')} />
         </div>
       </div>
     </div>
@@ -264,280 +208,130 @@ export function PetServicesTemplate({ profileData }) {
 }
 
 // ─── 19. TUTORING & EDUCATION ────────────────────────────────────────────────
-// Academic structured feel. Qualification timeline. Subject grid. Clean indigo/white.
-// Grade levels as prominent chips. Online/in-person options displayed.
 export function TutoringEducationTemplate({ profileData }) {
-  const { helper, services, gallery, reviews, faqs, phone, website } = profileData;
-  const subjects = ['Math', 'Algebra', 'Calculus', 'Physics', 'Chemistry', 'Biology', 'English', 'Essay Writing', 'History', 'Spanish', 'French', 'SAT Prep', 'ACT Prep', 'AP Courses'];
-  const gradeLevels = ['Elementary (K-5)', 'Middle School (6-8)', 'High School (9-12)', 'College Level', 'Adult Learners'];
+  const { t } = useTranslation();
+  const { helper, services, reviews, faqs, phone, website } = profileData;
+  const subjects = [
+    t('profileTemplates.tutoring.subjects.math'),
+    t('profileTemplates.tutoring.subjects.algebra'),
+    t('profileTemplates.tutoring.subjects.calculus'),
+    t('profileTemplates.tutoring.subjects.physics'),
+    t('profileTemplates.tutoring.subjects.chemistry'),
+    t('profileTemplates.tutoring.subjects.biology'),
+    t('profileTemplates.tutoring.subjects.english'),
+    t('profileTemplates.tutoring.subjects.essayWriting'),
+    t('profileTemplates.tutoring.subjects.history'),
+    t('profileTemplates.tutoring.subjects.spanish'),
+    t('profileTemplates.tutoring.subjects.french'),
+    t('profileTemplates.tutoring.subjects.satPrep'),
+    t('profileTemplates.tutoring.subjects.actPrep'),
+    t('profileTemplates.tutoring.subjects.apCourses'),
+  ];
+  const gradeLevels = [
+    t('profileTemplates.tutoring.grades.elementary'),
+    t('profileTemplates.tutoring.grades.middleSchool'),
+    t('profileTemplates.tutoring.grades.highSchool'),
+    t('profileTemplates.tutoring.grades.college'),
+    t('profileTemplates.tutoring.grades.adultLearners'),
+  ];
   return (
-    <div className="min-h-screen font-sans" style={{ background: '#f8f9ff', color: '#1e1b4b' }}>
-      {/* Academic clean header */}
-      <div data-surface="inverse" style={{ background: 'linear-gradient(135deg, #4f46e5 0%, #4338ca 100%)' }}>
-        <div className="max-w-5xl mx-auto px-6 py-10 text-white">
-          <div className="flex flex-col sm:flex-row items-center gap-5">
-            <Avatar src={helper.avatar} name={helper.ownerName} size={88}
-              className="border-4 flex-shrink-0" style={{ borderColor: 'rgba(255,255,255,0.4)', background: '#312e81', color: '#c7d2fe' }} />
-            <div className="flex-1 text-center sm:text-start">
-              <div className="flex items-center gap-2 mb-1 justify-center sm:justify-start">
-                <BookOpen size={13} className="text-indigo-200" />
-                <span className="text-xs font-bold uppercase tracking-[0.3em] text-indigo-200">Academic Tutor & Educator</span>
-              </div>
-              <h1 className="text-3xl font-black">{helper.businessName}</h1>
-              <p className="text-indigo-100 text-sm mt-1">{helper.tagline}</p>
-              <div className="flex items-center gap-3 mt-2 justify-center sm:justify-start">
-                <StarRating rating={helper.rating} color="#c7d2fe" size={13} />
-                <span className="text-indigo-200 text-xs">{helper.reviewCount} students</span>
-                <LocationChip city={helper.city} state={helper.state} className="text-indigo-200 text-xs" />
-              </div>
-            </div>
-            <div className="grid grid-cols-3 gap-4 text-center flex-shrink-0">
-              {[
-                { v: helper.jobsCompleted ?? 0, l: 'Students' },
-                { v: helper.rating?.toFixed(1) ?? '5.0', l: 'Rating' },
-                { v: `${helper.reviewCount}+`, l: 'Reviews' },
-              ].map(s => (
-                <div key={s.l}>
-                  <div className="text-2xl font-black">{s.v}</div>
-                  <div className="text-xs text-indigo-300">{s.l}</div>
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-      </div>
-
+    <div className="ox-template-page font-sans">
+      <Hero tone="indigo" helper={helper} icon={BookOpen}
+        eyebrow={t('profileTemplates.tutoring.academicTutor')}
+        countText={Number(helper.reviewCount) > 0
+          ? t('profileTemplates.tutoring.students', { count: helper.reviewCount }) : ''} />
       <div className="max-w-5xl mx-auto px-4 py-8 grid lg:grid-cols-3 gap-6">
         <div className="lg:col-span-2 space-y-5">
-          {/* Grade levels */}
-          <section className="bg-white rounded-2xl p-5 shadow-sm border border-indigo-100">
-            <SectionHead className="text-indigo-700">Grade Levels I Teach</SectionHead>
+          <Panel title={t('profileTemplates.tutoring.gradeLevels')}>
             <div className="flex flex-wrap gap-2">
-              {gradeLevels.map(g => (
-                <span key={g} className="px-3 py-1.5 rounded-full text-xs font-semibold"
-                  style={{ background: '#eff6ff', border: '1px solid #bfdbfe', color: '#1e40af' }}>{g}</span>
-              ))}
+              {gradeLevels.map((g) => <SpecialtyPill key={g} label={g} tone="indigo" />)}
             </div>
-          </section>
-
-          {/* Subject grid */}
-          <section className="bg-white rounded-2xl p-5 shadow-sm border border-indigo-100">
-            <SectionHead className="text-indigo-700">Subjects</SectionHead>
+          </Panel>
+          <Panel title={t('profileTemplates.tutoring.subjectsTitle')}>
             <div className="flex flex-wrap gap-2">
-              {subjects.map(s => (
-                <SpecialtyPill key={s} label={s} pillClass="bg-indigo-50 text-indigo-700 border border-indigo-200" />
-              ))}
+              {subjects.map((s) => <SpecialtyPill key={s} label={s} tone="indigo" />)}
             </div>
-          </section>
-
-          {helper.bio && (
-            <section className="bg-white rounded-2xl p-5 shadow-sm border border-indigo-100">
-              <SectionHead className="text-indigo-700">About Me</SectionHead>
-              <p style={{ color: '#1e1b4b' }} className="leading-relaxed text-sm">{helper.bio}</p>
-            </section>
-          )}
-
-          {services.length > 0 && (
-            <section className="bg-white rounded-2xl p-5 shadow-sm border border-indigo-100">
-              <SectionHead className="text-indigo-700">Session Types & Rates</SectionHead>
-              <div className="space-y-2">
-                {services.map(s => (
-                  <HorizontalServiceBar key={s.id} service={s} accentColor="#4f46e5"
-                    bgClass="bg-indigo-50" textClass="text-indigo-900" priceClass="text-indigo-600" />
-                ))}
-              </div>
-            </section>
-          )}
-
-          {reviews.length > 0 && (
-            <section className="bg-white rounded-2xl p-5 shadow-sm border border-indigo-100">
-              <SectionHead className="text-indigo-700">Student Reviews</SectionHead>
-              <div className="space-y-3">
-                {reviews.slice(0, 4).map(r => (
-                  <ReviewCard key={r.id} review={r} cardClass="bg-indigo-50 text-indigo-900 border border-indigo-100" />
-                ))}
-              </div>
-            </section>
-          )}
+          </Panel>
+          {helper.bio ? (
+            <Panel title={t('profileTemplates.aboutMe')}>
+              <p className="leading-relaxed text-sm">{helper.bio}</p>
+            </Panel>
+          ) : null}
+          <Services title={t('profileTemplates.tutoring.sessionTypesRates')} services={services} tone="indigo" />
+          <Reviews title={t('profileTemplates.tutoring.studentReviews')} reviews={reviews} tone="indigo" />
         </div>
-
-        <div className="space-y-4">
-          {/* Credentials timeline */}
-          {helper.badges.length > 0 && (
-            <div className="bg-white rounded-2xl p-5 border border-indigo-100 shadow-sm">
-              <p className="text-xs font-bold uppercase tracking-wider text-indigo-600 mb-3">Qualifications</p>
-              <BadgeList badges={helper.badges} badgeClass="bg-indigo-50 text-indigo-700 border border-indigo-200" />
-            </div>
-          )}
-          {/* Session format */}
-          <div className="bg-white rounded-2xl p-5 border border-indigo-100 shadow-sm">
-            <p className="text-xs font-bold uppercase tracking-wider text-indigo-600 mb-3">Session Formats</p>
-            {['In-person (your location)', 'Online via Zoom', 'At local library', 'Hybrid options'].map(f => (
-              <ChecklistRow key={f} iconColor="#4f46e5" textClass="text-indigo-900 text-xs">{f}</ChecklistRow>
-            ))}
-          </div>
-          <div className="bg-white rounded-2xl p-5 border border-indigo-100 shadow-sm">
-            <ContactRow phone={phone} website={website} linkClass="text-indigo-600 hover:text-indigo-800" />
-          </div>
-          {faqs.length > 0 && (
-            <div className="bg-white rounded-2xl p-5 border border-indigo-100 shadow-sm">
-              <SectionHead className="text-indigo-700 text-sm">FAQ</SectionHead>
-              <FAQList faqs={faqs} itemClass="bg-indigo-50" questionClass="text-indigo-900" answerClass="text-indigo-700" />
-            </div>
-          )}
-        </div>
+        <Sidebar helper={helper} phone={phone} website={website} faqs={faqs} tone="indigo"
+          badgesTitle={t('profileTemplates.tutoring.qualifications')} faqTitle={t('profileTemplates.faq')} />
       </div>
     </div>
   );
 }
 
 // ─── 20. CHILD DEVELOPMENT ───────────────────────────────────────────────────
-// Bright, safe, primary colors. Age group cards prominent.
-// Activities/focus areas. Safety certifications lead the trust section.
 export function ChildDevelopmentTemplate({ profileData }) {
+  const { t } = useTranslation();
   const { helper, services, gallery, reviews, faqs, phone, website } = profileData;
   const ageGroups = [
-    { label: 'Infants', range: '0-12 mo', color: '#fbbf24', bg: '#fffbeb' },
-    { label: 'Toddlers', range: '1-3 yrs', color: '#34d399', bg: '#ecfdf5' },
-    { label: 'Preschool', range: '3-5 yrs', color: '#60a5fa', bg: '#eff6ff' },
-    { label: 'School Age', range: '6-12 yrs', color: '#f87171', bg: '#fef2f2' },
+    { label: t('profileTemplates.child.ages.infants'), range: t('profileTemplates.child.ages.infantsRange'), tone: 'warning' },
+    { label: t('profileTemplates.child.ages.toddlers'), range: t('profileTemplates.child.ages.toddlersRange'), tone: 'success' },
+    { label: t('profileTemplates.child.ages.preschool'), range: t('profileTemplates.child.ages.preschoolRange'), tone: 'info' },
+    { label: t('profileTemplates.child.ages.schoolAge'), range: t('profileTemplates.child.ages.schoolAgeRange'), tone: 'error' },
   ];
-  const activities = ['Sensory Play', 'Creative Arts', 'Storytelling', 'Music & Movement', 'Outdoor Exploration', 'Learning Through Play', 'Social Skills', 'Fine Motor Development'];
+  const activities = [
+    t('profileTemplates.child.activities.sensoryPlay'),
+    t('profileTemplates.child.activities.creativeArts'),
+    t('profileTemplates.child.activities.storytelling'),
+    t('profileTemplates.child.activities.musicMovement'),
+    t('profileTemplates.child.activities.outdoorExploration'),
+    t('profileTemplates.child.activities.learningThroughPlay'),
+    t('profileTemplates.child.activities.socialSkills'),
+    t('profileTemplates.child.activities.fineMotor'),
+  ];
   return (
-    <div className="min-h-screen font-sans" style={{ background: '#fffef5', color: '#1a1500' }}>
-      {/* Warm, friendly hero */}
-      <div style={{ background: 'linear-gradient(135deg, #f59e0b 0%, #d97706 100%)' }}>
-        <div className="max-w-5xl mx-auto px-6 py-10 text-white">
-          <div className="flex flex-col sm:flex-row items-center gap-5 text-center sm:text-start">
-            <Avatar src={helper.avatar} name={helper.ownerName} size={88}
-              className="border-4 flex-shrink-0" style={{ borderColor: 'rgba(255,255,255,0.5)', background: '#92400e', color: '#fef3c7' }} />
-            <div className="flex-1">
-              <div className="flex items-center gap-2 mb-1 justify-center sm:justify-start">
-                <Baby size={13} className="text-yellow-200" />
-                <span className="text-xs font-bold uppercase tracking-[0.3em] text-yellow-200">Child Development Specialist</span>
-              </div>
-              <h1 className="text-3xl font-black">{helper.businessName}</h1>
-              <p className="text-yellow-100 text-sm mt-1">{helper.tagline}</p>
-              <div className="flex items-center gap-3 mt-2 justify-center sm:justify-start">
-                <StarRating rating={helper.rating} color="#fef3c7" size={13} />
-                <span className="text-yellow-200 text-xs">{helper.reviewCount} families</span>
-                <LocationChip city={helper.city} state={helper.state} className="text-yellow-200 text-xs" />
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
+    <div className="ox-template-page font-sans">
+      <Hero tone="warning" helper={helper} icon={Baby}
+        eyebrow={t('profileTemplates.child.specialist')}
+        countText={Number(helper.reviewCount) > 0
+          ? t('profileTemplates.child.families', { count: helper.reviewCount }) : ''} />
       <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
-        {/* Age group cards — prominent */}
         <section>
-          <p className="text-xs font-bold uppercase tracking-[0.3em] text-amber-700 mb-3">Age Groups I Work With</p>
+          <p className="ox-tone-warning ox-template-eyebrow mb-3">{t('profileTemplates.child.ageGroups')}</p>
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-            {ageGroups.map(ag => (
-              <div key={ag.label} className="rounded-2xl p-4 text-center border-2"
-                style={{ background: ag.bg, borderColor: ag.color }}>
-                <div className="text-2xl font-black" style={{ color: ag.color }}>{ag.label}</div>
-                <div className="text-xs mt-1 font-semibold" style={{ color: ag.color }}>{ag.range}</div>
+            {ageGroups.map((ag) => (
+              <div key={ag.label} className={`ox-tone-${ag.tone} ox-template-tone-card rounded-2xl p-4 text-center`}>
+                <div className="text-2xl font-black">{ag.label}</div>
+                <div className="text-xs mt-1 font-semibold">{ag.range}</div>
               </div>
             ))}
           </div>
         </section>
-
         <div className="grid lg:grid-cols-3 gap-6">
           <div className="lg:col-span-2 space-y-5">
-            {/* Activities */}
-            <section className="bg-white rounded-2xl p-5 shadow-sm border border-yellow-100">
-              <SectionHead className="text-amber-700">Activities & Focus Areas</SectionHead>
+            <Panel title={t('profileTemplates.child.activitiesTitle')}>
               <div className="grid grid-cols-2 gap-2">
-                {activities.map(a => (
+                {activities.map((a) => (
                   <div key={a} className="flex items-center gap-2 py-1">
-                    <Star size={12} className="flex-shrink-0 text-amber-400" fill="#fbbf24" />
-                    <span className="text-sm text-amber-900">{a}</span>
+                    <Star size={12} className="flex-shrink-0" aria-hidden="true" />
+                    <span className="text-sm">{a}</span>
                   </div>
                 ))}
               </div>
-            </section>
-
-            {helper.bio && (
-              <section className="bg-white rounded-2xl p-5 shadow-sm border border-yellow-100">
-                <SectionHead className="text-amber-700">About Me</SectionHead>
-                <p className="text-amber-900 leading-relaxed text-sm">{helper.bio}</p>
-              </section>
-            )}
-
-            {services.length > 0 && (
-              <section className="bg-white rounded-2xl p-5 shadow-sm border border-yellow-100">
-                <SectionHead className="text-amber-700">Programs & Sessions</SectionHead>
-                <div className="grid sm:grid-cols-2 gap-3">
-                  {services.map(s => (
-                    <div key={s.id} className="rounded-xl p-4"
-                      style={{ background: '#fffbeb', border: '1px solid #fde68a' }}>
-                      <p className="font-bold text-sm text-amber-900">{s.name}</p>
-                      {s.description && <p className="text-xs text-amber-700 mt-1">{s.description}</p>}
-                      {s.price > 0 && <p className="text-sm font-black mt-2 text-amber-600">${s.price.toFixed(0)}/{s.priceUnit}</p>}
-                    </div>
-                  ))}
-                </div>
-              </section>
-            )}
-
-            {gallery.length > 0 && (
-              <section className="bg-white rounded-2xl p-5 shadow-sm border border-yellow-100">
-                <SectionHead className="text-amber-700">Learning in Action</SectionHead>
+            </Panel>
+            {helper.bio ? (
+              <Panel title={t('profileTemplates.aboutMe')}>
+                <p className="leading-relaxed text-sm">{helper.bio}</p>
+              </Panel>
+            ) : null}
+            <Services title={t('profileTemplates.child.programsSessions')} services={services} tone="warning" />
+            {gallery.length > 0 ? (
+              <Panel title={t('profileTemplates.child.learningInAction')}>
                 <GalleryGrid gallery={gallery} cols={3} rounded="rounded-xl" />
-              </section>
-            )}
-
-            {reviews.length > 0 && (
-              <section className="bg-white rounded-2xl p-5 shadow-sm border border-yellow-100">
-                <SectionHead className="text-amber-700">What Parents Say</SectionHead>
-                <div className="space-y-3">
-                  {reviews.slice(0, 4).map(r => (
-                    <ReviewCard key={r.id} review={r} cardClass="bg-yellow-50 text-amber-900 border border-yellow-100" />
-                  ))}
-                </div>
-              </section>
-            )}
+              </Panel>
+            ) : null}
+            <Reviews title={t('profileTemplates.child.whatParentsSay')} reviews={reviews} tone="warning" cols />
           </div>
-
-          <div className="space-y-4">
-            {/* Safety credentials */}
-            <div className="rounded-2xl p-5" style={{ background: '#f59e0b' }}>
-              <p className="text-xs font-bold text-white uppercase tracking-wider mb-3">Safety Certifications</p>
-              {helper.badges.length > 0
-                ? <BadgeList badges={helper.badges} badgeClass="bg-amber-600 text-white border-0" />
-                : <div className="space-y-1">
-                    {['CPR Certified', 'First Aid', 'Background Checked', 'Mandated Reporter'].map(b => (
-                      <div key={b} className="flex items-center gap-2 text-xs text-white/90">
-                        <Shield size={10} />{b}
-                      </div>
-                    ))}
-                  </div>}
-            </div>
-            <div className="bg-white rounded-2xl p-5 border border-yellow-100 shadow-sm">
-              <div className="grid grid-cols-3 gap-2 text-center">
-                {[
-                  { v: helper.jobsCompleted ?? 0, l: 'Kids' },
-                  { v: helper.rating?.toFixed(1) ?? '5.0', l: 'Rating' },
-                  { v: `${helper.reviewCount}+`, l: 'Reviews' },
-                ].map(s => (
-                  <div key={s.l}>
-                    <div className="text-xl font-black text-amber-600">{s.v}</div>
-                    <div className="text-xs text-amber-700">{s.l}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="bg-white rounded-2xl p-5 border border-yellow-100 shadow-sm">
-              <ContactRow phone={phone} website={website} linkClass="text-amber-700 hover:text-amber-900" />
-            </div>
-            {faqs.length > 0 && (
-              <div className="bg-white rounded-2xl p-5 border border-yellow-100 shadow-sm">
-                <SectionHead className="text-amber-700 text-sm">FAQ</SectionHead>
-                <FAQList faqs={faqs} itemClass="bg-yellow-50" questionClass="text-amber-900" answerClass="text-amber-700" />
-              </div>
-            )}
-          </div>
+          <Sidebar helper={helper} phone={phone} website={website} faqs={faqs} tone="warning"
+            badgesTitle={t('profileTemplates.child.safetyCertifications')} faqTitle={t('profileTemplates.faq')} />
         </div>
       </div>
     </div>

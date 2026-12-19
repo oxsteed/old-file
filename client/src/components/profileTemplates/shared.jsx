@@ -17,7 +17,7 @@ export function formatTemplatePrice(amount, currency, locale) {
 }
 
 /** Star rating display */
-export function StarRating({ rating = 0, size = 16, color = '#f59e0b' }) {
+export function StarRating({ rating = 0, size = 16, color = 'var(--tone-warning-fg)' }) {
   const { t } = useTranslation();
   if (!Number(rating)) return null;
   return (
@@ -61,12 +61,12 @@ export function Avatar({ src, name = '', size = 80, className = '' }) {
 }
 
 /** Badge list */
-export function BadgeList({ badges = [], badgeClass = '' }) {
+export function BadgeList({ badges = [], badgeClass = '', tone = 'primary' }) {
   if (!badges.length) return null;
   return (
     <div className="flex flex-wrap gap-2">
       {badges.map(b => (
-        <Badge key={b.id} tone={badgeClass ? null : 'primary'} className={badgeClass}>
+        <Badge key={b.id} tone={badgeClass ? null : tone} className={badgeClass}>
           <Shield size={11} aria-hidden="true" />
           {b.label}
         </Badge>
@@ -85,7 +85,7 @@ export function ServiceCard({ service, cardClass = '', priceClass = '' }) {
       <div className="flex justify-between items-start gap-2">
         <div>
           {service.popular && (
-            <span className="text-xs font-bold text-orange-400 uppercase tracking-wide mb-1 block">{t('profileTemplates.popular')}</span>
+            <span className="text-xs font-bold ox-template-eyebrow ox-tone-primary uppercase tracking-wide mb-1 block">{t('profileTemplates.popular')}</span>
           )}
           <h4 className="font-semibold text-sm leading-tight">{service.name}</h4>
           {service.description && <p className="text-xs mt-1 opacity-70 line-clamp-2">{service.description}</p>}
@@ -211,19 +211,19 @@ export function VerifiedBadge({ className = '' }) {
 // ── NEW PRIMITIVES ────────────────────────────────────────────────────────────
 
 /** Single checklist row with check icon */
-export function ChecklistRow({ children, checked = true, iconColor = '#22c55e', textClass = '' }) {
+export function ChecklistRow({ children, checked = true, iconColor = 'var(--tone-success-fg)', textClass = '' }) {
   return (
     <div className={`flex items-start gap-2 py-1 ${textClass}`}>
       {checked
         ? <Check size={14} style={{ color: iconColor, flexShrink: 0, marginTop: 2 }} />
-        : <X size={14} style={{ color: '#ef4444', flexShrink: 0, marginTop: 2 }} />}
+        : <X size={14} style={{ color: 'var(--tone-error-fg)', flexShrink: 0, marginTop: 2 }} />}
       <span className="text-sm leading-snug">{children}</span>
     </div>
   );
 }
 
 /** Horizontal service bar — full-width row with left accent */
-export function HorizontalServiceBar({ service, accentColor = '#3b82f6', bgClass = '', textClass = '', priceClass = '' }) {
+export function HorizontalServiceBar({ service, accentColor = 'var(--tone-info-border)', bgClass = '', textClass = '', priceClass = '' }) {
   const { t, i18n } = useTranslation();
   const formatted = formatTemplatePrice(service.price, service.currency, i18n.language);
   return (
@@ -268,14 +268,14 @@ export function PackageCard({ title, price, currency, priceUnit = 'session', fea
 }
 
 /** Specialty / skill chip pill */
-export function SpecialtyPill({ label, pillClass = '' }) {
+export function SpecialtyPill({ label, pillClass = '', tone = 'neutral' }) {
   return (
-    <Chip className={pillClass}>{label}</Chip>
+    <Chip tone={tone} className={pillClass}>{label}</Chip>
   );
 }
 
 /** Numbered process step */
-export function ProcessStep({ number, title, description, numBg = '#3b82f6', textClass = '', descClass = '' }) {
+export function ProcessStep({ number, title, description, numBg = 'var(--tone-info-border)', textClass = '', descClass = '' }) {
   return (
     <div className="flex gap-3 items-start">
       <div className="flex-shrink-0 w-7 h-7 rounded-full flex items-center justify-center text-xs font-black text-white"
@@ -291,7 +291,7 @@ export function ProcessStep({ number, title, description, numBg = '#3b82f6', tex
 }
 
 /** Italic block quote for testimonials */
-export function QuoteBlock({ text, author, accentColor = '#d4af6a', textClass = '', authorClass = '' }) {
+export function QuoteBlock({ text, author, accentColor = 'var(--tone-warning-border)', textClass = '', authorClass = '' }) {
   return (
     <div className="ps-4" style={{ borderInlineStart: `3px solid ${accentColor}` }}>
       <p className={`italic text-sm leading-relaxed ${textClass}`}>"{text}"</p>
@@ -301,7 +301,7 @@ export function QuoteBlock({ text, author, accentColor = '#d4af6a', textClass = 
 }
 
 /** Credential / experience timeline item */
-export function CredentialItem({ year, title, subtitle, dotColor = '#3b82f6', textClass = '', subClass = '' }) {
+export function CredentialItem({ year, title, subtitle, dotColor = 'var(--tone-info-border)', textClass = '', subClass = '' }) {
   return (
     <div className="flex gap-3 items-start">
       <div className="flex flex-col items-center">
