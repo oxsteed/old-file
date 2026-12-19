@@ -679,16 +679,34 @@ exports.getRunnerLedger = async (req, res, next) => {
     );
     const truncated = events.length > 500;
     const page = truncated ? events.slice(0, 500) : events;
-    // Balances derive from the full scoped history, not the page.
+    // Balances derive from the full scoped history, aggregated in SQL
+    // so a long ledger never loads row by row; voided settlements
+    // carry their negated figures in metadata and aggregate separately.
     const { rows: balanceRows } = await pool.query(
-      `SELECT event_type, amount_cents, currency_code, metadata
+      `SELECT event_type, currency_code,
+              metadata->>'field' AS field,
+              SUM(amount_cents)::bigint AS amount_cents,
+              COALESCE(SUM((metadata->>'fee_cents')::bigint), 0)::bigint AS fee_cents,
+              COALESCE(SUM((metadata->>'tip_cents')::bigint), 0)::bigint AS tip_cents,
+              COALESCE(SUM((metadata->>'cash_collected_cents')::bigint), 0)::bigint AS cash_collected_cents,
+              COALESCE(SUM((metadata->>'cash_remitted_cents')::bigint), 0)::bigint AS cash_remitted_cents
          FROM restaurant_runner_cash_ledger_events
-        WHERE restaurant_id = $1${filter}`,
+        WHERE restaurant_id = $1${filter}
+        GROUP BY event_type, currency_code, metadata->>'field'`,
       params
     );
     res.json({
       events: page,
-      balances: runnerCashLedger.deriveBalances(balanceRows),
+      balances: runnerCashLedger.deriveBalances(balanceRows.map((row) => ({
+        ...row,
+        metadata: {
+          field: row.field,
+          fee_cents: Number(row.fee_cents || 0),
+          tip_cents: Number(row.tip_cents || 0),
+          cash_collected_cents: Number(row.cash_collected_cents || 0),
+          cash_remitted_cents: Number(row.cash_remitted_cents || 0),
+        },
+      }))),
       truncated,
       viewer: { user_id: req.user.id, can_manage: canManage },
     });
@@ -969,8 +987,8 @@ exports.resolveRunnerProofDispute = async (req, res, next) => {
         scope = ` AND t.location_id = ANY($${params.length}::bigint[])`;
       }
       const { rows: [current] } = await client.query(
-        `SELECT p.id, p.task_id, p.method, p.dispute_state, t.location_id,
-                t.assigned_to, t.food_order_id,
+        `SELECT p.id, p.task_id, p.method, p.dispute_state, p.disputed_at,
+                t.location_id, t.assigned_to, t.food_order_id,
                 COALESCE(o.currency_code, fr.currency_code, 'USD') AS currency_code
            FROM restaurant_runner_proofs p
            JOIN restaurant_runner_tasks t ON t.id = p.task_id
@@ -1007,7 +1025,7 @@ exports.resolveRunnerProofDispute = async (req, res, next) => {
           field: normalizeString(adjustment.field, 40),
           deltaCents: Number(adjustment.deltaCents ?? adjustment.delta_cents),
           reason: resolution, actorUserId: req.user.id,
-          idempotencyKey: `proof-dispute:${current.id}:${Date.now()}`,
+          idempotencyKey: `proof-dispute:${current.id}:${current.disputed_at ? new Date(current.disputed_at).getTime() : 'open'}`,
         });
       }
       const { rows: [updated] } = await client.query(
@@ -1125,9 +1143,10 @@ exports.getRunnerContext = async (req, res, next) => {
       ),
       // D-2356/D-2360: cash owed derives from ledger events in the
       // restaurant currency; other currencies list in the ledger read,
-      // never summed into this figure.
+      // never summed into this figure. Dual-read safety: never report
+      // less than open settlements say is owed (pre-ledger rows).
       pool.query(
-        `SELECT COALESCE((
+        `SELECT GREATEST(COALESCE((
                   SELECT SUM(CASE
                            WHEN e.event_type = 'cash_collected' THEN e.amount_cents
                            WHEN e.event_type = 'cash_remitted' THEN -e.amount_cents
@@ -1139,7 +1158,12 @@ exports.getRunnerContext = async (req, res, next) => {
                     JOIN food_restaurants fr2 ON fr2.id = e.restaurant_id
                    WHERE e.restaurant_id = $1 AND e.runner_user_id = $2
                      AND e.currency_code = COALESCE(fr2.currency_code, 'USD')
-                ), 0)::bigint AS cash_owed_cents,
+                ), 0),
+                COALESCE((SELECT SUM(GREATEST(s2.cash_collected_cents - s2.cash_remitted_cents, 0))
+                            FROM restaurant_runner_settlements s2
+                           WHERE s2.restaurant_id = $1 AND s2.runner_user_id = $2
+                             AND s2.status IN ('pending','approved','disputed')), 0)
+               )::bigint AS cash_owed_cents,
                 (SELECT COUNT(*)::int FROM restaurant_runner_settlements s
                   WHERE s.restaurant_id = $1 AND s.runner_user_id = $2
                     AND s.status IN ('pending','approved','disputed')) AS open_settlements`,

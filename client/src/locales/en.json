@@ -34134,6 +34134,7 @@
       "ledgerEvent_settlement_paid": "Settlement paid",
       "ledgerEvent_settlement_reversed": "Settlement reversed",
       "ledgerEvent_settlement_disputed": "Settlement disputed",
+      "ledgerEvent_settlement_voided": "Settlement voided",
       "ledgerEvent_proof_dispute_opened": "Proof dispute opened",
       "ledgerEvent_proof_dispute_resolved": "Proof dispute resolved",
       "ledgerEvent_single_manager_exception": "Sole-manager payment"

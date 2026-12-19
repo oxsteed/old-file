@@ -10344,6 +10344,14 @@ exports.completeRunnerHandoff = async (req, res, next) => {
     const requestedProofMethod = normalizeProofMethod(req.body.method || req.body.proofMethod || req.body.proof_method);
     let proofCodeVerified = false;
     if (requestedProofMethod === 'customer_code') {
+      const { rows: [actorTask] } = await pool.query(
+        'SELECT assigned_to FROM restaurant_runner_tasks WHERE restaurant_id = $1 AND id = $2',
+        [restaurantId, taskId]
+      );
+      if (!actorTask) throw new AppError('Runner task not found', 404, 'runner_task_not_found');
+      if (!canManage && String(actorTask.assigned_to || '') !== String(req.user.id)) {
+        throw new AppError('This runner task is assigned to another user', 403, 'runner_task_not_assigned');
+      }
       proofCodeVerified = await verifyProofCodeAttempt(
         restaurantId, taskId, req.body.code ?? req.body.proofCode ?? req.body.proof_code
       );
@@ -10991,7 +10999,13 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
         }
       }
       const paymentReference = normalizeString(req.body.paymentReference || req.body.payment_reference, 200);
-      const totalCents = Number(task.delivery_fee_cents || 0) + Number(task.tip_cents || 0) + effectiveCollected;
+      const effectiveFeeCents = existingSettlement
+        ? Number(existingSettlement.delivery_fee_cents || 0)
+        : Number(task.delivery_fee_cents || 0);
+      const effectiveTipCents = existingSettlement
+        ? Number(existingSettlement.tip_cents || 0)
+        : Number(task.tip_cents || 0);
+      const totalCents = effectiveFeeCents + effectiveTipCents + effectiveCollected;
       if (status === 'paid' && totalCents > 0 && !paymentReference && !existingSettlement?.payment_reference) {
         throw new AppError('Payment reference is required for paid settlements', 400, 'payment_reference_required');
       }
@@ -11027,7 +11041,7 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
           );
           const blocked = runnerCashLedger.singleManagerExceptionEligible({
             eligibleManagerCount: eligible?.count,
-            amountCents: Number(task.delivery_fee_cents || 0) + Number(task.tip_cents || 0),
+            amountCents: effectiveFeeCents + effectiveTipCents,
             cashCollectedCents: effectiveCollected,
             cashRemittedCents: effectiveRemitted,
             openProofDispute: false,
@@ -11112,8 +11126,8 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
           taskId,
           task.food_order_id,
           task.assigned_to,
-          Number(task.delivery_fee_cents || 0),
-          Number(task.tip_cents || 0),
+          effectiveFeeCents,
+          effectiveTipCents,
           effectiveCollected,
           effectiveRemitted,
           req.user.id,

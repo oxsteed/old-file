@@ -47,6 +47,23 @@ describe('derived balances reconcile from events', () => {
     expect(usd.pending_earnings_cents).toBe(300);
   });
 
+  test('voided settlement negates earned and cash facts', () => {
+    const [usd] = ledger.deriveBalances([
+      { event_type: 'fee_earned', amount_cents: 300, currency_code: 'USD' },
+      { event_type: 'tip_earned', amount_cents: 400, currency_code: 'USD' },
+      { event_type: 'cash_collected', amount_cents: 2000, currency_code: 'USD' },
+      {
+        event_type: 'settlement_voided', amount_cents: 700, currency_code: 'USD',
+        metadata: {
+          fee_cents: 300, tip_cents: 400,
+          cash_collected_cents: 2000, cash_remitted_cents: 0,
+        },
+      },
+    ]);
+    expect(usd.earnings_cents).toBe(0);
+    expect(usd.cash_owed_cents).toBe(0);
+  });
+
   test('settlement delta events record creation facts then deltas only', () => {
     const updated = {
       id: 9, restaurant_id: 1, location_id: 2, task_id: 3, food_order_id: 4,

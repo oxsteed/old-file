@@ -125,6 +125,14 @@ function deriveBalances(events) {
       case 'tip_earned':
       case 'tip_adjusted': bucket.tip_cents += amount; break;
       case 'settlement_paid': bucket.paid_cents += amount; break;
+      case 'settlement_voided':
+        // Void negates the settlement's earned/cash facts (amount is
+        // earnings; cash figures ride in metadata).
+        bucket.fee_cents -= Number(event.metadata?.fee_cents || 0);
+        bucket.tip_cents -= Number(event.metadata?.tip_cents || 0);
+        bucket.cash_collected_cents -= Number(event.metadata?.cash_collected_cents || 0);
+        bucket.cash_remitted_cents -= Number(event.metadata?.cash_remitted_cents || 0);
+        break;
       case 'settlement_reversed': bucket.paid_cents -= amount; break;
       default: break;
     }
@@ -284,6 +292,18 @@ function settlementDeltaEvents({ existing, updated, task, currencyCode, actorUse
   }
   if (updated.status === 'disputed' && existing?.status !== 'disputed') {
     push('settlement_disputed', earnings);
+  }
+  if (updated.status === 'voided' && existing?.status !== 'voided') {
+    events.push({
+      ...base, eventType: 'settlement_voided', amountCents: earnings,
+      idempotencyKey: `${keyPrefix}:settlement_voided`,
+      metadata: {
+        fee_cents: Number(updated.delivery_fee_cents || 0),
+        tip_cents: Number(updated.tip_cents || 0),
+        cash_collected_cents: Number(updated.cash_collected_cents || 0),
+        cash_remitted_cents: Number(updated.cash_remitted_cents || 0),
+      },
+    });
   }
   return events;
 }

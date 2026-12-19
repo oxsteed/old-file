@@ -20,7 +20,7 @@ CREATE TABLE IF NOT EXISTS restaurant_runner_cash_ledger_events (
                           'cash_adjustment', 'fee_earned', 'tip_earned',
                           'fee_adjusted', 'tip_adjusted',
                           'settlement_approved', 'settlement_paid',
-                          'settlement_reversed', 'settlement_disputed',
+                          'settlement_reversed', 'settlement_disputed', 'settlement_voided',
                           'proof_dispute_opened', 'proof_dispute_resolved',
                           'single_manager_exception')),
   amount_cents BIGINT NOT NULL,
@@ -113,7 +113,7 @@ SELECT s.restaurant_id, s.location_id, s.id, s.task_id, s.food_order_id,
     ('cash_collected', s.cash_collected_cents::bigint),
     ('cash_remitted', s.cash_remitted_cents::bigint)
   ) AS v(event_type, amount_cents)
- WHERE v.amount_cents <> 0
+ WHERE v.amount_cents <> 0 AND s.status <> 'voided'
 ON CONFLICT (restaurant_id, idempotency_key) WHERE idempotency_key IS NOT NULL
 DO NOTHING;
 

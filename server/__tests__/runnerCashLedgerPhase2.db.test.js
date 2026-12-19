@@ -99,7 +99,7 @@ ddescribe('Runner Phase 2 cash ledger and proof ladder', () => {
          (restaurant_id, business_id, location_id, guest_name, fulfillment_type,
           status, payment_status, subtotal_cents, tax_cents, tip_cents, total_cents,
           delivery_fee_cents, currency_code, queue_number, metadata)
-       VALUES ($1,$2,$3,'Guest','delivery','ready','pending',1500,100,400,2000,300,'USD',$4,'{}'::jsonb)
+       VALUES ($1,$2,$3,'Guest','delivery','ready','unpaid',1500,100,400,2000,300,'USD',$4,'{}'::jsonb)
        RETURNING id`,
       [restaurantId, biz.id, primary.id, Math.floor(Math.random() * 90000) + 1000]
     );

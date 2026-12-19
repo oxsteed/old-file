@@ -34134,6 +34134,7 @@
       "ledgerEvent_settlement_paid": "Liquidación pagada",
       "ledgerEvent_settlement_reversed": "Liquidación revertida",
       "ledgerEvent_settlement_disputed": "Liquidación en disputa",
+      "ledgerEvent_settlement_voided": "Liquidación anulada",
       "ledgerEvent_proof_dispute_opened": "Disputa de prueba abierta",
       "ledgerEvent_proof_dispute_resolved": "Disputa de prueba resuelta",
       "ledgerEvent_single_manager_exception": "Pago de único gerente"

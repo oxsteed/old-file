@@ -34145,6 +34145,7 @@
       "ledgerEvent_settlement_paid": "تم دفع التسوية",
       "ledgerEvent_settlement_reversed": "تم عكس التسوية",
       "ledgerEvent_settlement_disputed": "التسوية متنازع عليها",
+      "ledgerEvent_settlement_voided": "تم إلغاء التسوية",
       "ledgerEvent_proof_dispute_opened": "تم فتح نزاع الإثبات",
       "ledgerEvent_proof_dispute_resolved": "تم حل نزاع الإثبات",
       "ledgerEvent_single_manager_exception": "دفع المدير الوحيد"

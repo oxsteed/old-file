@@ -34134,6 +34134,7 @@
       "ledgerEvent_settlement_paid": "Règleman peye",
       "ledgerEvent_settlement_reversed": "Règleman anile",
       "ledgerEvent_settlement_disputed": "Règleman an diskisyon",
+      "ledgerEvent_settlement_voided": "Règleman anile",
       "ledgerEvent_proof_dispute_opened": "Diskisyon prèv ouvè",
       "ledgerEvent_proof_dispute_resolved": "Diskisyon prèv rezoud",
       "ledgerEvent_single_manager_exception": "Peman sèl manadjè"

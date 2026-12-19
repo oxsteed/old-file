@@ -34134,6 +34134,7 @@
       "ledgerEvent_settlement_paid": "Règlement payé",
       "ledgerEvent_settlement_reversed": "Règlement annulé",
       "ledgerEvent_settlement_disputed": "Règlement contesté",
+      "ledgerEvent_settlement_voided": "Règlement annulé",
       "ledgerEvent_proof_dispute_opened": "Litige de preuve ouvert",
       "ledgerEvent_proof_dispute_resolved": "Litige de preuve résolu",
       "ledgerEvent_single_manager_exception": "Paiement par le seul gestionnaire"
