@@ -1709,7 +1709,8 @@
     "compactTagline": "Aide locale, restauration et services aux entreprises.",
     "teamAccess": "Accès à l’équipe (Vortex)",
     "creditTerms": "Conditions d’OxSteed Credit",
-    "yourAccess": "Votre OxSteed"
+    "yourAccess": "Votre OxSteed",
+    "systemStatus": "État du système"
   },
   "nav": {
     "findHelp": "Trouver de l’aide",

@@ -500,6 +500,13 @@ app.get('/api/version', (req, res) => {
   res.json({ buildId: getRelease() || '' });
 });
 
+// Status wiring: safe read-only probe signals for the independent status
+// Worker, plus redirect readiness that stays inert until STATUS_PAGE_URL
+// is set at cutover (Emile domain). Status-only payloads, honest Unknown.
+const { createStatusProbeHandler, createStatusRedirectMiddleware } = require('./services/statusProbes');
+app.get('/api/health/probes/:component', createStatusProbeHandler({ pool, logger }));
+app.use(createStatusRedirectMiddleware());
+
 // Deep health check for uptime monitors (DB + optional Redis).
 // Does not include 3rd party calls (Stripe) to keep it fast/reliable.
 app.get('/api/health/deep', async (req, res) => {
