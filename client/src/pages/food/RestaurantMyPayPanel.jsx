@@ -85,7 +85,10 @@ export default function RestaurantMyPayPanel({ restaurant }) {
   const rangeLabel = pay
     ? `${formatPortalDay(pay.from_date, i18n.language)} - ${formatPortalDay(pay.to_date, i18n.language)}`
     : `${formatPortalDay(from, i18n.language)} - ${formatPortalDay(to, i18n.language)}`;
-  const money = (cents, code) => formatMinorUnits(cents, code || pay?.currency || currency, i18n.language);
+  // D-2336: unknown amounts read as unknown, never as zero.
+  const money = (cents, code) => (cents == null
+    ? t('food.employeePortal.myPay.unknownValue')
+    : formatMinorUnits(cents, code || pay?.currency || currency, i18n.language));
   const hours = (value) => new Intl.NumberFormat(i18n.language, { maximumFractionDigits: 2 }).format(Number(value) || 0);
   const employee = pay?.employee || null;
 
@@ -123,6 +126,16 @@ export default function RestaurantMyPayPanel({ restaurant }) {
         <p className="ep-empty">{t('food.employeePortal.myPay.noPay')}</p>
       ) : (
         <section className="ep-section">
+          <p className="ep-note">{t('food.employeePortal.myPay.estimateNote')}</p>
+          <EpRow
+            label={t('food.employeePortal.myPay.hourlyRate')}
+            value={pay?.transparency?.hourly_wage_cents == null
+              ? t('food.employeePortal.myPay.rateUnknown')
+              : money(pay.transparency.hourly_wage_cents)}
+          />
+          {pay?.transparency?.scheduled_hours != null && (
+            <EpRow label={t('food.employeePortal.myPay.scheduledHours')} value={hours(pay.transparency.scheduled_hours)} />
+          )}
           <EpRow label={t('food.employeePortal.myPay.hours')} value={hours(employee.hours)} />
           <EpRow label={t('food.employeePortal.myPay.regularHours')} value={hours(employee.regular_hours)} />
           <EpRow label={t('food.employeePortal.myPay.overtimeHours')} value={hours(employee.overtime_hours)} />
@@ -140,6 +153,18 @@ export default function RestaurantMyPayPanel({ restaurant }) {
             <EpRow key={code} label={t('food.employeePortal.myPay.netTipsInCurrency', { currency: code })} value={money(bucket.net_tips_cents, code)} />
           ))}
           <EpRow label={t('food.employeePortal.myPay.totalPay')} value={money(employee.total_pay_cents)} strong />
+          {(pay?.transparency?.unknowns || []).length > 0 && (
+            <>
+              <h3>{t('food.employeePortal.myPay.unknownTitle')}</h3>
+              <ul className="ep-list">
+                {pay.transparency.unknowns.map((code) => (
+                  <li key={code} className="ep-list-row">
+                    {t(`food.employeePortal.myPay.unknown.${code}`)}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
         </section>
       )}
 

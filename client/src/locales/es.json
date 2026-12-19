@@ -34300,6 +34300,7 @@
       "tabs": {
         "myshift": "Mi turno",
         "mytips": "Mis propinas",
+        "schedule": "Mi horario",
         "mypay": "Mi pago",
         "availability": "Disponibilidad",
         "swaps": "Cambios de turno"
@@ -34364,7 +34365,33 @@
         "stubTitle": "Recibo de pago",
         "finalizedOn": "Finalizado el {{date}}",
         "statusFinalized": "Finalizado",
+        "hourlyRate": "Tarifa por hora",
+        "rateUnknown": "Aún no registrada",
+        "scheduledHours": "Horas programadas",
+        "estimateNote": "Esto es una estimación del mismo cálculo que usa nómina. Tu recibo final puede diferir; lo que aún no se sabe se lista abajo en lugar de mostrarse como cero.",
+        "unknownValue": "Aún no se sabe",
+        "unknownTitle": "Aún no se sabe",
+        "unknown": {
+          "rate_missing": "Tu tarifa por hora no está registrada, así que los salarios aún no se pueden calcular. Pide a tu gerente que la agregue.",
+          "unpriced_premium": "Algunas horas de prima aún no se pueden calcular porque falta una tarifa.",
+          "system_closed_review": "Un olvido de salida fue cerrado por el sistema y necesita revisión del gerente.",
+          "excluded_premium_currency": "Una prima por cambio de horario se registró en otra moneda y no está incluida en este total.",
+          "other_currency_tips": "Algunas propinas se ganaron en otra moneda y se listan por separado, sin convertir."
+        },
         "statusPaid": "Pagado"
+      },
+      "schedule": {
+        "title": "Mi horario",
+        "intro": "Tus turnos publicados. Confirmar un turno registra que viste estos horarios exactos; si tu gerente los cambia, se te pedirá de nuevo. Nunca bloquea el registro de entrada.",
+        "noShifts": "No hay turnos publicados en los próximos 60 días. Los borradores aparecen aquí cuando tu gerente los publica.",
+        "expectedHours": "{{hours}} horas previstas",
+        "changedAfterPublish": "Cambiado después de publicar",
+        "premiumDue": "Prima por cambio debida",
+        "acknowledge": "Vi este turno",
+        "acknowledged": "Confirmado",
+        "needsAcknowledgement": "Aún no confirmado",
+        "changedSinceAcknowledgement": "Cambió desde que confirmaste",
+        "acknowledgeError": "No se pudo confirmar este turno. Inténtalo de nuevo."
       },
       "availability": {
         "title": "Mi disponibilidad",

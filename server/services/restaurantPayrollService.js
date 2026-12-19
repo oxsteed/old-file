@@ -1970,6 +1970,29 @@ async function getMyTips({ restaurant, fromDate, toDate, userId, locationIds = n
   };
 }
 
+// Pay transparency (D-2336): the estimate names what it does not know
+// instead of printing zeros. Unknowns are stable codes the client
+// localizes; amounts stay integer minor units in the anchored currency.
+// This is the same computeLabor row the manager preview and pay run
+// use, so estimate and payroll can never run different math.
+function payTransparency(employee, currency) {
+  if (!employee) return { estimate: true, unknowns: [] };
+  const unknowns = [];
+  if (Number(employee.hours) > 0 && employee.hourly_wage_cents == null) unknowns.push('rate_missing');
+  if (Number(employee.unpriced_premium_hours) > 0) unknowns.push('unpriced_premium');
+  if (Number(employee.system_closed_entries) > 0) unknowns.push('system_closed_review');
+  if (Number(employee.excluded_predictability_premium_cents) > 0) unknowns.push('excluded_premium_currency');
+  const otherCurrencies = Object.keys(employee.tips_by_currency || {})
+    .filter((code) => code !== currency);
+  if (otherCurrencies.length) unknowns.push('other_currency_tips');
+  return {
+    estimate: true,
+    hourly_wage_cents: employee.hourly_wage_cents ?? null,
+    scheduled_hours: employee.scheduled_hours ?? null,
+    unknowns,
+  };
+}
+
 // The caller's own pay for a period: their single computeLabor row
 // (hours, wages, premiums, tips, total) or null when they are not on
 // the roster / earned nothing in the period.
@@ -1983,6 +2006,7 @@ async function getMyPay({ restaurant, fromDate, toDate, userId, locationIds = nu
     currency: labor.currency,
     currency_minor_unit_decimals: labor.currency_minor_unit_decimals,
     employee,
+    transparency: payTransparency(employee, labor.currency),
   };
 }
 
@@ -2904,6 +2928,7 @@ module.exports = {
   declarationShape,
   getMyTips,
   getMyPay,
+  payTransparency,
   listMyPayStubs,
   getMyPayStub,
   getRoster,

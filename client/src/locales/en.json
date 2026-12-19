@@ -34300,6 +34300,7 @@
       "tabs": {
         "myshift": "My shift",
         "mytips": "My tips",
+        "schedule": "My schedule",
         "mypay": "My pay",
         "availability": "Availability",
         "swaps": "Swaps"
@@ -34364,7 +34365,33 @@
         "stubTitle": "Pay stub",
         "finalizedOn": "Finalized on {{date}}",
         "statusFinalized": "Finalized",
+        "hourlyRate": "Hourly rate",
+        "rateUnknown": "Not on record yet",
+        "scheduledHours": "Scheduled hours",
+        "estimateNote": "This is an estimate from the same calculation payroll uses. Your final pay stub can differ; anything not known yet is listed below instead of shown as zero.",
+        "unknownValue": "Not known yet",
+        "unknownTitle": "Not known yet",
+        "unknown": {
+          "rate_missing": "Your hourly rate is not on record, so wage amounts cannot be priced yet. Ask your manager to add it.",
+          "unpriced_premium": "Some premium hours cannot be priced yet because a rate is missing.",
+          "system_closed_review": "A forgotten clock-out was closed by the system and needs manager review.",
+          "excluded_premium_currency": "A schedule-change premium was recorded in another currency and is not included in this total.",
+          "other_currency_tips": "Some tips were earned in another currency and are listed separately, not converted."
+        },
         "statusPaid": "Paid"
+      },
+      "schedule": {
+        "title": "My schedule",
+        "intro": "Your published shifts. Confirming a shift records that you saw these exact times; if your manager changes them, you will be asked again. It never blocks clocking in.",
+        "noShifts": "No published shifts in the next 60 days. Draft shifts appear here once your manager publishes them.",
+        "expectedHours": "{{hours}} expected hours",
+        "changedAfterPublish": "Changed after publishing",
+        "premiumDue": "Change premium due",
+        "acknowledge": "I saw this shift",
+        "acknowledged": "Confirmed",
+        "needsAcknowledgement": "Not confirmed yet",
+        "changedSinceAcknowledgement": "Changed since you confirmed",
+        "acknowledgeError": "Could not confirm this shift. Try again."
       },
       "availability": {
         "title": "My availability",

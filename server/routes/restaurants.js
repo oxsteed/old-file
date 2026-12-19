@@ -465,6 +465,10 @@ router.post('/:restaurantId/tips/cash-declarations', requireRestaurantAccess(), 
 // payroll.manage. Draft pay runs never produce a stub.
 router.get('/:restaurantId/tips/mine', requireRestaurantAccess(), payrollReports.getMyTips);
 router.get('/:restaurantId/pay/mine', requireRestaurantAccess(), payrollReports.getMyPay);
+// Portal schedule/pay checkpoint (D-2334): own published-shift contract
+// plus idempotent acknowledgement. Impersonated sessions cannot ack.
+router.get('/:restaurantId/schedule/mine', requireRestaurantAccess(), payrollReports.getMySchedule);
+router.post('/:restaurantId/schedule/mine/:shiftId/acknowledge', rejectImpersonated, requireRestaurantAccess(), payrollReports.acknowledgeMyShift);
 router.get('/:restaurantId/pay/mine/stubs', requireRestaurantAccess(), payrollReports.listMyPayStubs);
 router.get('/:restaurantId/pay/mine/stubs/:payRunId', requireRestaurantAccess(), payrollReports.getMyPayStub);
 router.get('/:restaurantId/tips/cash-declarations/mine', requireRestaurantAccess(), payrollReports.listMyCashTips);

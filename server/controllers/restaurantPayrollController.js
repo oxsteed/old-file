@@ -15,6 +15,7 @@ const { resolveRestaurantAccess } = require('../services/scopeModel');
 const { getEffectivePermissions } = require('../services/permissionsService');
 const { logBusinessAction, listBusinessAudit, listBusinessAuditActors } = require('../services/businessAuditLog');
 const payroll = require('../services/restaurantPayrollService');
+const portalSchedule = require('../services/restaurantPortalSchedulePay');
 const { getLocationScope, assertLocationAccess } = require('../services/restaurantLocationAccessService');
 const { strictInteger } = require('../utils/strictInteger');
 const { withTransaction } = require('../utils/transaction');
@@ -401,6 +402,35 @@ exports.getMyPay = async (req, res, next) => {
       restaurant, fromDate, toDate, userId: req.user.id, locationIds: scope.location_ids,
     });
     res.json(mine);
+  } catch (err) { next(err); }
+};
+
+// Schedule contract (D-2334): own published shifts only, scoped by
+// req.user.id and the caller's authorized stores. Acknowledgement is
+// idempotent and never blocks clock-in; a shift that is not the
+// caller's own published shift 404s without revealing whose it is.
+exports.getMySchedule = async (req, res, next) => {
+  try {
+    const restaurant = await restaurantAccess(req);
+    const scope = await getLocationScope(restaurant, req.user.id);
+    const mine = await portalSchedule.getMySchedule({
+      restaurant, userId: req.user.id, locationIds: scope.location_ids,
+    });
+    res.json(mine);
+  } catch (err) { next(err); }
+};
+
+exports.acknowledgeMyShift = async (req, res, next) => {
+  try {
+    const restaurant = await restaurantAccess(req);
+    const shiftId = parsePositiveInt(req.params.shiftId);
+    if (!shiftId) throw new AppError('Shift not found', 404, 'shift_not_found');
+    const scope = await getLocationScope(restaurant, req.user.id);
+    const ack = await portalSchedule.acknowledgeMyShift({
+      restaurant, userId: req.user.id, shiftId, locationIds: scope.location_ids,
+    });
+    if (!ack) throw new AppError('Shift not found', 404, 'shift_not_found');
+    res.json(ack);
   } catch (err) { next(err); }
 };
 
