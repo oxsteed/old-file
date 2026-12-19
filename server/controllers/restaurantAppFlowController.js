@@ -69,6 +69,7 @@ const restaurantLocationService = require('../services/restaurantLocationService
 const { getLocationScope } = require('../services/restaurantLocationAccessService');
 const runnerContract = require('../services/runnerJobContract');
 const runnerDispatch = require('../services/runnerDispatch');
+const runnerOptimization = require('../services/runnerOptimization');
 const { assertScopedLocation, assertScopedResource } = require('../services/restaurantStoreBoundary');
 const { attachScope, requireBrand, assertStaff } = require('../services/restaurantReviewScope');
 const storeMenu = require('../services/restaurantStoreMenuService');
@@ -10505,14 +10506,20 @@ exports.listRunnerOffers = async (req, res, next) => {
              WHERE d.task_id = t.id AND d.runner_user_id = $2
           )
           ${offerLocationFilter}
-        ORDER BY CASE WHEN t.status = 'Ready' THEN 0 ELSE 1 END,
-                 COALESCE(t.delivery_eta_at, t.created_at) ASC
+        ORDER BY t.created_at ASC, t.id ASC
         LIMIT 100`,
       offerParams
     );
     // D-2296: offers reveal area/cash/fee/expiry only, never full address,
     // instructions, contact rule, or customer identity before claim.
-    const offers = offerRows.map((row) => runnerContract.projectRunnerOffer(row));
+    // Phase 5 (D-2342): fair order with explained reasons. Ranking never
+    // reads decline history, fee, or tip; claim/decline are unchanged.
+    const projected = offerRows.map((row) => runnerContract.projectRunnerOffer(row));
+    const offers = runnerOptimization.optimizationEnabled()
+      ? runnerOptimization.rankOffers(projected)
+      : projected.map((offer) => ({
+        ...offer, eta_assessment: runnerOptimization.assessEta(offer),
+      }));
     res.json({ offers, presence, setup_blockers: runnerDispatch.setupBlockers(presence) });
   } catch (err) {
     next(err);
