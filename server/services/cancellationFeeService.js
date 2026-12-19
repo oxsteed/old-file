@@ -26,6 +26,7 @@ const pool   = require('../db');
 const logger = require('../utils/logger');
 const { isDiditVerificationFresh } = require('../utils/diditGate');
 const { assertSanctionsClear } = require('./sanctionsScreeningService');
+const payoutRails = require('./payoutRails');
 
 let stripe;
 try {
@@ -191,18 +192,24 @@ async function collectCancellationFee({ feeRecordId, customerId, helperId, feeTo
   let transferFailureReason = null;
   if (helperStripeAccountId && feeToHelper > 0) {
     try {
-      const transfer = await stripe.transfers.create({
-        amount:            feeToHelper,
-        currency:          'usd',
-        destination:       helperStripeAccountId,
-        source_transaction: chargeId,
-        description:       'Cancellation recognition fee — helper share',
+      // Deterministic idempotency key (this leg had none): a retry
+      // after a crash between the provider call and the fee-row update
+      // dedupes instead of paying the helper twice.
+      const transfer = await payoutRails.executeTransfer({
+        purpose: 'cancellation_fee_helper_share',
+        stripe,
+        amountMinor: feeToHelper,
+        currency: 'usd',
+        destinationAccountId: helperStripeAccountId,
+        sourceTransaction: chargeId,
+        description: 'Cancellation recognition fee — helper share',
         metadata: {
           fee_record_id: String(feeRecordId),
-          payer_id:      customerId,
-          payee_id:      helperId,
-          type:          'cancellation_fee_transfer',
+          payer_id: String(customerId),
+          payee_id: String(helperId),
+          type: 'cancellation_fee_transfer',
         },
+        idempotencyKey: `cancellation-fee-transfer:${feeRecordId}`,
       });
       transferId = transfer.id;
       logger.info('cancellationFeeService: helper transfer succeeded', {

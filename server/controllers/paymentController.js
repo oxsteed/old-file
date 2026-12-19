@@ -7,6 +7,7 @@ const {
 const logger = require('../utils/logger');
 const creditLedger = require('../services/referralCreditLedger');
 const stripeRail = require('../services/paymentRails/stripeRail');
+const payoutRails = require('../services/payoutRails');
 const chargeModel = require('../services/stripeChargeModel');
 const { applyPlatformFundedDiscount } = require('../utils/feeCalculator');
 const promoRedemption = require('../services/promoRedemptionService');
@@ -932,14 +933,17 @@ exports.requestInstantPayout = async (req, res, next) => {
     }
     let payout;
     try {
-      payout = await stripe.payouts.create({
-        amount,
+      // H1: same key on the rail collapses retried requests into one
+      // payout; the rail refuses a reference-less provider response so
+      // the local row is marked failed instead of settling on nothing.
+      payout = await payoutRails.executeConnectedPayout({
+        purpose: 'instant_payout',
+        stripe,
+        amountMinor: amount,
         currency: 'usd',
-        method: 'instant'
-      }, {
-        stripeAccount: refreshedAccount.stripe_account_id,
-        // H1: same key on Stripe collapses retried requests into one payout.
-        idempotencyKey
+        method: 'instant',
+        connectedAccountId: refreshedAccount.stripe_account_id,
+        idempotencyKey,
       });
     } catch (stripeErr) {
       // The local row exists, so this failure is tracked instead of vanishing.

@@ -9,6 +9,7 @@ const { assertSupportedCreditCurrency, computeEntryHash, ensureAccount, getCusto
 const { getReserveStatus } = require('./oxsteedCreditReserveService');
 const incidentStore = require('./incidentStore');
 const { reserveFunds, releaseReservation } = require('./oxsteedCreditReservationService');
+const payoutRails = require('./payoutRails');
 
 // Q1: when a worker fence is supplied, the service transaction runs
 // through it instead of the raw pool. fence.fencedTransaction re-verifies
@@ -3142,20 +3143,21 @@ async function initiateSettlementPayout({ settlementId, actorUserId, idempotency
     });
     const stripe = getSettlementStripeClient();
     const currency = String(settlement.currency_code || '').toLowerCase();
-    const transfer = await stripe.transfers.create(
-      {
-        amount: netCents,
-        currency,
-        destination: destination.stripeAccountId,
-        metadata: { oxsteed_credit_settlement_id: String(settlement.id) },
+    const transfer = await payoutRails.executeTransfer({
+      purpose: 'credit_settlement_payout',
+      stripe,
+      amountMinor: netCents,
+      currency,
+      destinationAccountId: destination.stripeAccountId,
+      metadata: { oxsteed_credit_settlement_id: String(settlement.id) },
+      idempotencyKey: `credit-settlement-payout:${settlement.id}`,
+      referenceError: {
+        message: 'Stripe did not return a transfer id',
+        status: 502,
+        code: 'credit_settlement_payout_transfer_failed',
+        fields: { settlementId: String(settlement.id) },
       },
-      { idempotencyKey: `credit-settlement-payout:${settlement.id}` }
-    );
-    if (!transfer?.id) {
-      throw new AppError('Stripe did not return a transfer id', 502, 'credit_settlement_payout_transfer_failed', {
-        settlementId: String(settlement.id),
-      });
-    }
+    });
     const { rows: updatedRows } = await client.query(
       `UPDATE oxsteed_credit_settlements
           SET stripe_transfer_id = $1, payout_status = 'initiated',

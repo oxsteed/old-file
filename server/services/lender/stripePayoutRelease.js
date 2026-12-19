@@ -2,6 +2,7 @@
 
 const AppError = require('../../utils/appError');
 const { recordLenderAudit } = require('./audit');
+const payoutRails = require('../payoutRails');
 
 function getStripe() {
   if (!process.env.STRIPE_SECRET_KEY) return null;
@@ -49,26 +50,28 @@ async function executePayoutToBank(client, {
   const destination = await resolveConnectDestination(client, lenderUserId);
   const outboundRef = `lender-${entityType}:${idempotencyRef}`;
   const stripe = getStripe();
-  let transferId = null;
-  if (stripe && amountCents > 0) {
-    const transfer = await stripe.transfers.create(
-      {
-        amount: amountCents,
-        currency: String(currency || 'usd').toLowerCase(),
-        destination,
-        metadata: {
-          oxsteed_lender_entity_type: entityType,
-          oxsteed_lender_entity_id: String(entityId),
-          oxsteed_lender_user_id: String(lenderUserId),
-        },
-      },
-      { idempotencyKey: `lender-transfer:${entityType}:${idempotencyRef}` },
-    );
-    transferId = transfer?.id || null;
-    if (!transferId) {
-      throw new AppError('Stripe did not return a transfer id.', 502, 'lender_payout_transfer_failed');
-    }
+  // Fail closed: without a configured provider or a positive amount
+  // there is no payout, so nothing may be recorded as initiated or
+  // released. The throw rolls the caller's transaction back to its
+  // pre-release state instead of committing a null-transfer release.
+  if (!stripe) {
+    throw new AppError('Stripe is not configured for lender payouts.', 503, 'lender_payout_stripe_unavailable');
   }
+  const transfer = await payoutRails.executeTransfer({
+    purpose: 'lender_payout',
+    stripe,
+    amountMinor: amountCents,
+    currency: String(currency || 'usd').toLowerCase(),
+    destinationAccountId: destination,
+    metadata: {
+      oxsteed_lender_entity_type: entityType,
+      oxsteed_lender_entity_id: String(entityId),
+      oxsteed_lender_user_id: String(lenderUserId),
+    },
+    idempotencyKey: `lender-transfer:${entityType}:${idempotencyRef}`,
+    referenceError: { message: 'Stripe did not return a transfer id.', status: 502, code: 'lender_payout_transfer_failed' },
+  });
+  const transferId = transfer.id;
   await client.query(updateSql, [
     entityId,
     destination,

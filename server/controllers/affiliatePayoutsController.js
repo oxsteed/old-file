@@ -10,6 +10,7 @@ const { isDiditVerificationFresh } = require('../utils/diditGate');
 const { assertSanctionsClear } = require('../services/sanctionsScreeningService');
 const { assertCreditRailEnabled } = require('../services/oxsteedCreditService');
 const { affiliatePayableCents } = require('../utils/affiliatePayableCents');
+const payoutRails = require('../services/payoutRails');
 const {
   PARTNER_PROGRAM_TERMS_VERSION,
   PAYABLE_PROGRAM_TYPES,
@@ -3577,29 +3578,24 @@ async function runAffiliatePayout({ payoutId, adminId, req, skipDualApproval = f
 
     let transfer;
     try {
-      transfer = await stripe.transfers.create({
-        amount: amountCents,
+      // Through the payout rail registry (the only provider-transfer
+      // door). Canonical per-payout idempotency key: if a processor
+      // crashes after the provider accepts the transfer but before
+      // commit, the stale-processing re-claim dedupes at the provider
+      // instead of creating a second transfer. The rail also refuses a
+      // reference-less provider response, so a successful call alone
+      // never settles the payout.
+      transfer = await payoutRails.executeTransfer({
+        purpose: 'affiliate_payout',
+        stripe,
+        amountMinor: amountCents,
         currency: 'usd',
-        destination: connect.stripe_account_id,
-        transfer_group: `affiliate_payout_${payoutId}`,
+        destinationAccountId: connect.stripe_account_id,
+        transferGroup: `affiliate_payout_${payoutId}`,
         metadata: { affiliate_payout_id: String(payoutId), affiliate_program_id: String(payout.affiliate_program_id) },
-      }, {
-        // Canonical per-payout Stripe idempotency key, shared with the
-        // legacy admin payout route (PayoutController). Both processors
-        // operate on affiliate_payouts: if one crashes after Stripe accepts
-        // the transfer but before commit, the other's stale-processing
-        // re-claim must dedupe at Stripe instead of creating a second
-        // transfer. The dash variant (affiliate-payout-<id>) is retired;
-        // operators should clear stuck 'processing' rows before deploy so
-        // no pre-deploy dash-key transfer is re-created under this key.
         idempotencyKey: `affiliate-payout:${payoutId}`,
+        referenceError: { message: 'Stripe transfer response did not include a transfer id' },
       });
-      // A successful provider call is not enough to settle the payout: the
-      // transfer id is the durable key used by reconciliation and audit
-      // records. Fail through the normal compensation path if it is absent.
-      if (!transfer || typeof transfer.id !== 'string' || !transfer.id.trim()) {
-        throw new Error('Stripe transfer response did not include a transfer id');
-      }
     } catch (stripeError) {
       logger.error('Affiliate transfer failed', { payoutId, error: stripeError.message });
       // Terminal failure: re-queue the commissions so a new payout can pick them up.

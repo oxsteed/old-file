@@ -43,6 +43,7 @@ const { quoteFee } = require('./oxsteedCreditFeeScheduleService');
 const { recordIncident } = require('./incidentStore');
 const { insertAudit } = require('./oxsteedCreditAdminService');
 const { reserveFunds, releaseReservation } = require('./oxsteedCreditReservationService');
+const payoutRails = require('./payoutRails');
 
 const MIN_WITHDRAWAL_CENTS = Number.parseInt(process.env.OXSTEED_CREDIT_WITHDRAWAL_MIN_CENTS || '500', 10);
 const DAILY_WITHDRAWAL_CAP_CENTS = Number.parseInt(process.env.OXSTEED_CREDIT_WITHDRAWAL_DAILY_CAP_CENTS || '250000', 10);
@@ -390,15 +391,16 @@ async function approveWithdrawal({ withdrawalId, actorUserId, idempotencyKey, re
     const stripe = getStripe();
     let transfer;
     try {
-      transfer = await stripe.transfers.create(
-        {
-          amount: netCents,
-          currency: currency.toLowerCase(),
-          destination,
-          metadata: { oxsteed_credit_withdrawal_id: String(withdrawal.id) },
-        },
-        { idempotencyKey: `${STRIPE_TRANSFER_IDEMPOTENCY_PREFIX}${withdrawal.id}` }
-      );
+      transfer = await payoutRails.executeTransfer({
+        purpose: 'credit_withdrawal_payout',
+        stripe,
+        amountMinor: netCents,
+        currency: currency.toLowerCase(),
+        destinationAccountId: destination,
+        metadata: { oxsteed_credit_withdrawal_id: String(withdrawal.id) },
+        idempotencyKey: `${STRIPE_TRANSFER_IDEMPOTENCY_PREFIX}${withdrawal.id}`,
+        referenceError: { message: 'Stripe payout initiation failed', status: 502, code: 'credit_withdrawal_transfer_failed' },
+      });
     } catch (err) {
       if (err instanceof AppError) throw err;
       logger.error('[oxsteed-credit] Stripe transfer creation failed for withdrawal', {
@@ -407,10 +409,6 @@ async function approveWithdrawal({ withdrawalId, actorUserId, idempotencyKey, re
       });
       throw new AppError('Stripe payout initiation failed', 502, 'credit_withdrawal_stripe_failed');
     }
-    if (!transfer || !transfer.id) {
-      throw new AppError('Stripe payout initiation failed', 502, 'credit_withdrawal_transfer_failed');
-    }
-
     try {
       // Lock leg: value leaves the customer wallet now, so it cannot be
       // spent while the payout is in flight. cash_out is the mirror of load.

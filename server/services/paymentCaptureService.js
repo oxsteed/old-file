@@ -9,6 +9,7 @@ const { withTransaction } = require('../utils/transaction');
 const Stripe = require('stripe');
 const { logAdminAction } = require('./auditService');
 const { markJobPayoutPaid } = require('./jobPayoutState');
+const payoutRails = require('./payoutRails');
 
 // P3-11-F13: escrow captures move real money but had no audit trail. The
 // capture can be triggered by the job completer (API), the payer (manual
@@ -864,19 +865,20 @@ async function settlePlatformHold(client, paymentSnapshot, { amountOverride = nu
   }
   let transferId = null;
   if (grossAmount - fee > 0) {
-    const transfer = await stripe.transfers.create({
-      amount: grossAmount - fee,
+    const transfer = await payoutRails.executeTransfer({
+      purpose: 'platform_hold_settlement',
+      stripe,
+      amountMinor: grossAmount - fee,
       currency: String(pi.currency || paymentRow.currency || 'usd').toLowerCase(),
-      destination: paymentRow.destination_account_id,
+      destinationAccountId: paymentRow.destination_account_id,
       // A bonus-grossed transfer can exceed the cash charge, so it
       // draws on the platform balance instead of the charge alone.
-      ...(chargeId && bonusShare <= 0 ? { source_transaction: chargeId } : {}),
-      transfer_group: pi.transfer_group || undefined,
+      sourceTransaction: chargeId && bonusShare <= 0 ? chargeId : undefined,
+      transferGroup: pi.transfer_group || undefined,
       metadata: { payment_id: String(paymentRow.id), job_id: String(pi.metadata?.job_id || '') },
-    }, { idempotencyKey: `payment-hold-transfer:${paymentRow.id}` });
-    if (!transfer || typeof transfer.id !== 'string' || !transfer.id.trim()) {
-      throw new Error('Stripe hold transfer did not return a transfer id');
-    }
+      idempotencyKey: `payment-hold-transfer:${paymentRow.id}`,
+      referenceError: { message: 'Stripe hold transfer did not return a transfer id' },
+    });
     transferId = transfer.id;
   }
   const updated = await client.query(

@@ -26,6 +26,7 @@ const pool = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const cashback = require('./creditCashbackService');
+const payoutRails = require('./payoutRails');
 
 function intOrNull(v) {
   if (v == null || v === '') return null;
@@ -382,16 +383,16 @@ async function stripeTopUp({ stripe, amountMinor, currencyCode, destinationAccou
     });
     if (existing) return existing;
   }
-  const transfer = await stripe.transfers.create({
-    amount: amountMinor,
+  return payoutRails.executeTransfer({
+    purpose: 'bonus_settlement_topup',
+    stripe,
+    amountMinor,
     currency: String(currencyCode).toLowerCase(),
-    destination: destinationAccountId,
+    destinationAccountId,
     metadata: markedMetadata,
-  }, { idempotencyKey });
-  if (!transfer || typeof transfer.id !== 'string' || !transfer.id.trim()) {
-    throw new AppError('Bonus settlement transfer could not be verified', 502, 'bonus_topup_unverified');
-  }
-  return transfer;
+    idempotencyKey,
+    referenceError: { message: 'Bonus settlement transfer could not be verified', status: 502, code: 'bonus_topup_unverified' },
+  });
 }
 
 // Reverse a Stripe top-up transfer by the cumulative refunded
@@ -454,21 +455,19 @@ async function stripeTopUpReversalCumulative({ stripe, transferId, bonusMinor, f
     if (target <= already) return { reversedMinor: 0, cumulativeMinor: already, adopted: true };
   }
   const due = target - already;
-  const reversal = await stripe.transfers.createReversal(
+  const reversal = await payoutRails.reverseTransfer({
+    purpose: 'bonus_settlement_reversal',
+    stripe,
     transferId,
-    {
-      amount: due,
-      metadata: {
-        bonus_tender_reversal: 'true',
-        oxsteed_idempotency_key: `${idempotencyKey}:${target}`,
-        oxsteed_cumulative_target_minor: String(target),
-      },
+    amountMinor: due,
+    metadata: {
+      bonus_tender_reversal: 'true',
+      oxsteed_idempotency_key: `${idempotencyKey}:${target}`,
+      oxsteed_cumulative_target_minor: String(target),
     },
-    { idempotencyKey: `${idempotencyKey}:${target}` },
-  );
-  if (!reversal || typeof reversal.id !== 'string' || !reversal.id.trim()) {
-    throw new AppError('Bonus settlement reversal could not be verified', 502, 'bonus_topup_reversal_unverified');
-  }
+    idempotencyKey: `${idempotencyKey}:${target}`,
+    referenceError: { message: 'Bonus settlement reversal could not be verified', status: 502, code: 'bonus_topup_reversal_unverified' },
+  });
   return { reversedMinor: due, cumulativeMinor: target, reversalId: reversal.id };
 }
 
