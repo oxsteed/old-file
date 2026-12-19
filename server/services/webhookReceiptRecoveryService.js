@@ -55,12 +55,16 @@ async function listFailedReceipts({
   }
   if (status === 'failed') {
     conds.push(`status = 'failed'`);
+  } else if (status === 'pending') {
+    conds.push(`status = 'pending'`);
+  } else if (status === 'dead_letter') {
+    conds.push(`status = 'dead_letter'`);
   } else if (status === 'processing') {
     conds.push(`status = 'processing' AND last_seen_at < NOW() - INTERVAL '15 minutes'`);
   } else if (status === 'resolved') {
     conds.push(`status = 'resolved'`);
   } else {
-    conds.push(`(status = 'failed' OR (status = 'processing' AND last_seen_at < NOW() - INTERVAL '15 minutes'))`);
+    conds.push(`(status IN ('failed', 'dead_letter') OR (status IN ('processing', 'pending') AND last_seen_at < NOW() - INTERVAL '15 minutes'))`);
   }
   const where = conds.length ? `WHERE ${conds.join(' AND ')}` : '';
   const [{ rows: countRows }, { rows }] = await Promise.all([
@@ -69,6 +73,7 @@ async function listFailedReceipts({
       `SELECT id, provider, event_id, event_type, status, attempts, account_id,
               object_type, object_id, first_seen_at, last_seen_at, last_error,
               resolved_by, resolution_note, processed_at,
+              destination, next_attempt_at, dead_letter_at,
               (provider = 'stripe') AS "canReplay"
          FROM webhook_event_receipts
         ${where}
@@ -106,13 +111,32 @@ async function replayStripeReceipt(receiptId, { adminId, req, stripe = null } = 
   if (!event?.id || event.id !== receipt.event_id) {
     return { ok: false, status: 502, code: 'event_mismatch' };
   }
+  if (receipt.account_id && event.account && event.account !== receipt.account_id) {
+    return { ok: false, status: 502, code: 'event_mismatch' };
+  }
   if (receipt.account_id && !event.account) event.account = receipt.account_id;
+  const destination = receipt.destination === 'connect' || receipt.destination === 'platform'
+    ? receipt.destination
+    : (event.account ? 'connect' : 'platform');
 
   // Lazy require: webhookController requires many services.
   const { handleVerifiedStripeEvent } = require('../controllers/webhookController');
   const { out, res, next } = captureResponse();
-  await handleVerifiedStripeEvent(event, event.account ? 'connect' : 'platform', res, next);
+  await handleVerifiedStripeEvent(event, destination, res, next);
   const ok = !out.error && out.statusCode < 400;
+  if (!ok) {
+    // A failed operator replay re-arms the inbox schedule (or dead-letters
+    // again once attempts are exhausted) instead of leaving a failed row
+    // with no next attempt that only a provider redelivery could revive.
+    const { rows: [current] } = await db.query(
+      'SELECT id, event_id, event_type, attempts FROM webhook_event_receipts WHERE id = $1',
+      [receiptId]
+    );
+    if (current) {
+      await require('./stripeWebhookInboxService')
+        .scheduleRetryOrDeadLetter(current, out.error || new Error(`Replay returned ${out.statusCode}`));
+    }
+  }
 
   await logAdminAction({
     adminId,
@@ -140,9 +164,9 @@ async function resolveReceipt(receiptId, { adminId, note, req }) {
   if (!text) return { ok: false, status: 400, code: 'note_required' };
   const { rows: [updated] } = await db.query(
     `UPDATE webhook_event_receipts
-        SET status = 'resolved', last_seen_at = NOW(),
+        SET status = 'resolved', last_seen_at = NOW(), next_attempt_at = NULL,
             resolved_by = $2, resolution_note = $3
-      WHERE id = $1 AND status IN ('failed', 'processing')
+      WHERE id = $1 AND status IN ('failed', 'processing', 'pending', 'dead_letter')
       RETURNING id, provider, event_id, event_type, status`,
     [receiptId, adminId, text]
   );

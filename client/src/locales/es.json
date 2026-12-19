@@ -51937,7 +51937,7 @@
   },
   "adminWebhookReceipts": {
     "title": "Recibos de webhook",
-    "subtitle": "Recibos de webhook fallidos o atascados, recuperados por repetición o resolución manual.",
+    "subtitle": "Recibos de webhook en cola, fallidos, en letra muerta o atascados, recuperados por repetición o resolución manual.",
     "resolveWarning": "Resolver cierra un recibo sin repetirlo. El evento no se procesa al resolver; use repetir cuando el evento aún deba ejecutarse.",
     "allProviders": "Todos los proveedores",
     "allStatuses": "Todos los estados",
@@ -51958,7 +51958,10 @@
     "noteRequired": "Se requiere una nota de resolución.",
     "resolveNotePlaceholder": "Por qué este recibo no necesita repetición",
     "confirmResolve": "¿Resolver este recibo sin repetir el evento?",
-    "confirmReplay": "¿Repetir este evento desde el proveedor?"
+    "confirmReplay": "¿Repetir este evento desde el proveedor?",
+    "destination": "Destino {{destination}}",
+    "nextAttempt": "Próximo reintento {{when}}",
+    "deadLetter": "En letra muerta desde {{when}}. Repítalo o resuélvalo."
   },
   "adminWalletIntegrity": {
     "title": "Integridad de billeteras de restaurantes",

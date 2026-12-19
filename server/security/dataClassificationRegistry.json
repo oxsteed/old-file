@@ -110272,10 +110272,20 @@
     "plaintext-justified",
     "Aggregate counter needed for limits and reporting; not user content."
    ],
+   "dead_letter_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
    "event_created": [
     "O1",
     "plaintext-justified",
     "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "destination": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
    ],
    "event_id": [
     "O1",
@@ -110303,6 +110313,11 @@
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
    ],
    "last_seen_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "next_attempt_at": [
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."

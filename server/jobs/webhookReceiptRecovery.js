@@ -21,6 +21,7 @@ async function runWebhookReceiptRecovery({ limit = 200 } = {}) {
       `UPDATE webhook_event_receipts
           SET status = 'failed',
               last_error = LEFT(COALESCE(last_error || ' | ', '') || 'released: processing stalled (crash or timeout)', 1000),
+              next_attempt_at = NOW(),
               last_seen_at = NOW()
         WHERE id IN (
           SELECT id FROM webhook_event_receipts
@@ -38,7 +39,7 @@ async function runWebhookReceiptRecovery({ limit = 200 } = {}) {
         domain: 'webhook_receipt',
         referenceId: `${row.provider}:${row.event_id}`,
         severity: 'warning',
-        summary: `Webhook ${row.provider} ${row.event_type || ''} ${row.event_id} stalled while processing; awaiting provider retry`,
+        summary: `Webhook ${row.provider} ${row.event_type || ''} ${row.event_id} stalled while processing; released for retry`,
         details: { receiptId: row.id },
         sourceRunId: JOB_NAME,
       });

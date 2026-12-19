@@ -6,7 +6,7 @@ const svc = require('../services/webhookReceiptRecoveryService');
 exports.list = async (req, res, next) => {
   try {
     const provider = ['stripe', 'didit'].includes(req.query.provider) ? req.query.provider : null;
-    const status = ['failed', 'processing', 'resolved'].includes(req.query.status) ? req.query.status : null;
+    const status = ['failed', 'processing', 'resolved', 'pending', 'dead_letter'].includes(req.query.status) ? req.query.status : null;
     const restaurantId = Number.parseInt(req.query.restaurantId || req.query.restaurant_id, 10);
     res.json(await svc.listFailedReceipts({
       provider,
