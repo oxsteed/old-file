@@ -30,6 +30,7 @@ const { ensureRestaurantSubBankAccount } = require('./oxsteedCreditSubBankServic
 const { sendNotification } = require('./notificationService');
 const { logAdminAction } = require('./auditService');
 const { displayNamesForUserIds } = require('./statementSnapshotService');
+const payoutRails = require('./payoutRails');
 
 const stripe = process.env.STRIPE_SECRET_KEY
   ? require('stripe')(process.env.STRIPE_SECRET_KEY)
@@ -677,17 +678,22 @@ async function processNextTransfer() {
     // 'attention' once attempts are exhausted.
     await assertCreditRailEnabled(pool);
 
-    const transfer = await stripe.transfers.create(
-      transferPayload({ ...payout, id: payout.payout_id }),
-      { idempotencyKey: payoutTransferIdempotencyKey(payout.payout_id) }
-    );
-    // Stripe can return a malformed object from an adapter or an upstream
-    // contract regression without rejecting the request. Do not acknowledge
-    // the outbox or mark the payout as provider-created unless there is a
-    // durable transfer identity for webhook reconciliation.
-    if (!transfer || typeof transfer.id !== 'string' || !transfer.id.trim()) {
-      throw new AppError('Stripe payout transfer did not return an id', 503, 'payout_transfer_reference_missing');
-    }
+    // Through the payout rail registry. A malformed provider response
+    // with no durable transfer identity is refused there, so the
+    // outbox is never acknowledged and the payout is never marked
+    // provider-created without an id for webhook reconciliation.
+    const payload = transferPayload({ ...payout, id: payout.payout_id });
+    const transfer = await payoutRails.executeTransfer({
+      purpose: 'restaurant_payout',
+      stripe,
+      amountMinor: payload.amount,
+      currency: payload.currency,
+      destinationAccountId: payload.destination,
+      description: payload.description,
+      metadata: payload.metadata,
+      idempotencyKey: payoutTransferIdempotencyKey(payout.payout_id),
+      referenceError: { message: 'Stripe payout transfer did not return an id', status: 503, code: 'payout_transfer_reference_missing' },
+    });
     await withTransaction(pool, async (client) => {
       await client.query(
         `UPDATE restaurant_payouts

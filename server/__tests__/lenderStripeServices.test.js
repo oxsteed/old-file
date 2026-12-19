@@ -81,6 +81,23 @@ describe('stripePayoutRelease', () => {
     expect(mockQuery.mock.calls.some(([sql]) => /INSERT INTO lender_audit_events/.test(String(sql)))).toBe(true);
   });
 
+  test('no Stripe configuration fails closed and records nothing as initiated', async () => {
+    delete process.env.STRIPE_SECRET_KEY;
+    mockQuery.mockResolvedValue({ rows: [{ stripe_account_id: 'acct_1', payouts_enabled: true }] });
+    await expect(payoutRelease.executePayoutReleaseTransfer(client, { lenderUserId: USER, amountCents: 2500, releaseId: COMMITMENT }))
+      .rejects.toMatchObject({ status: 503, code: 'lender_payout_stripe_unavailable' });
+    expect(mockStripe.transfers.create).not.toHaveBeenCalled();
+    expect(mockQuery.mock.calls.some(([sql]) => /UPDATE lender_payout_releases|INSERT INTO lender_audit_events/.test(String(sql)))).toBe(false);
+  });
+
+  test('a non-positive amount fails closed and records nothing as initiated', async () => {
+    mockQuery.mockResolvedValue({ rows: [{ stripe_account_id: 'acct_1', payouts_enabled: true }] });
+    await expect(payoutRelease.executeWithdrawalTransfer(client, { lenderUserId: USER, amountCents: 0, withdrawalId: COMMITMENT }))
+      .rejects.toMatchObject({ code: 'payout_rail_instruction_invalid' });
+    expect(mockStripe.transfers.create).not.toHaveBeenCalled();
+    expect(mockQuery.mock.calls.some(([sql]) => /UPDATE lender_withdrawal_requests|INSERT INTO lender_audit_events/.test(String(sql)))).toBe(false);
+  });
+
   test('a transfer without an id fails loudly', async () => {
     mockQuery.mockResolvedValue({ rows: [{ stripe_account_id: 'acct_1', payouts_enabled: true }] });
     mockStripe.transfers.create.mockResolvedValue({});
