@@ -58,7 +58,9 @@ function assessEta(task, now = new Date()) {
     const compareMs = etaMs ?? nowMs;
     const slack = minutesBetween(promisedMs, compareMs);
     if (slack < 0) risk = 'late';
-    else if (slack <= 10) risk = 'at_risk';
+    // An ETA already in the past on an undelivered job is stale evidence,
+    // never a clean on-time read.
+    else if (slack <= 10 || (etaMs != null && etaMs < nowMs)) risk = 'at_risk';
     else risk = 'on_time';
   }
 
@@ -134,6 +136,7 @@ function batchSuggestions(tasks, now = new Date()) {
     task.assigned_to == null
     && ['Queued', 'Ready'].includes(task.status)
     && normalizeArea(task.delivery_area)
+    && parseTime(task.promised_at) != null
   ));
   const groups = new Map();
   for (const task of eligible) {
@@ -167,7 +170,6 @@ function batchSuggestions(tasks, now = new Date()) {
           && Math.abs(minutesBetween(candidatePromised, anchorPromised)) > BATCH_WINDOW_MINUTES) {
           continue;
         }
-        if ((anchorPromised == null) !== (candidatePromised == null)) continue;
         batch.push(candidate);
         items += candidateItems;
       }
@@ -206,6 +208,9 @@ function dispatchSuggestions(tasks, roster, now = new Date()) {
       display_name: person.display_name || null,
       custody: Number(person.active_custody || 0),
       onlineSinceMs: parseTime(person.presence?.online_since) ?? Number.MAX_SAFE_INTEGER,
+      presenceLocationId: person.presence?.location_id ?? null,
+      // Tie-break only: working runners before owner/manager accounts.
+      roleRank: ['owner', 'manager'].includes(person.role) ? 1 : 0,
     }));
   if (!candidates.length) return [];
 
@@ -215,10 +220,17 @@ function dispatchSuggestions(tasks, roster, now = new Date()) {
     now
   ).slice(0, MAX_SUGGESTIONS);
 
-  return unassigned.map((task) => {
-    const sorted = [...candidates].sort((a, b) => (a.custody - b.custody)
-      || (a.onlineSinceMs - b.onlineSinceMs)
-      || String(a.user_id).localeCompare(String(b.user_id)));
+  const suggestions = [];
+  for (const task of unassigned) {
+    const sorted = candidates
+      .filter((person) => person.presenceLocationId == null
+        || task.location_id == null
+        || String(person.presenceLocationId) === String(task.location_id))
+      .sort((a, b) => (a.custody - b.custody)
+        || (a.roleRank - b.roleRank)
+        || (a.onlineSinceMs - b.onlineSinceMs)
+        || String(a.user_id).localeCompare(String(b.user_id)));
+    if (!sorted.length) continue;
     const pick = sorted[0];
     const suggestion = {
       task_id: task.id,
@@ -230,8 +242,9 @@ function dispatchSuggestions(tasks, roster, now = new Date()) {
       reasons: ['eligible', 'online', 'lowest_custody'],
     };
     pick.custody += 1;
-    return suggestion;
-  });
+    suggestions.push(suggestion);
+  }
+  return suggestions;
 }
 
 function buildOptimization({ tasks = [], roster = [], now = new Date(), enabled = optimizationEnabled() } = {}) {

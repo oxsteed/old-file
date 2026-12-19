@@ -62,6 +62,7 @@ describe('D-2343 honest ETA confidence and risk', () => {
     expect(opt.assessEta(task({ delivery_eta_at: at(75) }), NOW).risk).toBe('late');
     expect(opt.assessEta(task({ promised_at: null, delivery_eta_at: at(30) }), NOW).risk)
       .toBe('unknown');
+    expect(opt.assessEta(task({ delivery_eta_at: at(-20) }), NOW).risk).toBe('at_risk');
     const lateNoEta = opt.assessEta(task({ promised_at: at(-5) }), NOW);
     expect(lateNoEta.risk).toBe('late');
     expect(lateNoEta.minutes_to_promised).toBe(-5);
@@ -128,6 +129,7 @@ describe('D-2344 consent batching caps', () => {
       task({ id: 2, item_count: 11 }),
       task({ id: 2, assigned_to: 'runner-1', status: 'Picked up' }),
       task({ id: 2, delivery_area: null }),
+      task({ id: 2, promised_at: null }),
     ];
     for (const other of cases) {
       expect(opt.batchSuggestions([task({ id: 1 }), other], NOW)).toEqual([]);
@@ -170,6 +172,28 @@ describe('load-balanced dispatch suggestions', () => {
     expect(opt.dispatchSuggestions([task()], roster.slice(2), NOW)).toEqual([]);
     expect(opt.dispatchSuggestions([task({ assigned_to: 'x', status: 'Assigned' })], roster, NOW))
       .toEqual([]);
+  });
+
+  test('store presence and manager tie-break shape suggestions', () => {
+    const storeRoster = [
+      {
+        user_id: 'other-store', display_name: 'Other', role: 'employee',
+        can_take_runner_work: true, active_custody: 0,
+        presence: { online: true, location_id: 99, online_since: at(-90) },
+      },
+      {
+        user_id: 'boss', display_name: 'Boss', role: 'manager',
+        can_take_runner_work: true, active_custody: 0,
+        presence: { online: true, location_id: 10, online_since: at(-90) },
+      },
+      {
+        user_id: 'worker', display_name: 'Worker', role: 'employee',
+        can_take_runner_work: true, active_custody: 0,
+        presence: { online: true, location_id: 10, online_since: at(-10) },
+      },
+    ];
+    const [suggestion] = opt.dispatchSuggestions([task()], storeRoster, NOW);
+    expect(suggestion.suggested_user_id).toBe('worker');
   });
 
   test('buildOptimization composes ranked, batch, and dispatch advice', () => {

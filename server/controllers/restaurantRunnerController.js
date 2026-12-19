@@ -861,7 +861,7 @@ exports.getDispatchBoard = async (req, res, next) => {
       can_take_runner_work: rosterEligibility[index],
       display_name: row.display_name || null,
       presence: runnerDispatch.projectPresence(
-        row.last_seen_at ? row : null
+        row.last_seen_at ? { ...row, location_id: row.presence_location_id } : null
       ),
       active_custody: Number(row.active_custody || 0),
       cash_outstanding_cents: Number(row.cash_outstanding_cents || 0),

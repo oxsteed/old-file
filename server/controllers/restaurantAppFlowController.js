@@ -10506,8 +10506,7 @@ exports.listRunnerOffers = async (req, res, next) => {
              WHERE d.task_id = t.id AND d.runner_user_id = $2
           )
           ${offerLocationFilter}
-        ORDER BY CASE WHEN t.status = 'Ready' THEN 0 ELSE 1 END,
-                 COALESCE(t.delivery_eta_at, t.created_at) ASC
+        ORDER BY t.created_at ASC, t.id ASC
         LIMIT 100`,
       offerParams
     );
