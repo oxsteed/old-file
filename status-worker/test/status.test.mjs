@@ -193,3 +193,21 @@ test('overnight maintenance window excludes its final calendar day', async () =>
   assert.equal(bar.state, 'maintenance');
   assert.equal(extras.uptime90d, null);
 });
+
+test('wired probe defaults cover payments credit verify search database', async () => {
+  const { COMPONENTS } = await import('../src/components.js');
+  const byId = Object.fromEntries(COMPONENTS.map((c) => [c.id, c]));
+  for (const id of ['payments', 'credit', 'verify', 'search-maps', 'database']) {
+    assert.match(byId[id].defaultUrl, new RegExp(`/api/health/probes/${id}$`));
+  }
+  assert.ok(!JSON.stringify(COMPONENTS).includes('/api/health/deep'));
+});
+
+test('probe payload unknown stays unknown, degraded stays degraded', async () => {
+  const { probeHttp } = await import('../src/probes.js');
+  const reply = (status, body) => async () => new Response(JSON.stringify(body), { status });
+  assert.equal((await probeHttp('https://x', { fetchFn: reply(503, { status: 'unknown' }) })).rawState, 'unknown');
+  assert.equal((await probeHttp('https://x', { fetchFn: reply(503, { status: 'degraded' }) })).rawState, 'degraded');
+  assert.equal((await probeHttp('https://x', { fetchFn: reply(200, { status: 'ok' }) })).rawState, 'operational');
+  assert.equal((await probeHttp('https://x', { fetchFn: reply(503, {}) })).rawState, 'major_outage');
+});

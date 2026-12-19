@@ -5,72 +5,35 @@ import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 
 const CHECKS = [
-  {
-    key: 'web',
-    label: 'OxSteed web app',
-    description: 'Public website and application shell',
-    url: '/health',
-    critical: true,
-  },
-  {
-    key: 'api',
-    label: 'Core API',
-    description: 'Authentication, accounts, marketplace, and restaurant APIs',
-    url: '/api/health',
-    critical: true,
-  },
-  {
-    key: 'deep',
-    label: 'Database and cache',
-    description: 'Database connectivity plus optional Redis signal',
-    url: '/api/health/deep',
-    critical: true,
-  },
+  { key: 'web', labelKey: 'statusPage.checkWebLabel', descKey: 'statusPage.checkWebDesc', url: '/health', critical: true },
+  { key: 'api', labelKey: 'statusPage.checkApiLabel', descKey: 'statusPage.checkApiDesc', url: '/api/health', critical: true },
+  { key: 'database', labelKey: 'statusPage.checkDatabaseLabel', descKey: 'statusPage.checkDatabaseDesc', url: '/api/health/probes/database', critical: true },
+  { key: 'payments', labelKey: 'statusPage.checkPaymentsLabel', descKey: 'statusPage.checkPaymentsDesc', url: '/api/health/probes/payments', critical: false },
+  { key: 'credit', labelKey: 'statusPage.checkCreditLabel', descKey: 'statusPage.checkCreditDesc', url: '/api/health/probes/credit', critical: false },
+  { key: 'verify', labelKey: 'statusPage.checkVerifyLabel', descKey: 'statusPage.checkVerifyDesc', url: '/api/health/probes/verify', critical: false },
+  { key: 'search', labelKey: 'statusPage.checkSearchLabel', descKey: 'statusPage.checkSearchDesc', url: '/api/health/probes/search-maps', critical: false },
 ];
 
-const STATUS_COPY = {
-  operational: {
-    title: 'Core systems operational',
-    message: 'Three public checks are responding normally: web app, core API, database and cache.',
-    color: '#16a34a',
-    icon: CheckCircle2,
-  },
-  degraded: {
-    title: 'OxSteed is partially degraded',
-    message: 'One or more services are responding slowly or reporting degraded health.',
-    color: '#f97316',
-    icon: AlertTriangle,
-  },
-  outage: {
-    title: 'OxSteed is experiencing an outage',
-    message: 'A critical service is currently unavailable.',
-    color: '#dc2626',
-    icon: XCircle,
-  },
-  unknown: {
-    title: 'Status unknown',
-    message: 'Checks are stale or could not complete. Unknown is never shown as operational.',
-    color: '#64748b',
-    icon: AlertTriangle,
-  },
-  checking: {
-    title: 'Checking OxSteed systems',
-    message: 'Running live service checks now.',
-    color: '#2563eb',
-    icon: RefreshCw,
-  },
+const STATUS_META = {
+  operational: { color: '#16a34a', icon: CheckCircle2, stateKey: 'statusPage.stateOperational', titleKey: 'statusPage.headlineOperationalTitle', messageKey: 'statusPage.headlineOperationalMessage' },
+  degraded: { color: '#f97316', icon: AlertTriangle, stateKey: 'statusPage.stateDegraded', titleKey: 'statusPage.headlineDegradedTitle', messageKey: 'statusPage.headlineDegradedMessage' },
+  outage: { color: '#dc2626', icon: XCircle, stateKey: 'statusPage.stateOutage', titleKey: 'statusPage.headlineOutageTitle', messageKey: 'statusPage.headlineOutageMessage' },
+  unknown: { color: '#64748b', icon: AlertTriangle, stateKey: 'statusPage.stateUnknown', titleKey: 'statusPage.headlineUnknownTitle', messageKey: 'statusPage.headlineUnknownMessage' },
+  checking: { color: '#2563eb', icon: RefreshCw, stateKey: 'statusPage.stateChecking', titleKey: 'statusPage.headlineCheckingTitle', messageKey: 'statusPage.headlineCheckingMessage' },
 };
 
 function classifyResult(response, payload) {
-  if (!response.ok) return response.status >= 500 ? 'outage' : 'degraded';
   const status = String(payload?.status || '').toLowerCase();
-  if (status === 'ok' || status === 'healthy' || status === 'operational') return 'operational';
+  // Payload truth first: unknown stays unknown, never green, never outage.
+  if (status === 'unknown') return 'unknown';
   if (status === 'degraded') return 'degraded';
-  return 'operational';
+  if (!response.ok) return response.status >= 500 ? 'outage' : 'degraded';
+  if (status === 'ok' || status === 'healthy' || status === 'operational') return 'operational';
+  return 'unknown';
 }
 
-function formatTimestamp(value) {
-  if (!value) return 'Not checked yet';
+function formatTimestamp(value, notCheckedYet) {
+  if (!value) return notCheckedYet;
   return new Intl.DateTimeFormat(undefined, {
     year: 'numeric', month: 'short', day: 'numeric',
     hour: 'numeric', minute: '2-digit', second: '2-digit', timeZoneName: 'short',
@@ -78,8 +41,9 @@ function formatTimestamp(value) {
 }
 
 function StatusBadge({ status }) {
+  const { t } = useTranslation();
   const normalized = status || 'checking';
-  const meta = STATUS_COPY[normalized] || STATUS_COPY.checking;
+  const meta = STATUS_META[normalized] || STATUS_META.checking;
   const Icon = meta.icon;
   return (
     <span style={{
@@ -108,7 +72,7 @@ export default function StatusPage() {
     status: 'checking',
     latencyMs: null,
     checkedAt: null,
-    detail: 'Waiting for first check.',
+    detail: null,
   })));
   const [refreshing, setRefreshing] = useState(false);
   const [lastUpdated, setLastUpdated] = useState(null);
@@ -118,11 +82,12 @@ export default function StatusPage() {
     if (lastUpdated && nowTick - new Date(lastUpdated).getTime() > 3 * 60 * 1000) return 'unknown';
     if (checks.some((check) => check.status === 'checking')) return 'checking';
     if (checks.some((check) => check.critical && check.status === 'outage')) return 'outage';
-    if (checks.some((check) => check.status !== 'operational')) return 'degraded';
+    if (checks.some((check) => check.status === 'degraded' || check.status === 'outage')) return 'degraded';
+    if (checks.some((check) => check.status === 'unknown')) return 'unknown';
     return 'operational';
   }, [checks, lastUpdated, nowTick]);
 
-  const overall = STATUS_COPY[overallStatus];
+  const overall = STATUS_META[overallStatus];
   const OverallIcon = overall.icon;
 
   async function runChecks() {
@@ -158,7 +123,7 @@ export default function StatusPage() {
           status: 'outage',
           latencyMs: Math.round(performance.now() - startedAt),
           checkedAt: new Date().toISOString(),
-          detail: error?.message || 'Could not reach service.',
+          detail: t('statusPage.couldNotReach'),
         };
       }
     }));
@@ -178,8 +143,8 @@ export default function StatusPage() {
   return (
     <PageShell hideNav hideFooter>
       <PageMeta
-        title={t('statusPage.metaTitle', { defaultValue: 'OxSteed Status' })}
-        description={t('statusPage.metaDescription', { defaultValue: 'Live public status for OxSteed core services, APIs, and infrastructure.' })}
+        title={t('statusPage.metaTitle')}
+        description={t('statusPage.metaDescription')}
         url="https://status.oxsteed.com/"
         noIndex
       />
@@ -210,7 +175,7 @@ export default function StatusPage() {
             letterSpacing: '-.04em',
           }} data-track="ui.e42bf47766.1">
             <img src="/icons/icon-192.png" alt="OxSteed" width={42} height={42} style={{ borderRadius: 12, display: 'block' }} />
-            {t('statusPage.brand', { defaultValue: 'OxSteed Status' })}
+            {t('statusPage.brand')}
           </a>
 
           <button
@@ -231,7 +196,7 @@ export default function StatusPage() {
             }} data-track="ui.e42bf47766.2"
           >
             <RefreshCw size={16} style={{ animation: refreshing ? 'ox-status-spin 1s linear infinite' : 'none' }} />
-            {t('statusPage.refresh', { defaultValue: 'Refresh' })}
+            {t('statusPage.refresh')}
           </button>
         </header>
 
@@ -264,7 +229,7 @@ export default function StatusPage() {
                   lineHeight: .92,
                   letterSpacing: '-.075em',
                 }}>
-                  {overall.title}
+                  {t(overall.titleKey)}
                 </h1>
                 <p style={{
                   margin: 0,
@@ -272,7 +237,7 @@ export default function StatusPage() {
                   fontSize: 'clamp(17px, 2vw, 22px)',
                   lineHeight: 1.6,
                 }}>
-                  {overall.message}
+                  {t(overall.messageKey)}
                 </p>
               </div>
 
@@ -285,15 +250,15 @@ export default function StatusPage() {
               }}>
                 <span style={metricPillStyle}>
                   <Clock3 size={16} />
-                  {t('statusPage.lastUpdated', { defaultValue: 'Last updated' })} {formatTimestamp(lastUpdated)}
+                  {t('statusPage.lastUpdated')} {formatTimestamp(lastUpdated, t('statusPage.notCheckedYet'))}
                 </span>
                 <span style={metricPillStyle}>
                   <Activity size={16} />
-                  {t('statusPage.autoRefresh', { defaultValue: 'Auto-refreshes every 60 seconds' })}
+                  {t('statusPage.autoRefresh')}
                 </span>
                 <span style={metricPillStyle}>
                   <ShieldCheck size={16} />
-                  {t('statusPage.publicOnly', { defaultValue: '3 public health checks only' })}
+                  {t('statusPage.checksCount', { count: CHECKS.length })}
                 </span>
               </div>
             </div>
@@ -306,7 +271,7 @@ export default function StatusPage() {
             marginTop: 18,
           }}>
             {checks.map((check) => {
-              const statusMeta = STATUS_COPY[check.status] || STATUS_COPY.checking;
+              const statusMeta = STATUS_META[check.status] || STATUS_META.checking;
               const Icon = statusMeta.icon;
               return (
                 <article key={check.key} style={{
@@ -332,10 +297,10 @@ export default function StatusPage() {
                   </div>
 
                   <h2 style={{ margin: '18px 0 8px', fontSize: 22, letterSpacing: '-.04em' }}>
-                    {check.label}
+                    {t(check.labelKey)}
                   </h2>
                   <p style={{ margin: 0, color: '#94a3b8', lineHeight: 1.55 }}>
-                    {check.description}
+                    {t(check.descKey)}
                   </p>
 
                   <dl style={{
@@ -348,16 +313,16 @@ export default function StatusPage() {
                     fontSize: 14,
                   }}>
                     <div style={detailRowStyle}>
-                      <dt>{t('statusPage.endpoint', { defaultValue: 'Endpoint' })}</dt>
+                      <dt>{t('statusPage.endpoint')}</dt>
                       <dd>{check.url}</dd>
                     </div>
                     <div style={detailRowStyle}>
-                      <dt>{t('statusPage.latency', { defaultValue: 'Latency' })}</dt>
-                      <dd>{check.latencyMs === null ? 'Checking...' : `${check.latencyMs} ms`}</dd>
+                      <dt>{t('statusPage.latency')}</dt>
+                      <dd>{check.latencyMs === null ? t('statusPage.stateChecking') : `${check.latencyMs} ms`}</dd>
                     </div>
                     <div style={detailRowStyle}>
-                      <dt>{t('statusPage.detail', { defaultValue: 'Detail' })}</dt>
-                      <dd>{check.detail}</dd>
+                      <dt>{t('statusPage.detail')}</dt>
+                      <dd>{check.detail || t('statusPage.waitingFirstCheck')}</dd>
                     </div>
                   </dl>
                 </article>
@@ -374,8 +339,8 @@ export default function StatusPage() {
             color: '#94a3b8',
             fontSize: 14,
           }}>
-            <span>{t('statusPage.needHelp', { defaultValue: 'Need help?' })} <a href="mailto:support@oxsteed.com" style={{ color: '#fb923c' }} data-track="ui.e42bf47766.3">support@oxsteed.com</a></span>
-            <span>{t('statusPage.poweredBy', { defaultValue: 'Powered by OxSteed Network' })}</span>
+            <span>{t('statusPage.needHelp')} <a href="mailto:support@oxsteed.com" style={{ color: '#fb923c' }} data-track="ui.e42bf47766.3">support@oxsteed.com</a></span>
+            <span>{t('statusPage.poweredBy')}</span>
           </footer>
         </main>
       </div>

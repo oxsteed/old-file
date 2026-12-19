@@ -59,12 +59,16 @@ independent of Cloudflare, alerting Emile if status itself goes dark.
 - Admin fails closed until `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are set;
   the Worker validates the Cloudflare Access JWT signature and audience.
   Header-only identity is never trusted in production. workers.dev is off.
-- HTTP probes with defaults: web, API, database, support. Set
-  `PROBE_PAYMENTS_URL`, `PROBE_CREDIT_URL`, `PROBE_VERIFY_URL`,
-  `PROBE_SEARCH_URL` to safe read-only or provider-status endpoints before
-  claiming those components; unconfigured components stay Unknown and the
-  headline scope counts only reporting components.
-- Heartbeat components (email-sms, uploads, jobs, logistics): run
-  `node status-worker/scripts/heartbeat.mjs` from the app host cron every
-  minute with `STATUS_HEARTBEAT_SECRET` set.
+- HTTP probes with defaults: web, API, support, plus the app's safe
+  read-only probe signals at `/api/health/probes/{payments,credit,verify,
+  search-maps,database}` (status-only payloads; unconfigured subsystems
+  report Unknown, never green). `PROBE_*_URL` env overrides any default.
+- Heartbeat components (email-sms, uploads, jobs, logistics): the app
+  sends automatically from the worker-owner replica when
+  `STATUS_HEARTBEAT_SECRET` and `STATUS_URL` are set in the app env
+  (server/services/statusHeartbeat.js); only configured subsystems beat.
+  `node status-worker/scripts/heartbeat.mjs` remains the manual fallback.
+- Footer help links to `/status`; setting `STATUS_PAGE_URL` in the app
+  env after cutover redirects it here. Unset means no redirect, so this
+  wiring ships before DNS moves and changes nothing publicly.
 - Set `TURNSTILE_SECRET` to require Turnstile on subscribe.

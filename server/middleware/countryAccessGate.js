@@ -5,7 +5,8 @@
 // Admins, auth, admin pages, static assets, and socket handshakes are
 // all blocked from a closed country. Two exemptions (Emile, 2026-12-13
 // 19:02, option 1): the yes/no health surface (GET/HEAD /health and
-// /api/health, status only) and signed provider webhook routes, whose
+// /api/health and the exact status probe paths, status only) and signed
+// provider webhook routes, whose
 // handlers verify the provider signature before trusting the payload,
 // so a closed-country provider can still deliver while unsigned or
 // bad-signature traffic is rejected by the handler itself. /ready,
@@ -25,6 +26,12 @@ const { verifyOriginSecret } = require('./originLock');
 const logger = require('../utils/logger');
 
 const HEALTH_PATHS = { '/health': true, '/api/health': true };
+// Status probe signals are part of the same yes/no health surface: exact
+// paths, GET/HEAD only, status-only payloads for the independent status
+// Worker. No prefix exemption, so nothing can ride in under /api/health.
+for (const id of ['payments', 'credit', 'verify', 'search-maps', 'database']) {
+  HEALTH_PATHS[`/api/health/probes/${id}`] = true;
+}
 
 // Signed provider webhook routes exempt from the country block (Emile,
 // 2026-12-13 19:02, option 1). Every route listed here was verified

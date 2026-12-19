@@ -75,6 +75,9 @@ export function footerNavigation(user, { showSupportWorkspace = false, visibilit
     link('/faqs', 'footer.faqs'),
     link('/pricing', 'pricingPage.title'),
     link('/safety', 'footer.safetyCenter'),
+    // Status wiring: one /status door in footer help; the server redirect
+    // flips it to the independent Worker at cutover, no link edit needed.
+    link('/status', 'footer.systemStatus'),
   ];
   if (visibility.genericQrGenerator && canUseQrGenerator(user)) resources.push(link('/qr-generator', 'footer.qrGenerator'));
   if (user && showSupportWorkspace) account.push(link('/support/agent', 'nav.supportWorkspace'));
