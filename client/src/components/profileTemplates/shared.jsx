@@ -3,10 +3,23 @@
 
 import { Star, MapPin, Shield, CheckCircle, Clock, Phone, Globe, Users, Check, X, ChevronRight } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
+import { Badge, Chip, StatusPill } from '../ui/primitives.jsx';
+
+// Price honesty: format in the service currency when the payload
+// carries one; never invent a dollar sign for a global profile.
+export function formatTemplatePrice(amount, currency, locale) {
+  const value = Number(amount);
+  if (!Number.isFinite(value) || value <= 0) return '';
+  if (currency) {
+    try { return new Intl.NumberFormat(locale || undefined, { style: 'currency', currency }).format(value); } catch { /* fall through */ }
+  }
+  return new Intl.NumberFormat(locale || undefined, { maximumFractionDigits: 2 }).format(value);
+}
 
 /** Star rating display */
 export function StarRating({ rating = 0, size = 16, color = '#f59e0b' }) {
   const { t } = useTranslation();
+  if (!Number(rating)) return null;
   return (
     <span className="flex items-center gap-0.5" aria-label={t('profileTemplates.ratingStars', { count: rating.toFixed(1) })}>
       {[1,2,3,4,5].map(n => (
@@ -53,10 +66,10 @@ export function BadgeList({ badges = [], badgeClass = '' }) {
   return (
     <div className="flex flex-wrap gap-2">
       {badges.map(b => (
-        <span key={b.id} className={`flex items-center gap-1 px-3 py-1 rounded-full text-xs font-semibold ${badgeClass}`}>
-          <Shield size={11} />
+        <Badge key={b.id} tone={badgeClass ? null : 'primary'} className={badgeClass}>
+          <Shield size={11} aria-hidden="true" />
           {b.label}
-        </span>
+        </Badge>
       ))}
     </div>
   );
@@ -64,10 +77,9 @@ export function BadgeList({ badges = [], badgeClass = '' }) {
 
 /** Simple service card */
 export function ServiceCard({ service, cardClass = '', priceClass = '' }) {
-  const { t } = useTranslation();
-  const priceStr = service.price
-    ? `$${service.price.toFixed(2)}/${service.priceUnit || 'hr'}`
-    : '';
+  const { t, i18n } = useTranslation();
+  const formatted = formatTemplatePrice(service.price, service.currency, i18n.language);
+  const priceStr = formatted ? `${formatted}/${service.priceUnit || 'hr'}` : '';
   return (
     <div className={`rounded-xl p-4 ${cardClass}`}>
       <div className="flex justify-between items-start gap-2">
@@ -144,10 +156,11 @@ export function LocationChip({ city, state, className = '' }) {
 export function StatsRow({ rating, reviewCount, jobsCompleted, statClass = '', labelClass = '' }) {
   const { t } = useTranslation();
   const stats = [
-    { value: rating?.toFixed(1) ?? '—', label: t('profileTemplates.rating') },
-    { value: reviewCount ?? 0, label: t('profileTemplates.reviews') },
-    { value: jobsCompleted ?? 0, label: t('profileTemplates.jobsDone') },
-  ];
+    Number(rating) > 0 ? { value: Number(rating).toFixed(1), label: t('profileTemplates.rating') } : null,
+    Number(reviewCount) > 0 ? { value: reviewCount, label: t('profileTemplates.reviews') } : null,
+    Number(jobsCompleted) > 0 ? { value: jobsCompleted, label: t('profileTemplates.jobsDone') } : null,
+  ].filter(Boolean);
+  if (!stats.length) return null;
   return (
     <div className="flex gap-6">
       {stats.map(s => (
@@ -181,17 +194,17 @@ export function ContactRow({ phone, website, linkClass = '' }) {
 
 /** Section heading */
 export function SectionHead({ children, className = '' }) {
-  return <h3 className={`text-lg font-bold mb-4 ${className}`}>{children}</h3>;
+  return <h3 className={`ox-template-section-head ${className}`}>{children}</h3>;
 }
 
 /** Verified badge inline */
 export function VerifiedBadge({ className = '' }) {
   const { t } = useTranslation();
   return (
-    <span className={`inline-flex items-center gap-1 text-xs font-bold ${className}`}>
-      <CheckCircle size={12} />
+    <StatusPill tone="success" className={className}>
+      <CheckCircle size={12} aria-hidden="true" />
       {t('profileTemplates.verified')}
-    </span>
+    </StatusPill>
   );
 }
 
@@ -211,18 +224,19 @@ export function ChecklistRow({ children, checked = true, iconColor = '#22c55e', 
 
 /** Horizontal service bar — full-width row with left accent */
 export function HorizontalServiceBar({ service, accentColor = '#3b82f6', bgClass = '', textClass = '', priceClass = '' }) {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const formatted = formatTemplatePrice(service.price, service.currency, i18n.language);
   return (
     <div className={`flex justify-between items-center px-4 py-3 rounded-xl border-s-4 ${bgClass}`}
-      style={{ borderLeftColor: accentColor }}>
+      style={{ borderInlineStartColor: accentColor }}>
       <div className="flex-1 min-w-0">
         {service.popular && <span className="text-xs font-bold uppercase tracking-wide opacity-60 block">{t('profileTemplates.popular')}</span>}
         <p className={`font-semibold text-sm ${textClass}`}>{service.name}</p>
         {service.description && <p className="text-xs opacity-60 mt-0.5 line-clamp-1">{service.description}</p>}
       </div>
-      {service.price > 0 && (
+      {formatted && (
         <span className={`ms-4 text-sm font-bold whitespace-nowrap ${priceClass}`}>
-          ${service.price.toFixed(0)}/{service.priceUnit || 'hr'}
+          {formatted}/{service.priceUnit || 'hr'}
         </span>
       )}
     </div>
@@ -230,13 +244,17 @@ export function HorizontalServiceBar({ service, accentColor = '#3b82f6', bgClass
 }
 
 /** Package / pricing tier card */
-export function PackageCard({ title, price, priceUnit = 'session', features = [], highlighted = false, bgClass = '', titleClass = '', priceClass = '', featureClass = '' }) {
+export function PackageCard({ title, price, currency, priceUnit = 'session', features = [], highlighted = false, bgClass = '', titleClass = '', priceClass = '', featureClass = '' }) {
+  const { i18n } = useTranslation();
+  const formatted = formatTemplatePrice(price, currency, i18n.language);
   return (
     <div className={`rounded-2xl p-5 flex flex-col ${highlighted ? 'ring-2' : ''} ${bgClass}`}>
       <p className={`text-xs font-bold uppercase tracking-widest mb-1 ${titleClass}`}>{title}</p>
-      <div className={`text-3xl font-black mb-1 ${priceClass}`}>
-        ${price}<span className="text-sm font-normal opacity-60">/{priceUnit}</span>
-      </div>
+      {formatted && (
+        <div className={`text-3xl font-black mb-1 ${priceClass}`}>
+          {formatted}<span className="text-sm font-normal opacity-60">/{priceUnit}</span>
+        </div>
+      )}
       <div className="mt-3 space-y-1 flex-1">
         {features.map((f, i) => (
           <div key={i} className={`flex items-center gap-2 text-xs ${featureClass}`}>
@@ -252,9 +270,7 @@ export function PackageCard({ title, price, priceUnit = 'session', features = []
 /** Specialty / skill chip pill */
 export function SpecialtyPill({ label, pillClass = '' }) {
   return (
-    <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold ${pillClass}`}>
-      {label}
-    </span>
+    <Chip className={pillClass}>{label}</Chip>
   );
 }
 
@@ -331,6 +347,6 @@ export function MasonryGallery({ gallery = [], rounded = 'rounded-xl', maxItems 
 /** Tech stack / tool chip (monospace) */
 export function TechChip({ label, bgClass = '', textClass = '' }) {
   return (
-    <span className={`font-mono text-xs px-2 py-1 rounded ${bgClass} ${textClass}`}>{label}</span>
+    <Chip className={`font-mono ${bgClass} ${textClass}`}>{label}</Chip>
   );
 }
