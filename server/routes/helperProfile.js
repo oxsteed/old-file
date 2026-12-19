@@ -18,6 +18,9 @@ const availabilityService = require('../services/helperAvailabilityService');
 const helperProfileImageController = require('../controllers/helperProfileImageController');
 const { validateMediaUrl } = require('../utils/mediaUrlValidation');
 const { enqueueStorageDeletion } = require('../services/storageCleanupService');
+const { mergeHelperCore, validateServiceInput } = require('../utils/helperProfileCore');
+const geoProvider = require('../services/geoProviderService');
+const { uploadFile, getPublicUrl } = require('../utils/storage');
 
 const helperOnly = [authenticate, requireHelperCapability, requireRole('helper', 'helper_pro', 'broker')];
 const BUFFER_MINUTES_MIN = 0;
@@ -99,8 +102,10 @@ router.get('/me', helperOnly, async (req, res) => {
               flat_rate_available, contact_for_pricing,
               is_available_now, response_rate,
               is_licensed, is_insured, license_details, insurance_details,
-              is_identity_verified, is_background_checked,
-              show_services, show_faqs, show_policies, show_gallery, show_hours,
+              is_identity_verified,
+              (is_background_checked OR COALESCE((SELECT background_check_passed FROM users WHERE id = helper_profiles.user_id), FALSE)) AS is_background_checked,
+              show_services, show_faqs, show_policies, show_gallery, show_hours, show_reviews,
+              currency_code, service_country, service_lat, service_lng,
               ai_knowledge,
               profile_slug, profile_slug_updated_at,
               EXISTS (SELECT 1 FROM helper_availability ha
@@ -139,140 +144,102 @@ router.get('/me', helperOnly, async (req, res) => {
 router.put('/slug', helperOnly, generalLimiter, require('../controllers/profileSlugController').setHelperSlug);
 
 // ── PUT /api/helper-profile/core ──────────────────────────────────────────────
-// Update core profile fields: bio, headline, hourly rate, location, availability.
+// Presence semantics (item 17): present fields set/clear, absent preserve.
+// Validation + currency/country in utils/helperProfileCore.
 router.put('/core', helperOnly, generalLimiter, async (req, res) => {
   try {
     const uid = req.user.id;
-    const {
-      profile_headline,
-      bio_long,
-      bio_short,
-      hourly_rate_min,
-      hourly_rate_max,
-      rate_preference,
-      flat_rate_available,
-      contact_for_pricing,
-      service_city,
-      service_state,
-      service_zip,
-      service_radius_miles,
-      availability_json,
-      is_available_now,
-      ai_knowledge,
-      booking_buffer_minutes,
-      is_licensed,
-      is_insured,
-      license_details,
-      insurance_details,
-    } = req.body;
+    const body = req.body || {};
+    const { rows: [existing] } = await pool.query(
+      `SELECT profile_headline, bio_long, bio_short, hourly_rate_min, hourly_rate_max,
+              rate_preference, flat_rate_available, contact_for_pricing,
+              service_city, service_state, service_zip, service_radius_miles,
+              service_country, currency_code, service_lat, service_lng,
+              is_available_now, is_available_now_updated_at, ai_knowledge,
+              booking_buffer_minutes, is_licensed, is_insured,
+              license_details, insurance_details
+         FROM helper_profiles WHERE user_id = $1`, [uid]);
+    const { value: v, errors } = mergeHelperCore(existing || {}, body);
+    if (errors.length) return res.status(400).json({ error: errors[0], errors });
 
-    let safeAiKnowledge = undefined;
-    if (ai_knowledge !== undefined) {
-      const s = ai_knowledge == null ? '' : String(ai_knowledge);
-      if (s.length > 8000) {
-        return res.status(400).json({ error: 'ai_knowledge must be 8000 characters or less' });
-      }
-      safeAiKnowledge = s.trim() || null;
+    let safeAiKnowledge = existing?.ai_knowledge ?? null;
+    if (Object.prototype.hasOwnProperty.call(body, 'ai_knowledge')) {
+      const str = body.ai_knowledge == null ? '' : String(body.ai_knowledge);
+      if (str.length > 8000) return res.status(400).json({ error: 'ai_knowledge must be 8000 characters or less' });
+      safeAiKnowledge = str.trim() || null;
     }
-
-    const VALID_RATE_PREFS = ['per_job', 'hourly', 'flat', 'negotiable'];
-    const safePref = VALID_RATE_PREFS.includes(rate_preference) ? rate_preference : undefined;
-    const safeBufferMinutes = parseBufferMinutes(booking_buffer_minutes);
+    const safeBufferMinutes = parseBufferMinutes(body.booking_buffer_minutes);
     if (safeBufferMinutes === null) {
       return res.status(400).json({ error: 'booking_buffer_minutes must be an integer between 0 and 240' });
     }
-
-    // Item 159: qualifications ride the core save so the editor has one
-    // save path. Undefined preserves the stored value; an empty array clears.
-    const safeLicenseDetails = safeDetailList(license_details);
-    const safeInsuranceDetails = safeDetailList(insurance_details);
+    const safeLicenseDetails = safeDetailList(body.license_details);
+    const safeInsuranceDetails = safeDetailList(body.insurance_details);
     if (safeLicenseDetails === null || safeInsuranceDetails === null) {
       return res.status(400).json({ error: 'license_details and insurance_details must be arrays of at most 20 entries with a name (max 100 chars)' });
     }
+    const licenseDetails = safeLicenseDetails === undefined ? (existing?.license_details ?? null) : safeLicenseDetails;
+    const insuranceDetails = safeInsuranceDetails === undefined ? (existing?.insurance_details ?? null) : safeInsuranceDetails;
 
+    // Item 5: geocode the service area on save (best-effort, never blocks).
+    // Coordinates only from the geo provider; no invented pin/radius.
+    let lat = existing?.service_lat ?? null;
+    let lng = existing?.service_lng ?? null;
+    const placeChanged = ['service_city','service_state','service_zip','service_country']
+      .some((k) => Object.prototype.hasOwnProperty.call(body, k));
+    if (v.service_city && (placeChanged || lat == null)) {
+      try {
+        const q = [v.service_city, v.service_state, v.service_zip, v.service_country].filter(Boolean).join(', ');
+        const places = await geoProvider.suggest(q);
+        const hit = Array.isArray(places) ? places.find((pl) => pl.lat != null && pl.lng != null) : null;
+        if (hit) { lat = hit.lat; lng = hit.lng; }
+        else if (placeChanged) { lat = null; lng = null; }
+      } catch { /* keep prior coords on provider failure */ }
+    }
+    if (!v.service_city) { lat = null; lng = null; }
+
+    const availChanged = !!v.is_available_now !== !!existing?.is_available_now;
     await pool.query(
       `INSERT INTO helper_profiles (user_id, profile_headline, bio_long, bio_short,
           hourly_rate_min, hourly_rate_max, rate_preference, flat_rate_available, contact_for_pricing,
-          service_city, service_state, service_zip, service_radius_miles,
-          is_available_now, ai_knowledge, booking_buffer_minutes,
-          is_licensed, is_insured, license_details, insurance_details)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,COALESCE($8,FALSE),COALESCE($9,FALSE),$10,$11,$12,COALESCE($13,10),COALESCE($14,FALSE),$15,COALESCE($17::integer,0),COALESCE($18,FALSE),COALESCE($19,FALSE),$20,$21)
+          service_city, service_state, service_zip, service_radius_miles, service_country, currency_code,
+          service_lat, service_lng, is_available_now, is_available_now_updated_at,
+          ai_knowledge, booking_buffer_minutes, is_licensed, is_insured, license_details, insurance_details)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,COALESCE($8,FALSE),COALESCE($9,FALSE),$10,$11,$12,$13,$14,$15,$16,$17,COALESCE($18,FALSE),NOW(),$19,COALESCE($20,0),COALESCE($21,FALSE),COALESCE($22,FALSE),$23,$24)
        ON CONFLICT (user_id) DO UPDATE SET
-         profile_headline    = COALESCE($2,  helper_profiles.profile_headline),
-         bio_long            = COALESCE($3,  helper_profiles.bio_long),
-         bio_short           = COALESCE($4,  helper_profiles.bio_short),
-         hourly_rate_min     = COALESCE($5,  helper_profiles.hourly_rate_min),
-         hourly_rate_max     = COALESCE($6,  helper_profiles.hourly_rate_max),
-         rate_preference     = COALESCE($7,  helper_profiles.rate_preference),
-         flat_rate_available = COALESCE($8,  helper_profiles.flat_rate_available),
-         contact_for_pricing = COALESCE($9,  helper_profiles.contact_for_pricing),
-         service_city        = COALESCE($10, helper_profiles.service_city),
-         service_state       = COALESCE($11, helper_profiles.service_state),
-         service_zip         = COALESCE($12, helper_profiles.service_zip),
-         service_radius_miles= COALESCE($13, helper_profiles.service_radius_miles),
-         is_available_now    = COALESCE($14, helper_profiles.is_available_now),
-         is_available_now_updated_at = CASE
-           WHEN $14::boolean IS NOT DISTINCT FROM helper_profiles.is_available_now
-           THEN helper_profiles.is_available_now_updated_at
-           ELSE NOW()
-         END,
-         ai_knowledge        = CASE WHEN $16::boolean THEN $15 ELSE helper_profiles.ai_knowledge END,
-         booking_buffer_minutes = COALESCE($17, helper_profiles.booking_buffer_minutes),
-         is_licensed         = COALESCE($18, helper_profiles.is_licensed),
-         is_insured          = COALESCE($19, helper_profiles.is_insured),
-         license_details     = COALESCE($20, helper_profiles.license_details),
-         insurance_details   = COALESCE($21, helper_profiles.insurance_details),
-         updated_at          = NOW()`,
-      [
-        uid,
-        profile_headline  ?? null,
-        bio_long          ?? null,
-        bio_short         ?? null,
-        hourly_rate_min   != null && hourly_rate_min !== '' ? parseFloat(hourly_rate_min)   : null,
-        hourly_rate_max   != null && hourly_rate_max !== '' ? parseFloat(hourly_rate_max)   : null,
-        safePref          ?? null,
-        // Audit fix: booleans must be null (not false) when not provided,
-        // so COALESCE preserves the existing value instead of wiping it.
-        flat_rate_available != null ? !!flat_rate_available : null,
-        contact_for_pricing != null ? !!contact_for_pricing : null,
-        service_city      ?? null,
-        service_state     ?? null,
-        service_zip       ?? null,
-        service_radius_miles != null && service_radius_miles !== '' ? parseInt(service_radius_miles) : null,
-        is_available_now  != null ? !!is_available_now : null,
-        safeAiKnowledge !== undefined ? safeAiKnowledge : null,
-        safeAiKnowledge !== undefined,
-        safeBufferMinutes === undefined ? null : safeBufferMinutes,
-        is_licensed != null ? !!is_licensed : null,
-        is_insured != null ? !!is_insured : null,
-        safeLicenseDetails === undefined ? null : safeLicenseDetails,
-        safeInsuranceDetails === undefined ? null : safeInsuranceDetails,
-      ],
+         profile_headline=$2, bio_long=$3, bio_short=$4, hourly_rate_min=$5, hourly_rate_max=$6,
+         rate_preference=$7, flat_rate_available=COALESCE($8,FALSE), contact_for_pricing=COALESCE($9,FALSE),
+         service_city=$10, service_state=$11, service_zip=$12, service_radius_miles=$13,
+         service_country=$14, currency_code=$15, service_lat=$16, service_lng=$17,
+         is_available_now=COALESCE($18,FALSE),
+         is_available_now_updated_at=CASE WHEN $25::boolean THEN NOW() ELSE helper_profiles.is_available_now_updated_at END,
+         ai_knowledge=$19, booking_buffer_minutes=COALESCE($20,0),
+         is_licensed=COALESCE($21,FALSE), is_insured=COALESCE($22,FALSE),
+         license_details=$23, insurance_details=$24, updated_at=NOW()`,
+      [uid, v.profile_headline ?? null, v.bio_long ?? null, v.bio_short ?? null,
+       v.hourly_rate_min ?? null, v.hourly_rate_max ?? null, v.rate_preference ?? null,
+       v.flat_rate_available ?? null, v.contact_for_pricing ?? null,
+       v.service_city ?? null, v.service_state ?? null, v.service_zip ?? null,
+       v.service_radius_miles ?? null, v.service_country ?? null, v.currency_code ?? null,
+       lat, lng, v.is_available_now ?? null, safeAiKnowledge,
+       safeBufferMinutes === undefined ? (existing?.booking_buffer_minutes ?? null) : safeBufferMinutes,
+       v.is_licensed ?? null, v.is_insured ?? null, licenseDetails, insuranceDetails, availChanged],
     );
 
-    // Bust the per-helper AI context cache (helper + their primary business) so the
-    // next profile-chat uses fresh data.  Look up the business ID without blocking.
     pool.query(
       `SELECT id FROM businesses WHERE user_id = $1 AND is_primary = TRUE AND is_active = TRUE LIMIT 1`,
       [uid]
     ).then(r => invalidateHelperContext(uid, r.rows[0]?.id))
      .catch(() => invalidateHelperContext(uid));
 
-    // Back-compat bridge: an older client may still submit the legacy
-    // availability_json shape. Mirror any valid windows into the ONE weekly
-    // template so the single system stays the source of truth.
-    if (availability_json) {
+    if (body.availability_json) {
       try {
-        const windows = availabilityService.templateWindowsFromJson(availability_json);
-        if (windows.length > 0) {
-          await availabilityService.replaceTemplate(uid, windows);
-        }
+        const windows = availabilityService.templateWindowsFromJson(body.availability_json);
+        if (windows.length > 0) await availabilityService.replaceTemplate(uid, windows);
       } catch (e) {
         logger.warn('[helperProfile] availability_json bridge sync failed', { err: e.message });
       }
     }
-
-    res.json({ ok: true });
+    res.json({ ok: true, currency_code: v.currency_code ?? null, service_country: v.service_country ?? null, geocoded: lat != null });
   } catch (err) {
     logger.error('[helperProfile] PUT /core error', { err: err.message });
     res.status(500).json({ error: 'Failed to update profile' });
@@ -284,21 +251,22 @@ router.put('/core', helperOnly, generalLimiter, async (req, res) => {
 router.put('/visibility', helperOnly, generalLimiter, async (req, res) => {
   try {
     const uid = req.user.id;
-    const { show_services, show_faqs, show_policies, show_gallery, show_hours } = req.body;
+    const { show_services, show_faqs, show_policies, show_gallery, show_hours, show_reviews } = req.body;
 
     await pool.query(
       // Audit fix: show_* columns are BOOLEAN NOT NULL DEFAULT true (migration 077).
       // Omitted toggles pass null so COALESCE preserves the existing value on
       // UPDATE, while the VALUES clause falls back to TRUE on INSERT (same bug
       // class as the /core boolean fix).
-      `INSERT INTO helper_profiles (user_id, show_services, show_faqs, show_policies, show_gallery, show_hours)
-       VALUES ($1, COALESCE($2, TRUE), COALESCE($3, TRUE), COALESCE($4, TRUE), COALESCE($5, TRUE), COALESCE($6, TRUE))
+      `INSERT INTO helper_profiles (user_id, show_services, show_faqs, show_policies, show_gallery, show_hours, show_reviews)
+       VALUES ($1, COALESCE($2, TRUE), COALESCE($3, TRUE), COALESCE($4, TRUE), COALESCE($5, TRUE), COALESCE($6, TRUE), COALESCE($7, TRUE))
        ON CONFLICT (user_id) DO UPDATE SET
          show_services = COALESCE($2, helper_profiles.show_services),
          show_faqs     = COALESCE($3, helper_profiles.show_faqs),
          show_policies = COALESCE($4, helper_profiles.show_policies),
          show_gallery  = COALESCE($5, helper_profiles.show_gallery),
          show_hours    = COALESCE($6, helper_profiles.show_hours),
+         show_reviews  = COALESCE($7, helper_profiles.show_reviews),
          updated_at    = NOW()`,
       [
         uid,
@@ -307,6 +275,7 @@ router.put('/visibility', helperOnly, generalLimiter, async (req, res) => {
         show_policies != null ? !!show_policies : null,
         show_gallery != null ? !!show_gallery : null,
         show_hours != null ? !!show_hours : null,
+        show_reviews != null ? !!show_reviews : null,
       ],
     );
 
@@ -437,7 +406,8 @@ router.post('/services', helperOnly, generalLimiter, async (req, res) => {
   try {
     const uid = req.user.id;
     const { name, description, price, price_unit, duration, popular, category, sort_order } = req.body;
-    if (!name) return res.status(400).json({ error: 'name is required' });
+    const svcErrors = validateServiceInput(req.body || {});
+    if (svcErrors.length) return res.status(400).json({ error: svcErrors[0], errors: svcErrors });
 
     const VALID_UNITS = ['flat','hour','starting_at','quote'];
     const unit = VALID_UNITS.includes(price_unit) ? price_unit : 'flat';
@@ -445,7 +415,7 @@ router.post('/services', helperOnly, generalLimiter, async (req, res) => {
     const { rows: [svc] } = await pool.query(
       `INSERT INTO helper_services (user_id, name, description, price, price_unit, duration, popular, category, sort_order)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9) RETURNING *`,
-      [uid, name, description||null, parseFloat(price)||0, unit, duration||null, !!popular, category||'General', sort_order||0],
+      [uid, String(name).trim(), description?.trim()||null, price==null||price==='' ? null : Number(price), unit, duration||null, !!popular, category?.trim()||null, sort_order||0],
     );
 
     // Invalidate cache on service creation
@@ -466,39 +436,35 @@ router.put('/services/:id', helperOnly, generalLimiter, async (req, res) => {
   try {
     const uid = req.user.id;
     const { id } = req.params;
-    const { name, description, price, price_unit, duration, popular, category, sort_order, is_active } = req.body;
-
-    const { rows: [existing] } = await pool.query('SELECT id FROM helper_services WHERE id=$1 AND user_id=$2', [id, uid]);
+    const body = req.body || {};
+    const svcErrors = validateServiceInput(body, { partial: true });
+    if (svcErrors.length) return res.status(400).json({ error: svcErrors[0], errors: svcErrors });
+    const { rows: [existing] } = await pool.query('SELECT * FROM helper_services WHERE id=$1 AND user_id=$2', [id, uid]);
     if (!existing) return res.status(404).json({ error: 'Service not found' });
-
+    const has = (k) => Object.prototype.hasOwnProperty.call(body, k);
     const VALID_UNITS = ['flat','hour','starting_at','quote'];
-    const unit = VALID_UNITS.includes(price_unit) ? price_unit : undefined;
-
+    const v = {
+      name: has('name') ? String(body.name).trim() : existing.name,
+      description: has('description') ? (body.description?.trim() || null) : existing.description,
+      price: has('price') ? (body.price == null || body.price === '' ? null : Number(body.price)) : existing.price,
+      price_unit: has('price_unit') && VALID_UNITS.includes(body.price_unit) ? body.price_unit : existing.price_unit,
+      duration: has('duration') ? (body.duration || null) : existing.duration,
+      popular: has('popular') ? !!body.popular : existing.popular,
+      category: has('category') ? (body.category?.trim() || null) : existing.category,
+      sort_order: has('sort_order') ? (parseInt(body.sort_order) || 0) : existing.sort_order,
+      is_active: has('is_active') ? !!body.is_active : existing.is_active,
+    };
     const { rows: [svc] } = await pool.query(
-      `UPDATE helper_services SET
-         name        = COALESCE($1, name),
-         description = COALESCE($2, description),
-         price       = COALESCE($3, price),
-         price_unit  = COALESCE($4, price_unit),
-         duration    = COALESCE($5, duration),
-         popular     = COALESCE($6, popular),
-         category    = COALESCE($7, category),
-         sort_order  = COALESCE($8, sort_order),
-         is_active   = COALESCE($9, is_active),
-         updated_at  = NOW()
+      `UPDATE helper_services SET name=$1, description=$2, price=$3, price_unit=$4,
+         duration=$5, popular=$6, category=$7, sort_order=$8, is_active=$9, updated_at=NOW()
        WHERE id=$10 AND user_id=$11 RETURNING *`,
-      [name||null, description||null, price!=null?parseFloat(price):null, unit||null,
-       duration||null, popular!=null?!!popular:null, category||null,
-       sort_order!=null?parseInt(sort_order):null, is_active!=null?!!is_active:null, id, uid],
+      [v.name, v.description, v.price, v.price_unit, v.duration, v.popular, v.category, v.sort_order, v.is_active, id, uid],
     );
-
-    // Invalidate cache on service update
     pool.query(
       `SELECT id FROM businesses WHERE user_id = $1 AND is_primary = TRUE AND is_active = TRUE LIMIT 1`,
       [uid]
     ).then(r => invalidateHelperContext(uid, r.rows[0]?.id))
      .catch(() => invalidateHelperContext(uid));
-
     res.json(svc);
   } catch (err) {
     logger.error('[helperProfile] PUT /services/:id', { err: err.message });
@@ -825,6 +791,27 @@ router.post('/gallery', helperOnly, generalLimiter, async (req, res) => {
     }
     logger.error('[helperProfile] POST /gallery', { err: err.message });
     res.status(500).json({ error: 'Failed to add image' });
+  }
+});
+
+// Item 3: real gallery upload reusing the cover storage pipeline.
+router.post('/gallery/upload', helperOnly, generalLimiter, coverUpload.single('image'), validateFileUpload, async (req, res) => {
+  try {
+    if (!req.file) return res.status(400).json({ error: 'No image file provided' });
+    if (!['image/jpeg','image/png','image/webp'].includes(req.file.mimetype)) {
+      return res.status(400).json({ error: 'Only JPEG, PNG, and WebP images are allowed' });
+    }
+    const key = await uploadFile(req.file.buffer, 'helper-gallery', req.file.originalname, req.file.mimetype);
+    const url = key ? getPublicUrl(key) : null;
+    if (!url) return res.status(503).json({ error: 'Image storage is unavailable. Please try again later.' });
+    const { rows: [img] } = await pool.query(
+      'INSERT INTO helper_gallery (user_id, url, caption, sort_order) VALUES ($1,$2,$3,$4) RETURNING *',
+      [req.user.id, url, req.body?.caption || null, parseInt(req.body?.sort_order) || 0],
+    );
+    res.status(201).json(img);
+  } catch (err) {
+    logger.error('[helperProfile] POST /gallery/upload', { err: err.message });
+    res.status(500).json({ error: 'Failed to upload image' });
   }
 });
 

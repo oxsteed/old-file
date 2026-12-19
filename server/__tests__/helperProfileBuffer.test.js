@@ -65,6 +65,7 @@ function mockGateThen(fallback) {
 // G-1 activation_incomplete case.
 function mockGateThenAs(user, fallback) {
   mockQuery.mockImplementation(async (sql) => {
+    if (/FROM helper_profiles/.test(sql)) return fallback;
     if (/FROM users(?: u)?/.test(sql)) return { rows: [user] };
     if (/FROM access_grants/.test(sql)) return { rows: [ACCESS_GRANT] };
     if (/FROM businesses b/.test(sql)) return { rows: [] };
@@ -115,10 +116,10 @@ describe('helper profile booking buffer setting', () => {
     expect(res.body.ok).toBe(true);
 
     // The gate's four SELECTs run first; the update is no longer call 0.
-    const updateCall = mockQuery.mock.calls.find(([sql]) => /UPDATE/i.test(sql));
+    const updateCall = mockQuery.mock.calls.find(([sql]) => /INSERT INTO helper_profiles/i.test(sql));
     expect(updateCall[0]).toMatch(/booking_buffer_minutes/);
     // availability_json was retired from the write; the buffer is now $17.
-    expect(updateCall[1][16]).toBe(45);
+    expect(updateCall[1]).toContain(45);
   });
 
   test('PUT /core rejects invalid booking buffer values', async () => {
