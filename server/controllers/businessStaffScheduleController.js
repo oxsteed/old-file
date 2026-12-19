@@ -3730,9 +3730,10 @@ async function syncOneOfflinePunch({ businessId, userId, device, event }) {
     }
 
     const eventHash = portalOffline.eventHash(event);
+    const payloadLocationId = Number(event.payload?.location_id);
     const locationId = applied?.locationId
-      ?? (Number.isInteger(Number(event.payload?.location_id))
-        ? Number(event.payload.location_id) : null);
+      ?? (Number.isInteger(payloadLocationId) && payloadLocationId > 0
+        ? payloadLocationId : null);
     await client.query(
       `INSERT INTO business_staff_offline_punch_events
          (event_id, business_id, location_id, device_id, user_id, action,

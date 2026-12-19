@@ -72,7 +72,6 @@ const STORE_TABLES = [
   'restaurant_retention_policies',
   'restaurant_runner_dispatch_events',
   'restaurant_runner_offline_events',
-  'business_staff_offline_punch_events',
   'restaurant_runner_presence',
   'restaurant_runner_settlements',
   'restaurant_runner_tasks',
@@ -137,8 +136,12 @@ const REVIEWED = {
   // Careers facts are computed from one worker's own records (keyed by user_id) across stores.
   'services/careers/profileFacts.js': CUSTOMER_OR_SELF,
   'services/cardStoreForward.js': SCOPED_CALLER,
-  'services/runnerJobContract.js': SCOPED_CALLER,
-  'services/portalOfflinePunch.js': SCOPED_CALLER, // D-2345 offline punch apply; clock-in store resolves through payrollLocation (assertLocationAccess) and every punch row is own-user + business scoped under the entry lock // D-2296 SQL fragments/projection only; dashboard/offers callers scope restaurant + location and own-task for non-managers
+  'services/runnerJobContract.js': SCOPED_CALLER, // D-2296 SQL fragments/projection only; dashboard/offers callers scope restaurant + location and own-task for non-managers
+  // D-2345 offline punch apply; clock-in store resolves through
+  // payrollLocation and every punch row is own-user + business scoped
+  // under the entry lock. The punch inbox is business_id-scoped (no
+  // restaurant_id), so it is not a STORE_TABLES entry.
+  'services/portalOfflinePunch.js': SCOPED_CALLER,
   // Fix14 gift race locks: food_orders and gift tenders locked by
   // restaurant_id plus the original redemption's own order/tender ids;
   // gift cards are restaurant-level and callers already resolved access.
