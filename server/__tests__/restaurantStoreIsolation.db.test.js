@@ -785,6 +785,10 @@ if (url) {
           body: { status: 'cancelled' },
         }),
       );
+      await pool.query(
+        'UPDATE restaurant_inventory_items SET quantity=0 WHERE id IN ($1,$2)',
+        [itemA.id, itemB.id],
+      );
     });
     test('receiving rejects sibling inventory before stock writes', async () => {
       const denied = await call(inventoryOps.createReceipt, {
