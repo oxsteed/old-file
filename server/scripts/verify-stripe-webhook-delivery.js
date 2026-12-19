@@ -1,7 +1,15 @@
 #!/usr/bin/env node
 'use strict';
 
-/* Exercises the real Stripe webhook route with disposable test-mode payloads. */
+/* Exercises the real Stripe webhook route with disposable test-mode payloads.
+ *
+ * Delivery is acknowledge-fast async: a valid signed event is persisted as
+ * a pending inbox receipt and acknowledged before processing. Synthetic
+ * probe events do not exist in Stripe, so the worker's re-fetch cannot
+ * process them; this probe verifies signature rejection, durable enqueue,
+ * and duplicate suppression at the ack. Processing, ordering watermark,
+ * retry, and dead-letter are covered by the webhook inbox DB tests with a
+ * stubbed Stripe re-fetch. */
 const crypto = require('crypto');
 const { Pool } = require('pg');
 
@@ -61,14 +69,16 @@ async function main() {
 
   try {
     const first = await postWebhook(stripe, newest);
-    if (first.status !== 200 || first.body.duplicate === true) throw new Error(`valid delivery failed: ${JSON.stringify(first)}`);
+    if (first.status !== 200 || first.body.queued !== true || first.body.duplicate === true) throw new Error(`valid delivery was not queued: ${JSON.stringify(first)}`);
 
     const duplicate = await postWebhook(stripe, newest);
     if (duplicate.status !== 200 || duplicate.body.duplicate !== true) throw new Error(`duplicate replay was not suppressed: ${JSON.stringify(duplicate)}`);
 
+    // An older distinct event is queued at the ack; the ordering watermark
+    // suppresses it at processing time, not at delivery time.
     const stale = await postWebhook(stripe, older);
-    if (stale.status !== 200 || stale.body.duplicate !== true || stale.body.stale !== true) {
-      throw new Error(`stale delivery was not suppressed: ${JSON.stringify(stale)}`);
+    if (stale.status !== 200 || stale.body.queued !== true) {
+      throw new Error(`older delivery was not queued: ${JSON.stringify(stale)}`);
     }
 
     const invalid = await postWebhook(stripe, {
@@ -80,38 +90,31 @@ async function main() {
     }
 
     const { rows: receipts } = await pool.query(
-      `SELECT event_id, status, attempts
+      `SELECT event_id, status, attempts, destination
          FROM webhook_event_receipts
         WHERE provider = 'stripe' AND event_id = ANY($1::text[])
         ORDER BY event_id`,
       [[newestEventId, olderEventId]]
     );
-    const { rows: watermarks } = await pool.query(
-      `SELECT event_id, event_created
-         FROM webhook_event_watermarks
-        WHERE provider = 'stripe' AND object_id = $1`,
-      [objectId]
-    );
-    const receiptStatuses = new Map(receipts.map((row) => [row.event_id, row]));
+    // Both events are durably persisted exactly once. The worker may have
+    // already claimed one and failed its Stripe re-fetch (synthetic ids),
+    // so pending/processing/failed are all valid probe states; processed
+    // would mean a synthetic event was handled without re-fetch.
     if (receipts.length !== 2
-      || receiptStatuses.get(newestEventId)?.status !== 'processed'
-      || receiptStatuses.get(olderEventId)?.status !== 'processed'
-      || Number(receiptStatuses.get(newestEventId)?.attempts) !== 1
-      || watermarks.length !== 1
-      || watermarks[0].event_id !== newestEventId
-      || Number(watermarks[0].event_created) !== created) {
-      throw new Error(`provider receipt state is invalid: ${JSON.stringify({ receipts, watermarks })}`);
+      || receipts.some((row) => !['pending', 'processing', 'failed'].includes(row.status)
+        || row.destination !== 'platform'
+        || Number(row.attempts) > 1)) {
+      throw new Error(`provider receipt state is invalid: ${JSON.stringify({ receipts })}`);
     }
 
     console.log(JSON.stringify({
       ok: true,
       provider: 'stripe-test-mode-sdk',
-      validDelivery: true,
+      validDeliveryQueued: true,
       duplicateSuppressed: true,
-      staleDeliverySuppressed: true,
+      olderDeliveryQueued: true,
       invalidSignatureRejected: true,
       receiptCount: receipts.length,
-      watermarkEventId: newestEventId,
     }, null, 2));
   } finally {
     await pool.end().catch(() => {});

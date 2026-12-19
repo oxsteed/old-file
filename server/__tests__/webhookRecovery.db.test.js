@@ -14,6 +14,7 @@ const crypto = require('crypto');
 const pool = require('../db');
 const { logAdminAction } = require('../services/auditService');
 const recovery = require('../services/webhookReceiptRecoveryService');
+const inbox = require('../services/stripeWebhookInboxService');
 const webhook = require('../controllers/webhookController');
 
 describe('parseDiditEventCreated', () => {
@@ -91,5 +92,76 @@ describeDatabase('webhook recovery (real database)', () => {
     const { rows: [resolvedRow] } = await pool.query('SELECT status, processed_at FROM webhook_event_receipts WHERE id = $1', [didit.id]);
     expect(resolvedRow.status).toBe('resolved');
     expect(resolvedRow.processed_at).toBeNull();
+  });
+
+  test('async inbox enqueues, drains, retries, dead-letters, and replays (real database)', async () => {
+    const suffix = crypto.randomUUID().replace(/-/g, '');
+    const eventId = `evt_inbox_${suffix}`;
+    const event = {
+      id: eventId, type: 'test.unhandled', created: 1700000000,
+      data: { object: { id: `thing_${suffix}` } },
+    };
+    const queued = await inbox.enqueueVerifiedStripeEvent(event, 'platform');
+    expect(queued).toMatchObject({ enqueued: true, duplicate: false, status: 'pending' });
+    const duplicate = await inbox.enqueueVerifiedStripeEvent(event, 'platform');
+    expect(duplicate).toMatchObject({ enqueued: false, duplicate: true, status: 'pending' });
+
+    // First drain attempt fails in the handler: row is rescheduled, not lost.
+    const stripe = { events: { retrieve: jest.fn().mockResolvedValue(event) } };
+    const failing = await inbox.drainStripeWebhookInbox({
+      stripe, receiptId: queued.receiptId,
+      handleEvent: async () => { throw new Error('handler boom'); },
+    });
+    expect(failing).toMatchObject({ claimed: 1, processed: 0, failed: 1 });
+    const { rows: [afterFail] } = await pool.query(
+      'SELECT status, attempts, next_attempt_at FROM webhook_event_receipts WHERE id = $1', [queued.receiptId]);
+    expect(afterFail.status).toBe('failed');
+    expect(afterFail.attempts).toBe(1);
+    expect(new Date(afterFail.next_attempt_at).getTime()).toBeGreaterThan(Date.now());
+
+    // Not due yet: a drain now claims nothing for this row.
+    const early = await inbox.drainStripeWebhookInbox({ stripe, receiptId: queued.receiptId });
+    expect(early.claimed).toBe(0);
+
+    // Make it due and drain through the real verified-event handler.
+    await pool.query(
+      "UPDATE webhook_event_receipts SET next_attempt_at = NOW() - INTERVAL '1 second' WHERE id = $1",
+      [queued.receiptId]);
+    const drained = await inbox.drainStripeWebhookInbox({ stripe, receiptId: queued.receiptId });
+    expect(drained).toMatchObject({ claimed: 1, processed: 1, failed: 0 });
+    const { rows: [afterDrain] } = await pool.query(
+      'SELECT status, attempts, next_attempt_at, processed_at FROM webhook_event_receipts WHERE id = $1',
+      [queued.receiptId]);
+    expect(afterDrain.status).toBe('processed');
+    expect(afterDrain.attempts).toBe(2);
+    expect(afterDrain.next_attempt_at).toBeNull();
+    expect(afterDrain.processed_at).not.toBeNull();
+
+    // Exhausted attempts dead-letter; operator replay revives and processes.
+    const deadId = `evt_dead_${suffix}`;
+    const { rows: [dead] } = await pool.query(
+      `INSERT INTO webhook_event_receipts
+         (provider, event_id, event_type, status, attempts, destination, next_attempt_at)
+       VALUES ('stripe', $1, 'test.unhandled', 'pending', $2, 'platform', NOW())
+       RETURNING id`,
+      [deadId, inbox.MAX_ATTEMPTS - 1]);
+    const deadEvent = {
+      id: deadId, type: 'test.unhandled', created: 1700000001,
+      data: { object: { id: `thing_dead_${suffix}` } },
+    };
+    const deadStripe = { events: { retrieve: jest.fn().mockResolvedValue(deadEvent) } };
+    const deadDrain = await inbox.drainStripeWebhookInbox({
+      stripe: deadStripe, receiptId: dead.id,
+      handleEvent: async () => { throw new Error('still boom'); },
+    });
+    expect(deadDrain).toMatchObject({ claimed: 1, deadLettered: 1 });
+    const listedDead = await recovery.listFailedReceipts({ provider: 'stripe', status: 'dead_letter', limit: 500 });
+    expect(listedDead.receipts.map((r) => r.id)).toContain(dead.id);
+    const replayed = await recovery.replayStripeReceipt(dead.id, { adminId: crypto.randomUUID(), stripe: deadStripe });
+    expect(replayed).toMatchObject({ ok: true, code: 'replayed' });
+    const { rows: [afterReplay] } = await pool.query(
+      'SELECT status, dead_letter_at FROM webhook_event_receipts WHERE id = $1', [dead.id]);
+    expect(afterReplay.status).toBe('processed');
+    expect(afterReplay.dead_letter_at).toBeNull();
   });
 });

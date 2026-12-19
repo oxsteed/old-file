@@ -594,10 +594,11 @@ describe('deployment release identity wiring', () => {
     expect(verifier).toContain("process.env.CREDIT_TEST_PROVIDER_MODE !== 'true'");
     expect(verifier).toContain('stripe.webhooks.generateTestHeaderString');
     expect(verifier).toContain('/api/webhooks/stripe');
+    expect(verifier).toContain('validDeliveryQueued');
     expect(verifier).toContain('duplicateSuppressed');
-    expect(verifier).toContain('staleDeliverySuppressed');
+    expect(verifier).toContain('olderDeliveryQueued');
     expect(verifier).toContain('invalidSignatureRejected');
-    expect(verifier).toContain('webhook_event_watermarks');
+    expect(verifier).toContain('webhook_event_receipts');
     expect(packageJson.scripts['verify:stripe-webhook-delivery']).toBe('node scripts/verify-stripe-webhook-delivery.js');
     expect(harness).toContain('provider) provider');
     expect(harness).toContain('failure-injection) failure_injection');

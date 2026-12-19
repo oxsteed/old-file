@@ -26,6 +26,10 @@ process.env.CAREERS_IP_PEPPER = 'test-careers-ip-pepper-32-chars!!';
 process.env.DATABASE_URL    = 'postgresql://test:test@localhost/test_db';
 process.env.STRIPE_SECRET_KEY    = 'sk_test_dummy';
 process.env.STRIPE_WEBHOOK_SECRET = 'whsec_dummy';
+// Handler suites exercise the synchronous verified-event handler directly.
+// The async inbox ships default ON; stripeWebhookInbox.test.js unsets this
+// to prove the default and covers enqueue/drain/retry/dead-letter.
+process.env.STRIPE_WEBHOOK_ASYNC_ENABLED = 'false';
 // Route tests exercise the mocked payment flows; production keeps this flag
 // disabled unless explicitly enabled in its deployment environment.
 process.env.FEATURE_PAYMENTS_ENABLED = 'true';

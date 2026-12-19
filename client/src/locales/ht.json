@@ -51937,7 +51937,7 @@
   },
   "adminWebhookReceipts": {
     "title": "Resi webhook",
-    "subtitle": "Resi webhook ki echwe oswa bloke, refè pa rejwe oswa rezolisyon manyèl.",
+    "subtitle": "Resi webhook nan fil, ki echwe, nan lèt mouri oswa bloke, refè pa rejwe oswa rezolisyon manyèl.",
     "resolveWarning": "Rezoud fèmen yon resi san rejwe li. Evènman an pa trete pa rezolisyon; sèvi ak rejwe lè evènman an toujou bezwen kouri.",
     "allProviders": "Tout founisè yo",
     "allStatuses": "Tout estati yo",
@@ -51958,7 +51958,10 @@
     "noteRequired": "Yon nòt rezolisyon obligatwa.",
     "resolveNotePlaceholder": "Poukisa resi sa a pa bezwen rejwe",
     "confirmResolve": "Rezoud resi sa a san rejwe evènman an?",
-    "confirmReplay": "Rejwe evènman sa a nan men founisè a?"
+    "confirmReplay": "Rejwe evènman sa a nan men founisè a?",
+    "destination": "Destinasyon {{destination}}",
+    "nextAttempt": "Pwochen tantativ {{when}}",
+    "deadLetter": "Nan lèt mouri depi {{when}}. Rejwe li oswa rezoud li."
   },
   "adminWalletIntegrity": {
     "title": "Entegrite bòs restoran",

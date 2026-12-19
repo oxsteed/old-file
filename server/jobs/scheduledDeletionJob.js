@@ -262,7 +262,7 @@ async function cleanupExpiredSessionData() {
       [otpChallengeRetentionDays]],
     ['webhook_event_receipts', `DELETE FROM webhook_event_receipts
        WHERE last_seen_at < NOW() - INTERVAL '365 days'
-         AND status IN ('processed', 'failed')`],
+         AND status IN ('processed', 'failed', 'dead_letter')`],
     ['webhook_event_watermarks', `DELETE FROM webhook_event_watermarks
        WHERE updated_at < NOW() - INTERVAL '365 days'`],
   ];

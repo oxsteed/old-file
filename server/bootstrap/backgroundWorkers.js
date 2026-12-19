@@ -100,6 +100,7 @@ const { startRestaurantPayoutReconciliationJob } = require('../jobs/restaurantPa
 const { startWebhookRetryJob } = require('../jobs/webhookRetryWorker');
 const { startChargebackEvidenceDeadlineJob } = require('../jobs/chargebackEvidenceDeadline');
 const { startWebhookReceiptRecoveryJob } = require('../jobs/webhookReceiptRecovery');
+const { startStripeWebhookInboxJob } = require('../jobs/stripeWebhookInbox');
 const { startBookingDepositSettlementJob } = require('../jobs/bookingDepositSettlement');
 const { startSettingsChangeApplierJob } = require('../jobs/settingsChangeApplier');
 const { startProfileVisibilityScheduler } = require('../jobs/profileVisibilityScheduledActions');
@@ -300,6 +301,7 @@ class BackgroundWorkers {
       startWebhookRetryJob();
       startChargebackEvidenceDeadlineJob();
       startWebhookReceiptRecoveryJob();
+      startStripeWebhookInboxJob();
       startBookingDepositSettlementJob();
       startSettingsChangeApplierJob();
       startProfileVisibilityScheduler();

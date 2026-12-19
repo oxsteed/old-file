@@ -11,6 +11,9 @@ import { adminDateTime } from '../lib/formatters';
 // can be replayed; Didit rows carry an explicit cannot-replay state and can
 // only be resolved. Resolve requires a note and moves the receipt to a
 // distinct 'resolved' status: it never claims the event was processed.
+// Async inbox rows also surface here: 'pending' is queued, 'failed' shows
+// its next internal retry, and 'dead_letter' exhausted its attempts and
+// needs an operator replay or resolve.
 const PAGE_LIMIT = 50;
 
 export default function WebhookReceipts() {
@@ -105,7 +108,7 @@ export default function WebhookReceipts() {
         </select>
         <select value={status} onChange={applyFilter(setStatus)} className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white">
           <option value="">{t('adminWebhookReceipts.allStatuses')}</option>
-          {['failed', 'processing', 'resolved'].map((value) => (
+          {['failed', 'pending', 'dead_letter', 'processing', 'resolved'].map((value) => (
             <option key={value} value={value}>{value}</option>
           ))}
         </select>
@@ -142,8 +145,19 @@ export default function WebhookReceipts() {
               </p>
               <p className="mt-1 text-xs text-gray-500">
                 {adminDateTime(receipt.last_seen_at)}
+                {receipt.destination ? ` · ${t('adminWebhookReceipts.destination', { destination: receipt.destination })}` : ''}
                 {receipt.last_error ? ` · ${receipt.last_error}` : ''}
               </p>
+              {receipt.status === 'failed' && receipt.next_attempt_at && (
+                <p className="mt-1 text-xs text-amber-700 dark:text-amber-300">
+                  {t('adminWebhookReceipts.nextAttempt', { when: adminDateTime(receipt.next_attempt_at) })}
+                </p>
+              )}
+              {receipt.status === 'dead_letter' && (
+                <p className="mt-1 text-xs text-red-700 dark:text-red-300">
+                  {t('adminWebhookReceipts.deadLetter', { when: adminDateTime(receipt.dead_letter_at || receipt.last_seen_at) })}
+                </p>
+              )}
               {receipt.resolution_note && (
                 <p className="mt-1 text-sm text-gray-300">{t('adminWebhookReceipts.resolutionNote', { note: receipt.resolution_note })}</p>
               )}
