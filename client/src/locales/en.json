@@ -11208,7 +11208,22 @@
         "premiumDue": "Predictability pay owed ({{code}})",
         "employeeRequested": "Requested by the employee: no premium",
         "noPremium": "Outside the notice window: no premium",
-        "premiumToast": "This shift was inside the {{code}} notice window: predictability pay is owed."
+        "premiumToast": "This shift was inside the {{code}} notice window: predictability pay is owed.",
+        "rolloutTitle": "Rule packs by store",
+        "rolloutHelp": "Each store prices schedules and pay under a versioned jurisdiction rule pack. Packs are starting points, not legal advice: confirm them against current local law.",
+        "rolloutLoading": "Loading rule packs...",
+        "rolloutError": "Rule packs could not be loaded.",
+        "rolloutRetry": "Retry",
+        "rolloutEmpty": "No stores yet.",
+        "rolloutSummary": "{{total}} stores: {{configured}} configured, {{unconfigured}} on the default pack.",
+        "rolloutTruncated": "Showing the first 500 stores.",
+        "rolloutPack": "{{code}} pack v{{version}}",
+        "rolloutUnconfigured": "Not configured: default pack applies",
+        "rolloutCustom": "Custom rules set by this store",
+        "rolloutUnverified": "Pack not verified against local law",
+        "rolloutOverrides": "{{count}} local overrides",
+        "rolloutExport": "Export evidence (JSON)",
+        "rolloutUnknown": "Unknown rule pack code: pay fails closed until fixed"
       }
     },
     "integrations": {

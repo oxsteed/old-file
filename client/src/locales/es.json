@@ -10527,7 +10527,22 @@
         "premiumDue": "Se debe pago por previsibilidad ({{code}})",
         "employeeRequested": "Solicitado por el empleado: sin compensación",
         "noPremium": "Fuera del plazo de aviso: sin compensación",
-        "premiumToast": "Este turno estaba dentro del plazo de aviso de {{code}}: se debe pago por previsibilidad."
+        "premiumToast": "Este turno estaba dentro del plazo de aviso de {{code}}: se debe pago por previsibilidad.",
+        "rolloutTitle": "Paquetes de reglas por tienda",
+        "rolloutHelp": "Cada tienda calcula horarios y pagos con un paquete de reglas de jurisdicción con versión. Los paquetes son un punto de partida, no asesoría legal: confírmelos con la ley local vigente.",
+        "rolloutLoading": "Cargando paquetes de reglas...",
+        "rolloutError": "No se pudieron cargar los paquetes de reglas.",
+        "rolloutRetry": "Reintentar",
+        "rolloutEmpty": "Aún no hay tiendas.",
+        "rolloutSummary": "{{total}} tiendas: {{configured}} configuradas, {{unconfigured}} con el paquete predeterminado.",
+        "rolloutTruncated": "Mostrando las primeras 500 tiendas.",
+        "rolloutPack": "Paquete {{code}} v{{version}}",
+        "rolloutUnconfigured": "Sin configurar: se aplica el paquete predeterminado",
+        "rolloutCustom": "Reglas personalizadas de esta tienda",
+        "rolloutUnverified": "Paquete no verificado con la ley local",
+        "rolloutOverrides": "{{count}} ajustes locales",
+        "rolloutExport": "Exportar evidencia (JSON)",
+        "rolloutUnknown": "Código de paquete desconocido: el pago se bloquea hasta corregirlo"
       }
     },
     "integrations": {

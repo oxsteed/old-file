@@ -11208,7 +11208,22 @@
         "premiumDue": "Indemnité de prévisibilité due ({{code}})",
         "employeeRequested": "Demandé par l'employé : pas d'indemnité",
         "noPremium": "Hors délai de préavis : pas d'indemnité",
-        "premiumToast": "Ce créneau était dans le délai de préavis {{code}} : une indemnité de prévisibilité est due."
+        "premiumToast": "Ce créneau était dans le délai de préavis {{code}} : une indemnité de prévisibilité est due.",
+        "rolloutTitle": "Packs de règles par magasin",
+        "rolloutHelp": "Chaque magasin calcule les plannings et la paie avec un pack de règles de juridiction versionné. Les packs sont un point de départ, pas un avis juridique : confirmez-les au regard du droit local en vigueur.",
+        "rolloutLoading": "Chargement des packs de règles...",
+        "rolloutError": "Impossible de charger les packs de règles.",
+        "rolloutRetry": "Réessayer",
+        "rolloutEmpty": "Aucun magasin pour le moment.",
+        "rolloutSummary": "{{total}} magasins : {{configured}} configurés, {{unconfigured}} sur le pack par défaut.",
+        "rolloutTruncated": "Affichage des 500 premiers magasins.",
+        "rolloutPack": "Pack {{code}} v{{version}}",
+        "rolloutUnconfigured": "Non configuré : le pack par défaut s'applique",
+        "rolloutCustom": "Règles personnalisées de ce magasin",
+        "rolloutUnverified": "Pack non vérifié au regard du droit local",
+        "rolloutOverrides": "{{count}} ajustements locaux",
+        "rolloutExport": "Exporter les preuves (JSON)",
+        "rolloutUnknown": "Code de pack inconnu : la paie est bloquée jusqu'à correction"
       }
     },
     "integrations": {

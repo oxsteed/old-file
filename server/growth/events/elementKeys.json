@@ -9,6 +9,8 @@
   "business.operations.task",
   "business.role.activity.refresh",
   "business.role.workspaces.retry",
+  "business.staff.labor.rolloutExport",
+  "business.staff.labor.rolloutRetry",
   "business.staff.labor.save",
   "food_merchant_add_another_restaurant",
   "gift.export",
