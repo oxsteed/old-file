@@ -51937,7 +51937,7 @@
   },
   "adminWebhookReceipts": {
     "title": "Webhook receipts",
-    "subtitle": "Failed or stuck webhook receipts, recovered by replay or manual resolution.",
+    "subtitle": "Queued, failed, dead-lettered, or stuck webhook receipts, recovered by replay or manual resolution.",
     "resolveWarning": "Resolve closes a receipt without replaying it. The event is not processed by resolving; use replay when the event still needs to run.",
     "allProviders": "All providers",
     "allStatuses": "All statuses",
@@ -51958,7 +51958,10 @@
     "noteRequired": "A resolution note is required.",
     "resolveNotePlaceholder": "Why this receipt needs no replay",
     "confirmResolve": "Resolve this receipt without replaying the event?",
-    "confirmReplay": "Replay this event from the provider?"
+    "confirmReplay": "Replay this event from the provider?",
+    "destination": "Destination {{destination}}",
+    "nextAttempt": "Next retry {{when}}",
+    "deadLetter": "Dead-lettered {{when}}. Replay or resolve it."
   },
   "adminWalletIntegrity": {
     "title": "Restaurant wallet integrity",

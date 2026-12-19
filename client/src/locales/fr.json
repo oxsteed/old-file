@@ -51937,7 +51937,7 @@
   },
   "adminWebhookReceipts": {
     "title": "Reçus de webhook",
-    "subtitle": "Reçus de webhook échoués ou bloqués, récupérés par rejeu ou résolution manuelle.",
+    "subtitle": "Reçus de webhook en file, échoués, en lettre morte ou bloqués, récupérés par rejeu ou résolution manuelle.",
     "resolveWarning": "La résolution ferme un reçu sans le rejouer. L’événement n’est pas traité par la résolution ; utilisez le rejeu quand l’événement doit encore s’exécuter.",
     "allProviders": "Tous les fournisseurs",
     "allStatuses": "Tous les statuts",
@@ -51958,7 +51958,10 @@
     "noteRequired": "Une note de résolution est requise.",
     "resolveNotePlaceholder": "Pourquoi ce reçu n’a pas besoin de rejeu",
     "confirmResolve": "Résoudre ce reçu sans rejouer l’événement ?",
-    "confirmReplay": "Rejouer cet événement depuis le fournisseur ?"
+    "confirmReplay": "Rejouer cet événement depuis le fournisseur ?",
+    "destination": "Destination {{destination}}",
+    "nextAttempt": "Prochaine tentative {{when}}",
+    "deadLetter": "En lettre morte depuis {{when}}. Rejouez-le ou résolvez-le."
   },
   "adminWalletIntegrity": {
     "title": "Intégrité des portefeuilles des restaurants",

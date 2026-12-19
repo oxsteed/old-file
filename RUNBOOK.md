@@ -59,6 +59,17 @@ This runbook is intentionally short and action-oriented.
 3. Check server logs/Sentry for signature verification errors.
 4. If payments must be paused: set `FEATURE_PAYMENTS_ENABLED=false`.
 
+Delivery is acknowledge-fast async by default: the endpoint verifies the
+signature, persists the event as a `pending` row in `webhook_event_receipts`,
+and acknowledges; the inbox worker re-fetches the event from Stripe and runs
+the verified-event handler, retrying failures with backoff (1m to 12h, 8
+attempts) before `dead_letter`. A 200 from the endpoint therefore means
+persisted, not processed. Check Admin > Webhook receipts for `pending`,
+`failed` (next retry shown), and `dead_letter` rows; replay re-fetches from
+Stripe, resolve closes with a note without processing.
+`STRIPE_WEBHOOK_ASYNC_ENABLED=false` is the kill switch back to synchronous
+in-request processing; already-queued rows keep draining either way.
+
 ## Sentry spike
 1. Identify the top issue/release/environment.
 2. If tied to a release: roll back or hotfix.

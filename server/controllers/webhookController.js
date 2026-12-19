@@ -32,6 +32,7 @@ const { ingestStripeChargeback } = require('../services/oxsteedCreditChargebackS
 const { createFraudCase } = require('../services/fraudCaseService');
 const { recordException } = require('../services/reconciliationExceptions');
 const { stripeObjectId, invoiceSubscriptionId, subscriptionPeriod } = require('../utils/stripePayload');
+const { webhookEventMeta } = require('../utils/webhookEventMeta');
 const { applyChargeRefund, verifiedChargeRefundTotal } = require('../services/paymentRefundStateService');
 const stripeWebhookContract = require('../config/stripeWebhookContract');
 const businessInvoiceStripeConnectService = require('../services/businessInvoiceStripeConnectService');
@@ -759,48 +760,46 @@ function respondInFlight(res) {
   return res.status(409).json({ received: false, code: 'webhook_in_flight' });
 }
 
-async function beginWebhookEvent(provider, event) {
+async function beginWebhookEvent(provider, event, { preclaimedReceiptId = null } = {}) {
   if (!event?.id) return { shouldProcess: true };
 
-  const object = event.data?.object || {};
-  const eventType = String(event.type || 'unknown');
-  const objectType = eventType.startsWith('charge.dispute.') ? 'dispute'
-    : eventType.split('.', 1)[0] || 'unknown';
-  const objectId = (() => {
-    // Each refund/dispute/session has an independent lifecycle. Sharing the PI
-    // watermark loses a valid older refund when another refund arrives first.
-    return object.id ? String(object.id) : null;
-  })();
-  const eventCreated = Number.isSafeInteger(Number(event.created)) ? Number(event.created) : null;
+  const { eventType, objectType, objectId, eventCreated } = webhookEventMeta(event);
 
-  const { rows } = await db.query(
-    `INSERT INTO webhook_event_receipts
-       (provider, event_id, event_type, object_type, object_id, event_created, status, account_id)
-     VALUES ($1, $2, $3, $4, $5, $6, 'processing', $7)
-     ON CONFLICT (provider, event_id) DO UPDATE SET
-       attempts = webhook_event_receipts.attempts + 1,
-       event_type = EXCLUDED.event_type,
-       object_type = EXCLUDED.object_type,
-       object_id = EXCLUDED.object_id,
-       event_created = EXCLUDED.event_created,
-       status = 'processing',
-       last_seen_at = NOW(),
-       last_error = NULL
-     WHERE webhook_event_receipts.status = 'failed'
-        OR (
-          webhook_event_receipts.status = 'processing'
-          AND webhook_event_receipts.last_seen_at < NOW() - INTERVAL '15 minutes'
-        )
-     RETURNING id`,
-    [provider, event.id, eventType, objectType, objectId, eventCreated, event.account || null]
-  );
-
-  const receiptId = rows[0]?.id;
-  if (rows.length === 0) {
-    return { shouldProcess: false, receiptId: null, inFlight: await receiptInFlight(provider, event.id) };
+  // Async inbox drain already claimed this row atomically (status
+  // 'processing', attempt counted). Only the ordering watermark remains;
+  // re-claiming here would refuse our own fresh claim as in-flight.
+  let receiptId = preclaimedReceiptId;
+  if (!receiptId) {
+    const { rows } = await db.query(
+      `INSERT INTO webhook_event_receipts
+         (provider, event_id, event_type, object_type, object_id, event_created, status, account_id)
+       VALUES ($1, $2, $3, $4, $5, $6, 'processing', $7)
+       ON CONFLICT (provider, event_id) DO UPDATE SET
+         attempts = webhook_event_receipts.attempts + 1,
+         event_type = EXCLUDED.event_type,
+         object_type = EXCLUDED.object_type,
+         object_id = EXCLUDED.object_id,
+         event_created = EXCLUDED.event_created,
+         status = 'processing',
+         last_seen_at = NOW(),
+         next_attempt_at = NULL,
+         dead_letter_at = NULL,
+         last_error = NULL
+       WHERE webhook_event_receipts.status IN ('failed', 'pending', 'dead_letter')
+          OR (
+            webhook_event_receipts.status = 'processing'
+            AND webhook_event_receipts.last_seen_at < NOW() - INTERVAL '15 minutes'
+          )
+       RETURNING id`,
+      [provider, event.id, eventType, objectType, objectId, eventCreated, event.account || null]
+    );
+    receiptId = rows[0]?.id;
+    if (rows.length === 0) {
+      return { shouldProcess: false, receiptId: null, inFlight: await receiptInFlight(provider, event.id) };
+    }
   }
   if (!receiptId || !objectId || eventCreated === null) {
-    return { shouldProcess: rows.length > 0, receiptId };
+    return { shouldProcess: Boolean(receiptId), receiptId };
   }
 
   const { rows: watermarkRows } = await db.query(
@@ -826,7 +825,8 @@ async function beginWebhookEvent(provider, event) {
 
   await db.query(
     `UPDATE webhook_event_receipts
-        SET status = 'processed', processed_at = NOW(), last_seen_at = NOW(), last_error = NULL
+        SET status = 'processed', processed_at = NOW(), last_seen_at = NOW(),
+            next_attempt_at = NULL, dead_letter_at = NULL, last_error = NULL
       WHERE id = $1`,
     [receiptId]
   );
@@ -837,7 +837,8 @@ async function markWebhookEventProcessed(receiptId) {
   if (!receiptId) return;
   await db.query(
     `UPDATE webhook_event_receipts
-     SET status = 'processed', processed_at = NOW(), last_seen_at = NOW(), last_error = NULL
+     SET status = 'processed', processed_at = NOW(), last_seen_at = NOW(),
+         next_attempt_at = NULL, dead_letter_at = NULL, last_error = NULL
      WHERE id = $1`,
     [receiptId]
   );
@@ -851,6 +852,20 @@ async function markWebhookEventFailed(receiptId, err) {
      WHERE id = $1`,
     [receiptId, err?.message || 'Webhook processing failed']
   );
+}
+
+// A platform secret must not authenticate connected-account events, or vice
+// versa. Checked before enqueue so a mismatched event is never persisted,
+// and again in handleVerifiedStripeEvent for replay/drain callers.
+function stripeDestinationError(event, destination) {
+  const contract = stripeWebhookContract[destination];
+  if ((destination === 'connect') !== !!event.account) {
+    return new AppError('Webhook account source mismatch', 400, 'webhook_account_mismatch');
+  }
+  if (destination === 'connect' && !contract.events.includes(event.type)) {
+    return new AppError('Unsupported connected-account event', 400, 'webhook_event_not_supported');
+  }
+  return null;
 }
 
 // Stripe webhook handler for subscription events
@@ -875,6 +890,29 @@ exports.stripeWebhook = async (req, res, next) => {
     return next(new AppError('Invalid signature', 400, 'invalid_webhook_signature'));
   }
 
+  // Acknowledge-fast async inbox (default ON): verify, persist the event
+  // identity durably, acknowledge, and let the inbox worker re-fetch and
+  // process it. No acknowledgement without persistence: an enqueue failure
+  // answers 500 so Stripe redelivers instead of the event being lost.
+  // STRIPE_WEBHOOK_ASYNC_ENABLED=false is the kill switch back to
+  // synchronous in-request processing.
+  const inbox = require('../services/stripeWebhookInboxService');
+  if (inbox.asyncEnabled()) {
+    const destinationError = stripeDestinationError(event, destination);
+    if (destinationError) return next(destinationError);
+    if (!event.id) {
+      return next(new AppError('Webhook event id missing', 400, 'webhook_event_missing_id'));
+    }
+    try {
+      const queued = await inbox.enqueueVerifiedStripeEvent(event, destination);
+      inbox.kickStripeWebhookInbox();
+      return res.json({ received: true, queued: !queued.duplicate, duplicate: queued.duplicate });
+    } catch (err) {
+      logger.error('Stripe webhook enqueue failed; asking provider to retry', { error: err.message });
+      return next(new AppError('Webhook enqueue failed', 500, 'webhook_enqueue_error'));
+    }
+  }
+
   return handleVerifiedStripeEvent(event, destination, res, next);
 };
 
@@ -883,20 +921,13 @@ exports.stripeWebhook = async (req, res, next) => {
  * and the operator replay of failed receipts (review P3-891), which
  * re-fetches the event from the Stripe API instead of trusting stored data.
  */
-async function handleVerifiedStripeEvent(event, destination, res, next) {
-  const contract = stripeWebhookContract[destination];
+async function handleVerifiedStripeEvent(event, destination, res, next, options = {}) {
   let receiptId;
-  // A platform secret must not authenticate connected-account events, or vice
-  // versa. Missing Connect configuration fails closed without breaking startup.
-  if ((destination === 'connect') !== !!event.account) {
-    return next(new AppError('Webhook account source mismatch', 400, 'webhook_account_mismatch'));
-  }
-  if (destination === 'connect' && !contract.events.includes(event.type)) {
-    return next(new AppError('Unsupported connected-account event', 400, 'webhook_event_not_supported'));
-  }
+  const destinationError = stripeDestinationError(event, destination);
+  if (destinationError) return next(destinationError);
 
   try {
-    const receipt = await beginWebhookEvent('stripe', event);
+    const receipt = await beginWebhookEvent('stripe', event, options);
     receiptId = receipt.receiptId;
     if (!receipt.shouldProcess && receipt.inFlight) {
       logger.warn('Stripe webhook still in flight; asking the provider to retry', { eventId: event.id, eventType: event.type });
