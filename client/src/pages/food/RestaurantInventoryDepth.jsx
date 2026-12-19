@@ -11,15 +11,19 @@ import {
   countInventoryLine,
   createInventoryCountSession,
   createInventoryRecall,
+  createInventoryTransfer,
   dispositionInventoryRecallLot,
   draftInventoryReplenishment,
   getInventoryCountSession,
   getInventoryExpiryWatchlist,
   getInventoryRecall,
   getInventoryReplenishment,
+  getInventoryStoreRollup,
   listInventoryCountDue,
   listInventoryCountSessions,
+  listInventoryItems,
   listInventoryRecalls,
+  listInventoryTransfers,
   recountInventoryLine,
   submitInventoryCountSession,
   writeOffExpiredInventory,
@@ -51,21 +55,39 @@ export default function RestaurantInventoryDepth({ restaurantId, canUpdate, canM
   const [openRecall, setOpenRecall] = useState(null);
   const [recallForm, setRecallForm] = useState({ title: '', lotNumber: '' });
   const [suggestions, setSuggestions] = useState([]);
+  const [truncated, setTruncated] = useState({});
+  const [transfers, setTransfers] = useState([]);
+  const [rollup, setRollup] = useState([]);
+  const [items, setItems] = useState([]);
+  const [transferForm, setTransferForm] = useState({ itemId: '', destinationItemId: '', quantity: '' });
 
   const load = useCallback(async () => {
     try {
-      const [dueResult, sessionRows, watch, recallRows, replenishment] = await Promise.all([
+      const [dueResult, sessionRows, watch, recallRows, replenishment, transferRows, rollupResult, itemRows] = await Promise.all([
         listInventoryCountDue(restaurantId),
         listInventoryCountSessions(restaurantId),
         getInventoryExpiryWatchlist(restaurantId, { horizonDays: 14 }),
         listInventoryRecalls(restaurantId),
         getInventoryReplenishment(restaurantId),
+        listInventoryTransfers(restaurantId),
+        getInventoryStoreRollup(restaurantId),
+        listInventoryItems(restaurantId),
       ]);
       setDue(dueResult?.due || []);
       setSessions(sessionRows);
       setWatchlist(watch);
       setRecalls(recallRows);
       setSuggestions(replenishment?.suggestions || []);
+      setTransfers(transferRows?.transfers || []);
+      setRollup(rollupResult?.stores || []);
+      setItems(itemRows || []);
+      setTruncated({
+        counts: dueResult?.truncated === true,
+        expiry: watch?.truncated === true,
+        replenish: replenishment?.truncated === true,
+        transfers: transferRows?.truncated === true,
+        rollup: rollupResult?.truncated === true,
+      });
       setError(false);
     } catch {
       setError(true);
@@ -119,7 +141,7 @@ export default function RestaurantInventoryDepth({ restaurantId, canUpdate, canM
   return (
     <div>
       <div className="fd-inv-tabs" role="tablist" aria-label={t('food.inv.tab_depth')}>
-        {['counts', 'expiry', 'replenish'].map((key) => (
+        {['counts', 'expiry', 'replenish', 'transfers'].map((key) => (
           <button
             key={key}
             type="button"
@@ -136,6 +158,7 @@ export default function RestaurantInventoryDepth({ restaurantId, canUpdate, canM
       {section === 'counts' && (
         <div>
           <p className="fd-card-meta">{t('food.inv.depth_countsHint')}</p>
+          {truncated.counts && <div className="fd-inv-alert" role="note">{t('food.inv.depth_truncated', { n: due.length })}</div>}
           <div className="fd-inv-alert" role="note">
             {t('food.inv.depth_dueCount', { n: due.length })}
             {due.slice(0, 5).map((item) => (
@@ -307,6 +330,7 @@ export default function RestaurantInventoryDepth({ restaurantId, canUpdate, canM
       {section === 'expiry' && (
         <div>
           <p className="fd-card-meta">{t('food.inv.depth_expiryHint')}</p>
+          {truncated.expiry && <div className="fd-inv-alert" role="note">{t('food.inv.depth_truncated', { n: (watchlist?.lots || []).length })}</div>}
           <div className="fd-inv-bar">
             <span className="fd-card-meta">
               {t('food.inv.depth_expiredSummary', {
@@ -482,6 +506,7 @@ export default function RestaurantInventoryDepth({ restaurantId, canUpdate, canM
       {section === 'replenish' && (
         <div>
           <p className="fd-card-meta">{t('food.inv.depth_replenishHint')}</p>
+          {truncated.replenish && <div className="fd-inv-alert" role="note">{t('food.inv.depth_truncated', { n: suggestions.length })}</div>}
           <div className="fd-inv-bar">
             {canUpdate && suggestions.some((s) => s.basis.needsOrder && s.openRequestCount === 0) && (
               <button
@@ -537,6 +562,134 @@ export default function RestaurantInventoryDepth({ restaurantId, canUpdate, canM
                     {t('food.inv.depth_draft')}
                   </button>
                 )}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+      {section === 'transfers' && (
+        <div>
+          <p className="fd-card-meta">{t('food.inv.depth_transfersHint')}</p>
+          {(truncated.transfers || truncated.rollup) && (
+            <div className="fd-inv-alert" role="note">{t('food.inv.depth_truncated', { n: transfers.length })}</div>
+          )}
+          <div className="fd-inv-list">
+            {rollup.length === 0 && (
+              <span className="fd-card-meta">{t('food.inv.depth_noStores')}</span>
+            )}
+            {rollup.map((store) => (
+              <div key={store.locationId ?? 'unassigned'} className="fd-inv-item">
+                <div className="fd-inv-item-main">
+                  <strong>{store.locationName || t('food.inv.depth_unassignedStore')}</strong>
+                  <span className="fd-card-meta">
+                    {t('food.inv.depth_rollupLine', {
+                      items: store.itemCount,
+                      usable: store.usableQuantity,
+                      reserved: store.reservedQuantity,
+                      expired: store.expiredQuantity,
+                      quarantined: store.quarantinedQuantity,
+                      low: store.lowCount,
+                    })}
+                    {' · '}
+                    {store.stockValue == null
+                      ? (store.costCurrencies.length > 1
+                        ? t('food.inv.depth_mixedCurrency', { currencies: store.costCurrencies.join(', ') })
+                        : t('food.inv.depth_noStockValue'))
+                      : t('food.inv.depth_stockValue', { value: store.stockValue, currency: store.stockValueCurrency })}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+          {canUpdate && (() => {
+            const source = items.find((i) => String(i.id) === transferForm.itemId);
+            const destinations = source
+              ? items.filter((i) => i.location_id != null
+                && Number(i.location_id) !== Number(source.location_id)
+                && String(i.unit || '').toLowerCase() === String(source.unit || '').toLowerCase())
+              : [];
+            return (
+              <div className="fd-inv-bar">
+                <select
+                  aria-label={t('food.inv.depth_transferSource')}
+                  value={transferForm.itemId}
+                  onChange={(e) => setTransferForm({ itemId: e.target.value, destinationItemId: '', quantity: '' })}
+                >
+                  <option value="">{t('food.inv.depth_transferSource')}</option>
+                  {items.filter((i) => i.location_id != null && num(i.available_quantity) > 0).map((i) => (
+                    <option key={i.id} value={i.id}>
+                      {i.name} · {num(i.available_quantity)} {i.unit}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label={t('food.inv.depth_transferDestination')}
+                  value={transferForm.destinationItemId}
+                  disabled={!source}
+                  onChange={(e) => setTransferForm((f) => ({ ...f, destinationItemId: e.target.value }))}
+                >
+                  <option value="">{t('food.inv.depth_transferDestination')}</option>
+                  {destinations.map((i) => (
+                    <option key={i.id} value={i.id}>
+                      {i.name}
+                      {rollup.find((store) => Number(store.locationId) === Number(i.location_id))?.locationName
+                        ? ` · ${rollup.find((store) => Number(store.locationId) === Number(i.location_id)).locationName}`
+                        : ''}
+                    </option>
+                  ))}
+                </select>
+                <input
+                  aria-label={t('food.inv.depth_transferQuantity')}
+                  type="number"
+                  step="0.001"
+                  min="0"
+                  value={transferForm.quantity}
+                  onChange={(e) => setTransferForm((f) => ({ ...f, quantity: e.target.value }))}
+                  placeholder={t('food.inv.depth_transferQuantity')}
+                />
+                <button
+                  type="button"
+                  className="fd-btn fd-btn-sm"
+                  disabled={busy || !transferForm.itemId || !transferForm.destinationItemId
+                    || !(Number(transferForm.quantity) > 0)}
+                  onClick={async () => {
+                    const done = await act(
+                      () => createInventoryTransfer(restaurantId, {
+                        itemId: Number(transferForm.itemId),
+                        destinationItemId: Number(transferForm.destinationItemId),
+                        quantity: Number(transferForm.quantity),
+                        clientOperationId: operationId(),
+                      }),
+                      'food.inv.depth_transferDone'
+                    );
+                    if (done) setTransferForm({ itemId: '', destinationItemId: '', quantity: '' });
+                  }} data-track="ui.d04d2fe855.18"
+                >
+                  {t('food.inv.depth_transferSubmit')}
+                </button>
+                {source && destinations.length === 0 && (
+                  <span className="fd-card-meta">{t('food.inv.depth_noDestination')}</span>
+                )}
+              </div>
+            );
+          })()}
+          <div className="fd-inv-list">
+            {transfers.length === 0 && (
+              <span className="fd-card-meta">{t('food.inv.depth_noTransfers')}</span>
+            )}
+            {transfers.map((transfer) => (
+              <div key={transfer.id} className="fd-inv-item">
+                <div className="fd-inv-item-main">
+                  <strong>{transfer.item_name}</strong>
+                  <span className="fd-tag">
+                    {t(transfer.kind === 'store' ? 'food.inv.depth_transferStore' : 'food.inv.depth_transferArea')}
+                  </span>
+                  <span className="fd-card-meta">
+                    {transfer.from_area_name} → {transfer.to_area_name}
+                    {' · '}{t(`food.inv.depth_transferStatus_${transfer.status}`)}
+                  </span>
+                </div>
+                <div className="fd-inv-item-stock">{num(transfer.quantity)} {transfer.unit}</div>
               </div>
             ))}
           </div>
