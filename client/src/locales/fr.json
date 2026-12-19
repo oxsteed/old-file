@@ -51959,7 +51959,7 @@
     "resolveNotePlaceholder": "Pourquoi ce reçu n’a pas besoin de rejeu",
     "confirmResolve": "Résoudre ce reçu sans rejouer l’événement ?",
     "confirmReplay": "Rejouer cet événement depuis le fournisseur ?",
-    "destination": "Destination {{destination}}",
+    "destination": "Point de terminaison {{destination}}",
     "nextAttempt": "Prochaine tentative {{when}}",
     "deadLetter": "En lettre morte depuis {{when}}. Rejouez-le ou résolvez-le."
   },
