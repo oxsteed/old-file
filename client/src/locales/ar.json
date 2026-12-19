@@ -11208,7 +11208,22 @@
         "premiumDue": "يستحق تعويض الجدولة ({{code}})",
         "employeeRequested": "بطلب من الموظف: لا تعويض",
         "noPremium": "خارج مهلة الإشعار: لا تعويض",
-        "premiumToast": "كانت هذه المناوبة ضمن مهلة إشعار {{code}}: يستحق تعويض الجدولة."
+        "premiumToast": "كانت هذه المناوبة ضمن مهلة إشعار {{code}}: يستحق تعويض الجدولة.",
+        "rolloutTitle": "حزم القواعد حسب المتجر",
+        "rolloutHelp": "يحسب كل متجر الجداول والأجور وفق حزمة قواعد اختصاص ذات إصدار. الحزم نقطة بداية وليست مشورة قانونية: تحقق منها مقابل القانون المحلي الحالي.",
+        "rolloutLoading": "جار تحميل حزم القواعد...",
+        "rolloutError": "تعذر تحميل حزم القواعد.",
+        "rolloutRetry": "إعادة المحاولة",
+        "rolloutEmpty": "لا توجد متاجر بعد.",
+        "rolloutSummary": "{{total}} متجر: {{configured}} مهيأ، {{unconfigured}} على الحزمة الافتراضية.",
+        "rolloutTruncated": "عرض أول 500 متجر.",
+        "rolloutPack": "حزمة {{code}} الإصدار {{version}}",
+        "rolloutUnconfigured": "غير مهيأ: تطبق الحزمة الافتراضية",
+        "rolloutCustom": "قواعد مخصصة وضعها هذا المتجر",
+        "rolloutUnverified": "الحزمة غير موثقة مقابل القانون المحلي",
+        "rolloutOverrides": "{{count}} تعديلات محلية",
+        "rolloutExport": "تصدير الأدلة (JSON)",
+        "rolloutUnknown": "رمز حزمة غير معروف: تتوقف الأجور حتى يتم الإصلاح"
       }
     },
     "integrations": {

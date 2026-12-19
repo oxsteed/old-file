@@ -2522,7 +2522,16 @@ exports.getLaborJurisdiction = async (req, res, next) => {
         WHERE restaurant_id = $1 AND location_id = $2 AND is_active LIMIT 1`,
       [restaurantId, locationId]
     );
-    res.json({ jurisdiction: rules, configured: !!stored, stored: stored || null, presets: Object.keys(laborJurisdiction.PRESETS).filter((k) => k !== 'CUSTOM') });
+    res.json({
+      jurisdiction: rules,
+      configured: !!stored,
+      stored: stored || null,
+      presets: Object.keys(laborJurisdiction.PRESETS).filter((k) => k !== 'CUSTOM'),
+      // Portal Phase 5 (D-2349): registry truth for the resolved code,
+      // so no surface invents pack version or verification status.
+      pack: laborJurisdiction.resolveRulePack(rules.jurisdiction_code),
+      packs: laborJurisdiction.listRulePacks(),
+    });
   } catch (err) { return next(err); }
 };
 
@@ -2594,6 +2603,70 @@ exports.setLaborJurisdiction = async (req, res, next) => {
       after_state: { restaurant_id: restaurantId, location_id: locationId, jurisdiction_code: code },
     });
     res.status(201).json({ jurisdiction: laborJurisdiction.resolveRules(row) });
+  } catch (err) { return next(err); }
+};
+
+// Portal Phase 5 (D-2350): franchise rule-pack rollout. Every store in
+// the caller's scope with its pack code/version/status and named
+// exceptions (unconfigured-default, CUSTOM, unverified pack), plus an
+// evidence fingerprint over the report. Read-only; pay paths unchanged.
+exports.getLaborJurisdictionRollout = async (req, res, next) => {
+  try {
+    const storeContext = await workforce.context(req);
+    const { businessId } = req.params;
+    const workDate = req.query.work_date ? String(req.query.work_date) : null;
+    if (workDate && !/^\d{4}-\d{2}-\d{2}$/.test(workDate)) {
+      return res.status(400).json({ error: 'work_date must be YYYY-MM-DD' });
+    }
+    const params = [businessId];
+    let scopeClause = '';
+    if (storeContext?.scope?.mode === 'assigned') {
+      params.push(storeContext.scope.location_ids);
+      scopeClause = ` AND l.id = ANY($${params.length}::bigint[])`;
+    }
+    const cols = laborJurisdiction.RULE_COLUMNS;
+    const { rows } = await pool.query(
+      `SELECT r.id AS restaurant_id, r.display_name AS restaurant_name,
+              l.id AS location_id, l.name AS location_name,
+              j.jurisdiction_code, ${cols.map((c) => `j.${c}`).join(', ')}
+         FROM restaurant_locations l
+         JOIN food_restaurants r ON r.id = l.restaurant_id
+         LEFT JOIN restaurant_labor_jurisdictions j
+           ON j.restaurant_id = l.restaurant_id AND j.location_id = l.id AND j.is_active
+        WHERE r.business_id = $1 AND l.status <> 'closed'${scopeClause}
+        ORDER BY r.id, l.id
+        LIMIT 501`,
+      params
+    );
+    const truncated = rows.length > 500;
+    const stores = rows.slice(0, 500).map((row) => ({
+      restaurant_id: row.restaurant_id,
+      restaurant_name: row.restaurant_name,
+      location_id: row.location_id,
+      location_name: row.location_name,
+      configured: row.jurisdiction_code != null,
+      jurisdiction_code: row.jurisdiction_code,
+      override_count: cols.filter((c) => row[c] !== null && row[c] !== undefined).length,
+    }));
+    const report = laborJurisdiction.rolloutSummary(stores, workDate);
+    const packs = laborJurisdiction.listRulePacks();
+    const fingerprint = laborJurisdiction.evidenceFingerprint({
+      scope: 'labor_jurisdiction_rollout',
+      business_id: Number(businessId),
+      work_date: workDate,
+      packs: packs.map((p) => ({ code: p.code, version: p.version, status: p.status })),
+      stores: report.stores,
+      summary: report.summary,
+    });
+    res.json({
+      generated_at: new Date().toISOString(),
+      work_date: workDate,
+      truncated,
+      packs,
+      stores: report.stores,
+      summary: report.summary,
+      evidence: { algorithm: 'sha256', fingerprint },
+    });
   } catch (err) { return next(err); }
 };
 
