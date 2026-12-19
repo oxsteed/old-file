@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1612,
-   "columns": 19848,
+   "tables": 1613,
+   "columns": 19855,
    "jsonbColumns": 540,
    "byClass": {
-    "O1": 13916,
-    "S1": 309,
+    "O1": 13922,
+    "S1": 310,
     "S3": 4463,
     "S2": 1160
    },
    "byProtection": {
-    "plaintext-justified": 13916,
+    "plaintext-justified": 13922,
     "encrypted": 23,
     "plaintext-debt": 5705,
-    "hashed": 201,
+    "hashed": 202,
     "never-stored": 3
    }
   }
@@ -21723,6 +21723,43 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "shift_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.business_staff_shift_acknowledgements": {
+   "acknowledged_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "business_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "restaurant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "shift_fingerprint": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
    ],
    "shift_id": [
     "O1",

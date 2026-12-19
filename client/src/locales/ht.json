@@ -34300,6 +34300,7 @@
       "tabs": {
         "myshift": "Orè mwen",
         "mytips": "Poubwa mwen yo",
+        "schedule": "Orè mwen",
         "mypay": "Peman mwen",
         "availability": "Disponibilite",
         "swaps": "Echanj orè"
@@ -34364,7 +34365,33 @@
         "stubTitle": "Fich peye",
         "finalizedOn": "Finalize nan dat {{date}}",
         "statusFinalized": "Finalize",
+        "hourlyRate": "Pri pa èdtan",
+        "rateUnknown": "Poko anrejistre",
+        "scheduledHours": "Èdtan pwograme",
+        "estimateNote": "Sa a se yon estimasyon ki soti nan menm kalkil pewòl la itilize. Fich peye final ou ka diferan; sa yo poko konnen yo liste anba olye yo parèt kòm zewo.",
+        "unknownValue": "Poko konnen",
+        "unknownTitle": "Poko konnen",
+        "unknown": {
+          "rate_missing": "Pri pa èdtan ou pa anrejistre, kidonk yo poko ka kalkile salè yo. Mande manadjè ou ajoute li.",
+          "unpriced_premium": "Gen kèk èdtan prim yo poko ka kalkile paske yon pri manke.",
+          "system_closed_review": "Yon bliye soti sistèm nan fèmen epi manadjè a dwe revize li.",
+          "excluded_premium_currency": "Yo te anrejistre yon prim chanjman orè nan yon lòt lajan epi li pa nan total sa a.",
+          "other_currency_tips": "Gen kèk poubwa ou te genyen nan yon lòt lajan epi yo liste separe, san konvèsyon."
+        },
         "statusPaid": "Peye"
+      },
+      "schedule": {
+        "title": "Orè mwen",
+        "intro": "Chif yo pibliye pou ou. Konfime yon chif anrejistre ou te wè lè egzak sa yo; si manadjè ou chanje yo, y ap mande ou ankò. Li pa janm bloke lè ou ap antre.",
+        "noShifts": "Pa gen chif pibliye nan 60 jou k ap vini yo. Bouyon yo parèt isit la lè manadjè ou pibliye yo.",
+        "expectedHours": "{{hours}} èdtan prevwa",
+        "changedAfterPublish": "Chanje apre piblikasyon",
+        "premiumDue": "Prim chanjman dwe",
+        "acknowledge": "Mwen wè chif sa a",
+        "acknowledged": "Konfime",
+        "needsAcknowledgement": "Poko konfime",
+        "changedSinceAcknowledgement": "Chanje depi ou te konfime",
+        "acknowledgeError": "Pa t ka konfime chif sa a. Eseye ankò."
       },
       "availability": {
         "title": "Disponibilite mwen",
