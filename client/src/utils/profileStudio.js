@@ -94,6 +94,7 @@ export function buildHelperSectionCompleteness({
   // Items 156/159: skills and qualifications sections.
   skillsCount = 0,
   qualifications = false,
+  mediaCount = 0,
 } = {}) {
   const availabilityTemplate = availability_json ?? core.availability_json;
   const derivedSchedule = availabilityTemplate && typeof availabilityTemplate === 'object'
@@ -113,6 +114,7 @@ export function buildHelperSectionCompleteness({
     faqs: Number(faqsCount) > 0,
     policies: Number(policiesCount) > 0,
     gallery: Number(galleryCount) > 0,
+    media: Number(mediaCount) > 0,
     visibility: core.is_listed !== false,
   };
 }
@@ -184,7 +186,7 @@ export function formatHelperRateBits(core = {}, locale) {
     const code = /^[A-Z]{3}$/.test(core.currency_code || '') ? core.currency_code : null;
     if (!code) return String(n);
     try {
-      return new Intl.NumberFormat(locale, { style: 'currency', currency: code, maximumFractionDigits: 2 }).format(Number(n));
+      return new Intl.NumberFormat(locale, { style: 'currency', currency: code, maximumFractionDigits: Number.isInteger(Number(n)) ? 0 : 2 }).format(Number(n));
     } catch { return `${n} ${code}`; }
   };
   const bits = [];
