@@ -777,8 +777,17 @@ async function respondHelperProfile(req, res, next, adminPreview) {
         'SELECT user_id FROM helper_profiles WHERE profile_slug = $1',
         [String(id).toLowerCase()]
       );
-      if (!slugRow.rows[0]) throw new AppError('Helper not found', 404, 'not_found');
-      id = slugRow.rows[0].user_id;
+      if (slugRow.rows[0]) {
+        id = slugRow.rows[0].user_id;
+      } else {
+        // Item 17: old slugs resolve forever via slug history.
+        const hist = await pool.query(
+          `SELECT profile_key FROM profile_slug_history WHERE profile_type='helper' AND slug=$1`,
+          [String(id).toLowerCase()]
+        ).catch(() => ({ rows: [] }));
+        if (!hist.rows[0]) throw new AppError('Helper not found', 404, 'not_found');
+        id = hist.rows[0].profile_key;
+      }
     }
 
     const [helperRes, skillRes, reviewRes, svcRes, faqRes, polRes, galRes, rateRes, badgeRes] = await Promise.all([
@@ -796,7 +805,8 @@ async function respondHelperProfile(req, res, next, adminPreview) {
            hp.flat_rate_available, hp.contact_for_pricing,
            hp.avg_rating, hp.total_reviews, hp.completed_jobs_count,
            hp.response_time_hours, hp.response_rate,
-           hp.is_identity_verified, hp.is_background_checked,
+           (hp.is_background_checked OR COALESCE(u.background_check_passed,FALSE)) AS is_background_checked,
+           hp.is_identity_verified, hp.currency_code, hp.service_country, hp.show_reviews,
            hp.is_insured, hp.is_licensed,
            hp.insurance_details, hp.license_details,
            hp.is_available_now,
@@ -888,7 +898,7 @@ async function respondHelperProfile(req, res, next, adminPreview) {
 
     const categories = [...new Set(skillRes.rows.map((r) => r.category_name))];
 
-    const reviews = reviewRes.rows.map((r) => ({
+    const reviews = (h.show_reviews === false && !adminPreview) ? [] : reviewRes.rows.map((r) => ({
       id:          String(r.id),
       authorName:  `${r.first_name || ''} ${r.last_name ? `${r.last_name[0]}.` : ''}`.trim(),
       rating:      r.rating,
@@ -936,8 +946,8 @@ async function respondHelperProfile(req, res, next, adminPreview) {
     const badges = [];
     if (h.is_background_checked) badges.push({ id: 'bg',   label: 'Background Checked', icon: 'shield-check', variant: 'verified'       });
     if (h.is_identity_verified)  badges.push({ id: 'id',   label: 'ID Verified',         icon: 'badge-check',  variant: 'verified'       });
-    if (h.is_licensed)           badges.push({ id: 'lic',  label: 'Licensed',            icon: 'award',        variant: 'trusted'        });
-    if (h.is_insured)            badges.push({ id: 'ins',  label: 'Insured',             icon: 'shield',       variant: 'trusted'        });
+    if (h.is_licensed)           badges.push({ id: 'lic',  label: 'Licensed (self-reported)',            icon: 'award',        variant: 'trusted'        });
+    if (h.is_insured)            badges.push({ id: 'ins',  label: 'Insured (self-reported)',             icon: 'shield',       variant: 'trusted'        });
     if (h.response_time_hours && h.response_time_hours < 2)
                                  badges.push({ id: 'fast', label: 'Fast Responder',      icon: 'zap',          variant: 'fast_responder' });
     if (h.avg_rating >= 4.8 && h.total_reviews >= 10)
@@ -991,6 +1001,9 @@ async function respondHelperProfile(req, res, next, adminPreview) {
       helper: {
         id:           h.id,
         profileSlug:  h.profile_slug || null,
+        currencyCode: h.currency_code || null,
+        serviceCountry: h.service_country || null,
+        showReviews: h.show_reviews !== false,
         profileUrl:   h.profile_slug ? `/helpers/${h.profile_slug}` : `/helpers/${h.id}`,
         businessName: publicDisplayName,
         ownerName:    publicDisplayName,

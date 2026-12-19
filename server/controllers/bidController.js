@@ -113,6 +113,13 @@ exports.createBid = async (req, res, next) => {
     if (!jobStatusPolicy.isBiddable(job.rows[0].status)) {
       throw new AppError('Job is not accepting bids', 400, 'job_not_accepting_bids');
     }
+    // D-2331: unlisted means invisible and not bidding. Existing bids stand.
+    const listed = await pool.query(
+      'SELECT is_listed FROM helper_profiles WHERE user_id = $1', [req.user.id]
+    ).catch(() => ({ rows: [] }));
+    if (listed.rows[0] && listed.rows[0].is_listed === false) {
+      throw new AppError('Your profile is unlisted. List it to place new bids.', 403, 'profile_unlisted');
+    }
 
     // Create bid (duplicate check inside transaction to prevent race condition)
     const result = await withTransaction(pool, async (client) => {

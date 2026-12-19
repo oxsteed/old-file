@@ -48,7 +48,19 @@ async function slugTaken(type, slug, { excludeUserId = null, excludeBusinessId =
     }
   }
   const { rows } = await pool.query(sql + ' LIMIT 1', params);
-  return rows.length > 0;
+  if (rows.length > 0) return true;
+  // Item 17: a slug another profile used before stays reserved for that
+  // profile forever (old links resolve, nobody can hijack the name).
+  try {
+    const ownerKey = type === 'helper' ? excludeUserId : (excludeBusinessId != null ? String(excludeBusinessId) : null);
+    const hist = await pool.query(
+      `SELECT 1 FROM profile_slug_history
+        WHERE profile_type = $1 AND slug = $2
+          AND ($3::text IS NULL OR profile_key <> $3) LIMIT 1`,
+      [type, slug, ownerKey]
+    );
+    return hist.rows.length > 0;
+  } catch { return false; }
 }
 
 // GET /api/profile-slugs/check?slug=mike-plumber&type=helper
@@ -143,6 +155,16 @@ async function claimSlug({ type, slug, userId, businessId }) {
     throw err;
   }
 
+  if (current.profile_slug && current.profile_slug !== slug) {
+    try {
+      await pool.query(
+        `INSERT INTO profile_slug_history (profile_type, profile_key, slug)
+         VALUES ($1, $2, $3)
+         ON CONFLICT (profile_type, slug) DO UPDATE SET profile_key = EXCLUDED.profile_key, replaced_at = NOW()`,
+        [type, String(idValue), current.profile_slug]
+      );
+    } catch (err) { logger.warn({ err }, 'slug history record failed'); }
+  }
   return { slug, unchanged: false, changeAvailableAt: null };
 }
 

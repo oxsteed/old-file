@@ -10,11 +10,12 @@ export const HELPER_SECTION_IDS = [
   'faqs',
   'policies',
   'gallery',
+  'media',
   'visibility',
 ];
 
 /** Sections that use the sticky Save / Discard bar (core form). */
-export const HELPER_STICKY_SECTIONS = new Set(['basics', 'hours']);
+export const HELPER_STICKY_SECTIONS = new Set(['basics', 'hours', 'qualifications']);
 
 /**
  * Sections that persist immediately via per-item CRUD / upload / toggle.
@@ -104,7 +105,7 @@ export function buildHelperSectionCompleteness({
 
   return {
     cover: !!coverImageUrl,
-    basics: !!(core.profile_headline && core.bio_long && core.hourly_rate_min),
+    basics: !!(String(core.profile_headline||'').trim() && String(core.bio_long||'').trim() && (Number(core.hourly_rate_min) > 0 || core.contact_for_pricing)),
     hours: hoursOpen,
     services: Number(servicesCount) > 0,
     skills: Number(skillsCount) > 0,
@@ -112,7 +113,7 @@ export function buildHelperSectionCompleteness({
     faqs: Number(faqsCount) > 0,
     policies: Number(policiesCount) > 0,
     gallery: Number(galleryCount) > 0,
-    visibility: true,
+    visibility: core.is_listed !== false,
   };
 }
 
@@ -178,15 +179,33 @@ export function formatHelperPlace(core = {}) {
 }
 
 /** Raw "$min – $max" bits for ratesMeta i18n interpolation. */
-export function formatHelperRateBits(core = {}) {
+export function formatHelperRateBits(core = {}, locale) {
+  const fmt = (n) => {
+    const code = /^[A-Z]{3}$/.test(core.currency_code || '') ? core.currency_code : null;
+    if (!code) return String(n);
+    try {
+      return new Intl.NumberFormat(locale, { style: 'currency', currency: code, maximumFractionDigits: 2 }).format(Number(n));
+    } catch { return `${n} ${code}`; }
+  };
   const bits = [];
-  if (core.hourly_rate_min !== '' && core.hourly_rate_min != null) {
-    bits.push(`$${core.hourly_rate_min}`);
-  }
-  if (core.hourly_rate_max !== '' && core.hourly_rate_max != null) {
-    bits.push(`$${core.hourly_rate_max}`);
-  }
+  if (core.hourly_rate_min !== '' && core.hourly_rate_min != null && Number(core.hourly_rate_min) > 0) bits.push(fmt(core.hourly_rate_min));
+  if (core.hourly_rate_max !== '' && core.hourly_rate_max != null && Number(core.hourly_rate_max) > 0) bits.push(fmt(core.hourly_rate_max));
   return bits;
+}
+
+/** Item 7: completeness from SAVED, visible, non-whitespace content only. */
+export function buildHelperCompletenessChecks({ savedCore = {}, services = [], faqs = [], policies = [], gallery = [], hasSchedule = false, visibility = {} } = {}) {
+  const named = (list) => (Array.isArray(list) ? list : []).filter((x) => x && x.is_active !== false);
+  return [
+    { key: 'bio', done: !!String(savedCore.bio_long || '').trim(), target: 'basics' },
+    { key: 'headline', done: !!String(savedCore.profile_headline || '').trim(), target: 'basics' },
+    { key: 'rate', done: Number(savedCore.hourly_rate_min) > 0 || !!savedCore.contact_for_pricing, target: 'basics' },
+    { key: 'service', done: visibility.show_services !== false && named(services).length > 0, target: 'services' },
+    { key: 'faq', done: visibility.show_faqs !== false && named(faqs).length > 0, target: 'faqs' },
+    { key: 'policy', done: visibility.show_policies !== false && named(policies).length > 0, target: 'policies' },
+    { key: 'photo', done: visibility.show_gallery !== false && named(gallery).length > 0, target: 'gallery' },
+    { key: 'schedule', done: visibility.show_hours !== false && !!hasSchedule, target: 'hours' },
+  ];
 }
 
 /**
@@ -224,6 +243,11 @@ export function serializeHelperCore(core) {
     service_radius_miles: core?.service_radius_miles == null ? '' : String(core.service_radius_miles),
     service_city: core?.service_city || '',
     service_state: core?.service_state || '',
+    service_country: core?.service_country || '',
+    currency_code: core?.currency_code || '',
+    contact_for_pricing: !!core?.contact_for_pricing,
+    flat_rate_available: !!core?.flat_rate_available,
+    rate_preference: core?.rate_preference || '',
     is_available_now: !!core?.is_available_now,
     // Item 159: qualifications ride the core save; include them so the
     // sticky save bar marks the tab dirty when they change.
