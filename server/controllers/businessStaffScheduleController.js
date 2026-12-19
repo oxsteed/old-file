@@ -33,6 +33,10 @@ const logger = require('../utils/logger');
 // restaurantPayrollService.tierRows; this module only records the
 // employee's statement and reports what the record already owes.
 const breakAttestationService = require('../services/restaurantBreakAttestation');
+// Portal Phase 2 offline clock (D-2345..D-2348): signed punch queue on
+// the shared runner offline primitives; see portalOfflinePunch.js.
+const portalOffline = require('../services/portalOfflinePunch');
+const runnerOffline = require('../services/runnerOffline');
 
 // Shifts
 //
@@ -3570,6 +3574,332 @@ exports.getScheduleForecast = async (req, res, next) => {
       if (rest?.currency_code) currencyCode = rest.currency_code;
     }
     return res.json({ ...forecast, currency_code: currencyCode });
+  } catch (err) { return next(err); }
+};
+
+// ---------------------------------------------------------------------------
+// Portal Phase 2 offline clock (D-2345..D-2348): device keys, signed
+// punch sync, conflict surface, revocation. Server state is authority;
+// a queued punch is pending until sync returns applied.
+// ---------------------------------------------------------------------------
+function projectOfflineDevice(row) {
+  if (!row) return null;
+  return {
+    device_id: row.id,
+    business_id: row.business_id,
+    label: row.label || null,
+    last_sequence: Number(row.last_sequence || 0),
+    last_event_hash: row.last_event_hash || null,
+    revoked: Boolean(row.revoked_at),
+    revoked_at: row.revoked_at || null,
+    last_seen_at: row.last_seen_at || null,
+  };
+}
+
+exports.registerOfflinePunchDevice = async (req, res, next) => {
+  try {
+    const { businessId } = req.params;
+    if (!await assertShiftMember(businessId, req.user.id)) {
+      return res.status(403).json({ error: 'Not a member of this business' });
+    }
+    const deviceId = typeof (req.body?.deviceId ?? req.body?.device_id) === 'string'
+      ? (req.body.deviceId ?? req.body.device_id).trim() : '';
+    const publicKeyJwk = req.body?.publicKeyJwk ?? req.body?.public_key_jwk;
+    if (!/^[0-9a-f-]{36}$/i.test(deviceId)
+      || !runnerOffline.isValidPublicKeyJwk(publicKeyJwk)) {
+      return res.status(400).json({
+        error: 'A device id and ECDSA P-256 public key are required',
+        code: 'validation_failed',
+      });
+    }
+    const { rows: [existing] } = await pool.query(
+      'SELECT * FROM business_staff_offline_devices WHERE id = $1', [deviceId]
+    );
+    if (existing) {
+      if (Number(existing.business_id) !== Number(businessId)
+        || String(existing.user_id) !== String(req.user.id)
+        || existing.public_key_jwk.x !== publicKeyJwk.x
+        || existing.public_key_jwk.y !== publicKeyJwk.y) {
+        return res.status(409).json({
+          error: 'This device id is already registered to another employee or key',
+          code: 'offline_device_conflict',
+        });
+      }
+      if (existing.revoked_at) {
+        return res.status(409).json({
+          error: 'This device was revoked; register a new device',
+          code: 'offline_device_revoked',
+        });
+      }
+      const { rows: [row] } = await pool.query(
+        `UPDATE business_staff_offline_devices
+            SET last_seen_at = NOW(), updated_at = NOW()
+          WHERE id = $1 RETURNING *`,
+        [deviceId]
+      );
+      return res.json({ device: projectOfflineDevice(row) });
+    }
+    const label = typeof req.body?.label === 'string'
+      ? req.body.label.trim().slice(0, 120) || null : null;
+    const { rows: [row] } = await pool.query(
+      `INSERT INTO business_staff_offline_devices
+         (id, business_id, user_id, public_key_jwk, label)
+       VALUES ($1,$2,$3,$4::jsonb,$5) RETURNING *`,
+      [deviceId, businessId, req.user.id, JSON.stringify(publicKeyJwk), label]
+    );
+    return res.status(201).json({ device: projectOfflineDevice(row) });
+  } catch (err) { return next(err); }
+};
+
+exports.revokeOfflinePunchDevice = async (req, res, next) => {
+  try {
+    const { businessId, deviceId } = req.params;
+    const canManage = await isBusinessManager(req, businessId, req.user.id);
+    const { rows: [row] } = await pool.query(
+      `UPDATE business_staff_offline_devices
+          SET revoked_at = COALESCE(revoked_at, NOW()), revoked_by = $3,
+              updated_at = NOW()
+        WHERE id = $1 AND business_id = $2
+          AND ($4::boolean OR user_id = $3)
+        RETURNING *`,
+      [deviceId, businessId, req.user.id, canManage]
+    );
+    if (!row) {
+      return res.status(404).json({ error: 'Offline device not found', code: 'offline_device_not_found' });
+    }
+    return res.json({ device: projectOfflineDevice(row) });
+  } catch (err) { return next(err); }
+};
+
+// One event, one transaction: duplicate check, signature, chain/timing
+// classification, apply under savepoint, append-only inbox row, and the
+// device head advance commit or roll back together (runner D-2340).
+async function syncOneOfflinePunch({ businessId, userId, device, event }) {
+  const shapeError = portalOffline.validateEventShape(event, {
+    businessId, deviceId: device.id,
+  });
+  if (shapeError) {
+    return { event_id: event?.event_id || null, result: 'rejected', reason: shapeError };
+  }
+  if (!portalOffline.verifyEventSignature(device.public_key_jwk, event)) {
+    // Unauthenticated bytes are never recorded as punch history.
+    return { event_id: event.event_id, result: 'rejected', reason: 'bad_signature' };
+  }
+  return withTransaction(pool, async (client) => {
+    const { rows: [lockedDevice] } = await client.query(
+      'SELECT * FROM business_staff_offline_devices WHERE id = $1 FOR UPDATE',
+      [device.id]
+    );
+    const { rows: [duplicate] } = await client.query(
+      `SELECT event_id, result, conflict_reason, time_entry_id
+         FROM business_staff_offline_punch_events WHERE event_id = $1`,
+      [event.event_id]
+    );
+    if (duplicate) {
+      return {
+        event_id: duplicate.event_id, result: duplicate.result,
+        reason: duplicate.conflict_reason,
+        time_entry_id: duplicate.time_entry_id,
+        duplicate: true, device: projectOfflineDevice(lockedDevice),
+      };
+    }
+
+    let conflict = null;
+    if (lockedDevice.revoked_at) conflict = 'device_revoked';
+    else if (Number(event.sequence) <= Number(lockedDevice.last_sequence)) conflict = 'sequence_replay';
+    else if (Number(event.sequence) > Number(lockedDevice.last_sequence) + 1) conflict = 'sequence_gap';
+    else if ((event.prev_hash || null) !== (lockedDevice.last_event_hash || null)) conflict = 'chain_mismatch';
+    else if (runnerOffline.payloadHash(event.payload) !== event.payload_hash) conflict = 'payload_tampered';
+    else conflict = runnerOffline.timingConflict(event.client_ts);
+
+    const receivedAt = new Date();
+    let applied = null;
+    if (!conflict) {
+      await client.query('SAVEPOINT portal_offline_apply');
+      try {
+        applied = await portalOffline.applyPunchEvent(client, {
+          businessId: Number(businessId), userId, event, receivedAt,
+        });
+        await client.query('RELEASE SAVEPOINT portal_offline_apply');
+      } catch (err) {
+        await client.query('ROLLBACK TO SAVEPOINT portal_offline_apply');
+        await client.query('RELEASE SAVEPOINT portal_offline_apply');
+        conflict = err.code || 'apply_failed';
+        applied = null;
+      }
+    }
+
+    const eventHash = portalOffline.eventHash(event);
+    const locationId = applied?.locationId
+      ?? (Number.isInteger(Number(event.payload?.location_id))
+        ? Number(event.payload.location_id) : null);
+    await client.query(
+      `INSERT INTO business_staff_offline_punch_events
+         (event_id, business_id, location_id, device_id, user_id, action,
+          payload, payload_hash, prev_hash, event_hash, sequence,
+          client_ts, result, conflict_reason, time_entry_id, received_at)
+       VALUES ($1,$2,$3,$4,$5,$6,$7::jsonb,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+      [event.event_id, businessId, locationId, device.id, userId,
+        event.action, JSON.stringify(event.payload), event.payload_hash,
+        event.prev_hash || null, eventHash, Number(event.sequence),
+        event.client_ts, applied ? 'applied' : 'conflict', conflict,
+        applied?.entry?.id ?? null, receivedAt.toISOString()]
+    );
+    let head = lockedDevice;
+    if (Number(event.sequence) > Number(lockedDevice.last_sequence)) {
+      const { rows: [updated] } = await client.query(
+        `UPDATE business_staff_offline_devices
+            SET last_sequence = $2, last_event_hash = $3,
+                last_seen_at = NOW(), updated_at = NOW()
+          WHERE id = $1 RETURNING *`,
+        [device.id, Number(event.sequence), eventHash]
+      );
+      head = updated;
+    }
+    return {
+      event_id: event.event_id,
+      result: applied ? 'applied' : 'conflict',
+      reason: conflict,
+      time_entry_id: applied?.entry?.id ?? null,
+      device: projectOfflineDevice(head),
+    };
+  }, 'portal_offline_sync_event');
+}
+
+exports.syncOfflinePunches = async (req, res, next) => {
+  try {
+    const { businessId } = req.params;
+    if (!await assertShiftMember(businessId, req.user.id)) {
+      return res.status(403).json({ error: 'Not a member of this business' });
+    }
+    const deviceId = typeof (req.body?.deviceId ?? req.body?.device_id) === 'string'
+      ? (req.body.deviceId ?? req.body.device_id).trim() : '';
+    const events = Array.isArray(req.body?.events) ? req.body.events : null;
+    if (!deviceId || !events || events.length === 0
+      || events.length > portalOffline.MAX_BATCH) {
+      return res.status(400).json({
+        error: `deviceId and 1-${portalOffline.MAX_BATCH} events are required`,
+        code: 'validation_failed',
+      });
+    }
+    const { rows: [device] } = await pool.query(
+      `SELECT * FROM business_staff_offline_devices
+        WHERE id = $1 AND business_id = $2 AND user_id = $3`,
+      [deviceId, businessId, req.user.id]
+    );
+    if (!device) {
+      return res.status(404).json({
+        error: 'Offline device is not registered',
+        code: 'offline_device_not_registered',
+      });
+    }
+    const results = [];
+    let head = projectOfflineDevice(device);
+    for (const event of events) {
+      // Sequential on purpose: chain order is the apply order.
+      // eslint-disable-next-line no-await-in-loop
+      const result = await syncOneOfflinePunch({
+        businessId, userId: req.user.id, device, event,
+      });
+      if (result.device) head = result.device;
+      delete result.device;
+      results.push(result);
+    }
+    return res.json({ results, device: head });
+  } catch (err) { return next(err); }
+};
+
+exports.listOfflinePunchConflicts = async (req, res, next) => {
+  try {
+    const { businessId } = req.params;
+    if (!await assertShiftMember(businessId, req.user.id)) {
+      return res.status(403).json({ error: 'Not a member of this business' });
+    }
+    const canManage = await isBusinessManager(req, businessId, req.user.id);
+    const params = [businessId];
+    let scope = '';
+    if (!canManage) {
+      params.push(req.user.id);
+      scope = ` AND e.user_id = $${params.length}`;
+    } else {
+      // Assigned-store managers see only their stores' conflicts
+      // (plus unscoped ones they must triage); all-store managers
+      // see the business queue.
+      const ctx = await workforce.context(req).catch(() => null);
+      if (ctx?.scope?.mode === 'assigned') {
+        params.push(ctx.scope.location_ids);
+        scope = ` AND (e.location_id IS NULL OR e.location_id = ANY($${params.length}::bigint[]))`;
+      }
+    }
+    const { rows } = await pool.query(
+      `SELECT e.event_id, e.action, e.location_id, e.sequence,
+              e.client_ts, e.received_at, e.conflict_reason, e.user_id,
+              ${USER_NAME_SQL} AS user_name,
+              r.resolved_by, r.created_at AS resolved_at
+         FROM business_staff_offline_punch_events e
+         JOIN users u ON u.id = e.user_id
+         LEFT JOIN business_staff_offline_punch_resolutions r
+           ON r.event_id = e.event_id
+        WHERE e.business_id = $1 AND e.result = 'conflict'${scope}
+        ORDER BY r.created_at IS NOT NULL, e.received_at DESC
+        LIMIT 100`,
+      params
+    );
+    return res.json({
+      conflicts: rows.map((row) => ({
+        event_id: row.event_id,
+        action: row.action,
+        location_id: row.location_id,
+        sequence: Number(row.sequence),
+        client_ts: row.client_ts,
+        received_at: row.received_at,
+        reason: row.conflict_reason,
+        user_id: row.user_id,
+        user_name: row.user_name || null,
+        resolved: Boolean(row.resolved_at),
+        resolved_by: row.resolved_by || null,
+        resolved_at: row.resolved_at || null,
+        allowed_actions: canManage && !row.resolved_at
+          ? [{ action: 'acknowledge_conflict' }] : [],
+      })),
+      viewer: { user_id: req.user.id, can_manage: canManage },
+    });
+  } catch (err) { return next(err); }
+};
+
+exports.acknowledgeOfflinePunchConflict = async (req, res, next) => {
+  try {
+    const { businessId, eventId } = req.params;
+    if (!await isBusinessManager(req, businessId, req.user.id)) {
+      return res.status(403).json({ error: 'Only a manager can acknowledge an offline punch conflict' });
+    }
+    const { rows: [event] } = await pool.query(
+      `SELECT event_id, location_id FROM business_staff_offline_punch_events
+        WHERE event_id = $1 AND business_id = $2 AND result = 'conflict'`,
+      [eventId, businessId]
+    );
+    const ctx = await workforce.context(req).catch(() => null);
+    if (!event || (ctx?.scope?.mode === 'assigned' && event.location_id != null
+      && !ctx.scope.location_ids.map(Number).includes(Number(event.location_id)))) {
+      return res.status(404).json({ error: 'Offline punch conflict not found', code: 'offline_conflict_not_found' });
+    }
+    const note = typeof req.body?.note === 'string'
+      ? req.body.note.trim().slice(0, 1000) || null : null;
+    const { rows: [resolution] } = await pool.query(
+      `INSERT INTO business_staff_offline_punch_resolutions
+         (event_id, business_id, resolved_by, note)
+       VALUES ($1,$2,$3,$4)
+       ON CONFLICT (event_id) DO NOTHING
+       RETURNING event_id, resolved_by, created_at`,
+      [eventId, businessId, req.user.id, note]
+    );
+    return res.json({
+      event_id: eventId,
+      resolved: true,
+      already_resolved: !resolution,
+      resolved_by: resolution?.resolved_by || null,
+      resolved_at: resolution?.created_at || null,
+    });
   } catch (err) { return next(err); }
 };
 

@@ -10702,6 +10702,45 @@
         "decided": "Koreksyon an deside",
         "decideFail": "Pa t kapab deside koreksyon an"
       },
+      "offlineConflicts": {
+        "title": "Pwen san entènèt ki bezwen revizyon",
+        "body": "Pwen sa yo te anrejistre san entènèt epi yo pa t ka aplike otomatikman. Konfime fèmen revizyon an; li pa chanje pwen an. Itilize yon koreksyon si rejis la dwe chanje.",
+        "acknowledge": "Konfime",
+        "acknowledged": "Revizyon fèmen",
+        "acknowledgeFail": "Yo pa t ka fèmen revizyon an",
+        "actions": {
+          "clock_in": "Antre",
+          "clock_out": "Soti",
+          "break_start": "Kòmanse poz",
+          "break_end": "Fini poz",
+          "generic": "Pwen"
+        },
+        "reasons": {
+          "pin_required_offline": "Magazen sa a mande yon PIN yo pa janm sere san entènèt; pwen an bezwen revizyon.",
+          "geofence_unverified": "Yo pa t ka verifye kote magazen an san entènèt.",
+          "outside_geofence": "Kote pwen an te andeyò magazen sa a.",
+          "minor_review_required": "Règ pou minè yo bezwen manadjè a verifye pwen sa a.",
+          "already_clocked_in": "Moun nan te deja antre lè li senkronize.",
+          "no_open_punch": "Pa t gen pwen louvri ki koresponn lè li senkronize.",
+          "break_already_started": "Yon poz te deja an kou.",
+          "no_open_break": "Pa t gen poz an kou pou fini.",
+          "punch_out_of_order": "Lè pwen an pa t koresponn ak pwen louvri a.",
+          "punch_too_long": "Travay la te dire plis pase yon jou epi li bezwen revizyon.",
+          "break_attestation_required": "Yo toujou bezwen deklarasyon poz manje a.",
+          "location_required": "Yo pa t ka detèmine yon sèl magazen otorize.",
+          "location_not_found": "Yo pa jwenn magazen pwen sa a.",
+          "invalid_location_id": "Magazen pwen sa a pa t valab.",
+          "invalid_entry": "Referans pwen an pa t valab.",
+          "device_revoked": "Yo revoke aparèy sa a; pwen li yo pa aplike.",
+          "sequence_replay": "Pwen sa a te deja anrejistre depi aparèy la.",
+          "sequence_gap": "Yon pwen anvan sou aparèy sa a manke.",
+          "chain_mismatch": "Chèn pwen an atant yo pa t koresponn ak rejis la.",
+          "payload_tampered": "Pwen an atant la pa t koresponn ak siyati li.",
+          "clock_skew": "Revèy aparèy la te an avans; li bezwen revizyon.",
+          "late_sync": "Pwen sa a senkronize plis pase 72 èdtan apre.",
+          "generic": "Rejis la te chanje anvan li senkronize."
+        }
+      },
       "closeStale": {
         "button": "Fè verifikasyon fen jounen an",
         "done": "{{count}} pwenntaj yo bliye fèmen epi make kòm sistèm nan fèmen yo.",
@@ -34357,7 +34396,15 @@
       "breakClockOutReasonPlaceholder": "Rezon kout pou manadjè ou",
       "breakClockOutConfirm": "Soti kounye a",
       "nextShift": "Pwochen chif",
-      "noRequests": "Poko gen demann konje."
+      "noRequests": "Poko gen demann konje.",
+      "offlineQueuedToast": "Li anrejistre sou aparèy sa a. Li ap senkronize lè entènèt la retounen; li poko konfime.",
+      "offlineAppliedToast": "Pwen ou te fè san entènèt yo senkronize.",
+      "offlineConflictToast": "Yon pwen san entènèt bezwen manadjè a revize l.",
+      "offlineQueued": "{{count}} pwen an atant sou aparèy sa a depi {{time}}. Yo poko konfime; yo ap senkronize lè entènèt la retounen.",
+      "offlineQueuedClockIn": "Antre a an atant sou aparèy sa a depi {{time}}. Li poko konfime.",
+      "offlineNeedsReview": "{{count}} pwen san entènèt bezwen manadjè a revize yo. Manadjè a ka wè yo; anyen pa efase.",
+      "offlineSyncNow": "Senkronize kounye a",
+      "offlineSyncing": "Ap senkronize..."
     },
     "employeePortal": {
       "title": "Pòtal anplwaye",

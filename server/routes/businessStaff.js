@@ -60,6 +60,15 @@ router.post  ('/:businessId/staff/time-entries/:entryId/void',  requireAuth, rej
 // same sweep the nightly job runs) and the employee punch-correction
 // flow (request -> manager approve/reject; nothing changes while pending).
 router.post  ('/:businessId/staff/time-entries/close-stale',   requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'manager' }), requirePermission('calendar.manage_all'), ctrl.closeStaleTimeEntries);
+// Portal Phase 2 offline clock (D-2345..D-2348): signed punch queue.
+// Device registration/sync are own-punch actions (manage_self);
+// conflicts read own for employees, all for managers (controller
+// scopes); acknowledgement is manager-only in the controller.
+router.post  ('/:businessId/staff/offline-punch/devices', requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'any' }), requirePermission('calendar.manage_self'), ctrl.registerOfflinePunchDevice);
+router.delete('/:businessId/staff/offline-punch/devices/:deviceId', requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'any' }), requirePermission('calendar.manage_self'), ctrl.revokeOfflinePunchDevice);
+router.post  ('/:businessId/staff/offline-punch/sync',    requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'any' }), requirePermission('calendar.manage_self'), ctrl.syncOfflinePunches);
+router.get   ('/:businessId/staff/offline-punch/conflicts', requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('calendar.view_self'), ctrl.listOfflinePunchConflicts);
+router.post  ('/:businessId/staff/offline-punch/conflicts/:eventId/acknowledge', requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'manager' }), requirePermission('calendar.manage_all'), ctrl.acknowledgeOfflinePunchConflict);
 router.post  ('/:businessId/staff/time-entries/:entryId/corrections', requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'any' }), requirePermission('calendar.manage_self'), ctrl.requestTimeEntryCorrection);
 router.get   ('/:businessId/staff/time-entry-corrections',     requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('calendar.view_all'), ctrl.listTimeEntryCorrections);
 router.get   ('/:businessId/staff/time-entry-corrections/mine', requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('calendar.view_self'), ctrl.listMyTimeEntryCorrections);

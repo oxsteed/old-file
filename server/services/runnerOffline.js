@@ -62,20 +62,29 @@ function payloadHash(payload) {
 }
 
 // The exact bytes the device signs. Field set is versioned (v:1) so a
-// future event shape never verifies against an old signature.
-function signingPayload(event) {
+// future event shape never verifies against an old signature. Scope
+// fields are caller-named (runner: restaurant_id + task_id; portal
+// punches: business_id) so one signing core serves every offline queue
+// without forking the cryptography (portal Phase 2, D-2345).
+function canonicalSigningPayload(event, scopeFields) {
   return canonicalJson({
     v: 1,
     event_id: event.event_id,
     device_id: event.device_id,
-    restaurant_id: Number(event.restaurant_id),
-    task_id: Number(event.task_id),
+    ...scopeFields,
     action: event.action,
     payload: event.payload || {},
     payload_hash: event.payload_hash,
     prev_hash: event.prev_hash || null,
     sequence: Number(event.sequence),
     client_ts: event.client_ts,
+  });
+}
+
+function signingPayload(event) {
+  return canonicalSigningPayload(event, {
+    restaurant_id: Number(event.restaurant_id),
+    task_id: Number(event.task_id),
   });
 }
 
@@ -121,20 +130,24 @@ function isValidPublicKeyJwk(jwk) {
   }
 }
 
-function verifyEventSignature(publicKeyJwk, event) {
+function verifySignedText(publicKeyJwk, text, signatureB64Url) {
   try {
     const key = crypto.createPublicKey({ key: publicKeyJwk, format: 'jwk' });
-    const signature = Buffer.from(String(event.signature), 'base64url');
+    const signature = Buffer.from(String(signatureB64Url || ''), 'base64url');
     if (!signature.length) return false;
     return crypto.verify(
       'sha256',
-      Buffer.from(signingPayload(event)),
+      Buffer.from(text),
       { key, dsaEncoding: 'ieee-p1363' },
       signature
     );
   } catch {
     return false;
   }
+}
+
+function verifyEventSignature(publicKeyJwk, event) {
+  return verifySignedText(publicKeyJwk, signingPayload(event), event.signature);
 }
 
 // Timing truth: client clock never decides legality, it only decides
@@ -352,7 +365,9 @@ module.exports = {
   MAX_BATCH,
   canonicalJson,
   payloadHash,
+  canonicalSigningPayload,
   signingPayload,
+  verifySignedText,
   eventHash,
   validateEventShape,
   isValidPublicKeyJwk,
