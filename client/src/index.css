@@ -58,6 +58,17 @@
   --color-info:          #60a5fa;
   --color-info-bg:       rgba(59, 130, 246, 0.12);
 
+
+  /* Semantic tone pairs: fg/bg are verified together (>=4.5:1) by
+     scripts/designSystemTemplates.test.mjs in both themes. Components
+     use a tone, never a pale hue class on an unknown surface. */
+  --tone-neutral-fg:#e2e8f0; --tone-neutral-bg:#1e293b; --tone-neutral-border:#475569;
+  --tone-primary-fg:#fdba74; --tone-primary-bg:#431407; --tone-primary-border:#9a3412;
+  --tone-success-fg:#86efac; --tone-success-bg:#052e16; --tone-success-border:#166534;
+  --tone-warning-fg:#fde68a; --tone-warning-bg:#451a03; --tone-warning-border:#92400e;
+  --tone-error-fg:#fca5a5;   --tone-error-bg:#450a0a;   --tone-error-border:#991b1b;
+  --tone-info-fg:#93c5fd;    --tone-info-bg:#172554;    --tone-info-border:#1d4ed8;
+
   /* ── Navigation ── */
   --color-nav-bg:        rgba(10, 15, 26, 0.88);
   --color-nav-border:    rgba(55, 65, 81, 0.5);
@@ -185,6 +196,13 @@ html:not(.dark),
   --color-error-bg:      rgba(220, 38, 38, 0.08);
   --color-info:          #1d4ed8;
   --color-info-bg:       rgba(37, 99, 235, 0.08);
+
+  --tone-neutral-fg:#334155; --tone-neutral-bg:#f1f5f9; --tone-neutral-border:#cbd5e1;
+  --tone-primary-fg:#9a3412; --tone-primary-bg:#fff7ed; --tone-primary-border:#fdba74;
+  --tone-success-fg:#166534; --tone-success-bg:#f0fdf4; --tone-success-border:#86efac;
+  --tone-warning-fg:#854d0e; --tone-warning-bg:#fefce8; --tone-warning-border:#fde68a;
+  --tone-error-fg:#991b1b;   --tone-error-bg:#fef2f2;   --tone-error-border:#fca5a5;
+  --tone-info-fg:#1e40af;    --tone-info-bg:#eff6ff;    --tone-info-border:#93c5fd;
 
   --color-nav-bg:        rgba(255, 255, 255, 0.92);
   --color-nav-border:    rgba(203, 213, 225, 0.7);
@@ -482,30 +500,12 @@ html:not(.dark),
   letter-spacing: 0.03em;
   line-height: 1.4;
 }
-.ox-badge-default {
-  background: var(--color-surface-3);
-  color: var(--color-text-muted);
-}
-.ox-badge-primary {
-  background: var(--color-primary-bg);
-  color: var(--color-primary);
-}
-.ox-badge-success {
-  background: var(--color-success-bg);
-  color: var(--color-success);
-}
-.ox-badge-warning {
-  background: var(--color-warning-bg);
-  color: var(--color-warning);
-}
-.ox-badge-error {
-  background: var(--color-error-bg);
-  color: var(--color-error);
-}
-.ox-badge-info {
-  background: var(--color-info-bg);
-  color: var(--color-info);
-}
+.ox-badge-default { background: var(--tone-neutral-bg); color: var(--tone-neutral-fg); border: 1px solid var(--tone-neutral-border); }
+.ox-badge-primary { background: var(--tone-primary-bg); color: var(--tone-primary-fg); border: 1px solid var(--tone-primary-border); }
+.ox-badge-success { background: var(--tone-success-bg); color: var(--tone-success-fg); border: 1px solid var(--tone-success-border); }
+.ox-badge-warning { background: var(--tone-warning-bg); color: var(--tone-warning-fg); border: 1px solid var(--tone-warning-border); }
+.ox-badge-error { background: var(--tone-error-bg); color: var(--tone-error-fg); border: 1px solid var(--tone-error-border); }
+.ox-badge-info { background: var(--tone-info-bg); color: var(--tone-info-fg); border: 1px solid var(--tone-info-border); }
 
 /* ═══════════════════════════════════════════════════════════════
    Layout Utilities
@@ -547,6 +547,27 @@ html:not(.dark),
 .ox-stat-tile-label { font-size: var(--text-sm); color: var(--color-text-muted); }
 .ox-stat-tile-value { font-size: var(--text-2xl); line-height: 1.1; }
 .ox-stat-tile-hint { font-size: var(--text-xs); color: var(--color-text-faint); }
+
+
+/* Design-system primitives (components/ui/primitives.jsx): one tone
+   system for Chip/Badge/StatusPill/Alert and template sections.
+   Logical properties only, so RTL mirrors without overrides. */
+@layer components {
+.ox-tone-neutral{--ox-tone-fg:var(--tone-neutral-fg);--ox-tone-bg:var(--tone-neutral-bg);--ox-tone-border:var(--tone-neutral-border)}
+.ox-tone-primary{--ox-tone-fg:var(--tone-primary-fg);--ox-tone-bg:var(--tone-primary-bg);--ox-tone-border:var(--tone-primary-border)}
+.ox-tone-success{--ox-tone-fg:var(--tone-success-fg);--ox-tone-bg:var(--tone-success-bg);--ox-tone-border:var(--tone-success-border)}
+.ox-tone-warning{--ox-tone-fg:var(--tone-warning-fg);--ox-tone-bg:var(--tone-warning-bg);--ox-tone-border:var(--tone-warning-border)}
+.ox-tone-error{--ox-tone-fg:var(--tone-error-fg);--ox-tone-bg:var(--tone-error-bg);--ox-tone-border:var(--tone-error-border)}
+.ox-tone-info{--ox-tone-fg:var(--tone-info-fg);--ox-tone-bg:var(--tone-info-bg);--ox-tone-border:var(--tone-info-border)}
+.ox-status-pill{display:inline-flex;align-items:center;gap:var(--space-1);padding-block:0.2rem;padding-inline:0.6rem;border-radius:var(--radius-full);border:1px solid var(--ox-tone-border);background:var(--ox-tone-bg);color:var(--ox-tone-fg);font-size:var(--text-xs);font-weight:600;line-height:1.4}
+.ox-alert{display:flex;gap:var(--space-3);align-items:flex-start;padding-block:var(--space-3);padding-inline:var(--space-4);border-radius:var(--radius-lg);border:1px solid var(--ox-tone-border);background:var(--ox-tone-bg);color:var(--ox-tone-fg);font-size:var(--text-sm)}
+.ox-template-section{padding-block:var(--space-5);padding-inline:var(--space-5);border:1px solid var(--color-card-border);border-radius:var(--radius-2xl);background:var(--color-card-bg);color:var(--color-text)}
+.ox-template-section-head{margin-block:0 var(--space-4);font-size:var(--text-lg);font-weight:700;color:inherit}
+.ox-empty-state{padding-block:var(--space-8);padding-inline:var(--space-4);text-align:center;color:var(--color-text-muted);font-size:var(--text-sm)}
+button.ox-chip{min-height:44px}
+.ox-chip-static{display:inline-flex;align-items:center;gap:var(--space-1);padding-block:0.375rem;padding-inline:0.875rem;border-radius:var(--radius-full);border:1px solid var(--ox-tone-border);background:var(--ox-tone-bg);color:var(--ox-tone-fg);font-size:var(--text-sm);font-weight:500;white-space:nowrap}
+@media (max-width:480px){.ox-template-section{padding-block:var(--space-4);padding-inline:var(--space-4)}}
+}
 
 .ox-section {
   padding-block: var(--space-12);

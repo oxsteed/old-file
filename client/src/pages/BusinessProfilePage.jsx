@@ -121,6 +121,7 @@ function mapToHelperProfileData(profile, t) {
     description: s.description || '',
     price:       parseFloat(s.price) || 0,
     priceUnit:   s.price_unit || 'flat',
+    currency:    s.currency || business.currency || undefined,
     duration:    s.duration || '',
     popular:     !!s.popular,
     category:    s.category || 'General',
