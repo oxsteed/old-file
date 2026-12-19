@@ -7,6 +7,7 @@ const SERVICES = [
   ['abandonedRecoveryWorker', 'startAbandonedRecoveryWorker', 'stopAbandonedRecoveryWorker', 'Abandoned recovery worker failed to start'],
   ['directDraftAssetSweeper', 'startDirectDraftAssetSweeper', 'stopDirectDraftAssetSweeper', 'Direct draft asset sweeper failed to start'],
   ['chatPaymentRequestExpirySweeper', 'startChatPaymentRequestExpirySweeper', 'stopChatPaymentRequestExpirySweeper', 'Chat payment request expiry sweeper failed to start'],
+  ['statusHeartbeat', 'startStatusHeartbeat', 'stopStatusHeartbeat', 'Status heartbeat failed to start; status components stay Unknown'],
 ];
 
 function startAuxiliaryWorkers({ workers, log, load = name => require(`../services/${name}`) }) {

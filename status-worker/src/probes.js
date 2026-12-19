@@ -14,9 +14,13 @@ export async function probeHttp(url, { fetchFn = fetch, timeoutMs = 8000, expect
     const text = (await res.text()).slice(0, 65536);
     let payloadStatus = null;
     try { payloadStatus = JSON.parse(text)?.status || null; } catch { /* html body */ }
-    if (!res.ok) return { ok: false, rawState: res.status >= 500 ? 'major_outage' : 'degraded', latencyMs };
     const ps = String(payloadStatus || '').toLowerCase();
+    // Payload truth first: an app probe reporting unknown or degraded is
+    // exactly that, whatever the HTTP code. Unknown is never green and
+    // never inflated into a major outage.
+    if (ps === 'unknown') return { ok: false, rawState: 'unknown', latencyMs };
     if (ps === 'degraded') return { ok: false, rawState: 'degraded', latencyMs };
+    if (!res.ok) return { ok: false, rawState: res.status >= 500 ? 'major_outage' : 'degraded', latencyMs };
     if (ps && !['ok', 'healthy', 'operational', 'up'].includes(ps)) return { ok: false, rawState: 'major_outage', latencyMs };
     if (expect && !text.includes(expect)) return { ok: false, rawState: 'degraded', latencyMs };
     return { ok: true, rawState: 'operational', latencyMs };

@@ -1709,7 +1709,8 @@
     "compactTagline": "مساعدة محلية وطعام وخدمات للأعمال.",
     "teamAccess": "دخول الفريق (Vortex)",
     "creditTerms": "شروط OxSteed Credit",
-    "yourAccess": "OxSteed الخاص بك"
+    "yourAccess": "OxSteed الخاص بك",
+    "systemStatus": "حالة النظام"
   },
   "nav": {
     "findHelp": "العثور على مساعدة",
