@@ -26,6 +26,7 @@
 const crypto = require('crypto');
 const { AppError } = require('../middleware/errorHandler');
 const runnerContract = require('./runnerJobContract');
+const runnerCashLedger = require('./runnerCashLedger');
 const runnerDispatch = require('./runnerDispatch');
 const { consumeInventoryForOrder } = require('./restaurantInventoryOrderService');
 
@@ -111,8 +112,11 @@ function validateEventShape(raw, { restaurantId, deviceId } = {}) {
   if (raw.action === 'status' && !OFFLINE_STATUS_TARGETS.has(raw.payload.to_status)) {
     return 'unsupported_action';
   }
+  // D-2358: customer codes are online-only; a code must never sit in a
+  // queued offline payload on the device.
   if (raw.action === 'proof'
     && (!runnerContract.normalizeProofMethod(raw.payload.method)
+      || runnerContract.normalizeProofMethod(raw.payload.method) === 'customer_code'
       || !normalizeString(raw.payload.note, 2000))) return 'invalid_proof';
   if (raw.action === 'issue' && !normalizeString(raw.payload.note, 2000)) return 'invalid_issue';
   return null;
@@ -291,12 +295,52 @@ async function applyRunnerAction(client, {
   }
 
   if (action.type === 'proof') {
+    const method = runnerContract.normalizeProofMethod(action.method);
+    // D-2358 proof ladder: cash/high-value proof-required jobs need
+    // recipient-name strength or better, online and offline alike.
+    let totalCents = 0;
+    if (lockedTask.food_order_id) {
+      const { rows: [orderRow] } = await client.query(
+        'SELECT total_cents FROM food_orders WHERE id = $1 AND restaurant_id = $2',
+        [lockedTask.food_order_id, restaurantId]
+      );
+      totalCents = Number(orderRow?.total_cents || 0);
+    }
+    runnerCashLedger.assertProofStrength(lockedTask, totalCents, method);
+    if (method === 'customer_name' && !normalizeString(action.recipientName, 200)) {
+      throw new AppError('Recipient name is required for this proof method', 400, 'proof_recipient_required');
+    }
+    if (method === 'customer_code') {
+      // The online controller counted the attempt and verified the code
+      // before this transaction; re-check single-use/expiry under the
+      // task lock and consume the code here so replay fails closed.
+      if (!action.proofCodeVerified
+        || !lockedTask.proof_code_hash
+        || lockedTask.proof_code_verified_at
+        || !lockedTask.proof_code_expires_at
+        || new Date(lockedTask.proof_code_expires_at).getTime() <= Date.now()
+        || Number(lockedTask.proof_code_attempts || 0) > runnerCashLedger.PROOF_CODE_MAX_ATTEMPTS) {
+        throw new AppError('Customer proof code is invalid or expired', 409, 'runner_proof_code_invalid');
+      }
+      await client.query(
+        `UPDATE restaurant_runner_tasks
+            SET proof_code_verified_at = NOW(), proof_code_hash = NULL
+          WHERE restaurant_id = $1 AND id = $2`,
+        [restaurantId, taskId]
+      );
+    }
     const { rows: [created] } = await client.query(
-      `INSERT INTO restaurant_runner_proofs (restaurant_id, task_id, method, note, created_by)
-       VALUES ($1,$2,$3,$4,$5)
-       RETURNING id, task_id, method, note, created_by, created_at`,
-      [restaurantId, taskId, runnerContract.normalizeProofMethod(action.method),
-        normalizeString(action.note, 2000), userId]
+      `INSERT INTO restaurant_runner_proofs
+         (restaurant_id, task_id, method, note, created_by,
+          recipient_name, artifact_reference, artifact_hash)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+       RETURNING id, task_id, method, note, created_by, created_at,
+                 recipient_name, dispute_state`,
+      [restaurantId, taskId, method,
+        normalizeString(action.note, 2000), userId,
+        normalizeString(action.recipientName, 200),
+        normalizeString(action.artifactReference, 500),
+        normalizeString(action.artifactHash, 128)]
     );
     proof = created;
   }

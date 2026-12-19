@@ -152,7 +152,7 @@ function settlementTask() {
     id: 7, food_order_id: 100, assigned_to: USER_ID, task_status: 'Completed',
     handoff_at: '2026-10-13T00:00:00Z', cash_collection_required: true,
     delivery_fee_cents: 300, tip_cents: 0, total_cents: 2000,
-    payment_status: 'paid', fulfillment_type: 'delivery',
+    payment_status: 'paid', fulfillment_type: 'delivery', currency_code: 'USD',
   };
 }
 
@@ -161,6 +161,7 @@ test('upsertRunnerSettlement refuses paid when remittance does not cover reporte
     .mockResolvedValueOnce({ rows: [OWNER_RESTAURANT] })
     .mockResolvedValueOnce({ rows: [settlementTask()] })
     .mockResolvedValueOnce({ rows: [] }) // no unresolved offline conflict (D-2339)
+    .mockResolvedValueOnce({ rows: [] }) // no open proof dispute (D-2358)
     .mockResolvedValueOnce({ rows: [{ id: 3, status: 'approved', approved_by: '00000000-0000-4000-8000-000000000999', cash_collected_cents: 500, cash_remitted_cents: 0, payment_reference: null }] });
 
   const res = await request(buildApp())
@@ -176,8 +177,11 @@ test('upsertRunnerSettlement accepts paid once remittance covers reported cash',
     .mockResolvedValueOnce({ rows: [OWNER_RESTAURANT] })
     .mockResolvedValueOnce({ rows: [settlementTask()] })
     .mockResolvedValueOnce({ rows: [] }) // no unresolved offline conflict (D-2339)
+    .mockResolvedValueOnce({ rows: [] }) // no open proof dispute (D-2358)
     .mockResolvedValueOnce({ rows: [{ id: 3, status: 'approved', approved_by: '00000000-0000-4000-8000-000000000999', cash_collected_cents: 500, cash_remitted_cents: 0, payment_reference: null }] })
-    .mockResolvedValueOnce({ rows: [{ id: 3, status: 'paid', cash_remitted_cents: 500 }] }); // upsert
+    .mockResolvedValueOnce({ rows: [{ id: 3, restaurant_id: 11, task_id: 7, runner_user_id: USER_ID, status: 'paid', cash_collected_cents: 500, cash_remitted_cents: 500, delivery_fee_cents: 300, tip_cents: 0, payment_reference: 'ref-1' }] }) // upsert
+    .mockResolvedValueOnce({ rows: [{ id: 21 }] }) // settlement event (D-2297)
+    .mockResolvedValue({ rows: [{ id: 31 }] }); // ledger dual-write (D-2356)
 
   const res = await request(buildApp())
     .post('/api/restaurants/11/runner/tasks/7/settlements')

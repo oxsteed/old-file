@@ -51,6 +51,7 @@ const {
   assertLegalRunnerCompletion,
   assertFoodOrderPaidForHandoff,
   normalizeProofMethod,
+  verifyProofCodeAttempt,
 } = require('./restaurantRunnerController');
 const { finalizeCreditSpendInTransaction } = require('../services/creditSpendAdapter');
 const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/storage');
@@ -70,6 +71,7 @@ const { getLocationScope } = require('../services/restaurantLocationAccessServic
 const runnerContract = require('../services/runnerJobContract');
 const runnerDispatch = require('../services/runnerDispatch');
 const runnerOptimization = require('../services/runnerOptimization');
+const runnerCashLedger = require('../services/runnerCashLedger');
 const { assertScopedLocation, assertScopedResource } = require('../services/restaurantStoreBoundary');
 const { attachScope, requireBrand, assertStaff } = require('../services/restaurantReviewScope');
 const storeMenu = require('../services/restaurantStoreMenuService');
@@ -10337,6 +10339,15 @@ exports.completeRunnerHandoff = async (req, res, next) => {
     // Use server time; ignore client-supplied handoffAt (prevents backdating).
     const handoffAt = new Date().toISOString();
     const note = normalizeString(req.body.note || req.body.handoffNote || req.body.handoff_note, 1000);
+    // D-2358: count/verify a customer code before the completion
+    // transaction so failed guesses consume the attempt budget.
+    const requestedProofMethod = normalizeProofMethod(req.body.method || req.body.proofMethod || req.body.proof_method);
+    let proofCodeVerified = false;
+    if (requestedProofMethod === 'customer_code') {
+      proofCodeVerified = await verifyProofCodeAttempt(
+        restaurantId, taskId, req.body.code ?? req.body.proofCode ?? req.body.proof_code
+      );
+    }
     const result = await withTransaction(pool, async (client) => {
       const taskParams = [restaurantId, taskId];
       const taskLocationFilter = locationScope.mode === 'assigned'
@@ -10366,7 +10377,7 @@ exports.completeRunnerHandoff = async (req, res, next) => {
       if (currentTask.requires_proof) {
         if (!proofMethod) {
           throw new AppError('Validation failed', 400, 'validation_failed', {
-            method: 'Proof method must be one of: photo, signature, customer_name, delivery, note',
+            method: 'Proof method must be one of: customer_code, photo, signature, customer_name, delivery, note',
           });
         }
         if (!note) {
@@ -10376,8 +10387,38 @@ exports.completeRunnerHandoff = async (req, res, next) => {
         // Proof is optional for this task, but a supplied method must still
         // come from the allowlist.
         throw new AppError('Validation failed', 400, 'validation_failed', {
-          method: 'Proof method must be one of: photo, signature, customer_name, delivery, note',
+          method: 'Proof method must be one of: customer_code, photo, signature, customer_name, delivery, note',
         });
+      }
+      // D-2358 proof ladder strength, recipient, and code single-use.
+      if (proofMethod) {
+        let totalCents = 0;
+        if (currentTask.food_order_id) {
+          const { rows: [orderRow] } = await client.query(
+            'SELECT total_cents FROM food_orders WHERE id = $1 AND restaurant_id = $2',
+            [currentTask.food_order_id, restaurantId]
+          );
+          totalCents = Number(orderRow?.total_cents || 0);
+        }
+        runnerCashLedger.assertProofStrength(currentTask, totalCents, proofMethod);
+        if (proofMethod === 'customer_name'
+          && !normalizeString(req.body.recipientName ?? req.body.recipient_name, 200)) {
+          throw new AppError('Recipient name is required for this proof method', 400, 'proof_recipient_required');
+        }
+        if (proofMethod === 'customer_code') {
+          if (!proofCodeVerified || !currentTask.proof_code_hash
+            || currentTask.proof_code_verified_at
+            || !currentTask.proof_code_expires_at
+            || new Date(currentTask.proof_code_expires_at).getTime() <= Date.now()) {
+            throw new AppError('Customer proof code is invalid or expired', 409, 'runner_proof_code_invalid');
+          }
+          await client.query(
+            `UPDATE restaurant_runner_tasks
+                SET proof_code_verified_at = NOW(), proof_code_hash = NULL
+              WHERE restaurant_id = $1 AND id = $2`,
+            [restaurantId, taskId]
+          );
+        }
       }
       // M14: only 'En route' may move to 'Completed' (transition map), which
       // also rejects already-terminal tasks.
@@ -10400,15 +10441,20 @@ exports.completeRunnerHandoff = async (req, res, next) => {
       if (note || proofMethod) {
         const { rows: [createdProof] } = await client.query(
           `INSERT INTO restaurant_runner_proofs
-             (restaurant_id, task_id, method, note, created_by)
-           VALUES ($1,$2,$3,$4,$5)
-           RETURNING id, task_id, method, note, created_by, created_at`,
+             (restaurant_id, task_id, method, note, created_by,
+              recipient_name, artifact_reference, artifact_hash)
+           VALUES ($1,$2,$3,$4,$5,$6,$7,$8)
+           RETURNING id, task_id, method, note, created_by, created_at,
+                     recipient_name, dispute_state`,
           [
             restaurantId,
             taskId,
             proofMethod || 'note',
             note || null,
             req.user.id,
+            normalizeString(req.body.recipientName ?? req.body.recipient_name, 200),
+            normalizeString(req.body.artifactReference ?? req.body.artifact_reference, 500),
+            normalizeString(req.body.artifactHash ?? req.body.artifact_hash, 128),
           ]
         );
         proof = createdProof;
@@ -10736,6 +10782,11 @@ exports.listRunnerSettlements = async (req, res, next) => {
               s.cash_collected_cents, s.cash_remitted_cents, s.remitted_at,
               s.status, s.note, s.approved_by, s.approved_at, s.paid_at,
               s.payment_reference, s.created_at, s.updated_at,
+              s.paid_by, s.single_manager_exception,
+              EXISTS (SELECT 1 FROM restaurant_runner_proofs p
+                       WHERE p.restaurant_id = s.restaurant_id
+                         AND p.task_id = s.task_id
+                         AND p.dispute_state = 'open') AS proof_dispute_open,
               COALESCE(o.currency_code, fr.currency_code, 'USD') AS currency_code
          FROM restaurant_runner_settlements s
          LEFT JOIN food_orders o ON o.id = s.food_order_id
@@ -10754,12 +10805,22 @@ exports.listRunnerSettlements = async (req, res, next) => {
         && Number(row.cash_collected_cents || 0) > Number(row.cash_remitted_cents || 0)) {
         allowed.push('record_remittance');
       }
+      if (canManage && ['pending', 'approved', 'disputed'].includes(row.status)) allowed.push('correct');
+      if (canManage && row.status === 'paid') allowed.push('reverse');
       if (canManage && row.status === 'approved') {
-        if (!row.approved_by) blockedReasonKey = 'approver_unknown';
-        else if (String(row.approved_by) === String(req.user.id)) blockedReasonKey = 'same_approver';
+        if (row.proof_dispute_open) blockedReasonKey = 'proof_dispute_open';
+        else if (!row.approved_by) blockedReasonKey = 'approver_unknown';
         else if (Number(row.cash_collected_cents || 0) > Number(row.cash_remitted_cents || 0)) {
           blockedReasonKey = 'cash_remittance_required';
+        } else if (String(row.approved_by) === String(req.user.id)) {
+          // D-2359: server re-checks sole-manager eligibility, cap,
+          // cash, and dispute at payment; the action only names the path.
+          allowed.push('mark_paid_single_manager');
+          blockedReasonKey = 'same_approver';
         } else allowed.push('mark_paid');
+      }
+      if (canManage && ['pending', 'disputed'].includes(row.status) && row.proof_dispute_open) {
+        blockedReasonKey = 'proof_dispute_open';
       }
       return { ...row, allowed_actions: allowed, blocked_reason_key: blockedReasonKey };
     });
@@ -10816,8 +10877,10 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
         `SELECT t.id, t.location_id, t.food_order_id, t.assigned_to, t.status AS task_status,
                 t.handoff_at, t.cash_collection_required,
                 fo.delivery_fee_cents, fo.tip_cents, fo.total_cents,
-                fo.payment_status, fo.fulfillment_type
+                fo.payment_status, fo.fulfillment_type,
+                COALESCE(fo.currency_code, fr.currency_code, 'USD') AS currency_code
            FROM restaurant_runner_tasks t
+           JOIN food_restaurants fr ON fr.id = t.restaurant_id
            LEFT JOIN food_orders fo ON fo.id = t.food_order_id
           WHERE t.id = $1 AND t.restaurant_id = $2${taskLocationFilter}
           FOR UPDATE OF t`,
@@ -10851,6 +10914,23 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
             'Settlement is blocked by an unresolved offline sync conflict',
             409,
             'runner_offline_conflict_unresolved'
+          );
+        }
+      }
+      // D-2358: an open proof dispute blocks approval/payment until a
+      // manager resolves it; money changes only via approved events.
+      if (['approved', 'paid'].includes(status)) {
+        const { rows: [openDispute] } = await client.query(
+          `SELECT 1 FROM restaurant_runner_proofs
+            WHERE restaurant_id = $1 AND task_id = $2 AND dispute_state = 'open'
+            LIMIT 1`,
+          [restaurantId, taskId]
+        );
+        if (openDispute) {
+          throw new AppError(
+            'Settlement is blocked by an open proof dispute',
+            409,
+            'runner_proof_dispute_open'
           );
         }
       }
@@ -10915,14 +10995,54 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
       if (status === 'paid' && totalCents > 0 && !paymentReference && !existingSettlement?.payment_reference) {
         throw new AppError('Payment reference is required for paid settlements', 400, 'payment_reference_required');
       }
-      // Separation of duties: approver cannot mark paid; unknown approver fails closed.
+      // Separation of duties: approver cannot mark paid; unknown
+      // approver fails closed. D-2359 single-manager exception: the
+      // sole eligible manager may approve and pay with an explicit
+      // reason, under the cap, no cash mismatch or open proof dispute
+      // (both checked above), audited and owner-notified below. A
+      // runner can never use it on their own settlement.
+      let singleManagerException = false;
+      const exceptionReason = normalizeString(
+        req.body.singleManagerExceptionReason ?? req.body.exception_reason, 1000
+      );
       if (status === 'paid' && existingSettlement?.status !== 'paid') {
         const approverId = existingSettlement?.approved_by || null;
         if (!approverId) {
           throw new AppError('This settlement was approved before approver recording began; re-approve it first so the approver is recorded', 403, 'runner_settlement_approver_unknown');
         }
         if (String(approverId) === String(req.user.id)) {
-          throw new AppError('The approving manager cannot also mark this settlement paid', 403, 'runner_settlement_self_mark_paid');
+          if (String(task.assigned_to || '') === String(req.user.id)) {
+            throw new AppError('The approving manager cannot also mark this settlement paid', 403, 'runner_settlement_self_mark_paid');
+          }
+          const { rows: [eligible] } = await client.query(
+            `SELECT COUNT(DISTINCT user_id)::int AS count FROM (
+               SELECT b.user_id FROM businesses b WHERE b.id = $1
+               UNION SELECT fr.owner_user_id FROM food_restaurants fr WHERE fr.id = $2
+               UNION SELECT bm.member_id FROM business_members bm
+                      WHERE bm.business_id = $1 AND bm.status = 'active'
+                        AND bm.role IN ('manager', 'owner')
+                        AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
+             ) eligible WHERE user_id IS NOT NULL`,
+            [restaurant.business_id, restaurantId]
+          );
+          const blocked = runnerCashLedger.singleManagerExceptionEligible({
+            eligibleManagerCount: eligible?.count,
+            amountCents: Number(task.delivery_fee_cents || 0) + Number(task.tip_cents || 0),
+            cashCollectedCents: effectiveCollected,
+            cashRemittedCents: effectiveRemitted,
+            openProofDispute: false,
+            reason: (req.body.singleManagerException === true
+              || req.body.single_manager_exception === true) ? exceptionReason : null,
+          });
+          if (blocked) {
+            throw new AppError(
+              'The approving manager cannot also mark this settlement paid',
+              403,
+              'runner_settlement_self_mark_paid',
+              { exception_blocked_reason: blocked }
+            );
+          }
+          singleManagerException = true;
         }
       }
       if (status === 'paid' && effectiveCollected > 0 && effectiveRemitted < effectiveCollected) {
@@ -10936,14 +11056,17 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
         `INSERT INTO restaurant_runner_settlements
          (restaurant_id, location_id, task_id, food_order_id, runner_user_id, delivery_fee_cents, tip_cents,
           cash_collected_cents, cash_remitted_cents, remitted_at, remitted_by,
-          status, note, approved_by, approved_at, paid_at, payment_reference, metadata)
+          status, note, approved_by, approved_at, paid_at, payment_reference, metadata,
+          paid_by, single_manager_exception, exception_reason)
        VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,
                CASE WHEN $9 > 0 THEN NOW() ELSE NULL END,
                CASE WHEN $9 > 0 THEN $10::uuid ELSE NULL END,
                $11::varchar,$12,$13::uuid,
                CASE WHEN $11::varchar = 'approved' THEN NOW() ELSE NULL END,
                CASE WHEN $11::varchar = 'paid' THEN NOW() ELSE NULL END,
-               $15, $14)
+               $15, $14,
+               CASE WHEN $11::varchar = 'paid' THEN $10::uuid ELSE NULL END,
+               $16::boolean, $17)
        ON CONFLICT (restaurant_id, task_id) WHERE task_id IS NOT NULL
        DO UPDATE SET food_order_id = EXCLUDED.food_order_id,
                      runner_user_id = EXCLUDED.runner_user_id,
@@ -10972,12 +11095,16 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
                                           AND restaurant_runner_settlements.status <> 'approved'
                                         THEN NOW() ELSE restaurant_runner_settlements.approved_at END,
                      paid_at = CASE WHEN EXCLUDED.status = 'paid' AND restaurant_runner_settlements.status <> 'paid' THEN NOW() ELSE restaurant_runner_settlements.paid_at END,
+                     paid_by = CASE WHEN EXCLUDED.status = 'paid' AND restaurant_runner_settlements.status <> 'paid' THEN EXCLUDED.paid_by ELSE restaurant_runner_settlements.paid_by END,
+                     single_manager_exception = CASE WHEN EXCLUDED.status = 'paid' AND restaurant_runner_settlements.status <> 'paid' THEN EXCLUDED.single_manager_exception ELSE restaurant_runner_settlements.single_manager_exception END,
+                     exception_reason = CASE WHEN EXCLUDED.status = 'paid' AND restaurant_runner_settlements.status <> 'paid' THEN EXCLUDED.exception_reason ELSE restaurant_runner_settlements.exception_reason END,
                      payment_reference = COALESCE(EXCLUDED.payment_reference, restaurant_runner_settlements.payment_reference),
                      metadata = restaurant_runner_settlements.metadata || EXCLUDED.metadata
        RETURNING id, restaurant_id, location_id, task_id, food_order_id,
                  runner_user_id, delivery_fee_cents, tip_cents,
                  cash_collected_cents, cash_remitted_cents, remitted_at,
-                 status, note, approved_by, approved_at, paid_at,
+                 status, note, approved_by, approved_at, paid_at, paid_by,
+                 single_manager_exception,
                  payment_reference, created_at, updated_at`,
         [
           restaurantId,
@@ -10995,6 +11122,8 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
           status === 'approved' ? req.user.id : null,
           safeJson(req.body.metadata),
           paymentReference || null,
+          singleManagerException,
+          singleManagerException ? exceptionReason : null,
         ]
       );
       // D-2297 append-only guard: one immutable event per mutation, same tx.
@@ -11007,12 +11136,13 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
             : suppliedCollected !== null
               ? 'cash_reported'
               : 'updated';
-      await client.query(
+      const { rows: [settlementEvent] } = await client.query(
         `INSERT INTO restaurant_runner_settlement_events
            (restaurant_id, settlement_id, task_id, runner_user_id, actor_user_id, event_type,
             previous_status, new_status, cash_collected_cents, cash_remitted_cents,
             delivery_fee_cents, tip_cents, payment_reference)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)`,
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+         RETURNING id`,
         [
           restaurantId,
           updated.id,
@@ -11029,6 +11159,50 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
           updated.payment_reference || null,
         ]
       );
+      // D-2356 dual-write: money facts land in the append-only cash
+      // ledger in this same transaction; balances derive from it.
+      const ledgerEvents = runnerCashLedger.settlementDeltaEvents({
+        existing: existingSettlement,
+        updated,
+        task,
+        currencyCode: task.currency_code,
+        actorUserId: req.user.id,
+        keyPrefix: `settlement-event:${settlementEvent.id}`,
+      });
+      if (singleManagerException) {
+        ledgerEvents.push({
+          restaurantId, locationId: updated.location_id,
+          settlementId: updated.id, taskId, foodOrderId: updated.food_order_id,
+          runnerUserId: updated.runner_user_id, actorUserId: req.user.id,
+          eventType: 'single_manager_exception',
+          amountCents: Number(updated.delivery_fee_cents || 0) + Number(updated.tip_cents || 0),
+          currencyCode: task.currency_code,
+          reference: updated.payment_reference, reason: exceptionReason,
+          idempotencyKey: `settlement-event:${settlementEvent.id}:single_manager_exception`,
+          metadata: { owner_review: 'pending' },
+        });
+        // Owner notice for later review, same transaction. When the
+        // owner is the sole manager the notice lands on their record.
+        const ownerId = restaurant.owner_user_id || restaurant.business_owner_id;
+        if (ownerId) {
+          await client.query(
+            `INSERT INTO notifications
+               (user_id, type, title, body, data, action_url, delivery_key)
+             VALUES ($1, 'runner_single_manager_exception',
+                     'Runner settlement paid under single-manager exception',
+                     $2, $3::jsonb, $4, $5)
+             ON CONFLICT (delivery_key) WHERE delivery_key IS NOT NULL DO NOTHING`,
+            [
+              ownerId,
+              `Settlement ${updated.id} for task ${taskId} was approved and paid by the sole manager. Reason: ${exceptionReason}`,
+              JSON.stringify({ restaurant_id: restaurantId, settlement_id: updated.id, task_id: taskId }),
+              `/restaurants/${restaurantId}/runner`,
+              `runner-single-manager:${updated.id}:${settlementEvent.id}`,
+            ]
+          );
+        }
+      }
+      await runnerCashLedger.appendLedgerEvents(client, ledgerEvents);
       return updated;
     }, 'restaurant_runner_settlement_upsert');
     res.status(201).json({ settlement });
