@@ -35,6 +35,7 @@ import { useTheme } from '../../context/ThemeContext';
 import RestaurantTimeClockCard from './RestaurantTimeClockCard';
 import RestaurantPortalHomeSections from './RestaurantPortalHomeSections';
 import RestaurantMyTipsPanel from './RestaurantMyTipsPanel';
+import RestaurantMySchedulePanel from './RestaurantMySchedulePanel';
 import RestaurantMyPayPanel from './RestaurantMyPayPanel';
 import RestaurantAvailabilityPanel from './RestaurantAvailabilityPanel';
 import RestaurantSwapsPanel from './RestaurantSwapsPanel';
@@ -42,7 +43,10 @@ import { accentOnColor, accentTextColor, formatInTimeZone } from './RestaurantEm
 import '../../styles/FoodPages.css';
 import './RestaurantEmployeePortalPage.css';
 
-export const PORTAL_TAB_IDS = ['myshift', 'mytips', 'mypay', 'availability', 'swaps'];
+export const PORTAL_TAB_IDS = ['myshift', 'schedule', 'mypay', 'availability', 'swaps'];
+// Spec decision 2 (D-2335): tips folded into My pay under one shared
+// period; old ?tab=mytips deep links land on My pay.
+const PORTAL_TAB_ALIASES = { mytips: 'mypay' };
 const DEFAULT_TAB = 'myshift';
 const KNOWN_ROLES = ['owner', 'manager', 'employee', 'staff'];
 
@@ -69,8 +73,15 @@ function renderTabContent(tab, restaurant) {
       </>
     );
   }
-  if (tab === 'mytips') return <RestaurantMyTipsPanel restaurant={restaurant} />;
-  if (tab === 'mypay') return <RestaurantMyPayPanel restaurant={restaurant} />;
+  if (tab === 'schedule') return <RestaurantMySchedulePanel restaurant={restaurant} />;
+  if (tab === 'mypay') {
+    return (
+      <>
+        <RestaurantMyPayPanel restaurant={restaurant} />
+        <RestaurantMyTipsPanel restaurant={restaurant} />
+      </>
+    );
+  }
   if (tab === 'availability') return <RestaurantAvailabilityPanel restaurant={restaurant} />;
   if (tab === 'swaps') return <RestaurantSwapsPanel restaurant={restaurant} />;
   return <EmployeePortalEmptyState />;
@@ -154,7 +165,7 @@ export default function RestaurantEmployeePortalPage() {
   } : null), [restaurant, locations, bootstrap, selectedLocation]);
 
   const requestedTab = searchParams.get('tab');
-  const tab = PORTAL_TAB_IDS.includes(requestedTab) ? requestedTab : DEFAULT_TAB;
+  const tab = PORTAL_TAB_IDS.includes(requestedTab) ? requestedTab : (PORTAL_TAB_ALIASES[requestedTab] || DEFAULT_TAB);
 
   const setParam = useCallback((key, value) => {
     const nextParams = new URLSearchParams(searchParams);

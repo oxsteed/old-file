@@ -34300,6 +34300,7 @@
       "tabs": {
         "myshift": "Mon poste",
         "mytips": "Mes pourboires",
+        "schedule": "Mon horaire",
         "mypay": "Ma paie",
         "availability": "Disponibilités",
         "swaps": "Échanges de poste"
@@ -34364,7 +34365,33 @@
         "stubTitle": "Fiche de paie",
         "finalizedOn": "Finalisée le {{date}}",
         "statusFinalized": "Finalisée",
+        "hourlyRate": "Taux horaire",
+        "rateUnknown": "Pas encore enregistré",
+        "scheduledHours": "Heures prévues",
+        "estimateNote": "Ceci est une estimation issue du même calcul que la paie. Votre bulletin final peut différer ; ce qui n'est pas encore connu est listé ci-dessous au lieu d'être affiché comme zéro.",
+        "unknownValue": "Pas encore connu",
+        "unknownTitle": "Pas encore connu",
+        "unknown": {
+          "rate_missing": "Votre taux horaire n'est pas enregistré, les salaires ne peuvent donc pas encore être calculés. Demandez à votre responsable de l'ajouter.",
+          "unpriced_premium": "Certaines heures de prime ne peuvent pas encore être calculées car un taux manque.",
+          "system_closed_review": "Un oubli de pointage de sortie a été fermé par le système et doit être revu par le responsable.",
+          "excluded_premium_currency": "Une prime de changement d'horaire a été enregistrée dans une autre devise et n'est pas incluse dans ce total.",
+          "other_currency_tips": "Certains pourboires ont été gagnés dans une autre devise et sont listés séparément, sans conversion."
+        },
         "statusPaid": "Payée"
+      },
+      "schedule": {
+        "title": "Mon horaire",
+        "intro": "Vos quarts publiés. Confirmer un quart enregistre que vous avez vu ces horaires exacts ; si votre responsable les change, on vous le redemandera. Cela ne bloque jamais le pointage.",
+        "noShifts": "Aucun quart publié dans les 60 prochains jours. Les brouillons apparaissent ici une fois publiés par votre responsable.",
+        "expectedHours": "{{hours}} heures prévues",
+        "changedAfterPublish": "Modifié après publication",
+        "premiumDue": "Prime de changement due",
+        "acknowledge": "J'ai vu ce quart",
+        "acknowledged": "Confirmé",
+        "needsAcknowledgement": "Pas encore confirmé",
+        "changedSinceAcknowledgement": "Modifié depuis votre confirmation",
+        "acknowledgeError": "Impossible de confirmer ce quart. Réessayez."
       },
       "availability": {
         "title": "Mes disponibilités",

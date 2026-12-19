@@ -78,6 +78,8 @@ export const listMyPayStubs = async () => window.fixtureStubs;
 export const getMyPayStub = async () => window.fixtureStub;
 export const listMyCashTips = async () => [];
 export const declareMyCashTip = async (restaurantId, payload) => { window.fixtureCalls.push({ method: 'post', path: 'cash-declarations/mine', body: payload }); return { declaration: { id: 5, status: 'pending', amount_cents: payload.amountCents, business_date: payload.date }, replayed: false }; };
+export const getMySchedule = async () => window.fixtureSchedule;
+export const acknowledgeMyShift = async (restaurantId, shiftId) => { window.fixtureCalls.push({ method: 'post', path: 'schedule/mine/' + shiftId + '/acknowledge' }); return { shift_id: shiftId, acknowledgement_state: 'acknowledged', acknowledged_at: new Date().toISOString() }; };
 export const confirmCashTipDeclaration = async () => null;
 export const rejectCashTipDeclaration = async () => null;`;
 
@@ -112,6 +114,7 @@ async function buildBundle(memberRestaurants, scenario = {}) {
       };
       window.fixtureTips={from_date:'2026-10-05',to_date:'2026-11-03',timezone:'America/New_York',currencies:[{currency:'USD',pooling_enabled:false,gross_tips_cents:2000,tip_out_cents:0,tip_in_cents:0,net_tips_cents:2000}],cash_tips:[{id:5,business_date:'2026-10-06',amount_cents:3000,status:'pending',note:null}]};
       window.fixturePay={from_date:'2026-10-05',to_date:'2026-11-03',timezone:'America/New_York',currency:'USD',currency_minor_unit_decimals:2,employee:{user_id:'emp-1',hours:10,regular_hours:10,overtime_hours:0,doubletime_hours:0,hourly_wage_cents:1500,regular_wages_cents:15000,overtime_wages_cents:0,doubletime_wages_cents:0,wages_cents:15000,meal_break_premium_cents:0,predictability_premium_cents:0,gross_tips_cents:2000,net_tips_cents:2000,total_pay_cents:17000}};
+      window.fixtureSchedule=[{id:11,shift_date:new Date(Date.now()+86400000).toISOString().slice(0,10),start_time:'09:00',end_time:'17:00',role_label:'Server',location_id:71,location_name:'Downtown',timezone:'America/New_York',expected_hours:8,published_at:new Date().toISOString(),changed_after_publish:true,premium_due:true,acknowledgement_state:'needs_acknowledgement',acknowledged_at:null}];
       window.fixtureStubs=[{pay_run_id:12,period_from:'2026-10-05',period_to:'2026-10-11',status:'finalized',finalized_at:'2026-10-12T12:00:00Z',staff_label:'Test Worker',total_pay_cents:17000}];
       window.fixtureStub={pay_run:{id:12,period_from:'2026-10-05',period_to:'2026-10-11',status:'finalized',finalized_at:'2026-10-12T12:00:00Z',totals:{}},line:{staff_label:'Test Worker',regular_hours:10,overtime_hours:0,doubletime_hours:0,hourly_wage_cents:1500,regular_wages_cents:15000,overtime_wages_cents:0,doubletime_wages_cents:0,wages_cents:15000,meal_break_premium_cents:0,predictability_premium_cents:0,gross_tips_cents:2000,net_tips_cents:2000,total_pay_cents:17000}};
       createRoot(document.getElementById('root')).render(<I18nextProvider i18n={i18n}><MemoryRouter initialEntries={['/restaurants/7/portal']}><Routes><Route path="/restaurants/:restaurantId/portal" element={<RestaurantEmployeePortalPage />} /></Routes></MemoryRouter></I18nextProvider>);`, resolveDir: root, loader: 'jsx' },
@@ -157,7 +160,7 @@ test('member sees their restaurant brand, the time clock, and the availability a
     // OxSteed appears exactly once, small, in the footer.
     assert.equal(await page.getByText('Powered by OxSteed').count(), 1);
     // All five tabs exist; My shift is the default tab with the clock.
-    for (const tab of ['My shift', 'My tips', 'My pay', 'Availability', 'Swaps']) {
+    for (const tab of ['My shift', 'My schedule', 'My pay', 'Availability', 'Swaps']) {
       assert.equal(await page.getByRole('tab', { name: tab }).count(), 1);
     }
     await page.getByRole('button', { name: 'Clock in' }).waitFor({ state: 'visible', timeout: 10_000 });
@@ -175,24 +178,34 @@ test('member sees their restaurant brand, the time clock, and the availability a
     // Support entry and captioned QR.
     assert.equal(await page.getByRole('button', { name: 'Get help' }).count(), 1);
     await page.getByText(/Scanning never clocks anyone in/).waitFor({ state: 'visible', timeout: 10_000 });
-    // My tips (Track B): the employee's own tip summary, the pending
-    // cash-tip declaration, and the Employed by line.
+    // My schedule (D-2334): published-shift contract with changed and
+    // premium evidence; acknowledging records the exact terms.
     // Tab pattern: arrow key moves selection and focus.
     await page.getByRole('tab', { name: 'My shift' }).focus();
     await page.keyboard.press('ArrowRight');
-    await page.getByText(/Current period means the last 30 days/).waitFor({ state: 'visible', timeout: 10_000 });
-    await page.getByText('Net tips').waitFor({ state: 'visible', timeout: 10_000 });
-    assert.equal(await page.getByText('$20.00').count(), 2);
+    await page.getByText(/Your published shifts/).waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText('Changed after publishing').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText('Change premium due').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText('Not confirmed yet').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByRole('button', { name: 'I saw this shift' }).click();
+    await page.getByText('Confirmed', { exact: true }).waitFor({ state: 'visible', timeout: 10_000 });
+    // My pay (D-2335): tips folded in under the shared period, with the
+    // pending cash-tip declaration and the Employed by lines.
+    await page.getByRole('tab', { name: 'My pay' }).click();
+    await page.getByText(/Current period means the last 30 days/).first().waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText('Net tips').first().waitFor({ state: 'visible', timeout: 10_000 });
+    assert.equal(await page.getByText('$20.00').count(), 4);
     assert.equal(await page.getByText('Pending', { exact: true }).count(), 1);
-    assert.equal(await page.getByText('Employed by Test Bistro').count(), 1);
+    assert.equal(await page.getByText('Employed by Test Bistro').count(), 2);
     // Declaring a cash tip posts a pending declaration.
     await page.getByLabel('Amount (USD)').fill('25');
     await page.getByRole('button', { name: 'Declare cash tip' }).click();
     await page.getByText('Cash tip declared. It counts toward your pay after a manager confirms it.').waitFor({ state: 'visible', timeout: 10_000 });
     const calls = await page.evaluate(() => window.fixtureCalls.filter((c) => c.method === 'post'));
-    assert.equal(calls.length, 1);
-    assert.equal(calls[0].path, 'cash-declarations/mine');
-    assert.equal(calls[0].body.amountCents, 2500);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[0].path, 'schedule/mine/11/acknowledge');
+    assert.equal(calls[1].path, 'cash-declarations/mine');
+    assert.equal(calls[1].body.amountCents, 2500);
     // My pay (Track B): the period pay summary, the finalized stubs,
     // and the stub detail from the finalized run.
     await page.getByRole('tab', { name: 'My pay' }).click();
@@ -205,7 +218,7 @@ test('member sees their restaurant brand, the time clock, and the availability a
     await page.getByText(/Finalized on/).waitFor({ state: 'visible', timeout: 10_000 });
     // The stub detail carries its own Employed by line on top of the
     // panel's, so the open stub shows it twice.
-    assert.equal(await page.getByText('Employed by Test Bistro').count(), 2);
+    assert.equal(await page.getByText('Employed by Test Bistro').count(), 3);
     // Availability (Track C): the weekly editor. Adding Monday hours
     // and saving PUTs the windows and re-reads them, so the saved
     // values shown are the read-back, not optimistic state.
@@ -357,7 +370,7 @@ test('phase 0: ticking worked-so-far and break warn never blocks clock-out', { t
         breaks: [{ started_at: new Date(nowMs - 15 * 60 * 1000).toISOString(), ended_at: null }],
       };
     });
-    await page.getByRole('tab', { name: 'My tips' }).click();
+    await page.getByRole('tab', { name: 'My schedule' }).click();
     await page.getByRole('tab', { name: 'My shift' }).click();
     await page.getByText(/On break since/).waitFor({ state: 'visible', timeout: 10_000 });
     // Clock out stays enabled on break; warn dialog with reason, then
