@@ -359,6 +359,7 @@ export default function LearnCohortsAdmin() {
                 <div>
                   {session.title} — {new Date(session.scheduledAt).toLocaleString()} · {session.durationMinutes} min · {session.mode} · {session.status}
                   {session.facilitatorName ? ` · ${session.facilitatorName}` : ''}
+                  {session.recordedAfterSession ? ` · ${t('adminLearnCohorts.recordedAfterSession')}` : ''}
                 </div>
                 {session.status === 'scheduled' && (
                   <div>
