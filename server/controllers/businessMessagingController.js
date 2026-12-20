@@ -273,16 +273,39 @@ async function getConversation(req, res, next) {
     }
     let orderRail = null;
     if (conversation.conversation_type === 'customer' && conversation.customer_id) {
+      // Store boundary: a location-assigned member only sees rail orders
+      // at their assigned locations (mirrors needsAttention countFoodOrders);
+      // the owner and members with no location assignment keep all stores.
       const activeOrders = await pool.query(
-        `SELECT id, status, fulfillment_type, payment_status, total_cents,
-                currency_code, queue_number, promised_at, pickup_code,
-                pickup_code_verified_at
-           FROM food_orders
-          WHERE business_id = $1 AND customer_id = $2
-            AND status = ANY($3::text[])
-          ORDER BY created_at DESC, id DESC
+        `SELECT fo.id, fo.status, fo.fulfillment_type, fo.payment_status,
+                fo.total_cents, fo.currency_code, fo.queue_number,
+                fo.promised_at, fo.pickup_code, fo.pickup_code_verified_at
+           FROM food_orders fo
+          WHERE fo.business_id = $1 AND fo.customer_id = $2
+            AND fo.status = ANY($3::text[])
+            AND (
+              EXISTS (SELECT 1 FROM businesses b
+                       WHERE b.id = fo.business_id AND b.user_id = $4)
+              OR NOT EXISTS (
+                SELECT 1 FROM business_members bm
+                  JOIN restaurant_location_memberships lm
+                    ON lm.membership_id = bm.id
+                   AND lm.restaurant_id = fo.restaurant_id
+                   AND lm.status = 'active'
+                 WHERE bm.business_id = fo.business_id
+                   AND bm.member_id = $4 AND bm.status = 'active')
+              OR fo.location_id IN (
+                SELECT lm.location_id FROM business_members bm
+                  JOIN restaurant_location_memberships lm
+                    ON lm.membership_id = bm.id
+                   AND lm.restaurant_id = fo.restaurant_id
+                   AND lm.status = 'active'
+                 WHERE bm.business_id = fo.business_id
+                   AND bm.member_id = $4 AND bm.status = 'active')
+            )
+          ORDER BY fo.created_at DESC, fo.id DESC
           LIMIT 2`,
-        [businessId, conversation.customer_id, ACTIVE_ORDER_STATUSES]
+        [businessId, conversation.customer_id, ACTIVE_ORDER_STATUSES, req.user.id]
       );
       let itemRows = [];
       if (activeOrders.rows.length === 1) {

@@ -95,7 +95,10 @@ describe('messages legs wiring', () => {
     const ctrl = read('controllers/businessMessagingController.js');
     expect(ctrl).toContain('resolveBusinessOrderRail');
     expect(ctrl).toContain("conversation.conversation_type === 'customer' && conversation.customer_id");
-    expect(ctrl).toContain('WHERE business_id = $1 AND customer_id = $2');
+    expect(ctrl).toContain('WHERE fo.business_id = $1 AND fo.customer_id = $2');
+    // Store boundary: location-assigned members see only their stores' orders.
+    expect(ctrl).toContain('restaurant_location_memberships');
+    expect(ctrl).toContain('fo.location_id IN');
     expect(ctrl).toContain('LIMIT 2');
     expect(ctrl).toContain('order_rail: orderRail');
     // D-2371: assignee name resolved server-side, never a raw UUID in UI.
