@@ -32,7 +32,8 @@ const STATUS_KEYS = {
 // Proof must be an attested method, not an arbitrary string. One
 // allowlist for the online proof endpoint, the handoff path, and
 // offline signed proof events.
-const RUNNER_PROOF_METHODS = new Set(['photo', 'signature', 'customer_name', 'delivery', 'note']);
+// Phase 2 (D-2358) adds customer_code, the top of the proof ladder.
+const RUNNER_PROOF_METHODS = new Set(['customer_code', 'photo', 'signature', 'customer_name', 'delivery', 'note']);
 
 function normalizeProofMethod(value) {
   if (value === undefined || value === null) return null;

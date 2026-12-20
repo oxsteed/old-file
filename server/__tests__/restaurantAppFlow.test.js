@@ -2182,10 +2182,13 @@ describe('restaurant app-flow backend', () => {
   test('creates runner settlement for delivery fee and tip reconciliation', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [accessRow()] })
-      .mockResolvedValueOnce({ rows: [{ id: 901, food_order_id: ORDER_ID, assigned_to: USER_ID, task_status: 'Completed', handoff_at: '2026-06-21T04:10:00.000Z' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 901, food_order_id: ORDER_ID, assigned_to: USER_ID, task_status: 'Completed', handoff_at: '2026-06-21T04:10:00.000Z', currency_code: 'USD' }] })
       .mockResolvedValueOnce({ rows: [] }) // no unresolved offline conflict (D-2339)
-      .mockResolvedValueOnce({ rows: [{ id: 1100, status: 'pending' }] })
-      .mockResolvedValueOnce({ rows: [{ id: 1101, task_id: 901, delivery_fee_cents: 300, tip_cents: 200, status: 'approved' }] });
+      .mockResolvedValueOnce({ rows: [] }) // no open proof dispute (D-2358)
+      .mockResolvedValueOnce({ rows: [{ id: 1100, status: 'pending', delivery_fee_cents: 300, tip_cents: 200, cash_collected_cents: 0, cash_remitted_cents: 0 }] })
+      .mockResolvedValueOnce({ rows: [{ id: 1101, restaurant_id: RESTAURANT_ID, task_id: 901, runner_user_id: USER_ID, delivery_fee_cents: 300, tip_cents: 200, cash_collected_cents: 0, cash_remitted_cents: 0, status: 'approved' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 2101 }] }) // settlement event
+      .mockResolvedValue({ rows: [{ id: 3101 }] }); // ledger dual-write (D-2356)
 
     const res = await request(buildApp())
       .post(`/api/restaurants/${RESTAURANT_ID}/runner/tasks/901/settlements`)
@@ -2202,10 +2205,13 @@ describe('restaurant app-flow backend', () => {
       .mockResolvedValueOnce({ rows: [{ location_id: 77 }] })
       .mockResolvedValueOnce({ rows: [{ code: 'runner.manage', allow: true }] })
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ id: 901, location_id: 77, food_order_id: ORDER_ID, assigned_to: USER_ID, task_status: 'Completed', handoff_at: '2026-06-21T04:10:00.000Z' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 901, location_id: 77, food_order_id: ORDER_ID, assigned_to: USER_ID, task_status: 'Completed', handoff_at: '2026-06-21T04:10:00.000Z', currency_code: 'USD' }] })
       .mockResolvedValueOnce({ rows: [] }) // no unresolved offline conflict (D-2339)
-      .mockResolvedValueOnce({ rows: [{ id: 1100, status: 'pending' }] })
-      .mockResolvedValueOnce({ rows: [{ id: 1101, location_id: 77, task_id: 901, delivery_fee_cents: 300, tip_cents: 200, status: 'approved' }] });
+      .mockResolvedValueOnce({ rows: [] }) // no open proof dispute (D-2358)
+      .mockResolvedValueOnce({ rows: [{ id: 1100, status: 'pending', delivery_fee_cents: 300, tip_cents: 200, cash_collected_cents: 0, cash_remitted_cents: 0 }] })
+      .mockResolvedValueOnce({ rows: [{ id: 1101, restaurant_id: RESTAURANT_ID, location_id: 77, task_id: 901, runner_user_id: USER_ID, delivery_fee_cents: 300, tip_cents: 200, cash_collected_cents: 0, cash_remitted_cents: 0, status: 'approved' }] })
+      .mockResolvedValueOnce({ rows: [{ id: 2101 }] }) // settlement event
+      .mockResolvedValue({ rows: [{ id: 3101 }] }); // ledger dual-write (D-2356)
 
     const res = await request(buildApp('00000000-0000-4000-8000-000000000128'))
       .post(`/api/restaurants/${RESTAURANT_ID}/runner/tasks/901/settlements`)

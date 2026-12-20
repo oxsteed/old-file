@@ -70,6 +70,7 @@ const STORE_TABLES = [
   'restaurant_printer_settings',
   'restaurant_reservations',
   'restaurant_retention_policies',
+  'restaurant_runner_cash_ledger_events',
   'restaurant_runner_dispatch_events',
   'restaurant_runner_offline_events',
   'restaurant_runner_presence',
@@ -137,6 +138,7 @@ const REVIEWED = {
   'services/careers/profileFacts.js': CUSTOMER_OR_SELF,
   'services/cardStoreForward.js': SCOPED_CALLER,
   'services/runnerJobContract.js': SCOPED_CALLER, // D-2296 SQL fragments/projection only; dashboard/offers callers scope restaurant + location and own-task for non-managers
+  'services/runnerCashLedger.js': SCOPED_CALLER, // D-2356 ledger append helper only; settlement/proof/dispute callers resolved restaurant + location scope and locked the scoped row first
   // D-2345 offline punch apply; clock-in store resolves through
   // payrollLocation and every punch row is own-user + business scoped
   // under the entry lock. The punch inbox is business_id-scoped (no

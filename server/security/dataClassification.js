@@ -101,6 +101,15 @@ const OVERRIDES = {
   'public.business_staff_offline_punch_resolutions.resolution': ['O1', 'plaintext-justified', 'Closed resolution enum (acknowledged), check-constrained; not user content.'],
   'public.business_staff_offline_punch_resolutions.resolved_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
   'public.restaurant_exception_snoozes.reason': ['S3', 'plaintext-debt', 'phase2-personal: operator-authored snooze reason, field-encrypt'],
+  // Runner Phase 2 (D-2356..D-2360): actor FKs and the service-generated
+  // idempotency key are operational; free-text reasons, recipient name,
+  // and artifact reference stay named S3 debt. Proof codes are hash-only.
+  'public.restaurant_runner_cash_ledger_events.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key (settlement-event/correction/backfill ids); carries no user content.'],
+  'public.restaurant_runner_proofs.disputed_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.restaurant_runner_proofs.dispute_resolved_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.restaurant_runner_tasks.proof_code_issued_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.restaurant_runner_settlements.paid_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.restaurant_runner_settlements.reversed_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
 };
 
 const O1_JUSTIFICATIONS = {

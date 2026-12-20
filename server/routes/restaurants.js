@@ -714,6 +714,15 @@ router.patch('/:restaurantId/runner/tasks/:taskId/status', requireRestaurantAcce
 router.post('/:restaurantId/runner/tasks/:taskId/proofs', requireRestaurantAccess(), runner.logProof);
 router.post('/:restaurantId/runner/tasks/:taskId/issues', requireRestaurantAccess(), runner.reportIssue);
 router.post('/:restaurantId/runner/tasks/:taskId/payment-notes', rejectImpersonated, requireRestaurantAccess(), runner.logPaymentNote);
+// Runner Phase 2 (D-2356..D-2360): append-only cash ledger, proof
+// ladder, dispute, correction, and paid reversal. Money/custody
+// mutations reject impersonated sessions.
+router.get('/:restaurantId/runner/ledger', requireRestaurantAccess(), runner.getRunnerLedger);
+router.post('/:restaurantId/runner/tasks/:taskId/proof-code', rejectImpersonated, requireRestaurantAccess(), runner.issueProofCode);
+router.post('/:restaurantId/runner/proofs/:proofId/dispute', rejectImpersonated, requireRestaurantAccess(), runner.disputeRunnerProof);
+router.post('/:restaurantId/runner/proofs/:proofId/dispute/resolve', rejectImpersonated, requireRestaurantAccess(), runner.resolveRunnerProofDispute);
+router.post('/:restaurantId/runner/settlements/:settlementId/corrections', rejectImpersonated, requireRestaurantAccess(), runner.correctRunnerSettlement);
+router.post('/:restaurantId/runner/settlements/:settlementId/reverse', rejectImpersonated, requireRestaurantAccess(), runner.reverseRunnerSettlement);
 // Runner Phase 3 offline (D-2337): signed custody event sync. Device
 // enrollment, sync, revocation, and conflict acknowledgement are
 // custody/manager actions, never impersonated sessions.

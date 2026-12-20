@@ -2799,6 +2799,7 @@ html.dark .fd-crew-prio-low { background: #14532d; color: #86efac; }
   color: var(--app-text, #0f172a);
 }
 html.dark .fd-runner-section-title { color: #e2e8f0; }
+.fd-runner-ledger-section { margin-top: 2rem; }
 .fd-runner-list { display: flex; flex-direction: column; gap: 0.75rem; }
 .fd-runner-card {
   background: var(--card-bg, #fff);
