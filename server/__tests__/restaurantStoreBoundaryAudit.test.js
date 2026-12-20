@@ -77,7 +77,6 @@ const STORE_TABLES = [
   'restaurant_runner_settlements',
   'restaurant_runner_tasks',
   'restaurant_schedule_versions',
-  'restaurant_shift_ledger_disputes',
   'restaurant_shift_ledger_events',
   'restaurant_scheduled_menu_changes',
   'restaurant_scheduled_reports',
