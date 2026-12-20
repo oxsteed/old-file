@@ -1,6 +1,9 @@
 'use strict';
 
 const { computedHours } = require('./restaurantPunchHours');
+// Portal Phase 1 ledger (D-2385): offboarding close is a clock_out
+// fact on the employee chain in the offboarding transaction.
+const shiftLedger = require('./restaurantShiftLedger');
 
 // G6 finding 8: the offboarding punch close follows the same policy as
 // the close-of-day sweep (restaurantPunchCloseout.AUTO_CLOSE_CAP_HOURS):
@@ -300,6 +303,24 @@ async function applyStaffOffboarding(client, {
       [closeAt.toISOString(), hours > 0 ? hours : null, entry.id, businessId]);
     if (!updated.length) continue;
     punchesClosed += 1;
+    await shiftLedger.appendShiftLedgerEvent(client, {
+      businessId,
+      locationId: entry.location_id,
+      employeeUserId: userId,
+      timeEntryId: entry.id,
+      eventType: 'clock_out',
+      actorUserId: removedBy || null,
+      actorRole: 'system',
+      source: 'system',
+      occurredAt: closeAt.toISOString(),
+      workDate: entry.entry_date,
+      beforeClockInAt: entry.clock_in_at,
+      afterClockInAt: entry.clock_in_at,
+      afterClockOutAt: closeAt.toISOString(),
+      hoursWorked: hours > 0 ? hours : null,
+      idempotencyKey: `system-close:${entry.id}:${closeAt.toISOString()}`,
+      payload: { system_close_reason: 'offboarded' },
+    });
     await client.query(
       `INSERT INTO business_time_entry_edits
          (entry_id, business_id, editor_user_id, approved_by, field, old_value, new_value, reason)

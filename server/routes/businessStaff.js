@@ -71,6 +71,15 @@ router.delete('/:businessId/staff/offline-punch/devices/:deviceId', requireAuth,
 router.post  ('/:businessId/staff/offline-punch/sync',    requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'any' }), requirePermission('calendar.manage_self'), ctrl.syncOfflinePunches);
 router.get   ('/:businessId/staff/offline-punch/conflicts', requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('calendar.view_self'), ctrl.listOfflinePunchConflicts);
 router.post  ('/:businessId/staff/offline-punch/conflicts/:eventId/acknowledge', requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'manager' }), requirePermission('calendar.manage_all'), ctrl.acknowledgeOfflinePunchConflict);
+// Portal Phase 1 shift ledger (D-2385..D-2388): own timeline for
+// employees, store-scoped timeline/export/dispute queue for managers
+// (controller scopes), dispute open is own-event only.
+router.get   ('/:businessId/staff/shift-ledger/mine',    requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('calendar.view_self'),     ctrl.listMyShiftLedger);
+router.get   ('/:businessId/staff/shift-ledger',         requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('calendar.view_all'), ctrl.listShiftLedger);
+router.get   ('/:businessId/staff/shift-ledger/export',  requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('payroll.view'),      ctrl.exportShiftLedger);
+router.post  ('/:businessId/staff/shift-ledger/:eventId/disputes', requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'any' }), requirePermission('calendar.manage_self'), ctrl.createShiftLedgerDispute);
+router.get   ('/:businessId/staff/shift-ledger-disputes', requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('calendar.view_self'),     ctrl.listShiftLedgerDisputes);
+router.post  ('/:businessId/staff/shift-ledger-disputes/:disputeId/resolve', requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'manager' }), requirePermission('calendar.manage_all'), ctrl.resolveShiftLedgerDispute);
 router.post  ('/:businessId/staff/time-entries/:entryId/corrections', requireAuth, rejectImpersonated, requireBusinessAccess({ minRole: 'any' }), requirePermission('calendar.manage_self'), ctrl.requestTimeEntryCorrection);
 router.get   ('/:businessId/staff/time-entry-corrections',     requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('calendar.view_all'), ctrl.listTimeEntryCorrections);
 router.get   ('/:businessId/staff/time-entry-corrections/mine', requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('calendar.view_self'), ctrl.listMyTimeEntryCorrections);

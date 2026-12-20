@@ -11090,6 +11090,25 @@
         "decided": "Correction traitée",
         "decideFail": "Impossible de traiter la correction"
       },
+      "shiftLedger": {
+        "title": "Contestations du registre de quarts",
+        "body": "Un employé a contesté un registre de son livre de quarts. Résoudre ferme la contestation ; cela ne change ni le pointage ni la paie. Utilisez une correction de pointage si le registre doit changer.",
+        "resolve": "Résoudre",
+        "reject": "Refuser",
+        "export": "Exporter le registre",
+        "decided": "Contestation décidée",
+        "decideFail": "Échec de la décision sur la contestation",
+        "exportVerified": "Export téléchargé. La chaîne du registre est vérifiée.",
+        "exportUnverified": "Export téléchargé. La chaîne n'a pas pu être entièrement vérifiée ; vérifiez le fichier.",
+        "exportFail": "Échec de l'export",
+        "categories": {
+          "wrong_time": "Heure incorrecte",
+          "missing_punch": "Pointage manquant",
+          "break": "Problème de pause",
+          "schedule": "Problème d'horaire",
+          "other": "Autre chose"
+        }
+      },
       "offlineConflicts": {
         "title": "Pointages hors ligne à revoir",
         "body": "Ces pointages ont été enregistrés hors ligne et n'ont pas pu être appliqués automatiquement. Confirmer ferme la révision ; cela ne change pas le pointage. Utilisez une correction si le registre doit changer.",
@@ -34626,6 +34645,52 @@
       "offlineSyncing": "Synchronisation..."
     },
     "employeePortal": {
+      "ledger": {
+        "title": "Mon registre de quarts",
+        "note": "Chaque pointage, pause, publication d'horaire et changement d'un responsable sur votre registre, dans l'ordre. Les registres ne peuvent pas être modifiés ni supprimés ; si l'un est faux, contestez-le et un responsable le vérifiera.",
+        "loadError": "Impossible de charger votre registre de quarts.",
+        "empty": "Aucun registre de quart pour le moment. Les nouveaux pointages et changements d'horaire apparaîtront ici.",
+        "byManager": "par {{name}}",
+        "bySystem": "fermé par le système",
+        "offlineSynced": "synchronisé hors ligne",
+        "disputeButton": "Contester",
+        "disputeOpen": "Contestation ouverte",
+        "categoryLabel": "Qu'est-ce qui ne va pas ?",
+        "reasonLabel": "Expliquez à votre responsable ce qui s'est passé",
+        "submitDispute": "Envoyer la contestation",
+        "disputeSubmitted": "Contestation envoyée. Un responsable la vérifiera ; votre registre et votre paie ne changent pas tant qu'une correction n'est pas approuvée.",
+        "actionError": "Cela n'a pas été enregistré. Vérifiez votre connexion et réessayez.",
+        "loadOlder": "Charger les registres plus anciens",
+        "myDisputes": "Mes contestations",
+        "events": {
+          "shift_published": "Quart publié",
+          "clock_in": "Entrée pointée",
+          "clock_out": "Sortie pointée",
+          "break_start": "Pause commencée",
+          "break_end": "Pause terminée",
+          "attestation": "Déclaration de pause",
+          "correction_requested": "Correction demandée",
+          "correction_approved": "Correction approuvée",
+          "correction_rejected": "Correction refusée",
+          "manager_edit": "Un responsable a changé ce registre",
+          "void": "Registre annulé par un responsable",
+          "dispute_opened": "Contestation ouverte",
+          "dispute_resolved": "Contestation décidée",
+          "generic": "Registre de quart"
+        },
+        "categories": {
+          "wrong_time": "Heure incorrecte",
+          "missing_punch": "Pointage manquant",
+          "break": "Problème de pause",
+          "schedule": "Problème d'horaire",
+          "other": "Autre chose"
+        },
+        "disputeStatus": {
+          "open": "Ouverte, en attente d'un responsable",
+          "resolved": "Résolue",
+          "rejected": "Non acceptée"
+        }
+      },
       "title": "Portail employé",
       "tabs": {
         "myshift": "Mon poste",

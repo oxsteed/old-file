@@ -36,6 +36,9 @@ const breakAttestationService = require('../services/restaurantBreakAttestation'
 // Portal Phase 2 offline clock (D-2345..D-2348): signed punch queue on
 // the shared runner offline primitives; see portalOfflinePunch.js.
 const portalOffline = require('../services/portalOfflinePunch');
+// Portal Phase 1 ledger (D-2385..D-2388): append-only hash-chained
+// shift ledger dual-written in the same transaction as each punch fact.
+const shiftLedger = require('../services/restaurantShiftLedger');
 const runnerOffline = require('../services/runnerOffline');
 
 // Shifts
@@ -908,11 +911,24 @@ exports.createManualTimeEntry = async (req, res, next) => {
 
     const locationId = await payrollLocation(businessId, req.user?.id, req.body.locationId ?? req.body.location_id ?? null);
     await workforce.assertStaff(storeContext, user_id, pool, locationId);
-    const { rows } = await pool.query(
-      `INSERT INTO business_time_entries (business_id, user_id, entry_date, hours_worked, description, approved_by, source, location_id)
-       VALUES ($1,$2,$3,$4,$5,$6,'manual',$7) RETURNING *`,
-      [businessId, user_id, entry_date || new Date().toISOString().split('T')[0], hours, description || null, userId, locationId]
-    );
+    const rows = await withTransaction(pool, async (client) => {
+      const inserted = await client.query(
+        `INSERT INTO business_time_entries (business_id, user_id, entry_date, hours_worked, description, approved_by, source, location_id)
+         VALUES ($1,$2,$3,$4,$5,$6,'manual',$7) RETURNING *`,
+        [businessId, user_id, entry_date || new Date().toISOString().split('T')[0], hours, description || null, userId, locationId]
+      );
+      await shiftLedger.appendShiftLedgerEvent(client, {
+        businessId, locationId, employeeUserId: user_id,
+        timeEntryId: inserted.rows[0].id, eventType: 'manager_edit',
+        actorUserId: userId, actorRole: 'manager', source: 'manager',
+        occurredAt: new Date().toISOString(),
+        workDate: inserted.rows[0].entry_date,
+        hoursWorked: hours,
+        idempotencyKey: `manual-entry:${inserted.rows[0].id}`,
+        payload: { manual_entry: true, entry_source: 'manual' },
+      });
+      return inserted.rows;
+    }, 'manual_time_entry');
     // S-16: time entries feed payroll; creating one is an auditable
     // staff action.
     await logBusinessAction(req, {
@@ -1189,7 +1205,18 @@ exports.clockIn = async (req, res, next) => {
          RETURNING *`,
         [businessId, req.user.id, timezone, source, JSON.stringify(punchMeta), locationId]
       );
-      return rows[0] || null;
+      if (!rows[0]) return null;
+      await shiftLedger.appendShiftLedgerEvent(client, {
+        businessId, restaurantId: punchCtx.restaurantId, locationId,
+        employeeUserId: req.user.id, timeEntryId: rows[0].id,
+        eventType: 'clock_in', actorUserId: req.user.id,
+        actorRole: 'employee', source: 'portal',
+        occurredAt: rows[0].clock_in_at, workDate: rows[0].entry_date,
+        storeTimezone: timezone, afterClockInAt: rows[0].clock_in_at,
+        idempotencyKey: `clock-in:${rows[0].id}`,
+        payload: { entry_source: source },
+      });
+      return rows[0];
     }, 'clock_in');
     if (!row) return res.status(409).json({ error: 'Already clocked in' });
     if (minorCheck.warnings?.length) {
@@ -1340,6 +1367,40 @@ exports.clockOut = async (req, res, next) => {
         attestation = recorded.attestation;
         disputed = recorded.disputed;
       }
+      await shiftLedger.appendShiftLedgerEvent(client, {
+        businessId, restaurantId, locationId: locked.location_id,
+        employeeUserId: locked.user_id, timeEntryId: locked.id,
+        eventType: 'clock_out', actorUserId: req.user.id,
+        actorRole: isOwner ? 'employee' : 'manager', source: 'portal',
+        occurredAt: closed.clock_out_at, workDate: closed.entry_date,
+        beforeClockInAt: locked.clock_in_at,
+        afterClockInAt: closed.clock_in_at,
+        afterClockOutAt: closed.clock_out_at,
+        hoursWorked: hours,
+        reason: openBreaks.length ? breakClockOutReason : null,
+        idempotencyKey: `clock-out:${locked.id}:${closed.clock_out_at instanceof Date ? closed.clock_out_at.toISOString() : closed.clock_out_at}`,
+        payload: {
+          break_count: effectiveBreaks.length,
+          open_break_closed: openBreaks.length > 0,
+          clocked_out_on_break: openBreaks.length > 0,
+          meal_break_premium_hours: premiumHours,
+        },
+      });
+      if (body && isOwner && attestation) {
+        await shiftLedger.appendShiftLedgerEvent(client, {
+          businessId, restaurantId, locationId: locked.location_id,
+          employeeUserId: locked.user_id, timeEntryId: locked.id,
+          eventType: 'attestation', actorUserId: req.user.id,
+          actorRole: 'employee', source: 'portal',
+          occurredAt: closed.clock_out_at, workDate: closed.entry_date,
+          idempotencyKey: `attestation:${attestation.id}`,
+          payload: {
+            meal_break_taken: Boolean(body.mealBreakTaken ?? body.meal_break_taken),
+            rest_break_taken: Boolean(body.restBreakTaken ?? body.rest_break_taken),
+            waived: Boolean(body.waived),
+          },
+        });
+      }
       return {
         closed, attestation, disputed, attestationError,
         openBreakCount: openBreaks.length, premiumHours, qualifies,
@@ -1451,16 +1512,32 @@ exports.recordBreakAttestation = async (req, res, next) => {
       return res.status(403).json({ error: 'Only the entry owner can attest to their break' });
     }
     const body = req.body || {};
-    const recorded = await breakAttestationService.recordBreakAttestation(pool, {
-      businessId,
-      userId: req.user.id,
-      timeEntryId: entry.id,
-      mealBreakTaken: body.mealBreakTaken ?? body.meal_break_taken,
-      restBreakTaken: body.restBreakTaken ?? body.rest_break_taken ?? false,
-      waived: body.waived ?? false,
-      waiverReason: body.waiverReason ?? body.waiver_reason ?? null,
-      attestedBy: req.user.id,
-    });
+    const recorded = await withTransaction(pool, async (client) => {
+      const result = await breakAttestationService.recordBreakAttestation(client, {
+        businessId,
+        userId: req.user.id,
+        timeEntryId: entry.id,
+        mealBreakTaken: body.mealBreakTaken ?? body.meal_break_taken,
+        restBreakTaken: body.restBreakTaken ?? body.rest_break_taken ?? false,
+        waived: body.waived ?? false,
+        waiverReason: body.waiverReason ?? body.waiver_reason ?? null,
+        attestedBy: req.user.id,
+      });
+      await shiftLedger.appendShiftLedgerEvent(client, {
+        businessId, locationId: entry.location_id,
+        employeeUserId: entry.user_id, timeEntryId: entry.id,
+        eventType: 'attestation', actorUserId: req.user.id,
+        actorRole: 'employee', source: 'portal',
+        occurredAt: new Date().toISOString(), workDate: entry.entry_date,
+        idempotencyKey: `attestation:${result.attestation.id}`,
+        payload: {
+          meal_break_taken: Boolean(body.mealBreakTaken ?? body.meal_break_taken),
+          rest_break_taken: Boolean(body.restBreakTaken ?? body.rest_break_taken),
+          waived: Boolean(body.waived),
+        },
+      });
+      return result;
+    }, 'break_attestation');
     res.json({
       attestation: recorded.attestation,
       missed_meal_break: recorded.missedMealBreak,
@@ -1517,6 +1594,19 @@ exports.punchBreak = async (req, res, next) => {
         [JSON.stringify(breaks), entryId, businessId]
       );
       if (!updated) return { missing: true };
+      const breakAt = action === 'start'
+        ? breaks[breaks.length - 1].started_at : openBreak.ended_at;
+      await shiftLedger.appendShiftLedgerEvent(client, {
+        businessId, locationId: locked.location_id,
+        employeeUserId: locked.user_id, timeEntryId: locked.id,
+        eventType: action === 'start' ? 'break_start' : 'break_end',
+        actorUserId: req.user.id,
+        actorRole: String(locked.user_id) === String(req.user.id) ? 'employee' : 'manager',
+        source: 'portal', occurredAt: breakAt, workDate: locked.entry_date,
+        afterClockInAt: locked.clock_in_at,
+        idempotencyKey: `break-${action}:${locked.id}:${breakAt}`,
+        payload: { break_count: breaks.length },
+      });
       return { entry: updated };
     }, 'punch_break');
     if (result.missing) return res.status(404).json({ error: 'Active entry not found' });
@@ -1575,23 +1665,44 @@ exports.editTimeEntry = async (req, res, next) => {
     // correction request for a different manager to decide instead.
     if (String(entry.user_id) === String(req.user.id)) {
       try {
-        const { rows } = await pool.query(
-          `INSERT INTO business_time_entry_corrections
-             (entry_id, business_id, requester_user_id,
-              requested_clock_in_at, requested_clock_out_at, clears_clock_out,
-              requested_description, reason)
-           VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-          [
-            entryId,
-            businessId,
-            req.user.id,
-            nextIn ? nextIn.toISOString() : null,
-            nextOut ? nextOut.toISOString() : null,
-            clock_out_at === null,
-            description !== undefined ? (description || null) : null,
-            String(reason).slice(0, 1000),
-          ]
-        );
+        const rows = await withTransaction(pool, async (client) => {
+          const inserted = await client.query(
+            `INSERT INTO business_time_entry_corrections
+               (entry_id, business_id, requester_user_id,
+                requested_clock_in_at, requested_clock_out_at, clears_clock_out,
+                requested_description, reason)
+             VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+            [
+              entryId,
+              businessId,
+              req.user.id,
+              nextIn ? nextIn.toISOString() : null,
+              nextOut ? nextOut.toISOString() : null,
+              clock_out_at === null,
+              description !== undefined ? (description || null) : null,
+              String(reason).slice(0, 1000),
+            ]
+          );
+          await shiftLedger.appendShiftLedgerEvent(client, {
+            businessId, locationId: entry.location_id,
+            employeeUserId: entry.user_id, timeEntryId: entry.id,
+            eventType: 'correction_requested', actorUserId: req.user.id,
+            actorRole: 'manager', source: 'manager',
+            occurredAt: new Date().toISOString(), workDate: entry.entry_date,
+            beforeClockInAt: entry.clock_in_at,
+            beforeClockOutAt: entry.clock_out_at,
+            afterClockInAt: nextIn ? nextIn.toISOString() : entry.clock_in_at,
+            afterClockOutAt: clock_out_at === null ? null
+              : (nextOut ? nextOut.toISOString() : entry.clock_out_at),
+            reason: String(reason).slice(0, 1000),
+            idempotencyKey: `correction-requested:${inserted.rows[0].id}`,
+            payload: {
+              correction_id: Number(inserted.rows[0].id),
+              changed_fields: changes.map((c) => c.field),
+            },
+          });
+          return inserted.rows;
+        }, 'correction_request_self_edit');
         return res.status(201).json(presentCorrection(rows[0]));
       } catch (err) {
         // 23505: the one-pending-correction-per-entry unique index.
@@ -1650,6 +1761,21 @@ exports.editTimeEntry = async (req, res, next) => {
           ]
         );
       }
+      await shiftLedger.appendShiftLedgerEvent(client, {
+        businessId, locationId: entry.location_id,
+        employeeUserId: entry.user_id, timeEntryId: entry.id,
+        eventType: 'manager_edit', actorUserId: req.user.id,
+        actorRole: 'manager', source: 'manager',
+        occurredAt: new Date().toISOString(), workDate: entry.entry_date,
+        beforeClockInAt: entry.clock_in_at,
+        beforeClockOutAt: entry.clock_out_at,
+        afterClockInAt: row.rows[0].clock_in_at,
+        afterClockOutAt: row.rows[0].clock_out_at,
+        hoursWorked: row.rows[0].hours_worked,
+        reason: String(reason).slice(0, 1000),
+        idempotencyKey: `manager-edit:${entry.id}:${crypto.randomUUID()}`,
+        payload: { changed_fields: changes.map((c) => c.field) },
+      });
       await client.query('COMMIT');
       return res.json(presentTimeEntry(row.rows[0]));
     } catch (err) {
@@ -1707,6 +1833,19 @@ exports.voidTimeEntry = async (req, res, next) => {
           description: entry.description,
         },
         after_state: { voided: true, void_reason: String(reason).slice(0, 1000) },
+      });
+      await shiftLedger.appendShiftLedgerEvent(client, {
+        businessId, locationId: entry.location_id,
+        employeeUserId: entry.user_id, timeEntryId: entry.id,
+        eventType: 'void', actorUserId: req.user.id,
+        actorRole: 'manager', source: 'manager',
+        occurredAt: row.rows[0].voided_at, workDate: entry.entry_date,
+        beforeClockInAt: entry.clock_in_at,
+        beforeClockOutAt: entry.clock_out_at,
+        hoursWorked: entry.hours_worked,
+        reason: String(reason).slice(0, 1000),
+        idempotencyKey: `void:${entry.id}`,
+        payload: { changed_fields: ['voided_at'] },
       });
       await client.query('COMMIT');
       return res.json(presentTimeEntry(row.rows[0]));
@@ -1800,23 +1939,41 @@ exports.requestTimeEntryCorrection = async (req, res, next) => {
     if (mergedIn && mergedOut && mergedOut <= mergedIn) {
       return res.status(400).json({ error: 'clock_out_at must be after clock_in_at' });
     }
-    const { rows } = await pool.query(
-      `INSERT INTO business_time_entry_corrections
-         (entry_id, business_id, requester_user_id,
-          requested_clock_in_at, requested_clock_out_at, clears_clock_out,
-          requested_description, reason)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
-      [
-        entryId,
-        businessId,
-        req.user.id,
-        nextIn ? nextIn.toISOString() : null,
-        nextOut ? nextOut.toISOString() : null,
-        clock_out_at === null,
-        description !== undefined ? (description || null) : null,
-        String(reason).slice(0, 1000),
-      ]
-    );
+    const rows = await withTransaction(pool, async (client) => {
+      const inserted = await client.query(
+        `INSERT INTO business_time_entry_corrections
+           (entry_id, business_id, requester_user_id,
+            requested_clock_in_at, requested_clock_out_at, clears_clock_out,
+            requested_description, reason)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8) RETURNING *`,
+        [
+          entryId,
+          businessId,
+          req.user.id,
+          nextIn ? nextIn.toISOString() : null,
+          nextOut ? nextOut.toISOString() : null,
+          clock_out_at === null,
+          description !== undefined ? (description || null) : null,
+          String(reason).slice(0, 1000),
+        ]
+      );
+      await shiftLedger.appendShiftLedgerEvent(client, {
+        businessId, locationId: entry.location_id,
+        employeeUserId: entry.user_id, timeEntryId: entry.id,
+        eventType: 'correction_requested', actorUserId: req.user.id,
+        actorRole: String(entry.user_id) === String(req.user.id) ? 'employee' : 'manager',
+        source: 'portal',
+        occurredAt: new Date().toISOString(), workDate: entry.entry_date,
+        beforeClockInAt: entry.clock_in_at,
+        beforeClockOutAt: entry.clock_out_at,
+        afterClockInAt: mergedIn ? mergedIn.toISOString() : null,
+        afterClockOutAt: mergedOut ? mergedOut.toISOString() : null,
+        reason: String(reason).slice(0, 1000),
+        idempotencyKey: `correction-requested:${inserted.rows[0].id}`,
+        payload: { correction_id: Number(inserted.rows[0].id) },
+      });
+      return inserted.rows;
+    }, 'correction_request');
     return res.status(201).json(presentCorrection(rows[0]));
   } catch (err) {
     // 23505: the one-pending-correction-per-entry unique index.
@@ -1900,6 +2057,18 @@ exports.decideTimeEntryCorrection = async (req, res, next) => {
             WHERE id = $3 AND business_id = $4 RETURNING *`,
           [req.user.id, decisionReason, correctionId, businessId]
         );
+        await shiftLedger.appendShiftLedgerEvent(client, {
+          businessId, locationId: entry.location_id,
+          employeeUserId: entry.user_id, timeEntryId: entry.id,
+          eventType: 'correction_rejected', actorUserId: req.user.id,
+          actorRole: 'manager', source: 'manager',
+          occurredAt: new Date().toISOString(), workDate: entry.entry_date,
+          beforeClockInAt: entry.clock_in_at,
+          beforeClockOutAt: entry.clock_out_at,
+          reason: decisionReason,
+          idempotencyKey: `correction-rejected:${correctionId}`,
+          payload: { correction_id: Number(correctionId) },
+        });
         return { correction: updated };
       }
       // Approved: apply exactly the requested changes, through the
@@ -1986,6 +2155,25 @@ exports.decideTimeEntryCorrection = async (req, res, next) => {
           WHERE id = $3 AND business_id = $4 RETURNING *`,
         [req.user.id, decisionReason, correctionId, businessId]
       );
+      await shiftLedger.appendShiftLedgerEvent(client, {
+        businessId, locationId: entry.location_id,
+        employeeUserId: entry.user_id, timeEntryId: entry.id,
+        eventType: 'correction_approved', actorUserId: req.user.id,
+        actorRole: 'manager', source: 'manager',
+        occurredAt: new Date().toISOString(),
+        workDate: updatedEntry.entry_date,
+        beforeClockInAt: entry.clock_in_at,
+        beforeClockOutAt: entry.clock_out_at,
+        afterClockInAt: updatedEntry.clock_in_at,
+        afterClockOutAt: updatedEntry.clock_out_at,
+        hoursWorked: updatedEntry.hours_worked,
+        reason: decisionReason || correction.reason,
+        idempotencyKey: `correction-approved:${correctionId}`,
+        payload: {
+          correction_id: Number(correctionId),
+          changed_fields: changes.map((c) => c.field),
+        },
+      });
       return { correction: updated, entry: updatedEntry };
     }, 'decide_time_entry_correction');
     if (result.missing) return res.status(404).json({ error: 'Correction request not found' });
@@ -2174,13 +2362,37 @@ exports.publishShifts = async (req, res, next) => {
       });
     }
     const draftIds = drafts.map((d) => Number(d.id));
-    const { rows: published } = await pool.query(
-      `UPDATE business_staff_shifts
-          SET published_at = NOW(), published_by = $2
-        WHERE id = ANY($1::bigint[]) AND published_at IS NULL AND cancelled_at IS NULL
-        RETURNING id, user_id, shift_date, start_time, end_time, role_label, location_id, restaurant_id`,
-      [draftIds, req.user.id]
-    );
+    const published = await withTransaction(pool, async (client) => {
+      const { rows } = await client.query(
+        `UPDATE business_staff_shifts
+            SET published_at = NOW(), published_by = $2
+          WHERE id = ANY($1::bigint[]) AND published_at IS NULL AND cancelled_at IS NULL
+          RETURNING id, user_id, shift_date, start_time, end_time, role_label, location_id, restaurant_id, published_at`,
+        [draftIds, req.user.id]
+      );
+      for (const shift of rows) {
+        if (!shift.user_id) continue;
+        // eslint-disable-next-line no-await-in-loop
+        await shiftLedger.appendShiftLedgerEvent(client, {
+          businessId, restaurantId: shift.restaurant_id,
+          locationId: shift.location_id,
+          employeeUserId: shift.user_id, shiftId: shift.id,
+          eventType: 'shift_published', actorUserId: req.user.id,
+          actorRole: 'manager', source: 'manager',
+          occurredAt: shift.published_at, workDate: shift.shift_date,
+          idempotencyKey: `shift-published:${shift.id}`,
+          payload: {
+            shift_date: shift.shift_date instanceof Date
+              ? shift.shift_date.toISOString().slice(0, 10)
+              : String(shift.shift_date).slice(0, 10),
+            start_time: String(shift.start_time).slice(0, 8),
+            end_time: String(shift.end_time).slice(0, 8),
+            role_label: shift.role_label || null,
+          },
+        });
+      }
+      return rows;
+    }, 'publish_shifts');
 
     // One summary notification per assigned staff member (S-17). The
     // crew_shift_published locale strings render from type + params
@@ -3974,6 +4186,326 @@ exports.acknowledgeOfflinePunchConflict = async (req, res, next) => {
       resolved_by: resolution?.resolved_by || null,
       resolved_at: resolution?.created_at || null,
     });
+  } catch (err) { return next(err); }
+};
+
+
+// ── Portal Phase 1 shift ledger reads + disputes (D-2385..D-2388) ──
+// Employee reads own chain only; managers read store-scoped (assigned
+// managers see their location_ids plus unscoped events they must
+// triage, same rule as offline conflicts). Export verifies the chain
+// over the exported employee's full history or says it could not.
+const LEDGER_SELECT = `
+  SELECT e.*, ${USER_NAME_SQL} AS employee_name,
+         NULLIF(trim(COALESCE(a.first_name, '') || ' ' || COALESCE(a.last_name, '')), '') AS actor_name
+    FROM restaurant_shift_ledger_events e
+    JOIN users u ON u.id = e.employee_user_id
+    LEFT JOIN users a ON a.id = e.actor_user_id`;
+
+async function ledgerManagerScope(req) {
+  const ctx = await workforce.context(req).catch(() => null);
+  return ctx?.scope?.mode === 'assigned' ? ctx.scope.location_ids : null;
+}
+
+exports.listMyShiftLedger = async (req, res, next) => {
+  const { businessId } = req.params;
+  try {
+    if (!await assertShiftMember(businessId, req.user.id)) {
+      return res.status(403).json({ error: 'Not a member of this business' });
+    }
+    const params = [businessId, req.user.id];
+    let scope = '';
+    const locationId = Number(req.query.location_id);
+    if (Number.isInteger(locationId) && locationId > 0) {
+      params.push(locationId);
+      // Unscoped events (no store resolved) stay visible: hiding a
+      // record from its owner because it lacks a store would lie by
+      // omission. Other stores' events stay out.
+      scope += ` AND (e.location_id = $${params.length} OR e.location_id IS NULL)`;
+    }
+    const beforeId = Number(req.query.before_id);
+    if (Number.isInteger(beforeId) && beforeId > 0) {
+      params.push(beforeId);
+      scope += ` AND e.id < $${params.length}`;
+    }
+    const { rows } = await pool.query(
+      `${LEDGER_SELECT}
+        WHERE e.business_id = $1 AND e.employee_user_id = $2${scope}
+        ORDER BY e.id DESC LIMIT 51`,
+      params
+    );
+    const page = rows.slice(0, 50);
+    return res.json({
+      events: page.map(shiftLedger.presentLedgerEvent),
+      next_before_id: rows.length > 50 ? Number(page[page.length - 1].id) : null,
+    });
+  } catch (err) { return next(err); }
+};
+
+exports.listShiftLedger = async (req, res, next) => {
+  const { businessId } = req.params;
+  try {
+    if (!await isBusinessManager(req, businessId, req.user.id)) {
+      return res.status(403).json({ error: 'Only a manager can view the shift ledger' });
+    }
+    const params = [businessId];
+    let scope = '';
+    const locationIds = await ledgerManagerScope(req);
+    if (locationIds) {
+      params.push(locationIds);
+      scope += ` AND (e.location_id IS NULL OR e.location_id = ANY($${params.length}::bigint[]))`;
+    }
+    if (/^[0-9a-f-]{36}$/i.test(String(req.query.user_id || ''))) {
+      params.push(req.query.user_id);
+      scope += ` AND e.employee_user_id = $${params.length}`;
+    }
+    const beforeId = Number(req.query.before_id);
+    if (Number.isInteger(beforeId) && beforeId > 0) {
+      params.push(beforeId);
+      scope += ` AND e.id < $${params.length}`;
+    }
+    const { rows } = await pool.query(
+      `${LEDGER_SELECT}
+        WHERE e.business_id = $1${scope}
+        ORDER BY e.id DESC LIMIT 101`,
+      params
+    );
+    const page = rows.slice(0, 100);
+    return res.json({
+      events: page.map(shiftLedger.presentLedgerEvent),
+      next_before_id: rows.length > 100 ? Number(page[page.length - 1].id) : null,
+    });
+  } catch (err) { return next(err); }
+};
+
+exports.exportShiftLedger = async (req, res, next) => {
+  const { businessId } = req.params;
+  try {
+    if (!await isBusinessManager(req, businessId, req.user.id)) {
+      return res.status(403).json({ error: 'Only a manager can export the shift ledger' });
+    }
+    const userId = String(req.query.user_id || '');
+    if (!/^[0-9a-f-]{36}$/i.test(userId)) {
+      return res.status(400).json({ error: 'user_id is required', code: 'user_id_required' });
+    }
+    const locationIds = await ledgerManagerScope(req);
+    const params = [businessId, userId];
+    let scope = '';
+    if (locationIds) {
+      // An assigned-store manager exports only when every event for
+      // this employee is inside their stores (or unscoped); a partial
+      // chain cannot verify, so it is refused, never silently cut.
+      const { rows: [outside] } = await pool.query(
+        `SELECT 1 FROM restaurant_shift_ledger_events
+          WHERE business_id = $1 AND employee_user_id = $2
+            AND location_id IS NOT NULL
+            AND NOT (location_id = ANY($3::bigint[])) LIMIT 1`,
+        [businessId, userId, locationIds]
+      );
+      if (outside) {
+        return res.status(403).json({
+          error: 'This employee has ledger events outside your stores',
+          code: 'ledger_outside_scope',
+        });
+      }
+    }
+    const { rows } = await pool.query(
+      `${LEDGER_SELECT}
+        WHERE e.business_id = $1 AND e.employee_user_id = $2${scope}
+        ORDER BY e.id ASC LIMIT 5001`,
+      params
+    );
+    const truncated = rows.length > 5000;
+    const events = rows.slice(0, 5000);
+    const verification = truncated
+      ? { valid: null, count: events.length, head_hash: null, broken_event_id: null }
+      : shiftLedger.verifyChain(events);
+    return res.json({
+      business_id: Number(businessId),
+      employee_user_id: userId,
+      exported_at: new Date().toISOString(),
+      truncated,
+      chain_verification: verification,
+      events: events.map(shiftLedger.presentLedgerEvent),
+    });
+  } catch (err) { return next(err); }
+};
+
+const DISPUTE_CATEGORIES = new Set(['wrong_time', 'missing_punch', 'break', 'schedule', 'other']);
+
+function presentLedgerDispute(row) {
+  return {
+    id: Number(row.id),
+    business_id: Number(row.business_id),
+    location_id: row.location_id == null ? null : Number(row.location_id),
+    employee_user_id: row.employee_user_id,
+    employee_name: row.employee_name || null,
+    ledger_event_id: Number(row.ledger_event_id),
+    event_type: row.event_type || null,
+    event_occurred_at: row.event_occurred_at || null,
+    category: row.category,
+    reason: row.reason,
+    status: row.status,
+    resolved_by: row.resolved_by || null,
+    resolution_note: row.resolution_note || null,
+    resolved_at: row.resolved_at || null,
+    created_at: row.created_at,
+  };
+}
+
+exports.createShiftLedgerDispute = async (req, res, next) => {
+  const { businessId, eventId } = req.params;
+  try {
+    if (!await assertShiftMember(businessId, req.user.id)) {
+      return res.status(403).json({ error: 'Not a member of this business' });
+    }
+    const category = String(req.body?.category || '');
+    const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim().slice(0, 1000) : '';
+    if (!DISPUTE_CATEGORIES.has(category) || !reason) {
+      return res.status(400).json({ error: 'A category and reason are required', code: 'dispute_reason_required' });
+    }
+    const result = await withTransaction(pool, async (client) => {
+      const { rows: [event] } = await client.query(
+        `SELECT * FROM restaurant_shift_ledger_events
+          WHERE id = $1 AND business_id = $2 AND employee_user_id = $3`,
+        [eventId, businessId, req.user.id]
+      );
+      if (!event) return { missing: true };
+      const { rows: [dispute] } = await client.query(
+        `INSERT INTO restaurant_shift_ledger_disputes
+           (business_id, location_id, employee_user_id, ledger_event_id, category, reason)
+         VALUES ($1,$2,$3,$4,$5,$6) RETURNING *`,
+        [businessId, event.location_id, req.user.id, event.id, category, reason]
+      );
+      await shiftLedger.appendShiftLedgerEvent(client, {
+        businessId, restaurantId: event.restaurant_id,
+        locationId: event.location_id,
+        employeeUserId: req.user.id, shiftId: event.shift_id,
+        timeEntryId: event.time_entry_id,
+        eventType: 'dispute_opened', actorUserId: req.user.id,
+        actorRole: 'employee', source: 'portal',
+        occurredAt: new Date().toISOString(), workDate: event.work_date,
+        reason,
+        idempotencyKey: `dispute-opened:${dispute.id}`,
+        payload: { dispute_id: Number(dispute.id), dispute_category: category },
+      });
+      return { dispute };
+    }, 'shift_ledger_dispute_open');
+    if (result.missing) {
+      return res.status(404).json({ error: 'Ledger event not found', code: 'ledger_event_not_found' });
+    }
+    return res.status(201).json({ dispute: presentLedgerDispute(result.dispute) });
+  } catch (err) {
+    if (err.code === '23505') {
+      return res.status(409).json({ error: 'A dispute is already open for this record', code: 'dispute_already_open' });
+    }
+    return next(err);
+  }
+};
+
+exports.listShiftLedgerDisputes = async (req, res, next) => {
+  const { businessId } = req.params;
+  try {
+    if (!await assertShiftMember(businessId, req.user.id)) {
+      return res.status(403).json({ error: 'Not a member of this business' });
+    }
+    const canManage = await isBusinessManager(req, businessId, req.user.id);
+    const params = [businessId];
+    let scope = '';
+    if (!canManage) {
+      params.push(req.user.id);
+      scope += ` AND d.employee_user_id = $${params.length}`;
+    } else {
+      const locationIds = await ledgerManagerScope(req);
+      if (locationIds) {
+        params.push(locationIds);
+        scope += ` AND (d.location_id IS NULL OR d.location_id = ANY($${params.length}::bigint[]))`;
+      }
+    }
+    const status = String(req.query.status || '').toLowerCase();
+    if (['open', 'resolved', 'rejected'].includes(status)) {
+      params.push(status);
+      scope += ` AND d.status = $${params.length}`;
+    }
+    const { rows } = await pool.query(
+      `SELECT d.*, ${USER_NAME_SQL} AS employee_name,
+              e.event_type, e.occurred_at AS event_occurred_at
+         FROM restaurant_shift_ledger_disputes d
+         JOIN users u ON u.id = d.employee_user_id
+         JOIN restaurant_shift_ledger_events e ON e.id = d.ledger_event_id
+        WHERE d.business_id = $1${scope}
+        ORDER BY d.status = 'open' DESC, d.created_at DESC, d.id DESC
+        LIMIT 100`,
+      params
+    );
+    return res.json({
+      disputes: rows.map(presentLedgerDispute),
+      viewer: { user_id: req.user.id, can_manage: canManage },
+    });
+  } catch (err) { return next(err); }
+};
+
+exports.resolveShiftLedgerDispute = async (req, res, next) => {
+  const { businessId, disputeId } = req.params;
+  try {
+    if (!await isBusinessManager(req, businessId, req.user.id)) {
+      return res.status(403).json({ error: 'Only a manager can resolve a shift dispute' });
+    }
+    const status = req.body?.status === 'rejected' ? 'rejected'
+      : (req.body?.status === 'resolved' ? 'resolved' : null);
+    if (!status) {
+      return res.status(400).json({ error: "status must be 'resolved' or 'rejected'" });
+    }
+    const note = typeof req.body?.note === 'string'
+      ? req.body.note.trim().slice(0, 1000) || null : null;
+    const locationIds = await ledgerManagerScope(req);
+    const result = await withTransaction(pool, async (client) => {
+      const { rows: [dispute] } = await client.query(
+        `SELECT * FROM restaurant_shift_ledger_disputes
+          WHERE id = $1 AND business_id = $2 FOR UPDATE`,
+        [disputeId, businessId]
+      );
+      if (!dispute) return { missing: true };
+      if (locationIds && dispute.location_id != null
+        && !locationIds.map(Number).includes(Number(dispute.location_id))) {
+        return { missing: true };
+      }
+      if (dispute.status !== 'open') return { conflict: 'This dispute has already been decided' };
+      if (String(dispute.employee_user_id) === String(req.user.id)) {
+        return { conflict: 'You cannot resolve your own shift dispute; a different manager must decide it' };
+      }
+      const { rows: [updated] } = await client.query(
+        `UPDATE restaurant_shift_ledger_disputes
+            SET status = $1, resolved_by = $2, resolution_note = $3,
+                resolved_at = NOW(), updated_at = NOW()
+          WHERE id = $4 AND business_id = $5 RETURNING *`,
+        [status, req.user.id, note, disputeId, businessId]
+      );
+      const { rows: [event] } = await client.query(
+        'SELECT * FROM restaurant_shift_ledger_events WHERE id = $1',
+        [dispute.ledger_event_id]
+      );
+      await shiftLedger.appendShiftLedgerEvent(client, {
+        businessId, restaurantId: event?.restaurant_id,
+        locationId: dispute.location_id,
+        employeeUserId: dispute.employee_user_id,
+        shiftId: event?.shift_id, timeEntryId: event?.time_entry_id,
+        eventType: 'dispute_resolved', actorUserId: req.user.id,
+        actorRole: 'manager', source: 'manager',
+        occurredAt: new Date().toISOString(), workDate: event?.work_date,
+        reason: note,
+        idempotencyKey: `dispute-resolved:${disputeId}`,
+        payload: {
+          dispute_id: Number(disputeId),
+          dispute_category: dispute.category,
+          dispute_status: status,
+        },
+      });
+      return { dispute: updated };
+    }, 'shift_ledger_dispute_resolve');
+    if (result.missing) return res.status(404).json({ error: 'Dispute not found', code: 'dispute_not_found' });
+    if (result.conflict) return res.status(409).json({ error: result.conflict });
+    return res.json({ dispute: presentLedgerDispute(result.dispute) });
   } catch (err) { return next(err); }
 };
 

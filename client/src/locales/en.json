@@ -11090,6 +11090,25 @@
         "decided": "Correction decided",
         "decideFail": "Failed to decide the correction"
       },
+      "shiftLedger": {
+        "title": "Shift record disputes",
+        "body": "An employee disputed a record on their shift ledger. Resolving closes the dispute; it does not change the punch or pay. Use a punch correction if the record itself must change.",
+        "resolve": "Resolve",
+        "reject": "Reject",
+        "export": "Export record",
+        "decided": "Dispute decided",
+        "decideFail": "Failed to decide the dispute",
+        "exportVerified": "Export downloaded. The record chain verified.",
+        "exportUnverified": "Export downloaded. The chain could not be fully verified; check the file.",
+        "exportFail": "Export failed",
+        "categories": {
+          "wrong_time": "Wrong time",
+          "missing_punch": "Missing punch",
+          "break": "Break problem",
+          "schedule": "Schedule problem",
+          "other": "Something else"
+        }
+      },
       "offlineConflicts": {
         "title": "Offline punches needing review",
         "body": "These punches were recorded offline and could not be applied automatically. Acknowledging closes the review item; it does not change the punch. Use a punch correction if the record itself must change.",
@@ -34626,6 +34645,52 @@
       "offlineSyncing": "Syncing..."
     },
     "employeePortal": {
+      "ledger": {
+        "title": "My shift record",
+        "note": "Every punch, break, schedule publish, and manager change on your record, in order. Records cannot be edited or deleted; if one is wrong, dispute it and a manager reviews it.",
+        "loadError": "Could not load your shift record.",
+        "empty": "No shift records yet. New punches and schedule changes will appear here.",
+        "byManager": "by {{name}}",
+        "bySystem": "closed by the system",
+        "offlineSynced": "synced from offline",
+        "disputeButton": "Dispute",
+        "disputeOpen": "Dispute open",
+        "categoryLabel": "What is wrong?",
+        "reasonLabel": "Tell your manager what happened",
+        "submitDispute": "Send dispute",
+        "disputeSubmitted": "Dispute sent. A manager reviews it; your record and pay do not change until a correction is approved.",
+        "actionError": "That did not save. Check your connection and try again.",
+        "loadOlder": "Load older records",
+        "myDisputes": "My disputes",
+        "events": {
+          "shift_published": "Shift published",
+          "clock_in": "Clocked in",
+          "clock_out": "Clocked out",
+          "break_start": "Break started",
+          "break_end": "Break ended",
+          "attestation": "Break statement",
+          "correction_requested": "Correction requested",
+          "correction_approved": "Correction approved",
+          "correction_rejected": "Correction rejected",
+          "manager_edit": "Manager changed this record",
+          "void": "Record voided by a manager",
+          "dispute_opened": "Dispute opened",
+          "dispute_resolved": "Dispute decided",
+          "generic": "Shift record"
+        },
+        "categories": {
+          "wrong_time": "Wrong time",
+          "missing_punch": "Missing punch",
+          "break": "Break problem",
+          "schedule": "Schedule problem",
+          "other": "Something else"
+        },
+        "disputeStatus": {
+          "open": "Open, waiting for a manager",
+          "resolved": "Resolved",
+          "rejected": "Not accepted"
+        }
+      },
       "title": "Employee portal",
       "tabs": {
         "myshift": "My shift",

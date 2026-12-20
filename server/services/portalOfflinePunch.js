@@ -33,6 +33,9 @@ const runnerOffline = require('./runnerOffline');
 const { payrollLocation } = require('./restaurantPayrollLocation');
 const laborJurisdiction = require('./laborJurisdictionRules');
 const breakAttestationService = require('./restaurantBreakAttestation');
+// Portal Phase 1 ledger (D-2385): an applied offline punch dual-writes
+// its ledger event in the sync transaction at the claimed time.
+const shiftLedger = require('./restaurantShiftLedger');
 const { computedHours, haversineMeters, finiteCoordinate } = require('./restaurantPunchHours');
 
 const PUNCH_ACTIONS = new Set(['clock_in', 'clock_out', 'break_start', 'break_end']);
@@ -360,13 +363,36 @@ async function applyClockOut(client, { businessId, userId, event, receivedAt }) 
 // Throws PunchConflict with a stable reason code for every state the
 // server cannot prove; the caller records it in the append-only inbox.
 async function applyPunchEvent(client, { businessId, userId, event, receivedAt = new Date() }) {
+  let applied;
   if (event.action === 'clock_in') {
-    return applyClockIn(client, { businessId, userId, event, receivedAt });
+    applied = await applyClockIn(client, { businessId, userId, event, receivedAt });
+  } else if (event.action === 'clock_out') {
+    applied = await applyClockOut(client, { businessId, userId, event, receivedAt });
+  } else {
+    applied = await applyBreak(client, { businessId, userId, event, receivedAt });
   }
-  if (event.action === 'clock_out') {
-    return applyClockOut(client, { businessId, userId, event, receivedAt });
-  }
-  return applyBreak(client, { businessId, userId, event, receivedAt });
+  await shiftLedger.appendShiftLedgerEvent(client, {
+    businessId,
+    locationId: applied.locationId ?? applied.entry?.location_id ?? null,
+    employeeUserId: userId,
+    timeEntryId: applied.entry?.id ?? null,
+    eventType: event.action,
+    actorUserId: userId,
+    actorRole: 'employee',
+    source: 'offline_sync',
+    occurredAt: event.client_ts,
+    workDate: applied.entry?.entry_date,
+    afterClockInAt: applied.entry?.clock_in_at,
+    afterClockOutAt: applied.entry?.clock_out_at,
+    hoursWorked: applied.entry?.hours_worked,
+    clientEventId: event.event_id,
+    idempotencyKey: `offline:${event.event_id}`,
+    payload: {
+      offline_sequence: Number(event.sequence),
+      clocked_out_on_break: Boolean(applied.clockedOutOnBreak),
+    },
+  });
+  return applied;
 }
 
 module.exports = {
