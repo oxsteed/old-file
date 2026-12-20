@@ -6,7 +6,7 @@
 // loading/error never showing a false clocked-out, ticking
 // worked-so-far, break warn that never blocks clock-out, counts,
 // availability saved state, period explanation, support entry, QR
-// caption, tab keyboard pattern, read-only tasks/announcements.
+// caption, tab keyboard pattern, Phase 4 execution home (tasks, ack, checklists, training, SOPs, handoff, safety).
 //
 // Member: the portal shows the restaurant's own brand (name, accent),
 // the "Powered by OxSteed" footer exactly once, the five tabs, and the
@@ -39,17 +39,23 @@ const { chromium } = require('playwright-core');
 const root = path.resolve(__dirname, '..');
 const catalogs = Object.fromEntries(['en'].map(language => {
   const legacy = JSON.parse(fs.readFileSync(path.join(root, `src/locales/${language}.json`)));
-  return [language, { translation: Object.fromEntries(['food', 'common'].map(key => [key, legacy[key]])) }];
+  return [language, { translation: Object.fromEntries(['food', 'common', 'restaurants'].map(key => [key, legacy[key]])) }];
 }));
 
 const fixtureApi = `export default {
-  get: async path => {
+  get: async (path, options) => {
     if (String(path).includes('/time-entries/mine')) {
       if (window.fixtureClockError) throw new Error('clock down');
       return { data: { entries: window.fixtureEntries, open_entry: window.fixtureOpenEntry } };
     }
     if (String(path).includes('/announcements')) return { data: { announcements: window.fixtureAnnouncements } };
-    if (String(path).includes('/crew/tasks')) return { data: { tasks: window.fixtureTasks } };
+    if (String(path).includes('/logbook')) return { data: { entries: window.fixtureLogbook } };
+    if (String(path).includes('/shift/incidents')) return { data: { incidents: window.fixtureIncidents } };
+    if (String(path).includes('/operations/stores')) return { data: { stores: [{ id: 71, name: 'Downtown', is_primary: true }], brandAccess: false } };
+    if (String(path).includes('/crew/tasks')) {
+      const status = options?.params?.status;
+      return { data: { tasks: status ? window.fixtureTasks.filter((task) => task.status === status) : window.fixtureTasks } };
+    }
     if (String(path).includes('/time-entry-corrections/mine')) return { data: window.fixtureCorrections };
     if (String(path).includes('/staff/shift-ledger/mine')) return { data: { events: window.fixtureLedgerEvents, next_before_id: null } };
     if (String(path).includes('/staff/shift-ledger-disputes')) return { data: { disputes: window.fixtureLedgerDisputes, viewer: { can_manage: false } } };
@@ -60,7 +66,17 @@ const fixtureApi = `export default {
     if (String(path).includes('/staff/time-off')) return { data: { requests: [] } };
     return { data: [] };
   },
-  post: async (path, body) => { window.fixtureCalls.push({ method: 'post', path, body }); return { data: { id: 9, status: 'pending' } }; },
+  post: async (path, body) => {
+    window.fixtureCalls.push({ method: 'post', path, body });
+    if (String(path).includes('/logbook')) return { data: { entry: { id: 61, body: body.body, author_first_name: 'Sara', author_last_name: 'Server', created_at: new Date().toISOString() } } };
+    if (String(path).includes('/shift/incidents')) return { data: { id: 71, category: 'safety', title: body.title, status: 'open', created_at: new Date().toISOString() } };
+    return { data: { id: 9, status: 'pending' } };
+  },
+  patch: async (path, body) => {
+    window.fixtureCalls.push({ method: 'patch', path, body });
+    const task = window.fixtureTasks[0];
+    return { data: { task: { ...task, status: body.status } } };
+  },
   put: async (path, body) => {
     window.fixtureCalls.push({ method: 'put', path, body });
     if (String(path).includes('/staff/availability')) { window.fixtureAvailability = (body.windows || []).map(w => ({ ...w, start_time: w.start_time, end_time: w.end_time })); window.fixtureAvailabilitySavedAt = new Date().toISOString(); }
@@ -83,7 +99,50 @@ export const declareMyCashTip = async (restaurantId, payload) => { window.fixtur
 export const getMySchedule = async () => window.fixtureSchedule;
 export const acknowledgeMyShift = async (restaurantId, shiftId) => { window.fixtureCalls.push({ method: 'post', path: 'schedule/mine/' + shiftId + '/acknowledge' }); return { shift_id: shiftId, acknowledgement_state: 'acknowledged', acknowledged_at: new Date().toISOString() }; };
 export const confirmCashTipDeclaration = async () => null;
-export const rejectCashTipDeclaration = async () => null;`;
+export const rejectCashTipDeclaration = async () => null;
+export const listChecklists = async () => [{ id: 51, name: 'Opening checklist', checklist_type: 'opening', is_active: true, tasks: [{ id: 1, is_active: true }] }];
+export const createChecklist = async () => null;
+export const deleteChecklist = async () => null;
+export const addChecklistTask = async () => null;
+export const deleteChecklistTask = async () => null;
+export const startChecklistRun = async () => null;
+export const listChecklistRuns = async () => [];
+export const getChecklistRun = async () => null;
+export const listSops = async () => [{ id: 52, title: 'Handwashing SOP', category: 'food_safety', body: 'Wash for 20 seconds.' }];
+export const createSop = async () => null;
+export const updateSop = async () => null;
+export const deleteSop = async () => null;
+export const listInventoryItems = async () => [];
+export const createInventoryItem = async () => null;
+export const deleteInventoryItem = async () => null;
+export const listStorageAreas = async () => [];
+export const listTemperatureLogs = async () => [];
+export const recordTemperatureLog = async () => null;
+export const linkTemperatureCorrectiveAction = async () => null;
+export const listCorrectiveActions = async () => [];
+export const listTrainingModules = async () => [{ id: 53, title: 'Food safety basics' }];
+export const createTrainingModule = async () => null;
+export const updateTrainingModule = async () => null;
+export const deleteTrainingModule = async () => null;
+export const listRestaurantStaff = async () => [];
+export const assignTrainingModule = async () => null;
+export const listTrainingAssignments = async () => [{ id: 54, module_id: 53, module_title: 'Food safety basics', status: 'completed', passed: true, due_at: null, completion_expires_at: new Date(Date.now() + 86400000 * 30).toISOString() }];
+export const startTrainingAssignment = async () => null;
+export const listTrainingCompletions = async () => [];
+export const listTrainingAutoAssignRules = async () => [];
+export const createTrainingAutoAssignRule = async () => null;
+export const deleteTrainingAutoAssignRule = async () => null;
+export const listStaffDocumentPage = async () => ({ documents: [], total: 0 });
+export const listSopAcknowledgementPage = async () => ({ acknowledgements: [], total: 0 });
+export const uploadStaffDocument = async () => null;
+export const verifyStaffDocument = async () => null;
+export const deleteStaffDocument = async () => null;
+export const acknowledgeSop = async () => null;`;
+
+const fixtureOfflineApi = `export const toggleRunItemOffline = async () => null;
+export const completeChecklistRunOffline = async () => null;
+export const adjustInventoryItemOffline = async () => null;
+export const submitTrainingQuizOffline = async () => null;`;
 
 const fixtureBusinessesApi = `export const listMembers = async () => window.fixtureMembers;`;
 
@@ -114,6 +173,8 @@ async function buildBundle(memberRestaurants, scenario = {}) {
       window.fixtureBootstrapError=window.fixtureScenario.bootstrapError || null;
       window.fixtureTasks=[{id:31,title:'Restock napkins',detail:'Front counter',status:'not_started',due_at:'2026-11-08T12:00:00Z'}];
       window.fixtureAnnouncements=[{id:41,title:'Holiday hours',body:'Closed Thanksgiving',created_at:'2026-11-01T12:00:00Z',acknowledged_by_me:false}];
+      window.fixtureLogbook=[{id:60,body:'86 oat milk until delivery',author_first_name:'Manny',author_last_name:'Manager',created_at:new Date().toISOString()}];
+      window.fixtureIncidents=[{id:70,category:'safety',title:'Loose floor tile',status:'open',created_at:new Date().toISOString()}];
       window.fixtureBootstrap=window.fixtureScenario.bootstrap || {
         restaurant:{id:7,business_id:42,display_name:'Test Bistro',logo_url:'',brand_accent_hex:'#0e7490',currency_code:'USD',timezone:'America/New_York'},
         employee:{name:'Sara Server',role:'employee'},
@@ -133,6 +194,7 @@ async function buildBundle(memberRestaurants, scenario = {}) {
         '../../api/food': fixtureFoodApi,
         '../../api/restaurants': fixtureRestaurantsApi,
         '../../api/businesses': fixtureBusinessesApi,
+        '../../api/restaurantsOffline': fixtureOfflineApi,
         '../../context/AuthContext': `import React from 'react'; export const AuthContext=React.createContext({}); export const useAuth=()=>({user:{id:'emp-1',role:'customer'},logout:async()=>{window.fixtureCalls.push({method:'logout'});}});`,
       };
       plugin.onResolve({ filter: /.*/ }, args => mocks[args.path] ? { path: args.path, namespace: 'phase3-portal-fixture' } : undefined);
@@ -178,11 +240,35 @@ test('member sees their restaurant brand, the time clock, and the availability a
     assert.equal(await page.title(), 'Test Bistro · Employee portal');
     // No PIN/location ask when the store does not require them.
     assert.equal(await page.getByLabel(/Staff PIN/).count(), 0);
-    // Read-only home composition: tasks and announcements with counts.
+    // Phase 4 execution home: actionable tasks, announcement ack,
+    // checklists, training with expiry, SOPs, handoff, safety report.
     await page.getByText('My open tasks (1)').waitFor({ state: 'visible', timeout: 10_000 });
     await page.getByText('Restock napkins').waitFor({ state: 'visible', timeout: 10_000 });
     await page.getByText('Announcements (1)').waitFor({ state: 'visible', timeout: 10_000 });
     await page.getByText('Holiday hours').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText('Opening checklist').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText('Food safety basics').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText(/Valid until|valid until/).first().waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText('Handwashing SOP').first().waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText('86 oat milk until delivery').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText('Loose floor tile').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText(/must never be punished/).waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByRole('button', { name: 'Start', exact: true }).first().click();
+    await page.getByRole('button', { name: 'Mark done' }).waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByRole('button', { name: 'Acknowledge' }).click();
+    await page.getByText('Seen', { exact: true }).waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByLabel('Shift note').fill('Ice machine cleaned at close');
+    await page.getByRole('button', { name: 'Leave handoff note' }).click();
+    await page.getByText('Ice machine cleaned at close').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByLabel('What happened?').fill('Wet floor by the pass');
+    await page.getByLabel('Details').fill('No wet floor sign');
+    await page.getByRole('button', { name: 'Send safety report' }).click();
+    await page.getByText('Sent. Your manager has been notified.').waitFor({ state: 'visible', timeout: 10_000 });
+    const executionCalls = await page.evaluate(() => window.fixtureCalls.slice());
+    assert.ok(executionCalls.some((c) => c.method === 'patch' && String(c.path).includes('/crew/tasks/31') && c.body?.status === 'in_progress'));
+    assert.ok(executionCalls.some((c) => c.method === 'post' && String(c.path).includes('/announcements/41/acknowledge')));
+    assert.ok(executionCalls.some((c) => c.method === 'post' && String(c.path).includes('/logbook') && c.body?.location_id === 71));
+    assert.ok(executionCalls.some((c) => c.method === 'post' && String(c.path).includes('/shift/incidents') && c.body?.category === 'safety' && c.body?.location_id === 71));
     // Phase 1 shift ledger: own record in order, manager change named,
     // dispute posts to the event and never edits the record.
     await page.getByRole('heading', { name: 'My shift record' }).waitFor({ state: 'visible', timeout: 10_000 });
@@ -224,11 +310,11 @@ test('member sees their restaurant brand, the time clock, and the availability a
     await page.getByRole('button', { name: 'Declare cash tip' }).click();
     await page.getByText('Cash tip declared. It counts toward your pay after a manager confirms it.').waitFor({ state: 'visible', timeout: 10_000 });
     const calls = await page.evaluate(() => window.fixtureCalls.filter((c) => c.method === 'post'));
-    assert.equal(calls.length, 3);
-    assert.match(String(calls[0].path), /shift-ledger\/3\/disputes/);
-    assert.equal(calls[1].path, 'schedule/mine/11/acknowledge');
-    assert.equal(calls[2].path, 'cash-declarations/mine');
-    assert.equal(calls[2].body.amountCents, 2500);
+    assert.equal(calls.length, 6);
+    assert.match(String(calls[3].path), /shift-ledger\/3\/disputes/);
+    assert.equal(calls[4].path, 'schedule/mine/11/acknowledge');
+    assert.equal(calls[5].path, 'cash-declarations/mine');
+    assert.equal(calls[5].body.amountCents, 2500);
     // My pay (Track B): the period pay summary, the finalized stubs,
     // and the stub detail from the finalized run.
     await page.getByRole('tab', { name: 'My pay' }).click();

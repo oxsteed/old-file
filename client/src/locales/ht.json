@@ -34861,7 +34861,27 @@
         "announcementsTitle": "Anons",
         "loadError": "Nou pa t ka chaje seksyon sa a.",
         "due": "Dat limit {{date}}",
-        "acknowledged": "Wè"
+        "acknowledged": "Wè",
+        "actionError": "Sa pa t anrejistre. Anyen pa chanje; eseye ankò.",
+        "unacknowledged": "{{count}} poko konfime",
+        "proofUpload": "Voye prèv la",
+        "proofRetry": "Eseye voye ankò",
+        "proofError": "Foto a pa t voye. Li toujou chwazi; eseye ankò lè koneksyon w retounen.",
+        "reviewTitle": "Tach k ap tann apwobasyon w",
+        "reviewApprove": "Apwouve",
+        "reviewSendBack": "Voye l tounen",
+        "handoffTitle": "Pasasyon chif",
+        "handoffNote": "Nòt magazen sa a pou pwochen chif la. Kite youn anvan w soti si yon bagay pa fini; soti pa janm bloke pou sa.",
+        "handoffSubmit": "Kite nòt pasasyon",
+        "safetyTitle": "Rapòte yon pwoblèm sekirite",
+        "safetyNote": "Di manadjè w sou yon danje oswa ensidan nan magazen sa a. Se ou menm ak manadjè k ap trete l yo sèlman ki ka wè rapò w la. Rapòte yon pwoblèm sekirite pa dwe janm pini.",
+        "safetyTitleLabel": "Kisa k pase?",
+        "safetyDetailLabel": "Detay",
+        "safetyUrgencyLabel": "Ki jan li ijan?",
+        "safetyUrgency": { "low": "Ba", "medium": "Mwayen", "high": "Wo" },
+        "safetyStatus": { "open": "Louvri", "in_progress": "Y ap trete l", "resolved": "Rezoud" },
+        "safetySubmit": "Voye rapò sekirite a",
+        "safetySent": "Voye. Yo avèti manadjè w la."
       }
     },
     "offlineCard": {

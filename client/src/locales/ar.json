@@ -34872,7 +34872,27 @@
         "announcementsTitle": "الإعلانات",
         "loadError": "تعذّر تحميل هذا القسم.",
         "due": "الاستحقاق {{date}}",
-        "acknowledged": "تمت المشاهدة"
+        "acknowledged": "تمت المشاهدة",
+        "actionError": "لم يُحفظ ذلك. لم يتغير شيء؛ حاول مرة أخرى.",
+        "unacknowledged": "{{count}} لم يتم تأكيدها بعد",
+        "proofUpload": "رفع الإثبات",
+        "proofRetry": "إعادة محاولة الرفع",
+        "proofError": "لم تُرفع الصورة. ما تزال محددة؛ حاول مرة أخرى عند عودة اتصالك.",
+        "reviewTitle": "مهام تنتظر موافقتك",
+        "reviewApprove": "موافقة",
+        "reviewSendBack": "إعادة",
+        "handoffTitle": "تسليم الوردية",
+        "handoffNote": "ملاحظات هذا المتجر للوردية التالية. اترك واحدة قبل تسجيل الخروج إذا بقي شيء غير منتهٍ؛ تسجيل الخروج لا يُحظر أبدًا بسبب هذا.",
+        "handoffSubmit": "ترك ملاحظة تسليم",
+        "safetyTitle": "الإبلاغ عن مشكلة سلامة",
+        "safetyNote": "أخبر مديرك عن خطر أو حادث في هذا المتجر. لا يرى تقريرك إلا أنت والمديرون الذين يعالجونه. الإبلاغ عن مشكلة سلامة يجب ألا يُعاقب أبدًا.",
+        "safetyTitleLabel": "ماذا حدث؟",
+        "safetyDetailLabel": "التفاصيل",
+        "safetyUrgencyLabel": "ما مدى الاستعجال؟",
+        "safetyUrgency": { "low": "منخفض", "medium": "متوسط", "high": "عالٍ" },
+        "safetyStatus": { "open": "مفتوح", "in_progress": "قيد المعالجة", "resolved": "تم الحل" },
+        "safetySubmit": "إرسال تقرير السلامة",
+        "safetySent": "تم الإرسال. تم إشعار مديرك."
       }
     },
     "offlineCard": {
