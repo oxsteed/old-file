@@ -4396,6 +4396,10 @@ exports.createOrder = async (req, res, next) => {
           userId: req.user.id, currencyCode: bonusCurrency, totalMinor: total,
           vertical: 'food', body: req.body,
           minChargeMinor: paymentContract.canonical === 'pay_now' ? 50 : 0,
+          context: paymentContract.canonical === 'pay_at_restaurant' ? 'food_pay_at_restaurant'
+            : paymentContract.canonical === 'direct_payment' ? 'food_direct_payment'
+              : req.isImpersonated ? 'impersonated_session'
+                : kioskCheckout ? 'kiosk_checkout' : null,
         });
         bonusQuoteMinor = quote.bonusMinor;
       }
