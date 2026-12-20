@@ -28,6 +28,7 @@ const { hashPushToken, encryptPushToken } = require('../security/usableSecrets')
 const accessService = require('../services/access/accessService');
 const accessFlags = require('../services/access/flags');
 const { isHelperActor } = require('../middleware/requireAccess');
+const { GALLERY_MAX_PHOTOS } = require('../utils/helperLegsCore');
 
 const stripe = process.env.STRIPE_SECRET_KEY
   ? require('stripe')(process.env.STRIPE_SECRET_KEY)
@@ -1689,6 +1690,11 @@ exports.uploadHelperGallery = async (req, res, next) => {
     }
 
     const caption = normalizeString(req.body.caption, 200);
+    const { rows: [countRow] } = await pool.query(
+      'SELECT COUNT(*)::int AS count FROM helper_gallery WHERE user_id=$1', [req.user.id]);
+    if (countRow.count >= GALLERY_MAX_PHOTOS) {
+      throw new AppError(`Gallery is full (max ${GALLERY_MAX_PHOTOS} photos)`, 409, 'gallery_full');
+    }
     key = await uploadFile(
       req.file.buffer,
       `helper-gallery/${req.user.id}`,
@@ -1702,10 +1708,14 @@ exports.uploadHelperGallery = async (req, res, next) => {
     const url = getPublicUrl(key);
     const { rows } = await pool.query(
       `INSERT INTO helper_gallery (user_id, url, caption, sort_order)
-       VALUES ($1, $2, $3, 0)
+       SELECT $1, $2, $3, 0
+        WHERE (SELECT COUNT(*) FROM helper_gallery WHERE user_id=$1) < $4
        RETURNING id, user_id, url, caption, sort_order, created_at`,
-      [req.user.id, url, caption]
+      [req.user.id, url, caption, GALLERY_MAX_PHOTOS]
     );
+    if (!rows[0]) {
+      throw new AppError(`Gallery is full (max ${GALLERY_MAX_PHOTOS} photos)`, 409, 'gallery_full');
+    }
 
     // The gallery row now owns the object. Do not delete it if a later
     // response serialization step or middleware reports an error.

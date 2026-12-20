@@ -7492,6 +7492,13 @@
       "statusPaid": "Payé"
     },
     "workspaceEyebrow": "Votre espace OxSteed",
+    "workspaceLabel": "Espace aide · Propulsé par OxSteed",
+    "statusUnknown": "Statut inconnu",
+    "statusCheckFailed": "Impossible de vérifier ce statut. Rien n’a été modifié.",
+    "removePhoto": "Retirer la photo",
+    "workPhoto": "Photo de travail",
+    "galleryCount": "{{count}} photos sur {{max}}",
+    "galleryFull": "Votre galerie est pleine. Retirez une photo avant d’en ajouter une autre.",
     "customerLaneEyebrow": "L’autre côté d’OxSteed",
     "customerLaneTitle": "Besoin d’un coup de main ?",
     "customerLaneCopy": "Votre compte d’aidant est aussi votre compte client. Faites réaliser vos travaux, réservez une aide locale ou commandez à manger sans créer un autre profil.",
@@ -18725,6 +18732,8 @@
     "copyWeekdays": "Copier lun-ven au samedi",
     "loadError": "Impossible de charger votre horaire. Rien n’a changé.",
     "timezoneLabel": "Heures en {{tz}}",
+    "timezoneUnset": "Définissez votre fuseau horaire dans les Réglages pour que ces heures soient lues à votre heure locale.",
+    "removeBlockFor": "Retirer le blocage du {{date}}",
     "addSplit": "Ajouter un horaire coupé",
     "removeSplit": "Retirer l’horaire coupé",
     "copiedToSaturday": "Le samedi correspond désormais au lundi."
@@ -50478,6 +50487,7 @@
     "postFailed": "Impossible de publier",
     "post": "Publier",
     "composePlaceholder": "Partagez une actualité...",
+    "loadFailed": "Impossible de charger vos publications.",
     "empty": "Aucune publication pour le moment. Partagez votre première actualité ci-dessus."
   },
   "inventoryHelp": {

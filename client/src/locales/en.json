@@ -7492,6 +7492,13 @@
       "statusPaid": "Paid"
     },
     "workspaceEyebrow": "Your OxSteed workspace",
+    "workspaceLabel": "Helper workspace · Powered by OxSteed",
+    "statusUnknown": "Status unknown",
+    "statusCheckFailed": "Could not check this status. Nothing was changed.",
+    "removePhoto": "Remove photo",
+    "workPhoto": "Work photo",
+    "galleryCount": "{{count}} of {{max}} photos",
+    "galleryFull": "Your gallery is full. Remove a photo before adding another.",
     "customerLaneEyebrow": "The other side of OxSteed",
     "customerLaneTitle": "Need a hand yourself?",
     "customerLaneCopy": "Your helper account is also your customer account. Get work done, book local help, or order food without creating another profile.",
@@ -19707,6 +19714,8 @@
     "copyWeekdays": "Copy Mon-Fri to Saturday",
     "loadError": "Could not load your schedule. Nothing was changed.",
     "timezoneLabel": "Times in {{tz}}",
+    "timezoneUnset": "Set your timezone in Settings so these times are read in your local time.",
+    "removeBlockFor": "Remove block for {{date}}",
     "addSplit": "Add split shift",
     "removeSplit": "Remove split",
     "copiedToSaturday": "Saturday now matches Monday."
@@ -50478,6 +50487,7 @@
     "postFailed": "Could not post",
     "post": "Post",
     "composePlaceholder": "Share an update...",
+    "loadFailed": "Could not load your posts.",
     "empty": "No posts yet. Share your first update above."
   },
   "inventoryHelp": {

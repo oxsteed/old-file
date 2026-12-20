@@ -16,9 +16,12 @@ const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const availabilityService = require('../services/helperAvailabilityService');
 const accessFlags = require('../services/access/flags');
+const {
+  validateAvailabilitySlots,
+  validateOverrideInput,
+  isRealISODate,
+} = require('../utils/helperLegsCore');
 
-const DAYS = [0, 1, 2, 3, 4, 5, 6]; // Sun=0 … Sat=6
-const HHMM = /^\d{2}:\d{2}$/;
 
 function isUuid(v) {
   return typeof v === 'string' &&
@@ -49,7 +52,8 @@ exports.getTemplate = async (req, res, next) => {
         ORDER BY day_of_week, start_time`,
       [req.user.id]
     );
-    res.json({ template: rows });
+    const timezone = await availabilityService.getHelperTimeZone(pool, req.user.id);
+    res.json({ template: rows, timezone });
   } catch (err) {
     next(err);
   }
@@ -64,20 +68,9 @@ exports.setTemplate = async (req, res, next) => {
   const helperId = req.user.id;
   const { slots } = req.body || {};
 
-  if (!Array.isArray(slots)) {
-    return next(new AppError('slots must be an array', 400, 'validation_failed', {
-      slots: 'Required array of { day_of_week, start_time, end_time }',
-    }));
-  }
-
-  // Validate each slot
-  const errors = {};
-  slots.forEach((s, i) => {
-    if (!DAYS.includes(s.day_of_week)) errors[`slots[${i}].day_of_week`] = 'Must be 0–6';
-    if (!HHMM.test(s.start_time))     errors[`slots[${i}].start_time`] = 'Must be HH:MM';
-    if (!HHMM.test(s.end_time))       errors[`slots[${i}].end_time`]   = 'Must be HH:MM';
-    if (s.start_time >= s.end_time)   errors[`slots[${i}]`] = 'end_time must be after start_time';
-  });
+  // One validation core (D-2367): real clock times, at most two
+  // non-overlapping windows per day. 99:99 and overlaps used to store.
+  const errors = validateAvailabilitySlots(slots);
   if (Object.keys(errors).length) {
     return next(new AppError('Validation failed', 400, 'validation_failed', errors));
   }
@@ -121,7 +114,8 @@ exports.setTemplate = async (req, res, next) => {
       [helperId]
     );
     logger.info('Helper availability template updated', { helperId, slotCount: slots.length });
-    res.json({ template: rows });
+    const timezone = await availabilityService.getHelperTimeZone(pool, helperId);
+    res.json({ template: rows, timezone });
   } catch (err) {
     next(err);
   }
@@ -158,6 +152,11 @@ function blockToOverride(b, timeZone = null) {
 exports.getOverrides = async (req, res, next) => {
   try {
     const { from, to } = req.query;
+    if ((from && !isRealISODate(from)) || (to && !isRealISODate(to))) {
+      return next(new AppError('from/to must be YYYY-MM-DD', 400, 'validation_failed', {
+        from: 'Must be YYYY-MM-DD', to: 'Must be YYYY-MM-DD',
+      }));
+    }
     const conditions = ['helper_id = $1'];
     const params = [req.user.id];
 
@@ -189,25 +188,16 @@ exports.getOverrides = async (req, res, next) => {
 // ─────────────────────────────────────────────────────────────────
 exports.createOverride = async (req, res, next) => {
   const helperId = req.user.id;
-  const { override_date, is_blocked = true, start_time = null, end_time = null, reason = null, kind = 'time_off' } = req.body || {};
-
-  if (!['time_off', 'travel'].includes(kind)) {
-    return next(new AppError('kind must be time_off or travel', 400, 'validation_failed', {
-      kind: 'Must be time_off or travel',
-    }));
+  // Helper-local today first: a past block can never change availability
+  // (D-2367), and reason/times are bounded by the one validation core.
+  const helperTimeZoneForValidation = await availabilityService.getHelperTimeZone(pool, helperId)
+    .catch(() => null);
+  const todayISO = availabilityService.zonedDateStr(new Date(), helperTimeZoneForValidation);
+  const { errors, value } = validateOverrideInput(req.body || {}, todayISO);
+  if (Object.keys(errors).length) {
+    return next(new AppError('Validation failed', 400, 'validation_failed', errors));
   }
-
-  if (!override_date || !/^\d{4}-\d{2}-\d{2}$/.test(override_date)) {
-    return next(new AppError('override_date must be YYYY-MM-DD', 400, 'validation_failed', {
-      override_date: 'Required, format YYYY-MM-DD',
-    }));
-  }
-  if (start_time && !HHMM.test(start_time)) {
-    return next(new AppError('start_time must be HH:MM', 400, 'validation_failed', { start_time: 'Must be HH:MM' }));
-  }
-  if (end_time && !HHMM.test(end_time)) {
-    return next(new AppError('end_time must be HH:MM', 400, 'validation_failed', { end_time: 'Must be HH:MM' }));
-  }
+  const { override_date, is_blocked, start_time, end_time, reason, kind } = value;
 
   try {
     // Interpret the override's wall-clock times in the helper's timezone
@@ -248,6 +238,7 @@ exports.createOverride = async (req, res, next) => {
 // ─────────────────────────────────────────────────────────────────
 exports.deleteOverride = async (req, res, next) => {
   const { id } = req.params;
+  if (!isUuid(id)) return next(new AppError('Override not found', 404, 'not_found'));
   const helperId = req.user.id;
   try {
     const { rows } = await pool.query(

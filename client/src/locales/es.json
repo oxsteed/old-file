@@ -7492,6 +7492,13 @@
       "statusPaid": "Pagado"
     },
     "workspaceEyebrow": "Tu espacio de trabajo OxSteed",
+    "workspaceLabel": "Espacio del ayudante · Con tecnología de OxSteed",
+    "statusUnknown": "Estado desconocido",
+    "statusCheckFailed": "No se pudo comprobar este estado. No se cambió nada.",
+    "removePhoto": "Eliminar foto",
+    "workPhoto": "Foto de trabajo",
+    "galleryCount": "{{count}} de {{max}} fotos",
+    "galleryFull": "Tu galería está llena. Elimina una foto antes de añadir otra.",
     "customerLaneEyebrow": "El otro lado de OxSteed",
     "customerLaneTitle": "¿Necesitas ayuda?",
     "customerLaneCopy": "Tu cuenta de ayudante también es tu cuenta de cliente. Resuelve trabajos, reserva ayuda local o pide comida sin crear otro perfil.",
@@ -18725,6 +18732,8 @@
     "copyWeekdays": "Copiar lun-vie al sábado",
     "loadError": "No se pudo cargar tu horario. Nada cambió.",
     "timezoneLabel": "Horas en {{tz}}",
+    "timezoneUnset": "Configura tu zona horaria en Ajustes para que estas horas se lean en tu hora local.",
+    "removeBlockFor": "Eliminar bloqueo del {{date}}",
     "addSplit": "Añadir turno dividido",
     "removeSplit": "Quitar turno dividido",
     "copiedToSaturday": "El sábado ahora coincide con el lunes."
@@ -50478,6 +50487,7 @@
     "postFailed": "No se pudo publicar",
     "post": "Publicar",
     "composePlaceholder": "Comparte una novedad...",
+    "loadFailed": "No se pudieron cargar tus publicaciones.",
     "empty": "Aún no hay publicaciones. Comparte tu primera novedad arriba."
   },
   "inventoryHelp": {

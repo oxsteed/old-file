@@ -13,7 +13,6 @@ import MediaPostCard from '../../pages/media/MediaPostCard';
 import '../../pages/media/MediaStyles.css';
 
 export default function ProfileMediaSection({ userId }) {
-  if (!LAUNCH_VISIBILITY.oxsteedMedia) return null;
   const { t } = useTranslation();
   const [posts, setPosts] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -22,17 +21,18 @@ export default function ProfileMediaSection({ userId }) {
   const [posting, setPosting] = useState(false);
 
   const load = useCallback(async () => {
+    if (!LAUNCH_VISIBILITY.oxsteedMedia) { setLoading(false); return; }
     setLoading(true);
     setError(null);
     try {
       const { data } = await api.get('/media/feed', { params: { tab: 'mine', limit: 20 } });
       setPosts(Array.isArray(data?.posts) ? data.posts : []);
     } catch (err) {
-      setError(err.response?.data?.error || 'Failed to load posts');
+      setError(err.response?.data?.error || t('profileMedia.loadFailed'));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => { load(); }, [load]);
 
@@ -51,6 +51,9 @@ export default function ProfileMediaSection({ userId }) {
     }
   };
 
+  // Hooks run unconditionally above; the launch gate renders nothing.
+  if (!LAUNCH_VISIBILITY.oxsteedMedia) return null;
+
   if (loading) {
     return (
       <div className="media-skeleton">
@@ -66,7 +69,7 @@ export default function ProfileMediaSection({ userId }) {
       <div className="media-error">
         <p>{error}</p>
         <button type="button" onClick={load} data-track="ui.e607db324f.1">
-          <RefreshCw size={16} /> {t('common.retry', 'Retry')}
+          <RefreshCw size={16} /> {t('common.retry')}
         </button>
       </div>
     );
