@@ -656,6 +656,10 @@ function EncryptionTab() {
     const { data: body } = await adminApi.get('/monitoring/encryption-rotation', { signal });
     return body || null;
   }, []);
+  const remainder = useAbortableFetch(async (signal) => {
+    const { data: body } = await adminApi.get('/monitoring/encryption-remainder', { signal });
+    return body || null;
+  }, []);
   const runSweep = async (dryRun) => {
     setBusy(dryRun ? 'dry' : 'sweep');
     setResult(null);
@@ -741,6 +745,44 @@ function EncryptionTab() {
             </div>
           </Panel>
         </>
+      )}
+      {remainder.loading && <p className="text-sm text-gray-500">{t('common.loading')}</p>}
+      {remainder.error && <AdminErrorState onRetry={remainder.reload} />}
+      {!remainder.loading && !remainder.error && remainder.data && (
+        <Panel>
+          <PanelTitle>{t('wsReliability.encryption.remainderTitle')}</PanelTitle>
+          <p className="px-5 pt-1 text-sm text-gray-600 dark:text-gray-400">
+            {t('wsReliability.encryption.remainderNote')}
+            {' '}{t('wsReliability.encryption.remainderDebt')}:{' '}
+            <span className="font-medium">{remainder.data.totals?.plaintextDebtColumns ?? '-'}</span>
+            {' · '}{t('wsReliability.encryption.remainderJsonb')}:{' '}
+            <span className="font-medium">{remainder.data.totals?.jsonbDebtColumns ?? '-'}</span>
+            {' · '}{t('wsReliability.encryption.blindIndexKey')}:{' '}
+            <span className="font-medium">{remainder.data.blindIndexKeySource || '-'}</span>
+          </p>
+          <div className="overflow-x-auto mt-2">
+            <table className="w-full text-sm">
+              <TableHead columns={[
+                t('wsReliability.encryption.remainderPhase'),
+                t('wsReliability.encryption.remainderSpec'),
+                t('wsReliability.encryption.remainderDebtColumns'),
+                t('wsReliability.encryption.remainderAcceptance'),
+              ]} />
+              <tbody>
+                {(remainder.data.phases || []).map((phase) => (
+                  <tr key={phase.id} className="border-b border-gray-200 dark:border-gray-800 last:border-0">
+                    <td className="px-5 py-3 font-medium text-gray-900 dark:text-white">{phase.title}</td>
+                    <td className="px-5 py-3 text-gray-700 dark:text-gray-300">{phase.specSection}</td>
+                    <td className="px-5 py-3 text-gray-700 dark:text-gray-300">
+                      {phase.hostSide ? t('wsReliability.encryption.remainderHostSide') : phase.debtColumns}
+                    </td>
+                    <td className="px-5 py-3 text-gray-700 dark:text-gray-300">{phase.acceptance}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Panel>
       )}
     </div>
   );

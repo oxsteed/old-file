@@ -862,3 +862,25 @@ exports.runEncryptionRotationSweep = async (req, res) => {
     return sendError(res, 500, 'Encryption rotation sweep failed');
   }
 };
+
+/**
+ * GET /api/monitoring/encryption-remainder
+ * Remaining encryption phases (spec sections 6-12) with plaintext-debt
+ * counts derived from the checked-in classification registry. Counts
+ * and phase metadata only; column values and key material never leave
+ * the server. Blind-index key source is named so a derived (not yet
+ * dedicated) key is visible instead of silent.
+ */
+exports.getEncryptionRemainder = async (req, res) => {
+  try {
+    const { summarizeRemainder } = require('../security/encryptionRemainder');
+    const { blindIndexKeySource } = require('../utils/blindIndex');
+    return res.json({
+      ...summarizeRemainder(),
+      blindIndexKeySource: blindIndexKeySource(),
+    });
+  } catch (error) {
+    logger.error('Encryption remainder status error', { error: error.message });
+    return sendError(res, 500, 'Failed to read encryption remainder status');
+  }
+};

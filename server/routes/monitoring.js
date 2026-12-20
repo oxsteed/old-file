@@ -33,6 +33,9 @@ router.get('/upload-security', monitoringController.getUploadSecurity);
 router.get('/encryption-rotation', monitoringController.getEncryptionRotation);
 router.post('/encryption-rotation/sweep', monitoringController.runEncryptionRotationSweep);
 
+// Encryption remainder phases with registry-derived plaintext-debt counts
+router.get('/encryption-remainder', monitoringController.getEncryptionRemainder);
+
 // Database performance metrics
 router.get('/database-health', monitoringController.getDatabaseHealth);
 
