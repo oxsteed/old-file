@@ -155,21 +155,21 @@ export default function DirectBookSlotPage() {
       <div className="mx-auto w-full max-w-4xl px-4 py-8 sm:px-6">
         <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
           <div>
-            <div className="text-xs font-bold uppercase tracking-[0.2em] text-orange-300">OxSteed Direct</div>
+            <div className="text-xs font-bold uppercase tracking-[0.2em] text-orange-800 dark:text-orange-300">OxSteed Direct</div>
             <h1 className="mt-2 text-3xl font-bold text-white">{t('directCatalog.bookTitle', { defaultValue: 'Book a Direct slot' })}</h1>
-            <p className="mt-2 text-sm text-slate-400">
+            <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">
               {serviceName
                 ? t('directCatalog.bookingFor', { service: serviceName, defaultValue: 'Booking for {{service}}' })
                 : t('directCatalog.bookMissingService', { defaultValue: 'Choose a service from the catalog to book a slot.' })}
             </p>
           </div>
-          <Link to={requestHref} className="rounded-full border border-white/10 px-4 py-2 text-sm font-semibold text-slate-200 hover:bg-white/10">
+          <Link to={requestHref} className="rounded-full border border-white/10 px-4 py-2 text-sm font-semibold text-slate-800 dark:text-slate-200 hover:bg-white/10">
             {t('directCatalog.requestInstead', { defaultValue: 'Request a quote instead' })}
           </Link>
         </div>
 
         {loading ? (
-          <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-slate-900/70 p-6 text-slate-300">
+          <div className="flex items-center gap-2 rounded-2xl border border-white/10 bg-slate-900/70 p-6 text-slate-700 dark:text-slate-300">
             <Loader2 className="animate-spin" size={18} />
             {t('directCatalog.loadingSlots', { defaultValue: 'Loading open slots…' })}
           </div>
@@ -177,11 +177,11 @@ export default function DirectBookSlotPage() {
           <div className="grid gap-6 lg:grid-cols-[1.1fr_0.9fr]">
             <section className="rounded-3xl border border-white/10 bg-slate-900/70 p-5">
               <div className="flex items-center gap-2 text-sm font-semibold text-white">
-                <CalendarClock size={18} className="text-orange-300" />
+                <CalendarClock size={18} className="text-orange-800 dark:text-orange-300" />
                 {t('directCatalog.openSlots', { defaultValue: 'Open slots' })}
               </div>
               {error && (
-                <div className="mt-4 rounded-2xl border border-amber-400/20 bg-amber-400/10 p-4 text-sm text-amber-100">
+                <div className="mt-4 rounded-2xl border border-amber-400/20 bg-amber-400/10 p-4 text-sm text-amber-800 dark:text-amber-100">
                   {error}
                   {!slots.length && (
                     <div className="mt-3">
@@ -204,7 +204,7 @@ export default function DirectBookSlotPage() {
                             key={`${slot.start}-${slot.end}`}
                             type="button"
                             onClick={() => setSelected(slot)}
-                            className={`rounded-xl border px-3 py-2 text-sm font-semibold ${active ? 'border-orange-400 bg-orange-500 text-white' : 'border-white/10 bg-white/5 text-slate-200 hover:border-orange-400/40'}`} data-track="ui.f859045943.1"
+                            className={`rounded-xl border px-3 py-2 text-sm font-semibold ${active ? 'border-orange-400 bg-orange-500 text-white' : 'border-white/10 bg-white/5 text-slate-800 dark:text-slate-200 hover:border-orange-400/40'}`} data-track="ui.f859045943.1"
                           >
                             {formatSlot(slot.start, i18n.resolvedLanguage)}
                             {slot.freeAssigneeCount != null && (
@@ -225,7 +225,7 @@ export default function DirectBookSlotPage() {
             {!authLoading && !user ? (
               <section className="rounded-3xl border border-white/10 bg-slate-900/70 p-5">
                 <h2 className="text-lg font-semibold text-white">{t('directCatalog.signInToBook')}</h2>
-                <p className="mt-2 text-sm text-slate-400">{t('directCatalog.signInToBookCopy')}</p>
+                <p className="mt-2 text-sm text-slate-600 dark:text-slate-400">{t('directCatalog.signInToBookCopy')}</p>
                 <Link
                   to="/login"
                   state={{ from: signInFrom }}
