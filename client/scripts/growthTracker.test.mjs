@@ -19,6 +19,9 @@ test('routes expose templates and never identifiers or private routes', () => {
   );
   assert.equal(routeTemplate('/jobs/123', routes), '/jobs/:id');
   assert.equal(routeTemplate('/wallet', routes), null);
+  assert.equal(routeTemplate('/login', routes), null);
+  // Canonical root slug profile templates as /:slug, never the identifier.
+  assert.equal(routeTemplate('/mike-plumber', routes), '/:slug');
   assert.equal(routeTemplate('/jobs/123?email=private', routes), '/jobs/:id');
 });
 test('UUIDv7 ids are unique and encode their timestamp', () => {
