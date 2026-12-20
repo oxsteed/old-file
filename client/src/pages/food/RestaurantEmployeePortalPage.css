@@ -303,3 +303,20 @@
 .ep-ledger h3 {
   margin-block: 1rem 0.5rem;
 }
+
+/* Portal Phase 4 execution home: empty panel sections hide (the flex
+   section layout must not override the hidden attribute), handoff and
+   safety textareas match the other portal fields, file input and
+   action rows stay thumb-sized and wrap on mobile/RTL. */
+.ep-section[hidden] { display: none; }
+.ep-field textarea {
+  font: inherit;
+  padding: 0.5rem 0.6rem;
+  border: 1px solid rgba(128, 128, 128, 0.45);
+  border-radius: 8px;
+  background: transparent;
+  color: inherit;
+  resize: vertical;
+}
+.ep-field input[type="file"] { min-height: 44px; max-width: 100%; }
+.ep-home-section .fd-ops-run-row { flex-wrap: wrap; }

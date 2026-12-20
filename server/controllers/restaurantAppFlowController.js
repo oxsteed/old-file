@@ -9552,6 +9552,22 @@ exports.listCrewTasks = async (req, res, next) => {
       params.push(locationScope.location_ids);
       where += ` AND location_id = ANY($${params.length}::bigint[])`;
     }
+    // Portal Phase 4 (D-2389): the portal passes its selected store so
+    // the execution home never mixes another store's tasks in. A store
+    // outside the caller's assigned scope fails closed; legacy
+    // brand-scope tasks with no store stay visible to brand-scope
+    // callers only (assigned scope above already excludes them).
+    const taskLocationId = parsePositiveInt(req.query.location_id || req.query.locationId);
+    if (taskLocationId) {
+      if (locationScope.mode === 'assigned'
+        && !locationScope.location_ids.includes(taskLocationId)) {
+        throw new AppError('You do not have access to this store', 403, 'location_scope_forbidden');
+      }
+      params.push(taskLocationId);
+      where += locationScope.mode === 'assigned'
+        ? ` AND location_id = $${params.length}`
+        : ` AND (location_id = $${params.length} OR location_id IS NULL)`;
+    }
     const status = normalizeString(req.query.status, 32);
     if (status) {
       if (!CREW_STATUS.has(status)) {

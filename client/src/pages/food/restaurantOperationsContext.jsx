@@ -27,9 +27,15 @@ export function useOperationStore(restaurant) {
         if (!active) return;
         setStores(data.stores || []);
         setBrandAccess(!!data.brandAccess);
+        // Portal Phase 4: when mounted in the employee portal, the
+        // portal's selected store wins over the primary store so
+        // checklists never silently point at another store.
         setLocationId(
           String(
-            (data.stores || []).find((s) => s.is_primary)?.id ||
+            (data.stores || []).find(
+              (s) => String(s.id) === String(restaurant.selected_location_id || ""),
+            )?.id ||
+              (data.stores || []).find((s) => s.is_primary)?.id ||
               data.stores?.[0]?.id ||
               "",
           ),
@@ -41,7 +47,7 @@ export function useOperationStore(restaurant) {
     return () => {
       active = false;
     };
-  }, [restaurant.id]);
+  }, [restaurant.id, restaurant.selected_location_id]);
   const store = stores.find((s) => String(s.id) === locationId);
   return { stores, locationId, setLocationId, store, error, brandAccess };
 }

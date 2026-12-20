@@ -438,11 +438,16 @@ async function createIncident(c, body) {
   return h;
 }
 async function incidents(c, { mine } = {}) {
+  // Portal Phase 4 (D-2390): safety/incident reports have restricted
+  // visibility. Only support/orders managers see the store queue; every
+  // other member sees only reports they filed or own, so a hazard report
+  // is never readable by the whole crew. mine=1 narrows managers too.
+  const restricted = Boolean(mine) || !(can(c, 'support.manage') || can(c, 'orders.manage'));
   const { rows } = await pool.query(`SELECT h.id, h.title, h.detail, h.urgency, h.status, h.category, h.location_id, h.order_id, h.follow_up_at, h.resolution_note, h.created_at, h.assigned_to_user_id,
       NULLIF(TRIM(CONCAT(u.first_name,' ',u.last_name)),'') AS owner_name, (h.status<>'resolved' AND h.follow_up_at < NOW()) AS follow_up_overdue
     FROM restaurant_help_requests h LEFT JOIN users u ON u.id=h.assigned_to_user_id
     WHERE h.restaurant_id=$1 AND h.category<>'general' AND ($2::bigint[] IS NULL OR h.location_id = ANY($2)) AND (NOT $3::boolean OR h.created_by=$4 OR h.assigned_to_user_id=$4)
-    ORDER BY h.status='resolved', h.follow_up_at NULLS LAST LIMIT 200`, [c.restaurantId, storeIds(c), Boolean(mine), c.userId]);
+    ORDER BY h.status='resolved', h.follow_up_at NULLS LAST LIMIT 200`, [c.restaurantId, storeIds(c), restricted, c.userId]);
   return { incidents: rows.map(h => ({ ...h, can_resolve: h.status !== 'resolved' && (String(h.assigned_to_user_id) === String(c.userId) || can(c, 'support.manage') || can(c, 'orders.manage')) })) };
 }
 async function updateIncident(c, id, body) {

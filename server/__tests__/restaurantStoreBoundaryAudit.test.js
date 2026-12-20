@@ -58,6 +58,7 @@ const STORE_TABLES = [
   'restaurant_location_readiness',
   'restaurant_location_special_hours',
   'restaurant_location_tip_pool_settings',
+  'restaurant_logbook_entries',
   'restaurant_menu_change_log',
   'restaurant_order_issues',
   'restaurant_pos_approvals',

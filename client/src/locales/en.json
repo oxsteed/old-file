@@ -34861,7 +34861,27 @@
         "announcementsTitle": "Announcements",
         "loadError": "Could not load this section.",
         "due": "Due {{date}}",
-        "acknowledged": "Seen"
+        "acknowledged": "Seen",
+        "actionError": "That did not save. Nothing was changed; try again.",
+        "unacknowledged": "{{count}} not acknowledged yet",
+        "proofUpload": "Upload proof",
+        "proofRetry": "Retry upload",
+        "proofError": "The photo did not upload. It is still selected; retry when your connection is back.",
+        "reviewTitle": "Tasks awaiting your approval",
+        "reviewApprove": "Approve",
+        "reviewSendBack": "Send back",
+        "handoffTitle": "Shift handoff",
+        "handoffNote": "Notes from this store for the next shift. Leave one before you clock out if something is unfinished; clocking out is never blocked by this.",
+        "handoffSubmit": "Leave handoff note",
+        "safetyTitle": "Report a safety issue",
+        "safetyNote": "Tell your manager about a hazard or incident at this store. Only you and the managers who handle it can see your report. Reporting a safety issue must never be punished.",
+        "safetyTitleLabel": "What happened?",
+        "safetyDetailLabel": "Details",
+        "safetyUrgencyLabel": "How urgent is it?",
+        "safetyUrgency": { "low": "Low", "medium": "Medium", "high": "High" },
+        "safetyStatus": { "open": "Open", "in_progress": "Being handled", "resolved": "Resolved" },
+        "safetySubmit": "Send safety report",
+        "safetySent": "Sent. Your manager has been notified."
       }
     },
     "offlineCard": {
