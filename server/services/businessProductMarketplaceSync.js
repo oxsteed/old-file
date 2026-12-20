@@ -16,10 +16,10 @@
  * but mirrored as a `quantity_available` integer on the marketplace row
  * so the existing `cartCheckoutController` validation works unchanged.
  *
- * Reservation flow:
- *   reserveProduct(productId, qty)   - increment reserved_quantity, refuse if oversold
- *   releaseReservation(productId, qty)
- *   commitReservation(productId, qty) - decrement actual stock + reservation
+ * Reservation/commit/restock live in marketplaceStock.js, which also
+ * decrements business_product_inventory on a paid order and returns
+ * units on a full refund. This module only publishes/unpublishes the
+ * mirror and refreshes its quantity from catalog stock.
  */
 
 const pool = require('../db');
@@ -88,6 +88,7 @@ async function publishBusinessProduct(businessProductId, options = {}) {
                   $8 - COALESCE((
                     SELECT SUM(r.quantity) FROM marketplace_stock_reservations r
                      WHERE r.product_id = mp.id AND r.status = 'committed'
+                       AND r.catalog_stock_applied_at IS NULL
                   ), 0)
                 ),
                 is_active         = TRUE,
@@ -96,6 +97,7 @@ async function publishBusinessProduct(businessProductId, options = {}) {
                   $8 - COALESCE((
                     SELECT SUM(r.quantity) FROM marketplace_stock_reservations r
                      WHERE r.product_id = mp.id AND r.status = 'committed'
+                       AND r.catalog_stock_applied_at IS NULL
                   ), 0)
                 ) > COALESCE(mp.reserved_quantity, 0)),
                 source            = 'business',
@@ -187,6 +189,7 @@ async function syncStock(businessProductId) {
                 $1 - COALESCE((
                   SELECT SUM(r.quantity) FROM marketplace_stock_reservations r
                    WHERE r.product_id = mp.id AND r.status = 'committed'
+                       AND r.catalog_stock_applied_at IS NULL
                 ), 0)
               ),
               is_available = (GREATEST(
@@ -194,6 +197,7 @@ async function syncStock(businessProductId) {
                 $1 - COALESCE((
                   SELECT SUM(r.quantity) FROM marketplace_stock_reservations r
                    WHERE r.product_id = mp.id AND r.status = 'committed'
+                       AND r.catalog_stock_applied_at IS NULL
                 ), 0)
               ) > COALESCE(mp.reserved_quantity, 0)),
               updated_at = NOW()
@@ -208,89 +212,8 @@ async function syncStock(businessProductId) {
   }
 }
 
-/**
- * Try to reserve `qty` units on a marketplace_product. Returns true if
- * there was enough free stock, false otherwise. Atomic via UPDATE ... WHERE.
- */
-async function reserveProduct(marketplaceProductId, qty) {
-  if (!qty || qty <= 0) return false;
-  const { rowCount } = await pool.query(
-    `UPDATE marketplace_products
-        SET reserved_quantity = reserved_quantity + $2,
-            updated_at = NOW()
-      WHERE id = $1
-        AND (quantity_available - reserved_quantity) >= $2`,
-    [marketplaceProductId, qty]
-  );
-  return rowCount > 0;
-}
-
-async function releaseReservation(marketplaceProductId, qty) {
-  if (!qty || qty <= 0) return;
-  await pool.query(
-    `UPDATE marketplace_products
-        SET reserved_quantity = GREATEST(0, reserved_quantity - $2),
-            updated_at = NOW()
-      WHERE id = $1`,
-    [marketplaceProductId, qty]
-  );
-}
-
-/**
- * After successful payment: decrement actual stock at the source of truth
- * (business_product_inventory) and the mirror row reservation. Called from
- * the order-fulfillment flow.
- */
-async function commitReservation(marketplaceProductId, qty) {
-  if (!qty || qty <= 0) return;
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    // Find the linked business_product
-    const { rows } = await client.query(
-      `SELECT business_product_id FROM marketplace_products WHERE id = $1`,
-      [marketplaceProductId]
-    );
-    const bpId = rows[0] && rows[0].business_product_id;
-
-    // Decrement reservation on mirror, decrement quantity_available
-    await client.query(
-      `UPDATE marketplace_products
-          SET reserved_quantity  = GREATEST(0, reserved_quantity - $2),
-              quantity_available = GREATEST(0, quantity_available - $2),
-              updated_at = NOW()
-        WHERE id = $1`,
-      [marketplaceProductId, qty]
-    );
-
-    // Source-of-truth stock decrement (single variant case) — multi-variant
-    // splits handled by the caller before getting here.
-    if (bpId) {
-      await client.query(
-        `UPDATE business_product_inventory i
-            SET stock_quantity = GREATEST(0, stock_quantity - $2),
-                updated_at = NOW()
-          WHERE i.variant_id IN (
-            SELECT id FROM business_product_variants WHERE product_id = $1
-          )`,
-        [bpId, qty]
-      );
-    }
-
-    await client.query('COMMIT');
-  } catch (err) {
-    await client.query('ROLLBACK').catch(() => {});
-    throw err;
-  } finally {
-    client.release();
-  }
-}
-
 module.exports = {
   publishBusinessProduct,
   unpublishBusinessProduct,
   syncStock,
-  reserveProduct,
-  releaseReservation,
-  commitReservation,
 };

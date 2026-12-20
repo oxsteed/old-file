@@ -48174,7 +48174,15 @@
     "lowStockAlerts": "Low Stock Alerts",
     "reorderLevel": "Reorder Level",
     "stock": "Stock",
-    "updated": "Inventory updated"
+    "updated": "Inventory updated",
+    "stockHistory": "Historique du stock",
+    "movementSale": "Vente",
+    "movementReturn": "Retour",
+    "movementRestock": "Réassort",
+    "movementInitial": "Stock initial",
+    "movementAdjustment": "Ajustement",
+    "movementDamage": "Dommage",
+    "noStockHistory": "Aucun mouvement de stock pour le moment"
   },
   "closeMenu": "Close menu",
   "openMenu": "Open menu",

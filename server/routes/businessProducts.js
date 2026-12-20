@@ -28,6 +28,8 @@ router.get ('/:businessId/products/:productId',               requireAuth, requi
 router.put ('/:businessId/products/:productId',               requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('products.manage'), ctrl.updateProduct);
 router.delete('/:businessId/products/:productId',             requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('products.manage'), ctrl.deleteProduct);
 
+router.get ('/:businessId/products/:productId/stock-history', requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('products.view'),     ctrl.getStockHistory);
+
 // Variants
 router.post('/:businessId/products/:productId/variants',      requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('products.manage'), ctrl.createVariant);
 
