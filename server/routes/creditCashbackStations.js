@@ -13,6 +13,7 @@ const { logSecurityEvent, extractRequestDetails } = require('../services/auditLo
 const cashback = require('../services/creditCashbackService');
 const bonusNotify = require('../services/creditBonusNotifications');
 const stations = require('../services/creditStationsService');
+const creditLegs = require('../services/creditLegsService');
 const pool = require('../db');
 
 const wrap = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -167,6 +168,25 @@ router.post('/stations/:id/master-wholesale', rejectImpersonated, wrap(async (re
     currencyCode: req.body.currencyCode,
     idempotencyKey: req.body.idempotencyKey || req.get('Idempotency-Key') }))));
 
+// Printed no-phone claim codes (D-2373): issue escrows prepaid
+// inventory, redeem is PIN-bound and single-use, cancel returns the
+// escrow. Redeem is strict-limited like PIN entry.
+router.post('/stations/:id/claim-codes', rejectImpersonated, wrap(async (req, res) => res.status(201).json(
+  await creditLegs.issueClaimCode({
+    stationId: req.params.id, ownerUserId: uid(req),
+    amountMinor: req.body.amountMinor, currencyCode: req.body.currencyCode,
+    idempotencyKey: req.body.idempotencyKey || req.get('Idempotency-Key'),
+  }))));
+router.get('/stations/:id/claim-codes', wrap(async (req, res) => res.json({
+  claims: await creditLegs.listMyClaimCodes({ stationId: req.params.id, ownerUserId: uid(req) }),
+})));
+router.post('/stations/claim-codes/:id/cancel', rejectImpersonated, wrap(async (req, res) => res.json(
+  await creditLegs.cancelClaimCode({ claimId: req.params.id, ownerUserId: uid(req) }))));
+router.post('/stations/claim-codes/redeem', strictLimiter, rejectImpersonated, wrap(async (req, res) => res.json(
+  await creditLegs.redeemClaimCode({
+    code: req.body.code, customerUserId: uid(req), pin: req.body.pin,
+  }))));
+
 // Savings circles + diaspora. Circles form by invitation: creating
 // one invites the roster, nobody is enrolled until they accept, and
 // the circle activates only on unanimous acceptance.
@@ -262,5 +282,28 @@ router.post('/admin/expiry-sweep', requireAdmin, requirePermission('manage_opera
     await bonusNotify.notifyExpiryWarnings(expiry.warnings);
     res.json(expiry);
   }));
+
+// Credit legs admin read models and registry (D-2375..D-2377):
+// liquidity forecast, mystery checks, retail seller payables. None
+// of these move money; a failed mystery check flags for review.
+router.get('/admin/liquidity-forecast', requireAdmin, requirePermission('manage_operations'),
+  wrap(async (req, res) => res.json(await creditLegs.adminLiquidityForecast({
+    windowDays: req.query.windowDays ? Number(req.query.windowDays) : 28,
+  }))));
+router.get('/admin/mystery-checks', requireAdmin, requirePermission('manage_operations'),
+  wrap(async (req, res) => res.json(await creditLegs.listMysteryChecks({}))));
+router.post('/admin/mystery-checks', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
+  wrap(async (req, res) => res.status(201).json(await creditLegs.scheduleMysteryCheck({
+    stationId: req.body.stationId, adminUserId: uid(req), kind: req.body.kind || 'cash_in',
+  }))));
+router.post('/admin/mystery-checks/:id/record', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
+  wrap(async (req, res) => res.json(await creditLegs.recordMysteryCheck({
+    checkId: req.params.id, adminUserId: uid(req),
+    outcome: req.body.outcome || {}, note: req.body.note || null,
+  }))));
+router.get('/admin/retail-seller-payables', requireAdmin, requirePermission('manage_operations'),
+  wrap(async (req, res) => res.json(await creditLegs.adminRetailSellerPayables({}))));
+router.post('/admin/expire-claim-codes', requireAdmin, requirePermission('manage_operations'), rejectImpersonated,
+  wrap(async (req, res) => res.json(await creditLegs.expireClaimCodes({}))));
 
 module.exports = router;

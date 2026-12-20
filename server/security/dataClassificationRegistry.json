@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1620,
-   "columns": 19972,
+   "tables": 1622,
+   "columns": 20003,
    "jsonbColumns": 545,
    "byClass": {
-    "O1": 14006,
-    "S1": 320,
-    "S3": 4484,
-    "S2": 1162
+    "O1": 14033,
+    "S1": 322,
+    "S3": 4485,
+    "S2": 1163
    },
    "byProtection": {
-    "plaintext-justified": 14006,
+    "plaintext-justified": 14033,
     "encrypted": 23,
-    "plaintext-debt": 5728,
-    "hashed": 212,
+    "plaintext-debt": 5731,
+    "hashed": 213,
     "never-stored": 3
    }
   }
@@ -1795,10 +1795,13 @@
   "public.credit_station_aml_flags.detail",
   "public.credit_station_aml_flags.reason_code",
   "public.credit_station_aml_flags.reviewed_by",
+  "public.credit_station_claim_codes.idempotency_key",
   "public.credit_station_complaints.body",
   "public.credit_station_complaints.category",
   "public.credit_station_float_lines.frozen_reason",
   "public.credit_station_fx_rates.updated_by",
+  "public.credit_station_mystery_checks.note",
+  "public.credit_station_mystery_checks.pin_not_requested",
   "public.credit_station_reversal_confirmations.party_role",
   "public.credit_station_transactions.idempotency_key",
   "public.credit_station_transactions.metadata",
@@ -37784,6 +37787,88 @@
     "Workflow status/enum needed for state machines and filtering; not user content."
    ]
   },
+  "public.credit_station_claim_codes": {
+   "amount_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "cancelled_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "code_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "expires_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "idempotency_key": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "issue_transaction_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "issued_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "redeem_transaction_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "redeemed_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "redeemed_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "station_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
   "public.credit_station_complaints": {
    "body": [
     "S2",
@@ -37925,6 +38010,78 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.credit_station_mystery_checks": {
+   "availability_honest": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "kind": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "note": [
+    "S2",
+    "plaintext-debt",
+    "phase-messages/phase2-personal: user-authored content, field-encrypt"
+   ],
+   "par_pricing_honored": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "pin_not_requested": [
+    "S1",
+    "plaintext-debt",
+    "phase2-usable-secrets: hash at rest or encrypt; bearer value must not be usable from a DB copy"
+   ],
+   "receipt_given": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "recorded_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "recorded_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "scheduled_by_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "station_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
    ],
    "updated_at": [
     "O1",
@@ -57789,6 +57946,11 @@
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
    "platform_fee_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "refunded_minor": [
     "O1",
     "plaintext-justified",
     "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."

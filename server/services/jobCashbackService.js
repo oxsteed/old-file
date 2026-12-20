@@ -554,7 +554,30 @@ async function reconcileJobRefund(jobId) {
        AND NOT ${newerLiveReplacementSql('p')}
       ORDER BY p.id DESC LIMIT 1`, [jobId]);
   const payment = rows[0];
-  if (!payment) return { skipped: 'no_refund' };
+  if (!payment) {
+    // Credit-rail refund leg (D-2378): a captured Credit job payment
+    // carries its cumulative refunded amount on job_credit_payments.
+    // The refund executor is parked, but once it stamps
+    // refunded_minor this reconcile claws back by the same
+    // cumulative fraction as the Stripe rail, so bonus never
+    // survives Credit money that went back to the payer.
+    const { rows: creditRows } = await pool.query(
+      `SELECT * FROM job_credit_payments
+        WHERE job_id = $1 AND status = 'captured'
+          AND COALESCE(refunded_minor, 0) > 0
+        ORDER BY id DESC LIMIT 1`, [jobId]).catch(() => ({ rows: [] }));
+    const creditPayment = creditRows[0];
+    if (!creditPayment) return { skipped: 'no_refund' };
+    const originalMinor = Number(creditPayment.amount_minor) || 0;
+    if (originalMinor <= 0) return { skipped: 'no_original' };
+    return clawbackForJob({
+      jobId,
+      cumulativeRefundedMinor: Math.min(Number(creditPayment.refunded_minor) || 0, originalMinor),
+      originalMinor,
+      currencyCode: money.normalizeCurrency(String(creditPayment.currency || '').toUpperCase()) || 'USD',
+      reason: 'refund', paymentId: null,
+    });
+  }
   const currencyCode = money.normalizeCurrency(String(payment.currency || '').toUpperCase()) || 'USD';
   const originalMinor = majorToMinor(payment.amount, currencyCode) || 0;
   if (originalMinor <= 0) return { skipped: 'no_original' };
@@ -953,9 +976,19 @@ async function sweepJobCashback({ limit = 100, stripeClient = null } = {}) {
           OR COALESCE(j.bonus_paid_minor, 0) > 0)
       GROUP BY p.job_id, j.id, j.metadata
       ORDER BY ${attemptOrder('j', 'refund')} LIMIT $2`, [EARN_WINDOW_DAYS, limit]);
-  await stampSweepAttempts(refunded.map((r) => r.id), 'refund');
+  // Credit-rail refunded jobs scan too (D-2378): reconcile reads
+  // job_credit_payments.refunded_minor when no Stripe payment row
+  // carries the refund.
+  const { rows: creditRefunded } = await pool.query(
+    `SELECT cp.job_id AS id FROM job_credit_payments cp
+      WHERE cp.status = 'captured' AND COALESCE(cp.refunded_minor, 0) > 0
+        AND cp.updated_at >= NOW() - make_interval(days => $1)
+      GROUP BY cp.job_id LIMIT $2`, [EARN_WINDOW_DAYS, limit]).catch(() => ({ rows: [] }));
+  const refundScanIds = [...new Map(
+    [...refunded, ...creditRefunded].map((r) => [String(r.id), r])).values()];
+  await stampSweepAttempts(refundScanIds.map((r) => r.id), 'refund');
   let clawed = 0;
-  for (const { id } of refunded) {
+  for (const { id } of refundScanIds) {
     try {
       const result = await reconcileJobRefund(id);
       if (result.adjusted && (result.adjusted.clawedMinor > 0 || result.adjusted.offsetMinor > 0)) clawed += 1;
@@ -990,7 +1023,7 @@ async function sweepJobCashback({ limit = 100, stripeClient = null } = {}) {
       logger.warn('[jobCashback] boost retry failed', { jobId: id, error: err.message });
     }
   }
-  return { scanned: due.length, earned, zero, refundScanned: refunded.length, clawed, failed, restoredCancelled, boostRetried };
+  return { scanned: due.length, earned, zero, refundScanned: refundScanIds.length, clawed, failed, restoredCancelled, boostRetried };
 }
 
 /**

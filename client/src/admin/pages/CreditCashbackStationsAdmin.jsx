@@ -37,6 +37,12 @@ export default function CreditCashbackStationsAdmin() {
   const [forfeitReason, setForfeitReason] = useState('');
   const [fx, setFx] = useState({ baseCurrency: 'USD', quoteCurrency: 'HTG', rateMicros: '', spreadBps: '0' });
   const [periodMonth, setPeriodMonth] = useState('');
+  const [liquidity, setLiquidity] = useState([]);
+  const [mystery, setMystery] = useState([]);
+  const [retailPayables, setRetailPayables] = useState([]);
+  const [mysteryOutcome, setMysteryOutcome] = useState({
+    parPricingHonored: true, receiptGiven: true, pinNotRequested: true, availabilityHonest: true,
+  });
 
   const load = useCallback(async () => {
     try {
@@ -45,6 +51,12 @@ export default function CreditCashbackStationsAdmin() {
         api.get('/credit-cashback/admin/stations').then((x) => x.data),
       ]);
       setReport(r); setStations(s);
+      const [liq, mys, ret] = await Promise.all([
+        api.get('/credit-cashback/admin/liquidity-forecast').then((x) => x.data.stations || []).catch(() => []),
+        api.get('/credit-cashback/admin/mystery-checks').then((x) => x.data.checks || []).catch(() => []),
+        api.get('/credit-cashback/admin/retail-seller-payables').then((x) => x.data.sellers || []).catch(() => []),
+      ]);
+      setLiquidity(liq); setMystery(mys); setRetailPayables(ret);
       if (!stationId && s.stations?.[0]) setStationId(s.stations[0].id);
     } catch { setError(t('cashback.error')); }
   }, [t, stationId]);
@@ -253,6 +265,56 @@ export default function CreditCashbackStationsAdmin() {
         </label>
         <button type="submit">{t('cashback.runVolumeBonus')}</button>
       </form>
+
+      <h3>{t('cashback.liquidityTitle')}</h3>
+      <ul>
+        {liquidity.map((l) => (
+          <li key={`${l.stationId}-${l.currencyCode}`}>
+            {l.name} · {l.countryCode} · {l.currencyCode} {l.availableMinor}
+            {' · '}{t(`cashback.liquidityRisk${{ critical: 'Critical', low: 'Low', ok: 'Ok', unknown: 'Unknown', surplus: 'Surplus' }[l.risk] || 'Unknown'}`)}
+            {l.daysOfCover != null ? ` · ${t('cashback.liquidityDaysCover', { days: l.daysOfCover })}` : ''}
+          </li>
+        ))}
+      </ul>
+
+      <h3>{t('cashback.mysteryTitle')}</h3>
+      <button type="button" disabled={!stationId} onClick={() => run(async () => {
+        await api.post('/credit-cashback/admin/mystery-checks', { stationId, kind: 'cash_in' });
+      })}>{t('cashback.mysterySchedule')}</button>
+      <div>
+        {[['parPricingHonored', 'mysteryPar'], ['receiptGiven', 'mysteryReceipt'],
+          ['pinNotRequested', 'mysteryPin'], ['availabilityHonest', 'mysteryAvailability']].map(([field, label]) => (
+          <label key={field}>
+            <input type="checkbox" checked={mysteryOutcome[field]}
+              onChange={(e) => setMysteryOutcome({ ...mysteryOutcome, [field]: e.target.checked })} />
+            {' '}{t(`cashback.${label}`)}
+          </label>
+        ))}
+      </div>
+      <ul>
+        {mystery.map((c) => (
+          <li key={c.id}>
+            {c.station_name} · {c.kind}
+            {' · '}{t(`cashback.mysteryStatus${{ scheduled: 'Scheduled', passed: 'Passed', failed: 'Failed' }[c.status] || 'Scheduled'}`)}
+            {c.status === 'scheduled' && (
+              <>{' '}<button type="button" onClick={() => run(async () => {
+                await api.post(`/credit-cashback/admin/mystery-checks/${c.id}/record`, { outcome: mysteryOutcome });
+              })}>{t('cashback.mysteryRecord')}</button></>
+            )}
+          </li>
+        ))}
+      </ul>
+
+      <h3>{t('cashback.retailPayableTitle')}</h3>
+      <p>{t('cashback.retailPayableNote')}</p>
+      <ul>
+        {retailPayables.map((r) => (
+          <li key={`${r.businessId}-${r.currencyCode}`}>
+            {r.businessName || r.businessId} · {r.currencyCode} {r.payableMinor}
+            {' · '}{t('cashback.retailPayableOrders', { count: r.orders })}
+          </li>
+        ))}
+      </ul>
 
       <h3>AML</h3>
       <ul>{(stations?.amlFlags || []).map((f) => <li key={f.id}>{f.reason_code}</li>)}</ul>
