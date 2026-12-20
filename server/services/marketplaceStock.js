@@ -15,6 +15,17 @@
 // webhook, or cancel never move the same units twice. All functions
 // take the caller's transaction client so the stock move commits or
 // rolls back with the order transition it belongs to.
+//
+// Retail decrement/catalog (2026-12-20): when the sold product is a
+// business catalog mirror (marketplace_products.business_product_id),
+// commit also decrements the catalog source of truth
+// (business_product_inventory) and writes business_product_stock_history
+// 'sale' rows referenced to the order; a full-refund restock returns
+// the units to the exact variants they came from. Before this, only
+// the mirror moved and owner stock counts/low-stock alerts were
+// permanently wrong. catalog_stock_applied_at on the reservation is
+// the marker the mirror sync uses to subtract only pre-change
+// committed sales from catalog stock.
 
 const logger = require('../utils/logger');
 
@@ -42,6 +53,107 @@ function aggregateLines(lines) {
     byProduct.set(productId, (byProduct.get(productId) || 0) + quantity);
   }
   return [...byProduct.entries()].map(([product_id, quantity]) => ({ product_id, quantity }));
+}
+
+async function catalogProductIdFor(client, marketplaceProductId) {
+  const { rows } = await client.query(
+    'SELECT business_product_id FROM marketplace_products WHERE id = $1',
+    [marketplaceProductId]
+  );
+  return rows[0] ? rows[0].business_product_id : null;
+}
+
+/**
+ * Take sold units out of business_product_inventory, largest variant
+ * stock first (order items carry no variant, so allocation is
+ * deterministic rather than exact). Returns true when the product is
+ * a catalog mirror, even on shortfall: the money already moved, the
+ * shortfall is logged for ops, and the caller still marks the
+ * reservation catalog-applied so the mirror sync never subtracts
+ * these units a second time.
+ */
+async function decrementCatalogStock(client, orderId, marketplaceProductId, quantity) {
+  const businessProductId = await catalogProductIdFor(client, marketplaceProductId);
+  if (!businessProductId) return false;
+  const { rows: variants } = await client.query(
+    `SELECT i.variant_id, i.stock_quantity
+       FROM business_product_inventory i
+       JOIN business_product_variants v ON v.id = i.variant_id
+      WHERE v.product_id = $1
+      ORDER BY i.stock_quantity DESC, i.variant_id
+      FOR UPDATE OF i`,
+    [businessProductId]
+  );
+  let remaining = quantity;
+  for (const variant of variants) {
+    if (remaining <= 0) break;
+    const take = Math.min(remaining, Math.max(0, Number(variant.stock_quantity) || 0));
+    if (take <= 0) continue;
+    await client.query(
+      `UPDATE business_product_inventory
+          SET stock_quantity = stock_quantity - $2, updated_at = NOW()
+        WHERE variant_id = $1`,
+      [variant.variant_id, take]
+    );
+    await client.query(
+      `INSERT INTO business_product_stock_history
+         (variant_id, change_type, quantity_change, reason, reference_type, reference_id)
+       VALUES ($1, 'sale', $2, $3, 'marketplace_order', $4)`,
+      [variant.variant_id, -take, `Marketplace order ${orderId}`, String(orderId)]
+    );
+    remaining -= take;
+  }
+  if (remaining > 0) {
+    logger.warn('Catalog stock shortfall on paid marketplace order', {
+      orderId, marketplaceProductId, businessProductId,
+      requested: quantity, shortfall: remaining,
+    });
+  }
+  return true;
+}
+
+/**
+ * Return refunded units to the exact variants the sale took them
+ * from, using the referenced stock-history rows. Sales committed
+ * before catalog decrement existed have no such rows and correctly
+ * return nothing: their units were never taken out of the catalog.
+ */
+async function restockCatalogStock(client, orderId, marketplaceProductId, quantity) {
+  const businessProductId = await catalogProductIdFor(client, marketplaceProductId);
+  if (!businessProductId) return false;
+  const { rows: net } = await client.query(
+    `SELECT h.variant_id, (-SUM(h.quantity_change))::int AS outstanding
+       FROM business_product_stock_history h
+       JOIN business_product_variants v ON v.id = h.variant_id
+      WHERE h.reference_type = 'marketplace_order'
+        AND h.reference_id = $1
+        AND h.change_type IN ('sale', 'return')
+        AND v.product_id = $2
+      GROUP BY h.variant_id
+     HAVING -SUM(h.quantity_change) > 0
+      ORDER BY h.variant_id`,
+    [String(orderId), businessProductId]
+  );
+  let remaining = quantity;
+  for (const row of net) {
+    if (remaining <= 0) break;
+    const give = Math.min(remaining, Number(row.outstanding) || 0);
+    if (give <= 0) continue;
+    await client.query(
+      `UPDATE business_product_inventory
+          SET stock_quantity = stock_quantity + $2, updated_at = NOW()
+        WHERE variant_id = $1`,
+      [row.variant_id, give]
+    );
+    await client.query(
+      `INSERT INTO business_product_stock_history
+         (variant_id, change_type, quantity_change, reason, reference_type, reference_id)
+       VALUES ($1, 'return', $2, $3, 'marketplace_order', $4)`,
+      [row.variant_id, give, `Marketplace order ${orderId} refund`, String(orderId)]
+    );
+    remaining -= give;
+  }
+  return true;
 }
 
 /**
@@ -119,6 +231,14 @@ async function commitStockForOrder(client, orderId) {
         WHERE id = $1`,
       [row.product_id, row.quantity]
     );
+    if (await decrementCatalogStock(client, orderId, row.product_id, row.quantity)) {
+      await client.query(
+        `UPDATE marketplace_stock_reservations
+            SET catalog_stock_applied_at = NOW()
+          WHERE order_id = $1 AND product_id = $2`,
+        [orderId, row.product_id]
+      );
+    }
   }
   if (reserved.length) return { committed: reserved.length, legacy: false };
 
@@ -133,7 +253,18 @@ async function commitStockForOrder(client, orderId) {
        FROM marketplace_order_items WHERE order_id = $1 GROUP BY product_id`,
     [orderId]
   );
+  let committed = 0;
   for (const line of lines) {
+    // Anchor first: a replayed legacy commit finds its row and must
+    // not decrement the mirror or the catalog a second time.
+    const { rows: inserted } = await client.query(
+      `INSERT INTO marketplace_stock_reservations (order_id, product_id, quantity, status)
+       VALUES ($1, $2, $3, 'committed')
+       ON CONFLICT (order_id, product_id) DO NOTHING
+       RETURNING order_id`,
+      [orderId, line.product_id, line.quantity]
+    );
+    if (!inserted.length) continue;
     const { rows: updated } = await client.query(
       `UPDATE marketplace_products
           SET quantity_available = GREATEST(0, COALESCE(quantity_available, 0) - $2),
@@ -147,9 +278,19 @@ async function commitStockForOrder(client, orderId) {
       logger.warn('Paid marketplace order line has no product row to decrement', {
         orderId, productId: line.product_id,
       });
+      continue;
+    }
+    committed += 1;
+    if (await decrementCatalogStock(client, orderId, line.product_id, line.quantity)) {
+      await client.query(
+        `UPDATE marketplace_stock_reservations
+            SET catalog_stock_applied_at = NOW()
+          WHERE order_id = $1 AND product_id = $2`,
+        [orderId, line.product_id]
+      );
     }
   }
-  return { committed: lines.length, legacy: true };
+  return { committed, legacy: true };
 }
 
 /**
@@ -219,6 +360,7 @@ async function restockStockForOrder(client, orderId) {
           WHERE id = $1`,
         [row.product_id, row.quantity]
       );
+      await restockCatalogStock(client, orderId, row.product_id, row.quantity);
     } else {
       // Still only a hold: releasing it makes the units sellable
       // again without inventing stock or unwinding a sale.
@@ -262,6 +404,7 @@ async function restockStockForOrder(client, orderId) {
         WHERE id = $1`,
       [line.product_id, line.quantity]
     );
+    await restockCatalogStock(client, orderId, line.product_id, line.quantity);
     restocked += 1;
   }
   return { restocked };
@@ -445,6 +588,8 @@ async function cancelOpenPaymentIntents(pool, stripe, orderId) {
 module.exports = {
   OutOfStockError,
   aggregateLines,
+  decrementCatalogStock,
+  restockCatalogStock,
   reserveStockForOrder,
   commitStockForOrder,
   releaseStockForOrder,
