@@ -22781,6 +22781,29 @@
     "proposedByOxsteed": "Proposed by OxSteed"
   },
   "logistics": {
+    "marketplace": {
+      "createRoute": "Create route",
+      "destination": "Destination",
+      "error": "Something went wrong. Please try again.",
+      "listings": "Supplier bulk listings",
+      "listingsEmpty": "No approved bulk listings yet.",
+      "moq": "Minimum order",
+      "origin": "Origin",
+      "pause": "Pause",
+      "resume": "Resume",
+      "returnReason": "Reason",
+      "returns": "Returns",
+      "returnsEmpty": "No returns yet.",
+      "returnsHint": "Drop off at a station. Restock happens only after inspection; refunds follow the existing refund case flow.",
+      "routeTitle": "Route title",
+      "routes": "Recurring routes",
+      "routesEmpty": "No recurring routes yet.",
+      "routesHint": "Schedule templates only. No dispatch or payment happens from here.",
+      "startReturn": "Start a return",
+      "subtitle": "Approved supplier listings, station returns with restock after inspection, and recurring route templates.",
+      "title": "Bulk marketplace, returns and recurring routes",
+      "weekday": "Weekday (0-6)"
+    },
     "forms": {
       "unsavedChanges": {
         "title": "Discard unsaved changes?",

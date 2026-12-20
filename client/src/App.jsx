@@ -214,6 +214,7 @@ const CampaignDetailPage = lazyWithRetry(() => import('./pages/logistics/Campaig
 const NewCampaignPage = lazyWithRetry(() => import('./pages/logistics/NewCampaignPage'));
 const EditCampaignPage = lazyWithRetry(() => import('./pages/logistics/EditCampaignPage'));
 const SourcingPage = lazyWithRetry(() => import('./pages/logistics/SourcingPage'));
+const MarketplaceReturnsRoutesPage = lazyWithRetry(() => import('./pages/logistics/MarketplaceReturnsRoutesPage'));
 const NewRequestPage = lazyWithRetry(() => import('./pages/logistics/NewRequestPage'));
 const RequestDetailPage = lazyWithRetry(() => import('./pages/logistics/RequestDetailPage'));
 const OrdersPage = lazyWithRetry(() => import('./pages/logistics/OrdersPage'));
@@ -1048,6 +1049,7 @@ export default function App() {
                     <Route path="/logistics/campaigns/new"    element={<Guarded><ProtectedRoute><RouteErrorBoundary><NewCampaignPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/logistics/campaigns/:id/edit" element={<Guarded><ProtectedRoute><RouteErrorBoundary><EditCampaignPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/logistics/campaigns/:id"    element={<Guarded><RouteErrorBoundary><CampaignDetailPage /></RouteErrorBoundary></Guarded>} />
+                    <Route path="/logistics/marketplace" element={<Guarded><ProtectedRoute><RouteErrorBoundary><MarketplaceReturnsRoutesPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/logistics/sourcing"         element={<Guarded><ProtectedRoute><RouteErrorBoundary><SourcingPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/logistics/requests/new"     element={<Guarded><ProtectedRoute><RouteErrorBoundary><NewRequestPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/logistics/requests/:id"     element={<Guarded><ProtectedRoute><RouteErrorBoundary><RequestDetailPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />

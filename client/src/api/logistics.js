@@ -584,3 +584,17 @@ export const listLogisticsExceptions=()=>axios.get('/logistics/checkout/exceptio
 export const resolveLogisticsException=(id,notes)=>axios.post(`/logistics/checkout/exceptions/${id}/resolve`,{notes}).then(r=>r.data);
 export const cancelLogisticsPayment=id=>axios.post(`/logistics/checkout/attempt/${id}/cancel`).then(r=>r.data);
 export const listStaffQuotes=params=>axios.get('/logistics/finance/quotes',{params}).then(r=>r.data);
+
+// Marketplace / returns / recurring routes checkpoint (no money movement).
+export const listMarketplaceListings = (params = {}) =>
+  axios.get('/logistics/marketplace/listings', { params }).then(r => r.data);
+export const listReturnCases = (params = {}) =>
+  axios.get('/logistics/returns', { params }).then(r => r.data);
+export const createReturnCase = (data) =>
+  axios.post('/logistics/returns', data).then(r => r.data);
+export const listRecurringRoutes = () =>
+  axios.get('/logistics/recurring-routes').then(r => r.data);
+export const createRecurringRoute = (data) =>
+  axios.post('/logistics/recurring-routes', data).then(r => r.data);
+export const updateRecurringRouteStatus = (id, status) =>
+  axios.patch(`/logistics/recurring-routes/${id}/status`, { status }).then(r => r.data);

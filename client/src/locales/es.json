@@ -22781,6 +22781,29 @@
     "proposedByOxsteed": "Propuesta por OxSteed"
   },
   "logistics": {
+    "marketplace": {
+      "createRoute": "Crear ruta",
+      "destination": "Destino",
+      "error": "Algo salió mal. Inténtelo de nuevo.",
+      "listings": "Listados mayoristas de proveedores",
+      "listingsEmpty": "Aún no hay listados mayoristas aprobados.",
+      "moq": "Pedido mínimo",
+      "origin": "Origen",
+      "pause": "Pausar",
+      "resume": "Reanudar",
+      "returnReason": "Motivo",
+      "returns": "Devoluciones",
+      "returnsEmpty": "Aún no hay devoluciones.",
+      "returnsHint": "Entregue en una estación. La reposición ocurre solo tras la inspección; los reembolsos siguen el flujo existente.",
+      "routeTitle": "Título de la ruta",
+      "routes": "Rutas recurrentes",
+      "routesEmpty": "Aún no hay rutas recurrentes.",
+      "routesHint": "Solo plantillas de horario. Aquí no se despacha ni se paga.",
+      "startReturn": "Iniciar una devolución",
+      "subtitle": "Listados aprobados de proveedores, devoluciones en estaciones con reposición tras inspección y plantillas de rutas recurrentes.",
+      "title": "Mercado mayorista, devoluciones y rutas recurrentes",
+      "weekday": "Día de la semana (0-6)"
+    },
     "forms": {
       "unsavedChanges": {
         "title": "¿Descartar los cambios sin guardar?",
