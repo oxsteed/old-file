@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
+import OxSteedIcon from '../components/OxSteedIcon';
 import './about.css';
 
 const PILLARS = [
@@ -63,7 +64,7 @@ export default function AboutPage() {
             <div className="about-orbit about-orbit--outer" aria-hidden="true" />
             <div className="about-orbit about-orbit--inner" aria-hidden="true" />
             <div className="about-visual-card about-visual-card--main">
-              <div className="about-visual-card__top"><span className="about-visual-card__logo">O</span><span>OxSteed</span><span className="about-live-dot" /></div>
+              <div className="about-visual-card__top"><OxSteedIcon className="about-visual-card__logo" size={32} /><span>OxSteed</span><span className="about-live-dot" /></div>
               <strong>{t('aboutPage.experience.visualTitle')}</strong>
               <span>{t('aboutPage.experience.visualDetail')}</span>
               <div className="about-visual-flow"><i /><i /><i /></div>

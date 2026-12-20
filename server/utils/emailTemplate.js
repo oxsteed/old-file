@@ -150,12 +150,11 @@ function renderOxSteedEmail(options = {}) {
   // mail never degrades to the "Ox" text badge. Set EMAIL_LOGO_URL to
   // override with a different hosted absolute URL (Coolify env, Emile's
   // domain); see docs/email-template-system.md.
-  const logoUrl = process.env.EMAIL_LOGO_URL
-    ? String(process.env.EMAIL_LOGO_URL)
-    : absoluteUrl('/icons/icon-512.png');
-  const logoHtml = logoUrl
-    ? `<img src="${escapeHtml(logoUrl)}" alt="OxSteed" width="40" height="40" style="display:block;border:0;border-radius:10px;">`
-    : `<span style="display:inline-block;width:40px;height:40px;border-radius:10px;background:#f97316;color:#ffffff;font-size:17px;font-weight:800;line-height:40px;text-align:center;">Ox</span>`;
+  // D-2393: the real logo always. There is no text-badge fallback; an
+  // unset or blank EMAIL_LOGO_URL resolves to the hosted brand icon.
+  const logoUrl = String(process.env.EMAIL_LOGO_URL || '').trim()
+    || absoluteUrl('/icons/icon-512.png');
+  const logoHtml = `<img src="${escapeHtml(logoUrl)}" alt="OxSteed" width="40" height="40" style="display:block;border:0;border-radius:10px;">`;
   const bodyContent = [
     intro ? htmlParagraph(intro) : '',
     bodyHtml,

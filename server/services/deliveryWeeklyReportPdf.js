@@ -6,6 +6,7 @@
 // dependency; no new renderer.
 
 const PDFDocument = require('pdfkit');
+const { drawOxSteedLogo } = require('../utils/brandAssets');
 
 function money(cents, currency = 'USD') {
   const value = Number(cents || 0);
@@ -31,7 +32,9 @@ function renderWeeklyReportPdf(report) {
     doc.on('error', reject);
 
     const payload = report.payload || {};
-    doc.fontSize(20).text('OxSteed Weekly Delivery Report');
+    drawOxSteedLogo(doc, 48, 42, 28);
+    doc.fontSize(20).text('OxSteed Weekly Delivery Report', 84, 48);
+    doc.y = 84;
     doc.moveDown(0.5);
     doc.fontSize(11).text(`Week: ${report.week_start} to ${report.week_end} (${report.timezone || 'UTC'})`);
     doc.text(`Generated: ${date(report.generated_at)}`);
