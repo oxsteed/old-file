@@ -79,7 +79,7 @@ describe('SWEEP-1: Discover hides hidden pages from the public, not from admins'
       .query({ q: 'Local', type: 'business', city: 'Springfield', state: 'OH', limit: 5 });
     expect(result.status).toBe(200);
     expect(result.body.results).toHaveLength(1);
-    expect(result.body.results[0].url).toBe('/b/local-biz');
+    expect(result.body.results[0].url).toBe('/local-biz');
     expect(result.body.total).toBe(1);
   });
 
@@ -93,6 +93,6 @@ describe('SWEEP-1: Discover hides hidden pages from the public, not from admins'
     const result = await request(buildApp(true)).get('/api/discover/popular?type=business&city=Springfield&state=OH');
     expect(result.status).toBe(200);
     expect(result.body.results).toHaveLength(1);
-    expect(result.body.results[0].url).toBe('/b/local-biz');
+    expect(result.body.results[0].url).toBe('/local-biz');
   });
 });

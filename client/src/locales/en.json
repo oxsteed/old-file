@@ -40951,6 +40951,19 @@
       }
     }
   },
+  "rootSlug": {
+    "ambiguousTitle": "Which profile are you looking for?",
+    "ambiguousDescription": "More than one OxSteed profile uses /{{slug}}. Choose the one you meant:",
+    "helperProfile": "Helper profile",
+    "businessProfile": "Business profile",
+    "notFoundTitle": "Profile not found",
+    "notFoundDescription": "No public OxSteed profile uses /{{slug}}. The link may be mistyped, or the profile may no longer be public.",
+    "errorTitle": "We could not load this profile",
+    "errorDescription": "Something went wrong while looking up this link. Try again in a moment.",
+    "retry": "Try again",
+    "browseHelpers": "Browse helpers",
+    "goHome": "Go home"
+  },
   "profileSlug": {
     "title": "Profile link",
     "description": "Pick a short, memorable link for your public profile. First come, first served.",

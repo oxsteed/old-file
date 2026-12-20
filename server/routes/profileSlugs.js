@@ -3,9 +3,11 @@
 
 const express = require('express');
 const router = express.Router();
-const { checkSlugAvailability } = require('../controllers/profileSlugController');
+const { checkSlugAvailability, resolveSlug } = require('../controllers/profileSlugController');
 const { generalLimiter } = require('../middleware/rateLimiter');
 
 router.get('/check', generalLimiter, checkSlugAvailability);
+// Root slug resolution for /:slug (D-2361): which public profile owns it.
+router.get('/resolve/:slug', generalLimiter, resolveSlug);
 
 module.exports = router;

@@ -15,6 +15,7 @@ const { publicHelperStandingPredicate } = require('./helpersController');
 const accessRegistry = require('../services/access/featureRegistry');
 const { sectorForResultType } = require('../services/access/sectorCatalog');
 const { isPageHidden } = require('../services/pageVisibility');
+const { rootSlugPath, typedProfilePath } = require('../utils/profileSlug');
 
 // Page Visibility (D-1756): drop results whose detail URL is a hidden
 // page. Result URLs carry no query string except tool rows
@@ -36,6 +37,20 @@ async function filterHiddenPages(results, req) {
   for (const result of results || []) {
     const url = typeof result.url === 'string' ? result.url.split('?')[0] : null;
     if (url && (await isPageHidden(url))) continue;
+    // Root slug URLs (D-2361) must not evade a hide rule placed on the
+    // typed profile route: check the typed aliases too (D-2364).
+    if (url && /^\/[^/]+$/.test(url) && (result.type === 'business' || result.type === 'helper')) {
+      const slug = url.slice(1);
+      const aliases = result.type === 'business'
+        ? [`/b/${slug}`, `/businesses/public/${result.id}`]
+        : [`/helpers/${slug}`];
+      let hidden = false;
+      for (const alias of aliases) {
+        // eslint-disable-next-line no-await-in-loop
+        if (await isPageHidden(alias)) { hidden = true; break; }
+      }
+      if (hidden) continue;
+    }
     visible.push(result);
   }
   return visible;
@@ -437,6 +452,10 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
       `SELECT b.id, b.business_name AS title,
               COALESCE(b.description, hp.profile_headline, '') AS subtitle,
               b.profile_slug,
+              (b.profile_slug IS NOT NULL AND (
+             EXISTS (SELECT 1 FROM helper_profiles hx WHERE hx.profile_slug = b.profile_slug)
+             OR EXISTS (SELECT 1 FROM profile_slug_history hx WHERE hx.slug = b.profile_slug AND hx.profile_type = 'helper')
+           )) AS root_slug_ambiguous,
               b.logo_url AS image_url,
               ${BUSINESS_CITY} AS service_city, ${BUSINESS_STATE} AS service_state,
               ${BUSINESS_LAT}::float8 AS lat, ${BUSINESS_LNG}::float8 AS lng,
@@ -474,7 +493,7 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
         id: String(b.id),
         title: b.title,
         subtitle: (b.subtitle || '').slice(0, 160),
-        url: b.profile_slug ? `/b/${b.profile_slug}` : `/businesses/public/${b.id}`,
+        url: b.profile_slug && !b.root_slug_ambiguous ? rootSlugPath(b.profile_slug) : typedProfilePath('business', b.profile_slug, b.id),
         imageUrl: b.image_url || null,
         meta: [b.service_city, b.service_state].filter(Boolean).join(', ') || null,
         distanceMiles: d,
@@ -852,6 +871,10 @@ exports.discoverPopular = async (req, res) => {
       `SELECT b.id, b.business_name AS title,
               LEFT(COALESCE(b.description, ''), 100) AS subtitle,
               b.profile_slug,
+              (b.profile_slug IS NOT NULL AND (
+             EXISTS (SELECT 1 FROM helper_profiles hx WHERE hx.profile_slug = b.profile_slug)
+             OR EXISTS (SELECT 1 FROM profile_slug_history hx WHERE hx.slug = b.profile_slug AND hx.profile_type = 'helper')
+           )) AS root_slug_ambiguous,
               ${BUSINESS_LAT}::float8 AS lat, ${BUSINESS_LNG}::float8 AS lng
        FROM businesses b
        JOIN users u ON u.id = b.user_id AND u.is_active AND u.deleted_at IS NULL
@@ -877,7 +900,7 @@ exports.discoverPopular = async (req, res) => {
         id: String(b.id),
         title: b.title,
         subtitle: (b.subtitle || '').slice(0, 120),
-        url: b.profile_slug ? `/b/${b.profile_slug}` : `/businesses/public/${b.id}`,
+        url: b.profile_slug && !b.root_slug_ambiguous ? rootSlugPath(b.profile_slug) : typedProfilePath('business', b.profile_slug, b.id),
         distanceMiles: d,
         lat: b.lat ?? null,
         lng: b.lng ?? null,

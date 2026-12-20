@@ -18,7 +18,7 @@
  */
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { useParams, useNavigate, Link } from 'react-router-dom';
+import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
 import ProfileJsonLd from '../components/ProfileJsonLd';
@@ -108,8 +108,11 @@ const SECTION_IDS = [
 
 // ── Main page component ───────────────────────────────────────────────────────
 const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData | null }> = ({ customerSnapshot = null }) => {
-  const { id } = useParams<{ id: string }>();
+  const params = useParams<{ id: string; slug: string }>();
+  // Root /:slug renders this page with a slug param (D-2361).
+  const id = params.id || params.slug;
   const navigate = useNavigate();
+  const routeLocation = useLocation();
   const { t, i18n } = useTranslation();
   const { user } = useAuth();
   // Mobile/PWA M8: the sticky Book bar renders only below the shared 1024px
@@ -176,28 +179,32 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
   // Growth Center tracked-link visits (never for the owner's customer-view snapshot).
   usePromotionVisitBeacon('helper', customerSnapshot ? null : ((data as any)?.helper?.id as string | undefined));
 
-  // Review P1-213: one canonical URL per helper (/helpers/<slug> when set).
+  // One canonical URL per helper: the root /:slug when claimed (D-2361),
+  // typed /helpers/<slug> only for an ambiguous duplicate (D-2363, server
+  // canonicalPath decides). Typed/id/history URLs redirect forever.
   useEffect(() => {
     if (customerSnapshot || !id) return;
     const helper = (data as any)?.helper;
     if (!helper?.id) return;
-    const canonical = String(helper.profileSlug || helper.id);
-    if (String(id) !== canonical) {
-      navigate(`/helpers/${encodeURIComponent(canonical)}${window.location.search}${window.location.hash}`, { replace: true });
+    const canonicalPath = helper.canonicalPath || helper.profileUrl
+      || (helper.profileSlug ? `/${helper.profileSlug}` : `/helpers/${helper.id}`);
+    if (routeLocation.pathname !== canonicalPath) {
+      navigate(`${canonicalPath}${window.location.search}${window.location.hash}`, { replace: true });
     }
-  }, [customerSnapshot, data, id, navigate]);
+  }, [customerSnapshot, data, id, routeLocation.pathname, navigate]);
 
   // Track this profile in the client-side "recently viewed" store so the
   // home and discover pages can resume where the user left off.
   useEffect(() => {
     if (!data?.helper || !helperUuid) return;
-    const canonicalKey = String((data.helper as any).profileSlug || helperUuid);
+    const canonicalPath = (data.helper as any).canonicalPath || (data.helper as any).profileUrl
+      || ((data.helper as any).profileSlug ? `/${(data.helper as any).profileSlug}` : `/helpers/${helperUuid}`);
     recordView('helpers', {
       id: helperUuid,
       title: data.helper.businessName || data.helper.ownerName || '',
       subtitle: '',
       image: data.helper.avatar || null,
-      href: `/helpers/${canonicalKey}`,
+      href: canonicalPath,
     });
   }, [data, helperUuid]);
 
@@ -406,7 +413,8 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
   // city/state; the pre-existing ProfileJsonLd Person block is left intact
   // (removing shipped SEO is out of this track's scope).
   const helperSeoName = helper.businessName || helper.ownerName;
-  const helperSeoUrl = `${getPublicSiteUrl()}/helpers/${(helper as any).profileSlug || (helper as any).profile_slug || helperUuid}`;
+  const helperCanonicalPath = (helper as any).canonicalPath || (helper as any).profileUrl || ((helper as any).profileSlug ? `/${(helper as any).profileSlug}` : `/helpers/${helperUuid}`);
+  const helperSeoUrl = `${getPublicSiteUrl()}${helperCanonicalPath}`;
   const helperSeoKnowsAbout = [
     ...(helper.categories || []),
     ...(services || []).map((s: any) => s.name).filter(Boolean),
@@ -459,7 +467,7 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
             entityLabel: 'helper',
           })}
           image={helper.coverImage || helper.avatar}
-          url={`${getPublicSiteUrl()}/helpers/${(data as any)?.helper?.profileSlug || helperUuid}`}
+          url={`${getPublicSiteUrl()}${helperCanonicalPath}`}
           type="profile"
         />}
         {!customerSnapshot && <JsonLd data={helperSeoService} />}
@@ -468,7 +476,7 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
         <Navbar />
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 pt-4 pb-2">
           <ProfileShareControls
-            shareUrl={`${getPublicSiteUrl()}/helpers/${(helper as any).profileSlug || helperUuid}`}
+            shareUrl={`${getPublicSiteUrl()}${helperCanonicalPath}`}
             shareTitle={helper.businessName || helper.ownerName}
           />
         </div>
@@ -481,7 +489,7 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
   // ── Redesign derived values ────────────────────────────────────────────────
   const locale = i18n.resolvedLanguage || i18n.language;
   const displayName = helper.businessName || helper.ownerName;
-  const shareUrl = `${getPublicSiteUrl()}/helpers/${(helper as any).profileSlug || helperUuid}`;
+  const shareUrl = `${getPublicSiteUrl()}${helperCanonicalPath}`;
   const shareTitle = helper.businessName || helper.ownerName;
   const qrImageUrl = getHelperProfileQrPngUrl(helperUuid!);
   // Book shows when the helper accepts bookings and has a service to book,
@@ -537,7 +545,7 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
           entityLabel: 'helper',
         })}
         image={helper.coverImage || helper.avatar}
-        url={`${getPublicSiteUrl()}/helpers/${(data as any)?.helper?.profileSlug || helperUuid}`}
+        url={`${getPublicSiteUrl()}${helperCanonicalPath}`}
         type="profile"
       />}
       {!customerSnapshot && <ProfileJsonLd

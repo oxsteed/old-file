@@ -22,6 +22,7 @@ const pool = require('../db');
 const logger = require('../utils/logger');
 const { getPublicSiteUrl } = require('../utils/publicSiteUrl');
 const { isPageHidden } = require('../services/pageVisibility');
+const { rootSlugPath, typedProfilePath } = require('../utils/profileSlug');
 
 const SUPPORTED_LANGUAGES = ['en', 'es', 'fr', 'ht', 'ar'];
 
@@ -122,7 +123,10 @@ router.get('/', async (_req, res) => {
     ];
 
     const { rows: helpers } = await pool.query(
-      `SELECT u.id, hp.updated_at, hp.profile_slug
+      `SELECT u.id, hp.updated_at, hp.profile_slug, (hp.profile_slug IS NOT NULL AND (
+           EXISTS (SELECT 1 FROM businesses bx WHERE bx.profile_slug = hp.profile_slug)
+           OR EXISTS (SELECT 1 FROM profile_slug_history hx WHERE hx.slug = hp.profile_slug AND hx.profile_type = 'business')
+         )) AS root_slug_ambiguous
        FROM users u
        JOIN helper_profiles hp ON hp.user_id = u.id
        WHERE u.deleted_at IS NULL
@@ -137,7 +141,10 @@ router.get('/', async (_req, res) => {
     );
 
     const { rows: businesses } = await pool.query(
-      `SELECT b.id, b.updated_at, b.profile_slug
+      `SELECT b.id, b.updated_at, b.profile_slug, (b.profile_slug IS NOT NULL AND (
+             EXISTS (SELECT 1 FROM helper_profiles hx WHERE hx.profile_slug = b.profile_slug)
+             OR EXISTS (SELECT 1 FROM profile_slug_history hx WHERE hx.slug = b.profile_slug AND hx.profile_type = 'helper')
+           )) AS root_slug_ambiguous
        FROM businesses b
        JOIN users u ON u.id = b.user_id
        LEFT JOIN helper_profiles hp ON hp.user_id = b.user_id
@@ -306,10 +313,10 @@ router.get('/', async (_req, res) => {
       ...STATIC_URLS.map(urlEntry),
       ...helpers.map((r) =>
         urlEntry({
-          // Canonical helper URL: /h/:slug only redirects (client
-          // LegacyHelperProfileRedirect and the prerender shell both
-          // canonicalize it to /helpers/:param), so list the target.
-          loc: r.profile_slug ? `${origin}/helpers/${r.profile_slug}` : `${origin}/helpers/${r.id}`,
+          // Canonical profile URL is the root /:slug (D-2361); an
+          // ambiguous pre-existing duplicate lists its typed path instead
+          // of the chooser (D-2363).
+          loc: `${origin}${r.profile_slug && !r.root_slug_ambiguous ? rootSlugPath(r.profile_slug) : typedProfilePath('helper', r.profile_slug, r.id)}`,
           changefreq: 'weekly',
           priority: '0.8',
           localized: true,
@@ -318,7 +325,7 @@ router.get('/', async (_req, res) => {
       ),
       ...businesses.map((r) =>
         urlEntry({
-          loc: r.profile_slug ? `${origin}/b/${r.profile_slug}` : `${origin}/businesses/public/${r.id}`,
+          loc: `${origin}${r.profile_slug && !r.root_slug_ambiguous ? rootSlugPath(r.profile_slug) : typedProfilePath('business', r.profile_slug, r.id)}`,
           changefreq: 'weekly',
           priority: '0.75',
           localized: true,

@@ -6,7 +6,7 @@ import api from '../../api/axios';
 /**
  * ProfileSlugField
  *
- * Lets a helper or business claim a vanity profile URL slug (e.g. /h/mike-plumber).
+ * Lets a helper or business claim a vanity profile URL slug (e.g. /mike-plumber).
  * Live-checks availability as the user types and offers alternatives when taken.
  *
  * Props:
@@ -30,7 +30,7 @@ export default function ProfileSlugField({ type, businessId, initialSlug, slugUp
   const timer = useRef(null);
   const seq = useRef(0);
 
-  const prefix = type === 'business' ? '/b/' : '/h/';
+  const prefix = '/';
   const normalized = value.trim().toLowerCase();
   const isCurrent = normalized && normalized === (initialSlug || '').toLowerCase();
   const dirty = normalized !== (initialSlug || '').toLowerCase();

@@ -1,7 +1,7 @@
 /**
  * __tests__/profileSlugs.test.js
  *
- * Vanity profile slugs (/h/:slug, /b/:slug):
+ * Vanity profile slugs (canonical /:slug, D-2361):
  *  - validation rules, reserved words, normalization, suggestions
  *  - availability endpoint behavior
  *  - claim endpoints: success, taken (409 + suggestions), race (23505),
@@ -206,13 +206,13 @@ describe('PUT /api/helper-profile/slug', () => {
     });
   }
 
-  test('claims a free slug and returns the canonical /h/ URL', async () => {
+  test('claims a free slug and returns the canonical root URL', async () => {
     mockClaimFlow({});
     const res = await request(helperClaimApp)
       .put('/api/helper-profile/slug')
       .send({ slug: 'mike-plumber' })
       .expect(200);
-    expect(res.body).toMatchObject({ ok: true, slug: 'mike-plumber', profileUrl: '/h/mike-plumber' });
+    expect(res.body).toMatchObject({ ok: true, slug: 'mike-plumber', profileUrl: '/mike-plumber' });
     const insertCall = mockQuery.mock.calls.find(([sql]) => /INSERT INTO helper_profiles/.test(sql));
     expect(insertCall[1]).toEqual(['helper-user-1', 'mike-plumber']);
   });
@@ -291,7 +291,7 @@ describe('PUT /api/helper-profile/slug', () => {
 // ══════════════════════════════════════════════════════════════════════════════
 
 describe('PUT /api/businesses/:id/slug', () => {
-  test('owner claims a free slug and gets the canonical /b/ URL', async () => {
+  test('owner claims a free slug and gets the canonical root URL', async () => {
     mockQuery.mockImplementation(async (sql, params) => {
       if (/SELECT profile_slug, profile_slug_updated_at FROM businesses/.test(sql)) return { rows: [] };
       if (/SELECT 1 FROM businesses WHERE profile_slug/.test(sql)) return { rows: [] };
@@ -306,7 +306,7 @@ describe('PUT /api/businesses/:id/slug', () => {
       .set('x-test-user', 'biz-owner-1')
       .send({ slug: 'acme-co' })
       .expect(200);
-    expect(res.body).toMatchObject({ ok: true, slug: 'acme-co', profileUrl: '/b/acme-co' });
+    expect(res.body).toMatchObject({ ok: true, slug: 'acme-co', profileUrl: '/acme-co' });
   });
 
   test('non-owner is rejected by business access control', async () => {

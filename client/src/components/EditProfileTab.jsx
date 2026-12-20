@@ -554,7 +554,7 @@ export default function EditProfileTab() {
   // rather than a hardcoded oxsteed.com (see D-1211).
   const copyProfileLink = async () => {
     if (!profileSlug) return;
-    const url = `${window.location.origin}/h/${profileSlug}`;
+    const url = `${window.location.origin}/${profileSlug}`;
     try {
       await navigator.clipboard.writeText(url);
       toast.success(t('profileStudio.linkCopied'));

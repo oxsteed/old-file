@@ -40951,6 +40951,19 @@
       }
     }
   },
+  "rootSlug": {
+    "ambiguousTitle": "¿Qué perfil estás buscando?",
+    "ambiguousDescription": "Más de un perfil de OxSteed usa /{{slug}}. Elige el que buscabas:",
+    "helperProfile": "Perfil de ayudante",
+    "businessProfile": "Perfil de negocio",
+    "notFoundTitle": "Perfil no encontrado",
+    "notFoundDescription": "Ningún perfil público de OxSteed usa /{{slug}}. El enlace puede estar mal escrito o el perfil ya no es público.",
+    "errorTitle": "No pudimos cargar este perfil",
+    "errorDescription": "Algo salió mal al buscar este enlace. Inténtalo de nuevo en un momento.",
+    "retry": "Intentar de nuevo",
+    "browseHelpers": "Explorar ayudantes",
+    "goHome": "Ir al inicio"
+  },
   "profileSlug": {
     "title": "Enlace del perfil",
     "description": "Elige un enlace corto y memorable para tu perfil público. Por orden de llegada.",

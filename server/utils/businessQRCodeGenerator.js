@@ -19,13 +19,13 @@ const { logger } = require('./logger');
  * Build a business profile URL for QR code
  * @param {string} businessId - Business ID
  * @param {string} businessName - Business name (optional, for readability)
- * @param {string} profileSlug - Vanity profile slug (optional; when set, yields the short /b/:slug URL)
+ * @param {string} profileSlug - Vanity profile slug (optional; when set, yields the canonical root /:slug URL)
  * @returns {string} - Full URL to business's public profile
  */
 exports.buildBusinessProfileURL = (businessId, businessName = null, profileSlug = null) => {
   const baseUrl = process.env.APP_URL || process.env.CLIENT_URL || 'http://localhost:3000';
   if (profileSlug) {
-    return `${baseUrl}/b/${profileSlug}`;
+    return `${baseUrl}/${profileSlug}`;
   }
   return `${baseUrl}/businesses/public/${businessId}`;
 };
