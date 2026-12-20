@@ -154,6 +154,21 @@ export default function LearnMentorsAdmin() {
   const [translationBusy, setTranslationBusy] = useState(false);
   const [translationError, setTranslationError] = useState('');
   const [translationSaved, setTranslationSaved] = useState(false);
+  // D-2384: coverage is unknown (null) until the server answers;
+  // a failed load shows unavailable, never invented zeros.
+  const [translationCoverage, setTranslationCoverage] = useState(null);
+  const [translationCoverageFailed, setTranslationCoverageFailed] = useState(false);
+  const loadTranslationCoverage = useCallback(async () => {
+    try {
+      const { data } = await adminApi.get('/learn/admin/guides/translations/coverage');
+      setTranslationCoverage(data);
+      setTranslationCoverageFailed(false);
+    } catch {
+      setTranslationCoverage(null);
+      setTranslationCoverageFailed(true);
+    }
+  }, []);
+  useEffect(() => { loadTranslationCoverage(); }, [loadTranslationCoverage]);
 
   const loadTranslation = useCallback(async (guideId, locale) => {
     if (!guideId) return;
@@ -190,6 +205,7 @@ export default function LearnMentorsAdmin() {
         skills: splitLines(translationSkills),
       });
       setTranslationSaved(true);
+      loadTranslationCoverage();
     } catch (err) {
       setTranslationError(err?.response?.data?.error || t('adminLearnMentors.translationError'));
     } finally {
@@ -208,6 +224,7 @@ export default function LearnMentorsAdmin() {
       setTranslationSteps('');
       setTranslationSkills('');
       setTranslationSaved(false);
+      loadTranslationCoverage();
     } catch {
       setTranslationError(t('adminLearnMentors.translationError'));
     } finally {
@@ -499,6 +516,28 @@ export default function LearnMentorsAdmin() {
         <div className="px-5 py-4">
           {translationError && <p role="alert" className="text-sm text-red-600 dark:text-red-400 mb-3">{translationError}</p>}
           {translationSaved && <p className="text-sm text-green-700 dark:text-green-400 mb-3">{t('adminLearnMentors.translationSaved')}</p>}
+          <div className="mb-3">
+            <p className="text-xs font-700 uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              {t('adminLearnMentors.translationCoverageTitle')}
+            </p>
+            {translationCoverageFailed && (
+              <p className="text-sm text-gray-600 dark:text-gray-300">{t('adminLearnMentors.translationCoverageUnavailable')}</p>
+            )}
+            {translationCoverage && (
+              <ul className="text-sm text-gray-700 dark:text-gray-200">
+                {(translationCoverage.locales || []).map((row) => (
+                  <li key={row.locale}>
+                    {t('adminLearnMentors.translationCoverageLine', {
+                      locale: row.locale,
+                      translated: row.translated,
+                      total: translationCoverage.publishedTotal,
+                      missing: row.missing,
+                    })}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
           <form onSubmit={handleTranslationSave} className="space-y-3">
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
               <div>

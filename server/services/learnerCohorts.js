@@ -127,6 +127,14 @@ function serializeEnrollment(row, cohortRow) {
 }
 
 function serializeSession(row) {
+  // D-2383 (G16-B20, without reversing D-992): past sessions stay
+  // creatable for backfill, but provenance is derived and shown.
+  // A session whose record was created at or after its scheduled
+  // end was recorded after the fact, never presented as planned.
+  const scheduledMs = new Date(row.scheduled_at).getTime();
+  const createdMs = new Date(row.created_at).getTime();
+  const recordedAfterSession = Number.isFinite(scheduledMs) && Number.isFinite(createdMs)
+    && createdMs >= scheduledMs + (Number(row.duration_minutes) || 0) * 60000;
   return {
     id: String(row.id),
     cohortId: String(row.cohort_id),
@@ -139,6 +147,7 @@ function serializeSession(row) {
     facilitatorName: row.facilitator_name || null,
     status: row.status,
     cancelledReason: row.cancelled_reason || null,
+    recordedAfterSession,
     completedAt: row.completed_at || null,
     cancelledAt: row.cancelled_at || null,
     createdAt: row.created_at,

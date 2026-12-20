@@ -127,7 +127,15 @@ exports.getGuides = async (req, res) => {
   } catch (_) {
     // Table missing — fall through to the JSON catalog.
   }
-  res.json({ guides: GUIDES });
+  // D-2384 (805): the JSON fallback is English-only; say so per guide
+  // instead of omitting the fields the DB path always sends.
+  res.json({
+    guides: GUIDES.map((g) => ({
+      ...g,
+      contentLanguage: 'en',
+      translationAvailable: lang === 'en',
+    })),
+  });
 };
 
 // ── Public stats ──────────────────────────────────────────────────────────────
@@ -1300,6 +1308,46 @@ exports.adminListGuideTranslations = async (req, res, next) => {
     res.json({ translations: rows.map(serializeTranslation) });
   } catch (err) {
     next(new AppError('Failed to list guide translations', 500, 'list_guide_translations_failed'));
+  }
+};
+
+/**
+ * GET /api/admin/learn/guides/translations/coverage
+ * Admin — D-2384 (805 content ops, code leg): published-guide
+ * translation coverage per locale so the human-translation gap is
+ * a visible count, never an assumed zero. Counts only; no content
+ * is created or machine-translated here.
+ */
+exports.adminGuideTranslationCoverage = async (req, res, next) => {
+  try {
+    const { rows } = await pool.query(
+      `SELECT
+         (SELECT COUNT(*)::int FROM learn_guides WHERE status = 'published') AS published_total,
+         t.locale,
+         COUNT(DISTINCT t.guide_id)::int AS translated
+       FROM learn_guide_translations t
+       JOIN learn_guides g ON g.id = t.guide_id AND g.status = 'published'
+       WHERE t.locale IN ('es', 'fr', 'ht', 'ar')
+       GROUP BY t.locale`,
+    );
+    const publishedTotal = rows[0]?.published_total ?? null;
+    let total = publishedTotal;
+    if (total === null) {
+      const { rows: totalRows } = await pool.query(
+        `SELECT COUNT(*)::int AS published_total FROM learn_guides WHERE status = 'published'`,
+      );
+      total = totalRows[0]?.published_total ?? 0;
+    }
+    const byLocale = new Map(rows.map((r) => [r.locale, r.translated]));
+    res.json({
+      publishedTotal: total,
+      locales: ['es', 'fr', 'ht', 'ar'].map((locale) => {
+        const translated = byLocale.get(locale) || 0;
+        return { locale, translated, missing: Math.max(total - translated, 0) };
+      }),
+    });
+  } catch (err) {
+    next(new AppError('Failed to load translation coverage', 500, 'translation_coverage_failed'));
   }
 };
 
