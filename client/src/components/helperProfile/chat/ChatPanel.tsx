@@ -106,6 +106,9 @@ interface ChatPanelProps {
     title?: string; meta?: string; priceLabel?: string;
     statusLabel?: string; href?: string; bookingId?: string; jobId?: string;
   } | null;
+  /** Messages legs (D-2372): reports the open conversation so the dock's
+      full-page action can deep-link this thread instead of the list. */
+  onConversationIdChange?: (conversationId: string | null) => void;
 }
 
 // ── Offline / Message-mode empty state ───────────────────────────────────────
@@ -213,6 +216,7 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
   onGuestSessionExpired,
   aiAvailable: aiAvailableProp,
   jobContext: jobContextProp,
+  onConversationIdChange,
 }) => {
   const { t } = useTranslation();
   const { user } = useAuth();
@@ -239,6 +243,9 @@ const ChatPanel: React.FC<ChatPanelProps> = ({
     return Boolean(readGuestContact(helperId, businessId));
   });
   const [conversationId,   setConversationId]   = useState<string | null>(null);
+  useEffect(() => {
+    onConversationIdChange?.(conversationId);
+  }, [conversationId, onConversationIdChange]);
   // threadId ties this chat session to server-side Redis history (AI mode only).
   // null until the first AI response is received; echoed back on every subsequent send.
   const [threadId,         setThreadId]         = useState<string | null>(null);

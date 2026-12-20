@@ -7,9 +7,13 @@ import {
   deriveHelperHero,
   deriveNoJobHero,
   hasJobContext,
+  formatOrderTotal,
   isBookingToday,
   relativeDayKey,
   resolveBusinessStatusKey,
+  resolveFulfillmentKey,
+  resolveOrderStatusKey,
+  resolvePaymentStatusKey,
   resolveQuoteStatusKey,
 } from './msgThreadHero';
 import { formatCents } from '../helperProfile/chat/messengerQuotes.js';
@@ -85,7 +89,92 @@ export default function ThreadHero({
               <dd>{hero.type === 'team' ? t('msgMoney.hero.businessTypeTeam') : t('msgMoney.hero.businessTypeCustomer')}</dd>
             </div>
           ) : null}
+          {hero.assignedName ? (
+            <div>
+              <dt>{t('msgMoney.hero.orderRail.assigned')}</dt>
+              <dd>{hero.assignedName}</dd>
+            </div>
+          ) : null}
         </dl>
+        {hero.orderRail?.state === 'multiple' ? (
+          <p className="msg-thread-hero__line">{t('msgMoney.hero.orderRail.multiple')}</p>
+        ) : null}
+        {hero.orderRail?.state === 'single' && hero.orderRail.order ? (
+          <div className="msg-order-rail" aria-label={t('msgMoney.hero.orderRail.title')}>
+            <p className="msg-order-rail__title">
+              {t('msgMoney.hero.orderRail.title')}
+              {hero.orderRail.order.queueNumber != null
+                ? ` · ${t('msgMoney.hero.orderRail.queue', { number: hero.orderRail.order.queueNumber })}`
+                : ''}
+            </p>
+            <dl className="msg-thread-hero__ticket">
+              {resolveOrderStatusKey(hero.orderRail.order.status) ? (
+                <div>
+                  <dt>{t('msgMoney.panel.bookingStatus')}</dt>
+                  <dd>{t(resolveOrderStatusKey(hero.orderRail.order.status))}</dd>
+                </div>
+              ) : null}
+              {resolveFulfillmentKey(hero.orderRail.order.fulfillmentType) ? (
+                <div>
+                  <dt>{t('msgMoney.hero.orderRail.fulfillmentLabel')}</dt>
+                  <dd>{t(resolveFulfillmentKey(hero.orderRail.order.fulfillmentType))}</dd>
+                </div>
+              ) : null}
+              {resolvePaymentStatusKey(hero.orderRail.order.paymentStatus) ? (
+                <div>
+                  <dt>{t('msgMoney.hero.orderRail.paymentLabel')}</dt>
+                  <dd>{t(resolvePaymentStatusKey(hero.orderRail.order.paymentStatus))}</dd>
+                </div>
+              ) : null}
+              {hero.orderRail.order.pickupCodeState ? (
+                <div>
+                  <dt>{t('msgMoney.hero.orderRail.pickupCodeLabel')}</dt>
+                  <dd>
+                    {hero.orderRail.order.pickupCodeState === 'verified'
+                      ? t('msgMoney.hero.orderRail.pickupCodeVerified')
+                      : t('msgMoney.hero.orderRail.pickupCodePending')}
+                  </dd>
+                </div>
+              ) : null}
+              {hero.orderRail.order.promisedAt
+                && !Number.isNaN(new Date(hero.orderRail.order.promisedAt).getTime()) ? (
+                <div>
+                  <dt>{t('msgMoney.hero.orderRail.promisedLabel')}</dt>
+                  <dd>
+                    {new Date(hero.orderRail.order.promisedAt).toLocaleString(locale || 'en', {
+                      month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit',
+                    })}
+                  </dd>
+                </div>
+              ) : null}
+              {formatOrderTotal(hero.orderRail.order.totalCents, hero.orderRail.order.currencyCode, locale) ? (
+                <div>
+                  <dt>{t('msgMoney.hero.orderRail.total')}</dt>
+                  <dd>
+                    {formatOrderTotal(hero.orderRail.order.totalCents, hero.orderRail.order.currencyCode, locale)}
+                  </dd>
+                </div>
+              ) : null}
+            </dl>
+            {hero.orderRail.order.items?.length ? (
+              <ul className="msg-order-rail__items">
+                {hero.orderRail.order.items.map((item, index) => (
+                  <li key={`${item.name}-${index}`}>
+                    <span>{`${item.quantity} × ${item.name}`}</span>
+                    {formatOrderTotal(item.lineTotalCents, hero.orderRail.order.currencyCode, locale) ? (
+                      <span>
+                        {formatOrderTotal(item.lineTotalCents, hero.orderRail.order.currencyCode, locale)}
+                      </span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            {hero.orderRail.order.itemsTruncated ? (
+              <p className="msg-thread-hero__line">{t('msgMoney.hero.orderRail.itemsTruncated')}</p>
+            ) : null}
+          </div>
+        ) : null}
       </section>
     );
   }
