@@ -14,6 +14,7 @@
 // already exist, and the endpoint fails closed for non-participants.
 
 const PDFDocument = require('pdfkit');
+const { drawOxSteedLogo } = require('../utils/brandAssets');
 
 function money(cents, currency = 'USD') {
   const value = Number(cents || 0);
@@ -121,7 +122,9 @@ function renderDeliveryReceiptPdf(data) {
     doc.on('end', () => resolve(Buffer.concat(chunks)));
     doc.on('error', reject);
 
-    doc.fontSize(20).text('OxSteed Delivery Receipt', { underline: false });
+    drawOxSteedLogo(doc, 48, 42, 28);
+    doc.fontSize(20).text('OxSteed Delivery Receipt', 84, 48, { underline: false });
+    doc.y = 84;
     doc.moveDown(0.5);
     doc.fontSize(11).text(`Reference: ${safe(data.reference)}`);
     doc.text(`Status: ${safe(data.status)}`);
