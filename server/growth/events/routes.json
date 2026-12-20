@@ -1,5 +1,6 @@
 [
   "/",
+  "/:slug",
   "/about",
   "/access-gate/recovery",
   "/accessibility",

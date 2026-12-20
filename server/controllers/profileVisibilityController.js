@@ -499,8 +499,8 @@ function publicBaseUrl() {
 }
 
 const CANONICAL_PATH_BY_TYPE = {
-  helper: (id) => `/helpers/${id}`,
-  business: (id, slug) => (slug ? `/b/${slug}` : `/businesses/public/${id}`),
+  helper: (id, slug) => (slug ? `/${slug}` : `/helpers/${id}`),
+  business: (id, slug) => (slug ? `/${slug}` : `/businesses/public/${id}`),
   restaurant: (id) => `/restaurants/r/${id}`,
 };
 
@@ -520,6 +520,7 @@ exports.getProfilePreview = async (req, res) => {
         `SELECT COALESCE(NULLIF(TRIM(COALESCE(u.first_name, '') || ' ' || COALESCE(u.last_name, '')), ''), u.email) AS display_name,
                 COALESCE(hp.is_hidden_by_admin, FALSE) AS is_hidden_by_admin,
                 COALESCE(hp.is_listed, TRUE) AS owner_visible,
+                hp.profile_slug,
                 (u.deleted_at IS NULL) AS is_active
            FROM users u
            JOIN helper_profiles hp ON hp.user_id = u.id

@@ -132,6 +132,7 @@ const BookHelperPage = lazyWithRetry(() => import('./pages/BookHelperPage'));
 const BookBusinessPage = lazyWithRetry(() => import('./pages/BookBusinessPage'));
 const TemplatePicker = lazyWithRetry(() => import('./pages/TemplatePicker'));
 const BusinessProfilePage = lazyWithRetry(() => import('./pages/BusinessProfilePage'));
+const RootSlugPage = lazyWithRetry(() => import('./pages/RootSlugPage'));
 const HelperBusinessProfilePage = lazyWithRetry(() => import('./pages/HelperBusinessProfilePage'));
 const HelpersDirectoryPage = lazyWithRetry(() => import('./pages/HelpersDirectoryPage'));
 const DisputeCenter = lazyWithRetry(() => import('./pages/disputes/DisputeCenter'));
@@ -422,12 +423,16 @@ function QrGeneratorRoute() {
   );
 }
 
-// Legacy helper profile URLs (the retired simple public profile) redirect to
-// the main profile page. Preserves the query string (e.g. ?lang=es).
+// Legacy helper profile URLs redirect forever to the canonical root slug
+// (D-2361); a UUID has no root slug, so it lands on /helpers/:uuid, which
+// itself canonicalizes to the root slug when one is claimed. Preserves the
+// query string (e.g. ?lang=es).
 function LegacyHelperProfileRedirect() {
   const { helperId } = useParams();
   const location = useLocation();
-  return <Navigate to={{ pathname: `/helpers/${helperId}`, search: location.search }} replace />;
+  const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(helperId || ''));
+  const pathname = isUuid ? `/helpers/${helperId}` : `/${String(helperId || '').toLowerCase()}`;
+  return <Navigate to={{ pathname, search: location.search, hash: location.hash }} replace />;
 }
 
 // Settings Access absorbs Settings Applications. The old path redirects
@@ -1089,6 +1094,11 @@ export default function App() {
                     {/* Client Consulting Portal - Track Progress */}
                     <Route path="/consulting" element={<Guarded><ProtectedRoute><RouteErrorBoundary><ConsultingPortalPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
 
+                    {/* Canonical root slug profile (D-2361): declared last so
+                        every static app route wins; reserved words can never
+                        be claimed, so this only captures profile slugs and
+                        unknown single segments (honest not-found). */}
+                    <Route path="/:slug" element={<Guarded><RouteErrorBoundary><RootSlugPage /></RouteErrorBoundary></Guarded>} />
                   <Route path="*" element={<NotFoundPage />} />
                   </Routes>
                   </Suspense>

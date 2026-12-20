@@ -24,13 +24,19 @@ const RESERVED = new Set([
   'helper', 'helpers', 'business', 'businesses', 'job', 'jobs',
   'delivery', 'book', 'booking', 'bookings', 'inbox', 'messages',
   'notifications', 'wallet', 'payout', 'payouts',
-  'h', 'b', 'me', 'me2', 'you', 'user', 'users',
+  'h', 'b', 't', 'p', 'me', 'me2', 'you', 'user', 'users',
   'www', 'mail', 'ftp', 'root', 'system', 'null', 'undefined',
   'test', 'demo', 'example', 'official', 'verified', 'staff', 'team',
   'new', 'edit', 'create', 'delete', 'update',
   // Root-slug readiness (item 17): every top-level route segment is reserved
   // so a future /:slug namespace can never collide with app routes.
   'join','learn','food','restaurant','restaurants','marketplace','credit','verify','invest','logistics','stations','pricing-plans','terms','privacy','legal','safety','trust','community','stories','press-kit','download','mobile','pro','plus','premium','elite','top','best','near','local','city','state','country','oxsteed','support-center','help-center','faq','faqs','how-it-works','for-helpers','for-businesses','become-helper','post-job','find-helper','find-helpers','gift','gifts','referral','referrals','affiliate','partner','partners','franchise','enterprise','status','health','ready','sitemap','robots','favicon','manifest','sw','offline','onboarding','verify-identity','helper-dashboard','business-dashboard','my-bookings','my-jobs','saved','favorites','reviews','review','quote','quotes','estimate','estimates','schedule','calendar','availability','services','service','categories','category','gallery','photos','media','video','videos','live','chat','call','calls','voice','ai','assistant','ox','h2','b2',
+  // Root slug checkpoint (D-2361): every remaining static top-level App.jsx
+  // segment. rootSlug.test.js parses App.jsx and fails if a new top-level
+  // route segment is not reserved here, so /:slug can never shadow it.
+  'access','access-gate','accessibility','activity','agreements','bids','business-hub','business-launch-status','car-care','cart','confirm-email-change','consultant-availability','consultants','consulting','consulting-intake','cookie-policy','direct','disputes','do-not-sell','early-access','enforcement-policy','features','food-trucks','forgot-password','helper-earnings','hire','house','household','impersonate','internal','investments','investor','invoice','invoices','kits','lender','life-dashboard','my-bids','my-properties','my-quotes','network','offers','orders','oxsteed-credit','parcels','pay','planned-needs','products','promote','qr-generator','qr-payments','quote-request','receipts','request-quote','reset-password','restaurant-credit','restaurant-settlement','saved-searches','security','shared-cart','statements','templates','tool-rentals','top-rated','upgrade','vehicles','verify-email','vortex',
+  // System namespaces that are not App routes but must never be a profile.
+  'icons','uploads','qr-codes','well-known','home','index','welcome','get-started','sign-in','sign-up','log-in','log-out','unsubscribe','webhook','webhooks','callback','oauth','sso','socket','healthz','readyz','metrics',
 ]);
 
 // Change cooldown: a claimed slug can be changed again after this long.
@@ -82,7 +88,25 @@ async function suggestSlugs(base, { count = 3, isTaken } = {}) {
   return suggestions;
 }
 
+// Canonical root path for a claimed slug (D-2361). Typed paths stay as
+// forever-redirect aliases and as the disambiguation target when the same
+// slug pre-exists on both a helper and a business (D-2363).
+function rootSlugPath(slug) {
+  return `/${encodeURIComponent(String(slug).toLowerCase())}`;
+}
+
+function typedProfilePath(type, slug, id) {
+  if (slug) {
+    return type === 'business'
+      ? `/b/${encodeURIComponent(String(slug).toLowerCase())}`
+      : `/helpers/${encodeURIComponent(String(slug).toLowerCase())}`;
+  }
+  return type === 'business' ? `/businesses/public/${id}` : `/helpers/${id}`;
+}
+
 module.exports = {
+  rootSlugPath,
+  typedProfilePath,
   SLUG_RE,
   MIN_LEN,
   MAX_LEN,

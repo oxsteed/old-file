@@ -1,16 +1,17 @@
-// Canonical public profile URLs, vanity-slug aware.
-// Helper profiles resolve to the main profile page (/helpers/:id), using the
-// vanity slug when one is claimed.
+// Canonical public profile URLs, vanity-slug aware (D-2361).
+// A claimed slug canonicalizes to the root /:slug for helpers and businesses
+// alike; typed paths (/helpers/:id, /businesses/public/:id) are the fallback
+// when no slug is claimed and forever-redirect aliases otherwise.
 
 export function helperProfilePath({ id, profileSlug, slug } = {}) {
   const resolved = profileSlug || slug;
-  if (resolved) return `/helpers/${resolved}`;
+  if (resolved) return `/${resolved}`;
   return `/helpers/${id}`;
 }
 
 export function businessProfilePath({ id, businessId, profileSlug, profile_slug, slug } = {}) {
   const resolved = profileSlug || profile_slug || slug;
-  if (resolved) return `/b/${resolved}`;
+  if (resolved) return `/${resolved}`;
   return `/businesses/public/${businessId ?? id}`;
 }
 

@@ -2,8 +2,9 @@
 // Pre-renders SEO shell for public marketing pages (production only):
 //   /               → Organization + WebSite JSON-LD
 //   /helpers        → CollectionPage JSON-LD + meta
-//   /helpers/:uuid → Person JSON-LD + static shell (listed public helpers only)
-//   /businesses/public/:id → LocalBusiness JSON-LD + static shell (active businesses, verified owner)
+//   /:slug → canonical public profile (helper or business, D-2361)
+//   /helpers/:uuid, /h/:slug, /b/:slug, /businesses/public/:id → 301 to /:slug
+//     when a slug is claimed (typed paths serve only ambiguous duplicates)
 //
 // Canonical URLs use APP_URL / CLIENT_URL (see server/utils/publicSiteUrl.js).
 
@@ -17,6 +18,15 @@ const { buildPublicProfileDescription } = require('../utils/seoProfileDescriptio
 const { resolvePublicDisplayName } = require('../utils/publicDisplayName');
 const { createTtlCache } = require('../utils/processState');
 const { isPageHidden } = require('../services/pageVisibility');
+const { validateSlug, rootSlugPath, typedProfilePath } = require('../utils/profileSlug');
+const { resolveRootSlug, canonicalPathForProfile } = require('../services/profileSlugResolver');
+
+// 301 to a canonical path, preserving the query string (tracked links).
+function redirectCanonical(req, res, canonicalPath) {
+  const target = new URL(req.originalUrl, base());
+  target.pathname = canonicalPath;
+  return res.redirect(301, target.toString());
+}
 
 let cachedTemplate = null;
 const SEO_LANGUAGES = new Set(['en', 'es', 'fr', 'ht', 'ar']);
@@ -1007,7 +1017,7 @@ function buildHelperJsonLd(helper, services, location, { profileUrl, language = 
 function buildBusinessJsonLd(biz, services, location, { profileUrl, language = 'en' } = {}) {
   const origin = base();
   const resolvedProfileUrl = profileUrl
-    || `${origin}${biz.profile_slug ? `/b/${biz.profile_slug}` : `/businesses/public/${biz.id}`}`;
+    || `${origin}${biz.profile_slug ? rootSlugPath(biz.profile_slug) : `/businesses/public/${biz.id}`}`;
   const offerItems = (services || []).slice(0, 12).map((s) => ({
     '@type': 'Offer',
     itemOffered: { '@type': 'Service', name: s.name || 'Service' },
@@ -1102,7 +1112,7 @@ function buildBusinessStaticShell(biz, services) {
   `;
 }
 
-async function handleHelperProfile(idOrSlug, template, res, next, req) {
+async function handleHelperProfile(idOrSlug, template, res, next, req, opts = {}) {
   // Accept either the helper's user UUID or their vanity profile_slug.
   const viaSlug = !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(idOrSlug));
   let helperId = idOrSlug;
@@ -1111,16 +1121,26 @@ async function handleHelperProfile(idOrSlug, template, res, next, req) {
       'SELECT user_id FROM helper_profiles WHERE profile_slug = $1',
       [String(idOrSlug).toLowerCase()]
     );
-    if (!slugRow.rows[0]) {
-      return sendSeoNotFound(
-        template,
-        res,
-        `${base()}/h/${idOrSlug}`,
-        'Helper Profile Not Found | OxSteed',
-        'This OxSteed helper profile is no longer available.',
-      );
+    if (slugRow.rows[0]) {
+      helperId = slugRow.rows[0].user_id;
+    } else {
+      // Replaced slugs resolve forever via slug history (D-2361); the
+      // canonical redirect below sends them to the current root slug.
+      const hist = await pool.query(
+        `SELECT profile_key FROM profile_slug_history WHERE profile_type='helper' AND slug=$1`,
+        [String(idOrSlug).toLowerCase()],
+      ).catch(() => ({ rows: [] }));
+      if (!hist.rows[0]) {
+        return sendSeoNotFound(
+          template,
+          res,
+          `${base()}/${String(idOrSlug).toLowerCase()}`,
+          'Helper Profile Not Found | OxSteed',
+          'This OxSteed helper profile is no longer available.',
+        );
+      }
+      helperId = hist.rows[0].profile_key;
     }
-    helperId = slugRow.rows[0].user_id;
   }
 
   const { rows } = await pool.query(
@@ -1159,9 +1179,15 @@ async function handleHelperProfile(idOrSlug, template, res, next, req) {
 
   const h = rows[0];
 
-  // Canonicalize: ID-based URLs 301 to the vanity slug URL when one is claimed.
-  if (!viaSlug && h.profile_slug) {
-    return res.redirect(301, `${base()}/h/${h.profile_slug}`);
+  // Canonicalize: every typed/id/history URL 301s forever to the root slug
+  // (D-2361), except an ambiguous duplicate, whose typed path is canonical
+  // for this profile (D-2363).
+  const canonicalPath = opts.canonicalPath
+    || (h.profile_slug
+      ? await canonicalPathForProfile('helper', h.profile_slug, h.id)
+      : typedProfilePath('helper', null, h.id));
+  if (req.path.replace(/\/+$/, '') !== canonicalPath) {
+    return redirectCanonical(req, res, canonicalPath);
   }
   const { rows: skillRows } = await pool.query(
     `SELECT hs.skill_name, c.name AS category_name
@@ -1197,7 +1223,7 @@ async function handleHelperProfile(idOrSlug, template, res, next, req) {
   };
 
   const origin = base();
-  const publicPath = h.profile_slug ? `/h/${h.profile_slug}` : `/helpers/${helper.id}`;
+  const publicPath = canonicalPath;
   const language = getRequestedLanguage(req);
   const url = getLocalizedRequestUrl(publicPath, req);
   const image = (helper.coverImage || helper.avatar)
@@ -1238,7 +1264,7 @@ async function handleHelperProfile(idOrSlug, template, res, next, req) {
   return res.send(html);
 }
 
-async function handleBusinessProfile(idOrSlug, template, res, next, req) {
+async function handleBusinessProfile(idOrSlug, template, res, next, req, opts = {}) {
   // Accept either the numeric business id or its vanity profile_slug.
   const viaSlug = !/^\d+$/.test(String(idOrSlug));
   let businessId = idOrSlug;
@@ -1247,16 +1273,24 @@ async function handleBusinessProfile(idOrSlug, template, res, next, req) {
       'SELECT id FROM businesses WHERE profile_slug = $1',
       [String(idOrSlug).toLowerCase()]
     );
-    if (!slugRow.rows[0]) {
-      return sendSeoNotFound(
-        template,
-        res,
-        `${base()}/b/${idOrSlug}`,
-        'Business Profile Not Found | OxSteed',
-        'This OxSteed business profile is no longer available.',
-      );
+    if (slugRow.rows[0]) {
+      businessId = slugRow.rows[0].id;
+    } else {
+      const hist = await pool.query(
+        `SELECT profile_key FROM profile_slug_history WHERE profile_type='business' AND slug=$1`,
+        [String(idOrSlug).toLowerCase()],
+      ).catch(() => ({ rows: [] }));
+      if (!hist.rows[0]) {
+        return sendSeoNotFound(
+          template,
+          res,
+          `${base()}/${String(idOrSlug).toLowerCase()}`,
+          'Business Profile Not Found | OxSteed',
+          'This OxSteed business profile is no longer available.',
+        );
+      }
+      businessId = hist.rows[0].profile_key;
     }
-    businessId = slugRow.rows[0].id;
   }
 
   const { rows } = await pool.query(
@@ -1292,9 +1326,12 @@ async function handleBusinessProfile(idOrSlug, template, res, next, req) {
 
   const b = rows[0];
 
-  // Canonicalize: ID-based URLs 301 to the vanity slug URL when one is claimed.
-  if (!viaSlug && b.profile_slug) {
-    return res.redirect(301, `${base()}/b/${b.profile_slug}`);
+  const canonicalPath = opts.canonicalPath
+    || (b.profile_slug
+      ? await canonicalPathForProfile('business', b.profile_slug, b.id)
+      : typedProfilePath('business', null, b.id));
+  if (req.path.replace(/\/+$/, '') !== canonicalPath) {
+    return redirectCanonical(req, res, canonicalPath);
   }
   const { rows: svcRows } = await pool.query(
     `SELECT name FROM business_services
@@ -1322,7 +1359,7 @@ async function handleBusinessProfile(idOrSlug, template, res, next, req) {
   };
 
   const origin = base();
-  const publicPath = b.profile_slug ? `/b/${b.profile_slug}` : `/businesses/public/${biz.id}`;
+  const publicPath = canonicalPath;
   const language = getRequestedLanguage(req);
   const url = getLocalizedRequestUrl(publicPath, req);
   const image = biz.image ? absoluteUrl(biz.image) : `${origin}/icons/icon-192.png`;
@@ -1357,7 +1394,15 @@ const LEGACY_HELPER_PUBLIC_RE = /^\/helpers\/public\/([0-9a-f]{8}-[0-9a-f]{4}-[0
 const SLUG_HELPER_RE = /^\/h\/([a-z0-9](?:[a-z0-9-]{1,62}[a-z0-9])?)$/i;
 const PUBLIC_BUSINESS_RE = /^\/businesses\/public\/(\d+)$/i;
 const LEGACY_BUSINESS_RE = /^\/business\/(\d+)$/i;
-const SLUG_BUSINESS_RE = /^\/b\/([a-z0-9](?:[a-z0-9-]{1,62}[a-z0-9])?)$/i;
+const SLUG_BUSINESS_RE = /^\/(?:b|business|businesses\/public)\/([a-z0-9](?:[a-z0-9-]{1,62}[a-z0-9])?)$/i;
+const SLUG_HELPER_PATH_RE = /^\/(?:helpers|helpers\/public)\/([a-z0-9](?:[a-z0-9-]{1,62}[a-z0-9])?)$/i;
+const ROOT_SLUG_RE = /^\/([a-z0-9](?:[a-z0-9-]{1,62}[a-z0-9])?)\/?$/i;
+
+function rootSlugCandidate(pagePath) {
+  const match = String(pagePath || '').match(ROOT_SLUG_RE);
+  if (!match) return null;
+  return validateSlug(match[1]).ok ? match[1].toLowerCase() : null;
+}
 const PUBLIC_RESTAURANT_RE = /^\/restaurants\/r\/(\d+)$/i;
 const LEGACY_RESTAURANT_RE = /^\/food\/restaurants\/(\d+)$/i;
 const PUBLIC_TOOL_RE = /^\/tool-rentals\/(\d+)$/i;
@@ -1469,6 +1514,8 @@ function isPublicSeoPath(pagePath) {
   if (MARKETING_PAGES[pagePath] && !MARKETING_PAGES[pagePath].noIndex) return true;
   if (PUBLIC_HELPER_RE.test(pagePath) || PUBLIC_BUSINESS_RE.test(pagePath)) return true;
   if (SLUG_HELPER_RE.test(pagePath) || SLUG_BUSINESS_RE.test(pagePath)) return true;
+  if (SLUG_HELPER_PATH_RE.test(pagePath)) return true;
+  if (rootSlugCandidate(pagePath)) return true;
   if (PUBLIC_JOB_RE.test(pagePath) || PUBLIC_RESTAURANT_RE.test(pagePath)) return true;
   if (PUBLIC_CAREER_RE.test(pagePath)) return true;
   if (PUBLIC_TOOL_RE.test(pagePath) || PUBLIC_LOGISTICS_CAMPAIGN_RE.test(pagePath)) return true;
@@ -2100,9 +2147,17 @@ async function prerenderPublicPages(req, res, next) {
   }
 
   const matchSlugBiz = p.match(SLUG_BUSINESS_RE);
-  if (matchSlugBiz) {
+  if (matchSlugBiz && !/^\d+$/.test(matchSlugBiz[1])) {
     return handleBusinessProfile(matchSlugBiz[1], template, res, next, req).catch((err) => {
       logger.error('[prerender] business slug profile error', { slug: matchSlugBiz[1], error: err.message });
+      return next();
+    });
+  }
+
+  const matchSlugHelperPath = p.match(SLUG_HELPER_PATH_RE);
+  if (matchSlugHelperPath && matchSlugHelperPath[1].toLowerCase() !== 'public') {
+    return handleHelperProfile(matchSlugHelperPath[1], template, res, next, req).catch((err) => {
+      logger.error('[prerender] helper slug path error', { slug: matchSlugHelperPath[1], error: err.message });
       return next();
     });
   }
@@ -2121,6 +2176,43 @@ async function prerenderPublicPages(req, res, next) {
       logger.error('[prerender] helper profile error', { helperId: match[1], error: err.message });
       return next();
     });
+  }
+
+  // Root slug (D-2361): last, after every app route, and only for a valid
+  // non-reserved slug. Found profiles serve their prerender shell at the
+  // root; replaced slugs 301 to the current slug; ambiguous duplicates fall
+  // through to the SPA chooser (noindex); unknown slugs are an honest 404.
+  const rootSlug = rootSlugCandidate(p);
+  if (rootSlug) {
+    try {
+      const resolved = await resolveRootSlug(rootSlug);
+      if (resolved.status === 'found') {
+        if (resolved.redirectPath || p !== resolved.canonicalPath) {
+          return redirectCanonical(req, res, resolved.canonicalPath);
+        }
+        const handler = resolved.profile.type === 'business' ? handleBusinessProfile : handleHelperProfile;
+        return handler(resolved.profile.id, template, res, next, req, {
+          canonicalPath: resolved.canonicalPath,
+        }).catch((err) => {
+          logger.error('[prerender] root slug profile error', { slug: rootSlug, error: err.message });
+          return next();
+        });
+      }
+      if (resolved.status === 'ambiguous') {
+        res.set('X-Robots-Tag', 'noindex, nofollow');
+        return next();
+      }
+      return sendSeoNotFound(
+        template,
+        res,
+        `${base()}${rootSlugPath(rootSlug)}`,
+        'Profile Not Found | OxSteed',
+        'This OxSteed profile is no longer available.',
+      );
+    } catch (err) {
+      logger.error('[prerender] root slug resolve error', { slug: rootSlug, error: err.message });
+      return next();
+    }
   }
 
   return next();

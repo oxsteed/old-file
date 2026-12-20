@@ -21,6 +21,8 @@ const {
   withBusinessCapabilities,
 } = require('../services/businessCategories');
 const { enrichBusinessesWithRestaurantFields } = require('../utils/businessListRestaurantEnrichment');
+const { typedProfilePath } = require('../utils/profileSlug');
+const { canonicalPathForProfile } = require('../services/profileSlugResolver');
 
 // ── IRS quarterly tax due dates (fixed schedule) ─────────────────────────────
 const TAX_DUE_DATES = {
@@ -1403,8 +1405,18 @@ async function respondBusinessProfile(req, res, adminPreview) {
         'SELECT id FROM businesses WHERE profile_slug = $1',
         [String(bizId).toLowerCase()]
       );
-      if (!slugRow.rows[0]) return res.status(404).json({ error: 'Business not found' });
-      bizId = slugRow.rows[0].id;
+      if (slugRow.rows[0]) {
+        bizId = slugRow.rows[0].id;
+      } else {
+        // Root slug checkpoint: old business slugs resolve forever via
+        // slug history, like helpers (D-2361).
+        const hist = await pool.query(
+          `SELECT profile_key FROM profile_slug_history WHERE profile_type='business' AND slug=$1`,
+          [String(bizId).toLowerCase()]
+        ).catch(() => ({ rows: [] }));
+        if (!hist.rows[0]) return res.status(404).json({ error: 'Business not found' });
+        bizId = hist.rows[0].profile_key;
+      }
     }
 
     // Core business record + owner info
@@ -1515,12 +1527,16 @@ async function respondBusinessProfile(req, res, adminPreview) {
     ]);
 
     const sectionShown = (flag) => adminPreview || sectionVisibility[flag] !== false;
+    const canonicalPath = adminPreview
+      ? typedProfilePath('business', biz.profile_slug, biz.id)
+      : await canonicalPathForProfile('business', biz.profile_slug, biz.id);
 
     return res.json({
       business: withBusinessCapabilities({
         id:             biz.id,
         profile_slug:   biz.profile_slug || null,
-        profileUrl:     biz.profile_slug ? `/b/${biz.profile_slug}` : `/businesses/public/${biz.id}`,
+        profileUrl:     canonicalPath,
+        canonicalPath,
         business_name:  biz.business_name,
         business_type:  biz.business_type,
         description:    biz.description,
