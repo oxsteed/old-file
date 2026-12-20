@@ -21,6 +21,7 @@ const financeCtrl   = require('../controllers/logisticsFinanceController');
 const capabilitiesCtrl = require('../controllers/logisticsCapabilitiesController');
 const paymentsCtrl  = require('../controllers/logisticsPaymentController');
 const dashboardCountsCtrl = require('../controllers/logisticsDashboardCountsController');
+const marketplaceCtrl = require('../controllers/logisticsMarketplaceReturnsRoutesController');
 const requireLogisticsPayments = require('../middleware/requireLogisticsPayments');
 const { requireLogisticsCapability, requireLaneAccess, requireCountryOnFile, requireDeliveryActor } = require('../middleware/requireLogisticsAccess');
 // Capability gates. Each resolves the caller's server-derived capabilities
@@ -58,6 +59,18 @@ router.get('/capabilities',             requireAuth, capabilitiesCtrl.getCapabil
 // ─── Supplier Products (public catalog) ──────────────────────
 
 router.get('/suppliers',               sourcingCtrl.listSuppliers);
+// Supplier bulk marketplace browse: approved listings from approved suppliers only.
+router.get('/marketplace/listings',     requireAuth, marketplaceCtrl.listListings);
+// Returns with restock disposition. Owner creates/cancels; custody steps are
+// warehouse-operator work. No money moves: refund_pending only flags the case.
+router.post('/returns',                 requireAuth, marketplaceCtrl.createReturn);
+router.get('/returns',                  requireAuth, marketplaceCtrl.listReturns);
+router.patch('/returns/:id/status',     requireAuth, marketplaceCtrl.transitionReturn);
+router.patch('/returns/:id/custody',    requireAuth, requireWarehouseOps, marketplaceCtrl.transitionReturnOperator);
+// Recurring route templates (merchant schedule; no dispatch or payment here).
+router.post('/recurring-routes',        requireAuth, marketplaceCtrl.createRecurringRoute);
+router.get('/recurring-routes',         requireAuth, marketplaceCtrl.listRecurringRoutes);
+router.patch('/recurring-routes/:id/status', requireAuth, marketplaceCtrl.updateRecurringRouteStatus);
 router.get('/products/:id',            sourcingCtrl.getSupplierProduct);
 
 // ─── Sourcing Requests ────────────────────────────────────────

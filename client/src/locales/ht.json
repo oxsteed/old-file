@@ -22781,6 +22781,29 @@
     "proposedByOxsteed": "OxSteed pwopoze l"
   },
   "logistics": {
+    "marketplace": {
+      "createRoute": "Kreye wout",
+      "destination": "Destinasyon",
+      "error": "Yon bagay pase mal. Eseye ankò.",
+      "listings": "Anons an gwo founisè yo",
+      "listingsEmpty": "Pa gen anons an gwo apwouve ankò.",
+      "moq": "Kòmand minimòm",
+      "origin": "Orijin",
+      "pause": "Poz",
+      "resume": "Rekòmanse",
+      "returnReason": "Rezon",
+      "returns": "Retou",
+      "returnsEmpty": "Pa gen retou ankò.",
+      "returnsHint": "Depoze nan yon estasyon. Remete nan stok fèt sèlman apre enspeksyon; ranbousman swiv pwosesis ki egziste a.",
+      "routeTitle": "Tit wout la",
+      "routes": "Wout rekiran",
+      "routesEmpty": "Pa gen wout rekiran ankò.",
+      "routesHint": "Modèl orè sèlman. Pa gen dispatch ni peman isit la.",
+      "startReturn": "Kòmanse yon retou",
+      "subtitle": "Anons founisè apwouve, retou nan estasyon ak remete nan stok apre enspeksyon, ak modèl wout rekiran.",
+      "title": "Mache an gwo, retou ak wout rekiran",
+      "weekday": "Jou semèn (0-6)"
+    },
     "forms": {
       "unsavedChanges": {
         "title": "Voye chanjman ou pa sove yo jete?",

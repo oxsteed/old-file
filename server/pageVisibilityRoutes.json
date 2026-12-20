@@ -950,6 +950,11 @@
     "title": "Logistics Finance"
   },
   {
+    "path": "/logistics/marketplace",
+    "section": "logistics",
+    "title": "Logistics Marketplace"
+  },
+  {
     "path": "/logistics/operations",
     "section": "logistics",
     "title": "Logistics Operations"

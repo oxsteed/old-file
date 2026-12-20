@@ -22781,6 +22781,29 @@
     "proposedByOxsteed": "Proposé par OxSteed"
   },
   "logistics": {
+    "marketplace": {
+      "createRoute": "Créer l'itinéraire",
+      "destination": "Destination",
+      "error": "Une erreur est survenue. Réessayez.",
+      "listings": "Annonces de gros des fournisseurs",
+      "listingsEmpty": "Aucune annonce de gros approuvée pour le moment.",
+      "moq": "Commande minimale",
+      "origin": "Origine",
+      "pause": "Pause",
+      "resume": "Reprendre",
+      "returnReason": "Motif",
+      "returns": "Retours",
+      "returnsEmpty": "Aucun retour pour le moment.",
+      "returnsHint": "Déposez en station. La remise en stock n'a lieu qu'après inspection ; les remboursements suivent le flux existant.",
+      "routeTitle": "Titre de l'itinéraire",
+      "routes": "Itinéraires récurrents",
+      "routesEmpty": "Aucun itinéraire récurrent pour le moment.",
+      "routesHint": "Modèles d'horaire uniquement. Aucun envoi ni paiement ici.",
+      "startReturn": "Commencer un retour",
+      "subtitle": "Annonces fournisseurs approuvées, retours en station avec remise en stock après inspection et modèles d'itinéraires récurrents.",
+      "title": "Marché de gros, retours et itinéraires récurrents",
+      "weekday": "Jour de semaine (0-6)"
+    },
     "forms": {
       "unsavedChanges": {
         "title": "Ignorer les modifications non enregistrées ?",
