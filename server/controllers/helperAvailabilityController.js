@@ -238,7 +238,8 @@ exports.createOverride = async (req, res, next) => {
 // ─────────────────────────────────────────────────────────────────
 exports.deleteOverride = async (req, res, next) => {
   const { id } = req.params;
-  if (!isUuid(id)) return next(new AppError('Override not found', 404, 'not_found'));
+  // availability_blocks.id is BIGSERIAL, not a UUID.
+  if (!/^\d+$/.test(String(id))) return next(new AppError('Override not found', 404, 'not_found'));
   const helperId = req.user.id;
   try {
     const { rows } = await pool.query(
