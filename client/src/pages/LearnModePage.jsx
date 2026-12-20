@@ -5581,6 +5581,7 @@ export default function LearnModePage() {
                   <div className="lrn-learn-item-meta">
                     {new Date(session.scheduledAt).toLocaleString()}
                     {` · ${session.durationMinutes} min · ${t(`learn.runCohorts.sessionMode_${session.mode}`)} · ${t(`learn.runCohorts.sessionStatus_${session.status}`)}`}
+                    {session.recordedAfterSession ? ` · ${t('learn.runCohorts.recordedAfterSession')}` : ''}
                   </div>
                   {session.location && (
                     <div className="lrn-learn-item-meta">{session.location}</div>

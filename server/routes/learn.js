@@ -87,6 +87,7 @@ const {
   adminTagGuide,
   // D-1294 (17): per-guide human translations, admin-maintained
   adminListGuideTranslations,
+  adminGuideTranslationCoverage,
   adminUpsertGuideTranslation,
   adminDeleteGuideTranslation,
   // Phase 2: AI tagging review queue
@@ -669,6 +670,7 @@ router.post('/admin/guides',       authenticate, requireAdmin, requirePermission
 router.put('/admin/guides/:id',    authenticate, requireAdmin, requirePermission('moderate_content'), adminUpdateGuide);
 router.delete('/admin/guides/:id', authenticate, requireAdmin, requirePermission('moderate_content'), adminDeleteGuide);
 // D-1294 (17): per-guide human translations — admin only
+router.get('/admin/guides/translations/coverage',            authenticate, requireAdmin, requirePermission('moderate_content'), adminGuideTranslationCoverage);
 router.get('/admin/guides/:id/translations',                 authenticate, requireAdmin, requirePermission('moderate_content'), adminListGuideTranslations);
 router.put('/admin/guides/:id/translations/:locale',        authenticate, requireAdmin, requirePermission('moderate_content'), adminUpsertGuideTranslation);
 router.delete('/admin/guides/:id/translations/:locale',     authenticate, requireAdmin, requirePermission('moderate_content'), adminDeleteGuideTranslation);
