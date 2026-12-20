@@ -34,6 +34,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useTheme } from '../../context/ThemeContext';
 import RestaurantTimeClockCard from './RestaurantTimeClockCard';
 import RestaurantPortalHomeSections from './RestaurantPortalHomeSections';
+import RestaurantShiftLedgerPanel from './RestaurantShiftLedgerPanel';
 import RestaurantMyTipsPanel from './RestaurantMyTipsPanel';
 import RestaurantMySchedulePanel from './RestaurantMySchedulePanel';
 import RestaurantMyPayPanel from './RestaurantMyPayPanel';
@@ -70,6 +71,7 @@ function renderTabContent(tab, restaurant) {
       <>
         <RestaurantTimeClockCard restaurant={restaurant} />
         <RestaurantPortalHomeSections restaurant={restaurant} />
+        <RestaurantShiftLedgerPanel restaurant={restaurant} />
       </>
     );
   }

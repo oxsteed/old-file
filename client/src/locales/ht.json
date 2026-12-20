@@ -10710,6 +10710,25 @@
         "decided": "Koreksyon an deside",
         "decideFail": "Pa t kapab deside koreksyon an"
       },
+      "shiftLedger": {
+        "title": "Kontestasyon dosye orè travay",
+        "body": "Yon anplwaye konteste yon dosye nan liv orè travay li. Rezoud fèmen kontestasyon an; li pa chanje antre, soti, ni pèman. Itilize yon koreksyon si dosye a dwe chanje.",
+        "resolve": "Rezoud",
+        "reject": "Refize",
+        "export": "Ekspòte dosye a",
+        "decided": "Kontestasyon deside",
+        "decideFail": "Nou pa t ka deside kontestasyon an",
+        "exportVerified": "Ekspòtasyon an telechaje. Chèn dosye a verifye.",
+        "exportUnverified": "Ekspòtasyon an telechaje. Chèn nan pa t ka verifye nèt; verifye fichye a.",
+        "exportFail": "Ekspòtasyon an echwe",
+        "categories": {
+          "wrong_time": "Lè a pa bon",
+          "missing_punch": "Antre oswa soti manke",
+          "break": "Pwoblèm poz",
+          "schedule": "Pwoblèm orè",
+          "other": "Yon lòt bagay"
+        }
+      },
       "offlineConflicts": {
         "title": "Pwen san entènèt ki bezwen revizyon",
         "body": "Pwen sa yo te anrejistre san entènèt epi yo pa t ka aplike otomatikman. Konfime fèmen revizyon an; li pa chanje pwen an. Itilize yon koreksyon si rejis la dwe chanje.",
@@ -34626,6 +34645,52 @@
       "offlineSyncing": "Ap senkronize..."
     },
     "employeePortal": {
+      "ledger": {
+        "title": "Dosye orè travay mwen",
+        "note": "Chak antre, soti, poz, piblikasyon orè, ak chanjman yon manadjè fè sou dosye ou, nan lòd. Yo pa ka chanje ni efase dosye yo; si youn pa bon, konteste l epi yon manadjè ap verifye l.",
+        "loadError": "Nou pa t ka chaje dosye orè travay ou.",
+        "empty": "Pa gen dosye orè travay ankò. Nouvo antre, soti, ak chanjman orè ap parèt isit la.",
+        "byManager": "pa {{name}}",
+        "bySystem": "sistèm nan fèmen l",
+        "offlineSynced": "senkwonize san entènèt",
+        "disputeButton": "Konteste",
+        "disputeOpen": "Kontestasyon louvri",
+        "categoryLabel": "Ki sa ki pa bon?",
+        "reasonLabel": "Di manadjè ou sa ki pase",
+        "submitDispute": "Voye kontestasyon an",
+        "disputeSubmitted": "Kontestasyon an ale. Yon manadjè ap verifye l; dosye ou ak pèman ou pa chanje jiskaske yo apwouve yon koreksyon.",
+        "actionError": "Sa pa t anrejistre. Verifye koneksyon ou epi eseye ankò.",
+        "loadOlder": "Chaje dosye ki pi ansyen",
+        "myDisputes": "Kontestasyon mwen yo",
+        "events": {
+          "shift_published": "Orè pibliye",
+          "clock_in": "Antre anrejistre",
+          "clock_out": "Soti anrejistre",
+          "break_start": "Poz kòmanse",
+          "break_end": "Poz fini",
+          "attestation": "Deklarasyon poz",
+          "correction_requested": "Koreksyon mande",
+          "correction_approved": "Koreksyon apwouve",
+          "correction_rejected": "Koreksyon refize",
+          "manager_edit": "Yon manadjè chanje dosye sa a",
+          "void": "Yon manadjè anile dosye a",
+          "dispute_opened": "Kontestasyon louvri",
+          "dispute_resolved": "Kontestasyon deside",
+          "generic": "Dosye orè travay"
+        },
+        "categories": {
+          "wrong_time": "Lè a pa bon",
+          "missing_punch": "Antre oswa soti manke",
+          "break": "Pwoblèm poz",
+          "schedule": "Pwoblèm orè",
+          "other": "Yon lòt bagay"
+        },
+        "disputeStatus": {
+          "open": "Louvri, n ap tann yon manadjè",
+          "resolved": "Rezoud",
+          "rejected": "Yo pa aksepte l"
+        }
+      },
       "title": "Pòtal anplwaye",
       "tabs": {
         "myshift": "Orè mwen",

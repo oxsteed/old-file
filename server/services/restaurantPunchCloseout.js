@@ -63,6 +63,9 @@ const pool = require('../db');
 const logger = require('../utils/logger');
 const { LeaseLostError } = require('../jobs/jobLockingService');
 const { computedHours } = require('./restaurantPunchHours');
+// Portal Phase 1 ledger (D-2385): a system close is a clock_out fact
+// on the employee chain, actor system, in the close transaction.
+const shiftLedger = require('./restaurantShiftLedger');
 const { sendNotification } = require('./notificationService');
 
 const AUTO_CLOSE_CAP_HOURS = 12;
@@ -607,6 +610,24 @@ async function closeStalePunches({ businessId = null, db = pool, fence = null, n
           [closeAt.toISOString(), hours, reason, entry.id, entry.business_id]
         );
         if (!updated) return null;
+        await shiftLedger.appendShiftLedgerEvent(client, {
+          businessId: entry.business_id,
+          locationId: updated.location_id,
+          employeeUserId: updated.user_id,
+          timeEntryId: updated.id,
+          eventType: 'clock_out',
+          actorUserId: null,
+          actorRole: 'system',
+          source: 'system',
+          occurredAt: closeAt.toISOString(),
+          workDate: updated.entry_date,
+          beforeClockInAt: current.clock_in_at,
+          afterClockInAt: updated.clock_in_at,
+          afterClockOutAt: updated.clock_out_at,
+          hoursWorked: hours,
+          idempotencyKey: `system-close:${updated.id}:${closeAt.toISOString()}`,
+          payload: { system_close_reason: reason },
+        });
         // Audit trail: the close is an edit like any other, with no human
         // editor or approver (both NULL): the system closed it.
         await client.query(

@@ -51,6 +51,8 @@ const fixtureApi = `export default {
     if (String(path).includes('/announcements')) return { data: { announcements: window.fixtureAnnouncements } };
     if (String(path).includes('/crew/tasks')) return { data: { tasks: window.fixtureTasks } };
     if (String(path).includes('/time-entry-corrections/mine')) return { data: window.fixtureCorrections };
+    if (String(path).includes('/staff/shift-ledger/mine')) return { data: { events: window.fixtureLedgerEvents, next_before_id: null } };
+    if (String(path).includes('/staff/shift-ledger-disputes')) return { data: { disputes: window.fixtureLedgerDisputes, viewer: { can_manage: false } } };
     if (String(path).includes('/staff/availability')) return { data: { windows: window.fixtureAvailability, saved_at: window.fixtureAvailabilitySavedAt || null } };
     if (String(path).includes('/staff/swap-targets')) return { data: { members: window.fixtureMembers } };
     if (String(path).includes('/staff/shift-swaps')) return { data: { requests: window.fixtureSwaps } };
@@ -95,6 +97,12 @@ async function buildBundle(memberRestaurants, scenario = {}) {
       window.fixtureCalls=[];
       window.fixtureEntries=[];
       window.fixtureCorrections=[];
+      window.fixtureLedgerEvents=[
+        {id:3,event_type:'manager_edit',occurred_at:new Date(Date.now()-3600000).toISOString(),actor_role:'manager',actor_name:'Manny Manager',source:'manager',reason:null},
+        {id:2,event_type:'clock_out',occurred_at:new Date(Date.now()-7200000).toISOString(),actor_role:'employee',source:'portal',reason:null},
+        {id:1,event_type:'clock_in',occurred_at:new Date(Date.now()-18000000).toISOString(),actor_role:'employee',source:'offline_sync',reason:null},
+      ];
+      window.fixtureLedgerDisputes=[];
       window.fixtureAvailability=[];
       window.fixtureShifts=[{id:11,user_id:'emp-1',shift_date:new Date(Date.now()+86400000).toISOString().slice(0,10),start_time:'09:00:00',end_time:'17:00:00',role_label:'Server',status:'published'}];
       window.fixtureMembers=[{user_id:'emp-2',first_name:'Bob',last_name:'Target',status:'active',member_email:'bob@example.invalid'}];
@@ -175,6 +183,20 @@ test('member sees their restaurant brand, the time clock, and the availability a
     await page.getByText('Restock napkins').waitFor({ state: 'visible', timeout: 10_000 });
     await page.getByText('Announcements (1)').waitFor({ state: 'visible', timeout: 10_000 });
     await page.getByText('Holiday hours').waitFor({ state: 'visible', timeout: 10_000 });
+    // Phase 1 shift ledger: own record in order, manager change named,
+    // dispute posts to the event and never edits the record.
+    await page.getByRole('heading', { name: 'My shift record' }).waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText('Manager changed this record').waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText(/by Manny Manager/).waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByText(/synced from offline/).waitFor({ state: 'visible', timeout: 10_000 });
+    await page.getByRole('button', { name: 'Dispute' }).first().click();
+    await page.getByLabel(/Tell your manager what happened/).fill('Start time is still wrong');
+    await page.getByRole('button', { name: 'Send dispute' }).click();
+    await page.waitForFunction(
+      () => window.fixtureCalls.some((c) => String(c.path).includes('/staff/shift-ledger/3/disputes')
+        && c.body?.reason === 'Start time is still wrong'),
+      null, { timeout: 10_000 }
+    );
     // Support entry and captioned QR.
     assert.equal(await page.getByRole('button', { name: 'Get help' }).count(), 1);
     await page.getByText(/Scanning never clocks anyone in/).waitFor({ state: 'visible', timeout: 10_000 });
@@ -202,10 +224,11 @@ test('member sees their restaurant brand, the time clock, and the availability a
     await page.getByRole('button', { name: 'Declare cash tip' }).click();
     await page.getByText('Cash tip declared. It counts toward your pay after a manager confirms it.').waitFor({ state: 'visible', timeout: 10_000 });
     const calls = await page.evaluate(() => window.fixtureCalls.filter((c) => c.method === 'post'));
-    assert.equal(calls.length, 2);
-    assert.equal(calls[0].path, 'schedule/mine/11/acknowledge');
-    assert.equal(calls[1].path, 'cash-declarations/mine');
-    assert.equal(calls[1].body.amountCents, 2500);
+    assert.equal(calls.length, 3);
+    assert.match(String(calls[0].path), /shift-ledger\/3\/disputes/);
+    assert.equal(calls[1].path, 'schedule/mine/11/acknowledge');
+    assert.equal(calls[2].path, 'cash-declarations/mine');
+    assert.equal(calls[2].body.amountCents, 2500);
     // My pay (Track B): the period pay summary, the finalized stubs,
     // and the stub detail from the finalized run.
     await page.getByRole('tab', { name: 'My pay' }).click();
