@@ -205,12 +205,12 @@ function paymentLabel(status, t) {
 
 function statusTone(status) {
   const key = String(status || 'new').toLowerCase();
-  if (['completed', 'closed'].includes(key)) return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/25';
-  if (['scheduled', 'accepted'].includes(key)) return 'bg-orange-500/15 text-orange-300 border-orange-500/25';
-  if (['en_route', 'started'].includes(key)) return 'bg-sky-500/15 text-sky-300 border-sky-500/25';
-  if (['waiting_customer', 'reviewing'].includes(key)) return 'bg-violet-500/15 text-violet-300 border-violet-500/25';
-  if (key === 'cancelled') return 'bg-gray-500/15 text-gray-300 border-gray-500/20';
-  return 'bg-blue-500/15 text-blue-300 border-blue-500/25';
+  if (['completed', 'closed'].includes(key)) return 'bg-emerald-500/15 text-emerald-800 dark:text-emerald-300 border-emerald-500/25';
+  if (['scheduled', 'accepted'].includes(key)) return 'bg-orange-500/15 text-orange-800 dark:text-orange-300 border-orange-500/25';
+  if (['en_route', 'started'].includes(key)) return 'bg-sky-500/15 text-sky-800 dark:text-sky-300 border-sky-500/25';
+  if (['waiting_customer', 'reviewing'].includes(key)) return 'bg-violet-500/15 text-violet-800 dark:text-violet-300 border-violet-500/25';
+  if (key === 'cancelled') return 'bg-gray-500/15 text-gray-700 dark:text-gray-300 border-gray-500/20';
+  return 'bg-blue-500/15 text-blue-800 dark:text-blue-300 border-blue-500/25';
 }
 
 function slugify(text) {
@@ -224,11 +224,11 @@ function slugify(text) {
 function EmptyState({ icon: Icon = Package, title, body, action }) {
   return (
     <div className="rounded-[28px] border border-white/10 bg-slate-950/80 p-6 text-center shadow-sm">
-      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-500/10 text-orange-300">
+      <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-orange-500/10 text-orange-800 dark:text-orange-300">
         <Icon size={24} />
       </div>
       <h3 className="text-xl font-semibold text-white">{title}</h3>
-      <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-400">{body}</p>
+      <p className="mx-auto mt-2 max-w-xl text-sm leading-6 text-slate-600 dark:text-slate-400">{body}</p>
       {action && <div className="mt-5">{action}</div>}
     </div>
   );
@@ -238,7 +238,7 @@ function SectionCard({ title, eyebrow, children, className = '', ...props }) {
   return (
     <section {...props} className={`rounded-[28px] border border-white/10 bg-slate-950/80 p-5 shadow-sm ${className}`}>
       {eyebrow && (
-        <div className="text-[11px] font-semibold uppercase tracking-[0.24em] text-orange-300">{eyebrow}</div>
+        <div className="text-[11px] font-semibold uppercase tracking-[0.24em] text-orange-800 dark:text-orange-300">{eyebrow}</div>
       )}
       <h2 className="mt-2 text-2xl font-semibold text-white">{title}</h2>
       <div className="mt-4">{children}</div>
@@ -249,7 +249,7 @@ function SectionCard({ title, eyebrow, children, className = '', ...props }) {
 function Field({ label, hint, children, required = false }) {
   return (
     <label className="grid gap-2">
-      <span className="text-sm font-semibold text-slate-200">
+      <span className="text-sm font-semibold text-slate-800 dark:text-slate-200">
         {label}{required ? ' *' : ''}
       </span>
       {children}
@@ -272,10 +272,10 @@ function Textarea(props) {
 
 function Chip({ children, tone = 'default' }) {
   const tones = {
-    default: 'bg-white/5 text-slate-200 border-white/10',
-    blue: 'bg-sky-500/10 text-sky-200 border-sky-500/20',
-    orange: 'bg-orange-500/10 text-orange-200 border-orange-500/20',
-    emerald: 'bg-emerald-500/10 text-emerald-200 border-emerald-500/20',
+    default: 'bg-white/5 text-slate-800 dark:text-slate-200 border-white/10',
+    blue: 'bg-sky-500/10 text-sky-800 dark:text-sky-200 border-sky-500/20',
+    orange: 'bg-orange-500/10 text-orange-800 dark:text-orange-200 border-orange-500/20',
+    emerald: 'bg-emerald-500/10 text-emerald-800 dark:text-emerald-200 border-emerald-500/20',
   };
   return (
     <span className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-semibold ${tones[tone] || tones.default}`}>
@@ -294,14 +294,14 @@ function DirectShell({ profile, title, subtitle, children, heroRight, path = '/d
         <div className="overflow-hidden rounded-[36px] border border-[var(--color-border)] bg-[var(--color-surface)] shadow-[0_28px_80px_rgba(15,23,42,0.45)]">
           <div className="grid gap-6 px-5 py-6 lg:grid-cols-[1.1fr_0.9fr] lg:px-8 lg:py-8">
             <div className="space-y-5">
-              <div className="inline-flex items-center gap-2 rounded-full border border-orange-500/25 bg-orange-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-orange-200">
+              <div className="inline-flex items-center gap-2 rounded-full border border-orange-500/25 bg-orange-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-orange-800 dark:text-orange-200">
                 OxSteed Direct
               </div>
               <div className="space-y-3">
                 <h1 className="max-w-4xl text-4xl font-semibold tracking-tight text-white sm:text-5xl">
                   {title || profile.companyName}
                 </h1>
-                <p className="max-w-3xl text-base leading-7 text-slate-300 sm:text-lg">
+                <p className="max-w-3xl text-base leading-7 text-slate-700 dark:text-slate-300 sm:text-lg">
                   {subtitle || profile.headline}
                 </p>
               </div>
@@ -612,14 +612,14 @@ function DirectQuoteRequestForm({ draftScope }) {
         <div className="space-y-4">
           <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-4">
             <div className="text-xs uppercase tracking-[0.22em] text-slate-500">{t('directPortal.request.whatToInclude', { defaultValue: 'What to include' })}</div>
-            <ul className="mt-3 space-y-2 text-sm leading-6 text-slate-300">
+            <ul className="mt-3 space-y-2 text-sm leading-6 text-slate-700 dark:text-slate-300">
               <li>{t('directPortal.request.include.contact', { defaultValue: 'Contact info and preferred contact method' })}</li>
               <li>{t('directPortal.request.include.work', { defaultValue: 'Service type, city, and any access notes' })}</li>
               <li>{t('directPortal.request.include.timeline', { defaultValue: 'Budget range, preferred date, and urgency' })}</li>
             </ul>
           </div>
-          <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">
-            <UploadCloud size={18} className="text-orange-300" />
+          <div className="flex items-center gap-3 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-700 dark:text-slate-300">
+            <UploadCloud size={18} className="text-orange-800 dark:text-orange-300" />
             {t('directPortal.request.photoHint', { defaultValue: 'You can attach photos before you hit submit.' })}
           </div>
         </div>
@@ -721,13 +721,13 @@ function DirectQuoteRequestForm({ draftScope }) {
             <div className="grid gap-4 sm:grid-cols-2">
               <div className="sm:col-span-2 rounded-2xl border border-orange-500/20 bg-orange-500/5 p-4">
                 <div className="text-sm font-semibold text-white">{t('directPortal.request.fields.selectedServices', { defaultValue: 'Services for this request' })}</div>
-                <p className="mt-1 text-xs leading-5 text-slate-400">{t('directPortal.request.hints.selectedServices', { defaultValue: 'Choose the catalog services you want included. You can add more than one.' })}</p>
-                {selectedCatalogServices.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{selectedCatalogServices.map((service) => <button key={service.id} type="button" onClick={() => toggleCatalogService(service.id)} className="inline-flex items-center gap-1 rounded-full border border-orange-500/30 bg-orange-500/10 px-3 py-1.5 text-xs font-semibold text-orange-100" aria-label={t('directPortal.request.actions.removeService', { service: service.name, defaultValue: 'Remove {{service}}' })} data-track="ui.274fdc7e8e.2">{service.name}<X size={13} /></button>)}</div>}
+                <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-400">{t('directPortal.request.hints.selectedServices', { defaultValue: 'Choose the catalog services you want included. You can add more than one.' })}</p>
+                {selectedCatalogServices.length > 0 && <div className="mt-3 flex flex-wrap gap-2">{selectedCatalogServices.map((service) => <button key={service.id} type="button" onClick={() => toggleCatalogService(service.id)} className="inline-flex items-center gap-1 rounded-full border border-orange-500/30 bg-orange-500/10 px-3 py-1.5 text-xs font-semibold text-orange-800 dark:text-orange-100" aria-label={t('directPortal.request.actions.removeService', { service: service.name, defaultValue: 'Remove {{service}}' })} data-track="ui.274fdc7e8e.2">{service.name}<X size={13} /></button>)}</div>}
                 <Input value={catalogServiceSearch} onChange={(event) => setCatalogServiceSearch(event.target.value)} className="mt-3" aria-label={t('directPortal.request.fields.searchServices', { defaultValue: 'Search catalog services' })} placeholder={t('directCatalog.searchServices', { category: t('directCatalog.directServices', { defaultValue: 'Direct' }), defaultValue: 'Search {{category}} services...' })} />
-                <div className="mt-3 grid max-h-64 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">{visibleCatalogServices.slice(0, 50).map((service) => <label key={service.id} className="flex cursor-pointer items-start gap-2 rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2 text-xs text-slate-300"><input type="checkbox" checked={selectedServiceIds.includes(String(service.id).toLowerCase())} onChange={() => toggleCatalogService(service.id)} className="mt-0.5 accent-orange-500" data-track="ui.274fdc7e8e.3" /><span><span className="block font-semibold text-white">{service.name}</span><span className="block text-slate-500">{service.categoryName}</span></span></label>)}</div>
+                <div className="mt-3 grid max-h-64 gap-2 overflow-y-auto pr-1 sm:grid-cols-2">{visibleCatalogServices.slice(0, 50).map((service) => <label key={service.id} className="flex cursor-pointer items-start gap-2 rounded-xl border border-white/10 bg-slate-950/50 px-3 py-2 text-xs text-slate-700 dark:text-slate-300"><input type="checkbox" checked={selectedServiceIds.includes(String(service.id).toLowerCase())} onChange={() => toggleCatalogService(service.id)} className="mt-0.5 accent-orange-500" data-track="ui.274fdc7e8e.3" /><span><span className="block font-semibold text-white">{service.name}</span><span className="block text-slate-500">{service.categoryName}</span></span></label>)}</div>
                 {!visibleCatalogServices.length && <p className="mt-3 text-xs text-slate-500">{t('directPortal.request.errors.noServices', { defaultValue: 'No requestable catalog services match that search.' })}</p>}
               </div>
-              <div className="sm:col-span-2 rounded-2xl border border-white/10 bg-slate-950/50 px-4 py-3 text-sm text-slate-300">
+              <div className="sm:col-span-2 rounded-2xl border border-white/10 bg-slate-950/50 px-4 py-3 text-sm text-slate-700 dark:text-slate-300">
                 <div className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-500">{t('directPortal.request.fields.serviceType', { defaultValue: 'Service type' })}</div>
                 <div className="mt-1 font-semibold text-white">
                   {form.service_category || t('directPortal.request.derivedCategoryHint', { defaultValue: 'Select a catalog service above (or describe Other work in details).' })}
@@ -735,21 +735,21 @@ function DirectQuoteRequestForm({ draftScope }) {
                 {!selectedServiceIds.length && (
                   <button
                     type="button"
-                    className="mt-2 text-xs font-semibold text-orange-200 underline"
+                    className="mt-2 text-xs font-semibold text-orange-800 dark:text-orange-200 underline"
                     onClick={() => setForm((current) => ({ ...current, service_category: t('directPortal.request.serviceCategories.other', { defaultValue: 'Other' }) }))} data-track="ui.274fdc7e8e.4"
                   >
                     {t('directPortal.request.useOtherCategory', { defaultValue: 'Use “Other / describe” without a catalog service' })}
                   </button>
                 )}
               </div>
-              {linkedServiceName && <p role="status" className="rounded-2xl border border-orange-500/25 bg-orange-500/10 px-4 py-3 text-sm text-orange-100 sm:col-span-2">{t('directCatalog.selectedService', { service: linkedServiceName, defaultValue: 'Selected catalog service: {{service}}' })}</p>}
+              {linkedServiceName && <p role="status" className="rounded-2xl border border-orange-500/25 bg-orange-500/10 px-4 py-3 text-sm text-orange-800 dark:text-orange-100 sm:col-span-2">{t('directCatalog.selectedService', { service: linkedServiceName, defaultValue: 'Selected catalog service: {{service}}' })}</p>}
               <Field label={t('directPortal.request.fields.workLocation')} required hint={t('directPortal.request.hints.workLocation')}>
                 <Input value={form.service_location} onChange={update('service_location')} placeholder={t('directPortal.request.placeholders.workLocation')} />
               </Field>
               <Field label={t('directPortal.request.fields.serviceZipCode')} required hint={t('directPortal.request.hints.serviceZipCode', { defaultValue: 'Used to match your quote later.' })}>
                 <Input inputMode="numeric" value={form.service_zip_code} onChange={update('service_zip_code')} placeholder={t('directPortal.request.placeholders.serviceZipCode')} maxLength={5} />
                 {zipCoverage === 'outside' && (
-                  <p role="status" className="mt-2 text-xs text-amber-200">{t('directPortal.request.hints.outsideServiceArea', { defaultValue: "This ZIP is outside our usual service areas. You can still send the request and we'll confirm." })}</p>
+                  <p role="status" className="mt-2 text-xs text-amber-800 dark:text-amber-200">{t('directPortal.request.hints.outsideServiceArea', { defaultValue: "This ZIP is outside our usual service areas. You can still send the request and we'll confirm." })}</p>
                 )}
               </Field>
               <Field label={t('directPortal.request.fields.serviceCity')}><Input value={form.service_city} onChange={update('service_city')} placeholder={t('directPortal.request.placeholders.optional')} /></Field>
@@ -777,23 +777,23 @@ function DirectQuoteRequestForm({ draftScope }) {
         <aside className="space-y-6">
           <SectionCard title={t('directPortal.request.sections.photos', { defaultValue: 'Photos' })} eyebrow={t('directPortal.request.eyebrows.attachments', { defaultValue: 'Attachments' })}>
             <div className="space-y-4">
-              <label className="block rounded-2xl border border-dashed border-white/10 bg-slate-950/70 p-4 text-sm text-slate-300">
+              <label className="block rounded-2xl border border-dashed border-white/10 bg-slate-950/70 p-4 text-sm text-slate-700 dark:text-slate-300">
                 <div className="flex items-center gap-2 font-semibold text-white">
-                  <UploadCloud size={16} className="text-orange-300" /> {t('directPortal.request.uploadPhotos', { defaultValue: 'Upload photos' })}
+                  <UploadCloud size={16} className="text-orange-800 dark:text-orange-300" /> {t('directPortal.request.uploadPhotos', { defaultValue: 'Upload photos' })}
                 </div>
                 <div className="mt-2 text-xs leading-5 text-slate-500">{t('directPortal.request.photoUploadHelp', { defaultValue: 'Add up to 6 photos. We keep the uploads tied to this quote draft.' })}</div>
-                <input type="file" accept="image/*" multiple onChange={handleUpload} className="mt-3 block w-full text-sm text-slate-300 file:mr-3 file:rounded-full file:border-0 file:bg-orange-500 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-orange-600" />
+                <input type="file" accept="image/*" multiple onChange={handleUpload} className="mt-3 block w-full text-sm text-slate-700 dark:text-slate-300 file:mr-3 file:rounded-full file:border-0 file:bg-orange-500 file:px-4 file:py-2 file:text-sm file:font-semibold file:text-white hover:file:bg-orange-600" />
               </label>
-              {uploading && <div className="text-sm text-slate-400">{t('directPortal.request.uploadingPhotos', { defaultValue: 'Uploading photos…' })}</div>}
+              {uploading && <div className="text-sm text-slate-600 dark:text-slate-400">{t('directPortal.request.uploadingPhotos', { defaultValue: 'Uploading photos…' })}</div>}
               {attachments.length > 0 ? (
                 <div className="grid gap-2">
                   {attachments.map((attachment) => (
-                    <div key={attachment.key || attachment.url} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 px-3 py-3 text-sm text-slate-300">
+                    <div key={attachment.key || attachment.url} className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 px-3 py-3 text-sm text-slate-700 dark:text-slate-300">
                       <div className="min-w-0">
                         <div className="truncate font-medium text-white">{attachment.name || t('directPortal.request.photoAttachment', { defaultValue: 'Photo attachment' })}</div>
                         <div className="text-xs text-slate-500">{attachment.type || t('directPortal.request.attachmentType', { defaultValue: 'image' })}</div>
                       </div>
-                      <button type="button" onClick={() => removeAttachment(attachment.key)} aria-label={t('directPortal.request.actions.removeAttachment', { defaultValue: 'Remove attachment' })} className="rounded-full border border-white/10 p-2 text-slate-400 transition hover:bg-white/5 hover:text-white" data-track="ui.274fdc7e8e.5">
+                      <button type="button" onClick={() => removeAttachment(attachment.key)} aria-label={t('directPortal.request.actions.removeAttachment', { defaultValue: 'Remove attachment' })} className="rounded-full border border-white/10 p-2 text-slate-600 dark:text-slate-400 transition hover:bg-white/5 hover:text-white" data-track="ui.274fdc7e8e.5">
                         <X size={14} />
                       </button>
                     </div>
@@ -806,7 +806,7 @@ function DirectQuoteRequestForm({ draftScope }) {
           </SectionCard>
 
           <SectionCard title={t('directPortal.request.sections.summary', { defaultValue: 'Summary' })} eyebrow={t('directPortal.request.eyebrows.launchReady', { defaultValue: 'Launch-ready' })}>
-            <div className="space-y-3 text-sm leading-6 text-slate-300">
+            <div className="space-y-3 text-sm leading-6 text-slate-700 dark:text-slate-300">
               <p>{t('directPortal.request.summary.queue', { defaultValue: 'We’ll send the request to the Direct ops queue.' })}</p>
               <p>{t('directPortal.request.summary.workflow', { defaultValue: 'Once the quote is ready, you can accept it, schedule the visit, and follow the case history here.' })}</p>
               <p>{t('directPortal.request.summary.history', { defaultValue: 'Proof uploads, receipts, and support messages stay attached to the same record.' })}</p>
@@ -850,7 +850,7 @@ export function DirectQuoteThanksPage() {
       subtitle={t('directPortal.thanks.subtitle', { defaultValue: 'Thanks. Your Direct quote request is in the queue.' })}
       noIndex
       heroRight={(
-        <div className="space-y-3 text-sm leading-6 text-slate-300">
+        <div className="space-y-3 text-sm leading-6 text-slate-700 dark:text-slate-300">
           <p>{t('directPortal.thanks.body', { defaultValue: 'We’ve got your request and we’ll review it soon.' })}</p>
           <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
             <div className="text-xs uppercase tracking-[0.22em] text-slate-500">{t('directPortal.thanks.referenceLabel', { defaultValue: 'Reference' })}</div>
@@ -875,7 +875,7 @@ export function DirectQuoteThanksPage() {
           ].map(([title, body]) => (
             <div key={title} className="rounded-2xl border border-white/10 bg-white/5 p-4">
               <div className="font-semibold text-white">{title}</div>
-              <p className="mt-2 text-sm leading-6 text-slate-400">{body}</p>
+              <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-400">{body}</p>
             </div>
           ))}
         </div>
@@ -1009,7 +1009,7 @@ export function DirectPublicQuoteLookupPage() {
       subtitle={t('directPortal.lookup.subtitle', { defaultValue: 'Look up your OxSteed Direct quote with your reference ID and ZIP code, then verify by email for full details.' })}
       noIndex
       heroRight={(
-        <div className="space-y-4 text-sm leading-6 text-slate-300">
+        <div className="space-y-4 text-sm leading-6 text-slate-700 dark:text-slate-300">
           <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-4">
             <div className="text-xs uppercase tracking-[0.22em] text-slate-500">{t('directPortal.lookup.stepsTitle', { defaultValue: 'How it works' })}</div>
             <ol className="mt-3 space-y-2">
@@ -1088,7 +1088,7 @@ export function DirectPublicQuoteLookupPage() {
             />
           ) : (
             <div className="space-y-4">
-              <div className="rounded-2xl border border-white/10 bg-slate-950/80 p-4 text-sm leading-6 text-slate-300">
+              <div className="rounded-2xl border border-white/10 bg-slate-950/80 p-4 text-sm leading-6 text-slate-700 dark:text-slate-300">
                 <p>{t('directPortal.lookup.emailHelp', { defaultValue: 'We will send a verification code to the email on file before showing the full quote record.' })}</p>
                 <p className="mt-2 text-xs uppercase tracking-[0.18em] text-slate-500">{t('directPortal.lookup.emailLabel', { defaultValue: 'Email on file' })}: <span className="text-white normal-case tracking-normal">{maskedEmail || lookup.emailMasked || t('directPortal.lookup.emailHidden', { defaultValue: 'hidden' })}</span></p>
                 {expiresAt && (
@@ -1115,7 +1115,7 @@ export function DirectPublicQuoteLookupPage() {
                 />
               </Field>
 
-              <button type="button" onClick={handleVerifyCode} disabled={verifying || !challengeToken} className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-200 disabled:cursor-not-allowed disabled:opacity-60" data-track="ui.274fdc7e8e.10">
+              <button type="button" onClick={handleVerifyCode} disabled={verifying || !challengeToken} className="rounded-full border border-emerald-500/30 bg-emerald-500/10 px-4 py-2.5 text-sm font-semibold text-emerald-800 dark:text-emerald-200 disabled:cursor-not-allowed disabled:opacity-60" data-track="ui.274fdc7e8e.10">
                 {verifying ? t('directPortal.lookup.actions.verifying', { defaultValue: 'Verifying…' }) : t('directPortal.lookup.actions.unlock', { defaultValue: 'Unlock details' })}
               </button>
 
@@ -1139,12 +1139,12 @@ export function DirectPublicQuoteLookupPage() {
                       <div className="mt-3 grid gap-2 sm:grid-cols-2">
                         {verifiedQuote.photoAttachments.map((attachment, index) => (
                           attachment.url ? (
-                            <a key={attachment.key || attachment.url || index} href={attachment.url} target="_blank" rel="noreferrer" className="rounded-2xl border border-white/10 bg-slate-950/80 p-3 text-sm text-slate-200 hover:border-orange-500/30" data-track="ui.274fdc7e8e.11">
+                            <a key={attachment.key || attachment.url || index} href={attachment.url} target="_blank" rel="noreferrer" className="rounded-2xl border border-white/10 bg-slate-950/80 p-3 text-sm text-slate-800 dark:text-slate-200 hover:border-orange-500/30" data-track="ui.274fdc7e8e.11">
                               <div className="font-medium text-white">{attachment.name || t('directPortal.lookup.labels.attachment', { defaultValue: 'Attachment' })}</div>
                               <div className="mt-1 text-xs text-slate-500">{attachment.type || 'file'}</div>
                             </a>
                           ) : (
-                            <div key={attachment.key || index} className="rounded-2xl border border-white/10 bg-slate-950/80 p-3 text-sm text-slate-200">
+                            <div key={attachment.key || index} className="rounded-2xl border border-white/10 bg-slate-950/80 p-3 text-sm text-slate-800 dark:text-slate-200">
                               <div className="font-medium text-white">{attachment.name || t('directPortal.lookup.labels.attachment', { defaultValue: 'Attachment' })}</div>
                               <div className="mt-1 text-xs text-slate-500">{attachment.type || 'file'}</div>
                             </div>
@@ -1162,7 +1162,7 @@ export function DirectPublicQuoteLookupPage() {
                   )}
                 </div>
               ) : (
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-slate-400">
+                <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-slate-600 dark:text-slate-400">
                   {t('directPortal.lookup.lockedBody', { defaultValue: 'After you verify the code, we will show the full quote details here.' })}
                 </div>
               )}
@@ -1273,7 +1273,7 @@ export function DirectHistoryPage() {
               <div className="flex flex-wrap items-start justify-between gap-3">
                 <div>
                   <div className="text-lg font-semibold text-white">{item.serviceCategory || item.companyName || t('directPortal.common.directRequest', { defaultValue: 'Direct request' })}</div>
-                  <div className="mt-1 text-sm text-slate-400">{item.serviceLocation || item.serviceCity || '—'}</div>
+                  <div className="mt-1 text-sm text-slate-600 dark:text-slate-400">{item.serviceLocation || item.serviceCity || '—'}</div>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <Chip tone="blue">{statusLabel(item.status, t)}</Chip>
@@ -1383,7 +1383,7 @@ export function DirectSupportPage() {
       <div className="grid gap-6 xl:grid-cols-[0.7fr_1.3fr]">
         <SectionCard title={t('directPortal.support.requestsTitle', { defaultValue: 'Your Direct requests' })} eyebrow={t('directPortal.support.eyebrow', { defaultValue: 'Support' })} className="min-h-[28rem]">
           {loading ? (
-            <div className="text-sm text-slate-400">{t('directPortal.common.loading', { defaultValue: 'Loading…' })}</div>
+            <div className="text-sm text-slate-600 dark:text-slate-400">{t('directPortal.common.loading', { defaultValue: 'Loading…' })}</div>
           ) : history.length === 0 ? (
             <EmptyState icon={MessageSquare} title={t('directPortal.support.emptyTitle', { defaultValue: 'Nothing here yet' })} body={t('directPortal.support.emptyBody', { defaultValue: 'Create a quote request first and the support thread will appear here.' })} />
           ) : (
@@ -1410,15 +1410,15 @@ export function DirectSupportPage() {
             <div className="space-y-4">
               <RequestSnapshot request={request} />
               <div className="rounded-[24px] border border-white/10 bg-slate-950/70 p-4">
-                <div className="flex items-center gap-2 text-sm font-semibold text-white"><MessageSquare size={15} className="text-orange-300" /> {t('directPortal.support.messages', { defaultValue: 'Messages' })}</div>
+                <div className="flex items-center gap-2 text-sm font-semibold text-white"><MessageSquare size={15} className="text-orange-800 dark:text-orange-300" /> {t('directPortal.support.messages', { defaultValue: 'Messages' })}</div>
                 <div className="mt-4 max-h-[22rem] space-y-3 overflow-auto pr-1">
                   {messages.length === 0 ? (
                     <div className="text-sm text-slate-500">{t('directPortal.support.noMessages', { defaultValue: 'No messages yet.' })}</div>
                   ) : (
                     messages.map((item) => (
-                      <div key={item.id} className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-6 ${item.senderRole === 'customer' ? 'ms-auto bg-orange-500 text-white' : 'bg-white/5 text-slate-200'}`}>
+                      <div key={item.id} className={`max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-6 ${item.senderRole === 'customer' ? 'ms-auto bg-orange-500 text-white' : 'bg-white/5 text-slate-800 dark:text-slate-200'}`}>
                         <div>{item.message}</div>
-                        <div className={`mt-2 text-[11px] ${item.senderRole === 'customer' ? 'text-orange-100/80' : 'text-slate-500'}`}>{formatDateTime(item.createdAt, i18n.resolvedLanguage)}</div>
+                        <div className={`mt-2 text-[11px] ${item.senderRole === 'customer' ? 'text-white/90' : 'text-slate-500'}`}>{formatDateTime(item.createdAt, i18n.resolvedLanguage)}</div>
                       </div>
                     ))
                   )}
@@ -1428,7 +1428,7 @@ export function DirectSupportPage() {
                 <Field label={t('directPortal.support.messageLabel', { defaultValue: 'Message' })}>
                   <Textarea rows={4} value={message} onChange={(e) => { setMessage(e.target.value); if (sendError) { setSendError(''); pendingMessageIdRef.current = null; } }} placeholder={t('directPortal.support.messagePlaceholder', { defaultValue: 'Type your message to the OxSteed team...' })} />
                 </Field>
-                {sendError && <div role="alert" className="rounded-2xl border border-rose-400/30 bg-rose-500/10 p-3 text-sm text-rose-200"><div>{sendError}</div><button type="button" onClick={handleSend} disabled={sending || !message.trim()} className="mt-2 inline-flex items-center gap-2 font-semibold text-white underline disabled:opacity-60" data-track="ui.274fdc7e8e.13"><RefreshCw size={14} /> {t('common.retry', { defaultValue: 'Retry' })}</button></div>}
+                {sendError && <div role="alert" className="rounded-2xl border border-rose-400/30 bg-rose-500/10 p-3 text-sm text-rose-800 dark:text-rose-200"><div>{sendError}</div><button type="button" onClick={handleSend} disabled={sending || !message.trim()} className="mt-2 inline-flex items-center gap-2 font-semibold text-white underline disabled:opacity-60" data-track="ui.274fdc7e8e.13"><RefreshCw size={14} /> {t('common.retry', { defaultValue: 'Retry' })}</button></div>}
                 <div className="flex flex-wrap gap-3">
                   <button type="button" onClick={handleSend} disabled={sending || !message.trim()} className="inline-flex items-center gap-2 rounded-full bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white disabled:cursor-not-allowed disabled:opacity-60" data-track="ui.274fdc7e8e.14">
                     <Send size={15} /> {sending ? t('directPortal.support.sending', { defaultValue: 'Sending…' }) : t('directPortal.support.send', { defaultValue: 'Send' })}
@@ -1525,7 +1525,7 @@ export function DirectAccountPage() {
       <div className="grid gap-6 xl:grid-cols-[0.8fr_1.2fr]">
         <SectionCard title={t('directPortal.account.savedLocations', { defaultValue: 'Saved locations' })} eyebrow={t('directPortal.account.eyebrow', { defaultValue: 'Account' })}>
           {loading ? (
-            <div className="text-sm text-slate-400">{t('directPortal.common.loading', { defaultValue: 'Loading…' })}</div>
+            <div className="text-sm text-slate-600 dark:text-slate-400">{t('directPortal.common.loading', { defaultValue: 'Loading…' })}</div>
           ) : (data.locations || []).length === 0 ? (
             <EmptyState icon={MapPin} title={t('directPortal.account.emptyTitle', { defaultValue: 'No saved locations' })} body={t('directPortal.account.emptyBody', { defaultValue: 'Add your first service address here.' })} />
           ) : (
@@ -1535,8 +1535,8 @@ export function DirectAccountPage() {
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="font-semibold text-white">{location.label}{location.isDefault ? ` · ${t('directPortal.account.defaultLabel', { defaultValue: 'default' })}` : ''}</div>
-                      <div className="mt-1 text-sm text-slate-400">{location.addressLine1}{location.addressLine2 ? `, ${location.addressLine2}` : ''}</div>
-                      <div className="text-sm text-slate-400">{location.city}{location.region ? `, ${location.region}` : ''} {location.postalCode}</div>
+                      <div className="mt-1 text-sm text-slate-600 dark:text-slate-400">{location.addressLine1}{location.addressLine2 ? `, ${location.addressLine2}` : ''}</div>
+                      <div className="text-sm text-slate-600 dark:text-slate-400">{location.city}{location.region ? `, ${location.region}` : ''} {location.postalCode}</div>
                     </div>
                     <div className="flex gap-2">
                       <button type="button" onClick={() => editLocation(location)} className="rounded-full border border-white/10 bg-slate-950/70 px-3 py-1.5 text-xs font-semibold text-white" data-track="ui.274fdc7e8e.15">{t('directPortal.account.actions.edit', { defaultValue: 'Edit' })}</button>
@@ -1600,7 +1600,7 @@ function Timeline({ request }) {
   return (
     <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
       {events.map((key, index) => (
-        <div key={key} className={`rounded-2xl border p-3 text-center text-xs font-semibold uppercase tracking-[0.16em] ${index <= currentIndex ? 'border-orange-500/30 bg-orange-500/10 text-orange-200' : 'border-white/10 bg-white/5 text-slate-500'}`}>
+        <div key={key} className={`rounded-2xl border p-3 text-center text-xs font-semibold uppercase tracking-[0.16em] ${index <= currentIndex ? 'border-orange-500/30 bg-orange-500/10 text-orange-800 dark:text-orange-200' : 'border-white/10 bg-white/5 text-slate-500'}`}>
           {statusLabel(key, t)}
         </div>
       ))}
@@ -1863,12 +1863,12 @@ function DirectCasePage({ mode }) {
               <RequestSnapshot request={request} />
               <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
                 <div className="text-xs uppercase tracking-[0.18em] text-slate-500">{t('directPortal.lookup.labels.details', { defaultValue: 'Details' })}</div>
-                <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-300">{request.details || t('directPortal.case.noDescription', { defaultValue: 'No description yet.' })}</p>
+                <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-700 dark:text-slate-300">{request.details || t('directPortal.case.noDescription', { defaultValue: 'No description yet.' })}</p>
               </div>
               {request.accessNotes && (
                 <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
                   <div className="text-xs uppercase tracking-[0.18em] text-slate-500">{t('directPortal.case.fields.accessNotes', { defaultValue: 'Access notes' })}</div>
-                  <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-300">{request.accessNotes}</p>
+                  <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-700 dark:text-slate-300">{request.accessNotes}</p>
                 </div>
               )}
               {Array.isArray(request.photoAttachments) && request.photoAttachments.length > 0 && (
@@ -1877,12 +1877,12 @@ function DirectCasePage({ mode }) {
                   <div className="mt-3 grid gap-2 sm:grid-cols-2">
                     {request.photoAttachments.map((attachment, index) => (
                       attachment.url ? (
-                        <a key={attachment.key || attachment.url || index} href={attachment.url} target="_blank" rel="noreferrer" className="rounded-2xl border border-white/10 bg-slate-950/80 p-3 text-sm text-slate-200 hover:border-orange-500/30" data-track="ui.274fdc7e8e.19">
+                        <a key={attachment.key || attachment.url || index} href={attachment.url} target="_blank" rel="noreferrer" className="rounded-2xl border border-white/10 bg-slate-950/80 p-3 text-sm text-slate-800 dark:text-slate-200 hover:border-orange-500/30" data-track="ui.274fdc7e8e.19">
                           <div className="font-medium text-white">{attachment.name || t('directPortal.case.photo', { defaultValue: 'Photo' })}</div>
                           <div className="mt-1 text-xs text-slate-500">{attachment.type || t('directPortal.lookup.labels.attachment', { defaultValue: 'Attachment' })}</div>
                         </a>
                       ) : (
-                        <div key={attachment.key || index} className="rounded-2xl border border-white/10 bg-slate-950/80 p-3 text-sm text-slate-200">
+                        <div key={attachment.key || index} className="rounded-2xl border border-white/10 bg-slate-950/80 p-3 text-sm text-slate-800 dark:text-slate-200">
                           <div className="font-medium text-white">{attachment.name || t('directPortal.case.photo', { defaultValue: 'Photo' })}</div>
                           <div className="mt-1 text-xs text-slate-500">{attachment.type || t('directPortal.lookup.labels.attachment', { defaultValue: 'Attachment' })}</div>
                         </div>
@@ -1933,7 +1933,7 @@ function DirectCasePage({ mode }) {
                   <Field label={t('directPortal.case.fields.contactPhone', { defaultValue: 'Contact phone' })}><Input value={scheduleForm.onSiteContactPhone} onChange={(e) => setScheduleForm((current) => ({ ...current, onSiteContactPhone: e.target.value }))} /></Field>
                 </div>
                 <Field label={t('directPortal.case.fields.accessNotes', { defaultValue: 'Access notes' })}><Textarea rows={4} value={scheduleForm.accessNotes} onChange={(e) => setScheduleForm((current) => ({ ...current, accessNotes: e.target.value }))} /></Field>
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-400">
+                <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-600 dark:text-slate-400">
                   {t('directPortal.case.savedLocationHelp', { defaultValue: 'Use one of your saved locations if the address is already in your account.' })}
                   {locationOptions.length > 0 && (
                     <div className="mt-3 flex flex-wrap gap-2">
@@ -1961,11 +1961,11 @@ function DirectCasePage({ mode }) {
                   <div className="space-y-2">
                     {attachments.map((attachment, index) => (
                       attachment.url ? (
-                        <a key={attachment.key || attachment.url || index} href={attachment.url} target="_blank" rel="noreferrer" className="block rounded-2xl border border-white/10 bg-white/5 p-3 text-sm text-slate-200" data-track="ui.274fdc7e8e.29">
+                        <a key={attachment.key || attachment.url || index} href={attachment.url} target="_blank" rel="noreferrer" className="block rounded-2xl border border-white/10 bg-white/5 p-3 text-sm text-slate-800 dark:text-slate-200" data-track="ui.274fdc7e8e.29">
                           {attachment.name || t('directPortal.case.receiptAttachment', { defaultValue: 'Receipt attachment' })}
                         </a>
                       ) : (
-                        <div key={attachment.key || index} className="block rounded-2xl border border-white/10 bg-white/5 p-3 text-sm text-slate-200">
+                        <div key={attachment.key || index} className="block rounded-2xl border border-white/10 bg-white/5 p-3 text-sm text-slate-800 dark:text-slate-200">
                           {attachment.name || t('directPortal.case.receiptAttachment', { defaultValue: 'Receipt attachment' })}
                         </div>
                       )
@@ -1977,13 +1977,13 @@ function DirectCasePage({ mode }) {
 
             {mode === 'receipt' && (
               <div className="space-y-4">
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-slate-300">
+                <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-slate-700 dark:text-slate-300">
                   {t('directPortal.case.fields.paymentStatus', { defaultValue: 'Payment status' })}: <strong className="text-white">{paymentLabel(request.paymentStatus, t)}</strong>
                   <br />
                   {t('directPortal.case.fields.proofReceived', { defaultValue: 'Proof received' })}: <strong className="text-white">{request.proofReceivedAt ? formatDateTime(request.proofReceivedAt, i18n.resolvedLanguage) : t('directPortal.case.notYet', { defaultValue: 'Not yet' })}</strong>
                   <br />
                   {t('directPortal.thanks.referenceLabel', { defaultValue: 'Reference' })}: <strong className="text-white">{request.paymentReference || '—'}</strong>
-                  <p className="mt-3 text-slate-400">{t('directPortal.case.currentStatusSuffix', { defaultValue: 'We’ll keep the record in history as OxSteed reviews the payment proof.' })}</p>
+                  <p className="mt-3 text-slate-600 dark:text-slate-400">{t('directPortal.case.currentStatusSuffix', { defaultValue: 'We’ll keep the record in history as OxSteed reviews the payment proof.' })}</p>
                 </div>
                 <div className="flex flex-wrap gap-3">
                   <Link to={`/direct/payments/${id}/proof`} className="rounded-full bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white">{t('directPortal.case.actions.openProofUpload', { defaultValue: 'Open proof upload' })}</Link>
@@ -2007,7 +2007,7 @@ function DirectCasePage({ mode }) {
 
             {mode === 'quote' && (
               <div className="space-y-4">
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-slate-300">
+                <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-slate-700 dark:text-slate-300">
                   {t('directPortal.case.quoteReviewBody', { defaultValue: 'Review the quote and choose whether to accept it, decline it, or ask for changes.' })}
                 </div>
                 <div className="flex flex-wrap gap-3">
@@ -2020,7 +2020,7 @@ function DirectCasePage({ mode }) {
 
             {mode === 'job' && (
               <div className="space-y-4">
-                <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-slate-300">
+                <div className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm leading-6 text-slate-700 dark:text-slate-300">
                   {t('directPortal.case.currentStatusPrefix', { defaultValue: 'The current status is' })} <strong className="text-white">{statusLabel(request.status, t)}</strong>. {t('directPortal.case.currentStatusSuffix', { defaultValue: 'We’ll keep the record in history as it moves through the workflow.' })}
                 </div>
                 <div className="flex flex-wrap gap-3">

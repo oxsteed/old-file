@@ -263,7 +263,7 @@ function TeamSection({ team }) {
               />
             ) : (
               <div className="w-10 h-10 rounded-full bg-gray-700 border border-gray-600 flex items-center justify-center flex-shrink-0">
-                <span className="text-sm font-semibold text-gray-300 select-none">
+                <span className="text-sm font-semibold text-gray-700 dark:text-gray-300 select-none">
                   {getInitials(member.first_name, member.last_name, roleText)}
                 </span>
               </div>
@@ -272,7 +272,7 @@ function TeamSection({ team }) {
               {hasName ? (
                 <>
                   <p className="text-sm font-medium text-white">{displayName}</p>
-                  <p className="text-xs text-gray-400">{roleText}</p>
+                  <p className="text-xs text-gray-600 dark:text-gray-400">{roleText}</p>
                 </>
               ) : (
                 <p className="text-sm font-medium text-white">{roleText}</p>
@@ -303,7 +303,7 @@ function ContactLinksSection({ phone, website }) {
         {phone && (
           <a
             href={`tel:${phone}`}
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gray-800 border border-gray-700 text-sm text-gray-200 hover:bg-gray-700 transition-colors" data-track="ui.333d88ed82.1"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gray-800 border border-gray-700 text-sm text-gray-800 dark:text-gray-200 hover:bg-gray-700 transition-colors" data-track="ui.333d88ed82.1"
           >
             📞 {phone}
           </a>
@@ -313,7 +313,7 @@ function ContactLinksSection({ phone, website }) {
             href={website}
             target="_blank"
             rel="noopener noreferrer"
-            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gray-800 border border-gray-700 text-sm text-gray-200 hover:bg-gray-700 transition-colors" data-track="ui.333d88ed82.2"
+            className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gray-800 border border-gray-700 text-sm text-gray-800 dark:text-gray-200 hover:bg-gray-700 transition-colors" data-track="ui.333d88ed82.2"
           >
             🌐 {website.replace(/^https?:\/\//, '')}
           </a>
@@ -333,9 +333,9 @@ function PropertyOperationsPublicSection({ data, t }) {
     <section className="bg-gray-900 border border-gray-800 rounded-2xl px-6 py-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-200">{t('businessProfile.operations.property.title')}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-amber-800 dark:text-amber-200">{t('businessProfile.operations.property.title')}</p>
           <h2 className="mt-2 text-lg font-semibold text-white">{t('businessProfile.operations.property.heading')}</h2>
-          <p className="mt-2 text-sm leading-7 text-gray-300">
+          <p className="mt-2 text-sm leading-7 text-gray-700 dark:text-gray-300">
             {settings.tenant_portal_intro || t('businessProfile.operations.property.intro')}
           </p>
         </div>
@@ -356,13 +356,13 @@ function PropertyOperationsPublicSection({ data, t }) {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.property.trustSignals')}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {(settings.trust_artifacts || []).map((item) => (
-              <span key={item} className="rounded-full border border-gray-700 bg-gray-900 px-3 py-1 text-xs font-medium text-gray-200">
+              <span key={item} className="rounded-full border border-gray-700 bg-gray-900 px-3 py-1 text-xs font-medium text-gray-800 dark:text-gray-200">
                 {item}
               </span>
             ))}
           </div>
           {settings.emergency_phone || settings.after_hours_policy ? (
-            <div className="mt-4 space-y-2 text-sm text-gray-300">
+            <div className="mt-4 space-y-2 text-sm text-gray-700 dark:text-gray-300">
               {settings.emergency_phone ? <p><strong>{t('businessProfile.operations.property.emergencyLine')}:</strong> {settings.emergency_phone}</p> : null}
               {settings.after_hours_policy ? <p><strong>{t('businessProfile.operations.property.afterHours')}:</strong> {settings.after_hours_policy}</p> : null}
             </div>
@@ -373,14 +373,14 @@ function PropertyOperationsPublicSection({ data, t }) {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.property.packages')}</p>
           <div className="mt-3 space-y-3">
             {packages.length === 0 ? (
-              <p className="text-sm text-gray-400">{t('businessProfile.operations.property.emptyPackages')}</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">{t('businessProfile.operations.property.emptyPackages')}</p>
             ) : packages.map((item) => (
               <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-900 px-3 py-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-semibold text-white">{item.name}</p>
-                  <span className="rounded-full bg-amber-400/10 px-2 py-0.5 text-[11px] font-semibold text-amber-200">{item.pricing_model}</span>
+                  <span className="rounded-full bg-amber-400/10 px-2 py-0.5 text-[11px] font-semibold text-amber-800 dark:text-amber-200">{item.pricing_model}</span>
                 </div>
-                {item.description ? <p className="mt-2 text-sm text-gray-400">{item.description}</p> : null}
+                {item.description ? <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{item.description}</p> : null}
               </div>
             ))}
           </div>
@@ -401,9 +401,9 @@ function TradesOperationsPublicSection({ data, t }) {
     <section className="bg-gray-900 border border-gray-800 rounded-2xl px-6 py-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-200">{t('businessProfile.operations.trades.title')}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-blue-800 dark:text-blue-200">{t('businessProfile.operations.trades.title')}</p>
           <h2 className="mt-2 text-lg font-semibold text-white">{t('businessProfile.operations.trades.heading')}</h2>
-          <p className="mt-2 text-sm leading-7 text-gray-300">
+          <p className="mt-2 text-sm leading-7 text-gray-700 dark:text-gray-300">
             {settings.intake_instructions || t('businessProfile.operations.trades.intro')}
           </p>
         </div>
@@ -424,13 +424,13 @@ function TradesOperationsPublicSection({ data, t }) {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.trades.trustSignals')}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {(settings.trust_artifacts || []).map((item) => (
-              <span key={item} className="rounded-full border border-gray-700 bg-gray-900 px-3 py-1 text-xs font-medium text-gray-200">
+              <span key={item} className="rounded-full border border-gray-700 bg-gray-900 px-3 py-1 text-xs font-medium text-gray-800 dark:text-gray-200">
                 {item}
               </span>
             ))}
           </div>
           {trustRecords.length > 0 ? (
-            <div className="mt-4 space-y-2 text-sm text-gray-300">
+            <div className="mt-4 space-y-2 text-sm text-gray-700 dark:text-gray-300">
               {trustRecords.slice(0, 3).map((record) => (
                 <p key={record.id}><strong>{record.record_type}:</strong> {record.title}</p>
               ))}
@@ -442,14 +442,14 @@ function TradesOperationsPublicSection({ data, t }) {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.trades.recommendations')}</p>
           <div className="mt-3 space-y-3">
             {recommendations.length === 0 ? (
-              <p className="text-sm text-gray-400">{t('businessProfile.operations.trades.emptyRecommendations')}</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">{t('businessProfile.operations.trades.emptyRecommendations')}</p>
             ) : recommendations.slice(0, 3).map((item) => (
               <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-900 px-3 py-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-semibold text-white">{item.title}</p>
-                  <span className="rounded-full bg-blue-400/10 px-2 py-0.5 text-[11px] font-semibold text-blue-200">{item.priority}</span>
+                  <span className="rounded-full bg-blue-400/10 px-2 py-0.5 text-[11px] font-semibold text-blue-800 dark:text-blue-200">{item.priority}</span>
                 </div>
-                {item.description ? <p className="mt-2 text-sm text-gray-400">{item.description}</p> : null}
+                {item.description ? <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{item.description}</p> : null}
               </div>
             ))}
             <p className="text-xs text-gray-500">
@@ -473,9 +473,9 @@ function BeautyOperationsPublicSection({ data, t }) {
     <section className="bg-gray-900 border border-gray-800 rounded-2xl px-6 py-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-pink-200">{t('businessProfile.operations.beauty.title')}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-pink-800 dark:text-pink-200">{t('businessProfile.operations.beauty.title')}</p>
           <h2 className="mt-2 text-lg font-semibold text-white">{t('businessProfile.operations.beauty.heading')}</h2>
-          <p className="mt-2 text-sm leading-7 text-gray-300">
+          <p className="mt-2 text-sm leading-7 text-gray-700 dark:text-gray-300">
             {settings.prep_instructions || t('businessProfile.operations.beauty.intro')}
           </p>
         </div>
@@ -496,13 +496,13 @@ function BeautyOperationsPublicSection({ data, t }) {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.beauty.trustSignals')}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {(settings.trust_artifacts || []).map((item) => (
-              <span key={item} className="rounded-full border border-gray-700 bg-gray-900 px-3 py-1 text-xs font-medium text-gray-200">
+              <span key={item} className="rounded-full border border-gray-700 bg-gray-900 px-3 py-1 text-xs font-medium text-gray-800 dark:text-gray-200">
                 {item}
               </span>
             ))}
           </div>
           {trustRecords.length > 0 ? (
-            <div className="mt-4 space-y-2 text-sm text-gray-300">
+            <div className="mt-4 space-y-2 text-sm text-gray-700 dark:text-gray-300">
               {trustRecords.slice(0, 3).map((record) => (
                 <p key={record.id}><strong>{record.record_type}:</strong> {record.title}</p>
               ))}
@@ -514,14 +514,14 @@ function BeautyOperationsPublicSection({ data, t }) {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.beauty.packages')}</p>
           <div className="mt-3 space-y-3">
             {packages.length === 0 ? (
-              <p className="text-sm text-gray-400">{t('businessProfile.operations.beauty.emptyPackages')}</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">{t('businessProfile.operations.beauty.emptyPackages')}</p>
             ) : packages.slice(0, 3).map((item) => (
               <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-900 px-3 py-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-semibold text-white">{item.package_name}</p>
-                  <span className="rounded-full bg-pink-400/10 px-2 py-0.5 text-[11px] font-semibold text-pink-200">{item.package_type}</span>
+                  <span className="rounded-full bg-pink-400/10 px-2 py-0.5 text-[11px] font-semibold text-pink-800 dark:text-pink-200">{item.package_type}</span>
                 </div>
-                {item.description ? <p className="mt-2 text-sm text-gray-400">{item.description}</p> : null}
+                {item.description ? <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{item.description}</p> : null}
               </div>
             ))}
             <p className="text-xs text-gray-500">
@@ -545,9 +545,9 @@ function CreativeOperationsPublicSection({ data, t }) {
     <section className="bg-gray-900 border border-gray-800 rounded-2xl px-6 py-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-orange-200">{t('businessProfile.operations.creative.title')}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-orange-800 dark:text-orange-200">{t('businessProfile.operations.creative.title')}</p>
           <h2 className="mt-2 text-lg font-semibold text-white">{t('businessProfile.operations.creative.heading')}</h2>
-          <p className="mt-2 text-sm leading-7 text-gray-300">
+          <p className="mt-2 text-sm leading-7 text-gray-700 dark:text-gray-300">
             {settings.approval_policy || t('businessProfile.operations.creative.intro')}
           </p>
         </div>
@@ -568,13 +568,13 @@ function CreativeOperationsPublicSection({ data, t }) {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.creative.trustSignals')}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {(settings.trust_artifacts || []).map((item) => (
-              <span key={item} className="rounded-full border border-gray-700 bg-gray-900 px-3 py-1 text-xs font-medium text-gray-200">
+              <span key={item} className="rounded-full border border-gray-700 bg-gray-900 px-3 py-1 text-xs font-medium text-gray-800 dark:text-gray-200">
                 {item}
               </span>
             ))}
           </div>
           {approvalRecords.length > 0 ? (
-            <div className="mt-4 space-y-2 text-sm text-gray-300">
+            <div className="mt-4 space-y-2 text-sm text-gray-700 dark:text-gray-300">
               {approvalRecords.slice(0, 3).map((record) => (
                 <p key={record.id}><strong>{record.record_type}:</strong> {record.title}</p>
               ))}
@@ -586,14 +586,14 @@ function CreativeOperationsPublicSection({ data, t }) {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.creative.packages')}</p>
           <div className="mt-3 space-y-3">
             {packages.length === 0 ? (
-              <p className="text-sm text-gray-400">{t('businessProfile.operations.creative.emptyPackages')}</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">{t('businessProfile.operations.creative.emptyPackages')}</p>
             ) : packages.slice(0, 3).map((item) => (
               <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-900 px-3 py-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-semibold text-white">{item.package_name}</p>
-                  <span className="rounded-full bg-orange-400/10 px-2 py-0.5 text-[11px] font-semibold text-orange-200">{item.package_type}</span>
+                  <span className="rounded-full bg-orange-400/10 px-2 py-0.5 text-[11px] font-semibold text-orange-800 dark:text-orange-200">{item.package_type}</span>
                 </div>
-                {item.description ? <p className="mt-2 text-sm text-gray-400">{item.description}</p> : null}
+                {item.description ? <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{item.description}</p> : null}
               </div>
             ))}
             <p className="text-xs text-gray-500">
@@ -617,9 +617,9 @@ function ProfessionalOperationsPublicSection({ data, t }) {
     <section className="bg-gray-900 border border-gray-800 rounded-2xl px-6 py-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-200">{t('businessProfile.operations.professional.title')}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-sky-800 dark:text-sky-200">{t('businessProfile.operations.professional.title')}</p>
           <h2 className="mt-2 text-lg font-semibold text-white">{t('businessProfile.operations.professional.heading')}</h2>
-          <p className="mt-2 text-sm leading-7 text-gray-300">
+          <p className="mt-2 text-sm leading-7 text-gray-700 dark:text-gray-300">
             {settings.engagement_policy || t('businessProfile.operations.professional.intro')}
           </p>
         </div>
@@ -640,13 +640,13 @@ function ProfessionalOperationsPublicSection({ data, t }) {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.professional.trustSignals')}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {(settings.trust_artifacts || []).map((item) => (
-              <span key={item} className="rounded-full border border-gray-700 bg-gray-900 px-3 py-1 text-xs font-medium text-gray-200">
+              <span key={item} className="rounded-full border border-gray-700 bg-gray-900 px-3 py-1 text-xs font-medium text-gray-800 dark:text-gray-200">
                 {item}
               </span>
             ))}
           </div>
           {complianceRecords.length > 0 ? (
-            <div className="mt-4 space-y-2 text-sm text-gray-300">
+            <div className="mt-4 space-y-2 text-sm text-gray-700 dark:text-gray-300">
               {complianceRecords.slice(0, 3).map((record) => (
                 <p key={record.id}><strong>{record.record_type}:</strong> {record.title}</p>
               ))}
@@ -658,14 +658,14 @@ function ProfessionalOperationsPublicSection({ data, t }) {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.professional.packages')}</p>
           <div className="mt-3 space-y-3">
             {packages.length === 0 ? (
-              <p className="text-sm text-gray-400">{t('businessProfile.operations.professional.emptyPackages')}</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">{t('businessProfile.operations.professional.emptyPackages')}</p>
             ) : packages.slice(0, 3).map((item) => (
               <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-900 px-3 py-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-semibold text-white">{item.package_name}</p>
-                  <span className="rounded-full bg-sky-400/10 px-2 py-0.5 text-[11px] font-semibold text-sky-200">{item.package_type}</span>
+                  <span className="rounded-full bg-sky-400/10 px-2 py-0.5 text-[11px] font-semibold text-sky-800 dark:text-sky-200">{item.package_type}</span>
                 </div>
-                {item.description ? <p className="mt-2 text-sm text-gray-400">{item.description}</p> : null}
+                {item.description ? <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{item.description}</p> : null}
               </div>
             ))}
             <p className="text-xs text-gray-500">
@@ -689,9 +689,9 @@ function ContinuityOperationsPublicSection({ data, t }) {
     <section className="bg-gray-900 border border-gray-800 rounded-2xl px-6 py-5">
       <div className="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="max-w-2xl">
-          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-200">{t('businessProfile.operations.continuity.title')}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.2em] text-emerald-800 dark:text-emerald-200">{t('businessProfile.operations.continuity.title')}</p>
           <h2 className="mt-2 text-lg font-semibold text-white">{t('businessProfile.operations.continuity.heading')}</h2>
-          <p className="mt-2 text-sm leading-7 text-gray-300">
+          <p className="mt-2 text-sm leading-7 text-gray-700 dark:text-gray-300">
             {settings.continuity_pitch || t('businessProfile.operations.continuity.intro')}
           </p>
         </div>
@@ -712,13 +712,13 @@ function ContinuityOperationsPublicSection({ data, t }) {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.continuity.trustSignals')}</p>
           <div className="mt-3 flex flex-wrap gap-2">
             {(settings.trust_artifacts || []).map((item) => (
-              <span key={item} className="rounded-full border border-gray-700 bg-gray-900 px-3 py-1 text-xs font-medium text-gray-200">
+              <span key={item} className="rounded-full border border-gray-700 bg-gray-900 px-3 py-1 text-xs font-medium text-gray-800 dark:text-gray-200">
                 {item}
               </span>
             ))}
           </div>
           {trustRecords.length > 0 ? (
-            <div className="mt-4 space-y-2 text-sm text-gray-300">
+            <div className="mt-4 space-y-2 text-sm text-gray-700 dark:text-gray-300">
               {trustRecords.slice(0, 3).map((record) => (
                 <p key={record.id}><strong>{record.record_type}:</strong> {record.title}</p>
               ))}
@@ -730,14 +730,14 @@ function ContinuityOperationsPublicSection({ data, t }) {
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessProfile.operations.continuity.packages')}</p>
           <div className="mt-3 space-y-3">
             {plans.length === 0 ? (
-              <p className="text-sm text-gray-400">{t('businessProfile.operations.continuity.emptyPackages')}</p>
+              <p className="text-sm text-gray-600 dark:text-gray-400">{t('businessProfile.operations.continuity.emptyPackages')}</p>
             ) : plans.slice(0, 3).map((item) => (
               <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-900 px-3 py-3">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="text-sm font-semibold text-white">{item.plan_name}</p>
-                  <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-200">{item.plan_type}</span>
+                  <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-800 dark:text-emerald-200">{item.plan_type}</span>
                 </div>
-                {item.description ? <p className="mt-2 text-sm text-gray-400">{item.description}</p> : null}
+                {item.description ? <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{item.description}</p> : null}
               </div>
             ))}
             <p className="text-xs text-gray-500">
@@ -1082,7 +1082,7 @@ export default function BusinessProfilePage() {
             <h2 id="biz-guest-signin-title" className="text-lg font-semibold text-white mb-2">
               {t('helperProfile.guestSignInTitle', { name: helper.businessName })}
             </h2>
-            <p className="text-sm text-gray-400 mb-6">
+            <p className="text-sm text-gray-600 dark:text-gray-400 mb-6">
               {t('helperProfile.guestSignInBody')}
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
@@ -1094,7 +1094,7 @@ export default function BusinessProfilePage() {
               </Link>
               <Link
                 to="/join"
-                className="flex-1 text-center py-2.5 rounded-xl border border-gray-600 text-gray-200 font-semibold text-sm hover:bg-gray-800 transition-colors"
+                className="flex-1 text-center py-2.5 rounded-xl border border-gray-600 text-gray-800 dark:text-gray-200 font-semibold text-sm hover:bg-gray-800 transition-colors"
               >
                 {t('nav.register')}
               </Link>
@@ -1102,7 +1102,7 @@ export default function BusinessProfilePage() {
             <button
               type="button"
               onClick={() => setGuestSignInModalOpen(false)}
-              className="mt-4 w-full text-sm text-gray-500 hover:text-gray-300" data-track="ui.333d88ed82.6"
+              className="mt-4 w-full text-sm text-gray-500 hover:text-gray-700 dark:hover:text-gray-300" data-track="ui.333d88ed82.6"
             >
               {t('common.cancel')}
             </button>
@@ -1267,7 +1267,7 @@ export default function BusinessProfilePage() {
                 <h2 id="bio-heading" className="text-base font-semibold text-white mb-2">
                   {t('businessProfile.about', { name: helper.businessName })}
                 </h2>
-                <p className="text-gray-300 text-sm leading-relaxed">{helper.bio}</p>
+                <p className="text-gray-700 dark:text-gray-300 text-sm leading-relaxed">{helper.bio}</p>
               </section>
             )}
 
@@ -1356,7 +1356,7 @@ export default function BusinessProfilePage() {
               {user && (
                 <button
                   onClick={() => setReportModalOpen(true)}
-                  className="flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl border border-red-600/30 text-red-400 font-medium text-sm hover:bg-red-950/20 transition-colors"
+                  className="flex items-center justify-center gap-2 w-full px-4 py-2.5 rounded-xl border border-red-600/30 text-red-800 dark:text-red-400 font-medium text-sm hover:bg-red-950/20 transition-colors"
                   aria-label={t('reportModal.reportUser', { name: helper.businessName })} data-track="ui.333d88ed82.7"
                 >
                   <Flag size={16} />

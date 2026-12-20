@@ -132,14 +132,7 @@ html:not(.dark) .direct-catalog-content .bg-white\/5 {
 
 html:not(.dark) .direct-catalog-content .text-white { color: #0f172a !important; }
 html:not(.dark) .direct-catalog-content .bg-orange-500.text-white { color: #ffffff !important; }
-html:not(.dark) .direct-catalog-content .text-slate-200 { color: #334155 !important; }
-html:not(.dark) .direct-catalog-content .text-slate-300 { color: #334155 !important; }
-html:not(.dark) .direct-catalog-content .text-slate-400 { color: #475569 !important; }
 html:not(.dark) .direct-catalog-content .text-slate-500 { color: #64748b !important; }
-html:not(.dark) .direct-catalog-content .text-orange-200 { color: #c2410c !important; }
-html:not(.dark) .direct-catalog-content .text-orange-300 { color: #c2410c !important; }
-html:not(.dark) .direct-catalog-content .text-sky-200 { color: #0369a1 !important; }
-html:not(.dark) .direct-catalog-content .text-emerald-300 { color: #047857 !important; }
 
 html:not(.dark) .direct-catalog-content .direct-catalog-scroll-region::after {
   background: linear-gradient(to bottom, transparent, rgba(255, 255, 255, .96));
