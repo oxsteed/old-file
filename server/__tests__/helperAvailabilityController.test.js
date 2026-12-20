@@ -36,7 +36,7 @@ describe('helperAvailabilityController.setTemplate', () => {
     await availabilityController.setTemplate(req, res, next);
 
     expect(next).not.toHaveBeenCalled();
-    expect(res.json).toHaveBeenCalledWith({ template: [] });
+    expect(res.json).toHaveBeenCalledWith({ template: [], timezone: null });
 
     const insertCall = mockQuery.mock.calls.find(([sql]) =>
       /INSERT INTO helper_availability/.test(sql)

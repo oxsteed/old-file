@@ -545,16 +545,16 @@ export function resolveTrustCheckStates({ isIdentityVerified = false, isBackgrou
 
 /**
  * Slice B: "Copy Mon-Fri to Saturday" for the week grid. Copies Monday's
- * slot (active, start, end) verbatim onto Saturday; every other day is
- * untouched. A Monday that is off turns Saturday off too. Pure: the
- * editor calls this inside setSlots.
+ * slot (active, start, end, and split shift) verbatim onto Saturday;
+ * every other day is untouched. A Monday that is off turns Saturday off
+ * too. Pure: the editor calls this inside setSlots.
  */
 export function copyWeekdaySlotsToSaturday(slots = []) {
   const monday = slots.find((s) => s.day === 1);
   if (!monday) return slots;
   return slots.map((s) =>
     s.day === 6
-      ? { ...s, active: monday.active, start: monday.start, end: monday.end }
+      ? { ...s, active: monday.active, start: monday.start, end: monday.end, start2: monday.start2 || '', end2: monday.end2 || '' }
       : s,
   );
 }

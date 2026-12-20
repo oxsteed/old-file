@@ -27,7 +27,9 @@ beforeEach(() => {
 test('failed gallery persistence removes the newly uploaded object', async () => {
   storage.uploadFile.mockResolvedValue('helper-gallery/helper-1/photo.jpg');
   storage.getPublicUrl.mockReturnValue('/api/storage/public/helper-gallery/helper-1/photo.jpg');
-  pool.query.mockRejectedValue(new Error('gallery insert unavailable'));
+  pool.query
+    .mockResolvedValueOnce({ rows: [{ count: 0 }] })
+    .mockRejectedValue(new Error('gallery insert unavailable'));
 
   const res = response();
   const next = jest.fn();
@@ -46,7 +48,9 @@ test('failed gallery persistence removes the newly uploaded object', async () =>
 test('successful gallery persistence retains the uploaded object', async () => {
   storage.uploadFile.mockResolvedValue('helper-gallery/helper-1/photo.jpg');
   storage.getPublicUrl.mockReturnValue('/api/storage/public/helper-gallery/helper-1/photo.jpg');
-  pool.query.mockResolvedValue({ rows: [{ id: 3, user_id: 'helper-1', url: '/api/storage/public/helper-gallery/helper-1/photo.jpg' }] });
+  pool.query
+    .mockResolvedValueOnce({ rows: [{ count: 0 }] })
+    .mockResolvedValue({ rows: [{ id: 3, user_id: 'helper-1', url: '/api/storage/public/helper-gallery/helper-1/photo.jpg' }] });
 
   const res = response();
   const next = jest.fn();

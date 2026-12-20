@@ -1179,19 +1179,22 @@ export default function EditProfileTab() {
       <>
         <PerItemSaveCallout section="gallery" />
         {gallery.length === 0 && <p className="text-gray-600 text-sm mb-4">{t('helperDashboard.noPhotos')}</p>}
+        <p className="text-xs text-gray-700 dark:text-gray-400 mb-3">{t('helperDashboard.galleryCount', { count: gallery.length, max: 30 })}</p>
+        {gallery.length >= 30 && <p className="text-xs text-amber-700 dark:text-amber-400 mb-3" role="note">{t('helperDashboard.galleryFull')}</p>}
         <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 mb-5">
           {gallery.map(g => (
             <div key={g.id} className="relative group rounded-xl overflow-hidden bg-gray-800 border border-gray-700 aspect-square flex items-center justify-center">
               {!failedImages[g.id] ? (
-                <img src={g.url} alt={g.caption || 'Work photo'} className="w-full h-full object-cover"
+                <img src={g.url} alt={g.caption || t('helperDashboard.workPhoto')} className="w-full h-full object-cover"
                   onError={() => setFailedImages(p => ({ ...p, [g.id]: true }))} />
               ) : (
                 <div className="absolute inset-0 flex items-center justify-center bg-gray-700 text-gray-400 text-xs text-center p-2">
                   <span>{t('helperDashboard.imageLoadError') || 'Image failed to load'}</span>
                 </div>
               )}
-              <button onClick={() => deleteImage(g.id)}
-                className="absolute top-1.5 end-1.5 opacity-0 group-hover:opacity-100 transition w-6 h-6 bg-red-500 rounded-full flex items-center justify-center text-white text-xs font-bold z-10" data-track="ui.c78adb519b.12">
+              <button type="button" onClick={() => deleteImage(g.id)}
+                aria-label={t('helperDashboard.removePhoto')}
+                className="absolute top-1.5 end-1.5 opacity-100 sm:opacity-0 sm:group-hover:opacity-100 focus-visible:opacity-100 transition w-6 h-6 bg-red-500 rounded-full flex items-center justify-center text-white text-xs font-bold z-10" data-track="ui.c78adb519b.12">
                 ×
               </button>
               {g.caption && (
@@ -1202,7 +1205,7 @@ export default function EditProfileTab() {
         </div>
         <div className="border-t border-gray-800 pt-4 mb-4">
           <label className="block text-xs font-semibold text-gray-700 dark:text-gray-400 uppercase tracking-wider mb-2">{t('profileStudio.uploadPhoto')}</label>
-          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploadingImage}
+          <input type="file" accept="image/jpeg,image/png,image/webp" disabled={uploadingImage || gallery.length >= 30}
             aria-label={t('profileStudio.uploadPhoto')}
             onChange={async (e) => {
               const file = e.target.files?.[0];
@@ -1226,10 +1229,10 @@ export default function EditProfileTab() {
           <Input label={t('helperDashboard.imageUrl')} type="url" value={newImg.url}
             onChange={e => setNewImg({ ...newImg, url: e.target.value })}
             placeholder={t('helperDashboard.imageUrlPlaceholder')} required disabled={uploadingImage} />
-          <Input label={t('helperDashboard.captionLabel')} value={newImg.caption}
+          <Input label={t('helperDashboard.captionLabel')} value={newImg.caption} maxLength={200}
             onChange={e => setNewImg({ ...newImg, caption: e.target.value })}
             placeholder={t('helperDashboard.captionPlaceholder')} disabled={uploadingImage} />
-          <Btn type="submit" disabled={uploadingImage}>{uploadingImage ? t('helperDashboard.uploading') || 'Uploading...' : t('helperDashboard.addPhotoBtn')}</Btn>
+          <Btn type="submit" disabled={uploadingImage || gallery.length >= 30}>{uploadingImage ? t('helperDashboard.uploading') : t('helperDashboard.addPhotoBtn')}</Btn>
         </form>
       </>
     );

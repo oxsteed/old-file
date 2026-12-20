@@ -1513,8 +1513,10 @@ async function getMyListingStatus(req, res, next) {
       [req.user.id],
     );
 
-    const is_listed = rows[0] ? rows[0].is_listed : false;
-    return res.json({ is_listed });
+    if (!rows[0]) {
+      throw new AppError('Helper profile not found', 404, 'helper_profile_not_found');
+    }
+    return res.json({ is_listed: rows[0].is_listed });
   } catch (err) {
     next(err);
   }
@@ -1529,8 +1531,10 @@ async function getMyAvailability(req, res, next) {
       [req.user.id],
     );
 
-    const is_available_now = rows[0] ? rows[0].is_available_now : false;
-    return res.json({ is_available_now });
+    if (!rows[0]) {
+      throw new AppError('Helper profile not found', 404, 'helper_profile_not_found');
+    }
+    return res.json({ is_available_now: rows[0].is_available_now });
   } catch (err) {
     next(err);
   }

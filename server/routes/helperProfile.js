@@ -19,6 +19,7 @@ const helperProfileImageController = require('../controllers/helperProfileImageC
 const { validateMediaUrl } = require('../utils/mediaUrlValidation');
 const { enqueueStorageDeletion } = require('../services/storageCleanupService');
 const { mergeHelperCore, validateServiceInput } = require('../utils/helperProfileCore');
+const { GALLERY_MAX_PHOTOS, validateGalleryInput } = require('../utils/helperLegsCore');
 const geoProvider = require('../services/geoProviderService');
 const { uploadFile, getPublicUrl } = require('../utils/storage');
 
@@ -775,15 +776,25 @@ router.get('/gallery', helperOnly, async (req, res) => {
 
 router.post('/gallery', helperOnly, generalLimiter, async (req, res) => {
   try {
-    const { url, caption, sort_order } = req.body;
+    const { url } = req.body || {};
     if (!url) return res.status(400).json({ error: 'url required' });
+    const gallery = validateGalleryInput(req.body || {});
+    if (Object.keys(gallery.errors).length) {
+      return res.status(400).json({ error: 'Validation failed', code: 'validation_failed', fields: gallery.errors });
+    }
     // P3-6-F11: same https + storage/CDN host allowlist as profile/cover
     // photos; never store an arbitrary unverified URL.
     const validUrl = validateMediaUrl(url, 'gallery image URL');
+    // Cap is enforced inside the insert so concurrent adds cannot race
+    // past it (D-2366).
     const { rows: [img] } = await pool.query(
-      'INSERT INTO helper_gallery (user_id, url, caption, sort_order) VALUES ($1,$2,$3,$4) RETURNING *',
-      [req.user.id, validUrl, caption||null, sort_order||0],
+      `INSERT INTO helper_gallery (user_id, url, caption, sort_order)
+       SELECT $1,$2,$3,$4
+        WHERE (SELECT COUNT(*) FROM helper_gallery WHERE user_id=$1) < $5
+       RETURNING *`,
+      [req.user.id, validUrl, gallery.value.caption, gallery.value.sort_order, GALLERY_MAX_PHOTOS],
     );
+    if (!img) return res.status(409).json({ error: `Gallery is full (max ${GALLERY_MAX_PHOTOS} photos)`, code: 'gallery_full' });
     res.status(201).json(img);
   } catch (err) {
     if (err.statusCode && err.statusCode < 500) {
@@ -801,13 +812,29 @@ router.post('/gallery/upload', helperOnly, generalLimiter, coverUpload.single('i
     if (!['image/jpeg','image/png','image/webp'].includes(req.file.mimetype)) {
       return res.status(400).json({ error: 'Only JPEG, PNG, and WebP images are allowed' });
     }
+    const gallery = validateGalleryInput(req.body || {});
+    if (Object.keys(gallery.errors).length) {
+      return res.status(400).json({ error: 'Validation failed', code: 'validation_failed', fields: gallery.errors });
+    }
+    const { rows: [countRow] } = await pool.query(
+      'SELECT COUNT(*)::int AS count FROM helper_gallery WHERE user_id=$1', [req.user.id]);
+    if (countRow.count >= GALLERY_MAX_PHOTOS) {
+      return res.status(409).json({ error: `Gallery is full (max ${GALLERY_MAX_PHOTOS} photos)`, code: 'gallery_full' });
+    }
     const key = await uploadFile(req.file.buffer, 'helper-gallery', req.file.originalname, req.file.mimetype);
     const url = key ? getPublicUrl(key) : null;
     if (!url) return res.status(503).json({ error: 'Image storage is unavailable. Please try again later.' });
     const { rows: [img] } = await pool.query(
-      'INSERT INTO helper_gallery (user_id, url, caption, sort_order) VALUES ($1,$2,$3,$4) RETURNING *',
-      [req.user.id, url, req.body?.caption || null, parseInt(req.body?.sort_order) || 0],
+      `INSERT INTO helper_gallery (user_id, url, caption, sort_order)
+       SELECT $1,$2,$3,$4
+        WHERE (SELECT COUNT(*) FROM helper_gallery WHERE user_id=$1) < $5
+       RETURNING *`,
+      [req.user.id, url, gallery.value.caption, gallery.value.sort_order, GALLERY_MAX_PHOTOS],
     );
+    if (!img) {
+      await enqueueStorageDeletion(url, 'helper_gallery_full').catch(() => {});
+      return res.status(409).json({ error: `Gallery is full (max ${GALLERY_MAX_PHOTOS} photos)`, code: 'gallery_full' });
+    }
     res.status(201).json(img);
   } catch (err) {
     logger.error('[helperProfile] POST /gallery/upload', { err: err.message });

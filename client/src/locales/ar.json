@@ -7492,6 +7492,13 @@
       "statusPaid": "مدفوع"
     },
     "workspaceEyebrow": "مساحة عملك في OxSteed",
+    "workspaceLabel": "مساحة المساعد · بدعم من OxSteed",
+    "statusUnknown": "الحالة غير معروفة",
+    "statusCheckFailed": "تعذر التحقق من هذه الحالة. لم يتغير شيء.",
+    "removePhoto": "إزالة الصورة",
+    "workPhoto": "صورة عمل",
+    "galleryCount": "{{count}} من {{max}} صورة",
+    "galleryFull": "معرضك ممتلئ. أزل صورة قبل إضافة أخرى.",
     "customerLaneEyebrow": "الجانب الآخر من OxSteed",
     "customerLaneTitle": "هل تحتاج إلى مساعدة؟",
     "customerLaneCopy": "حسابك كمساعد هو أيضًا حسابك كعميل. أنجز أعمالك أو احجز مساعدة محلية أو اطلب الطعام دون إنشاء ملف آخر.",
@@ -19710,6 +19717,8 @@
     "copyWeekdays": "نسخ الاثنين-الجمعة إلى السبت",
     "loadError": "تعذر تحميل جدولك. لم يتغير شيء.",
     "timezoneLabel": "الأوقات بتوقيت {{tz}}",
+    "timezoneUnset": "عيّن منطقتك الزمنية في الإعدادات حتى تُقرأ هذه الأوقات بتوقيتك المحلي.",
+    "removeBlockFor": "إزالة الحظر عن {{date}}",
     "addSplit": "إضافة فترة ثانية",
     "removeSplit": "إزالة الفترة الثانية",
     "copiedToSaturday": "أصبح يوم السبت مطابقًا ليوم الاثنين."
@@ -50596,6 +50605,7 @@
     "postFailed": "تعذر النشر",
     "post": "نشر",
     "composePlaceholder": "شارك تحديثاً...",
+    "loadFailed": "تعذر تحميل منشوراتك.",
     "empty": "لا توجد منشورات بعد. شارك أول تحديث لك أعلاه."
   },
   "inventoryHelp": {
