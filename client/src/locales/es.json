@@ -34861,7 +34861,27 @@
         "announcementsTitle": "Anuncios",
         "loadError": "No se pudo cargar esta sección.",
         "due": "Vence {{date}}",
-        "acknowledged": "Visto"
+        "acknowledged": "Visto",
+        "actionError": "No se guardó. Nada cambió; inténtalo de nuevo.",
+        "unacknowledged": "{{count}} sin confirmar todavía",
+        "proofUpload": "Subir prueba",
+        "proofRetry": "Reintentar subida",
+        "proofError": "La foto no se subió. Sigue seleccionada; reintenta cuando vuelva tu conexión.",
+        "reviewTitle": "Tareas esperando tu aprobación",
+        "reviewApprove": "Aprobar",
+        "reviewSendBack": "Devolver",
+        "handoffTitle": "Relevo de turno",
+        "handoffNote": "Notas de esta tienda para el siguiente turno. Deja una antes de salir si algo quedó sin terminar; salir nunca se bloquea por esto.",
+        "handoffSubmit": "Dejar nota de relevo",
+        "safetyTitle": "Reportar un problema de seguridad",
+        "safetyNote": "Avisa a tu gerente sobre un peligro o incidente en esta tienda. Solo tú y los gerentes que lo atienden pueden ver tu reporte. Reportar un problema de seguridad nunca debe castigarse.",
+        "safetyTitleLabel": "¿Qué pasó?",
+        "safetyDetailLabel": "Detalles",
+        "safetyUrgencyLabel": "¿Qué tan urgente es?",
+        "safetyUrgency": { "low": "Baja", "medium": "Media", "high": "Alta" },
+        "safetyStatus": { "open": "Abierto", "in_progress": "En atención", "resolved": "Resuelto" },
+        "safetySubmit": "Enviar reporte de seguridad",
+        "safetySent": "Enviado. Tu gerente ha sido avisado."
       }
     },
     "offlineCard": {

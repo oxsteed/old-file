@@ -34861,7 +34861,27 @@
         "announcementsTitle": "Annonces",
         "loadError": "Impossible de charger cette section.",
         "due": "Échéance {{date}}",
-        "acknowledged": "Vu"
+        "acknowledged": "Vu",
+        "actionError": "Cela ne s'est pas enregistré. Rien n'a changé; réessayez.",
+        "unacknowledged": "{{count}} pas encore confirmé(s)",
+        "proofUpload": "Envoyer la preuve",
+        "proofRetry": "Réessayer l'envoi",
+        "proofError": "La photo ne s'est pas envoyée. Elle reste sélectionnée; réessayez quand votre connexion revient.",
+        "reviewTitle": "Tâches en attente de votre approbation",
+        "reviewApprove": "Approuver",
+        "reviewSendBack": "Renvoyer",
+        "handoffTitle": "Passation de quart",
+        "handoffNote": "Notes de ce magasin pour le prochain quart. Laissez-en une avant de pointer la sortie si quelque chose reste inachevé; la sortie n'est jamais bloquée par ceci.",
+        "handoffSubmit": "Laisser une note de passation",
+        "safetyTitle": "Signaler un problème de sécurité",
+        "safetyNote": "Prévenez votre responsable d'un danger ou d'un incident dans ce magasin. Seuls vous et les responsables qui le traitent peuvent voir votre signalement. Signaler un problème de sécurité ne doit jamais être puni.",
+        "safetyTitleLabel": "Que s'est-il passé?",
+        "safetyDetailLabel": "Détails",
+        "safetyUrgencyLabel": "Quelle est l'urgence?",
+        "safetyUrgency": { "low": "Faible", "medium": "Moyenne", "high": "Élevée" },
+        "safetyStatus": { "open": "Ouvert", "in_progress": "En cours de traitement", "resolved": "Résolu" },
+        "safetySubmit": "Envoyer le signalement",
+        "safetySent": "Envoyé. Votre responsable a été prévenu."
       }
     },
     "offlineCard": {

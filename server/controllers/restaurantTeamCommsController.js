@@ -5,7 +5,8 @@
 //
 // Access model mirrors restaurantOpsController: any active member can read
 // announcements and the log book and acknowledge announcements; only
-// owner/manager can post announcements or write log book entries.
+// owner/manager can post announcements. Portal Phase 4 (D-2391): any
+// active member can write a store-scoped log book handoff note.
 //
 // Posting an announcement notifies every other active team member through
 // notificationService. The notification carries type + params (S-19): the
@@ -172,18 +173,31 @@ exports.acknowledgeAnnouncement = async (req, res, next) => {
   }
 };
 
-// ── Manager log book ─────────────────────────────────────────────────────────
+// ── Log book / shift handoff ─────────────────────────────────────────
+// Portal Phase 4 (D-2391): any active member may leave a handoff note
+// for the next shift (clock-out prompts for it, never blocks on it).
+// Entries are store-scoped by location_id (or the linked shift's store):
+// assigned-scope members read and write only their stores, and a note
+// with no store is brand-scope legacy only, never guessed into a store.
 exports.listLogbook = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
     const locationScope = await getLocationScope(restaurant, req.user.id);
-    const params = locationScope.mode === 'assigned'
-      ? [restaurantId, locationScope.location_ids]
-      : [restaurantId];
-    const locationFilter = locationScope.mode === 'assigned'
-      ? ' AND s.location_id = ANY($2::bigint[])'
-      : '';
+    const locationId = parsePositiveInt(req.query.location_id || req.query.locationId);
+    if (locationId && locationScope.mode === 'assigned'
+      && !locationScope.location_ids.includes(locationId)) {
+      throw new AppError('You do not have access to this store', 403, 'location_scope_forbidden');
+    }
+    const params = [restaurantId];
+    let filter = '';
+    if (locationId) {
+      params.push(locationId);
+      filter += ` AND (e.location_id = $${params.length} OR s.location_id = $${params.length})`;
+    } else if (locationScope.mode === 'assigned') {
+      params.push(locationScope.location_ids);
+      filter += ` AND (e.location_id = ANY($${params.length}::bigint[]) OR s.location_id = ANY($${params.length}::bigint[]))`;
+    }
     const { rows } = await pool.query(
       `SELECT e.*,
               u.first_name AS author_first_name,
@@ -192,7 +206,7 @@ exports.listLogbook = async (req, res, next) => {
          FROM restaurant_logbook_entries e
          JOIN users u ON u.id = e.author_user_id
          LEFT JOIN restaurant_crew_shifts s ON s.id = e.shift_id
-        WHERE e.restaurant_id = $1${locationFilter}
+        WHERE e.restaurant_id = $1${filter}
         ORDER BY e.created_at DESC
         LIMIT 50`,
       params
@@ -207,26 +221,40 @@ exports.createLogbookEntry = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
-    await assertManage(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const body = normalizeString(req.body.body, 4000);
     if (!body) {
       throw new AppError('Validation failed', 400, 'validation_failed', { body: 'Note is required' });
     }
     const shiftId = parsePositiveInt(req.body.shiftId || req.body.shift_id);
-    if (!shiftId && locationScope.mode === 'assigned') throw new AppError('A store shift is required',403,'location_scope_forbidden');
+    let locationId = parsePositiveInt(req.body.locationId || req.body.location_id);
     if (shiftId) {
       const { rows: [shift] } = await pool.query(
         `SELECT id, location_id FROM restaurant_crew_shifts WHERE id = $1 AND restaurant_id = $2${locationScope.mode === 'assigned' ? ' AND location_id = ANY($3::bigint[])' : ''}`,
         locationScope.mode === 'assigned' ? [shiftId, restaurantId, locationScope.location_ids] : [shiftId, restaurantId]
       );
       if (!shift) throw new AppError('Crew shift not found', 404, 'crew_shift_not_found');
+      if (locationId && shift.location_id && Number(shift.location_id) !== locationId) {
+        throw new AppError('Note store does not match the shift store', 409, 'location_mismatch');
+      }
+      locationId = locationId || parsePositiveInt(shift.location_id);
+    }
+    if (locationScope.mode === 'assigned'
+      && (!locationId || !locationScope.location_ids.includes(locationId))) {
+      throw new AppError('A store you work at is required for a handoff note', 403, 'location_scope_forbidden');
+    }
+    if (locationId) {
+      const { rows: [location] } = await pool.query(
+        'SELECT id FROM restaurant_locations WHERE id = $1 AND restaurant_id = $2',
+        [locationId, restaurantId]
+      );
+      if (!location) throw new AppError('Store not found', 404, 'location_not_found');
     }
     const { rows: [entry] } = await pool.query(
-      `INSERT INTO restaurant_logbook_entries (restaurant_id, author_user_id, shift_id, body)
-       VALUES ($1, $2, $3, $4)
+      `INSERT INTO restaurant_logbook_entries (restaurant_id, author_user_id, shift_id, location_id, body)
+       VALUES ($1, $2, $3, $4, $5)
        RETURNING *`,
-      [restaurantId, req.user.id, shiftId, body]
+      [restaurantId, req.user.id, shiftId, locationId, body]
     );
     res.status(201).json({ entry });
   } catch (err) {
