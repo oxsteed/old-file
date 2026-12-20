@@ -705,3 +705,33 @@
   font-weight: 600;
   text-align: right;
 }
+
+/* Messages legs (D-2369): business order rail inside the thread hero,
+   so it stacks with the thread in the single-pane shell. */
+.msg-order-rail {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--messages-border, #d8dee9);
+}
+
+.msg-order-rail__title {
+  margin: 0 0 4px;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--messages-text, #0f172a);
+}
+
+.msg-order-rail__items {
+  margin: 6px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 13px;
+  color: var(--messages-text, #0f172a);
+}
+
+.msg-order-rail__items > li {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+}

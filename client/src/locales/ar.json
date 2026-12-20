@@ -56600,6 +56600,43 @@
         "active": "نشطة",
         "resolved": "تمت المعالجة",
         "archived": "مؤرشفة"
+      },
+      "orderRail": {
+        "title": "طلب نشط",
+        "assigned": "مُسند إلى",
+        "multiple": "لدى هذا العميل أكثر من طلب نشط هنا، لذلك لا يظهر طلب واحد.",
+        "queue": "رقم الانتظار #{{number}}",
+        "fulfillmentLabel": "طريقة الاستلام",
+        "paymentLabel": "الدفع",
+        "pickupCodeLabel": "رمز الاستلام",
+        "pickupCodeVerified": "تم التحقق",
+        "pickupCodePending": "لم يتم التحقق بعد",
+        "total": "المجموع",
+        "itemsTruncated": "تظهر العناصر الأولى فقط.",
+        "promisedLabel": "الوعد بحلول",
+        "status": {
+          "received": "تم الاستلام",
+          "accepted": "مقبول",
+          "preparing": "قيد التحضير",
+          "ready": "جاهز",
+          "completed": "مكتمل",
+          "cancelled": "ملغي",
+          "refunded": "تمت إعادة المبلغ"
+        },
+        "fulfillment": {
+          "pickup": "استلام",
+          "dine_in": "تناول في المكان",
+          "delivery": "توصيل",
+          "kiosk": "كشك"
+        },
+        "payment": {
+          "unpaid": "غير مدفوع",
+          "requires_payment": "الدفع مطلوب",
+          "paid": "مدفوع",
+          "failed": "فشل الدفع",
+          "refunded": "تمت إعادة المبلغ",
+          "partially_refunded": "أعيد جزئيًا"
+        }
       }
     }
   },

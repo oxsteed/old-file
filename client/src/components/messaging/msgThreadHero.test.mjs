@@ -11,8 +11,12 @@ import {
   isBookingToday,
   latestQuote,
   relativeDayKey,
+  formatOrderTotal,
   resolveBusinessStatusKey,
   resolveComposerJobActions,
+  resolveFulfillmentKey,
+  resolveOrderStatusKey,
+  resolvePaymentStatusKey,
   resolveQuoteStatusKey,
   resolveThreadHeroPersona,
 } from './msgThreadHero.js';
@@ -168,13 +172,40 @@ test('business hero uses only real conversation fields', () => {
       otherName: 'June Marie',
       jobTitle: 'Pickup order',
     }),
-    { customer: 'June Marie', subject: 'Pickup order', status: 'active', type: 'customer' },
+    {
+      customer: 'June Marie', subject: 'Pickup order', status: 'active', type: 'customer',
+      assignedName: null, orderRail: null,
+    },
   );
   // A missing subject or status renders as null, never invented text.
   assert.deepEqual(
     deriveBusinessHero({ businessMeta: { customerName: 'June Marie', status: 'resolved', conversationType: 'team' } }),
-    { customer: 'June Marie', subject: null, status: 'resolved', type: 'team' },
+    {
+      customer: 'June Marie', subject: null, status: 'resolved', type: 'team',
+      assignedName: null, orderRail: null,
+    },
   );
+});
+
+test('business hero passes the server order rail and assignee name through untouched', () => {
+  const orderRail = { state: 'multiple' };
+  const hero = deriveBusinessHero({
+    businessMeta: {
+      customerName: 'June Marie', status: 'active', conversationType: 'customer',
+      assignedName: 'Pat Owner', orderRail,
+    },
+  });
+  assert.equal(hero.assignedName, 'Pat Owner');
+  assert.equal(hero.orderRail, orderRail);
+  assert.equal(resolveOrderStatusKey('preparing'), 'msgMoney.hero.orderRail.status.preparing');
+  assert.equal(resolveOrderStatusKey('bogus'), null);
+  assert.equal(resolveFulfillmentKey('dine_in'), 'msgMoney.hero.orderRail.fulfillment.dine_in');
+  assert.equal(resolveFulfillmentKey('bogus'), null);
+  assert.equal(resolvePaymentStatusKey('paid'), 'msgMoney.hero.orderRail.payment.paid');
+  assert.equal(resolvePaymentStatusKey('bogus'), null);
+  // Total carries the order currency; no total renders nothing, never $0.00.
+  assert.match(formatOrderTotal(1250, 'HTG', 'en'), /HTG|12\.50/);
+  assert.equal(formatOrderTotal(null, 'USD', 'en'), '');
 });
 
 test('no-job hero offers Send a quote to the provider side only', () => {

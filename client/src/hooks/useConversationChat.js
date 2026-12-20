@@ -176,6 +176,8 @@ export function useConversationChat(
           customerName: res?.customer_name || null,
           subject: res?.subject || null,
           assignedToUserId: res?.assigned_to_user_id || null,
+          assignedName: res?.assigned_name || null,
+          orderRail: res?.order_rail || null,
           conversationType: res?.conversation_type || null,
         });
         setOtherName(res?.customer_name || res?.subject || 'Business conversation');

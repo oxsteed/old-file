@@ -14,6 +14,7 @@ const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/stora
 const { ensureLegacyConversationLink } = require('../services/businessConversationSync');
 const { msgMediaKind } = require('../utils/msgMediaKind');
 const { recordScan } = require('../services/msgMediaScanRecord');
+const { ACTIVE_ORDER_STATUSES, MAX_RAIL_ITEMS, resolveBusinessOrderRail } = require('../utils/businessOrderRail');
 
 function senderNameSql(alias = 'u') {
   return `NULLIF(TRIM(BOTH FROM CONCAT(COALESCE(${alias}.first_name, ''), ' ', COALESCE(${alias}.last_name, ''))), '')`;
@@ -256,8 +257,52 @@ async function getConversation(req, res, next) {
       return { ...message, attachments };
     }));
 
+    // Messages legs (D-2369..D-2371): order rail + assignee name for the
+    // business thread hero. Both read only from the already-authorized
+    // conversation row (business + customer), so no cross-business or
+    // cross-customer facts can ride this payload. Team conversations
+    // and customer threads without a customer account get no rail.
+    const conversation = convCheck.rows[0];
+    let assignedName = null;
+    if (conversation.assigned_to_user_id) {
+      const assigned = await pool.query(
+        `SELECT ${senderNameSql('u')} AS assigned_name FROM users u WHERE u.id = $1`,
+        [conversation.assigned_to_user_id]
+      );
+      assignedName = assigned.rows[0]?.assigned_name || null;
+    }
+    let orderRail = null;
+    if (conversation.conversation_type === 'customer' && conversation.customer_id) {
+      const activeOrders = await pool.query(
+        `SELECT id, status, fulfillment_type, payment_status, total_cents,
+                currency_code, queue_number, promised_at, pickup_code,
+                pickup_code_verified_at
+           FROM food_orders
+          WHERE business_id = $1 AND customer_id = $2
+            AND status = ANY($3::text[])
+          ORDER BY created_at DESC, id DESC
+          LIMIT 2`,
+        [businessId, conversation.customer_id, ACTIVE_ORDER_STATUSES]
+      );
+      let itemRows = [];
+      if (activeOrders.rows.length === 1) {
+        const items = await pool.query(
+          `SELECT item_name, quantity, line_total_cents
+             FROM food_order_items
+            WHERE order_id = $1
+            ORDER BY id ASC
+            LIMIT $2`,
+          [activeOrders.rows[0].id, MAX_RAIL_ITEMS + 1]
+        );
+        itemRows = items.rows;
+      }
+      orderRail = resolveBusinessOrderRail(activeOrders.rows, itemRows);
+    }
+
     res.json({
-      ...convCheck.rows[0],
+      ...conversation,
+      assigned_name: assignedName,
+      order_rail: orderRail,
       messages: hydratedMessages.reverse(),
       ...(req.messageAccess ? { permissions: req.messageAccess } : {}),
     });

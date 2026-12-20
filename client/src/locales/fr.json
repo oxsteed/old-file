@@ -56482,6 +56482,43 @@
         "active": "Active",
         "resolved": "Résolue",
         "archived": "Archivée"
+      },
+      "orderRail": {
+        "title": "Commande active",
+        "assigned": "Assigné à",
+        "multiple": "Ce client a plus d'une commande active ici, donc aucune commande unique n'est affichée.",
+        "queue": "File n° {{number}}",
+        "fulfillmentLabel": "Mode de retrait",
+        "paymentLabel": "Paiement",
+        "pickupCodeLabel": "Code de retrait",
+        "pickupCodeVerified": "Vérifié",
+        "pickupCodePending": "Pas encore vérifié",
+        "total": "Total",
+        "itemsTruncated": "Seuls les premiers articles sont affichés.",
+        "promisedLabel": "Promise pour",
+        "status": {
+          "received": "Reçue",
+          "accepted": "Acceptée",
+          "preparing": "En préparation",
+          "ready": "Prête",
+          "completed": "Terminée",
+          "cancelled": "Annulée",
+          "refunded": "Remboursée"
+        },
+        "fulfillment": {
+          "pickup": "Retrait",
+          "dine_in": "Sur place",
+          "delivery": "Livraison",
+          "kiosk": "Borne"
+        },
+        "payment": {
+          "unpaid": "Non payé",
+          "requires_payment": "Paiement requis",
+          "paid": "Payé",
+          "failed": "Paiement échoué",
+          "refunded": "Remboursé",
+          "partially_refunded": "Partiellement remboursé"
+        }
       }
     }
   },
