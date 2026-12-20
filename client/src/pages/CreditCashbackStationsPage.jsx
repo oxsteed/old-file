@@ -5,6 +5,7 @@ import api from '../api/axios';
 import './CreditCashbackStationsPage.css';
 import QRCodeStyling from 'qr-code-styling';
 import StationPinForm from '../components/pins/StationPinForm';
+import { speechLangFor, pickVoice, creoleVoiceMissing } from './creditVoice';
 
 // Credit cashback wallet + OxSteed Stations (approved spec 2026-12-15).
 // Bonus Credit spends inside OxSteed only. Station flow: agent creates
@@ -65,6 +66,11 @@ export default function CreditCashbackStationsPage() {
   const [pinStatus, setPinStatus] = useState(null);
   const [pinRemedy, setPinRemedy] = useState(null);
   const [confirming, setConfirming] = useState(false);
+  const [voiceMissing, setVoiceMissing] = useState(false);
+  const [claims, setClaims] = useState([]);
+  const [issuedCode, setIssuedCode] = useState('');
+  const [claimForm, setClaimForm] = useState({ amount: '', currencyCode: 'HTG' });
+  const [redeem, setRedeem] = useState({ code: '', pin: '' });
   const [retrying, setRetrying] = useState(false);
   const autoRetriedRef = useRef(false);
 
@@ -78,6 +84,11 @@ export default function CreditCashbackStationsPage() {
         api.get('/credit-cashback/circles').then((r) => r.data.circles || []).catch(() => []),
       ]);
       setWallet(w); setStations(f); setMine(m); setFxRates(fx); setCircles(cs);
+      if (m[0]) {
+        const c = await api.get(`/credit-cashback/stations/${m[0].id}/claim-codes`)
+          .then((r) => r.data.claims || []).catch(() => []);
+        setClaims(c);
+      }
     } catch { setError(t('cashback.error')); }
   }, [t]);
   useEffect(() => { load(); }, [load]);
@@ -89,12 +100,28 @@ export default function CreditCashbackStationsPage() {
       .catch(() => setPinStatus(null));
   }, []);
 
+  // Creole voice (D-2374): ht-HT with a matching device voice, or an
+  // honest no-voice note. Never Creole text through a French voice.
   const speak = (text) => {
     if (!assisted || !window.speechSynthesis) return;
+    const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+    if (creoleVoiceMissing(voices, i18n.language)) { setVoiceMissing(true); return; }
+    setVoiceMissing(false);
     const u = new SpeechSynthesisUtterance(text);
-    u.lang = i18n.language === 'ht' ? 'fr-HT' : i18n.language;
+    u.lang = speechLangFor(i18n.language);
+    const voice = pickVoice(voices, i18n.language);
+    if (voice) u.voice = voice;
+    window.speechSynthesis.cancel();
     window.speechSynthesis.speak(u);
   };
+  useEffect(() => {
+    if (!assisted || !window.speechSynthesis) { setVoiceMissing(false); return undefined; }
+    const check = () => setVoiceMissing(
+      creoleVoiceMissing(window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [], i18n.language));
+    check();
+    window.speechSynthesis.addEventListener?.('voiceschanged', check);
+    return () => window.speechSynthesis.removeEventListener?.('voiceschanged', check);
+  }, [assisted, i18n.language]);
   const run = async (fn) => {
     setError(''); setNotice('');
     try { await fn(); setNotice(t('cashback.success')); await load(); }
@@ -201,6 +228,7 @@ export default function CreditCashbackStationsPage() {
         <input type="checkbox" checked={assisted} onChange={(e) => setAssisted(e.target.checked)} />
         {' '}{t('cashback.assisted')}
       </label>
+      {assisted && voiceMissing && <p role="status">{t('cashback.voiceNoCreole')}</p>}
       {error && <p role="alert">{error}</p>}
       {notice && <p role="status">{notice}</p>}
 
@@ -432,6 +460,64 @@ export default function CreditCashbackStationsPage() {
           <button type="submit" disabled={knownPinNotSet || confirming}>{t('cashback.confirm')}</button>
         </form>
         <p><Link to="/verify">{t('cashback.pinManage')}</Link></p>
+
+        <h3>{t('cashback.claimTitle')}</h3>
+        <p>{t('cashback.claimNote')}</p>
+        {mine[0] && (
+          <form onSubmit={(e) => { e.preventDefault(); run(async () => {
+            const r = await api.post(`/credit-cashback/stations/${mine[0].id}/claim-codes`, {
+              amountMinor: toMinor(claimForm.amount, claimForm.currencyCode, i18n.language),
+              currencyCode: claimForm.currencyCode, idempotencyKey: idem(),
+            });
+            setIssuedCode(r.data.code || '');
+            speak(`${claimForm.amount} ${claimForm.currencyCode}`);
+          }); }}>
+            <label>{t('cashback.amount')}
+              <input inputMode="decimal" value={claimForm.amount}
+                onChange={(e) => setClaimForm({ ...claimForm, amount: e.target.value })} required />
+            </label>
+            <label>{t('cashback.currency')}
+              <input value={claimForm.currencyCode} maxLength={3}
+                onChange={(e) => setClaimForm({ ...claimForm, currencyCode: e.target.value.toUpperCase() })} required />
+            </label>
+            <button type="submit">{t('cashback.claimIssue')}</button>
+          </form>
+        )}
+        {issuedCode && (
+          <p role="status">{t('cashback.claimCodeOnce')} <strong>{issuedCode}</strong></p>
+        )}
+        {!claims.length && mine[0] && <p>{t('cashback.claimEmpty')}</p>}
+        <ul>
+          {claims.map((c) => (
+            <li key={c.id}>
+              {money(c.amountMinor, c.currencyCode, i18n.language)}
+              {' · '}{t(`cashback.claimStatus${{ issued: 'Issued', redeemed: 'Redeemed', cancelled: 'Cancelled', expired: 'Expired' }[c.status] || 'Issued'}`)}
+              {' · '}{t('cashback.claimExpiresOn', { date: new Date(c.expiresAt).toLocaleDateString(i18n.language) })}
+              {c.status === 'issued' && (
+                <>{' '}<button type="button" onClick={() => run(async () => {
+                  await api.post(`/credit-cashback/stations/claim-codes/${c.id}/cancel`, {});
+                })}>{t('cashback.claimCancel')}</button></>
+              )}
+            </li>
+          ))}
+        </ul>
+        <form onSubmit={(e) => { e.preventDefault(); run(async () => {
+          await api.post('/credit-cashback/stations/claim-codes/redeem', {
+            code: redeem.code, pin: redeem.pin,
+          });
+          setRedeem({ code: '', pin: '' });
+        }); }}>
+          <h4>{t('cashback.claimRedeem')}</h4>
+          <label>{t('cashback.claimCodeLabel')}
+            <input value={redeem.code} autoComplete="off"
+              onChange={(e) => setRedeem({ ...redeem, code: e.target.value })} required />
+          </label>
+          <label>{t('cashback.pin')}
+            <input type="password" inputMode="numeric" autoComplete="off" maxLength={8}
+              value={redeem.pin} onChange={(e) => setRedeem({ ...redeem, pin: e.target.value })} required />
+          </label>
+          <button type="submit">{t('cashback.claimRedeem')}</button>
+        </form>
       </section>
       <section aria-label={t('cashback.circles')} className="circle-section">
         <h2>{t('cashback.circles')}</h2>

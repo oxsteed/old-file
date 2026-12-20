@@ -182,6 +182,7 @@ async function getCheckoutSession(req, res) {
     try {
       const quote = await require('../services/bonusTenderService').quoteBonusTender({
         userId, currencyCode: 'USD', totalMinor: total, vertical: 'retail', body: {},
+        context: !userId ? 'guest_checkout' : (req.isImpersonated ? 'impersonated_session' : null),
       });
       if (quote.enabled && quote.spendableMinor > 0) {
         bonusTender = {
@@ -356,6 +357,7 @@ async function createPaymentIntent(req, res) {
       const quote = await bonusTender.quoteBonusTender({
         userId, currencyCode: 'USD', totalMinor: total,
         vertical: 'retail', body: req.body,
+        context: !userId ? 'guest_checkout' : (req.isImpersonated ? 'impersonated_session' : null),
       });
       bonusPaidMinor = quote.bonusMinor;
       const chargeAfterBonus = total - bonusPaidMinor;

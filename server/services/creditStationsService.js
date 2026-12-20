@@ -880,7 +880,7 @@ async function amlCheck(client, { station, customerUserId, amountMinor, currency
 async function provisionalMonthlyUsedHtg(client, userId) {
   const { rows } = await client.query(
     `SELECT currency_code, COALESCE(SUM(amount_minor),0)::bigint AS total FROM credit_station_transactions
-      WHERE customer_user_id=$1 AND kind IN ('cash_in','cash_out') AND status IN ('completed','reversed')
+      WHERE customer_user_id=$1 AND kind IN ('cash_in','cash_out','claim_redeem') AND status IN ('completed','reversed')
         AND created_at >= date_trunc('month', NOW()) GROUP BY currency_code`, [userId]);
   let totalHtg = 0;
   for (const r of rows) {
@@ -2848,6 +2848,6 @@ module.exports = {
   releaseBond, forfeitBond, masterConsent, subAgents, masterWholesale,
   runVolumeBonuses, runVolumeBonusesCatchUp, volumeBonusReport, listFxRates, setFxRate, fxQuote,
   backfillLegacyFloatLiability, unfreezeFloatLines, amlCapsMinor,
-  amlCheck, provisionalMonthlyUsedHtg, volumeBonusCapMinor,
+  amlCheck, provisionalMonthlyUsedHtg, toHtgMinor, volumeBonusCapMinor,
   convertMinor,
 };

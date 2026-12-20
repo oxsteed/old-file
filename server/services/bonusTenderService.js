@@ -17,16 +17,37 @@
 // bonus, so neither side can double-recover.
 //
 // Tender is only offered where settlement can be topped up
-// verifiably. Parked (no tender, named in D-2235): offline/cash
-// jobs, pay_at_restaurant and direct_payment food orders (cash
-// earns nothing and in-person bonus spend has no verified
-// settlement leg yet), guest checkouts (no bonus account), and
-// change-order repricing of a job that already spent bonus.
+// verifiably. The exclusion registry below (D-2379) is the one home
+// for every parked context (D-2235): call sites pass their context
+// and this service decides, instead of each checkout re-deciding
+// and drifting. Quote hides an excluded tender with its reason;
+// spend refuses an excluded context outright.
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const cashback = require('./creditCashbackService');
 const payoutRails = require('./payoutRails');
+
+// Tender exclusion registry (D-2379). A context not listed here is
+// eligible; a listed context never quotes or spends bonus, whatever
+// the client asked for. Reasons are stable codes the UI localizes.
+const TENDER_EXCLUSIONS = Object.freeze({
+  offline_job: 'offline_cash',
+  cash_job: 'offline_cash',
+  food_pay_at_restaurant: 'in_person_no_settlement_leg',
+  food_direct_payment: 'in_person_no_settlement_leg',
+  guest_checkout: 'guest_no_bonus_account',
+  kiosk_checkout: 'kiosk_no_bonus_account',
+  impersonated_session: 'impersonated_session',
+  fx_converted_job_credit: 'fx_converted_credit',
+  job_change_order_repricing: 'change_order_repricing',
+  in_person_bonus_spend: 'in_person_no_settlement_leg',
+  retail_bonus_only_partial_refund: 'bonus_only_partial_refund',
+});
+function tenderExclusionReason(context) {
+  if (!context) return null;
+  return TENDER_EXCLUSIONS[String(context)] || null;
+}
 
 function intOrNull(v) {
   if (v == null || v === '') return null;
@@ -72,9 +93,11 @@ function parseBonusRequest(body = {}) {
 // and per-vertical gate hide the tender (amount 0), never error,
 // so a paused cashback program cannot break checkout. The spend
 // itself re-checks balance under lock in spendBonus.
-async function quoteBonusTender({ userId, currencyCode, totalMinor, vertical, body = {}, minChargeMinor = 0 }) {
+async function quoteBonusTender({ userId, currencyCode, totalMinor, vertical, body = {}, minChargeMinor = 0, context = null }) {
   const { useBonus, requestedMinor } = parseBonusRequest(body);
-  const empty = { bonusMinor: 0, spendableMinor: 0, useBonus, requestedMinor, enabled: false };
+  const excludedReason = tenderExclusionReason(context);
+  const empty = { bonusMinor: 0, spendableMinor: 0, useBonus, requestedMinor, enabled: false, excludedReason };
+  if (excludedReason) return empty;
   if (!userId || !useBonus) return empty;
   const cfg = await cashback.getConfig().catch(() => null);
   if (!cfg || !cfg.enabled || (vertical && cfg.verticals?.[vertical] === false)) return empty;
@@ -85,7 +108,7 @@ async function quoteBonusTender({ userId, currencyCode, totalMinor, vertical, bo
   const bonusMinor = computeBonusTender({
     spendableMinor: bal.spendableMinor, totalMinor, requestedMinor, useBonus, minChargeMinor,
   });
-  return { bonusMinor, spendableMinor: bal.spendableMinor, useBonus, requestedMinor, enabled: true, currencyCode: cur };
+  return { bonusMinor, spendableMinor: bal.spendableMinor, useBonus, requestedMinor, enabled: true, currencyCode: cur, excludedReason: null };
 }
 
 function spendKey(referenceType, referenceId) {
@@ -104,7 +127,11 @@ function referenceLabel(referenceType, referenceId) {
 // (gross minus any restore already given back), so a checkout
 // retried after an abandon/refund restore charges the customer
 // for the restored share instead of discounting it twice.
-async function spendBonusTender({ userId, currencyCode, amountMinor, referenceType, referenceId }) {
+async function spendBonusTender({ userId, currencyCode, amountMinor, referenceType, referenceId, context = null }) {
+  const excludedReason = tenderExclusionReason(context);
+  if (excludedReason) {
+    throw new AppError('Bonus tender is not available for this checkout', 409, 'bonus_tender_excluded');
+  }
   if (!amountMinor || amountMinor <= 0) return { spentMinor: 0, replay: false };
   const result = await cashback.spendBonus({
     userId, currencyCode, amountMinor, referenceType,
@@ -472,6 +499,8 @@ async function stripeTopUpReversalCumulative({ stripe, transferId, bonusMinor, f
 }
 
 module.exports = {
+  TENDER_EXCLUSIONS,
+  tenderExclusionReason,
   computeBonusTender,
   parseBonusRequest,
   quoteBonusTender,
