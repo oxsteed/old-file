@@ -30,8 +30,7 @@
 const path = require('path');
 const PDFDocument = require('pdfkit');
 // LB-6: the header carries the real OxSteed mark, not just a text wordmark.
-const LOGO_PATH = path.join(__dirname, '../assets/brand/oxsteed-logo.png');
-const LOGO_SIZE = 28;
+const { OXSTEED_LOGO_PATH: LOGO_PATH, OXSTEED_LOGO_SIZE: LOGO_SIZE } = require('../utils/brandAssets');
 const {
   text, languageCopy, amount, utcDate, visualRuns, RENDERER_VERSIONS, amendmentMoneyKeys,
 } = require('./creditStatementPdf');

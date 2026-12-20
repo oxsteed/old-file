@@ -123,7 +123,7 @@ test('installation waits for an explicit page update message', async () => {
   w.listeners.install({ waitUntil: (p) => (complete = p) });
   await complete;
   assert.equal(w.skips, 0);
-  assert.deepEqual(w.added, ['/offline.html', '/trouble.html']);
+  assert.deepEqual(w.added, ['/offline.html', '/trouble.html', '/icons/icon-192.png']);
   w.listeners.message({
     data: { type: 'SKIP_WAITING' },
     waitUntil: (p) => (complete = p),
@@ -138,7 +138,7 @@ test('Nov 10 #14: install still succeeds when one precache entry fails', async (
   await complete;
   // Both pages were attempted; the surviving one is cached, so the worker
   // still has an error page instead of no worker at all.
-  assert.deepEqual(w.added, ['/offline.html', '/trouble.html']);
+  assert.deepEqual(w.added, ['/offline.html', '/trouble.html', '/icons/icon-192.png']);
   assert.equal(w.stored.has('https://oxsteed.test/trouble.html'), true);
 });
 test('API remains network-only and private uploads remain unintercepted', async () => {

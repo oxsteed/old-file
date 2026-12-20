@@ -561,7 +561,7 @@ function buildMarketingStaticShell(page, pagePath, req) {
     : '';
   return `<div id="ssr-shell" class="oxsteed-ssr-shell" data-seo-page="${escapeHtml(pagePath)}" style="max-width:64rem;margin:0 auto;padding:3rem 1rem;">
     <article>
-      <p style="letter-spacing:.12em;text-transform:uppercase;font-size:.75rem;">OxSteed</p>
+      <p style="display:flex;align-items:center;gap:.5rem;letter-spacing:.12em;text-transform:uppercase;font-size:.75rem;"><img src="/icons/icon-192.png" alt="" width="28" height="28" style="border-radius:7px;">OxSteed</p>
       <h1>${escapeHtml(title)}</h1>
       ${description ? `<p>${escapeHtml(description)}</p>` : ''}
       ${directContentHtml}

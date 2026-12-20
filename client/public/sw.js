@@ -15,6 +15,9 @@ let assetWrites = Promise.resolve();
 const PRECACHE_URLS = [
   '/offline.html',
   '/trouble.html',
+  // D-2393: the offline/trouble pages carry the real logo; precache it so
+  // the mark renders with no network.
+  '/icons/icon-192.png',
 ];
 
 // ── Install: pre-cache shell ───────────────────────────────────────────────────

@@ -74,6 +74,14 @@
       #root { min-height: 100vh; }
       #ssr-shell, #status-seo-shell { color: inherit; }
       #ssr-shell a, #status-seo-shell a { color: #fb923c; }
+      /* D-2393 splash: the real logo while the bundle loads (unknown wait
+         only). Removed by main.jsx on first render; hidden whenever the
+         server prerendered a shell, so SEO/no-JS readers never see it. */
+      #oxsteed-splash { position: fixed; inset: 0; display: grid; place-items: center; pointer-events: none; }
+      #oxsteed-splash img { width: 72px; height: 72px; border-radius: 16px; animation: oxsteed-splash-pulse 2.4s ease-in-out infinite; }
+      body:has(#ssr-shell) #oxsteed-splash, body:has(#status-seo-shell) #oxsteed-splash { display: none; }
+      @keyframes oxsteed-splash-pulse { 0%, 100% { transform: scale(1); } 12% { transform: scale(1.04); } 24% { transform: scale(1); } 36% { transform: scale(1.025); } 48% { transform: scale(1); } }
+      @media (prefers-reduced-motion: reduce) { #oxsteed-splash img { animation: none; } }
     </style>
     <script>
       (() => {
@@ -93,6 +101,7 @@
   </head>
   <body>
     <div id="root"></div>
+    <div id="oxsteed-splash" aria-hidden="true"><img src="/icons/icon.svg" alt="" width="72" height="72" /></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

@@ -76,6 +76,7 @@ function sentryRootFallback({ error, resetError }) {
 }
 
 function renderBootstrapFailure() {
+  document.getElementById('oxsteed-splash')?.remove();
   document.getElementById('root').innerHTML = `
     <main style="min-height:100vh;display:grid;place-items:center;padding:2rem;background:#030712;color:#e5e7eb;font-family:system-ui,sans-serif;text-align:center">
       <section style="max-width:30rem">
@@ -121,6 +122,7 @@ const launchVisibilityReady = Promise.race([
 
 Promise.all([i18nReady, launchVisibilityReady]).then(() => {
   clearBootstrapRecoveryMarker();
+  document.getElementById('oxsteed-splash')?.remove();
   ReactDOM.createRoot(document.getElementById('root')).render(
     <React.StrictMode>
       <Sentry.ErrorBoundary fallback={sentryRootFallback}>

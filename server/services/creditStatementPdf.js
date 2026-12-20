@@ -25,8 +25,7 @@ const TYPES = new Set(['load', 'purchase', 'refund', 'transfer', 'adjustment', '
 const FONT_DIR = path.join(__dirname, '../assets/fonts');
 // LB-6: the statement header carries the real OxSteed mark (the app icon),
 // not just a text wordmark.
-const LOGO_PATH = path.join(__dirname, '../assets/brand/oxsteed-logo.png');
-const LOGO_SIZE = 28;
+const { OXSTEED_LOGO_PATH: LOGO_PATH, OXSTEED_LOGO_SIZE: LOGO_SIZE } = require('../utils/brandAssets');
 const MAX_ROWS = 5000;
 const MAX_TEXT = 4096;
 const COLORS = { ink: '#172534', muted: '#536475', accent: '#B74712', line: '#DCE2E8', pale: '#F3F6F8' };
