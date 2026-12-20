@@ -13,6 +13,7 @@ const runnerContract = require('../services/runnerJobContract');
 const runnerDispatch = require('../services/runnerDispatch');
 const runnerOffline = require('../services/runnerOffline');
 const runnerOptimization = require('../services/runnerOptimization');
+const runnerCashLedger = require('../services/runnerCashLedger');
 
 // P2-8-F08: the per-type order_shipped SMS had zero callers. A runner picking
 // up a delivery food order is the food-order analog of "shipped".
@@ -232,7 +233,9 @@ exports.getDashboard = async (req, res, next) => {
         [restaurantId]
       ),
       pool.query(
-        `SELECT p.id, p.task_id, p.method, p.note, p.created_by, p.created_at, t.order_reference, t.stop_name
+        `SELECT p.id, p.task_id, p.method, p.note, p.created_by, p.created_at,
+                p.recipient_name, p.dispute_state, p.dispute_reason,
+                t.order_reference, t.stop_name
            FROM restaurant_runner_proofs p
            JOIN restaurant_runner_tasks t ON t.id = p.task_id
           WHERE p.restaurant_id = $1${artifactScope}
@@ -483,9 +486,22 @@ exports.logProof = async (req, res, next) => {
     if (!proofNote) {
       throw new AppError('A proof note is required when logging delivery proof', 400, 'proof_note_required');
     }
+    // D-2358: customer code verification counts attempts in its own
+    // committed update before the completion transaction, so a wrong
+    // code consumes budget even though completion then fails closed.
+    let proofCodeVerified = false;
+    if (proofMethod === 'customer_code') {
+      proofCodeVerified = await verifyProofCodeAttempt(restaurantId, taskId, req.body.code ?? req.body.proofCode ?? req.body.proof_code);
+    }
     const result = await applyOnlineAction(
       req, restaurant, restaurantId, taskId, locationScope,
-      { type: 'proof', method: proofMethod, note: proofNote },
+      {
+        type: 'proof', method: proofMethod, note: proofNote,
+        recipientName: req.body.recipientName ?? req.body.recipient_name,
+        artifactReference: req.body.artifactReference ?? req.body.artifact_reference,
+        artifactHash: req.body.artifactHash ?? req.body.artifact_hash,
+        proofCodeVerified,
+      },
       'restaurant_runner_proof'
     );
     res.status(201).json({
@@ -562,6 +578,482 @@ exports.logPaymentNote = async (req, res, next) => {
     next(err);
   }
 };
+
+
+// ---------------------------------------------------------------------------
+// Runner Phase 2 (D-2356..D-2360): cash ledger, proof ladder, dispute,
+// correction, and paid reversal. Ledger events are append-only; the
+// settlement row is workflow state and every figure change here lands
+// as a signed ledger event in the same transaction.
+// ---------------------------------------------------------------------------
+
+// Count one customer-code attempt and verify it. The attempt increment
+// commits on its own so failed guesses consume the budget (rate limit)
+// even though the completion that follows fails closed.
+async function verifyProofCodeAttempt(restaurantId, taskId, code) {
+  const { rows: [task] } = await pool.query(
+    `UPDATE restaurant_runner_tasks
+        SET proof_code_attempts = proof_code_attempts + 1
+      WHERE restaurant_id = $1 AND id = $2
+      RETURNING proof_code_hash, proof_code_expires_at,
+                proof_code_attempts, proof_code_verified_at`,
+    [restaurantId, taskId]
+  );
+  const valid = task
+    && !task.proof_code_verified_at
+    && task.proof_code_expires_at
+    && new Date(task.proof_code_expires_at).getTime() > Date.now()
+    && Number(task.proof_code_attempts || 0) <= runnerCashLedger.PROOF_CODE_MAX_ATTEMPTS
+    && runnerCashLedger.proofCodeMatches(taskId, code, task.proof_code_hash);
+  if (!valid) {
+    throw new AppError('Customer proof code is invalid or expired', 409, 'runner_proof_code_invalid');
+  }
+  return true;
+}
+exports.verifyProofCodeAttempt = verifyProofCodeAttempt;
+
+// Manager issues a one-time customer code. Plaintext returns once to
+// the manager to relay to the customer; only the hash is stored and
+// the assigned runner never receives it from any projection.
+exports.issueProofCode = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    const taskId = parsePositiveInt(req.params.taskId);
+    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertManage(restaurant, req.user.id);
+    const locationScope = await getLocationScope(restaurant, req.user.id);
+    const task = await assertTask(restaurantId, taskId, locationScope);
+    if (['Completed', 'Cancelled'].includes(task.status)) {
+      throw new AppError('A terminal runner task cannot receive a proof code', 409, 'runner_task_terminal');
+    }
+    const code = runnerCashLedger.generateProofCode();
+    const expiresAt = new Date(Date.now() + runnerCashLedger.PROOF_CODE_TTL_MS);
+    await pool.query(
+      `UPDATE restaurant_runner_tasks
+          SET proof_code_hash = $1, proof_code_expires_at = $2,
+              proof_code_attempts = 0, proof_code_issued_by = $3,
+              proof_code_issued_at = NOW(), proof_code_verified_at = NULL,
+              updated_at = NOW()
+        WHERE restaurant_id = $4 AND id = $5`,
+      [runnerCashLedger.hashProofCode(taskId, code), expiresAt, req.user.id, restaurantId, taskId]
+    );
+    res.status(201).json({ proof_code: code, expires_at: expiresAt.toISOString() });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Derived ledger read: own events for runners, scoped events for
+// managers. Balances derive from events per currency (D-2360).
+exports.getRunnerLedger = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertRunnerWork(restaurant, req.user.id);
+    const canManage = await permissionsService.hasRestaurantPermission(restaurant, req.user.id, MANAGE_PERMISSION_CODES);
+    const locationScope = await getLocationScope(restaurant, req.user.id);
+    const requestedRunner = normalizeString(req.query.runnerUserId ?? req.query.runner_user_id, 64);
+    if (requestedRunner && !canManage && String(requestedRunner) !== String(req.user.id)) {
+      throw new AppError('You can only view your own runner ledger', 403, 'forbidden');
+    }
+    const runnerUserId = canManage ? (requestedRunner || null) : req.user.id;
+    const params = [restaurantId];
+    let filter = '';
+    if (runnerUserId) {
+      params.push(runnerUserId);
+      filter += ` AND runner_user_id = $${params.length}`;
+    }
+    if (locationScope.mode === 'assigned') {
+      params.push(locationScope.location_ids);
+      filter += ` AND location_id = ANY($${params.length}::bigint[])`;
+    }
+    const { rows: events } = await pool.query(
+      `SELECT id, location_id, settlement_id, task_id, runner_user_id,
+              actor_user_id, event_type, amount_cents, currency_code,
+              reference, reason, corrects_event_id, metadata, created_at
+         FROM restaurant_runner_cash_ledger_events
+        WHERE restaurant_id = $1${filter}
+        ORDER BY created_at DESC, id DESC
+        LIMIT 501`,
+      params
+    );
+    const truncated = events.length > 500;
+    const page = truncated ? events.slice(0, 500) : events;
+    // Balances derive from the full scoped history, aggregated in SQL
+    // so a long ledger never loads row by row; voided settlements
+    // carry their negated figures in metadata and aggregate separately.
+    const { rows: balanceRows } = await pool.query(
+      `SELECT event_type, currency_code,
+              metadata->>'field' AS field,
+              SUM(amount_cents)::bigint AS amount_cents,
+              COALESCE(SUM((metadata->>'fee_cents')::bigint), 0)::bigint AS fee_cents,
+              COALESCE(SUM((metadata->>'tip_cents')::bigint), 0)::bigint AS tip_cents,
+              COALESCE(SUM((metadata->>'cash_collected_cents')::bigint), 0)::bigint AS cash_collected_cents,
+              COALESCE(SUM((metadata->>'cash_remitted_cents')::bigint), 0)::bigint AS cash_remitted_cents
+         FROM restaurant_runner_cash_ledger_events
+        WHERE restaurant_id = $1${filter}
+        GROUP BY event_type, currency_code, metadata->>'field'`,
+      params
+    );
+    res.json({
+      events: page,
+      balances: runnerCashLedger.deriveBalances(balanceRows.map((row) => ({
+        ...row,
+        metadata: {
+          field: row.field,
+          fee_cents: Number(row.fee_cents || 0),
+          tip_cents: Number(row.tip_cents || 0),
+          cash_collected_cents: Number(row.cash_collected_cents || 0),
+          cash_remitted_cents: Number(row.cash_remitted_cents || 0),
+        },
+      }))),
+      truncated,
+      viewer: { user_id: req.user.id, can_manage: canManage },
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+async function loadSettlementForCorrection(client, restaurantId, settlementId, locationScope) {
+  const params = [restaurantId, settlementId];
+  let scope = '';
+  if (locationScope.mode === 'assigned') {
+    params.push(locationScope.location_ids);
+    scope = ` AND s.location_id = ANY($${params.length}::bigint[])`;
+  }
+  const { rows: [settlement] } = await client.query(
+    `SELECT s.*, o.total_cents AS order_total_cents,
+            COALESCE(o.currency_code, fr.currency_code, 'USD') AS currency_code
+       FROM restaurant_runner_settlements s
+       JOIN food_restaurants fr ON fr.id = s.restaurant_id
+       LEFT JOIN food_orders o ON o.id = s.food_order_id
+      WHERE s.restaurant_id = $1 AND s.id = $2${scope}
+      FOR UPDATE OF s`,
+    params
+  );
+  if (!settlement) throw new AppError('Runner settlement not found', 404, 'runner_settlement_not_found');
+  return settlement;
+}
+
+// Apply one signed correction inside a transaction: figure update plus
+// adjustment ledger event, atomically. Approved returns to disputed.
+async function applySettlementCorrection(client, {
+  restaurantId, settlement, field, deltaCents, reason, actorUserId, idempotencyKey,
+}) {
+  const { spec, next } = runnerCashLedger.validateCorrection(
+    settlement, field, deltaCents, settlement.order_total_cents
+  );
+  const nextStatus = settlement.status === 'approved' ? 'disputed' : settlement.status;
+  const { rows: [updated] } = await client.query(
+    `UPDATE restaurant_runner_settlements
+        SET cash_collected_cents = $1, cash_remitted_cents = $2,
+            delivery_fee_cents = $3, tip_cents = $4,
+            status = $5::varchar,
+            approved_by = CASE WHEN $5::varchar = 'disputed' AND status = 'approved'
+                               THEN NULL ELSE approved_by END,
+            approved_at = CASE WHEN $5::varchar = 'disputed' AND status = 'approved'
+                               THEN NULL ELSE approved_at END,
+            remitted_at = CASE WHEN $2 > 0 THEN COALESCE(remitted_at, NOW()) ELSE remitted_at END,
+            remitted_by = CASE WHEN $2 > 0 THEN COALESCE(remitted_by, $6::uuid) ELSE remitted_by END,
+            updated_at = NOW()
+      WHERE restaurant_id = $7 AND id = $8
+      RETURNING id, restaurant_id, location_id, task_id, food_order_id,
+                runner_user_id, delivery_fee_cents, tip_cents,
+                cash_collected_cents, cash_remitted_cents, status,
+                approved_by, approved_at, paid_at, payment_reference`,
+    [
+      next.cash_collected_cents, next.cash_remitted_cents,
+      next.delivery_fee_cents, next.tip_cents, nextStatus,
+      actorUserId, restaurantId, settlement.id,
+    ]
+  );
+  const events = [{
+    restaurantId, locationId: settlement.location_id,
+    settlementId: settlement.id, taskId: settlement.task_id,
+    foodOrderId: settlement.food_order_id,
+    runnerUserId: settlement.runner_user_id, actorUserId,
+    eventType: spec.eventType, amountCents: deltaCents,
+    currencyCode: settlement.currency_code, reason,
+    idempotencyKey, metadata: { field },
+  }];
+  if (nextStatus === 'disputed' && settlement.status !== 'disputed') {
+    events.push({
+      restaurantId, locationId: settlement.location_id,
+      settlementId: settlement.id, taskId: settlement.task_id,
+      foodOrderId: settlement.food_order_id,
+      runnerUserId: settlement.runner_user_id, actorUserId,
+      eventType: 'settlement_disputed',
+      amountCents: next.delivery_fee_cents + next.tip_cents,
+      currencyCode: settlement.currency_code, reason,
+      idempotencyKey: `${idempotencyKey}:disputed`, metadata: { field },
+    });
+  }
+  await runnerCashLedger.appendLedgerEvents(client, events);
+  return updated;
+}
+
+// Manager correction path (D-2357). Paid settlements are frozen here;
+// reverse first. Idempotency key makes a retried correction a no-op
+// that returns the current settlement without a second adjustment.
+exports.correctRunnerSettlement = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    const settlementId = parsePositiveInt(req.params.settlementId);
+    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertManage(restaurant, req.user.id);
+    const locationScope = await getLocationScope(restaurant, req.user.id);
+    const field = normalizeString(req.body.field, 40);
+    const deltaCents = Number(req.body.deltaCents ?? req.body.delta_cents);
+    const reason = normalizeString(req.body.reason, 1000);
+    const idempotencyKey = normalizeString(req.body.idempotencyKey ?? req.body.idempotency_key, 200);
+    if (!reason) {
+      throw new AppError('Validation failed', 400, 'validation_failed', { reason: 'Correction reason is required' });
+    }
+    if (!idempotencyKey) {
+      throw new AppError('Validation failed', 400, 'validation_failed', { idempotencyKey: 'Idempotency key is required' });
+    }
+    const settlement = await withTransaction(pool, async (client) => {
+      const current = await loadSettlementForCorrection(client, restaurantId, settlementId, locationScope);
+      const { rows: [prior] } = await client.query(
+        `SELECT id FROM restaurant_runner_cash_ledger_events
+          WHERE restaurant_id = $1 AND idempotency_key = $2`,
+        [restaurantId, `correction:${idempotencyKey}`]
+      );
+      if (prior) return { ...current, duplicate: true };
+      if (current.status === 'paid') {
+        throw new AppError('Paid settlement is frozen; reverse it before correcting figures', 409, 'settlement_frozen');
+      }
+      if (current.status === 'voided') {
+        throw new AppError('Voided settlement cannot be corrected', 409, 'settlement_voided');
+      }
+      if (String(current.runner_user_id || '') === String(req.user.id)) {
+        throw new AppError('A runner cannot correct their own settlement', 403, 'runner_settlement_self_correction');
+      }
+      return applySettlementCorrection(client, {
+        restaurantId, settlement: current, field, deltaCents, reason,
+        actorUserId: req.user.id, idempotencyKey: `correction:${idempotencyKey}`,
+      });
+    }, 'runner_settlement_correction');
+    res.status(201).json({ settlement });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Paid reversal (D-2357): history stays, a reversal event negates the
+// paid fact in derived balances, and the settlement returns to
+// disputed for correction and fresh approval/payment separation.
+exports.reverseRunnerSettlement = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    const settlementId = parsePositiveInt(req.params.settlementId);
+    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertManage(restaurant, req.user.id);
+    const locationScope = await getLocationScope(restaurant, req.user.id);
+    const reason = normalizeString(req.body.reason, 1000);
+    if (!reason) {
+      throw new AppError('Validation failed', 400, 'validation_failed', { reason: 'Reversal reason is required' });
+    }
+    const settlement = await withTransaction(pool, async (client) => {
+      const current = await loadSettlementForCorrection(client, restaurantId, settlementId, locationScope);
+      if (current.status !== 'paid') {
+        throw new AppError('Only a paid settlement can be reversed', 409, 'settlement_not_paid');
+      }
+      if (String(current.runner_user_id || '') === String(req.user.id)) {
+        throw new AppError('A runner cannot reverse their own settlement', 403, 'runner_settlement_self_correction');
+      }
+      const { rows: [updated] } = await client.query(
+        `UPDATE restaurant_runner_settlements
+            SET status = 'disputed', approved_by = NULL, approved_at = NULL,
+                paid_by = NULL, paid_at = NULL, payment_reference = NULL,
+                single_manager_exception = FALSE, exception_reason = NULL,
+                reversed_at = NOW(), reversed_by = $1, reversal_reason = $2,
+                updated_at = NOW()
+          WHERE restaurant_id = $3 AND id = $4
+          RETURNING id, restaurant_id, location_id, task_id, food_order_id,
+                    runner_user_id, delivery_fee_cents, tip_cents,
+                    cash_collected_cents, cash_remitted_cents, status,
+                    approved_by, paid_at, payment_reference, reversed_at`,
+        [req.user.id, reason, restaurantId, settlementId]
+      );
+      await runnerCashLedger.appendLedgerEvents(client, [{
+        restaurantId, locationId: current.location_id,
+        settlementId: current.id, taskId: current.task_id,
+        foodOrderId: current.food_order_id,
+        runnerUserId: current.runner_user_id, actorUserId: req.user.id,
+        eventType: 'settlement_reversed',
+        amountCents: Number(current.delivery_fee_cents || 0) + Number(current.tip_cents || 0),
+        currencyCode: current.currency_code,
+        reference: current.payment_reference, reason,
+        idempotencyKey: `reversal:${current.id}:${current.paid_at ? new Date(current.paid_at).getTime() : 'unknown'}`,
+        metadata: {},
+      }]);
+      return updated;
+    }, 'runner_settlement_reversal');
+    res.status(201).json({ settlement });
+  } catch (err) {
+    next(err);
+  }
+};
+
+// Proof dispute: assigned runner or manager opens with a reason; the
+// open dispute blocks settlement approval/payment until a manager
+// resolves it. Resolution changes money only through an approved
+// correction event (D-2357), never by editing the proof.
+exports.disputeRunnerProof = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    const proofId = parsePositiveInt(req.params.proofId);
+    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertRunnerWork(restaurant, req.user.id);
+    const canManage = await permissionsService.hasRestaurantPermission(restaurant, req.user.id, MANAGE_PERMISSION_CODES);
+    const locationScope = await getLocationScope(restaurant, req.user.id);
+    const reason = normalizeString(req.body.reason, 1000);
+    if (!reason) {
+      throw new AppError('Validation failed', 400, 'validation_failed', { reason: 'Dispute reason is required' });
+    }
+    const proof = await withTransaction(pool, async (client) => {
+      const params = [restaurantId, proofId];
+      let scope = '';
+      if (locationScope.mode === 'assigned') {
+        params.push(locationScope.location_ids);
+        scope += ` AND t.location_id = ANY($${params.length}::bigint[])`;
+      }
+      if (!canManage) {
+        params.push(req.user.id);
+        scope += ` AND t.assigned_to = $${params.length}`;
+      }
+      const { rows: [current] } = await client.query(
+        `SELECT p.id, p.task_id, p.method, p.dispute_state, t.location_id,
+                t.assigned_to, t.food_order_id,
+                COALESCE(o.currency_code, fr.currency_code, 'USD') AS currency_code
+           FROM restaurant_runner_proofs p
+           JOIN restaurant_runner_tasks t ON t.id = p.task_id
+           JOIN food_restaurants fr ON fr.id = p.restaurant_id
+           LEFT JOIN food_orders o ON o.id = t.food_order_id
+          WHERE p.restaurant_id = $1 AND p.id = $2${scope}
+          FOR UPDATE OF p`,
+        params
+      );
+      if (!current) throw new AppError('Runner proof not found', 404, 'runner_proof_not_found');
+      if (current.dispute_state === 'open') {
+        throw new AppError('This proof already has an open dispute', 409, 'runner_proof_dispute_open');
+      }
+      const { rows: [updated] } = await client.query(
+        `UPDATE restaurant_runner_proofs
+            SET dispute_state = 'open', dispute_reason = $1,
+                disputed_by = $2, disputed_at = NOW(),
+                dispute_resolved_by = NULL, dispute_resolved_at = NULL,
+                dispute_resolution = NULL
+          WHERE restaurant_id = $3 AND id = $4
+          RETURNING id, task_id, method, dispute_state, dispute_reason, disputed_at`,
+        [reason, req.user.id, restaurantId, proofId]
+      );
+      await runnerCashLedger.appendLedgerEvents(client, [{
+        restaurantId, locationId: current.location_id,
+        taskId: current.task_id, foodOrderId: current.food_order_id,
+        runnerUserId: current.assigned_to, actorUserId: req.user.id,
+        eventType: 'proof_dispute_opened', amountCents: 0,
+        currencyCode: current.currency_code, reason,
+        metadata: { proof_id: current.id },
+      }]);
+      return updated;
+    }, 'runner_proof_dispute');
+    res.status(201).json({ proof });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.resolveRunnerProofDispute = async (req, res, next) => {
+  try {
+    const restaurantId = parsePositiveInt(req.params.restaurantId);
+    const proofId = parsePositiveInt(req.params.proofId);
+    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    await assertManage(restaurant, req.user.id);
+    const locationScope = await getLocationScope(restaurant, req.user.id);
+    const resolution = normalizeString(req.body.resolution ?? req.body.reason, 1000);
+    if (!resolution) {
+      throw new AppError('Validation failed', 400, 'validation_failed', { resolution: 'Resolution is required' });
+    }
+    const adjustment = req.body.adjustment && typeof req.body.adjustment === 'object'
+      ? req.body.adjustment : null;
+    const result = await withTransaction(pool, async (client) => {
+      const params = [restaurantId, proofId];
+      let scope = '';
+      if (locationScope.mode === 'assigned') {
+        params.push(locationScope.location_ids);
+        scope = ` AND t.location_id = ANY($${params.length}::bigint[])`;
+      }
+      const { rows: [current] } = await client.query(
+        `SELECT p.id, p.task_id, p.method, p.dispute_state, p.disputed_at,
+                t.location_id, t.assigned_to, t.food_order_id,
+                COALESCE(o.currency_code, fr.currency_code, 'USD') AS currency_code
+           FROM restaurant_runner_proofs p
+           JOIN restaurant_runner_tasks t ON t.id = p.task_id
+           JOIN food_restaurants fr ON fr.id = p.restaurant_id
+           LEFT JOIN food_orders o ON o.id = t.food_order_id
+          WHERE p.restaurant_id = $1 AND p.id = $2${scope}
+          FOR UPDATE OF p`,
+        params
+      );
+      if (!current) throw new AppError('Runner proof not found', 404, 'runner_proof_not_found');
+      if (current.dispute_state !== 'open') {
+        throw new AppError('This proof has no open dispute', 409, 'runner_proof_dispute_not_open');
+      }
+      let settlement = null;
+      if (adjustment) {
+        const { rows: [existing] } = await client.query(
+          `SELECT s.*, o.total_cents AS order_total_cents,
+                  COALESCE(o.currency_code, fr.currency_code, 'USD') AS currency_code
+             FROM restaurant_runner_settlements s
+             JOIN food_restaurants fr ON fr.id = s.restaurant_id
+             LEFT JOIN food_orders o ON o.id = s.food_order_id
+            WHERE s.restaurant_id = $1 AND s.task_id = $2
+            FOR UPDATE OF s`,
+          [restaurantId, current.task_id]
+        );
+        if (!existing) {
+          throw new AppError('No settlement exists for this proof dispute adjustment', 409, 'runner_settlement_not_found');
+        }
+        if (existing.status === 'paid') {
+          throw new AppError('Paid settlement is frozen; reverse it before correcting figures', 409, 'settlement_frozen');
+        }
+        settlement = await applySettlementCorrection(client, {
+          restaurantId, settlement: existing,
+          field: normalizeString(adjustment.field, 40),
+          deltaCents: Number(adjustment.deltaCents ?? adjustment.delta_cents),
+          reason: resolution, actorUserId: req.user.id,
+          idempotencyKey: `proof-dispute:${current.id}:${current.disputed_at ? new Date(current.disputed_at).getTime() : 'open'}`,
+        });
+      }
+      const { rows: [updated] } = await client.query(
+        `UPDATE restaurant_runner_proofs
+            SET dispute_state = 'resolved', dispute_resolved_by = $1,
+                dispute_resolved_at = NOW(), dispute_resolution = $2
+          WHERE restaurant_id = $3 AND id = $4
+          RETURNING id, task_id, method, dispute_state, dispute_resolution,
+                    dispute_resolved_at`,
+        [req.user.id, resolution, restaurantId, proofId]
+      );
+      await runnerCashLedger.appendLedgerEvents(client, [{
+        restaurantId, locationId: current.location_id,
+        settlementId: settlement?.id ?? null,
+        taskId: current.task_id, foodOrderId: current.food_order_id,
+        runnerUserId: current.assigned_to, actorUserId: req.user.id,
+        eventType: 'proof_dispute_resolved', amountCents: 0,
+        currencyCode: current.currency_code, reason: resolution,
+        metadata: { proof_id: current.id, adjusted: Boolean(adjustment) },
+      }]);
+      return { proof: updated, settlement };
+    }, 'runner_proof_dispute_resolve');
+    res.status(201).json(result);
+  } catch (err) {
+    next(err);
+  }
+};
+
 
 // ---------------------------------------------------------------------------
 // Runner Phase 1 (D-2318): runner mode context, presence, dispatch board.
@@ -649,12 +1141,32 @@ exports.getRunnerContext = async (req, res, next) => {
               = (NOW() AT TIME ZONE COALESCE(fr.timezone, 'UTC'))::date`,
         [restaurantId, req.user.id]
       ),
+      // D-2356/D-2360: cash owed derives from ledger events in the
+      // restaurant currency; other currencies list in the ledger read,
+      // never summed into this figure. Dual-read safety: never report
+      // less than open settlements say is owed (pre-ledger rows).
       pool.query(
-        `SELECT COALESCE(SUM(GREATEST(s.cash_collected_cents - s.cash_remitted_cents, 0)),0)::bigint AS cash_owed_cents,
-                COUNT(*)::int AS open_settlements
-           FROM restaurant_runner_settlements s
-          WHERE s.restaurant_id = $1 AND s.runner_user_id = $2
-            AND s.status IN ('pending','approved','disputed')`,
+        `SELECT GREATEST(COALESCE((
+                  SELECT SUM(CASE
+                           WHEN e.event_type = 'cash_collected' THEN e.amount_cents
+                           WHEN e.event_type = 'cash_remitted' THEN -e.amount_cents
+                           WHEN e.event_type = 'cash_adjustment'
+                                AND e.metadata->>'field' = 'cash_remitted' THEN -e.amount_cents
+                           WHEN e.event_type = 'cash_adjustment' THEN e.amount_cents
+                           ELSE 0 END)
+                    FROM restaurant_runner_cash_ledger_events e
+                    JOIN food_restaurants fr2 ON fr2.id = e.restaurant_id
+                   WHERE e.restaurant_id = $1 AND e.runner_user_id = $2
+                     AND e.currency_code = COALESCE(fr2.currency_code, 'USD')
+                ), 0),
+                COALESCE((SELECT SUM(GREATEST(s2.cash_collected_cents - s2.cash_remitted_cents, 0))
+                            FROM restaurant_runner_settlements s2
+                           WHERE s2.restaurant_id = $1 AND s2.runner_user_id = $2
+                             AND s2.status IN ('pending','approved','disputed')), 0)
+               )::bigint AS cash_owed_cents,
+                (SELECT COUNT(*)::int FROM restaurant_runner_settlements s
+                  WHERE s.restaurant_id = $1 AND s.runner_user_id = $2
+                    AND s.status IN ('pending','approved','disputed')) AS open_settlements`,
         [restaurantId, req.user.id]
       ),
       pool.query(
@@ -1083,7 +1595,10 @@ function offlineActionFromEvent(event) {
     return { type: 'status', toStatus: payload.to_status, note: payload.note };
   }
   if (event.action === 'proof') {
-    return { type: 'proof', method: payload.method, note: payload.note };
+    return {
+      type: 'proof', method: payload.method, note: payload.note,
+      recipientName: payload.recipient_name || payload.recipientName,
+    };
   }
   return {
     type: 'issue', note: payload.note, severity: payload.severity,

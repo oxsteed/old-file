@@ -253,29 +253,47 @@ function LocationShareToggle({ task, restaurantId }) {
 function ProofModal({ task, restaurantId, onSaved, onClose, onQueue }) {
   const { t } = useTranslation();
   const [note, setNote] = useState('');
+  // D-2358 proof ladder: cash/high-value jobs default to recipient-name
+  // strength; the server enforces the minimum either way.
+  const strongDefault = task.cash_collection_required || Number(task.total_cents || 0) >= 10000;
+  const [method, setMethod] = useState(strongDefault ? 'customer_name' : 'delivery');
+  const [code, setCode] = useState('');
+  const [recipientName, setRecipientName] = useState('');
   const [saving, setSaving] = useState(false);
 
   const handle = async () => {
     setSaving(true);
     try {
-      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-        await onQueue(task, 'proof', { method: 'delivery', note });
+      const offline = typeof navigator !== 'undefined' && navigator.onLine === false;
+      if (offline && method === 'customer_code') {
+        toast.error(t('food.runner.proofCodeOnlineOnly'));
+        return;
+      }
+      const payload = { method, note, recipient_name: recipientName || undefined };
+      if (offline) {
+        await onQueue(task, 'proof', payload);
         onSaved();
         onClose();
         return;
       }
-      // F17: the server reads `method` (accepts legacy `proof_type` too).
-      await api.post(`/restaurants/${restaurantId}/runner/tasks/${task.id}/proofs`, { note, method: 'delivery' });
+      await api.post(`/restaurants/${restaurantId}/runner/tasks/${task.id}/proofs`, {
+        ...payload,
+        code: method === 'customer_code' ? code : undefined,
+      });
       toast.success(t('food.runner.proofSaved'));
       onSaved();
       onClose();
     } catch (err) {
-      if (isNetworkFailure(err)) {
-        await onQueue(task, 'proof', { method: 'delivery', note });
+      if (isNetworkFailure(err) && method !== 'customer_code') {
+        await onQueue(task, 'proof', { method, note, recipient_name: recipientName || undefined });
         onSaved();
         onClose();
       } else if (runnerActionErrorKey(err) === 'runner_proof_required') {
         toast.error(t('food.runner.proofRequired'));
+      } else if (runnerActionErrorKey(err) === 'runner_proof_code_invalid') {
+        toast.error(t('food.runner.proofCodeInvalid'));
+      } else if (runnerActionErrorKey(err) === 'runner_proof_too_weak') {
+        toast.error(t('food.runner.proofTooWeak'));
       } else {
         toast.error(t('food.common.loadError'));
       }
@@ -289,6 +307,29 @@ function ProofModal({ task, restaurantId, onSaved, onClose, onQueue }) {
       <div className="fd-modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
         <h3>{t('food.runner.logProof')}</h3>
         <p className="fd-card-meta">{t('food.runner.proofFor')}: {task.order_reference || task.order_number || task.id}</p>
+        <div className="fd-field">
+          <label>{t('food.runner.proofMethod')}</label>
+          <select aria-label={t('food.runner.proofMethod')} value={method} onChange={(e) => setMethod(e.target.value)}>
+            <option value="customer_code">{t('food.runner.proofMethod_customer_code')}</option>
+            <option value="signature">{t('food.runner.proofMethod_signature')}</option>
+            <option value="photo">{t('food.runner.proofMethod_photo')}</option>
+            <option value="customer_name">{t('food.runner.proofMethod_customer_name')}</option>
+            <option value="delivery">{t('food.runner.proofMethod_delivery')}</option>
+            <option value="note">{t('food.runner.proofMethod_note')}</option>
+          </select>
+        </div>
+        {method === 'customer_code' && (
+          <div className="fd-field">
+            <label>{t('food.runner.proofCode')}</label>
+            <input aria-label={t('food.runner.proofCode')} inputMode="numeric" autoComplete="one-time-code" value={code} onChange={(e) => setCode(e.target.value)} />
+          </div>
+        )}
+        {method === 'customer_name' && (
+          <div className="fd-field">
+            <label>{t('food.runner.proofRecipient')}</label>
+            <input aria-label={t('food.runner.proofRecipient')} value={recipientName} onChange={(e) => setRecipientName(e.target.value)} />
+          </div>
+        )}
         <div className="fd-field">
           <label>{t('food.runner.proofNote')}</label>
           <textarea aria-label={t('food.runner.proofNote')} rows={3} value={note} onChange={(e) => setNote(e.target.value)} placeholder={t('food.runner.proofPlaceholder')} />
@@ -658,7 +699,7 @@ function TaskCard({ task, restaurantId, onRefresh, defaultCurrency, timeZone, ro
 }
 
 const SETTLEMENT_STATUSES = ['pending', 'approved', 'paid', 'disputed', 'voided'];
-const SETTLEMENT_BLOCKED_KEYS = ['same_approver', 'cash_remittance_required', 'approver_unknown'];
+const SETTLEMENT_BLOCKED_KEYS = ['same_approver', 'cash_remittance_required', 'approver_unknown', 'proof_dispute_open'];
 
 // Resilience fallback when a settlement carries no allowed_actions.
 function settlementActions(settlement, viewer) {
@@ -710,6 +751,19 @@ function SettlementsSection({ restaurantId, refreshSignal, defaultCurrency }) {
     setBusyId(settlement.id);
     try {
       await api.post(`/restaurants/${restaurantId}/runner/tasks/${settlement.task_id}/settlements`, body);
+      toast.success(t(successKey));
+      load();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || t('food.common.loadError'));
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const mutatePath = async (settlement, path, body, successKey) => {
+    setBusyId(settlement.id);
+    try {
+      await api.post(`/restaurants/${restaurantId}/runner/settlements/${settlement.id}/${path}`, body);
       toast.success(t(successKey));
       load();
     } catch (err) {
@@ -796,10 +850,124 @@ function SettlementsSection({ restaurantId, refreshSignal, defaultCurrency }) {
                   {t('food.runner.recordRemittance')}
                 </button>
               )}
+              {actions.includes('mark_paid_single_manager') && (
+                <button
+                  className="fd-btn fd-btn-sm"
+                  disabled={busy}
+                  onClick={() => {
+                    const ref = window.prompt(t('food.runner.paymentReferencePrompt'));
+                    if (!ref) return;
+                    const reason = window.prompt(t('food.runner.singleManagerReasonPrompt'));
+                    if (!reason) return;
+                    mutate(s, {
+                      status: 'paid', paymentReference: ref,
+                      singleManagerException: true, singleManagerExceptionReason: reason,
+                    }, 'food.runner.settlementPaid');
+                  }} data-track="ui.42d5812ef7.33"
+                >
+                  {t('food.runner.markPaidSingleManager')}
+                </button>
+              )}
+              {actions.includes('correct') && (
+                <button
+                  className="fd-btn-secondary fd-btn-sm"
+                  disabled={busy}
+                  onClick={() => {
+                    const field = window.prompt(t('food.runner.correctionFieldPrompt'));
+                    if (!field) return;
+                    const raw = window.prompt(t('food.runner.correctionAmountPrompt'));
+                    if (raw === null) return;
+                    const cents = parseCashToMinor(raw.replace('-', ''), currency);
+                    if (cents === null) { toast.error(t('food.common.loadError')); return; }
+                    const reason = window.prompt(t('food.runner.correctionReasonPrompt'));
+                    if (!reason) return;
+                    mutatePath(s, 'corrections', {
+                      field: field.trim(),
+                      deltaCents: raw.trim().startsWith('-') ? -cents : cents,
+                      reason,
+                      idempotencyKey: `ui-${s.id}-${Date.now()}`,
+                    }, 'food.runner.correctionSaved');
+                  }} data-track="ui.42d5812ef7.34"
+                >
+                  {t('food.runner.correctSettlement')}
+                </button>
+              )}
+              {actions.includes('reverse') && (
+                <button
+                  className="fd-btn-secondary fd-btn-sm"
+                  disabled={busy}
+                  onClick={() => {
+                    const reason = window.prompt(t('food.runner.reversalReasonPrompt'));
+                    if (!reason) return;
+                    mutatePath(s, 'reverse', { reason }, 'food.runner.settlementReversed');
+                  }} data-track="ui.42d5812ef7.35"
+                >
+                  {t('food.runner.reverseSettlement')}
+                </button>
+              )}
             </div>
           </div>
         );
       })}
+    </div>
+  );
+}
+
+
+// D-2356: derived ledger balances and recent events. The server
+// derives balances from append-only events per currency; the client
+// renders them and never sums across currencies.
+function LedgerSection({ restaurantId, refreshSignal }) {
+  const { t, i18n } = useTranslation();
+  const [ledger, setLedger] = useState(null);
+  const [loadError, setLoadError] = useState(false);
+  const load = useCallback(async () => {
+    try {
+      const { data } = await api.get(`/restaurants/${restaurantId}/runner/ledger`);
+      setLedger(data);
+      setLoadError(false);
+    } catch {
+      setLoadError(true);
+    }
+  }, [restaurantId]);
+  useEffect(() => { load(); }, [load, refreshSignal]);
+  const balances = ledger?.balances || [];
+  const events = (ledger?.events || []).slice(0, 20);
+  return (
+    <div className="fd-runner-ledger-section">
+      <h2 className="fd-runner-section-title">{t('food.runner.cashLedger')}</h2>
+      {loadError && (
+        <div className="fd-empty" role="alert">
+          {t('food.runner.ledgerLoadError')}{' '}
+          <button type="button" className="fd-btn fd-btn-sm" onClick={load} data-track="ui.42d5812ef7.36">{t('food.common.retry')}</button>
+        </div>
+      )}
+      {!loadError && balances.length === 0 && <div className="fd-empty">{t('food.runner.noLedgerEvents')}</div>}
+      {balances.map((b) => {
+        const fmt = (cents) => moneyMinor(cents ?? 0, b.currency_code, i18n.language);
+        return (
+          <div key={b.currency_code} className="fd-runner-card">
+            <div className="fd-card-meta">
+              {b.currency_code} · {t('food.runner.ledgerEarnings')}: {fmt(b.earnings_cents)}
+              {' · '}{t('food.runner.ledgerPaid')}: {fmt(b.paid_cents)}
+              {' · '}{t('food.runner.ledgerPending')}: {fmt(b.pending_earnings_cents)}
+            </div>
+            <div className="fd-card-meta">
+              {t('food.runner.cashCollected')}: {fmt(b.cash_collected_cents)}
+              {' · '}{t('food.runner.cashRemitted')}: {fmt(b.cash_remitted_cents)}
+              {' · '}{t('food.runner.cashOwed')}: {fmt(b.cash_owed_cents)}
+            </div>
+          </div>
+        );
+      })}
+      {events.map((e) => (
+        <div key={e.id} className="fd-card-meta">
+          {t(`food.runner.ledgerEvent_${e.event_type}`)}
+          {' · '}{moneyMinor(e.amount_cents ?? 0, e.currency_code, i18n.language)}
+          {e.reason ? ` · ${e.reason}` : ''}
+        </div>
+      ))}
+      {ledger?.truncated && <div className="fd-card-meta">{t('food.runner.ledgerTruncated')}</div>}
     </div>
   );
 }
@@ -1603,6 +1771,7 @@ export default function RestaurantRunnerPage() {
           refreshSignal={settlementTick}
           defaultCurrency={defaultCurrency}
         />
+        <LedgerSection restaurantId={restaurantId} refreshSignal={settlementTick} />
         <footer className="fd-runner-powered">{t('food.runner.poweredBy')}</footer>
       </div>
     </PageShell>
