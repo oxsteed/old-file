@@ -56482,6 +56482,43 @@
         "active": "Active",
         "resolved": "Resolved",
         "archived": "Archived"
+      },
+      "orderRail": {
+        "title": "Active order",
+        "assigned": "Assigned to",
+        "multiple": "This customer has more than one active order here, so no single order is shown.",
+        "queue": "Queue #{{number}}",
+        "fulfillmentLabel": "Fulfillment",
+        "paymentLabel": "Payment",
+        "pickupCodeLabel": "Pickup code",
+        "pickupCodeVerified": "Verified",
+        "pickupCodePending": "Not verified yet",
+        "total": "Total",
+        "itemsTruncated": "Showing the first items only.",
+        "promisedLabel": "Promised by",
+        "status": {
+          "received": "Received",
+          "accepted": "Accepted",
+          "preparing": "Preparing",
+          "ready": "Ready",
+          "completed": "Completed",
+          "cancelled": "Cancelled",
+          "refunded": "Refunded"
+        },
+        "fulfillment": {
+          "pickup": "Pickup",
+          "dine_in": "Dine in",
+          "delivery": "Delivery",
+          "kiosk": "Kiosk"
+        },
+        "payment": {
+          "unpaid": "Unpaid",
+          "requires_payment": "Payment required",
+          "paid": "Paid",
+          "failed": "Payment failed",
+          "refunded": "Refunded",
+          "partially_refunded": "Partially refunded"
+        }
       }
     }
   },

@@ -56482,6 +56482,43 @@
         "active": "Aktif",
         "resolved": "Rezoud",
         "archived": "Achive"
+      },
+      "orderRail": {
+        "title": "Kòmand aktif",
+        "assigned": "Bay",
+        "multiple": "Kliyan sa a gen plis pase yon kòmand aktif isit la, kidonk okenn kòmand pa parèt.",
+        "queue": "Nimewo #{{number}}",
+        "fulfillmentLabel": "Livrezon",
+        "paymentLabel": "Peman",
+        "pickupCodeLabel": "Kòd retrè",
+        "pickupCodeVerified": "Verifye",
+        "pickupCodePending": "Poko verifye",
+        "total": "Total",
+        "itemsTruncated": "Se premye atik yo sèlman ki parèt.",
+        "promisedLabel": "Pwomès pou",
+        "status": {
+          "received": "Resevwa",
+          "accepted": "Aksepte",
+          "preparing": "Ap prepare",
+          "ready": "Pare",
+          "completed": "Fini",
+          "cancelled": "Anile",
+          "refunded": "Ranbouse"
+        },
+        "fulfillment": {
+          "pickup": "Retrè",
+          "dine_in": "Manje sou plas",
+          "delivery": "Livrezon",
+          "kiosk": "Kyòsk"
+        },
+        "payment": {
+          "unpaid": "Poko peye",
+          "requires_payment": "Peman obligatwa",
+          "paid": "Peye",
+          "failed": "Peman echwe",
+          "refunded": "Ranbouse",
+          "partially_refunded": "Ranbouse an pati"
+        }
       }
     }
   },

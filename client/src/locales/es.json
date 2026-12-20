@@ -56482,6 +56482,43 @@
         "active": "Activa",
         "resolved": "Resuelta",
         "archived": "Archivada"
+      },
+      "orderRail": {
+        "title": "Pedido activo",
+        "assigned": "Asignado a",
+        "multiple": "Este cliente tiene más de un pedido activo aquí, por lo que no se muestra un solo pedido.",
+        "queue": "Turno #{{number}}",
+        "fulfillmentLabel": "Entrega",
+        "paymentLabel": "Pago",
+        "pickupCodeLabel": "Código de recogida",
+        "pickupCodeVerified": "Verificado",
+        "pickupCodePending": "Aún no verificado",
+        "total": "Total",
+        "itemsTruncated": "Se muestran solo los primeros artículos.",
+        "promisedLabel": "Prometido para",
+        "status": {
+          "received": "Recibido",
+          "accepted": "Aceptado",
+          "preparing": "En preparación",
+          "ready": "Listo",
+          "completed": "Completado",
+          "cancelled": "Cancelado",
+          "refunded": "Reembolsado"
+        },
+        "fulfillment": {
+          "pickup": "Recogida",
+          "dine_in": "En el local",
+          "delivery": "A domicilio",
+          "kiosk": "Quiosco"
+        },
+        "payment": {
+          "unpaid": "Sin pagar",
+          "requires_payment": "Pago requerido",
+          "paid": "Pagado",
+          "failed": "Pago fallido",
+          "refunded": "Reembolsado",
+          "partially_refunded": "Reembolso parcial"
+        }
       }
     }
   },

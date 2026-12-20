@@ -122,6 +122,7 @@ const REVIEWED = {
   'controllers/adminFoodOrdersController.js': PLATFORM_ADMIN,
   'controllers/agentFoodRefundActions.js': PLATFORM_ADMIN,
   'controllers/businessController.js': AGGREGATE_ONLY,
+  'controllers/businessMessagingController.js': 'order rail read is conversation-scoped (business_id + customer_id from the authorized row, message-access gated) and store-scoped inline: location-assigned members only see fo.location_id in their active restaurant_location_memberships, mirroring needsAttention countFoodOrders',
   'controllers/foodWalletController.js': CUSTOMER_OR_SELF,
   'controllers/mainAppController.js': CUSTOMER_OR_SELF,
   'controllers/restaurantCreditAdminController.js': PLATFORM_ADMIN,

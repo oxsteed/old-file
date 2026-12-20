@@ -49,6 +49,10 @@ export default function PublicProfileMessenger({
   const [guestVerified, setGuestVerified] = useState(false);
   const [otpPending, setOtpPending] = useState(false);
   const [hasOpened, setHasOpened] = useState(false);
+  const [openConversationId, setOpenConversationId] = useState(null);
+  const handleConversationIdChange = useCallback((conversationId) => {
+    setOpenConversationId(conversationId || null);
+  }, []);
   const savedGuestContact = isGuest ? readGuestContact(helperId, businessId) : null;
 
   useEffect(() => {
@@ -153,7 +157,11 @@ export default function PublicProfileMessenger({
         presence={session?.helperStatus === 'live' ? 'online' : null}
         verified={verified}
         trustStats={trustStats}
-        onOpenFullPage={isGuest ? undefined : () => { onClose?.(); navigate('/messages'); }}
+        onOpenFullPage={isGuest ? undefined : () => {
+          onClose?.();
+          // D-2372: land on this conversation, not the inbox list.
+          navigate(openConversationId ? `/messages/${openConversationId}` : '/messages');
+        }}
         avatarUrl={avatarUrl}
         avatarShape={avatarShape}
         footer={showThread ? disclaimer : null}
@@ -186,6 +194,7 @@ export default function PublicProfileMessenger({
             destination={destination}
             onDestinationChange={onDestinationChange}
             onGuestSessionExpired={handleGuestSessionExpired}
+            onConversationIdChange={handleConversationIdChange}
             aiAvailable={aiAvailable}
             jobContext={jobContext}
           />

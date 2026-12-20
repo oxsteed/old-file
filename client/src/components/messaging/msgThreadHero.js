@@ -139,14 +139,63 @@ export function deriveHelperHero({ money } = {}) {
   };
 }
 
-/** Business ticket hero (item 3, D-1643): only real business-conversation fields. */
+/**
+ * Business ticket hero (item 3, D-1643; order rail D-2369): only real
+ * business-conversation fields plus the server-resolved order rail and
+ * assignee name. The rail is passed through untouched: the server
+ * already decided single vs multiple, and the hero invents nothing.
+ */
 export function deriveBusinessHero({ businessMeta, otherName, jobTitle } = {}) {
   const customer = businessMeta?.customerName || otherName || null;
   const subject = businessMeta?.subject || jobTitle || null;
   const status = businessMeta?.status || null;
   const type = businessMeta?.conversationType || null;
-  if (!customer && !subject && !status && !type) return null;
-  return { customer, subject, status, type };
+  const assignedName = businessMeta?.assignedName || null;
+  const orderRail = businessMeta?.orderRail || null;
+  if (!customer && !subject && !status && !type && !assignedName && !orderRail) return null;
+  return { customer, subject, status, type, assignedName, orderRail };
+}
+
+/** i18n key for a food-order status on the rail, or null when unknown. */
+export function resolveOrderStatusKey(status) {
+  const normalized = String(status || '').toLowerCase();
+  return ['received', 'accepted', 'preparing', 'ready', 'completed', 'cancelled', 'refunded'].includes(normalized)
+    ? `msgMoney.hero.orderRail.status.${normalized}`
+    : null;
+}
+
+/** i18n key for a fulfillment type on the rail, or null when unknown. */
+export function resolveFulfillmentKey(fulfillmentType) {
+  const normalized = String(fulfillmentType || '').toLowerCase();
+  return ['pickup', 'dine_in', 'delivery', 'kiosk'].includes(normalized)
+    ? `msgMoney.hero.orderRail.fulfillment.${normalized}`
+    : null;
+}
+
+/** i18n key for a payment status on the rail, or null when unknown. */
+export function resolvePaymentStatusKey(paymentStatus) {
+  const normalized = String(paymentStatus || '').toLowerCase();
+  return ['unpaid', 'requires_payment', 'paid', 'failed', 'refunded', 'partially_refunded'].includes(normalized)
+    ? `msgMoney.hero.orderRail.payment.${normalized}`
+    : null;
+}
+
+/**
+ * Rail total in the order's own currency (never a USD assumption).
+ * Returns '' when the payload carries no total, so no $0.00 is faked.
+ */
+export function formatOrderTotal(totalCents, currencyCode, locale = 'en') {
+  if (totalCents == null || !Number.isFinite(Number(totalCents))) return '';
+  const amount = Number(totalCents) / 100;
+  const currency = /^[A-Za-z]{3}$/.test(String(currencyCode || ''))
+    ? String(currencyCode).toUpperCase()
+    : null;
+  if (!currency) return amount.toFixed(2);
+  try {
+    return new Intl.NumberFormat(locale || 'en', { style: 'currency', currency }).format(amount);
+  } catch {
+    return `${currency} ${amount.toFixed(2)}`;
+  }
 }
 
 /** No-job hero (item 4). Only the provider side has an action: Send a quote. */
