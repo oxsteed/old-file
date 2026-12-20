@@ -44,7 +44,26 @@ export function touchSession(storage, now = Date.now()) {
   } catch {}
   return id;
 }
+// Root /:slug profile template (D-2361) must never swallow an app route
+// that growth deliberately does not track: a private single-segment path
+// (/wallet, /login, ...) templates to null, never to /:slug.
+const ROOT_SLUG_EXCLUDED_SEGMENTS = new Set([
+  "access", "blog", "bookings", "community", "confirm-email-change",
+  "consultants", "credit", "disputes", "early-access", "faqs", "food-trucks",
+  "forgot-password", "helper-earnings", "house", "household", "impersonate",
+  "invest", "investments", "join", "kits", "lender", "life-dashboard",
+  "login", "marketplace", "messages", "my-properties", "my-quotes", "offers",
+  "oxsteed-credit", "parcels", "press", "pricing", "privacy", "pro",
+  "qr-payments", "quote", "receipts", "referrals", "register",
+  "reset-password", "restaurant-credit", "restaurant-settlement", "safety",
+  "security", "statements", "support", "terms", "top-rated", "trust",
+  "vehicles", "verify", "wallet",
+]);
 export function routeTemplate(pathname, routes) {
+  const singleSegment = /^\/([^/?#]+)\/?$/.exec(String(pathname || ""));
+  if (singleSegment && ROOT_SLUG_EXCLUDED_SEGMENTS.has(singleSegment[1].toLowerCase())) {
+    return null;
+  }
   return (
     [...routes]
       .sort((a, b) => a.includes(":") - b.includes(":") || b.length - a.length)

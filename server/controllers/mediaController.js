@@ -448,8 +448,8 @@ const LINK_URL_BUILDERS = {
     const [restId, itemId] = String(id).split(':');
     return `/restaurants/r/${restId}?dish=${itemId}`;
   },
-  helper: (id) => `/helpers/${encodeURIComponent(String(id))}`,
-  business: (id) => /^\d+$/.test(String(id)) ? `/businesses/public/${id}` : `/b/${encodeURIComponent(String(id))}`,
+  helper: (id) => (/^[0-9a-f-]{36}$/i.test(String(id)) ? `/helpers/${encodeURIComponent(String(id))}` : `/${encodeURIComponent(String(id))}`),
+  business: (id) => /^\d+$/.test(String(id)) ? `/businesses/public/${id}` : `/${encodeURIComponent(String(id))}`,
   job: (id) => `/jobs/public/${id}`,
   tool_rental: (id) => `/tool-rentals/${id}`,
   direct_catalog: (id) => `/direct/skills?item=${id}`,

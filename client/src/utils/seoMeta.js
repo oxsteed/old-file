@@ -119,7 +119,10 @@ const INDEXABLE_ROUTES = [
   { pattern: /^\/how-it-works\/[^/]+$/, key: 'howItWorksArea', dynamic: 'area' },
   { pattern: /^\/how-it-works$/, key: 'howItWorks' },
   { pattern: /^\/helpers$/, key: 'helpers' },
-  { pattern: /^\/helpers\/[^/]+$/, key: 'helperProfile', detailKind: 'helper' },
+  // Typed profile URLs canonicalize to the root /:slug when a slug is in
+  // the URL (D-2361); id URLs keep their path until the page-level PageMeta
+  // (which knows the claimed slug) overrides with the root canonical.
+  { pattern: /^\/helpers\/[^/]+$/, key: 'helperProfile', detailKind: 'helper', canonicalPath: (path) => (/^\/helpers\/[0-9a-f-]{36}$/i.test(path) ? path : `/${path.split('/')[2].toLowerCase()}`) },
   { pattern: /^\/profile\/[^/]+$/, key: 'profile', detailKind: 'helper' },
   { pattern: /^\/jobs\/public\/[^/]+$/, key: 'jobPublic', detailKind: 'job' },
   { pattern: /^\/jobs$/, key: 'jobs' },
@@ -163,9 +166,9 @@ const INDEXABLE_ROUTES = [
   { pattern: /^\/tool-rentals$/, key: 'toolRentals' },
   { pattern: /^\/logistics\/campaigns\/[^/]+$/, key: 'campaignDetail', detailKind: 'campaign' },
   { pattern: /^\/logistics\/campaigns$/, key: 'campaigns' },
-  { pattern: /^\/businesses\/public\/[^/]+$/, key: 'businessProfile', detailKind: 'business' },
-  { pattern: /^\/business\/[^/]+$/, key: 'businessProfile', detailKind: 'business' },
-  { pattern: /^\/b\/[^/]+$/, key: 'businessProfile', detailKind: 'business' },
+  { pattern: /^\/businesses\/public\/[^/]+$/, key: 'businessProfile', detailKind: 'business', canonicalPath: (path) => (/^\/businesses\/public\/\d+$/.test(path) ? path : `/${path.split('/')[3].toLowerCase()}`) },
+  { pattern: /^\/business\/[^/]+$/, key: 'businessProfile', detailKind: 'business', canonicalPath: (path) => (/^\/business\/\d+$/.test(path) ? path.replace('/business/', '/businesses/public/') : `/${path.split('/')[2].toLowerCase()}`) },
+  { pattern: /^\/b\/[^/]+$/, key: 'businessProfile', detailKind: 'business', canonicalPath: (path) => (/^\/b\/\d+$/.test(path) ? path.replace('/b/', '/businesses/public/') : `/${path.split('/')[2].toLowerCase()}`) },
   // OxSteed Media public surfaces. These render only while the media launch
   // flag is on (MediaLaunchGate redirects to / otherwise); the resolver is
   // told the flag by its caller and treats them as redirects when it is off.
@@ -386,6 +389,10 @@ export function resolveRouteMeta(pathname, options = {}) {
     };
   }
 
+  // Root /:slug profiles land here at the route layer: the resolver result
+  // (found vs ambiguous vs unknown) is only known after the API call, so the
+  // generic layer stays noindex and the profile page's PageMeta overrides
+  // with the indexable root canonical once real data loads (D-2361).
   return { noIndex: true, redirect: false, unmatched: true, key: null, canonicalPath: null };
 }
 

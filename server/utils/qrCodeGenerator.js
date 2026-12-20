@@ -95,14 +95,14 @@ exports.generateQRCodeSVG = async (text, options = {}) => {
  * Build a helper profile URL for QR code
  * @param {string} helperId - Helper user ID
  * @param {string} helperName - Helper name (optional, for readability)
- * @param {string} profileSlug - Vanity profile slug (optional; when set, yields the short /h/:slug URL)
+ * @param {string} profileSlug - Vanity profile slug (optional; when set, yields the canonical root /:slug URL)
  * @returns {string} - Full URL to helper's public profile
  */
 exports.buildHelperProfileURL = (helperId, helperName = null, profileSlug = null) => {
   const baseUrl = process.env.APP_URL || process.env.CLIENT_URL || 'http://localhost:3000';
 
   if (profileSlug) {
-    return `${baseUrl}/h/${profileSlug}`;
+    return `${baseUrl}/${profileSlug}`;
   }
 
   return `${baseUrl}/helpers/${helperId}`;

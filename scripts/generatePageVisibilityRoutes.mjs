@@ -263,6 +263,10 @@ function titleFor(routePath) {
 
 function isExcluded(routePath) {
   if (routePath === '*') return true;
+  // Root slug profile (D-2364): a '/:param' exact rule would match every
+  // top-level page, so /:slug is never hideable here. Hiding a profile
+  // stays on its typed routes and profile visibility controls.
+  if (routePath === '/:slug') return true;
   if (routePath === '/admin' || routePath.startsWith('/admin/')) return true;
   if (routePath === '/internal' || routePath.startsWith('/internal/')) return true;
   if (routePath === '/status') return true;

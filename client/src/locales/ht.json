@@ -40951,6 +40951,19 @@
       }
     }
   },
+  "rootSlug": {
+    "ambiguousTitle": "Ki pwofil w ap chèche?",
+    "ambiguousDescription": "Plizyè pwofil OxSteed itilize /{{slug}}. Chwazi sa w te vle a:",
+    "helperProfile": "Pwofil èd",
+    "businessProfile": "Pwofil biznis",
+    "notFoundTitle": "Pwofil la pa jwenn",
+    "notFoundDescription": "Pa gen pwofil piblik OxSteed ki itilize /{{slug}}. Lyen an ka mal ekri, oswa pwofil la pa piblik ankò.",
+    "errorTitle": "Nou pa t ka chaje pwofil sa a",
+    "errorDescription": "Yon pwoblèm rive pandan n ap chèche lyen sa a. Eseye ankò nan yon ti moman.",
+    "retry": "Eseye ankò",
+    "browseHelpers": "Gade èd yo",
+    "goHome": "Ale lakay"
+  },
   "profileSlug": {
     "title": "Lyen pwofil la",
     "description": "Chwazi yon lyen kout epi fasil pou sonje pou pwofil piblik ou a. Premye vini, premye sèvi.",

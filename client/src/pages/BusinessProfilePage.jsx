@@ -1,7 +1,7 @@
 // client/src/pages/BusinessProfilePage.jsx
 //
 // Public-facing business profile page.
-// URLs: /b/:businessId (vanity slug or id), /businesses/public/:businessId and
+// URLs: /:slug (canonical), /b/:businessId, /businesses/public/:businessId and
 // /business/:id - one canonical renderer for every public business URL
 // (GV-1). No auth required to view.
 //
@@ -215,7 +215,7 @@ function mapToHelperProfileData(profile, t) {
     phone:   business.phone,
     website: business.website,
     // Canonical public URL path for this business, vanity-slug aware
-    // (server computes `/b/:slug` when claimed, else `/businesses/public/:id`).
+    // (server computes `/:slug` when claimed, else `/businesses/public/:id`).
     profileUrl: business.profileUrl || businessProfilePath({ businessId: business.id }),
   };
 }
@@ -752,8 +752,9 @@ function ContinuityOperationsPublicSection({ data, t }) {
 
 // ── Main page component ───────────────────────────────────────────────────────
 export default function BusinessProfilePage() {
-  const { id: idParam, businessId: businessIdParam } = useParams();
-  const id        = idParam || businessIdParam;
+  const { id: idParam, businessId: businessIdParam, slug: slugParam } = useParams();
+  // Root /:slug renders this page with a slug param (D-2361).
+  const id        = idParam || businessIdParam || slugParam;
   const navigate  = useNavigate();
   const location  = useLocation();
   const pathnameRef = useRef(location.pathname);
@@ -796,13 +797,15 @@ export default function BusinessProfilePage() {
     try {
       const raw = await getBusinessPublicProfile(id, signal);
       if (signal?.aborted) return;
-      // Canonicalize the short public URLs: once a vanity slug is claimed,
-      // /b/:slug is canonical (in-app /business/:id links keep working).
-      const slug = raw.business?.profile_slug;
-      if (slug && String(id) !== slug && !pathnameRef.current.startsWith('/business/')) {
+      // Canonicalize forever to the root /:slug once claimed (D-2361);
+      // typed /b/ path only for an ambiguous duplicate, which
+      // the server canonicalPath decides (D-2363).
+      const canonicalPath = raw.business?.canonicalPath || raw.business?.profileUrl
+        || businessProfilePath({ businessId: raw.business.id, slug: raw.business?.profile_slug });
+      if (canonicalPath && pathnameRef.current !== canonicalPath) {
         // Keep the query string so tracked-link attribution (utm_*/ref) survives.
         navigate(
-          { pathname: businessProfilePath({ businessId: raw.business.id, slug }), search: window.location.search },
+          { pathname: canonicalPath, search: window.location.search, hash: window.location.hash },
           { replace: true },
         );
       }

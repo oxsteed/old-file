@@ -746,7 +746,7 @@ test('slice B: profile slug lives in Cover, not Visibility', () => {
   assert.match(cover, /profileStudio\.copyLink/);
   assert.match(cover, /data-track="ui\.c78adb519b\.16"/);
   // The Copy link handler builds the URL from the current host (D-1211).
-  assert.match(src, /\$\{window\.location\.origin\}\/h\/\$\{profileSlug\}/);
+  assert.match(src, /\$\{window\.location\.origin\}\/\$\{profileSlug\}/);
 
   const visibility = src.slice(src.indexOf("} else if (section === 'visibility')"));
   assert.doesNotMatch(visibility, /<ProfileSlugField/);

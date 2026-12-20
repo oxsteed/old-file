@@ -127,8 +127,9 @@ describe('public sitemap coverage', () => {
     const res = await request(buildApp()).get('/sitemap.xml');
 
     expect(res.status).toBe(200);
-    // /h/:slug only redirects to /helpers/:param, so the sitemap lists the target.
-    expect(res.text).toContain('<loc>https://oxsteed.com/helpers/maria-plumbing</loc>');
+    // Canonical profile URL is the root /:slug (D-2361); typed aliases redirect.
+    expect(res.text).toContain('<loc>https://oxsteed.com/maria-plumbing</loc>');
+    expect(res.text).not.toContain('<loc>https://oxsteed.com/helpers/maria-plumbing</loc>');
     expect(res.text).not.toContain('<loc>https://oxsteed.com/h/maria-plumbing</loc>');
     // Static guide areas are real public pages.
     expect(res.text).toContain('<loc>https://oxsteed.com/how-it-works/food</loc>');

@@ -15,6 +15,8 @@ const availabilityService = require('../services/helperAvailabilityService');
 const { isIdentityVerified } = require('../services/helperOnboarding');
 const { evaluateOperatingHours } = require('../utils/foodOperatingHours');
 const accessFlags = require('../services/access/flags');
+const { rootSlugPath, typedProfilePath } = require('../utils/profileSlug');
+const { canonicalPathForProfile } = require('../services/profileSlugResolver');
 const { isAiAvailableNow } = require('../services/aiAvailability');
 
 // Saved-search fan-out for newly listed helpers (routes/savedSearches also
@@ -436,7 +438,11 @@ async function listHelpers(req, res, next) {
          hp.insurance_details, hp.license_details,
          hp.is_available_now,
          hp.search_rank_boost,
-         hp.profile_slug
+         hp.profile_slug,
+         (hp.profile_slug IS NOT NULL AND (
+           EXISTS (SELECT 1 FROM businesses bx WHERE bx.profile_slug = hp.profile_slug)
+           OR EXISTS (SELECT 1 FROM profile_slug_history hx WHERE hx.slug = hp.profile_slug AND hx.profile_type = 'business')
+         )) AS root_slug_ambiguous
        FROM users u
        LEFT JOIN helper_profiles hp ON hp.user_id = u.id
        LEFT JOIN businesses pb ON pb.user_id = u.id AND pb.is_primary = TRUE AND pb.is_active = TRUE
@@ -536,7 +542,7 @@ async function listHelpers(req, res, next) {
       const displayName = resolvePublicDisplayName(h);
       return {
         id:               h.id,
-        profileUrl:       h.profile_slug ? `/helpers/${h.profile_slug}` : `/helpers/${h.id}`, // P1-225: no /h/ redirect hop
+        profileUrl:       h.profile_slug && !h.root_slug_ambiguous ? rootSlugPath(h.profile_slug) : typedProfilePath('helper', h.profile_slug, h.id),
         businessName:     displayName,
         ownerName:        displayName,
         avatar:           h.profile_photo_url || '',
@@ -646,7 +652,11 @@ async function listHelpers(req, res, next) {
            u.id AS owner_id, u.first_name AS owner_first, u.last_name AS owner_last,
            u.display_name_preference,
            pb_owner.business_name AS primary_business_name,
-           b.profile_slug
+           b.profile_slug,
+           (b.profile_slug IS NOT NULL AND (
+             EXISTS (SELECT 1 FROM helper_profiles hx WHERE hx.profile_slug = b.profile_slug)
+             OR EXISTS (SELECT 1 FROM profile_slug_history hx WHERE hx.slug = b.profile_slug AND hx.profile_type = 'helper')
+           )) AS root_slug_ambiguous
          FROM businesses b
          JOIN users u ON u.id = b.user_id
          LEFT JOIN helper_profiles hp ON hp.user_id = b.user_id
@@ -712,7 +722,7 @@ async function listHelpers(req, res, next) {
         id:               `biz_${b.id}`,
         businessId:       b.id,
         type:             'business',
-        profileUrl:       b.profile_slug ? `/b/${b.profile_slug}` : `/businesses/public/${b.id}`,
+        profileUrl:       b.profile_slug && !b.root_slug_ambiguous ? rootSlugPath(b.profile_slug) : typedProfilePath('business', b.profile_slug, b.id),
         businessName:     b.business_name,
         ownerName:        resolvePublicDisplayName(b),
         avatar:           b.profile_photo_url || '',
@@ -996,6 +1006,9 @@ async function respondHelperProfile(req, res, next, adminPreview) {
     const availabilityStatus = isOnlineNow ? 'online' : 'offline';
 
     const publicDisplayName = resolvePublicDisplayName(h);
+    const canonicalPath = adminPreview
+      ? typedProfilePath('helper', h.profile_slug, h.id)
+      : await canonicalPathForProfile('helper', h.profile_slug, h.id);
 
     return res.json({
       helper: {
@@ -1004,7 +1017,8 @@ async function respondHelperProfile(req, res, next, adminPreview) {
         currencyCode: h.currency_code || null,
         serviceCountry: h.service_country || null,
         showReviews: h.show_reviews !== false,
-        profileUrl:   h.profile_slug ? `/helpers/${h.profile_slug}` : `/helpers/${h.id}`,
+        profileUrl:   canonicalPath,
+        canonicalPath,
         businessName: publicDisplayName,
         ownerName:    publicDisplayName,
         tagline:      h.profile_headline || '',
