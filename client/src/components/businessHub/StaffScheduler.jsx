@@ -20,6 +20,8 @@ export function StaffScheduler({ businessId, isManager = false }) {
   const [corrections, setCorrections] = useState([]);
   // Portal Phase 2: offline punches that need manager review.
   const [offlineConflicts, setOfflineConflicts] = useState([]);
+  // Portal Phase 1: open shift-ledger disputes awaiting a manager.
+  const [ledgerDisputes, setLedgerDisputes] = useState([]);
   const [loading, setLoading] = useState(false);
   const [showForm, setShowForm] = useState(false);
   const [form, setForm] = useState({ user_id: '', shift_start: '', shift_end: '', role: '', notes: '' });
@@ -192,6 +194,10 @@ export function StaffScheduler({ businessId, isManager = false }) {
           const conf = await api.get(`/businesses/${businessId}/staff/offline-punch/conflicts`);
           setOfflineConflicts((conf.data?.conflicts || []).filter((c) => !c.resolved));
         } catch { setOfflineConflicts([]); }
+        try {
+          const disp = await api.get(`/businesses/${businessId}/staff/shift-ledger-disputes`, { params: { status: 'open' } });
+          setLedgerDisputes(Array.isArray(disp.data?.disputes) ? disp.data.disputes : []);
+        } catch { setLedgerDisputes([]); }
       }
     }
     catch { toast.error(t('businessHub.staffScheduler.toastLoadTimeFail')); }
@@ -222,6 +228,30 @@ export function StaffScheduler({ businessId, isManager = false }) {
       toast.success(t('businessHub.staffScheduler.offlineConflicts.acknowledged'));
       loadTime();
     } catch { toast.error(t('businessHub.staffScheduler.offlineConflicts.acknowledgeFail')); }
+  };
+
+  const resolveLedgerDispute = async (id, status) => {
+    try {
+      await api.post(`/businesses/${businessId}/staff/shift-ledger-disputes/${id}/resolve`, { status });
+      toast.success(t('businessHub.staffScheduler.shiftLedger.decided'));
+      loadTime();
+    } catch { toast.error(t('businessHub.staffScheduler.shiftLedger.decideFail')); }
+  };
+
+  const exportLedger = async (userId) => {
+    try {
+      const res = await api.get(`/businesses/${businessId}/staff/shift-ledger/export`, { params: { user_id: userId } });
+      const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = 'shift-ledger-export.json';
+      link.click();
+      URL.revokeObjectURL(url);
+      toast.success(t(res.data?.chain_verification?.valid
+        ? 'businessHub.staffScheduler.shiftLedger.exportVerified'
+        : 'businessHub.staffScheduler.shiftLedger.exportUnverified'));
+    } catch { toast.error(t('businessHub.staffScheduler.shiftLedger.exportFail')); }
   };
 
   const loadTimeOff = async () => {
@@ -1010,6 +1040,34 @@ export function StaffScheduler({ businessId, isManager = false }) {
                     <button onClick={() => acknowledgeOfflineConflict(c.event_id)} className="staff-sched-correction-approve" data-track="staff_offline_conflict_acknowledge">
                       {t('businessHub.staffScheduler.offlineConflicts.acknowledge')}
                     </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+          {isManager && ledgerDisputes.length > 0 && (
+            <div className="staff-sched-corrections">
+              <div className="staff-sched-corrections-head">
+                <h4>{t('businessHub.staffScheduler.shiftLedger.title')}</h4>
+              </div>
+              <p className="staff-sched-corrections-empty">
+                {t('businessHub.staffScheduler.shiftLedger.body')}
+              </p>
+              {ledgerDisputes.map((d) => (
+                <div key={d.id} className="staff-sched-correction-row">
+                  <div className="staff-sched-correction-text">
+                    <div className="staff-sched-correction-title">
+                      {d.employee_name || ''} · {t(`businessHub.staffScheduler.shiftLedger.categories.${['wrong_time', 'missing_punch', 'break', 'schedule', 'other'].includes(d.category) ? d.category : 'other'}`)}
+                    </div>
+                    <div className="staff-sched-correction-detail">
+                      {d.event_occurred_at ? `${new Date(d.event_occurred_at).toLocaleString(i18n.language)} · ` : ''}
+                      {d.reason}
+                    </div>
+                  </div>
+                  <div className="staff-sched-correction-actions">
+                    <button onClick={() => resolveLedgerDispute(d.id, 'resolved')} className="staff-sched-correction-approve" data-track="staff_shift_ledger_dispute_resolve">{t('businessHub.staffScheduler.shiftLedger.resolve')}</button>
+                    <button onClick={() => resolveLedgerDispute(d.id, 'rejected')} className="staff-sched-correction-reject" data-track="staff_shift_ledger_dispute_reject">{t('businessHub.staffScheduler.shiftLedger.reject')}</button>
+                    <button onClick={() => exportLedger(d.employee_user_id)} className="staff-sched-correction-approve" data-track="staff_shift_ledger_export">{t('businessHub.staffScheduler.shiftLedger.export')}</button>
                   </div>
                 </div>
               ))}

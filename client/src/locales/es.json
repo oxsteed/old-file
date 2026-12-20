@@ -10409,6 +10409,25 @@
         "decided": "Corrección decidida",
         "decideFail": "No se pudo decidir la corrección"
       },
+      "shiftLedger": {
+        "title": "Impugnaciones del registro de turnos",
+        "body": "Un empleado impugnó un registro de su libro de turnos. Resolver cierra la impugnación; no cambia el fichaje ni el pago. Use una corrección de fichaje si el registro debe cambiar.",
+        "resolve": "Resolver",
+        "reject": "Rechazar",
+        "export": "Exportar registro",
+        "decided": "Impugnación decidida",
+        "decideFail": "No se pudo decidir la impugnación",
+        "exportVerified": "Exportación descargada. La cadena del registro se verificó.",
+        "exportUnverified": "Exportación descargada. La cadena no se pudo verificar por completo; revise el archivo.",
+        "exportFail": "La exportación falló",
+        "categories": {
+          "wrong_time": "Hora incorrecta",
+          "missing_punch": "Fichaje faltante",
+          "break": "Problema de descanso",
+          "schedule": "Problema de horario",
+          "other": "Otra cosa"
+        }
+      },
       "offlineConflicts": {
         "title": "Fichajes sin conexión por revisar",
         "body": "Estos fichajes se registraron sin conexión y no pudieron aplicarse automáticamente. Confirmar cierra la revisión; no cambia el fichaje. Usa una corrección si el registro debe cambiar.",
@@ -34626,6 +34645,52 @@
       "offlineSyncing": "Sincronizando..."
     },
     "employeePortal": {
+      "ledger": {
+        "title": "Mi registro de turnos",
+        "note": "Cada fichaje, descanso, publicación de horario y cambio de un gerente en su registro, en orden. Los registros no se pueden editar ni borrar; si uno está mal, impúgnelo y un gerente lo revisará.",
+        "loadError": "No se pudo cargar su registro de turnos.",
+        "empty": "Aún no hay registros de turnos. Los nuevos fichajes y cambios de horario aparecerán aquí.",
+        "byManager": "por {{name}}",
+        "bySystem": "cerrado por el sistema",
+        "offlineSynced": "sincronizado sin conexión",
+        "disputeButton": "Impugnar",
+        "disputeOpen": "Impugnación abierta",
+        "categoryLabel": "¿Qué está mal?",
+        "reasonLabel": "Cuéntele a su gerente qué pasó",
+        "submitDispute": "Enviar impugnación",
+        "disputeSubmitted": "Impugnación enviada. Un gerente la revisará; su registro y su pago no cambian hasta que se apruebe una corrección.",
+        "actionError": "Eso no se guardó. Revise su conexión e inténtelo de nuevo.",
+        "loadOlder": "Cargar registros anteriores",
+        "myDisputes": "Mis impugnaciones",
+        "events": {
+          "shift_published": "Turno publicado",
+          "clock_in": "Entrada registrada",
+          "clock_out": "Salida registrada",
+          "break_start": "Descanso iniciado",
+          "break_end": "Descanso terminado",
+          "attestation": "Declaración de descanso",
+          "correction_requested": "Corrección solicitada",
+          "correction_approved": "Corrección aprobada",
+          "correction_rejected": "Corrección rechazada",
+          "manager_edit": "Un gerente cambió este registro",
+          "void": "Registro anulado por un gerente",
+          "dispute_opened": "Impugnación abierta",
+          "dispute_resolved": "Impugnación decidida",
+          "generic": "Registro de turno"
+        },
+        "categories": {
+          "wrong_time": "Hora incorrecta",
+          "missing_punch": "Fichaje faltante",
+          "break": "Problema de descanso",
+          "schedule": "Problema de horario",
+          "other": "Otra cosa"
+        },
+        "disputeStatus": {
+          "open": "Abierta, esperando a un gerente",
+          "resolved": "Resuelta",
+          "rejected": "No aceptada"
+        }
+      },
       "title": "Portal del empleado",
       "tabs": {
         "myshift": "Mi turno",

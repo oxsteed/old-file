@@ -116,6 +116,18 @@ const OVERRIDES = {
   'public.restaurant_runner_tasks.proof_code_issued_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
   'public.restaurant_runner_settlements.paid_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
   'public.restaurant_runner_settlements.reversed_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  // Portal Phase 1 shift ledger (D-2385..D-2388): closed enums, actor
+  // FKs, hashes, and the service-generated idempotency key are
+  // operational; payload is whitelist-minimized in the service (no
+  // coordinates/IP/PIN/description); free-text reasons stay named debt.
+  'public.restaurant_shift_ledger_events.event_type': ['O1', 'plaintext-justified', 'Closed ledger event-type enum, check-constrained; not user content.'],
+  'public.restaurant_shift_ledger_events.actor_role': ['O1', 'plaintext-justified', 'Closed actor-role enum (employee/manager/system), check-constrained; not user content.'],
+  'public.restaurant_shift_ledger_events.source': ['O1', 'plaintext-justified', 'Closed source enum (portal/manager/offline_sync/system), check-constrained; not user content.'],
+  'public.restaurant_shift_ledger_events.actor_user_id': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.restaurant_shift_ledger_events.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key (fact ids); carries no user content.'],
+  'public.restaurant_shift_ledger_events.store_timezone': ['O1', 'plaintext-justified', 'IANA timezone code of the store at punch time; needed to render work dates.'],
+  'public.restaurant_shift_ledger_disputes.category': ['O1', 'plaintext-justified', 'Closed dispute-category enum, check-constrained; not user content.'],
+  'public.restaurant_shift_ledger_disputes.resolved_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
 };
 
 const O1_JUSTIFICATIONS = {
