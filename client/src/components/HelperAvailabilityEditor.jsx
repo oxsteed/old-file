@@ -21,7 +21,14 @@ import { copyWeekdaySlotsToSaturday } from '../utils/profileStudio';
 import { toast } from 'sonner';
 import '../styles/HelperAvailabilityEditor.css';
 
-const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+// Day labels come from Intl in the active locale; index 0 is Sunday
+// (2023-01-01 was a Sunday), matching day_of_week on the server.
+const DAY_REFERENCE = new Date(2023, 0, 1);
+function dayName(index, locale) {
+  const d = new Date(DAY_REFERENCE);
+  d.setDate(1 + index);
+  return d.toLocaleDateString(locale, { weekday: 'long' });
+}
 // Slice B (mockup): the week grid reads Monday first, Sunday last.
 const RENDER_ORDER = [1, 2, 3, 4, 5, 6, 0];
 const COMMON_TIMES = Array.from({ length: 48 }, (_, i) =>
@@ -30,28 +37,31 @@ const COMMON_TIMES = Array.from({ length: 48 }, (_, i) =>
 function makeDefaultSlots() {
   // Item 2/8: no invented schedule. Every day starts off until the
   // helper turns it on; times are only a picker starting point.
-  return DAY_NAMES.map((_, i) => ({
+  return [0, 1, 2, 3, 4, 5, 6].map((i) => ({
     day: i, active: false, start: '09:00', end: '17:00', start2: '', end2: '',
   }));
 }
 
-function to12(hhmm) {
+function formatTime(hhmm, locale) {
   if (!hhmm) return '';
-  const [h, m] = hhmm.split(':').map(Number);
-  const ampm = h < 12 ? 'AM' : 'PM';
-  return `${h % 12 || 12}:${String(m).padStart(2, '0')} ${ampm}`;
+  const [h, m] = String(hhmm).substring(0, 5).split(':').map(Number);
+  const d = new Date(2023, 0, 1, h, m);
+  return d.toLocaleTimeString(locale, { hour: 'numeric', minute: '2-digit' });
 }
 
 export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef, onDirtyChange } = {}) {
   const onTemplateLoadedRef = useRef(onTemplateLoaded);
   onTemplateLoadedRef.current = onTemplateLoaded;
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const locale = i18n.resolvedLanguage || i18n.language;
+  const to12 = (hhmm) => formatTime(hhmm, locale);
 
   const [slots, setSlots]         = useState(makeDefaultSlots());
   const [overrides, setOverrides] = useState([]);
   const [saving, setSaving]       = useState(false);
   const [loading, setLoading]     = useState(true);
   const [loadError, setLoadError] = useState(false);
+  const [serverTimezone, setServerTimezone] = useState(undefined);
   const baselineRef = useRef('');
 
   // Override form state
@@ -94,6 +104,9 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef, on
       }
 
       setOverrides(ovrRes.data?.overrides || []);
+      // The server interprets these wall-clock times in the helper's
+      // profile timezone, not the browser's; label that truth (D-2365).
+      setServerTimezone(tplRes.data?.timezone ?? ovrRes.data?.timezone ?? null);
       onTemplateLoadedRef.current?.(tplRows);
     } catch { setLoadError(true); }
     finally { setLoading(false); }
@@ -121,9 +134,14 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef, on
 
   async function handleSave() {
     const activeSlots = slots.filter(s => s.active);
-    const errors = activeSlots.filter(s => !s.start || !s.end || s.end <= s.start);
+    // A split shift that is half-set, backwards, or overlapping the main
+    // window blocks the save; it is never silently dropped (D-2367).
+    const errors = activeSlots.filter(s => !s.start || !s.end || s.end <= s.start
+      || (!!s.start2 !== !!s.end2)
+      || (s.start2 && s.end2 && (s.end2 <= s.start2
+        || (s.start2 < s.end && s.end2 > s.start))));
     if (errors.length) {
-      toast.error(t('availability.fixTimes', { defaultValue: 'Please fix the highlighted time errors before saving.' }));
+      toast.error(t('availability.fixTimes'));
       return;
     }
 
@@ -139,9 +157,9 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef, on
       baselineRef.current = JSON.stringify(slots);
       onDirtyChange?.(false);
       onTemplateLoadedRef.current?.(activeSlots);
-      toast.success(t('availability.saved', { defaultValue: 'Availability saved! Customers can now see your open slots when accepting your bids.' }));
+      toast.success(t('availability.saved'));
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('availability.saveError', { defaultValue: 'Failed to save availability.' }));
+      toast.error(err?.response?.data?.error || t('availability.saveError'));
     } finally {
       setSaving(false);
     }
@@ -175,7 +193,7 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef, on
       });
       toast.success(overrideKind === 'travel'
         ? t('availability.travelAdded')
-        : t('availability.overrideAdded', { defaultValue: 'Day blocked.' }));
+        : t('availability.overrideAdded'));
       setOverrideDate('');
       setOverrideReason('');
       setOverrideKind('time_off');
@@ -184,7 +202,7 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef, on
       setShowOverrideForm(false);
       loadTemplate();
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('availability.overrideError', { defaultValue: 'Failed to block date.' }));
+      toast.error(err?.response?.data?.error || t('availability.overrideError'));
     } finally {
       setSavingOverride(false);
     }
@@ -195,7 +213,7 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef, on
       await api.delete(`/helper-profile/availability/overrides/${id}`);
       setOverrides(prev => prev.filter(o => o.id !== id));
     } catch {
-      toast.error(t('availability.deleteOverrideError', { defaultValue: 'Failed to remove.' }));
+      toast.error(t('availability.deleteOverrideError'));
     }
   }
 
@@ -205,7 +223,7 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef, on
     return (
       <div className="hae-loading">
         <div className="hae-spinner" />
-        <span>{t('availability.loading', { defaultValue: 'Loading your availability…' })}</span>
+        <span>{t('availability.loading')}</span>
       </div>
     );
   }
@@ -227,18 +245,20 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef, on
       {/* Header */}
       <div className="hae-header">
         <div>
-          <h2 className="hae-title">{t('availability.title', { defaultValue: 'Your Weekly Availability' })}</h2>
+          <h2 className="hae-title">{t('availability.title')}</h2>
           <p className="hae-subtitle">
-            {t('availability.timezoneLabel', { tz: Intl.DateTimeFormat().resolvedOptions().timeZone || '' })}
+            {serverTimezone
+              ? t('availability.timezoneLabel', { tz: serverTimezone })
+              : t('availability.timezoneUnset')}
           </p>
           <p className="hae-subtitle">
-            {t('availability.subtitle', { defaultValue: 'Set your typical working hours. Customers see these slots when they accept your bids, giving you the perfect job at the right time.' })}
+            {t('availability.subtitle')}
           </p>
         </div>
         <button className="hae-save-btn" onClick={handleSave} disabled={saving} data-track="ui.008c76b67b.1">
           {saving
-            ? t('availability.saving', { defaultValue: 'Saving…' })
-            : t('availability.save', { defaultValue: 'Save Schedule' })}
+            ? t('availability.saving')
+            : t('availability.save')}
         </button>
       </div>
 
@@ -255,9 +275,9 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef, on
                   type="checkbox"
                   checked={slot.active}
                   onChange={() => toggleDay(i)}
-                  aria-label={DAY_NAMES[i]} data-track="ui.008c76b67b.2"
+                  aria-label={dayName(i, locale)} data-track="ui.008c76b67b.2"
                 />
-                <span className="hae-day-label">{DAY_NAMES[i]}</span>
+                <span className="hae-day-label">{dayName(i, locale)}</span>
               </label>
 
               {/* Time pickers */}
@@ -266,7 +286,7 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef, on
                   <select
                     value={slot.start}
                     onChange={e => updateSlot(i, 'start', e.target.value)}
-                    aria-label={`${DAY_NAMES[i]} start time`}
+                    aria-label={`${dayName(i, locale)} ${t('availability.startTime')}`}
                     className="hae-time-select"
                   >
                     {COMMON_TIMES.map(t => (
@@ -277,7 +297,7 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef, on
                   <select
                     value={slot.end}
                     onChange={e => updateSlot(i, 'end', e.target.value)}
-                    aria-label={`${DAY_NAMES[i]} end time`}
+                    aria-label={`${dayName(i, locale)} ${t('availability.endTime')}`}
                     className="hae-time-select"
                   >
                     {COMMON_TIMES.filter(t => t > slot.start).map(t => (
@@ -286,18 +306,18 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef, on
                   </select>
                   {hasError && (
                     <span className="hae-error-badge" aria-live="polite">
-                      {t('availability.endAfterStart', { defaultValue: 'End must be after start' })}
+                      {t('availability.endAfterStart')}
                     </span>
                   )}
                   {slot.start2 ? (
                     <>
                       <select value={slot.start2} onChange={e => updateSlot(i, 'start2', e.target.value)}
-                        aria-label={`${DAY_NAMES[i]} second start time`} className="hae-time-select">
+                        aria-label={`${dayName(i, locale)} ${t('availability.startTime')} 2`} className="hae-time-select">
                         {COMMON_TIMES.map(t => <option key={t} value={t}>{to12(t)}</option>)}
                       </select>
                       <span className="hae-time-dash">–</span>
                       <select value={slot.end2} onChange={e => updateSlot(i, 'end2', e.target.value)}
-                        aria-label={`${DAY_NAMES[i]} second end time`} className="hae-time-select">
+                        aria-label={`${dayName(i, locale)} ${t('availability.endTime')} 2`} className="hae-time-select">
                         {COMMON_TIMES.filter(t => t > slot.start2).map(t => <option key={t} value={t}>{to12(t)}</option>)}
                       </select>
                       <button type="button" onClick={() => { updateSlot(i, 'start2', ''); updateSlot(i, 'end2', ''); }} data-track="ui.008c76b67b.9">
@@ -338,22 +358,22 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef, on
           date, so removing them would silently drop functionality. */}
       <div className="hae-overrides-section">
         <div className="hae-overrides-header">
-          <h3>{t('availability.blockDates', { defaultValue: 'Block Specific Dates' })}</h3>
+          <h3>{t('availability.blockDates')}</h3>
           <button className="hae-add-override-btn" onClick={() => setShowOverrideForm(v => !v)} data-track="ui.008c76b67b.3">
             {showOverrideForm
-              ? t('availability.cancel', { defaultValue: 'Cancel' })
-              : t('availability.blockADate', { defaultValue: '+ Block a date' })}
+              ? t('availability.cancel')
+              : t('availability.blockADate')}
           </button>
         </div>
         <p className="hae-overrides-hint">
-          {t('availability.blockHint', { defaultValue: 'Block out holidays, vacations, or any day you\'re unavailable, even if your weekly schedule would normally show you as open.' })}
+          {t('availability.blockHint')}
         </p>
 
         {showOverrideForm && (
           <form className="hae-override-form" onSubmit={handleAddOverride} data-track="ui.008c76b67b.4">
             <div className="hae-override-fields">
               <div className="hae-field">
-                <label>{t('availability.date', { defaultValue: 'Date' })}</label>
+                <label>{t('availability.date')}</label>
                 <input
                   type="date"
                   value={overrideDate}
@@ -388,22 +408,22 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef, on
                 </select>
               </div>
               <div className="hae-field">
-                <label>{t('availability.reason', { defaultValue: 'Reason (optional)' })}</label>
+                <label>{t('availability.reason')}</label>
                 <input
                   type="text"
                   value={overrideReason}
                   onChange={e => setOverrideReason(e.target.value)}
-                  placeholder={t('availability.reasonPlaceholder', { defaultValue: 'e.g. Holiday, Personal day' })}
+                  placeholder={t('availability.reasonPlaceholder')}
                   maxLength={120}
                 />
               </div>
             </div>
             <button type="submit" className="hae-save-btn" disabled={savingOverride} data-track="ui.008c76b67b.5">
               {savingOverride
-                ? t('availability.blocking', { defaultValue: 'Blocking…' })
+                ? t('availability.blocking')
                 : overrideKind === 'travel'
                   ? t('availability.blockTravel')
-                  : t('availability.blockDay', { defaultValue: 'Block this day' })}
+                  : t('availability.blockDay')}
             </button>
           </form>
         )}
@@ -413,7 +433,7 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef, on
             {overrides.map(o => (
               <li key={o.id} className="hae-override-item">
                 <span className="hae-override-date">
-                  {new Date(o.override_date + 'T12:00:00').toLocaleDateString(undefined, {
+                  {new Date(o.override_date + 'T12:00:00').toLocaleDateString(locale, {
                     weekday: 'short', month: 'short', day: 'numeric', year: 'numeric',
                   })}
                 </span>
@@ -423,7 +443,7 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef, on
                 <button
                   className="hae-remove-override"
                   onClick={() => handleDeleteOverride(o.id)}
-                  aria-label={`Remove block for ${o.override_date}`} data-track="ui.008c76b67b.6"
+                  aria-label={t('availability.removeBlockFor', { date: o.override_date })} data-track="ui.008c76b67b.6"
                 >
                   ✕
                 </button>
@@ -434,7 +454,7 @@ export default function HelperAvailabilityEditor({ onTemplateLoaded, saveRef, on
 
         {overrides.length === 0 && !showOverrideForm && (
           <p className="hae-no-overrides">
-            {t('availability.noOverrides', { defaultValue: 'No dates blocked yet.' })}
+            {t('availability.noOverrides')}
           </p>
         )}
       </div>

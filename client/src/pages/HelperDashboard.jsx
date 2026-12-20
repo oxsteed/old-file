@@ -52,6 +52,9 @@ const SHOW_HELPER_SUBSCRIPTIONS = LAUNCH_VISIBILITY.subscriptions;
 const SHOW_HELPER_COMMUNITY_PULSE = LAUNCH_VISIBILITY.personalLifeDashboard;
 const SHOW_HELPER_BACKGROUND_CHECKS = LAUNCH_VISIBILITY.backgroundChecks;
 const SHOW_HELPER_TOOL_RENTALS = LAUNCH_VISIBILITY.toolRentals;
+// D-2368: the tab router allowlist derives from the same launch flags as
+// the visible tab list below. Legacy tabs used to render as buttons while
+// the router rejected them, so clicks and deep links bounced to pulse.
 const FOCUSED_HELPER_DASHBOARD_TABS = new Set([
   'pulse',
   'work',
@@ -64,6 +67,8 @@ const FOCUSED_HELPER_DASHBOARD_TABS = new Set([
   ...(SHOW_HELPER_AI_KNOWLEDGE ? ['aiKnowledge'] : []),
   ...(SHOW_HELPER_EARNINGS ? ['earnings'] : []),
   ...(SHOW_HELPER_INVOICES ? ['invoices'] : []),
+  ...(SHOW_LEGACY_HELPER_LIFE_TABS ? ['money', 'home', 'goals', 'personalcare', 'carcare'] : []),
+  ...(SHOW_LEGACY_HELPER_PRODUCTS_TAB ? ['products'] : []),
 ]);
 
 const focusedTab = (requested) => {
@@ -1323,14 +1328,20 @@ export default function HelperDashboard() {
   };
 
   // ── Directory listing toggle ──────────────────────────────────────────────
-  const [isListed, setIsListed] = useState(user?.is_listed !== false);
+  // D-2365: unknown is its own state. Until the server answers (or if the
+  // check fails) the shell must not claim online or offline, and the
+  // toggle stays disabled so a click cannot flip an unseen state.
+  const [isListed, setIsListed] = useState(null);
+  const [listingStatusError, setListingStatusError] = useState(false);
   const [listingLoading, setListingLoading] = useState(false);
 
-  useEffect(() => {
+  const loadListingStatus = useCallback(() => {
+    setListingStatusError(false);
     api.get('/helpers/me/listing')
       .then(r => setIsListed(!!r.data?.is_listed))
-      .catch(() => {});
+      .catch(() => { setIsListed(null); setListingStatusError(true); });
   }, []);
+  useEffect(() => { loadListingStatus(); }, [loadListingStatus]);
 
   const handleToggleListing = async (newStatus) => {
     setListingLoading(true);
@@ -1356,14 +1367,17 @@ export default function HelperDashboard() {
   };
 
   // ── Live chat availability toggle ──────────────────────────────────────────
-  const [isLiveAvailable, setIsLiveAvailable] = useState(false);
+  const [isLiveAvailable, setIsLiveAvailable] = useState(null);
+  const [liveStatusError, setLiveStatusError] = useState(false);
   const [liveAvailLoading, setLiveAvailLoading] = useState(false);
 
-  useEffect(() => {
+  const loadLiveStatus = useCallback(() => {
+    setLiveStatusError(false);
     api.get('/helpers/me/availability')
       .then(r => setIsLiveAvailable(!!r.data?.is_available_now))
-      .catch(() => {});
+      .catch(() => { setIsLiveAvailable(null); setLiveStatusError(true); });
   }, []);
+  useEffect(() => { loadLiveStatus(); }, [loadLiveStatus]);
 
   const handleToggleLiveAvailability = async (newStatus) => {
     setLiveAvailLoading(true);
@@ -1408,7 +1422,7 @@ export default function HelperDashboard() {
     { id: 'pulse',        label: t('helperDashboard.tabs.overview', { defaultValue: 'Overview' }) },
     { id: 'editprofile',  label: t('helperDashboard.tabs.editProfile') },
     { id: 'work', label: t('helperWork.boardTitle') },
-    { id: 'availability', label: t('helperDashboard.tabs.availability', { defaultValue: 'Availability' }) },
+    { id: 'availability', label: t('helperDashboard.tabs.availability') },
     ...(SHOW_HELPER_AI_KNOWLEDGE && aiAvailable ? [{ id: 'aiKnowledge', label: t('helperDashboard.tabs.aiKnowledge') }] : []),
     ...(SHOW_HELPER_EARNINGS ? [{ id: 'earnings', label: t('helperDashboard.tabs.earnings') }] : []),
     { id: 'quotes',       label: t('helperDashboard.tabs.quotes') },
@@ -1448,7 +1462,13 @@ export default function HelperDashboard() {
             <div className="helper-dashboard-hero__main">
               <div className="helper-dashboard-hero__eyebrow">
                 <span className="helper-dashboard-hero__eyebrow-dot" aria-hidden="true" />
-                {t('helperDashboard.workspaceEyebrow', { defaultValue: 'Your OxSteed workspace' })}
+                {(() => {
+                  const identity = user?.business_name
+                    || `${user?.first_name || ''} ${user?.last_name || ''}`.trim()
+                    || displayName;
+                  return identity ? `${identity} · ` : '';
+                })()}
+                {t('helperDashboard.workspaceLabel')}
               </div>
               <h1 id="helper-workspace-heading" className="helper-dashboard-hero__title">
                 {t('dashboard.welcome', { name: displayName || user?.first_name || 'there' })}
@@ -1778,10 +1798,10 @@ export default function HelperDashboard() {
             <div className="helper-availability-card__header">
               <div>
                 <p className="helper-availability-card__eyebrow">
-                  {t('helperDashboard.availabilityTitle', { defaultValue: 'Availability' })}
+                  {t('helperDashboard.availabilityTitle')}
                 </p>
                 <h2 id="helper-availability-heading">
-                  {t('helperDashboard.availabilityHint', { defaultValue: 'Choose how customers can find and reach you.' })}
+                  {t('helperDashboard.availabilityHint')}
                 </h2>
               </div>
             </div>
@@ -1792,18 +1812,22 @@ export default function HelperDashboard() {
                   <div className={`helper-availability-row__dot ${isListed ? 'helper-availability-row__dot--directory' : ''}`} />
                   <div>
                     <p className="helper-availability-row__status">
-                      {isListed ? t('helperDashboard.online') : t('helperDashboard.offline')}
+                      {isListed === null
+                        ? t('helperDashboard.statusUnknown')
+                        : isListed ? t('helperDashboard.online') : t('helperDashboard.offline')}
                     </p>
-                    <p className="helper-availability-row__label">{t('helperDashboard.directoryStatus')}</p>
+                    <p className="helper-availability-row__label">
+                      {listingStatusError ? t('helperDashboard.statusCheckFailed') : t('helperDashboard.directoryStatus')}
+                    </p>
                   </div>
                 </div>
                 <Btn
                   variant={isListed ? 'secondary' : 'primary'}
                   className="helper-availability-row__button"
-                  onClick={() => handleToggleListing(!isListed)}
+                  onClick={() => (isListed === null ? loadListingStatus() : handleToggleListing(!isListed))}
                   disabled={listingLoading}
                 >
-                  {isListed ? t('helperDashboard.goOffline') : t('helperDashboard.goOnline')}
+                  {isListed === null ? t('common.retry') : isListed ? t('helperDashboard.goOffline') : t('helperDashboard.goOnline')}
                 </Btn>
               </div>
 
@@ -1812,18 +1836,22 @@ export default function HelperDashboard() {
                   <div className={`helper-availability-row__dot helper-availability-row__dot--live ${isLiveAvailable ? 'helper-availability-row__dot--active' : ''}`} />
                   <div>
                     <p className="helper-availability-row__status">
-                      {isLiveAvailable ? t('helperDashboard.liveNow') : t('helperDashboard.notLive')}
+                      {isLiveAvailable === null
+                        ? t('helperDashboard.statusUnknown')
+                        : isLiveAvailable ? t('helperDashboard.liveNow') : t('helperDashboard.notLive')}
                     </p>
-                    <p className="helper-availability-row__label">{t('helperDashboard.liveStatus')}</p>
+                    <p className="helper-availability-row__label">
+                      {liveStatusError ? t('helperDashboard.statusCheckFailed') : t('helperDashboard.liveStatus')}
+                    </p>
                   </div>
                 </div>
                 <Btn
                   variant={isLiveAvailable ? 'secondary' : 'primary'}
                   className="helper-availability-row__button"
-                  onClick={() => handleToggleLiveAvailability(!isLiveAvailable)}
+                  onClick={() => (isLiveAvailable === null ? loadLiveStatus() : handleToggleLiveAvailability(!isLiveAvailable))}
                   disabled={liveAvailLoading}
                 >
-                  {isLiveAvailable ? t('helperDashboard.goOffline') : t('helperDashboard.goLive')}
+                  {isLiveAvailable === null ? t('common.retry') : isLiveAvailable ? t('helperDashboard.goOffline') : t('helperDashboard.goLive')}
                 </Btn>
               </div>
             </div>

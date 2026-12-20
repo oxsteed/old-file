@@ -7793,6 +7793,13 @@
       "statusPaid": "Peye"
     },
     "workspaceEyebrow": "Espas travay OxSteed ou",
+    "workspaceLabel": "Espas èd · Powered by OxSteed",
+    "statusUnknown": "Estaiti pa konnen",
+    "statusCheckFailed": "Nou pa t ka verifye estaiti sa a. Anyen pa t chanje.",
+    "removePhoto": "Retire foto a",
+    "workPhoto": "Foto travay",
+    "galleryCount": "{{count}} sou {{max}} foto",
+    "galleryFull": "Galri ou plen. Retire yon foto anvan ou ajoute yon lòt.",
     "customerLaneEyebrow": "Lòt bò OxSteed",
     "customerLaneTitle": "Ou bezwen yon kout men?",
     "customerLaneCopy": "Kont èd ou a se kont kliyan ou tou. Fè travay, rezève èd lokal, oswa kòmande manje san ou pa kreye yon lòt pwofil.",
@@ -18725,6 +18732,8 @@
     "copyWeekdays": "Kopye Len-Van nan Samdi",
     "loadError": "Pa t ka chaje orè w. Anyen pa chanje.",
     "timezoneLabel": "Lè nan {{tz}}",
+    "timezoneUnset": "Mete zòn lè ou nan Paramèt pou lè sa yo li nan lè lokal ou.",
+    "removeBlockFor": "Retire blokaj pou {{date}}",
     "addSplit": "Ajoute dezyèm peryòd",
     "removeSplit": "Retire dezyèm peryòd",
     "copiedToSaturday": "Samdi a kounye a menm jan ak Lendi."
@@ -50478,6 +50487,7 @@
     "postFailed": "Pa ka pibliye",
     "post": "Pibliye",
     "composePlaceholder": "Pataje yon nouvèl...",
+    "loadFailed": "Nou pa t ka chaje pòs ou yo.",
     "empty": "Pa gen pòs ankò. Pataje premye nouvèl ou anwo a."
   },
   "inventoryHelp": {

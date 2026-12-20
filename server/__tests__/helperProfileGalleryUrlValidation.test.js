@@ -57,6 +57,6 @@ test('stores the validated gallery URL', async () => {
   expect(res.status).toBe(201);
   expect(pool.query).toHaveBeenCalledWith(
     expect.stringContaining('INSERT INTO helper_gallery'),
-    ['helper-123', 'https://www.oxsteed.com/photos/g1.jpg', null, 0]
+    ['helper-123', 'https://www.oxsteed.com/photos/g1.jpg', null, 0, 30]
   );
 });
