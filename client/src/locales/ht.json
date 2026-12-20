@@ -48174,7 +48174,15 @@
     "lowStockAlerts": "Low Stock Alerts",
     "reorderLevel": "Reorder Level",
     "stock": "Stock",
-    "updated": "Inventory updated"
+    "updated": "Inventory updated",
+    "stockHistory": "Istwa stock",
+    "movementSale": "Vant",
+    "movementReturn": "Retou",
+    "movementRestock": "Ranpli stock",
+    "movementInitial": "Stock inisyal",
+    "movementAdjustment": "Ajisteman",
+    "movementDamage": "Domaj",
+    "noStockHistory": "Pa gen mouvman stock ankò"
   },
   "closeMenu": "Close menu",
   "openMenu": "Open menu",

@@ -19,6 +19,7 @@ export function ProductManagement({ businessId }) {
   const [selectedProduct, setSelectedProduct] = useState(null);
   const [showVariantModal, setShowVariantModal] = useState(false);
   const [lowStockAlerts, setLowStockAlerts]   = useState([]);
+  const [stockHistory, setStockHistory]       = useState([]);
 
   const [productForm, setProductForm] = useState({
     name: '', category: '', description: '', price: '', cost: '', sku: '',
@@ -56,6 +57,15 @@ export function ProductManagement({ businessId }) {
     loadProducts();
     loadLowStockAlerts();
   }, [loadProducts, loadLowStockAlerts]);
+
+  useEffect(() => {
+    if (!selectedProduct) { setStockHistory([]); return; }
+    let cancelled = false;
+    api.get(`/businesses/${businessId}/products/${selectedProduct.id}/stock-history`)
+      .then(res => { if (!cancelled) setStockHistory(res.data.data || []); })
+      .catch(() => { if (!cancelled) setStockHistory([]); });
+    return () => { cancelled = true; };
+  }, [businessId, selectedProduct]);
 
   const handleCreateProduct = async (e) => {
     e.preventDefault();
@@ -302,6 +312,33 @@ export function ProductManagement({ businessId }) {
               </table>
             </div>
           )}
+          <div className="pm-detail-section">
+            <h4>{t('inventory.stockHistory')}</h4>
+            {stockHistory.length === 0 ? (
+              <p>{t('inventory.noStockHistory')}</p>
+            ) : (
+              <table className="pm-variant-table">
+                <tbody>
+                  {stockHistory.map(entry => (
+                    <tr key={entry.id}>
+                      <td>{{
+                        sale: t('inventory.movementSale'),
+                        return: t('inventory.movementReturn'),
+                        restock: t('inventory.movementRestock'),
+                        initial: t('inventory.movementInitial'),
+                        adjustment: t('inventory.movementAdjustment'),
+                        damage: t('inventory.movementDamage'),
+                      }[entry.changeType] || entry.changeType}</td>
+                      <td>{entry.variantName} ({entry.sku})</td>
+                      <td>{entry.quantityChange > 0 ? `+${entry.quantityChange}` : entry.quantityChange}</td>
+                      <td>{entry.reason || ''}</td>
+                      <td>{new Date(entry.createdAt).toLocaleDateString()}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </div>
         </div>
       )}
     </div>

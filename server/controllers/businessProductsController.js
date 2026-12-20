@@ -17,6 +17,7 @@ const pool = require('../db');
 const { AppError } = require('../utils/apiError');
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
+const marketplaceSync = require('../services/businessProductMarketplaceSync');
 
 // ── List products ────────────────────────────────────────────────────────────
 async function listProducts(req, res, next) {
@@ -269,6 +270,22 @@ async function updateProduct(req, res, next) {
     );
     if (!result.rows.length) throw new AppError('Product not found', 404, 'not_found');
 
+    // Keep a published mirror honest: name/price edits republish,
+    // deactivation unpublishes. If republishing fails, unpublish
+    // rather than keep selling at the stale mirror price.
+    if (result.rows[0].marketplace_product_id) {
+      try {
+        if (result.rows[0].is_active) {
+          await marketplaceSync.publishBusinessProduct(productId);
+        } else {
+          await marketplaceSync.unpublishBusinessProduct(productId);
+        }
+      } catch (syncError) {
+        logger.error('businessProductsController.updateProduct mirror sync', { error: syncError });
+        await marketplaceSync.unpublishBusinessProduct(productId).catch(() => {});
+      }
+    }
+
     res.json({ success: true, data: result.rows[0] });
   } catch (error) {
     logger.error('businessProductsController.updateProduct', { error });
@@ -285,6 +302,9 @@ async function deleteProduct(req, res, next) {
       'UPDATE business_products SET deleted_at = now() WHERE id = $1 AND business_id = $2',
       [productId, businessId]
     );
+    // A deleted catalog product must stop selling through its
+    // marketplace mirror in the same request, not at the next sync.
+    await marketplaceSync.unpublishBusinessProduct(productId);
 
     res.json({ success: true, message: 'Product deleted' });
   } catch (error) {
@@ -326,6 +346,7 @@ async function createVariant(req, res, next) {
       return varResult.rows[0];
     });
 
+    await marketplaceSync.syncStock(productId);
     res.status(201).json({ success: true, data: variant });
   } catch (error) {
     logger.error('businessProductsController.createVariant', { error });
@@ -374,6 +395,7 @@ async function updateVariantInventory(req, res, next) {
       return result.rows[0];
     });
 
+    await marketplaceSync.syncStock(productId);
     res.json({ success: true, data: { stock: inventory.stock_quantity, lastUpdated: inventory.updated_at } });
   } catch (error) {
     logger.error('businessProductsController.updateVariantInventory', { error });
@@ -420,6 +442,42 @@ async function getLowStockAlerts(req, res, next) {
   }
 }
 
+// ── Stock movement history ──────────────────────────────────────────────────
+async function getStockHistory(req, res, next) {
+  try {
+    const { businessId, productId } = req.params;
+    const result = await pool.query(
+      `SELECT h.id, h.change_type, h.quantity_change, h.reason,
+              h.reference_type, h.reference_id, h.created_at,
+              v.variant_name, v.sku
+         FROM business_product_stock_history h
+         JOIN business_product_variants v ON v.id = h.variant_id
+         JOIN business_products p ON p.id = v.product_id
+        WHERE p.id = $1 AND p.business_id = $2
+        ORDER BY h.created_at DESC, h.id DESC
+        LIMIT 50`,
+      [productId, businessId]
+    );
+    res.json({
+      success: true,
+      data: result.rows.map(r => ({
+        id: r.id,
+        changeType: r.change_type,
+        quantityChange: parseInt(r.quantity_change),
+        reason: r.reason,
+        referenceType: r.reference_type,
+        referenceId: r.reference_id,
+        variantName: r.variant_name,
+        sku: r.sku,
+        createdAt: r.created_at,
+      })),
+    });
+  } catch (error) {
+    logger.error('businessProductsController.getStockHistory', { error });
+    next(error);
+  }
+}
+
 module.exports = {
   listProducts,
   getProduct,
@@ -429,4 +487,5 @@ module.exports = {
   createVariant,
   updateVariantInventory,
   getLowStockAlerts,
+  getStockHistory,
 };
