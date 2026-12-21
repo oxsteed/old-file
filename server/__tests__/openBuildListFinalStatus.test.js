@@ -59,8 +59,11 @@ describe('open build list — source pins (final pass)', () => {
     expect(read('server/controllers/businessQuotesController.js')).toContain('business_name');
     expect(read('client/src/index.css')).toContain('ox-brand-icon');
     expect(read('client/src/App.jsx')).toMatch(/business-launch-status[\s\S]*PageShell/);
-    expect(read('client/src/pages/food/foodShared.jsx')).toContain('showLabel');
-    expect(read('client/src/pages/food/FoodKioskPage.jsx')).toContain('showLabel={false}');
+    // Tenant identity contract supersedes the FoodBrand showLabel pin:
+    // tenant logo/initial and name lead, OxSteed only as powered-by.
+    expect(read('client/src/pages/food/foodShared.jsx')).not.toContain('export function FoodBrand');
+    expect(read('client/src/pages/food/FoodKioskPage.jsx')).toContain('TenantIdentity');
+    expect(read('client/src/components/TenantIdentity.jsx')).toContain('ti-mark--initial');
   });
 
   test('F-07: OTP never sends to caller-supplied phone', () => {
