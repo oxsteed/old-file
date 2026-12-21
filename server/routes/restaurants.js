@@ -13,7 +13,7 @@ const { authenticate, optionalAuth } = require('../middleware/auth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 // Tenant scope gates (scope report Area 4): every :restaurantId route runs the
 // canonical restaurant gate or carries a reviewed scopeExempt reason.
-const { requireRestaurantAccess, scopeExempt } = require('../middleware/scopeGates');
+const { requireRestaurantAccess, requireRunnerActorAccess, scopeExempt } = require('../middleware/scopeGates');
 const ops = require('../controllers/restaurantOpsController');
 const training = require('../controllers/restaurantTrainingController');
 const staffDocuments = require('../controllers/restaurantStaffDocumentsController');
@@ -680,56 +680,58 @@ router.post('/:restaurantId/kitchen/printer-jobs', requireRestaurantAccess(), ap
 router.post('/:restaurantId/kitchen/printer-jobs/:jobId/claim', requireRestaurantAccess(), appFlow.claimPrinterJob);
 router.patch('/:restaurantId/kitchen/printer-jobs/:jobId', requireRestaurantAccess(), appFlow.updatePrinterJob);
 
-// Runner / delivery operations (App 8)
-router.get('/:restaurantId/runner/dashboard', requireRestaurantAccess(), runner.getDashboard);
-router.get('/:restaurantId/runner/context', requireRestaurantAccess(), runner.getRunnerContext);
-router.patch('/:restaurantId/runner/presence', requireRestaurantAccess(), runner.updateRunnerPresence);
-router.get('/:restaurantId/runner/dispatch', requireRestaurantAccess(), runner.getDispatchBoard);
-router.post('/:restaurantId/runner/tasks/:taskId/decline/undo', requireRestaurantAccess(), runner.undoDecline);
-router.patch('/:restaurantId/runner/tasks/:taskId/issue-owner', requireRestaurantAccess(), runner.assignIssueOwner);
-router.get('/:restaurantId/runner/offers', requireRestaurantAccess(), appFlow.listRunnerOffers);
-router.post('/:restaurantId/runner/tasks', requireRestaurantAccess(), runner.createTask);
-router.post('/:restaurantId/runner/contact-rules', requireRestaurantAccess(), runner.createContactRule);
-router.patch('/:restaurantId/runner/tasks/:taskId/dispatch', requireRestaurantAccess(), appFlow.updateRunnerDispatch);
-router.post('/:restaurantId/runner/tasks/:taskId/assign', requireRestaurantAccess(), appFlow.updateRunnerDispatch);
-router.post('/:restaurantId/runner/tasks/:taskId/claim', requireRestaurantAccess(), appFlow.claimRunnerTask);
-router.post('/:restaurantId/runner/tasks/:taskId/decline', requireRestaurantAccess(), appFlow.declineRunnerTask);
-router.post('/:restaurantId/runner/tasks/:taskId/handoff', rejectImpersonated, requireRestaurantAccess(), appFlow.completeRunnerHandoff);
+// Runner / delivery operations (App 8). Phase 4 (D-2417): runner routes
+// resolve the runner actor (member, or independent invitee with store
+// opt-in); every other restaurant surface keeps the membership gate.
+router.get('/:restaurantId/runner/dashboard', requireRunnerActorAccess(), runner.getDashboard);
+router.get('/:restaurantId/runner/context', requireRunnerActorAccess(), runner.getRunnerContext);
+router.patch('/:restaurantId/runner/presence', requireRunnerActorAccess(), runner.updateRunnerPresence);
+router.get('/:restaurantId/runner/dispatch', requireRunnerActorAccess(), runner.getDispatchBoard);
+router.post('/:restaurantId/runner/tasks/:taskId/decline/undo', requireRunnerActorAccess(), runner.undoDecline);
+router.patch('/:restaurantId/runner/tasks/:taskId/issue-owner', requireRunnerActorAccess(), runner.assignIssueOwner);
+router.get('/:restaurantId/runner/offers', requireRunnerActorAccess(), appFlow.listRunnerOffers);
+router.post('/:restaurantId/runner/tasks', requireRunnerActorAccess(), runner.createTask);
+router.post('/:restaurantId/runner/contact-rules', requireRunnerActorAccess(), runner.createContactRule);
+router.patch('/:restaurantId/runner/tasks/:taskId/dispatch', requireRunnerActorAccess(), appFlow.updateRunnerDispatch);
+router.post('/:restaurantId/runner/tasks/:taskId/assign', requireRunnerActorAccess(), appFlow.updateRunnerDispatch);
+router.post('/:restaurantId/runner/tasks/:taskId/claim', requireRunnerActorAccess(), appFlow.claimRunnerTask);
+router.post('/:restaurantId/runner/tasks/:taskId/decline', requireRunnerActorAccess(), appFlow.declineRunnerTask);
+router.post('/:restaurantId/runner/tasks/:taskId/handoff', rejectImpersonated, requireRunnerActorAccess(), appFlow.completeRunnerHandoff);
 // P2-4-F05: the handoff endpoint is intentionally API-only. The web runner
 // page completes tasks via PATCH .../tasks/:taskId/status + POST .../proofs
 // (same transition map, same proof allowlist, same order-completion
 // side effects). This one-shot variant is retained for native and
 // integration clients that need task completion, proof capture, and linked
 // order completion in a single call.
-router.post('/:restaurantId/runner/tasks/:taskId/location', requireRestaurantAccess(), appFlow.logRunnerLocation);
-router.post('/:restaurantId/runner/tasks/:taskId/settlements', rejectImpersonated, requireRestaurantAccess(), appFlow.upsertRunnerSettlement);
-router.post('/:restaurantId/runner/location', requireRestaurantAccess(), appFlow.logRunnerLocation);
-router.get('/:restaurantId/runner/settlements', requireRestaurantAccess(), appFlow.listRunnerSettlements);
+router.post('/:restaurantId/runner/tasks/:taskId/location', requireRunnerActorAccess(), appFlow.logRunnerLocation);
+router.post('/:restaurantId/runner/tasks/:taskId/settlements', rejectImpersonated, requireRunnerActorAccess(), appFlow.upsertRunnerSettlement);
+router.post('/:restaurantId/runner/location', requireRunnerActorAccess(), appFlow.logRunnerLocation);
+router.get('/:restaurantId/runner/settlements', requireRunnerActorAccess(), appFlow.listRunnerSettlements);
 // P2-4-F05: the non-task-scoped settlement POST is intentionally API-only.
 // The web runner page creates and mutates settlements through the
 // task-scoped POST .../tasks/:taskId/settlements (TaskCard + SettlementsSection
 // in RestaurantRunnerPage.jsx); this variant serves API/integration clients.
-router.post('/:restaurantId/runner/settlements', rejectImpersonated, requireRestaurantAccess(), appFlow.upsertRunnerSettlement);
-router.patch('/:restaurantId/runner/tasks/:taskId/status', requireRestaurantAccess(), runner.updateTaskStatus);
-router.post('/:restaurantId/runner/tasks/:taskId/proofs', requireRestaurantAccess(), runner.logProof);
-router.post('/:restaurantId/runner/tasks/:taskId/issues', requireRestaurantAccess(), runner.reportIssue);
-router.post('/:restaurantId/runner/tasks/:taskId/payment-notes', rejectImpersonated, requireRestaurantAccess(), runner.logPaymentNote);
+router.post('/:restaurantId/runner/settlements', rejectImpersonated, requireRunnerActorAccess(), appFlow.upsertRunnerSettlement);
+router.patch('/:restaurantId/runner/tasks/:taskId/status', requireRunnerActorAccess(), runner.updateTaskStatus);
+router.post('/:restaurantId/runner/tasks/:taskId/proofs', requireRunnerActorAccess(), runner.logProof);
+router.post('/:restaurantId/runner/tasks/:taskId/issues', requireRunnerActorAccess(), runner.reportIssue);
+router.post('/:restaurantId/runner/tasks/:taskId/payment-notes', rejectImpersonated, requireRunnerActorAccess(), runner.logPaymentNote);
 // Runner Phase 2 (D-2356..D-2360): append-only cash ledger, proof
 // ladder, dispute, correction, and paid reversal. Money/custody
 // mutations reject impersonated sessions.
-router.get('/:restaurantId/runner/ledger', requireRestaurantAccess(), runner.getRunnerLedger);
-router.post('/:restaurantId/runner/tasks/:taskId/proof-code', rejectImpersonated, requireRestaurantAccess(), runner.issueProofCode);
-router.post('/:restaurantId/runner/proofs/:proofId/dispute', rejectImpersonated, requireRestaurantAccess(), runner.disputeRunnerProof);
-router.post('/:restaurantId/runner/proofs/:proofId/dispute/resolve', rejectImpersonated, requireRestaurantAccess(), runner.resolveRunnerProofDispute);
-router.post('/:restaurantId/runner/settlements/:settlementId/corrections', rejectImpersonated, requireRestaurantAccess(), runner.correctRunnerSettlement);
-router.post('/:restaurantId/runner/settlements/:settlementId/reverse', rejectImpersonated, requireRestaurantAccess(), runner.reverseRunnerSettlement);
+router.get('/:restaurantId/runner/ledger', requireRunnerActorAccess(), runner.getRunnerLedger);
+router.post('/:restaurantId/runner/tasks/:taskId/proof-code', rejectImpersonated, requireRunnerActorAccess(), runner.issueProofCode);
+router.post('/:restaurantId/runner/proofs/:proofId/dispute', rejectImpersonated, requireRunnerActorAccess(), runner.disputeRunnerProof);
+router.post('/:restaurantId/runner/proofs/:proofId/dispute/resolve', rejectImpersonated, requireRunnerActorAccess(), runner.resolveRunnerProofDispute);
+router.post('/:restaurantId/runner/settlements/:settlementId/corrections', rejectImpersonated, requireRunnerActorAccess(), runner.correctRunnerSettlement);
+router.post('/:restaurantId/runner/settlements/:settlementId/reverse', rejectImpersonated, requireRunnerActorAccess(), runner.reverseRunnerSettlement);
 // Runner Phase 3 offline (D-2337): signed custody event sync. Device
 // enrollment, sync, revocation, and conflict acknowledgement are
 // custody/manager actions, never impersonated sessions.
-router.post('/:restaurantId/runner/offline/devices', rejectImpersonated, requireRestaurantAccess(), runner.registerRunnerDevice);
-router.delete('/:restaurantId/runner/offline/devices/:deviceId', rejectImpersonated, requireRestaurantAccess(), runner.revokeRunnerDevice);
-router.post('/:restaurantId/runner/offline/sync', rejectImpersonated, requireRestaurantAccess(), runner.syncRunnerOfflineEvents);
-router.get('/:restaurantId/runner/offline/conflicts', requireRestaurantAccess(), runner.listRunnerOfflineConflicts);
-router.post('/:restaurantId/runner/offline/conflicts/:eventId/acknowledge', rejectImpersonated, requireRestaurantAccess(), runner.acknowledgeRunnerOfflineConflict);
+router.post('/:restaurantId/runner/offline/devices', rejectImpersonated, requireRunnerActorAccess(), runner.registerRunnerDevice);
+router.delete('/:restaurantId/runner/offline/devices/:deviceId', rejectImpersonated, requireRunnerActorAccess(), runner.revokeRunnerDevice);
+router.post('/:restaurantId/runner/offline/sync', rejectImpersonated, requireRunnerActorAccess(), runner.syncRunnerOfflineEvents);
+router.get('/:restaurantId/runner/offline/conflicts', requireRunnerActorAccess(), runner.listRunnerOfflineConflicts);
+router.post('/:restaurantId/runner/offline/conflicts/:eventId/acknowledge', rejectImpersonated, requireRunnerActorAccess(), runner.acknowledgeRunnerOfflineConflict);
 
 module.exports = router;

@@ -33947,7 +33947,7 @@
       "independentEligible": "Vous êtes éligible aux offres indépendantes de ce magasin.",
       "independentBlocked": "Quelques étapes restent avant votre éligibilité dans ce magasin.",
       "independentLimits": "Limites : jusqu'à {{jobs}} courses actives, espèces jusqu'à {{cash}}.",
-      "independentOffersNotOpen": "Les offres indépendantes ne sont pas encore ouvertes. Votre éligibilité est enregistrée dès maintenant.",
+      "independentOffersOpen": "Les offres indépendantes sont ouvertes. Passez en ligne pour voir les livraisons que vous pouvez prendre dans ce magasin.",
       "independentVehicle": "Votre véhicule",
       "independentVehicleNone": "Choisir un véhicule",
       "independentVehicle_bicycle": "Vélo",

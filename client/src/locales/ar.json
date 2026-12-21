@@ -33958,7 +33958,7 @@
       "independentEligible": "أنت مؤهل لعروض المستقلين في هذا المتجر.",
       "independentBlocked": "تبقى خطوات قليلة قبل أن تصبح مؤهلاً في هذا المتجر.",
       "independentLimits": "الحدود: حتى {{jobs}} مهام نشطة، ونقد حتى {{cash}}.",
-      "independentOffersNotOpen": "عروض المستقلين غير مفتوحة بعد. يتم تسجيل أهليتك الآن.",
+      "independentOffersOpen": "عروض المستقلين مفتوحة. اتصل بالإنترنت لرؤية عمليات التوصيل التي يمكنك قبولها في هذا المتجر.",
       "independentVehicle": "مركبتك",
       "independentVehicleNone": "اختر مركبة",
       "independentVehicle_bicycle": "دراجة",

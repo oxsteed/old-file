@@ -3,7 +3,6 @@
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
-const { resolveRestaurantAccess } = require('../services/scopeModel');
 const permissionsService = require('../services/permissionsService');
 const { withTransaction } = require('../utils/transaction');
 const socketService = require('../services/socketService');
@@ -14,6 +13,7 @@ const runnerDispatch = require('../services/runnerDispatch');
 const runnerOffline = require('../services/runnerOffline');
 const runnerOptimization = require('../services/runnerOptimization');
 const runnerCashLedger = require('../services/runnerCashLedger');
+const runnerActor = require('../services/runnerActor');
 
 // P2-8-F08: the per-type order_shipped SMS had zero callers. A runner picking
 // up a delivery food order is the food-order analog of "shipped".
@@ -121,12 +121,13 @@ exports.assertFoodOrderPaidForHandoff = assertFoodOrderPaidForHandoff;
 exports.normalizeProofMethod = normalizeProofMethod;
 exports.RUNNER_PROOF_METHODS = RUNNER_PROOF_METHODS;
 
-// Canonical restaurant access gate (analytics scope model, Phase 1 Item 6).
-// The fast-fail `!restaurantId` guard is preserved here (not inside the
-// shared gate) so invalid ids keep this module's exact 404 behavior.
-async function requireRestaurantAccess(userId, restaurantId) {
+// Runner actor resolution (Phase 4, D-2417): membership first through
+// the canonical scope model, then independent standing. Every handler
+// in this module is a runner surface; manage handlers still assert
+// runner.manage, which an independent actor never holds.
+async function requireRunnerActor(userId, restaurantId) {
   if (!restaurantId) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
-  return resolveRestaurantAccess(userId, restaurantId);
+  return runnerActor.resolveRunnerActor(userId, restaurantId);
 }
 
 // S-08: manage gates resolve through the permission catalog (role defaults
@@ -146,6 +147,10 @@ async function assertManage(restaurant, userId) {
 const RUNNER_WORK_CODES = ['runner.update', 'runner.manage', 'orders.manage'];
 async function assertRunnerWork(restaurant, userId) {
   if (restaurant.effective_role === 'owner') return;
+  // Independent actors work their own assigned jobs; assignee scoping
+  // in each handler decides what they can touch. Manage stays denied:
+  // their role is unknown to the permission catalog.
+  if (runnerActor.isIndependentActor(restaurant)) return;
   const allowed = await permissionsService.hasRestaurantPermission(restaurant, userId, RUNNER_WORK_CODES);
   if (!allowed) {
     throw new AppError('You do not have permission to work runner tasks', 403, 'forbidden');
@@ -178,7 +183,7 @@ async function assertTaskActor(restaurant, task, userId) {
 exports.getDashboard = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertRunnerWork(restaurant, req.user.id);
     const canManage = await permissionsService.hasRestaurantPermission(restaurant, req.user.id, MANAGE_PERMISSION_CODES);
     const locationScope = await getLocationScope(restaurant, req.user.id);
@@ -281,7 +286,7 @@ exports.getDashboard = async (req, res, next) => {
       issues,
       paymentNotes,
       restaurant: restaurantRow || null,
-      viewer: { user_id: req.user.id, can_manage: canManage },
+      viewer: { user_id: req.user.id, can_manage: canManage, tier: restaurant.runner_actor?.tier || 'employee' },
     });
   } catch (err) {
     next(err);
@@ -291,7 +296,7 @@ exports.getDashboard = async (req, res, next) => {
 exports.createTask = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertManage(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
 
@@ -308,11 +313,22 @@ exports.createTask = async (req, res, next) => {
     const assignedTo = req.body.assignedTo || null;
     const requestedLocationId = resolveTaskLocation(locationScope, req.body.locationId);
     let taskLocationId = requestedLocationId;
+    let orderCash = null;
     if (foodOrderId) {
       const { rows: [order] } = await pool.query(
-        `SELECT id, fulfillment_type, location_id FROM food_orders WHERE id = $1 AND restaurant_id = $2`,
+        `SELECT id, fulfillment_type, location_id, total_cents, currency_code,
+                payment_method, payment_status
+           FROM food_orders WHERE id = $1 AND restaurant_id = $2`,
         [foodOrderId, restaurantId]
       );
+      if (order) {
+        orderCash = {
+          cash_collection_required: order.payment_method === 'cash'
+            || asBool(req.body.cashCollectionRequired),
+          total_cents: order.total_cents,
+          currency_code: order.currency_code || restaurant.currency_code || null,
+        };
+      }
       if (!order) throw new AppError('Order not found', 404, 'order_not_found');
       if (taskType === 'Delivery' && order.fulfillment_type !== 'delivery') {
         throw new AppError('Delivery tasks must reference a delivery order', 409, 'runner_order_not_delivery');
@@ -329,12 +345,23 @@ exports.createTask = async (req, res, next) => {
       }
     }
     if (assignedTo) {
+      // D-2419: one assignee truth. A member with a runner-work
+      // permission, or an independent eligible for this job; nobody is
+      // assigned work they cannot open. A cash job with no known
+      // amount blocks an independent assignee (fail closed).
+      const offer = orderCash || (asBool(req.body.cashCollectionRequired)
+        ? { cash_collection_required: true, total_cents: null, currency_code: restaurant.currency_code || null }
+        : { cash_collection_required: false, currency_code: restaurant.currency_code || null });
       try {
-        await requireRestaurantAccess(assignedTo, restaurantId);
+        await runnerActor.assertAssigneeCanWork(pool, restaurant, assignedTo, { offer });
       } catch (err) {
-        throw new AppError('Validation failed', 400, 'validation_failed', {
-          assignedTo: 'Assigned runner must be active at this restaurant',
-        });
+        if (err && err.code === 'runner_not_eligible') {
+          throw new AppError('Validation failed', 400, 'validation_failed', {
+            assignedTo: 'Assigned runner must be active at this restaurant',
+            ...(err.fields?.blockers ? { blockers: err.details.blockers } : {}),
+          });
+        }
+        throw err;
       }
     }
     if (req.body.status && !TASK_INITIAL_STATUSES.has(req.body.status)) {
@@ -379,7 +406,7 @@ exports.createTask = async (req, res, next) => {
 exports.createContactRule = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertManage(restaurant, req.user.id);
 
     const title = normalizeString(req.body.title, 160);
@@ -431,7 +458,7 @@ exports.updateTaskStatus = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertRunnerWork(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const currentTask = await assertTask(restaurantId, taskId, locationScope);
@@ -468,7 +495,7 @@ exports.logProof = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertRunnerWork(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const task = await assertTask(restaurantId, taskId, locationScope);
@@ -518,7 +545,7 @@ exports.reportIssue = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertRunnerWork(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const task = await assertTask(restaurantId, taskId, locationScope);
@@ -546,7 +573,7 @@ exports.logPaymentNote = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertRunnerWork(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const task = await assertTask(restaurantId, taskId, locationScope);
@@ -619,7 +646,7 @@ exports.issueProofCode = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertManage(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const task = await assertTask(restaurantId, taskId, locationScope);
@@ -648,7 +675,7 @@ exports.issueProofCode = async (req, res, next) => {
 exports.getRunnerLedger = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertRunnerWork(restaurant, req.user.id);
     const canManage = await permissionsService.hasRestaurantPermission(restaurant, req.user.id, MANAGE_PERMISSION_CODES);
     const locationScope = await getLocationScope(restaurant, req.user.id);
@@ -708,7 +735,7 @@ exports.getRunnerLedger = async (req, res, next) => {
         },
       }))),
       truncated,
-      viewer: { user_id: req.user.id, can_manage: canManage },
+      viewer: { user_id: req.user.id, can_manage: canManage, tier: restaurant.runner_actor?.tier || 'employee' },
     });
   } catch (err) {
     next(err);
@@ -800,7 +827,7 @@ exports.correctRunnerSettlement = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const settlementId = parsePositiveInt(req.params.settlementId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertManage(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const field = normalizeString(req.body.field, 40);
@@ -848,7 +875,7 @@ exports.reverseRunnerSettlement = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const settlementId = parsePositiveInt(req.params.settlementId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertManage(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const reason = normalizeString(req.body.reason, 1000);
@@ -905,7 +932,7 @@ exports.disputeRunnerProof = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const proofId = parsePositiveInt(req.params.proofId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertRunnerWork(restaurant, req.user.id);
     const canManage = await permissionsService.hasRestaurantPermission(restaurant, req.user.id, MANAGE_PERMISSION_CODES);
     const locationScope = await getLocationScope(restaurant, req.user.id);
@@ -970,7 +997,7 @@ exports.resolveRunnerProofDispute = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const proofId = parsePositiveInt(req.params.proofId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertManage(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const resolution = normalizeString(req.body.resolution ?? req.body.reason, 1000);
@@ -1082,7 +1109,7 @@ exports.loadRunnerPresence = loadPresence;
 exports.getRunnerContext = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertRunnerWork(restaurant, req.user.id);
     const canManage = await permissionsService.hasRestaurantPermission(restaurant, req.user.id, MANAGE_PERMISSION_CODES);
     const locationScope = await getLocationScope(restaurant, req.user.id);
@@ -1188,13 +1215,21 @@ exports.getRunnerContext = async (req, res, next) => {
       ),
     ]);
 
+    // Independent actors only count offers they could claim: base
+    // eligibility blocks the whole pool, per-offer cash/bond/capacity
+    // filtering happens on the offers list itself.
+    const independentEvaluation = runnerActor.isIndependentActor(restaurant)
+      ? runnerActor.evaluateIndependentActor(restaurant)
+      : null;
     res.json({
       restaurant: restaurantRow || null,
-      viewer: { user_id: req.user.id, can_manage: canManage },
+      viewer: { user_id: req.user.id, can_manage: canManage, tier: restaurant.runner_actor?.tier || 'employee' },
       presence,
       setup_blockers: runnerDispatch.setupBlockers(presence),
+      independent_blockers: independentEvaluation ? independentEvaluation.blockers : [],
       lanes: runnerDispatch.laneCounts(countRows),
-      offers_available: presence.online ? Number(offerRow?.count || 0) : 0,
+      offers_available: presence.online && (!independentEvaluation || independentEvaluation.eligible)
+        ? Number(offerRow?.count || 0) : 0,
       earnings_today_cents: Number(earnRow?.earnings_cents || 0),
       delivered_today: Number(earnRow?.delivered_today || 0),
       cash_owed_cents: Number(cashRow?.cash_owed_cents || 0),
@@ -1212,7 +1247,7 @@ exports.getRunnerContext = async (req, res, next) => {
 exports.updateRunnerPresence = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertRunnerWork(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const hasOnline = Object.prototype.hasOwnProperty.call(req.body, 'online')
@@ -1261,7 +1296,7 @@ exports.updateRunnerPresence = async (req, res, next) => {
 exports.getDispatchBoard = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertManage(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
 
@@ -1414,7 +1449,7 @@ exports.undoDecline = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertRunnerWork(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const params = [restaurantId, taskId, req.user.id];
@@ -1444,7 +1479,7 @@ exports.assignIssueOwner = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertManage(restaurant, req.user.id);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const ownerUserId = req.body.ownerUserId || req.body.owner_user_id || req.user.id;
@@ -1516,7 +1551,7 @@ function projectDevice(row) {
 exports.registerRunnerDevice = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertRunnerWork(restaurant, req.user.id);
     const deviceId = normalizeString(req.body.deviceId ?? req.body.device_id, 64);
     const publicKeyJwk = req.body.publicKeyJwk ?? req.body.public_key_jwk;
@@ -1566,7 +1601,7 @@ exports.registerRunnerDevice = async (req, res, next) => {
 exports.revokeRunnerDevice = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertRunnerWork(restaurant, req.user.id);
     const canManage = await permissionsService.hasRestaurantPermission(
       restaurant, req.user.id, MANAGE_PERMISSION_CODES
@@ -1736,7 +1771,7 @@ async function syncOneOfflineEvent({
 exports.syncRunnerOfflineEvents = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertRunnerWork(restaurant, req.user.id);
     const canManage = await permissionsService.hasRestaurantPermission(
       restaurant, req.user.id, MANAGE_PERMISSION_CODES
@@ -1778,7 +1813,7 @@ exports.syncRunnerOfflineEvents = async (req, res, next) => {
 exports.listRunnerOfflineConflicts = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertRunnerWork(restaurant, req.user.id);
     const canManage = await permissionsService.hasRestaurantPermission(
       restaurant, req.user.id, MANAGE_PERMISSION_CODES
@@ -1828,7 +1863,7 @@ exports.listRunnerOfflineConflicts = async (req, res, next) => {
         allowed_actions: canManage && !row.resolved_at
           ? [{ action: 'acknowledge_conflict' }] : [],
       })),
-      viewer: { user_id: req.user.id, can_manage: canManage },
+      viewer: { user_id: req.user.id, can_manage: canManage, tier: restaurant.runner_actor?.tier || 'employee' },
     });
   } catch (err) {
     next(err);
@@ -1838,7 +1873,7 @@ exports.listRunnerOfflineConflicts = async (req, res, next) => {
 exports.acknowledgeRunnerOfflineConflict = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     await assertManage(restaurant, req.user.id);
     const eventId = normalizeString(req.params.eventId, 64);
     const { rows: [event] } = await pool.query(

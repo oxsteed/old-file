@@ -1,7 +1,7 @@
 'use strict';
 
-// Runner Phase 4 checkpoint 1 (D-2398..D-2401): invite-only independent
-// tier eligibility. Non-invitees get the same 404 as a missing resource
+// Runner Phase 4 (D-2398..D-2401 eligibility, D-2417..D-2420 actor
+// resolution): invite-only independent tier. Non-invitees get the same 404 as a missing resource
 // on every self route, so the tier is unseen unless invited. Manager
 // routes resolve through the canonical restaurant access + runner.manage
 // permission; identity truth is read from the account, never asserted
@@ -74,9 +74,10 @@ function projectSelf(row) {
     eligible: evaluation.eligible,
     blockers: evaluation.blockers,
     limits: evaluation.limits,
-    // Honest scope: eligibility is open, independent claim opens with
-    // the actor-resolution checkpoint. No unclaimable offers are shown.
-    offers_open: false,
+    // Actor resolution landed (D-2417): the offers/claim path is live
+    // for an eligible independent at an opted-in store. Blockers above
+    // name why offers are not open to this runner yet.
+    offers_open: evaluation.eligible,
   };
 }
 
