@@ -108,6 +108,8 @@ export default function AutoTranslatedMessage({
   const [translated, setTranslated] = useState<string | null>(null);
   const [sourceLang, setSourceLang] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [retryNonce, setRetryNonce] = useState(0);
   const [showTranslated, setShowTranslated] = useState(true);
 
   useEffect(() => {
@@ -115,11 +117,13 @@ export default function AutoTranslatedMessage({
       setTranslated(null);
       setSourceLang(null);
       setLoading(false);
+      setFailed(false);
       return;
     }
 
     let cancelled = false;
     setLoading(true);
+    setFailed(false);
     setTranslated(null);
     setSourceLang(null);
 
@@ -130,6 +134,7 @@ export default function AutoTranslatedMessage({
       setSourceLang(next.sourceLang);
       setShowTranslated(true);
       setLoading(false);
+      setFailed(false);
       return;
     }
 
@@ -157,6 +162,7 @@ export default function AutoTranslatedMessage({
         if (!cancelled) {
           setTranslated(null);
           setSourceLang(null);
+          setFailed(true);
         }
       } finally {
         if (key) inFlightTranslations.delete(key);
@@ -167,7 +173,7 @@ export default function AutoTranslatedMessage({
     return () => {
       cancelled = true;
     };
-  }, [text, target, shouldFetch, messageId]);
+  }, [text, target, shouldFetch, messageId, retryNonce]);
 
   const hasTranslation = translated != null && sourceLang != null && sourceLang !== target;
 
@@ -180,7 +186,7 @@ export default function AutoTranslatedMessage({
     if (hasTranslation) setShowTranslated((v) => !v);
   }, [hasTranslation]);
 
-  if (!shouldFetch || (!hasTranslation && !loading)) {
+  if (!shouldFetch || (!hasTranslation && !loading && !failed)) {
     return (
       <span className={className}>
         {text}
@@ -191,6 +197,14 @@ export default function AutoTranslatedMessage({
   return (
     <span className={`inline-flex flex-col gap-1 min-w-0 ${className}`}>
       <span className="whitespace-pre-wrap break-words">{displayText}</span>
+      {failed && !loading && (
+        <span className="text-xs opacity-80">
+          {t('messages.translateUnavailable')}{' '}
+          <button type="button" className="underline font-medium" onClick={() => setRetryNonce((v) => v + 1)} data-track-private>
+            {t('messages.retry')}
+          </button>
+        </span>
+      )}
       {loading && (
         <span className={`text-xs opacity-80 ${compact ? 'text-inherit' : 'text-gray-500 dark:text-gray-400'}`}>
           {t('messages.translating')}

@@ -829,8 +829,29 @@ export function useConversationChat(
   const showSeen = lastReadAt && lastSentByMe &&
     new Date(lastReadAt) >= new Date(lastSentByMe.created_at);
 
+  // D-2415: one message state store. Edit and reaction responses apply
+  // immediately from the mutation response; socket echo is reconciliation,
+  // not the only path, so a dropped socket cannot leave stale text.
+  const applyMessageUpdate = useCallback((message) => {
+    if (!message?.id) return;
+    setMessages((prev) => sortMessagesChronologically(
+      prev.map((item) => (String(item.id) === String(message.id) ? { ...item, ...message } : item)),
+    ));
+  }, []);
+  const applyReactions = useCallback((messageId, reactions) => {
+    setMessages((prev) => prev.map((item) => (
+      String(item.id) === String(messageId) ? { ...item, reactions: reactions || [] } : item
+    )));
+  }, []);
+  const removeMessage = useCallback((messageId) => {
+    setMessages((prev) => prev.filter((item) => String(item.id) !== String(messageId)));
+  }, []);
+
   return {
     messages,
+    applyMessageUpdate,
+    applyReactions,
+    removeMessage,
     fetchMessages,
     loadMoreMessages,
     hasMoreMessages,

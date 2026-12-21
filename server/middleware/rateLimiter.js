@@ -571,6 +571,24 @@ const userChatLimiter = rateLimit({
   },
 });
 
+// D-2413: normal Messages triage (pin/mute/star/read/archive, edit,
+// reaction) is browsing, not message sending. It gets its own larger
+// per-user budget so ordinary review cannot exhaust the send budget and
+// surface as a wrong "sending too quickly" failure or a forced relogin.
+const messageTriageLimiter = rateLimit({
+  ...createStoreOption('rl:message_triage:'),
+  windowMs: 5 * 60 * 1000,
+  max: 300,
+  keyGenerator: (req) => (req.user?.id ? `user:${req.user.id}` : req.ip),
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: 'Too many message actions. Please wait a moment and try again.',
+    code: 'rate_limited',
+    retryAfter: '5 minutes',
+  },
+});
+
 // AI support chat (POST /api/chat/message). Mounted AFTER optionalAuth so
 // signed-in users get their own per-user bucket instead of sharing one with
 // everyone behind the same IP (offices, campuses, mobile carrier NAT).
@@ -1123,6 +1141,7 @@ module.exports = {
   channelWebhookLimiter,
   profileChatLimiter,
   userChatLimiter,
+  messageTriageLimiter,
   userUploadLimiter,
   publicIntakeLimiter,
   newsletterLimiter,
