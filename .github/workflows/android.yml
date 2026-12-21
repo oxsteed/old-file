@@ -1,0 +1,30 @@
+name: Android
+on:
+  push:
+    branches: [backup, old-files-claude]
+    paths: ["android/**", ".github/workflows/android.yml"]
+  pull_request:
+    paths: ["android/**", ".github/workflows/android.yml"]
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: android } }
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-java@cf277c60eb25467037889841efdb72551f06f6c3 # v4
+        with: { distribution: temurin, java-version: "17" }
+      - uses: gradle/actions/setup-gradle@0b6dd653ba04f4f93bf581ec31e66cbd7dcb644d # v4
+      - name: Locale completeness gate
+        run: |
+          python3 - <<'PY'
+          import xml.etree.ElementTree as ET, pathlib, sys
+          base={e.get('name') for e in ET.parse('app/src/main/res/values/strings.xml').getroot()}
+          ok=True
+          for loc in ['es','fr','ht','ar']:
+              keys={e.get('name') for e in ET.parse(f'app/src/main/res/values-{loc}/strings.xml').getroot()}
+              if keys!=base: print(loc,'missing',base-keys,'extra',keys-base); ok=False
+          sys.exit(0 if ok else 1)
+          PY
+      - run: ./gradlew lintDebug testDebugUnitTest assembleDebug bundleDebug --stacktrace
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with: { name: oxsteed-debug-aab, path: android/app/build/outputs/bundle/debug/*.aab }

@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OxSteed</string>
+    <string name="home">Inicio</string>
+    <string name="discover">Descubrir</string>
+    <string name="messages">Mensajes</string>
+    <string name="wallet">Billetera</string>
+    <string name="profile">Perfil</string>
+    <string name="welcome">Bienvenido a OxSteed</string>
+    <string name="tagline">Ayuda local, comida y Credit en tu bolsillo.</string>
+    <string name="sign_in">Iniciar sesión</string>
+    <string name="offline_saved">Guardado en el teléfono. Esperando conexión.</string>
+    <string name="powered_by">Con tecnología de OxSteed</string>
+    <string name="restaurant_operations">Operaciones del restaurante</string>
+    <string name="coming_next">Esta superficie es la siguiente en la cola de construcción.</string>
+</resources>
