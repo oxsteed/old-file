@@ -56865,6 +56865,7 @@
     "notSelected": "Pa chwazi"
   },
   "msgMedia": {
+    "imageLoadFailed": "Foto sa a pa t ka chaje.",
     "lightbox": {
       "title": "Foto",
       "open": "Louvri foto {{name}}",

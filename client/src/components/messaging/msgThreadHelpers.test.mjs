@@ -13,6 +13,7 @@ import {
   receiptLabelKey,
   resolveReplyQuote,
   resolveVerifiedCounterpart,
+  sortMessagesChronologically,
   threadDateOptions,
 } from './msgThreadHelpers.js';
 
@@ -238,4 +239,20 @@ test('resolveVerifiedCounterpart (D-1636): trust endpoint wins, chat fallback ot
   assert.equal(resolveVerifiedCounterpart(null, true), true);
   assert.equal(resolveVerifiedCounterpart(null, false), false);
   assert.equal(resolveVerifiedCounterpart(undefined, undefined), false);
+});
+
+
+test('D-2409 chronological truth: newest-first pages render oldest-to-newest', () => {
+  const page = [
+    msg('m3', them, '2026-12-07T09:02:00'),
+    msg('m1', them, '2026-12-07T09:00:00'),
+    msg('m2', me, '2026-12-07T09:01:00'),
+  ];
+  assert.deepEqual(sortMessagesChronologically(page).map((item) => item.id), ['m1', 'm2', 'm3']);
+  const blocks = buildThreadBlocks(page, { viewerId: me, now: new Date('2026-12-07T12:00:00') });
+  assert.deepEqual(blocks.flatMap((block) => block.messages || []).map((item) => item.id), ['m1', 'm2', 'm3']);
+  assert.deepEqual(threadDateOptions([
+    msg('b', them, '2026-12-07T09:00:00'),
+    msg('a', them, '2026-12-06T09:00:00'),
+  ]).map((option) => option.dayKey), ['2026-12-06', '2026-12-07']);
 });

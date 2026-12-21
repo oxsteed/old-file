@@ -15,6 +15,10 @@ const css = [
   '../src/components/messaging/MsgMoney.css',
   '../src/components/messaging/MsgMobile.css',
   '../src/components/messaging/MsgShellV2.css',
+  '../src/components/messaging/MsgList.css',
+  '../src/components/messaging/MsgMedia.css',
+  '../src/components/messaging/MsgTrust.css',
+  '../src/components/messaging/MsgThread.css',
 ].map((file) => readFileSync(path.join(__dirname, file), 'utf8')).join('\n');
 
 function pageHtml({ hasThread, detailsOpen, dark, rtl }) {
@@ -28,10 +32,15 @@ function pageHtml({ hasThread, detailsOpen, dark, rtl }) {
 </style></head><body>
 <div class="ox-page"><nav>nav</nav><main class="ox-main">
 <div class="messages-page workspace${hasThread ? ' has-thread' : ''}">
-  <div class="messages-workspace has-context-panel">
+  <div class="messages-workspace${detailsOpen ? ' has-context-panel' : ''}">
     <div class="messages-inbox-pane">
       <div class="msg-inbox-head"><div class="msg-list-title-row"><h1>Messages</h1></div></div>
-      <div class="msg-pull-refresh"><div class="messages-panel">rows</div></div>
+      <div class="msg-pull-refresh"><div class="messages-panel">
+        <div class="msg-list-row-wrap msg-list-row--swiped" style="position:relative;min-height:72px">
+          <div class="messages-row">row</div>
+          <div class="msg-list-row-actions"><button class="msg-list-row-action"><span>Archive</span></button></div>
+        </div>
+      </div></div>
       <footer class="msg-list-legal-footer"><div class="msg-list-legal-bar">
         <button class="msg-list-legal-toggle">© 2026 OxSteed LLC</button>
         <button class="msg-list-help-btn">Help</button>
@@ -39,14 +48,24 @@ function pageHtml({ hasThread, detailsOpen, dark, rtl }) {
     </div>
     <div class="messages-thread-pane">
       <section class="messages-thread">
-        <header class="messages-thread-head">thread head</header>
-        <div class="messages-thread-scroll">${'<p>message</p>'.repeat(40)}</div>
-        <div class="messages-composer">composer</div>
+        <header class="messages-thread-head" style="display:flex;justify-content:flex-end;gap:8px">thread head
+          <details class="messages-thread-overflow" open><summary>More</summary>
+            <div class="messages-thread-overflow-menu"><button>Shared files</button></div>
+          </details>
+        </header>
+        <div class="msg-trust-scam-banner"><div class="msg-trust-scam-body"><p class="msg-trust-scam-title">Safety</p><p class="msg-trust-scam-text">Long banner text that must wrap without clipping at narrow widths.</p></div><div class="msg-trust-scam-actions"><button class="msg-trust-btn">Dismiss</button></div></div>
+        <div class="messages-thread-scroll" id="thread-scroll">
+          <p data-order="1">oldest</p><p data-order="2">middle</p>
+          <div class="msg-media-image-error" role="alert"><span>This photo could not load.</span><button class="msg-media-image-retry">Retry</button></div>
+          <div class="messages-bubble-actions"><button>Reply</button><button>Star</button><details class="messages-bubble-overflow" open><summary>More</summary><div class="messages-bubble-overflow-menu"><button>Copy</button></div></details></div>
+          ${'<p>message</p>'.repeat(30)}<p data-order="3">newest</p>
+        </div>
+        <button class="messages-jump-latest">New messages</button>
+        <div class="msg-reply-banner"><span class="msg-reply-banner-text">Replying to a long message that must remain fully readable instead of clipped.</span><button>Cancel</button></div>
+        <div class="messages-composer"><form class="messages-composer-row"><textarea aria-label="Message"></textarea><button type="submit" disabled aria-label="Send">Send</button></form></div>
       </section>
     </div>
-    <div class="msg-details-pane${detailsOpen ? ' is-open' : ''}">
-      <aside class="msg-money-panel">details</aside>
-    </div>
+    ${detailsOpen ? '<div class="msg-details-pane is-open"><aside class="msg-money-panel">details</aside></div>' : ''}
   </div>
 </div>
 </main></div>
@@ -65,7 +84,33 @@ async function layout(page, options) {
       return style.display !== 'none' && rect.width > 0 && rect.height > 0;
     };
     const composer = document.querySelector('.messages-composer')?.getBoundingClientRect();
+    const rectOf = (selector) => {
+      const el = document.querySelector(selector);
+      if (!el) return null;
+      const rect = el.getBoundingClientRect();
+      const style = getComputedStyle(el);
+      return {
+        left: rect.left, right: rect.right, top: rect.top, bottom: rect.bottom,
+        width: rect.width, height: rect.height,
+        color: style.color, background: style.backgroundColor,
+        inViewport: rect.left >= -1 && rect.right <= window.innerWidth + 1,
+      };
+    };
+    const scroll = document.querySelector('#thread-scroll');
+    if (scroll) scroll.scrollTop = scroll.scrollHeight;
+    const send = document.querySelector('.messages-composer-row button[type="submit"]');
     return {
+      pill: rectOf('.messages-jump-latest'),
+      menu: rectOf('.messages-thread-overflow-menu'),
+      bubbleMenu: rectOf('.messages-bubble-overflow-menu'),
+      rowMenu: rectOf('.msg-list-row-actions'),
+      banner: rectOf('.msg-trust-scam-banner'),
+      replyBanner: rectOf('.msg-reply-banner'),
+      retryVisible: visible('.msg-media-image-retry'),
+      sendDisabled: Boolean(send?.disabled),
+      sendStyle: send ? { color: getComputedStyle(send).color, background: getComputedStyle(send).backgroundColor, cursor: getComputedStyle(send).cursor } : null,
+      order: [...document.querySelectorAll('[data-order]')].map((el) => el.dataset.order),
+      atBottom: scroll ? scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 2 : false,
       inbox: visible('.messages-inbox-pane'),
       thread: visible('.messages-thread-pane'),
       details: visible('.msg-details-pane'),
@@ -105,16 +150,34 @@ test('messages shell v2 pane scale, bounded height, footer', async () => {
     assert.equal(twoPane.thread, true, '1024 thread visible');
     assert.equal(twoPane.details, false, '1024 details is a sheet, not a third pane');
 
-    const threePane = await layout(page, { width: 1280, hasThread: true });
+    const closedDetails = await layout(page, { width: 1280, hasThread: true });
+    assert.equal(closedDetails.details, false, '1280 details hidden until opened, no blank column');
+    const threePane = await layout(page, { width: 1280, hasThread: true, detailsOpen: true });
     assert.equal(threePane.inbox, true, '1280 list visible');
     assert.equal(threePane.thread, true, '1280 thread visible');
-    assert.equal(threePane.details, true, '1280 details third pane');
+    assert.equal(threePane.details, true, '1280 opened details third pane');
 
     for (const variant of [{ dark: true }, { rtl: true }, { dark: true, rtl: true }]) {
       const result = await layout(page, { width: 390, hasThread: true, ...variant });
       assert.equal(result.thread, true, `variant ${JSON.stringify(variant)} thread visible`);
       assert.equal(result.pageScrolls, false, `variant ${JSON.stringify(variant)} bounded`);
     }
+
+    for (const variant of [{}, { dark: true }, { rtl: true }, { dark: true, rtl: true }]) {
+      const result = await layout(page, { width: 360, hasThread: true, ...variant });
+      assert.deepEqual(result.order, ['1', '2', '3'], `order oldest to newest ${JSON.stringify(variant)}`);
+      assert.equal(result.atBottom, true, 'thread can anchor at newest');
+      assert.equal(result.retryVisible, true, 'broken photo retry visible');
+      assert.equal(result.sendDisabled, true, 'empty send disabled');
+      assert.equal(result.sendStyle.cursor, 'not-allowed', 'empty send visibly disabled');
+      for (const key of ['pill', 'menu', 'bubbleMenu', 'banner', 'replyBanner']) {
+        assert.ok(result[key]?.inViewport, `${key} in viewport ${JSON.stringify(variant)} ${JSON.stringify(result[key])}`);
+      }
+      assert.notEqual(result.menu.color, result.menu.background, 'menu text contrasts with menu surface');
+    }
+    const row = await layout(page, { width: 390, hasThread: false });
+    assert.ok(row.rowMenu?.inViewport, `row menu in viewport ${JSON.stringify(row.rowMenu)}`);
+    assert.notEqual(row.rowMenu.color, row.rowMenu.background, 'row menu not white on white');
   } finally {
     await browser.close();
   }

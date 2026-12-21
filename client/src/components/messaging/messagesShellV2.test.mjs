@@ -113,3 +113,41 @@ test('composer: deal tools behind the plus door only', () => {
   assert.match(composer, /plusOpen && jobActions\.length > 0/);
   assert.match(composer, /plusOpen && quickReplies\.length > 0/);
 });
+
+
+test('live flaws D-2409..D-2412: chronological state, one home, support, attachment retry', () => {
+  const hook = readFileSync(join(here, '../../hooks/useConversationChat.js'), 'utf8');
+  const thread = read('ConversationThread.jsx');
+  const workspace = read('MessagingWorkspace.jsx');
+  const footer = read('MessagesListFooter.jsx');
+  const attachments = read('MessageAttachments.jsx');
+  const bubbleActions = read('MessageBubbleActions.jsx');
+  const contextPanel = read('MessageContextPanel.jsx');
+  const support = readFileSync(join(here, '../SupportWidget.jsx'), 'utf8');
+  const css = read('MsgShellV2.css');
+
+  assert.match(hook, /sortMessagesChronologically\(data\)/);
+  assert.match(hook, /sortMessagesChronologically\(\[\.\.\.prev, \.\.\.fresh\]\)/);
+  assert.match(hook, /sortMessagesChronologically\(\[\.\.\.prev, incomingMessage\]\)/);
+  assert.match(thread, /ChevronDown size=\{16\}[\s\S]*messages\.jumpToLatest/);
+  assert.equal((thread.match(/msgSearch\.inThreadSearch/g) || []).length, 2, 'thread search label plus aria only, no overflow duplicate');
+  assert.equal((thread.match(/onOpenDetails/g) || []).length, 3, 'details prop, guard, and one header button only');
+  assert.ok(!workspace.includes("oxs:msg-open-help"), 'settings support duplicate deleted; footer Help is the home');
+  assert.match(workspace, /detailsOpen \? ' has-context-panel'/);
+  assert.match(workspace, /selectedGuestId && detailsOpen/);
+  assert.match(bubbleActions, /\['reply', 'star', 'unstar'\]/);
+  assert.match(attachments, /msgMedia\.imageLoadFailed/);
+  assert.match(attachments, /oxsRetry=/);
+  assert.match(attachments, /onError=/);
+  assert.match(contextPanel, /aiAvailable \? \([\s\S]*Calculator/);
+  assert.ok(!support.includes('PROACTIVE_PATHS'), 'support proactive auto-open deleted');
+  assert.ok(!support.includes('proactivePostJob'), 'support proactive message deleted');
+  assert.match(footer, /help-draft/);
+  assert.match(footer, /common\.close/);
+  assert.match(thread, /clampDetailsPopover/);
+  assert.match(bubbleActions, /clampDetailsPopover/);
+  assert.match(css, /messages-jump-latest[\s\S]*inset-inline-end: 16px/);
+  assert.match(css, /messages-thread-overflow-menu[\s\S]*max-width: min\(320px, calc\(100vw - 24px\)\)/);
+  assert.match(css, /msg-list-row-actions[\s\S]*background: var\(--color-surface/);
+  assert.match(css, /button\[type="submit"\]:disabled[\s\S]*cursor: not-allowed/);
+});

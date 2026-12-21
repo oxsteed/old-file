@@ -993,7 +993,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           />
         )}
 
-        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${hasThread && conversationId && !selectedGuestId ? ' has-context-panel' : ''}${hasThread && conversationId && !selectedGuestId && contextPanelCollapsed ? ' messages-workspace--panel-collapsed' : ''}`}>        {showInboxNotify && (
+        <div className={`messages-workspace${showStandaloneEmpty ? ' messages-workspace--empty' : ''}${showQuoteHistory ? ' messages-workspace--quotes' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen ? ' has-context-panel' : ''}${hasThread && conversationId && !selectedGuestId && detailsOpen && contextPanelCollapsed ? ' messages-workspace--panel-collapsed' : ''}`}>        {showInboxNotify && (
           <NotificationSettingsPanel mode="inbox" onClose={() => setShowInboxNotify(false)} />
         )}
 
@@ -1224,9 +1224,6 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                           <button type="button" onClick={() => fetchConversations()} disabled={loading} data-track="ui.ff5a46a66a.8">
                             <RefreshCw size={14} aria-hidden /> {t('messages.refresh')}
                           </button>
-                          <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('oxs:msg-open-help'))} data-track-private>
-                            {t('msgShell.support')}
-                          </button>
                           <button type="button" onClick={() => window.dispatchEvent(new CustomEvent('oxs:msg-expand-legal'))} data-track-private>
                             {t('msgShell.legal')}
                           </button>
@@ -1425,7 +1422,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                 businessId={businessId}
                 displayPrefs={displayPrefs}
                 onDisplayPrefsChange={saveDisplayPrefs}
-                onOpenDetails={() => setDetailsOpen(true)}
+                onOpenDetails={() => { setContextPanelCollapsed(false); setDetailsOpen(true); }}
                 isMuted={Boolean(selectedConversation?.is_muted)}
                 onToggleMute={businessId || !selectedConversation ? null : () => toggleMute(selectedConversation)}
               />
@@ -1454,8 +1451,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           </div>
 
           {/* Slice E (item 41): persistent right-hand context panel. */}
-          {hasThread && conversationId && !selectedGuestId ? (
-            <div className={`msg-details-pane${detailsOpen ? ' is-open' : ''}`}>
+          {hasThread && conversationId && !selectedGuestId && detailsOpen ? (
+            <div className="msg-details-pane is-open">
               <button
                 type="button"
                 className="msg-details-sheet-close"

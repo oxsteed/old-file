@@ -56865,6 +56865,7 @@
     "notSelected": "Not selected"
   },
   "msgMedia": {
+    "imageLoadFailed": "This photo could not load.",
     "lightbox": {
       "title": "Photo",
       "open": "Open photo {{name}}",
