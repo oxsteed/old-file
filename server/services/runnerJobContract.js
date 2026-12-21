@@ -154,6 +154,10 @@ function projectRunnerOffer(row) {
     cash_due_cents: row.cash_collection_required ? Number(row.total_cents || 0) : 0,
     delivery_fee_cents: Number(row.delivery_fee_cents || 0),
     tip_cents: Number(row.tip_cents || 0),
+    // Phase 4 (D-2400): payout and bond exposure are pre-claim facts,
+    // identical for employee and independent offers (one job contract).
+    payout_cents: Number(row.delivery_fee_cents || 0) + Number(row.tip_cents || 0),
+    bond_exposure_cents: row.cash_collection_required ? Number(row.total_cents || 0) : 0,
     currency_code: row.currency_code || 'USD',
     offer_expires_at: row.offer_expires_at || null,
     pickup_eta_at: row.pickup_eta_at || null,

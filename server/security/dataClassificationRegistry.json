@@ -9,19 +9,19 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1626,
-   "columns": 20076,
+   "tables": 1629,
+   "columns": 20110,
    "jsonbColumns": 546,
    "byClass": {
-    "O1": 14090,
+    "O1": 14121,
     "S1": 324,
-    "S3": 4496,
+    "S3": 4499,
     "S2": 1166
    },
    "byProtection": {
-    "plaintext-justified": 14090,
+    "plaintext-justified": 14121,
     "encrypted": 23,
-    "plaintext-debt": 5745,
+    "plaintext-debt": 5748,
     "hashed": 215,
     "never-stored": 3
    }
@@ -4796,6 +4796,9 @@
   "public.restaurant_runner_dispatch_events.from_assigned_to",
   "public.restaurant_runner_dispatch_events.reason",
   "public.restaurant_runner_dispatch_events.to_assigned_to",
+  "public.restaurant_runner_independent_profiles.appeal_text",
+  "public.restaurant_runner_independent_profiles.suspended_reason",
+  "public.restaurant_runner_independent_store_optins.status_reason",
   "public.restaurant_runner_issue_reports.created_by",
   "public.restaurant_runner_issue_reports.note",
   "public.restaurant_runner_issue_reports.resolved_by",
@@ -94018,6 +94021,177 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: default-deny classification; encrypt or justify in overrides"
+   ]
+  },
+  "public.restaurant_runner_independent_profiles": {
+   "appeal_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "appeal_status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "appeal_text": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: runner-authored appeal text, field-encrypt"
+   ],
+   "bond_available_cents": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "bond_currency": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "bond_reserved_cents": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "invited_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "invited_by": [
+    "O1",
+    "plaintext-justified",
+    "Actor user foreign key needed for audit attribution; carries no user content."
+   ],
+   "max_active_jobs": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "max_cash_cents": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "suspended_reason": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: manager-authored suspension reason, field-encrypt"
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "vehicle_type": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "vehicle_verified_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "vehicle_verified_by": [
+    "O1",
+    "plaintext-justified",
+    "Actor user foreign key needed for audit attribution; carries no user content."
+   ]
+  },
+  "public.restaurant_runner_independent_store_optins": {
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "invited_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "invited_by": [
+    "O1",
+    "plaintext-justified",
+    "Actor user foreign key needed for audit attribution; carries no user content."
+   ],
+   "restaurant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "status_reason": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: manager-authored status reason, field-encrypt"
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.restaurant_runner_independent_store_settings": {
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "independent_offers_enabled": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "max_cash_cents": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "restaurant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "updated_by": [
+    "O1",
+    "plaintext-justified",
+    "Actor user foreign key needed for audit attribution; carries no user content."
    ]
   },
   "public.restaurant_runner_issue_reports": {
