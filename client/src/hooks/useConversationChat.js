@@ -16,6 +16,7 @@ import {
 } from '../components/messaging/OutboxQueue';
 import { triggerHaptic } from '../components/messaging/mobileHaptics';
 import { isOlderPage } from '../components/messaging/msgMobileUtils';
+import { sortMessagesChronologically } from '../components/messaging/msgThreadHelpers';
 
 const TYPING_EMIT_COOLDOWN = 2000;
 const TYPING_AUTO_CLEAR_MS = 5000; // clear indicator if no stop event received (e.g. disconnect)
@@ -163,7 +164,7 @@ export function useConversationChat(
         : (Array.isArray(res) ? res : []);
       messageIdsRef.current = new Set(data.map((m) => m.id));
       setHasMoreMessages(data.length >= MESSAGE_PAGE_SIZE);
-      setMessages(data);
+      setMessages(sortMessagesChronologically(data));
       const other = data.find(m => m.sender_id !== user?.id);
       if (other?.sender_name) setOtherName(other.sender_name);
       if (workspaceBusinessId) {
@@ -232,11 +233,7 @@ export function useConversationChat(
       fresh.forEach((m) => messageIdsRef.current.add(m.id));
       if (fresh.length > 0) {
         const prepend = isOlderPage(fresh, messages);
-        setMessages((prev) => {
-          const merged = [...prev, ...fresh];
-          merged.sort((a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime());
-          return merged;
-        });
+        setMessages((prev) => sortMessagesChronologically([...prev, ...fresh]));
         if (prepend && el) {
           // Double rAF: the first frame lets React commit the prepended
           // rows, the second measures the settled scroll height. With
@@ -334,7 +331,7 @@ export function useConversationChat(
       return false;
     }
     messageIdsRef.current.add(incomingMessage.id);
-    setMessages((prev) => [...prev, incomingMessage]);
+    setMessages((prev) => sortMessagesChronologically([...prev, incomingMessage]));
     return true;
   }, []);
 
@@ -348,9 +345,9 @@ export function useConversationChat(
     if (realMessage && !messageIdsRef.current.has(realMessage.id)) {
       messageIdsRef.current.add(realMessage.id);
     }
-    setMessages((prev) =>
-      prev.map((m) => (m.id === tempId ? (realMessage || m) : m))
-    );
+    setMessages((prev) => sortMessagesChronologically(
+      prev.map((m) => (m.id === tempId ? (realMessage || m) : m)),
+    ));
   }, []);
 
   // ── Real-time events ─────────────────────────────────────────
@@ -715,7 +712,7 @@ export function useConversationChat(
     messageIdsRef.current.add(tempId);
     pendingTempRef.current.add(tempId);
     pendingClientMessageRef.current.set(clientMessageId, tempId);
-    setMessages((prev) => [...prev, optimisticMsg]);
+    setMessages((prev) => sortMessagesChronologically([...prev, optimisticMsg]));
     setSending(false);
     inputRef.current?.focus();
     // Slice J, item 98: haptic on send.

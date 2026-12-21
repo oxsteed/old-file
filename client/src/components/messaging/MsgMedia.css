@@ -456,3 +456,29 @@
     max-height: 70vh;
   }
 }
+
+.msg-media-image-error {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  min-width: min(240px, 70vw);
+  padding: 18px 14px;
+  border: 1px dashed rgba(148, 163, 184, 0.55);
+  border-radius: 10px;
+  color: inherit;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+.msg-media-image-retry {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid currentColor;
+  border-radius: 999px;
+  background: transparent;
+  color: inherit;
+  font-weight: 700;
+  cursor: pointer;
+}

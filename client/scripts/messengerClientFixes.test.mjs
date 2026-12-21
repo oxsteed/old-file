@@ -282,19 +282,13 @@ test('widget linkifies routes inside bold and italic AI formatting', async () =>
   assert.ok(code.includes('{m[4]}'), 'code spans remain unprocessed and non-clickable');
 });
 
-test('widget remembers proactive dismissal in localStorage', async () => {
+test('widget never auto-opens support (D-2412)', async () => {
   const code = await src('src/components/SupportWidget.jsx');
-  assert.ok(code.includes('oxsteed_support_proactive_dismissed'), 'dismissal key is used');
-  assert.ok(code.includes('isProactiveDismissed()'), 'auto-open checks dismissal memory');
-  assert.ok(code.includes('markProactiveDismissed()'), 'dismissals are recorded');
-});
-
-test('widget retries the proactive nudge after a busy or mid-form check', async () => {
-  const code = await src('src/components/SupportWidget.jsx');
-  assert.ok(code.includes('PROACTIVE_RETRY_DELAY_MS = 15_000'), 'retry delay is explicit');
-  assert.ok(code.includes('const schedule = (delay)'), 'proactive trigger is reschedulable');
-  assert.ok(code.includes('schedule(PROACTIVE_RETRY_DELAY_MS)'), 'busy checks schedule a later attempt');
-  assert.ok(code.includes('return () => clearTimeout(timer)'), 'retry timer is cancelled on cleanup');
+  assert.ok(!code.includes('PROACTIVE_PATHS'), 'proactive paths deleted');
+  assert.ok(!code.includes('PROACTIVE_DELAY_MS'), 'proactive delay deleted');
+  assert.ok(!code.includes('proactivePostJob'), 'proactive message deleted');
+  assert.ok(code.includes('support never auto-opens'), 'explicit-open rule is documented');
+  assert.ok(code.includes('markProactiveDismissed()'), 'explicit close still records dismissal for older clients');
 });
 
 // ── Locale parity for the new copy ───────────────────────────────────────

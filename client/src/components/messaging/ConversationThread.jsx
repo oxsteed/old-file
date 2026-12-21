@@ -80,6 +80,7 @@ import CreditRefundPanel from '../helperProfile/chat/CreditRefundPanel';
 import MessengerAvailabilityPicker from '../helperProfile/chat/MessengerAvailabilityPicker';
 import { parseQuoteMarker, stripQuoteMarkers, resolveQuoteStatusEvent } from '../helperProfile/chat/messengerQuotes.js';
 import { MSG_THREAD_PANEL_EVENTS } from './messengerShellState';
+import { clampDetailsPopover } from './popoverClamp';
 import { parsePopMarker, stripPopMarkers } from '../helperProfile/chat/messengerPop.js';
 import { parseAgreementMarker, stripAgreementMarkers } from '../helperProfile/chat/messengerAgreements.js';
 import { parsePaymentRequestMarker, stripPaymentRequestMarkers } from '../helperProfile/chat/messengerCreditPay.js';
@@ -1038,33 +1039,11 @@ export default function ConversationThread({
               <Info size={16} aria-hidden />
             </button>
           )}
-          <details className="messages-thread-overflow">
+          <details className="messages-thread-overflow" onToggle={clampDetailsPopover}>
             <summary aria-label={t('messages.shell.moreActions')} title={t('messages.shell.moreActions')}>
               <MoreHorizontal size={16} aria-hidden />
             </summary>
             <div className="messages-thread-overflow-menu" role="menu">
-              <button
-                type="button"
-                role="menuitem"
-                onClick={(event) => {
-                  setShowThreadSearch(true);
-                  setTimeout(() => threadSearchInputRef.current?.focus(), 0);
-                  closeThreadMenu(event);
-                }} data-track-private
-              >
-                <Search size={15} aria-hidden />
-                {t('msgSearch.inThreadSearch')}
-              </button>
-              {onOpenDetails && (
-                <button
-                  type="button"
-                  role="menuitem"
-                  onClick={(event) => { onOpenDetails(); closeThreadMenu(event); }} data-track-private
-                >
-                  <Info size={15} aria-hidden />
-                  {t('msgShell.contact')}
-                </button>
-              )}
               {!isBusinessConversation && (
                 <button
                   type="button"

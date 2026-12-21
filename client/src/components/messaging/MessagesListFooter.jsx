@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Link, useLocation } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { ChevronDown, Maximize2, Minus, Paperclip, Send } from 'lucide-react';
+import { ChevronDown, Maximize2, Minus, Paperclip, Send, X } from 'lucide-react';
 import api from '../../api/axios';
 import OxSteedIcon from '../OxSteedIcon';
 import { useCookieConsentContext } from '../../context/CookieConsentContext';
@@ -67,7 +67,7 @@ export default function MessagesListFooter({ userId = null }) {
     clientRequestId: null,
     messages: [],
   });
-  const [draft, setDraft] = useState('');
+  const [draft, setDraft] = useState(() => readStored('help-draft', userId, '') || '');
   const [attachment, setAttachment] = useState(null); // { name, dataUrl }
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState('');
@@ -87,6 +87,13 @@ export default function MessagesListFooter({ userId = null }) {
     };
   }, []);
   useEffect(() => { writeStored('help-conversation', userId, help); }, [help, userId]);
+  useEffect(() => { writeStored('help-draft', userId, draft); }, [draft, userId]);
+  useEffect(() => {
+    if (!helpOpen) return undefined;
+    const onKeyDown = (event) => { if (event.key === 'Escape') setHelpOpen(false); };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [helpOpen]);
 
   const pickAttachment = (event) => {
     const file = event.target.files?.[0];
@@ -205,6 +212,16 @@ export default function MessagesListFooter({ userId = null }) {
                 data-track-private
               >
                 <Minus size={16} aria-hidden />
+              </button>
+              <button
+                type="button"
+                className="msg-help-icon-btn"
+                aria-label={t('common.close')}
+                title={t('common.close')}
+                onClick={() => setHelpOpen(false)}
+                data-track-private
+              >
+                <X size={16} aria-hidden />
               </button>
             </header>
             <div className="msg-help-body">

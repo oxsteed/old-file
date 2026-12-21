@@ -9,6 +9,7 @@ import { formatCents } from '../helperProfile/chat/messengerQuotes.js';
 import { attachmentTypeLabel, formatFileSize } from '../../utils/msgMedia';
 import { formatReplyDuration } from '../../utils/msgNotify';
 import PayWithCreditModal from '../helperProfile/chat/PayWithCreditModal.jsx';
+import { useCapabilities } from '../../hooks/useCapabilities';
 import './MsgMoney.css';
 import './MsgTrust.css';
 import './MsgNotify.css';
@@ -62,6 +63,8 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
   const { t, i18n } = useTranslation();
   const locale = i18n.language || 'en';
   const { data, loading, error, refresh } = useMoneyContext(conversationId);
+  const { isAvailable: capabilityAvailable } = useCapabilities();
+  const aiAvailable = capabilityAvailable('aiSupport');
   const [tipAmount, setTipAmount] = useState('');
   const [tipBusy, setTipBusy] = useState(false);
   const [tipRequest, setTipRequest] = useState(null);
@@ -357,14 +360,16 @@ export default function MessageContextPanel({ conversationId, role = 'customer',
                 {t('messages.agreementShare.button')}
               </button>
             ) : null}
-            <button
-              type="button"
-              className="msg-money-link"
-              onClick={() => dispatchThreadPanelAction('advisor')} data-track-private
-            >
-              <Calculator size={14} aria-hidden />
-              {t('messages.shell.aiAdvisorAria')}
-            </button>
+            {aiAvailable ? (
+              <button
+                type="button"
+                className="msg-money-link"
+                onClick={() => dispatchThreadPanelAction('advisor')} data-track-private
+              >
+                <Calculator size={14} aria-hidden />
+                {t('messages.shell.aiAdvisorAria')}
+              </button>
+            ) : null}
           </div>
 
           {/* D-1639: quote history list, rendered from the money-context
