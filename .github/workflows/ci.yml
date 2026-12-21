@@ -3,6 +3,8 @@ concurrency:
   cancel-in-progress: true
 
 name: CI
+permissions:
+  contents: read
 
 # PostGIS containers use Docker Hub postgis/postgis:16-3.4-alpine (same image
 # as local compose and scripts). CI previously pulled the public
