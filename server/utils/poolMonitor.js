@@ -277,11 +277,40 @@ function createPoolMonitor(pool) {
 
 const TRACKED_CLIENT = Symbol('oxsteed.poolTrackedClient');
 
+/**
+ * Copy the wrapped function's own properties onto its wrapper.
+ *
+ * Wrapping must not shrink the public surface callers already rely on:
+ * replacing pool.connect / pool.query / client.query / client.release
+ * with a bare function silently deleted properties attached to the
+ * original (in tests, the jest mock API: mockResolvedValueOnce,
+ * mock.calls, _isMockFunction for expect(...).toHaveBeenCalled()).
+ * That broke every suite that queues a client through
+ * pool.connect.mockResolvedValueOnce(...) the moment connect was
+ * wrapped for admission control. Real pg functions carry no own
+ * properties, so this is a no-op in production; the wrapper still
+ * delegates to the original, so queued mock behavior and call
+ * recording stay on the one shared mock state.
+ */
+function preserveFunctionSurface(original, wrapped) {
+  for (const key of Reflect.ownKeys(original)) {
+    if (key === 'length' || key === 'name' || key === 'prototype') continue;
+    try {
+      Object.defineProperty(wrapped, key, Object.getOwnPropertyDescriptor(original, key));
+    } catch {
+      // A non-configurable property on the original must never stop
+      // admission/metrics wrapping from being installed.
+    }
+  }
+  return wrapped;
+}
+
 function trackClientQuery(client, monitor) {
   if (!client || typeof client.query !== 'function' || client[TRACKED_CLIENT]) return client;
+  const surface = client.query;
   const originalQuery = client.query.bind(client);
   client[TRACKED_CLIENT] = true;
-  client.query = function trackedQuery(...args) {
+  client.query = preserveFunctionSurface(surface, function trackedQuery(...args) {
     const start = Date.now();
     const callback = typeof args[args.length - 1] === 'function' ? args[args.length - 1] : null;
     if (callback) {
@@ -310,22 +339,23 @@ function trackClientQuery(client, monitor) {
       monitor.trackQuery(Date.now() - start, true);
     }
     return result;
-  };
+  });
   return client;
 }
 
 function trackCheckoutHold(client, monitor) {
   if (!client || typeof client.release !== 'function' || client.release[TRACKED_CLIENT]) return client;
+  const surface = client.release;
   const originalRelease = client.release.bind(client);
   const startedAt = Date.now();
   let released = false;
-  const trackedRelease = function trackedRelease(...args) {
+  const trackedRelease = preserveFunctionSurface(surface, function trackedRelease(...args) {
     if (!released) {
       released = true;
       monitor.trackCheckout(Date.now() - startedAt);
     }
     return originalRelease(...args);
-  };
+  });
   trackedRelease[TRACKED_CLIENT] = true;
   client.release = trackedRelease;
   return client;
@@ -335,15 +365,35 @@ function trackCheckoutHold(client, monitor) {
  * Wrap pool.connect() with admission control + metrics. pg-pool routes
  * pool.query() through connect(), so wrapping connect alone tracks both
  * without double counting. Callback and promise forms are preserved.
+ *
+ * The pool's public surface is preserved whole (see
+ * preserveFunctionSurface): connect/query stay callable destructured
+ * (`const { query } = require('../db')`, used across the support
+ * controllers/services) and keep any properties the original carried.
+ * Leaving pool.query as the bare pg prototype method broke every
+ * destructured caller with "Cannot read properties of undefined
+ * (reading 'Promise')" (pg-pool reads this.options), because the old
+ * query wrapper this replaced was implicitly bound. The bound query
+ * below only delegates; admission/metrics still happen once, in
+ * trackedConnect, which pg-pool's query() calls internally.
  */
 function createTrackingPoolWrapper(pool, monitor, options = {}) {
   if (!pool || typeof pool.connect !== 'function') return pool;
   const maxWaiting = options.maxWaiting !== undefined
     ? clampInt(options.maxWaiting, poolMaxOf(pool) * 4, 1, 10000)
     : resolveMaxWaiting(pool, process.env.DB_POOL_MAX_WAITING);
+  const connectSurface = pool.connect;
   const originalConnect = pool.connect.bind(pool);
 
-  pool.connect = function trackedConnect(callback) {
+  if (typeof pool.query === 'function') {
+    const querySurface = pool.query;
+    const originalQuery = pool.query.bind(pool);
+    pool.query = preserveFunctionSurface(querySurface, function trackedPoolQuery(...args) {
+      return originalQuery(...args);
+    });
+  }
+
+  pool.connect = preserveFunctionSurface(connectSurface, function trackedConnect(callback) {
     const waiting = pool.waitingCount || 0;
     const start = Date.now();
     if (waiting >= maxWaiting) {
@@ -385,7 +435,7 @@ function createTrackingPoolWrapper(pool, monitor, options = {}) {
         throw err;
       },
     );
-  };
+  });
 
   pool.poolAdmission = { maxWaiting };
   return pool;

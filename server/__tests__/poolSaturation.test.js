@@ -131,6 +131,52 @@ describe('bounded admission', () => {
     expect(underlyingRelease).toHaveBeenCalledTimes(2);
   });
 
+  test('wrapping preserves the mockable surface of connect/query and checked-out clients', async () => {
+    const pool = fakePool({});
+    pool.query = jest.fn(async () => ({ rows: [] }));
+    createTrackingPoolWrapper(pool, createPoolMonitor(pool));
+
+    // Suites queue clients exactly like this (mediaCreator,
+    // publicWorkspaceVisibility); the wrapper must not delete the
+    // jest mock API from the function it replaces.
+    const queuedClient = { query: jest.fn(async () => ({ rows: [] })), release: jest.fn() };
+    pool.connect.mockResolvedValueOnce(queuedClient);
+    const client = await pool.connect();
+    expect(client).toBe(queuedClient);
+    expect(pool.connect).toHaveBeenCalledTimes(1);
+
+    await client.query('BEGIN');
+    expect(client.query).toHaveBeenCalledWith('BEGIN');
+    client.release();
+    expect(client.release).toHaveBeenCalledTimes(1);
+
+    pool.query.mockResolvedValueOnce({ rows: [{ ok: 1 }] });
+    await expect(pool.query('SELECT 1')).resolves.toEqual({ rows: [{ ok: 1 }] });
+    expect(pool.query).toHaveBeenCalledWith('SELECT 1');
+  });
+
+  test('destructured query/connect stay bound to the pool', async () => {
+    const pool = fakePool({});
+    // pg-pool's query() reads this.options.Promise and routes through
+    // this.connect(); a bare prototype method destructured off the
+    // pool loses `this` and throws reading 'Promise'. Support
+    // controllers/services destructure query at module load.
+    pool.query = function query(text) {
+      if (!this || !this.options) throw new TypeError("Cannot read properties of undefined (reading 'Promise')");
+      return this.connect().then((client) => client.query(text));
+    };
+    const monitor = createPoolMonitor(pool);
+    createTrackingPoolWrapper(pool, monitor);
+
+    const { query, connect } = pool;
+    await expect(query('SELECT 1')).resolves.toEqual({ rows: [{ ok: 1 }] });
+    const client = await connect();
+    expect(client).toBe(pool.client);
+    // Admission/metrics still ran for both checkouts.
+    expect(monitor.getMetrics().acquires.total).toBe(2);
+    expect(monitor.getMetrics().queries.total).toBe(1);
+  });
+
   test('connect timeouts are counted separately', async () => {
     const pool = fakePool({});
     pool.connect = jest.fn(async () => { throw new Error('timeout expired'); });
