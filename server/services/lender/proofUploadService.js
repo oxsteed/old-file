@@ -30,7 +30,9 @@ async function assertProofFile(file) {
     throw new AppError('Unsupported proof file extension.', 400, 'validation_failed');
   }
   const detected = await fileTypeFromBuffer(file.buffer);
-  const mime = (detected?.mime || String(file.mimetype || '')).toLowerCase();
+  // Sniffed type is required (D-2420): every allowed proof type has magic
+  // bytes, so an undetectable buffer is not the declared type.
+  const mime = String(detected?.mime || '').toLowerCase();
   if (!ALLOWED_MIME.has(mime)) {
     throw new AppError('Unsupported proof file type.', 400, 'validation_failed');
   }

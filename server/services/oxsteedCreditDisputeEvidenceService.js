@@ -207,7 +207,8 @@ async function validateFile(file) {
   const detected = await fileTypeFromBuffer(file.buffer);
   const sniffed = detected?.mime || null;
   const declared = String(file.mimetype || '').split(';', 1)[0].trim().toLowerCase();
-  const mimetype = sniffed || declared;
+  // Sniffed type is required (D-2420); declared MIME alone never admits a file.
+  const mimetype = sniffed;
   if (!isAllowedMimeType(mimetype)) {
     throw new AppError('That file type cannot be attached as dispute evidence', 400, 'credit_dispute_evidence_file_type_invalid');
   }
