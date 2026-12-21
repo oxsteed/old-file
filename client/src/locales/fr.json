@@ -5289,6 +5289,11 @@
       "btn": "Contacter le support"
     }
   },
+  "tenantIdentity": {
+    "poweredBy": "Propulsé par OxSteed",
+    "restaurantOperations": "Opérations du restaurant",
+    "kitchen": "Cuisine"
+  },
   "termsPage": {
     "title": "Conditions d’utilisation",
     "loading": "Chargement des conditions d’utilisation…",
@@ -34037,7 +34042,6 @@
       "cashOwed": "Espèces à remettre",
       "nextStop": "Prochain arrêt",
       "noNextStop": "Aucune livraison active",
-      "poweredBy": "Propulsé par OxSteed",
       "dispatchBoard": "Tableau de répartition",
       "roster": "Liste des livreurs",
       "exceptions": "Exceptions",
@@ -34194,7 +34198,6 @@
       "merchantHome": {
         "shell": {
           "fallbackName": "Votre restaurant",
-          "brand": "Opérateur OxSteed",
           "tabsLabel": "Sections du commerce",
           "role": "Rôle : {{role}}",
           "online": "En ligne",

@@ -1,28 +1,10 @@
-// Shared OxSteed Food UI bits. The logo is the same OxSteed mark used in the
-// main navbar - the Food experience reuses the brand identity by design.
+// Shared OxSteed Food UI bits. Tenant identity (logo or initial, name,
+// workspace label, Powered by OxSteed) lives in
+// components/TenantIdentity.jsx per the tenant identity contract; the
+// old FoodBrand default (OxSteed mark + Local Food Directory) is deleted
+// so operator headers can never fall back to OxSteed branding.
 import i18next from 'i18next';
 import React, { useEffect } from 'react';
-import { useTranslation } from 'react-i18next';
-import OxSteedIcon from '../../components/OxSteedIcon';
-
-// R-15 / N-13: one source for the mark; the Food surface reuses the shared icon.
-export function FoodLogo({ size = 32 }) {
-  return <OxSteedIcon size={size} />;
-}
-
-// P-7 / LB-7: a restaurant's own screens (kiosk, queue board) name the
-// restaurant, not the generic directory. `showLabel={false}` is for headers
-// that already print the restaurant name right beside the mark.
-export function FoodBrand({ size = 32, label, showLabel = true }) {
-  const { t } = useTranslation();
-  const resolvedLabel = label || t('nav.localFoodDirectory');
-  return (
-    <span className="fd-brand-badge">
-      <FoodLogo size={size} />
-      {showLabel && <span className="fd-brand-food">{resolvedLabel}</span>}
-    </span>
-  );
-}
 
 // Real confirmation dialog for destructive food-surface actions (S-24:
 // no window.confirm). Rendered conditionally by the caller; Escape and

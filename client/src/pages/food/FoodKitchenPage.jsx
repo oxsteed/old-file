@@ -22,7 +22,8 @@ import {
   replayKitchenActions,
 } from '../../api/kitchenOfflineQueue';
 import { subscribeRestaurantDisplay } from '../../api/restaurantDisplaySocket';
-import { FoodBrand, FoodConnBadge, foodTicketUrgency } from './foodShared';
+import { FoodConnBadge, foodTicketUrgency } from './foodShared';
+import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
 import DisplayFullscreenToggle from '../../components/DisplayFullscreenToggle';
 import DisplayOfflineBanner from '../../components/DisplayOfflineBanner';
 import DisplayInstallPrompt from '../../components/DisplayInstallPrompt';
@@ -67,6 +68,7 @@ export default function FoodKitchenPage() {
   const { user } = useAuth();
   const { t } = useTranslation();
   const [orders, setOrders] = useState([]);
+  const [tenant, setTenant] = useState(null);
   const [workflow, setWorkflow] = useState({ requireQualityCheck: true, handoffDisplaySeconds: 15 });
   const [error, setError] = useState(false);
   const [online, setOnline] = useState(navigator.onLine);
@@ -117,6 +119,7 @@ export default function FoodKitchenPage() {
     return getRestaurantKitchenFeed(restaurantId)
       .then((data) => {
         setOrders(data?.orders || []);
+        if (data?.restaurant) setTenant(data.restaurant);
         setWorkflow(data?.workflow || { requireQualityCheck: true, handoffDisplaySeconds: 15 });
         setError(false);
         setOnline(true);
@@ -379,8 +382,12 @@ export default function FoodKitchenPage() {
     <div className={`fd-screen${a11y.largeText ? ' fd-kds-large-text' : ''}${a11y.reducedMotion ? ' fd-kds-reduced-motion' : ''}`} ref={rootRef}>
       <DisplayOfflineBanner offline={feedOffline || error} />
       <div className="fd-screen-header">
-        <FoodBrand size={34} />
-        <h1 className="fd-screen-title">{t('food.kds.title')}</h1>
+        <TenantIdentity
+          name={tenant?.display_name}
+          logoUrl={tenant?.logo_url}
+          workspaceLabel={t('tenantIdentity.kitchen')}
+          size="sm"
+        />
         <span className="fd-row" style={{ gap: '0.6rem', alignItems: 'center' }}>
           <FoodConnBadge ok={online && !error} />
           <span className="fd-kds-meta">{t('food.kds.explicitHint')}</span>
@@ -581,6 +588,7 @@ export default function FoodKitchenPage() {
           );
         })}
       </div>
+      <PoweredByOxSteed />
       <DisplayFullscreenToggle targetRef={rootRef} />
       <DisplayInstallPrompt />
       <DisplayPairingCode />

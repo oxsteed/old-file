@@ -1,0 +1,114 @@
+/* Tenant identity contract: tenant logo or initial, tenant name heading,
+   workspace label second, small Powered by OxSteed footer. Colors inherit
+   from the surface (light, dark, navy rail, dark display screens) so the
+   same component works everywhere; logical properties keep RTL correct. */
+
+.ti-identity {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  color: inherit;
+}
+
+.ti-mark {
+  flex: none;
+  width: 48px;
+  height: 48px;
+  border-radius: 13px;
+}
+
+.ti-mark--logo {
+  object-fit: cover;
+}
+
+.ti-mark--initial {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 28%, transparent);
+  box-sizing: border-box;
+  font-size: 1.35rem;
+  font-weight: 800;
+  line-height: 1;
+}
+
+.ti-text {
+  min-width: 0;
+}
+
+.ti-name {
+  margin: 0;
+  font-size: 1.2rem;
+  font-weight: 800;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+.ti-workspace {
+  margin: 0.15rem 0 0;
+  font-size: 0.88rem;
+  font-weight: 600;
+  opacity: 0.78;
+}
+
+.ti-identity--sm .ti-mark {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+}
+
+.ti-identity--sm .ti-mark--initial {
+  font-size: 1.05rem;
+}
+
+.ti-identity--sm .ti-name {
+  font-size: 1.05rem;
+}
+
+.ti-identity--lg .ti-mark {
+  width: 64px;
+  height: 64px;
+  border-radius: 16px;
+}
+
+.ti-identity--lg .ti-mark--initial {
+  font-size: 1.8rem;
+}
+
+.ti-identity--lg .ti-name {
+  font-size: 1.6rem;
+}
+
+.ti-identity--xl {
+  flex-direction: column;
+  text-align: center;
+  gap: 1rem;
+}
+
+.ti-identity--xl .ti-mark {
+  width: 84px;
+  height: 84px;
+  border-radius: 20px;
+}
+
+.ti-identity--xl .ti-mark--initial {
+  font-size: 2.4rem;
+}
+
+.ti-identity--xl .ti-name {
+  font-size: 2.4rem;
+}
+
+.ti-powered-by {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  margin: 0;
+  padding: 0.75rem 1rem;
+  font-size: 0.78rem;
+  font-weight: 600;
+  opacity: 0.72;
+}

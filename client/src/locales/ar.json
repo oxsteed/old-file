@@ -5289,6 +5289,11 @@
       "btn": "اتصل بالدعم"
     }
   },
+  "tenantIdentity": {
+    "poweredBy": "مدعوم من OxSteed",
+    "restaurantOperations": "عمليات المطعم",
+    "kitchen": "المطبخ"
+  },
   "termsPage": {
     "title": "شروط الخدمة",
     "loading": "جارٍ تحميل شروط الخدمة...",
@@ -34048,7 +34053,6 @@
       "cashOwed": "النقد الواجب تسليمه",
       "nextStop": "المحطة التالية",
       "noNextStop": "لا توجد عملية توصيل نشطة",
-      "poweredBy": "مدعوم من OxSteed",
       "dispatchBoard": "لوحة الإرسال",
       "roster": "قائمة السائقين",
       "exceptions": "الاستثناءات",
@@ -34205,7 +34209,6 @@
       "merchantHome": {
         "shell": {
           "fallbackName": "مطعمك",
-          "brand": "مشغل OxSteed",
           "tabsLabel": "أقسام التاجر",
           "role": "الدور: {{role}}",
           "online": "متصل",

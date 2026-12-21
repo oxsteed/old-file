@@ -9,7 +9,7 @@ import { UtensilsCrossed } from 'lucide-react';
 import EmptyState from '../../components/EmptyState';
 import api from '../../api/axios';
 import { getFoodRestaurant, formatFoodMoney, listRestaurantTables, updateFoodMenuItem } from '../../api/food';
-import { FoodBrand } from './foodShared';
+import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
 import { isNetworkFailure, usePosSync } from './usePosSync';
 import { clearPersistedCheckout, readPersistedCheckout, writePersistedCheckout } from './posCheckoutPersistence';
 import PosStaffSessionBar from './PosStaffSession';
@@ -825,7 +825,7 @@ export default function RestaurantPOSPage() {
 
   if (loading) {
     return (
-      <PageShell>
+      <PageShell hideNav hideFooter>
         <div className="fd-page fd-empty">{t('food.common.loading')}</div>
       </PageShell>
     );
@@ -834,7 +834,7 @@ export default function RestaurantPOSPage() {
   const rest = restaurant;
 
   return (
-    <PageShell>
+    <PageShell hideNav hideFooter>
       <div className="fd-pos-shell">
         {syncDegraded && (
           <div className="fd-pos-sync-banner" role="alert">
@@ -847,11 +847,13 @@ export default function RestaurantPOSPage() {
         )}
         {/* Header */}
         <header className="fd-pos-header">
-          <FoodBrand />
-          <div className="fd-pos-header-rest">
-            <strong>{rest?.name}</strong>
-            <span className="fd-tag">{t('food.pos.title')}</span>
-          </div>
+          <TenantIdentity
+            name={rest?.display_name || rest?.name}
+            logoUrl={rest?.logo_url}
+            workspaceLabel={t('food.pos.title')}
+            accentHex={rest?.brand_accent_hex}
+            size="sm"
+          />
           <div className="fd-pos-fulfillment">
             {FULFILLMENT_TYPES.map((f) => (
               <button key={f.value} className={`fd-pos-ftype${fulfillment === f.value ? ' fd-active' : ''}`} onClick={() => { setFulfillment(f.value); resetCheckout(); }} data-track="ui.c952aceb7c.9">
@@ -1143,6 +1145,7 @@ export default function RestaurantPOSPage() {
           </div>
         </div>
       )}
+      <PoweredByOxSteed />
     </PageShell>
   );
 }

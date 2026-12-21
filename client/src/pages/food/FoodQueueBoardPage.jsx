@@ -5,7 +5,8 @@ import { useParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { getFoodQueueBoard } from '../../api/food';
 import { subscribeRestaurantDisplay } from '../../api/restaurantDisplaySocket';
-import { FoodBrand, FoodConnBadge } from './foodShared';
+import { FoodConnBadge } from './foodShared';
+import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
 import DisplayFullscreenToggle from '../../components/DisplayFullscreenToggle';
 import DisplayOfflineBanner from '../../components/DisplayOfflineBanner';
 import DisplayInstallPrompt from '../../components/DisplayInstallPrompt';
@@ -79,8 +80,11 @@ export default function FoodQueueBoardPage({managedBoard=null,managedStatus='onl
   return (
     <div className="fd-screen" ref={rootRef}>
       <div className="fd-screen-header">
-        <FoodBrand size={36} showLabel={!board?.restaurant?.display_name} />
-        <h1 className="fd-screen-title">{board?.restaurant?.display_name || ''}</h1>
+        <TenantIdentity
+          name={board?.restaurant?.display_name}
+          logoUrl={board?.restaurant?.logo_url}
+          size="sm"
+        />
         <span className="fd-row" style={{ gap: '0.6rem', alignItems: 'center' }}>
           <FoodConnBadge ok={managedBoard?managedStatus==='online':!error} />
           <span className="fd-kds-meta">{t('food.queue.payHint')}</span>
@@ -143,6 +147,7 @@ export default function FoodQueueBoardPage({managedBoard=null,managedStatus='onl
           </div>
         </div>
       </div>
+      <PoweredByOxSteed />
       <DisplayOfflineBanner offline={showOffline} />
       <DisplayFullscreenToggle targetRef={rootRef} />
       <DisplayInstallPrompt />

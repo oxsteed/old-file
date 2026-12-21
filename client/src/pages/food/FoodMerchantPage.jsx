@@ -17,7 +17,8 @@ import {
   recordFoodOrderManualPayment,
   formatFoodMoney,
 } from '../../api/food';
-import { FoodBrand, FoodConnBadge, FOOD_STATUS_KEYS, apiErrorMessage } from './foodShared';
+import { FoodConnBadge, FOOD_STATUS_KEYS, apiErrorMessage } from './foodShared';
+import OxSteedIcon from '../../components/OxSteedIcon';
 import { createStableIdempotencyKeyStore } from '../../lib/idempotency';
 import { parseRefundAmountMinor } from '../../lib/refundAmountParse';
 import RestaurantSetupGuide, { shouldShowRestaurantSetup } from './RestaurantSetupGuide';
@@ -2327,7 +2328,10 @@ export default function FoodMerchantPage() {
         <div className="fd-merchant-hero">
           <div className="fd-merchant-hero-inner">
             <div className="fd-merchant-hero-brand">
-              <FoodBrand size={38} />
+              <span className="fd-brand-badge">
+                <OxSteedIcon size={38} />
+                <span className="fd-brand-food">{t('nav.localFoodDirectory')}</span>
+              </span>
               <div>
                 <h1 className="fd-merchant-hero-title">{t('food.merchant.title')}</h1>
                 <p className="fd-merchant-hero-sub">{t('food.merchant.subtitle')}</p>

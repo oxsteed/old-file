@@ -1589,6 +1589,7 @@ function publicTrackedOrder(order) {
     completed_at: order.completed_at,
     cancelled_at: order.cancelled_at,
     restaurant_name: order.restaurant_name,
+    restaurant_logo_url: order.restaurant_logo_url || null,
     prep_time_min: order.prep_time_min,
     has_review: order.has_review,
     pickup_code: order.fulfillment_type === 'pickup' ? (order.pickup_code || null) : null,
@@ -8192,7 +8193,8 @@ exports.getTrackedOrder = async (req, res, next) => {
               fo.updated_at, fo.accepted_at, fo.ready_at, fo.completed_at,
               fo.cancelled_at, fo.stripe_payment_intent_id, fo.pickup_code,
               fo.location_id,
-              fr.display_name AS restaurant_name, fr.prep_time_min,
+              fr.display_name AS restaurant_name, fr.logo_url AS restaurant_logo_url,
+              fr.prep_time_min,
               EXISTS (SELECT 1 FROM food_reviews rv WHERE rv.order_id = fo.id) AS has_review,
               COALESCE(json_agg(json_build_object(
                 'id', foi.id,
@@ -8207,7 +8209,7 @@ exports.getTrackedOrder = async (req, res, next) => {
          LEFT JOIN food_order_items foi ON foi.order_id = fo.id
         WHERE (fo.metadata->>'trackingToken' = $1
           OR (NOT (fo.metadata ? 'tracking_token') AND fo.metadata->>'trackingToken' = $2))
-        GROUP BY fo.id, fr.display_name, fr.prep_time_min`,
+        GROUP BY fo.id, fr.display_name, fr.logo_url, fr.prep_time_min`,
       [hashTrackingToken(trackingToken), trackingToken]
     );
     let order = rows[0];
@@ -8954,7 +8956,7 @@ exports.getOrder = async (req, res, next) => {
     const orderId = parsePositiveInt(req.params.orderId);
     if (!orderId) throw new AppError('Order not found', 404, 'order_not_found');
     const { rows } = await pool.query(
-      `SELECT fo.*, fr.display_name AS restaurant_name, fr.prep_time_min,
+      `SELECT fo.*, fr.display_name AS restaurant_name, fr.logo_url AS restaurant_logo_url, fr.prep_time_min,
               EXISTS (SELECT 1 FROM food_reviews rv WHERE rv.order_id = fo.id) AS has_review,
               (SELECT row_to_json(rv) FROM (
                  SELECT id, rating, body, response, responded_at, created_at
@@ -8982,7 +8984,7 @@ exports.getOrder = async (req, res, next) => {
          JOIN food_restaurants fr ON fr.id = fo.restaurant_id
          LEFT JOIN food_order_items foi ON foi.order_id = fo.id
         WHERE fo.id = $1
-        GROUP BY fo.id, fr.display_name, fr.prep_time_min`,
+        GROUP BY fo.id, fr.display_name, fr.logo_url, fr.prep_time_min`,
       [orderId]
     );
     let order = rows[0];

@@ -42,9 +42,10 @@ import {
 } from '../../api/restaurants';
 import { useDisplayPoller } from '../../hooks/useDisplayPoller';
 import {
-  FoodBrand, apiErrorMessage, minorUnitStep, parseMoneyInput,
+  apiErrorMessage, minorUnitStep, parseMoneyInput,
   isValidCurrencyCode, isValidMoneyInput,
 } from './foodShared';
+import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
 import PageShell from '../../components/PageShell';
 import RestaurantInventoryDepth from './RestaurantInventoryDepth';
 import '../../styles/FoodPages.css';
@@ -1403,7 +1404,7 @@ function RestaurantInventoryPageInner() {
 
   if (loading) {
     return (
-      <PageShell>
+      <PageShell hideNav hideFooter>
         <div className="fd-page fd-empty">{t('food.common.loading')}</div>
       </PageShell>
     );
@@ -1443,13 +1444,15 @@ function RestaurantInventoryPageInner() {
   ];
 
   return (
-    <PageShell>
+    <PageShell hideNav hideFooter>
       <div className="fd-page">
-        <div className="fd-hero" style={{ marginBottom: '1.5rem' }}>
-          <FoodBrand />
-          <h1 className="fd-hero-title">
-            {restaurantName ? `${restaurantName}: ` : ''}{t('food.inv.title')}
-          </h1>
+        <div className="fd-hero">
+          <TenantIdentity
+            name={restaurantName}
+            logoUrl={restaurant?.logo_url || dashboard?.restaurant?.logo_url}
+            workspaceLabel={t('food.inv.title')}
+            accentHex={restaurant?.brand_accent_hex}
+          />
           <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', flexWrap: 'wrap' }}>
             <Link className="fd-btn-secondary fd-btn-sm" to="/restaurants/merchant">{t('food.common.back')}</Link>
           </div>
@@ -2128,6 +2131,7 @@ function RestaurantInventoryPageInner() {
           onClose={() => setShowIssue(false)}
         />
       )}
+      <PoweredByOxSteed />
     </PageShell>
   );
 }

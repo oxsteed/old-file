@@ -13,7 +13,7 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import api from '../../api/axios';
 import { getFoodRestaurant } from '../../api/food';
-import { FoodBrand } from './foodShared';
+import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
 import { useDisplayPoller } from '../../hooks/useDisplayPoller';
 import { moneyMinor } from '../../lib/moneyExact';
 import { getCreditMinorUnits } from '../../lib/creditCurrency';
@@ -1341,11 +1341,13 @@ export default function RestaurantRunnerPage() {
   return (
     <PageShell hideNav hideFooter>
       <div className={`fd-page fd-runner-mode${offlineState?.text_first ? ' fd-runner-text-first' : ''}`}>
-        <div className="fd-hero fd-runner-shell-head" style={{ marginBottom: '1.5rem' }}>
-          <FoodBrand />
-          <h1 className="fd-hero-title">
-            {restaurantName ? `${restaurantName}: ${t('food.runner.title')}` : t('food.runner.title')}
-          </h1>
+        <div className="fd-hero fd-runner-shell-head">
+          <TenantIdentity
+            name={restaurantName || restaurant?.display_name}
+            logoUrl={restaurant?.logo_url || dashRestaurant?.logo_url}
+            workspaceLabel={t('food.runner.title')}
+            accentHex={restaurant?.brand_accent_hex}
+          />
           <div className="fd-runner-presence">
             <span className={`fd-runner-presence-dot${presence.online ? ' fd-online' : ''}`} aria-hidden="true" />
             <span>{presence.online ? t('food.runner.online') : t('food.runner.offline')}</span>
@@ -1772,7 +1774,7 @@ export default function RestaurantRunnerPage() {
           defaultCurrency={defaultCurrency}
         />
         <LedgerSection restaurantId={restaurantId} refreshSignal={settlementTick} />
-        <footer className="fd-runner-powered">{t('food.runner.poweredBy')}</footer>
+        <PoweredByOxSteed />
       </div>
     </PageShell>
   );

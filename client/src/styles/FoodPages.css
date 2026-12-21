@@ -3574,10 +3574,6 @@ html.dark .fd-runner-home-card { background: #1e293b; border-color: #334155; }
 }
 html.dark .fd-runner-roster-row { background: #1e293b; border-color: #334155; }
 .fd-runner-assign-select { min-height: 48px; max-width: 100%; }
-.fd-runner-powered {
-  margin-top: 2rem; padding-bottom: 1.5rem; text-align: center;
-  font-size: 0.8rem; color: var(--muted-text, #64748b);
-}
 .fd-runner-mode button:focus-visible,
 .fd-runner-mode select:focus-visible,
 .fd-runner-mode a:focus-visible {
