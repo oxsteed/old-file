@@ -13,7 +13,7 @@
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { sendError, sendValidationError } = require('../utils/apiError');
-const { assertPublicWebhookTarget, postWebhookWithPinnedIps } = require('../utils/webhookUrlSafety');
+const webhookUrlSafety = require('../utils/webhookUrlSafety');
 const { QUEUES, listDeadLetterJobs, requeueDeadLetterJob } = require('../services/paymentQueue');
 const { logAdminAction } = require('../services/auditService');
 const { resolveWebhookSecret, buildDeliveryHeaders } = require('../services/businessWebhookSecrets');
@@ -127,7 +127,7 @@ async function attemptWebhookRedelivery(deliveryRow, webhookRow) {
       // DNS rebinding between registration and delivery cannot redirect the
       // POST at internal infrastructure. A failed check records the attempt
       // as failed without performing any fetch (fail closed).
-      const safety = await assertPublicWebhookTarget(url);
+      const safety = await webhookUrlSafety.assertPublicWebhookTarget(url);
       if (!safety.ok) {
         safetyBlockReason = safety.reason;
         logger.warn('Webhook redelivery blocked: target failed safety check', {
@@ -149,7 +149,7 @@ async function attemptWebhookRedelivery(deliveryRow, webhookRow) {
             resolvedIps: safety.ips,
           });
         } else {
-          const response = await postWebhookWithPinnedIps(url, {
+          const response = await webhookUrlSafety.postWebhookWithPinnedIps(url, {
             headers,
             body,
             ips: safety.ips,
