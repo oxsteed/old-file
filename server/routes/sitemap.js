@@ -23,6 +23,7 @@ const logger = require('../utils/logger');
 const { getPublicSiteUrl } = require('../utils/publicSiteUrl');
 const { isPageHidden } = require('../services/pageVisibility');
 const { rootSlugPath, typedProfilePath } = require('../utils/profileSlug');
+const { publicToolGateSql } = require('../utils/toolRentalVisibility');
 
 const SUPPORTED_LANGUAGES = ['en', 'es', 'fr', 'ht', 'ar'];
 
@@ -209,6 +210,7 @@ router.get('/', async (_req, res) => {
           AND u.deleted_at IS NULL
           AND u.email_verified = TRUE
           AND u.onboarding_completed = TRUE
+          ${publicToolGateSql('t')}
         ORDER BY t.updated_at DESC NULLS LAST
         LIMIT 5000`,
     );
