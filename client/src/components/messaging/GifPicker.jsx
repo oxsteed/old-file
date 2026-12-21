@@ -7,7 +7,7 @@ import { GIF_CATALOG, normalizeGiphyResult, searchGifCatalog } from './msgCompos
 // API is unreachable or rate-limited the picker falls back to the curated
 // local catalog, so it never renders empty (D-1477).
 const GIPHY_SEARCH_URL = 'https://api.giphy.com/v1/gifs/search';
-const GIPHY_API_KEY = 'dc6zaTOxFJmzC';
+const GIPHY_API_KEY = import.meta.env.VITE_GIPHY_API_KEY || 'dc6zaTOxFJmzC';
 
 /**
  * Slice C (msg 24): GIF search and insert. Typing searches Giphy; an empty

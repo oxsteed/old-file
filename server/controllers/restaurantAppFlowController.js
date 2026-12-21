@@ -222,10 +222,10 @@ function parsePositiveInt(value, fallback = null) {
 function parseCents(value, field, fallback = 0) {
   if (value === undefined || value === null || value === '') return fallback;
   const n = Number(value);
-  if (!Number.isFinite(n) || n < 0) {
-    throw new AppError('Validation failed', 400, 'validation_failed', { [field]: 'Must be a non-negative amount in cents' });
+  if (!Number.isFinite(n) || n < 0 || !Number.isInteger(n)) {
+    throw new AppError('Validation failed', 400, 'validation_failed', { [field]: 'Must be a non-negative whole number of cents' });
   }
-  return Math.round(n);
+  return n;
 }
 
 // Find a quantity allocation whose server-calculated line totals equal the

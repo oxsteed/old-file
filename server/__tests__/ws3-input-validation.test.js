@@ -35,10 +35,12 @@ const dns = require('dns');
 const sanitizeInputs = require('../middleware/sanitize');
 const { sanitizeObject } = sanitizeInputs;
 const ComplianceAuditLogger = require('../services/complianceAuditLogger');
+const webhookUrlSafety = require('../utils/webhookUrlSafety');
 const {
   isPublicIp,
   assertPublicWebhookTarget,
-} = require('../utils/webhookUrlSafety');
+  postWebhookWithPinnedIps,
+} = webhookUrlSafety;
 const opsActions = require('../controllers/opsActionsController');
 const { createWebhook } = require('../controllers/businessIntegrationsController');
 // Group 19 slice 2: delivery fixtures carry an encrypted signing secret
@@ -59,6 +61,7 @@ beforeEach(() => {
   resetMocks();
   dns.promises.lookup.mockReset();
   global.fetch = jest.fn();
+  jest.spyOn(webhookUrlSafety, 'postWebhookWithPinnedIps').mockResolvedValue({ status: 200, bodyText: 'ok' });
 });
 
 afterEach(() => {
@@ -193,6 +196,8 @@ describe('M6 isPublicIp', () => {
     'fc00::1', // unique local
     '::ffff:127.0.0.1', // IPv4-mapped loopback
     '::ffff:10.0.0.1', // IPv4-mapped private
+    '64:ff9b::c000:0201', // NAT64 to documentation net
+    '2002:0a00:0001::', // 6to4
     'not-an-ip',
     '',
   ])('denies non-public address %s', (ip) => {
@@ -326,37 +331,35 @@ describe('M6 attemptWebhookRedelivery delivery-time enforcement', () => {
     expect(params[4]).toContain('blocked by safety check');
   });
 
-  test('fetches with redirect manual and succeeds on 2xx for public targets', async () => {
+  test('delivers with pinned HTTPS when the target is public', async () => {
     dns.promises.lookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
-    global.fetch.mockResolvedValue({ status: 200, text: async () => 'ok' });
     mockQuery.mockResolvedValue({ rows: [{ ...deliveryRow, completed_at: '2026-09-30T00:00:00Z' }] });
     const updated = await opsActions.attemptWebhookRedelivery(deliveryRow, webhookRow);
-    expect(global.fetch).toHaveBeenCalledWith(
+    expect(postWebhookWithPinnedIps).toHaveBeenCalledWith(
       'https://hooks.example.com/hook',
-      expect.objectContaining({ method: 'POST', redirect: 'manual' })
+      expect.objectContaining({ ips: ['93.184.216.34'] }),
     );
     expect(updated.completed_at).toBe('2026-09-30T00:00:00Z');
   });
 
   test('treats 3xx as a failed attempt (no redirect following)', async () => {
     dns.promises.lookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
-    global.fetch.mockResolvedValue({ status: 302, text: async () => '' });
+    webhookUrlSafety.postWebhookWithPinnedIps.mockRejectedValueOnce(new Error('webhook_redirect_refused'));
     mockQuery.mockResolvedValue({
-      rows: [{ ...deliveryRow, attempt_number: 1, error_message: 'HTTP 302' }],
+      rows: [{ ...deliveryRow, attempt_number: 1, error_message: 'failed' }],
     });
     await opsActions.attemptWebhookRedelivery(deliveryRow, webhookRow);
     const [sql, params] = mockQuery.mock.calls[0];
     expect(sql).toContain('attempt_number');
     expect(params[1]).toBe(1);
-    expect(params[2]).toBe(302);
   });
 
-  test('proceeds on DNS change vs pinned_ip but does not block', async () => {
+  test('blocks when resolved IPs no longer include pinned_ip', async () => {
     dns.promises.lookup.mockResolvedValue([{ address: '93.184.216.35', family: 4 }]);
-    global.fetch.mockResolvedValue({ status: 200, text: async () => 'ok' });
-    mockQuery.mockResolvedValue({ rows: [{ ...deliveryRow, completed_at: '2026-09-30T00:00:00Z' }] });
-    const updated = await opsActions.attemptWebhookRedelivery(deliveryRow, webhookRow);
-    expect(global.fetch).toHaveBeenCalledTimes(1);
-    expect(updated.completed_at).toBe('2026-09-30T00:00:00Z');
+    mockQuery.mockResolvedValue({
+      rows: [{ ...deliveryRow, attempt_number: 1, error_message: 'blocked' }],
+    });
+    await opsActions.attemptWebhookRedelivery(deliveryRow, webhookRow);
+    expect(postWebhookWithPinnedIps).not.toHaveBeenCalled();
   });
 });

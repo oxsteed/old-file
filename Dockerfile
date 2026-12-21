@@ -74,6 +74,13 @@ COPY --from=release-meta /release-metadata.json /app/server/.release-metadata.js
 
 WORKDIR /app/server
 
+# Run as non-root; uploads and temp dirs must stay writable (volumes mounted
+# with matching uid/gid in production). Opt out only when the image must run
+# as root for a platform constraint (not supported by default).
+RUN mkdir -p /app/server/uploads /tmp \
+    && chown -R node:node /app
+USER node
+
 # Readiness check: migrations, database, configured Redis, realtime, and workers.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=5 \
   CMD curl -fsS "http://localhost:${PORT:-5000}/ready" || exit 1

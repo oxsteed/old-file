@@ -13,7 +13,7 @@
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { sendError, sendValidationError } = require('../utils/apiError');
-const { assertPublicWebhookTarget } = require('../utils/webhookUrlSafety');
+const { assertPublicWebhookTarget, postWebhookWithPinnedIps } = require('../utils/webhookUrlSafety');
 const { QUEUES, listDeadLetterJobs, requeueDeadLetterJob } = require('../services/paymentQueue');
 const { logAdminAction } = require('../services/auditService');
 const { resolveWebhookSecret, buildDeliveryHeaders } = require('../services/businessWebhookSecrets');
@@ -141,25 +141,23 @@ async function attemptWebhookRedelivery(deliveryRow, webhookRow) {
         // The public-IP check above is the enforcement.
         const pinned = webhookRow.pinned_ip ? String(webhookRow.pinned_ip) : null;
         if (pinned && !safety.ips.includes(pinned)) {
-          logger.warn('Webhook target IP changed since registration', {
+          safetyBlockReason = 'pinned_ip_mismatch';
+          logger.warn('Webhook delivery blocked: pinned IP no longer resolves', {
             deliveryId: deliveryRow.id,
             webhookId: deliveryRow.webhook_id,
             pinnedIp: pinned,
             resolvedIps: safety.ips,
           });
+        } else {
+          const response = await postWebhookWithPinnedIps(url, {
+            headers,
+            body,
+            ips: safety.ips,
+            timeoutMs: timeoutMs,
+          });
+          status = response.status;
+          bodyText = String(response.bodyText || '').slice(0, MAX_RESPONSE_BODY_CHARS);
         }
-        const response = await fetch(url, {
-          method: 'POST',
-          headers,
-          body,
-          signal: controller.signal,
-          // Never follow redirects automatically: a 3xx to an internal URL
-          // would bypass the safety check above. 3xx responses are recorded
-          // as failed attempts by the status check below.
-          redirect: 'manual',
-        });
-        status = response.status;
-        bodyText = (await response.text()).slice(0, MAX_RESPONSE_BODY_CHARS);
       }
     }
   } catch (error) {

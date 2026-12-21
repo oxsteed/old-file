@@ -11,9 +11,13 @@ const EICAR_SIGNATURE = Buffer.from(
 );
 
 function malwareScanRequired() {
-  return /^(1|true|yes|on)$/i.test(String(
-    process.env.FILE_SCAN_REQUIRE_MALWARE || process.env.REQUIRE_MALWARE_SCAN || ''
-  ).trim());
+  const explicit = String(
+    process.env.FILE_SCAN_REQUIRE_MALWARE || process.env.REQUIRE_MALWARE_SCAN || '',
+  ).trim();
+  if (/^(0|false|no|off)$/i.test(explicit)) return false;
+  if (/^(1|true|yes|on)$/i.test(explicit)) return true;
+  if (/^(1|true|yes|on)$/i.test(String(process.env.FILE_SCAN_ALLOW_SKIP || '').trim())) return false;
+  return process.env.NODE_ENV === 'production';
 }
 
 function scannerConfig() {
@@ -167,4 +171,30 @@ function getStatus() {
   };
 }
 
-module.exports = { scanBuffer, isConfigured, getStatus, checkHealth, malwareScanRequired };
+async function assertBufferScanClean(buffer) {
+  try {
+    const result = await scanBuffer(buffer);
+    if (!result.clean) {
+      const error = new Error('malware_detected');
+      error.code = 'malware_detected';
+      throw error;
+    }
+  } catch (err) {
+    if (err && err.code) throw err;
+    if (String(err?.message || '').includes('Malware scanner is required')) {
+      const unavailable = new Error(err.message);
+      unavailable.code = 'malware_scan_unavailable';
+      throw unavailable;
+    }
+    throw err;
+  }
+}
+
+module.exports = {
+  scanBuffer,
+  assertBufferScanClean,
+  isConfigured,
+  getStatus,
+  checkHealth,
+  malwareScanRequired,
+};

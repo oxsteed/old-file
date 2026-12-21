@@ -165,6 +165,15 @@ async function addAttachment(applicantId, requestId, file) {
     throw err(400, 'validation_failed', 'That file type cannot be attached.', { fields: { file: 'type_not_allowed' } });
   }
   const mimeType = await sniffMime(file.buffer, extension);
+  const fileScanService = require('../fileScanService');
+  try {
+    await fileScanService.assertBufferScanClean(file.buffer);
+  } catch (scanErr) {
+    if (scanErr.code === 'malware_scan_unavailable') {
+      throw err(503, 'malware_scan_unavailable', 'Upload scanning is temporarily unavailable. Please retry.');
+    }
+    throw err(400, 'validation_failed', 'That file could not be accepted.', { fields: { file: 'blocked' } });
+  }
   return access._internal.tx(async (client) => {
     const row = await loadOwnRequest(client, applicantId, requestId);
     assertEditable(row);

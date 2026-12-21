@@ -11,6 +11,7 @@ const { bindCareersInterviewRoom } = require('./careersInterviewRoom');
 const { jobRoom } = require('./socketEvents');
 // Dec 1 audit batch (B8, D-1138): the crew fallback searchMessages uses.
 const { isCrewMessengerForJobConversation } = require('../services/jobCrewMessaging');
+const { assertConversationParticipant } = require('../services/chatThreadAccess');
 
 // Logistics roles admitted to the operations workspace (mirrors
 // server/middleware/requireInternalLogisticsWorkspace.js). Holders with an
@@ -374,32 +375,12 @@ function bindChatNamespace(namespace, { pool, socketService, logger, auditLog = 
       if (!conversationId) return;
       try {
         const start = Date.now();
-        const { rows } = await pool.query(
-          `SELECT id, status FROM conversations c
-           WHERE c.id = $1 AND (
-             c.customer_id = $2
-             OR c.helper_id = $2
-             OR (c.business_id IS NOT NULL AND EXISTS(
-               SELECT 1 FROM business_members bm
-               WHERE bm.business_id = c.business_id AND bm.member_id = $2 AND bm.status = 'active'
-             ))
-             OR (c.business_id IS NOT NULL AND EXISTS(
-               SELECT 1 FROM businesses b
-               WHERE b.id = c.business_id AND b.user_id = $2 AND b.is_active = TRUE
-             ))
-             OR EXISTS (
-               SELECT 1 FROM booking_requests br
-                WHERE br.conversation_id = c.id
-                  AND br.site_contact_user_id = $2
-             )
-           )`,
-          [conversationId, userId]
-        );
-
-        // Dec 1 audit batch (B8, D-1138): same admission as the HTTP
-        // paths, plus the crew fallback searchMessages uses (G5-14).
-        let status = rows[0]?.status;
-        let admitted = rows.length > 0;
+        // Deep security review H-1 / D-2389: same admission as HTTP message
+        // reads (message scope, membership expiry, helper party), plus the
+        // crew fallback searchMessages uses (G5-14).
+        let conversation = await assertConversationParticipant(userId, conversationId, { writable: false });
+        let admitted = Boolean(conversation);
+        let status = conversation?.status;
         if (!admitted) {
           admitted = await isCrewMessengerForJobConversation(pool, conversationId, userId);
           if (admitted) {

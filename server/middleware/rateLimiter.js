@@ -6,7 +6,8 @@ const logger = require('../utils/logger');
 const pool = require('../db');
 
 // Shared Redis client - created once in utils/redis.js, reused here.
-// Falls back gracefully to in-memory when Redis is unavailable.
+// Falls back gracefully to in-memory when Redis is unavailable (I-2): multi-
+// instance production must set REDIS_URL so limits apply fleet-wide.
 const redisClient = require('../utils/redis');
 let RedisStore = null;
 
