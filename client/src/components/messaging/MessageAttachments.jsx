@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { Download, FileText, Film, Paperclip } from 'lucide-react';
+import { Download, FileText, Film, ImageOff, Paperclip, RotateCcw } from 'lucide-react';
 import { isImageAttachment, attachmentLabel } from '../../utils/messageAttachments';
 import {
   attachmentTypeLabel,
@@ -22,6 +22,10 @@ import './MsgMedia.css';
 export default function MessageAttachments({ attachments, metadata }) {
   const { t } = useTranslation();
   const [lightboxIndex, setLightboxIndex] = useState(null);
+  // D-2411: attachment state machine. A failed photo stays honestly
+  // broken until a retry reload actually succeeds; retry remounts the
+  // image with a fresh request instead of faking success.
+  const [imageState, setImageState] = useState({});
 
   const images = useMemo(
     () => (attachments || []).filter((att) => att?.type !== 'shared_cart' && isImageAttachment(att)),
@@ -53,16 +57,46 @@ export default function MessageAttachments({ attachments, metadata }) {
           );
         }
         if (isImageAttachment(att)) {
+          const state = imageState[key] || { status: 'loading', attempt: 0 };
+          const retrySrc = state.attempt > 0
+            ? `${att.url}${String(att.url).includes('?') ? '&' : '?'}oxsRetry=${state.attempt}`
+            : att.url;
           return (
             <figure key={key} className="msg-media-image-figure">
-              <button
-                type="button"
-                className="msg-media-image-button"
-                onClick={() => openLightbox(att)}
-                aria-label={t('msgMedia.lightbox.open', { name: attachmentLabel(att) })} data-track-private
-              >
-                <img src={att.url} alt={att.caption || attachmentLabel(att)} loading="lazy" />
-              </button>
+              {state.status === 'error' ? (
+                <div className="msg-media-image-error" role="alert">
+                  <ImageOff size={22} aria-hidden />
+                  <span>{t('msgMedia.imageLoadFailed')}</span>
+                  <button
+                    type="button"
+                    className="msg-media-image-retry"
+                    onClick={() => setImageState((prev) => ({
+                      ...prev,
+                      [key]: { status: 'retrying', attempt: state.attempt + 1 },
+                    }))}
+                    data-track-private
+                  >
+                    <RotateCcw size={15} aria-hidden />
+                    {t('messages.retry')}
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="msg-media-image-button"
+                  onClick={() => openLightbox(att)}
+                  aria-label={t('msgMedia.lightbox.open', { name: attachmentLabel(att) })} data-track-private
+                >
+                  <img
+                    key={state.attempt}
+                    src={retrySrc}
+                    alt={att.caption || attachmentLabel(att)}
+                    loading="lazy"
+                    onLoad={() => setImageState((prev) => ({ ...prev, [key]: { ...state, status: 'loaded' } }))}
+                    onError={() => setImageState((prev) => ({ ...prev, [key]: { ...state, status: 'error' } }))}
+                  />
+                </button>
+              )}
               {att.caption && <figcaption className="msg-media-caption">{att.caption}</figcaption>}
             </figure>
           );

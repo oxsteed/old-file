@@ -5,6 +5,20 @@
 
 import { stripQuoteMarkers } from '../helperProfile/chat/messengerQuotes.js';
 
+/**
+ * D-2409: one chronological truth for every thread surface. Server pages
+ * arrive newest-first for pagination; rendering state is always
+ * oldest-to-newest so the newest message anchors at the bottom.
+ */
+export function sortMessagesChronologically(messages) {
+  return [...(Array.isArray(messages) ? messages : [])].sort((a, b) => {
+    const at = new Date(a?.created_at || 0).getTime();
+    const bt = new Date(b?.created_at || 0).getTime();
+    if (at !== bt) return at - bt;
+    return String(a?.id ?? '').localeCompare(String(b?.id ?? ''));
+  });
+}
+
 /** Local calendar day key (YYYY-MM-DD) for a timestamp. */
 export function dayKeyOf(value) {
   const date = new Date(value);
@@ -42,7 +56,7 @@ export function describeDay(value, now = new Date()) {
  *   { kind: 'group', senderId, messages }
  */
 export function buildThreadBlocks(messages, { viewerId = null, now = new Date() } = {}) {
-  const list = Array.isArray(messages) ? messages : [];
+  const list = sortMessagesChronologically(messages);
   const blocks = [];
   let currentGroup = null;
   let currentDayKey = null;
@@ -78,7 +92,7 @@ export function buildThreadBlocks(messages, { viewerId = null, now = new Date() 
 /** Days present in the loaded thread, for the jump-to-date control (D-1472). */
 export function threadDateOptions(messages, now = new Date()) {
   const seen = new Map();
-  for (const msg of Array.isArray(messages) ? messages : []) {
+  for (const msg of sortMessagesChronologically(messages)) {
     const key = dayKeyOf(msg?.created_at);
     if (!key || seen.has(key)) continue;
     seen.set(key, { kind: 'date', ...describeDay(msg.created_at, now) });

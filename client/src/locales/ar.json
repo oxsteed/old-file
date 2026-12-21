@@ -56983,6 +56983,7 @@
     "notSelected": "غير محددة"
   },
   "msgMedia": {
+    "imageLoadFailed": "تعذر تحميل هذه الصورة.",
     "lightbox": {
       "title": "صورة",
       "open": "فتح الصورة {{name}}",

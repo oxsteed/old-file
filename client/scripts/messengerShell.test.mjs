@@ -265,7 +265,7 @@ test('message moderation stays in an accessible overflow menu', async () => {
   const { dirname, join } = await import('node:path');
   const root = join(dirname(fileURLToPath(import.meta.url)), '..');
   const actions = await readFile(join(root, 'src/components/messaging/MessageBubbleActions.jsx'), 'utf8');
-  assert.match(actions, /<details className="messages-bubble-overflow">/);
+  assert.match(actions, /<details className="messages-bubble-overflow" onToggle=\{clampDetailsPopover\}>/);
   assert.match(actions, /<summary aria-label=\{t\('messages\.shell\.moreActions'\)\}>/);
   assert.match(actions, /messages\.reportMessage/);
   assert.match(actions, /messages\.blockUser/);

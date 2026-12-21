@@ -54,13 +54,9 @@ import { displayRoute, displayRoutesInText, linkSegments, siteHost } from './sup
 const MAX_HISTORY = 40;
 // Server-side context window for /chat/message: never send more than this.
 const MAX_CONTEXT_MESSAGES = 12;
-// Proactive auto-open dismissals are remembered so the widget never nags twice.
+// D-2412: support never auto-opens; dismissal storage remains only so an
+// explicit close is remembered by older clients.
 const PROACTIVE_DISMISS_KEY = 'oxsteed_support_proactive_dismissed';
-
-// Pages that get the proactive auto-open trigger after 45s
-const PROACTIVE_PATHS = ['/post-job', '/helpers'];
-const PROACTIVE_DELAY_MS = 45_000;
-const PROACTIVE_RETRY_DELAY_MS = 15_000;
 
 /** Public helper profile `/helpers/:uuid` — page has built-in chat; hide floating widget */
 function isHelperPublicProfilePath(pathname) {
@@ -374,7 +370,6 @@ function AISupportWidget({ storageScope, signedIn, initialRequest, variant = 'pa
   // server can serve the cached per-guide AI answer.
   const guideHelpRef  = useRef(null);
   const windowFocused     = useRef(true);
-  const proactiveTriggered = useRef(false);
 
   // 9. Track window focus for notification ping
   useEffect(() => {
@@ -385,60 +380,13 @@ function AISupportWidget({ storageScope, signedIn, initialRequest, variant = 'pa
     return () => { window.removeEventListener('focus', onFocus); window.removeEventListener('blur', onBlur); };
   }, []);
 
-// ── 7. Proactive trigger on /post-job and /helpers after 45 seconds ──
-// Dismissals are remembered in localStorage so the widget never nags twice.
-function isProactiveDismissed() {
-  try { return localStorage.getItem(PROACTIVE_DISMISS_KEY) === '1'; } catch { return false; }
-}
 function markProactiveDismissed() {
   try { localStorage.setItem(PROACTIVE_DISMISS_KEY, '1'); } catch { /* storage unavailable */ }
 }
 
-  // Gap #6: the proactive nudge only fires when the user is genuinely idle.
-  // Any recent interaction, or focus in a form field, means they are busy
-  // (often mid-form on /post-job) and the widget stays quiet. Skipped cycles
-  // do not count as dismissals; the nudge simply waits for a quiet moment.
-  const lastActivityRef = useRef(Date.now());
-  useEffect(() => {
-    const bump = () => { lastActivityRef.current = Date.now(); };
-    const events = ['keydown', 'pointerdown', 'touchstart', 'wheel', 'scroll'];
-    events.forEach((e) => window.addEventListener(e, bump, { passive: true }));
-    return () => events.forEach((e) => window.removeEventListener(e, bump));
-  }, []);
 
-  // 7. Proactive trigger on /post-job and /helpers after 45 seconds
-  useEffect(() => {
-    const path = location.pathname;
-    if (isPage || isHelperPublicProfilePath(path)) return;
-    const isMatch = PROACTIVE_PATHS.some(p => path.startsWith(p));
-    if (!isMatch || proactiveTriggered.current || open || isProactiveDismissed()) return;
-
-    let timer;
-    const schedule = (delay) => {
-      timer = setTimeout(() => {
-        if (proactiveTriggered.current || open || isProactiveDismissed()) return;
-        const activeEl = document.activeElement;
-        const inForm = activeEl && /^(INPUT|TEXTAREA|SELECT)$/.test(activeEl.tagName);
-        const idleMs = Date.now() - lastActivityRef.current;
-        // Busy or mid-form: defer instead of losing the nudge for this visit.
-        if (inForm || idleMs < 30000) {
-          schedule(PROACTIVE_RETRY_DELAY_MS);
-          return;
-        }
-        proactiveTriggered.current = true;
-        markProactiveDismissed();
-        const msg = path.startsWith('/post-job')
-          ? t('supportWidget.proactivePostJob')
-          : t('supportWidget.proactiveHelpers');
-        setMessages(prev => [...prev, { role: 'assistant', content: msg, ts: new Date().toISOString() }]);
-        setOpen(true);
-        setMinimized(false);
-      }, delay);
-    };
-    schedule(PROACTIVE_DELAY_MS);
-
-    return () => clearTimeout(timer);
-  }, [open, location.pathname, t]);
+  // D-2412: support never auto-opens. It opens only from the explicit
+  // support button or an explicit oxs:open-support user action.
 
   // Persist history under this user's (or the guest) key.
   useEffect(() => { saveHistory(storageKey, messages); }, [storageKey, messages]);

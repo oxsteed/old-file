@@ -1,9 +1,12 @@
 import { useTranslation } from 'react-i18next';
 import { ChevronDown } from 'lucide-react';
 import { buildMessageActionItems } from './messengerShellState';
+import { clampDetailsPopover } from './popoverClamp';
 
 /**
- * Keep common message controls visible and tuck moderation under More.
+ * D-2410: one home per action. Reply and star stay visible; copy,
+ * history, edit, delete, report, and block live in the overflow menu so
+ * the meta row cannot clip or compete with receipts on narrow screens.
  */
 export default function MessageBubbleActions({
   onCopy,
@@ -27,7 +30,8 @@ export default function MessageBubbleActions({
 }) {
   const { t } = useTranslation();
   const items = buildMessageActionItems({ canEdit, canDelete, canModerate, canReply, canStar, showHistory, isStarred });
-  const visibleItems = items.filter((item) => item.kind === 'action' && !['report', 'block'].includes(item.id));
+  const visibleItems = items.filter((item) => item.kind === 'action' && ['reply', 'star', 'unstar'].includes(item.id));
+  const overflowItems = items.filter((item) => item.kind === 'action' && !['reply', 'star', 'unstar', 'report', 'block'].includes(item.id));
 
   const renderAction = (item) => {
     if (item.id === 'copy') {
@@ -99,18 +103,24 @@ export default function MessageBubbleActions({
       aria-label={t('messages.shell.messageActionsAria')}
     >
       {visibleItems.map(renderAction)}
-      {canModerate && (
-        <details className="messages-bubble-overflow">
+      {(overflowItems.length > 0 || canModerate) && (
+        <details className="messages-bubble-overflow" onToggle={clampDetailsPopover}>
           <summary aria-label={t('messages.shell.moreActions')}>
             {t('messages.shell.moreActions')}
             <ChevronDown size={12} aria-hidden="true" />
           </summary>
           <div className="messages-bubble-overflow-menu">
+            {overflowItems.map((item) => (
+              <span key={item.id} onClick={(event) => event.currentTarget.closest('details')?.removeAttribute('open')}>
+                {renderAction(item)}
+              </span>
+            ))}
+            {canModerate && (<>
             <button type="button" onClick={(event) => {
               onReport();
               event.currentTarget.closest('details')?.removeAttribute('open');
             }} data-track-private>
-              {t('messages.reportMessage', { defaultValue: 'Report' })}
+              {t('messages.reportMessage')}
             </button>
             <button type="button" onClick={(event) => {
               // Dec 1 audit batch (C2, D-1158): the menu offers Unblock
@@ -121,8 +131,9 @@ export default function MessageBubbleActions({
             }} data-track-private>
               {isBlockedByMe
                 ? t('messages.unblockUser')
-                : t('messages.blockUser', { defaultValue: 'Block' })}
+                : t('messages.blockUser')}
             </button>
+            </>)}
           </div>
         </details>
       )}
