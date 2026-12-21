@@ -2,12 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { GIF_CATALOG, normalizeGiphyResult, searchGifCatalog } from './msgComposerUtils';
 
-// Giphy public beta key (documented at developers.giphy.com): the repo has
-// no GIF provider key of its own. Search is debounced and capped; when the
-// API is unreachable or rate-limited the picker falls back to the curated
-// local catalog, so it never renders empty (D-1477).
+// Live Giphy search only when a deployment key is configured (I-6). Otherwise
+// the curated local catalog satisfies empty search and query filtering (D-1477).
 const GIPHY_SEARCH_URL = 'https://api.giphy.com/v1/gifs/search';
-const GIPHY_API_KEY = import.meta.env.VITE_GIPHY_API_KEY || 'dc6zaTOxFJmzC';
+const GIPHY_API_KEY = String(import.meta.env.VITE_GIPHY_API_KEY || '').trim();
 
 /**
  * Slice C (msg 24): GIF search and insert. Typing searches Giphy; an empty
@@ -35,8 +33,15 @@ export default function GifPicker({ onInsert, onClose }) {
     const requestId = requestIdRef.current + 1;
     requestIdRef.current = requestId;
     const timer = setTimeout(async () => {
+      if (!GIPHY_API_KEY) {
+        if (requestId !== requestIdRef.current) return;
+        setResults(searchGifCatalog(trimmed));
+        setUsedFallback(true);
+        setLoading(false);
+        return;
+      }
       try {
-        const url = `${GIPHY_SEARCH_URL}?api_key=${GIPHY_API_KEY}&q=${encodeURIComponent(trimmed)}&limit=12&rating=g`;
+        const url = `${GIPHY_SEARCH_URL}?api_key=${encodeURIComponent(GIPHY_API_KEY)}&q=${encodeURIComponent(trimmed)}&limit=12&rating=g`;
         const response = await fetch(url);
         if (!response.ok) throw new Error(`Giphy search failed: ${response.status}`);
         const payload = await response.json();

@@ -17,7 +17,7 @@
 | M-6 | fixed | publish/unpublish/sync-stock scope by `:businessId` | D-2395 |
 | M-7 | fixed | Consolidation transitions `AND brand_id` | D-2396 |
 | L-1 | fixed | `client/package.json` vite 8.4.5 | — |
-| L-2 | fixed | `semver` 7.7.2 overrides server+client | — |
+| L-2 | fixed | `semver` **7.8.6** overrides server+client (`npm audit` clean) | — |
 | L-3 | fixed | Production default `malwareScanRequired`; `FILE_SCAN_ALLOW_SKIP` opt-out | D-2397 |
 | L-4 | fixed | Removed `ws:`/`wss:` from CSP connect-src | D-2398 |
 | L-5 | fixed | Atomic OTP attempt increment | D-2399 |
@@ -29,7 +29,7 @@
 | I-3 | documented | Restaurant display namespace acceptable (no code) | — |
 | I-4 | documented | Support webhook dedupe by event_id; timestamp hardening deferred | — |
 | I-5 | documented | Restrict `VITE_AWS_LOCATION_API_KEY` in AWS console (PR) | — |
-| I-6 | fixed | `VITE_GIPHY_API_KEY` in `GifPicker.jsx` | D-2404 |
+| I-6 | fixed | Giphy search only when `VITE_GIPHY_API_KEY` set; else local catalog (D-1477) | D-2404 |
 
 ## Deployment actions (Emile)
 
@@ -47,6 +47,13 @@
 3. `npm run verify:i18n` (server)
 4. migration-history
 5. Server Jest suites with `NODE_OPTIONS=--max-old-space-size=4096 --maxWorkers=2`
+
+## Workers Builds: oxsteed-status (item 3)
+
+- **c6566200e:** Cloudflare check failed; PR diff does not touch `status-worker/` (only `Dockerfile` + lockfiles among infra).
+- **Base `2c4f6ecb6`:** same Worker check **succeeded** (15:01 UTC).
+- **Local:** `status-worker/npm test` and `npx wrangler deploy --dry-run` pass.
+- **Likely:** transient Cloudflare Workers Builds flake or dashboard build config reacting to repo-wide lockfile churn; re-run expected on next push.
 
 ## Tests added
 
