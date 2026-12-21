@@ -1030,15 +1030,21 @@ async function verifyOTP(req, res) {
       crypto.timingSafeEqual(bufA, bufB);
 
     if (!otpValid || expired) {
-      const newAttempts = (user.otp_attempts || 0) + 1;
+      const { rows: bumped } = await pool.query(
+        `UPDATE users SET
+            otp_attempts = COALESCE(otp_attempts, 0) + 1,
+            otp_locked_until = CASE
+              WHEN COALESCE(otp_attempts, 0) + 1 >= 3 THEN NOW() + interval '1 hour'
+              ELSE otp_locked_until
+            END
+          WHERE id = $1
+          RETURNING otp_attempts, otp_locked_until`,
+        [user.id],
+      );
+      const newAttempts = bumped[0]?.otp_attempts || 1;
       if (newAttempts >= 3) {
-        await pool.query(
-          "UPDATE users SET otp_attempts = $1, otp_locked_until = NOW() + interval '1 hour' WHERE id = $2",
-          [newAttempts, user.id]
-        );
         return res.status(429).json({ error: 'Too many failed attempts. Locked for 1 hour.' });
       }
-      await pool.query('UPDATE users SET otp_attempts = $1 WHERE id = $2', [newAttempts, user.id]);
       return res.status(400).json({ error: 'Invalid or expired OTP', attemptsRemaining: 3 - newAttempts });
     }
     const { rows: verifyRows, minted } = await withTransaction(pool, async (client) => {
@@ -2204,10 +2210,12 @@ async function resetPassword(req, res) {
     if (!token || !password) {
       return res.status(400).json({ error: 'Token and password are required' });
     }
-    const pwErrs = validate({ password }, {
-      password: [rules.required, rules.minLen(8), rules.maxLen(128)],
-    });
-    if (pwErrs) return res.status(400).json({ error: 'validation_failed', fields: pwErrs });
+    if (!isSignupPasswordValid(password)) {
+      return res.status(400).json({
+        error: 'validation_failed',
+        fields: { password: 'Use 8–128 characters and at least two of uppercase letters, numbers, and symbols' },
+      });
+    }
 
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
     // M1: compare against the stored SHA-256; the plaintext token never
@@ -2262,16 +2270,10 @@ async function resetPassword(req, res) {
         'UPDATE admin_passkeys SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL',
         [result.rows[0].id]
       );
-      await client.query(
-        `UPDATE users
-            SET totp_secret = NULL,
-                totp_enabled = false,
-                totp_verified_at = NULL,
-                backup_codes = NULL,
-                updated_at = NOW()
-          WHERE id = $1`,
-        [result.rows[0].id]
-      );
+      // M-1 / D-2390: email reset revokes planted passkeys but keeps the
+      // account holder's TOTP and backup codes. Login still requires 2FA;
+      // lost-authenticator recovery uses backup codes or support-assisted
+      // disable via the existing admin path.
       return result;
     }, 'password_reset');
 
@@ -2597,10 +2599,12 @@ async function changePassword(req, res) {
   try {
     const { currentPassword, newPassword } = req.body;
     if (!currentPassword || !newPassword) return res.status(400).json({ error: 'Both passwords required' });
-    const pwErrs = validate({ newPassword }, {
-      newPassword: [rules.required, rules.minLen(8), rules.maxLen(128)],
-    });
-    if (pwErrs) return res.status(400).json({ error: 'validation_failed', fields: pwErrs });
+    if (!isSignupPasswordValid(newPassword)) {
+      return res.status(400).json({
+        error: 'validation_failed',
+        fields: { newPassword: 'Use 8–128 characters and at least two of uppercase letters, numbers, and symbols' },
+      });
+    }
     const { rows } = await pool.query('SELECT password_hash FROM users WHERE id = $1', [req.user.id]);
     if (!rows[0]) return res.status(404).json({ error: 'User not found' });
     const valid = await bcrypt.compare(currentPassword, rows[0].password_hash);

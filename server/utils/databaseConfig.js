@@ -1,5 +1,7 @@
 'use strict';
 
+const fs = require('fs');
+
 const POSTGRES_PROTOCOLS = new Set(['postgres:', 'postgresql:']);
 
 function parseDatabaseUrl(databaseUrl) {
@@ -32,10 +34,27 @@ function getDatabaseSslConfig(databaseUrl = process.env.DATABASE_URL, nodeEnv = 
   })();
 
   if (sslMode === 'disable') return false;
-  if (nodeEnv === 'production' || ['require', 'verify-ca', 'verify-full'].includes(sslMode)) {
-    return { rejectUnauthorized: false };
+  const needsSsl = nodeEnv === 'production' || ['require', 'verify-ca', 'verify-full'].includes(sslMode);
+  if (!needsSsl) return false;
+
+  const insecureOptOut = /^(1|true|yes|on)$/i.test(
+    String(process.env.DATABASE_SSL_INSECURE_SKIP_VERIFY || '').trim(),
+  );
+  const mustVerify = sslMode === 'verify-ca' || sslMode === 'verify-full';
+  const rejectUnauthorized = mustVerify
+    ? !insecureOptOut
+    : (nodeEnv === 'production' && !insecureOptOut);
+
+  const ssl = { rejectUnauthorized };
+  const rootCert = String(process.env.PGSSLROOTCERT || process.env.DATABASE_SSL_CA_PATH || '').trim();
+  if (rejectUnauthorized && rootCert) {
+    try {
+      ssl.ca = fs.readFileSync(rootCert, 'utf8');
+    } catch {
+      throw new Error(`DATABASE_SSL CA file could not be read: ${rootCert}`);
+    }
   }
-  return false;
+  return ssl;
 }
 
 function describeDatabaseTarget(databaseUrl) {

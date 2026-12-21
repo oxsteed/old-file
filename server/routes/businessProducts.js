@@ -52,7 +52,9 @@ router.post('/:businessId/products/:productId/publish',
           return sendError(res, 403, gateMessage(gate), gate.code || 'access_required');
         }
       }
-      const result = await sync.publishBusinessProduct(req.params.productId);
+      const result = await sync.publishBusinessProduct(req.params.productId, {
+        businessId: req.params.businessId,
+      });
       await logBusinessAction(req, {
         action: 'business.product.published',
         target_type: 'business_product',
@@ -71,7 +73,9 @@ router.post('/:businessId/products/:productId/unpublish',
   requireAuth, requireBusinessAccess({ minRole: 'manager' }), requirePermission('products.manage'),
   async (req, res, next) => {
     try {
-      await sync.unpublishBusinessProduct(req.params.productId);
+      await sync.unpublishBusinessProduct(req.params.productId, {
+        businessId: req.params.businessId,
+      });
       await logBusinessAction(req, {
         action: 'business.product.unpublished',
         target_type: 'business_product',
@@ -85,7 +89,9 @@ router.post('/:businessId/products/:productId/sync-stock',
   requireAuth, requireBusinessAccess({ minRole: 'any' }), requirePermission('products.manage'),
   async (req, res, next) => {
     try {
-      const stock = await sync.syncStock(req.params.productId);
+      const stock = await sync.syncStock(req.params.productId, {
+        businessId: req.params.businessId,
+      });
       return sendSuccess(res, { quantity_available: stock });
     } catch (err) { next(err); }
   });

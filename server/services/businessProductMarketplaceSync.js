@@ -40,8 +40,16 @@ async function _totalStockForProduct(productUuid) {
  * Create or update a marketplace_products mirror row for a business_products row.
  * Returns { marketplaceProductId, created }.
  */
+function assertProductBusiness(bp, businessId) {
+  if (!bp) throw new Error('business_product not found');
+  if (businessId != null && Number(bp.business_id) !== Number(businessId)) {
+    throw new Error('business_product not found');
+  }
+}
+
 async function publishBusinessProduct(businessProductId, options = {}) {
   if (!businessProductId) throw new Error('businessProductId required');
+  const { businessId = null } = options;
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
@@ -59,6 +67,12 @@ async function publishBusinessProduct(businessProductId, options = {}) {
     );
     const bp = bpRows[0];
     if (!bp) { await client.query('ROLLBACK'); throw new Error('business_product not found'); }
+    try {
+      assertProductBusiness(bp, businessId);
+    } catch (err) {
+      await client.query('ROLLBACK');
+      throw err;
+    }
     if (bp.deleted_at)  { await client.query('ROLLBACK'); throw new Error('business_product is deleted'); }
     if (!bp.is_active)  { await client.query('ROLLBACK'); throw new Error('business_product is inactive'); }
 
@@ -160,12 +174,19 @@ async function publishBusinessProduct(businessProductId, options = {}) {
 }
 
 /** Soft-disable the mirror so customers can't add it to new carts. */
-async function unpublishBusinessProduct(businessProductId) {
+async function unpublishBusinessProduct(businessProductId, { businessId = null } = {}) {
+  if (businessId != null) {
+    const { rows } = await pool.query(
+      'SELECT id FROM business_products WHERE id = $1 AND business_id = $2',
+      [businessProductId, businessId],
+    );
+    if (!rows.length) throw new Error('business_product not found');
+  }
   await pool.query(
     `UPDATE marketplace_products
         SET is_active = FALSE, is_available = FALSE, updated_at = NOW()
       WHERE business_product_id = $1`,
-    [businessProductId]
+    [businessProductId],
   );
 }
 
@@ -173,8 +194,15 @@ async function unpublishBusinessProduct(businessProductId) {
  * Refresh quantity_available on the mirror row from current inventory.
  * Call after stock changes (purchase, restock, manual adjustment).
  */
-async function syncStock(businessProductId) {
+async function syncStock(businessProductId, { businessId = null } = {}) {
   try {
+    if (businessId != null) {
+      const { rows } = await pool.query(
+        'SELECT id FROM business_products WHERE id = $1 AND business_id = $2',
+        [businessProductId, businessId],
+      );
+      if (!rows.length) throw new Error('business_product not found');
+    }
     const stock = await _totalStockForProduct(businessProductId);
     // Review fix (MED 3, D-2213): same guard as publish. Syncing
     // raw business stock over the mirror reopened units held by
@@ -207,6 +235,7 @@ async function syncStock(businessProductId) {
     );
     return rows[0] ? Number(rows[0].quantity_available) : stock;
   } catch (err) {
+    if (/not found/i.test(err.message)) throw err;
     logger.warn('syncStock failed', { businessProductId, err: err.message });
     return null;
   }

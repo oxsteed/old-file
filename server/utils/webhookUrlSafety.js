@@ -18,6 +18,7 @@
  */
 
 const dns = require('dns').promises;
+const https = require('https');
 const net = require('net');
 const logger = require('./logger');
 
@@ -113,6 +114,8 @@ const DENIED_V6 = [
   ['ff00::', 8],         // multicast
   ['2001:db8::', 32],    // documentation
   ['fc00::', 7],         // unique local (private)
+  ['64:ff9b::', 96],     // NAT64 well-known prefix
+  ['2002::', 16],        // 6to4
 ];
 
 // IPv4-mapped IPv6 prefix ::ffff:0:0/96 — unwrap and check the inner IPv4.
@@ -218,9 +221,57 @@ async function assertPublicWebhookTarget(url) {
   return { ok: true, ips };
 }
 
+/**
+ * POST a webhook body over HTTPS with DNS answers pinned to the validated
+ * public IPs from assertPublicWebhookTarget (M-2). Rejects redirect responses.
+ *
+ * @returns {Promise<{ status: number|null, bodyText: string }>}
+ */
+function postWebhookWithPinnedIps(url, { headers, body, ips, timeoutMs = 30000 }) {
+  const parsed = new URL(String(url));
+  const families = (ips || []).map((address) => ({
+    address,
+    family: net.isIP(address) === 6 ? 6 : 4,
+  }));
+  if (!families.length) {
+    return Promise.reject(new Error('No pinned webhook target addresses'));
+  }
+  return new Promise((resolve, reject) => {
+    const lookup = (hostname, options, callback) => {
+      const list = families.map((entry) => ({ address: entry.address, family: entry.family }));
+      if (options && options.all) return callback(null, list);
+      callback(null, list[0].address, list[0].family);
+    };
+    const req = https.request(
+      parsed,
+      {
+        method: 'POST',
+        lookup,
+        servername: parsed.hostname,
+        headers,
+      },
+      (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400) {
+          req.destroy(new Error('webhook_redirect_refused'));
+          return;
+        }
+        let text = '';
+        res.on('data', (chunk) => { text += chunk; });
+        res.on('end', () => resolve({ status: res.statusCode, bodyText: text }));
+        res.on('error', reject);
+      },
+    );
+    req.setTimeout(timeoutMs, () => req.destroy(new Error('webhook_timeout')));
+    req.on('error', reject);
+    req.write(body);
+    req.end();
+  });
+}
+
 module.exports = {
   DNS_TIMEOUT_MS,
   isPublicIp,
   resolvePublicIps,
   assertPublicWebhookTarget,
+  postWebhookWithPinnedIps,
 };
