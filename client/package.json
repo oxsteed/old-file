@@ -189,7 +189,7 @@
     "use-debounce": "^10.0.0"
   },
   "overrides": {
-    "semver": "7.7.2",
+    "semver": "7.8.6",
     "source-map-js": "1.2.2",
     "follow-redirects": "1.16.3",
     "ws": "8.23.1",
