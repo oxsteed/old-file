@@ -19,10 +19,19 @@ test('parses PostgreSQL URLs and never includes the password in the target descr
   expect(JSON.stringify(describeDatabaseTarget(url))).not.toContain('password');
 });
 
-test('uses one SSL policy for local and production database URLs', () => {
-  expect(getDatabaseSslConfig('postgresql://user:pass@postgres/db?sslmode=disable', 'production')).toBe(false);
-  expect(getDatabaseSslConfig('postgresql://user:pass@postgres/db', 'production')).toEqual({ rejectUnauthorized: false });
-  expect(getDatabaseSslConfig('postgresql://user:pass@localhost/db', 'test')).toBe(false);
+test('uses TLS verification in production with explicit opt-out', () => {
+  const saved = process.env.DATABASE_SSL_INSECURE_SKIP_VERIFY;
+  try {
+    delete process.env.DATABASE_SSL_INSECURE_SKIP_VERIFY;
+    expect(getDatabaseSslConfig('postgresql://user:pass@postgres/db?sslmode=disable', 'production')).toBe(false);
+    expect(getDatabaseSslConfig('postgresql://user:pass@postgres/db', 'production')).toEqual({ rejectUnauthorized: true });
+    process.env.DATABASE_SSL_INSECURE_SKIP_VERIFY = 'true';
+    expect(getDatabaseSslConfig('postgresql://user:pass@postgres/db', 'production')).toEqual({ rejectUnauthorized: false });
+    expect(getDatabaseSslConfig('postgresql://user:pass@localhost/db', 'test')).toBe(false);
+  } finally {
+    if (saved === undefined) delete process.env.DATABASE_SSL_INSECURE_SKIP_VERIFY;
+    else process.env.DATABASE_SSL_INSECURE_SKIP_VERIFY = saved;
+  }
 });
 
 test('classifies password authentication failures with a safe Coolify hint', () => {

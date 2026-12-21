@@ -35,7 +35,8 @@ jest.mock('../services/paymentQueue', () => ({
 // The SSRF guard does real DNS; the connector contract test pins it to pass
 // so the retry path reaches fetch deterministically.
 jest.mock('../utils/webhookUrlSafety', () => ({
-  assertPublicWebhookTarget: jest.fn().mockResolvedValue({ ok: true, ips: [] }),
+  assertPublicWebhookTarget: jest.fn().mockResolvedValue({ ok: true, ips: ['93.184.216.34'] }),
+  postWebhookWithPinnedIps: jest.fn().mockResolvedValue({ status: 200, bodyText: 'ok' }),
 }));
 
 const { logAdminAction } = require('../services/auditService');
@@ -573,7 +574,8 @@ describe('webhook retry action', () => {
       if (text.includes('UPDATE webhook_delivery_log')) return { rows: [updatedRow] };
       return { rows: [] };
     });
-    global.fetch.mockResolvedValue({ status: 200, text: async () => 'ok' });
+    const webhookUrlSafety = require('../utils/webhookUrlSafety');
+    webhookUrlSafety.postWebhookWithPinnedIps.mockResolvedValueOnce({ status: 200, bodyText: 'ok' });
 
     const res = await request(buildApp())
       .post('/api/connector/v1/webhooks/retry')
@@ -582,9 +584,9 @@ describe('webhook retry action', () => {
 
     expect(res.status).toBe(200);
     expect(res.body.success).toBe(true);
-    expect(global.fetch).toHaveBeenCalledWith(
+    expect(webhookUrlSafety.postWebhookWithPinnedIps).toHaveBeenCalledWith(
       'https://hooks.example.test/deliver',
-      expect.objectContaining({ method: 'POST' })
+      expect.objectContaining({ ips: ['93.184.216.34'] }),
     );
     const auditCall = logAdminAction.mock.calls.find(([args]) => args.action === 'ops_webhook_delivery_retried');
     expect(auditCall[0].adminId).toBe(ADMIN_ID);

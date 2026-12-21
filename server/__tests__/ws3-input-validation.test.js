@@ -36,11 +36,7 @@ const sanitizeInputs = require('../middleware/sanitize');
 const { sanitizeObject } = sanitizeInputs;
 const ComplianceAuditLogger = require('../services/complianceAuditLogger');
 const webhookUrlSafety = require('../utils/webhookUrlSafety');
-const {
-  isPublicIp,
-  assertPublicWebhookTarget,
-  postWebhookWithPinnedIps,
-} = webhookUrlSafety;
+const { isPublicIp, assertPublicWebhookTarget } = webhookUrlSafety;
 const opsActions = require('../controllers/opsActionsController');
 const { createWebhook } = require('../controllers/businessIntegrationsController');
 // Group 19 slice 2: delivery fixtures carry an encrypted signing secret
@@ -62,6 +58,7 @@ beforeEach(() => {
   dns.promises.lookup.mockReset();
   global.fetch = jest.fn();
   jest.spyOn(webhookUrlSafety, 'postWebhookWithPinnedIps').mockResolvedValue({ status: 200, bodyText: 'ok' });
+  webhookUrlSafety.postWebhookWithPinnedIps.mockClear();
 });
 
 afterEach(() => {
@@ -335,7 +332,7 @@ describe('M6 attemptWebhookRedelivery delivery-time enforcement', () => {
     dns.promises.lookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
     mockQuery.mockResolvedValue({ rows: [{ ...deliveryRow, completed_at: '2026-09-30T00:00:00Z' }] });
     const updated = await opsActions.attemptWebhookRedelivery(deliveryRow, webhookRow);
-    expect(postWebhookWithPinnedIps).toHaveBeenCalledWith(
+    expect(webhookUrlSafety.postWebhookWithPinnedIps).toHaveBeenCalledWith(
       'https://hooks.example.com/hook',
       expect.objectContaining({ ips: ['93.184.216.34'] }),
     );
@@ -360,6 +357,6 @@ describe('M6 attemptWebhookRedelivery delivery-time enforcement', () => {
       rows: [{ ...deliveryRow, attempt_number: 1, error_message: 'blocked' }],
     });
     await opsActions.attemptWebhookRedelivery(deliveryRow, webhookRow);
-    expect(postWebhookWithPinnedIps).not.toHaveBeenCalled();
+    expect(webhookUrlSafety.postWebhookWithPinnedIps).not.toHaveBeenCalled();
   });
 });
