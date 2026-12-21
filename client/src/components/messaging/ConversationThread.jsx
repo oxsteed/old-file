@@ -185,6 +185,22 @@ export default function ConversationThread({
     try { return localStorage.getItem('oxs:msg-translate') !== 'off'; } catch { return true; }
   });
 
+  // D-2416: one overlay manager for thread panels. Opening one closes
+  // its siblings; Escape closes the topmost open panel.
+  const closeThreadOverlays = () => {
+    setShowAdvisor(false); setShowSettings(false); setShowTrustPanel(false);
+    setShowQuoteShare(false); setShowAgreementShare(false); setShowPopShare(false);
+    setShowPartsList(false); setShowPaymentRequestShare(false); setShowContactDrawer(false);
+    setShowSharedFiles(false); setShowNotifyPanel(false);
+  };
+  useEffect(() => {
+    const onKey = (event) => {
+      if (event.key !== 'Escape') return;
+      closeThreadOverlays();
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, []);
   const toggleTranslate = () => {
     setTranslateEnabled((value) => {
       const next = !value;
@@ -228,7 +244,7 @@ export default function ConversationThread({
   });
 
   const {
-    messages, fetchMessages, loadMoreMessages, hasMoreMessages, olderLoading,
+    messages, applyMessageUpdate, applyReactions, fetchMessages, loadMoreMessages, hasMoreMessages, olderLoading,
     otherName, otherVerified, helperBusiness, jobTitle, otherUserId, jobId, helperId, businessId,
     legacyConversationId, businessConversationType, businessMeta,
     newMessage, loading, loadError, sending, notFound, sendBlocked, counterpartInactive,
@@ -523,8 +539,9 @@ export default function ConversationThread({
     if (!(await confirmDestructive({ description: t('messages.deleteConfirm') }))) return;
     try {
       await api.delete(`/messages/conversations/${conversationId}/${messageId}`);
+      toast.success(t('messages.deleted'));
     } catch (error) {
-      console.error('Failed to delete message:', error);
+      toast.error(error.response?.status === 429 ? t('messages.rateLimitedWait') : (error.response?.data?.error || t('common.error')));
     }
   };
 
@@ -543,13 +560,16 @@ export default function ConversationThread({
       return;
     }
     try {
-      await api.put(`/messages/conversations/${conversationId}/${messageId}`, {
+      const { data } = await api.put(`/messages/conversations/${conversationId}/${messageId}`, {
         content: editText,
       });
+      applyMessageUpdate(data?.id ? data : { id: messageId, content: editText, edited_at: new Date().toISOString() });
       setEditingId(null);
       setEditText('');
+      toast.success(t('messages.edited'));
     } catch (error) {
-      console.error('Failed to edit message:', error);
+      // Keep the editor and draft open: failure is visible, never silent.
+      toast.error(error.response?.status === 429 ? t('messages.rateLimitedWait') : (error.response?.data?.error || t('messages.editFailed')));
     }
   };
 
@@ -1108,7 +1128,7 @@ export default function ConversationThread({
                 <button
                   type="button"
                   role="menuitem"
-                  onClick={(event) => { setShowTrustPanel((value) => !value); closeThreadMenu(event); }} data-track="ui.5e3226263f.18"
+                  onClick={(event) => { const next = !showTrustPanel; closeThreadOverlays(); setShowTrustPanel(next); closeThreadMenu(event); }} data-track="ui.5e3226263f.18"
                 >
                   <ShieldAlert size={15} aria-hidden />
                   {t('msgTrust.panel.title')}
@@ -1169,7 +1189,7 @@ export default function ConversationThread({
                 type="button"
                 role="menuitem"
                 aria-pressed={showAdvisor}
-                onClick={(event) => { setShowAdvisor((value) => !value); closeThreadMenu(event); }} data-track="ui.5e3226263f.8"
+                onClick={(event) => { const next = !showAdvisor; closeThreadOverlays(); setShowAdvisor(next); closeThreadMenu(event); }} data-track="ui.5e3226263f.8"
               >
                 <Calculator size={15} aria-hidden />
                 {t('messages.shell.aiAdvisorAria')}
@@ -1179,7 +1199,7 @@ export default function ConversationThread({
                 type="button"
                 role="menuitem"
                 aria-pressed={showSettings}
-                onClick={(event) => { setShowSettings((value) => !value); closeThreadMenu(event); }} data-track="ui.5e3226263f.16"
+                onClick={(event) => { const next = !showSettings; closeThreadOverlays(); setShowSettings(next); closeThreadMenu(event); }} data-track="ui.5e3226263f.16"
               >
                 <Settings size={15} aria-hidden />
                 {t('msgA11y.settingsButton')}
@@ -1601,6 +1621,7 @@ export default function ConversationThread({
                     conversationId={artifactConversationId}
                       messageId={msg.id}
                       reactions={msg.reactions || []}
+                      onReactionsUpdate={(reactions) => applyReactions(msg.id, reactions)}
                     />
                   )}
                   <div className="messages-bubble-meta">
@@ -1630,7 +1651,14 @@ export default function ConversationThread({
                       </span>
                     )}
                     <MessageBubbleActions
-                      onCopy={() => navigator.clipboard.writeText(statusCopyText || parsed.text || msg.content || '')}
+                      onCopy={async () => {
+                        try {
+                          await navigator.clipboard.writeText(statusCopyText || parsed.text || msg.content || '');
+                          toast.success(t('messages.copied'));
+                        } catch {
+                          toast.error(t('messages.copyFailed'));
+                        }
+                      }}
                       onEdit={() => handleEditMessage(msg.id)}
                       onDelete={() => handleDeleteMessage(msg.id)}
                       onReport={() => setReportMessage({ id: msg.id, preview: statusCopyText || parsed.text || msg.content || '' })}

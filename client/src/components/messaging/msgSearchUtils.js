@@ -29,6 +29,22 @@ export function findInThreadMatches(messages, query) {
     .map((msg) => msg.id);
 }
 
+// D-2414: one conversation-query truth for active and archived lists.
+// Advanced search narrows by server content; the query text itself is the
+// same workspace query everywhere, never a second private string.
+export function conversationMatchesQuery(conv, query) {
+  const q = String(query || '').trim().toLowerCase();
+  if (!q) return true;
+  return [
+    conv?.other_user_name,
+    conv?.conversation_business_name,
+    conv?.helper_business_name,
+    conv?.job_title,
+    conv?.last_message,
+    conv?.guest_email,
+  ].filter(Boolean).join(' ').toLowerCase().includes(q);
+}
+
 // Split text into [{ text, match }] parts around every case-insensitive
 // occurrence of query, for <mark> rendering in search snippets.
 export function splitHighlight(text, query) {

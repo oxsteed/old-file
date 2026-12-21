@@ -28,9 +28,11 @@ import './MsgSearch.css';
 //     narrows its rows to conversationIds while a search is active.
 //   onJumpToMessage(conversationId, messageId) — item 64: open the thread
 //     scrolled to the matched bubble via the #msg-<id> deep link.
-export default function ConversationListSearch({ onSearchStateChange, onJumpToMessage }) {
+export default function ConversationListSearch({ onSearchStateChange, onJumpToMessage, query = null, onQueryChange = null }) {
   const { t } = useTranslation();
-  const [q, setQ] = useState('');
+  const [localQ, setLocalQ] = useState('');
+  const q = query === null ? localQ : query;
+  const setQ = onQueryChange || setLocalQ;
   const [dateFrom, setDateFrom] = useState('');
   const [dateTo, setDateTo] = useState('');
   const [sender, setSender] = useState('all');
@@ -79,6 +81,7 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
       return undefined;
     }
     setLoading(true);
+    setMessageResults([]);
     const timer = setTimeout(async () => {
       const requestId = ++requestIdRef.current;
       const params = buildGlobalSearchParams({ ...state, limit: 25 });
@@ -111,7 +114,7 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
         if (requestIdRef.current === requestId) setLoading(false);
       }
     }, 300);
-    return () => clearTimeout(timer);
+    return () => { clearTimeout(timer); requestIdRef.current += 1; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [q, dateFrom, dateTo, sender, hasAttachment, hasFiles, needsAttention]);
 

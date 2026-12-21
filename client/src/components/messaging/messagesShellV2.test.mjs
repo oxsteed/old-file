@@ -151,3 +151,31 @@ test('live flaws D-2409..D-2412: chronological state, one home, support, attachm
   assert.match(css, /msg-list-row-actions[\s\S]*background: var\(--color-surface/);
   assert.match(css, /button\[type="submit"\]:disabled[\s\S]*cursor: not-allowed/);
 });
+
+test('live review expansion D-2413..D-2416: session, search truth, feedback, overlays', () => {
+  const auth = readFileSync(join(here, '../../api/auth.js'), 'utf8');
+  const workspace = read('MessagingWorkspace.jsx');
+  const listSearch = read('ConversationListSearch.jsx');
+  const thread = read('ConversationThread.jsx');
+  const hook = readFileSync(join(here, '../../hooks/useConversationChat.js'), 'utf8');
+  const attachments = read('MessageAttachments.jsx');
+  const translate = readFileSync(join(here, '../AutoTranslatedMessage.tsx'), 'utf8');
+  const css = read('MsgShellV2.css');
+  assert.match(auth, /status === 429[\s\S]*_rateLimitRetry/);
+  assert.match(workspace, /conversationMatchesQuery\(conv, query\)/);
+  assert.match(workspace, /searchQuery=\{query\}/);
+  assert.match(listSearch, /const q = query === null \? localQ : query/);
+  assert.match(listSearch, /setMessageResults\(\[\]\)/);
+  assert.match(workspace, /setSelectedIds\(new Set\(\)\)[\s\S]*query, filter, sideFilter/);
+  assert.match(workspace, /msgList\.unpinFailed/);
+  assert.match(workspace, /msgList\.unmuteFailed/);
+  assert.match(hook, /applyMessageUpdate/);
+  assert.match(hook, /applyReactions/);
+  assert.match(thread, /onReactionsUpdate=\{\(reactions\) => applyReactions\(msg\.id, reactions\)\}/);
+  assert.match(thread, /messages\.copied/);
+  assert.match(thread, /messages\.copyFailed/);
+  assert.match(thread, /closeThreadOverlays/);
+  assert.match(attachments, /msgMedia\.videoLoadFailed/);
+  assert.match(translate, /messages\.translateUnavailable/);
+  assert.ok(!css.includes('column-reverse'), 'column-reverse hack stays deleted');
+});
