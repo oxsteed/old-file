@@ -2270,7 +2270,7 @@ async function resetPassword(req, res) {
         'UPDATE admin_passkeys SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL',
         [result.rows[0].id]
       );
-      // M-1 / D-2390: email reset revokes planted passkeys but keeps the
+      // M-1 / D-2418: email reset revokes planted passkeys but keeps the
       // account holder's TOTP and backup codes. Login still requires 2FA;
       // lost-authenticator recovery uses backup codes or support-assisted
       // disable via the existing admin path.

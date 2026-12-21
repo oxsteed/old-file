@@ -8,28 +8,28 @@
 
 | ID | Status | What changed | Decision |
 |---|---|---|---|
-| H-1 | fixed | `chatNamespace.js` uses `assertConversationParticipant`; test mock updated | D-2389 |
-| M-1 | fixed | `resetPassword` keeps TOTP/backup codes; passkeys still revoked | D-2390 |
-| M-2 | fixed | Pinned HTTPS POST, NAT64/6to4 deny, pinned_ip mismatch block, response_body redaction | D-2391 |
-| M-3 | fixed | Scan+sniff on access attachments, lender proofs, dispute evidence | D-2392 |
-| M-4 | fixed | `isSignupPasswordValid` on reset/change | D-2393 |
-| M-5 | fixed | `logisticsComplianceController` uses `shipmentService.getShipment` | D-2394 |
-| M-6 | fixed | publish/unpublish/sync-stock scope by `:businessId` | D-2395 |
-| M-7 | fixed | Consolidation transitions `AND brand_id` | D-2396 |
+| H-1 | fixed | `chatNamespace.js` uses `assertConversationParticipant`; test mock updated | D-2417 |
+| M-1 | fixed | `resetPassword` keeps TOTP/backup codes; passkeys still revoked | D-2418 |
+| M-2 | fixed | Pinned HTTPS POST, NAT64/6to4 deny, pinned_ip mismatch block, response_body redaction | D-2419 |
+| M-3 | fixed | Scan+sniff on access attachments, lender proofs, dispute evidence | D-2420 |
+| M-4 | fixed | `isSignupPasswordValid` on reset/change | D-2421 |
+| M-5 | fixed | `logisticsComplianceController` uses `shipmentService.getShipment` | D-2422 |
+| M-6 | fixed | publish/unpublish/sync-stock scope by `:businessId` | D-2423 |
+| M-7 | fixed | Consolidation transitions `AND brand_id` | D-2424 |
 | L-1 | fixed | `client/package.json` vite 8.4.5 | — |
 | L-2 | fixed | `semver` **7.8.6** overrides server+client (`npm audit` clean) | — |
-| L-3 | fixed | Production default `malwareScanRequired`; `FILE_SCAN_ALLOW_SKIP` opt-out | D-2397 |
-| L-4 | fixed | Removed `ws:`/`wss:` from CSP connect-src | D-2398 |
-| L-5 | fixed | Atomic OTP attempt increment | D-2399 |
-| L-6 | fixed | `parseCents` integer-only | D-2400 |
-| L-7 | fixed | Dockerfile `USER node` | D-2401 |
-| L-8 | fixed | `databaseConfig.js` + verifier scripts use shared TLS helper | D-2402 |
-| I-1 | documented | D-2107 fail-open unchanged; deploy CF-IPCountry | D-2403 |
+| L-3 | fixed | Production default `malwareScanRequired`; `FILE_SCAN_ALLOW_SKIP` opt-out | D-2425 |
+| L-4 | fixed | Removed `ws:`/`wss:` from CSP connect-src | D-2426 |
+| L-5 | fixed | Atomic OTP attempt increment | D-2427 |
+| L-6 | fixed | `parseCents` integer-only | D-2428 |
+| L-7 | fixed | Dockerfile `USER node` | D-2429 |
+| L-8 | fixed | `databaseConfig.js` + verifier scripts use shared TLS helper | D-2430 |
+| I-1 | documented | D-2107 fail-open unchanged; deploy CF-IPCountry | D-2431 |
 | I-2 | documented | Rate limiter Redis comment + PR deployment note | — |
 | I-3 | documented | Restaurant display namespace acceptable (no code) | — |
 | I-4 | documented | Support webhook dedupe by event_id; timestamp hardening deferred | — |
 | I-5 | documented | Restrict `VITE_AWS_LOCATION_API_KEY` in AWS console (PR) | — |
-| I-6 | fixed | Giphy search only when `VITE_GIPHY_API_KEY` set; else local catalog (D-1477) | D-2404 |
+| I-6 | fixed | Giphy search only when `VITE_GIPHY_API_KEY` set; else local catalog (D-1477) | D-2432 |
 
 ## Deployment actions (Emile)
 

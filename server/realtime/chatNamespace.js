@@ -375,7 +375,7 @@ function bindChatNamespace(namespace, { pool, socketService, logger, auditLog = 
       if (!conversationId) return;
       try {
         const start = Date.now();
-        // Deep security review H-1 / D-2389: same admission as HTTP message
+        // Deep security review H-1 / D-2417: same admission as HTTP message
         // reads (message scope, membership expiry, helper party), plus the
         // crew fallback searchMessages uses (G5-14).
         let conversation = await assertConversationParticipant(userId, conversationId, { writable: false });
