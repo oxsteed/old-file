@@ -972,6 +972,207 @@ function LedgerSection({ restaurantId, refreshSignal }) {
   );
 }
 
+// Phase 4 independent tier (D-2398): invite-only eligibility card. The
+// self endpoint 404s for non-invitees and this section renders nothing,
+// so the tier is unseen unless invited. Managers get the invite and
+// store opt-in controls; eligibility truth is the server evaluation.
+const INDEPENDENT_BLOCKER_KEYS = [
+  'not_invited', 'suspended', 'store_not_invited', 'store_paused',
+  'store_not_opted_in', 'identity_unverified', 'vehicle_missing',
+  'vehicle_unverified', 'capacity_reached', 'cash_limit_exceeded',
+  'bond_cover_insufficient',
+];
+const INDEPENDENT_VEHICLE_KEYS = ['bicycle', 'moto', 'car', 'van', 'on_foot'];
+
+function IndependentTierSection({ restaurantId, canManage }) {
+  const { t, i18n } = useTranslation();
+  const [independent, setIndependent] = useState(null);
+  const [storeTier, setStoreTier] = useState(null);
+  const [inviteEmail, setInviteEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    try {
+      const { data } = await api.get('/runner/independent/me', { params: { restaurantId } });
+      setIndependent(data?.independent || null);
+    } catch {
+      setIndependent(null);
+    }
+    if (canManage) {
+      try {
+        const { data } = await api.get(`/runner/independent/stores/${restaurantId}`);
+        setStoreTier(data || null);
+      } catch {
+        setStoreTier(null);
+      }
+    }
+  }, [restaurantId, canManage]);
+
+  useEffect(() => { load(); }, [load]);
+
+  if (!independent && !canManage) return null;
+
+  const act = async (fn) => {
+    setBusy(true);
+    try {
+      await fn();
+      await load();
+    } catch (err) {
+      toast.error(err?.response?.data?.message || t('food.common.loadError'));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const money = (cents) => moneyMinor(cents ?? 0, independent?.currency_code, i18n.language);
+
+  return (
+    <section className="fd-runner-offline" aria-label={t('food.runner.independentTitle')}>
+      <div className="fd-runner-offline-head">
+        <strong>{t('food.runner.independentTitle')}</strong>
+      </div>
+      {independent && (
+        <>
+          <p className="fd-card-meta">
+            {independent.eligible
+              ? t('food.runner.independentEligible')
+              : t('food.runner.independentBlocked')}
+          </p>
+          {(independent.blockers || [])
+            .filter((blocker) => INDEPENDENT_BLOCKER_KEYS.includes(blocker))
+            .map((blocker) => (
+              <div key={blocker} className="fd-card-meta">
+                {t(`food.runner.independentBlocker_${blocker}`)}
+              </div>
+            ))}
+          <div className="fd-card-meta">
+            {t('food.runner.independentLimits', {
+              jobs: independent.limits?.max_active_jobs ?? 0,
+              cash: money(independent.limits?.max_cash_cents),
+            })}
+          </div>
+          {!independent.offers_open && (
+            <p className="fd-card-meta">{t('food.runner.independentOffersNotOpen')}</p>
+          )}
+          <label className="fd-card-meta">
+            {t('food.runner.independentVehicle')}{' '}
+            <select
+              value={independent.profile?.vehicle_type || ''}
+              disabled={busy}
+              onChange={(event) => {
+                if (!event.target.value) return;
+                act(() => api.patch('/runner/independent/me/preferences', {
+                  restaurantId: Number(restaurantId),
+                  vehicleType: event.target.value,
+                }));
+              }}
+              data-track="ui.runner-independent.vehicle"
+            >
+              <option value="">{t('food.runner.independentVehicleNone')}</option>
+              {INDEPENDENT_VEHICLE_KEYS.map((vehicle) => (
+                <option key={vehicle} value={vehicle}>
+                  {t(`food.runner.independentVehicle_${vehicle}`)}
+                </option>
+              ))}
+            </select>
+          </label>
+          {independent.profile?.appeal_status === 'open' ? (
+            <p className="fd-card-meta">{t('food.runner.independentAppealOpen')}</p>
+          ) : (
+            <button
+              type="button" className="fd-btn-secondary fd-btn-sm fd-runner-touch"
+              disabled={busy}
+              onClick={() => {
+                const appealText = window.prompt(t('food.runner.independentAppealPrompt'));
+                if (!appealText) return;
+                act(() => api.post('/runner/independent/me/appeal', {
+                  restaurantId: Number(restaurantId), appealText,
+                }));
+              }}
+              data-track="ui.runner-independent.appeal"
+            >
+              {t('food.runner.independentAppeal')}
+            </button>
+          )}
+        </>
+      )}
+      {canManage && storeTier && (
+        <>
+          <div className="fd-card-meta">
+            {storeTier.settings?.independent_offers_enabled
+              ? t('food.runner.independentStoreOptedIn')
+              : t('food.runner.independentStoreNotOptedIn')}
+          </div>
+          <button
+            type="button" className="fd-btn-secondary fd-btn-sm fd-runner-touch"
+            disabled={busy}
+            onClick={() => act(() => api.patch(
+              `/runner/independent/stores/${restaurantId}/settings`,
+              {
+                independentOffersEnabled: !storeTier.settings?.independent_offers_enabled,
+                maxCashCents: storeTier.settings?.max_cash_cents ?? undefined,
+              }
+            ))}
+            data-track="ui.runner-independent.store-opt-in"
+          >
+            {storeTier.settings?.independent_offers_enabled
+              ? t('food.runner.independentStoreOptOut')
+              : t('food.runner.independentStoreOptIn')}
+          </button>
+          <div>
+            <input
+              type="email"
+              value={inviteEmail}
+              onChange={(event) => setInviteEmail(event.target.value)}
+              placeholder={t('food.runner.independentInviteEmail')}
+              aria-label={t('food.runner.independentInviteEmail')}
+            />
+            <button
+              type="button" className="fd-btn fd-btn-sm fd-runner-touch"
+              disabled={busy || !inviteEmail.trim()}
+              onClick={() => act(async () => {
+                await api.post(`/runner/independent/stores/${restaurantId}/invite`, {
+                  email: inviteEmail.trim(),
+                });
+                setInviteEmail('');
+                toast.success(t('food.runner.independentInvited'));
+              })}
+              data-track="ui.runner-independent.invite"
+            >
+              {t('food.runner.independentInvite')}
+            </button>
+          </div>
+          {(storeTier.members || []).map((member) => (
+            <div key={member.user_id} className="fd-card-meta">
+              {member.email}
+              {' · '}{member.store_status}
+              {' · '}{member.identity_verified
+                ? t('food.runner.independentIdentityVerified')
+                : t('food.runner.independentBlocker_identity_unverified')}
+              {' · '}{member.vehicle_verified
+                ? t('food.runner.independentVehicleVerified')
+                : t('food.runner.independentBlocker_vehicle_unverified')}
+              {member.vehicle_type && !member.vehicle_verified && (
+                <button
+                  type="button" className="fd-btn-secondary fd-btn-sm"
+                  disabled={busy}
+                  onClick={() => act(() => api.patch(
+                    `/runner/independent/stores/${restaurantId}/members/${member.user_id}`,
+                    { vehicleVerified: true }
+                  ))}
+                  data-track="ui.runner-independent.verify-vehicle"
+                >
+                  {t('food.runner.independentVerifyVehicle')}
+                </button>
+              )}
+            </div>
+          ))}
+        </>
+      )}
+    </section>
+  );
+}
+
 export default function RestaurantRunnerPage() {
   const { restaurantId } = useParams();
   const { t, i18n } = useTranslation();
@@ -1410,6 +1611,8 @@ export default function RestaurantRunnerPage() {
         </div>
 
 
+        <IndependentTierSection restaurantId={restaurantId} canManage={canManage} />
+
         {/* Phase 3 offline: pending queue, conflicts, cached-job and
             text-first truth. Pending is never shown as confirmed. */}
         <section className="fd-runner-offline" aria-label={t('food.runner.offlineQueueTitle')}>
@@ -1581,6 +1784,14 @@ export default function RestaurantRunnerPage() {
                   )}
                   {feeParts.length > 0 && (
                     <div className="fd-card-meta">{feeParts.join(' · ')}</div>
+                  )}
+                  {offer.payout_cents != null && (
+                    <div className="fd-card-meta">
+                      {t('food.runner.payout')}: {money(offer.payout_cents)}
+                      {offer.bond_exposure_cents > 0
+                        ? ` · ${t('food.runner.bondExposure')}: ${money(offer.bond_exposure_cents)}`
+                        : ''}
+                    </div>
                   )}
                   {(expires || eta || promised) && (
                     <div className="fd-card-meta">

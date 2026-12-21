@@ -128,6 +128,15 @@ const OVERRIDES = {
   'public.restaurant_shift_ledger_events.store_timezone': ['O1', 'plaintext-justified', 'IANA timezone code of the store at punch time; needed to render work dates.'],
   'public.restaurant_shift_ledger_disputes.category': ['O1', 'plaintext-justified', 'Closed dispute-category enum, check-constrained; not user content.'],
   'public.restaurant_shift_ledger_disputes.resolved_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  // Runner Phase 4 independent tier (D-2398): actor FKs operational;
+  // suspension/appeal/status free text stays named S3 debt.
+  'public.restaurant_runner_independent_profiles.invited_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.restaurant_runner_independent_profiles.vehicle_verified_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.restaurant_runner_independent_store_optins.invited_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.restaurant_runner_independent_store_settings.updated_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.restaurant_runner_independent_profiles.suspended_reason': ['S3', 'plaintext-debt', 'phase2-personal: manager-authored suspension reason, field-encrypt'],
+  'public.restaurant_runner_independent_profiles.appeal_text': ['S3', 'plaintext-debt', 'phase2-personal: runner-authored appeal text, field-encrypt'],
+  'public.restaurant_runner_independent_store_optins.status_reason': ['S3', 'plaintext-debt', 'phase2-personal: manager-authored status reason, field-encrypt'],
 };
 
 const O1_JUSTIFICATIONS = {
