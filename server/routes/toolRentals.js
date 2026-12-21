@@ -15,6 +15,7 @@ const { requireAdmin, requirePermission } = require('../middleware/adminAuth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
 const { stripPublicToolLocation, deriveActivation, expireStalePendingBookings, notifyExpiredBookings, maintenanceOverlapSql, unresolvedDamageHoldSql, validTimezone, clampPaging } = require('../utils/toolRentalRules');
 const { parseExplicitCurrency, resolveListingCurrency } = require('../utils/toolRentalCurrency');
+const { ownerGrantFilterSql, ownerGrantFilterApplies, ownerPaymentFilterSql, damageHoldFilterSql } = require('../utils/toolRentalVisibility');
 const upload = require('../middleware/upload');
 const validateFileUpload = require('../middleware/validateFileUpload');
 const { generalLimiter, invoiceLimiter, reportLimiter, termsLimiter } = require('../middleware/rateLimiter');
@@ -174,35 +175,11 @@ function attachPublicOwnerNames(rows) {
 // immediately, including listings published before this check shipped.
 // The grant flip in reviewService.changeGrant is the immediate unpublish;
 // this filter is the fail-closed layer underneath it.
-function ownerGrantFilterSql() {
-  return `EXISTS (
-    SELECT 1 FROM access_grants ag
-     WHERE ag.user_id = t.user_id
-       AND ag.capability = 'tool_owner.list_equipment'
-       AND ag.status = 'active'
-       AND (ag.expires_at IS NULL OR ag.expires_at > NOW())
-  )`;
-}
-
-function ownerGrantFilterApplies() {
-  try {
-    return require('../services/access/flags').toolOwnerEnforcement() !== 'off';
-  } catch { return true; }
-}
-
 // G11R-A4 (orderable-only): a listing whose owner has no active payment
 // method cannot complete an invoice, so it is not shown as bookable in
 // browse, alternatives or public detail, and booking creation refuses
 // it. The owner sees the missing step in readiness/activation (GET /me)
 // with a prompt to Settings payment methods.
-function ownerPaymentFilterSql() {
-  return `EXISTS (
-    SELECT 1 FROM owner_payment_methods opm
-     WHERE opm.owner_id = t.user_id
-       AND opm.is_active = TRUE
-  )`;
-}
-
 // G11-B4 (D-611): a previous rental that is paid, past its return date,
 // and not yet marked returned. The tool is physically out, so no new
 // booking for it can proceed until the return is recorded.
@@ -219,10 +196,6 @@ function overdueUnreturnedSql() {
 // missing accessories is not bookable and not shown as bookable, even
 // if the owner never toggled it off (the 595 checklist only gates the
 // toggle). Fail closed until the claim/missing record resolves.
-function damageHoldFilterSql() {
-  return `NOT ${unresolvedDamageHoldSql('t.id')}`;
-}
-
 // Seeded common tool categories (also merged with DB distinct values)
 const SEED_TOOL_CATEGORIES = [
   'Power Tools','Hand Tools','Measuring & Layout','Cutting Tools',
@@ -740,7 +713,7 @@ router.get('/categories', async (req, res) => {
 // carry distance_miles and, with no explicit sort, come back nearest first.
 async function browseTools(req, res) {
   try {
-    const { category, city, name, priceMin, priceMax, subTypes, sort = 'newest', limit = 30, offset = 0, startDate, endDate,
+    const { category, city, name, priceMin, priceMax, currency, subTypes, sort = 'newest', limit = 30, offset = 0, startDate, endDate,
       capacityMin, capacityUnit, weightMax, lengthMax, widthMax, heightMax,
       lat, lng, radius, ids, conditions, deliveryAvailable, requiresDeposit } = req.query;
     // 562: both dates together, valid calendar dates, end after start.
@@ -750,12 +723,15 @@ async function browseTools(req, res) {
     if (startDate !== undefined || endDate !== undefined) {
       const start = parseDateOnlyUTC(startDate);
       const end = parseDateOnlyUTC(endDate);
-      if (!start || !end || end <= start) {
+      // G11S-A5: a past range can never be booked; refuse it like
+      // alternatives and booking creation already do.
+      const todayUtc = new Date(); todayUtc.setUTCHours(0, 0, 0, 0);
+      if (!start || !end || end <= start || start < todayUtc) {
         return res.status(400).json({
           error: 'Invalid rental dates',
           code: 'validation_failed',
           fields: {
-            startDate: start ? undefined : 'Invalid date',
+            startDate: !start ? 'Invalid date' : (start < todayUtc ? 'Start date cannot be in the past' : undefined),
             endDate: end && end > start ? undefined : 'End date must be after the start date',
           },
         });
@@ -839,9 +815,18 @@ async function browseTools(req, res) {
     const priceMaxN = hasPrice(priceMax) ? Number(priceMax) : undefined;
     if (priceMinN !== undefined && (!Number.isFinite(priceMinN) || priceMinN < 0)) priceErrors.priceMin = 'Invalid minimum price';
     if (priceMaxN !== undefined && (!Number.isFinite(priceMaxN) || priceMaxN < 0)) priceErrors.priceMax = 'Invalid maximum price';
+    // G11S-A4: a price range is meaningless across currencies (5,000 HTG
+    // is not 5,000 USD), so it requires its currency, like capacityMin
+    // requires capacityUnit. The filter then scopes to that currency.
+    const priceCurrency = currency === undefined || currency === '' ? null : String(currency).trim().toUpperCase();
+    if (priceCurrency !== null && !/^[A-Z]{3}$/.test(priceCurrency)) priceErrors.currency = 'Invalid currency';
+    if ((priceMinN !== undefined || priceMaxN !== undefined) && priceCurrency === null) {
+      priceErrors.currency = 'currency is required with a price filter';
+    }
     if (Object.keys(priceErrors).length) {
       return res.status(400).json({ error: 'Invalid price filters', code: 'validation_failed', fields: priceErrors });
     }
+    if (priceCurrency !== null) { where += ` AND t.currency = $${idx++}`; params.push(priceCurrency); }
     if (priceMinN !== undefined) { where += ` AND t.daily_rate >= $${idx++}`; params.push(priceMinN); }
     if (priceMaxN !== undefined) { where += ` AND t.daily_rate <= $${idx++}`; params.push(priceMaxN); }
     // G11-A18: sub-type matching is server-side so a match below the
@@ -949,8 +934,10 @@ async function browseTools(req, res) {
     }
 
     let orderBy = 't.created_at DESC';
-    if (sort === 'price-asc') orderBy = 't.daily_rate ASC';
-    if (sort === 'price-desc') orderBy = 't.daily_rate DESC';
+    // G11S-A4: price sort groups by stamped currency first; rates are
+    // only ever compared inside one currency.
+    if (sort === 'price-asc') orderBy = 't.currency ASC NULLS LAST, t.daily_rate ASC';
+    if (sort === 'price-desc') orderBy = 't.currency ASC NULLS LAST, t.daily_rate DESC';
     // 564: an explicit distance sort orders nearest first; with a distance
     // filter and no explicit sort, nearest first is the default too.
     if (sort === 'distance' || (distanceFilter && req.query.sort === undefined)) orderBy = 'distance_miles ASC';
@@ -1199,7 +1186,7 @@ router.get('/me', authenticate, async (req, res) => {
     const limit = Math.min(Math.max(1, parseInt(req.query.limit, 10) || 30), 100);
     const offset = Math.max(0, parseInt(req.query.offset, 10) || 0);
     const result = await pool.query(
-      `SELECT ${toolFields}, ${holdExpr}
+      `SELECT ${toolFields}, ${holdExpr}, ${unresolvedDamageHoldSql('t.id')} AS damage_hold
          FROM tool_rentals t
         WHERE t.user_id = $1
         ORDER BY t.created_at DESC
@@ -1267,6 +1254,7 @@ router.get('/me', authenticate, async (req, res) => {
           emailVerified: ownerState.email_verified,
           onboardingCompleted: ownerState.onboarding_completed,
           paymentConfigured: ownerState.owner_payment_configured === true,
+          damageHold: tool.damage_hold === true,
         });
         // 552: server-computed readiness checklist for the owner dashboard.
         // G11R-A4: readiness includes the payment-method leg.

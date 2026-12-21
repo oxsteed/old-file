@@ -195,10 +195,15 @@ describeDb('audit fix 2026-12-10 group 11 slice D', () => {
       // Unique names: browse is global, so tools left by earlier runs
       // of this file must not pollute the assertion.
       const tag = randomUUID().slice(0, 8);
-      await insertTool(owner, { name: `Cheap saw ${tag}`, daily_rate: 10 });
-      await insertTool(owner, { name: `Mid drill ${tag}`, daily_rate: 18 });
-      await insertTool(owner, { name: `Dear mixer ${tag}`, daily_rate: 30 });
-      const res = await request(app).get('/api/tool-rentals/browse?priceMin=15&priceMax=20').expect(200);
+      const cheap = await insertTool(owner, { name: `Cheap saw ${tag}`, daily_rate: 10 });
+      const mid = await insertTool(owner, { name: `Mid drill ${tag}`, daily_rate: 18 });
+      const dear = await insertTool(owner, { name: `Dear mixer ${tag}`, daily_rate: 30 });
+      // G11S-A4: a price range is currency-scoped; stamp USD and ask in USD.
+      await db.query('UPDATE tool_rentals SET currency = $1 WHERE id = ANY($2::int[])',
+        ['USD', [cheap.id, mid.id, dear.id]]);
+      const noCurrency = await request(app).get('/api/tool-rentals/browse?priceMin=15&priceMax=20').expect(400);
+      expect(noCurrency.body.fields.currency).toBeTruthy();
+      const res = await request(app).get('/api/tool-rentals/browse?priceMin=15&priceMax=20&currency=USD').expect(200);
       const names = res.body.tools.map((t) => t.name).filter((n) => n.includes(tag));
       expect(names).toEqual([`Mid drill ${tag}`]);
     });

@@ -24,6 +24,7 @@ const {
   LEGACY_MODE_TO_INTENT,
 } = require('../services/access/policyRegistry');
 const logger = require('../utils/logger');
+const { publicToolGateSql } = require('../utils/toolRentalVisibility');
 const { hashPushToken, encryptPushToken } = require('../security/usableSecrets');
 const accessService = require('../services/access/accessService');
 const accessFlags = require('../services/access/flags');
@@ -1418,6 +1419,7 @@ exports.getNearby = async (req, res, next) => {
             AND u.deleted_at IS NULL
             AND u.email_verified = TRUE
             AND u.onboarding_completed = TRUE
+            ${publicToolGateSql('t')}
           ORDER BY t.created_at DESC
           LIMIT $${toolParams.length}`,
         toolParams

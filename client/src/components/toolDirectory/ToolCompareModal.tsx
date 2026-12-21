@@ -52,10 +52,6 @@ const ToolCompareModal: React.FC<ToolCompareModalProps> = ({
       values: tools.map((tool) => `${money(tool, tool.daily_rate)}${t('toolRentalsDir.perDay')}`),
     },
     {
-      label: t('toolRentalsDir.compareHourlyRate'),
-      values: tools.map((tool) => (tool.hourly_rate != null && Number(tool.hourly_rate) > 0 ? money(tool, tool.hourly_rate) : notListed)),
-    },
-    {
       label: t('toolRentalsDir.compareDeposit'),
       values: tools.map((tool) => (tool.requires_deposit ? money(tool, tool.deposit_amount) : t('toolRentalsDir.noDeposit'))),
     },
@@ -148,6 +144,10 @@ const ToolCompareModal: React.FC<ToolCompareModalProps> = ({
           ) : tools.length < 2 ? (
             <p className="text-sm text-gray-400">{t('toolRentalsDir.compareEmpty')}</p>
           ) : (
+            <>
+            {new Set(tools.map((tool) => tool.currency || '')).size > 1 && (
+              <p className="text-sm text-amber-700 dark:text-amber-300 mb-3" role="note">{t('toolRentalsDir.compareMixedCurrencies')}</p>
+            )}
             <table className="w-full text-sm border-collapse">
               <thead>
                 <tr>
@@ -194,6 +194,7 @@ const ToolCompareModal: React.FC<ToolCompareModalProps> = ({
                 ))}
               </tbody>
             </table>
+            </>
           )}
         </div>
       </div>

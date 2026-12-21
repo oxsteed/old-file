@@ -233,6 +233,12 @@ const createInvoice = async (req, res) => {
 
     // Review P3-1068: the deposit snapshotted in the booking agreement is a
     // separate invoice line collected with the rental.
+    // G11S-A9: the invoice rate is the frozen agreement snapshot rate,
+    // like the receipt; a listing edit after booking must not rewrite
+    // the agreed rate on the invoice or its email.
+    const snapshotRate = booking.agreement_snapshot?.rental?.dailyRate;
+    const frozenDailyRate = Number.isFinite(Number(snapshotRate)) && Number(snapshotRate) > 0
+      ? Number(snapshotRate) : booking.daily_rate;
     const depositAmount = bookingDepositAmount(booking);
     const rentalAmount = Number(booking.total_price);
     const invoiceTotal = Math.round((rentalAmount + depositAmount) * 100) / 100;
@@ -267,7 +273,7 @@ const createInvoice = async (req, res) => {
             booking.tool_id,
             booking.start_date,
             booking.end_date,
-            booking.daily_rate,
+            frozenDailyRate,
             invoiceTotal,
             paymentRow.payment_type,
             maskedIdentifier,
@@ -314,7 +320,7 @@ const createInvoice = async (req, res) => {
         customer_first: booking.customer_first || '',
         customer_last: booking.customer_last || '',
         tool_name: booking.name,
-        daily_rate: booking.daily_rate,
+        daily_rate: frozenDailyRate,
         customer_language: booking.customer_language || 'en',
         // Stamped invoice currency only; never the recipient's
         // preferred currency (G11R-A2/B4).
