@@ -535,6 +535,7 @@ exports.getDashboard = async (req, res, next) => {
         id: restaurant.id,
         business_id: restaurant.business_id,
         name: restaurant.display_name || restaurant.name || null,
+        logo_url: restaurant.logo_url || null,
         city: location?.address_city || restaurant.address_city,
         state: location?.address_state || restaurant.address_state,
         area: location?.name || 'Main inventory',

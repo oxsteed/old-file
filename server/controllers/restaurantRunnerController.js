@@ -262,7 +262,7 @@ exports.getDashboard = async (req, res, next) => {
         artifactParams
       ),
       pool.query(
-        `SELECT id, display_name AS name, currency_code, timezone
+        `SELECT id, display_name AS name, logo_url, currency_code, timezone
            FROM food_restaurants WHERE id = $1`,
         [restaurantId]
       ),
@@ -1182,7 +1182,7 @@ exports.getRunnerContext = async (req, res, next) => {
         nextParams
       ),
       pool.query(
-        `SELECT id, display_name AS name, currency_code, timezone
+        `SELECT id, display_name AS name, logo_url, currency_code, timezone
            FROM food_restaurants WHERE id = $1`,
         [restaurantId]
       ),

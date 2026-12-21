@@ -157,7 +157,6 @@ test('runner mode and dispatch board work on mobile and RTL', { timeout: 60000 }
             };
             export default api;`,
           '../../api/food': `export const getFoodRestaurant = async () => ({ restaurant: { id: 2, name: 'Phase1 Diner', currency_code: 'USD' } });`,
-          './foodShared': `import React from 'react'; export const FoodBrand = () => <div>OxSteed Food</div>;`,
           '../../hooks/useDisplayPoller': `
             import { useEffect, useRef } from 'react';
             export function useDisplayPoller(load) {
@@ -200,11 +199,13 @@ test('runner mode and dispatch board work on mobile and RTL', { timeout: 60000 }
     ));
     const tr = en.food.runner;
     await page.goto('http://localhost/');
-    await page.getByText(`Phase1 Diner: ${tr.title}`).waitFor();
-    // Branded shell: no consumer nav/footer.
+    // Tenant identity contract: tenant name heading, workspace label
+    // second, Powered by OxSteed footer, no consumer nav/footer.
+    await page.getByRole('heading', { name: 'Phase1 Diner' }).waitFor();
+    await page.getByText(tr.title, { exact: true }).first().waitFor();
     assert.equal(await page.getByText('Consumer nav').count(), 0);
     assert.equal(await page.getByText('Marketing footer').count(), 0);
-    await page.getByText(tr.poweredBy).waitFor();
+    await page.getByText(en.tenantIdentity.poweredBy).waitFor();
     // Presence + home truth.
     await page.getByText(tr.visibleToDispatch, { exact: false }).waitFor();
     await page.getByText(tr.nextStop).waitFor();

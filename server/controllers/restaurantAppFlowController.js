@@ -7900,7 +7900,7 @@ exports.ackKitchenTicket = async (req, res, next) => {
       // Track B paired display: the pairing token is the authorization,
       // scoped to this restaurant's ticket actions only.
       const { rows: [displayRestaurant] } = await pool.query(
-        'SELECT id, business_id, settings, prep_time_min FROM food_restaurants WHERE id = $1',
+        'SELECT id, business_id, display_name, logo_url, settings, prep_time_min FROM food_restaurants WHERE id = $1',
         [restaurantId]
       );
       if (!displayRestaurant) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
@@ -8284,7 +8284,7 @@ exports.getKitchenFeed = async (req, res, next) => {
       // scoped to this restaurant's ticket feed only. Mirrors the minimal
       // context of the restaurant_app_devices branch below.
       const { rows: [displayRestaurant] } = await pool.query(
-        'SELECT id, business_id, settings, prep_time_min FROM food_restaurants WHERE id = $1',
+        'SELECT id, business_id, display_name, logo_url, settings, prep_time_min FROM food_restaurants WHERE id = $1',
         [restaurantId]
       );
       if (!displayRestaurant) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
@@ -8304,6 +8304,8 @@ exports.getKitchenFeed = async (req, res, next) => {
                 last_kitchen_event_id, last_sync_at, sync_status, sync_error, config_version,
                 app_version, platform, last_seen_at, paired_at,
                 (SELECT fr.settings FROM food_restaurants fr WHERE fr.id = restaurant_app_devices.restaurant_id) AS restaurant_settings,
+                (SELECT fr.display_name FROM food_restaurants fr WHERE fr.id = restaurant_app_devices.restaurant_id) AS restaurant_display_name,
+                (SELECT fr.logo_url FROM food_restaurants fr WHERE fr.id = restaurant_app_devices.restaurant_id) AS restaurant_logo_url,
                 (SELECT fr.prep_time_min FROM food_restaurants fr WHERE fr.id = restaurant_app_devices.restaurant_id) AS restaurant_prep_time_min
            FROM restaurant_app_devices
           WHERE id = $1 AND restaurant_id = $2 AND app_key = 'kitchen' AND status = 'paired'`,
@@ -8313,6 +8315,8 @@ exports.getKitchenFeed = async (req, res, next) => {
       device = pairedDevice;
       restaurant = {
         id: restaurantId,
+        display_name: pairedDevice.restaurant_display_name || null,
+        logo_url: pairedDevice.restaurant_logo_url || null,
         settings: pairedDevice.restaurant_settings || {},
         prep_time_min: pairedDevice.restaurant_prep_time_min || null,
       };
@@ -8412,6 +8416,11 @@ exports.getKitchenFeed = async (req, res, next) => {
     );
     const cursor = events.length ? Number(events[events.length - 1].id) : sinceEventId;
     res.json({
+      restaurant: {
+        id: restaurantId,
+        display_name: restaurant?.display_name || null,
+        logo_url: restaurant?.logo_url || null,
+      },
       orders,
       events,
       cursor,
