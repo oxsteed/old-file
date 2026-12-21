@@ -10,16 +10,16 @@
   ],
   "summary": {
    "tables": 1629,
-   "columns": 20110,
+   "columns": 20112,
    "jsonbColumns": 546,
    "byClass": {
-    "O1": 14121,
+    "O1": 14123,
     "S1": 324,
     "S3": 4499,
     "S2": 1166
    },
    "byProtection": {
-    "plaintext-justified": 14121,
+    "plaintext-justified": 14123,
     "encrypted": 23,
     "plaintext-debt": 5748,
     "hashed": 215,
@@ -110499,6 +110499,11 @@
     "hashed",
     "One-way hash/digest stored for comparison; plaintext is never stored."
    ],
+   "sandbox": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
    "score": [
     "O1",
     "plaintext-justified",
@@ -110815,6 +110820,11 @@
     "O1",
     "plaintext-justified",
     "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "sandbox": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
    ],
    "status": [
     "O1",
