@@ -351,12 +351,21 @@ describe('M6 attemptWebhookRedelivery delivery-time enforcement', () => {
     expect(params[1]).toBe(1);
   });
 
-  test('blocks when resolved IPs no longer include pinned_ip', async () => {
+  test('re-pins and delivers when resolved IPs rotate (D-2419)', async () => {
     dns.promises.lookup.mockResolvedValue([{ address: '93.184.216.35', family: 4 }]);
     mockQuery.mockResolvedValue({
-      rows: [{ ...deliveryRow, attempt_number: 1, error_message: 'blocked' }],
+      rows: [{ ...deliveryRow, completed_at: '2026-09-30T00:00:00Z' }],
     });
-    await opsActions.attemptWebhookRedelivery(deliveryRow, webhookRow);
-    expect(webhookUrlSafety.postWebhookWithPinnedIps).not.toHaveBeenCalled();
+    const updated = await opsActions.attemptWebhookRedelivery(deliveryRow, webhookRow);
+    // Fresh address passed the public check and the POST is pinned to it;
+    // the stored pin moves so the rotation is recorded, not blocked.
+    expect(webhookUrlSafety.postWebhookWithPinnedIps).toHaveBeenCalledWith(
+      'https://hooks.example.com/hook',
+      expect.objectContaining({ ips: ['93.184.216.35'] }),
+    );
+    const repin = mockQuery.mock.calls.find(([sql]) => sql.includes('UPDATE business_webhooks SET pinned_ip'));
+    expect(repin).toBeDefined();
+    expect(repin[1]).toEqual(['w-1', '93.184.216.35']);
+    expect(updated.completed_at).toBe('2026-09-30T00:00:00Z');
   });
 });

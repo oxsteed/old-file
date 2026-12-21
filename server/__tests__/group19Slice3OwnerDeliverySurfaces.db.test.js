@@ -106,13 +106,17 @@ jest.mock('../middleware/auth', () => ({
 
 const pool = require('../db');
 const opsActions = require('../controllers/opsActionsController');
+const webhookUrlSafety = require('../utils/webhookUrlSafety');
+// Delivery POSTs go through the pinned-IP sender (D-2419), not fetch:
+// stub that seam so no real network leaves the test.
+const postMock = jest.spyOn(webhookUrlSafety, 'postWebhookWithPinnedIps')
+  .mockResolvedValue({ status: 200, bodyText: 'ok' });
 const opsIntegrations = require('../controllers/opsIntegrationsController');
 const { classifyDeliveryError, ERROR_CATEGORIES } = require('../services/businessWebhookErrorCategories');
 const { computeWebhookSignature } = require('../services/businessWebhookSecrets');
 
 jest.setTimeout(120000);
 
-const originalFetch = global.fetch;
 
 function hmacHex(secret, body) {
   return crypto.createHmac('sha256', secret).update(body).digest('hex');
@@ -190,13 +194,13 @@ ddescribe('Group 19 slice 3: owner delivery surfaces (962-964, 971-973, 975)', (
   async function attemptDelivery(deliveryId, fetchImpl) {
     const delivery = await loadDeliveryRow(deliveryId);
     const webhookRow = await loadWebhookRow(delivery.webhook_id);
-    global.fetch.mockClear();
-    if (fetchImpl) global.fetch.mockImplementation(fetchImpl);
+    postMock.mockClear();
+    if (fetchImpl) postMock.mockImplementation(fetchImpl);
     return opsActions.attemptWebhookRedelivery(delivery, webhookRow);
   }
 
   beforeAll(async () => {
-    global.fetch = jest.fn().mockResolvedValue({ status: 200, text: async () => 'ok' });
+    postMock.mockReset().mockResolvedValue({ status: 200, bodyText: 'ok' });
     app = express();
     app.use(express.json());
     app.use('/api/businesses', require('../routes/businessIntegrations'));
@@ -236,7 +240,7 @@ ddescribe('Group 19 slice 3: owner delivery surfaces (962-964, 971-973, 975)', (
   });
 
   afterAll(async () => {
-    global.fetch = originalFetch;
+    postMock.mockRestore();
     if (deliveryIds.length) {
       await pool.query('DELETE FROM webhook_delivery_log WHERE id = ANY($1::uuid[])', [deliveryIds]);
     }
@@ -312,8 +316,8 @@ ddescribe('Group 19 slice 3: owner delivery surfaces (962-964, 971-973, 975)', (
     // not failed. Drive this row to attempt 8 with a 401 so it lands
     // in the failed view with category auth.
     const failed = await insertDeliveryRow(webhookAId, 'review.received', { event: 'review.received', review_id: 33 }, { attempt_number: 7 });
-    global.fetch.mockClear();
-    global.fetch.mockResolvedValueOnce({ status: 401, text: async () => 'unauthorized' });
+    postMock.mockClear();
+    postMock.mockResolvedValueOnce({ status: 401, bodyText: 'unauthorized' });
     await attemptDelivery(failed.id);
     const stored = await loadDeliveryRow(failed.id);
     expect(stored.error_category).toBe('auth');
@@ -368,8 +372,8 @@ ddescribe('Group 19 slice 3: owner delivery surfaces (962-964, 971-973, 975)', (
     ];
     for (const { status, body, category } of cases) {
       const delivery = await insertDeliveryRow(webhookAId, 'review.received', { event: 'review.received', review_id: 34 });
-      global.fetch.mockClear();
-      global.fetch.mockResolvedValueOnce({ status, text: async () => body });
+      postMock.mockClear();
+      postMock.mockResolvedValueOnce({ status, bodyText: body });
       const updated = await attemptDelivery(delivery.id);
       expect(updated.error_category).toBe(category);
       expect(updated.attempt_number).toBe(1);
@@ -378,8 +382,8 @@ ddescribe('Group 19 slice 3: owner delivery surfaces (962-964, 971-973, 975)', (
 
     // Timeout: the fetch rejects with an abort error.
     const timeoutDelivery = await insertDeliveryRow(webhookAId, 'review.received', { event: 'review.received', review_id: 35 });
-    global.fetch.mockClear();
-    global.fetch.mockRejectedValueOnce(new Error('The operation was aborted'));
+    postMock.mockClear();
+    postMock.mockRejectedValueOnce(new Error('The operation was aborted'));
     const timedOut = await attemptDelivery(timeoutDelivery.id);
     expect(timedOut.error_category).toBe('timeout');
 
@@ -393,9 +397,9 @@ ddescribe('Group 19 slice 3: owner delivery surfaces (962-964, 971-973, 975)', (
     );
     webhookIds.push(bareWebhook.id);
     const bareDelivery = await insertDeliveryRow(bareWebhook.id, 'review.received', { event: 'review.received', review_id: 36 });
-    global.fetch.mockClear();
+    postMock.mockClear();
     const bare = await attemptDelivery(bareDelivery.id);
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(postMock).not.toHaveBeenCalled();
     expect(bare.error_category).toBe('config');
 
     // Config: the worker parks a deactivated webhook's rows as config.
@@ -411,12 +415,12 @@ ddescribe('Group 19 slice 3: owner delivery surfaces (962-964, 971-973, 975)', (
 
     // Success clears the category again.
     const recovered = await insertDeliveryRow(webhookAId, 'review.received', { event: 'review.received', review_id: 38 });
-    global.fetch.mockClear();
-    global.fetch.mockResolvedValueOnce({ status: 500, text: async () => 'boom' });
+    postMock.mockClear();
+    postMock.mockResolvedValueOnce({ status: 500, bodyText: 'boom' });
     const failedFirst = await attemptDelivery(recovered.id);
     expect(failedFirst.error_category).toBe('provider');
-    global.fetch.mockClear();
-    global.fetch.mockResolvedValueOnce({ status: 200, text: async () => 'ok' });
+    postMock.mockClear();
+    postMock.mockResolvedValueOnce({ status: 200, bodyText: 'ok' });
     const reloaded = await loadDeliveryRow(recovered.id);
     const webhookRow = await loadWebhookRow(webhookAId);
     const done = await opsActions.attemptWebhookRedelivery(reloaded, webhookRow);
@@ -426,8 +430,8 @@ ddescribe('Group 19 slice 3: owner delivery surfaces (962-964, 971-973, 975)', (
 
   test('receipt exposes the full row and the headers actually sent', async () => {
     const delivery = await insertDeliveryRow(webhookAId, 'review.received', { event: 'review.received', review_id: 39 });
-    global.fetch.mockClear();
-    global.fetch.mockResolvedValueOnce({ status: 500, text: async () => 'still failing' });
+    postMock.mockClear();
+    postMock.mockResolvedValueOnce({ status: 500, bodyText: 'still failing' });
     await attemptDelivery(delivery.id);
 
     const res = await request(app)
@@ -466,10 +470,10 @@ ddescribe('Group 19 slice 3: owner delivery surfaces (962-964, 971-973, 975)', (
 
   test('owner replay re-attempts the same row with the same idempotency key', async () => {
     const delivery = await insertDeliveryRow(webhookAId, 'review.received', { event: 'review.received', review_id: 40 });
-    global.fetch.mockClear();
-    global.fetch.mockResolvedValueOnce({ status: 500, text: async () => 'still failing' });
+    postMock.mockClear();
+    postMock.mockResolvedValueOnce({ status: 500, bodyText: 'still failing' });
     await attemptDelivery(delivery.id);
-    const firstKey = global.fetch.mock.calls[0][1].headers['Idempotency-Key'];
+    const firstKey = postMock.mock.calls[0][1].headers['Idempotency-Key'];
     expect(firstKey).toBe(delivery.id);
 
     // The worker backoff is still running: replay too soon 409s.
@@ -483,8 +487,8 @@ ddescribe('Group 19 slice 3: owner delivery surfaces (962-964, 971-973, 975)', (
 
     // Once the backoff has elapsed, replay succeeds through the shared path.
     await pool.query('UPDATE webhook_delivery_log SET next_retry_at = NOW() - INTERVAL \'1 minute\' WHERE id = $1', [delivery.id]);
-    global.fetch.mockClear();
-    global.fetch.mockResolvedValueOnce({ status: 200, text: async () => 'ok' });
+    postMock.mockClear();
+    postMock.mockResolvedValueOnce({ status: 200, bodyText: 'ok' });
     const replayed = await request(app)
       .post(`/api/businesses/${businessId}/webhooks/deliveries/${delivery.id}/replay`)
       .set('x-test-user', ownerId)
@@ -493,17 +497,17 @@ ddescribe('Group 19 slice 3: owner delivery surfaces (962-964, 971-973, 975)', (
     expect(replayed.body.success).toBe(true);
     expect(replayed.body.delivery.status).toBe('delivered');
     expect(replayed.body.delivery.attempt_number).toBe(2);
-    const secondKey = global.fetch.mock.calls[0][1].headers['Idempotency-Key'];
+    const secondKey = postMock.mock.calls[0][1].headers['Idempotency-Key'];
     expect(secondKey).toBe(delivery.id);
     expect(secondKey).toBe(firstKey);
-    expect(global.fetch.mock.calls[0][1].headers['X-OxSteed-Signature'])
-      .toBe(`sha256=${hmacHex(secretA, global.fetch.mock.calls[0][1].body)}`);
+    expect(postMock.mock.calls[0][1].headers['X-OxSteed-Signature'])
+      .toBe(`sha256=${hmacHex(secretA, postMock.mock.calls[0][1].body)}`);
   });
 
   test('replay 409s when delivered, exhausted, or inactive; manager replay is a 403', async () => {
     const delivered = await insertDeliveryRow(webhookAId, 'review.received', { event: 'review.received', review_id: 41 });
-    global.fetch.mockClear();
-    global.fetch.mockResolvedValueOnce({ status: 200, text: async () => 'ok' });
+    postMock.mockClear();
+    postMock.mockResolvedValueOnce({ status: 200, bodyText: 'ok' });
     await attemptDelivery(delivered.id);
     const already = await request(app)
       .post(`/api/businesses/${businessId}/webhooks/deliveries/${delivered.id}/replay`)
@@ -532,13 +536,13 @@ ddescribe('Group 19 slice 3: owner delivery surfaces (962-964, 971-973, 975)', (
 
     // A manager (not the owner) cannot replay.
     const pending = await insertDeliveryRow(webhookAId, 'review.received', { event: 'review.received', review_id: 44 });
-    global.fetch.mockClear();
+    postMock.mockClear();
     const managerRes = await request(app)
       .post(`/api/businesses/${businessId}/webhooks/deliveries/${pending.id}/replay`)
       .set('x-test-user', managerId)
       .send({});
     expect(managerRes.status).toBe(403);
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(postMock).not.toHaveBeenCalled();
   });
 
   test('owner scoping: another business sees nothing and gets 404s', async () => {
@@ -577,8 +581,8 @@ ddescribe('Group 19 slice 3: owner delivery surfaces (962-964, 971-973, 975)', (
 
   test('worker exhaustion keeps the last attempt category', async () => {
     const delivery = await insertDeliveryRow(webhookAId, 'review.received', { event: 'review.received', review_id: 46 }, { attempt_number: 7 });
-    global.fetch.mockClear();
-    global.fetch.mockResolvedValue({ status: 500, text: async () => 'boom' });
+    postMock.mockClear();
+    postMock.mockResolvedValue({ status: 500, bodyText: 'boom' });
     const worker = require('../jobs/webhookRetryWorker');
     const run = await worker.runWebhookRetryWorker();
     expect(run.exhausted).toBeGreaterThanOrEqual(1);
@@ -591,13 +595,13 @@ ddescribe('Group 19 slice 3: owner delivery surfaces (962-964, 971-973, 975)', (
   test('health: per-webhook health, failed counts, and the integrations summary', async () => {
     // Webhook A: latest delivery failed -> failing, with a 24h failure.
     const failing = await insertDeliveryRow(webhookAId, 'review.received', { event: 'review.received', review_id: 47 });
-    global.fetch.mockClear();
-    global.fetch.mockResolvedValueOnce({ status: 500, text: async () => 'boom' });
+    postMock.mockClear();
+    postMock.mockResolvedValueOnce({ status: 500, bodyText: 'boom' });
     await attemptDelivery(failing.id);
     // Webhook B: latest delivery delivered -> healthy.
     const healthy = await insertDeliveryRow(webhookBId, 'review.received', { event: 'review.received', review_id: 48 });
-    global.fetch.mockClear();
-    global.fetch.mockResolvedValueOnce({ status: 200, text: async () => 'ok' });
+    postMock.mockClear();
+    postMock.mockResolvedValueOnce({ status: 200, bodyText: 'ok' });
     await attemptDelivery(healthy.id);
 
     const list = await request(app)

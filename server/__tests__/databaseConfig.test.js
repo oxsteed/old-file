@@ -23,7 +23,12 @@ test('uses TLS verification in production with explicit opt-out', () => {
   const saved = process.env.DATABASE_SSL_INSECURE_SKIP_VERIFY;
   try {
     delete process.env.DATABASE_SSL_INSECURE_SKIP_VERIFY;
+    delete process.env.DATABASE_SSL_ALLOW_PLAINTEXT;
+    expect(() => getDatabaseSslConfig('postgresql://user:pass@postgres/db?sslmode=disable', 'production'))
+      .toThrow(/DATABASE_SSL_ALLOW_PLAINTEXT/);
+    process.env.DATABASE_SSL_ALLOW_PLAINTEXT = 'true';
     expect(getDatabaseSslConfig('postgresql://user:pass@postgres/db?sslmode=disable', 'production')).toBe(false);
+    delete process.env.DATABASE_SSL_ALLOW_PLAINTEXT;
     expect(getDatabaseSslConfig('postgresql://user:pass@postgres/db', 'production')).toEqual({ rejectUnauthorized: true });
     process.env.DATABASE_SSL_INSECURE_SKIP_VERIFY = 'true';
     expect(getDatabaseSslConfig('postgresql://user:pass@postgres/db', 'production')).toEqual({ rejectUnauthorized: false });

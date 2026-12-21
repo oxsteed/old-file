@@ -97,11 +97,15 @@ const pool = require('../db');
 const dispatcher = require('../services/businessWebhookDispatcher');
 const worker = require('../jobs/webhookRetryWorker');
 const opsActions = require('../controllers/opsActionsController');
+const webhookUrlSafety = require('../utils/webhookUrlSafety');
+// Delivery POSTs go through the pinned-IP sender (D-2419), not fetch:
+// stub that seam so no real network leaves the test.
+const postMock = jest.spyOn(webhookUrlSafety, 'postWebhookWithPinnedIps')
+  .mockResolvedValue({ status: 200, bodyText: 'ok' });
 const { computeWebhookSignature } = require('../services/businessWebhookSecrets');
 
 jest.setTimeout(120000);
 
-const originalFetch = global.fetch;
 
 function hmacHex(secret, body) {
   return crypto.createHmac('sha256', secret).update(body).digest('hex');
@@ -168,7 +172,7 @@ ddescribe('Group 19 slice 2: delivery integrity (G19-A3/A4/A5/A13)', () => {
   }
 
   beforeAll(async () => {
-    global.fetch = jest.fn().mockResolvedValue({ status: 200, text: async () => 'ok' });
+    postMock.mockReset().mockResolvedValue({ status: 200, bodyText: 'ok' });
     app = express();
     app.use(express.json());
     app.use('/api/businesses', require('../routes/businessIntegrations'));
@@ -184,7 +188,7 @@ ddescribe('Group 19 slice 2: delivery integrity (G19-A3/A4/A5/A13)', () => {
   });
 
   afterAll(async () => {
-    global.fetch = originalFetch;
+    postMock.mockRestore();
     if (deliveryIds.length) {
       await pool.query('DELETE FROM webhook_delivery_log WHERE id = ANY($1::uuid[])', [deliveryIds]);
     }
@@ -230,7 +234,7 @@ ddescribe('Group 19 slice 2: delivery integrity (G19-A3/A4/A5/A13)', () => {
   });
 
   test('worker delivery is signed with the owner secret and carries a stable idempotency key', async () => {
-    global.fetch.mockClear();
+    postMock.mockClear();
     const rows = await dispatcher.enqueueBusinessWebhookEvent({
       businessId,
       eventType: 'review.received',
@@ -242,11 +246,11 @@ ddescribe('Group 19 slice 2: delivery integrity (G19-A3/A4/A5/A13)', () => {
     const result = await worker.runWebhookRetryWorker();
     expect(result.delivered).toBeGreaterThanOrEqual(1);
 
-    expect(global.fetch).toHaveBeenCalledWith(
+    expect(postMock).toHaveBeenCalledWith(
       'https://hooks.example.test/slice2-a',
-      expect.objectContaining({ method: 'POST' }),
+      expect.objectContaining({ ips: ['93.184.216.34'] }),
     );
-    const [, options] = global.fetch.mock.calls.find(
+    const [, options] = postMock.mock.calls.find(
       ([url]) => url === 'https://hooks.example.test/slice2-a',
     );
     const body = options.body;
@@ -271,26 +275,26 @@ ddescribe('Group 19 slice 2: delivery integrity (G19-A3/A4/A5/A13)', () => {
 
     const delivery = await insertDeliveryRow(webhookBId, 'review.received', { event: 'review.received', review_id: 12 });
 
-    global.fetch.mockClear();
-    global.fetch.mockResolvedValueOnce({ status: 500, text: async () => 'still failing' });
-    global.fetch.mockResolvedValueOnce({ status: 200, text: async () => 'ok' });
+    postMock.mockClear();
+    postMock.mockResolvedValueOnce({ status: 500, bodyText: 'still failing' });
+    postMock.mockResolvedValueOnce({ status: 200, bodyText: 'ok' });
 
     const webhookRow = await loadWebhookRow(webhookBId);
     const first = await opsActions.attemptWebhookRedelivery(delivery, webhookRow);
     expect(first.completed_at).toBeNull();
     expect(first.attempt_number).toBe(1);
-    const firstKey = global.fetch.mock.calls[0][1].headers['Idempotency-Key'];
+    const firstKey = postMock.mock.calls[0][1].headers['Idempotency-Key'];
     expect(firstKey).toBe(delivery.id);
-    expect(global.fetch.mock.calls[0][1].headers['X-OxSteed-Signature'])
-      .toBe(`sha256=${hmacHex(secretB, global.fetch.mock.calls[0][1].body)}`);
+    expect(postMock.mock.calls[0][1].headers['X-OxSteed-Signature'])
+      .toBe(`sha256=${hmacHex(secretB, postMock.mock.calls[0][1].body)}`);
 
     const reloaded = await loadDeliveryRow(delivery.id);
     const second = await opsActions.attemptWebhookRedelivery(reloaded, webhookRow);
     expect(second.completed_at).not.toBeNull();
-    const secondKey = global.fetch.mock.calls[1][1].headers['Idempotency-Key'];
+    const secondKey = postMock.mock.calls[1][1].headers['Idempotency-Key'];
     expect(secondKey).toBe(delivery.id);
     expect(secondKey).toBe(firstKey);
-    expect(global.fetch.mock.calls[1][1].headers['X-OxSteed-Delivery-Id']).toBe(delivery.id);
+    expect(postMock.mock.calls[1][1].headers['X-OxSteed-Delivery-Id']).toBe(delivery.id);
   });
 
   test('rotation invalidates the old secret and the new one signs', async () => {
@@ -310,7 +314,7 @@ ddescribe('Group 19 slice 2: delivery integrity (G19-A3/A4/A5/A13)', () => {
     expect(row.webhook_secret_hash).toBe(crypto.createHash('sha256').update(newSecret).digest('hex'));
     expect(row.webhook_secret_last4).toBe(newSecret.slice(-4));
 
-    global.fetch.mockClear();
+    postMock.mockClear();
     const rows = await dispatcher.enqueueBusinessWebhookEvent({
       businessId,
       eventType: 'review.received',
@@ -320,7 +324,7 @@ ddescribe('Group 19 slice 2: delivery integrity (G19-A3/A4/A5/A13)', () => {
     const result = await worker.runWebhookRetryWorker();
     expect(result.delivered).toBeGreaterThanOrEqual(1);
 
-    const [, options] = global.fetch.mock.calls.find(
+    const [, options] = postMock.mock.calls.find(
       ([url]) => url === 'https://hooks.example.test/slice2-a',
     );
     expect(options.headers['X-OxSteed-Signature'])
@@ -369,13 +373,13 @@ ddescribe('Group 19 slice 2: delivery integrity (G19-A3/A4/A5/A13)', () => {
     webhookIds.push(legacyWebhook.id);
     const delivery = await insertDeliveryRow(legacyWebhook.id, 'review.received', { event: 'review.received', review_id: 14 });
 
-    global.fetch.mockClear();
+    postMock.mockClear();
     const webhookRow = await loadWebhookRow(legacyWebhook.id);
     expect(webhookRow.webhook_secret).toBe(legacySecret);
     const updated = await opsActions.attemptWebhookRedelivery(delivery, webhookRow);
     expect(updated.completed_at).not.toBeNull();
-    expect(global.fetch).toHaveBeenCalledTimes(1);
-    const [, options] = global.fetch.mock.calls[0];
+    expect(postMock).toHaveBeenCalledTimes(1);
+    const [, options] = postMock.mock.calls[0];
     expect(options.headers['X-OxSteed-Signature'])
       .toBe(`sha256=${hmacHex(legacySecret, options.body)}`);
 
@@ -399,10 +403,10 @@ ddescribe('Group 19 slice 2: delivery integrity (G19-A3/A4/A5/A13)', () => {
     webhookIds.push(inactiveWebhook.id);
     const delivery = await insertDeliveryRow(inactiveWebhook.id, 'review.received', { event: 'review.received', review_id: 15 });
 
-    global.fetch.mockClear();
+    postMock.mockClear();
     const webhookRow = await loadWebhookRow(inactiveWebhook.id);
     const parked = await opsActions.attemptWebhookRedelivery(delivery, webhookRow);
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(postMock).not.toHaveBeenCalled();
     expect(parked.completed_at).toBeNull();
     expect(parked.next_retry_at).toBeNull();
     expect(parked.error_message).toBe('webhook deactivated');
@@ -412,7 +416,7 @@ ddescribe('Group 19 slice 2: delivery integrity (G19-A3/A4/A5/A13)', () => {
       deliveryId: delivery.id,
       actorId: ownerId,
     })).rejects.toMatchObject({ statusCode: 409, code: 'webhook_not_active' });
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(postMock).not.toHaveBeenCalled();
   });
 
   test('a webhook with no secret is never sent unsigned', async () => {
@@ -426,10 +430,10 @@ ddescribe('Group 19 slice 2: delivery integrity (G19-A3/A4/A5/A13)', () => {
     webhookIds.push(bareWebhook.id);
     const delivery = await insertDeliveryRow(bareWebhook.id, 'review.received', { event: 'review.received', review_id: 16 });
 
-    global.fetch.mockClear();
+    postMock.mockClear();
     const webhookRow = await loadWebhookRow(bareWebhook.id);
     const updated = await opsActions.attemptWebhookRedelivery(delivery, webhookRow);
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(postMock).not.toHaveBeenCalled();
     expect(updated.completed_at).toBeNull();
     expect(updated.attempt_number).toBe(1);
     expect(updated.error_message).toMatch(/secret unavailable/);

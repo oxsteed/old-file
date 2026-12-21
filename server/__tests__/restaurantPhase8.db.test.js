@@ -331,25 +331,25 @@ describeDb('Phase 8 multi-location', () => {
     expect(view.map((r) => r.payRunId)).toEqual(expect.arrayContaining([runA, runB]));
     // Maker cannot approve; the checker can; void dissolves the group.
     await expect(consolidations.approveConsolidation(client, {
-      consolidationId: id, actorUserId: ownerId,
+      consolidationId: id, brandId, actorUserId: ownerId,
     })).rejects.toMatchObject({ code: 'consolidation_not_finalized' });
-    const finalized = await consolidations.finalizeConsolidation(client, { consolidationId: id, actorUserId: ownerId });
+    const finalized = await consolidations.finalizeConsolidation(client, { consolidationId: id, brandId, actorUserId: ownerId });
     expect(finalized.status).toBe('finalized');
     expect(finalized.finalized_by).toBe(ownerId);
     await expect(consolidations.approveConsolidation(client, {
-      consolidationId: id, actorUserId: ownerId,
+      consolidationId: id, brandId, actorUserId: ownerId,
     })).rejects.toMatchObject({ code: 'consolidation_self_approval' });
-    const approved = await consolidations.approveConsolidation(client, { consolidationId: id, actorUserId: checkerId });
+    const approved = await consolidations.approveConsolidation(client, { consolidationId: id, brandId, actorUserId: checkerId });
     expect(approved.status).toBe('approved');
     expect(approved.approved_by).toBe(checkerId);
     // Money-flows audit R8: voiding an approved consolidation is
     // two-step now — the maker requests, a different manager who
     // also differs from the finalizer completes it.
-    const requested = await consolidations.voidConsolidation(client, { consolidationId: id, actorUserId: ownerId });
+    const requested = await consolidations.voidConsolidation(client, { consolidationId: id, brandId, actorUserId: ownerId });
     expect(requested.status).toBe('approved');
     expect(requested.requested).toBe(true);
     expect(requested.void_requested_by).toBe(ownerId);
-    const voided = await consolidations.approveVoidConsolidation(client, { consolidationId: id, actorUserId: checkerId });
+    const voided = await consolidations.approveVoidConsolidation(client, { consolidationId: id, brandId, actorUserId: checkerId });
     expect(voided.status).toBe('voided');
     // Members are untouched: still finalized runs.
     const { rows: [member] } = await client.query(
@@ -392,7 +392,7 @@ describeDb('Phase 8 multi-location', () => {
     await expect(consolidations.createConsolidation(client, {
       brandId, anchorRestaurantId: restaurantA, payRunIds: [runA], actorUserId: ownerId,
     })).rejects.toMatchObject({ code: 'pay_run_already_consolidated' });
-    await consolidations.voidConsolidation(client, { consolidationId: first });
+    await consolidations.voidConsolidation(client, { consolidationId: first, brandId });
   });
 
   test('finding 8: a finalized-but-unapproved member run cannot join a consolidation', async () => {
@@ -420,7 +420,7 @@ describeDb('Phase 8 multi-location', () => {
       brandId, anchorRestaurantId: restaurantA, payRunIds: [Number(unapproved)], actorUserId: ownerId,
     });
     expect(Number(id)).toBeGreaterThan(0);
-    await consolidations.voidConsolidation(client, { consolidationId: id });
+    await consolidations.voidConsolidation(client, { consolidationId: id, brandId });
   });
 
   test('finding 8: finalize/approve re-verify member approval, not just join time', async () => {
@@ -432,22 +432,22 @@ describeDb('Phase 8 multi-location', () => {
     // clears it; the re-check is defense in depth): finalize must fail.
     await client.query('UPDATE restaurant_pay_runs SET approved_by = NULL, approved_at = NULL WHERE id = $1', [runA]);
     await expect(consolidations.finalizeConsolidation(client, {
-      consolidationId: id, actorUserId: ownerId,
+      consolidationId: id, brandId, actorUserId: ownerId,
     })).rejects.toMatchObject({ code: 'pay_run_not_approved' });
     await client.query(
       'UPDATE restaurant_pay_runs SET approved_by = $2, approved_at = NOW() WHERE id = $1',
       [runA, checkerId]
     );
-    const finalized = await consolidations.finalizeConsolidation(client, { consolidationId: id, actorUserId: ownerId });
+    const finalized = await consolidations.finalizeConsolidation(client, { consolidationId: id, brandId, actorUserId: ownerId });
     expect(finalized.status).toBe('finalized');
     await client.query('UPDATE restaurant_pay_runs SET approved_by = NULL, approved_at = NULL WHERE id = $1', [runA]);
     await expect(consolidations.approveConsolidation(client, {
-      consolidationId: id, actorUserId: checkerId,
+      consolidationId: id, brandId, actorUserId: checkerId,
     })).rejects.toMatchObject({ code: 'pay_run_not_approved' });
     // Money-flows audit R8: the finalized consolidation voids
     // two-step now.
-    await consolidations.voidConsolidation(client, { consolidationId: id, actorUserId: ownerId });
-    await consolidations.approveVoidConsolidation(client, { consolidationId: id, actorUserId: checkerId });
+    await consolidations.voidConsolidation(client, { consolidationId: id, brandId, actorUserId: ownerId });
+    await consolidations.approveVoidConsolidation(client, { consolidationId: id, brandId, actorUserId: checkerId });
   });
 
   // ── Track D: staged rollouts + borrowing ───────────────────────

@@ -189,7 +189,7 @@ async function assertBufferScanClean(buffer) {
       throw error;
     }
   } catch (err) {
-    if (err && err.code) throw err;
+    if (err && err.code === 'malware_detected') throw err;
     // Every scanner failure (unconfigured-when-required, unreachable,
     // timeout, protocol error) is unavailability, not a verdict on the
     // file: callers map it to 503 so users retry instead of being told

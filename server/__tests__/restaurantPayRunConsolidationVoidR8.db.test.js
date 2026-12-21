@@ -67,6 +67,7 @@ async function newUser(label) {
 
 ddescribe('Money flows R8: consolidation void is dual-controlled', () => {
   let anchorRestaurantId;
+  let brandId;
   let finalizerId;
   let approverId;
   let requesterId;
@@ -86,6 +87,11 @@ ddescribe('Money flows R8: consolidation void is dual-controlled', () => {
       [Number(b.id), owner, `R8 Bistro ${RUN}`]
     );
     anchorRestaurantId = Number(r.id);
+    const { rows: [brand] } = await pool.query(
+      'INSERT INTO restaurant_brands (name, slug, owner_user_id, created_by) VALUES ($1, $2, $3, $3) RETURNING id',
+      [`R8 Brand ${RUN}`, `r8-brand-${RUN}`, owner]
+    );
+    brandId = Number(brand.id);
   });
 
   afterAll(async () => {
@@ -97,10 +103,10 @@ ddescribe('Money flows R8: consolidation void is dual-controlled', () => {
       `INSERT INTO restaurant_pay_run_consolidations
          (brand_id, anchor_restaurant_id, period_from, period_to, status, totals,
           created_by, finalized_by, finalized_at, approved_by, approved_at)
-       VALUES (NULL, $1, '2026-11-02'::date, '2026-11-07'::date, $2, '{}'::jsonb,
+       VALUES ($6, $1, '2026-11-02'::date, '2026-11-07'::date, $2, '{}'::jsonb,
           $3, $4, NOW(), $5, NOW())
        RETURNING id`,
-      [anchorRestaurantId, status, finalizerId, finalizedBy, approvedBy]
+      [anchorRestaurantId, status, finalizerId, finalizedBy, approvedBy, brandId]
     );
     return Number(row.id);
   }
@@ -109,22 +115,22 @@ ddescribe('Money flows R8: consolidation void is dual-controlled', () => {
     const id = await mkConsolidation('approved', { finalizedBy: finalizerId, approvedBy: approverId });
     // Maker step: the request records the requester; the group stays approved.
     const requested = await consolidations.voidConsolidation(pool, {
-      consolidationId: id, actorUserId: requesterId,
+      consolidationId: id, brandId, actorUserId: requesterId,
     });
     expect(requested.status).toBe('approved');
     expect(requested.requested).toBe(true);
     expect(requested.void_requested_by).toBe(requesterId);
     // The requester cannot approve their own void.
     await expect(consolidations.approveVoidConsolidation(pool, {
-      consolidationId: id, actorUserId: requesterId,
+      consolidationId: id, brandId, actorUserId: requesterId,
     })).rejects.toMatchObject({ code: 'consolidation_void_self_approval' });
     // The finalizer cannot approve the void either.
     await expect(consolidations.approveVoidConsolidation(pool, {
-      consolidationId: id, actorUserId: finalizerId,
+      consolidationId: id, brandId, actorUserId: finalizerId,
     })).rejects.toMatchObject({ code: 'consolidation_void_finalizer_approval' });
     // A different approver completes it.
     const voided = await consolidations.approveVoidConsolidation(pool, {
-      consolidationId: id, actorUserId: approverId,
+      consolidationId: id, brandId, actorUserId: approverId,
     });
     expect(voided.status).toBe('voided');
     expect(voided.void_requested_by).toBe(requesterId);
@@ -141,7 +147,7 @@ ddescribe('Money flows R8: consolidation void is dual-controlled', () => {
   test('a draft consolidation still voids in one step', async () => {
     const id = await mkConsolidation('draft');
     const voided = await consolidations.voidConsolidation(pool, {
-      consolidationId: id, actorUserId: requesterId,
+      consolidationId: id, brandId, actorUserId: requesterId,
     });
     expect(voided.status).toBe('voided');
     expect(voided.requested).toBe(false);
@@ -151,20 +157,20 @@ ddescribe('Money flows R8: consolidation void is dual-controlled', () => {
   test('a second void request is rejected and approve without a request is rejected', async () => {
     const id = await mkConsolidation('finalized', { finalizedBy: finalizerId });
     await expect(consolidations.approveVoidConsolidation(pool, {
-      consolidationId: id, actorUserId: approverId,
+      consolidationId: id, brandId, actorUserId: approverId,
     })).rejects.toMatchObject({ code: 'consolidation_void_not_requested' });
     await consolidations.voidConsolidation(pool, {
-      consolidationId: id, actorUserId: requesterId,
+      consolidationId: id, brandId, actorUserId: requesterId,
     });
     await expect(consolidations.voidConsolidation(pool, {
-      consolidationId: id, actorUserId: approverId,
+      consolidationId: id, brandId, actorUserId: approverId,
     })).rejects.toMatchObject({ code: 'consolidation_void_already_requested' });
   });
 
   test('the DB CHECK rejects a void approver equal to the requester or the finalizer', async () => {
     const id = await mkConsolidation('finalized', { finalizedBy: finalizerId });
     await consolidations.voidConsolidation(pool, {
-      consolidationId: id, actorUserId: requesterId,
+      consolidationId: id, brandId, actorUserId: requesterId,
     });
     await expect(pool.query(
       `UPDATE restaurant_pay_run_consolidations
@@ -178,5 +184,16 @@ ddescribe('Money flows R8: consolidation void is dual-controlled', () => {
         WHERE id = $1`,
       [id]
     )).rejects.toMatchObject({ code: '23514' });
+  });
+
+  test('cross-brand void is refused as not found (D-2424)', async () => {
+    const id = await mkConsolidation('draft');
+    await expect(consolidations.voidConsolidation(pool, {
+      consolidationId: id, brandId: brandId + 999999, actorUserId: requesterId,
+    })).rejects.toMatchObject({ code: 'consolidation_not_found' });
+    const { rows: [row] } = await pool.query(
+      'SELECT status FROM restaurant_pay_run_consolidations WHERE id = $1', [id],
+    );
+    expect(row.status).toBe('draft');
   });
 });
