@@ -119,6 +119,23 @@ async function sniffMime(buffer, extension) {
   } catch {
     detected = null;
   }
+  if (!detected && !['txt', 'csv'].includes(extension)) {
+    // Magic-byte types must sniff as themselves (D-2420); an undetectable
+    // buffer renamed .pdf/.png/.docx is refused, not trusted by extension.
+    throw err(400, 'validation_failed', 'That file type cannot be attached.', { fields: { file: 'type_not_allowed' } });
+  }
+  if (!detected && ['txt', 'csv'].includes(extension)) {
+    // Plain text has no magic bytes: require decodable text without NULs
+    // so a binary cannot ride a .txt extension.
+    if (buffer.includes(0)) {
+      throw err(400, 'validation_failed', 'That file type cannot be attached.', { fields: { file: 'type_not_allowed' } });
+    }
+    try {
+      new TextDecoder('utf-8', { fatal: true }).decode(buffer);
+    } catch {
+      throw err(400, 'validation_failed', 'That file type cannot be attached.', { fields: { file: 'type_not_allowed' } });
+    }
+  }
   if (detected) {
     const allowed = SNIFFED_BY_EXTENSION[extension];
     if (SNIFFED_REJECTED.has(detected.mime) || !allowed || !allowed.has(detected.mime)) {
@@ -165,6 +182,15 @@ async function addAttachment(applicantId, requestId, file) {
     throw err(400, 'validation_failed', 'That file type cannot be attached.', { fields: { file: 'type_not_allowed' } });
   }
   const mimeType = await sniffMime(file.buffer, extension);
+  const fileScanService = require('../fileScanService');
+  try {
+    await fileScanService.assertBufferScanClean(file.buffer);
+  } catch (scanErr) {
+    if (scanErr.code === 'malware_scan_unavailable') {
+      throw err(503, 'malware_scan_unavailable', 'Upload scanning is temporarily unavailable. Please retry.');
+    }
+    throw err(400, 'validation_failed', 'That file could not be accepted.', { fields: { file: 'blocked' } });
+  }
   return access._internal.tx(async (client) => {
     const row = await loadOwnRequest(client, applicantId, requestId);
     assertEditable(row);

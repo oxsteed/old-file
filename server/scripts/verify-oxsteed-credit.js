@@ -322,9 +322,10 @@ async function main() {
     return;
   }
 
+  const { getDatabaseSslConfig } = require('../utils/databaseConfig');
   const pool = new Pool({
     connectionString,
-    ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
+    ssl: getDatabaseSslConfig(connectionString),
   });
 
   try {

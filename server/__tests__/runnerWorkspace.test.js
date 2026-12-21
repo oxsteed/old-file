@@ -34,7 +34,8 @@ test('returns business and restaurant ids for every authorized workspace', async
   mockQuery.mockResolvedValueOnce({ rows: [
     { restaurant_id: 7, business_id: 40, restaurant_name: 'North Kitchen', business_name: 'Ox Group', role: 'employee', membership_id: 2, last_selected_at: null },
     { restaurant_id: 9, business_id: 41, restaurant_name: 'South Kitchen', business_name: 'South Foods', role: 'employee', membership_id: 3, last_selected_at: '2026-06-21T12:00:00Z' },
-  ] });
+  ] })
+    .mockResolvedValueOnce({ rows: [] }); // no independent stores (D-2438)
 
   const res = await request(buildApp()).get('/api/runner/workspaces');
 
@@ -192,6 +193,7 @@ test('returns restaurant-labelled offers and assigned tasks across workspaces', 
       { restaurant_id: 7, business_id: 40, restaurant_name: 'North Kitchen', business_name: 'Ox Group', role: 'employee' },
       { restaurant_id: 9, business_id: 41, restaurant_name: 'South Kitchen', business_name: 'South Foods', role: 'employee' },
     ] })
+    .mockResolvedValueOnce({ rows: [] }) // no independent stores (D-2438)
     .mockResolvedValueOnce({ rows: [{
       id: 81, restaurant_id: 9, business_id: 41, restaurant_name: 'South Kitchen', status: 'Ready',
       stop_name: '1 Main St', customer_name: 'Guest', customer_contact_rule: 'Call',
@@ -221,12 +223,12 @@ test('returns restaurant-labelled offers and assigned tasks across workspaces', 
     expect(row).not.toHaveProperty('notes');
     expect(row).not.toHaveProperty('last_latitude');
   }
-  expect(mockQuery.mock.calls[1][0]).not.toMatch(/SELECT t\.\*/);
-  expect(mockQuery.mock.calls[1][0]).not.toMatch(/order_metadata/);
   expect(mockQuery.mock.calls[2][0]).not.toMatch(/SELECT t\.\*/);
   expect(mockQuery.mock.calls[2][0]).not.toMatch(/order_metadata/);
-  expect(mockQuery.mock.calls[1][1]).toEqual([USER_ID, 7, 9]);
-  expect(mockQuery.mock.calls[2][0]).toMatch(/t\.assigned_to = \$1/);
+  expect(mockQuery.mock.calls[3][0]).not.toMatch(/SELECT t\.\*/);
+  expect(mockQuery.mock.calls[3][0]).not.toMatch(/order_metadata/);
+  expect(mockQuery.mock.calls[2][1]).toEqual([USER_ID, 7, 9]);
+  expect(mockQuery.mock.calls[3][0]).toMatch(/t\.assigned_to = \$1/);
   spy.mockRestore();
 });
 
@@ -236,15 +238,16 @@ test('runner inbox queries enforce assigned store scope for operational tasks', 
     .mockResolvedValueOnce({ rows: [
       { restaurant_id: 7, business_id: 40, restaurant_name: 'North Kitchen', business_name: 'Ox Group', role: 'employee' },
     ] })
+    .mockResolvedValueOnce({ rows: [] }) // no independent stores (D-2438)
     .mockResolvedValueOnce({ rows: [] })
     .mockResolvedValueOnce({ rows: [] });
 
   const res = await request(buildApp()).get('/api/runner/inbox');
 
   expect(res.status).toBe(200);
-  expect(mockQuery.mock.calls[1][0]).toMatch(/restaurant_location_memberships/);
-  expect(mockQuery.mock.calls[1][0]).toMatch(/t\.location_id IN/);
-  expect(mockQuery.mock.calls[2][0]).toMatch(/scope_lm\.location_id/);
+  expect(mockQuery.mock.calls[2][0]).toMatch(/restaurant_location_memberships/);
+  expect(mockQuery.mock.calls[2][0]).toMatch(/t\.location_id IN/);
+  expect(mockQuery.mock.calls[3][0]).toMatch(/scope_lm\.location_id/);
   spy.mockRestore();
 });
 
@@ -257,22 +260,43 @@ test('WP-070: no runner permission means no open offers, but own assigned delive
       { restaurant_id: 7, business_id: 40, restaurant_name: 'North Kitchen', business_name: 'Ox Group', role: 'employee', membership_id: 2 },
       { restaurant_id: 9, business_id: 41, restaurant_name: 'South Kitchen', business_name: 'South Foods', role: 'representative', membership_id: 3 },
     ] })
+    .mockResolvedValueOnce({ rows: [] }) // no independent stores (D-2438)
     .mockResolvedValueOnce({ rows: [] })
     .mockResolvedValueOnce({ rows: [{ id: 72, restaurant_id: 9, assigned_to: USER_ID }] });
   const res = await request(buildApp()).get('/api/runner/inbox');
   expect(res.status).toBe(200);
-  expect(mockQuery.mock.calls[1][1]).toEqual([USER_ID, 7]); // offers: only where the user may run
-  expect(mockQuery.mock.calls[2][1]).toEqual([USER_ID, 7, 9]); // own assignments: every workspace
+  expect(mockQuery.mock.calls[2][1]).toEqual([USER_ID, 7]); // offers: only where the user may run
+  expect(mockQuery.mock.calls[3][1]).toEqual([USER_ID, 7, 9]); // own assignments: every workspace
   expect(res.body.assignments).toHaveLength(1);
   spy.mockRestore();
 });
 
 test('returns an empty inbox when the user has no active restaurant access', async () => {
-  mockQuery.mockResolvedValueOnce({ rows: [] });
+  mockQuery
+    .mockResolvedValueOnce({ rows: [] })
+    .mockResolvedValueOnce({ rows: [] }); // no independent stores either (D-2438)
 
   const res = await request(buildApp()).get('/api/runner/inbox');
 
   expect(res.status).toBe(200);
   expect(res.body).toEqual({ workspaces: [], offers: [], assignments: [] });
-  expect(mockQuery).toHaveBeenCalledTimes(1);
+  expect(mockQuery).toHaveBeenCalledTimes(2);
+});
+
+test('D-2438: independent store lists as a workspace without a membership', async () => {
+  mockQuery
+    .mockResolvedValueOnce({ rows: [] }) // no memberships
+    .mockResolvedValueOnce({ rows: [
+      { restaurant_id: 11, business_id: 42, restaurant_name: 'East Kitchen', business_name: 'East Foods' },
+    ] });
+
+  const res = await request(buildApp()).get('/api/runner/workspaces');
+
+  expect(res.status).toBe(200);
+  expect(res.body.workspaces).toHaveLength(1);
+  expect(res.body.workspaces[0]).toMatchObject({
+    restaurant_id: 11, tier: 'independent', role: 'independent_runner', membership_id: null,
+  });
+  expect(mockQuery.mock.calls[1][0]).toMatch(/restaurant_runner_independent_store_optins/);
+  expect(mockQuery.mock.calls[1][0]).toMatch(/status != 'revoked'/);
 });

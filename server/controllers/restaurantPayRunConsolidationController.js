@@ -131,6 +131,7 @@ async function transition(req, res, next, action, fn) {
     const row = await withTransaction(pool, async (client) => {
       const updated = await fn(client, {
         consolidationId: req.params.consolidationId,
+        brandId,
         actorUserId: req.user.id,
       });
       // Money-flows audit R8: a void request is not a void. The

@@ -2,6 +2,7 @@
 // Provides real-time metrics, security events, and system status for ops dashboard
 
 const pool = require('../db');
+const { poolMonitor } = require('../db');
 const logger = require('../utils/logger');
 const metricsService = require('../services/metricsService');
 const backupMonitor = require('../services/backupMonitor');
@@ -24,7 +25,9 @@ exports.getSystemHealth = async (req, res, next) => {
     ]);
     const uploadSecurity = fileScanService.getStatus();
     const securityPosture = await _readSecurityPosture();
-    const poolStats = req.app.locals.poolMonitor?.getStats() || {};
+    // Was req.app.locals.poolMonitor?.getStats(): locals was never set
+    // and getStats never existed, so this always reported {}.
+    const poolStats = poolMonitor.getMetrics();
     const healthAlerts = [...alerts];
     if (auditIntegrity.status === 'integrity_failure') {
       healthAlerts.push({
@@ -245,20 +248,17 @@ exports.getAuditIntegrity = async (req, res, next) => {
  */
 exports.getDatabaseHealth = async (req, res, next) => {
   try {
-    const poolMonitor = req.app.locals.poolMonitor;
-    if (!poolMonitor) {
-      return res.status(503).json({ error: 'Pool monitor not available' });
-    }
+    const stats = poolMonitor.getMetrics();
 
-    const stats = poolMonitor.getStats();
-
-    // Quick health check query
+    // Quick health check query. Under pool saturation this fails fast
+    // (admission cap / connect timeout) and reports degraded with the
+    // pool snapshot instead of queueing behind customer traffic.
     const startTime = Date.now();
     await pool.query('SELECT 1');
     const queryTime = Date.now() - startTime;
 
     res.json({
-      status: stats.totalSize > 0 ? 'healthy' : 'degraded',
+      status: stats.health.status === 'healthy' ? 'healthy' : 'degraded',
       pool: stats,
       latency: {
         queryMs: queryTime,
@@ -268,7 +268,11 @@ exports.getDatabaseHealth = async (req, res, next) => {
     });
   } catch (err) {
     logger.error('Database health check error', { error: err.message });
-    res.status(500).json({ error: 'Database health check failed' });
+    res.status(503).json({
+      status: 'degraded',
+      error: 'Database health check failed',
+      pool: poolMonitor.getMetrics(),
+    });
   }
 };
 

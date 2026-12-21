@@ -22,6 +22,11 @@
  *                                       controller-level copy. Per-domain role
  *                                       policy (manage roles, permissions) stays
  *                                       in the controller.
+ *   requireRunnerActorAccess()          runner routes only: restaurant
+ *                                       tenancy, or independent runner
+ *                                       standing (invite + store opt-in)
+ *                                       resolving to a role with no
+ *                                       catalog permissions (D-2435).
  *   requireSupportBusinessAccess(level) support desk tenancy. Platform admins
  *                                       pass (existing support policy), then:
  *                                       'administrate' owner/manager/representative,
@@ -49,6 +54,7 @@
 const { sendError } = require('../utils/apiError');
 const { AppError } = require('./errorHandler');
 const scopeModel = require('../services/scopeModel');
+const runnerActor = require('../services/runnerActor');
 const supportEmployerService = require('../services/supportEmployerService');
 const auditService = require('../services/auditService');
 const { ensureRequestContext } = require('../utils/requestContext');
@@ -83,6 +89,23 @@ function canonicalId(raw) {
  * next(err) (the error handler renders it like the controllers' throws).
  */
 function requireRestaurantAccess(options = {}) {
+  return restaurantGate(options, scopeModel.resolveRestaurantAccess, 'restaurantId');
+}
+
+/**
+ * Runner actor gate (Phase 4, D-2435): runner routes only. Membership
+ * resolves exactly as the restaurant gate; a non-member with
+ * independent standing (invite profile + store opt-in, neither
+ * revoked) resolves as an independent runner actor whose role the
+ * permission catalog does not know, so manage checks fail closed.
+ * This gate must never be used outside runner routes: independent
+ * standing grants nothing on any other restaurant surface.
+ */
+function requireRunnerActorAccess(options = {}) {
+  return restaurantGate(options, runnerActor.resolveRunnerActor, 'runner-actor');
+}
+
+function restaurantGate(options, resolveAccess, detail) {
   const paramName = options.paramName || 'restaurantId';
   return markGate(withRequestContext(async function requireRestaurantAccessGate(req, res, next) {
     if (!req.user || !req.user.id) {
@@ -95,10 +118,11 @@ function requireRestaurantAccess(options = {}) {
       const id = canonicalId(raw);
       if (id == null) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
       const admin = supportEmployerService.isPlatformAdmin(req.user.role);
-      const resolve = () => scopeModel.resolveRestaurantAccess(req.user.id, id);
+      const resolve = () => resolveAccess(req.user.id, id);
       const restaurant = admin ? await scopeModel.runAsPlatformAdmin(req.user.id, resolve) : await resolve();
       req.scope = { ...(req.scope || {}), restaurantId: String(restaurant.id), restaurantParam: paramName };
       req.restaurantRole = restaurant.effective_role;
+      if (restaurant.runner_actor) req.runnerActorTier = restaurant.runner_actor.tier;
       if (restaurant.platform_admin_access) {
         // Decision 6: every platform-admin action on a restaurant is audited.
         // Fail closed: no audit row, no access.
@@ -128,7 +152,7 @@ function requireRestaurantAccess(options = {}) {
     } catch (err) {
       return next(err);
     }
-  }), 'restaurant', paramName);
+  }), 'restaurant', detail === 'runner-actor' ? detail : paramName);
 }
 
 const SUPPORT_LEVELS = new Set(['administrate', 'manage', 'conversations']);
@@ -233,6 +257,7 @@ module.exports = {
   EXEMPT_REASONS,
   markGate,
   requireRestaurantAccess,
+  requireRunnerActorAccess,
   requireSupportBusinessAccess,
   scopeExempt,
   supportScopeSatisfies,

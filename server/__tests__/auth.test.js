@@ -66,7 +66,7 @@ describe('POST /api/auth/register/accept-terms', () => {
       .mockResolvedValueOnce({
         rows: [{ email: 'test@example.com' }], // SELECT pending registration
       })
-      .mockResolvedValueOnce({ rows: [] }); // UPDATE pending registration
+      .mockResolvedValueOnce({ rows: [{ otp_locked_until: null }] }); // lock/cooldown claim UPDATE ... RETURNING
 
     const res = await request(buildApp())
       .post('/api/auth/register/accept-terms')
@@ -75,7 +75,11 @@ describe('POST /api/auth/register/accept-terms', () => {
     expect(res.status).toBe(200);
     expect(res.body.message).toMatch(/terms accepted/i);
 
+    // The claim must refuse a lock/cooldown that landed after the read.
+    expect(mockQuery.mock.calls[1][0]).toMatch(/otp_locked_until IS NULL OR otp_locked_until <= NOW\(\)/);
+    expect(mockQuery.mock.calls[1][0]).toMatch(/otp_last_sent_at IS NULL/);
     const updateArgs = mockQuery.mock.calls[1][1];
+    expect(updateArgs[7]).toBe(60000);
     expect(typeof updateArgs[2]).toBe('string');
     expect(updateArgs[2].length).toBeLessThanOrEqual(45);
   });

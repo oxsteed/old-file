@@ -18,6 +18,7 @@
  */
 
 const dns = require('dns').promises;
+const https = require('https');
 const net = require('net');
 const logger = require('./logger');
 
@@ -90,19 +91,21 @@ function inCidr6(addr, base, prefixLen) {
 
 // IPv4 ranges that are never valid public webhook targets.
 const DENIED_V4 = [
+  ['0.0.0.0', 8],        // "this host on this network" (includes 0.0.0.0)
   ['10.0.0.0', 8],       // private
   ['172.16.0.0', 12],    // private
   ['192.168.0.0', 16],   // private
   ['127.0.0.0', 8],      // loopback
   ['169.254.0.0', 16],   // link-local (includes cloud metadata endpoints)
   ['224.0.0.0', 4],      // multicast
-  ['0.0.0.0', 32],       // unspecified
   ['240.0.0.0', 4],      // reserved
   ['192.0.2.0', 24],     // documentation (TEST-NET-1)
   ['198.51.100.0', 24],  // documentation (TEST-NET-2)
   ['203.0.113.0', 24],   // documentation (TEST-NET-3)
   ['100.64.0.0', 10],    // carrier-grade NAT
   ['198.18.0.0', 15],    // benchmarking
+  ['192.0.0.0', 24],     // IETF protocol assignments (incl. NAT64/DNS64)
+  ['192.88.99.0', 24],   // deprecated 6to4 relay anycast
 ];
 
 // IPv6 ranges that are never valid public webhook targets.
@@ -113,6 +116,16 @@ const DENIED_V6 = [
   ['ff00::', 8],         // multicast
   ['2001:db8::', 32],    // documentation
   ['fc00::', 7],         // unique local (private)
+  ['64:ff9b::', 96],     // NAT64 well-known prefix (embeds IPv4)
+  ['64:ff9b:1::', 48],   // NAT64 local-use prefix (embeds IPv4)
+  ['2002::', 16],        // 6to4 (embeds IPv4)
+  ['2001::', 32],        // Teredo (embeds IPv4)
+  ['2001:2::', 48],      // benchmarking
+  ['2001:10::', 28],     // ORCHID (deprecated)
+  ['2001:20::', 28],     // ORCHIDv2
+  ['100::', 64],         // discard-only
+  ['5f00::', 16],        // SRv6 SIDs
+  ['fec0::', 10],        // site-local (deprecated)
 ];
 
 // IPv4-mapped IPv6 prefix ::ffff:0:0/96 — unwrap and check the inner IPv4.
@@ -141,6 +154,15 @@ function isPublicIp(ip) {
   if (family === 6) {
     const addr = ipv6ToBigInt(raw);
     if (addr === null) return false;
+    // IPv4-mapped (::ffff:0:0/96) and IPv4-translated (::ffff:0:0:0/96)
+    // forms are judged by the embedded IPv4, whatever spelling DNS used
+    // (::ffff:127.0.0.1 and ::ffff:7f00:1 are the same loopback).
+    const high = addr >> 32n;
+    if (high === 0xffffn || high === 0xffff0000n) {
+      const v4 = Number(addr & 0xffffffffn);
+      const dotted = [24, 16, 8, 0].map((s) => (v4 >>> s) & 0xff).join('.');
+      return isPublicIp(dotted);
+    }
     return !DENIED_V6.some(([base, len]) => inCidr6(addr, base, len));
   }
   return false;
@@ -218,9 +240,134 @@ async function assertPublicWebhookTarget(url) {
   return { ok: true, ips };
 }
 
+const MAX_WEBHOOK_RESPONSE_BYTES = 64 * 1024;
+const MAX_WEBHOOK_REQUEST_BYTES = 1024 * 1024;
+
+// Headers a webhook owner may never set: Host would retarget the request
+// at a different vhost than the validated URL, and Content-Length /
+// Transfer-Encoding / Connection are framing owned by the HTTP client.
+const FORBIDDEN_WEBHOOK_HEADERS = new Set([
+  'host', 'content-length', 'transfer-encoding', 'connection',
+]);
+
+function sanitizeWebhookHeaders(headers) {
+  const out = {};
+  for (const [name, value] of Object.entries(headers || {})) {
+    if (FORBIDDEN_WEBHOOK_HEADERS.has(String(name).toLowerCase())) continue;
+    out[name] = value;
+  }
+  return out;
+}
+
+/**
+ * POST a webhook body over HTTPS with DNS answers pinned to the validated
+ * public IPs from assertPublicWebhookTarget (D-2419). Redirects are
+ * refused, the response body is capped, and timeoutMs is a total deadline
+ * (connect + TLS + response), not a socket-inactivity timeout a slow-drip
+ * endpoint could reset forever.
+ *
+ * @returns {Promise<{ status: number|null, bodyText: string, truncated: boolean }>}
+ */
+function postWebhookWithPinnedIps(url, { headers, body, ips, timeoutMs = 30000 }) {
+  const parsed = new URL(String(url));
+  if (parsed.protocol !== 'https:') {
+    return Promise.reject(new Error('webhook_https_required'));
+  }
+  const payload = Buffer.isBuffer(body) ? body : Buffer.from(String(body ?? ''), 'utf8');
+  if (payload.length > MAX_WEBHOOK_REQUEST_BYTES) {
+    return Promise.reject(new Error('webhook_payload_too_large'));
+  }
+  const families = (ips || [])
+    .filter((address) => net.isIP(address))
+    .map((address) => ({ address, family: net.isIP(address) }));
+  if (!families.length) {
+    return Promise.reject(new Error('No pinned webhook target addresses'));
+  }
+  // Defense in depth: never connect to an address the safety check would
+  // have denied, even if a caller passes unvalidated IPs.
+  if (families.some(({ address }) => !isPublicIp(address))) {
+    return Promise.reject(new Error('non_public_ip'));
+  }
+  const safeHeaders = sanitizeWebhookHeaders(headers);
+  safeHeaders['Content-Length'] = String(payload.length);
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (error, result) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(deadline);
+      if (error) reject(error);
+      else resolve(result);
+    };
+    const lookup = (hostname, options, callback) => {
+      const list = families.map((entry) => ({ address: entry.address, family: entry.family }));
+      if (options && options.all) return callback(null, list);
+      callback(null, list[0].address, list[0].family);
+    };
+    const req = https.request(
+      parsed,
+      {
+        method: 'POST',
+        lookup,
+        servername: net.isIP(parsed.hostname) ? undefined : parsed.hostname,
+        headers: safeHeaders,
+      },
+      (res) => {
+        if (res.statusCode >= 300 && res.statusCode < 400) {
+          res.resume();
+          finish(new Error('webhook_redirect_refused'));
+          req.destroy();
+          return;
+        }
+        const chunks = [];
+        let received = 0;
+        let truncated = false;
+        res.on('data', (chunk) => {
+          if (truncated) return;
+          received += chunk.length;
+          if (received > MAX_WEBHOOK_RESPONSE_BYTES) {
+            truncated = true;
+            const keep = chunk.length - (received - MAX_WEBHOOK_RESPONSE_BYTES);
+            if (keep > 0) chunks.push(chunk.subarray(0, keep));
+            // Cap reached: the status and the retained prefix are all the
+            // delivery log keeps, so stop reading instead of buffering an
+            // unbounded body from an untrusted endpoint.
+            finish(null, {
+              status: res.statusCode,
+              bodyText: Buffer.concat(chunks).toString('utf8'),
+              truncated: true,
+            });
+            req.destroy();
+            return;
+          }
+          chunks.push(chunk);
+        });
+        res.on('end', () => finish(null, {
+          status: res.statusCode,
+          bodyText: Buffer.concat(chunks).toString('utf8'),
+          truncated,
+        }));
+        res.on('error', (err) => finish(err));
+      },
+    );
+    const deadline = setTimeout(() => {
+      finish(new Error('webhook_timeout'));
+      req.destroy(new Error('webhook_timeout'));
+    }, Math.max(1, timeoutMs));
+    if (deadline.unref) deadline.unref();
+    req.on('error', (err) => finish(err));
+    req.end(payload);
+  });
+}
+
 module.exports = {
   DNS_TIMEOUT_MS,
+  MAX_WEBHOOK_RESPONSE_BYTES,
+  MAX_WEBHOOK_REQUEST_BYTES,
   isPublicIp,
   resolvePublicIps,
   assertPublicWebhookTarget,
+  postWebhookWithPinnedIps,
+  sanitizeWebhookHeaders,
 };

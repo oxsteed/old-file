@@ -13,7 +13,11 @@ services:
         VITE_APP_VERSION: ${VITE_APP_VERSION:-${COMMIT_SHA:-${SOURCE_COMMIT}}}
         VITE_AWS_LOCATION_API_KEY: ${VITE_AWS_LOCATION_API_KEY}
         VITE_AWS_LOCATION_REGION: ${VITE_AWS_LOCATION_REGION:-us-east-1}
+        VITE_GIPHY_API_KEY: ${VITE_GIPHY_API_KEY:-}
     restart: unless-stopped
+    # Entrypoint starts as root only to migrate volume ownership to the
+    # node user, then drops privileges (D-2429). App never runs as root.
+    user: "0:0"
     environment:
       # Progressive access is the default rollout. Set an explicit false in
       # Coolify only when performing a controlled rollback.
@@ -67,6 +71,17 @@ services:
       DATABASE_URL: ${DATABASE_URL}
       DB_CONNECTION_TIMEOUT_MS: ${DB_CONNECTION_TIMEOUT_MS:-5000}
       DB_POOL_MAX: ${DB_POOL_MAX:-10}
+      # DB TLS (D-2430): verified by default in production. Provide a CA via
+      # DATABASE_SSL_CA (inline PEM) or PGSSLROOTCERT/DATABASE_SSL_CA_PATH
+      # (mounted file). DATABASE_SSL_INSECURE_SKIP_VERIFY=true is the named
+      # opt-out for providers without a verifiable chain;
+      # DATABASE_SSL_ALLOW_PLAINTEXT=true is required before sslmode=disable
+      # is honored in production (no silent plaintext).
+      DATABASE_SSL_CA: ${DATABASE_SSL_CA:-}
+      DATABASE_SSL_CA_PATH: ${DATABASE_SSL_CA_PATH:-}
+      PGSSLROOTCERT: ${PGSSLROOTCERT:-}
+      DATABASE_SSL_INSECURE_SKIP_VERIFY: ${DATABASE_SSL_INSECURE_SKIP_VERIFY:-false}
+      DATABASE_SSL_ALLOW_PLAINTEXT: ${DATABASE_SSL_ALLOW_PLAINTEXT:-false}
       DIDIT_API_KEY: ${DIDIT_API_KEY}
       DIDIT_WORKFLOW_ID: ${DIDIT_WORKFLOW_ID:-3d74f89a-8a9a-4a0a-a401-1501baaf2b7d}
       DIDIT_CALLBACK_URL: ${DIDIT_CALLBACK_URL:-https://oxsteed.com/verify-identity}
@@ -98,6 +113,8 @@ services:
       OXSTEED_CREDIT_MAX_AGREEMENT_LIMIT_CENTS: ${OXSTEED_CREDIT_MAX_AGREEMENT_LIMIT_CENTS}
       OXSTEED_CREDIT_NOTIFICATION_RETENTION_DAYS: ${OXSTEED_CREDIT_NOTIFICATION_RETENTION_DAYS:-90}
       FILE_SCAN_REQUIRE_MALWARE: ${FILE_SCAN_REQUIRE_MALWARE:-true}
+      # Explicit scanner opt-out (D-2425); wins over FILE_SCAN_REQUIRE_MALWARE.
+      FILE_SCAN_ALLOW_SKIP: ${FILE_SCAN_ALLOW_SKIP:-false}
       JWT_SECRET: ${JWT_SECRET}
       LOG_LEVEL: ${LOG_LEVEL:-info}
       NODE_ENV: production

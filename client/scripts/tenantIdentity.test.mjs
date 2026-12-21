@@ -33,6 +33,23 @@ const NO_CONSUMER_CHROME = [
   'client/src/pages/food/RestaurantRunnerPage.jsx',
   'client/src/pages/food/RestaurantInventoryPage.jsx',
   'client/src/pages/food/RestaurantPOSPage.jsx',
+  'client/src/pages/BusinessHubPage.jsx',
+  'client/src/pages/FranchiseTerritoryOpsPage.jsx',
+];
+
+// Remainder surfaces (2026-12-21): business hub, owner/role dashboards,
+// franchise dashboards, employee portal. Portfolio dashboards lead with
+// the workspace label and carry tenant identity per business card; the
+// single-tenant surfaces lead with the tenant. None may regain the
+// consumer Navbar/Footer or a generic page heading.
+const REMAINDER_SURFACES = [
+  'client/src/pages/BusinessHubPage.jsx',
+  'client/src/pages/BusinessOwnerDashboard.jsx',
+  'client/src/pages/BusinessRoleDashboardBase.jsx',
+  'client/src/pages/FranchiseApplicantDashboard.jsx',
+  'client/src/pages/FranchiseTerritoryOpsPage.jsx',
+  'client/src/pages/FranchiseMyLocations.jsx',
+  'client/src/pages/food/RestaurantEmployeePortalPage.jsx',
 ];
 
 test('no tenant-facing OxSteed operator label in any locale', () => {
@@ -44,7 +61,7 @@ test('no tenant-facing OxSteed operator label in any locale', () => {
       `${loc} regained the merchant shell brand label`,
     );
     const tenant = catalog.tenantIdentity || {};
-    for (const key of ['poweredBy', 'restaurantOperations', 'kitchen']) {
+    for (const key of ['poweredBy', 'restaurantOperations', 'kitchen', 'businessHub', 'franchise', 'franchiseTerritory', 'exitHome']) {
       assert.ok(tenant[key], `${loc} missing tenantIdentity.${key}`);
       assert.doesNotMatch(tenant[key], /—/, `${loc} tenantIdentity.${key} has an em dash`);
     }
@@ -118,4 +135,67 @@ test('server sends tenant identity to KDS, runner, inventory, tracking', () => {
   assert.match(inventory, /logo_url: restaurant\.logo_url \|\| null/);
   const food = read('server/controllers/foodController.js');
   assert.match(food, /restaurant_logo_url: order\.restaurant_logo_url \|\| null/);
+});
+
+test('remainder surfaces use the contract and hide consumer chrome', () => {
+  for (const surface of REMAINDER_SURFACES) {
+    const src = read(surface);
+    assert.match(src, /TenantIdentity/, `${surface} lost TenantIdentity`);
+    assert.match(src, /PoweredByOxSteed/, `${surface} lost PoweredByOxSteed`);
+    assert.doesNotMatch(src, /components\/Navbar/, `${surface} consumer nav returned`);
+    assert.doesNotMatch(src, /components\/Footer/, `${surface} consumer footer returned`);
+    assert.doesNotMatch(src, /<h1/, `${surface} generic h1 returned; TenantIdentity owns the heading`);
+  }
+  // Single-tenant surfaces lead with the tenant name and logo.
+  const hub = read('client/src/pages/BusinessHubPage.jsx');
+  assert.match(hub, /name=\{currentBiz\?\.business_name\}/);
+  assert.match(hub, /logoUrl=\{currentBiz\?\.logo_url\}/);
+  assert.match(hub, /tenantIdentity\.businessHub/);
+  assert.match(hub, /tenantIdentity\.exitHome/);
+  assert.match(hub, /LanguageSelector/);
+  assert.match(hub, /ThemeToggle/);
+  assert.doesNotMatch(hub, /businessHub\.(restaurant|service)Header'/);
+  const portal = read('client/src/pages/food/RestaurantEmployeePortalPage.jsx');
+  assert.match(portal, /name=\{restaurant\.display_name\}/);
+  assert.match(portal, /logoUrl=\{restaurant\.logo_url\}/);
+  assert.doesNotMatch(portal, /ep-logo|employeePortal\.poweredBy/);
+  const franchise = read('client/src/pages/FranchiseApplicantDashboard.jsx');
+  assert.match(franchise, /name=\{primary\.desired_brand_name \|\| primary\.current_company_name\}/);
+  assert.match(franchise, /tenantIdentity\.franchise/);
+  const territory = read('client/src/pages/FranchiseTerritoryOpsPage.jsx');
+  assert.match(territory, /name=\{loading \? null : app\.brand_name\}/);
+  assert.match(territory, /tenantIdentity\.franchiseTerritory/);
+  assert.doesNotMatch(territory, /franchiseTerritoryPage\.header\.title/);
+  // Portfolio dashboards: tenant identity per business card.
+  const owner = read('client/src/pages/BusinessOwnerDashboard.jsx');
+  assert.match(owner, /name=\{biz\.business_name\} logoUrl=\{biz\.logo_url\}/);
+  const role = read('client/src/pages/BusinessRoleDashboardBase.jsx');
+  assert.match(role, /name=\{business\.business_name\}/);
+  assert.match(role, /logoUrl=\{business\.logo_url\}/);
+  const locations = read('client/src/pages/FranchiseMyLocations.jsx');
+  assert.match(locations, /name=\{location\.name\}/);
+  // Deleted generic-heading and duplicate powered-by keys stay deleted.
+  for (const loc of ['en', 'es', 'fr', 'ht', 'ar']) {
+    const catalog = JSON.parse(read(`client/src/locales/${loc}.json`));
+    assert.equal(catalog.businessHub?.restaurantHeader, undefined, `${loc} regained restaurantHeader`);
+    assert.equal(catalog.businessHub?.serviceHeader, undefined, `${loc} regained serviceHeader`);
+    assert.equal(catalog.food?.employeePortal?.poweredBy, undefined, `${loc} regained employeePortal.poweredBy`);
+    assert.equal(catalog.franchiseTerritoryPage?.header?.title, undefined, `${loc} regained territory header title`);
+  }
+  const portalCss = read('client/src/pages/food/RestaurantEmployeePortalPage.css');
+  assert.doesNotMatch(portalCss, /\.ep-logo|\.ep-header-text/);
+});
+
+test('server sends tenant logo to owner and role dashboards', () => {
+  const team = read('server/controllers/businessTeamController.js');
+  assert.equal(
+    (team.match(/b\.logo_url/g) || []).length >= 2,
+    true,
+    'getMyBusinesses owned and membership queries must both select logo_url',
+  );
+  assert.equal(
+    (team.match(/logo_url: r\.logo_url \|\| null/g) || []).length,
+    2,
+    'getMyBusinesses owned and member items must both send logo_url',
+  );
 });

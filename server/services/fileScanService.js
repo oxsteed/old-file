@@ -10,10 +10,23 @@ const EICAR_SIGNATURE = Buffer.from(
   'ascii'
 );
 
+function envFlag(value) {
+  return /^(1|true|yes|on)$/i.test(String(value || '').trim());
+}
+
 function malwareScanRequired() {
-  return /^(1|true|yes|on)$/i.test(String(
-    process.env.FILE_SCAN_REQUIRE_MALWARE || process.env.REQUIRE_MALWARE_SCAN || ''
-  ).trim());
+  // Precedence (D-2425): FILE_SCAN_ALLOW_SKIP=true is the explicit,
+  // documented opt-out and wins over FILE_SCAN_REQUIRE_MALWARE, because
+  // production Compose defaults the latter to true; an opt-out that loses
+  // to a default is not an opt-out. Next, an explicit require flag, then
+  // the production default.
+  if (envFlag(process.env.FILE_SCAN_ALLOW_SKIP)) return false;
+  const explicit = String(
+    process.env.FILE_SCAN_REQUIRE_MALWARE || process.env.REQUIRE_MALWARE_SCAN || '',
+  ).trim();
+  if (/^(0|false|no|off)$/i.test(explicit)) return false;
+  if (envFlag(explicit)) return true;
+  return process.env.NODE_ENV === 'production';
 }
 
 function scannerConfig() {
@@ -167,4 +180,34 @@ function getStatus() {
   };
 }
 
-module.exports = { scanBuffer, isConfigured, getStatus, checkHealth, malwareScanRequired };
+async function assertBufferScanClean(buffer) {
+  try {
+    const result = await scanBuffer(buffer);
+    if (!result.clean) {
+      const error = new Error('malware_detected');
+      error.code = 'malware_detected';
+      throw error;
+    }
+  } catch (err) {
+    if (err && err.code === 'malware_detected') throw err;
+    // Every scanner failure (unconfigured-when-required, unreachable,
+    // timeout, protocol error) is unavailability, not a verdict on the
+    // file: callers map it to 503 so users retry instead of being told
+    // their file was rejected (D-2420).
+    const unavailable = new Error(
+      String(err?.message || 'Malware scanner unavailable'),
+    );
+    unavailable.code = 'malware_scan_unavailable';
+    unavailable.status = 503;
+    throw unavailable;
+  }
+}
+
+module.exports = {
+  scanBuffer,
+  assertBufferScanClean,
+  isConfigured,
+  getStatus,
+  checkHealth,
+  malwareScanRequired,
+};

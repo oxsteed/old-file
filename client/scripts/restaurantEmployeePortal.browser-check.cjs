@@ -39,7 +39,7 @@ const { chromium } = require('playwright-core');
 const root = path.resolve(__dirname, '..');
 const catalogs = Object.fromEntries(['en'].map(language => {
   const legacy = JSON.parse(fs.readFileSync(path.join(root, `src/locales/${language}.json`)));
-  return [language, { translation: Object.fromEntries(['food', 'common', 'restaurants'].map(key => [key, legacy[key]])) }];
+  return [language, { translation: Object.fromEntries(['food', 'common', 'restaurants', 'tenantIdentity'].map(key => [key, legacy[key]])) }];
 }));
 
 const fixtureApi = `export default {

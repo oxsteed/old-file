@@ -34,7 +34,9 @@
  */
 
 const crypto = require('crypto');
+const { fileTypeFromBuffer } = require('file-type');
 const pool = require('../db');
+const fileScanService = require('./fileScanService');
 const { AppError } = require('../middleware/errorHandler');
 const { withTransaction } = require('../utils/transaction');
 const { normalizeString } = require('./oxsteedCreditService');
@@ -194,7 +196,7 @@ function normalizeNote(value) {
   return value.replace(/[\x00-\x1f\x7f]/g, ' ').trim() || null;
 }
 
-function validateFile(file) {
+async function validateFile(file) {
   if (!file) return null;
   if (!Buffer.isBuffer(file.buffer) || file.buffer.length === 0) {
     throw new AppError('The evidence file is empty', 400, 'credit_dispute_evidence_file_empty');
@@ -202,13 +204,29 @@ function validateFile(file) {
   if (file.buffer.length > EVIDENCE_MAX_FILE_BYTES) {
     throw new AppError('The evidence file is too large', 400, 'credit_dispute_evidence_file_too_large');
   }
-  if (!isAllowedMimeType(file.mimetype)) {
+  const detected = await fileTypeFromBuffer(file.buffer);
+  const sniffed = detected?.mime || null;
+  const declared = String(file.mimetype || '').split(';', 1)[0].trim().toLowerCase();
+  // Sniffed type is required (D-2420); declared MIME alone never admits a file.
+  const mimetype = sniffed;
+  if (!isAllowedMimeType(mimetype)) {
     throw new AppError('That file type cannot be attached as dispute evidence', 400, 'credit_dispute_evidence_file_type_invalid');
+  }
+  if (sniffed && declared && sniffed !== declared) {
+    throw new AppError('That file type cannot be attached as dispute evidence', 400, 'credit_dispute_evidence_file_type_invalid');
+  }
+  try {
+    await fileScanService.assertBufferScanClean(file.buffer);
+  } catch (scanErr) {
+    if (scanErr.code === 'malware_scan_unavailable') {
+      throw new AppError('Upload scanning is temporarily unavailable', 503, 'malware_scan_unavailable');
+    }
+    throw new AppError('That file could not be accepted', 400, 'credit_dispute_evidence_file_type_invalid');
   }
   return {
     buffer: file.buffer,
     originalname: String(file.originalname || 'evidence').slice(0, 200),
-    mimetype: String(file.mimetype).split(';', 1)[0].trim().toLowerCase(),
+    mimetype,
     size: file.buffer.length,
   };
 }
@@ -220,7 +238,7 @@ function validateFile(file) {
  */
 async function submitDisputeEvidence({ disputeId, customerId, note, file, idempotencyKey, requestIp }) {
   const normalizedNote = normalizeNote(note);
-  const validatedFile = validateFile(file);
+  const validatedFile = await validateFile(file);
   if (!normalizedNote && !validatedFile) {
     throw new AppError('A note or a file is required to submit evidence', 400, 'credit_dispute_evidence_required');
   }

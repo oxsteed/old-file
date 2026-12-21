@@ -1,6 +1,7 @@
 'use strict';
 
 const { mockQuery, resetMocks } = require('./setup');
+const webhookUrlSafety = require('../utils/webhookUrlSafety');
 
 // Webhook delivery now re-validates the target hostname at send time and
 // fails closed when DNS cannot be resolved. Resolve the test webhook host
@@ -89,6 +90,8 @@ beforeEach(() => {
   logAdminAction.mockClear();
   incidentStore.recordIncident.mockClear();
   global.fetch = jest.fn();
+  jest.spyOn(webhookUrlSafety, 'postWebhookWithPinnedIps').mockResolvedValue({ status: 200, bodyText: 'ok' });
+  webhookUrlSafety.postWebhookWithPinnedIps.mockClear();
 });
 
 afterEach(() => {
@@ -183,7 +186,7 @@ describe('retryWebhookDelivery', () => {
     const res = responseDouble();
     await controller.retryWebhookDelivery(reqDouble({ params: { deliveryId: DELIVERY_ID } }), res);
     expect(res.status).toHaveBeenCalledWith(409);
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(webhookUrlSafety.postWebhookWithPinnedIps).not.toHaveBeenCalled();
   });
 
   test('retry success posts to the webhook URL with merged headers and audits', async () => {
@@ -194,15 +197,14 @@ describe('retryWebhookDelivery', () => {
       if (text.includes('UPDATE webhook_delivery_log')) return { rows: [updatedRow] };
       return { rows: [] };
     });
-    global.fetch.mockResolvedValue({ status: 200, text: async () => 'accepted' });
+    webhookUrlSafety.postWebhookWithPinnedIps.mockResolvedValueOnce({ status: 200, bodyText: 'accepted' });
 
     const res = responseDouble();
     await controller.retryWebhookDelivery(reqDouble({ params: { deliveryId: DELIVERY_ID } }), res);
 
-    expect(global.fetch).toHaveBeenCalledTimes(1);
-    const [url, options] = global.fetch.mock.calls[0];
+    expect(webhookUrlSafety.postWebhookWithPinnedIps).toHaveBeenCalledTimes(1);
+    const [url, options] = webhookUrlSafety.postWebhookWithPinnedIps.mock.calls[0];
     expect(url).toBe('https://hooks.example.test/deliver');
-    expect(options.method).toBe('POST');
     expect(options.body).toBe(JSON.stringify(DELIVERY_ROW.payload));
     expect(options.headers).toMatchObject({
       'Content-Type': 'application/json',
@@ -228,7 +230,7 @@ describe('attemptWebhookRedelivery backoff math', () => {
       capturedParams = params;
       return { rows: [{ ...DELIVERY_ROW, attempt_number: 101 }] };
     });
-    global.fetch.mockResolvedValue({ status: 500, text: async () => 'still failing' });
+    webhookUrlSafety.postWebhookWithPinnedIps.mockResolvedValueOnce({ status: 500, bodyText: 'still failing' });
 
     const updated = await controller.attemptWebhookRedelivery(
       { ...DELIVERY_ROW, attempt_number: 100 },
@@ -246,7 +248,7 @@ describe('attemptWebhookRedelivery backoff math', () => {
       capturedParams = params;
       return { rows: [{ ...DELIVERY_ROW, attempt_number: 3 }] };
     });
-    global.fetch.mockResolvedValue({ status: 500, text: async () => 'still failing' });
+    webhookUrlSafety.postWebhookWithPinnedIps.mockResolvedValueOnce({ status: 500, bodyText: 'still failing' });
 
     const updated = await controller.attemptWebhookRedelivery(DELIVERY_ROW, WEBHOOK_ROW);
 
@@ -268,7 +270,7 @@ describe('attemptWebhookRedelivery backoff math', () => {
       DELIVERY_ROW,
       { ...WEBHOOK_ROW, is_active: false }
     );
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(webhookUrlSafety.postWebhookWithPinnedIps).not.toHaveBeenCalled();
     expect(updated.next_retry_at).toBeNull();
     expect(updated.error_message).toBe('webhook deactivated');
   });
@@ -286,7 +288,7 @@ describe('attemptWebhookRedelivery backoff math', () => {
       DELIVERY_ROW,
       { ...WEBHOOK_ROW, webhook_secret: undefined, webhook_secret_encrypted: undefined }
     );
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(webhookUrlSafety.postWebhookWithPinnedIps).not.toHaveBeenCalled();
     expect(updated.attempt_number).toBe(3);
     expect(updated.error_message).toMatch(/secret unavailable/);
   });
@@ -313,7 +315,7 @@ describe('runWebhookRetryWorker', () => {
   test('delivers due rows and leaves the lock flow alone', async () => {
     const updatedRow = { ...DELIVERY_ROW, completed_at: '2026-09-29T22:01:00.000Z' };
     installPoolDispatch({ dueRows: [DELIVERY_ROW], webhookRow: WEBHOOK_ROW, helperUpdatedRow: updatedRow });
-    global.fetch.mockResolvedValue({ status: 200, text: async () => 'ok' });
+    webhookUrlSafety.postWebhookWithPinnedIps.mockResolvedValueOnce({ status: 200, bodyText: 'ok' });
 
     const result = await worker.runWebhookRetryWorker();
 
@@ -321,9 +323,9 @@ describe('runWebhookRetryWorker', () => {
     expect(result.inspected).toBe(1);
     expect(result.delivered).toBe(1);
     expect(result.failed).toBe(0);
-    expect(global.fetch).toHaveBeenCalledWith(
+    expect(webhookUrlSafety.postWebhookWithPinnedIps).toHaveBeenCalledWith(
       'https://hooks.example.test/deliver',
-      expect.objectContaining({ method: 'POST' })
+      expect.objectContaining({ ips: ['93.184.216.34'] }),
     );
   });
 
@@ -331,7 +333,7 @@ describe('runWebhookRetryWorker', () => {
     const dueRow = { ...DELIVERY_ROW, attempt_number: 7 };
     const failedRow = { ...dueRow, attempt_number: 8, completed_at: null };
     installPoolDispatch({ dueRows: [dueRow], webhookRow: WEBHOOK_ROW, helperUpdatedRow: failedRow });
-    global.fetch.mockResolvedValue({ status: 502, text: async () => 'bad gateway' });
+    webhookUrlSafety.postWebhookWithPinnedIps.mockResolvedValueOnce({ status: 502, bodyText: 'bad gateway' });
 
     const result = await worker.runWebhookRetryWorker();
 
@@ -359,12 +361,11 @@ describe('runWebhookRetryWorker', () => {
 
   test('skips deliveries whose parent webhook row is gone', async () => {
     installPoolDispatch({ dueRows: [DELIVERY_ROW], webhookRow: null, helperUpdatedRow: DELIVERY_ROW });
-    global.fetch.mockResolvedValue({ status: 200, text: async () => 'ok' });
 
     const result = await worker.runWebhookRetryWorker();
 
     expect(result.inspected).toBe(1);
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(webhookUrlSafety.postWebhookWithPinnedIps).not.toHaveBeenCalled();
   });
 });
 
@@ -388,5 +389,5 @@ test('admin retry cannot bypass the webhook exhaustion budget', async () => {
   mockQuery.mockResolvedValueOnce({ rows: [{ ...DELIVERY_ROW, ...WEBHOOK_ROW, id: DELIVERY_ID, attempt_number: controller.MAX_WEBHOOK_ATTEMPTS }] });
   await expect(controller.retryWebhookDeliveryById({ deliveryId: DELIVERY_ID, actorId: 'admin' }))
     .rejects.toMatchObject({ statusCode: 409, code: 'webhook_attempts_exhausted' });
-  expect(global.fetch).not.toHaveBeenCalled();
+  expect(webhookUrlSafety.postWebhookWithPinnedIps).not.toHaveBeenCalled();
 });

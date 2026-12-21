@@ -2202,9 +2202,9 @@ describe('restaurant app-flow backend', () => {
   test('scopes runner settlements to the assigned store', async () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [accessRow({ effective_role: 'manager', effective_membership_id: 47 })] })
+      .mockResolvedValueOnce({ rows: [{ code: 'runner.manage', allow: true }] }) // actor resolution runner-work check (D-2435)
+      .mockResolvedValueOnce({ rows: [] }) // permission overrides
       .mockResolvedValueOnce({ rows: [{ location_id: 77 }] })
-      .mockResolvedValueOnce({ rows: [{ code: 'runner.manage', allow: true }] })
-      .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [{ id: 901, location_id: 77, food_order_id: ORDER_ID, assigned_to: USER_ID, task_status: 'Completed', handoff_at: '2026-06-21T04:10:00.000Z', currency_code: 'USD' }] })
       .mockResolvedValueOnce({ rows: [] }) // no unresolved offline conflict (D-2339)
       .mockResolvedValueOnce({ rows: [] }) // no open proof dispute (D-2358)

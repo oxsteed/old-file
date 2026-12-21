@@ -303,6 +303,17 @@ async function listConsolidations(client, { brandId = null, anchorRestaurantId =
 // run's approval is never revoked, but the finalize/approve steps
 // re-verify it anyway so a consolidation can never finalize or
 // approve over a member that was never individually approved.
+async function lockConsolidationForBrand(client, { consolidationId, brandId }) {
+  const id = normalizeId(consolidationId, 'consolidation');
+  const bid = normalizeId(brandId, 'brand');
+  const { rows: [existing] } = await client.query(
+    'SELECT * FROM restaurant_pay_run_consolidations WHERE id = $1 AND brand_id = $2 FOR UPDATE',
+    [id, bid],
+  );
+  if (!existing) throw new AppError('Consolidation not found', 404, 'consolidation_not_found');
+  return existing;
+}
+
 function assertMembersApproved(members) {
   const unapproved = (members || []).filter((member) => member.approvedBy == null);
   if (unapproved.length) {
@@ -316,13 +327,9 @@ function assertMembersApproved(members) {
 
 // Maker step: finalize the draft. Every member run must still be
 // finalized — a member voided after joining blocks the group.
-async function finalizeConsolidation(client, { consolidationId, actorUserId }) {
+async function finalizeConsolidation(client, { consolidationId, brandId, actorUserId }) {
   const id = normalizeId(consolidationId, 'consolidation');
-  const { rows: [existing] } = await client.query(
-    'SELECT * FROM restaurant_pay_run_consolidations WHERE id = $1 FOR UPDATE',
-    [id]
-  );
-  if (!existing) throw new AppError('Consolidation not found', 404, 'consolidation_not_found');
+  const existing = await lockConsolidationForBrand(client, { consolidationId: id, brandId });
   if (existing.status !== 'draft') throw new AppError('Only draft consolidations can be finalized', 409, 'consolidation_not_draft');
   const current = await getConsolidation(client, { consolidationId: id });
   const broken = current.members.filter((member) => member.status !== 'finalized');
@@ -349,13 +356,9 @@ async function finalizeConsolidation(client, { consolidationId, actorUserId }) {
 // Checker step: a second, distinct payroll manager approves. The
 // maker can never approve their own consolidation; the DB CHECK is
 // the second line of defense.
-async function approveConsolidation(client, { consolidationId, actorUserId }) {
+async function approveConsolidation(client, { consolidationId, brandId, actorUserId }) {
   const id = normalizeId(consolidationId, 'consolidation');
-  const { rows: [existing] } = await client.query(
-    'SELECT * FROM restaurant_pay_run_consolidations WHERE id = $1 FOR UPDATE',
-    [id]
-  );
-  if (!existing) throw new AppError('Consolidation not found', 404, 'consolidation_not_found');
+  const existing = await lockConsolidationForBrand(client, { consolidationId: id, brandId });
   if (existing.status !== 'finalized') throw new AppError('Only finalized consolidations can be approved', 409, 'consolidation_not_finalized');
   if (existing.approved_by) throw new AppError('This consolidation is already approved', 409, 'consolidation_already_approved');
   if (String(existing.finalized_by) === String(actorUserId)) {
@@ -387,13 +390,9 @@ async function approveConsolidation(client, { consolidationId, actorUserId }) {
 // checker step that completes it. Voiding dissolves the group; the
 // member runs are untouched and keep their own finalized status,
 // so a voided consolidation never erases payroll history.
-async function voidConsolidation(client, { consolidationId, actorUserId }) {
+async function voidConsolidation(client, { consolidationId, brandId, actorUserId }) {
   const id = normalizeId(consolidationId, 'consolidation');
-  const { rows: [existing] } = await client.query(
-    'SELECT * FROM restaurant_pay_run_consolidations WHERE id = $1 FOR UPDATE',
-    [id]
-  );
-  if (!existing) throw new AppError('Consolidation not found', 404, 'consolidation_not_found');
+  const existing = await lockConsolidationForBrand(client, { consolidationId: id, brandId });
   if (existing.status === 'voided') throw new AppError('This consolidation is already voided', 409, 'consolidation_already_voided');
   if (existing.status === 'draft') {
     const { rows: [voided] } = await client.query(
@@ -434,13 +433,9 @@ async function voidConsolidation(client, { consolidationId, actorUserId }) {
 // request. The approver must differ from both the void requester
 // and the finalizer, where those are known; the DB CHECK on
 // restaurant_pay_run_consolidations is the second line of defense.
-async function approveVoidConsolidation(client, { consolidationId, actorUserId }) {
+async function approveVoidConsolidation(client, { consolidationId, brandId, actorUserId }) {
   const id = normalizeId(consolidationId, 'consolidation');
-  const { rows: [existing] } = await client.query(
-    'SELECT * FROM restaurant_pay_run_consolidations WHERE id = $1 FOR UPDATE',
-    [id]
-  );
-  if (!existing) throw new AppError('Consolidation not found', 404, 'consolidation_not_found');
+  const existing = await lockConsolidationForBrand(client, { consolidationId: id, brandId });
   if (existing.status === 'voided') throw new AppError('This consolidation is already voided', 409, 'consolidation_already_voided');
   // Fail closed: completing a void with no checker would record
   // nobody as the approver.

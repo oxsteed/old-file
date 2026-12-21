@@ -314,13 +314,16 @@ describe('H10 authController lockout and cooldowns', () => {
 
   test('F-07: a caller-supplied phone is never an OTP destination', async () => {
     const { sendOTPSMS } = require('../utils/sms');
+    const { sendOTPEmail } = require('../utils/email');
     sendOTPSMS.mockClear();
+    sendOTPEmail.mockClear();
     mockQuery.mockResolvedValueOnce({
       rows: [{ id: 'u1', preferred_language: 'en', otp_locked_until: null, otp_last_sent_at: null, phone: null, phone_verified: false }],
-    }).mockResolvedValue({ rows: [] });
+    }).mockResolvedValue({ rows: [{ id: 'u1' }] }); // lock/cooldown claim RETURNING
     const res = mockRes();
     await auth.requestOTP({ body: { email: 'victim@x.com', phone: '+15550001111' } }, res);
     expect(sendOTPSMS).not.toHaveBeenCalled();
+    expect(sendOTPEmail).toHaveBeenCalledWith('victim@x.com', expect.any(String), 'en');
     expect(res.json).toHaveBeenCalledWith({ message: 'OTP sent' });
   });
 
@@ -330,7 +333,7 @@ describe('H10 authController lockout and cooldowns', () => {
     sendOTPSMS.mockResolvedValue({ success: true });
     mockQuery.mockResolvedValueOnce({
       rows: [{ id: 'u1', preferred_language: 'en', otp_locked_until: null, otp_last_sent_at: null, phone: '+15557778888', phone_verified: true }],
-    }).mockResolvedValue({ rows: [] });
+    }).mockResolvedValue({ rows: [{ id: 'u1' }] }); // lock/cooldown claim RETURNING
     const res = mockRes();
     await auth.requestOTP({ body: { email: 'u@x.com', phone: '+15550001111' } }, res);
     expect(sendOTPSMS).toHaveBeenCalledWith('+15557778888', expect.any(String));
