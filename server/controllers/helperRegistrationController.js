@@ -18,6 +18,7 @@ const { ONBOARDING_COLUMNS, deriveHelperOnboarding, CURRENT_HELPER_TERMS_VERSION
 const { readDeviceFingerprint } = require('../utils/deviceFingerprint'); // Review P2-6-F12
 const { withTransaction } = require('../utils/transaction');
 const TERMS_IP_HASH_MAX_LEN = 45;
+const OTP_RESEND_COOLDOWN_MS = 60 * 1000; // matches authController (D-2427)
 const SUPPORTED_LANGUAGE_CODES = new Set(['en', 'es', 'fr', 'ht', 'ar']);
 
 function resolveRequestLanguage(req, fallback = 'en') {
@@ -169,7 +170,27 @@ async function startRegistration(req, res) {
 
     const hasRole = await pendingRegistrationsHasRoleColumn();
 
-    // Delete any existing pending registration for this email, then insert fresh
+    // Restarting registration must not erase an OTP lockout (D-2427):
+    // carry attempts/lock/cooldown from the replaced row into the fresh
+    // one, and refuse to issue a new code while the lock is active.
+    const { rows: priorRows } = await pool.query(
+      hasRole
+        ? `SELECT otp_attempts, otp_locked_until, otp_last_sent_at
+             FROM pending_registrations
+            WHERE email = $1 AND (role = $2 OR role IS NULL)
+            ORDER BY updated_at DESC NULLS LAST LIMIT 1`
+        : `SELECT otp_attempts, otp_locked_until, otp_last_sent_at
+             FROM pending_registrations WHERE email = $1
+            ORDER BY updated_at DESC NULLS LAST LIMIT 1`,
+      hasRole ? [email, 'helper'] : [email]
+    );
+    const prior = priorRows[0] || {};
+    if (prior.otp_locked_until && new Date(prior.otp_locked_until) > new Date()) {
+      return res.status(429).json({
+        error: 'Account locked due to too many failed attempts. Try again in 1 hour.',
+        code: 'otp_locked', lockUntil: prior.otp_locked_until,
+      });
+    }
     await pool.query(
       hasRole
         ? 'DELETE FROM pending_registrations WHERE email = $1 AND (role = $2 OR role IS NULL)'
@@ -182,8 +203,8 @@ async function startRegistration(req, res) {
           INSERT INTO pending_registrations
             (token, email, password_hash, first_name, last_name, phone, zip_code,
              address_line1, city, state, country,
-             role, otp_code, otp_expires_at)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'helper',$12,$13)
+             role, otp_code, otp_expires_at, otp_attempts, otp_locked_until, otp_last_sent_at)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'helper',$12,$13,$14,$15,$16)
           RETURNING token
         `, [
           token,
@@ -199,13 +220,16 @@ async function startRegistration(req, res) {
           normalized.country,
           otpHash,
           otp_expires,
+          prior.otp_attempts || 0,
+          prior.otp_locked_until || null,
+          prior.otp_last_sent_at || null,
         ])
       : await pool.query(`
           INSERT INTO pending_registrations
             (token, email, password_hash, first_name, last_name, phone, zip_code,
              address_line1, city, state, country,
-             otp_code, otp_expires_at)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+             otp_code, otp_expires_at, otp_attempts, otp_locked_until, otp_last_sent_at)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
           RETURNING token
         `, [
           token,
@@ -221,9 +245,13 @@ async function startRegistration(req, res) {
           normalized.country,
           otpHash,
           otp_expires,
+          prior.otp_attempts || 0,
+          prior.otp_locked_until || null,
+          prior.otp_last_sent_at || null,
         ]);
 
     await sendOTPEmail(normalized.email, otp, resolveRequestLanguage(req));
+    await pool.query('UPDATE pending_registrations SET otp_last_sent_at = NOW() WHERE token = $1', [token]);
 
     res.status(201).json({
       message: 'OTP sent to email',
@@ -257,7 +285,8 @@ async function verifyOTP(req, res) {
               terms_accepted_at, terms_version, terms_acceptance_ip, terms_acceptance_ua,
               signup_device_fingerprint
        FROM pending_registrations
-       WHERE token = $1 AND role = 'helper'`,
+       WHERE token = $1 AND role = 'helper'
+       FOR UPDATE`,
       [token]
     );
 
@@ -282,17 +311,28 @@ async function verifyOTP(req, res) {
                         crypto.timingSafeEqual(storedBuf, computedBuf);
 
     if (!hashMatch || expired) {
-      const newAttempts = (reg.otp_attempts || 0) + 1;
-      if (newAttempts >= 3) {
-        await client.query(
-          "UPDATE pending_registrations SET otp_attempts = $2, otp_locked_until = NOW() + interval '1 hour' WHERE token = $1",
-          [token, newAttempts]
-        );
-        await client.query('COMMIT');
-        return res.status(429).json({ error: 'Too many failed attempts. Locked for 1 hour.' });
-      }
-      await client.query('UPDATE pending_registrations SET otp_attempts = $2 WHERE token = $1', [token, newAttempts]);
+      // Atomic bump under the row lock (D-2427); an active lock was
+      // already refused above and is never extended here.
+      const { rows: bumped } = await client.query(
+        `UPDATE pending_registrations SET
+            otp_attempts = COALESCE(otp_attempts, 0) + 1,
+            otp_locked_until = CASE
+              WHEN COALESCE(otp_attempts, 0) + 1 >= 3 THEN NOW() + interval '1 hour'
+              ELSE otp_locked_until
+            END
+          WHERE token = $1
+            AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
+          RETURNING otp_attempts, otp_locked_until`,
+        [token],
+      );
       await client.query('COMMIT');
+      if (!bumped.length) {
+        return res.status(429).json({ error: 'Account locked due to too many failed attempts. Try again in 1 hour.', code: 'otp_locked' });
+      }
+      const newAttempts = bumped[0].otp_attempts;
+      if (newAttempts >= 3) {
+        return res.status(429).json({ error: 'Too many failed attempts. Locked for 1 hour.', code: 'otp_locked', lockUntil: bumped[0].otp_locked_until });
+      }
       return res.status(400).json({ error: 'Invalid or expired OTP', attemptsRemaining: 3 - newAttempts });
     }
 
@@ -453,14 +493,37 @@ async function resendOTP(req, res) {
 
     const { rows } = await pool.query(
       `UPDATE pending_registrations
-       SET otp_code = $1, otp_expires_at = $2, otp_attempts = 0
+       SET otp_code = $1, otp_expires_at = $2, otp_last_sent_at = NOW()
        WHERE ${lookup.where} AND role = 'helper'
+         AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
+         AND (otp_last_sent_at IS NULL
+              OR otp_last_sent_at <= NOW() - ($4::int * interval '1 millisecond'))
        RETURNING email`,
-      [otpHash, otp_expires, lookup.value]
+      [otpHash, otp_expires, lookup.value, OTP_RESEND_COOLDOWN_MS]
     );
 
-    if (!rows.length)
-      return res.status(404).json({ error: 'No pending registration found' });
+    if (!rows.length) {
+      // Distinguish lock/cooldown from a missing registration without
+      // issuing a code either way (D-2427).
+      const { rows: existing } = await pool.query(
+        `SELECT otp_locked_until FROM pending_registrations
+          WHERE ${token ? 'token = $1' : 'email = $1'} AND role = 'helper' LIMIT 1`,
+        [lookup.value],
+      );
+      if (!existing.length) {
+        return res.status(404).json({ error: 'No pending registration found' });
+      }
+      if (existing[0].otp_locked_until && new Date(existing[0].otp_locked_until) > new Date()) {
+        return res.status(429).json({
+          error: 'Account locked due to too many failed attempts. Try again in 1 hour.',
+          code: 'otp_locked', lockUntil: existing[0].otp_locked_until,
+        });
+      }
+      return res.status(429).json({
+        error: 'Please wait before requesting another code.',
+        code: 'resend_cooldown', retryAfterMs: OTP_RESEND_COOLDOWN_MS,
+      });
+    }
 
     await sendOTPEmail(rows[0].email, otp, resolveRequestLanguage(req));
     res.json({ message: 'New OTP sent' });

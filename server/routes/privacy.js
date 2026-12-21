@@ -268,14 +268,24 @@ router.post('/export/verification/verify', authenticate, async (req, res) => {
 
     const codeValid = valuesMatch(verification.code_hash, hashExportVerificationValue(code));
     if (!codeValid) {
-      const nextAttempts = Number(verification.attempts || 0) + 1;
-      await pool.query(
+      // Atomic, lock-aware bump (D-2427): concurrent guesses cannot
+      // overwrite each other or extend an active lock.
+      const { rows: bumped } = await pool.query(
         `UPDATE privacy_export_verifications
-         SET attempts = $2,
-             locked_until = CASE WHEN $2 >= $3 THEN NOW() + interval '15 minutes' ELSE locked_until END
-         WHERE id = $1`,
-        [verification.id, nextAttempts, EXPORT_VERIFICATION_MAX_ATTEMPTS],
+         SET attempts = COALESCE(attempts, 0) + 1,
+             locked_until = CASE
+               WHEN COALESCE(attempts, 0) + 1 >= $2 THEN NOW() + interval '15 minutes'
+               ELSE locked_until END
+         WHERE id = $1
+           AND (locked_until IS NULL OR locked_until <= NOW())
+           AND consumed_at IS NULL AND verified_at IS NULL
+         RETURNING attempts`,
+        [verification.id, EXPORT_VERIFICATION_MAX_ATTEMPTS],
       );
+      if (!bumped.length) {
+        return verificationError(res, 429, 'EXPORT_CODE_LOCKED', 'Too many incorrect codes. Start a new verification request later.');
+      }
+      const nextAttempts = bumped[0].attempts;
       if (nextAttempts >= EXPORT_VERIFICATION_MAX_ATTEMPTS) {
         return verificationError(res, 429, 'EXPORT_CODE_LOCKED', 'Too many incorrect codes. Start a new verification request later.');
       }
@@ -283,12 +293,18 @@ router.post('/export/verification/verify', authenticate, async (req, res) => {
     }
 
     const exportToken = crypto.randomBytes(32).toString('hex');
-    await pool.query(
+    const { rows: claimed } = await pool.query(
       `UPDATE privacy_export_verifications
        SET export_token_hash = $2, verified_at = NOW()
-       WHERE id = $1 AND consumed_at IS NULL AND verified_at IS NULL`,
+       WHERE id = $1 AND consumed_at IS NULL AND verified_at IS NULL
+         AND (locked_until IS NULL OR locked_until <= NOW())
+         AND expires_at > NOW()
+       RETURNING id`,
       [verification.id, hashExportVerificationValue(exportToken)],
     );
+    if (!claimed.length) {
+      return verificationError(res, 400, 'EXPORT_CODE_INVALID', 'That verification request is no longer valid. Start again.');
+    }
     return res.json({ exportToken, expiresAt: new Date(verification.expires_at).toISOString() });
   } catch (err) {
     logger.error('Privacy export code verification failed', {
