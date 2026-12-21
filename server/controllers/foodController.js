@@ -1096,7 +1096,12 @@ async function resolveFoodPromotionDiscount(client, restaurantId, code, subtotal
   if (!normalized) return { discountCents: 0, metadata: null, promotionId: null };
   try {
     const { rows } = await client.query(
-      `SELECT *
+      // Explicit columns on the checkout hot path (inside the order
+      // transaction, holding a pooled client). UPPER(code) is served by
+      // idx_food_restaurant_promotions_code_upper; the plain
+      // UNIQUE(restaurant_id, code) cannot answer a case-insensitive
+      // lookup. Semantics unchanged: same rows, same discount math.
+      `SELECT id, code, title, discount_percent, discount_cents, min_subtotal_cents
          FROM food_restaurant_promotions
         WHERE restaurant_id = $1
           AND UPPER(code) = UPPER($2)

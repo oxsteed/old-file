@@ -97,6 +97,42 @@ describe('E04 workload budgets', () => {
     gate.resolve();
     await holder;
   });
+
+  test('budget queue is bounded: past maxQueued, fail closed immediately', async () => {
+    configureBudget('pool-qcap', { maxConcurrent: 1, queueTimeoutMs: 5000, maxQueued: 1 });
+    const gate = deferred();
+    const holder = withDbBudget('pool-qcap', () => gate.promise);
+    await new Promise((r) => setImmediate(r));
+    const queued = withDbBudget('pool-qcap', async () => 'queued');
+    await new Promise((r) => setImmediate(r));
+    const started = Date.now();
+    await expect(withDbBudget('pool-qcap', async () => 'never'))
+      .rejects.toThrow(DbBudgetExhaustedError);
+    expect(Date.now() - started).toBeLessThan(1000);
+    gate.resolve();
+    await holder;
+    await expect(queued).resolves.toBe('queued');
+  });
+
+  test('background defaults cannot claim the whole shared pool', () => {
+    expect(getBudgetConfig('jobs').maxConcurrent).toBe(2);
+    expect(getBudgetConfig('exports').maxConcurrent).toBe(1);
+    expect(getBudgetConfig('jobs').maxQueued).toBe(8);
+  });
+
+  test('budgetedQuery destroys the client when RESET fails', async () => {
+    configureBudget('pool-reset', { maxConcurrent: 1, queueTimeoutMs: 1000, statementTimeoutMs: 45000 });
+    const { Pool } = require('pg');
+    Pool.mockRelease.mockClear();
+    mockQuery.mockImplementation(async (sql) => {
+      if (String(sql).startsWith('RESET')) throw new Error('connection terminated');
+      return { rows: [], rowCount: 0 };
+    });
+    await budgetedQuery('pool-reset', 'SELECT 1');
+    // release(err) destroys instead of returning a poisoned session.
+    expect(Pool.mockRelease).toHaveBeenCalledTimes(1);
+    expect(Pool.mockRelease.mock.calls[0][0]).toBeInstanceOf(Error);
+  });
 });
 
 describe('E04 pool-level guardrails', () => {
@@ -106,6 +142,9 @@ describe('E04 pool-level guardrails', () => {
     const config = Pool.mock.calls[0][0];
     expect(config.statement_timeout).toBe(30000);
     expect(config.idle_in_transaction_session_timeout).toBe(60000);
+    expect(config.lock_timeout).toBe(10000);
+    expect(config.max).toBe(10);
+    expect(config.maxUses).toBe(7500);
   });
 });
 

@@ -30,7 +30,27 @@ const errorHandler = (err, req, res, next) => {
   let message = 'Internal server error';
   let fields = {};
 
-  if (err.code === '23514' && err.constraint === 'equipment_calendar_conflict') {
+  // Pool saturation / DB timeouts are transient capacity failures, not
+  // internal errors: answer 503 with a stable code so clients can retry
+  // and Sentry groups them as one known class (OXSTEED-BACKEND-3W/3X
+  // previously surfaced as generic 500s). No partial-write claim is made
+  // here; transactional callers roll back as before.
+  if (
+    err.code === 'DB_POOL_SATURATED'
+    || err.code === 'DB_BUDGET_EXHAUSTED'
+    || err.code === '57014'
+    || err.code === '55P03'
+    || /timeout expired|timeout exceeded when trying to connect/i.test(String(err.message || ''))
+  ) {
+    status = 503;
+    code = err.code === '57014'
+      ? 'db_statement_timeout'
+      : err.code === '55P03'
+        ? 'db_lock_timeout'
+        : 'db_pool_saturated';
+    message = 'Service temporarily unavailable. Please retry shortly.';
+    if (typeof res.set === 'function') res.set('Retry-After', '5');
+  } else if (err.code === '23514' && err.constraint === 'equipment_calendar_conflict') {
     status=409;code='equipment_calendar_conflict';message='Equipment dates conflict with another booking.';
   } else if (err.code === '23514' && err.constraint === 'equipment_previous_rental_overdue') {
     // G11-B4 (D-611): the calendar-guard trigger refused a direct insert
@@ -86,7 +106,9 @@ const errorHandler = (err, req, res, next) => {
   }
 
   // Sanitize message for production (don't leak database errors, etc.)
-  if (status >= 500 && !IS_DEV) {
+  // The db_pool_saturated message above is already generic and safe.
+  if (status >= 500 && !IS_DEV && code !== 'db_pool_saturated'
+    && code !== 'db_statement_timeout' && code !== 'db_lock_timeout') {
     message = 'Internal server error';
   }
 

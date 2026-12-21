@@ -2,7 +2,7 @@
 // OxSteed v2
 
 const { Pool } = require('pg');
-const { createPoolMonitor, createTrackingPoolWrapper } = require('./utils/poolMonitor');
+const { createPoolMonitor, createTrackingPoolWrapper, resolvePoolMax } = require('./utils/poolMonitor');
 const { getDatabaseSslConfig } = require('./utils/databaseConfig');
 
 // Determine SSL config from DATABASE_URL.
@@ -17,9 +17,16 @@ const connectionTimeoutMillis = Number.isFinite(configuredConnectionTimeout)
 const pool = new Pool({
   connectionString: process.env.DATABASE_URL,
   ssl: getDatabaseSslConfig(dbUrl, process.env.NODE_ENV),
-  max: Math.min(parseInt(process.env.DB_POOL_MAX, 10) || 10, 100),
+  // resolvePoolMax: DB_POOL_MAX=-5 previously passed through as max:-5
+  // (truthy), silently handing pg a nonsense ceiling.
+  max: resolvePoolMax(process.env.DB_POOL_MAX),
   idleTimeoutMillis: 30000,
   connectionTimeoutMillis,
+  // Recycle connections periodically so any session state a workload
+  // forgot to RESET (statement_timeout, lock_timeout, SET LOCAL leaks
+  // outside a transaction) cannot poison a pooled client forever.
+  maxUses: 7500,
+  application_name: 'oxsteed',
   // E04: pool-wide guardrails so no unbounded query can exhaust the pool.
   // Postgres kills any statement running longer than statement_timeout and
   // any session idling inside a transaction past
@@ -32,6 +39,14 @@ const pool = new Pool({
   idle_in_transaction_session_timeout: (() => {
     const raw = Number.parseInt(process.env.DB_IDLE_TX_TIMEOUT_MS, 10);
     return Number.isFinite(raw) ? Math.max(1000, Math.min(raw, 600000)) : 60000;
+  })(),
+  // A statement blocked on a row/advisory lock holds its pooled client
+  // just like a slow query. Bound lock waits well under statement_timeout
+  // so lock pile-ups fail closed (55P03, mapped to 503) and free the
+  // client instead of exhausting the pool behind one hot row.
+  lock_timeout: (() => {
+    const raw = Number.parseInt(process.env.DB_LOCK_TIMEOUT_MS, 10);
+    return Number.isFinite(raw) ? Math.max(1000, Math.min(raw, 60000)) : 10000;
   })(),
 });
 
