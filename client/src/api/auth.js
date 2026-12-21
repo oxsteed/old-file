@@ -163,8 +163,11 @@ api.interceptors.response.use(
     // honest rate-limit error to their caller with state intact.
     if (error.response?.status === 429 && !originalRequest._rateLimitRetry
       && ['get', 'head'].includes((originalRequest.method || 'get').toLowerCase())) {
-      originalRequest._rateLimitRetry = true;
       const retryAfter = Number(error.response.headers?.['retry-after']);
+      // A long server window cannot be waited out inline; retrying inside
+      // it only earns a second 429. Surface the wait state at once.
+      if (Number.isFinite(retryAfter) && retryAfter > 2) return Promise.reject(error);
+      originalRequest._rateLimitRetry = true;
       const waitMs = Number.isFinite(retryAfter) ? Math.min(Math.max(retryAfter * 1000, 250), 2000) : 750;
       await new Promise((resolve) => setTimeout(resolve, waitMs));
       return api(originalRequest);

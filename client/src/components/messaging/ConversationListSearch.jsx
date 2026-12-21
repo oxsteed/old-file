@@ -82,6 +82,9 @@ export default function ConversationListSearch({ onSearchStateChange, onJumpToMe
     }
     setLoading(true);
     setMessageResults([]);
+    setMessageTotal(0);
+    setConversationTotal(0);
+    setFailed(false);
     const timer = setTimeout(async () => {
       const requestId = ++requestIdRef.current;
       const params = buildGlobalSearchParams({ ...state, limit: 25 });

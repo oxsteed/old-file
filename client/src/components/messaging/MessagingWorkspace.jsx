@@ -657,7 +657,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       setConversations((previous) => previous.map((conv) => ({ ...conv, unread_count: 0 })));
       toast.success(t('msgNotify.markedAllRead'));
     } catch (err) {
-      toast.error(err.response?.data?.error || t('messages.loadFailed'));
+      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.loadFailed')));
     }
   };
 
@@ -748,7 +748,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         else navigate(`${basePath}${listSearchString()}`);
       }
     } catch (err) {
-      toast.error(err.response?.data?.error || t('messages.restoreFailed', { defaultValue: 'Failed to restore conversation' }));
+      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.restoreFailed')));
     } finally {
       setArchiveActionId(null);
     }
@@ -773,7 +773,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         else navigate(`${basePath}${listSearchString()}`);
       }
     } catch (err) {
-      toast.error(err.response?.data?.error || t('messages.archiveFailed', { defaultValue: 'Failed to archive conversation' }));
+      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.archiveFailed')));
     } finally {
       setArchiveActionId(null);
     }
@@ -844,7 +844,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         return next;
       });
     } catch (err) {
-      toast.error(err.response?.data?.error || t('messages.loadFailed'));
+      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.loadFailed')));
     }
   };
 
@@ -868,13 +868,14 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const runBulk = async (ids, action, toastKey) => {
     const results = await Promise.allSettled(ids.map((id) => action(id)));
     const failed = results.filter((r) => r.status === 'rejected').length;
+    const rateLimited = results.some((r) => r.status === 'rejected' && r.reason?.response?.status === 429);
     const done = ids.length - failed;
     if (done > 0) {
       toast.success(t(toastKey, { count: done }));
       setSelectedIds(new Set());
       await fetchConversations();
     }
-    if (failed > 0) toast.error(t('msgList.bulk.failed'));
+    if (failed > 0) toast.error(rateLimited ? t('messages.rateLimitedWait') : t('msgList.bulk.failed'));
   };
 
   const bulkMarkRead = (ids) => runBulk(
@@ -905,7 +906,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         toast.success(t('messages.archived'));
         await fetchConversations();
       } catch (err) {
-        toast.error(err.response?.data?.error || t('messages.archiveFailed', { defaultValue: 'Failed to archive conversation' }));
+        toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.archiveFailed')));
       }
       return;
     }

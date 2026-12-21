@@ -175,6 +175,18 @@ test('live review expansion D-2413..D-2416: session, search truth, feedback, ove
   assert.match(thread, /messages\.copied/);
   assert.match(thread, /messages\.copyFailed/);
   assert.match(thread, /closeThreadOverlays/);
+  assert.match(thread, /openThreadOverlay\('notify', !showNotifyPanel\)/);
+  assert.match(thread, /openThreadOverlay\('files', !showSharedFiles\)/);
+  assert.match(thread, /openThreadOverlay\('gallery', !showGallery\)/);
+  assert.match(thread, /MSG_THREAD_PANEL_EVENTS\.quote, \(\) => \{ if \(canUseProviderTools\) openThreadOverlay\('quote'\); \}/);
+  assert.match(thread, /onPartsList=\{\(\) => openThreadOverlay\('parts'\)\}/);
+  assert.ok(!thread.includes('ConversationContactDrawer'), 'dead contact drawer deleted');
+  assert.ok(!/setShow(QuoteShare|PartsList|PopShare|AgreementShare|PaymentRequestShare|SharedFiles|NotifyPanel|TrustPanel|Advisor|Settings|Gallery|Starred)\(true\)/.test(thread), 'no panel opener bypasses the overlay manager');
+  assert.match(hook, /removeMessage/);
+  assert.match(thread, /removeMessage\(messageId\);\s*toast\.success\(t\('messages\.deleted'\)\)/);
+  assert.match(auth, /retryAfter > 2[\s\S]*Promise\.reject\(error\)/);
+  assert.match(listSearch, /setMessageTotal\(0\);\s*setConversationTotal\(0\);\s*setFailed\(false\);/);
+  assert.match(workspace, /rateLimited \? t\('messages\.rateLimitedWait'\) : t\('msgList\.bulk\.failed'\)/);
   assert.match(attachments, /msgMedia\.videoLoadFailed/);
   assert.match(translate, /messages\.translateUnavailable/);
   assert.ok(!css.includes('column-reverse'), 'column-reverse hack stays deleted');

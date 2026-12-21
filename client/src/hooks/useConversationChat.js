@@ -843,11 +843,15 @@ export function useConversationChat(
       String(item.id) === String(messageId) ? { ...item, reactions: reactions || [] } : item
     )));
   }, []);
+  const removeMessage = useCallback((messageId) => {
+    setMessages((prev) => prev.filter((item) => String(item.id) !== String(messageId)));
+  }, []);
 
   return {
     messages,
     applyMessageUpdate,
     applyReactions,
+    removeMessage,
     fetchMessages,
     loadMoreMessages,
     hasMoreMessages,

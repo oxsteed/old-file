@@ -24,3 +24,19 @@ Gate: messagesShellV2 source gate D-2413..D-2416, browser-check fixture,
 client build:ci, CI green on exact head. Live pinned/muted test thread was
 not mutated from the builder; after deploy, restore it through the normal
 row pin/mute actions and confirm the success toasts name unpin/unmute.
+
+Restart checkpoint (lane A): CI red was the enumerated rateLimiter mock in
+blockedUsersAudit drifting when messageTriageLimiter landed; the mock is now
+a pass-through Proxy that cannot drift. The same audit closed the remaining
+instances of each class: every thread panel opener (menu, context-panel
+events, composer toolbar, hero) routes through openThreadOverlay including
+gallery and starred; delete removes the bubble from the mutation response,
+not only the socket echo; a 429 with a long Retry-After surfaces the wait
+state instead of retrying inside the window; advanced search clears stale
+totals and failure while loading; archive, restore, mark-read, and bulk
+triage name the rate-limit wait instead of a load failure. Deletes: the
+enumerated limiter mock, the dead contact drawer import and state, and the
+last panel openers that bypassed the overlay manager. Gate: blockedUsersAudit
+plus the three other suites that mount the messages router, and the extended
+messagesShellV2 D-2413..D-2416 assertions. Modal flows (quote schedule,
+credit refund, header pay, thread search) still open over panels by design.

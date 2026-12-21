@@ -75,7 +75,6 @@ import ScamWarningBanner from './ScamWarningBanner';
 import MsgTrustPanel from './MsgTrustPanel';
 import ReportMessageModal from './ReportMessageModal';
 import { isScamRisk, containsMutedWord } from './msgTrustUtils';
-import ConversationContactDrawer from './ConversationContactDrawer';
 import CreditRefundPanel from '../helperProfile/chat/CreditRefundPanel';
 import MessengerAvailabilityPicker from '../helperProfile/chat/MessengerAvailabilityPicker';
 import { parseQuoteMarker, stripQuoteMarkers, resolveQuoteStatusEvent } from '../helperProfile/chat/messengerQuotes.js';
@@ -141,7 +140,6 @@ export default function ConversationThread({
   const [showPaymentRequestShare, setShowPaymentRequestShare] = useState(false);
   const [showCreditRefund, setShowCreditRefund] = useState(false);
   const [refundTarget, setRefundTarget] = useState(null);
-  const [showContactDrawer, setShowContactDrawer] = useState(false);
   const [showSharedFiles, setShowSharedFiles] = useState(false);
   const [isDragging, setIsDragging] = useState(false);
   // Slice D (item 35): drag depth counter so the drop highlight only clears
@@ -185,13 +183,26 @@ export default function ConversationThread({
     try { return localStorage.getItem('oxs:msg-translate') !== 'off'; } catch { return true; }
   });
 
-  // D-2416: one overlay manager for thread panels. Opening one closes
-  // its siblings; Escape closes the topmost open panel.
+  // D-2416: one overlay manager for thread panels. Every opener (menu,
+  // context-panel events, composer toolbar, hero) routes through
+  // openThreadOverlay so panels can never stack; Escape closes them all.
   const closeThreadOverlays = () => {
     setShowAdvisor(false); setShowSettings(false); setShowTrustPanel(false);
     setShowQuoteShare(false); setShowAgreementShare(false); setShowPopShare(false);
-    setShowPartsList(false); setShowPaymentRequestShare(false); setShowContactDrawer(false);
+    setShowPartsList(false); setShowPaymentRequestShare(false);
     setShowSharedFiles(false); setShowNotifyPanel(false);
+    setShowGallery(false); setShowStarred(false);
+  };
+  const openThreadOverlay = (name, next = true) => {
+    closeThreadOverlays();
+    const setters = {
+      advisor: setShowAdvisor, settings: setShowSettings, trust: setShowTrustPanel,
+      quote: setShowQuoteShare, agreement: setShowAgreementShare, pop: setShowPopShare,
+      parts: setShowPartsList, payment: setShowPaymentRequestShare,
+      files: setShowSharedFiles, notify: setShowNotifyPanel,
+      gallery: setShowGallery, starred: setShowStarred,
+    };
+    setters[name]?.(next);
   };
   useEffect(() => {
     const onKey = (event) => {
@@ -244,7 +255,7 @@ export default function ConversationThread({
   });
 
   const {
-    messages, applyMessageUpdate, applyReactions, fetchMessages, loadMoreMessages, hasMoreMessages, olderLoading,
+    messages, applyMessageUpdate, applyReactions, removeMessage, fetchMessages, loadMoreMessages, hasMoreMessages, olderLoading,
     otherName, otherVerified, helperBusiness, jobTitle, otherUserId, jobId, helperId, businessId,
     legacyConversationId, businessConversationType, businessMeta,
     newMessage, loading, loadError, sending, notFound, sendBlocked, counterpartInactive,
@@ -472,7 +483,7 @@ export default function ConversationThread({
     }
     else if (id === 'sendPhoto') composerRef.current?.openImagePicker?.();
     else if (id === 'pay') setShowHeaderPay(true);
-    else if (id === 'sendQuote') { if (canUseProviderTools) setShowQuoteShare(true); }
+    else if (id === 'sendQuote') { if (canUseProviderTools) openThreadOverlay('quote'); }
     else if (id === 'proposeTime') openSchedulePickerForHero();
     else if (id === 'onMyWay') insertComposerText(t('messages.quickReplies.onMyWay'));
   };
@@ -509,14 +520,14 @@ export default function ConversationThread({
   // share panels stay closed on archived threads.
   useEffect(() => {
     const openers = [
-      [MSG_THREAD_PANEL_EVENTS.trust, () => { if (!isBusinessConversation) setShowTrustPanel(true); }],
-      [MSG_THREAD_PANEL_EVENTS.notify, () => { if (!isBusinessConversation) setShowNotifyPanel(true); }],
-      [MSG_THREAD_PANEL_EVENTS.files, () => setShowSharedFiles(true)],
-      [MSG_THREAD_PANEL_EVENTS.gallery, () => { if (!isBusinessConversation) { setShowGallery(true); setShowStarred(false); } }],
-      [MSG_THREAD_PANEL_EVENTS.advisor, () => setShowAdvisor(true)],
-      [MSG_THREAD_PANEL_EVENTS.pop, () => { if (!isBusinessConversation && !isArchived) setShowPopShare(true); }],
-      [MSG_THREAD_PANEL_EVENTS.agreement, () => { if (canUseProviderTools) setShowAgreementShare(true); }],
-      [MSG_THREAD_PANEL_EVENTS.quote, () => { if (canUseProviderTools) setShowQuoteShare(true); }],
+      [MSG_THREAD_PANEL_EVENTS.trust, () => { if (!isBusinessConversation) openThreadOverlay('trust'); }],
+      [MSG_THREAD_PANEL_EVENTS.notify, () => { if (!isBusinessConversation) openThreadOverlay('notify'); }],
+      [MSG_THREAD_PANEL_EVENTS.files, () => openThreadOverlay('files')],
+      [MSG_THREAD_PANEL_EVENTS.gallery, () => { if (!isBusinessConversation) openThreadOverlay('gallery'); }],
+      [MSG_THREAD_PANEL_EVENTS.advisor, () => openThreadOverlay('advisor')],
+      [MSG_THREAD_PANEL_EVENTS.pop, () => { if (!isBusinessConversation && !isArchived) openThreadOverlay('pop'); }],
+      [MSG_THREAD_PANEL_EVENTS.agreement, () => { if (canUseProviderTools) openThreadOverlay('agreement'); }],
+      [MSG_THREAD_PANEL_EVENTS.quote, () => { if (canUseProviderTools) openThreadOverlay('quote'); }],
       [MSG_THREAD_PANEL_EVENTS.schedule, () => {
         if (!canUseProviderTools) return;
         setProposingBookingId(null);
@@ -539,6 +550,7 @@ export default function ConversationThread({
     if (!(await confirmDestructive({ description: t('messages.deleteConfirm') }))) return;
     try {
       await api.delete(`/messages/conversations/${conversationId}/${messageId}`);
+      removeMessage(messageId);
       toast.success(t('messages.deleted'));
     } catch (error) {
       toast.error(error.response?.status === 429 ? t('messages.rateLimitedWait') : (error.response?.data?.error || t('common.error')));
@@ -1069,7 +1081,7 @@ export default function ConversationThread({
                   type="button"
                   role="menuitem"
                   aria-pressed={showStarred}
-                  onClick={(event) => { setShowStarred((value) => !value); setShowGallery(false); closeThreadMenu(event); }} data-track="ui.5e3226263f.31"
+                  onClick={(event) => { openThreadOverlay('starred', !showStarred); closeThreadMenu(event); }} data-track="ui.5e3226263f.31"
                 >
                   <Star size={15} aria-hidden />
                   {t('msgThread.starred')}
@@ -1128,7 +1140,7 @@ export default function ConversationThread({
                 <button
                   type="button"
                   role="menuitem"
-                  onClick={(event) => { const next = !showTrustPanel; closeThreadOverlays(); setShowTrustPanel(next); closeThreadMenu(event); }} data-track="ui.5e3226263f.18"
+                  onClick={(event) => { openThreadOverlay('trust', !showTrustPanel); closeThreadMenu(event); }} data-track="ui.5e3226263f.18"
                 >
                   <ShieldAlert size={15} aria-hidden />
                   {t('msgTrust.panel.title')}
@@ -1139,7 +1151,7 @@ export default function ConversationThread({
                   type="button"
                   role="menuitem"
                   aria-pressed={showNotifyPanel}
-                  onClick={(event) => { setShowNotifyPanel((value) => !value); closeThreadMenu(event); }} data-track="ui.5e3226263f.5a"
+                  onClick={(event) => { openThreadOverlay('notify', !showNotifyPanel); closeThreadMenu(event); }} data-track="ui.5e3226263f.5a"
                 >
                   <Bell size={15} aria-hidden />
                   {t('msgNotify.conversationNotifications')}
@@ -1149,7 +1161,7 @@ export default function ConversationThread({
                 type="button"
                 role="menuitem"
                 aria-pressed={showSharedFiles}
-                onClick={(event) => { setShowSharedFiles((value) => !value); closeThreadMenu(event); }} data-track="ui.5e3226263f.20"
+                onClick={(event) => { openThreadOverlay('files', !showSharedFiles); closeThreadMenu(event); }} data-track="ui.5e3226263f.20"
               >
                 <Files size={15} aria-hidden />
                 {t('msgMedia.sharedFiles.title')}
@@ -1159,7 +1171,7 @@ export default function ConversationThread({
                   type="button"
                   role="menuitem"
                   aria-pressed={showGallery}
-                  onClick={(event) => { setShowGallery((value) => !value); setShowStarred(false); closeThreadMenu(event); }} data-track="ui.5e3226263f.25"
+                  onClick={(event) => { openThreadOverlay('gallery', !showGallery); closeThreadMenu(event); }} data-track="ui.5e3226263f.25"
                 >
                   <Image size={15} aria-hidden />
                   {t('msgThread.gallery')}
@@ -1169,7 +1181,7 @@ export default function ConversationThread({
                 <button
                   type="button"
                   role="menuitem"
-                  onClick={(event) => { setShowPopShare(true); closeThreadMenu(event); }} data-track="ui.5e3226263f.6"
+                  onClick={(event) => { openThreadOverlay('pop'); closeThreadMenu(event); }} data-track="ui.5e3226263f.6"
                 >
                   <Receipt size={15} aria-hidden />
                   {t('messages.popShare.button')}
@@ -1189,7 +1201,7 @@ export default function ConversationThread({
                 type="button"
                 role="menuitem"
                 aria-pressed={showAdvisor}
-                onClick={(event) => { const next = !showAdvisor; closeThreadOverlays(); setShowAdvisor(next); closeThreadMenu(event); }} data-track="ui.5e3226263f.8"
+                onClick={(event) => { openThreadOverlay('advisor', !showAdvisor); closeThreadMenu(event); }} data-track="ui.5e3226263f.8"
               >
                 <Calculator size={15} aria-hidden />
                 {t('messages.shell.aiAdvisorAria')}
@@ -1199,7 +1211,7 @@ export default function ConversationThread({
                 type="button"
                 role="menuitem"
                 aria-pressed={showSettings}
-                onClick={(event) => { const next = !showSettings; closeThreadOverlays(); setShowSettings(next); closeThreadMenu(event); }} data-track="ui.5e3226263f.16"
+                onClick={(event) => { openThreadOverlay('settings', !showSettings); closeThreadMenu(event); }} data-track="ui.5e3226263f.16"
               >
                 <Settings size={15} aria-hidden />
                 {t('msgA11y.settingsButton')}
@@ -1269,7 +1281,7 @@ export default function ConversationThread({
           setShowQuoteSchedule(true);
         }}
         onProposeTime={canUseProviderTools ? openSchedulePickerForHero : null}
-        onSendQuote={canUseProviderTools ? () => setShowQuoteShare(true) : null}
+        onSendQuote={canUseProviderTools ? () => openThreadOverlay('quote') : null}
       />
       {/* Slice E (item 42): booking timeline strip under the thread header,
           kept only where the hero does not already show the timeline. */}
@@ -1313,11 +1325,11 @@ export default function ConversationThread({
 
       {canUseProviderTools ? (
         <ProviderMessengerToolbar
-          onQuote={() => setShowQuoteShare(true)}
-          onPartsList={() => setShowPartsList(true)}
-          onPaymentRequest={() => setShowPaymentRequestShare(true)}
-          onAgreement={() => setShowAgreementShare(true)}
-          onPop={() => setShowPopShare(true)}
+          onQuote={() => openThreadOverlay('quote')}
+          onPartsList={() => openThreadOverlay('parts')}
+          onPaymentRequest={() => openThreadOverlay('payment')}
+          onAgreement={() => openThreadOverlay('agreement')}
+          onPop={() => openThreadOverlay('pop')}
           onSchedule={() => { setProposingBookingId(null); setSchedulingQuote(schedulingQuote || { kind: businessId ? 'business' : 'helper', id: null }); setShowQuoteSchedule(true); }}
           onRefund={() => setShowCreditRefund(true)}
           showRefund={Boolean(refundTarget)}

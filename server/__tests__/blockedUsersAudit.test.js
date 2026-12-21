@@ -13,15 +13,12 @@ jest.mock('../middleware/auth', () => ({
   },
 }));
 
-jest.mock('../middleware/rateLimiter', () => {
-  const pass = () => (req, _res, next) => next();
-  return {
-    conversationMessageLimiter: pass(),
-    userChatLimiter: pass(),
-    userUploadLimiter: pass(),
-    strictLimiter: pass(),
-  };
-});
+// Any limiter the messages router mounts passes through. Enumerating the
+// exports here broke the suite when messageTriageLimiter was added
+// (routes/messages.js:150 undefined callback); a Proxy cannot drift.
+jest.mock('../middleware/rateLimiter', () => new Proxy({}, {
+  get: () => (_req, _res, next) => next(),
+}));
 
 const messageRoutes = require('../routes/messages');
 
