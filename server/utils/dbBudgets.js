@@ -44,10 +44,15 @@ function envInt(name, fallback, { min = 1, max = 1000000 } = {}) {
   return Math.min(max, Math.max(min, raw));
 }
 
+// Defaults are sized against the shared pool (max 10 unless DB_POOL_MAX
+// says otherwise): background work must not be able to claim every
+// client and starve the web tier, which is how a cron pile-up becomes a
+// pool connect timeout for customers. Jobs/exports queue and retry on
+// their next tick; a customer checkout cannot. Env overrides remain.
 const DEFAULT_BUDGETS = {
   web:      { maxConcurrent: 8, queueTimeoutMs: 5000,  statementTimeoutMs: 30000 },
-  jobs:     { maxConcurrent: 4, queueTimeoutMs: 10000, statementTimeoutMs: 60000 },
-  exports:  { maxConcurrent: 2, queueTimeoutMs: 15000, statementTimeoutMs: 120000 },
+  jobs:     { maxConcurrent: 2, queueTimeoutMs: 10000, statementTimeoutMs: 60000 },
+  exports:  { maxConcurrent: 1, queueTimeoutMs: 15000, statementTimeoutMs: 120000 },
   realtime: { maxConcurrent: 4, queueTimeoutMs: 5000,  statementTimeoutMs: 30000 },
 };
 
@@ -58,10 +63,14 @@ function loadBudgetConfig(name) {
   const defaults = DEFAULT_BUDGETS[name];
   if (!defaults) return null;
   const prefix = `DB_BUDGET_${name.toUpperCase()}_`;
+  const maxConcurrent = envInt(`${prefix}MAX`, defaults.maxConcurrent, { min: 1, max: 1000 });
   return {
-    maxConcurrent: envInt(`${prefix}MAX`, defaults.maxConcurrent, { min: 1, max: 1000 }),
+    maxConcurrent,
     queueTimeoutMs: envInt(`${prefix}QUEUE_TIMEOUT_MS`, defaults.queueTimeoutMs, { min: 0, max: 120000 }),
     statementTimeoutMs: envInt(`${prefix}STATEMENT_TIMEOUT_MS`, defaults.statementTimeoutMs, { min: 1000, max: 600000 }),
+    // Bounded queue: an unbounded waiter list is unbounded memory and a
+    // thundering herd when a slot frees. Past the cap, fail closed now.
+    maxQueued: envInt(`${prefix}MAX_QUEUED`, maxConcurrent * 4, { min: 0, max: 10000 }),
   };
 }
 
@@ -99,6 +108,7 @@ function configureBudget(name, overrides = {}) {
     ...(base || {}),
     ...overrides,
   };
+  if (merged.maxQueued === undefined) merged.maxQueued = merged.maxConcurrent * 4;
   budgetConfigs.set(name, merged);
   return merged;
 }
@@ -123,6 +133,16 @@ function acquireBudgetSlot(name, { timeoutMs } = {}) {
       return false;
     };
     if (tryAcquire()) return;
+
+    if (state.queue.length >= config.maxQueued) {
+      logger.warn('DB budget queue full; failing closed', {
+        workload: name,
+        maxConcurrent: config.maxConcurrent,
+        maxQueued: config.maxQueued,
+      });
+      reject(new DbBudgetExhaustedError(name, config.maxConcurrent, 0));
+      return;
+    }
 
     const waiter = { tryAcquire };
     waiter.timer = setTimeout(() => {
@@ -178,7 +198,8 @@ async function budgetedQuery(name, text, params = [], opts = {}) {
   return withDbBudget(name, async () => {
     const pool = getPool();
     const client = await pool.connect();
-    const timeoutMs = Math.max(1000, Math.floor(Number(opts.statementTimeoutMs || config.statementTimeoutMs)));
+    const timeoutMs = Math.min(600000, Math.max(1000, Math.floor(Number(opts.statementTimeoutMs || config.statementTimeoutMs)) || config.statementTimeoutMs));
+    let releaseError;
     try {
       await client.query(`SET statement_timeout = ${timeoutMs}`);
       return await client.query(text, params);
@@ -186,12 +207,16 @@ async function budgetedQuery(name, text, params = [], opts = {}) {
       try {
         await client.query('RESET statement_timeout');
       } catch (resetErr) {
-        logger.warn('Failed to reset statement_timeout on pooled connection', {
+        // Never return a session we could not clean to the pool: the
+        // next borrower would inherit this workload's (longer) timeout.
+        // release(err) destroys the client instead.
+        releaseError = resetErr;
+        logger.warn('Failed to reset statement_timeout; destroying pooled connection', {
           workload: name,
           error: resetErr.message,
         });
       }
-      client.release();
+      client.release(releaseError);
     }
   }, opts);
 }

@@ -14,8 +14,7 @@ import {
   ShieldCheck,
 } from 'lucide-react';
 import api from '../api/axios';
-import Navbar from '../components/Navbar';
-import Footer from '../components/Footer';
+import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
 import FranchiseApplicationDetail from './FranchiseApplicationDetail';
 import DashboardQuickLinks, { DASHBOARD_QUICK_LINKS } from '../components/DashboardQuickLinks';
 import { ALL_COUNTRIES } from '../lib/countries';
@@ -185,11 +184,10 @@ export default function FranchiseApplicantDashboard() {
   if (!loaded) {
     return (
       <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg)' }}>
-        <Navbar />
         <main className="flex-1 flex items-center justify-center">
           <div className="w-8 h-8 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin" />
         </main>
-        <Footer />
+        <PoweredByOxSteed />
       </div>
     );
   }
@@ -197,19 +195,21 @@ export default function FranchiseApplicantDashboard() {
   if (!primary) {
     return (
       <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg)', color: 'var(--color-text)' }}>
-        <Navbar />
         <main className="flex-1 max-w-4xl w-full mx-auto px-4 py-16">
           <section className="rounded-[28px] border p-8 text-center" style={{ borderColor: 'var(--color-border)', background: 'var(--color-card-bg)' }}>
             <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full text-sm font-semibold" style={{ background: 'var(--color-primary-bg)', color: 'var(--color-primary)' }}>
               <Flag size={15} />
               {copy('modeLabel')}
             </div>
-            <h1 className="text-4xl font-bold tracking-tight mt-5">
-              {t('dashboards.franchise.heroTitle', { defaultValue: 'Start your OxSteed franchise application' })}
-            </h1>
-            <p className="text-base mt-4 max-w-2xl mx-auto" style={{ color: 'var(--color-text-muted, #94a3b8)', lineHeight: 1.75 }}>
-              {t('dashboards.franchise.heroSubtitle', { defaultValue: 'Apply for franchise expansion with your own territory, capital plan, and launch timeline. This path is separate from the business-launch consulting intake.' })}
-            </p>
+            <TenantIdentity
+              workspaceLabel={t('dashboards.franchise.heroTitle')}
+              size="lg"
+              className="mt-5 justify-center"
+            >
+              <p className="text-base mt-3 max-w-2xl mx-auto" style={{ color: 'var(--color-text-muted, #94a3b8)', lineHeight: 1.75 }}>
+                {t('dashboards.franchise.heroSubtitle')}
+              </p>
+            </TenantIdentity>
             <div className="flex justify-center gap-3 flex-wrap mt-8">
               <Link to="/franchise/apply" className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition">
                 {t('dashboards.franchise.startApp', { defaultValue: 'Start franchise intake' })} <ArrowRight size={16} />
@@ -220,7 +220,7 @@ export default function FranchiseApplicantDashboard() {
             </div>
           </section>
         </main>
-        <Footer />
+        <PoweredByOxSteed />
       </div>
     );
   }
@@ -233,7 +233,6 @@ export default function FranchiseApplicantDashboard() {
 
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'radial-gradient(circle at top left, var(--color-primary-bg), transparent 30%), var(--color-bg)', color: 'var(--color-text)' }}>
-      <Navbar />
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8 flex flex-col gap-6">
         <section className="rounded-[30px] border p-6 lg:p-8" style={{ borderColor: 'var(--color-border)', background: 'var(--color-card-bg)' }}>
           <div className="flex flex-wrap items-start justify-between gap-6">
@@ -242,12 +241,16 @@ export default function FranchiseApplicantDashboard() {
                 <ShieldCheck size={14} />
                 {copy('applicantLabel')}
               </div>
-              <h1 className="text-4xl font-bold tracking-tight mt-4">
-                {t('dashboards.franchise.title', { defaultValue: 'Your franchise journey' })}
-              </h1>
-              <p className="text-sm mt-3 max-w-2xl" style={{ color: 'var(--color-text-muted, #94a3b8)', lineHeight: 1.7 }}>
-                {t('dashboards.franchise.subtitle', { defaultValue: 'Track application review, diligence, agreement progress, and launch readiness without mixing in business-launch consulting requests.' })}
-              </p>
+              <TenantIdentity
+                name={primary.desired_brand_name || primary.current_company_name}
+                workspaceLabel={t('tenantIdentity.franchise')}
+                size="lg"
+                className="mt-4"
+              >
+                <p className="text-sm mt-2 max-w-2xl" style={{ color: 'var(--color-text-muted, #94a3b8)', lineHeight: 1.7 }}>
+                  {t('dashboards.franchise.subtitle')}
+                </p>
+              </TenantIdentity>
               <div className="flex flex-wrap gap-3 mt-6">
                 {/* Group 12 Slice 3b (606, D-307): the territory ops link
                     stays hidden while the assignment offer is unanswered or
@@ -273,9 +276,6 @@ export default function FranchiseApplicantDashboard() {
           <article className="rounded-[28px] border p-6" style={{ borderColor: 'var(--color-border)', background: 'var(--color-card-bg)' }}>
             <div className="text-[11px] uppercase tracking-[0.18em]" style={{ color: '#fdba74' }}>
               {copy('currentApplication')}
-            </div>
-            <div className="text-2xl font-bold mt-2">
-              {primary.desired_brand_name || primary.current_company_name || copy('applicationFallback')}
             </div>
             <div className="text-sm mt-2" style={{ color: 'var(--color-text-muted, #94a3b8)' }}>
               {labels[primary.status] || primary.status} · {copy('submitted')} {formatDate(primary.submitted_at)}
@@ -425,7 +425,7 @@ export default function FranchiseApplicantDashboard() {
       <div className="mx-auto w-full max-w-6xl px-4 pb-6 sm:px-6 lg:px-8">
         <DashboardQuickLinks items={franchiseQuickLinks} />
       </div>
-      <Footer />
+      <PoweredByOxSteed />
     </div>
   );
 }

@@ -430,7 +430,7 @@ exports.getMyBusinesses = async (req, res, next) => {
     }
     const [owned, memberships, contexts] = await Promise.all([
       pool.query(
-        `SELECT b.id, b.business_name, b.is_primary, b.is_active, b.is_listed,
+        `SELECT b.id, b.business_name, b.logo_url, b.is_primary, b.is_active, b.is_listed,
                 b.business_kind, b.business_mode, b.setup_status,
                 b.currency_code, b.address_country,
                 fr.id AS restaurant_id,
@@ -456,7 +456,7 @@ exports.getMyBusinesses = async (req, res, next) => {
       ),
       pool.query(
         `SELECT bm.id AS membership_id, bm.business_id, bm.role, bm.status,
-                b.business_name, b.is_active, b.is_listed, b.business_kind, b.business_mode,
+                b.business_name, b.logo_url, b.is_active, b.is_listed, b.business_kind, b.business_mode,
                 b.setup_status, b.currency_code, b.address_country,
                 fr.id AS restaurant_id,
                 fr.status AS restaurant_status,
@@ -497,6 +497,7 @@ exports.getMyBusinesses = async (req, res, next) => {
     const ownedItems = owned.rows.map((r) => ({
       business_id: r.id,
       business_name: r.business_name,
+      logo_url: r.logo_url || null,
       role: 'owner',
       status: 'active',
       is_primary: r.is_primary,
@@ -521,6 +522,7 @@ exports.getMyBusinesses = async (req, res, next) => {
     const memberItems = memberships.rows.map((r) => ({
       business_id: r.business_id,
       business_name: r.business_name,
+      logo_url: r.logo_url || null,
       role: r.role,
       status: r.status,
       is_primary: false,

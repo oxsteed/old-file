@@ -92,11 +92,15 @@ const pool = require('../db');
 const dispatcher = require('../services/businessWebhookDispatcher');
 const worker = require('../jobs/webhookRetryWorker');
 const opsActions = require('../controllers/opsActionsController');
+const webhookUrlSafety = require('../utils/webhookUrlSafety');
+// Delivery POSTs go through the pinned-IP sender (D-2419), not fetch:
+// stub that seam so no real network leaves the test.
+const postMock = jest.spyOn(webhookUrlSafety, 'postWebhookWithPinnedIps')
+  .mockResolvedValue({ status: 200, bodyText: 'ok' });
 const reviewsController = require('../controllers/reviewsController');
 
 jest.setTimeout(120000);
 
-const originalFetch = global.fetch;
 
 ddescribe('Group 19 slice 1: outbound webhook dispatcher (G19-A1)', () => {
   let app;
@@ -143,7 +147,7 @@ ddescribe('Group 19 slice 1: outbound webhook dispatcher (G19-A1)', () => {
   }
 
   beforeAll(async () => {
-    global.fetch = jest.fn().mockResolvedValue({ status: 200, text: async () => 'ok' });
+    postMock.mockReset().mockResolvedValue({ status: 200, bodyText: 'ok' });
     app = express();
     app.use(express.json());
     app.use('/api/businesses', require('../routes/businessIntegrations'));
@@ -162,7 +166,7 @@ ddescribe('Group 19 slice 1: outbound webhook dispatcher (G19-A1)', () => {
   });
 
   afterAll(async () => {
-    global.fetch = originalFetch;
+    postMock.mockRestore();
     await pool.query('DELETE FROM webhook_delivery_log WHERE webhook_id = ANY($1::uuid[])', [
       [webhookId, inactiveWebhookId, unsubscribedWebhookId, otherBusinessWebhookId],
     ]);
@@ -256,9 +260,9 @@ ddescribe('Group 19 slice 1: outbound webhook dispatcher (G19-A1)', () => {
       expect(row.http_status_code).toBe(200);
       expect(dispatcher.getDeliveryStatus(row)).toBe('delivered');
     }
-    expect(global.fetch).toHaveBeenCalledWith(
+    expect(postMock).toHaveBeenCalledWith(
       'https://hooks.example.test/deliver',
-      expect.objectContaining({ method: 'POST' }),
+      expect.objectContaining({ ips: ['93.184.216.34'] }),
     );
 
     const listRes = await request(app)
@@ -271,7 +275,7 @@ ddescribe('Group 19 slice 1: outbound webhook dispatcher (G19-A1)', () => {
   });
 
   test('worker parks deliveries for a deactivated webhook instead of dispatching', async () => {
-    global.fetch.mockClear();
+    postMock.mockClear();
     const parkedWebhookId = await newWebhook(businessId, ['review.received']);
     const rows = await dispatcher.enqueueBusinessWebhookEvent({
       businessId,
@@ -300,7 +304,7 @@ ddescribe('Group 19 slice 1: outbound webhook dispatcher (G19-A1)', () => {
     expect(parked[0].next_retry_at).toBeNull();
     expect(parked[0].error_message).toBe('webhook deactivated');
     expect(dispatcher.getDeliveryStatus(parked[0])).toBe('failed');
-    expect(global.fetch).not.toHaveBeenCalled();
+    expect(postMock).not.toHaveBeenCalled();
 
     await expect(opsActions.retryWebhookDeliveryById({
       deliveryId,

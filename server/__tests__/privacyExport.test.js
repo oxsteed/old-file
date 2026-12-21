@@ -125,7 +125,7 @@ describe('privacy export verification', () => {
         verified_at: null,
         consumed_at: null,
       }] })
-      .mockResolvedValueOnce({ rows: [] });
+      .mockResolvedValueOnce({ rows: [{ id: 'challenge-1' }] }); // lock/expiry claim UPDATE ... RETURNING
 
     const verify = await request(buildApp())
       .post('/api/privacy/export/verification/verify')
@@ -135,6 +135,10 @@ describe('privacy export verification', () => {
     expect(verify.status).toBe(200);
     expect(verify.body.exportToken).toMatch(/^[a-f0-9]{64}$/);
     expect(verify.body.exportToken).not.toBe(start.body.challengeToken);
+    const claimCall = mockQuery.mock.calls.find(([sql]) =>
+      /UPDATE privacy_export_verifications/.test(sql) && /export_token_hash/.test(sql));
+    expect(claimCall[0]).toMatch(/locked_until IS NULL OR locked_until <= NOW\(\)/);
+    expect(claimCall[0]).toMatch(/expires_at > NOW\(\)/);
   });
 
   test('rejects direct export requests without a verified export token', async () => {

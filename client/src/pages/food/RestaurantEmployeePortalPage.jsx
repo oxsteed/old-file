@@ -41,6 +41,7 @@ import RestaurantMyPayPanel from './RestaurantMyPayPanel';
 import RestaurantAvailabilityPanel from './RestaurantAvailabilityPanel';
 import RestaurantSwapsPanel from './RestaurantSwapsPanel';
 import { accentOnColor, accentTextColor, formatInTimeZone } from './RestaurantEmployeePortalShared';
+import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
 import '../../styles/FoodPages.css';
 import './RestaurantEmployeePortalPage.css';
 
@@ -203,9 +204,6 @@ export default function RestaurantEmployeePortalPage() {
   }, [restaurant?.display_name, t]);
 
   const accent = resolveAccent(restaurant?.brand_accent_hex);
-  const initial = restaurant?.display_name
-    ? Array.from(String(restaurant.display_name).trim())[0] || ''
-    : '';
   const employee = bootstrap?.employee || null;
   const myRestaurants = Array.isArray(bootstrap?.my_restaurants) ? bootstrap.my_restaurants : [];
   const storeTimeZone = selectedLocation?.timezone || restaurant?.timezone || null;
@@ -290,14 +288,14 @@ export default function RestaurantEmployeePortalPage() {
       ) : (
         <>
           <header className="ep-header">
-            {restaurant.logo_url ? (
-              <img className="ep-logo" src={restaurant.logo_url} alt="" />
-            ) : (
-              <span className="ep-logo-fallback" aria-hidden="true">{initial}</span>
-            )}
-            <div className="ep-header-text">
-              <h1>{restaurant.display_name}</h1>
-              <p>{t('food.employeePortal.title')}</p>
+            <TenantIdentity
+              name={restaurant.display_name}
+              logoUrl={restaurant.logo_url}
+              accentHex={accent}
+              workspaceLabel={t('food.employeePortal.title')}
+              size="lg"
+              className="ep-header-identity-block"
+            >
               {employee?.name && (
                 <p className="ep-header-identity">
                   <bdi>{employee.name}</bdi>
@@ -310,7 +308,7 @@ export default function RestaurantEmployeePortalPage() {
                 {' · '}
                 <span role="status">{online ? t('food.employeePortal.online') : t('food.employeePortal.offline')}</span>
               </p>
-            </div>
+            </TenantIdentity>
             <div className="ep-header-actions">
               {myRestaurants.length > 1 && (
                 <label className="ep-field ep-header-picker">
@@ -400,7 +398,7 @@ export default function RestaurantEmployeePortalPage() {
         </>
       )}
       <footer className="ep-footer">
-        <span>{t('food.employeePortal.poweredBy')}</span>
+        <PoweredByOxSteed />
       </footer>
     </div>
   );

@@ -91,9 +91,22 @@ function getDeliveryStatus(row) {
   return 'pending';
 }
 
+const SSRF_BLOCKED_ERROR_HINTS = [
+  'non_public_ip',
+  'pinned_ip_mismatch',
+  'dns_resolution',
+  'https_required',
+  'invalid_url',
+  'webhook_redirect',
+];
+
 function serializeDelivery(row) {
   if (!row) return null;
-  return { ...row, status: getDeliveryStatus(row) };
+  const status = getDeliveryStatus(row);
+  const errMsg = String(row.error_message || '').toLowerCase();
+  const blocked = SSRF_BLOCKED_ERROR_HINTS.some((hint) => errMsg.includes(hint));
+  const response_body = blocked ? null : row.response_body;
+  return { ...row, response_body, status };
 }
 
 /**

@@ -35,10 +35,8 @@ const dns = require('dns');
 const sanitizeInputs = require('../middleware/sanitize');
 const { sanitizeObject } = sanitizeInputs;
 const ComplianceAuditLogger = require('../services/complianceAuditLogger');
-const {
-  isPublicIp,
-  assertPublicWebhookTarget,
-} = require('../utils/webhookUrlSafety');
+const webhookUrlSafety = require('../utils/webhookUrlSafety');
+const { isPublicIp, assertPublicWebhookTarget } = webhookUrlSafety;
 const opsActions = require('../controllers/opsActionsController');
 const { createWebhook } = require('../controllers/businessIntegrationsController');
 // Group 19 slice 2: delivery fixtures carry an encrypted signing secret
@@ -59,6 +57,8 @@ beforeEach(() => {
   resetMocks();
   dns.promises.lookup.mockReset();
   global.fetch = jest.fn();
+  jest.spyOn(webhookUrlSafety, 'postWebhookWithPinnedIps').mockResolvedValue({ status: 200, bodyText: 'ok' });
+  webhookUrlSafety.postWebhookWithPinnedIps.mockClear();
 });
 
 afterEach(() => {
@@ -193,6 +193,8 @@ describe('M6 isPublicIp', () => {
     'fc00::1', // unique local
     '::ffff:127.0.0.1', // IPv4-mapped loopback
     '::ffff:10.0.0.1', // IPv4-mapped private
+    '64:ff9b::c000:0201', // NAT64 to documentation net
+    '2002:0a00:0001::', // 6to4
     'not-an-ip',
     '',
   ])('denies non-public address %s', (ip) => {
@@ -326,37 +328,44 @@ describe('M6 attemptWebhookRedelivery delivery-time enforcement', () => {
     expect(params[4]).toContain('blocked by safety check');
   });
 
-  test('fetches with redirect manual and succeeds on 2xx for public targets', async () => {
+  test('delivers with pinned HTTPS when the target is public', async () => {
     dns.promises.lookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
-    global.fetch.mockResolvedValue({ status: 200, text: async () => 'ok' });
     mockQuery.mockResolvedValue({ rows: [{ ...deliveryRow, completed_at: '2026-09-30T00:00:00Z' }] });
     const updated = await opsActions.attemptWebhookRedelivery(deliveryRow, webhookRow);
-    expect(global.fetch).toHaveBeenCalledWith(
+    expect(webhookUrlSafety.postWebhookWithPinnedIps).toHaveBeenCalledWith(
       'https://hooks.example.com/hook',
-      expect.objectContaining({ method: 'POST', redirect: 'manual' })
+      expect.objectContaining({ ips: ['93.184.216.34'] }),
     );
     expect(updated.completed_at).toBe('2026-09-30T00:00:00Z');
   });
 
   test('treats 3xx as a failed attempt (no redirect following)', async () => {
     dns.promises.lookup.mockResolvedValue([{ address: '93.184.216.34', family: 4 }]);
-    global.fetch.mockResolvedValue({ status: 302, text: async () => '' });
+    webhookUrlSafety.postWebhookWithPinnedIps.mockRejectedValueOnce(new Error('webhook_redirect_refused'));
     mockQuery.mockResolvedValue({
-      rows: [{ ...deliveryRow, attempt_number: 1, error_message: 'HTTP 302' }],
+      rows: [{ ...deliveryRow, attempt_number: 1, error_message: 'failed' }],
     });
     await opsActions.attemptWebhookRedelivery(deliveryRow, webhookRow);
     const [sql, params] = mockQuery.mock.calls[0];
     expect(sql).toContain('attempt_number');
     expect(params[1]).toBe(1);
-    expect(params[2]).toBe(302);
   });
 
-  test('proceeds on DNS change vs pinned_ip but does not block', async () => {
+  test('re-pins and delivers when resolved IPs rotate (D-2419)', async () => {
     dns.promises.lookup.mockResolvedValue([{ address: '93.184.216.35', family: 4 }]);
-    global.fetch.mockResolvedValue({ status: 200, text: async () => 'ok' });
-    mockQuery.mockResolvedValue({ rows: [{ ...deliveryRow, completed_at: '2026-09-30T00:00:00Z' }] });
+    mockQuery.mockResolvedValue({
+      rows: [{ ...deliveryRow, completed_at: '2026-09-30T00:00:00Z' }],
+    });
     const updated = await opsActions.attemptWebhookRedelivery(deliveryRow, webhookRow);
-    expect(global.fetch).toHaveBeenCalledTimes(1);
+    // Fresh address passed the public check and the POST is pinned to it;
+    // the stored pin moves so the rotation is recorded, not blocked.
+    expect(webhookUrlSafety.postWebhookWithPinnedIps).toHaveBeenCalledWith(
+      'https://hooks.example.com/hook',
+      expect.objectContaining({ ips: ['93.184.216.35'] }),
+    );
+    const repin = mockQuery.mock.calls.find(([sql]) => sql.includes('UPDATE business_webhooks SET pinned_ip'));
+    expect(repin).toBeDefined();
+    expect(repin[1]).toEqual(['w-1', '93.184.216.35']);
     expect(updated.completed_at).toBe('2026-09-30T00:00:00Z');
   });
 });

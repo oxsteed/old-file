@@ -18,6 +18,7 @@ COPY client/ .
 ARG VITE_SENTRY_DSN
 ARG VITE_SENTRY_SEND_DEFAULT_PII=false
 ARG VITE_AWS_LOCATION_API_KEY
+ARG VITE_GIPHY_API_KEY
 ARG VITE_AWS_LOCATION_REGION=us-east-1
 ARG SENTRY_RELEASE
 ARG COMMIT_SHA
@@ -27,6 +28,7 @@ ENV VITE_SENTRY_DSN=${VITE_SENTRY_DSN}
 ENV VITE_SENTRY_SEND_DEFAULT_PII=${VITE_SENTRY_SEND_DEFAULT_PII}
 ENV VITE_AWS_LOCATION_API_KEY=${VITE_AWS_LOCATION_API_KEY}
 ENV VITE_AWS_LOCATION_REGION=${VITE_AWS_LOCATION_REGION}
+ENV VITE_GIPHY_API_KEY=${VITE_GIPHY_API_KEY}
 ENV SENTRY_RELEASE=${SENTRY_RELEASE}
 ENV COMMIT_SHA=${COMMIT_SHA}
 ENV SOURCE_COMMIT=${SOURCE_COMMIT}
@@ -49,7 +51,7 @@ LABEL org.opencontainers.image.revision="${SOURCE_COMMIT}" \
 
 # FFmpeg/ffprobe are required by the quarantine-gated video processing worker.
 # Install them in the final runtime stage, not only the CI runner/build stage.
-RUN apk add --no-cache dumb-init curl ffmpeg \
+RUN apk add --no-cache dumb-init curl ffmpeg su-exec \
     && /usr/bin/ffmpeg -version >/dev/null \
     && /usr/bin/ffprobe -version >/dev/null
 
@@ -74,12 +76,21 @@ COPY --from=release-meta /release-metadata.json /app/server/.release-metadata.js
 
 WORKDIR /app/server
 
+# Run as non-root (D-2429). Runtime dirs exist in the image owned by node
+# so fresh named volumes inherit that ownership; Compose services mounting
+# pre-existing root-owned volumes start as root and the entrypoint migrates
+# ownership, then drops to node via su-exec before exec'ing the app.
+RUN mkdir -p /app/server/uploads /app/server/runtime/web-assets \
+      /app/server/runtime/uploads /tmp \
+    && chown -R node:node /app
+USER node
+
 # Readiness check: migrations, database, configured Redis, realtime, and workers.
 HEALTHCHECK --interval=30s --timeout=10s --start-period=90s --retries=5 \
   CMD curl -fsS "http://localhost:${PORT:-5000}/ready" || exit 1
 
 # Use dumb-init to handle signals properly
-ENTRYPOINT ["/usr/bin/dumb-init", "--"]
+ENTRYPOINT ["/usr/bin/dumb-init", "--", "sh", "scripts/docker-entrypoint.sh"]
 
 # Combined startup runs migrations; web replacements verify the existing schema.
 # npm exits on SIGTERM before Node can withdraw readiness and drain connections.

@@ -3,6 +3,9 @@ import { Link, useSearchParams, useParams, useNavigate, useLocation } from 'reac
 import { useTranslation } from 'react-i18next';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
+import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
+import LanguageSelector from '../components/LanguageSelector';
+import ThemeToggle from '../components/ThemeToggle';
 import toast from 'react-hot-toast';
 import { useAuth } from '../context/AuthContext';
 import { ACCESS_CHANGED_EVENT } from '../hooks/useAccessProjection';
@@ -379,7 +382,7 @@ export default function BusinessHubPage() {
   // flash, not a steady state.
   if (!hasBusinessHubAccess(projection)) {
     return (
-      <PageShell>
+      <PageShell hideNav hideFooter>
         <PageMeta title={t('businessHub.metaTitle')} description={t('businessHub.metaDesc')} />
         <div className="bh-page">
           <div className="bh-empty" style={{ marginTop: '3rem' }}>
@@ -1940,21 +1943,28 @@ function BusinessHubInner() {
 
   // ── render ────────────────────────────────────────────────────────────────
   return (
-    <PageShell>
+    <PageShell hideNav hideFooter>
       <PageMeta title={t('businessHub.metaTitle')} description={t('businessHub.metaDesc')} />
       <div className="bh-page">
 
-        {/* Header */}
+        {/* Header: tenant identity leads, workspace label second. */}
         <div className="bh-header">
-          <div>
-            <h1>{isRestaurantBusiness
-              ? t('businessHub.restaurantHeader', { defaultValue: 'Restaurant business hub' })
-              : t('businessHub.serviceHeader', { defaultValue: 'Service business hub' })}</h1>
-            <p>{isRestaurantBusiness
-              ? t('businessHub.restaurantHeaderDesc', { defaultValue: 'Open restaurant operations quickly, then manage shared team and communication settings here.' })
-              : t('businessHub.serviceHeaderDesc', { defaultValue: 'Manage services, clients, scheduling, messages, invoices, and your team in one workspace.' })}</p>
-          </div>
+          <TenantIdentity
+            name={currentBiz?.business_name}
+            logoUrl={currentBiz?.logo_url}
+            workspaceLabel={isRestaurantBusiness
+              ? t('tenantIdentity.restaurantOperations')
+              : t('tenantIdentity.businessHub')}
+            size="lg"
+          >
+            <p className="bh-header-desc">{isRestaurantBusiness
+              ? t('businessHub.restaurantHeaderDesc')
+              : t('businessHub.serviceHeaderDesc')}</p>
+          </TenantIdentity>
           <div className="bh-header-actions">
+            <Link className="bh-btn" to="/">{t('tenantIdentity.exitHome')}</Link>
+            <LanguageSelector />
+            <ThemeToggle />
             <button className="bh-btn primary" onClick={() => { setFormErr(''); setModal('add-biz'); }} data-track="ui.83b215c0c9.1">
               + {t('businessHub.addBusiness')}
             </button>
@@ -3215,6 +3225,7 @@ function BusinessHubInner() {
           </div>
         )}
 
+        <PoweredByOxSteed />
       </div>
     </PageShell>
   );

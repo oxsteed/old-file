@@ -9,6 +9,7 @@
 require('dotenv').config();
 const { Pool } = require('pg');
 const { ACTIVE_DELETION_GUARD_JOB_STATUSES } = require('../constants/activeJobStatuses');
+const { getDatabaseSslConfig } = require('../utils/databaseConfig');
 
 async function main() {
   const conn = process.env.DATABASE_URL;
@@ -19,7 +20,7 @@ async function main() {
 
   const pool = new Pool({
     connectionString: conn,
-    ssl: process.env.NODE_ENV === 'production' ? { rejectUnauthorized: false } : false,
+    ssl: getDatabaseSslConfig(conn),
   });
 
   try {

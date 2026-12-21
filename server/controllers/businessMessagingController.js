@@ -431,12 +431,19 @@ async function sendMessage(req, res, next) {
       );
 
       if (normalizedAttachments.length > 0) {
-        for (const att of normalizedAttachments) {
-          await client.query(
-            'INSERT INTO business_message_attachments (message_id, file_name, file_url, file_size_bytes, file_type) VALUES ($1, $2, $3, $4, $5)',
-            [msgResult.rows[0].id, att.file_name, att.file_url, att.file_size_bytes, att.file_type]
-          );
-        }
+        // One multi-row insert: the old per-attachment loop held the
+        // conversation lock and pooled client for up to 10 round trips.
+        const values = [];
+        const params = [];
+        normalizedAttachments.forEach((att) => {
+          const base = params.length;
+          values.push(`($${base + 1}, $${base + 2}, $${base + 3}, $${base + 4}, $${base + 5})`);
+          params.push(msgResult.rows[0].id, att.file_name, att.file_url, att.file_size_bytes, att.file_type);
+        });
+        await client.query(
+          `INSERT INTO business_message_attachments (message_id, file_name, file_url, file_size_bytes, file_type) VALUES ${values.join(', ')}`,
+          params
+        );
       }
 
       return { message: msgResult.rows[0], replayed: false };
@@ -545,16 +552,23 @@ async function listConversationAttachments(req, res, next) {
       return next(new AppError('Conversation not found', 404, 'not_found'));
     }
 
-    const { rows } = await pool.query(
+    // Bounded scan (pool saturation lane): newest 500 attachments with
+    // a +1 sentinel for an honest `truncated` flag. This used to load
+    // and re-sign every attachment in the conversation's history.
+    const ATTACHMENT_LIST_LIMIT = 500;
+    const { rows: scannedRows } = await pool.query(
       `SELECT bma.id, bma.message_id, bma.file_name, bma.file_url,
               bma.file_size_bytes, bma.file_type, bma.created_at,
               bm.sender_id, bm.created_at AS message_created_at
        FROM business_message_attachments bma
        JOIN business_messages bm ON bm.id = bma.message_id
        WHERE bm.conversation_id = $1 AND bm.deleted_at IS NULL
-       ORDER BY bm.created_at DESC, bma.created_at ASC`,
-      [conversationId]
+       ORDER BY bm.created_at DESC, bm.id DESC, bma.created_at ASC, bma.id ASC
+       LIMIT $2`,
+      [conversationId, ATTACHMENT_LIST_LIMIT + 1]
     );
+    const attachmentsTruncated = scannedRows.length > ATTACHMENT_LIST_LIMIT;
+    const rows = attachmentsTruncated ? scannedRows.slice(0, ATTACHMENT_LIST_LIMIT) : scannedRows;
 
     let attachments = await Promise.all(rows.map(async (row) => {
       let url = row.file_url;
@@ -585,7 +599,7 @@ async function listConversationAttachments(req, res, next) {
       attachments = attachments.filter((item) =>
         String(item.filename || '').toLowerCase().includes(q));
     }
-    res.json({ attachments, total: attachments.length });
+    res.json({ attachments, total: attachments.length, ...(attachmentsTruncated ? { truncated: true } : {}) });
   } catch (error) {
     if (error instanceof AppError) return next(error);
     logger.error('Error listing business conversation attachments', {

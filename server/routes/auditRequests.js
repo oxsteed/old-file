@@ -120,17 +120,21 @@ function invitationInvalid() {
 }
 
 async function bumpInviteAttempts(db, row) {
-  const attempts = Number(row.invite_attempts || 0) + 1;
-  // Explicit casts: pg cannot deduce a consistent type for $2 from the
-  // assignment and the comparison alone ("inconsistent types deduced
-  // for parameter $2").
-  await db.query(
-    `UPDATE audit_request_invitations SET invite_attempts = $2::int,
-       locked_until = CASE WHEN $2::int >= $3::int THEN NOW() + interval '1 hour' ELSE locked_until END
-     WHERE id = $1`,
-    [row.id, attempts, INVITE_MAX_ATTEMPTS],
+  // Atomic, lock-aware bump (D-2427): concurrent guesses cannot
+  // overwrite each other or extend an active lock. No bump while locked
+  // returns the threshold so the caller answers rate-limited.
+  const { rows } = await db.query(
+    `UPDATE audit_request_invitations SET
+       invite_attempts = COALESCE(invite_attempts, 0) + 1,
+       locked_until = CASE
+         WHEN COALESCE(invite_attempts, 0) + 1 >= $2::int THEN NOW() + interval '1 hour'
+         ELSE locked_until END
+     WHERE id = $1
+       AND (locked_until IS NULL OR locked_until <= NOW())
+     RETURNING invite_attempts`,
+    [row.id, INVITE_MAX_ATTEMPTS],
   );
-  return attempts;
+  return rows.length ? rows[0].invite_attempts : INVITE_MAX_ATTEMPTS;
 }
 
 function inviteAttemptError(row) {
