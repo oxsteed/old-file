@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">OxSteed</string>
+    <string name="home">Akèy</string>
+    <string name="discover">Dekouvri</string>
+    <string name="messages">Mesaj</string>
+    <string name="wallet">Bous</string>
+    <string name="profile">Pwofil</string>
+    <string name="welcome">Byenveni sou OxSteed</string>
+    <string name="tagline">Èd lokal, manje, ak Credit nan poch ou.</string>
+    <string name="sign_in">Konekte</string>
+    <string name="offline_saved">Sove sou telefòn nan. N ap tann koneksyon.</string>
+    <string name="powered_by">OxSteed bay pouvwa</string>
+    <string name="restaurant_operations">Operasyon restoran</string>
+    <string name="coming_next">Sifas sa a se pwochen nan lis konstriksyon an.</string>
+</resources>
