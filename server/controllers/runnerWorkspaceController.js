@@ -15,7 +15,7 @@ async function offerRestaurantIds(userId, workspaces) {
   for (const w of workspaces) {
     if (w.role === 'owner') { ids.push(w.restaurant_id); continue; }
     if (w.tier === 'independent') {
-      // Eligible-only offers (D-2420): base eligibility here, per-offer
+      // Eligible-only offers (D-2438): base eligibility here, per-offer
       // capacity/cash/bond filtering on the rows below.
       try {
         const standing = await runnerActor.loadIndependentStanding(pool, w.restaurant_id, userId);
@@ -93,7 +93,7 @@ const ASSIGNED_LOCATION_SCOPE_SQL = `
               )
             )`;
 
-// Independent stores (Phase 4, D-2420): an invitee with a store opt-in
+// Independent stores (Phase 4, D-2438): an invitee with a store opt-in
 // finds the workspace without a membership. Revoked standing is
 // unseen; suspended/paused/not-opted-in stores still list so assigned
 // jobs and balances stay reachable, eligibility gates their offers.
@@ -243,7 +243,7 @@ exports.getUnifiedInbox = async (req, res, next) => {
       .filter((w) => w.tier === 'independent')
       .map((w) => Number(w.restaurant_id)));
     // Filter on raw rows, not the projection: an unknown cash amount
-    // must block an independent offer, never read as zero (D-2418).
+    // must block an independent offer, never read as zero (D-2436).
     let visibleOfferRows = offerRows;
     if (independentIds.size > 0) {
       const activeJobs = await runnerActor.countActiveJobs(pool, req.user.id);
@@ -258,7 +258,7 @@ exports.getUnifiedInbox = async (req, res, next) => {
           && runnerActor.evaluateIndependentActor(standing, {
             offer: {
               cash_collection_required: Boolean(row.cash_collection_required)
-                || row.payment_method === 'cash',
+                || runnerActor.orderCashCollectionRequired(row),
               total_cents: row.total_cents,
               currency_code: row.currency_code || null,
             },

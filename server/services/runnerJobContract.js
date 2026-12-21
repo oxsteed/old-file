@@ -258,7 +258,7 @@ const RUNNER_TASK_SELECT = `
   t.completed_at, t.created_at,
   loc.name AS store_name,
   o.queue_number, o.guest_name AS customer_name, o.total_cents,
-  o.delivery_fee_cents, o.tip_cents, o.currency_code, o.payment_status, o.payment_method,
+  o.delivery_fee_cents, o.tip_cents, o.currency_code, o.payment_status,
   o.promised_at,
   COALESCE(o.metadata->'deliveryAddress', o.metadata->'delivery_address') AS delivery_address_json,
   (SELECT string_agg(oi.quantity || 'x ' || oi.item_name, ', ' ORDER BY oi.id)

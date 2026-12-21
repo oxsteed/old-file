@@ -680,7 +680,7 @@ router.post('/:restaurantId/kitchen/printer-jobs', requireRestaurantAccess(), ap
 router.post('/:restaurantId/kitchen/printer-jobs/:jobId/claim', requireRestaurantAccess(), appFlow.claimPrinterJob);
 router.patch('/:restaurantId/kitchen/printer-jobs/:jobId', requireRestaurantAccess(), appFlow.updatePrinterJob);
 
-// Runner / delivery operations (App 8). Phase 4 (D-2417): runner routes
+// Runner / delivery operations (App 8). Phase 4 (D-2435): runner routes
 // resolve the runner actor (member, or independent invitee with store
 // opt-in); every other restaurant surface keeps the membership gate.
 router.get('/:restaurantId/runner/dashboard', requireRunnerActorAccess(), runner.getDashboard);

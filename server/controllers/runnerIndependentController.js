@@ -1,6 +1,6 @@
 'use strict';
 
-// Runner Phase 4 (D-2398..D-2401 eligibility, D-2417..D-2420 actor
+// Runner Phase 4 (D-2398..D-2401 eligibility, D-2435..D-2438 actor
 // resolution): invite-only independent tier. Non-invitees get the same 404 as a missing resource
 // on every self route, so the tier is unseen unless invited. Manager
 // routes resolve through the canonical restaurant access + runner.manage
@@ -74,7 +74,7 @@ function projectSelf(row) {
     eligible: evaluation.eligible,
     blockers: evaluation.blockers,
     limits: evaluation.limits,
-    // Actor resolution landed (D-2417): the offers/claim path is live
+    // Actor resolution landed (D-2435): the offers/claim path is live
     // for an eligible independent at an opted-in store. Blockers above
     // name why offers are not open to this runner yet.
     offers_open: evaluation.eligible,

@@ -26,7 +26,7 @@
  *                                       tenancy, or independent runner
  *                                       standing (invite + store opt-in)
  *                                       resolving to a role with no
- *                                       catalog permissions (D-2417).
+ *                                       catalog permissions (D-2435).
  *   requireSupportBusinessAccess(level) support desk tenancy. Platform admins
  *                                       pass (existing support policy), then:
  *                                       'administrate' owner/manager/representative,
@@ -93,7 +93,7 @@ function requireRestaurantAccess(options = {}) {
 }
 
 /**
- * Runner actor gate (Phase 4, D-2417): runner routes only. Membership
+ * Runner actor gate (Phase 4, D-2435): runner routes only. Membership
  * resolves exactly as the restaurant gate; a non-member with
  * independent standing (invite profile + store opt-in, neither
  * revoked) resolves as an independent runner actor whose role the

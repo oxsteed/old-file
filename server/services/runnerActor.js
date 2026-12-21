@@ -1,6 +1,6 @@
 'use strict';
 
-// Runner Phase 4 actor resolution (D-2417..D-2420): the one truth for
+// Runner Phase 4 actor resolution (D-2435..D-2438): the one truth for
 // who may work runner jobs at a restaurant, for both tiers.
 //
 // Membership resolves first through the canonical scope model,
@@ -169,7 +169,7 @@ function eligibilityInputs(standing) {
 /**
  * Evaluate an independent actor, optionally for one offer/task.
  * A cash job whose amount is unknown blocks: fail closed, never guess
- * the exposure (D-2418). Offer shape: { cash_collection_required,
+ * the exposure (D-2436). Offer shape: { cash_collection_required,
  * cash_due_cents | total_cents, currency_code }.
  */
 function evaluateIndependentActor(restaurantOrStanding, { offer = null, activeJobs = 0 } = {}) {
@@ -188,6 +188,15 @@ function evaluateIndependentActor(restaurantOrStanding, { offer = null, activeJo
   return result;
 }
 
+// One cash truth: food_orders has no payment_method column. Cash
+// collection is derived from payment_status exactly as task creation
+// freezes it (foodController/restaurantAppFlowController:
+// cash_collection_required = payment_status === 'unpaid';
+// 'requires_payment' is pay-now awaiting card, not cash at the door).
+function orderCashCollectionRequired(order) {
+  return order?.payment_status === 'unpaid';
+}
+
 // Capacity is the runner's, not the store's: active jobs count across
 // every store the independent works.
 async function countActiveJobs(db, userId) {
@@ -201,7 +210,7 @@ async function countActiveJobs(db, userId) {
 }
 
 /**
- * Assignee resolution for manager assign and task creation (D-2419):
+ * Assignee resolution for manager assign and task creation (D-2437):
  * an active member holding a runner-work permission, or an independent
  * eligible for this job. Returns the tier; throws runner_not_eligible
  * otherwise, before assignment instead of dead-ending after it.
@@ -255,5 +264,6 @@ module.exports = {
   resolveRunnerActor,
   evaluateIndependentActor,
   countActiveJobs,
+  orderCashCollectionRequired,
   assertAssigneeCanWork,
 };

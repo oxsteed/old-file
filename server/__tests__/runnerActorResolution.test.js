@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Runner Phase 4 actor resolution (D-2417..D-2420): membership first,
+ * Runner Phase 4 actor resolution (D-2435..D-2438): membership first,
  * independent standing second, restaurant gate not widened, claim
  * eligibility fail-closed.
  */
@@ -172,7 +172,7 @@ describe('independent claim eligibility (fail closed)', () => {
   });
 });
 
-describe('assignee resolution (D-2419)', () => {
+describe('assignee resolution (D-2437)', () => {
   const restaurant = { id: 7, business_id: 3, currency_code: 'USD' };
 
   test('eligible independent assignee resolves; ineligible is refused by name', async () => {
@@ -201,5 +201,15 @@ describe('runner actor route gate', () => {
   test('carries the restaurant kind with the runner-actor detail', () => {
     expect(requireRunnerActorAccess().scopeGate)
       .toEqual({ kind: 'restaurant', detail: 'runner-actor' });
+  });
+});
+
+describe('order cash truth (food_orders has no payment_method column)', () => {
+  test('unpaid is cash collection; requires_payment and paid are not', () => {
+    expect(runnerActor.orderCashCollectionRequired({ payment_status: 'unpaid' })).toBe(true);
+    expect(runnerActor.orderCashCollectionRequired({ payment_status: 'requires_payment' })).toBe(false);
+    expect(runnerActor.orderCashCollectionRequired({ payment_status: 'paid' })).toBe(false);
+    expect(runnerActor.orderCashCollectionRequired(null)).toBe(false);
+    expect(runnerActor.orderCashCollectionRequired({})).toBe(false);
   });
 });

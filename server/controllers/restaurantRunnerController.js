@@ -121,7 +121,7 @@ exports.assertFoodOrderPaidForHandoff = assertFoodOrderPaidForHandoff;
 exports.normalizeProofMethod = normalizeProofMethod;
 exports.RUNNER_PROOF_METHODS = RUNNER_PROOF_METHODS;
 
-// Runner actor resolution (Phase 4, D-2417): membership first through
+// Runner actor resolution (Phase 4, D-2435): membership first through
 // the canonical scope model, then independent standing. Every handler
 // in this module is a runner surface; manage handlers still assert
 // runner.manage, which an independent actor never holds.
@@ -317,13 +317,13 @@ exports.createTask = async (req, res, next) => {
     if (foodOrderId) {
       const { rows: [order] } = await pool.query(
         `SELECT id, fulfillment_type, location_id, total_cents, currency_code,
-                payment_method, payment_status
+                payment_status
            FROM food_orders WHERE id = $1 AND restaurant_id = $2`,
         [foodOrderId, restaurantId]
       );
       if (order) {
         orderCash = {
-          cash_collection_required: order.payment_method === 'cash'
+          cash_collection_required: runnerActor.orderCashCollectionRequired(order)
             || asBool(req.body.cashCollectionRequired),
           total_cents: order.total_cents,
           currency_code: order.currency_code || restaurant.currency_code || null,
@@ -345,7 +345,7 @@ exports.createTask = async (req, res, next) => {
       }
     }
     if (assignedTo) {
-      // D-2419: one assignee truth. A member with a runner-work
+      // D-2437: one assignee truth. A member with a runner-work
       // permission, or an independent eligible for this job; nobody is
       // assigned work they cannot open. A cash job with no known
       // amount blocks an independent assignee (fail closed).

@@ -1061,7 +1061,7 @@ async function requireRestaurantAccess(userId, restaurantId) {
   return resolveRestaurantAccess(userId, restaurantId);
 }
 
-// Runner actor resolution (Phase 4, D-2417): runner handlers only.
+// Runner actor resolution (Phase 4, D-2435): runner handlers only.
 // Membership first, then independent standing; every non-runner
 // handler in this module keeps the membership gate above.
 async function requireRunnerActor(userId, restaurantId) {
@@ -10251,7 +10251,7 @@ exports.updateRunnerDispatch = async (req, res, next) => {
         throw new AppError('This runner task is assigned to another user', 403, 'runner_task_not_assigned');
       }
       if (assignedTo) {
-        // Completable assignment only (D-2419): one assignee truth for
+        // Completable assignment only (D-2437): one assignee truth for
         // both tiers. A member must hold a runner-work permission; an
         // independent must be eligible for this job (capacity, cash,
         // bond). Otherwise the job dead-ends on an actor who cannot
@@ -10263,14 +10263,14 @@ exports.updateRunnerDispatch = async (req, res, next) => {
         };
         if (currentTask.food_order_id) {
           const { rows: [order] } = await client.query(
-            `SELECT total_cents, currency_code, payment_method
+            `SELECT total_cents, currency_code, payment_status
                FROM food_orders WHERE id = $1 AND restaurant_id = $2`,
             [currentTask.food_order_id, restaurantId]
           );
           if (order) {
             offer = {
               cash_collection_required: Boolean(currentTask.cash_collection_required)
-                || order.payment_method === 'cash',
+                || runnerActor.orderCashCollectionRequired(order),
               total_cents: order.total_cents,
               currency_code: order.currency_code || restaurant.currency_code || null,
             };
@@ -10580,7 +10580,7 @@ exports.listRunnerOffers = async (req, res, next) => {
       [restaurantId, req.user.id]
     );
     const presence = runnerDispatch.projectPresence(presenceRow || null);
-    // Phase 4 (D-2418): an independent sees only jobs they can claim.
+    // Phase 4 (D-2436): an independent sees only jobs they can claim.
     // Base eligibility blocks the whole pool by name; per-offer
     // capacity/cash/bond filtering happens after projection below.
     const independent = runnerActor.isIndependentActor(restaurant);
@@ -10622,7 +10622,7 @@ exports.listRunnerOffers = async (req, res, next) => {
     // Phase 5 (D-2342): fair order with explained reasons. Ranking never
     // reads decline history, fee, or tip; claim/decline are unchanged.
     // Filter on raw rows, not the projection: the projection zeroes an
-    // unknown cash amount, and an unknown amount must block (D-2418),
+    // unknown cash amount, and an unknown amount must block (D-2436),
     // never show as a claimable zero-cash offer.
     let visibleRows = offerRows;
     if (independent) {
@@ -10632,7 +10632,7 @@ exports.listRunnerOffers = async (req, res, next) => {
         {
           offer: {
             cash_collection_required: Boolean(row.cash_collection_required)
-              || row.payment_method === 'cash',
+              || runnerActor.orderCashCollectionRequired(row),
             total_cents: row.total_cents,
             currency_code: row.currency_code || restaurant.currency_code || null,
           },
@@ -10673,7 +10673,7 @@ exports.claimRunnerTask = async (req, res, next) => {
         throw new AppError('You are offline and not visible to dispatch', 409, 'runner_offline');
       }
       if (runnerActor.isIndependentActor(restaurant)) {
-        // Phase 4 (D-2418): eligibility re-checked inside the claim
+        // Phase 4 (D-2436): eligibility re-checked inside the claim
         // transaction, standing rows locked, so a suspension, opt-out,
         // capacity fill, or bond change racing the claim cannot slip
         // an ineligible claim through. The atomic UPDATE below remains
@@ -10691,7 +10691,7 @@ exports.claimRunnerTask = async (req, res, next) => {
         const { rows: [claimTask] } = await client.query(
           `SELECT t.id, t.assigned_to, t.status, t.offer_expires_at,
                   t.cash_collection_required,
-                  o.total_cents, o.currency_code, o.payment_method,
+                  o.total_cents, o.currency_code, o.payment_status,
                   EXISTS (SELECT 1 FROM restaurant_runner_task_declines d
                            WHERE d.task_id = t.id AND d.runner_user_id = $3) AS declined
              FROM restaurant_runner_tasks t
@@ -10712,7 +10712,7 @@ exports.claimRunnerTask = async (req, res, next) => {
         const evaluation = runnerActor.evaluateIndependentActor(standing, {
           offer: {
             cash_collection_required: Boolean(claimTask.cash_collection_required)
-              || claimTask.payment_method === 'cash',
+              || runnerActor.orderCashCollectionRequired(claimTask),
             total_cents: claimTask.total_cents,
             currency_code: claimTask.currency_code || restaurant.currency_code || null,
           },

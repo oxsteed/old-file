@@ -2,8 +2,8 @@
 
 Quality and long-term stability prioritized over speed. No deploy, no
 independent-tier launch claim, no bond money movement. Decisions
-D-2417..D-2420 (flippable; D-2413..D-2416 are taken by the unmerged
-Messages PR #1210, so this checkpoint starts at D-2417).
+D-2435..D-2438 (flippable; renumbered from D-2417..D-2420 because
+security PR #1213 owns D-2417..D-2434).
 
 ## Long-term system
 
@@ -56,25 +56,25 @@ merge (serial integration; not run in the parallel lane).
 
 ## Decisions
 
-- D-2417: actor resolution is runner-only. Membership first,
+- D-2435: actor resolution is runner-only. Membership first,
   independent standing second, restaurant scope gate not widened.
   Suspended, paused, or store-not-opted-in independents still resolve
   as actors so assigned jobs and balances are never stranded
   (D-2399); eligibility, not actor resolution, blocks new offers and
   claim. Revoked profile or opt-in resolves to the same 404 as a
   non-invitee: unseen.
-- D-2418: claim re-checks eligibility inside the claim transaction
+- D-2436: claim re-checks eligibility inside the claim transaction
   (standing rows locked, capacity counted across stores, cash and
   bond evaluated for that job). A cash job whose amount is unknown
   blocks independent claim and manager assignment: fail closed, never
   guess. No bond reserve/release/slash writes in this checkpoint; the
   bond money leg remains parked and cash eligibility keeps failing
   closed without provable cover (D-2401).
-- D-2419: assignee resolution is one truth for dispatch assign and
+- D-2437: assignee resolution is one truth for dispatch assign and
   task creation: active member holding a runner-work permission, or
   independent eligible for that job. Anything else is
   `runner_not_eligible` before assignment, not a dead end after it.
-- D-2420: workspaces and the unified inbox include independent
+- D-2438: workspaces and the unified inbox include independent
   stores (member row wins on overlap); inbox offers for independent
   stores are eligible-only, assignments are the caller's own.
 
