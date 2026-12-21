@@ -3,7 +3,8 @@ import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { formatFoodMoney, submitFoodOrderReview } from '../../api/food';
-import { FoodBrand, FOOD_STATUS_KEYS } from './foodShared';
+import { FOOD_STATUS_KEYS } from './foodShared';
+import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
 import { useLiveFoodOrder } from './useLiveFoodOrder';
 
 export default function FoodOrderConfirmation({
@@ -59,7 +60,14 @@ export default function FoodOrderConfirmation({
 
   const content = (
     <>
-      <FoodBrand size={variant === 'kiosk' ? 64 : 48} />
+      {(order.restaurant_name || order.restaurant_logo_url) && (
+        <TenantIdentity
+          name={order.restaurant_name}
+          logoUrl={order.restaurant_logo_url}
+          size={variant === 'kiosk' ? 'lg' : 'md'}
+          headingLevel={null}
+        />
+      )}
       <h2>{variant === 'kiosk' ? t('food.kiosk.thanks') : t('food.order.confirmedTitle')}</h2>
       <p>{t('food.order.yourNumber')}</p>
       <div className="fd-queue-big">#{order.queue_number}</div>
@@ -122,6 +130,8 @@ export default function FoodOrderConfirmation({
       )}
 
       {children}
+
+      <PoweredByOxSteed />
 
       {onDismiss && (
         <p style={{ fontSize: '0.95rem', color: '#94a3b8', marginTop: '1rem' }}>

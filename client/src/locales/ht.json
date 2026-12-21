@@ -5590,6 +5590,11 @@
       "btn": "Konakte sipò"
     }
   },
+  "tenantIdentity": {
+    "poweredBy": "OxSteed bay pouvwa",
+    "restaurantOperations": "Operasyon restoran",
+    "kitchen": "Kwizin"
+  },
   "termsPage": {
     "title": "Kondisyon Sèvis",
     "loading": "Ap chaje kondisyon sèvis…",
@@ -34037,7 +34042,6 @@
       "cashOwed": "Lajan kach pou remèt",
       "nextStop": "Pwochen arè",
       "noNextStop": "Pa gen livrezon aktif",
-      "poweredBy": "OxSteed bay pouvwa",
       "dispatchBoard": "Tablo dispatch",
       "roster": "Lis kourye yo",
       "exceptions": "Eksepsyon",
@@ -34194,7 +34198,6 @@
       "merchantHome": {
         "shell": {
           "fallbackName": "Restoran ou a",
-          "brand": "Operatè OxSteed",
           "tabsLabel": "Seksyon komèsan an",
           "role": "Wòl: {{role}}",
           "online": "Sou entènèt",

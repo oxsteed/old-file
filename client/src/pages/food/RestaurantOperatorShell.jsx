@@ -1,13 +1,13 @@
 // Shared operator shell for restaurant merchant surfaces (merchant home v2).
 // Long-term home for operator identity, scope, role, connection and clock
 // state, and tab semantics, so merchant pages stop wrapping operator tools
-// in consumer chrome. The restaurant's own logo is shown when it has one;
-// otherwise the real OxSteed logo asset (OxSteedIcon) is the identity mark,
-// never a text tile substitute.
+// in consumer chrome. Identity follows the tenant identity contract
+// (TenantIdentity): tenant logo or tenant initial, tenant name heading,
+// workspace label second, Powered by OxSteed at the rail bottom only.
 import React, { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import OxSteedIcon from '../../components/OxSteedIcon';
+import TenantIdentity, { PoweredByOxSteed } from '../../components/TenantIdentity';
 import LanguageSelector from '../../components/LanguageSelector';
 import ThemeToggle from '../../components/ThemeToggle';
 import './RestaurantOperatorShell.css';
@@ -119,23 +119,16 @@ export default function RestaurantOperatorShell({
   return (
     <div className="ros-shell">
       <aside className="ros-side">
-        <div className="ros-identity">
-          {logoUrl ? (
-            <img className="ros-logo" src={logoUrl} alt="" width="48" height="48" />
-          ) : (
-            <span className="ros-logo ros-logo--brand">
-              <OxSteedIcon size={48} />
-            </span>
-          )}
-          <div className="ros-identity-text">
-            <h1 className="ros-name">{restaurant?.display_name || t('food.merchantHome.shell.fallbackName')}</h1>
-            {place && <p className="ros-place">{place}</p>}
-            <p className="ros-brand">
-              <OxSteedIcon size={16} />
-              <span>{t('food.merchantHome.shell.brand')}</span>
-            </p>
-          </div>
-        </div>
+        <TenantIdentity
+          name={restaurant?.display_name}
+          logoUrl={logoUrl}
+          workspaceLabel={t('tenantIdentity.restaurantOperations')}
+          fallbackName={t('food.merchantHome.shell.fallbackName')}
+          accentHex={restaurant?.brand_accent_hex}
+          className="ros-identity"
+        >
+          {place && <p className="ros-place">{place}</p>}
+        </TenantIdentity>
 
         {scopeControl && <div className="ros-scope">{scopeControl}</div>}
 
@@ -198,6 +191,8 @@ export default function RestaurantOperatorShell({
         </div>
 
         {actions && <div className="ros-actions">{actions}</div>}
+
+        <PoweredByOxSteed className="ros-powered-by" />
       </aside>
 
       <div className="ros-main">{children}</div>

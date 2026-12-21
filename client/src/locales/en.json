@@ -5289,6 +5289,11 @@
       "btn": "Contact Support"
     }
   },
+  "tenantIdentity": {
+    "poweredBy": "Powered by OxSteed",
+    "restaurantOperations": "Restaurant operations",
+    "kitchen": "Kitchen"
+  },
   "termsPage": {
     "title": "Terms of Service",
     "loading": "Loading terms of service...",
@@ -34037,7 +34042,6 @@
       "cashOwed": "Cash to remit",
       "nextStop": "Next stop",
       "noNextStop": "No active delivery",
-      "poweredBy": "Powered by OxSteed",
       "dispatchBoard": "Dispatch board",
       "roster": "Runner roster",
       "exceptions": "Exceptions",
@@ -34194,7 +34198,6 @@
       "merchantHome": {
         "shell": {
           "fallbackName": "Your restaurant",
-          "brand": "OxSteed operator",
           "tabsLabel": "Merchant sections",
           "role": "Role: {{role}}",
           "online": "Online",

@@ -27,36 +27,11 @@
 }
 
 .ros-identity {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  min-width: 0;
-}
-
-.ros-logo {
-  width: 48px;
-  height: 48px;
-  flex: none;
-  border-radius: 13px;
-  object-fit: cover;
-}
-
-.ros-logo--brand {
-  display: inline-flex;
-  overflow: hidden;
-}
-
-.ros-identity-text {
-  min-width: 0;
-}
-
-.ros-name {
-  margin: 0;
-  font-family: var(--font-display, Georgia, serif);
-  font-size: 1.2rem;
-  line-height: 1.2;
   color: #ffffff;
-  overflow-wrap: anywhere;
+}
+
+.ros-identity .ti-name {
+  font-family: var(--font-display, Georgia, serif);
 }
 
 .ros-place {
@@ -65,15 +40,9 @@
   color: #aebfd6;
 }
 
-.ros-brand {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin: 0.35rem 0 0;
-  font-size: 0.78rem;
-  font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+.ros-powered-by {
+  justify-content: flex-start;
+  padding: 0;
   color: #aebfd6;
 }
 
