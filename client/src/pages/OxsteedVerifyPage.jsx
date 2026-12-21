@@ -175,10 +175,15 @@ export default function OxsteedVerifyPage() {
 
           <section className="verify-card">
             <h2>{t('oxsteedVerify.credentialsTitle')}</h2>
-            <p>{t('oxsteedVerify.printedFree')}</p>
+            <p>{capabilities.printedCardNextFree
+              ? t('oxsteedVerify.printedFree')
+              : (capabilities.printedCardAvailable
+                ? t('oxsteedVerify.printedReissueFree')
+                : t('oxsteedVerify.printedReissueUnavailable'))}</p>
             <div className="verify-actions">
-              {[['qr', 'issueQr'], ['wallet_apple', 'issueWalletApple'],
-                ['wallet_google', 'issueWalletGoogle'], ['printed_card', 'issuePrinted']]
+              {[['qr', 'issueQr'],
+                ...(capabilities.printedCardAvailable
+                  ? [['printed_card', 'issuePrinted']] : [])]
                 .map(([kind, label]) => (
                   <button key={kind} type="button" onClick={async () => {
                     const out = await run(async () => {

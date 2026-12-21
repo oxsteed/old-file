@@ -14,6 +14,8 @@ export default function OxsteedVerifyAdmin() {
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [tenantName, setTenantName] = useState('');
+  const [tenantSandbox, setTenantSandbox] = useState(false);
+  const [keyScopes, setKeyScopes] = useState(['tier_attestation', 'dedup_check', 'dedup_enroll']);
   const [issuedKey, setIssuedKey] = useState('');
   const [recovery, setRecovery] = useState([]);
   const [note, setNote] = useState('');
@@ -170,30 +172,62 @@ export default function OxsteedVerifyAdmin() {
           </section>
 
           <section className="verify-card">
+            <h2>{t('oxsteedVerify.adminProducts')}</h2>
+            <ul className="verify-list">
+              {(overview.products?.products || []).map((product) => (
+                <li key={product.product}>
+                  <span>{product.product} · {product.endpoint}</span>
+                  <strong>{product.productionAvailable
+                    ? t('oxsteedVerify.adminProductProduction')
+                    : t('oxsteedVerify.adminProductSandboxOnly')}
+                    {' · '}{product.pricingMinor?.USD ?? 0} USD
+                    {' · '}{product.pricingMinor?.HTG ?? 0} HTG</strong>
+                </li>
+              ))}
+            </ul>
+          </section>
+
+          <section className="verify-card">
             <h2>{t('oxsteedVerify.adminTenants')}</h2>
             <form className="verify-form" onSubmit={(e) => {
               e.preventDefault();
               run(async () => {
-                await api.post('/verify/admin/tenants', { name: tenantName });
-                setTenantName('');
+                await api.post('/verify/admin/tenants', { name: tenantName, sandbox: tenantSandbox });
+                setTenantName(''); setTenantSandbox(false);
               });
             }}
             >
               <label>{t('oxsteedVerify.adminTenantName')}
                 <input value={tenantName} onChange={(e) => setTenantName(e.target.value)} required />
               </label>
+              <label>
+                <input type="checkbox" checked={tenantSandbox}
+                  onChange={(e) => setTenantSandbox(e.target.checked)} />
+                {' '}{t('oxsteedVerify.adminSandboxTenant')}
+              </label>
               <button type="submit">{t('oxsteedVerify.adminCreateTenant')}</button>
             </form>
+            <div className="verify-form">
+              <span>{t('oxsteedVerify.adminKeyScopes')}</span>
+              {['document_check', 'liveness_face_match', 'dedup_check', 'dedup_enroll', 'tier_attestation', 'assisted_enrollment'].map((scope) => (
+                <label key={scope}>
+                  <input type="checkbox" checked={keyScopes.includes(scope)}
+                    onChange={(e) => setKeyScopes((prev) => (e.target.checked
+                      ? [...prev, scope] : prev.filter((x) => x !== scope)))} />
+                  {' '}{scope}
+                </label>
+              ))}
+            </div>
             {issuedKey && (
               <p>{t('oxsteedVerify.keyShownOnce')} <span className="verify-token">{issuedKey}</span></p>
             )}
             <ul className="verify-list">
               {(overview.tenants || []).map((tenant) => (
                 <li key={tenant.id}>
-                  <span>{tenant.name} · {tenant.status} · {tenant.active_keys}</span>
+                  <span>{tenant.name} · {tenant.status} · {tenant.active_keys}{tenant.sandbox ? ` · ${t('oxsteedVerify.adminSandbox')}` : ''}</span>
                   <button type="button" onClick={() => run(async () => {
                     const res = await api.post(`/verify/admin/tenants/${tenant.id}/keys`, {
-                      scopes: ['tier_attestation', 'dedup_check', 'dedup_enroll'],
+                      scopes: keyScopes,
                     });
                     setIssuedKey(res.data.key);
                   })}>

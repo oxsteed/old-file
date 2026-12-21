@@ -21,6 +21,42 @@ const isUuid = (v) => typeof v === 'string' && UUID_RE.test(v);
 
 const PRICING_PRODUCTS = ['document_check', 'liveness_face_match', 'dedup_check',
   'dedup_enroll', 'tier_attestation', 'assisted_enrollment'];
+// Verify products checkpoint (D-2405..D-2408): one catalog truth for
+// docs, pricing, admin, and tenant availability. A product is only
+// production-available when its full provider leg can complete;
+// document, liveness, and assisted tenant checks are sandbox-only
+// until the Didit session leg is configured and built, so they fail
+// closed in production instead of selling an uncompletable event.
+const PRODUCT_CATALOG = [
+  { product: 'document_check', endpoint: '/api/verify/tenant/document-check', production: 'sandbox_only' },
+  { product: 'liveness_face_match', endpoint: '/api/verify/tenant/liveness-face-match', production: 'sandbox_only' },
+  { product: 'dedup_check', endpoint: '/api/verify/tenant/dedup-check', production: 'dedup' },
+  { product: 'dedup_enroll', endpoint: '/api/verify/tenant/dedup-enroll', production: 'dedup' },
+  { product: 'tier_attestation', endpoint: '/api/verify/tenant/tier-attestation', production: 'external' },
+  { product: 'assisted_enrollment', endpoint: '/api/verify/tenant/assisted-enrollment', production: 'sandbox_only' },
+];
+function buildProductCatalog(cfg = CONFIG_DEFAULTS) {
+  const external = Boolean(cfg.external_api_enabled);
+  return {
+    policyVersion: cfg.policy_version,
+    terms: {
+      verdictsOnly: true, biometricDataReturned: false,
+      searchableGallery: false, dataSale: false,
+      sandboxSyntheticOnly: true, sandboxPriceMinor: 0,
+    },
+    products: PRODUCT_CATALOG.map((entry) => ({
+      product: entry.product, scope: entry.product, endpoint: entry.endpoint,
+      pricingMinor: { ...(cfg.pricing?.[entry.product] || {}) },
+      productionAvailable: external && (entry.production === 'external'
+        || (entry.production === 'dedup' && Boolean(cfg.dedup_enabled))),
+      sandboxAvailable: external,
+      availability: external && (entry.production === 'external'
+        || (entry.production === 'dedup' && Boolean(cfg.dedup_enabled)))
+        ? 'production' : (external ? 'sandbox_only' : 'disabled'),
+    })),
+  };
+}
+async function getProductCatalog() { return buildProductCatalog(await getConfig()); }
 const CONFIG_DEFAULTS = {
   enrollment_enabled: true,
   dedup_enabled: true,
@@ -263,10 +299,18 @@ async function getMyIdentity(userId) {
     dedupEnabled: Boolean(cfg.dedup_enabled),
     tier0MonthlyCeilingHtgMinor: cfg.tier0_monthly_ceiling_htg_minor,
     printedCardFirstFree: Boolean(cfg.printed_card_first_free),
+    printedCardPriceMinor: Number(cfg.printed_card_price_minor || 0),
+    printedCardsIssued: 0,
+    printedCardNextFree: Boolean(cfg.printed_card_first_free),
+    printedCardAvailable: Boolean(cfg.printed_card_first_free)
+      || Number(cfg.printed_card_price_minor || 0) === 0,
+    walletPassAvailable: false,
+    availableCredentialKinds: ['qr'],
     policyVersion: cfg.policy_version,
   };
+  if (capabilities.printedCardAvailable) capabilities.availableCredentialKinds.push('printed_card');
   if (!identity) return { identity: null, capabilities };
-  const [consents, credentials, tierEvents, trusted] = await Promise.all([
+  const [consents, credentials, tierEvents, trusted, printed] = await Promise.all([
     pool.query(`SELECT id, purpose, locale, policy_version, granted_at, revoked_at,
                        consumed_at, expires_at, evidence->>'tenantId' AS tenant_id
                 FROM verify_consent_receipts WHERE identity_id=$1 ORDER BY granted_at DESC`, [identity.id]),
@@ -277,7 +321,16 @@ async function getMyIdentity(userId) {
     pool.query(`SELECT i.oxsteed_id, t.created_at FROM verify_trusted_persons t
                 JOIN verify_identities i ON i.user_id=t.trusted_user_id
                 WHERE t.identity_id=$1`, [identity.id]),
+    pool.query(`SELECT COUNT(*)::int AS n FROM verify_credentials
+                WHERE identity_id=$1 AND kind='printed_card'`, [identity.id]),
   ]);
+  capabilities.printedCardsIssued = printed.rows[0].n;
+  capabilities.printedCardNextFree = Boolean(cfg.printed_card_first_free)
+    && capabilities.printedCardsIssued === 0;
+  capabilities.printedCardAvailable = capabilities.printedCardNextFree
+    || capabilities.printedCardPriceMinor === 0;
+  capabilities.availableCredentialKinds = capabilities.printedCardAvailable
+    ? ['qr', 'printed_card'] : ['qr'];
   return {
     identity: publicIdentity(identity), capabilities,
     consents: consents.rows, credentials: credentials.rows,
@@ -686,6 +739,12 @@ async function issueCredential({ userId, kind = 'qr', stationId = null }) {
   if (!['qr', 'wallet_apple', 'wallet_google', 'printed_card'].includes(kind)) {
     fail('Unknown credential kind', 'verify_credential_kind_invalid');
   }
+  if (kind.startsWith('wallet')) {
+    // No native Apple/Google pass signing leg exists yet. Refuse
+    // instead of issuing a payload that claims a wallet pass.
+    fail('Wallet passes are not available yet. Use the QR credential.',
+      'verify_wallet_pass_unavailable', 503);
+  }
   if (stationId) await requireActiveStation(pool, stationId);
   return withTransaction(pool, async (client) => {
     const identity = await requireIdentity(client, userId, true);
@@ -733,12 +792,7 @@ async function issueCredential({ userId, kind = 'qr', stationId = null }) {
         printedFree, priceMinor,
       },
       token,
-      walletPass: kind.startsWith('wallet') ? {
-        format: kind, oxsteedId: identity.oxsteed_id, tier: identity.tier,
-        qrToken: token, notGovernmentId: true,
-        expiresAt: credential.expires_at,
-        nativePassFile: 'pending_operator_pass_certificates',
-      } : null,
+      walletPass: null,
       printedCard: kind === 'printed_card' ? {
         oxsteedId: identity.oxsteed_id, tier: identity.tier,
         qrToken: token, notGovernmentId: true, printedFree, priceMinor,
@@ -1227,7 +1281,7 @@ async function getEnrollmentSession({ sessionId, userId }) {
 }
 
 // ── Tenants and the external verification service ───────────────────
-async function createTenant({ name, pricing = {}, retentionDays = 30, actorUserId }) {
+async function createTenant({ name, pricing = {}, retentionDays = 30, sandbox = false, actorUserId }) {
   if (!name || !String(name).trim()) fail('Tenant name is required', 'verify_tenant_name_required');
   if (pricing && (typeof pricing !== 'object' || Array.isArray(pricing))) {
     fail('Tenant pricing is invalid', 'verify_tenant_pricing_invalid');
@@ -1244,11 +1298,11 @@ async function createTenant({ name, pricing = {}, retentionDays = 30, actorUserI
     fail('retentionDays is invalid', 'verify_tenant_retention_invalid');
   }
   const { rows } = await pool.query(
-    `INSERT INTO verify_tenants(name, pricing, retention_days, created_by)
-     VALUES ($1,$2::jsonb,$3,$4) RETURNING *`,
+    `INSERT INTO verify_tenants(name, pricing, retention_days, sandbox, created_by)
+     VALUES ($1,$2::jsonb,$3,$4,$5) RETURNING *`,
     [String(name).trim().slice(0, 160), JSON.stringify(pricing || {}),
-      Number(retentionDays), actorUserId || null]);
-  await audit(pool, { actorUserId, tenantId: rows[0].id, action: 'tenant_created', detail: { name: rows[0].name } });
+      Number(retentionDays), Boolean(sandbox), actorUserId || null]);
+  await audit(pool, { actorUserId, tenantId: rows[0].id, action: 'tenant_created', detail: { name: rows[0].name, sandbox: Boolean(sandbox) } });
   return rows[0];
 }
 async function issueTenantKey({ tenantId, scopes = [], actorUserId }) {
@@ -1340,17 +1394,18 @@ async function recordTenantEvent(client, { tenantId, identityId = null, product,
     const { rows } = await client.query('SELECT * FROM verify_tenants WHERE id=$1', [tenantId]);
     tenant = rows[0] || null;
   }
-  const priceMinor = tenantId ? priceFor(cfg, tenant, product, currencyCode) : 0;
+  const sandbox = Boolean(tenant && tenant.sandbox);
+  const priceMinor = tenantId && !sandbox ? priceFor(cfg, tenant, product, currencyCode) : 0;
   const { rows } = await client.query(
     `INSERT INTO verify_events
        (tenant_id, identity_id, product, verdict, score, tier_answer,
-        price_minor, currency_code, consent_receipt_id, idempotency_key, request_hash)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)
+        price_minor, currency_code, consent_receipt_id, idempotency_key, request_hash, sandbox)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)
      ON CONFLICT (tenant_id, idempotency_key)
        WHERE tenant_id IS NOT NULL AND idempotency_key IS NOT NULL
      DO NOTHING RETURNING *`,
     [tenantId, identityId, product, verdict, score, tierAnswer,
-      priceMinor, currencyCode, consentReceiptId, idempotencyKey, requestHash]);
+      priceMinor, currencyCode, consentReceiptId, idempotencyKey, requestHash, sandbox]);
   if (rows[0]) return { event: rows[0], replayed: false };
   const existing = await findIdempotentEvent(client, {
     tenantId, idempotencyKey, product, requestHash,
@@ -1362,7 +1417,8 @@ function storedEventAnswer(event, extra = {}) {
   return {
     verdict: event.verdict, tier: event.tier_answer,
     eventId: event.id, priceMinor: Number(event.price_minor),
-    currencyCode: event.currency_code, replayed: true, ...extra,
+    currencyCode: event.currency_code, sandbox: Boolean(event.sandbox),
+    replayed: true, ...extra,
   };
 }
 // Tier attestation consent is per use and existence-blind: unknown
@@ -1578,17 +1634,66 @@ async function tenantDedupEnroll({ tenant, subjectRef, consentRef, embedding, mo
   }, 'verify_tenant_dedup_enroll');
 }
 
+// Document, liveness, and assisted tenant products: sandbox tenants
+// get synthetic verdict events for integration testing; production
+// tenants fail closed until the provider session leg exists. Raw
+// subject and consent references are hashed into the fingerprint
+// only and never stored.
+async function tenantSyntheticProduct({ tenant, product, subjectRef, consentRef,
+  syntheticVerdict = 'pass', currencyCode = 'USD', idempotencyKey = null }) {
+  const cfg = await getConfig();
+  if (!cfg.external_api_enabled) fail('Verify external API is currently off', 'verify_external_disabled', 503);
+  if (!tenant.scopes.includes(product)) fail(`Key lacks ${product} scope`, 'verify_scope_missing', 403);
+  validateTenantCall({ currencyCode, idempotencyKey });
+  if (!subjectRef || String(subjectRef).length > 200) {
+    fail('subjectRef is required', 'verify_subject_ref_required');
+  }
+  if (!consentRef || String(consentRef).length > 500) {
+    fail('A consent reference from the tenant is required', 'verify_consent_ref_required');
+  }
+  if (!['pass', 'fail', 'review'].includes(syntheticVerdict)) {
+    fail('syntheticVerdict must be pass, fail, or review', 'verify_synthetic_verdict_invalid');
+  }
+  if (!tenant.sandbox) {
+    fail('This Verify product is sandbox-only until its provider session leg is configured',
+      'verify_product_unavailable', 503);
+  }
+  const requestHash = vc.sha256(JSON.stringify({
+    product, subjectRefHash: vc.sha256(`${tenant.id}:${subjectRef}`),
+    consentRefHash: vc.sha256(String(consentRef)), syntheticVerdict, currencyCode,
+  }));
+  return withTransaction(pool, async (client) => {
+    const replay = await findIdempotentEvent(client, {
+      tenantId: tenant.id, idempotencyKey, product, requestHash,
+    });
+    if (replay) return storedEventAnswer(replay, { synthetic: true });
+    const { event } = await recordTenantEvent(client, {
+      tenantId: tenant.id, product, verdict: syntheticVerdict,
+      currencyCode, idempotencyKey, requestHash,
+    });
+    await audit(client, { tenantId: tenant.id, action: 'tenant_synthetic_product', detail: { product, verdict: syntheticVerdict } });
+    return {
+      verdict: syntheticVerdict, eventId: event.id, priceMinor: Number(event.price_minor),
+      currencyCode, sandbox: true, synthetic: true,
+    };
+  }, 'verify_tenant_synthetic_product');
+}
+const tenantDocumentCheck = (args) => tenantSyntheticProduct({ ...args, product: 'document_check' });
+const tenantLivenessFaceMatch = (args) => tenantSyntheticProduct({ ...args, product: 'liveness_face_match' });
+const tenantAssistedEnrollment = (args) => tenantSyntheticProduct({ ...args, product: 'assisted_enrollment' });
+
 // ── Admin ───────────────────────────────────────────────────────────
 async function adminOverview() {
+  const cfg = await getConfig();
   const [tiers, review, recovery, events, tenants, deletions, revocations,
     tenantKeys, identities] = await Promise.all([
     pool.query(`SELECT tier, status, COUNT(*)::int AS n FROM verify_identities GROUP BY tier, status ORDER BY tier`),
     pool.query(`SELECT COUNT(*)::int AS n FROM verify_review_queue WHERE status='pending'`),
     pool.query(`SELECT COUNT(*)::int AS n FROM verify_recovery_requests WHERE status='pending'`),
-    pool.query(`SELECT product, verdict, COUNT(*)::int AS n, COALESCE(SUM(price_minor),0)::bigint AS price_minor
+    pool.query(`SELECT product, verdict, sandbox, COUNT(*)::int AS n, COALESCE(SUM(price_minor),0)::bigint AS price_minor
                 FROM verify_events WHERE created_at >= now() - INTERVAL '30 days'
-                GROUP BY product, verdict ORDER BY product, verdict`),
-    pool.query(`SELECT t.id, t.name, t.status, t.retention_days, t.created_at,
+                GROUP BY product, verdict, sandbox ORDER BY product, verdict, sandbox`),
+    pool.query(`SELECT t.id, t.name, t.status, t.retention_days, t.sandbox, t.created_at,
                   (SELECT COUNT(*)::int FROM verify_tenant_keys k
                     WHERE k.tenant_id=t.id AND k.revoked_at IS NULL) AS active_keys
                 FROM verify_tenants t ORDER BY t.created_at DESC`),
@@ -1621,7 +1726,8 @@ async function adminOverview() {
       credentialConfigured: vc.credentialKeysConfigured(),
       diditConfigured: Boolean(process.env.DIDIT_API_KEY),
     },
-    config: await getConfig(),
+    config: cfg,
+    products: buildProductCatalog(cfg),
   };
 }
 async function adminReviewQueue() {
@@ -1880,6 +1986,8 @@ module.exports = {
   completeEnrollmentSession, getEnrollmentSession, createTenant,
   issueTenantKey, revokeTenantKey, authenticateTenantKey,
   tenantTierAttestation, tenantDedupCheck, tenantDedupEnroll,
+  tenantDocumentCheck, tenantLivenessFaceMatch, tenantAssistedEnrollment,
+  buildProductCatalog, getProductCatalog, PRODUCT_CATALOG,
   adminOverview, adminReviewQueue, adminDecideReview,
   adminSetIdentityStatus, requestTier3, adminRequestTier3: requestTier3,
   publicIdentity,
