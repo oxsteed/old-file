@@ -22,6 +22,10 @@ router.use(noStore);
 router.post('/credentials/verify', strictLimiter, wrap(async (req, res) =>
   res.json(await verify.verifyCredential({ token: req.body.token }))));
 
+// Developer docs and pricing: one catalog truth, verdicts only.
+router.get('/products', strictLimiter, wrap(async (req, res) =>
+  res.json(await verify.getProductCatalog())));
+
 // External verification service: tenant API key, verdicts only.
 const tenantAuth = wrap(async (req, res, next) => {
   req.verifyTenant = await verify.authenticateTenantKey(
@@ -58,6 +62,22 @@ router.post('/tenant/dedup-enroll', strictLimiter, tenantAuth, wrap(async (req, 
     idempotencyKey: req.body.idempotencyKey || req.get('Idempotency-Key'),
   }));
 }));
+
+for (const [path, method] of [
+  ['/tenant/document-check', 'tenantDocumentCheck'],
+  ['/tenant/liveness-face-match', 'tenantLivenessFaceMatch'],
+  ['/tenant/assisted-enrollment', 'tenantAssistedEnrollment'],
+]) {
+  router.post(path, strictLimiter, tenantAuth, wrap(async (req, res) => {
+    verify.rejectRawImages(req.body);
+    return res.json(await verify[method]({
+      tenant: req.verifyTenant, subjectRef: req.body.subjectRef,
+      consentRef: req.body.consentRef, syntheticVerdict: req.body.syntheticVerdict,
+      currencyCode: req.body.currencyCode || 'USD',
+      idempotencyKey: req.body.idempotencyKey || req.get('Idempotency-Key'),
+    }));
+  }));
+}
 
 router.use(authenticate);
 router.use(authenticatedLimiter);
@@ -220,7 +240,8 @@ router.post('/admin/recovery/:id/decide', ...admin, rejectImpersonated, wrap(asy
 router.post('/admin/tenants', ...admin, rejectImpersonated, wrap(async (req, res) =>
   res.status(201).json({ tenant: await verify.createTenant({
     name: req.body.name, pricing: req.body.pricing || {},
-    retentionDays: req.body.retentionDays, actorUserId: uid(req),
+    retentionDays: req.body.retentionDays, sandbox: Boolean(req.body.sandbox),
+    actorUserId: uid(req),
   }) })));
 router.post('/admin/tenants/:id/keys', ...admin, rejectImpersonated, wrap(async (req, res) =>
   res.status(201).json(await verify.issueTenantKey({
