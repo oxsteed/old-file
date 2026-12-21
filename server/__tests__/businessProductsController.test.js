@@ -61,9 +61,12 @@ describe('business products controller wiring', () => {
 
   test('scopes variant inventory updates to the requested product and business', async () => {
     mockQuery
-      .mockResolvedValueOnce({ rows: [{ stock_quantity: 5 }] })
-      .mockResolvedValueOnce({ rows: [{ stock_quantity: 8, updated_at: '2026-06-02T12:00:00.000Z' }] })
-      .mockResolvedValueOnce({ rows: [] });
+      .mockResolvedValueOnce({ rows: [{ stock_quantity: 5 }] }) // scoped current stock
+      .mockResolvedValueOnce({ rows: [{ stock_quantity: 8, updated_at: '2026-06-02T12:00:00.000Z' }] }) // inventory update
+      .mockResolvedValueOnce({ rows: [] }) // stock history insert
+      .mockResolvedValueOnce({ rows: [{ id: 'product-1' }] }) // syncStock business-scope check (D-2423)
+      .mockResolvedValueOnce({ rows: [{ available: 8 }] }) // syncStock total
+      .mockResolvedValueOnce({ rows: [{ quantity_available: 8 }] }); // mirror update
 
     const res = await request(buildApp())
       .put('/api/businesses/12/products/product-1/variants/variant-1/inventory')
@@ -74,5 +77,8 @@ describe('business products controller wiring', () => {
     expect(mockQuery.mock.calls[0][0]).toMatch(/p.business_id = \$3/);
     expect(mockQuery.mock.calls[0][1]).toEqual(['variant-1', 'product-1', '12']);
     expect(res.body.data.stock).toBe(8);
+    const scopeCall = mockQuery.mock.calls.find(([sql]) =>
+      /SELECT id FROM business_products WHERE id = \$1 AND business_id = \$2/.test(sql));
+    expect(scopeCall[1]).toEqual(['product-1', '12']);
   });
 });

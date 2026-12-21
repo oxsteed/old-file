@@ -80,6 +80,7 @@ describe('helper OTP hashing', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [] }) // duplicate email check
       .mockResolvedValueOnce({ rows: [{ '?column?': 1 }] }) // pendingRegistrationsHasRoleColumn
+      .mockResolvedValueOnce({ rows: [] }) // prior pending row (lock carry-over, D-2427)
       .mockResolvedValueOnce({ rows: [] }) // delete existing pending row
       .mockResolvedValueOnce({ rows: [{ token: 'generated-token' }] }); // insert pending row
 
@@ -143,7 +144,7 @@ describe('helper OTP hashing', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [] }) // BEGIN
       .mockResolvedValueOnce({ rows: [pendingRow] }) // SELECT pending row
-      .mockResolvedValueOnce({ rows: [] }) // UPDATE attempts
+      .mockResolvedValueOnce({ rows: [{ otp_attempts: 1, otp_locked_until: null }] }) // atomic attempt bump RETURNING
       .mockResolvedValueOnce({ rows: [] }); // COMMIT
 
     const res = await request(buildApp())

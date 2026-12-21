@@ -55,6 +55,7 @@ describe('POST /api/helper-registration/start', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [] }) // duplicate email check
       .mockResolvedValueOnce({ rows: [{ '?column?': 1 }] }) // pendingRegistrationsHasRoleColumn
+      .mockResolvedValueOnce({ rows: [] }) // prior pending row (lock carry-over, D-2427)
       .mockResolvedValueOnce({ rows: [] }) // delete existing pending row
       .mockResolvedValueOnce({ rows: [{ token: 'generated-token' }] }); // insert pending row
 
@@ -76,7 +77,11 @@ describe('POST /api/helper-registration/start', () => {
     expect(res.status).toBe(201);
     expect(res.body).toHaveProperty('token');
 
-    const insertArgs = mockQuery.mock.calls[4][1];
+    // Prior-row lookup and delete must key on the normalized email too,
+    // or a case/whitespace variant would dodge the carried-over lock.
+    expect(mockQuery.mock.calls[3][1][0]).toBe('helper@example.com');
+    expect(mockQuery.mock.calls[4][1][0]).toBe('helper@example.com');
+    const insertArgs = mockQuery.mock.calls[5][1];
     expect(insertArgs[1]).toBe('helper@example.com');
     expect(insertArgs[3]).toBe('Helper');
     expect(insertArgs[4]).toBe('User');
@@ -92,6 +97,7 @@ describe('POST /api/helper-registration/start', () => {
     mockQuery
       .mockResolvedValueOnce({ rows: [] }) // duplicate email check
       .mockResolvedValueOnce({ rows: [{ '?column?': 1 }] }) // pendingRegistrationsHasRoleColumn
+      .mockResolvedValueOnce({ rows: [] }) // prior pending row (lock carry-over, D-2427)
       .mockResolvedValueOnce({ rows: [] }) // delete existing pending row
       .mockRejectedValueOnce({ code: '22001' }); // insert too long for varchar
 

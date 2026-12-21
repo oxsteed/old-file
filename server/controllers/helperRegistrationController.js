@@ -182,7 +182,7 @@ async function startRegistration(req, res) {
         : `SELECT otp_attempts, otp_locked_until, otp_last_sent_at
              FROM pending_registrations WHERE email = $1
             ORDER BY updated_at DESC NULLS LAST LIMIT 1`,
-      hasRole ? [email, 'helper'] : [email]
+      hasRole ? [normalized.email, 'helper'] : [normalized.email]
     );
     const prior = priorRows[0] || {};
     if (prior.otp_locked_until && new Date(prior.otp_locked_until) > new Date()) {
@@ -195,7 +195,7 @@ async function startRegistration(req, res) {
       hasRole
         ? 'DELETE FROM pending_registrations WHERE email = $1 AND (role = $2 OR role IS NULL)'
         : 'DELETE FROM pending_registrations WHERE email = $1',
-      hasRole ? [email, 'helper'] : [email]
+      hasRole ? [normalized.email, 'helper'] : [normalized.email]
     );
 
     const result = hasRole
@@ -489,7 +489,7 @@ async function resendOTP(req, res) {
 
     const lookup = token
       ? { where: 'token = $3', value: token }
-      : { where: 'email = $3', value: email };
+      : { where: 'email = $3', value: String(email).trim().toLowerCase() };
 
     const { rows } = await pool.query(
       `UPDATE pending_registrations

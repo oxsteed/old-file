@@ -82,7 +82,10 @@ router.post('/:businessId/products/:productId/unpublish',
         target_id: req.params.productId,
       });
       return sendSuccess(res, { ok: true });
-    } catch (err) { next(err); }
+    } catch (err) {
+      if (/not found/i.test(err.message)) return sendError(res, 404, err.message, 'not_found');
+      next(err);
+    }
   });
 
 router.post('/:businessId/products/:productId/sync-stock',
@@ -93,7 +96,10 @@ router.post('/:businessId/products/:productId/sync-stock',
         businessId: req.params.businessId,
       });
       return sendSuccess(res, { quantity_available: stock });
-    } catch (err) { next(err); }
+    } catch (err) {
+      if (/not found/i.test(err.message)) return sendError(res, 404, err.message, 'not_found');
+      next(err);
+    }
   });
 
 module.exports = router;
