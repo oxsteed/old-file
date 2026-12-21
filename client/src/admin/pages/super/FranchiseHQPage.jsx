@@ -1782,8 +1782,8 @@ export default function FranchiseHQPage() {
                         </select>
                         <input style={fieldStyle} placeholder={t('adminFranchiseAgreementVersion')} value={agreementForm.agreement_version} onChange={(e) => setAgreementForm((v) => ({ ...v, agreement_version: e.target.value }))} />
                         <input style={fieldStyle} placeholder={t('adminFranchiseInitialFee')} value={agreementForm.initial_fee} onChange={(e) => setAgreementForm((v) => ({ ...v, initial_fee: e.target.value }))} />
-                        <input style={fieldStyle} placeholder={t('adminFranchiseRoyalty')} value={agreementForm.royalty_bps} onChange={(e) => setAgreementForm((v) => ({ ...v, royalty_bps: e.target.value }))} />
-                        <input style={fieldStyle} placeholder={t('adminFranchiseMarketingFee')} value={agreementForm.marketing_fee_bps} onChange={(e) => setAgreementForm((v) => ({ ...v, marketing_fee_bps: e.target.value }))} />
+                        <input style={fieldStyle} type="number" min="0" max="10000" step="1" placeholder={t('adminFranchiseRoyalty')} value={agreementForm.royalty_bps} onChange={(e) => setAgreementForm((v) => ({ ...v, royalty_bps: e.target.value }))} />
+                        <input style={fieldStyle} type="number" min="0" max="10000" step="1" placeholder={t('adminFranchiseMarketingFee')} value={agreementForm.marketing_fee_bps} onChange={(e) => setAgreementForm((v) => ({ ...v, marketing_fee_bps: e.target.value }))} />
                         <input style={fieldStyle} placeholder={t('adminFranchiseTermYears')} value={agreementForm.term_years} onChange={(e) => setAgreementForm((v) => ({ ...v, term_years: e.target.value }))} />
                         <input style={{ ...fieldStyle, gridColumn: '1 / -1' }} placeholder={t('adminFranchiseAgreementUrl')} value={agreementForm.document_url} onChange={(e) => setAgreementForm((v) => ({ ...v, document_url: e.target.value }))} />
                         <input style={fieldStyle} placeholder={t('adminFranchiseSignedByName')} value={agreementForm.signed_by_name} onChange={(e) => setAgreementForm((v) => ({ ...v, signed_by_name: e.target.value }))} />

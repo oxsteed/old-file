@@ -2686,6 +2686,27 @@ async function upsertFranchiseAgreement(req, res) {
   const initialFeeCents = body.initial_fee !== undefined ? parseMoney(body.initial_fee) : null;
   const royaltyBps = body.royalty_bps !== undefined ? parseNonNegativeInt(body.royalty_bps, null) : null;
   const marketingFeeBps = body.marketing_fee_bps !== undefined ? parseNonNegativeInt(body.marketing_fee_bps, null) : null;
+  // G12S-A2 (D-2394): a basis-point rate above 10000 is above 100% of
+  // gross. Refuse it at the door instead of storing a rate the royalty
+  // service would multiply gross by. The combined royalty + marketing
+  // rate is checked against the merged row below, inside the lock.
+  if ((royaltyBps != null && royaltyBps > 10000)
+    || (marketingFeeBps != null && marketingFeeBps > 10000)) {
+    return res.status(400).json({
+      error: 'royalty_bps and marketing_fee_bps must each be at most 10000 (100% of gross).',
+      code: 'invalid_agreement_bps',
+    });
+  }
+  // G12S-A2 (D-2394): exclusivity is tri-state like every sibling field.
+  // Omitted keeps the stored value; only an explicit boolean changes it.
+  if (body.territory_exclusive !== undefined && typeof body.territory_exclusive !== 'boolean') {
+    return res.status(400).json({
+      error: 'territory_exclusive must be true or false when supplied.',
+      code: 'invalid_agreement_exclusivity',
+    });
+  }
+  const territoryExclusive = body.territory_exclusive === undefined
+    ? null : body.territory_exclusive;
   const termYears = body.term_years !== undefined ? parsePositiveInt(body.term_years, null) : null;
 
   // Franchise fee currency: accepted only as a validated 3-letter ISO code.
@@ -2733,10 +2754,25 @@ async function upsertFranchiseAgreement(req, res) {
       // so every HQ agreement save without a currency 500'd (the HQ form
       // never sends one). Fall back to the stored currency, then USD.
       const existingAgreement = await client.query(
-        `SELECT currency FROM franchise_agreements WHERE application_id = $1`,
+        `SELECT currency, initial_fee_cents, royalty_bps, marketing_fee_bps,
+                territory_exclusive, term_years
+           FROM franchise_agreements WHERE application_id = $1 FOR UPDATE`,
         [id]
       );
-      const existingCurrency = existingAgreement.rows[0]?.currency || null;
+      const existing = existingAgreement.rows[0] || null;
+      const existingCurrency = existing?.currency || null;
+      // G12S-A2 (D-2394): the merged royalty + marketing rate may not
+      // exceed 100% of gross, including when only one leg is edited.
+      const mergedRoyaltyBps = royaltyBps ?? existing?.royalty_bps ?? null;
+      const mergedMarketingBps = marketingFeeBps ?? existing?.marketing_fee_bps ?? null;
+      if (mergedRoyaltyBps != null && mergedMarketingBps != null
+        && mergedRoyaltyBps + mergedMarketingBps > 10000) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({
+          error: 'royalty_bps plus marketing_fee_bps must be at most 10000 (100% of gross).',
+          code: 'invalid_agreement_bps',
+        });
+      }
 
       await client.query(
         `INSERT INTO franchise_agreements (
@@ -2764,7 +2800,7 @@ async function upsertFranchiseAgreement(req, res) {
            initial_fee_cents = COALESCE(EXCLUDED.initial_fee_cents, franchise_agreements.initial_fee_cents),
            royalty_bps = COALESCE(EXCLUDED.royalty_bps, franchise_agreements.royalty_bps),
            marketing_fee_bps = COALESCE(EXCLUDED.marketing_fee_bps, franchise_agreements.marketing_fee_bps),
-           territory_exclusive = EXCLUDED.territory_exclusive,
+           territory_exclusive = COALESCE(EXCLUDED.territory_exclusive, franchise_agreements.territory_exclusive),
            term_years = COALESCE(EXCLUDED.term_years, franchise_agreements.term_years),
            signed_by_name = franchise_agreements.signed_by_name,
            signed_by_email = franchise_agreements.signed_by_email,
@@ -2781,7 +2817,9 @@ async function upsertFranchiseAgreement(req, res) {
           initialFeeCents,
           royaltyBps,
           marketingFeeBps,
-          body.territory_exclusive === true,
+          // NOT NULL column: omitted exclusivity inserts the stored or
+          // default value, and the ON CONFLICT COALESCE keeps it.
+          territoryExclusive ?? existing?.territory_exclusive ?? false,
           termYears,
           // Review P2-9-F09: applicant signature fields are always NULL on
           // admin upsert; only the applicant sign endpoint writes them.
@@ -2814,7 +2852,29 @@ async function upsertFranchiseAgreement(req, res) {
       );
 
       await client.query('COMMIT');
+      // G12S-A2 (D-2394): agreement economics never change silently.
+      // When HQ changes fee, rates, currency, exclusivity, or term on an
+      // existing agreement, the operator is notified. First creation is
+      // covered by the offer/status notices. Amendment or re-sign shape
+      // for signed agreements stays an Emile call; this leg only bounds
+      // the values and ends the silence.
+      const economicsChanged = !!existing && (
+        (initialFeeCents != null && initialFeeCents !== existing.initial_fee_cents)
+        || (royaltyBps != null && royaltyBps !== existing.royalty_bps)
+        || (marketingFeeBps != null && marketingFeeBps !== existing.marketing_fee_bps)
+        || (agreementCurrency != null && agreementCurrency !== existing.currency)
+        || (territoryExclusive != null && territoryExclusive !== existing.territory_exclusive)
+        || (termYears != null && termYears !== existing.term_years)
+      );
       const bundle = await fetchFranchiseApplicationBundle(id);
+      if (economicsChanged) {
+        await notifyFranchiseOperator({
+          applicationId: id, type: 'franchise_agreement_updated', params: {},
+          actionUrl: '/franchise/status',
+          idempotencyKey: `franchise-agreement-updated:${id}:${bundle.agreement?.updated_at || ''}`,
+          excludeUserId: req.user?.id,
+        });
+      }
       return res.json(bundle);
     } catch (err) {
       await client.query('ROLLBACK');
@@ -2995,6 +3055,12 @@ async function recordFranchiseFeeCollection(req, res) {
       if (agreement && waived && Number(agreement.collected_cents) > 0) {
         await client.query('ROLLBACK');
         return res.status(409).json({ error: 'The initial fee was already collected and cannot be waived.', code: 'fee_already_collected' });
+      }
+      // G12S-A4 (D-2397): a waiver is a settled record. Re-waiving must
+      // not overwrite the original reason, decision maker, or time.
+      if (agreement && waived && agreement.waived) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'The initial fee was already waived; the original waiver record stands.', code: 'fee_already_waived' });
       }
       if (agreement && !waived && agreement.waived) {
         await client.query('ROLLBACK');
@@ -4349,6 +4415,10 @@ async function updateLaunchPlanStep(req, res) {
     if (dueDate === undefined) {
       return res.status(400).json({ error: 'due_date must be a YYYY-MM-DD date.', code: 'invalid_launch_plan_due_date' });
     }
+    // G12R-A5 residual (D-2397): the edit door obeys the create door.
+    if (dueDate && dueDate < new Date().toISOString().slice(0, 10)) {
+      return res.status(400).json({ error: 'due_date cannot be in the past.', code: 'invalid_launch_plan_due_date' });
+    }
     updates.push(`due_date = $${idx++}`);
     values.push(dueDate);
   }
@@ -4724,6 +4794,10 @@ async function updateLocationMilestone(req, res) {
     const dueDate = parseDueDate(body.due_date);
     if (dueDate === undefined) {
       return res.status(400).json({ error: 'due_date must be a YYYY-MM-DD date.', code: 'invalid_milestone_due_date' });
+    }
+    // G12R-A5 residual (D-2397): the edit door obeys the create door.
+    if (dueDate && dueDate < new Date().toISOString().slice(0, 10)) {
+      return res.status(400).json({ error: 'due_date cannot be in the past.', code: 'invalid_milestone_due_date' });
     }
     updates.push(`due_date = $${idx++}`);
     values.push(dueDate);
@@ -6761,7 +6835,7 @@ const UUID_RE = /^[0-9a-f-]{36}$/i;
 // filters — this helper trusts them.
 // G12-B6 (D-660): the ticket-queue filter builder, shared by the page
 // and the true-total count so the two can never drift apart.
-function buildTicketConditions(applicationId, { status = 'all', locationId = null, category = null } = {}) {
+function buildTicketConditions(applicationId, { status = 'all', locationId = null, category = null, requesterId = null } = {}) {
   const conditions = ['t.franchise_application_id = $1'];
   const params = [applicationId];
   if (status === 'open') {
@@ -6774,6 +6848,11 @@ function buildTicketConditions(applicationId, { status = 'all', locationId = nul
     params.push(category);
     conditions.push(`t.category = $${params.length}`);
   }
+  if (requesterId) {
+    // G12S-B4 (D-2395): member read-back is own-scope only.
+    params.push(requesterId);
+    conditions.push(`t.user_id = $${params.length}`);
+  }
   if (locationId === 'unassigned') {
     conditions.push('t.franchise_location_id IS NULL');
   } else if (locationId) {
@@ -6783,8 +6862,8 @@ function buildTicketConditions(applicationId, { status = 'all', locationId = nul
   return { conditions, params };
 }
 
-async function fetchTerritoryTickets(applicationId, { status = 'all', locationId = null, limit = 100, category = null, before = null } = {}) {
-  const { conditions, params } = buildTicketConditions(applicationId, { status, locationId, category });
+async function fetchTerritoryTickets(applicationId, { status = 'all', locationId = null, limit = 100, category = null, before = null, requesterId = null } = {}) {
+  const { conditions, params } = buildTicketConditions(applicationId, { status, locationId, category, requesterId });
   // G12-B6 (D-660): keyset cursor — the last shown ticket's id. The
   // cursor row's created_at anchors the page; an unknown cursor id is
   // a 404, not an empty page.
@@ -6823,8 +6902,8 @@ async function fetchTerritoryTickets(applicationId, { status = 'all', locationId
 // G12-B6 (D-660): the true queue total under the same filters — the
 // list endpoint used to report total as the page length, so a queue
 // over 100 silently looked complete.
-async function countTerritoryTickets(applicationId, { status = 'all', locationId = null, category = null } = {}) {
-  const { conditions, params } = buildTicketConditions(applicationId, { status, locationId, category });
+async function countTerritoryTickets(applicationId, { status = 'all', locationId = null, category = null, requesterId = null } = {}) {
+  const { conditions, params } = buildTicketConditions(applicationId, { status, locationId, category, requesterId });
   const { rows } = await db.query(
     `SELECT COUNT(*)::int AS total FROM support_tickets t
       WHERE ${conditions.join(' AND ')}`,
@@ -7231,8 +7310,9 @@ async function fetchEscalations(applicationId) {
        LEFT JOIN franchise_locations l ON l.id = t.franchise_location_id
        LEFT JOIN users u ON u.id = e.escalated_by
       WHERE e.application_id = $1
+        AND ($2::uuid IS NULL OR e.member_user_id = $2 OR e.escalated_by = $2)
       ORDER BY e.created_at DESC, e.id DESC`,
-    [applicationId]
+    [applicationId, ownUserId]
   );
   return rows.map((row) => ({
     ...row,
@@ -7721,21 +7801,27 @@ async function listMyRemediations(req, res) {
          LEFT JOIN franchise_locations l ON l.id = t.franchise_location_id
          LEFT JOIN users u ON u.id = r.owner_user_id
         WHERE r.owner_user_id = $1
+          -- G12S-B4 (D-2395): scope by the remediation's own territory,
+          -- not the ticket's current link, and include the manager leg
+          -- so a manager-only owner sees their assignments.
           AND EXISTS (
             SELECT 1 FROM franchise_applications fa2
-             WHERE fa2.id = t.franchise_application_id AND ${notDeadSql('fa2.status')}
+             WHERE fa2.id = r.application_id AND ${notDeadSql('fa2.status')}
           )
           AND EXISTS (
             SELECT 1 FROM franchise_applications fa
-             WHERE fa.id = t.franchise_application_id AND fa.owner_user_id = $1
+             WHERE fa.id = r.application_id AND fa.owner_user_id = $1
             UNION
             SELECT 1 FROM franchise_territory_invitations i
-             WHERE i.application_id = t.franchise_application_id
+             WHERE i.application_id = r.application_id
                AND lower(i.email) = lower((SELECT email FROM users WHERE id = $1))
                AND i.status = 'accepted'
             UNION
             SELECT 1 FROM franchise_opening_team_members m
-             WHERE m.application_id = t.franchise_application_id AND m.helper_user_id = $1
+             WHERE m.application_id = r.application_id AND m.helper_user_id = $1
+            UNION
+            SELECT 1 FROM franchise_location_managers lm
+             WHERE lm.application_id = r.application_id AND lm.manager_user_id = $1
           )
         ORDER BY r.due_date ASC, r.created_at DESC, r.id DESC`,
       [req.user?.id]
@@ -8703,8 +8789,8 @@ async function listTerritoryTicketsAsAdmin(req, res) {
 const POLICY_QUESTION_CATEGORY = 'policy_question';
 const POLICY_QUESTION_PRIORITIES = new Set(['low', 'normal', 'high', 'urgent']);
 
-async function fetchPolicyQuestions(applicationId, { limit = 100, before = null } = {}) {
-  return fetchTerritoryTickets(applicationId, { status: 'all', category: POLICY_QUESTION_CATEGORY, limit, before });
+async function fetchPolicyQuestions(applicationId, { limit = 100, before = null, requesterId = null } = {}) {
+  return fetchTerritoryTickets(applicationId, { status: 'all', category: POLICY_QUESTION_CATEGORY, limit, before, requesterId });
 }
 
 async function createPolicyQuestionCore(client, applicationId, actorId, {
@@ -8783,11 +8869,16 @@ async function createPolicyQuestion(req, res) {
     try {
       await client.query('BEGIN');
       const owned = await loadOperatorApplication(client, id, req.user?.id);
-      if (!owned.application || !owned.isAssociated) {
+      // G12S-B4 (D-2395): a pure territory member (not applicant or
+      // operator) was 404'd by the association gate before the member
+      // check could run, so the member create door never opened.
+      if (!owned.application
+        || (!owned.isAssociated && !(await isTerritoryMember(client, id, req.user?.id)))) {
         await client.query('ROLLBACK');
         return res.status(404).json({ error: 'Franchise application not found.' });
       }
-      if (!owned.isOperator && !(await isTerritoryMember(client, id, req.user?.id))) {
+      const policyIsOperator = owned.isOperator;
+      if (!policyIsOperator && !(await isTerritoryMember(client, id, req.user?.id))) {
         await client.query('ROLLBACK');
         return res.status(403).json({
           error: 'Only the assigned operator or a territory member can ask a policy question for the territory.',
@@ -8824,8 +8915,11 @@ async function createPolicyQuestion(req, res) {
         actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
         idempotencyKey: `franchise-policy-question:${ticket.id}`,
       });
-      const policyQuestions = await fetchPolicyQuestions(id);
-      const pqTotal = await countTerritoryTickets(id, { status: 'all', category: POLICY_QUESTION_CATEGORY });
+      // G12S-B4 (D-2395): a member creator reads back only their own
+      // questions, never the whole territory list.
+      const pqScope = policyIsOperator ? null : req.user?.id;
+      const policyQuestions = await fetchPolicyQuestions(id, { requesterId: pqScope });
+      const pqTotal = await countTerritoryTickets(id, { status: 'all', category: POLICY_QUESTION_CATEGORY, requesterId: pqScope });
       return res.status(201).json({ ticket, policy_questions: policyQuestions, total: pqTotal });
     } catch (err) {
       await client.query('ROLLBACK');
@@ -8845,19 +8939,30 @@ async function createPolicyQuestion(req, res) {
 // ticket reply), never here: the answer belongs to the ticket thread.
 async function listPolicyQuestions(req, res, { asAdmin = false } = {}) {
   const { id } = req.params;
+  // G12S-B4 (D-2395): operator and HQ see the territory list; a member
+  // who may ask may read back their own questions only. Widening to
+  // all-member reads stays the D-349/D-292 call.
+  let pqRequesterId = null;
   try {
     if (!asAdmin) {
       const client = await db.connect();
       try {
         const owned = await loadOperatorApplication(client, id, req.user?.id);
         if (!owned.application || !owned.isAssociated) {
-          return res.status(404).json({ error: 'Franchise application not found.' });
-        }
-        if (!owned.isOperator) {
-          return res.status(403).json({
-            error: 'Only the assigned operator can view territory policy questions.',
-            code: 'franchise_operator_only',
-          });
+          const isMember = owned.application
+            ? await isTerritoryMember(client, id, req.user?.id) : false;
+          if (!isMember) {
+            return res.status(404).json({ error: 'Franchise application not found.' });
+          }
+          pqRequesterId = req.user?.id;
+        } else if (!owned.isOperator) {
+          if (!(await isTerritoryMember(client, id, req.user?.id))) {
+            return res.status(403).json({
+              error: 'Only the assigned operator or a territory member can view policy questions.',
+              code: 'franchise_operator_only',
+            });
+          }
+          pqRequesterId = req.user?.id;
         }
       } finally {
         client.release();
@@ -8874,8 +8979,8 @@ async function listPolicyQuestions(req, res, { asAdmin = false } = {}) {
       return res.status(400).json({ error: 'before must be a ticket id.', code: 'invalid_ticket_cursor' });
     }
     const [policyQuestions, pqTotal] = await Promise.all([
-      fetchPolicyQuestions(id, { limit: pqLimit, before: pqBefore }),
-      countTerritoryTickets(id, { status: 'all', category: POLICY_QUESTION_CATEGORY }),
+      fetchPolicyQuestions(id, { limit: pqLimit, before: pqBefore, requesterId: pqRequesterId }),
+      countTerritoryTickets(id, { status: 'all', category: POLICY_QUESTION_CATEGORY, requesterId: pqRequesterId }),
     ]);
     return res.json({
       application_id: id, policy_questions: policyQuestions, total: pqTotal,
@@ -9301,7 +9406,7 @@ async function listOpsAppointmentsAsAdmin(req, res) {
 // (open/in_progress) per assignment, or per member + module + location
 // when unassigned (409). HQ sees a training-escalation queue per
 // territory and resolves it; the operator escalates and reads.
-async function fetchTrainingEscalations(applicationId) {
+async function fetchTrainingEscalations(applicationId, { ownUserId = null } = {}) {
   const { rows } = await db.query(
     `SELECT e.*,
             a.module_title AS assignment_module_title,
@@ -9441,9 +9546,12 @@ async function escalateTraining(req, res, { asAdmin = false } = {}) {
     const client = await db.connect();
     try {
       await client.query('BEGIN');
+      let escalateIsOperator = asAdmin;
       if (!asAdmin) {
         const owned = await loadOperatorApplication(client, id, req.user?.id);
-        if (!owned.application || !owned.isAssociated) {
+        escalateIsOperator = owned.isOperator;
+        if (!owned.application
+          || (!owned.isAssociated && !(await isTerritoryMember(client, id, req.user?.id)))) {
           await client.query('ROLLBACK');
           return res.status(404).json({ error: 'Franchise application not found.' });
         }
@@ -9478,8 +9586,13 @@ async function escalateTraining(req, res, { asAdmin = false } = {}) {
           return res.status(404).json({ error: 'Franchise application not found.' });
         }
       }
+      // G12S-B4 (D-2395): a member escalating without naming a member
+      // is escalating their own gap; default to the caller instead of
+      // refusing for a missing member the own-scope rule already fixed.
+      const effectiveMemberUserId = memberUserId
+        || (!asAdmin && !escalateIsOperator && !assignmentId ? req.user?.id : null);
       const escalated = await escalateTrainingCore(client, id, req.user?.id, {
-        assignmentId, memberUserId, moduleTitle, locationId, reason,
+        assignmentId, memberUserId: effectiveMemberUserId, moduleTitle, locationId, reason,
       });
       if (escalated.error) {
         await client.query('ROLLBACK');
@@ -9500,7 +9613,11 @@ async function escalateTraining(req, res, { asAdmin = false } = {}) {
           idempotencyKey: `franchise-training-escalated:${escalated.escalation.id}:${escalated.escalation.member_user_id}`,
         });
       }
-      const trainingEscalations = await fetchTrainingEscalations(id);
+      // G12S-B4 (D-2395): a member creator reads back only their own
+      // escalations, never the whole territory list.
+      const trainingEscalations = await fetchTrainingEscalations(id, {
+        ownUserId: asAdmin ? null : (escalateIsOperator ? null : req.user?.id),
+      });
       return res.status(201).json({
         training_escalation: escalated.escalation,
         training_escalations: trainingEscalations,
@@ -9524,19 +9641,29 @@ async function escalateTrainingAsAdmin(req, res) {
 
 async function listTrainingEscalations(req, res, { asAdmin = false } = {}) {
   const { id } = req.params;
+  // G12S-B4 (D-2395): operator and HQ see the territory list; a member
+  // reads back escalations about or by themselves only.
+  let teOwnUserId = null;
   try {
     if (!asAdmin) {
       const client = await db.connect();
       try {
         const owned = await loadOperatorApplication(client, id, req.user?.id);
         if (!owned.application || !owned.isAssociated) {
-          return res.status(404).json({ error: 'Franchise application not found.' });
-        }
-        if (!owned.isOperator) {
-          return res.status(403).json({
-            error: 'Only the assigned operator can view territory training escalations.',
-            code: 'franchise_operator_only',
-          });
+          const isMember = owned.application
+            ? await isTerritoryMember(client, id, req.user?.id) : false;
+          if (!isMember) {
+            return res.status(404).json({ error: 'Franchise application not found.' });
+          }
+          teOwnUserId = req.user?.id;
+        } else if (!owned.isOperator) {
+          if (!(await isTerritoryMember(client, id, req.user?.id))) {
+            return res.status(403).json({
+              error: 'Only the assigned operator or a territory member can view training escalations.',
+              code: 'franchise_operator_only',
+            });
+          }
+          teOwnUserId = req.user?.id;
         }
       } finally {
         client.release();
@@ -9547,7 +9674,7 @@ async function listTrainingEscalations(req, res, { asAdmin = false } = {}) {
         return res.status(404).json({ error: 'Franchise application not found.' });
       }
     }
-    const trainingEscalations = await fetchTrainingEscalations(id);
+    const trainingEscalations = await fetchTrainingEscalations(id, { ownUserId: teOwnUserId });
     return res.json({ application_id: id, training_escalations: trainingEscalations, total: trainingEscalations.length });
   } catch (err) {
     logger.error('Error listing franchise training escalations', { id, err: err.message });
@@ -11441,6 +11568,21 @@ function validateCandidateLocationFields(body) {
   };
 }
 
+// G12S-B6 (D-2396): one territory check for candidate create and edit.
+// A candidate with some geography must sit inside an included area when
+// the boundary is defined; a geography-free candidate stays allowed
+// (explicit unknown, flippable) and is checked once geography is added.
+async function candidateOutsideTerritory(client, applicationId, { city, region, country }) {
+  const { rows: areaRows } = await client.query(
+    `SELECT country, region, city FROM franchise_territory_areas
+      WHERE application_id = $1 AND area_type = 'included'`, [applicationId]);
+  if (!areaRows.length || (!country && !region && !city)) return false;
+  return !areaRows.some((area) =>
+    (!country || !area.country || area.country === country)
+    && (!region || !area.region || area.region.toLowerCase() === region.toLowerCase())
+    && (!city || !area.city || area.city.toLowerCase() === city.toLowerCase()));
+}
+
 async function createCandidateLocation(req, res, { asAdmin = false } = {}) {
   const validated = validateCandidateLocationFields(req.body);
   if (validated.error) return res.status(validated.error.status).json(validated.error.body);
@@ -11470,20 +11612,9 @@ async function createCandidateLocation(req, res, { asAdmin = false } = {}) {
           return res.status(404).json({ error: 'Franchise application not found.' });
         }
       }
-      // G12R-B5: a candidate outside the territory areas is refused
-      // when the territory boundary is defined.
-      const { rows: areaRows } = await client.query(
-        `SELECT country, region, city FROM franchise_territory_areas
-          WHERE application_id = $1 AND area_type = 'included'`, [id]);
-      if (areaRows.length && (country || region || city)) {
-        const inside = areaRows.some((area) =>
-          (!country || !area.country || area.country === country)
-          && (!region || !area.region || area.region.toLowerCase() === region.toLowerCase())
-          && (!city || !area.city || area.city.toLowerCase() === city.toLowerCase()));
-        if (!inside) {
-          await client.query('ROLLBACK');
-          return res.status(409).json({ error: 'That candidate location is outside this territory.', code: 'candidate_outside_territory' });
-        }
+      if (await candidateOutsideTerritory(client, id, { city, region, country })) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ error: 'That candidate location is outside this territory.', code: 'candidate_outside_territory' });
       }
       const { rows } = await client.query(
         `INSERT INTO franchise_candidate_locations
@@ -11674,6 +11805,22 @@ async function updateCandidateLocation(req, res, { asAdmin = false } = {}) {
             error: 'Candidate location details can no longer be edited.',
             code: 'candidate_edit_locked',
           });
+        }
+      }
+      // G12S-B6 (D-2396): field edits run the same territory check as
+      // create, on the merged geography, so an edit cannot move a
+      // candidate outside the territory after creation.
+      if (validatedFields
+        && (validatedFields.city !== undefined || validatedFields.region !== undefined
+          || validatedFields.country !== undefined)) {
+        const merged = {
+          city: validatedFields.city !== undefined ? validatedFields.city : candidate.city,
+          region: validatedFields.region !== undefined ? validatedFields.region : candidate.region,
+          country: validatedFields.country !== undefined ? validatedFields.country : candidate.country,
+        };
+        if (await candidateOutsideTerritory(client, id, merged)) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ error: 'That candidate location is outside this territory.', code: 'candidate_outside_territory' });
         }
       }
       const updates = [];

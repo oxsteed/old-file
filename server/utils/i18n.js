@@ -2549,6 +2549,22 @@ const T = {
       ar: 'تم {decision} موقع مرشح.',
     },
   },
+  franchise_agreement_updated: {
+    title: {
+      en: 'Your franchise agreement terms were updated',
+      fr: 'Les conditions de votre accord de franchise ont été mises à jour',
+      es: 'Las condiciones de tu acuerdo de franquicia fueron actualizadas',
+      ht: 'Yo mete kondisyon akò franchiz ou ajou',
+      ar: 'تم تحديث شروط اتفاقية الامتياز الخاصة بك',
+    },
+    body: {
+      en: 'Headquarters updated your franchise agreement terms. Open your application to review them.',
+      fr: 'Le siège a mis à jour les conditions de votre accord de franchise. Ouvrez votre demande pour les consulter.',
+      es: 'La sede actualizó las condiciones de tu acuerdo de franquicia. Abre tu solicitud para revisarlas.',
+      ht: 'Katye jeneral mete kondisyon akò franchiz ou ajou. Louvri aplikasyon ou pou w revize yo.',
+      ar: 'قام المقر الرئيسي بتحديث شروط اتفاقية الامتياز الخاصة بك. افتح طلبك لمراجعتها.',
+    },
+  },
   franchise_candidate_proposed: {
     title: {
       en: 'A franchise candidate location was proposed',
@@ -4398,6 +4414,13 @@ const EMAIL_TEMPLATES = {
       ar: 'عرض الطلب',
     },
     franchise_candidate_decided: {
+      en: 'View Application',
+      fr: 'Voir la demande',
+      es: 'Ver solicitud',
+      ht: 'Gade aplikasyon an',
+      ar: 'عرض الطلب',
+    },
+    franchise_agreement_updated: {
       en: 'View Application',
       fr: 'Voir la demande',
       es: 'Ver solicitud',
