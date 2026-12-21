@@ -97,6 +97,8 @@ export default function ConversationList({
   // pane has exactly one; the Done button and bulk bar still render while
   // selectMode is on. Other surfaces keep the toggle (default false).
   hideSelectToggle = false,
+  searchQuery = null,
+  onSearchQueryChange = null,
 
 }) {
   const { t, i18n } = useTranslation();
@@ -485,6 +487,8 @@ export default function ConversationList({
     >
       {showSearch ? (
         <ConversationListSearch
+          query={searchQuery}
+          onQueryChange={onSearchQueryChange}
           onSearchStateChange={setServerSearch}
           onJumpToMessage={handleJumpToMessage}
         />

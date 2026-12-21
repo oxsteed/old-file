@@ -102,12 +102,40 @@ export default function MessageAttachments({ attachments, metadata }) {
           );
         }
         if (isVideoAttachment(att)) {
+          const state = imageState[key] || { status: 'loading', attempt: 0 };
+          const retrySrc = state.attempt > 0
+            ? `${att.url}${String(att.url).includes('?') ? '&' : '?'}oxsRetry=${state.attempt}`
+            : att.url;
           return (
             <figure key={key} className="msg-media-video-figure">
-              {/* eslint-disable-next-line jsx-a11y/media-has-caption */}
-              <video className="msg-media-video" src={att.url} controls preload="metadata">
-                {t('msgMedia.video.unsupported')}
-              </video>
+              {state.status === 'error' ? (
+                <div className="msg-media-image-error" role="alert">
+                  <ImageOff size={22} aria-hidden />
+                  <span>{t('msgMedia.videoLoadFailed')}</span>
+                  <button
+                    type="button"
+                    className="msg-media-image-retry"
+                    onClick={() => setImageState((prev) => ({ ...prev, [key]: { status: 'retrying', attempt: state.attempt + 1 } }))}
+                    data-track-private
+                  >
+                    <RotateCcw size={15} aria-hidden />
+                    {t('messages.retry')}
+                  </button>
+                </div>
+              ) : (
+                /* eslint-disable-next-line jsx-a11y/media-has-caption */
+                <video
+                  key={state.attempt}
+                  className="msg-media-video"
+                  src={retrySrc}
+                  controls
+                  preload="metadata"
+                  onLoadedData={() => setImageState((prev) => ({ ...prev, [key]: { ...state, status: 'loaded' } }))}
+                  onError={() => setImageState((prev) => ({ ...prev, [key]: { ...state, status: 'error' } }))}
+                >
+                  {t('msgMedia.video.unsupported')}
+                </video>
+              )}
               {att.caption && <figcaption className="msg-media-caption">{att.caption}</figcaption>}
               <div className="msg-media-file-meta">
                 <span>{attachmentTypeLabel(att)}</span>

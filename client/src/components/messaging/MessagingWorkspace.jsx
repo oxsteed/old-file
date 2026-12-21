@@ -55,6 +55,7 @@ import {
   rowHasUnread,
 } from './messengerShellState';
 import { useMessageKeyboardNav } from './useMessageKeyboardNav';
+import { conversationMatchesQuery } from './msgSearchUtils';
 import { stripQuoteMarkers } from '../helperProfile/chat/messengerQuotes.js';
 import { useMessageDisplayPrefs } from './useMessageDisplayPrefs';
 import MessageSettingsPanel from './MessageSettingsPanel';
@@ -346,7 +347,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       setConvHasMore(pageHasMore);
     } catch (err) {
       console.error('Failed to load conversations:', err);
-      setLoadError(err.response?.data?.error || t('messages.loadFailed'));
+      setLoadError(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.loadFailed')));
     } finally {
       setLoading(false);
       page.loadingMore = false;
@@ -605,32 +606,18 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     [conversations, userId, newInbound]
   );
 
-  const filteredConversations = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    return conversations.filter((conv) => {
-      if (!matchesListFilter(conv, filter, { userId, newInbound })) return false;
-      if (!conversationMatchesSide(userId, conv, sideFilter)) return false;
-      if (!q) return true;
-      return [
-        conv.other_user_name,
-        conv.conversation_business_name,
-        conv.helper_business_name,
-        conv.job_title,
-        conv.last_message,
-        conv.guest_email,
-      ].filter(Boolean).join(' ').toLowerCase().includes(q);
-    });
-  }, [conversations, query, filter, sideFilter, newInbound, userId]);
+  const filteredConversations = useMemo(() => conversations.filter((conv) => (
+    matchesListFilter(conv, filter, { userId, newInbound })
+    && conversationMatchesSide(userId, conv, sideFilter)
+    && conversationMatchesQuery(conv, query)
+  )), [conversations, query, filter, sideFilter, newInbound, userId]);
 
-  const filteredArchivedConversations = useMemo(() => {
-    const q = query.trim().toLowerCase();
-    if (!q) return archivedConversations;
-    return archivedConversations.filter((conv) => [
-      conv.other_user_name,
-      conv.job_title,
-      conv.conversation_business_name,
-    ].filter(Boolean).join(' ').toLowerCase().includes(q));
-  }, [archivedConversations, query]);
+  const filteredArchivedConversations = useMemo(
+    () => archivedConversations.filter((conv) => conversationMatchesQuery(conv, query)),
+    [archivedConversations, query],
+  );
+  // D-2414: selection cannot outlive the filter/query that produced it.
+  useEffect(() => { setSelectedIds(new Set()); }, [query, filter, sideFilter]);
 
   // Typeahead items for the conversation search: participant names and subjects,
   // deduped so repeated conversations with the same person show once.
@@ -670,7 +657,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       setConversations((previous) => previous.map((conv) => ({ ...conv, unread_count: 0 })));
       toast.success(t('msgNotify.markedAllRead'));
     } catch (err) {
-      toast.error(err.response?.data?.error || t('messages.loadFailed'));
+      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.loadFailed')));
     }
   };
 
@@ -761,7 +748,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         else navigate(`${basePath}${listSearchString()}`);
       }
     } catch (err) {
-      toast.error(err.response?.data?.error || t('messages.restoreFailed', { defaultValue: 'Failed to restore conversation' }));
+      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.restoreFailed')));
     } finally {
       setArchiveActionId(null);
     }
@@ -786,7 +773,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         else navigate(`${basePath}${listSearchString()}`);
       }
     } catch (err) {
-      toast.error(err.response?.data?.error || t('messages.archiveFailed', { defaultValue: 'Failed to archive conversation' }));
+      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.archiveFailed')));
     } finally {
       setArchiveActionId(null);
     }
@@ -813,7 +800,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       toast.success(t(next ? 'msgList.pinnedToast' : 'msgList.unpinnedToast'));
     } catch (err) {
       patchConversation(id, { is_pinned: !next });
-      toast.error(err.response?.data?.error || t('messages.loadFailed'));
+      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t(next ? 'msgList.pinFailed' : 'msgList.unpinFailed')));
     }
   };
 
@@ -827,7 +814,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       toast.success(t(next ? 'msgShell.starredToast' : 'msgShell.unstarredToast'));
     } catch (err) {
       patchConversation(id, { is_starred: !next });
-      toast.error(err.response?.data?.error || t('messages.loadFailed'));
+      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t(next ? 'msgList.starFailed' : 'msgList.unstarFailed')));
     }
   };
 
@@ -841,7 +828,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       toast.success(t(next ? 'msgList.mutedToast' : 'msgList.unmutedToast'));
     } catch (err) {
       patchConversation(id, { is_muted: !next });
-      toast.error(err.response?.data?.error || t('messages.loadFailed'));
+      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t(next ? 'msgList.muteFailed' : 'msgList.unmuteFailed')));
     }
   };
 
@@ -857,7 +844,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         return next;
       });
     } catch (err) {
-      toast.error(err.response?.data?.error || t('messages.loadFailed'));
+      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.loadFailed')));
     }
   };
 
@@ -881,13 +868,14 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const runBulk = async (ids, action, toastKey) => {
     const results = await Promise.allSettled(ids.map((id) => action(id)));
     const failed = results.filter((r) => r.status === 'rejected').length;
+    const rateLimited = results.some((r) => r.status === 'rejected' && r.reason?.response?.status === 429);
     const done = ids.length - failed;
     if (done > 0) {
       toast.success(t(toastKey, { count: done }));
       setSelectedIds(new Set());
       await fetchConversations();
     }
-    if (failed > 0) toast.error(t('msgList.bulk.failed'));
+    if (failed > 0) toast.error(rateLimited ? t('messages.rateLimitedWait') : t('msgList.bulk.failed'));
   };
 
   const bulkMarkRead = (ids) => runBulk(
@@ -918,7 +906,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         toast.success(t('messages.archived'));
         await fetchConversations();
       } catch (err) {
-        toast.error(err.response?.data?.error || t('messages.archiveFailed', { defaultValue: 'Failed to archive conversation' }));
+        toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.archiveFailed')));
       }
       return;
     }
@@ -1362,6 +1350,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                   // and the list's own Select toggle is hidden because the
                   // pane header owns the one Select button.
                   showSearch={showAdvancedFilters}
+                  searchQuery={query}
+                  onSearchQueryChange={setQuery}
                   hideSelectToggle
                   getUnread={(conv) => rowHasUnread(conv, newInbound)}
                   getDraftPreview={(conv) => loadConversationDraftPreview({

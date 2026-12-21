@@ -2,7 +2,7 @@ const express = require('express');
 const router = express.Router();
 const { authenticate } = require('../middleware/auth');
 const { rejectImpersonated } = require('../middleware/rejectImpersonated');
-const { conversationMessageLimiter, userChatLimiter, userUploadLimiter, strictLimiter } = require('../middleware/rateLimiter');
+const { conversationMessageLimiter, userChatLimiter, messageTriageLimiter, userUploadLimiter, strictLimiter } = require('../middleware/rateLimiter');
 const upload = require('../middleware/upload');
 const validateFileUpload = require('../middleware/validateFileUpload');
 const pool = require('../db');
@@ -147,40 +147,40 @@ router.get('/conversations/:conversationId/gallery', getThreadGallery);
 router.post('/conversations/:conversationId', rejectImpersonated, userChatLimiter, conversationMessageLimiter, rejectConversationLeaver, rejectPausedConversation, sendMessage);
 
 // DELETE /api/messages/conversations/:conversationId/:messageId - Delete a message
-router.delete('/conversations/:conversationId/:messageId', userChatLimiter, conversationMessageLimiter, rejectConversationLeaver, deleteMessage);
+router.delete('/conversations/:conversationId/:messageId', messageTriageLimiter, rejectConversationLeaver, deleteMessage);
 
 // PUT /api/messages/conversations/:conversationId/:messageId - Edit a message
-router.put('/conversations/:conversationId/:messageId', userChatLimiter, conversationMessageLimiter, rejectConversationLeaver, editMessage);
+router.put('/conversations/:conversationId/:messageId', messageTriageLimiter, rejectConversationLeaver, editMessage);
 
 // GET /api/messages/conversations/:conversationId/:messageId/reactions - Get all reactions for a message
 router.get('/conversations/:conversationId/:messageId/reactions', getMessageReactions);
 
 // POST /api/messages/conversations/:conversationId/:messageId/reactions - Add a reaction
-router.post('/conversations/:conversationId/:messageId/reactions', userChatLimiter, conversationMessageLimiter, addReaction);
+router.post('/conversations/:conversationId/:messageId/reactions', messageTriageLimiter, addReaction);
 
 // DELETE /api/messages/conversations/:conversationId/:messageId/reactions - Remove a reaction
-router.delete('/conversations/:conversationId/:messageId/reactions', userChatLimiter, conversationMessageLimiter, removeReaction);
+router.delete('/conversations/:conversationId/:messageId/reactions', messageTriageLimiter, removeReaction);
 
 // GET /api/messages/archived - Get archived conversations for current user
 router.get('/archived', getArchivedConversations);
 
 // POST /api/messages/conversations/:conversationId/archive - Archive a conversation
-router.post('/conversations/:conversationId/archive', userChatLimiter, archiveConversation);
+router.post('/conversations/:conversationId/archive', messageTriageLimiter, archiveConversation);
 
 // POST /api/messages/conversations/:conversationId/restore - Restore an archived conversation
-router.post('/conversations/:conversationId/restore', userChatLimiter, restoreConversation);
+router.post('/conversations/:conversationId/restore', messageTriageLimiter, restoreConversation);
 
 // ── List triage (slice A, items 3, 4, 9) ────────────────────────────────────
 // Per-user pin/mute state and a dedicated mark-read endpoint for bulk triage.
 // All five handlers validate list access (participant or active business rep,
 // guest inquiry helper or rep) before touching state.
-router.post('/conversations/:conversationId/pin', userChatLimiter, pinConversation);
-router.delete('/conversations/:conversationId/pin', userChatLimiter, unpinConversation);
-router.post('/conversations/:conversationId/mute', userChatLimiter, muteConversation);
-router.delete('/conversations/:conversationId/mute', userChatLimiter, unmuteConversation);
-router.post('/conversations/:conversationId/star-conversation', userChatLimiter, starConversation);
-router.delete('/conversations/:conversationId/star-conversation', userChatLimiter, unstarConversation);
-router.post('/conversations/:conversationId/read', userChatLimiter, markConversationRead);
+router.post('/conversations/:conversationId/pin', messageTriageLimiter, pinConversation);
+router.delete('/conversations/:conversationId/pin', messageTriageLimiter, unpinConversation);
+router.post('/conversations/:conversationId/mute', messageTriageLimiter, muteConversation);
+router.delete('/conversations/:conversationId/mute', messageTriageLimiter, unmuteConversation);
+router.post('/conversations/:conversationId/star-conversation', messageTriageLimiter, starConversation);
+router.delete('/conversations/:conversationId/star-conversation', messageTriageLimiter, unstarConversation);
+router.post('/conversations/:conversationId/read', messageTriageLimiter, markConversationRead);
 
 // POST /api/messages/conversations/:conversationId/attachments - Upload a file/image attachment
 // Accepts a single file under the field name "file" (max 10 MB, images + docs)
