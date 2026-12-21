@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import api from '../api/axios';
 import PageShell from '../components/PageShell';
+import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
 import FranchiseBoundarySummary from './FranchiseBoundarySummary';
 import FranchiseLaunchPlan from './FranchiseLaunchPlan';
 import FranchiseOpenLocations from './FranchiseOpenLocations';
@@ -939,17 +940,18 @@ export default function FranchiseTerritoryOpsPage() {
 
   if (territoryBlocked) {
     return (
-      <PageShell>
+      <PageShell hideNav hideFooter>
         <div className="min-h-screen bg-gray-950 text-white flex items-center justify-center px-4">
           <div className="max-w-lg text-center space-y-5">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-orange-500/10 text-orange-400 border border-orange-500/20">
               <Building2 size={13} />
               {t('franchiseTerritoryPage.noTerritory.badge')}
             </div>
-            <h1 className="text-2xl font-bold">{t('franchiseTerritoryPage.noTerritory.title')}</h1>
-            <p className="text-gray-400 text-sm leading-relaxed">
-              {t('franchiseTerritoryPage.noTerritory.description')}
-            </p>
+            <TenantIdentity workspaceLabel={t('franchiseTerritoryPage.noTerritory.title')} size="lg" className="justify-center">
+              <p className="text-gray-400 text-sm leading-relaxed mt-2">
+                {t('franchiseTerritoryPage.noTerritory.description')}
+              </p>
+            </TenantIdentity>
             <Link to="/franchise/status" className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition">
               {t('franchiseTerritoryPage.noTerritory.viewApplication')} <ArrowRight size={14} />
             </Link>
@@ -967,19 +969,20 @@ export default function FranchiseTerritoryOpsPage() {
     // to the offer instead of the generic apply flow.
     const offerPending = stats.acceptance_status === 'offered';
     return (
-      <PageShell>
+      <PageShell hideNav hideFooter>
         <div className="min-h-screen bg-gray-950 text-white flex items-center justify-center px-4">
           <div className="max-w-lg text-center space-y-5">
             <div className="inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-xs font-semibold bg-orange-500/10 text-orange-400 border border-orange-500/20">
               <Building2 size={13} />
               {t('franchiseTerritoryPage.noTerritory.badge')}
             </div>
-            <h1 className="text-2xl font-bold">{t('franchiseTerritoryPage.noTerritory.title')}</h1>
-            <p className="text-gray-400 text-sm leading-relaxed">
-              {offerPending
-                ? t('franchiseTerritoryPage.noTerritory.offeredDescription')
-                : t('franchiseTerritoryPage.noTerritory.description')}
-            </p>
+            <TenantIdentity workspaceLabel={t('franchiseTerritoryPage.noTerritory.title')} size="lg" className="justify-center">
+              <p className="text-gray-400 text-sm leading-relaxed mt-2">
+                {offerPending
+                  ? t('franchiseTerritoryPage.noTerritory.offeredDescription')
+                  : t('franchiseTerritoryPage.noTerritory.description')}
+              </p>
+            </TenantIdentity>
             <div className="flex gap-3 justify-center flex-wrap">
               <Link to="/franchise/status" className="flex items-center gap-2 px-4 py-2.5 rounded-full bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition">
                 {offerPending
@@ -999,21 +1002,22 @@ export default function FranchiseTerritoryOpsPage() {
   }
 
   return (
-    <PageShell>
+    <PageShell hideNav hideFooter>
       <div className="min-h-screen bg-gray-950 text-white px-4 py-8 md:px-8">
         <div className="max-w-6xl mx-auto space-y-6">
 
           {/* ── Header ─────────────────────────────────────────────── */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-            <div>
-              <div className="flex items-center gap-2 mb-1">
+            <TenantIdentity
+              name={loading ? null : app.brand_name}
+              workspaceLabel={t('tenantIdentity.franchiseTerritory')}
+              size="lg"
+            >
+              <p className="flex items-center gap-2 text-xs text-orange-400 font-semibold uppercase tracking-wide mt-1">
                 <MapPin size={14} className="text-orange-400" />
-                <p className="text-xs text-orange-400 font-semibold uppercase tracking-wide">
-                  {loading ? '…' : territory || t('franchiseTerritoryPage.header.territoryFallback')}
-                </p>
-              </div>
-              <h1 className="text-2xl font-bold">{t('franchiseTerritoryPage.header.title')}</h1>
-            </div>
+                {loading ? '…' : territory || t('franchiseTerritoryPage.header.territoryFallback')}
+              </p>
+            </TenantIdentity>
             <div className="flex items-center gap-2">
             <Link
               to="/franchise/my-locations"
@@ -1044,9 +1048,6 @@ export default function FranchiseTerritoryOpsPage() {
               <span className={`text-xs font-bold px-2.5 py-1 rounded-full capitalize ${STATUS_COLOR[app.status] ?? 'bg-gray-700 text-gray-300'}`}>
                 {app.status}
               </span>
-              {app.brand_name && (
-                <span className="text-sm font-semibold text-white">{app.brand_name}</span>
-              )}
               <span className="text-xs text-gray-500 ml-auto">
                 {t('franchiseTerritoryPage.status.agreementLabel')}: <span className="text-gray-300 capitalize">{app.agreement_status ?? '—'}</span>
                 {'  ·  '}
@@ -1687,6 +1688,7 @@ export default function FranchiseTerritoryOpsPage() {
             }
           </div>
 
+          <PoweredByOxSteed />
         </div>
       </div>
     </PageShell>

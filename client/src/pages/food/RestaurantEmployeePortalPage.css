@@ -1,6 +1,7 @@
 /* Restaurant employee portal shell (Phase 3, Track A). The restaurant's
-   accent drives the active tab and the logo fallback tile through
-   --portal-accent, set inline on .ep-root from brand_accent_hex. Layout
+   accent drives the active tab through --portal-accent, set inline on
+   .ep-root from brand_accent_hex; the header identity itself is the
+   shared TenantIdentity component. Layout
    uses flexbox and logical properties so the Arabic RTL layout (the app
    sets dir="rtl" on <html>) mirrors automatically. */
 
@@ -14,40 +15,6 @@
   display: flex;
   align-items: center;
   gap: 0.75rem;
-}
-
-.ep-logo,
-.ep-logo-fallback {
-  width: 56px;
-  height: 56px;
-  flex: none;
-  border-radius: 12px;
-}
-
-.ep-logo {
-  object-fit: cover;
-}
-
-.ep-logo-fallback {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--portal-accent, #ff8c00);
-  color: #fff;
-  font-size: 1.5rem;
-  font-weight: 700;
-}
-
-.ep-header-text h1 {
-  margin: 0;
-  font-size: 1.35rem;
-  line-height: 1.25;
-}
-
-.ep-header-text p {
-  margin: 0.15rem 0 0;
-  font-size: 0.9rem;
-  opacity: 0.75;
 }
 
 .ep-tabs {
@@ -232,19 +199,15 @@
 
 .ep-footer {
   margin-top: 2rem;
-  padding-top: 1rem;
   border-top: 1px solid rgba(128, 128, 128, 0.35);
-  text-align: center;
-  font-size: 0.8rem;
-  opacity: 0.6;
 }
 
 /* Portal Phase 0: header identity/actions, skeleton, support, QR,
    contrast-adjusted accent text, visible focus, touch targets. */
 .ep-header { flex-wrap: wrap; }
-.ep-header-text { flex: 1 1 12rem; min-width: 0; }
-.ep-header-identity { font-weight: 600; opacity: 1 !important; }
-.ep-header-meta { font-size: 0.85rem; }
+.ep-header-identity-block { flex: 1 1 12rem; min-width: 0; }
+.ep-header-identity { margin: 0.15rem 0 0; font-size: 0.9rem; font-weight: 600; }
+.ep-header-meta { margin: 0.15rem 0 0; font-size: 0.85rem; opacity: 0.75; }
 .ep-header-actions {
   display: flex; align-items: flex-end; gap: 0.5rem; flex-wrap: wrap;
 }
@@ -254,10 +217,6 @@
 .ep-tab-active {
   color: var(--portal-accent-text, var(--portal-accent, #ff8c00));
   box-shadow: inset 0 -3px 0 var(--portal-accent-text, var(--portal-accent, #ff8c00));
-}
-.ep-logo-fallback {
-  background: var(--portal-accent, #ff8c00);
-  color: var(--portal-accent-on, #fff);
 }
 .ep-root :focus-visible {
   outline: 3px solid var(--portal-accent-text, var(--portal-accent, #ff8c00));

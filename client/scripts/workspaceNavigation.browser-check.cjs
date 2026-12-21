@@ -48,7 +48,11 @@ test('workspace navigation defers inactive editors and remains usable during del
         };
       }
       const context = await browser.newContext({ viewport: { width, height: 900 } });
-      await context.addInitScript(({ language }) => { localStorage.setItem('oxs:language', language); localStorage.setItem('theme', language === 'ar' ? 'dark' : 'light'); }, { language });
+      // Seed a returning user's consent: without the consumer navbar
+      // the hub tabs sit under the fixed cookie banner at 390px and
+      // Playwright cannot click through it. The banner is not this
+      // test's subject; navigation during delayed loads is.
+      await context.addInitScript(({ language }) => { localStorage.setItem('oxs:language', language); localStorage.setItem('theme', language === 'ar' ? 'dark' : 'light'); localStorage.setItem('oxsteed_cookie_consent', JSON.stringify({ version: '2026-10-13', essential: true, analytics: false, marketing: false, functional: false })); }, { language });
       const page = await context.newPage();
       page.setDefaultTimeout(15000);
       const errors = [], assets = [];
@@ -88,7 +92,17 @@ test('workspace navigation defers inactive editors and remains usable during del
         await page.keyboard.press('Enter');
         await page.getByRole('status').filter({ hasText: catalog.businessHub.rooms.loadingWorkspace }).waitFor();
         assert.equal(await profileTab.getAttribute('aria-pressed'), 'true');
-        assert.equal(await page.locator('.ox-navbar').count(), 1);
+        // Tenant chrome, not consumer chrome: no Navbar/Footer on the
+        // hub; the tenant name leads, workspace label second, small
+        // Powered by OxSteed footer, exit link stays usable while the
+        // editor chunk is held.
+        assert.equal(await page.locator('.ox-navbar').count(), 0);
+        assert.equal(await page.locator('.site-footer').count(), 0);
+        assert.equal(await page.locator('.bh-header').getByRole('heading', { name: business.business_name, exact: true }).count(), 1);
+        assert.equal(await page.locator('.bh-header .ti-workspace').textContent(), catalog.tenantIdentity.businessHub);
+        assert.equal(await page.locator('.bh-page > .ti-powered-by').count(), 1);
+        assert.equal(await page.locator('.bh-page > .ti-powered-by').getByText(catalog.tenantIdentity.poweredBy, { exact: true }).count(), 1);
+        assert.ok(await page.getByRole('link', { name: catalog.tenantIdentity.exitHome, exact: true }).isEnabled());
         assert.ok(await tabs.getByRole('button', { name: catalog.businessHub.tabOverview, exact: true }).isEnabled());
         await tabs.getByRole('button', { name: catalog.businessHub.tabOverview, exact: true }).click();
         // The retained profile panel stays mounted under `hidden` while its

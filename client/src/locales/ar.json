@@ -5292,7 +5292,11 @@
   "tenantIdentity": {
     "poweredBy": "مدعوم من OxSteed",
     "restaurantOperations": "عمليات المطعم",
-    "kitchen": "المطبخ"
+    "kitchen": "المطبخ",
+    "businessHub": "مركز الأعمال",
+    "franchise": "الامتياز",
+    "franchiseTerritory": "منطقة الامتياز",
+    "exitHome": "الخروج إلى صفحة OxSteed الرئيسية"
   },
   "termsPage": {
     "title": "شروط الخدمة",
@@ -10242,9 +10246,7 @@
         "other": "أخرى"
       }
     },
-    "restaurantHeader": "مركز أعمال المطعم",
     "restaurantHeaderDesc": "افتح عمليات المطعم بسرعة، ثم أدر الفريق والاتصالات المشتركة من هنا.",
-    "serviceHeader": "مركز أعمال الخدمات",
     "serviceHeaderDesc": "أدر الخدمات والعملاء والجداول والرسائل والفواتير وفريقك في مساحة واحدة.",
     "restaurantMode": "عمليات المطعم",
     "serviceMode": "عمليات الخدمات",
@@ -27786,8 +27788,7 @@
       "applyNow": "تقديم طلب"
     },
     "header": {
-      "territoryFallback": "إقليمك",
-      "title": "عمليات الإقليم"
+      "territoryFallback": "إقليمك"
     },
     "actions": {
       "refresh": "تحديث"
@@ -34764,7 +34765,6 @@
       "notMember": "أنت لست عضوًا في فريق هذا المطعم.",
       "backToMyRestaurants": "العودة إلى مطاعمي",
       "employedBy": "موظف لدى {{restaurant}}",
-      "poweredBy": "Powered by OxSteed",
       "shared": {
         "period": "الفترة",
         "currentPeriod": "الفترة الحالية",

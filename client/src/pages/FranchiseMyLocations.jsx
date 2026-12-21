@@ -1,9 +1,8 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
-import { MapPin } from 'lucide-react';
 import api from '../api/axios';
-import Navbar from '../components/Navbar';
-import Footer from '../components/Footer';
+import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
 import './FranchiseApplicationDetail.css';
 
 const HEALTH_STATUS_KEYS = {
@@ -47,15 +46,13 @@ export default function FranchiseMyLocations() {
 
   return (
     <div className="fr-my-locations-page min-h-screen flex flex-col">
-      <Navbar />
       <main className="flex-1 mx-auto w-full max-w-5xl px-4 py-8">
         <section className="fr-detail-card">
-          <div className="fr-detail-heading">
-            <MapPin size={16} className="fr-detail-heading-icon" />
-            <div>
-              <h1 className="fr-detail-title">{copy('myLocationsTitle')}</h1>
+          <div className="flex items-start justify-between gap-4 flex-wrap">
+            <TenantIdentity workspaceLabel={copy('myLocationsTitle')} size="lg">
               <p className="fr-detail-subtitle">{copy('myLocationsSubtitle')}</p>
-            </div>
+            </TenantIdentity>
+            <Link to="/" className="text-sm font-semibold">{t('tenantIdentity.exitHome')}</Link>
           </div>
 
           {loading ? (
@@ -69,7 +66,7 @@ export default function FranchiseMyLocations() {
               {locations.map((location) => (
                 <li key={location.id} className="fr-doc-file">
                   <div>
-                    <div className="fr-doc-file-name">{location.name}</div>
+                    <TenantIdentity name={location.name} size="sm" headingLevel={null} />
                     <div className="fr-doc-file-meta">
                       {[location.city, location.region].filter(Boolean).join(', ') || '—'}
                       {' · '}
@@ -119,7 +116,7 @@ export default function FranchiseMyLocations() {
           )}
         </section>
       </main>
-      <Footer />
+      <PoweredByOxSteed />
     </div>
   );
 }

@@ -5593,7 +5593,11 @@
   "tenantIdentity": {
     "poweredBy": "OxSteed bay pouvwa",
     "restaurantOperations": "Operasyon restoran",
-    "kitchen": "Kwizin"
+    "kitchen": "Kwizin",
+    "businessHub": "Sant biznis",
+    "franchise": "Franchiz",
+    "franchiseTerritory": "Teritwa franchiz",
+    "exitHome": "Soti ale nan paj akèy OxSteed"
   },
   "termsPage": {
     "title": "Kondisyon Sèvis",
@@ -10543,9 +10547,7 @@
         "other": "Lòt"
       }
     },
-    "restaurantHeader": "Sant biznis restoran",
     "restaurantHeaderDesc": "Louvri operasyon restoran an rapid epi jere ekip ak kominikasyon pataje yo isit la.",
-    "serviceHeader": "Sant biznis sèvis",
     "serviceHeaderDesc": "Jere sèvis, kliyan, orè, mesaj, fakti ak ekip ou nan yon sèl espas.",
     "restaurantMode": "Operasyon restoran",
     "serviceMode": "Operasyon sèvis",
@@ -27775,8 +27777,7 @@
       "applyNow": "Aplike kounye a"
     },
     "header": {
-      "territoryFallback": "Teritwa ou",
-      "title": "Operasyon teritwa"
+      "territoryFallback": "Teritwa ou"
     },
     "actions": {
       "refresh": "Mete ajou"
@@ -34753,7 +34754,6 @@
       "notMember": "Ou pa manm ekip restoran sa a.",
       "backToMyRestaurants": "Tounen sou restoran mwen yo",
       "employedBy": "Anplwaye pa {{restaurant}}",
-      "poweredBy": "Powered by OxSteed",
       "shared": {
         "period": "Peryòd",
         "currentPeriod": "Peryòd aktyèl la",
