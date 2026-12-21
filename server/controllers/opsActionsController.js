@@ -112,8 +112,6 @@ async function attemptWebhookRedelivery(deliveryRow, webhookRow) {
     Math.max(1, Number.isFinite(configuredTimeoutMs) ? configuredTimeoutMs : MAX_WEBHOOK_TIMEOUT_MS)
   );
 
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
   let status = null;
   let bodyText = '';
   let safetyBlockReason = null;
@@ -137,33 +135,40 @@ async function attemptWebhookRedelivery(deliveryRow, webhookRow) {
           ip: safety.ip,
         });
       } else {
-        // DNS-change detection only: log it, do not break legit CDN rotations.
-        // The public-IP check above is the enforcement.
+        // Re-pin on rotation (D-2419): every freshly resolved address has
+        // already passed the public-IP check and the POST is pinned to
+        // those exact addresses, so a changed answer is a CDN rotation to
+        // record, not a reason to block delivery forever. Update the pin
+        // so the next rotation is equally visible in the log.
         const pinned = webhookRow.pinned_ip ? String(webhookRow.pinned_ip) : null;
         if (pinned && !safety.ips.includes(pinned)) {
-          safetyBlockReason = 'pinned_ip_mismatch';
-          logger.warn('Webhook delivery blocked: pinned IP no longer resolves', {
+          logger.warn('Webhook target IP changed since registration; re-pinning', {
             deliveryId: deliveryRow.id,
             webhookId: deliveryRow.webhook_id,
             pinnedIp: pinned,
             resolvedIps: safety.ips,
           });
-        } else {
-          const response = await webhookUrlSafety.postWebhookWithPinnedIps(url, {
-            headers,
-            body,
-            ips: safety.ips,
-            timeoutMs: timeoutMs,
-          });
-          status = response.status;
-          bodyText = String(response.bodyText || '').slice(0, MAX_RESPONSE_BODY_CHARS);
+          if (webhookRow.id || deliveryRow.webhook_id) {
+            await pool.query(
+              'UPDATE business_webhooks SET pinned_ip = $2 WHERE id = $1',
+              [webhookRow.id || deliveryRow.webhook_id, safety.ips[0]],
+            ).catch((err) => logger.warn('Webhook re-pin update failed', {
+              webhookId: deliveryRow.webhook_id, error: err.message,
+            }));
+          }
         }
+        const response = await webhookUrlSafety.postWebhookWithPinnedIps(url, {
+          headers,
+          body,
+          ips: safety.ips,
+          timeoutMs: timeoutMs,
+        });
+        status = response.status;
+        bodyText = String(response.bodyText || '').slice(0, MAX_RESPONSE_BODY_CHARS);
       }
     }
   } catch (error) {
     bodyText = String((error && error.message) || 'Redelivery request failed').slice(0, MAX_RESPONSE_BODY_CHARS);
-  } finally {
-    clearTimeout(timer);
   }
 
   // G19 slice 3 (973, D-1365): attempt_number counts attempts performed,
