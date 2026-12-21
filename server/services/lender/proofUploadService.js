@@ -1,8 +1,10 @@
 'use strict';
 
 const path = require('path');
+const { fileTypeFromBuffer } = require('file-type');
 const pool = require('../../db');
 const AppError = require('../../utils/appError');
+const fileScanService = require('../fileScanService');
 const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../../utils/storage');
 
 const MAX_BYTES = 10 * 1024 * 1024;
@@ -17,24 +19,36 @@ function proofFolder(commitmentId, userId) {
   return `lender-payment-proofs/${commitmentId}/${userId}`;
 }
 
-function assertProofFile(file) {
+async function assertProofFile(file) {
   if (!file) throw new AppError('Proof file is required.', 400, 'validation_failed');
   if (file.size > MAX_BYTES) {
     throw new AppError('Proof file exceeds the maximum size.', 400, 'validation_failed');
-  }
-  const mime = String(file.mimetype || '').toLowerCase();
-  if (!ALLOWED_MIME.has(mime)) {
-    throw new AppError('Unsupported proof file type.', 400, 'validation_failed');
   }
   const ext = path.extname(String(file.originalname || '')).toLowerCase();
   const allowedExt = new Set(['.jpg', '.jpeg', '.png', '.webp', '.pdf']);
   if (ext && !allowedExt.has(ext)) {
     throw new AppError('Unsupported proof file extension.', 400, 'validation_failed');
   }
+  const detected = await fileTypeFromBuffer(file.buffer);
+  // Sniffed type is required (D-2420): every allowed proof type has magic
+  // bytes, so an undetectable buffer is not the declared type.
+  const mime = String(detected?.mime || '').toLowerCase();
+  if (!ALLOWED_MIME.has(mime)) {
+    throw new AppError('Unsupported proof file type.', 400, 'validation_failed');
+  }
+  file.mimetype = mime;
+  try {
+    await fileScanService.assertBufferScanClean(file.buffer);
+  } catch (scanErr) {
+    if (scanErr.code === 'malware_scan_unavailable') {
+      throw new AppError('Upload scanning is temporarily unavailable.', 503, 'malware_scan_unavailable');
+    }
+    throw new AppError('That file could not be accepted.', 400, 'validation_failed');
+  }
 }
 
 async function attachProofToCommitment({ commitmentId, lenderUserId, file, proofReference }) {
-  assertProofFile(file);
+  await assertProofFile(file);
   const { rows } = await pool.query(
     `SELECT id, lender_user_id, status, payment_method, proof_storage_key
        FROM lender_commitments

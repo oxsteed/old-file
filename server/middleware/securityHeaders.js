@@ -24,6 +24,13 @@ function imageSourceList(env = process.env) {
     `https://tiles.geo.${region}.amazonaws.com`,
     `https://maps.geo.${region}.amazonaws.com`,
     'https://images.unsplash.com',
+    // GIF picker catalog + live results (D-2432)
+    'https://media.giphy.com',
+    'https://media0.giphy.com',
+    'https://media1.giphy.com',
+    'https://media2.giphy.com',
+    'https://media3.giphy.com',
+    'https://media4.giphy.com',
   ];
   const bucket = String(env.AWS_S3_BUCKET || env.S3_BUCKET || '').trim();
   if (/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket)) {
@@ -83,9 +90,8 @@ const securityHeaders = helmet({
       fontSrc: ["'self'", 'https://fonts.gstatic.com'],
       connectSrc: [
         "'self'",
-        'ws:',
-        'wss:',
         'https://api.stripe.com',
+        'https://api.giphy.com',
         'https://verify.didit.me',
         'https://api.didit.me',
         'https://www.google-analytics.com',

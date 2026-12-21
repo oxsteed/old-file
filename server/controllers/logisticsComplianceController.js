@@ -173,19 +173,24 @@ exports.approveRestrictedPO = async (req, res, next) => {
 exports.getShipmentDocChecklist = async (req, res, next) => {
   try {
     const shipmentId = parseInt(req.params.id, 10);
-    const [shipRes, docsRes, laneRes] = await Promise.all([
-      pool.query(`SELECT * FROM shipment_records WHERE id = $1`, [shipmentId]),
+    const shipmentService = require('../services/shipmentService');
+    const isAdmin = req.user?.role === 'admin' || req.user?.role === 'super_admin';
+    const shipment = await shipmentService.getShipment(shipmentId, {
+      userId: req.user?.id,
+      isAdmin,
+    });
+    if (!shipment) return next(new AppError('Shipment not found', 404, 'not_found'));
+    const [docsRes, laneRes] = await Promise.all([
       pool.query(`SELECT doc_type, file_url, filename, uploaded_at FROM shipment_documents WHERE shipment_id = $1`, [shipmentId]),
-      pool.query(`SELECT doc_requirements FROM logistics_lanes WHERE id = (SELECT lane_id FROM shipment_records WHERE id = $1)`, [shipmentId]),
+      pool.query(`SELECT doc_requirements FROM logistics_lanes WHERE id = $1`, [shipment.lane_id]),
     ]);
-    if (!shipRes.rows[0]) return next(new AppError('Shipment not found', 404, 'not_found'));
     const required = (laneRes.rows[0]?.doc_requirements) || [];
     const present  = new Set(docsRes.rows.map(d => d.doc_type));
     const missing  = required.filter(r => r.required && !present.has(r.doc));
     res.json({
       success: true,
       data: {
-        shipment: shipRes.rows[0],
+        shipment,
         required, missing,
         uploaded: docsRes.rows,
       },

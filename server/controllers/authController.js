@@ -120,6 +120,26 @@ function registrationMetadata(pending, sentAt, otpExpires) {
   };
 }
 
+// D-2427: one atomic failure bump for every pending-registration OTP
+// path (verify, resume). Concurrent wrong guesses cannot overwrite each
+// other's count, an active lock is never extended or cleared by a racing
+// failure, and attempts survive resends (see resend paths below).
+async function bumpPendingOtpFailure(token) {
+  const { rows } = await pool.query(
+    `UPDATE pending_registrations SET
+        otp_attempts = COALESCE(otp_attempts, 0) + 1,
+        otp_locked_until = CASE
+          WHEN COALESCE(otp_attempts, 0) + 1 >= 3 THEN NOW() + interval '1 hour'
+          ELSE otp_locked_until
+        END
+      WHERE token = $1
+        AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
+      RETURNING otp_attempts, otp_locked_until`,
+    [token],
+  );
+  return rows[0] || null;
+}
+
 function registrationLockResponse(res, until, error = 'Account locked') {
   return res.status(429).json({ error, code: 'otp_locked', lockoutUntil: until,
     retryAfterMs: Math.max(0, new Date(until).getTime() - Date.now()) });
@@ -983,13 +1003,20 @@ async function requestOTP(req, res) {
     }
     const otp = crypto.randomInt(100000, 1000000).toString();
     const expiresAt = new Date(Date.now() + 10 * 60 * 1000);
-    await pool.query(
+    // Lock- and cooldown-aware claim (D-2427): a lock or send that landed
+    // after the read above wins; attempts are preserved across re-issues
+    // so resending cannot reset the guessing budget.
+    const { rows: claimed } = await pool.query(
       `UPDATE users
-          SET otp_code = $1, otp_expires_at = $2, otp_attempts = 0,
-              otp_locked_until = NULL
-        WHERE id = $3`,
-      [hashOtp(otp), expiresAt, pending.id]
+          SET otp_code = $1, otp_expires_at = $2
+        WHERE id = $3
+          AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
+          AND (otp_last_sent_at IS NULL
+               OR otp_last_sent_at <= NOW() - ($4::int * interval '1 millisecond'))
+        RETURNING id`,
+      [hashOtp(otp), expiresAt, pending.id, OTP_RESEND_COOLDOWN_MS]
     );
+    if (!claimed.length) return uniform();
     const delivery = smsTarget
       ? await sendOTPSMS(smsTarget, otp)
       : await sendOTPEmail(email, otp, pending.preferred_language);
@@ -1030,20 +1057,30 @@ async function verifyOTP(req, res) {
       crypto.timingSafeEqual(bufA, bufB);
 
     if (!otpValid || expired) {
-      const newAttempts = (user.otp_attempts || 0) + 1;
+      const { rows: bumped } = await pool.query(
+        `UPDATE users SET
+            otp_attempts = COALESCE(otp_attempts, 0) + 1,
+            otp_locked_until = CASE
+              WHEN COALESCE(otp_attempts, 0) + 1 >= 3 THEN NOW() + interval '1 hour'
+              ELSE otp_locked_until
+            END
+          WHERE id = $1
+            AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
+          RETURNING otp_attempts, otp_locked_until`,
+        [user.id],
+      );
+      if (!bumped.length) {
+        return res.status(429).json({ error: 'Account locked due to too many failed attempts. Try again in 1 hour.' });
+      }
+      const newAttempts = bumped[0]?.otp_attempts || 1;
       if (newAttempts >= 3) {
-        await pool.query(
-          "UPDATE users SET otp_attempts = $1, otp_locked_until = NOW() + interval '1 hour' WHERE id = $2",
-          [newAttempts, user.id]
-        );
         return res.status(429).json({ error: 'Too many failed attempts. Locked for 1 hour.' });
       }
-      await pool.query('UPDATE users SET otp_attempts = $1 WHERE id = $2', [newAttempts, user.id]);
       return res.status(400).json({ error: 'Invalid or expired OTP', attemptsRemaining: 3 - newAttempts });
     }
     const { rows: verifyRows, minted } = await withTransaction(pool, async (client) => {
       const result = await client.query(
-        'UPDATE users SET email_verified = true, otp_code = NULL, otp_expires_at = NULL, otp_attempts = 0, otp_locked_until = NULL WHERE id = $1 AND otp_code = $2 RETURNING id',
+        'UPDATE users SET email_verified = true, otp_code = NULL, otp_expires_at = NULL, otp_attempts = 0, otp_locked_until = NULL WHERE id = $1 AND otp_code = $2 AND (otp_locked_until IS NULL OR otp_locked_until <= NOW()) RETURNING id',
         [user.id, user.otp_code]
       );
       let minted = { feature: [], investor: [] };
@@ -1751,15 +1788,23 @@ async function acceptTerms(req, res) {
     const otp = crypto.randomInt(100000, 1000000).toString();
     const otpHash = hashOtp(otp);
     const otpExpires = new Date(Date.now() + 15 * 60 * 1000);
-    await pool.query(
+    const { rows: claimedTerms } = await pool.query(
       `UPDATE pending_registrations
           SET terms_accepted_at = NOW(), terms_version = $2, terms_acceptance_ip = $3,
               terms_acceptance_ua = $4, otp_code = $5, otp_expires_at = $6,
               signup_device_fingerprint = $7,
               otp_attempts = COALESCE(otp_attempts, 0)
-        WHERE token = $1`,
-      [token, termsVersion, ip, userAgent, otpHash, otpExpires, readDeviceFingerprint(req)]
+        WHERE token = $1
+          AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
+          AND (otp_last_sent_at IS NULL
+               OR otp_last_sent_at <= NOW() - ($8::int * interval '1 millisecond'))
+        RETURNING otp_locked_until`,
+      [token, termsVersion, ip, userAgent, otpHash, otpExpires, readDeviceFingerprint(req), OTP_RESEND_COOLDOWN_MS]
     );
+    if (!claimedTerms.length) {
+      return res.status(429).json({ error: 'Please wait before requesting another code.', code: 'resend_cooldown',
+        retryAfterMs: OTP_RESEND_COOLDOWN_MS, ...registrationMetadata(pending) });
+    }
     const delivery = await sendOTPEmail(pending.email, otp, resolveRequestLanguage(req));
     if (!delivery || delivery.success === false) {
       return res.status(503).json({ error: 'Unable to send OTP. Please try again.', code: 'otp_send_failed' });
@@ -1800,22 +1845,13 @@ async function verifyRegistrationOTP(req, res) {
     const hashedOTP = hashOtp(otp);
     if (pending.otp_code !== hashedOTP || !pending.otp_expires_at || new Date(pending.otp_expires_at) <= new Date()) {
       const expired = !pending.otp_expires_at || new Date(pending.otp_expires_at).getTime() < Date.now();
-      const newAttempts = (pending.otp_attempts || 0) + 1;
-      if (newAttempts >= 3) {
-        const { rows: lockRows } = await pool.query(
-          "UPDATE pending_registrations SET otp_attempts = $2, otp_locked_until = NOW() + interval '1 hour' WHERE token = $1 RETURNING id, otp_locked_until",
-          [token, newAttempts]
-        );
-        if (lockRows.length > 0) {
-          return registrationLockResponse(res, lockRows[0].otp_locked_until || new Date(Date.now() + 3600000).toISOString(), 'Too many failed attempts. Locked for 1 hour.');
-        }
+      const bumped = await bumpPendingOtpFailure(token);
+      if (!bumped) {
+        return registrationLockResponse(res, pending.otp_locked_until || new Date(Date.now() + 3600000).toISOString(), 'Too many attempts. Try again later.');
       }
-      const { rows: updateRows } = await pool.query(
-        'UPDATE pending_registrations SET otp_attempts = $2 WHERE token = $1 RETURNING id',
-        [token, newAttempts]
-      );
-      if (updateRows.length === 0) {
-        return res.status(404).json({ error: 'Registration token expired', code: 'registration_expired' });
+      const newAttempts = bumped.otp_attempts;
+      if (newAttempts >= 3) {
+        return registrationLockResponse(res, bumped.otp_locked_until || new Date(Date.now() + 3600000).toISOString(), 'Too many failed attempts. Locked for 1 hour.');
       }
       return res.status(400).json({ error: 'Invalid or expired OTP', code: expired ? 'otp_expired' : 'otp_invalid',
         attemptsRemaining: 3 - newAttempts, ...registrationMetadata(pending) });
@@ -2057,13 +2093,20 @@ async function resendRegistrationOTP(req, res) {
     const otp = crypto.randomInt(100000, 1000000).toString();
     const otpHash = hashOtp(otp);
     const otpExpires = new Date(Date.now() + 15 * 60 * 1000);
-    await pool.query(
+    const { rows: claimedResend } = await pool.query(
       `UPDATE pending_registrations
-          SET otp_code = $2, otp_expires_at = $3, otp_attempts = 0,
-              otp_locked_until = NULL
-        WHERE token = $1`,
-      [token, otpHash, otpExpires]
+          SET otp_code = $2, otp_expires_at = $3
+        WHERE token = $1
+          AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
+          AND (otp_last_sent_at IS NULL
+               OR otp_last_sent_at <= NOW() - ($4::int * interval '1 millisecond'))
+        RETURNING id`,
+      [token, otpHash, otpExpires, OTP_RESEND_COOLDOWN_MS]
     );
+    if (!claimedResend.length) {
+      return res.status(429).json({ error: 'Please wait before requesting another code.', code: 'resend_cooldown',
+        retryAfterMs: OTP_RESEND_COOLDOWN_MS, ...registrationMetadata(pending) });
+    }
     // P3-3-F16: the resend cooldown must only start after the new code was
     // actually delivered. Writing otp_last_sent_at before the send meant a
     // provider outage still blocked the retry for 60s.
@@ -2111,20 +2154,14 @@ async function resumeRegistration(req, res) {
     const hashedOTP = hashOtp(otp);
     if (pending.otp_code !== hashedOTP || !pending.otp_expires_at || new Date(pending.otp_expires_at) <= new Date()) {
       const expired = !pending.otp_expires_at || new Date(pending.otp_expires_at).getTime() < Date.now();
-      const newAttempts = (pending.otp_attempts || 0) + 1;
-      if (newAttempts >= 3) {
-        const { rows: lockRows } = await pool.query(
-          "UPDATE pending_registrations SET otp_attempts = $2, otp_locked_until = NOW() + interval '1 hour' WHERE token = $1 RETURNING id, otp_locked_until",
-          [pending.token, newAttempts],
-        );
-        if (lockRows.length > 0) {
-          return registrationLockResponse(res, lockRows[0].otp_locked_until || new Date(Date.now() + 3600000).toISOString(), 'Too many failed attempts. Locked for 1 hour.');
-        }
+      const bumped = await bumpPendingOtpFailure(pending.token);
+      if (!bumped) {
+        return registrationLockResponse(res, pending.otp_locked_until || new Date(Date.now() + 3600000).toISOString(), 'Too many attempts. Try again later.');
       }
-      await pool.query(
-        'UPDATE pending_registrations SET otp_attempts = $2 WHERE token = $1 RETURNING id',
-        [pending.token, newAttempts],
-      );
+      const newAttempts = bumped.otp_attempts;
+      if (newAttempts >= 3) {
+        return registrationLockResponse(res, bumped.otp_locked_until || new Date(Date.now() + 3600000).toISOString(), 'Too many failed attempts. Locked for 1 hour.');
+      }
       return res.status(400).json({ error: 'Invalid or expired OTP', code: expired ? 'otp_expired' : 'otp_invalid',
         attemptsRemaining: 3 - newAttempts, ...registrationMetadata(pending) });
     }
@@ -2204,10 +2241,12 @@ async function resetPassword(req, res) {
     if (!token || !password) {
       return res.status(400).json({ error: 'Token and password are required' });
     }
-    const pwErrs = validate({ password }, {
-      password: [rules.required, rules.minLen(8), rules.maxLen(128)],
-    });
-    if (pwErrs) return res.status(400).json({ error: 'validation_failed', fields: pwErrs });
+    if (!isSignupPasswordValid(password)) {
+      return res.status(400).json({
+        error: 'validation_failed',
+        fields: { password: 'Use 8–128 characters and at least two of uppercase letters, numbers, and symbols' },
+      });
+    }
 
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
     // M1: compare against the stored SHA-256; the plaintext token never
@@ -2262,16 +2301,10 @@ async function resetPassword(req, res) {
         'UPDATE admin_passkeys SET revoked_at = NOW() WHERE user_id = $1 AND revoked_at IS NULL',
         [result.rows[0].id]
       );
-      await client.query(
-        `UPDATE users
-            SET totp_secret = NULL,
-                totp_enabled = false,
-                totp_verified_at = NULL,
-                backup_codes = NULL,
-                updated_at = NOW()
-          WHERE id = $1`,
-        [result.rows[0].id]
-      );
+      // M-1 / D-2418: email reset revokes planted passkeys but keeps the
+      // account holder's TOTP and backup codes. Login still requires 2FA;
+      // lost-authenticator recovery uses backup codes or support-assisted
+      // disable via the existing admin path.
       return result;
     }, 'password_reset');
 
@@ -2597,10 +2630,12 @@ async function changePassword(req, res) {
   try {
     const { currentPassword, newPassword } = req.body;
     if (!currentPassword || !newPassword) return res.status(400).json({ error: 'Both passwords required' });
-    const pwErrs = validate({ newPassword }, {
-      newPassword: [rules.required, rules.minLen(8), rules.maxLen(128)],
-    });
-    if (pwErrs) return res.status(400).json({ error: 'validation_failed', fields: pwErrs });
+    if (!isSignupPasswordValid(newPassword)) {
+      return res.status(400).json({
+        error: 'validation_failed',
+        fields: { newPassword: 'Use 8–128 characters and at least two of uppercase letters, numbers, and symbols' },
+      });
+    }
     const { rows } = await pool.query('SELECT password_hash FROM users WHERE id = $1', [req.user.id]);
     if (!rows[0]) return res.status(404).json({ error: 'User not found' });
     const valid = await bcrypt.compare(currentPassword, rows[0].password_hash);
@@ -2935,19 +2970,30 @@ async function getPublicProfile(req, res) {
 async function resendVerification(req, res) {
   try {
     const { rows } = await pool.query(
-      'SELECT id, email, preferred_language, email_verified FROM users WHERE id = $1',
+      'SELECT id, email, preferred_language, email_verified, otp_locked_until FROM users WHERE id = $1',
       [req.user.id]
     );
     if (!rows[0]) return res.status(404).json({ error: 'User not found' });
     if (rows[0].email_verified) return res.status(400).json({ error: 'Email already verified' });
+    if (rows[0].otp_locked_until && new Date(rows[0].otp_locked_until) > new Date()) {
+      return res.status(429).json({ error: 'Account locked due to too many failed attempts. Try again in 1 hour.', code: 'otp_locked', lockUntil: rows[0].otp_locked_until });
+    }
 
     const otp = crypto.randomInt(100000, 1000000).toString();
     const expiresAt = new Date(Date.now() + 15 * 60 * 1000);
     const hashedOtp = hashOtp(otp);
-    await pool.query(
-      'UPDATE users SET otp_code = $1, otp_expires_at = $2 WHERE id = $3',
-      [hashedOtp, expiresAt, req.user.id]
+    const { rows: claimedVerify } = await pool.query(
+      `UPDATE users SET otp_code = $1, otp_expires_at = $2, otp_last_sent_at = NOW()
+        WHERE id = $3
+          AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
+          AND (otp_last_sent_at IS NULL
+               OR otp_last_sent_at <= NOW() - ($4::int * interval '1 millisecond'))
+        RETURNING id`,
+      [hashedOtp, expiresAt, req.user.id, OTP_RESEND_COOLDOWN_MS]
     );
+    if (!claimedVerify.length) {
+      return res.status(429).json({ error: 'Please wait before requesting another code.', code: 'resend_cooldown', retryAfterMs: OTP_RESEND_COOLDOWN_MS });
+    }
     await sendOTPEmail(rows[0].email, otp, rows[0].preferred_language);
     res.json({ message: 'Verification email sent' });
   } catch (err) {
@@ -2963,7 +3009,7 @@ async function issueEmailVerificationCode(userId) {
   const otp = crypto.randomInt(100000, 1000000).toString();
   const { rows: [u] } = await pool.query(
     `UPDATE users
-        SET otp_code = $2, otp_expires_at = NOW() + interval '15 minutes', otp_attempts = 0,
+        SET otp_code = $2, otp_expires_at = NOW() + interval '15 minutes',
             otp_last_sent_at = NOW()
       WHERE id = $1 AND email_verified IS NOT TRUE AND deleted_at IS NULL AND email IS NOT NULL
         AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())

@@ -144,12 +144,12 @@ describe('item 5: admin_passkeys revoked by every rotation flow', () => {
   });
 });
 
-describe('item 7: TOTP cleared on password reset/change', () => {
+describe('item 7: TOTP kept on email reset (D-2418), cleared on change/admin set', () => {
   function totpClearCalls() {
     return sqlCalls('totp_secret = NULL');
   }
 
-  test('resetPassword clears totp_secret/totp_enabled/backup_codes', async () => {
+  test('resetPassword keeps TOTP/backup codes and revokes passkeys (D-2418)', async () => {
     mockQuery.mockImplementation((sql) => {
       if (/SELECT id FROM users/i.test(sql)) return Promise.resolve({ rows: [{ id: 'u1' }] });
       if (/^UPDATE users/i.test(sql)) return Promise.resolve({ rows: [{ id: 'u1' }] });
@@ -163,13 +163,12 @@ describe('item 7: TOTP cleared on password reset/change', () => {
     expect(res.json).toHaveBeenCalledWith(
       expect.objectContaining({ message: 'Password reset successful.' })
     );
-    const calls = totpClearCalls();
-    expect(calls).toHaveLength(1);
-    const [sql, params] = calls[0];
-    expect(sql).toMatch(/totp_enabled = false/);
-    expect(sql).toMatch(/backup_codes = NULL/);
-    expect(sql).toMatch(/totp_verified_at = NULL/);
-    expect(params).toEqual(['u1']);
+    // Email reset must not strip the holder's second factor: an attacker
+    // with inbox access would otherwise downgrade the account to
+    // password-only. Planted passkeys are still revoked.
+    expect(totpClearCalls()).toHaveLength(0);
+    expect(sqlCalls('UPDATE user_passkeys SET revoked_at')).toHaveLength(1);
+    expect(sqlCalls('UPDATE admin_passkeys SET revoked_at')).toHaveLength(1);
   });
 
   test('changePassword clears totp_secret/totp_enabled/backup_codes', async () => {

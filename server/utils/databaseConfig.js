@@ -1,5 +1,7 @@
 'use strict';
 
+const fs = require('fs');
+
 const POSTGRES_PROTOCOLS = new Set(['postgres:', 'postgresql:']);
 
 function parseDatabaseUrl(databaseUrl) {
@@ -21,6 +23,23 @@ function parseDatabaseUrl(databaseUrl) {
   return parsed;
 }
 
+function envFlag(name) {
+  return /^(1|true|yes|on)$/i.test(String(process.env[name] || '').trim());
+}
+
+/**
+ * Database TLS posture (D-2430):
+ * - Production verifies certificates by default.
+ * - sslmode=disable in production is refused unless the operator sets the
+ *   named opt-out DATABASE_SSL_ALLOW_PLAINTEXT=true (private-network DB
+ *   with no TLS listener). Plaintext is never silent.
+ * - DATABASE_SSL_INSECURE_SKIP_VERIFY=true downgrades verification only
+ *   when the URL did not explicitly demand verify-ca/verify-full; an
+ *   explicit verify mode in the URL cannot be silently weakened by env.
+ * - CA material comes from DATABASE_SSL_CA (inline PEM, for hosts where
+ *   mounting a file is awkward) or PGSSLROOTCERT / DATABASE_SSL_CA_PATH.
+ *   A configured-but-unreadable CA fails closed instead of being ignored.
+ */
 function getDatabaseSslConfig(databaseUrl = process.env.DATABASE_URL, nodeEnv = process.env.NODE_ENV) {
   const value = String(databaseUrl || '');
   const sslMode = (() => {
@@ -31,11 +50,39 @@ function getDatabaseSslConfig(databaseUrl = process.env.DATABASE_URL, nodeEnv = 
     }
   })();
 
-  if (sslMode === 'disable') return false;
-  if (nodeEnv === 'production' || ['require', 'verify-ca', 'verify-full'].includes(sslMode)) {
-    return { rejectUnauthorized: false };
+  if (sslMode === 'disable') {
+    if (nodeEnv === 'production' && !envFlag('DATABASE_SSL_ALLOW_PLAINTEXT')) {
+      throw new Error(
+        'DATABASE_URL sets sslmode=disable in production. Provide TLS (sslmode=verify-full with '
+        + 'DATABASE_SSL_CA or PGSSLROOTCERT), or set DATABASE_SSL_ALLOW_PLAINTEXT=true to accept '
+        + 'plaintext on a private network explicitly.',
+      );
+    }
+    return false;
   }
-  return false;
+  const needsSsl = nodeEnv === 'production' || ['require', 'verify-ca', 'verify-full'].includes(sslMode);
+  if (!needsSsl) return false;
+
+  const mustVerify = sslMode === 'verify-ca' || sslMode === 'verify-full';
+  const insecureOptOut = envFlag('DATABASE_SSL_INSECURE_SKIP_VERIFY') && !mustVerify;
+  const rejectUnauthorized = !insecureOptOut;
+
+  const ssl = { rejectUnauthorized };
+  const inlineCa = String(process.env.DATABASE_SSL_CA || '').trim();
+  const rootCert = String(process.env.PGSSLROOTCERT || process.env.DATABASE_SSL_CA_PATH || '').trim();
+  if (inlineCa) {
+    if (!inlineCa.includes('BEGIN CERTIFICATE')) {
+      throw new Error('DATABASE_SSL_CA is set but does not contain a PEM certificate');
+    }
+    ssl.ca = inlineCa;
+  } else if (rootCert) {
+    try {
+      ssl.ca = fs.readFileSync(rootCert, 'utf8');
+    } catch {
+      throw new Error(`DATABASE_SSL CA file could not be read: ${rootCert}`);
+    }
+  }
+  return ssl;
 }
 
 function describeDatabaseTarget(databaseUrl) {

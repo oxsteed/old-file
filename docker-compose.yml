@@ -31,6 +31,7 @@ services:
       args:
         VITE_AWS_LOCATION_API_KEY: ${VITE_AWS_LOCATION_API_KEY:-}
         VITE_AWS_LOCATION_REGION: ${VITE_AWS_LOCATION_REGION:-us-east-1}
+        VITE_GIPHY_API_KEY: ${VITE_GIPHY_API_KEY:-}
     container_name: oxsteed-app
     restart: unless-stopped
     depends_on:

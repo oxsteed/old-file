@@ -55,9 +55,12 @@ async function createShipment(data, actorUserId) {
 }
 
 async function getShipment(id, { userId = null, isAdmin = false } = {}) {
+  // Fail closed (D-2422): a non-admin caller without a user id is not a
+  // party to any shipment, never an unscoped read.
+  if (!isAdmin && !userId) return null;
   const conditions = ['sr.id = $1'];
   const params = [id];
-  if (!isAdmin && userId) {
+  if (!isAdmin) {
     conditions.push(`(
       sr.assigned_coordinator = $2
       OR EXISTS (
@@ -173,7 +176,9 @@ async function addMilestone(shipmentId, milestone, { location, notes, actorUserI
     );
     await client.query('COMMIT');
     logLogisticsAction('shipment', shipmentId, `milestone_${milestone}`, { actorUserId, notes });
-    return await getShipment(shipmentId);
+    // Read-back after an authorized milestone write (route-gated);
+    // explicit admin scope, never the fail-open default (D-2422).
+    return await getShipment(shipmentId, { isAdmin: true });
   } catch (err) {
     await client.query('ROLLBACK');
     throw err;

@@ -32,6 +32,8 @@ services:
 
   app:
     restart: on-failure
+    # Entrypoint migrates test volume ownership, then drops to node (D-2429).
+    user: "0:0"
     command:
       - sh
       - -c

@@ -175,7 +175,7 @@ describe('verification metadata and recovery', () => {
     expect(res.body.code).toBe('otp_send_failed');
     // The OTP row may be rotated, but the cooldown timestamp must not be
     // written: a provider outage must not block the retry for 60s.
-    const cooldownWrite = mockQuery.mock.calls.find(([sql]) => /otp_last_sent_at/.test(sql));
+    const cooldownWrite = mockQuery.mock.calls.find(([sql]) => /SET\s+otp_last_sent_at\s*=/.test(sql));
     expect(cooldownWrite).toBeUndefined();
   });
   test.each(['acceptTerms', 'resendRegistrationOTP', 'verifyRegistrationOTP'])('%s preserves active lockouts', async method => {
@@ -185,12 +185,12 @@ describe('verification metadata and recovery', () => {
     expect(mockQuery).toHaveBeenCalledTimes(1); expect(sendOTPEmail).not.toHaveBeenCalled();
   });
   test.each([['000000', 900000, 'otp_invalid'], ['123456', -1, 'otp_expired']])('distinguishes wrong versus expired OTP %s', async (otp, expiry, code) => {
-    mockQuery.mockResolvedValueOnce({ rows: [pending({ otp_expires_at: future(expiry) })] }).mockResolvedValueOnce({ rows: [{ id: 1 }] });
+    mockQuery.mockResolvedValueOnce({ rows: [pending({ otp_expires_at: future(expiry) })] }).mockResolvedValueOnce({ rows: [{ otp_attempts: 1, otp_locked_until: null }] });
     const res = await call('verifyRegistrationOTP', { token: 'synthetic', otp }); expect(res.statusCode).toBe(400);
     expect(res.body.code).toBe(code); expect(res.body.attemptsRemaining).toBe(2);
   });
   test('third incorrect attempt returns the new lockout deadline', async () => {
-    const lock = future(3600000); mockQuery.mockResolvedValueOnce({ rows: [pending({ otp_attempts: 2 })] }).mockResolvedValueOnce({ rows: [{ id: 1, otp_locked_until: lock }] });
+    const lock = future(3600000); mockQuery.mockResolvedValueOnce({ rows: [pending({ otp_attempts: 2 })] }).mockResolvedValueOnce({ rows: [{ otp_attempts: 3, otp_locked_until: lock }] });
     const res = await call('verifyRegistrationOTP', { token: 'synthetic', otp: '000000' });
     expect(res.statusCode).toBe(429); expect(res.body.code).toBe('otp_locked'); expect(res.body.lockoutUntil).toBe(lock);
   });

@@ -368,10 +368,25 @@ class ABTestController {
   // Record assignment (assign visitor/session to variant)
   static async recordAssignment(req, res) {
     try {
-      const { test_id, variant_id, user_id, session_id } = req.body;
+      const { variant_id, user_id, session_id } = req.body;
+      // L-9 / D-2433: the URL names the test and the caller must own it.
+      // A body test_id that disagrees with the URL is refused, never
+      // silently preferred.
+      const test_id = req.params.test_id;
+      if (req.body.test_id && String(req.body.test_id) !== String(test_id)) {
+        return res.status(400).json({ error: 'test_id must match the URL' });
+      }
 
       if (!test_id || !variant_id) {
         return res.status(400).json({ error: 'test_id and variant_id required' });
+      }
+
+      const ownerResult = await pool.query(
+        'SELECT id FROM ab_tests WHERE id = $1 AND helper_id = $2',
+        [test_id, req.user.id],
+      );
+      if (!ownerResult.rows.length) {
+        return res.status(404).json({ error: 'Test not found' });
       }
 
       // Verify variant belongs to test
@@ -407,7 +422,12 @@ class ABTestController {
   // Record event (view, click, conversion, purchase)
   static async recordEvent(req, res) {
     try {
-      const { assignment_id, event_type, order_id, revenue_cents } = req.body;
+      const { event_type, order_id, revenue_cents } = req.body;
+      // L-9 / D-2433: URL assignment id is authoritative; body must agree.
+      const assignment_id = req.params.assignment_id;
+      if (req.body.assignment_id && String(req.body.assignment_id) !== String(assignment_id)) {
+        return res.status(400).json({ error: 'assignment_id must match the URL' });
+      }
 
       if (!assignment_id || !event_type) {
         return res.status(400).json({ error: 'assignment_id and event_type required' });
@@ -418,26 +438,42 @@ class ABTestController {
         return res.status(400).json({ error: `event_type must be one of: ${validEvents.join(', ')}` });
       }
 
-      // Update assignment with event timestamp
+      // Owner-scoped, first-transition-only update (D-2433): the
+      // assignment's test must belong to the caller, and a repeated event
+      // neither re-stamps nor double-counts variant metrics/revenue.
+      const params = [assignment_id, req.user.id];
+      let orderClause = '';
+      let revenueClause = '';
+      if (order_id) { params.push(order_id); orderClause = `order_id = $${params.length},`; }
+      if (revenue_cents) { params.push(revenue_cents); revenueClause = `revenue_cents = $${params.length},`; }
       const updateQuery = `
-        UPDATE ab_test_assignments
+        UPDATE ab_test_assignments a
         SET
-          ${event_type}_at = CASE WHEN ${event_type}_at IS NULL THEN NOW() ELSE ${event_type}_at END,
-          ${order_id ? 'order_id = $2,' : ''}
-          ${revenue_cents ? `revenue_cents = $${order_id ? 3 : 2},` : ''}
-          created_at = created_at
-        WHERE id = $1
-        RETURNING *
+          ${event_type}_at = NOW(),
+          ${orderClause}
+          ${revenueClause}
+          created_at = a.created_at
+        FROM ab_tests t
+        WHERE a.id = $1 AND t.id = a.test_id AND t.helper_id = $2
+          AND a.${event_type}_at IS NULL
+        RETURNING a.*
       `;
-
-      const params = [assignment_id];
-      if (order_id) params.push(order_id);
-      if (revenue_cents) params.push(revenue_cents);
 
       const result = await pool.query(updateQuery, params);
 
       if (!result.rows.length) {
-        return res.status(404).json({ error: 'Assignment not found' });
+        // Distinguish a repeat (idempotent success, no double count) from
+        // a missing or foreign assignment (404, reveals nothing).
+        const { rows: existing } = await pool.query(
+          `SELECT a.* FROM ab_test_assignments a
+             JOIN ab_tests t ON t.id = a.test_id
+            WHERE a.id = $1 AND t.helper_id = $2`,
+          [assignment_id, req.user.id],
+        );
+        if (!existing.length) {
+          return res.status(404).json({ error: 'Assignment not found' });
+        }
+        return res.json({ success: true, data: existing[0], duplicate: true });
       }
 
       // Update variant metrics snapshot

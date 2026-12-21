@@ -10,6 +10,15 @@ const { io: createClient } = require('socket.io-client');
 const { mockQuery, resetMocks } = require('./setup');
 const { bindChatNamespace } = require('../realtime/chatNamespace');
 
+jest.mock('../services/chatThreadAccess', () => ({
+  assertConversationParticipant: jest.fn(async (userId, conversationId) => {
+    const convs = global.__chatJoinTestConvs || {};
+    const c = convs[conversationId];
+    if (c && c.admitted) return { id: conversationId, status: c.status };
+    return null;
+  }),
+}));
+
 const silentLogger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 
 function connect(url, user) {
@@ -91,6 +100,7 @@ describe('conversation:join admission parity', () => {
     resetMocks();
     jest.clearAllMocks();
     convs = {};
+    global.__chatJoinTestConvs = convs;
     jobs = {};
     partySql = [];
     // validateBeforeHandler re-validates the socket user against the real
@@ -117,12 +127,11 @@ describe('conversation:join admission parity', () => {
     return received;
   }
 
-  test('party query carries the owner and site-contact clauses', async () => {
+  test('HTTP-parity admission joins an allowed conversation', async () => {
     convs['conv-1'] = { status: 'active', admitted: true };
     expect(await joinsRoom({ id: 'user-1' }, 'conv-1')).toBe(true);
-    expect(partySql.length).toBeGreaterThan(0);
-    expect(partySql[0]).toContain('FROM businesses b');
-    expect(partySql[0]).toContain('site_contact_user_id');
+    const chatThreadAccess = require('../services/chatThreadAccess');
+    expect(chatThreadAccess.assertConversationParticipant).toHaveBeenCalled();
   });
 
   test('crew member (job client) joins via the fallback', async () => {

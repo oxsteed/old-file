@@ -276,13 +276,13 @@ async function updateProduct(req, res, next) {
     if (result.rows[0].marketplace_product_id) {
       try {
         if (result.rows[0].is_active) {
-          await marketplaceSync.publishBusinessProduct(productId);
+          await marketplaceSync.publishBusinessProduct(productId, { businessId });
         } else {
-          await marketplaceSync.unpublishBusinessProduct(productId);
+          await marketplaceSync.unpublishBusinessProduct(productId, { businessId });
         }
       } catch (syncError) {
         logger.error('businessProductsController.updateProduct mirror sync', { error: syncError });
-        await marketplaceSync.unpublishBusinessProduct(productId).catch(() => {});
+        await marketplaceSync.unpublishBusinessProduct(productId, { businessId }).catch(() => {});
       }
     }
 
@@ -298,13 +298,19 @@ async function deleteProduct(req, res, next) {
   try {
     const { businessId, productId } = req.params;
 
-    await pool.query(
-      'UPDATE business_products SET deleted_at = now() WHERE id = $1 AND business_id = $2',
+    // Scoped delete with a checked result (D-2423): a manager of another
+    // business gets the same 404 as a missing product, and the mirror
+    // unpublish below only runs for a product this business owns.
+    const { rows: deleted } = await pool.query(
+      `UPDATE business_products SET deleted_at = now()
+        WHERE id = $1 AND business_id = $2 AND deleted_at IS NULL
+        RETURNING id`,
       [productId, businessId]
     );
+    if (!deleted.length) throw new AppError('Product not found', 404, 'not_found');
     // A deleted catalog product must stop selling through its
     // marketplace mirror in the same request, not at the next sync.
-    await marketplaceSync.unpublishBusinessProduct(productId);
+    await marketplaceSync.unpublishBusinessProduct(productId, { businessId });
 
     res.json({ success: true, message: 'Product deleted' });
   } catch (error) {
@@ -346,7 +352,7 @@ async function createVariant(req, res, next) {
       return varResult.rows[0];
     });
 
-    await marketplaceSync.syncStock(productId);
+    await marketplaceSync.syncStock(productId, { businessId });
     res.status(201).json({ success: true, data: variant });
   } catch (error) {
     logger.error('businessProductsController.createVariant', { error });
@@ -395,7 +401,7 @@ async function updateVariantInventory(req, res, next) {
       return result.rows[0];
     });
 
-    await marketplaceSync.syncStock(productId);
+    await marketplaceSync.syncStock(productId, { businessId });
     res.json({ success: true, data: { stock: inventory.stock_quantity, lastUpdated: inventory.updated_at } });
   } catch (error) {
     logger.error('businessProductsController.updateVariantInventory', { error });
