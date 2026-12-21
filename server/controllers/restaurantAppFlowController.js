@@ -72,6 +72,7 @@ const runnerContract = require('../services/runnerJobContract');
 const runnerDispatch = require('../services/runnerDispatch');
 const runnerOptimization = require('../services/runnerOptimization');
 const runnerCashLedger = require('../services/runnerCashLedger');
+const runnerActor = require('../services/runnerActor');
 const { assertScopedLocation, assertScopedResource } = require('../services/restaurantStoreBoundary');
 const { attachScope, requireBrand, assertStaff } = require('../services/restaurantReviewScope');
 const storeMenu = require('../services/restaurantStoreMenuService');
@@ -1060,6 +1061,14 @@ async function requireRestaurantAccess(userId, restaurantId) {
   return resolveRestaurantAccess(userId, restaurantId);
 }
 
+// Runner actor resolution (Phase 4, D-2435): runner handlers only.
+// Membership first, then independent standing; every non-runner
+// handler in this module keeps the membership gate above.
+async function requireRunnerActor(userId, restaurantId) {
+  if (!restaurantId) throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
+  return runnerActor.resolveRunnerActor(userId, restaurantId);
+}
+
 // S-08: the manage gate resolves through the permission catalog
 // ('restaurant.manage': owners and managers by default) via the single
 // resolver, so per-membership deny overrides close manager surfaces here
@@ -1073,6 +1082,11 @@ async function assertManage(restaurant, userId) {
 
 async function assertRestaurantPermission(restaurant, userId, allowedPermissions) {
   if (restaurant.effective_role === 'owner') return;
+  // Independent actors hold no catalog permissions; they pass only a
+  // runner-work gate, never manage/orders. Assignee scoping in each
+  // handler decides what they can touch.
+  if (runnerActor.isIndependentActor(restaurant)
+    && allowedPermissions.includes('runner.update')) return;
   const permissionResult = await getEffectivePermissions({
     businessId: restaurant.business_id,
     userId,
@@ -10204,7 +10218,7 @@ exports.updateRunnerDispatch = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const canManage = await hasRestaurantPermission(restaurant, req.user.id, 'runner.manage');
     // Require runner.update permission for dispatch changes (parity with claim).
@@ -10237,28 +10251,32 @@ exports.updateRunnerDispatch = async (req, res, next) => {
         throw new AppError('This runner task is assigned to another user', 403, 'runner_task_not_assigned');
       }
       if (assignedTo) {
-        const { rows: [eligible] } = await client.query(
-          `SELECT CASE WHEN b.user_id = $2 THEN 'owner' ELSE bm.role END AS role,
-                  bm.id AS membership_id
-             FROM businesses b
-             LEFT JOIN business_members bm
-               ON bm.business_id = b.id AND bm.member_id = $2 AND bm.status = 'active'
-            WHERE b.id = $1 AND (b.user_id = $2 OR bm.id IS NOT NULL)`,
-          [restaurant.business_id, assignedTo]
-        );
-        if (!eligible) throw new AppError('Assigned runner is not an active restaurant member', 400, 'runner_not_eligible');
-        // Completable assignment only: the assignee must hold a runner-work
-        // permission (role default or override), or the job dead-ends.
-        const { permissions: assigneePermissions } = await permissionsService.getEffectivePermissions({
-          businessId: restaurant.business_id,
-          userId: assignedTo,
-          role: eligible.role,
-          membershipId: eligible.membership_id || null,
-        });
-        if (!['runner.update', 'runner.manage', 'orders.manage']
-          .some((code) => assigneePermissions.has(code))) {
-          throw new AppError('Assigned runner cannot work runner tasks', 400, 'runner_not_eligible');
+        // Completable assignment only (D-2437): one assignee truth for
+        // both tiers. A member must hold a runner-work permission; an
+        // independent must be eligible for this job (capacity, cash,
+        // bond). Otherwise the job dead-ends on an actor who cannot
+        // open it.
+        let offer = {
+          cash_collection_required: Boolean(currentTask.cash_collection_required),
+          total_cents: null,
+          currency_code: restaurant.currency_code || null,
+        };
+        if (currentTask.food_order_id) {
+          const { rows: [order] } = await client.query(
+            `SELECT total_cents, currency_code, payment_status
+               FROM food_orders WHERE id = $1 AND restaurant_id = $2`,
+            [currentTask.food_order_id, restaurantId]
+          );
+          if (order) {
+            offer = {
+              cash_collection_required: Boolean(currentTask.cash_collection_required)
+                || runnerActor.orderCashCollectionRequired(order),
+              total_cents: order.total_cents,
+              currency_code: order.currency_code || restaurant.currency_code || null,
+            };
+          }
         }
+        await runnerActor.assertAssigneeCanWork(client, restaurant, assignedTo, { offer });
       }
       // Phase 1 (D-2318): custody guard. Assign/reassign/unassign only
       // before pickup; picked-up/en-route food is physically with the
@@ -10358,7 +10376,7 @@ exports.completeRunnerHandoff = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     const canManage = await hasRestaurantPermission(restaurant, req.user.id, 'runner.manage');
     // Use server time; ignore client-supplied handoffAt (prevents backdating).
@@ -10551,7 +10569,7 @@ exports.completeRunnerHandoff = async (req, res, next) => {
 exports.listRunnerOffers = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     await assertRestaurantPermission(restaurant, req.user.id, ['runner.update', 'runner.manage', 'orders.manage']);
     // Phase 1 (D-2318): explicit offline means not visible to dispatch.
@@ -10562,8 +10580,18 @@ exports.listRunnerOffers = async (req, res, next) => {
       [restaurantId, req.user.id]
     );
     const presence = runnerDispatch.projectPresence(presenceRow || null);
-    if (!presence.online) {
-      return res.json({ offers: [], presence, setup_blockers: runnerDispatch.setupBlockers(presence) });
+    // Phase 4 (D-2436): an independent sees only jobs they can claim.
+    // Base eligibility blocks the whole pool by name; per-offer
+    // capacity/cash/bond filtering happens after projection below.
+    const independent = runnerActor.isIndependentActor(restaurant);
+    const baseEvaluation = independent
+      ? runnerActor.evaluateIndependentActor(restaurant) : null;
+    if (!presence.online || (baseEvaluation && !baseEvaluation.eligible)) {
+      return res.json({
+        offers: [], presence,
+        setup_blockers: runnerDispatch.setupBlockers(presence),
+        independent_blockers: baseEvaluation ? baseEvaluation.blockers : [],
+      });
     }
     const offerParams = [restaurantId, req.user.id];
     const offerLocationFilter = locationScope.mode === 'assigned'
@@ -10593,13 +10621,36 @@ exports.listRunnerOffers = async (req, res, next) => {
     // instructions, contact rule, or customer identity before claim.
     // Phase 5 (D-2342): fair order with explained reasons. Ranking never
     // reads decline history, fee, or tip; claim/decline are unchanged.
-    const projected = offerRows.map((row) => runnerContract.projectRunnerOffer(row));
+    // Filter on raw rows, not the projection: the projection zeroes an
+    // unknown cash amount, and an unknown amount must block (D-2436),
+    // never show as a claimable zero-cash offer.
+    let visibleRows = offerRows;
+    if (independent) {
+      const activeJobs = await runnerActor.countActiveJobs(pool, req.user.id);
+      visibleRows = offerRows.filter((row) => runnerActor.evaluateIndependentActor(
+        restaurant,
+        {
+          offer: {
+            cash_collection_required: Boolean(row.cash_collection_required)
+              || runnerActor.orderCashCollectionRequired(row),
+            total_cents: row.total_cents,
+            currency_code: row.currency_code || restaurant.currency_code || null,
+          },
+          activeJobs,
+        }
+      ).eligible);
+    }
+    const projected = visibleRows.map((row) => runnerContract.projectRunnerOffer(row));
     const offers = runnerOptimization.optimizationEnabled()
       ? runnerOptimization.rankOffers(projected)
       : projected.map((offer) => ({
         ...offer, eta_assessment: runnerOptimization.assessEta(offer),
       }));
-    res.json({ offers, presence, setup_blockers: runnerDispatch.setupBlockers(presence) });
+    res.json({
+      offers, presence,
+      setup_blockers: runnerDispatch.setupBlockers(presence),
+      independent_blockers: [],
+    });
   } catch (err) {
     next(err);
   }
@@ -10609,7 +10660,7 @@ exports.claimRunnerTask = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     await assertRestaurantPermission(restaurant, req.user.id, ['runner.update', 'runner.manage', 'orders.manage']);
     const task = await withTransaction(pool, async (client) => {
@@ -10620,6 +10671,58 @@ exports.claimRunnerTask = async (req, res, next) => {
       );
       if (claimPresence && claimPresence.is_online === false) {
         throw new AppError('You are offline and not visible to dispatch', 409, 'runner_offline');
+      }
+      if (runnerActor.isIndependentActor(restaurant)) {
+        // Phase 4 (D-2436): eligibility re-checked inside the claim
+        // transaction, standing rows locked, so a suspension, opt-out,
+        // capacity fill, or bond change racing the claim cannot slip
+        // an ineligible claim through. The atomic UPDATE below remains
+        // the double-claim guard.
+        const standing = await runnerActor.loadIndependentStanding(
+          client, restaurantId, req.user.id, { forUpdate: true }
+        );
+        if (runnerActor.standingIsRevoked(standing)) {
+          throw new AppError('Restaurant not found', 404, 'restaurant_not_found');
+        }
+        const claimTaskParams = [restaurantId, taskId, req.user.id];
+        const claimTaskLocationFilter = locationScope.mode === 'assigned'
+          ? ` AND t.location_id = ANY($${claimTaskParams.push(locationScope.location_ids)}::bigint[])`
+          : '';
+        const { rows: [claimTask] } = await client.query(
+          `SELECT t.id, t.assigned_to, t.status, t.offer_expires_at,
+                  t.cash_collection_required,
+                  o.total_cents, o.currency_code, o.payment_status,
+                  EXISTS (SELECT 1 FROM restaurant_runner_task_declines d
+                           WHERE d.task_id = t.id AND d.runner_user_id = $3) AS declined
+             FROM restaurant_runner_tasks t
+             LEFT JOIN food_orders o ON o.id = t.food_order_id
+            WHERE t.restaurant_id = $1 AND t.id = $2${claimTaskLocationFilter}
+            FOR UPDATE OF t`,
+          claimTaskParams
+        );
+        if (!claimTask) throw new AppError('Runner task not found', 404, 'runner_task_not_found');
+        const claimable = !claimTask.assigned_to
+          && ['Queued', 'Ready'].includes(claimTask.status)
+          && (!claimTask.offer_expires_at || new Date(claimTask.offer_expires_at) > new Date())
+          && !claimTask.declined;
+        if (!claimable) {
+          throw new AppError('This delivery offer is no longer available', 409, 'runner_offer_unavailable');
+        }
+        const activeJobs = await runnerActor.countActiveJobs(client, req.user.id);
+        const evaluation = runnerActor.evaluateIndependentActor(standing, {
+          offer: {
+            cash_collection_required: Boolean(claimTask.cash_collection_required)
+              || runnerActor.orderCashCollectionRequired(claimTask),
+            total_cents: claimTask.total_cents,
+            currency_code: claimTask.currency_code || restaurant.currency_code || null,
+          },
+          activeJobs,
+        });
+        if (!evaluation.eligible) {
+          throw new AppError('You are not eligible for this delivery', 409, 'runner_not_eligible', {
+            blockers: evaluation.blockers,
+          });
+        }
       }
       const taskParams = [req.user.id, restaurantId, taskId];
       const taskLocationFilter = locationScope.mode === 'assigned'
@@ -10674,7 +10777,7 @@ exports.declineRunnerTask = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     await assertRestaurantPermission(restaurant, req.user.id, ['runner.update', 'runner.manage', 'orders.manage']);
     const declineParams = [restaurantId, taskId, req.user.id, normalizeString(req.body.reason, 1000)];
@@ -10708,7 +10811,7 @@ exports.logRunnerLocation = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId || req.body.taskId || req.body.task_id);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     await assertRestaurantPermission(restaurant, req.user.id, ['runner.update', 'runner.manage', 'orders.manage']);
     const latitude = parseFiniteNumber(req.body.latitude ?? req.body.lat, 'latitude');
@@ -10790,7 +10893,7 @@ exports.logRunnerLocation = async (req, res, next) => {
 exports.listRunnerSettlements = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     await assertRestaurantPermission(restaurant, req.user.id, ['runner.update', 'runner.manage', 'orders.manage']);
     const status = normalizeString(req.query.status, 24);
@@ -10867,7 +10970,7 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
   try {
     const restaurantId = parsePositiveInt(req.params.restaurantId);
     const taskId = parsePositiveInt(req.params.taskId || req.body.taskId || req.body.task_id);
-    const restaurant = await requireRestaurantAccess(req.user.id, restaurantId);
+    const restaurant = await requireRunnerActor(req.user.id, restaurantId);
     const locationScope = await getLocationScope(restaurant, req.user.id);
     await assertRestaurantPermission(restaurant, req.user.id, ['runner.update', 'runner.manage', 'orders.manage']);
     const canManage = await hasRestaurantPermission(restaurant, req.user.id, 'runner.manage');

@@ -33952,7 +33952,7 @@
       "independentEligible": "Ou elijib pou ofèt endepandan nan magazen sa a.",
       "independentBlocked": "Gen kèk etap ki rete anvan ou elijib nan magazen sa a.",
       "independentLimits": "Limit: jiska {{jobs}} travay aktif, lajan kach jiska {{cash}}.",
-      "independentOffersNotOpen": "Ofèt endepandan yo poko louvri. Eligibilite ou anrejistre kounye a.",
+      "independentOffersOpen": "Ofèt endepandan yo louvri. Konekte pou wè livrezon ou ka pran nan magazen sa a.",
       "independentVehicle": "Veyikil ou",
       "independentVehicleNone": "Chwazi veyikil",
       "independentVehicle_bicycle": "Bisiklèt",

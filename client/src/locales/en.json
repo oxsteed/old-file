@@ -33952,7 +33952,7 @@
       "independentEligible": "You are eligible for independent offers at this store.",
       "independentBlocked": "A few steps remain before you are eligible at this store.",
       "independentLimits": "Limits: up to {{jobs}} active jobs, cash up to {{cash}}.",
-      "independentOffersNotOpen": "Independent offers are not open yet. Eligibility is recorded now so offers can open without another signup.",
+      "independentOffersOpen": "Independent offers are open. Go online to see deliveries you can claim at this store.",
       "independentVehicle": "Your vehicle",
       "independentVehicleNone": "Select vehicle",
       "independentVehicle_bicycle": "Bicycle",

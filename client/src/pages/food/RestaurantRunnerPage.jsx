@@ -1051,8 +1051,8 @@ function IndependentTierSection({ restaurantId, canManage }) {
               cash: money(independent.limits?.max_cash_cents),
             })}
           </div>
-          {!independent.offers_open && (
-            <p className="fd-card-meta">{t('food.runner.independentOffersNotOpen')}</p>
+          {independent.offers_open && (
+            <p className="fd-card-meta">{t('food.runner.independentOffersOpen')}</p>
           )}
           <label className="fd-card-meta">
             {t('food.runner.independentVehicle')}{' '}

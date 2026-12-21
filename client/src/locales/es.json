@@ -33952,7 +33952,7 @@
       "independentEligible": "Eres elegible para ofertas independientes en esta tienda.",
       "independentBlocked": "Quedan algunos pasos antes de ser elegible en esta tienda.",
       "independentLimits": "Límites: hasta {{jobs}} trabajos activos, efectivo hasta {{cash}}.",
-      "independentOffersNotOpen": "Las ofertas independientes aún no están abiertas. Tu elegibilidad queda registrada ahora.",
+      "independentOffersOpen": "Las ofertas independientes están abiertas. Conéctate para ver las entregas que puedes tomar en esta tienda.",
       "independentVehicle": "Tu vehículo",
       "independentVehicleNone": "Selecciona vehículo",
       "independentVehicle_bicycle": "Bicicleta",
