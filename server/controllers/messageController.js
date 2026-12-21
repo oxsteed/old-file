@@ -2471,6 +2471,8 @@ const getEditHistory = async (req, res) => {
   }
 };
 
+const GALLERY_SCAN_LIMIT = 500;
+
 // GET /api/messages/conversations/:conversationId/gallery
 // Thread-level media, links and files (D-1469): scans every non-deleted
 // message in the conversation, not just the loaded page. Each item carries
@@ -2482,13 +2484,21 @@ const getThreadGallery = async (req, res) => {
     if (!(await assertThreadReader(conversationId, userId))) {
       return res.status(403).json({ error: 'Access denied', code: 'access_denied' });
     }
-    const { rows } = await pool.query(
+    // Bounded scan (pool saturation lane): this used to load every
+    // message in the conversation, holding a pooled client while the
+    // whole history transferred. Newest 500 gallery-bearing messages;
+    // `truncated` says so honestly when older items exist.
+    const { rows: scannedRows } = await pool.query(
       `SELECT m.id, m.content, m.attachments, m.created_at
        FROM messages m
        WHERE m.conversation_id = $1 AND m.deleted_at IS NULL
-       ORDER BY m.created_at DESC`,
-      [conversationId]
+         AND (m.attachments <> '[]'::jsonb OR m.content ILIKE '%http%')
+       ORDER BY m.created_at DESC, m.id DESC
+       LIMIT $2`,
+      [conversationId, GALLERY_SCAN_LIMIT + 1]
     );
+    const galleryTruncated = scannedRows.length > GALLERY_SCAN_LIMIT;
+    const rows = galleryTruncated ? scannedRows.slice(0, GALLERY_SCAN_LIMIT) : scannedRows;
     const media = [];
     const files = [];
     const links = [];
@@ -2519,7 +2529,7 @@ const getThreadGallery = async (req, res) => {
       if (isGalleryImageAttachment(att)) media.push(item);
       else files.push(item);
     }
-    res.json({ media, files, links });
+    res.json({ media, files, links, ...(galleryTruncated ? { truncated: true } : {}) });
   } catch (error) {
     logger.error('Error loading thread gallery', { err: error.message });
     res.status(500).json({ error: 'Failed to load gallery' });
@@ -2588,14 +2598,25 @@ async function assertConversationReadAccess(conversationId, userId) {
   }
 }
 
+// Bounded scan (pool saturation lane): newest attachment-bearing
+// messages only, with a +1 sentinel so callers can report truncation
+// instead of silently presenting a partial list as complete. The old
+// query loaded the entire conversation and re-signed URLs row by row
+// while holding a pooled client.
+const ATTACHMENT_SCAN_LIMIT = 500;
+
 async function collectConversationAttachments(conversationId, { forZip = false } = {}) {
-  const { rows } = await pool.query(
+  const { rows: scannedRows } = await pool.query(
     `SELECT m.id AS message_id, m.sender_id, m.created_at, m.attachments
      FROM messages m
      WHERE m.conversation_id = $1 AND m.deleted_at IS NULL
-     ORDER BY m.created_at DESC`,
-    [conversationId]
+       AND m.attachments <> '[]'::jsonb
+     ORDER BY m.created_at DESC, m.id DESC
+     LIMIT $2`,
+    [conversationId, ATTACHMENT_SCAN_LIMIT + 1]
   );
+  const truncated = scannedRows.length > ATTACHMENT_SCAN_LIMIT;
+  const rows = truncated ? scannedRows.slice(0, ATTACHMENT_SCAN_LIMIT) : scannedRows;
   const items = [];
   for (const row of rows) {
     const stored = Array.isArray(row.attachments) ? row.attachments : [];
@@ -2630,7 +2651,7 @@ async function collectConversationAttachments(conversationId, { forZip = false }
       });
     });
   }
-  return items;
+  return { items, truncated };
 }
 
 /**
@@ -2645,7 +2666,8 @@ async function listConversationAttachments(req, res, next) {
     await assertConversationReadAccess(conversationId, req.user.id);
     const kind = typeof req.query.type === 'string' ? req.query.type.trim().toLowerCase() : '';
     const q = typeof req.query.q === 'string' ? req.query.q.trim().toLowerCase() : '';
-    let items = await collectConversationAttachments(conversationId);
+    const collected = await collectConversationAttachments(conversationId);
+    let items = collected.items;
     if (['image', 'video', 'pdf', 'document', 'other'].includes(kind)) {
       items = items.filter((item) => item.kind === kind);
     }
@@ -2654,7 +2676,7 @@ async function listConversationAttachments(req, res, next) {
         String(item.filename || '').toLowerCase().includes(q)
         || String(item.caption || '').toLowerCase().includes(q));
     }
-    res.json({ attachments: items, total: items.length });
+    res.json({ attachments: items, total: items.length, ...(collected.truncated ? { truncated: true } : {}) });
   } catch (error) {
     next(error);
   }
@@ -2673,7 +2695,7 @@ async function downloadConversationAttachments(req, res, next) {
   try {
     const { conversationId } = req.params;
     await assertConversationReadAccess(conversationId, req.user.id);
-    const items = await collectConversationAttachments(conversationId, { forZip: true });
+    const { items } = await collectConversationAttachments(conversationId, { forZip: true });
     if (items.length === 0) {
       return res.status(404).json({ error: 'No downloadable files in this conversation', code: 'no_downloadable_attachments' });
     }
