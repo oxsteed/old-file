@@ -21,9 +21,12 @@ const {
 // address field, so city/state plus coordinates are the handoff.
 function withPickupLocation(row, viewerId) {
   const isOwner = String(row.owner_id) === String(viewerId);
+  // G11S-A7: reveal only while the approved rental is still live.
+  // Cancelled, expired, returned, and completed renters lose the exact
+  // coordinates; approval alone no longer reveals forever.
   const confirmedRenter = String(row.customer_id) === String(viewerId)
-    && (row.owner_approval === 'approved'
-      || ['invoice_sent', 'payment_confirmed', 'returned', 'completed'].includes(row.status));
+    && row.owner_approval === 'approved'
+    && ['pending', 'invoice_sent', 'payment_confirmed'].includes(row.status);
   const reveal = isOwner || confirmedRenter;
   return {
     ...row,
@@ -959,6 +962,18 @@ const acknowledgeCheckout = async (req, res, next) => {
     );
     if (!reportQuery.rows[0]) {
       throw new AppError('File your own pickup condition report before confirming pickup', 409, 'pickup_report_required');
+    }
+    // G11S-A3: condition evidence at handoff is both-sides. The owner's
+    // pickup report must exist too, so the record is never entirely
+    // renter-authored (catalog EQUIP-3 success text).
+    const ownerReportQuery = await db.query(
+      `SELECT id FROM equipment_reports
+        WHERE booking_id = $1 AND phase = 'pickup' AND actor_id = $2
+        ORDER BY created_at DESC, id DESC LIMIT 1`,
+      [bookingId, booking.owner_id]
+    );
+    if (!ownerReportQuery.rows[0]) {
+      throw new AppError('The owner must file their pickup condition report before pickup can be confirmed', 409, 'owner_pickup_report_required');
     }
     const { rows } = await db.query(
       `UPDATE tool_rentals_bookings

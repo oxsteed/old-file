@@ -20,6 +20,7 @@ export const toolRentalsApi = {
     if (filters.name) params.name = filters.name;
     if (filters.priceMin) params.priceMin = filters.priceMin;
     if (filters.priceMax) params.priceMax = filters.priceMax;
+    if (filters.currency) params.currency = filters.currency;
     if (filters.subTypes) params.subTypes = filters.subTypes;
     // G11R-A8: conditions/delivery/deposit filter server-side.
     if (filters.conditions) params.conditions = filters.conditions;

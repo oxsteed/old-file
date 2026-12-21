@@ -217,8 +217,10 @@ export interface ToolDirectoryFilters {
   subTypes: string[];
   /** Active conditions (any-of). Client-side filter. */
   conditions: ToolCondition[];
-  /** [min, max] $ per day; null = no restriction */
+  /** [min, max] per day in priceCurrency; null = no restriction */
   priceRange: [number, number] | null;
+  /** Currency the price range is scoped to (G11S-A4); never cross-currency. */
+  priceCurrency: string;
   /** Free-text city filter; sent to the backend as `city` */
   city: string;
   /** Rental dates (562): sent to the backend as `startDate`/`endDate`; both
@@ -246,12 +248,30 @@ export interface ToolDirectoryFilters {
   requiresDeposit: boolean | null; // null = any, true = required, false = no deposit
 }
 
+// G11S-A4: the price filter is currency-scoped; the default scope is
+// the viewer's locale region currency, changeable in the filter panel.
+export function defaultPriceCurrency(): string {
+  try {
+    const region = new Intl.Locale(navigator.language).region || '';
+    const byRegion: Record<string, string> = {
+      HT: 'HTG', US: 'USD', CA: 'CAD', DO: 'DOP', GB: 'GBP',
+      FR: 'EUR', ES: 'EUR', DE: 'EUR', MX: 'MXN', BR: 'BRL',
+    };
+    return byRegion[region] || 'USD';
+  } catch {
+    return 'USD';
+  }
+}
+
+export const TOOL_PRICE_CURRENCIES = ['USD', 'HTG', 'EUR', 'CAD', 'GBP', 'DOP', 'MXN', 'BRL'] as const;
+
 export const DEFAULT_TOOL_FILTERS: ToolDirectoryFilters = {
   query: '',
   categories: [],
   subTypes: [],
   conditions: [],
   priceRange: null,
+  priceCurrency: defaultPriceCurrency(),
   city: '',
   startDate: '',
   endDate: '',

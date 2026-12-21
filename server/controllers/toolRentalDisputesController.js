@@ -1175,26 +1175,17 @@ const listPublicSafetyDocuments = async (req, res) => {
     if (!Number.isInteger(toolId) || toolId <= 0) {
       return fail(res, 400, 'validation_failed', 'Invalid tool id');
     }
-    // G11R-B15: public docs gate like the public listing: a revoked
-    // grant (publication_blocked), inactive/unverified owner, missing
-    // payment method or damage hold hides the documents too.
-    let grantEnforced = true;
-    try {
-      grantEnforced = require('../services/access/flags').toolOwnerEnforcement() !== 'off';
-    } catch { grantEnforced = true; }
+    // G11R-B15/G11S-B5: public docs gate like the public listing via
+    // the one shared predicate (grant, payment method, damage hold);
+    // the damage clause the old comment claimed is now actually in SQL.
+    const { publicToolGateSql } = require('../utils/toolRentalVisibility');
     const { rows: tools } = await db.query(
       `SELECT t.id FROM tool_rentals t
          JOIN users u ON u.id = t.user_id
         WHERE t.id = $1 AND t.is_available = TRUE AND t.moderation_hold IS NOT TRUE
           AND u.is_active = TRUE AND u.deleted_at IS NULL
           AND u.email_verified = TRUE AND u.onboarding_completed = TRUE
-          AND EXISTS (SELECT 1 FROM owner_payment_methods opm
-                       WHERE opm.owner_id = t.user_id AND opm.is_active = TRUE)
-          ${grantEnforced ? `AND EXISTS (SELECT 1 FROM access_grants ag
-                       WHERE ag.user_id = t.user_id
-                         AND ag.capability = 'tool_owner.list_equipment'
-                         AND ag.status = 'active'
-                         AND (ag.expires_at IS NULL OR ag.expires_at > NOW()))` : ''}`,
+          ${publicToolGateSql('t')}`,
       [toolId],
     );
     if (!tools.length) return fail(res, 404, 'not_found', 'Tool not found');

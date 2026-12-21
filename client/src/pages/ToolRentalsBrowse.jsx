@@ -516,6 +516,7 @@ const ToolRentalsBrowse = () => {
         category: f.categories[0] || undefined,
         priceMin: f.priceRange ? f.priceRange[0] : undefined,
         priceMax: f.priceRange && f.priceRange[1] < 9999 ? f.priceRange[1] : undefined,
+        currency: f.priceRange ? f.priceCurrency : undefined,
         // G11-A18: sub-types are matched server-side (browse ?subTypes=)
         // so a match below the loaded page is not hidden. The client
         // filter no longer re-checks them.

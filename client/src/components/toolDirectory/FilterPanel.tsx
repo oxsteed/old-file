@@ -21,6 +21,7 @@ import {
   TOOL_CONDITIONS,
   TOOL_CAPACITY_UNITS,
   TOOL_PRICE_PRESETS,
+  TOOL_PRICE_CURRENCIES,
   DISTANCE_RADIUS_OPTIONS,
   countActiveToolFilters,
 } from '../../types/toolDirectory';
@@ -488,6 +489,19 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
         {/* ── Price range ───────────────────────────────────── */}
         <FilterSection title={t('toolRentalsDir.pricePerDay')} icon={DollarSign}>
           <div className="space-y-3">
+            <label className="text-xs text-gray-500 block">
+              {t('toolRentalsDir.priceCurrency')}
+              <select
+                value={filters.priceCurrency}
+                onChange={(e) => onChange({ priceCurrency: e.target.value })}
+                className="mt-1 w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2 text-sm text-white focus:outline-none focus:ring-1 focus:ring-brand-500"
+                data-track="ui.tool-price-currency"
+              >
+                {TOOL_PRICE_CURRENCIES.map((code) => (
+                  <option key={code} value={code}>{code}</option>
+                ))}
+              </select>
+            </label>
             <div className="flex gap-2 items-center">
               <div className="flex-1">
                 <label className="text-xs text-gray-500 block mb-1">{t('toolRentalsDir.priceMin')}</label>

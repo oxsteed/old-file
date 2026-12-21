@@ -16,6 +16,8 @@ const accessRegistry = require('../services/access/featureRegistry');
 const { sectorForResultType } = require('../services/access/sectorCatalog');
 const { isPageHidden } = require('../services/pageVisibility');
 const { rootSlugPath, typedProfilePath } = require('../utils/profileSlug');
+const { publicToolGateSql } = require('../utils/toolRentalVisibility');
+const { formatRentalMoney } = require('../utils/toolRentalCurrency');
 
 // Page Visibility (D-1756): drop results whose detail URL is a hidden
 // page. Result URLs carry no query string except tool rows
@@ -512,7 +514,7 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
               COALESCE(t.category, '') || CASE WHEN t.description IS NOT NULL AND LENGTH(t.description) > 0
                 THEN ' · ' || LEFT(t.description, 120) ELSE '' END AS subtitle,
               t.location_city, t.location_state, t.category,
-              t.daily_rate,
+              t.daily_rate, t.currency,
               t.created_at AS freshness_ts,
               (LOWER(t.name) LIKE ANY($1::text[])) AS matched_title,
               (LOWER(COALESCE(t.description, '')) LIKE ANY($1::text[])) AS matched_description,
@@ -524,6 +526,7 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
          AND u.deleted_at IS NULL
          AND u.email_verified = TRUE
          AND u.onboarding_completed = TRUE
+         ${publicToolGateSql('t')}
          AND (
            LOWER(t.name) LIKE ANY($1::text[])
            OR LOWER(COALESCE(t.description, '')) LIKE ANY($1::text[])
@@ -542,7 +545,7 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
         subtitle: (t.subtitle || '').slice(0, 160),
         url: `/tool-rentals?openTool=${t.id}`,
         meta: [t.location_city, t.location_state].filter(Boolean).join(', ') || null,
-        priceHint: t.daily_rate != null ? `$${Number(t.daily_rate).toFixed(0)}/day` : null,
+        priceHint: t.daily_rate != null ? `${formatRentalMoney(t.daily_rate, t.currency, 'en-US', { fractionDigits: 0 })}/day` : null,
         freshnessDays: fd,
         freshnessKey: relativeFreshnessKey(fd),
         matchReasons: collectMatchReasons(t),
@@ -835,6 +838,7 @@ exports.discoverPopular = async (req, res) => {
          AND u.deleted_at IS NULL
          AND u.email_verified = TRUE
          AND u.onboarding_completed = TRUE
+         ${publicToolGateSql('t')}
        ORDER BY t.created_at DESC LIMIT 5`,
     );
     for (const t of tools) {

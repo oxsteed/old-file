@@ -10,6 +10,7 @@
 // Keep in sync with server/routes/toolRentals.js (GET /me).
 export function deriveActivationStatus(listing = {}) {
   if (listing.moderation_hold === true) return 'blocked_hold';
+  if (listing.damage_hold === true) return 'blocked_hold';
   if (listing.publication_blocked === true) return 'blocked_access';
   if (listing.owner_payment_configured === false) return 'blocked_setup';
   if (listing.is_available === false) return 'unavailable';
@@ -38,6 +39,7 @@ const REASON_LABEL_KEYS = Object.freeze({
   onboarding_incomplete: 'toolRentals.activationReasonOnboardingIncomplete',
   turned_off: 'toolRentals.activationReasonTurnedOff',
   payment_method_missing: 'toolRentals.activationReasonPaymentMethodMissing',
+  damage_hold: 'toolRentals.activationReasonDamageHold',
 });
 
 export function activationReasonLabelKey(reason) {

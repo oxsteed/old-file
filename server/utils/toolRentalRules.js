@@ -157,8 +157,11 @@ function stripPublicToolLocation(row) {
 
 // G11R-A7: activation mirrors every browse gate, with a machine reason
 // so the owner UI can say exactly what keeps the listing unpublished.
-function deriveActivation({ tool = {}, grantAllowed = true, emailVerified = true, onboardingCompleted = true, paymentConfigured = true } = {}) {
+function deriveActivation({ tool = {}, grantAllowed = true, emailVerified = true, onboardingCompleted = true, paymentConfigured = true, damageHold = false } = {}) {
   if (tool.moderation_hold === true) return { status: 'blocked_hold', reason: 'moderation_hold' };
+  // G11S-A2: browse hides damage-held tools, so activation must say so
+  // instead of reading published while no bookings can arrive.
+  if (damageHold === true || tool.damage_hold === true) return { status: 'blocked_hold', reason: 'damage_hold' };
   if (!grantAllowed) return { status: 'blocked_access', reason: 'owner_access' };
   if (emailVerified !== true) return { status: 'blocked_setup', reason: 'email_not_verified' };
   if (onboardingCompleted !== true) return { status: 'blocked_setup', reason: 'onboarding_incomplete' };

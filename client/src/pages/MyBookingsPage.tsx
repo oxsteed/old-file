@@ -583,6 +583,8 @@ const MyBookingsPageContent = () => {
       const code = err?.response?.data?.code;
       if (code === 'identity_not_verified') {
         toast.error(t('toolRentals.identityPickupBlocked') || 'Complete identity verification before pickup.');
+      } else if (code === 'owner_pickup_report_required') {
+        toast.error(t('toolRentals.ownerPickupReportRequired'));
       } else if (code === 'pickup_report_required') {
         toast.error(t('toolRentals.pickupReportRequired') || 'File the pickup condition report first, then confirm pickup.');
       } else {
