@@ -15,8 +15,7 @@ import { useAuth } from '../context/AuthContext';
 import { useTheme } from '../context/ThemeContext';
 import { useBusinessOperations } from '../hooks/useBusinessOperations';
 import { getMyBusinesses, getMyMembership } from '../api/vortex';
-import Navbar from '../components/Navbar';
-import Footer from '../components/Footer';
+import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
 import DashboardQuickLinks, { DASHBOARD_QUICK_LINKS } from '../components/DashboardQuickLinks';
 
 const ROLE_CONFIG = {
@@ -137,19 +136,15 @@ function WorkspaceCard({ business, config, tx, t, viewerId }) {
       className="rounded-[24px] border overflow-hidden flex flex-col"
         style={{ borderColor: 'var(--color-border)', background: 'var(--color-card-bg)' }}
     >
-      <header className="px-5 pt-4 pb-3 flex items-start justify-between gap-4" style={{ borderBottom: '1px solid rgba(148,163,184,0.12)' }}>
-        <div className="min-w-0">
-          <div className="text-[11px] uppercase tracking-[0.18em]" style={{ color: accent }}>
-            {tx(`${config.translationKey}.badge`)}
-          </div>
-          <div className="text-lg font-semibold mt-1 truncate">{business.business_name}</div>
-        </div>
-        <div
-          className="w-11 h-11 rounded-2xl flex items-center justify-center flex-shrink-0"
-          style={{ background: `${accent}22`, color: accent }}
-        >
-          <config.icon size={18} />
-        </div>
+      <header className="px-5 pt-4 pb-3" style={{ borderBottom: '1px solid rgba(148,163,184,0.12)' }}>
+        <TenantIdentity
+          name={business.business_name}
+          logoUrl={business.logo_url}
+          accentHex={accent}
+          workspaceLabel={tx(`${config.translationKey}.badge`)}
+          size="sm"
+          headingLevel={null}
+        />
       </header>
 
       <div className="px-5 py-4" aria-busy={loading}>
@@ -251,18 +246,16 @@ function BusinessRoleDashboardContent({ mode, viewerId }) {
   if (!loaded) {
     return (
       <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg)' }}>
-        <Navbar />
         <main className="flex-1 flex items-center justify-center">
           <div className="w-8 h-8 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin" />
         </main>
-        <Footer />
+        <PoweredByOxSteed />
       </div>
     );
   }
 
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'radial-gradient(circle at top left, var(--color-primary-bg), transparent 30%), var(--color-bg)', color: 'var(--color-text)' }}>
-      <Navbar />
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8 flex flex-col gap-6">
         <section className="rounded-[30px] border p-6 lg:p-8" style={{ borderColor: 'var(--color-border)', background: 'var(--color-card-bg)' }}>
           <div className="flex items-start justify-between gap-5 flex-wrap">
@@ -271,10 +264,11 @@ function BusinessRoleDashboardContent({ mode, viewerId }) {
                 <config.icon size={14} />
                 {tx(`${config.translationKey}.badge`)}
               </div>
-              <h1 className="text-4xl font-bold tracking-tight mt-4">{tx(`${config.translationKey}.title`)}</h1>
-              <p className="text-sm mt-3" style={{ color: 'var(--color-text-muted, #94a3b8)', lineHeight: 1.75 }}>
-                {tx(`${config.translationKey}.subtitle`)}
-              </p>
+              <TenantIdentity workspaceLabel={tx(`${config.translationKey}.title`)} size="lg" className="mt-4">
+                <p className="text-sm mt-2" style={{ color: 'var(--color-text-muted, #94a3b8)', lineHeight: 1.75 }}>
+                  {tx(`${config.translationKey}.subtitle`)}
+                </p>
+              </TenantIdentity>
             </div>
             <Link
                   to="/vortex"
@@ -388,7 +382,7 @@ function BusinessRoleDashboardContent({ mode, viewerId }) {
 
         <DashboardQuickLinks items={DASHBOARD_QUICK_LINKS.businessRole} />
       </main>
-      <Footer />
+      <PoweredByOxSteed />
     </div>
   );
 }

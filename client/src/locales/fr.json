@@ -5292,7 +5292,11 @@
   "tenantIdentity": {
     "poweredBy": "Propulsé par OxSteed",
     "restaurantOperations": "Opérations du restaurant",
-    "kitchen": "Cuisine"
+    "kitchen": "Cuisine",
+    "businessHub": "Centre d'entreprise",
+    "franchise": "Franchise",
+    "franchiseTerritory": "Territoire de franchise",
+    "exitHome": "Quitter vers l'accueil OxSteed"
   },
   "termsPage": {
     "title": "Conditions d’utilisation",
@@ -10238,9 +10242,7 @@
         "other": "Autre"
       }
     },
-    "restaurantHeader": "Centre d'activité du restaurant",
     "restaurantHeaderDesc": "Accédez rapidement aux opérations du restaurant, puis gérez ici l'équipe et les communications partagées.",
-    "serviceHeader": "Centre d'activité des services",
     "serviceHeaderDesc": "Gérez les services, clients, horaires, messages, factures et votre équipe dans un seul espace.",
     "restaurantMode": "Opérations du restaurant",
     "serviceMode": "Opérations de services",
@@ -27771,8 +27773,7 @@
       "applyNow": "Postuler maintenant"
     },
     "header": {
-      "territoryFallback": "Votre territoire",
-      "title": "Opérations du territoire"
+      "territoryFallback": "Votre territoire"
     },
     "actions": {
       "refresh": "Actualiser"
@@ -34749,7 +34750,6 @@
       "notMember": "Vous ne faites pas partie de l'équipe de ce restaurant.",
       "backToMyRestaurants": "Retour à mes restaurants",
       "employedBy": "Employé par {{restaurant}}",
-      "poweredBy": "Powered by OxSteed",
       "shared": {
         "period": "Période",
         "currentPeriod": "Période en cours",

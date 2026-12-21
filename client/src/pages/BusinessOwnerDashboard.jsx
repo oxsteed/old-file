@@ -19,8 +19,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../api/axios';
 import { getMyBusinesses } from '../api/vortex';
 import { getAttention } from '../api/businesses';
-import Navbar from '../components/Navbar';
-import Footer from '../components/Footer';
+import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
 import AttentionModal from '../components/attention/AttentionModal';
 import DashboardQuickLinks, { DASHBOARD_QUICK_LINKS } from '../components/DashboardQuickLinks';
 import { LAUNCH_VISIBILITY } from '../utils/launchScope';
@@ -119,38 +118,21 @@ function BusinessCard({ biz, currency, signals, t }) {
     isRestaurant && signalCount(signals, 'queue') > 0 && { key: 'queue', label: t('dashboards.businessOwner.queueActivity', { defaultValue: 'Queue activity' }), to: biz.restaurant_id ? `/restaurants/queue/${biz.restaurant_id}` : restaurantWorkspacePath(biz, 'store') },
     !isRestaurant && signalCount(signals, 'schedule') > 0 && { key: 'schedule', label: t('dashboards.businessOwner.scheduleRequests', { defaultValue: 'Schedule requests' }), to: `/business/${businessId}/workspace/calendar` },
   ].filter(Boolean);
-  const initials = String(biz.business_name || '?')
-    .split(/\s+/)
-    .map(w => w[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('')
-    .toUpperCase();
-
   return (
     <article
       className="rounded-xl border overflow-hidden flex flex-col"
       style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}
     >
-      <header className="px-5 pt-4 pb-3 flex items-center gap-3" style={{ borderBottom: '1px solid var(--color-border)' }}>
-        <div
-          className="w-10 h-10 rounded-lg flex items-center justify-center text-sm font-bold flex-shrink-0"
-          style={{ background: `${accent}22`, color: accent }}
-        >
-          {initials}
-        </div>
-        <div className="flex-1 min-w-0">
-          {actionLinks.length > 0 ? (
-            <Link
-              to={workspaceHref}
-              className="text-base font-semibold truncate block hover:text-orange-400 transition"
-            >
-              {biz.business_name}
-            </Link>
-          ) : (
-            <span className="text-base font-semibold truncate block">{biz.business_name}</span>
-          )}
-          <div className="flex items-center gap-2 text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
+      <header className="px-5 pt-4 pb-3" style={{ borderBottom: '1px solid var(--color-border)' }}>
+        {actionLinks.length > 0 ? (
+          <Link to={workspaceHref} className="block hover:text-orange-400 transition">
+            <TenantIdentity name={biz.business_name} logoUrl={biz.logo_url} accentHex={accent} size="sm" headingLevel={null} />
+          </Link>
+        ) : (
+          <TenantIdentity name={biz.business_name} logoUrl={biz.logo_url} accentHex={accent} size="sm" headingLevel={null} />
+        )}
+        <div className="min-w-0 mt-2">
+          <div className="flex items-center gap-2 text-[11px] flex-wrap" style={{ color: 'var(--color-text-muted)' }}>
             <span className="inline-flex items-center gap-1 font-semibold" style={{ color: accent }}>
               {isRestaurant ? <UtensilsCrossed size={11} /> : <Wrench size={11} />}
               {isRestaurant
@@ -470,11 +452,10 @@ export default function BusinessOwnerDashboard() {
   if (!loaded) {
     return (
       <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg, #030712)' }}>
-        <Navbar />
         <main className="flex-1 flex items-center justify-center">
           <div className="w-8 h-8 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin" />
         </main>
-        <Footer />
+        <PoweredByOxSteed />
       </div>
     );
   }
@@ -483,17 +464,16 @@ export default function BusinessOwnerDashboard() {
   if (businesses.length === 0) {
     return (
       <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg, #030712)', color: 'var(--color-text, #f3f4f6)' }}>
-        <Navbar />
         <main className="flex-1 max-w-3xl w-full mx-auto px-4 py-16 flex flex-col gap-6 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 rounded-full mx-auto" style={{ background: 'rgba(249,115,22,0.12)' }}>
-            <Building2 size={32} className="text-orange-500" />
-          </div>
-          <h1 className="text-3xl font-bold tracking-tight">
-            {t('dashboards.businessOwner.emptyTitle', { defaultValue: "Let's launch your first business" })}
-          </h1>
-          <p className="text-base" style={{ color: 'var(--color-text-muted)' }}>
-            {t('dashboards.businessOwner.emptySubtitle', { defaultValue: 'Set up a workspace to run your operations, manage clients and team, and track finances.' })}
-          </p>
+          <TenantIdentity
+            workspaceLabel={t('dashboards.businessOwner.emptyTitle')}
+            size="lg"
+            className="justify-center"
+          >
+            <p className="text-base mt-2" style={{ color: 'var(--color-text-muted)' }}>
+              {t('dashboards.businessOwner.emptySubtitle')}
+            </p>
+          </TenantIdentity>
           <div className="flex justify-center gap-3 flex-wrap">
             <Link
               to="/business-hub?create=service"
@@ -512,26 +492,22 @@ export default function BusinessOwnerDashboard() {
             )}
           </div>
         </main>
-        <Footer />
+        <PoweredByOxSteed />
       </div>
     );
   }
 
   return (
     <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg, #030712)', color: 'var(--color-text, #f3f4f6)' }}>
-      <Navbar />
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8 flex flex-col gap-6">
         <section className="flex items-start justify-between gap-4 flex-wrap">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">
-              {t('dashboards.businessOwner.title', { defaultValue: 'Your businesses' })}
-            </h1>
+          <TenantIdentity workspaceLabel={t('dashboards.businessOwner.title')} size="lg">
             <p className="text-sm mt-1" style={{ color: 'var(--color-text-muted, #9ca3af)' }}>
               {totals.count === 1
-                ? t('dashboards.businessOwner.subtitleSingular', { defaultValue: 'Operate your workspace and track performance.' })
-                : t('dashboards.businessOwner.subtitlePlural', { count: totals.count, defaultValue: `${totals.count} workspaces. Switch between them or open the one that needs you.` })}
+                ? t('dashboards.businessOwner.subtitleSingular')
+                : t('dashboards.businessOwner.subtitlePlural', { count: totals.count })}
             </p>
-          </div>
+          </TenantIdentity>
           <Link
             to="/business-hub?create=service"
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-semibold transition"
@@ -617,7 +593,7 @@ export default function BusinessOwnerDashboard() {
 
         <DashboardQuickLinks items={DASHBOARD_QUICK_LINKS.businessOwner} />
       </main>
-      <Footer />
+      <PoweredByOxSteed />
       {/* Attention inbox overlays the dashboard: the page stays mounted so
           scroll position, business selection, and filters are preserved. */}
       <AttentionModal
