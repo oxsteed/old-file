@@ -1,0 +1,146 @@
+package com.oxsteed.auth
+
+import android.content.Context
+import com.oxsteed.BuildConfig
+import com.oxsteed.push.PushRegistrar
+import com.oxsteed.push.PushRegistrars
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+sealed interface SessionState {
+    data object Restoring : SessionState
+    data object SignedOut : SessionState
+    data class SignedIn(val user: AuthUser) : SessionState
+}
+
+/**
+ * Owns the session: access token in memory, refresh token in Keystore-backed
+ * storage, one refresh-and-retry on 401, logout clears local state even when
+ * the server call fails. Persona switches go through /auth/switch-role and
+ * only apply on server success (the server may refuse, e.g. access gate);
+ * rotated tokens from a switch replace the stored pair.
+ */
+class SessionManager(
+    context: Context,
+    private val api: AuthApi = AuthApi(),
+    private val tokenStore: TokenStore = TokenStore(context),
+    private val push: PushRegistrar = PushRegistrars.create(context),
+) {
+    private val _state = MutableStateFlow<SessionState>(SessionState.Restoring)
+    val state: StateFlow<SessionState> = _state
+
+    private var accessToken: String? = null
+    private val refreshMutex = Mutex()
+
+    val pushAvailable: Boolean get() = push.available
+
+    suspend fun restore() {
+        val refresh = tokenStore.loadRefreshToken()
+        if (refresh == null) {
+            _state.value = SessionState.SignedOut
+            return
+        }
+        try {
+            adopt(api.refresh(refresh))
+        } catch (_: Exception) {
+            // Expired/revoked refresh or offline at cold start: fail closed to
+            // signed out rather than showing a session we cannot prove.
+            tokenStore.clear()
+            accessToken = null
+            _state.value = SessionState.SignedOut
+        }
+    }
+
+    suspend fun login(email: String, password: String, agreementName: String, rememberMe: Boolean): LoginResult {
+        val result = api.login(email, password, agreementName, rememberMe)
+        if (result is LoginResult.SignedIn) adopt(result.session)
+        return result
+    }
+
+    suspend fun loginWith2fa(mfaToken: String, code: String, isBackupCode: Boolean) {
+        adopt(api.loginWith2fa(mfaToken, code, isBackupCode))
+    }
+
+    suspend fun passkeyOptions(email: String): Pair<String, String> = api.passkeyOptions(email)
+
+    suspend fun passkeyVerify(token: String, responseJson: String, agreementName: String): LoginResult {
+        val result = api.passkeyVerify(token, responseJson, agreementName)
+        if (result is LoginResult.SignedIn) adopt(result.session)
+        return result
+    }
+
+    suspend fun requestOtp(email: String) = api.requestOtp(email)
+    suspend fun verifyOtp(email: String, otp: String) = api.verifyOtp(email, otp)
+
+    /** Switch persona via the server; throws ApiException on refusal. */
+    suspend fun switchPersona(persona: Persona) {
+        val token = accessToken ?: throw ApiException(401, null)
+        val (user, rotated) = try {
+            api.switchMode(token, persona.mode)
+        } catch (e: ApiException) {
+            if (!e.isUnauthorized) throw e
+            api.switchMode(refreshAccessToken(), persona.mode)
+        }
+        if (rotated != null) adopt(rotated) else _state.value = SessionState.SignedIn(user)
+    }
+
+    suspend fun logout() {
+        val access = accessToken
+        val refresh = tokenStore.loadRefreshToken()
+        try {
+            if (access != null) push.currentToken()?.let { api.unregisterPushToken(access, it) }
+        } catch (_: Exception) { /* local logout proceeds regardless */ }
+        try {
+            api.logout(access, refresh)
+        } catch (_: Exception) { /* local logout proceeds regardless */ }
+        tokenStore.clear()
+        accessToken = null
+        _state.value = SessionState.SignedOut
+    }
+
+    /** Run an authenticated call, refreshing once on 401. */
+    suspend fun <T> withAccessToken(block: suspend (String) -> T): T {
+        val token = accessToken ?: throw ApiException(401, null)
+        return try {
+            block(token)
+        } catch (e: ApiException) {
+            if (!e.isUnauthorized) throw e
+            block(refreshAccessToken())
+        }
+    }
+
+    private suspend fun refreshAccessToken(): String = refreshMutex.withLock {
+        val refresh = tokenStore.loadRefreshToken() ?: throw ApiException(401, null)
+        try {
+            val session = api.refresh(refresh)
+            adopt(session)
+            session.accessToken
+        } catch (e: Exception) {
+            tokenStore.clear()
+            accessToken = null
+            _state.value = SessionState.SignedOut
+            throw e
+        }
+    }
+
+    private suspend fun adopt(session: Session) {
+        accessToken = session.accessToken
+        tokenStore.saveRefreshToken(session.refreshToken)
+        _state.value = SessionState.SignedIn(session.user)
+        registerPush(session.accessToken)
+    }
+
+    private suspend fun registerPush(access: String) {
+        if (!push.available) return
+        try {
+            push.currentToken()?.let {
+                api.registerPushToken(access, it, BuildConfig.VERSION_NAME)
+            }
+        } catch (_: Exception) {
+            // Push registration failure never blocks or fakes the session;
+            // it retries on next sign-in/restore.
+        }
+    }
+}

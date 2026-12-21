@@ -4,12 +4,16 @@ permissions:
 on:
   push:
     branches: [backup, old-files-claude]
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", ".github/workflows/android.yml", ".github/workflows/codeql.yml"]
   pull_request:
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", ".github/workflows/android.yml", ".github/workflows/codeql.yml"]
 jobs:
   build:
     runs-on: ubuntu-latest
+    # Least privilege at job level too (CodeQL alert 27:
+    # actions/missing-workflow-permissions on this workflow).
+    permissions:
+      contents: read
     defaults: { run: { working-directory: android } }
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
