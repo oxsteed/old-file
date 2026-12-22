@@ -49,6 +49,7 @@ import { resolveOperationsDesk } from './merchantOperationsDesk';
 import PageShell from '../../components/PageShell';
 import MerchantHomeV2 from './MerchantHomeV2';
 import RestaurantOperatorShell from './RestaurantOperatorShell';
+import { localDate, storeInstant } from './restaurantOperationsContext';
 import '../../styles/FoodPages.css';
 
 const NEXT_STATUS = {
@@ -121,14 +122,15 @@ function formatOrderDateTime(value) {
   }).format(date);
 }
 
-function historyStartDate(range) {
+function historyStartDate(range, timeZone) {
   if (range === 'all') return null;
   const days = Number(range);
   if (!Number.isFinite(days)) return null;
-  const date = new Date();
-  date.setHours(0, 0, 0, 0);
-  date.setDate(date.getDate() - Math.max(0, days - 1));
-  return date.toISOString();
+  // Restaurant calendar, not the viewer's device or UTC day.
+  const tz = timeZone || 'UTC';
+  const today = localDate(tz);
+  const start = new Date(Date.parse(`${today}T00:00:00Z`) - Math.max(0, days - 1) * 86400000);
+  return storeInstant(start.toISOString().slice(0, 10), tz);
 }
 
 function paymentModeLabel(t, order) {
@@ -509,6 +511,7 @@ function OrdersTab({ t, restaurant }) {
   const [summary, setSummary] = useState(null);
   const [meta, setMeta] = useState({ total: 0, hasMore: false });
   const [feedError, setFeedError] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [loading, setLoading] = useState(true);
   const [view, setView] = useState('active');
   const [search, setSearch] = useState('');
@@ -534,7 +537,7 @@ function OrdersTab({ t, restaurant }) {
         q: deferredSearch || undefined,
         status: statusFilter === 'all' ? undefined : statusFilter,
         fulfillment: fulfillmentFilter === 'all' ? undefined : fulfillmentFilter,
-        from: view === 'history' ? historyStartDate(historyRange) || undefined : undefined,
+        from: view === 'history' ? historyStartDate(historyRange, restaurant.timezone) || undefined : undefined,
         limit: ORDER_PAGE_SIZE,
         offset: page * ORDER_PAGE_SIZE,
         includeMeta: 1,
@@ -548,12 +551,13 @@ function OrdersTab({ t, restaurant }) {
         return null;
       });
       setFeedError(false);
+      setHasLoaded(true);
     } catch {
       if (requestSequence === requestSequenceRef.current) setFeedError(true);
     } finally {
       if (!quiet && requestSequence === requestSequenceRef.current) setLoading(false);
     }
-  }, [deferredSearch, fulfillmentFilter, historyRange, page, restaurant.id, statusFilter, view]);
+  }, [deferredSearch, fulfillmentFilter, historyRange, page, restaurant.id, restaurant.timezone, statusFilter, view]);
 
   useEffect(() => {
     load();
@@ -804,16 +808,16 @@ function OrdersTab({ t, restaurant }) {
       </header>
 
       <div className="fd-order-summary" aria-label={t('food.merchant.orderCenter.todaySummary', "Today's summary")}>
-        <div><span aria-hidden>●</span><strong>{Number(summary?.new_orders || 0)}</strong><small>{t('food.merchant.orderCenter.newOrders', 'New')}</small></div>
-        <div><span aria-hidden>◷</span><strong>{Number(summary?.preparing_orders || 0)}</strong><small>{t('food.merchant.orderCenter.preparing', 'Preparing')}</small></div>
-        <div><span aria-hidden>✓</span><strong>{Number(summary?.ready_orders || 0)}</strong><small>{t('food.merchant.orderCenter.ready', 'Ready')}</small></div>
-        <div><span aria-hidden>▣</span><strong>{Number(summary?.completed_orders || 0)}</strong><small>{t('food.merchant.orderCenter.completedToday', 'Completed today')}</small></div>
-        <div className="fd-order-summary-sales"><span aria-hidden>¤</span><strong>{formatFoodMoney(summary?.paid_sales_cents || 0, restaurant.currency_code)}</strong><small>{t('food.merchant.orderCenter.paidSalesToday', 'Paid sales today')}</small></div>
+        <div><span aria-hidden>●</span><strong>{summary ? Number(summary.new_orders || 0) : '—'}</strong><small>{t('food.merchant.orderCenter.newOrders', 'New')}</small></div>
+        <div><span aria-hidden>◷</span><strong>{summary ? Number(summary.preparing_orders || 0) : '—'}</strong><small>{t('food.merchant.orderCenter.preparing', 'Preparing')}</small></div>
+        <div><span aria-hidden>✓</span><strong>{summary ? Number(summary.ready_orders || 0) : '—'}</strong><small>{t('food.merchant.orderCenter.ready', 'Ready')}</small></div>
+        <div><span aria-hidden>▣</span><strong>{summary ? Number(summary.completed_orders || 0) : '—'}</strong><small>{t('food.merchant.orderCenter.completedToday', 'Completed today')}</small></div>
+        <div className="fd-order-summary-sales"><span aria-hidden>¤</span><strong>{summary ? formatFoodMoney(summary.paid_sales_cents || 0, restaurant.currency_code) : '—'}</strong><small>{t('food.merchant.orderCenter.paidSalesToday', 'Paid sales today')}</small></div>
       </div>
 
       <div className="fd-order-view-tabs" role="tablist" aria-label={t('food.merchant.orderCenter.orderViews', 'Order views')}>
         <button type="button" role="tab" aria-selected={view === 'active'} className={view === 'active' ? 'fd-active' : ''} onClick={() => selectView('active')} data-track="ui.17b0c32a57.21">
-          {t('food.merchant.orderCenter.live', 'Live')} <span>{view === 'active' ? meta.total : Number(summary?.new_orders || 0) + Number(summary?.preparing_orders || 0) + Number(summary?.ready_orders || 0)}</span>
+          {t('food.merchant.orderCenter.live', 'Live')} <span>{view === 'active' ? (hasLoaded ? meta.total : '—') : (summary ? Number(summary.new_orders || 0) + Number(summary.preparing_orders || 0) + Number(summary.ready_orders || 0) : '—')}</span>
         </button>
         <button type="button" role="tab" aria-selected={view === 'history'} className={view === 'history' ? 'fd-active' : ''} onClick={() => selectView('history')} data-track="ui.17b0c32a57.22">
           {t('food.merchant.orderCenter.history', 'Order history')}
@@ -849,7 +853,15 @@ function OrdersTab({ t, restaurant }) {
       <div className="fd-order-workspace">
         <div className="fd-order-list" aria-busy={loading}>
           {loading && orders.length === 0 && <div className="fd-order-loading">{t('food.merchant.orderCenter.loading', 'Loading orders…')}</div>}
-          {!loading && orders.length === 0 && (
+          {!loading && orders.length === 0 && feedError && !hasLoaded && (
+            <div className="fd-order-empty" role="alert">
+              <span aria-hidden>!</span>
+              <h3>{t('food.merchant.orderCenter.unavailable')}</h3>
+              <p>{t('food.merchant.orderCenter.loadError', 'Some order information could not be loaded.')}</p>
+              <button type="button" className="fd-btn" onClick={() => load()} data-track="ui.17b0c32a57.71">{t('food.common.retry', 'Retry')}</button>
+            </div>
+          )}
+          {!loading && orders.length === 0 && !(feedError && !hasLoaded) && (
             <div className="fd-order-empty">
               <span aria-hidden>{view === 'active' ? '✓' : '⌕'}</span>
               <h3>{view === 'active' ? t('food.merchant.noOrders') : t('food.merchant.orderCenter.noHistory', 'No orders match these filters')}</h3>
@@ -1825,6 +1837,17 @@ function OperationsView({ t, restaurant, canManageRestaurant }) {
         label: t('restaurants.ops.hq.chip', 'HQ'),
       },
     );
+    // Ops panels mount on first visit only (no six eager module
+    // loads/toasts behind the host stand), so their counts are
+    // unknown until visited. Unknown hides; it never reads as a
+    // count, a zero, or an all-clear.
+    const knownCounts = {
+      checklists: checklistCount, runs: runCount, inventory: itemCount ?? lowCount,
+      sops: sopCount, training: trainingAssigned, audits: openActions,
+    };
+    for (let i = chips.length - 1; i >= 0; i -= 1) {
+      if (chips[i].key in knownCounts && knownCounts[chips[i].key] == null) chips.splice(i, 1);
+    }
   }
   const moduleCatalog = [
     { key: 'screens', group: 'floor', icon: Monitor, title: t('restaurants.ops.desk.screensTitle', 'In-store screens'), desc: t('restaurants.ops.desk.screensDesc', 'Kitchen, kiosk, queue, and the devices on the floor.'), manager: false },
@@ -2060,32 +2083,32 @@ function OperationsView({ t, restaurant, canManageRestaurant }) {
         )}
         {canManageRestaurant && (
           <SettingsCard icon={ClipboardCheck} title={t('restaurants.ops.checklists.title', 'Checklists')} desc={t('restaurants.ops.opChecklistsDesc', 'Daily opening, closing, and safety routines your team runs.')} cardKey="checklists" registerRef={registerCard} wide hidden={active !== 'checklists'}>
-            <ChecklistsPanel t={t} restaurant={restaurant} bare onStats={report} />
+            <VisitedOperation active={active === 'checklists'}><ChecklistsPanel t={t} restaurant={restaurant} bare onStats={report} /></VisitedOperation>
           </SettingsCard>
         )}
         {canManageRestaurant && (
           <SettingsCard icon={Thermometer} title={t('restaurants.ops.temperature.title', 'Temperature logs')} desc={t('restaurants.ops.temperature.desc', 'Daily fridge and freezer readings, checked against each area range.')} cardKey="temperature-logs" registerRef={registerCard} wide hidden={active !== 'temperature-logs'}>
-            <TemperatureLogsPanel t={t} restaurant={restaurant} bare onStats={report} />
+            <VisitedOperation active={active === 'temperature-logs'}><TemperatureLogsPanel t={t} restaurant={restaurant} bare onStats={report} /></VisitedOperation>
           </SettingsCard>
         )}
         {canManageRestaurant && (
           <SettingsCard icon={Package} title={t('restaurants.ops.inventory.title', 'Inventory')} desc={t('restaurants.ops.opInventoryDesc', 'Ingredients and supplies on hand, with low-stock alerts.')} cardKey="inventory" registerRef={registerCard} wide hidden={active !== 'inventory'}>
-            <InventoryPanel t={t} restaurant={restaurant} bare onStats={report} />
+            <VisitedOperation active={active === 'inventory'}><InventoryPanel t={t} restaurant={restaurant} bare onStats={report} /></VisitedOperation>
           </SettingsCard>
         )}
         {canManageRestaurant && (
           <SettingsCard icon={BookOpen} title={t('restaurants.ops.sops.title', 'SOP library')} desc={t('restaurants.ops.opSopsDesc', 'How things are done, written down for the whole team.')} cardKey="sops" registerRef={registerCard} wide hidden={active !== 'sops'}>
-            <SopsPanel t={t} restaurant={restaurant} bare onStats={report} />
+            <VisitedOperation active={active === 'sops'}><SopsPanel t={t} restaurant={restaurant} bare onStats={report} /></VisitedOperation>
           </SettingsCard>
         )}
         {canManageRestaurant && (
           <SettingsCard icon={GraduationCap} title={t('restaurants.ops.training.title', 'Staff training')} desc={t('restaurants.ops.opTrainingDesc', 'Lessons and quizzes assigned to your team, with completion tracking.')} cardKey="training" registerRef={registerCard} wide hidden={active !== 'training'}>
-            <TrainingPanel t={t} restaurant={restaurant} bare onStats={report} isManager={canManageRestaurant} />
+            <VisitedOperation active={active === 'training'}><TrainingPanel t={t} restaurant={restaurant} bare onStats={report} isManager={canManageRestaurant} /></VisitedOperation>
           </SettingsCard>
         )}
         {canManageRestaurant && (
           <SettingsCard icon={ShieldCheck} title={t('restaurants.ops.audits.title', 'Quality audits')} desc={t('restaurants.ops.opAuditsDesc', 'Score inspections, log findings, and track corrective actions to closure.')} cardKey="audits" registerRef={registerCard} wide hidden={active !== 'audits'}>
-            <AuditsPanel t={t} restaurant={restaurant} bare onStats={report} isManager={canManageRestaurant} />
+            <VisitedOperation active={active === 'audits'}><AuditsPanel t={t} restaurant={restaurant} bare onStats={report} isManager={canManageRestaurant} /></VisitedOperation>
           </SettingsCard>
         )}
         {canManageRestaurant && (

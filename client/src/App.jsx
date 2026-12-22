@@ -582,7 +582,13 @@ export default function App() {
     const isMessagesPage = /^\/(?:messages|helper\/messages)(?:\/|$)/.test(pathname)
       || /^\/business\/[^/]+\/workspace\/messages(?:\/|$)/.test(pathname);
     // Item 12: the full page is the chat; no floating panel over it.
-    if (isMediaPage || isMessagesPage || pathname === '/support/chat' || pathname === '/support/chat/') return null;
+    // Merchant operator surfaces carry their own support door and
+    // tenant identity; the consumer launcher overlapped merchant
+    // controls (host stand, orders) there.
+    const isMerchantOperatorPage = /^\/restaurants\/merchant(?:\/|$)/.test(pathname)
+      || /^\/restaurants\/(?:kitchen|queue|kiosk|runner|inventory|pos|screens|support)\//.test(pathname)
+      || /^\/restaurants\/[^/]+\/(?:portal|credit-reconciliation)(?:\/|$)/.test(pathname);
+    if (isMediaPage || isMessagesPage || isMerchantOperatorPage || pathname === '/support/chat' || pathname === '/support/chat/') return null;
     return <SupportWidget />;
   }
 
