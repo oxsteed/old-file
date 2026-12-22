@@ -16,6 +16,7 @@ const topupController = require('../controllers/oxsteedCreditTopupController');
 const withdrawalController = require('../controllers/oxsteedCreditWithdrawalController');
 const statementController = require('../controllers/creditStatementController');
 const checkRestrictions = require('../middleware/checkRestrictions');
+const { CREDIT_WALLET_ROLES } = require('../services/creditWalletCapability');
 
 function noStoreCreditResponse(_req, res, next) {
   res.set('Cache-Control', 'private, no-store');
@@ -23,7 +24,10 @@ function noStoreCreditResponse(_req, res, next) {
   next();
 }
 
-router.use(authenticate, requireRole('customer'), noStoreCreditResponse);
+// D-2480: Credit is a wallet capability, not the customer persona. Any
+// eligible wallet-owner role may use their own wallet in any mode;
+// admin/employee roles fail closed (admins use the admin surfaces).
+router.use(authenticate, requireRole(...CREDIT_WALLET_ROLES), noStoreCreditResponse);
 
 router.get('/account', controller.getMyAccount);
 // Review P2-7-F07: money-initiating credit mutations honor admin checkout
@@ -57,7 +61,7 @@ router.post('/holds/:holdId/release', creditMutationLimiter, rejectImpersonated,
 router.post('/holds/:holdId/reauthorize', creditMutationLimiter, rejectImpersonated, checkRestrictions('checkout'), controller.reauthorizeMyHold);
 router.post('/transfers', creditMutationLimiter, rejectImpersonated, checkRestrictions('checkout'), controller.transferMyCredit);
 // Recipient name lookup for the transfer review panel. Read-only; the
-// router-level authenticate + requireRole('customer') gate applies.
+// router-level authenticate + wallet-capability gate applies.
 router.get('/transfer-recipients/:customerId', controller.lookupTransferRecipient);
 router.post('/transfer-recipients/resolve', creditMutationLimiter, rejectImpersonated, controller.resolveMyTransferRecipient);
 router.get('/disputes', controller.listMyDisputes);

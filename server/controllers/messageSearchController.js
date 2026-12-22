@@ -5,7 +5,7 @@
 //
 // Auth: every route here sits behind router.use(authenticate) in
 // server/routes/messages.js, and every query below re-checks that the
-// caller is a participant (or active business member / booking site
+// caller is a participant (inside canonical business-member scope / booking site
 // contact) of each conversation it touches. A caller never sees rows from
 // a conversation they cannot open.
 //
@@ -20,28 +20,17 @@
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { likeContains } = require('../utils/likeEscape');
-const { bookingSiteContactClause } = require('../services/chatThreadAccess');
+const { conversationParticipantSql } = require('../services/chatThreadAccess');
 
 const MAX_LIMIT = 50;
 const MAX_QUERY_LENGTH = 200;
 const VALID_SENDERS = ['all', 'me', 'other'];
 
-// SQL fragment restricting conversation rows (aliased `c`) to ones the
-// caller may open. Mirrors getConversations in messageController.js.
+// D-2481: canonical conversation access (membership expiry + message
+// permission scope), plus the G-7 booking site-contact leg search has
+// always admitted. One fragment, owned by chatThreadAccess.
 function conversationAccessSql(userParam) {
-  return `(
-    c.customer_id = ${userParam}
-    OR c.helper_id = ${userParam}
-    OR (c.business_id IS NOT NULL AND EXISTS(
-      SELECT 1 FROM business_members bm
-      WHERE bm.business_id = c.business_id AND bm.member_id = ${userParam} AND bm.status = 'active'
-    ))
-    OR (c.business_id IS NOT NULL AND EXISTS(
-      SELECT 1 FROM businesses b
-      WHERE b.id = c.business_id AND b.user_id = ${userParam} AND b.is_active = TRUE
-    ))
-    ${bookingSiteContactClause('c.id', userParam)}
-  )`;
+  return conversationParticipantSql(userParam, { includeSiteContact: true });
 }
 
 // A message has an attachment when its attachments array is non-empty or

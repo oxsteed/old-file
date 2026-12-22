@@ -183,7 +183,7 @@ test('searches agreements by partner or restaurant identity', async () => {
   expect(mockQuery.mock.calls[1][1]).toEqual(['%cafe%', 11, 0]);
 });
 
-test('does not grant a Credit entitlement to a non-customer identity', async () => {
+test('does not grant a Credit entitlement to an ineligible identity (D-2480)', async () => {
   mockQuery
     .mockResolvedValueOnce({ rows: [{ id: 'agreement-1', partner_id: 41, status: 'active', partner_status: 'active', restaurant_status: 'active' }] })
     .mockResolvedValueOnce({ rows: [] });
@@ -195,7 +195,7 @@ test('does not grant a Credit entitlement to a non-customer identity', async () 
     idempotencyKey: 'customer-access-1',
   })).rejects.toMatchObject({ code: 'customer_not_found', status: 404 });
 
-  expect(mockQuery.mock.calls[1][0]).toContain("role = 'customer'");
+  expect(mockQuery.mock.calls[1][0]).toContain("role IN ('customer','helper','helper_pro','broker')");
 });
 
 test('records the prior entitlement state when access is updated', async () => {
@@ -497,7 +497,7 @@ test('lists customer entitlements with restaurant context and bounded paging', a
   });
   expect(mockQuery.mock.calls[0][0]).toContain('JOIN food_restaurants fr');
   expect(mockQuery.mock.calls[0][0]).toContain('u.email ILIKE');
-  expect(mockQuery.mock.calls[0][0]).toContain("u.role = 'customer'");
+  expect(mockQuery.mock.calls[0][0]).toContain("u.role IN ('customer','helper','helper_pro','broker')");
   expect(mockQuery.mock.calls[0][0]).toContain('e.customer_id = $2');
   expect(mockQuery.mock.calls[0][0]).toContain('e.status = $3');
   expect(mockQuery.mock.calls[0][1]).toEqual(['%alice%', '11111111-1111-4111-8111-111111111111', 'active', 10, 20]);
@@ -811,7 +811,7 @@ test('loads a customer Credit profile with multi-restaurant access and ledger co
   expect(result.entitlements[0]).toMatchObject({ restaurantName: 'OxSteed Cafe', status: 'active' });
   expect(result.auditEvents[0]).toMatchObject({ actionType: 'credit.entitlement.upserted', customerId: '11111111-1111-4111-8111-111111111111' });
   expect(result.disputes[0]).toMatchObject({ id: 'dispute-1', status: 'in_review', reasonCode: 'incorrect_amount', restaurantName: 'OxSteed Cafe' });
-  expect(mockQuery.mock.calls[0][0]).toContain("u.role = 'customer'");
+  expect(mockQuery.mock.calls[0][0]).toContain("u.role IN ('customer','helper','helper_pro','broker')");
   expect(mockQuery.mock.calls[1][0]).toContain('t.debit_account_id = a.id OR t.credit_account_id = a.id');
   expect(mockQuery.mock.calls[1][0]).toContain('t.description, t.reason, t.actor_type');
   expect(mockQuery.mock.calls[2][0]).toContain('h.account_id = $1');

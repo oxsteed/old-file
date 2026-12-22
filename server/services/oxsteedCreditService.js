@@ -918,7 +918,9 @@ async function ensureAccount(client, { accountType, customerId = null, partnerId
     }
   }
 
-  const walletOwnerRoles = allowNonCustomerOwner ? "('customer', 'helper', 'helper_pro', 'broker')" : "('customer')";
+  // D-2480: wallet capability, not persona. allowNonCustomerOwner is
+  // accepted for caller compatibility; the eligible set no longer varies.
+  const walletOwnerRoles = "('customer', 'helper', 'helper_pro', 'broker')";
   const insertQuery = accountType === 'customer_wallet'
     ? `INSERT INTO oxsteed_credit_accounts (account_type, customer_id, partner_id, restaurant_id, currency_code)
          SELECT $1, $2, $3, $4, $5
@@ -976,7 +978,7 @@ async function findCustomerAccount(client, customerId, currencyCode = CREDIT_CUR
   const { rows } = await client.query(
     `SELECT a.*
        FROM oxsteed_credit_accounts a
-       JOIN users owner ON owner.id = a.customer_id AND owner.role = 'customer' AND owner.is_active = TRUE AND owner.deleted_at IS NULL
+       JOIN users owner ON owner.id = a.customer_id AND owner.role IN ('customer','helper','helper_pro','broker') AND owner.is_active = TRUE AND owner.deleted_at IS NULL
       WHERE a.account_type = 'customer_wallet' AND a.customer_id = $1 AND a.currency_code = $2
       ${forUpdate ? 'FOR UPDATE' : ''}`,
     [customerId, currency]
@@ -1719,7 +1721,7 @@ async function findSpendAgreement(client, { customerId, partnerId, participantId
        LEFT JOIN oxsteed_credit_customer_entitlements e
          ON e.agreement_id = a.id AND e.customer_id = $1
       WHERE p.id = $2
-        AND EXISTS (SELECT 1 FROM users customer WHERE customer.id = $1 AND customer.role = 'customer' AND customer.is_active = TRUE AND customer.deleted_at IS NULL)
+        AND EXISTS (SELECT 1 FROM users customer WHERE customer.id = $1 AND customer.role IN ('customer','helper','helper_pro','broker') AND customer.is_active = TRUE AND customer.deleted_at IS NULL)
         AND p.status = 'active'
         AND (p.restaurant_id IS NULL OR fr.status = 'active')
         AND a.status = 'active'
@@ -2089,7 +2091,7 @@ async function listEligiblePartners({ customerId, currencyCode = CREDIT_CURRENCY
       WHERE p.status = 'active' AND fr.status = 'active'
         AND EXISTS (
           SELECT 1 FROM users customer
-           WHERE customer.id = $1 AND customer.role = 'customer' AND customer.is_active = TRUE AND customer.deleted_at IS NULL
+           WHERE customer.id = $1 AND customer.role IN ('customer','helper','helper_pro','broker') AND customer.is_active = TRUE AND customer.deleted_at IS NULL
         )
         AND EXISTS (
           SELECT 1 FROM feature_flags ff
@@ -2164,7 +2166,7 @@ async function listEligiblePartners({ customerId, currencyCode = CREDIT_CURRENCY
 async function assertCustomerWalletOwner(customerId) {
   const { rows } = await pool.query(
     `SELECT id FROM users
-      WHERE id = $1 AND role = 'customer' AND is_active = TRUE AND deleted_at IS NULL`,
+      WHERE id = $1 AND role IN ('customer','helper','helper_pro','broker') AND is_active = TRUE AND deleted_at IS NULL`,
     [customerId]
   );
   if (!rows[0]) {
@@ -2193,7 +2195,7 @@ async function getCustomerCreditAccount(customerId, currencyCode = null, { creat
     `SELECT a.*
        FROM oxsteed_credit_accounts a
        JOIN users owner ON owner.id = a.customer_id
-        AND owner.role = 'customer'
+        AND owner.role IN ('customer','helper','helper_pro','broker')
         AND owner.is_active = TRUE
         AND owner.deleted_at IS NULL
       WHERE a.account_type = 'customer_wallet'
@@ -2327,7 +2329,7 @@ async function listCustomerCreditAccounts(customerId) {
   const { rows } = await pool.query(
     `SELECT a.*
        FROM oxsteed_credit_accounts a
-       JOIN users owner ON owner.id = a.customer_id AND owner.role = 'customer' AND owner.is_active = TRUE AND owner.deleted_at IS NULL
+       JOIN users owner ON owner.id = a.customer_id AND owner.role IN ('customer','helper','helper_pro','broker') AND owner.is_active = TRUE AND owner.deleted_at IS NULL
       WHERE a.account_type = 'customer_wallet' AND a.customer_id = $1
       ORDER BY currency_code ASC`,
     [customerId]
@@ -2743,7 +2745,7 @@ async function transferCreditInTransaction(client, { senderCustomerId, recipient
   await assertCreditRailEnabled(client);
   const customerLockKeys = [String(senderCustomerId), String(recipientCustomerId)].sort();
   await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`oxsteed-credit-transfer:${customerLockKeys.join(':')}`]);
-  const recipientRoles = allowCreatorRecipient ? "('customer', 'helper', 'helper_pro', 'broker')" : "('customer')";
+  const recipientRoles = "('customer', 'helper', 'helper_pro', 'broker')"; // D-2480, see ensureAccount
   const { rows: recipientRows } = await client.query(
     `SELECT id FROM users WHERE id = $1 AND role IN ${recipientRoles} AND is_active = TRUE AND deleted_at IS NULL LIMIT 1`,
     [recipientCustomerId]
@@ -3487,7 +3489,7 @@ async function listCustomerCreditHolds(customerId, { currencyCode = CREDIT_CURRE
           AND a.account_type = 'customer_wallet'
           AND a.customer_id = $1
           AND a.currency_code = $4
-         JOIN users owner ON owner.id = a.customer_id AND owner.role = 'customer' AND owner.is_active = TRUE AND owner.deleted_at IS NULL
+         JOIN users owner ON owner.id = a.customer_id AND owner.role IN ('customer','helper','helper_pro','broker') AND owner.is_active = TRUE AND owner.deleted_at IS NULL
          LEFT JOIN oxsteed_credit_partners p ON p.id = h.partner_id
          LEFT JOIN food_restaurants fr ON fr.id = p.restaurant_id
         WHERE h.customer_id = $1
@@ -3506,7 +3508,7 @@ async function listCustomerCreditHolds(customerId, { currencyCode = CREDIT_CURRE
           AND a.account_type = 'customer_wallet'
           AND a.customer_id = $1
           AND a.currency_code = $4
-         JOIN users owner ON owner.id = a.customer_id AND owner.role = 'customer' AND owner.is_active = TRUE AND owner.deleted_at IS NULL
+         JOIN users owner ON owner.id = a.customer_id AND owner.role IN ('customer','helper','helper_pro','broker') AND owner.is_active = TRUE AND owner.deleted_at IS NULL
          LEFT JOIN planned_needs pn
            ON r.reference_type = 'planned_need_fund'
           AND pn.id = NULLIF(split_part(r.reference_id, ':', 2), '')::bigint
@@ -4029,7 +4031,7 @@ async function listCustomerCreditTransactions(customerId, { limit = 25, offset =
             fr.display_name AS restaurant_name
        FROM oxsteed_credit_transactions t
        JOIN oxsteed_credit_accounts a ON (a.id = t.debit_account_id OR a.id = t.credit_account_id)
-       JOIN users owner ON owner.id = a.customer_id AND owner.role = 'customer' AND owner.is_active = TRUE AND owner.deleted_at IS NULL
+       JOIN users owner ON owner.id = a.customer_id AND owner.role IN ('customer','helper','helper_pro','broker') AND owner.is_active = TRUE AND owner.deleted_at IS NULL
        LEFT JOIN oxsteed_credit_accounts da ON da.id = t.debit_account_id
        LEFT JOIN oxsteed_credit_accounts pa ON pa.id = t.credit_account_id
        LEFT JOIN oxsteed_credit_partners p
@@ -4110,7 +4112,7 @@ async function getCustomerCreditStatement(customerId, { from, to, limit = 100, o
     `WITH customer_account AS (
        SELECT a.id, a.currency_code
          FROM oxsteed_credit_accounts a
-         JOIN users owner ON owner.id = a.customer_id AND owner.role = 'customer' AND owner.deleted_at IS NULL${requireActiveOwner ? ' AND owner.is_active = TRUE' : ''}
+         JOIN users owner ON owner.id = a.customer_id AND owner.role IN ('customer','helper','helper_pro','broker') AND owner.deleted_at IS NULL${requireActiveOwner ? ' AND owner.is_active = TRUE' : ''}
         WHERE a.account_type = 'customer_wallet' AND a.customer_id = $1 AND a.currency_code = $6
         LIMIT 1
      ), filtered_transactions AS (
@@ -4659,7 +4661,7 @@ async function resolveTransferRecipientByAccountNumber(accountNumber) {
        FROM oxsteed_credit_accounts a
        JOIN users u ON u.id = a.customer_id
       WHERE a.account_type = 'customer_wallet' AND a.account_number = $1
-        AND u.role = 'customer' AND u.is_active = TRUE AND u.deleted_at IS NULL
+        AND u.role IN ('customer','helper','helper_pro','broker') AND u.is_active = TRUE AND u.deleted_at IS NULL
       LIMIT 1`,
     [normalized],
   );
@@ -4681,7 +4683,7 @@ async function resolveTransferRecipientByMemberCode(memberCode) {
        FROM oxsteed_credit_member_codes m
        JOIN users u ON u.id = m.customer_id
       WHERE m.member_code = $1
-        AND u.role = 'customer' AND u.is_active = TRUE AND u.deleted_at IS NULL
+        AND u.role IN ('customer','helper','helper_pro','broker') AND u.is_active = TRUE AND u.deleted_at IS NULL
       LIMIT 1`,
     [normalized],
   );
@@ -4698,7 +4700,7 @@ async function resolveTransferRecipientByCardNumber(cardNumber) {
        FROM oxsteed_credit_cards c
        JOIN users u ON u.id = c.customer_id
       WHERE c.credential_hash = $1
-        AND u.role = 'customer' AND u.is_active = TRUE AND u.deleted_at IS NULL
+        AND u.role IN ('customer','helper','helper_pro','broker') AND u.is_active = TRUE AND u.deleted_at IS NULL
       LIMIT 1`,
     [crypto.createHash('sha256').update(normalized).digest('hex')],
   );
@@ -4882,7 +4884,7 @@ async function getCustomerCreditTransaction(customerId, transactionId, currencyC
             fr.display_name AS restaurant_name
        FROM oxsteed_credit_transactions t
        JOIN oxsteed_credit_accounts a ON (a.id = t.debit_account_id OR a.id = t.credit_account_id)
-       JOIN users owner ON owner.id = a.customer_id AND owner.role = 'customer' AND owner.is_active = TRUE AND owner.deleted_at IS NULL
+       JOIN users owner ON owner.id = a.customer_id AND owner.role IN ('customer','helper','helper_pro','broker') AND owner.is_active = TRUE AND owner.deleted_at IS NULL
        LEFT JOIN oxsteed_credit_accounts da ON da.id = t.debit_account_id
        LEFT JOIN oxsteed_credit_accounts ca ON ca.id = t.credit_account_id
        LEFT JOIN oxsteed_credit_partners p ON p.id = CASE WHEN t.debit_account_id = a.id THEN ca.partner_id ELSE da.partner_id END
@@ -5041,7 +5043,7 @@ async function openCreditDispute({ customerId, transactionId, reasonCode, descri
       `SELECT t.id, t.partner_id
          FROM oxsteed_credit_transactions t
          JOIN oxsteed_credit_accounts a ON a.id = t.debit_account_id OR a.id = t.credit_account_id
-         JOIN users owner ON owner.id = a.customer_id AND ${creatorScope ? "owner.role IN ('customer','helper','helper_pro','broker')" : "owner.role = 'customer'"} AND owner.is_active = TRUE AND owner.is_banned = FALSE AND owner.deleted_at IS NULL
+         JOIN users owner ON owner.id = a.customer_id AND owner.role IN ('customer','helper','helper_pro','broker') AND owner.is_active = TRUE AND owner.is_banned = FALSE AND owner.deleted_at IS NULL
         WHERE t.id = $1 AND t.status = 'posted'
           AND a.account_type = 'customer_wallet' AND a.customer_id = $2
           AND a.currency_code = t.currency_code

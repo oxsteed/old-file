@@ -530,7 +530,7 @@ test('customer allowlist agreements require an active entitlement in eligibility
   expect(mockQuery.mock.calls[0][0]).toContain('a.requires_customer_entitlement = FALSE');
   expect(mockQuery.mock.calls[0][0]).toContain('a.requires_customer_entitlement = FALSE AND e.id IS NULL');
   expect(mockQuery.mock.calls[0][0]).toContain('e.id IS NOT NULL');
-  expect(mockQuery.mock.calls[0][0]).toContain("customer.role = 'customer' AND customer.is_active = TRUE");
+  expect(mockQuery.mock.calls[0][0]).toContain("customer.role IN ('customer','helper','helper_pro','broker') AND customer.is_active = TRUE");
 });
 
 test('lets admins preview the exact restaurants a customer can spend at', async () => {
@@ -609,7 +609,7 @@ afterAll(() => {
 
 test('first wallet view does not mint an account on read (G13R-A2)', async () => {
   mockQuery.mockImplementation(async (query) => {
-    if (query.includes("role = 'customer'") && query.includes('FROM users')) {
+    if (query.includes("role IN ('customer','helper','helper_pro','broker')") && query.includes('FROM users')) {
       return { rows: [{ id: CUSTOMER_ID }], rowCount: 1 };
     }
     return { rows: [], rowCount: 0 };
@@ -647,13 +647,13 @@ test('returns customer-facing daily Credit limits and remaining allowance', asyn
   expect(mockQuery.mock.calls[0][1]).toEqual([CUSTOMER_ID, 'USD']);
 });
 
-test('does not create or expose an OxSteed Credit wallet for a non-customer role', async () => {
+test('does not create or expose an OxSteed Credit wallet for an ineligible role (D-2480)', async () => {
   mockQuery.mockResolvedValue({ rows: [], rowCount: 0 });
-  const response = await request(createCustomerApp('helper')).get('/account');
+  const response = await request(createCustomerApp('admin')).get('/account');
 
   expect(response.status).toBe(404);
   expect(response.body.code).toBe('credit_customer_not_found');
-  expect(mockQuery.mock.calls.some(([query]) => query.includes("role = 'customer'"))).toBe(true);
+  expect(mockQuery.mock.calls.some(([query]) => query.includes("role IN ('customer','helper','helper_pro','broker')"))).toBe(true);
   expect(mockQuery.mock.calls.some(([query]) => query.includes('JOIN users owner'))).toBe(true);
 });
 
@@ -1423,8 +1423,8 @@ test('rejects malformed recipient ids before any credit transfer query', async (
   expect(mockQuery).not.toHaveBeenCalled();
 });
 
-test('keeps credit transfers restricted to customer accounts', async () => {
-  const response = await request(createCustomerApp('helper'))
+test('keeps credit transfers restricted to wallet-capable accounts (D-2480)', async () => {
+  const response = await request(createCustomerApp('admin'))
     .post('/transfers')
     .set('Idempotency-Key', 'transfer-helper-1')
     .send({ recipientCustomerId: '22222222-2222-4222-8222-222222222222', amountCents: 100 });

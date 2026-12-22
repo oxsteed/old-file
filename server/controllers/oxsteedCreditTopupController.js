@@ -265,7 +265,7 @@ async function retryTopup(req, res, next) {
 }
 
 // Group 13 Slice 4b (657): the customer's own top-ups, newest first.
-// Read-only; the router's authenticate + requireRole('customer') gate
+// Read-only; the router's authenticate + wallet-capability requireRole gate
 // applies and the service filters by the caller's id, so a customer sees
 // only their own top-ups. `status` filters to one top-up status
 // (pending/completed/failed/requires_attention); anything else is ignored
@@ -304,7 +304,7 @@ async function listMyTopups(req, res, next) {
 // business before any persistent side effect and records it on the
 // top-up and in the audit event. A request naming no business method —
 // the old personal-card path — is refused with a clear error.
-// The self-service path above is untouched: its requireRole('customer')
+// The self-service path above is untouched: its wallet-capability requireRole
 // + rejectImpersonated gates live on the /api/oxsteed-credit router,
 // and this handler lives on the business router with its own
 // owner/manager gate.

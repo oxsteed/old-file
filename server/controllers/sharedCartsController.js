@@ -35,7 +35,7 @@ async function postSharedCartMessage({
   shareToken,
   clientMessageId = null,
 }) {
-  const conversation = await verifyConversationAccess(conversationId, senderId);
+  const conversation = await verifyConversationAccess(conversationId, senderId, false, { action: 'reply' });
 
   const totals = await pool.query(
     `SELECT c.name,
@@ -222,7 +222,7 @@ const shareCart = async (req, res) => {
     // cannot leave an orphaned share behind.
     if (conversationId) {
       try {
-        await verifyConversationAccess(conversationId, helperId);
+        await verifyConversationAccess(conversationId, helperId, false, { action: 'reply' });
       } catch (accessErr) {
         return sendError(res, 403, 'You do not have access to this conversation');
       }
