@@ -34956,7 +34956,20 @@
           "excluded_premium_currency": "A schedule-change premium was recorded in another currency and is not included in this total.",
           "other_currency_tips": "Some tips were earned in another currency and are listed separately, not converted."
         },
-        "statusPaid": "Paid"
+        "statusPaid": "Paid",
+        "tipPoolTitle": "How your tips are shared",
+        "tipPoolOff": "Tip pooling is off. You keep your tips, apart from any tip-out below.",
+        "tipPoolRule": "{{percent}}% goes to {{target}}, split by {{basis}}.",
+        "tipPoolTargetPool": "the tip pool",
+        "basisEqual": "equal shares",
+        "basisHours": "hours worked",
+        "basisGrossTips": "gross tips",
+        "estimateFinalTitle": "Estimate compared with final pay",
+        "estimateFinalNote": "Your estimate for this period next to the finalized pay run for the same period. A difference is shown, never hidden.",
+        "estimateLabel": "Estimate",
+        "finalLabel": "Final",
+        "differenceLabel": "Difference",
+        "noFinal": "No finalized pay run covers this exact period yet, so there is nothing honest to compare."
       },
       "schedule": {
         "title": "My schedule",
@@ -34969,7 +34982,10 @@
         "acknowledged": "Confirmed",
         "needsAcknowledgement": "Not confirmed yet",
         "changedSinceAcknowledgement": "Changed since you confirmed",
-        "acknowledgeError": "Could not confirm this shift. Try again."
+        "acknowledgeError": "Could not confirm this shift. Try again.",
+        "version": "Version {{version}}",
+        "versionRate": "Rate frozen in this version: {{rate}} per hour",
+        "versionRules": "Rules frozen in this version: {{code}}"
       },
       "availability": {
         "title": "My availability",
@@ -35877,6 +35893,15 @@
           "scopeLabel": "Tip pool scope",
           "scopeAll": "All stores (restaurant pool)",
           "scopeHint": "A store's own pool overrides the restaurant pool for that store. Other stores keep the restaurant pool."
+        },
+        "ackQueue": {
+          "title": "Shift confirmations",
+          "intro": "Published shifts in the next 60 days and whether each team member confirmed the current version.",
+          "empty": "No published shifts in the next 60 days.",
+          "truncated": "Showing the first shifts only. Narrow the store scope to see the rest.",
+          "loadError": "Shift confirmations could not be loaded.",
+          "summary": "{{acknowledged}} confirmed, {{needs}} not confirmed, {{changed}} changed since confirmation",
+          "version": "Version {{version}}"
         },
         "exceptions": {
           "title": "Exceptions by employee",

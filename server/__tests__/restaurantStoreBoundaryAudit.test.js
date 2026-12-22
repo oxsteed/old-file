@@ -15,6 +15,7 @@ const path = require('path');
 const STORE_TABLES = [
   'business_shift_template_shifts',
   'business_staff_schedule_changes',
+  'business_staff_shift_versions',
   'business_staff_shifts',
   'display_pairings',
   'food_order_quotes',

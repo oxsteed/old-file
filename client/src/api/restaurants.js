@@ -465,6 +465,9 @@ export const getMySchedule = (restaurantId) =>
 
 export const acknowledgeMyShift = (restaurantId, shiftId) =>
   api.post(`/restaurants/${restaurantId}/schedule/mine/${shiftId}/acknowledge`).then((r) => r.data);
+// D-2601: manager acknowledgement queue (payroll.manage, store-scoped).
+export const getScheduleAcknowledgementQueue = (restaurantId) =>
+  api.get(`/restaurants/${restaurantId}/schedule/acknowledgements`, { timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data);
 
 export const listMyPayStubs = (restaurantId) =>
   api.get(`/restaurants/${restaurantId}/pay/mine/stubs`, { timeout: PANEL_LOAD_TIMEOUT_MS }).then((r) => r.data?.stubs || []);

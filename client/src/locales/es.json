@@ -34956,7 +34956,20 @@
           "excluded_premium_currency": "Una prima por cambio de horario se registró en otra moneda y no está incluida en este total.",
           "other_currency_tips": "Algunas propinas se ganaron en otra moneda y se listan por separado, sin convertir."
         },
-        "statusPaid": "Pagado"
+        "statusPaid": "Pagado",
+        "tipPoolTitle": "Cómo se comparten tus propinas",
+        "tipPoolOff": "El fondo común de propinas está desactivado. Conservas tus propinas, aparte de cualquier reparto indicado abajo.",
+        "tipPoolRule": "El {{percent}}% va a {{target}}, repartido por {{basis}}.",
+        "tipPoolTargetPool": "el fondo común",
+        "basisEqual": "partes iguales",
+        "basisHours": "horas trabajadas",
+        "basisGrossTips": "propinas brutas",
+        "estimateFinalTitle": "Estimación comparada con el pago final",
+        "estimateFinalNote": "Tu estimación de este período junto al pago finalizado del mismo período. Una diferencia se muestra, nunca se oculta.",
+        "estimateLabel": "Estimación",
+        "finalLabel": "Final",
+        "differenceLabel": "Diferencia",
+        "noFinal": "Ningún pago finalizado cubre exactamente este período todavía, así que no hay nada honesto que comparar."
       },
       "schedule": {
         "title": "Mi horario",
@@ -34969,7 +34982,10 @@
         "acknowledged": "Confirmado",
         "needsAcknowledgement": "Aún no confirmado",
         "changedSinceAcknowledgement": "Cambió desde que confirmaste",
-        "acknowledgeError": "No se pudo confirmar este turno. Inténtalo de nuevo."
+        "acknowledgeError": "No se pudo confirmar este turno. Inténtalo de nuevo.",
+        "version": "Versión {{version}}",
+        "versionRate": "Tarifa fijada en esta versión: {{rate}} por hora",
+        "versionRules": "Reglas fijadas en esta versión: {{code}}"
       },
       "availability": {
         "title": "Mi disponibilidad",
@@ -36374,6 +36390,15 @@
           "scopeLabel": "Alcance del fondo de propinas",
           "scopeAll": "Todas las tiendas (fondo del restaurante)",
           "scopeHint": "El fondo propio de una tienda sustituye al fondo del restaurante para esa tienda. Las demás tiendas mantienen el fondo del restaurante."
+        },
+        "ackQueue": {
+          "title": "Confirmaciones de turnos",
+          "intro": "Turnos publicados en los próximos 60 días y si cada miembro confirmó la versión actual.",
+          "empty": "No hay turnos publicados en los próximos 60 días.",
+          "truncated": "Mostrando solo los primeros turnos. Reduce el alcance de tiendas para ver el resto.",
+          "loadError": "No se pudieron cargar las confirmaciones.",
+          "summary": "{{acknowledged}} confirmados, {{needs}} sin confirmar, {{changed}} cambiados desde la confirmación",
+          "version": "Versión {{version}}"
         },
         "exceptions": {
           "title": "Excepciones por empleado",
