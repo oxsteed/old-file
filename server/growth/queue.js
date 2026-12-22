@@ -7,6 +7,7 @@ function redis() {
   const url = process.env.GROWTH_REDIS_URL;
   if (!url) throw new Error("growth_queue_not_configured");
   connection = new (require("ioredis"))(url, {
+    ...require("../utils/redisConfig").getRedisTlsOptions(url, process.env.NODE_ENV),
     lazyConnect: true,
     maxRetriesPerRequest: 1,
     enableOfflineQueue: false,

@@ -1,5 +1,6 @@
 'use strict';
 
+const crypto = require('crypto');
 const fs = require('fs');
 
 const POSTGRES_PROTOCOLS = new Set(['postgres:', 'postgresql:']);
@@ -52,7 +53,56 @@ function isPrivateDatabaseHost(hostname) {
 }
 
 /**
- * Database TLS posture (D-2430, topology refinement D-2439):
+ * Validate CA material (D-2441): one PEM, or a bundle of PEMs during CA
+ * rotation (old + new CA, so either leaf verifies). Every block must be a
+ * parseable X.509 certificate inside its validity window; anything else
+ * fails closed at boot with the reason named, instead of surfacing later
+ * as an opaque TLS handshake failure. Returns the certificates' expiry
+ * dates (ISO) for posture reporting. Never logs the PEM itself.
+ */
+function validateCaBundle(pem, sourceName) {
+  const blocks = String(pem || '').match(
+    /-----BEGIN CERTIFICATE-----[\s\S]*?-----END CERTIFICATE-----/g,
+  ) || [];
+  if (!blocks.length) {
+    throw new Error(`${sourceName} is set but does not contain a PEM certificate`);
+  }
+  const now = Date.now();
+  return blocks.map((block) => {
+    let cert;
+    try {
+      cert = new crypto.X509Certificate(block);
+    } catch {
+      throw new Error(`${sourceName} contains a PEM block that is not a valid X.509 certificate`);
+    }
+    const validFrom = Date.parse(cert.validFrom);
+    const validTo = Date.parse(cert.validTo);
+    if (Number.isFinite(validFrom) && now < validFrom) {
+      throw new Error(`${sourceName} certificate is not valid until ${cert.validFrom}`);
+    }
+    if (Number.isFinite(validTo) && now > validTo) {
+      throw new Error(`${sourceName} certificate expired on ${cert.validTo}; rotate the CA (docs/postgres-redis-tls-runbook.md)`);
+    }
+    return new Date(validTo).toISOString();
+  });
+}
+
+function readConfiguredCa() {
+  const inlineCa = String(process.env.DATABASE_SSL_CA || '').trim();
+  const rootCert = String(process.env.PGSSLROOTCERT || process.env.DATABASE_SSL_CA_PATH || '').trim();
+  if (inlineCa) return { ca: inlineCa, source: 'DATABASE_SSL_CA' };
+  if (rootCert) {
+    try {
+      return { ca: fs.readFileSync(rootCert, 'utf8'), source: rootCert };
+    } catch {
+      throw new Error(`DATABASE_SSL CA file could not be read: ${rootCert}`);
+    }
+  }
+  return { ca: null, source: null };
+}
+
+/**
+ * Database TLS posture (D-2430, topology refinement D-2439, D-2441):
  * - Production verifies certificates by default for public hosts.
  * - Private-network hosts (Compose service name, .internal/.local,
  *   loopback, RFC1918) without an explicit sslmode use plaintext on the
@@ -68,6 +118,18 @@ function isPrivateDatabaseHost(hostname) {
  * - CA material comes from DATABASE_SSL_CA (inline PEM, for hosts where
  *   mounting a file is awkward) or PGSSLROOTCERT / DATABASE_SSL_CA_PATH.
  *   A configured-but-unreadable CA fails closed instead of being ignored.
+ *   A bundle (old + new CA) is accepted for rotation; every certificate
+ *   must parse and be inside its validity window (D-2441).
+ * - DATABASE_SSL_REQUIRE_TLS=true is the post-cutover kill switch for the
+ *   D-2439 plaintext bridge (D-2441): once Postgres serves TLS with a
+ *   certificate for its service name (docs/postgres-redis-tls-runbook.md),
+ *   the operator sets it and production then refuses plaintext on ANY
+ *   host, private included, and refuses the skip-verify opt-out.
+ *   Contradictory flags (REQUIRE_TLS with ALLOW_PLAINTEXT or
+ *   INSECURE_SKIP_VERIFY) refuse to boot naming both, never guess.
+ *   Deleting the bridge entirely is the follow-up once REQUIRE_TLS has
+ *   run in production; deleting it before certs exist repeats the
+ *   2026-12-21 outage.
  */
 function getDatabaseSslConfig(databaseUrl = process.env.DATABASE_URL, nodeEnv = process.env.NODE_ENV) {
   const value = String(databaseUrl || '');
@@ -76,8 +138,21 @@ function getDatabaseSslConfig(databaseUrl = process.env.DATABASE_URL, nodeEnv = 
   })();
   const sslMode = parsed?.searchParams.get('sslmode') || null;
   const privateHost = isPrivateDatabaseHost(parsed?.hostname);
+  const requireTls = envFlag('DATABASE_SSL_REQUIRE_TLS');
+  if (requireTls && envFlag('DATABASE_SSL_ALLOW_PLAINTEXT')) {
+    throw new Error('DATABASE_SSL_REQUIRE_TLS and DATABASE_SSL_ALLOW_PLAINTEXT are both true; remove one.');
+  }
+  if (requireTls && envFlag('DATABASE_SSL_INSECURE_SKIP_VERIFY')) {
+    throw new Error('DATABASE_SSL_REQUIRE_TLS and DATABASE_SSL_INSECURE_SKIP_VERIFY are both true; remove one.');
+  }
 
   if (sslMode === 'disable') {
+    if (requireTls) {
+      throw new Error(
+        'DATABASE_URL sets sslmode=disable but DATABASE_SSL_REQUIRE_TLS=true. '
+        + 'Use sslmode=verify-full with DATABASE_SSL_CA or PGSSLROOTCERT.',
+      );
+    }
     if (nodeEnv === 'production' && !privateHost && !envFlag('DATABASE_SSL_ALLOW_PLAINTEXT')) {
       throw new Error(
         'DATABASE_URL sets sslmode=disable in production. Provide TLS (sslmode=verify-full with '
@@ -88,31 +163,80 @@ function getDatabaseSslConfig(databaseUrl = process.env.DATABASE_URL, nodeEnv = 
     return false;
   }
   const explicitSsl = ['require', 'verify-ca', 'verify-full'].includes(sslMode);
-  const caConfigured = Boolean(String(process.env.DATABASE_SSL_CA || '').trim()
-    || String(process.env.PGSSLROOTCERT || process.env.DATABASE_SSL_CA_PATH || '').trim());
-  const needsSsl = explicitSsl || caConfigured || (nodeEnv === 'production' && !privateHost);
+  const { ca, source } = readConfiguredCa();
+  const needsSsl = explicitSsl || Boolean(ca) || requireTls
+    || (nodeEnv === 'production' && !privateHost);
   if (!needsSsl) return false;
 
-  const mustVerify = sslMode === 'verify-ca' || sslMode === 'verify-full';
+  const mustVerify = sslMode === 'verify-ca' || sslMode === 'verify-full' || requireTls;
   const insecureOptOut = envFlag('DATABASE_SSL_INSECURE_SKIP_VERIFY') && !mustVerify;
   const rejectUnauthorized = !insecureOptOut;
 
   const ssl = { rejectUnauthorized };
-  const inlineCa = String(process.env.DATABASE_SSL_CA || '').trim();
-  const rootCert = String(process.env.PGSSLROOTCERT || process.env.DATABASE_SSL_CA_PATH || '').trim();
-  if (inlineCa) {
-    if (!inlineCa.includes('BEGIN CERTIFICATE')) {
-      throw new Error('DATABASE_SSL_CA is set but does not contain a PEM certificate');
-    }
-    ssl.ca = inlineCa;
-  } else if (rootCert) {
-    try {
-      ssl.ca = fs.readFileSync(rootCert, 'utf8');
-    } catch {
-      throw new Error(`DATABASE_SSL CA file could not be read: ${rootCert}`);
-    }
+  // Pin SNI / hostname verification to the DATABASE_URL host so a
+  // certificate issued for the Postgres service name verifies
+  // deterministically (verify-full semantics). IPs are not valid SNI.
+  const hostname = String(parsed?.hostname || '').replace(/^\[|\]$/g, '');
+  if (hostname && !/^[\d.]+$/.test(hostname) && !hostname.includes(':')) {
+    ssl.servername = hostname;
+  }
+  if (ca) {
+    validateCaBundle(ca, source === 'DATABASE_SSL_CA' ? source : 'DATABASE_SSL CA file');
+    ssl.ca = ca;
   }
   return ssl;
+}
+
+/**
+ * Secret-free posture summary for the TLS gate script and runbook checks.
+ * Throws exactly where getDatabaseSslConfig throws.
+ */
+function describeDatabaseTlsPosture(databaseUrl = process.env.DATABASE_URL, nodeEnv = process.env.NODE_ENV) {
+  const parsed = (() => {
+    try { return new URL(String(databaseUrl || '')); } catch { return null; }
+  })();
+  const ssl = getDatabaseSslConfig(databaseUrl, nodeEnv);
+  const { ca } = readConfiguredCa();
+  return {
+    host: parsed?.hostname || '(unparseable)',
+    privateHost: isPrivateDatabaseHost(parsed?.hostname),
+    sslmode: parsed?.searchParams.get('sslmode') || null,
+    mode: ssl === false
+      ? 'plaintext'
+      : (ssl.rejectUnauthorized ? 'verified-tls' : 'tls-skip-verify'),
+    caConfigured: Boolean(ca),
+    caExpiresAt: ca ? validateCaBundle(ca, 'DATABASE_SSL_CA') : [],
+    requireTls: envFlag('DATABASE_SSL_REQUIRE_TLS'),
+    allowPlaintext: envFlag('DATABASE_SSL_ALLOW_PLAINTEXT'),
+    skipVerify: envFlag('DATABASE_SSL_INSECURE_SKIP_VERIFY'),
+  };
+}
+
+/**
+ * Connection config for pg Pool/Client (D-2441). pg-connection-string
+ * turns an sslmode in the URL into its own ssl object and pg lets that
+ * override an explicitly passed ssl option, silently dropping the
+ * configured CA and servername (verified against pg 8.20: a
+ * verify-full URL plus ssl:{ca} yields client.ssl === {}). So the URL
+ * handed to pg has sslmode/ssl* parameters stripped and the posture
+ * computed here is the only TLS input. Every runtime pool/client must
+ * build its config through this function.
+ */
+function buildDatabaseConnectionConfig(databaseUrl = process.env.DATABASE_URL, nodeEnv = process.env.NODE_ENV) {
+  const ssl = getDatabaseSslConfig(databaseUrl, nodeEnv);
+  const value = String(databaseUrl || '');
+  let connectionString = value;
+  try {
+    const parsed = new URL(value);
+    for (const key of [...parsed.searchParams.keys()]) {
+      if (key === 'sslmode' || key.startsWith('ssl')) parsed.searchParams.delete(key);
+    }
+    connectionString = parsed.toString();
+  } catch {
+    // Unparseable URL: hand it to pg untouched so its error surfaces;
+    // getDatabaseSslConfig above already applied the env posture.
+  }
+  return { connectionString, ssl };
 }
 
 function describeDatabaseTarget(databaseUrl) {
@@ -172,7 +296,10 @@ function classifyDatabaseError(error) {
 module.exports = {
   parseDatabaseUrl,
   isPrivateDatabaseHost,
+  validateCaBundle,
   getDatabaseSslConfig,
+  describeDatabaseTlsPosture,
+  buildDatabaseConnectionConfig,
   describeDatabaseTarget,
   classifyDatabaseError,
 };

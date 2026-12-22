@@ -33,14 +33,14 @@ describe('L-8 database TLS defaults', () => {
     process.env.NODE_ENV = 'production';
     process.env.DATABASE_URL = 'postgresql://u:p@db.example.com:5432/app';
     delete process.env.DATABASE_SSL_INSECURE_SKIP_VERIFY;
-    expect(getDatabaseSslConfig()).toEqual({ rejectUnauthorized: true });
+    expect(getDatabaseSslConfig()).toMatchObject({ rejectUnauthorized: true });
   });
 
   test('allows legacy providers with explicit opt-out', () => {
     process.env.NODE_ENV = 'production';
     process.env.DATABASE_URL = 'postgresql://u:p@db.example.com:5432/app';
     process.env.DATABASE_SSL_INSECURE_SKIP_VERIFY = 'true';
-    expect(getDatabaseSslConfig()).toEqual({ rejectUnauthorized: false });
+    expect(getDatabaseSslConfig()).toMatchObject({ rejectUnauthorized: false });
   });
 });
 
@@ -107,6 +107,7 @@ describe('supersede blockers: DB TLS no silent plaintext (D-2430/D-2439)', () =>
 
   test('sslmode=disable in production throws without the named opt-out', () => {
     delete process.env.DATABASE_SSL_ALLOW_PLAINTEXT;
+    delete process.env.DATABASE_SSL_REQUIRE_TLS;
     expect(() => getDatabaseSslConfig('postgresql://u:p@db.example.com/db?sslmode=disable', 'production'))
       .toThrow(/DATABASE_SSL_ALLOW_PLAINTEXT/);
     process.env.DATABASE_SSL_ALLOW_PLAINTEXT = 'true';
@@ -119,12 +120,30 @@ describe('supersede blockers: DB TLS no silent plaintext (D-2430/D-2439)', () =>
     delete process.env.PGSSLROOTCERT;
     delete process.env.DATABASE_SSL_CA_PATH;
     expect(getDatabaseSslConfig('postgresql://u:p@h/db?sslmode=verify-full', 'production'))
-      .toEqual({ rejectUnauthorized: true });
+      .toEqual({ rejectUnauthorized: true, servername: 'h' });
   });
 
   test('inline CA is used and a non-PEM CA fails closed', () => {
     delete process.env.DATABASE_SSL_INSECURE_SKIP_VERIFY;
-    process.env.DATABASE_SSL_CA = '-----BEGIN CERTIFICATE-----\nMIIB\n-----END CERTIFICATE-----';
+    process.env.DATABASE_SSL_CA = `-----BEGIN CERTIFICATE-----
+MIIDFTCCAf2gAwIBAgIUExp3r1vqopiZNQungFCbRciWcH0wDQYJKoZIhvcNAQEL
+BQAwGjEYMBYGA1UEAwwPT3hTdGVlZCBUZXN0IENBMB4XDTI2MTIyMjAyNDMxM1oX
+DTM2MTIxOTAyNDMxM1owGjEYMBYGA1UEAwwPT3hTdGVlZCBUZXN0IENBMIIBIjAN
+BgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAmYUdbsgg/LCe7en6JMfEh6i+BMxN
+Qh7HdDdSqcm4ZnrWPB5efOOO+OoOpIuwFUFgdh0AbH3d2b/Gs0BBeeiK/+a1yaR4
+2vVLaDsxBkouTeseyVtBf281iUxFwYk5KRmLU1GWH/SpPBr4CHp4MNV67rEyeRqP
+/J7Tve1kjowjFvjRgjer2VUBTdiUWVf5pZxhoVtq9T2LXkJa0hSKAy3+DhNfNO9F
+SL+rVBHGZPTHrRqPfsJ7axomRu8Pv6UlPA5+lh4yWDlZG9fxcEX0e/NmaATsZ8fB
+YiX1ToJ/C/LOJwo0WbO/PJdWeauMu+z3iFCRrP7uYCgQzQU9xxdjn25NDwIDAQAB
+o1MwUTAdBgNVHQ4EFgQUFyVkVou3v6EEqCzb1qUPK8ZpTg8wHwYDVR0jBBgwFoAU
+FyVkVou3v6EEqCzb1qUPK8ZpTg8wDwYDVR0TAQH/BAUwAwEB/zANBgkqhkiG9w0B
+AQsFAAOCAQEAY1Xh/zuA5KBShXBgwWpMwqdxjnsFV3VNpg7kGlAZhTPv1UowRhOX
+ppqiexsCOnWNLwxj+arw/8sigMVzL3ZcO4fITC8CoyKXzrs0AQvYZaFQIAIuWECi
+Yrp8Awg4mcVrJn+SFeaNbnIwQcPNVUUIY2pS3aQymFT/p+y8mn8nf9tF4zEHPNUJ
+53SEILrEYLajmSfzChl9b2L5cAOX1J2ca1C8KRLXzd87mAQBK3NVfZ60ZLdtXiQ5
+toH+ddZok0zPtrkdGMMh7AFB/Qrrrplfcx8r+kf1jCXCNBBkbk6oVM9VRI1TfRtJ
+2lGMyw+8OzxoAobCaHVxIiwJU9SwFf2Zsg==
+-----END CERTIFICATE-----`;
     expect(getDatabaseSslConfig('postgresql://u:p@h/db', 'production').ca)
       .toContain('BEGIN CERTIFICATE');
     process.env.DATABASE_SSL_CA = 'not-a-pem';

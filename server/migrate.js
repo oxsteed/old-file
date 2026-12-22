@@ -17,12 +17,11 @@ const LEGACY_MAX_PREFIX = BigInt(legacyOrder.legacyMaxPrefix || '99994');
 const {
   classifyDatabaseError,
   describeDatabaseTarget,
-  getDatabaseSslConfig,
+  buildDatabaseConnectionConfig,
 } = require('./utils/databaseConfig');
 
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: getDatabaseSslConfig(process.env.DATABASE_URL, process.env.NODE_ENV),
+  ...buildDatabaseConnectionConfig(process.env.DATABASE_URL, process.env.NODE_ENV),
   connectionTimeoutMillis: Math.max(1000, Math.min(Number.parseInt(process.env.DB_CONNECTION_TIMEOUT_MS, 10) || 5000, 30000)),
 });
 

@@ -1,0 +1,93 @@
+#!/usr/bin/env node
+'use strict';
+
+/**
+ * TLS posture gate (D-2441). Reports the effective Postgres and Redis TLS
+ * posture from the environment without printing any secret, and fails when:
+ *  - the app config itself would refuse to boot (contradictory flags,
+ *    plaintext to a public host, unreadable/expired CA, ...),
+ *  - a configured CA expires within 30 days,
+ *  - --strict is passed (post-cutover) and either dependency is plaintext
+ *    or skip-verify, or DATABASE_SSL_REQUIRE_TLS / REDIS_SSL_REQUIRE_TLS
+ *    is not set. Strict mode is the regression gate that keeps the
+ *    plaintext bridge deleted once certs are live.
+ *
+ * Usage: node scripts/check-tls-posture.cjs [--strict]
+ * Exit 0 = posture acceptable, 1 = gate failure, 2 = usage/config error.
+ */
+
+const path = require('path');
+
+const { describeDatabaseTlsPosture } = require(
+  path.join(__dirname, '..', 'server', 'utils', 'databaseConfig'),
+);
+const { describeRedisTlsPosture } = require(
+  path.join(__dirname, '..', 'server', 'utils', 'redisConfig'),
+);
+
+const EXPIRY_WARN_MS = 30 * 24 * 3600 * 1000;
+
+function expiryProblems(label, posture, now = Date.now()) {
+  return (posture.caExpiresAt || [])
+    .filter((iso) => Date.parse(iso) - now < EXPIRY_WARN_MS)
+    .map((iso) => `${label} CA expires ${iso} (within 30 days); rotate (docs/postgres-redis-tls-runbook.md)`);
+}
+
+function evaluatePosture({ database, redis, strict, now = Date.now() }) {
+  const problems = [
+    ...expiryProblems('database', database, now),
+    ...expiryProblems('redis', redis, now),
+  ];
+  if (strict) {
+    if (database.mode !== 'verified-tls') {
+      problems.push(`database mode is ${database.mode}, strict requires verified-tls`);
+    }
+    if (!database.requireTls) {
+      problems.push('DATABASE_SSL_REQUIRE_TLS is not true, strict requires the plaintext bridge closed');
+    }
+    if (redis.configured && redis.mode !== 'verified-tls') {
+      problems.push(`redis mode is ${redis.mode}, strict requires verified-tls`);
+    }
+    if (redis.configured && !redis.requireTls) {
+      problems.push('REDIS_SSL_REQUIRE_TLS is not true, strict requires the plaintext bridge closed');
+    }
+  }
+  return problems;
+}
+
+function main(argv = process.argv.slice(2), env = process.env) {
+  const strict = argv.includes('--strict');
+  if (argv.some((arg) => arg !== '--strict')) {
+    console.error('usage: node scripts/check-tls-posture.cjs [--strict]');
+    return 2;
+  }
+  let database;
+  let redis;
+  try {
+    database = describeDatabaseTlsPosture(env.DATABASE_URL, env.NODE_ENV);
+    redis = describeRedisTlsPosture(env.REDIS_URL, env.NODE_ENV);
+  } catch (err) {
+    console.error(`tls-posture: configuration refused: ${err.message}`);
+    return 1;
+  }
+  console.log(`database: host=${database.host} private=${database.privateHost} `
+    + `sslmode=${database.sslmode || '(unset)'} mode=${database.mode} `
+    + `ca=${database.caConfigured ? database.caExpiresAt.join(',') : 'none'} `
+    + `requireTls=${database.requireTls}`);
+  console.log(redis.configured
+    ? `redis: host=${redis.host} private=${redis.privateHost} scheme=${redis.scheme} `
+      + `mode=${redis.mode} ca=${redis.caConfigured ? redis.caExpiresAt.join(',') : 'none'} `
+      + `requireTls=${redis.requireTls}`
+    : 'redis: unconfigured');
+  const problems = evaluatePosture({ database, redis, strict });
+  for (const problem of problems) console.error(`tls-posture: FAIL ${problem}`);
+  if (problems.length) return 1;
+  console.log(`tls-posture: ok${strict ? ' (strict)' : ''}`);
+  return 0;
+}
+
+if (require.main === module) {
+  process.exitCode = main();
+}
+
+module.exports = { evaluatePosture, main };

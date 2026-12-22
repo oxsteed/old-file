@@ -9,7 +9,7 @@
 require('dotenv').config();
 const { Pool } = require('pg');
 const { ACTIVE_DELETION_GUARD_JOB_STATUSES } = require('../constants/activeJobStatuses');
-const { getDatabaseSslConfig } = require('../utils/databaseConfig');
+const { buildDatabaseConnectionConfig } = require('../utils/databaseConfig');
 
 async function main() {
   const conn = process.env.DATABASE_URL;
@@ -18,10 +18,7 @@ async function main() {
     process.exit(1);
   }
 
-  const pool = new Pool({
-    connectionString: conn,
-    ssl: getDatabaseSslConfig(conn),
-  });
+  const pool = new Pool(buildDatabaseConnectionConfig(conn));
 
   try {
     const { rows } = await pool.query(

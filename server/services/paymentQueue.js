@@ -4,9 +4,11 @@
 
 const Redis = require('ioredis');
 const logger = require('../utils/logger');
+const { getRedisTlsOptions } = require('../utils/redisConfig');
 
 // Connect to Redis (uses existing REDIS_URL env var)
 const redis = new Redis(process.env.REDIS_URL || 'redis://localhost:6379', {
+  ...getRedisTlsOptions(process.env.REDIS_URL || 'redis://localhost:6379', process.env.NODE_ENV),
   retryStrategy: (times) => Math.min(times * 50, 2000),
   enableReadyCheck: false,
   enableOfflineQueue: true,
