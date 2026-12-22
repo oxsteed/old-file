@@ -1,4 +1,5 @@
 import { latencyStats, nextComponentState } from './status.js';
+import { isPreview } from './environment.js';
 
 // Probes run from Cloudflare edge, outside the origin. A component with no
 // configured probe stays Unknown, never green. Only safe read-only GETs.
@@ -61,6 +62,7 @@ export async function probeComponent(component, env, store, now = new Date(), fe
 
 export async function runProbes(env, store, { now = new Date(), fetchFn = fetch } = {}) {
   const components = await store.getComponents();
+  if (isPreview(env)) return components;
   const updated = await Promise.all(components.map((c) => probeComponent(c, env, store, now, fetchFn)));
   await store.saveComponents(updated);
   return updated;

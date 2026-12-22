@@ -1,44 +1,77 @@
-# OxSteed independent status Worker. DNS and deploy are Emile domain.
-# Before first deploy (Emile, Cloudflare dashboard or wrangler):
-#   wrangler d1 create oxsteed-status        -> paste database_id below
-#   wrangler kv namespace create STATUS_KV   -> paste id below
-#   wrangler r2 bucket create oxsteed-status-postmortems
-#   wrangler secret put STATUS_PII_KEY / STATUS_HEARTBEAT_SECRET / RESEND_API_KEY
-#   Cloudflare Access application on status.oxsteed.com/admin* and /api/admin/*
+# OxSteed independent status Worker.
+#
+# This file is the source of truth for non-secret Cloudflare configuration.
+# Secrets stay in Cloudflare only: STATUS_PII_KEY, STATUS_HEARTBEAT_SECRET,
+# RESEND_API_KEY, and TURNSTILE_SECRET when enabled. Never add secret values,
+# placeholder IDs, or build-time substitution to this file.
 name = "oxsteed-status"
 main = "src/index.js"
 compatibility_date = "2026-12-17"
+
+# Production serves only through the status route below. workers.dev and
+# Version URLs stay disabled: preview_urls=true would also publish public
+# Version URLs running production config/resources. Branch previews use the
+# dedicated preview-only custom domain instead.
 workers_dev = false
+preview_urls = false
+routes = [
+  { pattern = "status.oxsteed.com/*", zone_name = "oxsteed.com" },
+  { pattern = "status-preview.oxsteed.com", custom_domain = true, previews_enabled = true, enabled = false },
+]
 
 [assets]
 directory = "./public"
 binding = "ASSETS"
 run_worker_first = true
 
+# Cron Triggers and routes target production only; they are never copied into
+# the previews block.
 [triggers]
 crons = ["* * * * *"]
 
 [vars]
+STATUS_ENVIRONMENT = "production"
+STATUS_PREVIEW_READ_ONLY = "false"
 STATUS_SITE_URL = "https://status.oxsteed.com"
 STATUS_FROM_EMAIL = "OxSteed Status <status@oxsteed.com>"
-# Comma-separated Cloudflare Access emails by role. Emile fills owners.
-STATUS_ADMIN_OWNERS = ""
+# Comma-separated Cloudflare Access emails by role.
+STATUS_ADMIN_OWNERS = "emilejeanphilippefr@gmail.com"
 STATUS_ADMIN_COMMANDERS = ""
 STATUS_ADMIN_EDITORS = ""
 STATUS_ADMIN_VIEWERS = ""
-# Cloudflare Access JWT validation (required for admin, fail closed)
-ACCESS_TEAM_DOMAIN = ""
-ACCESS_AUD = ""
+# Cloudflare Access JWT validation (required for admin, fail closed).
+ACCESS_TEAM_DOMAIN = "oxsteed.cloudflareaccess.com"
+ACCESS_AUD = "e682cad17c644656f6e10aa896a20ba2cf0e3a88ce4b1df91f9139745cd763b8"
 
 [[d1_databases]]
 binding = "STATUS_DB"
 database_name = "oxsteed-status"
-database_id = "REPLACE_WITH_D1_DATABASE_ID"
+database_id = "03fa0036-03a8-440c-9fea-435968078e36"
 
 [[kv_namespaces]]
 binding = "STATUS_KV"
-id = "REPLACE_WITH_KV_NAMESPACE_ID"
+id = "67ee4bc617e8485d99b69ce06f6cddc7"
 
 [[r2_buckets]]
 binding = "STATUS_R2"
 bucket_name = "oxsteed-status-postmortems"
+
+# Worker Previews do not inherit production vars, bindings, or secrets.
+# Until isolated preview D1/KV/R2 resources exist, previews deliberately have
+# no storage bindings and no admin identity. The Worker code also refuses
+# mutations, probes, scheduled work, and notifications in preview, so a
+# preview can render honest Unknown state without touching production data
+# or sending real messages. Do not copy production bindings or secrets here.
+[previews]
+
+[previews.vars]
+STATUS_ENVIRONMENT = "preview"
+STATUS_PREVIEW_READ_ONLY = "true"
+STATUS_SITE_URL = ""
+STATUS_FROM_EMAIL = ""
+STATUS_ADMIN_OWNERS = ""
+STATUS_ADMIN_COMMANDERS = ""
+STATUS_ADMIN_EDITORS = ""
+STATUS_ADMIN_VIEWERS = ""
+ACCESS_TEAM_DOMAIN = ""
+ACCESS_AUD = ""

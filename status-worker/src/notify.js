@@ -1,8 +1,10 @@
 import { decryptPII, hmacHex, signWebhook } from './crypto.js';
+import { isPreview } from './environment.js';
 
 // Notifications send from the Worker through provider APIs, so they survive
 // an app outage. No provider secret configured means log-only, honestly.
 export async function sendEmail(env, { to, subject, text }, fetchFn = fetch) {
+  if (isPreview(env)) return { sent: false, reason: 'preview_read_only' };
   if (!env?.RESEND_API_KEY) return { sent: false, reason: 'no_provider_configured' };
   const res = await fetchFn('https://api.resend.com/emails', {
     method: 'POST',
@@ -14,6 +16,7 @@ export async function sendEmail(env, { to, subject, text }, fetchFn = fetch) {
 }
 
 export async function notifySubscribers(env, store, { subject, text, componentIds = [], ref, isMaintenance = false }, fetchFn = fetch) {
+  if (isPreview(env)) return { subscribers: 0, sent: 0, webhooks: 0 };
   const subs = (await store.listSubscribers()).filter((s) => s.confirmed && !s.unsubscribedAt && s.emailCipher
     && (!isMaintenance || s.maintenance !== false)
     && (!s.componentIds?.length || (componentIds.length && s.componentIds.some((id) => componentIds.includes(id)))));
