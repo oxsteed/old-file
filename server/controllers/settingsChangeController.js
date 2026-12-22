@@ -43,11 +43,6 @@ const AFFECTED_CONSUMERS = {
   new_user_registrations: 'registration flows (helper/customer/business signup)',
   // Review P3-7-F07: 'require_id_verification' was removed (migration 825);
   // helper ID verification is already unconditional at finalize/listing/Tier-3.
-  platform_fee_starter: 'feeService: job pricing and payout fee computation',
-  platform_fee_pro: 'feeService: job pricing and payout fee computation',
-  platform_fee_elite: 'feeService: job pricing and payout fee computation',
-  platform_fee_broker: 'feeService: job pricing and payout fee computation',
-  broker_cut_rate: 'feeService: broker commission computation',
   max_job_budget: 'job posting validation (budget limits)',
   bid_expiry_hours: 'bid expiry worker',
   escrow_release_delay_hrs: 'escrow release scheduler',

@@ -96,9 +96,11 @@ test('job edit: changed-fields patch, conflict recovery, field errors, and RTL',
 
     // 4. Client-side validation blocks a too-short title without a request.
     await configure({});
-    // Same remount synchronization as step 3: wait for the new page's prefill
-    // before filling, or the fill can land on the previous edit page and be lost.
-    await page.waitForFunction(()=>document.querySelector('[id$="-title"]')?.value==='Kitchen sink repair today');
+    // Same remount synchronization as step 3, but the title cannot prove
+    // the remount here: step 3 left it at the prefill value, so that wait
+    // passes on the old page and the fill below is wiped by the remount,
+    // leaving Save disabled. The notes prefill differs from step 3's edit.
+    await page.waitForFunction(()=>document.querySelector('[id$="-notes"]')?.value==='Gate code 1234');
     const before=await page.evaluate(()=>window.calls.length);
     await page.getByLabel('Title *',{exact:true}).fill('short');await page.getByRole('button',{name:'Save changes'}).click();
     await page.getByText('This is too short.').waitFor();

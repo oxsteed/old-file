@@ -193,7 +193,7 @@ async function refreshConnectAccountStatus(userId, accountRow, opts = {}) {
  *
  * All Tier 3 payments are direct charges on the helper's connected Stripe account.
  * The helper is the merchant of record. OxSteed collects revenue via application_fee.
- * OxSteed's total platform fee is 7.1% (or $5 min) of the job value.
+ * OxSteed's platform fee is the pricing registry job rate (with its minimum and small-job cap).
  * Card processing fees and chargebacks hit the helper's connected account.
  * OxSteed may choose to reverse its application fee in disputes but is not obligated.
  */
@@ -334,7 +334,7 @@ exports.getConnectStatus = async (req, res, next) => {
  * Flow:
  *   1. Customer selects a helper for a Tier 3 job.
  *   2. OxSteed creates a PaymentIntent as a DIRECT CHARGE on the helper's account.
- *   3. application_fee_amount = 7.1% of job value (or $5 min).
+ *   3. application_fee_amount = registry job fee for the job value.
  *   4. capture_method: 'manual' - authorize now, capture after job completion.
  *   5. Stripe processing fees are deducted from the helper's charge.
  *   6. On capture, helper gets paid and OxSteed receives its application_fee.

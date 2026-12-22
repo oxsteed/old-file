@@ -15,7 +15,7 @@
  *   - Timing tiers on that cap: 0% at 3+ days before the scheduled
  *     start (or no scheduled date), 50% at 24h to 3 days, 100% under
  *     24h (including past the start).
- *   - Split of a charged fee: platform 7.1%, Stripe about 2.2%, helper
+ *   - Split of a charged fee: platform at the registry job rate, Stripe about 2.2%, helper
  *     receives the remainder.
  *
  * The bug: jobCancellationService computed the cap from bid.amount,
@@ -131,7 +131,7 @@ function computeCancellationFee({ bid, hoursBeforeStart, nowMs }) {
   const cap = feeCapMinor(bid, now);
   const feePercentage = feePercentageForHours(hoursBeforeStart);
   const feeToPay = Math.round((cap * feePercentage) / 100);
-  const feeToPlatform = feeToPay > 0 ? Math.round(feeToPay * 0.071) : 0;
+  const feeToPlatform = feeToPay > 0 ? Math.round(feeToPay * ((require('../pricing/pricingRegistry').currentRule('job', { currency: 'USD' }).rateBps || 0) / 10000)) : 0;
   const stripeFee = feeToPay > 0 ? Math.round(feeToPay * 0.022) : 0;
   const feeToHelper = feeToPay > 0 ? feeToPay - feeToPlatform - stripeFee : 0;
   return {
