@@ -220,8 +220,9 @@ describe('business category long-term wiring', () => {
 
     expect(res.status).toBe(201);
     const insertCall = mockQuery.mock.calls.find(([sql]) => /INSERT INTO businesses/.test(sql));
-    expect(insertCall[1][15]).toBe('services_marketplace');
-    expect(insertCall[1][16]).toBe('service');
+    // D-2447: plaintext ein column left the INSERT, params shifted by one.
+    expect(insertCall[1][14]).toBe('services_marketplace');
+    expect(insertCall[1][15]).toBe('service');
     expect(res.body.business.capabilities).toEqual(expect.objectContaining({
       service: true,
       foodOrders: false,

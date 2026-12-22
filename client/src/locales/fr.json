@@ -5811,6 +5811,8 @@
         "name": "Nom de l'Entreprise",
         "type": "Type d'Entreprise",
         "ein": "EIN / Numéro Fiscal",
+        "einOnFile": "Numéro fiscal enregistré se terminant par {{last4}}",
+        "einKeepHint": "Laissez vide pour conserver le numéro fiscal enregistré. Une nouvelle valeur le remplace et est stockée chiffrée.",
         "address": "Adresse",
         "street": "Adresse de la Rue",
         "city": "Ville",

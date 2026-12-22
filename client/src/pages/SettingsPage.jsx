@@ -1072,7 +1072,15 @@ export default function SettingsPage() {
             </div>
             <div>
               <label className="sp-label">{t('settings.businesses.form.ein')} <span style={{ opacity: 0.5 }}>({t('common.optional')})</span></label>
-              <input className="sp-input" value={bizForm.ein} onChange={e => setBizForm({ ...bizForm, ein: e.target.value })} placeholder="XX-XXXXXXX" />
+              <input className="sp-input" value={bizForm.ein} onChange={e => setBizForm({ ...bizForm, ein: e.target.value })} placeholder="XX-XXXXXXX" autoComplete="off" />
+              {editingBiz?.ein_on_file && (
+                <p className="text-sm opacity-70 mt-1">
+                  {editingBiz.ein_last4
+                    ? t('settings.businesses.form.einOnFile', { last4: editingBiz.ein_last4 })
+                    : t('settings.businesses.form.einKeepHint')}
+                  {editingBiz.ein_last4 ? ` ${t('settings.businesses.form.einKeepHint')}` : ''}
+                </p>
+              )}
             </div>
           </div>
           <div className="mb-4">

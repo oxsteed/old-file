@@ -10,19 +10,19 @@
   ],
   "summary": {
    "tables": 1629,
-   "columns": 20115,
+   "columns": 20118,
    "jsonbColumns": 546,
    "byClass": {
     "O1": 14126,
-    "S1": 324,
+    "S1": 325,
     "S3": 4499,
-    "S2": 1166
+    "S2": 1168
    },
    "byProtection": {
     "plaintext-justified": 14126,
-    "encrypted": 23,
+    "encrypted": 24,
     "plaintext-debt": 5748,
-    "hashed": 215,
+    "hashed": 217,
     "never-stored": 3
    }
   }
@@ -23175,7 +23175,22 @@
    "ein": [
     "S2",
     "plaintext-debt",
-    "phase2-identity-tax: comment once claimed encrypted; it is not"
+    "phase2-identity-tax: legacy plaintext dual-read only; new writes use ein_encrypted + ein_blind_index + ein_last4 (D-2447), sweeper nulls this column, drop after zero-plaintext proof"
+   ],
+   "ein_blind_index": [
+    "S2",
+    "hashed",
+    "HMAC blind index (identity-tax purpose) for tax-id dedupe/lookup; plaintext never stored"
+   ],
+   "ein_encrypted": [
+    "S1",
+    "encrypted",
+    "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
+   ],
+   "ein_last4": [
+    "S2",
+    "hashed",
+    "Display last-4 of the tax id only; full value is ein_encrypted"
    ],
    "hidden_at": [
     "O1",

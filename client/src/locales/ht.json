@@ -6112,6 +6112,8 @@
         "name": "Non Biznis",
         "type": "Tip Biznis",
         "ein": "EIN / Nimewo Taks",
+        "einOnFile": "Nimewo taks ki anrejistre epi ki fini ak {{last4}}",
+        "einKeepHint": "Kite l vid pou w kenbe nimewo taks ki anrejistre a. Yon nouvo valè ranplase l epi li estoke chifre.",
         "address": "Adrès",
         "street": "Adrès Ri",
         "city": "Vil",
