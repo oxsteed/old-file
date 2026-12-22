@@ -452,7 +452,7 @@ export default function DiscoverPage() {
         {!user && q.trim() && (
           <div className="mb-8 p-4 rounded-xl border border-gray-700 bg-gray-900/60">
             <h2 className="text-sm font-semibold text-white mb-2">{t('discover.saveAlertTitle')}</h2>
-            <p className="text-xs text-gray-400 mb-3">{t('discover.signInToSave')}</p>
+            <p className="text-xs text-gray-200 mb-3">{t('discover.signInToSave')}</p>
             <Link to={`/login?next=${encodeURIComponent(`/discover?${searchParams.toString()}`)}`} className="px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium inline-block">
               {t('nav.signIn')}
             </Link>
