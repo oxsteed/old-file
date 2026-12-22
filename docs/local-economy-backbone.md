@@ -17,7 +17,7 @@ tenant/location using the same rails; the software works without it and
 across towns and countries (country/currency/locale/timezone are data,
 never literals).
 
-## P1 (this build, D-2485..D-2489)
+## P1 (this build, D-2496..D-2500)
 
 - Town/facility/operator/service registry with admin creation and status
   control (`/admin/local-economy`, `manage_operations`).
@@ -34,25 +34,25 @@ never literals).
 
 Decisions (flippable):
 
-- D-2485: the whole P1 surface ships default ON in code but invite-only
+- D-2496: the whole P1 surface ships default ON in code but invite-only
   unseen (`localEconomy` feature, `local_economy` sector). Health,
   utility money and education fees are sensitive and regulated per town;
   graduation is a control-state act per market, not a code change.
-- D-2486: orderable-only projection is server-side and total: town
+- D-2497: orderable-only projection is server-side and total: town
   active/emergency, operator active with verified unexpired credential,
   facility open/emergency, offering active, pharmacy stock on hand and
   unexpired. Nothing seeds a town, facility or price.
-- D-2487: money fails closed with no live rail in P1. Charges snapshot
+- D-2498: money fails closed with no live rail in P1. Charges snapshot
   tariff/price and subsidy at creation. Settlement is exact-amount cash
   attested by the owning operator or an admin with a receipt reference
   (audited, replay-safe), or zero-due subsidy settlement. Credit/card
   settlement joins later behind the same charge rows.
-- D-2488: sensitive narrative (ticket detail, appointment reason,
+- D-2499: sensitive narrative (ticket detail, appointment reason,
   consent detail) is field-encrypted with the existing `identity`
   keyring purpose bound to the resident; a new purpose would require a
   new DEK in every environment keyring. Registry display names are
   public-by-design directory fields, classified O1 with justification.
-- D-2489: the sensitive invite-only route is excluded from growth
+- D-2500: the sensitive invite-only route is excluded from growth
   tracking routes on purpose; tracking health/utility use would leak
   exactly what invite-only unseen protects.
 
@@ -81,7 +81,7 @@ Decisions (flippable):
   debt columns; encrypted columns registered for rotation.
 - i18n: `localEconomy` namespace plus sector/feature/area/admin labels
   in en/es/fr/ht/ar; catalogs re-split.
-- Growth: route excluded (D-2489); instrumentation check stays green.
+- Growth: route excluded (D-2500); instrumentation check stays green.
 - Tenant identity component on every facility surface; RTL logical CSS;
   light/dark theme tokens; 44px touch targets.
 

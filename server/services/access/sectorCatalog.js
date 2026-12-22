@@ -174,7 +174,7 @@ const RAW = [
     apiPrefixes: ['/api/vortex'],
     clientRoutes: ['/vortex', '/network'],
   }],
-  // Local Economy Backbone (D-2485): town/facility/operator registry with
+  // Local Economy Backbone (D-2496): town/facility/operator registry with
   // utility, health and education services. The sector seeds public so a
   // market can open town by town; the localEconomy feature itself seeds
   // invite_only, and the stricter feature level keeps residents out until

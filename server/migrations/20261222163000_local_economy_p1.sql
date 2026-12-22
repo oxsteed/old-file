@@ -1,4 +1,4 @@
--- Local Economy Backbone P1 (D-2485..D-2489, spec 2026-12-22).
+-- Local Economy Backbone P1 (D-2496..D-2500, spec 2026-12-22).
 -- Long-term system: one town/facility/operator/service registry composing
 -- the shared primitives Facility, Operator, ServiceOffering, CapacitySlot,
 -- Appointment, Ticket, MeterAccount, Tariff, ConsentRecord and Subsidy.

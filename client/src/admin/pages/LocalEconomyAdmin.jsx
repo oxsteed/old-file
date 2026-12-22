@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import '../../pages/LocalEconomyPage.css';
 
-// Local Economy Backbone P1 admin registry (D-2485). Grant-gated by
+// Local Economy Backbone P1 admin registry (D-2496). Grant-gated by
 // manage_operations in the route manifest and on the server. Creating a
 // row never publishes it: residents only see a service when the operator
 // credential is verified, the facility is open and the offering active.

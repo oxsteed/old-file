@@ -757,7 +757,7 @@
         },
         "lockedHint": "Licensed features locked to Invite only until a license is on file",
         "yes": "Yes",
-        "footnote": "34 sectors from the December 2 sector map. A sector set to Public still leaves licensed features on Invite only until a license is on file and a second admin approves. Staff-only surfaces stay hidden from customers even if switched on."
+        "footnote": "35 sectors from the December 2 sector map. A sector set to Public still leaves licensed features on Invite only until a license is on file and a second admin approves. Staff-only surfaces stay hidden from customers even if switched on."
       },
       "bulk": {
         "label": "Bulk actions",

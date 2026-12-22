@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Local Economy Backbone P1 (D-2485..D-2489).
+ * Local Economy Backbone P1 (D-2496..D-2500).
  *
  * One registry for towns, operators, facilities and service offerings,
  * composing the shared primitives CapacitySlot, Appointment, Ticket,

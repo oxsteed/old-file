@@ -46,7 +46,7 @@ const ENCRYPTED_COLUMNS = new Set([
   'public.restaurant_accounting_integrations.credentials_ciphertext',
   'public.restaurant_gift_card_fulfillments.payload_ciphertext',
   'public.verify_embeddings.ciphertext',
-  // Local Economy P1 (D-2488): ticket detail, appointment reason and
+  // Local Economy P1 (D-2499): ticket detail, appointment reason and
   // consent detail are field-encrypted (purpose identity, bound to the
   // resident user id); no plaintext health/utility narrative is stored.
   'public.le_tickets.detail_ciphertext',
@@ -153,7 +153,7 @@ const OVERRIDES = {
   'public.franchise_applications.capital_currency': ['O1', 'plaintext-justified', 'ISO 4217 currency code stamped at intake for the capital amount; needed for money formatting and jurisdiction rules.'],
   'public.franchise_locations.candidate_location_id': ['O1', 'plaintext-justified', 'Foreign key to the candidate location this location was promoted from; carries no user content.'],
   'public.franchise_candidate_locations.promoted_location_id': ['O1', 'plaintext-justified', 'Foreign key to the location this candidate was promoted into; carries no user content.'],
-  // Local Economy P1 (D-2488): registry display names/slugs/codes are
+  // Local Economy P1 (D-2499): registry display names/slugs/codes are
   // public-by-design directory fields shown to invited residents; actor
   // FKs and service-generated idempotency keys are operational; the meter
   // reference is hash + last-4 only, never the full reference.

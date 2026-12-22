@@ -1,6 +1,6 @@
 'use strict';
 
-// Local Economy Backbone P1 (D-2485..D-2489): pure money/orderable rules
+// Local Economy Backbone P1 (D-2496..D-2500): pure money/orderable rules
 // plus the registration contract (feature/sector catalogs, admin SPA
 // allowlist, destination route, encryption registry, growth exclusion).
 const fs = require('fs');

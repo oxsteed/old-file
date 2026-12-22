@@ -298,7 +298,7 @@ const LICENSED_FEATURES = [
     scope: 'platform',
   },
   {
-    // Local Economy Backbone P1 (D-2485): utility accounts/tickets, health
+    // Local Economy Backbone P1 (D-2496): utility accounts/tickets, health
     // appointments/pharmacy and education fees are sensitive and regulated
     // per town, so the whole surface ships default ON in code but
     // invite-only unseen until control-state graduation per market. The

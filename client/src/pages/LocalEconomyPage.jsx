@@ -6,7 +6,7 @@ import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
 import { moneyMinor } from '../lib/moneyExact';
 import './LocalEconomyPage.css';
 
-// Local Economy Backbone P1 (D-2485..D-2489). Invite-only unseen via the
+// Local Economy Backbone P1 (D-2496..D-2500). Invite-only unseen via the
 // localEconomy feature gate; this page only ever renders orderable
 // services the server projects. Tenant identity leads every facility
 // card: operator name first, facility second, small Powered by OxSteed

@@ -39,7 +39,7 @@ const ENCRYPTED_COLUMNS = Object.freeze([
   { table: 'public.business_integrations', column: 'auth_refresh_token', purpose: 'tokens', pkColumns: ['id'], bindingColumn: 'business_id' },
   // Phase 2 identity-tax slice (D-2447): AAD bound to the business id.
   { table: 'public.businesses', column: 'ein_encrypted', purpose: 'tax', pkColumns: ['id'], bindingColumn: 'id' },
-  // Local Economy P1 (D-2488): resident-bound sensitive narrative.
+  // Local Economy P1 (D-2499): resident-bound sensitive narrative.
   { table: 'public.le_tickets', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.le_appointments', column: 'reason_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.le_consent_records', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },

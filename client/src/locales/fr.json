@@ -757,7 +757,7 @@
         },
         "lockedHint": "Fonctionnalités sous licence bloquées sur invitation tant qu’aucune licence n’est enregistrée",
         "yes": "Oui",
-        "footnote": "34 secteurs issus de la carte des secteurs du 2 décembre. Un secteur Public laisse les fonctionnalités sous licence sur invitation tant qu’une licence n’est pas enregistrée et qu’un second administrateur n’a pas approuvé. Les espaces réservés au personnel restent cachés aux clients, même activés."
+        "footnote": "35 secteurs issus de la carte des secteurs du 2 décembre. Un secteur Public laisse les fonctionnalités sous licence sur invitation tant qu’une licence n’est pas enregistrée et qu’un second administrateur n’a pas approuvé. Les espaces réservés au personnel restent cachés aux clients, même activés."
       },
       "bulk": {
         "label": "Actions groupées",
