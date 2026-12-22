@@ -886,7 +886,7 @@ exports.profileChatMessage = async (req, res, next) => {
     if (resolvedBusinessId) {
       const repsRes = await pool.query(
         `SELECT member_id FROM business_members
-         WHERE business_id = $1 AND status = 'active'`,
+         WHERE business_id = $1 AND status = 'active' AND (access_valid_until IS NULL OR access_valid_until > NOW()) AND (expires_at IS NULL OR expires_at > NOW())`,
         [resolvedBusinessId]
       );
       activeRepIds = repsRes.rows.map(r => r.member_id);
@@ -1481,7 +1481,7 @@ exports.guestProfileChatSession = async (req, res, next) => {
       try {
         const repsRes = await pool.query(
           `SELECT member_id FROM business_members
-           WHERE business_id = $1 AND status = 'active'`,
+           WHERE business_id = $1 AND status = 'active' AND (access_valid_until IS NULL OR access_valid_until > NOW()) AND (expires_at IS NULL OR expires_at > NOW())`,
           [resolvedBusinessId]
         );
         repsRes.rows.forEach((r) => notifyTargets.add(String(r.member_id)));
@@ -1988,7 +1988,7 @@ async function broadcastVerifiedLegacySession(sessionId) {
     if (session.business_id) {
       try {
         const { rows: reps } = await pool.query(
-          `SELECT member_id FROM business_members WHERE business_id = $1 AND status = 'active'`,
+          `SELECT member_id FROM business_members WHERE business_id = $1 AND status = 'active' AND (access_valid_until IS NULL OR access_valid_until > NOW()) AND (expires_at IS NULL OR expires_at > NOW())`,
           [session.business_id]
         );
         reps.forEach((r) => providerTargets.add(String(r.member_id)));
@@ -2072,7 +2072,7 @@ exports.verifyGuestProfileChatCode = async (req, res, next) => {
       providerOnline = socketService.isOnline(result.helperId);
       if (!providerOnline && result.businessId) {
         const reps = await pool.query(
-          `SELECT member_id FROM business_members WHERE business_id = $1 AND status = 'active'`,
+          `SELECT member_id FROM business_members WHERE business_id = $1 AND status = 'active' AND (access_valid_until IS NULL OR access_valid_until > NOW()) AND (expires_at IS NULL OR expires_at > NOW())`,
           [result.businessId]
         );
         providerOnline = reps.rows.some((r) => socketService.isOnline(r.member_id));

@@ -1,6 +1,7 @@
 'use strict';
 
 const pool = require('../db');
+const { hasCreditWalletCapability } = require('../services/creditWalletCapability');
 const { AppError } = require('../middleware/errorHandler');
 const { withDbBudget } = require('../utils/dbBudgets');
 const {
@@ -580,8 +581,8 @@ async function getMyAccountDetails(req, res, next) {
 // the audit row, and returns the letter text. The download moves no money.
 async function downloadMyAccountLetter(req, res, next) {
   try {
-    if (req.user.role !== 'customer') {
-      throw new AppError('Only customer accounts can download an account letter', 403, 'credit_account_letter_customer_only');
+    if (!hasCreditWalletCapability(req.user.role)) {
+      throw new AppError('Only Credit wallet accounts can download an account letter', 403, 'credit_account_letter_customer_only');
     }
     // Sweep C-1: no USD default. Same derivation as the SWEEP14C-1
     // (D-2096) account reads: requested, then the existing wallet,
@@ -786,7 +787,7 @@ async function lookupTransferRecipient(req, res, next) {
     const customerId = parseUuid(req.params.customerId, 'customerId');
     const { rows: [row] } = await pool.query(
       `SELECT id, first_name, last_name FROM users
-        WHERE id = $1 AND role = 'customer' AND is_active = TRUE AND deleted_at IS NULL LIMIT 1`,
+        WHERE id = $1 AND role IN ('customer','helper','helper_pro','broker') AND is_active = TRUE AND deleted_at IS NULL LIMIT 1`,
       [customerId],
     );
     if (!row) {
@@ -836,8 +837,8 @@ async function resolveMyTransferRecipient(req, res, next) {
 
 async function transferMyCredit(req, res, next) {
   try {
-    if (req.user.role !== 'customer') {
-      throw new AppError('Only customer accounts can transfer OxSteed Credit', 403, 'credit_transfer_customer_only');
+    if (!hasCreditWalletCapability(req.user.role)) {
+      throw new AppError('Only Credit wallet accounts can transfer OxSteed Credit', 403, 'credit_transfer_customer_only');
     }
     const recipientCustomerId = parseUuid(req.body?.recipientCustomerId || req.body?.recipient_customer_id, 'recipientCustomerId');
     // Phase 6 (gap 6): large transfers require a fresh step-up challenge,
@@ -3111,8 +3112,8 @@ async function getMyCurrencyQuote(req, res, next) {
 // before any quote row exists.
 async function createMyCurrencyQuote(req, res, next) {
   try {
-    if (req.user.role !== 'customer') {
-      throw new AppError('Only customer accounts can create a conversion quote', 403, 'credit_conversion_customer_only');
+    if (!hasCreditWalletCapability(req.user.role)) {
+      throw new AppError('Only Credit wallet accounts can create a conversion quote', 403, 'credit_conversion_customer_only');
     }
     const result = await createLiveRateCurrencyQuote({
       sourceCurrency: req.body?.sourceCurrencyCode || req.body?.source_currency_code,

@@ -8,7 +8,39 @@
 const pool = require('../db');
 const guestProfileVerify = require('./guestProfileChatVerification');
 const memberScope = require('./businessMemberScope');
-const { businessHelperPartySql } = memberScope;
+const { businessHelperPartySql, businessMessageScopeSql } = memberScope;
+
+/**
+ * D-2486: the one canonical conversation-access SQL fragment.
+ *
+ * Every Messages read/write surface (money context, search, composer,
+ * trust, notify, display prefs, quotes) restricts conversation rows
+ * (aliased `c`) through this fragment instead of hand-rolling
+ * "customer OR helper OR any active business member". Membership alone
+ * is not a read grant: the business legs go through businessMemberScope,
+ * so both membership expiry columns and the effective message
+ * permission scope (view_all, or view_assigned on an assigned thread;
+ * reply also needs messages.reply) decide access, and the assigned
+ * helper party on a business thread is held to the same scope. The
+ * business owner is admitted to every thread of their active business.
+ *
+ * `action` is 'view' for reads and 'reply' for writes that post into
+ * the thread. `includeSiteContact` adds the G-7 booking site-contact
+ * leg (message access only; it grants no money or booking powers).
+ * All interpolated values are code-controlled placeholders, never
+ * user input.
+ */
+function conversationParticipantSql(userParam, { action = 'view', includeSiteContact = false } = {}) {
+  if (!/^\$\d+$/.test(userParam) || !['view', 'reply'].includes(action)) {
+    throw new TypeError('Invalid conversation participant SQL arguments');
+  }
+  return `(
+    c.customer_id = ${userParam}
+    OR ${businessHelperPartySql({ alias: 'c', userParam, action })}
+    OR (c.business_id IS NOT NULL AND ${businessMessageScopeSql({ businessExpr: 'c.business_id', helperExpr: 'c.helper_id', userParam, action })})
+    ${includeSiteContact ? bookingSiteContactClause('c.id', userParam) : ''}
+  )`;
+}
 
 async function assertConversationParticipant(userId, conversationId, { writable = false } = {}) {
   if (!userId || !conversationId) return null;
@@ -16,36 +48,10 @@ async function assertConversationParticipant(userId, conversationId, { writable 
     `SELECT c.id, c.customer_id, c.helper_id, c.business_id, c.job_id,
             c.status, c.archived_at
        FROM conversations c
-      WHERE c.id = $1 AND (
-        c.customer_id = $2 OR ${businessHelperPartySql({ alias: 'c', userParam: '$2', action: writable ? 'reply' : 'view' })}
-        OR (c.business_id IS NOT NULL AND EXISTS (
-          SELECT 1 FROM businesses b
-           WHERE b.id = c.business_id AND b.user_id = $2 AND b.is_active = TRUE
-        ))
-      )`,
+      WHERE c.id = $1 AND ${conversationParticipantSql('$2', { action: writable ? 'reply' : 'view' })}`,
     [conversationId, userId],
   );
   let conversation = rows[0] || null;
-  if (!conversation) {
-    // G6R-N1 (D-2179): a business member is admitted to a customer
-    // thread only inside their message scope (view_all, or
-    // view_assigned on a thread assigned to them; reply also needs
-    // messages.reply), and never after membership expiry. Membership
-    // alone no longer opens every business thread.
-    const { rows: bizRows } = await pool.query(
-      `SELECT c.id, c.customer_id, c.helper_id, c.business_id, c.job_id,
-              c.status, c.archived_at
-         FROM conversations c WHERE c.id = $1 AND c.business_id IS NOT NULL`,
-      [conversationId],
-    ).catch(() => ({ rows: [] }));
-    const bizConv = bizRows[0] || null;
-    if (bizConv && await memberScope.canAccessBusinessThread(userId, bizConv.business_id, {
-      assignedHelperId: bizConv.helper_id,
-      action: writable ? 'reply' : 'view',
-    })) {
-      conversation = bizConv;
-    }
-  }
   if (!conversation) {
     // G-7: the site contact of a booking is admitted to that booking's
     // thread only (message access, no billing, no booking mutation).
@@ -184,6 +190,7 @@ function normalizeBreakGlassReason(raw) {
 }
 
 module.exports = {
+  conversationParticipantSql,
   assertConversationParticipant,
   bookingSiteContactClause,
   assertGuestInquiryAccess,
