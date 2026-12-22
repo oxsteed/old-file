@@ -26,6 +26,7 @@ import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Badge
@@ -67,6 +68,8 @@ import com.oxsteed.auth.Persona
 import com.oxsteed.auth.SessionManager
 import com.oxsteed.auth.SessionState
 import com.oxsteed.core.CustomerApi
+import com.oxsteed.core.LocalEconomyApi
+import com.oxsteed.core.LocalEconomyStore
 import com.oxsteed.core.DeepLinkRouter
 import com.oxsteed.core.FoodOrder
 import com.oxsteed.core.Money
@@ -78,6 +81,7 @@ import com.oxsteed.ui.ConversationScreen
 import com.oxsteed.ui.ConversationsScreen
 import com.oxsteed.ui.DiscoverScreen
 import com.oxsteed.ui.LoadState
+import com.oxsteed.ui.LocalEconomyScreen
 import com.oxsteed.ui.NotificationsScreen
 import com.oxsteed.ui.OrderDetailScreen
 import com.oxsteed.ui.OrdersScreen
@@ -151,6 +155,21 @@ private fun SignedInShell(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val api = remember(session) { CustomerApi(session) }
+    val localEconomyApi = remember(api) { LocalEconomyApi(api) }
+    val localEconomyStore = remember(context) {
+        LocalEconomyStore(context.applicationContext)
+    }
+    // Invite-only unseen (D-2523): the local services tab exists only
+    // after the server proves this account is invited. Offline or
+    // uninvited, there is no tab, teaser or deep link.
+    val onlineForProbe by remember(context) {
+        connectivityFlow(context.applicationContext)
+    }.collectAsState(initial = true)
+    val (localEconomyState, _) = rememberLoad(onlineForProbe) {
+        localEconomyApi.available()
+    }
+    val localEconomyAvailable =
+        (localEconomyState as? LoadState.Content)?.data == true
     val pendingStore = remember(context) { PendingMessageStore(context.applicationContext) }
     var personaError by remember { mutableStateOf<String?>(null) }
     val personaFailed = stringResource(R.string.persona_switch_failed)
@@ -182,13 +201,16 @@ private fun SignedInShell(
         nav.navigate(route) { launchSingleTop = true }
     }
 
-    val tabs = listOf(
-        Tab("home", R.string.home, Icons.Filled.Home),
-        Tab("discover", R.string.discover, Icons.Filled.Search),
-        Tab("orders", R.string.orders, Icons.Filled.ReceiptLong),
-        Tab("messages", R.string.messages, Icons.Filled.Email),
-        Tab("wallet", R.string.wallet, Icons.Filled.AccountBalanceWallet),
-    )
+    val tabs = buildList {
+        add(Tab("home", R.string.home, Icons.Filled.Home))
+        add(Tab("discover", R.string.discover, Icons.Filled.Search))
+        if (localEconomyAvailable) {
+            add(Tab("local-economy", R.string.le_title, Icons.Filled.Place))
+        }
+        add(Tab("orders", R.string.orders, Icons.Filled.ReceiptLong))
+        add(Tab("messages", R.string.messages, Icons.Filled.Email))
+        add(Tab("wallet", R.string.wallet, Icons.Filled.AccountBalanceWallet))
+    }
     Scaffold(
         topBar = {
             Row(
@@ -306,6 +328,17 @@ private fun SignedInShell(
                 )
             }
             composable("wallet") { WalletScreen(api) }
+            composable("local-economy") {
+                if (localEconomyAvailable) {
+                    LocalEconomyScreen(localEconomyApi, localEconomyStore, user.id)
+                } else {
+                    // Invite revoked or probe failed after navigation:
+                    // show nothing of the surface, go home.
+                    LaunchedEffect(Unit) {
+                        nav.navigate("home") { launchSingleTop = true }
+                    }
+                }
+            }
             composable("notifications") {
                 NotificationsScreen(
                     api = api,
@@ -334,6 +367,7 @@ private fun SignedInShell(
                             // signing out discards them rather than leaking
                             // them to the next person on this phone.
                             pendingStore.clear(user.id)
+                            localEconomyStore.clear(user.id)
                             onSignOut()
                         },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),

@@ -1,6 +1,6 @@
 'use strict';
 
-// Local Economy Backbone P1 against the real database: registry ->
+// Local Economy Backbone P1+P2+P3 against the real database: registry ->
 // orderable directory -> booking/consent/slot/stock -> ticket ->
 // meter account -> tariff bill + subsidy -> cash attestation, with
 // wrong-person and replay checks. Explicit opt-in to the shared
@@ -425,5 +425,294 @@ dbDescribe('local economy P1 against the real database', () => {
     expect(overview.marketPrices.some((x) => x.id === price.body.marketPrice.id)).toBe(true);
     expect(overview.milestoneCounts.some((x) => x.status === 'confirmed')).toBe(true);
   });
+
+  test('P3 elder/funeral/partner/disaster/offline compose primitives', async () => {
+    const partnerUser = await makeUser('Partner');
+    const town = (await auth(request(app).post('/api/admin/local-economy/towns'), admin)
+      .send({
+        name: `P3 Town ${tag}`, countryCode: 'HT', slug: `p3-town-${tag}`,
+        timezone: 'America/Port-au-Prince', currencyCode: 'HTG', status: 'active',
+      })).body.town;
+    const operator = (await auth(request(app).post('/api/admin/local-economy/operators'), admin)
+      .send({
+        townId: town.id, userId: operatorUser.id, name: `P3 Operator ${tag}`,
+        kind: 'elder_care', status: 'active', credentialStatus: 'verified',
+      })).body.operator;
+    const facility = (await auth(request(app).post('/api/admin/local-economy/facilities'), admin)
+      .send({
+        townId: town.id, operatorId: operator.id, name: `Care Home ${tag}`,
+        kind: 'care_home', status: 'open', capacity: 20,
+      })).body.facility;
+    const makeOffering = async (name, kind, extra = {}) => (await auth(
+      request(app).post('/api/admin/local-economy/offerings'), admin,
+    ).send({ facilityId: facility.id, name, kind, status: 'active', ...extra })).body.offering;
+
+    // Care plan: consent always required, needs encrypted, no charge until
+    // operator activation, activation replay cannot double-charge.
+    const careOffering = await makeOffering(`Care ${tag}`, 'elder_care_plan',
+      { priceMinor: 8000, currencyCode: 'HTG' });
+    const directory = (await auth(request(app).get('/api/local-economy/directory'), resident)).body.items;
+    expect(directory.find((i) => i.offeringId === careOffering.id)?.domain).toBe('elder');
+    const bookedPlan = await auth(request(app).post('/api/local-economy/appointments'), resident)
+      .send({ offeringId: careOffering.id });
+    expect(bookedPlan.status).toBe(400);
+    const noConsent = await auth(request(app).post('/api/local-economy/care-plans'), resident)
+      .send({ offeringId: careOffering.id, needs: 'wheelchair access' });
+    expect(noConsent.status).toBe(400);
+    expect(noConsent.body.code).toBe('consent_required');
+    const plan = await auth(request(app).post('/api/local-economy/care-plans'), resident)
+      .send({
+        offeringId: careOffering.id, consent: true, needs: 'wheelchair access',
+        idempotencyKey: `care-${tag}`,
+      });
+    expect(plan.status).toBe(201);
+    expect(plan.body.carePlan.status).toBe('pending');
+    expect(plan.body.carePlan.chargeId).toBeNull();
+    const planRows = (await pool.query(
+      'SELECT needs_ciphertext FROM le_care_plans WHERE id = $1',
+      [plan.body.carePlan.id],
+    )).rows;
+    expect(planRows[0].needs_ciphertext).not.toContain('wheelchair');
+    const strangerActivate = await auth(
+      request(app).post(`/api/local-economy/operator/care-plans/${plan.body.carePlan.id}/status`),
+      stranger,
+    ).send({ status: 'active' });
+    expect(strangerActivate.status).toBe(403);
+    const activated = await auth(
+      request(app).post(`/api/local-economy/operator/care-plans/${plan.body.carePlan.id}/status`),
+      operatorUser,
+    ).send({ status: 'active' });
+    expect(activated.status).toBe(200);
+    expect(activated.body.charge.kind).toBe('elder_care_fee');
+    expect(activated.body.charge.dueMinor).toBe(8000);
+    await auth(
+      request(app).post(`/api/local-economy/operator/care-plans/${plan.body.carePlan.id}/status`),
+      operatorUser,
+    ).send({ status: 'paused' });
+    const reactivated = await auth(
+      request(app).post(`/api/local-economy/operator/care-plans/${plan.body.carePlan.id}/status`),
+      operatorUser,
+    ).send({ status: 'active' });
+    expect(reactivated.body.charge).toBeNull();
+    const strangerPlans = (await auth(
+      request(app).get('/api/local-economy/me/care-plans'), stranger,
+    )).body.items;
+    expect(strangerPlans.some((x) => x.id === plan.body.carePlan.id)).toBe(false);
+
+    // Funeral savings: balance grows only from attested contribution,
+    // target room counts due contributions, savings snapshot pays part of
+    // a funeral charge and returns when the still-due charge cancels.
+    const savingsOffering = await makeOffering(`Savings ${tag}`, 'funeral_savings');
+    const savings = await auth(request(app).post('/api/local-economy/savings-plans'), resident)
+      .send({
+        offeringId: savingsOffering.id, targetMinor: 10000, currencyCode: 'HTG',
+        idempotencyKey: `sav-${tag}`,
+      });
+    expect(savings.status).toBe(201);
+    const savingsId = savings.body.savingsPlan.id;
+    const overTarget = await auth(
+      request(app).post(`/api/local-economy/savings-plans/${savingsId}/contribute`), resident,
+    ).send({ amountMinor: 10001 });
+    expect(overTarget.status).toBe(409);
+    const contribution = await auth(
+      request(app).post(`/api/local-economy/savings-plans/${savingsId}/contribute`), resident,
+    ).send({ amountMinor: 6000, idempotencyKey: `contrib-${tag}` });
+    expect(contribution.status).toBe(201);
+    expect(contribution.body.charge.kind).toBe('funeral_savings_contribution');
+    let plans = (await auth(request(app).get('/api/local-economy/me/savings-plans'), resident)).body.items;
+    expect(plans.find((x) => x.id === savingsId).savedMinor).toBe(0);
+    const secondOver = await auth(
+      request(app).post(`/api/local-economy/savings-plans/${savingsId}/contribute`), resident,
+    ).send({ amountMinor: 4001 });
+    expect(secondOver.status).toBe(409);
+    const settledContribution = await auth(
+      request(app).post(`/api/local-economy/operator/charges/${contribution.body.charge.id}/settle-cash`),
+      operatorUser,
+    ).send({ amountMinor: 6000, receiptRef: `sav-r-${tag}` });
+    expect(settledContribution.body.charge.status).toBe('paid');
+    plans = (await auth(request(app).get('/api/local-economy/me/savings-plans'), resident)).body.items;
+    expect(plans.find((x) => x.id === savingsId).savedMinor).toBe(6000);
+
+    const funeralOffering = await makeOffering(`Funeral ${tag}`, 'funeral_service',
+      { priceMinor: 9000, currencyCode: 'HTG' });
+    const funeralBooked = await auth(request(app).post('/api/local-economy/appointments'), resident)
+      .send({
+        offeringId: funeralOffering.id, savingsPlanId: savingsId,
+        idempotencyKey: `fun-${tag}`,
+      });
+    expect(funeralBooked.status).toBe(201);
+    expect(funeralBooked.body.charge.savingsMinor).toBe(6000);
+    expect(funeralBooked.body.charge.dueMinor).toBe(3000);
+    plans = (await auth(request(app).get('/api/local-economy/me/savings-plans'), resident)).body.items;
+    expect(plans.find((x) => x.id === savingsId).savedMinor).toBe(0);
+    // Stranger savings plan cannot pay resident charge (wrong-person).
+    const strangerSavings = await auth(request(app).post('/api/local-economy/savings-plans'), stranger)
+      .send({ offeringId: savingsOffering.id, targetMinor: 5000, currencyCode: 'HTG' });
+    const wrongSavings = await auth(request(app).post('/api/local-economy/appointments'), resident)
+      .send({ offeringId: funeralOffering.id, savingsPlanId: strangerSavings.body.savingsPlan.id });
+    expect(wrongSavings.status).toBe(409);
+    await auth(
+      request(app).post(`/api/local-economy/appointments/${funeralBooked.body.appointment.id}/cancel`),
+      resident,
+    );
+    plans = (await auth(request(app).get('/api/local-economy/me/savings-plans'), resident)).body.items;
+    expect(plans.find((x) => x.id === savingsId).savedMinor).toBe(6000);
+
+    // Partner portal: no grant no access; grant scopes are enforced;
+    // permit queue carries no resident narrative; paid permit cannot be
+    // partner-rejected; subsidy creation needs its own scope.
+    const permitOffering = await makeOffering(`Permit ${tag}`, 'permit_application',
+      { priceMinor: 1000, currencyCode: 'HTG', requiresAppointment: true });
+    const permitSlot = (await auth(
+      request(app).post(`/api/local-economy/operator/offerings/${permitOffering.id}/slots`),
+      operatorUser,
+    ).send({
+      startsAt: new Date(Date.now() + 86400000).toISOString(),
+      endsAt: new Date(Date.now() + 90000000).toISOString(), capacity: 5,
+    })).body.slot;
+    const permitBooked = await auth(request(app).post('/api/local-economy/appointments'), resident)
+      .send({
+        offeringId: permitOffering.id, slotId: permitSlot.id,
+        reason: 'private permit reason', idempotencyKey: `permit-${tag}`,
+      });
+    expect(permitBooked.status).toBe(201);
+    const noGrant = await auth(
+      request(app).get(`/api/local-economy/partner/towns/${town.id}/overview`), partnerUser,
+    );
+    expect(noGrant.status).toBe(403);
+    for (const scope of ['permits_review', 'reports_read']) {
+      const grant = await auth(request(app).post('/api/admin/local-economy/partner-grants'), admin)
+        .send({
+          userId: partnerUser.id, townId: town.id, operatorId: operator.id, scope,
+        });
+      expect(grant.status).toBe(201);
+    }
+    const overview = await auth(
+      request(app).get(`/api/local-economy/partner/towns/${town.id}/overview`), partnerUser,
+    );
+    expect(overview.status).toBe(200);
+    expect(overview.body.aggregates).toBeTruthy();
+    expect(overview.body.permits.some((x) => x.id === permitBooked.body.appointment.id)).toBe(true);
+    expect(JSON.stringify(overview.body)).not.toContain('private permit reason');
+    expect(JSON.stringify(overview.body)).not.toContain('wheelchair');
+    const subsidyNoScope = await auth(
+      request(app).post('/api/local-economy/partner/subsidies'), partnerUser,
+    ).send({
+      townId: town.id, name: `Partner subsidy ${tag}`, funderKind: 'ngo',
+      percentBps: 2500, currencyCode: 'HTG', status: 'active',
+    });
+    expect(subsidyNoScope.status).toBe(403);
+    await auth(request(app).post('/api/admin/local-economy/partner-grants'), admin)
+      .send({
+        userId: partnerUser.id, townId: town.id, operatorId: operator.id,
+        scope: 'subsidies_manage',
+      });
+    const partnerSubsidy = await auth(
+      request(app).post('/api/local-economy/partner/subsidies'), partnerUser,
+    ).send({
+      townId: town.id, name: `Partner subsidy ${tag}`, funderKind: 'ngo',
+      percentBps: 2500, currencyCode: 'HTG', status: 'active',
+    });
+    expect(partnerSubsidy.status).toBe(201);
+    const strangerReview = await auth(
+      request(app).post(`/api/local-economy/partner/permits/${permitBooked.body.appointment.id}/review`),
+      stranger,
+    ).send({ decision: 'approved' });
+    expect(strangerReview.status).toBe(403);
+    const approved = await auth(
+      request(app).post(`/api/local-economy/partner/permits/${permitBooked.body.appointment.id}/review`),
+      partnerUser,
+    ).send({ decision: 'approved', detail: 'papers in order' });
+    expect(approved.status).toBe(200);
+    const reviewRows = (await pool.query(
+      'SELECT detail_ciphertext FROM le_partner_reviews WHERE id = $1',
+      [approved.body.reviewId],
+    )).rows;
+    expect(reviewRows[0].detail_ciphertext).not.toContain('papers in order');
+
+    // Disaster: alert ack replay-safe, check-in encrypted, aggregates only.
+    const alert = (await auth(request(app).post('/api/local-economy/operator/alerts'), operatorUser)
+      .send({
+        facilityId: facility.id, kind: 'flood', severity: 'critical',
+        title: `Flood ${tag}`, status: 'active',
+      })).body.alert;
+    const ack = await auth(request(app).post(`/api/local-economy/alerts/${alert.id}/ack`), resident);
+    expect(ack.body.replayed).toBe(false);
+    const ackReplay = await auth(request(app).post(`/api/local-economy/alerts/${alert.id}/ack`), resident);
+    expect(ackReplay.body.replayed).toBe(true);
+    const checkin = await auth(request(app).post('/api/local-economy/safety-checkins'), resident)
+      .send({
+        townId: town.id, alertId: alert.id, status: 'needs_help',
+        detail: 'roof leaking', idempotencyKey: `checkin-${tag}`,
+      });
+    expect(checkin.status).toBe(201);
+    const checkinRows = (await pool.query(
+      'SELECT detail_ciphertext FROM le_safety_checkins WHERE id = $1',
+      [checkin.body.checkin.id],
+    )).rows;
+    expect(checkinRows[0].detail_ciphertext).not.toContain('roof leaking');
+
+    // Offline sync: accepted once, replay returns stored outcome, a
+    // rejected item stays rejected, snapshot is one data-light call.
+    const syncBody = {
+      items: [
+        {
+          clientSubmissionId: `off-ticket-${tag}`, kind: 'ticket',
+          payload: {
+            facilityId: facility.id, kind: 'disaster_need',
+            detail: 'need water', priority: 'urgent',
+          },
+        },
+        {
+          clientSubmissionId: `off-bad-${tag}`, kind: 'appointment',
+          payload: { offeringId: careOffering.id },
+        },
+        {
+          clientSubmissionId: `off-ack-${tag}`, kind: 'alert_ack',
+          payload: { alertId: alert.id },
+        },
+      ],
+    };
+    const synced = await auth(request(app).post('/api/local-economy/offline/sync'), resident)
+      .send(syncBody);
+    expect(synced.status).toBe(200);
+    expect(synced.body.results.map((r) => r.status))
+      .toEqual(['accepted', 'rejected', 'accepted']);
+    const ticketCountBefore = (await pool.query(
+      'SELECT COUNT(*)::int AS n FROM le_tickets WHERE user_id = $1 AND facility_id = $2',
+      [resident.id, facility.id],
+    )).rows[0].n;
+    const resynced = await auth(request(app).post('/api/local-economy/offline/sync'), resident)
+      .send(syncBody);
+    expect(resynced.body.results.every((r) => r.replayed)).toBe(true);
+    const ticketCountAfter = (await pool.query(
+      'SELECT COUNT(*)::int AS n FROM le_tickets WHERE user_id = $1 AND facility_id = $2',
+      [resident.id, facility.id],
+    )).rows[0].n;
+    expect(ticketCountAfter).toBe(ticketCountBefore);
+    const submissionRows = (await pool.query(
+      'SELECT * FROM le_offline_submissions WHERE user_id = $1 AND client_submission_id = $2',
+      [resident.id, `off-ticket-${tag}`],
+    )).rows;
+    expect(JSON.stringify(submissionRows)).not.toContain('need water');
+    const snapshot = await auth(
+      request(app).get(`/api/local-economy/offline/snapshot?townId=${town.id}`), resident,
+    );
+    expect(snapshot.status).toBe(200);
+    expect(snapshot.body.generatedAt).toBeTruthy();
+    expect(snapshot.body.directory.some((i) => i.offeringId === careOffering.id)).toBe(true);
+    expect(snapshot.body.alerts.some((a) => a.id === alert.id)).toBe(true);
+
+    // Admin overview carries P3 registries without ciphertext.
+    const adminOverview = (await auth(
+      request(app).get('/api/admin/local-economy/overview'), admin,
+    )).body;
+    expect(adminOverview.partnerGrants.some((g) => g.town_id === town.id)).toBe(true);
+    expect(adminOverview.carePlanCounts.some((x) => x.status === 'active')).toBe(true);
+    expect(adminOverview.savingsCounts.some((x) => x.currency_code === 'HTG')).toBe(true);
+    expect(adminOverview.disasterCounts.alert_acks).toBeGreaterThan(0);
+    expect(JSON.stringify(adminOverview.partnerGrants)).not.toContain('ciphertext');
+  });
+
 
 });

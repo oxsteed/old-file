@@ -1,6 +1,6 @@
 'use strict';
 
-// Local Economy Backbone P1+P2 (D-2496..D-2505): pure money/orderable rules
+// Local Economy Backbone P1+P2+P3 (D-2496..D-2524): pure money/orderable rules
 // plus the registration contract (feature/sector catalogs, admin SPA
 // allowlist, destination route, encryption registry, growth exclusion).
 const fs = require('fs');
@@ -204,5 +204,78 @@ describe('registration contract', () => {
     expect(page).toContain('PoweredByOxSteed');
     expect(page).not.toContain('OxSteed operator');
     expect(page).not.toMatch(/style=\{\{/);
+  });
+});
+
+describe('P3 elder/funeral/partner/disaster/offline rules', () => {
+  test('every offering kind has domain and consent; plan/ticket kinds named', () => {
+    for (const kind of svc.OFFERING_KINDS) {
+      expect(svc.DOMAIN_BY_OFFERING[kind]).toBeTruthy();
+      expect(svc.CONSENT_KIND_BY_OFFERING[kind]).toBeTruthy();
+    }
+    expect(svc.DOMAIN_BY_OFFERING.elder_care_plan).toBe('elder');
+    expect(svc.DOMAIN_BY_OFFERING.funeral_savings).toBe('funeral');
+    expect(svc.DOMAIN_BY_OFFERING.disaster_relief).toBe('safety');
+    expect(svc.PLAN_OFFERING_KINDS).toEqual(['elder_care_plan', 'funeral_savings']);
+    expect(svc.TICKET_OFFERING_KINDS).toContain('accessibility_support');
+    expect(svc.STOCK_OFFERING_KINDS).toContain('cemetery_plot');
+    // Accessibility and disaster relief never create a charge.
+    expect(svc.CHARGE_KIND_BY_OFFERING.accessibility_support).toBeUndefined();
+    expect(svc.CHARGE_KIND_BY_OFFERING.disaster_relief).toBeUndefined();
+    expect(svc.CHARGE_KIND_BY_OFFERING.funeral_savings).toBeUndefined();
+    expect(svc.PARTNER_SCOPES).toEqual([
+      'permits_review', 'subsidies_manage', 'reports_read', 'records_read',
+    ]);
+    expect(svc.OFFLINE_KINDS).toEqual(['ticket', 'appointment', 'alert_ack']);
+  });
+  test('care plan transitions cannot skip activation state machine', () => {
+    expect(svc.CARE_PLAN_OPERATOR_TRANSITIONS.pending).toEqual(['active', 'closed']);
+    expect(svc.CARE_PLAN_OPERATOR_TRANSITIONS.active).toEqual(['paused', 'closed']);
+    expect(svc.CARE_PLAN_OPERATOR_TRANSITIONS.closed).toEqual([]);
+    expect(svc.CARE_PLAN_OPERATOR_TRANSITIONS.cancelled).toEqual([]);
+  });
+  test('cemetery plots are stock-backed in the orderable projection', () => {
+    const base = {
+      town_status: 'active', operator_status: 'active',
+      credential_status: 'verified', credential_expires_at: null,
+      facility_status: 'open', offering_status: 'active',
+      offering_kind: 'cemetery_plot', stock_item_id: 'x',
+      stock_status: 'active', quantity_on_hand: 2, stock_expires_on: null,
+    };
+    expect(svc.isOrderable(base)).toBe(true);
+    expect(svc.isOrderable({ ...base, quantity_on_hand: 0 })).toBe(false);
+    expect(svc.ORDERABLE_SQL).toContain('cemetery_plot');
+  });
+  test('P3 narrative encrypted, migration composes primitives, seeds nothing', () => {
+    for (const column of [
+      'public.le_care_plans.needs_ciphertext',
+      'public.le_safety_checkins.detail_ciphertext',
+      'public.le_partner_reviews.detail_ciphertext',
+    ]) {
+      expect(classification.ENCRYPTED_COLUMNS.has(column)).toBe(true);
+      expect(ENCRYPTED_COLUMNS.some((e) => `public.${e.table.replace('public.', '')}.${e.column}` === column)).toBe(true);
+    }
+    const migration = read('server/migrations/20261222203000_local_economy_p3.sql');
+    for (const table of ['le_care_plans', 'le_savings_plans', 'le_partner_grants',
+      'le_partner_reviews', 'le_alert_acks', 'le_safety_checkins',
+      'le_offline_submissions']) {
+      expect(migration).toContain(table);
+    }
+    expect(migration).toContain('savings_minor');
+    expect(migration).not.toMatch(/INSERT INTO le_(towns|facilities|partner_grants|care_plans|savings_plans)/);
+    // Offline submissions store outcome only, never the queued payload.
+    expect(migration).not.toMatch(/payload_(json|jsonb|text)/);
+  });
+  test('partner and offline routes stay inside the invite-only prefix', () => {
+    const routes = read('server/routes/localEconomy.js');
+    for (const marker of ['/partner/grants', '/partner/towns/:townId/overview',
+      '/partner/permits/:id/review', '/partner/subsidies', '/offline/sync',
+      '/offline/snapshot', '/care-plans', '/savings-plans', '/safety-checkins',
+      '/alerts/:id/ack']) {
+      expect(routes).toContain(marker);
+    }
+    const feature = getFeatureDefinition('localEconomy');
+    expect(feature.apiPrefixes).toEqual(['/api/local-economy']);
+    expect(read('server/routes/adminLocalEconomy.js')).toContain('/partner-grants');
   });
 });
