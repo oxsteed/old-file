@@ -49,8 +49,11 @@ test('the built homepage stays in the customer workspace on desktop and mobile',
         const start = Date.now();
         await page.goto(fixture.origin + '/');
         await page.getByRole('heading', { name: catalog.hero.title.replace(/\s+/g, ' '), exact: true }).waitFor();
-        if (mode === 'customer') await page.getByRole('link', { name: catalog.toolRentals.myBookings, exact: true }).waitFor();
-        if (mode === 'helper') await page.getByRole('link', { name: catalog.nav.myWork, exact: true }).waitFor();
+        // Scope to the homepage main landmark: the footer's Your OxSteed
+        // strip carries the same workspace link labels, so an unscoped
+        // role locator is a strict-mode violation.
+        if (mode === 'customer') await page.locator('#main-content').getByRole('link', { name: catalog.toolRentals.myBookings, exact: true }).waitFor();
+        if (mode === 'helper') await page.locator('#main-content').getByRole('link', { name: catalog.nav.myWork, exact: true }).waitFor();
         assert.ok(assets.some(file => /\/HomePage-[^/]+\.js$/.test(file)));
         assert.equal(assets.some(file => /\/(HelperDashboard|Business(?:Owner|Manager|Representative|Employee)Dashboard)-[^/]+\.js$/.test(file)), false);
         assert.equal(await page.locator('html').getAttribute('dir'), language === 'ar' ? 'rtl' : 'ltr');
