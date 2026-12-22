@@ -137,6 +137,12 @@ const OVERRIDES = {
   'public.restaurant_runner_independent_profiles.suspended_reason': ['S3', 'plaintext-debt', 'phase2-personal: manager-authored suspension reason, field-encrypt'],
   'public.restaurant_runner_independent_profiles.appeal_text': ['S3', 'plaintext-debt', 'phase2-personal: runner-authored appeal text, field-encrypt'],
   'public.restaurant_runner_independent_store_optins.status_reason': ['S3', 'plaintext-debt', 'phase2-personal: manager-authored status reason, field-encrypt'],
+  // Franchise remainder (D-2443, D-2444): ISO currency code for the
+  // capital amount and the two-way candidate/promoted location FKs;
+  // operational identifiers, no user content.
+  'public.franchise_applications.capital_currency': ['O1', 'plaintext-justified', 'ISO 4217 currency code stamped at intake for the capital amount; needed for money formatting and jurisdiction rules.'],
+  'public.franchise_locations.candidate_location_id': ['O1', 'plaintext-justified', 'Foreign key to the candidate location this location was promoted from; carries no user content.'],
+  'public.franchise_candidate_locations.promoted_location_id': ['O1', 'plaintext-justified', 'Foreign key to the location this candidate was promoted into; carries no user content.'],
 };
 
 const O1_JUSTIFICATIONS = {

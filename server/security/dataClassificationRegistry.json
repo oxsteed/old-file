@@ -10,16 +10,16 @@
   ],
   "summary": {
    "tables": 1629,
-   "columns": 20112,
+   "columns": 20115,
    "jsonbColumns": 546,
    "byClass": {
-    "O1": 14123,
+    "O1": 14126,
     "S1": 324,
     "S3": 4499,
     "S2": 1166
    },
    "byProtection": {
-    "plaintext-justified": 14123,
+    "plaintext-justified": 14126,
     "encrypted": 23,
     "plaintext-debt": 5748,
     "hashed": 215,
@@ -49777,6 +49777,11 @@
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
    ],
+   "capital_currency": [
+    "O1",
+    "plaintext-justified",
+    "ISO 4217 currency code stamped at intake for the capital amount; needed for money formatting and jurisdiction rules."
+   ],
    "created_at": [
     "O1",
     "plaintext-justified",
@@ -50050,6 +50055,11 @@
     "S2",
     "plaintext-debt",
     "phase-messages/phase2-personal: user-authored content, field-encrypt"
+   ],
+   "promoted_location_id": [
+    "O1",
+    "plaintext-justified",
+    "Foreign key to the location this candidate was promoted into; carries no user content."
    ],
    "proposed_by": [
     "S3",
@@ -50821,6 +50831,11 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "candidate_location_id": [
+    "O1",
+    "plaintext-justified",
+    "Foreign key to the candidate location this location was promoted from; carries no user content."
    ],
    "city": [
     "O1",
