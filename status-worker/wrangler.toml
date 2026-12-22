@@ -8,13 +8,15 @@ name = "oxsteed-status"
 main = "src/index.js"
 compatibility_date = "2026-12-17"
 
-# Production serves only through the status route below. Preview URLs stay
-# enabled separately so branch previews remain reachable without exposing a
-# duplicate production workers.dev surface.
+# Production serves only through the status route below. workers.dev and
+# Version URLs stay disabled: preview_urls=true would also publish public
+# Version URLs running production config/resources. Branch previews use the
+# dedicated preview-only custom domain instead.
 workers_dev = false
-preview_urls = true
+preview_urls = false
 routes = [
   { pattern = "status.oxsteed.com/*", zone_name = "oxsteed.com" },
+  { pattern = "status-preview.oxsteed.com", custom_domain = true, previews_enabled = true, enabled = false },
 ]
 
 [assets]

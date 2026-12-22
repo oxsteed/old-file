@@ -1,141 +1,122 @@
 import { readFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { parse } from 'smol-toml';
 
-const SECRET_NAMES = [
-  'STATUS_PII_KEY',
-  'STATUS_HEARTBEAT_SECRET',
-  'RESEND_API_KEY',
-  'TURNSTILE_SECRET',
-];
+const EXPECTED = {
+  name: 'oxsteed-status',
+  main: 'src/index.js',
+  compatibility_date: '2026-12-17',
+  workers_dev: false,
+  preview_urls: false,
+  routes: [
+    { pattern: 'status.oxsteed.com/*', zone_name: 'oxsteed.com' },
+    {
+      pattern: 'status-preview.oxsteed.com',
+      custom_domain: true,
+      previews_enabled: true,
+      enabled: false,
+    },
+  ],
+  assets: { directory: './public', binding: 'ASSETS', run_worker_first: true },
+  triggers: { crons: ['* * * * *'] },
+  vars: {
+    STATUS_ENVIRONMENT: 'production',
+    STATUS_PREVIEW_READ_ONLY: 'false',
+    STATUS_SITE_URL: 'https://status.oxsteed.com',
+    STATUS_FROM_EMAIL: 'OxSteed Status <status@oxsteed.com>',
+    STATUS_ADMIN_OWNERS: 'emilejeanphilippefr@gmail.com',
+    STATUS_ADMIN_COMMANDERS: '',
+    STATUS_ADMIN_EDITORS: '',
+    STATUS_ADMIN_VIEWERS: '',
+    ACCESS_TEAM_DOMAIN: 'oxsteed.cloudflareaccess.com',
+    ACCESS_AUD: 'e682cad17c644656f6e10aa896a20ba2cf0e3a88ce4b1df91f9139745cd763b8',
+  },
+  d1_databases: [{
+    binding: 'STATUS_DB',
+    database_name: 'oxsteed-status',
+    database_id: '03fa0036-03a8-440c-9fea-435968078e36',
+  }],
+  kv_namespaces: [{
+    binding: 'STATUS_KV',
+    id: '67ee4bc617e8485d99b69ce06f6cddc7',
+  }],
+  r2_buckets: [{
+    binding: 'STATUS_R2',
+    bucket_name: 'oxsteed-status-postmortems',
+  }],
+  previews: {
+    vars: {
+      STATUS_ENVIRONMENT: 'preview',
+      STATUS_PREVIEW_READ_ONLY: 'true',
+      STATUS_SITE_URL: '',
+      STATUS_FROM_EMAIL: '',
+      STATUS_ADMIN_OWNERS: '',
+      STATUS_ADMIN_COMMANDERS: '',
+      STATUS_ADMIN_EDITORS: '',
+      STATUS_ADMIN_VIEWERS: '',
+      ACCESS_TEAM_DOMAIN: '',
+      ACCESS_AUD: '',
+    },
+  },
+};
 
-function sectionText(text, header) {
-  const escaped = header.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-  const match = new RegExp(`^${escaped}\\s*$`, 'm').exec(text);
-  if (!match) return '';
-  const rest = text.slice(match.index + match[0].length);
-  const next = /^\[.*\]\s*$/m.exec(rest);
-  return next ? rest.slice(0, next.index) : rest;
+function canonical(value) {
+  if (Array.isArray(value)) return value.map(canonical);
+  if (value && typeof value === 'object') {
+    return Object.fromEntries(
+      Object.entries(value).sort(([a], [b]) => a.localeCompare(b))
+        .map(([key, entry]) => [key, canonical(entry)]),
+    );
+  }
+  return value;
 }
 
-function valueIn(section, key) {
-  const match = new RegExp(`^${key}\\s*=\\s*"([^"]*)"\\s*$`, 'm').exec(section);
-  return match ? match[1] : null;
+function same(actual, expected) {
+  return JSON.stringify(canonical(actual)) === JSON.stringify(canonical(expected));
 }
 
 export function validateStatusWorkerConfig(wranglerToml, readme = '') {
   const errors = [];
-  const fail = (message) => errors.push(message);
-  const topLevel = wranglerToml.split(/^\[.*\]\s*$/m)[0] || '';
-  const vars = sectionText(wranglerToml, '[vars]');
-  const previewVars = sectionText(wranglerToml, '[previews.vars]');
-  const previewStart = wranglerToml.indexOf('[previews]');
-  const previews = previewStart >= 0 ? wranglerToml.slice(previewStart) : '';
-  const production = previewStart >= 0 ? wranglerToml.slice(0, previewStart) : wranglerToml;
+  let config;
+  try {
+    config = parse(wranglerToml);
+  } catch (error) {
+    return [`wrangler.toml must parse as TOML: ${error.message}`];
+  }
 
-  if (/REPLACE_WITH|=\s*"[^"]*placeholder/i.test(wranglerToml)) {
-    fail('wrangler.toml must not contain placeholder configuration');
+  if (/REPLACE_WITH/.test(wranglerToml)) {
+    errors.push('wrangler.toml must not contain placeholder configuration');
   }
   if (/\bsed\b/.test(wranglerToml) || /\bsed\b[^\n]*wrangler/i.test(readme)) {
-    fail('status Worker config must not depend on sed build-time substitution');
-  }
-  if (!/^name\s*=\s*"oxsteed-status"\s*$/m.test(topLevel)) fail('Worker name must be oxsteed-status');
-  if (!/^workers_dev\s*=\s*false\s*$/m.test(topLevel)) fail('production workers.dev must stay disabled');
-  if (!/^preview_urls\s*=\s*true\s*$/m.test(topLevel)) fail('preview URLs must stay explicitly enabled');
-  if (!/pattern\s*=\s*"status\.oxsteed\.com\/\*"/.test(topLevel)
-    || !/zone_name\s*=\s*"oxsteed\.com"/.test(topLevel)) {
-    fail('production route must be status.oxsteed.com/* on oxsteed.com');
-  }
-  if (!/\[assets\][\s\S]*?binding\s*=\s*"ASSETS"/.test(production)) fail('ASSETS binding is required');
-  if (!/\[triggers\][\s\S]*?crons\s*=\s*\["\* \* \* \* \*"\]/.test(production)) {
-    fail('production cron trigger is required');
+    errors.push('status Worker config must not depend on sed build-time substitution');
   }
 
-  const productionVars = {
-    STATUS_ENVIRONMENT: 'production',
-    STATUS_PREVIEW_READ_ONLY: 'false',
-    STATUS_SITE_URL: 'https://status.oxsteed.com',
-  };
-  for (const [key, expected] of Object.entries(productionVars)) {
-    if (valueIn(vars, key) !== expected) fail(`production ${key} must be ${expected}`);
-  }
-  for (const key of ['STATUS_FROM_EMAIL', 'STATUS_ADMIN_OWNERS', 'ACCESS_TEAM_DOMAIN', 'ACCESS_AUD']) {
-    if (!valueIn(vars, key)) fail(`production ${key} must be non-empty`);
-  }
-  if (!/^[a-f0-9]{64}$/.test(valueIn(vars, 'ACCESS_AUD') || '')) {
-    fail('production ACCESS_AUD must be a 64-character hex audience');
-  }
-  for (const secret of SECRET_NAMES) {
-    if (new RegExp(`^${secret}\\s*=`, 'm').test(wranglerToml)) {
-      fail(`${secret} is a secret and must stay in Cloudflare, not wrangler.toml`);
+  // Exact allowlist: any added top-level/preview binding, route, var, secret,
+  // keep_vars, service binding, queue, workflow, or changed production value
+  // fails until this expected contract is deliberately updated in review.
+  if (!same(config, EXPECTED)) {
+    const expectedKeys = new Set(Object.keys(EXPECTED));
+    for (const key of Object.keys(config)) {
+      if (!expectedKeys.has(key)) errors.push(`unexpected top-level Wrangler key: ${key}`);
+      else if (!same(config[key], EXPECTED[key])) errors.push(`Wrangler ${key} must match the reviewed status config exactly`);
     }
-  }
-
-  const d1 = sectionText(production, '[[d1_databases]]');
-  const kv = sectionText(production, '[[kv_namespaces]]');
-  const r2 = sectionText(production, '[[r2_buckets]]');
-  const databaseId = valueIn(d1, 'database_id');
-  const kvId = valueIn(kv, 'id');
-  const bucketName = valueIn(r2, 'bucket_name');
-  if (valueIn(d1, 'binding') !== 'STATUS_DB' || valueIn(d1, 'database_name') !== 'oxsteed-status') {
-    fail('production D1 binding must be STATUS_DB for oxsteed-status');
-  }
-  if (!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/.test(databaseId || '')) {
-    fail('production D1 database_id must be a UUID');
-  }
-  if (valueIn(kv, 'binding') !== 'STATUS_KV') fail('production KV binding must be STATUS_KV');
-  if (!/^[a-f0-9]{32}$/.test(kvId || '')) fail('production KV id must be 32 hex characters');
-  if (valueIn(r2, 'binding') !== 'STATUS_R2' || bucketName !== 'oxsteed-status-postmortems') {
-    fail('production R2 binding must be STATUS_R2 for oxsteed-status-postmortems');
-  }
-
-  if (!previews) fail('previews block is required');
-  if (valueIn(previewVars, 'STATUS_ENVIRONMENT') !== 'preview') {
-    fail('preview STATUS_ENVIRONMENT must be preview');
-  }
-  if (valueIn(previewVars, 'STATUS_PREVIEW_READ_ONLY') !== 'true') {
-    fail('preview STATUS_PREVIEW_READ_ONLY must be true');
-  }
-  for (const key of [
-    'STATUS_SITE_URL',
-    'STATUS_FROM_EMAIL',
-    'STATUS_ADMIN_OWNERS',
-    'STATUS_ADMIN_COMMANDERS',
-    'STATUS_ADMIN_EDITORS',
-    'STATUS_ADMIN_VIEWERS',
-    'ACCESS_TEAM_DOMAIN',
-    'ACCESS_AUD',
-  ]) {
-    if (valueIn(previewVars, key) !== '') fail(`preview ${key} must stay empty until isolated preview identity exists`);
-  }
-  if (/\[\[previews\.(d1_databases|kv_namespaces|r2_buckets)\]\]/.test(previews)) {
-    fail('preview must not bind storage until isolated preview resources exist');
-  }
-  if (/\[previews\.(triggers|routes)\]|crons\s*=|routes\s*=/.test(previews)) {
-    fail('preview must not define cron triggers or production routes');
-  }
-  for (const productionValue of [
-    databaseId,
-    kvId,
-    bucketName,
-    valueIn(vars, 'ACCESS_AUD'),
-    valueIn(vars, 'STATUS_ADMIN_OWNERS'),
-    valueIn(vars, 'STATUS_SITE_URL'),
-  ]) {
-    if (productionValue && previews.includes(productionValue)) {
-      fail('preview config must not contain production resource or identity values');
-      break;
+    for (const key of expectedKeys) {
+      if (!(key in config)) errors.push(`missing top-level Wrangler key: ${key}`);
     }
+    if (!errors.length) errors.push('Wrangler config must match the reviewed status config exactly');
   }
 
   if (readme) {
     for (const required of [
       'npx wrangler deploy',
       'npx wrangler preview --ignore-base-config',
-      'status-worker/**',
+      'status-worker/*',
       'Secrets stay in Cloudflare',
+      'preview_urls = false',
+      'status-preview.oxsteed.com',
     ]) {
-      if (!readme.includes(required)) fail(`README must document ${required}`);
+      if (!readme.includes(required)) errors.push(`README must document ${required}`);
     }
   }
 

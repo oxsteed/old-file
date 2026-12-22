@@ -9,5 +9,9 @@
     "validate:config": "node scripts/validate-config.mjs",
     "preview": "wrangler preview"
   },
-  "type": "module"
+  "type": "module",
+  "devDependencies": {
+    "smol-toml": "1.9.1",
+    "wrangler": "4.176.2"
+  }
 }

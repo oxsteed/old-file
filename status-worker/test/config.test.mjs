@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { validateStatusWorkerConfig } from '../scripts/validate-config.mjs';
 import { MemoryStore } from '../src/store.js';
-import { handleRequest, maintenanceNotifications } from '../src/index.js';
+import worker, { handleRequest, maintenanceNotifications } from '../src/index.js';
 import { runProbes } from '../src/probes.js';
 import { notifySubscribers, sendEmail } from '../src/notify.js';
 
@@ -29,7 +29,7 @@ test('config gate rejects placeholders, production preview bindings, and copied 
   assert.ok(validateStatusWorkerConfig(
     `${wranglerToml}\n[[previews.d1_databases]]\nbinding = "STATUS_DB"\ndatabase_name = "oxsteed-status"\ndatabase_id = "03fa0036-03a8-440c-9fea-435968078e36"\n`,
     readme,
-  ).some((error) => error.includes('preview must not bind storage')));
+  ).length > 0);
 
   assert.ok(validateStatusWorkerConfig(
     wranglerToml.replace(
@@ -93,4 +93,40 @@ test('preview never probes, notifies, or sends email', async () => {
     { sent: false, reason: 'preview_read_only' },
   );
   assert.equal(fetches, 0);
+});
+
+
+test('config gate rejects preview bindings before previews header and quoted secrets', () => {
+  const prodBindingFirst = `[[previews.d1_databases]]\nbinding = "STATUS_DB"\ndatabase_name = "oxsteed-status"\ndatabase_id = "03fa0036-03a8-440c-9fea-435968078e36"\n\n${wranglerToml}`;
+  assert.ok(validateStatusWorkerConfig(prodBindingFirst, readme).length > 0);
+  assert.ok(validateStatusWorkerConfig(
+    wranglerToml.replace('ACCESS_AUD = ""', '"RESEND_API_KEY" = "must-not-commit"\nACCESS_AUD = ""'),
+    readme,
+  ).length > 0);
+  assert.ok(validateStatusWorkerConfig(
+    wranglerToml.replace('preview_urls = false', 'preview_urls = true'),
+    readme,
+  ).length > 0);
+});
+
+test('preview admin GET, OPTIONS, scheduled, and indexing fail closed', async () => {
+  const store = new MemoryStore();
+  const admin = await handleRequest(
+    new Request('https://preview.example/api/admin/me'),
+    previewEnv,
+    store,
+  );
+  assert.equal(admin.status, 403);
+  assert.equal(admin.headers.get('x-robots-tag'), 'noindex');
+
+  const options = await handleRequest(
+    new Request('https://preview.example/api/subscribe', { method: 'OPTIONS' }),
+    previewEnv,
+    store,
+  );
+  assert.equal(options.headers.get('access-control-allow-methods'), 'GET,HEAD');
+
+  let waited = false;
+  await worker.scheduled({}, previewEnv, { waitUntil: () => { waited = true; } });
+  assert.equal(waited, false);
 });

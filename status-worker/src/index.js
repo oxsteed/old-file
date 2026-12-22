@@ -88,12 +88,12 @@ function rateLimited(key, limit = 20, windowMs = 60_000) {
   return bucket.length > limit;
 }
 
-export async function handleRequest(request, env, store = makeStore(env), fetchFn = fetch) {
+async function handleRequestInner(request, env, store = makeStore(env), fetchFn = fetch) {
   const url = new URL(request.url);
   const path = url.pathname;
-  const siteUrl = env?.STATUS_SITE_URL || 'https://status.oxsteed.com';
-  if (request.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,PATCH', ...SECURITY_HEADERS } });
-  if (isPreview(env) && !['GET', 'HEAD'].includes(request.method)) {
+  const siteUrl = isPreview(env) ? '' : (env?.STATUS_SITE_URL || 'https://status.oxsteed.com');
+  if (request.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': isPreview(env) ? 'GET,HEAD' : 'GET,POST,PATCH', ...SECURITY_HEADERS } });
+  if (isPreview(env) && (path.startsWith('/api/admin/') || !['GET', 'HEAD'].includes(request.method))) {
     return err(403, 'Status preview is read-only');
   }
 
@@ -321,6 +321,15 @@ export async function handleRequest(request, env, store = makeStore(env), fetchF
     return new Response(res.body, { status: res.status, headers });
   }
   return err(404, 'Not found');
+}
+
+export async function handleRequest(request, env, store = makeStore(env), fetchFn = fetch) {
+  const response = await handleRequestInner(request, env, store, fetchFn);
+  if (!isPreview(env)) return response;
+  const headers = new Headers(response.headers);
+  headers.set('x-robots-tag', 'noindex');
+  headers.set('x-oxsteed-status-environment', 'preview');
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 
 export default {

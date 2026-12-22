@@ -28,8 +28,11 @@ build-time substitution contract returns.
 `wrangler.toml` is the source of truth for non-secret configuration:
 production D1/KV/R2 bindings, the `status.oxsteed.com/*` route, cron,
 Access team/audience, and admin role allowlists. Production
-`workers.dev` is disabled; `preview_urls = true` keeps branch preview
-URLs available separately.
+`workers_dev = false` and `preview_urls = false`: the latter also
+disables public Version URLs, which would otherwise run production
+config and resources. Branch previews use only the preview-only custom
+domain `status-preview.oxsteed.com` (`previews_enabled = true`,
+`enabled = false`); protect that host with Cloudflare Access.
 
 Secrets stay in Cloudflare only. Set production secrets with
 `wrangler secret put STATUS_PII_KEY`, `STATUS_HEARTBEAT_SECRET`, and
@@ -52,14 +55,20 @@ same change.
 Workers Builds settings:
 
 - Root directory: `/status-worker`
+- Build command: `npm ci`
 - Production branch: `old-files-claude`
 - Production deploy command: `npx wrangler deploy`
 - Preview deploy command: `npx wrangler preview --ignore-base-config`
-- Build watch include paths: `status-worker/**`
+- Build watch include paths: `status-worker/*`
 - Build watch exclude paths: none needed once the include path is scoped
 - Build variables/secrets for config substitution: none; delete the old
   substitution build secrets after the first successful production deploy
   from the committed config proves they are unused
+- Delete existing Previews Base secrets/bindings and stale preview
+  deployments; preview builds ignore base config, but old previews keep
+  their old code/config until deleted or rebuilt
+- Wrangler is pinned in `package.json` with `package-lock.json`; do not
+  use an unpinned global/latest Wrangler for deploys
 
 Manual equivalents from this directory are `npx wrangler deploy` for
 production and `npx wrangler preview --ignore-base-config` for the
@@ -85,8 +94,9 @@ independent of Cloudflare, alerting Emile if status itself goes dark.
 - Admin fails closed until `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are set;
   the Worker validates the Cloudflare Access JWT signature and audience.
   Header-only identity is never trusted in production. Production
-  workers.dev is off; preview URLs are enabled separately and preview
-  admin identity is empty, so preview admin fails closed.
+  workers.dev and Version URLs are off; branch previews use the
+  preview-only custom domain and preview admin identity is empty, so
+  preview admin fails closed.
 - HTTP probes with defaults: web, API, support, plus the app's safe
   read-only probe signals at `/api/health/probes/{payments,credit,verify,
   search-maps,database}` (status-only payloads; unconfigured subsystems
