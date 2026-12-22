@@ -24,6 +24,7 @@ import ErrorBoundary, { RouterAwareErrorBoundary } from './components/ErrorBound
 import RouteErrorBoundary from './components/RouteErrorBoundary';
 import ScrollToTop from './components/ScrollToTop';
 import LegalModalHost from './components/LegalModalHost';
+import StepUpHost from './components/stepup/StepUpHost';
 import {
   detectDisplayStandalone,
   resolveDisplayInstallRedirect,
@@ -610,6 +611,7 @@ export default function App() {
                 {/* Terms/Privacy links open in a modal over the current
                     page site-wide (item 29); full pages stay real. */}
                 <LegalModalHost />
+                <StepUpHost />
                 <RouteMeta />
                 <PageviewBeacon />
                 <ImpersonationBanner />
