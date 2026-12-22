@@ -252,6 +252,8 @@ async function resolveCreditPartner({ businessId, helperId, client = pool } = {}
                WHERE bm.business_id = b.id
                  AND bm.member_id = $1
                  AND bm.status = 'active'
+                 AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
+                 AND (bm.expires_at IS NULL OR bm.expires_at > NOW())
             )
           )
         ORDER BY b.is_primary DESC NULLS LAST, b.updated_at DESC NULLS LAST
@@ -331,6 +333,8 @@ async function resolveChatParticipant({ businessId, helperId, client = pool } = 
                WHERE bm.business_id = b.id
                  AND bm.member_id = $1
                  AND bm.status = 'active'
+                 AND (bm.access_valid_until IS NULL OR bm.access_valid_until > NOW())
+                 AND (bm.expires_at IS NULL OR bm.expires_at > NOW())
             )
           )
         ORDER BY b.is_primary DESC NULLS LAST, b.updated_at DESC NULLS LAST

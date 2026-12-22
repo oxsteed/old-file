@@ -199,7 +199,7 @@ describeDb('credit cashback and stations', () => {
     });
     for (let i = 0; i < 3; i += 1) {
       await expect(stations.confirmSession({
-        token: session.token, agentCode: '000000', customerUserId: userId, pin: '1234',
+        token: session.token, consentToken: session.consentToken, agentCode: '000000', customerUserId: userId, pin: '1234',
       })).rejects.toMatchObject({ code: 'station_agent_code_incorrect' });
     }
     let row = (await pool.query('SELECT status, attempts FROM credit_station_sessions WHERE id=$1', [session.sessionId])).rows[0];
@@ -212,7 +212,7 @@ describeDb('credit cashback and stations', () => {
     });
     const custBefore = await walletBalance(userId, 'HTG');
     const done = await stations.confirmSession({
-      token: s2.token, agentCode: s2.agentCode, customerUserId: userId, pin: '1234',
+      token: s2.token, consentToken: s2.consentToken, agentCode: s2.agentCode, customerUserId: userId, pin: '1234',
     });
     expect(await walletBalance(userId, 'HTG')).toBe(custBefore + 5000);
     // Reversal: customer alone waits, owner second executes wallet leg.
@@ -229,7 +229,7 @@ describeDb('credit cashback and stations', () => {
       stationId: station.id, ownerUserId: agentId, kind: 'cash_in',
       amountMinor: 8000, currencyCode: 'HTG',
     });
-    await stations.confirmSession({ token: s3.token, agentCode: s3.agentCode, customerUserId: userId, pin: '1234' });
+    await stations.confirmSession({ token: s3.token, consentToken: s3.consentToken, agentCode: s3.agentCode, customerUserId: userId, pin: '1234' });
     const ownerBefore = await walletBalance(agentId, 'HTG');
     const invBefore = Number((await pool.query(
       'SELECT balance_minor FROM credit_station_inventory WHERE station_id=$1 AND currency_code=$2',
@@ -238,7 +238,7 @@ describeDb('credit cashback and stations', () => {
       stationId: station.id, ownerUserId: agentId, kind: 'cash_out',
       amountMinor: 8000, currencyCode: 'HTG', spreadBps: 100,
     });
-    const out = await stations.confirmSession({ token: s4.token, agentCode: s4.agentCode, customerUserId: userId, pin: '1234' });
+    const out = await stations.confirmSession({ token: s4.token, consentToken: s4.consentToken, agentCode: s4.agentCode, customerUserId: userId, pin: '1234' });
     expect(out.cashMinor).toBe(7920);
     expect(await walletBalance(agentId, 'HTG')).toBe(ownerBefore);
     const invAfter = Number((await pool.query(
@@ -258,7 +258,7 @@ describeDb('credit cashback and stations', () => {
         amountMinor: 100, currencyCode: 'HTG',
       });
       await expect(stations.confirmSession({
-        token: s.token, agentCode: s.agentCode, customerUserId: userId, pin: '9999',
+        token: s.token, consentToken: s.consentToken, agentCode: s.agentCode, customerUserId: userId, pin: '9999',
       })).rejects.toMatchObject({ code: 'pin_incorrect' });
     }
     const s = await stations.createSession({
@@ -266,7 +266,7 @@ describeDb('credit cashback and stations', () => {
       amountMinor: 100, currencyCode: 'HTG',
     });
     await expect(stations.confirmSession({
-      token: s.token, agentCode: s.agentCode, customerUserId: userId, pin: '1234',
+      token: s.token, consentToken: s.consentToken, agentCode: s.agentCode, customerUserId: userId, pin: '1234',
     })).rejects.toMatchObject({ code: 'pin_locked' });
     await stations.setPin({ userId, pin: '1234' }); // resets lock for later tests
   });
@@ -279,7 +279,7 @@ describeDb('credit cashback and stations', () => {
       amountMinor: 2000, currencyCode: 'HTG',
     });
     const done = await stations.confirmSession({
-      token: s.token, agentCode: s.agentCode, phone, pin: '4321', countryCode: 'HT',
+      token: s.token, consentToken: s.consentToken, agentCode: s.agentCode, phone, pin: '4321', countryCode: 'HT',
     });
     expect(done.customerUserId).toBeTruthy();
     expect(String(done.customerUserId)).not.toBe(String(userId));
@@ -290,7 +290,7 @@ describeDb('credit cashback and stations', () => {
       amountMinor: 100, currencyCode: 'HTG',
     });
     await expect(stations.confirmSession({
-      token: s2.token, agentCode: s2.agentCode, phone, pin: '0000',
+      token: s2.token, consentToken: s2.consentToken, agentCode: s2.agentCode, phone, pin: '0000',
     })).rejects.toMatchObject({ code: 'pin_incorrect' });
     // USD cash-in without an FX rate cannot prove under the BRH ceiling.
     await seedWallet(agentId, 100000, 'USD', 'seed-usd-agent');
@@ -303,7 +303,7 @@ describeDb('credit cashback and stations', () => {
       amountMinor: 100, currencyCode: 'USD',
     });
     await expect(stations.confirmSession({
-      token: s3.token, agentCode: s3.agentCode, phone, pin: '4321',
+      token: s3.token, consentToken: s3.consentToken, agentCode: s3.agentCode, phone, pin: '4321',
     })).rejects.toMatchObject({ code: 'station_provisional_limit' });
     const verified = await stations.verifyProvisional({ phone, adminUserId: adminId });
     expect(verified.verified_at).toBeTruthy();
