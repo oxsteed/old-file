@@ -1,6 +1,7 @@
 package com.oxsteed
 
 import android.Manifest
+import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
@@ -8,6 +9,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,17 +18,25 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.Email
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -36,10 +46,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
@@ -54,18 +66,53 @@ import com.oxsteed.auth.AuthUser
 import com.oxsteed.auth.Persona
 import com.oxsteed.auth.SessionManager
 import com.oxsteed.auth.SessionState
+import com.oxsteed.core.CustomerApi
+import com.oxsteed.core.DeepLinkRouter
+import com.oxsteed.core.FoodOrder
+import com.oxsteed.core.Money
+import com.oxsteed.core.PendingMessageStore
+import com.oxsteed.core.connectivityFlow
 import com.oxsteed.push.PushRegistrars
 import com.oxsteed.ui.AuthScreen
+import com.oxsteed.ui.ConversationScreen
+import com.oxsteed.ui.ConversationsScreen
+import com.oxsteed.ui.DiscoverScreen
+import com.oxsteed.ui.LoadState
+import com.oxsteed.ui.NotificationsScreen
+import com.oxsteed.ui.OrderDetailScreen
+import com.oxsteed.ui.OrdersScreen
+import com.oxsteed.ui.WalletScreen
+import com.oxsteed.ui.rememberLoad
 import com.oxsteed.ui.theme.OxSteedTheme
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val deepLinkState = mutableStateOf<String?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         PushRegistrars.ensureChannels(this)
         val session = SessionManager(applicationContext)
-        val deepLink = intent?.data?.toString()
-        setContent { OxSteedTheme { OxSteedApp(session, deepLink) } }
+        deepLinkState.value = linkFrom(intent)
+        setContent {
+            OxSteedTheme {
+                val deepLink by deepLinkState
+                OxSteedApp(session, deepLink)
+            }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        deepLinkState.value = linkFrom(intent)
+    }
+
+    private fun linkFrom(intent: Intent?): String? =
+        intent?.getStringExtra(EXTRA_DEEP_LINK) ?: intent?.data?.toString()
+
+    companion object {
+        const val EXTRA_DEEP_LINK = "deep_link"
     }
 }
 
@@ -92,6 +139,7 @@ fun OxSteedApp(session: SessionManager, deepLink: String? = null) {
     }
 }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun SignedInShell(
     session: SessionManager,
@@ -102,8 +150,17 @@ private fun SignedInShell(
     val nav = rememberNavController()
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val api = remember(session) { CustomerApi(session) }
+    val pendingStore = remember(context) { PendingMessageStore(context.applicationContext) }
     var personaError by remember { mutableStateOf<String?>(null) }
     val personaFailed = stringResource(R.string.persona_switch_failed)
+    var selectedOrder by remember { mutableStateOf<FoodOrder?>(null) }
+    var conversationTitle by remember { mutableStateOf("") }
+    var unreadTick by remember { mutableIntStateOf(0) }
+    val (unreadState, _) = rememberLoad(unreadTick) { api.notifications().unreadCount }
+    val unreadCount = (unreadState as? LoadState.Content)?.data ?: 0
+    val online by remember(context) { connectivityFlow(context.applicationContext) }
+        .collectAsState(initial = true)
 
     // Ask for notification permission in context (after sign-in), API 33+.
     val permissionLauncher = rememberLauncherForActivityResult(
@@ -118,30 +175,84 @@ private fun SignedInShell(
         }
     }
 
+    // Deep links and push payloads land on the exact surface; an unknown
+    // destination stays put instead of opening an unproven screen.
+    LaunchedEffect(deepLink) {
+        val route = DeepLinkRouter.routeFor(deepLink) ?: return@LaunchedEffect
+        nav.navigate(route) { launchSingleTop = true }
+    }
+
     val tabs = listOf(
         Tab("home", R.string.home, Icons.Filled.Home),
         Tab("discover", R.string.discover, Icons.Filled.Search),
+        Tab("orders", R.string.orders, Icons.Filled.ReceiptLong),
         Tab("messages", R.string.messages, Icons.Filled.Email),
         Tab("wallet", R.string.wallet, Icons.Filled.AccountBalanceWallet),
-        Tab("profile", R.string.profile, Icons.Filled.Person),
     )
-    Scaffold(bottomBar = {
-        NavigationBar {
-            val current = nav.currentBackStackEntryAsState().value?.destination?.route
-            tabs.forEach { tab ->
-                NavigationBarItem(
-                    selected = current == tab.route,
-                    onClick = { nav.navigate(tab.route) { launchSingleTop = true } },
-                    icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
-                    label = { Text(stringResource(tab.labelRes)) },
+    Scaffold(
+        topBar = {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(R.string.app_name),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f),
                 )
+                IconButton(onClick = { nav.navigate("notifications") { launchSingleTop = true } }) {
+                    BadgedBox(badge = {
+                        if (unreadCount > 0) Badge { Text(unreadCount.toString()) }
+                    }) {
+                        Icon(
+                            Icons.Filled.Notifications,
+                            contentDescription = stringResource(R.string.notifications),
+                        )
+                    }
+                }
+                IconButton(onClick = { nav.navigate("profile") { launchSingleTop = true } }) {
+                    Icon(
+                        Icons.Filled.Person,
+                        contentDescription = stringResource(R.string.profile),
+                    )
+                }
             }
-        }
-    }) { padding ->
+        },
+        bottomBar = {
+            Column {
+                if (!online) {
+                    Text(
+                        stringResource(R.string.offline_banner),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 4.dp),
+                    )
+                }
+                NavigationBar {
+                    val current = nav.currentBackStackEntryAsState().value?.destination?.route
+                    tabs.forEach { tab ->
+                        NavigationBarItem(
+                            selected = current == tab.route,
+                            onClick = {
+                                nav.navigate(tab.route) {
+                                    launchSingleTop = true
+                                    popUpTo("home") { saveState = true }
+                                    restoreState = true
+                                }
+                            },
+                            icon = { Icon(tab.icon, contentDescription = stringResource(tab.labelRes)) },
+                            label = { Text(stringResource(tab.labelRes)) },
+                        )
+                    }
+                }
+            }
+        },
+    ) { padding ->
         NavHost(nav, startDestination = "home", modifier = Modifier.padding(padding)) {
             composable("home") {
                 HomeScreen(
                     user = user,
+                    api = api,
                     personaError = personaError,
                     pushAvailable = session.pushAvailable,
                     onPersona = { persona ->
@@ -154,11 +265,54 @@ private fun SignedInShell(
                             }
                         }
                     },
+                    onRoute = { route -> nav.navigate(route) { launchSingleTop = true } },
                 )
             }
-            composable("discover") { PlaceholderScreen(R.string.discover) }
-            composable("messages") { PlaceholderScreen(R.string.messages) }
-            composable("wallet") { PlaceholderScreen(R.string.wallet) }
+            composable("discover") {
+                DiscoverScreen(api) { route -> nav.navigate(route) { launchSingleTop = true } }
+            }
+            composable("orders") {
+                OrdersScreen(api) { order ->
+                    selectedOrder = order
+                    nav.navigate("order-detail")
+                }
+            }
+            composable("order-detail") {
+                val order = selectedOrder
+                if (order == null) {
+                    OrdersScreen(api) { selected ->
+                        selectedOrder = selected
+                        nav.navigate("order-detail")
+                    }
+                } else {
+                    OrderDetailScreen(order) { nav.popBackStack() }
+                }
+            }
+            composable("messages") {
+                ConversationsScreen(api) { id, title ->
+                    conversationTitle = title
+                    nav.navigate("conversation/$id")
+                }
+            }
+            composable("conversation/{id}") { entry ->
+                val id = entry.arguments?.getString("id") ?: ""
+                ConversationScreen(
+                    api = api,
+                    pendingStore = pendingStore,
+                    userId = user.id,
+                    conversationId = id,
+                    title = conversationTitle,
+                    onBack = { nav.popBackStack() },
+                )
+            }
+            composable("wallet") { WalletScreen(api) }
+            composable("notifications") {
+                NotificationsScreen(
+                    api = api,
+                    onRoute = { route -> nav.navigate(route) { launchSingleTop = true } },
+                    onUnreadChanged = { unreadTick++ },
+                )
+            }
             composable("profile") {
                 Column(
                     Modifier.fillMaxSize().padding(20.dp),
@@ -166,8 +320,22 @@ private fun SignedInShell(
                 ) {
                     Text(stringResource(R.string.profile), style = MaterialTheme.typography.headlineMedium)
                     Text(stringResource(R.string.signed_in_as, user.displayName))
+                    Text(personaLabel(user.persona))
+                    Text(
+                        stringResource(
+                            if (session.pushAvailable) R.string.push_available
+                            else R.string.push_unavailable
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
                     Button(
-                        onClick = onSignOut,
+                        onClick = {
+                            // Unsent messages belong to this account only;
+                            // signing out discards them rather than leaking
+                            // them to the next person on this phone.
+                            pendingStore.clear(user.id)
+                            onSignOut()
+                        },
                         modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) { Text(stringResource(R.string.sign_out)) }
                     Spacer(Modifier.weight(1f))
@@ -192,19 +360,28 @@ fun personaLabel(persona: Persona): String = stringResource(
  * Persona home with the tenant identity contract: for a tenant workspace the
  * tenant name leads, the workspace label is second, and Powered by OxSteed
  * is a small footer only. Never "OxSteed operator" for an independent tenant.
+ * Summary cards show server truth only; a failed fetch says so instead of
+ * rendering a fake zero.
  */
 @Composable
 fun HomeScreen(
     user: AuthUser,
+    api: CustomerApi,
     personaError: String?,
     pushAvailable: Boolean,
     onPersona: (Persona) -> Unit,
+    onRoute: (String) -> Unit,
 ) {
     val persona = user.persona
     val tenantName = user.businessName?.takeIf { it.isNotBlank() }
     val isTenantWorkspace = persona == Persona.Restaurant || persona == Persona.Runner
+    val (unreadState, _) = rememberLoad(Unit) { api.notifications().unreadCount }
+    val (ordersState, _) = rememberLoad(Unit) { api.foodOrders().activeCount }
+    val (creditState, _) = rememberLoad(persona) {
+        if (persona == Persona.Customer) api.creditAccount() else null
+    }
     Column(
-        Modifier.fillMaxSize().padding(20.dp),
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
         if (isTenantWorkspace && tenantName != null) {
@@ -231,11 +408,43 @@ fun HomeScreen(
             }
         }
         personaError?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+        SummaryCard(
+            titleRes = R.string.notifications,
+            value = when (val s = unreadState) {
+                is LoadState.Content -> s.data.toString()
+                is LoadState.Failed -> stringResource(R.string.load_failed)
+                LoadState.Loading -> "…"
+            },
+            actionRes = R.string.view_notifications,
+            onClick = { onRoute("notifications") },
+        )
+        SummaryCard(
+            titleRes = R.string.active_orders,
+            value = when (val s = ordersState) {
+                is LoadState.Content -> s.data.toString()
+                is LoadState.Failed -> stringResource(R.string.load_failed)
+                LoadState.Loading -> "…"
+            },
+            actionRes = R.string.view_orders,
+            onClick = { onRoute("orders") },
+        )
+        if (persona == Persona.Customer) {
+            SummaryCard(
+                titleRes = R.string.credit_balance,
+                value = when (val s = creditState) {
+                    is LoadState.Content -> s.data?.let {
+                        Money.format(it.availableBalanceCents, it.currencyCode)
+                    } ?: stringResource(R.string.no_credit_account)
+                    is LoadState.Failed -> stringResource(R.string.load_failed)
+                    LoadState.Loading -> "…"
+                },
+                actionRes = R.string.view_wallet,
+                onClick = { onRoute("wallet") },
+            )
+        }
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(personaLabel(persona), style = MaterialTheme.typography.titleMedium)
-                Text(stringResource(R.string.coming_next))
-                Text(stringResource(R.string.offline_saved), style = MaterialTheme.typography.bodySmall)
                 Text(
                     stringResource(
                         if (pushAvailable) R.string.push_available else R.string.push_unavailable
@@ -244,18 +453,22 @@ fun HomeScreen(
                 )
             }
         }
-        Spacer(Modifier.weight(1f))
+        Spacer(Modifier.heightIn(min = 8.dp))
         Text(stringResource(R.string.powered_by), style = MaterialTheme.typography.bodySmall)
     }
 }
 
 @Composable
-fun PlaceholderScreen(titleRes: Int) {
-    Column(
-        Modifier.fillMaxSize().padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Text(stringResource(titleRes), style = MaterialTheme.typography.headlineMedium)
-        Text(stringResource(R.string.coming_next))
+private fun SummaryCard(titleRes: Int, value: String, actionRes: Int, onClick: () -> Unit) {
+    Card(Modifier.fillMaxWidth().clickable(onClick = onClick)) {
+        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(stringResource(titleRes), style = MaterialTheme.typography.titleMedium)
+            Text(value, style = MaterialTheme.typography.headlineSmall)
+            Text(
+                stringResource(actionRes),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
     }
 }

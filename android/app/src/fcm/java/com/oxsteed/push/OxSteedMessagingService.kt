@@ -11,15 +11,21 @@ import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
 import com.oxsteed.MainActivity
 import com.oxsteed.R
+import com.oxsteed.core.PendingPushToken
 
 /**
  * Compiled only when app/google-services.json is present. Declared in the
  * main manifest (inert without Firebase: nothing delivers MESSAGING_EVENT).
  * Deep-links into the app; the server payload names the channel class.
- * Token rotation is picked up on next sign-in / app start registration;
- * onNewToken cannot call the API without a session, so it never fakes one.
+ * Token rotation: onNewToken cannot call the API without a session, so it
+ * stores the token encrypted and SessionManager registers it on the next
+ * session adopt. It never fakes a registration.
  */
 class OxSteedMessagingService : FirebaseMessagingService() {
+    override fun onNewToken(token: String) {
+        PendingPushToken.save(applicationContext, token)
+    }
+
     override fun onMessageReceived(message: RemoteMessage) {
         val title = message.notification?.title ?: message.data["title"] ?: return
         val body = message.notification?.body ?: message.data["body"]
