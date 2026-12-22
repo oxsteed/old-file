@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Encryption Phase 2 identity-tax slice gate (D-2441..D-2444):
+ * Encryption Phase 2 identity-tax slice gate (D-2447..D-2450):
  * businesses.ein field encryption + blind index + last-4, serializer and
  * audit-JSONB stripping, sweeper registration, and the message word
  * blind index (spec 7/9.1 design primitive). No database: the sweeper
@@ -108,13 +108,13 @@ describe('business EIN encryption (spec 6.1 + 7)', () => {
     expect(biz.ein_encrypted[1]).toBe('encrypted');
     expect(biz.ein_blind_index[1]).toBe('hashed');
     expect(biz.ein[1]).toBe('plaintext-debt'); // honest until swept + dropped
-    const migration = read('migrations/20261221223000_business_ein_encryption.sql');
+    const migration = read('migrations/20261221224500_business_ein_encryption.sql');
     expect(migration).toContain('ein_encrypted');
     expect(migration).not.toMatch(/UPDATE\s+public\.businesses\s+SET\s+ein\s*=/i);
   });
 });
 
-describe('message word blind index (spec 7 + 9.1, D-2443)', () => {
+describe('message word blind index (spec 7 + 9.1, D-2449)', () => {
   test('tokenizes, folds diacritics, drops stopwords, dedupes', () => {
     expect(messageWordTokens('The Café café ORDER, order! for you'))
       .toEqual(['cafe', 'order']);

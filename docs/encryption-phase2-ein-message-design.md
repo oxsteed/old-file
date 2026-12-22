@@ -1,7 +1,7 @@
 # Encryption Phase 2 checkpoint: EIN applied slice + message design
 
 Date: 2026-12-21. Base: origin/backup 70adf2aba. Quality/long-term
-prioritized, default ON, decisions D-2441 to D-2444 (flippable).
+prioritized, default ON, decisions D-2447 to D-2450 (flippable).
 No production sweep, custody change, or deploy in this checkpoint.
 
 ## Brief

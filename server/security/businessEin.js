@@ -1,7 +1,7 @@
 'use strict';
 /**
  * Business tax id (EIN) field encryption: encryption Phase 2 identity-tax
- * slice (spec 6.1 + 7, D-2441). First applied blind-index column.
+ * slice (spec 6.1 + 7, D-2447). First applied blind-index column.
  *
  * Storage contract:
  *   businesses.ein_encrypted   v2 envelope, purpose "tax", AAD bound to

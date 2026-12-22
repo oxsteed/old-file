@@ -22173,6 +22173,10 @@
       "candidateStatus_scouting": "En exploration",
       "candidateStatus_shortlisted": "Présélectionné",
       "candidateStatus_approved": "Approuvé",
+      "candidatePromote": "Promouvoir en emplacement prévu",
+      "candidatePromoted": "Promu",
+      "candidatePromoteFailed": "Impossible de promouvoir cet emplacement candidat.",
+      "listShowing": "Affichage de {{shown}} sur {{total}}",
       "candidateStatus_rejected": "Rejeté",
       "capacityTitle": "Capacité du territoire",
       "capacitySubtitle": "Emplacements cibles, ouverts, prévus et candidats par zone, avec la charge de personnel et les exceptions.",
@@ -27789,6 +27793,12 @@
     },
     "status": {
       "agreementLabel": "Convention",
+      "agreementValues": {
+        "draft": "Brouillon",
+        "sent": "Envoyé",
+        "signed": "Signé",
+        "waived": "Dispensé"
+      },
       "trainingLabel": "Formation"
     },
     "kpis": {

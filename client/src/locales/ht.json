@@ -22173,6 +22173,10 @@
       "candidateStatus_scouting": "Nan rechèch",
       "candidateStatus_shortlisted": "Preseleksyonnen",
       "candidateStatus_approved": "Apwouve",
+      "candidatePromote": "Pwomote an lokal planifye",
+      "candidatePromoted": "Pwomote",
+      "candidatePromoteFailed": "Nou pa t ka pwomote lokal kandida sa a.",
+      "listShowing": "N ap montre {{shown}} sou {{total}}",
       "candidateStatus_rejected": "Rejte",
       "capacityTitle": "Kapasite teritwa a",
       "capacitySubtitle": "Kote yo vize, kote ki louvri, kote yo planifye, ak kote kandida yo pa zòn, ak chaj anplwaye ak eksepsyon yo.",
@@ -27789,6 +27793,12 @@
     },
     "status": {
       "agreementLabel": "Akò",
+      "agreementValues": {
+        "draft": "Bouyon",
+        "sent": "Voye",
+        "signed": "Siyen",
+        "waived": "Egzanpte"
+      },
       "trainingLabel": "Fòmasyon"
     },
     "kpis": {

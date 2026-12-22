@@ -284,7 +284,7 @@ async function addBusiness(req, res, next) {
           idempotencyKey,
         ]
       );
-      // D-2441: tax id stored only encrypted + blind-indexed + last-4.
+      // D-2447: tax id stored only encrypted + blind-indexed + last-4.
       // Encrypted after insert because the AAD binds to the business id.
       // Fail closed: if the keyring is unavailable this throws and the
       // whole creation rolls back rather than storing plaintext.
@@ -493,7 +493,7 @@ async function updateBusiness(req, res, next) {
     // Managers may edit marketing/contact/address only - not tax identity or lifecycle flags.
     const einError = isOwner ? einValidationError(ein) : null;
     if (einError) throw new AppError('Validation failed', 400, 'validation_failed', { ein: einError });
-    // D-2441: blank/absent tax id keeps the stored value (the settings
+    // D-2447: blank/absent tax id keeps the stored value (the settings
     // form always sends ein:'', which previously wiped it); a provided
     // value replaces it encrypted. Managers never touch tax identity.
     const sensitiveEin = isOwner ? normalizeEinInput(ein) : null;

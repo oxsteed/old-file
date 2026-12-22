@@ -180,6 +180,7 @@ const {
   getCandidateLocationsAsAdmin,
   updateCandidateLocation,
   updateCandidateLocationAsAdmin,
+  promoteCandidateLocationAsAdmin,
   deleteCandidateLocation,
   deleteCandidateLocationAsAdmin,
   getTerritoryCapacity,
@@ -534,6 +535,7 @@ router.get('/applications/:id/candidate-locations', authenticate, requireAdmin, 
 router.post('/applications/:id/candidate-locations', authenticate, requireAdmin, rejectImpersonated, requirePermission('manage_operations'), requireOpenTerritory, createCandidateLocationAsAdmin);
 router.patch('/applications/:id/candidate-locations/:candidateId', authenticate, requireAdmin, rejectImpersonated, requirePermission('manage_operations'), requireOpenTerritory, updateCandidateLocationAsAdmin);
 router.delete('/applications/:id/candidate-locations/:candidateId', authenticate, requireAdmin, rejectImpersonated, requirePermission('manage_operations'), deleteCandidateLocationAsAdmin);
+router.post('/applications/:id/candidate-locations/:candidateId/promote', authenticate, requireAdmin, rejectImpersonated, requirePermission('manage_operations'), requireOpenTerritory, promoteCandidateLocationAsAdmin);
 // Group 12 Slice 3g (635): HQ reviews a resolved corrective action
 // (accept = verified, reject = back to in_progress with a reason) and
 // reads the per-exception resolution state.

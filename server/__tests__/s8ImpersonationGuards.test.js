@@ -107,7 +107,7 @@ describe('S8-C1: admin.js mutations reject impersonated sessions', () => {
 describe('S8-C2: franchise.js mutations reject impersonated sessions', () => {
   test('every franchise mutation carries the guard', () => {
     const routes = mutationRoutes(franchiseRouter);
-    expect(routes.length).toBe(112); // +1 G12R-B2 handoff accept
+    expect(routes.length).toBe(113); // +1 D-2444 candidate promote
     const unguarded = routes.filter((r) => !r.handlers.includes(rejectImpersonated));
     expect(unguarded).toEqual([]);
   });

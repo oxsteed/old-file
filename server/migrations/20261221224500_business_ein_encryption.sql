@@ -1,4 +1,4 @@
--- Encryption Phase 2 identity-tax slice (spec 6.1 + 7, D-2441):
+-- Encryption Phase 2 identity-tax slice (spec 6.1 + 7, D-2447):
 -- businesses.ein was plaintext despite the 034 comment claiming it was
 -- encrypted at the app layer. New writes store the tax id only as a v2
 -- envelope ciphertext (ein_encrypted, purpose "tax", AAD bound to the
@@ -42,7 +42,7 @@ BEGIN
 END $$;
 
 COMMENT ON COLUMN public.businesses.ein IS
-  'Legacy plaintext tax id, dual-read only (D-2441). New writes use ein_encrypted + ein_blind_index + ein_last4; sweeper nulls this column, later checkpoint drops it.';
+  'Legacy plaintext tax id, dual-read only (D-2447). New writes use ein_encrypted + ein_blind_index + ein_last4; sweeper nulls this column, later checkpoint drops it.';
 COMMENT ON COLUMN public.businesses.ein_encrypted IS
   'v2 envelope ciphertext of the business tax id (purpose tax, AAD bound to business id).';
 COMMENT ON COLUMN public.businesses.ein_blind_index IS

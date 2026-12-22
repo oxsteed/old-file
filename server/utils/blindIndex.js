@@ -96,7 +96,7 @@ function blindIndex(purpose, kind, value, env = process.env) {
 }
 
 /**
- * Message word blind index (spec 7 full-text + 9.1, D-2443): tokenized
+ * Message word blind index (spec 7 full-text + 9.1, D-2449): tokenized
  * HMAC word index so message search survives content encryption and the
  * plaintext content_tsv can be deleted at cutover. Tokens are casefolded,
  * diacritic-stripped, stopwords dropped, deduplicated, and scoped: the

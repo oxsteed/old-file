@@ -22173,6 +22173,10 @@
       "candidateStatus_scouting": "Scouting",
       "candidateStatus_shortlisted": "Shortlisted",
       "candidateStatus_approved": "Approved",
+      "candidatePromote": "Promote to planned location",
+      "candidatePromoted": "Promoted",
+      "candidatePromoteFailed": "Could not promote this candidate location.",
+      "listShowing": "Showing {{shown}} of {{total}}",
       "candidateStatus_rejected": "Rejected",
       "capacityTitle": "Territory capacity",
       "capacitySubtitle": "Target, open, planned, and candidate locations per area, with staffing and exception load.",
@@ -27789,6 +27793,12 @@
     },
     "status": {
       "agreementLabel": "Agreement",
+      "agreementValues": {
+        "draft": "Draft",
+        "sent": "Sent",
+        "signed": "Signed",
+        "waived": "Waived"
+      },
       "trainingLabel": "Training"
     },
     "kpis": {

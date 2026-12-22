@@ -343,7 +343,7 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
     }
   }
 
-  // Business tax ids (D-2441): legacy plaintext ein -> ein_encrypted +
+  // Business tax ids (D-2447): legacy plaintext ein -> ein_encrypted +
   // ein_blind_index + ein_last4, plaintext nulled in the same guarded
   // update. A row whose ciphertext already exists only nulls the
   // redundant plaintext. Blank legacy values null out with no ciphertext.
