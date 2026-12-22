@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Local Economy Backbone P1+P2 resident + operator API.
+ * Local Economy Backbone P1+P2+P3 resident + operator + partner API.
  * Mounted at /api/local-economy behind the localEconomy invite-only
  * feature gate (featureAccessGate) and authenticate on every route.
  * Admin registry management lives in routes/adminLocalEconomy.js.
@@ -46,6 +46,8 @@ const chargeView = (row) => ({
   id: row.id, offeringId: row.offering_id, facilityId: row.facility_id,
   meterAccountId: row.meter_account_id, appointmentId: row.appointment_id,
   milestoneId: row.milestone_id || null,
+  savingsPlanId: row.savings_plan_id || null,
+  savingsMinor: Number(row.savings_minor || 0),
   kind: row.kind, amountMinor: Number(row.amount_minor),
   subsidyMinor: Number(row.subsidy_minor), dueMinor: Number(row.due_minor),
   currencyCode: row.currency_code, status: row.status,
@@ -63,6 +65,24 @@ const alertView = (row) => ({
   id: row.id, townId: row.town_id, facilityId: row.facility_id,
   kind: row.kind, severity: row.severity, status: row.status,
   title: row.title, startsAt: row.starts_at, endsAt: row.ends_at,
+  createdAt: row.created_at,
+});
+const carePlanView = (row) => ({
+  id: row.id, offeringId: row.offering_id, facilityId: row.facility_id,
+  chargeId: row.charge_id, status: row.status, reviewOn: row.review_on,
+  needs: svc.decryptDetail('le_care_plans', 'needs_ciphertext', row.user_id, row.needs_ciphertext),
+  createdAt: row.created_at,
+});
+const savingsPlanView = (row) => ({
+  id: row.id, offeringId: row.offering_id, facilityId: row.facility_id,
+  targetMinor: Number(row.target_minor), savedMinor: Number(row.saved_minor),
+  currencyCode: row.currency_code, status: row.status,
+  createdAt: row.created_at,
+});
+const checkinView = (row) => ({
+  id: row.id, townId: row.town_id, alertId: row.alert_id,
+  status: row.status,
+  detail: svc.decryptDetail('le_safety_checkins', 'detail_ciphertext', row.user_id, row.detail_ciphertext),
   createdAt: row.created_at,
 });
 const meterView = (row) => ({
@@ -250,6 +270,108 @@ router.post('/milestones/:id/cancel', handle(async (req, res) => {
   res.json({ milestone: milestoneView(milestone) });
 }));
 
+// ── P3 resident: care plans, funeral savings, disaster, offline ──────
+router.get('/me/care-plans', handle(async (req, res) => {
+  const { rows } = await pool.query(
+    'SELECT * FROM le_care_plans WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100',
+    [req.user.id],
+  );
+  res.json({ items: rows.map(carePlanView) });
+}));
+
+router.post('/care-plans', handle(async (req, res) => {
+  const result = await svc.createCarePlan(req.user, req.body || {});
+  res.status(result.replayed ? 200 : 201).json({
+    carePlan: carePlanView(result.carePlan), replayed: result.replayed,
+  });
+}));
+
+router.post('/care-plans/:id/cancel', handle(async (req, res) => {
+  const carePlan = await svc.cancelCarePlan(req.user, req.params.id);
+  res.json({ carePlan: carePlanView(carePlan) });
+}));
+
+router.get('/me/savings-plans', handle(async (req, res) => {
+  const { rows } = await pool.query(
+    'SELECT * FROM le_savings_plans WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100',
+    [req.user.id],
+  );
+  res.json({ items: rows.map(savingsPlanView) });
+}));
+
+router.post('/savings-plans', handle(async (req, res) => {
+  const result = await svc.createSavingsPlan(req.user, req.body || {});
+  res.status(result.replayed ? 200 : 201).json({
+    savingsPlan: savingsPlanView(result.savingsPlan), replayed: result.replayed,
+  });
+}));
+
+router.post('/savings-plans/:id/contribute', handle(async (req, res) => {
+  const result = await svc.contributeSavings(req.user, req.params.id, req.body || {});
+  res.status(result.replayed ? 200 : 201).json({
+    charge: chargeView(result.charge), replayed: result.replayed,
+  });
+}));
+
+router.post('/me/charges/:id/cancel', handle(async (req, res) => {
+  const charge = await svc.cancelDueCharge(req.user, req.params.id);
+  res.json({ charge: chargeView(charge) });
+}));
+
+router.post('/alerts/:id/ack', handle(async (req, res) => {
+  const result = await svc.ackAlert(req.user, req.params.id);
+  res.json({ acknowledged: true, replayed: result.replayed });
+}));
+
+router.get('/me/safety-checkins', handle(async (req, res) => {
+  const { rows } = await pool.query(
+    'SELECT * FROM le_safety_checkins WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100',
+    [req.user.id],
+  );
+  res.json({ items: rows.map(checkinView) });
+}));
+
+router.post('/safety-checkins', handle(async (req, res) => {
+  const result = await svc.safetyCheckin(req.user, req.body || {});
+  res.status(result.replayed ? 200 : 201).json({
+    checkin: checkinView(result.checkin), replayed: result.replayed,
+  });
+}));
+
+router.post('/offline/sync', handle(async (req, res) => {
+  res.json(await svc.syncOffline(req.user, req.body || {}));
+}));
+
+router.get('/offline/snapshot', handle(async (req, res) => {
+  res.json(await svc.offlineSnapshot({ townId: req.query.townId || null }));
+}));
+
+// ── P3 partner portal (grant-scoped, data-minimized) ──────────────────
+router.get('/partner/grants', handle(async (req, res) => {
+  res.json({ items: await svc.listPartnerGrants(req.user) });
+}));
+
+router.get('/partner/towns/:townId/overview', handle(async (req, res) => {
+  res.json(await svc.partnerOverview(req.user, req.params.townId));
+}));
+
+router.post('/partner/permits/:id/review', handle(async (req, res) => {
+  const result = await svc.partnerReviewPermit(req.user, req.params.id, req.body || {});
+  res.json({ decision: result.decision, reviewId: result.review.id });
+}));
+
+router.post('/partner/subsidies', handle(async (req, res) => {
+  const subsidy = await svc.partnerCreateSubsidy(req.user, req.body || {});
+  res.status(201).json({
+    subsidy: {
+      id: subsidy.id, townId: subsidy.town_id, name: subsidy.name,
+      funderKind: subsidy.funder_kind, percentBps: subsidy.percent_bps,
+      capMinor: subsidy.cap_minor === null ? null : Number(subsidy.cap_minor),
+      currencyCode: subsidy.currency_code, status: subsidy.status,
+    },
+  });
+}));
+
 // ── Operator workspace (scoped to le_operators.user_id) ───────────────
 router.get('/operator/overview', handle(async (req, res) => {
   const { rows: operators } = await pool.query(
@@ -259,7 +381,8 @@ router.get('/operator/overview', handle(async (req, res) => {
   if (!operators.length) {
     return res.json({
       operators: [], facilities: [], tickets: [], appointments: [],
-      charges: [], milestones: [], alerts: [],
+      charges: [], milestones: [], alerts: [], carePlans: [],
+      savingsPlans: [], disaster: { alertAcks: 0, safetyCheckins: [] },
     });
   }
   const operatorIds = operators.map((o) => o.id);
@@ -268,7 +391,8 @@ router.get('/operator/overview', handle(async (req, res) => {
     [operatorIds],
   );
   const facilityIds = facilities.map((f) => f.id);
-  const [tickets, appointments, charges, milestones, alerts] = facilityIds.length ? await Promise.all([
+  const [tickets, appointments, charges, milestones, alerts, carePlans,
+    savingsPlans, ackCount, checkinCounts] = facilityIds.length ? await Promise.all([
     pool.query(
       `SELECT * FROM le_tickets WHERE facility_id = ANY($1::uuid[])
         AND status IN ('open', 'assigned', 'in_progress')
@@ -287,7 +411,25 @@ router.get('/operator/overview', handle(async (req, res) => {
       `SELECT * FROM le_emergency_alerts WHERE facility_id = ANY($1::uuid[])
         AND status IN ('draft', 'active') ORDER BY created_at DESC LIMIT 100`,
       [facilityIds]),
-  ]) : [{ rows: [] }, { rows: [] }, { rows: [] }, { rows: [] }, { rows: [] }];
+    pool.query(
+      `SELECT * FROM le_care_plans WHERE facility_id = ANY($1::uuid[])
+        AND status IN ('pending', 'active', 'paused')
+       ORDER BY created_at DESC LIMIT 100`, [facilityIds]),
+    pool.query(
+      `SELECT * FROM le_savings_plans WHERE facility_id = ANY($1::uuid[])
+        AND status = 'active' ORDER BY created_at DESC LIMIT 100`,
+      [facilityIds]),
+    pool.query(
+      `SELECT COUNT(*)::int AS n FROM le_alert_acks ack
+         JOIN le_emergency_alerts a ON a.id = ack.alert_id
+        WHERE a.facility_id = ANY($1::uuid[])`, [facilityIds]),
+    pool.query(
+      `SELECT sc.status, COUNT(*)::int AS n FROM le_safety_checkins sc
+        WHERE sc.town_id IN (SELECT DISTINCT town_id FROM le_facilities
+                              WHERE id = ANY($1::uuid[]))
+        GROUP BY sc.status`, [facilityIds]),
+  ]) : [{ rows: [] }, { rows: [] }, { rows: [] }, { rows: [] }, { rows: [] },
+    { rows: [] }, { rows: [] }, { rows: [{ n: 0 }] }, { rows: [] }];
   return res.json({
     operators: operators.map((o) => ({
       id: o.id, name: o.name, kind: o.kind, status: o.status,
@@ -310,6 +452,12 @@ router.get('/operator/overview', handle(async (req, res) => {
       status: r.status, dueOn: r.due_on, createdAt: r.created_at,
     })),
     alerts: alerts.rows.map(alertView),
+    carePlans: carePlans.rows.map(carePlanView),
+    savingsPlans: savingsPlans.rows.map(savingsPlanView),
+    disaster: {
+      alertAcks: ackCount.rows[0]?.n || 0,
+      safetyCheckins: checkinCounts.rows,
+    },
   });
 }));
 
@@ -452,6 +600,16 @@ router.post('/operator/alerts/:id/resolve', handle(async (req, res) => {
   res.json({ alert: alertView(result.alert), replayed: result.replayed });
 }));
 
+router.post('/operator/care-plans/:id/status', handle(async (req, res) => {
+  const result = await svc.transitionCarePlanOperator(
+    req.user, req.params.id, req.body?.status,
+  );
+  res.json({
+    carePlan: carePlanView(result.carePlan),
+    charge: result.charge ? chargeView(result.charge) : null,
+  });
+}));
+
 router.post('/operator/market-prices', handle(async (req, res) => {
   const price = await svc.createMarketPrice(req.user, req.body || {});
   res.status(201).json({
@@ -465,4 +623,4 @@ router.post('/operator/market-prices', handle(async (req, res) => {
 }));
 
 module.exports = router;
-module.exports.views = { appointmentView, ticketView, chargeView, meterView, milestoneView, alertView };
+module.exports.views = { appointmentView, ticketView, chargeView, meterView, milestoneView, alertView, carePlanView, savingsPlanView, checkinView };

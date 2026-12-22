@@ -74,3 +74,59 @@ test('P2 surfaces: alerts, market prices, milestones, domains, no charge for saf
     assert.ok(en[key], key);
   }
 });
+
+test('P3 surfaces: care, savings, partner, disaster, offline queue', async () => {
+  const page = read('client/src/pages/LocalEconomyPage.jsx');
+  for (const marker of [
+    '/local-economy/me/care-plans', '/local-economy/care-plans',
+    '/local-economy/me/savings-plans', '/local-economy/savings-plans',
+    '/contribute', '/local-economy/safety-checkins', '/ack',
+    '/local-economy/partner/grants', '/partner/towns/', '/partner/permits/',
+    '/local-economy/partner/subsidies', '/local-economy/offline/sync',
+    'domain_', 'elder_care_plan', 'funeral_savings', 'applySavings',
+    'offlineSaved', 'partnerPortal', 'carePlans', 'savingsPlans',
+  ]) assert.match(page, new RegExp(marker.replace(/[/]/g, '\\/')), marker);
+  const admin = read('client/src/admin/pages/LocalEconomyAdmin.jsx');
+  for (const kind of ['elder_care_plan', 'caregiver_visit',
+    'accessibility_support', 'funeral_service', 'funeral_savings',
+    'cemetery_plot', 'disaster_relief', 'elder_center', 'care_home',
+    'funeral_home', 'cemetery', 'partner_office', 'relief_center']) {
+    assert.match(admin, new RegExp(kind), kind);
+  }
+  assert.match(admin, /admin\/local-economy\/partner-grants/);
+  const en = JSON.parse(read('client/src/locales/en.json')).localEconomy;
+  for (const key of ['domain_elder', 'domain_funeral', 'kind_elder_care_plan',
+    'kind_funeral_savings', 'carePlans', 'savingsPlans', 'partnerPortal',
+    'offlineQueue', 'safetyCheckin', 'partnerScope_permits_review']) {
+    assert.ok(en[key], key);
+  }
+  // Offline queue pure operations: idempotent enqueue, accepted leaves,
+  // rejected stays labeled, per-user storage isolation.
+  const queue = await import('../src/pages/localEconomyOfflineQueue.js');
+  let items = queue.enqueueOffline([], {
+    clientSubmissionId: 'a', kind: 'ticket', payload: { detail: 'x' },
+  });
+  items = queue.enqueueOffline(items, {
+    clientSubmissionId: 'a', kind: 'ticket', payload: { detail: 'x' },
+  });
+  items = queue.enqueueOffline(items, {
+    clientSubmissionId: 'b', kind: 'appointment', payload: {},
+  });
+  assert.equal(items.length, 2);
+  const applied = queue.applySyncResults(items, [
+    { clientSubmissionId: 'a', status: 'accepted' },
+    { clientSubmissionId: 'b', status: 'rejected', errorCode: 'not_orderable' },
+  ]);
+  assert.equal(applied.accepted, 1);
+  assert.equal(applied.rejected, 1);
+  assert.equal(applied.queue[0].state, 'rejected');
+  const store = new Map();
+  const storage = {
+    getItem: (k) => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, v),
+    removeItem: (k) => store.delete(k),
+  };
+  queue.saveOfflineQueue('user-1', items, storage);
+  assert.equal(queue.loadOfflineQueue('user-1', storage).length, 2);
+  assert.equal(queue.loadOfflineQueue('user-2', storage).length, 0);
+});

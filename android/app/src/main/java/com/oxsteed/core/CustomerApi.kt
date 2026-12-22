@@ -112,9 +112,9 @@ class CustomerApi(
         get("/oxsteed-credit/transactions?limit=20").optJSONArray("transactions")
             .mapObjects(CreditTransaction::fromJson)
 
-    private suspend fun get(path: String): JSONObject = parseObject(request("GET", path, null))
+    internal suspend fun get(path: String): JSONObject = parseObject(request("GET", path, null))
 
-    private suspend fun post(
+    internal suspend fun post(
         path: String,
         body: JSONObject,
         extraHeaders: Map<String, String> = emptyMap(),

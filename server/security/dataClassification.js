@@ -56,6 +56,11 @@ const ENCRYPTED_COLUMNS = new Set([
   // resident, alert detail bound to its creator; both ciphertext only.
   'public.le_contract_milestones.detail_ciphertext',
   'public.le_emergency_alerts.detail_ciphertext',
+  // Local Economy P3 (D-2520..D-2522): care needs, check-in detail and
+  // partner review detail are ciphertext only.
+  'public.le_care_plans.needs_ciphertext',
+  'public.le_safety_checkins.detail_ciphertext',
+  'public.le_partner_reviews.detail_ciphertext',
   // Phase 2 checkpoint 2A (spec 6.5): writers encrypt, legacy plaintext
   // dual-reads until the plaintext sweeper reports zero remaining.
   'public.ccpa_data_exports.content',
@@ -241,6 +246,16 @@ const OVERRIDES = {
   'public.le_market_prices.created_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
   'public.le_emergency_alerts.severity': ['O1', 'plaintext-justified', 'Closed severity enum (info/warning/critical), check-constrained; not user content.'],
   'public.le_contract_milestones.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  // Local Economy P3: idempotency/client submission keys, actor FKs and
+  // closed enums are operational; offline submissions store no payload.
+  'public.le_care_plans.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  'public.le_savings_plans.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  'public.le_safety_checkins.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
+  'public.le_offline_submissions.client_submission_id': ['O1', 'plaintext-justified', 'Client-generated deduplication key for offline sync; carries no user content.'],
+  'public.le_offline_submissions.error_code': ['O1', 'plaintext-justified', 'Closed service error code from offline sync; not user content.'],
+  'public.le_partner_grants.created_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_partner_reviews.decision': ['O1', 'plaintext-justified', 'Closed partner decision enum (approved/rejected), check-constrained; not user content.'],
+  'public.le_partner_grants.scope': ['O1', 'plaintext-justified', 'Closed partner-scope enum, check-constrained; not user content.'],
 };
 
 const O1_JUSTIFICATIONS = {

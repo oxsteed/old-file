@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import '../../pages/LocalEconomyPage.css';
 
-// Local Economy Backbone P1+P2 admin registry (D-2496, D-2501..D-2505). Grant-gated by
+// Local Economy Backbone P1+P2+P3 admin registry (D-2496..D-2524). Grant-gated by
 // manage_operations in the route manifest and on the server. Creating a
 // row never publishes it: residents only see a service when the operator
 // credential is verified, the facility is open and the offering active.
@@ -15,6 +15,8 @@ const FACILITY_KINDS = [
   'farm', 'cooperative_store', 'cold_storage', 'market',
   'shelter', 'emergency_station',
   'community_hall', 'plaza', 'sports_field', 'faith_center',
+  'elder_center', 'care_home', 'funeral_home', 'cemetery',
+  'partner_office', 'relief_center',
 ];
 const OFFERING_KINDS = [
   'utility_account', 'utility_ticket', 'health_appointment',
@@ -24,10 +26,17 @@ const OFFERING_KINDS = [
   'farm_input', 'produce_contract', 'storage_booking', 'group_buy',
   'shelter_booking', 'incident_report',
   'civic_event', 'hall_booking', 'volunteer_shift', 'permit_application',
+  'elder_care_plan', 'caregiver_visit', 'accessibility_support',
+  'funeral_service', 'funeral_savings', 'cemetery_plot',
+  'disaster_relief',
 ];
 const OPERATOR_KINDS = [
   'utility', 'health', 'education', 'municipal', 'cooperative', 'private',
   'housing', 'agriculture', 'safety', 'civic',
+  'elder_care', 'funeral', 'ngo',
+];
+const PARTNER_SCOPES = [
+  'permits_review', 'subsidies_manage', 'reports_read', 'records_read',
 ];
 const ALERT_KINDS = [
   'weather', 'fire', 'flood', 'security', 'health', 'outage',
@@ -45,6 +54,7 @@ export default function LocalEconomyAdmin() {
   const [offering, setOffering] = useState({ kind: 'utility_account', status: 'draft' });
   const [alert, setAlert] = useState({ kind: 'weather', severity: 'info', status: 'draft' });
   const [marketPrice, setMarketPrice] = useState({ status: 'draft' });
+  const [partnerGrant, setPartnerGrant] = useState({ scope: 'reports_read', status: 'active' });
 
   const load = useCallback(async () => {
     try {
@@ -125,6 +135,17 @@ export default function LocalEconomyAdmin() {
             .filter((row) => ['open', 'assigned', 'in_progress'].includes(row.status))
             .reduce((sum, row) => sum + row.n, 0)
         }
+        {' · '}{t('localEconomy.carePlans')}: {
+          (overview.carePlanCounts || []).reduce((sum, row) => sum + row.n, 0)
+        }
+        {' · '}{t('localEconomy.savingsPlans')}: {
+          (overview.savingsCounts || []).reduce((sum, row) => sum + row.n, 0)
+        }
+        {' · '}{t('localEconomy.partnerGrants')}: {
+          (overview.partnerGrants || []).filter((row) => row.status === 'active').length
+        }
+        {' · '}{t('localEconomy.alertAcks')}: {overview.disasterCounts?.alert_acks || 0}
+        {' · '}{t('localEconomy.needsHelpCount')}: {overview.disasterCounts?.needs_help || 0}
       </p>
 
       <section className="le-card">
@@ -375,6 +396,58 @@ export default function LocalEconomyAdmin() {
           ))}
         </ul>
       </section>
+      <section className="le-card">
+        <h2>{t('localEconomy.createPartnerGrant')}</h2>
+        <p>{t('localEconomy.partnerNote')}</p>
+        <div className="le-form">
+          {field('localEconomy.userId', partnerGrant.userId,
+            (v) => setPartnerGrant({ ...partnerGrant, userId: v }))}
+          {select('localEconomy.town', partnerGrant.townId,
+            (v) => setPartnerGrant({ ...partnerGrant, townId: v }),
+            [{ value: '', label: t('localEconomy.town') }, ...townOptions])}
+          {select('localEconomy.operator', partnerGrant.operatorId,
+            (v) => setPartnerGrant({ ...partnerGrant, operatorId: v || undefined }),
+            [{ value: '', label: t('localEconomy.operator') }, ...operatorOptions])}
+          {select('localEconomy.scope', partnerGrant.scope,
+            (v) => setPartnerGrant({ ...partnerGrant, scope: v }),
+            PARTNER_SCOPES.map((scope) => ({
+              value: scope, label: t(`localEconomy.partnerScope_${scope}`),
+            })))}
+          {field('localEconomy.expiresAt', partnerGrant.expiresAt,
+            (v) => setPartnerGrant({ ...partnerGrant, expiresAt: v || undefined }),
+            { type: 'datetime-local' })}
+          <button
+            type="button" className="le-button"
+            onClick={() => run(() => api.post('/admin/local-economy/partner-grants', partnerGrant))}
+          >
+            {t('localEconomy.create')}
+          </button>
+        </div>
+        <ul className="le-list">
+          {(overview.partnerGrants || []).map((item) => (
+            <li key={item.id} className="le-row">
+              <span>
+                <bdi>{item.operator_name || item.town_name}</bdi>
+                {' · '}<bdi>{item.town_name}</bdi>
+                {' · '}{t(`localEconomy.partnerScope_${item.scope}`)}
+                {' · '}{t(`localEconomy.status_${item.status}`)}
+              </span>
+              {item.status === 'active' && (
+                <button
+                  type="button" className="le-button le-button-secondary"
+                  onClick={() => run(() => api.post(
+                    `/admin/local-economy/partner-grants/${item.id}/status`,
+                    { status: 'revoked' },
+                  ))}
+                >
+                  {t('localEconomy.revoke')}
+                </button>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+
     </main>
   );
 }
