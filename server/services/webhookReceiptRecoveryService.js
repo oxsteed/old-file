@@ -15,7 +15,7 @@ const logger = require('../utils/logger');
 const { logAdminAction } = require('./auditService');
 
 function getStripe() {
-  return require('stripe')(process.env.STRIPE_SECRET_KEY);
+  return require('../practice/stripeClient.js').getStripeClient();
 }
 
 // Track D (finding 24): the recovery list gains filters (event type,

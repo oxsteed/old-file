@@ -232,7 +232,7 @@ async function closeAsNoShow({ jobId, reporterId, subjectId, reason, startGuard,
   // did not happen: fail closed instead of closing over a live hold.
   const released = [];
   if (plan.money.stripeAuthorized.length) {
-    const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+    const stripe = require('../practice/stripeClient.js').getStripeClient();
     try {
       // Fix round 7 HIGH: phase 2 under the job lock, money
       // re-classified, canonical release key on every path.

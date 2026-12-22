@@ -2977,7 +2977,7 @@ function getSettlementStripeClient() {
   if (!process.env.STRIPE_SECRET_KEY) {
     throw new AppError('Stripe is unavailable for settlement payouts', 503, 'credit_stripe_unavailable');
   }
-  return require('stripe')(process.env.STRIPE_SECRET_KEY);
+  return require('../practice/stripeClient.js').getStripeClient();
 }
 
 // Resolve the partner's Stripe Connect account for a verified payout.

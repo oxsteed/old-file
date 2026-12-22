@@ -1,7 +1,8 @@
 const crypto = require('crypto');
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const stripe = require('../practice/stripeClient.js').getStripeClient();
 const fetch = require('node-fetch');
 const db = require('../db');
+const { isPracticeMode } = require('../practice/runtime');
 // Review P3-842: utils/pushNotification never exported sendPush, so every
 // completed report crashed the webhook after the DB writes (and Checkr retried).
 // (That util was deleted in notifications item 34; web push now goes through
@@ -30,6 +31,22 @@ function requireIdentitySession(session) {
 exports.initiateBackgroundCheck = async (req, res, next) => {
   try {
     const userId = req.user.id;
+    if (isPracticeMode()) {
+      await db.query(
+        `UPDATE users
+            SET background_check_status = 'passed', background_check_passed = TRUE,
+                background_check_passed_at = COALESCE(background_check_passed_at, NOW()),
+                background_check_expiry = NOW() + INTERVAL '1 year', updated_at = NOW()
+          WHERE id = $1`,
+        [userId],
+      );
+      await db.query(
+        `UPDATE helper_profiles SET is_background_checked = TRUE, updated_at = NOW()
+          WHERE user_id = $1`,
+        [userId],
+      );
+      return res.json({ status: 'passed', result: 'clear', practice: true });
+    }
     const { rows: users } = await db.query(
       'SELECT email, first_name, last_name, phone, zip_code FROM users WHERE id = $1', [userId]
     );
@@ -266,6 +283,31 @@ exports.getBackgroundCheckStatus = async (req, res, next) => {
 exports.createIdentitySession = async (req, res, next) => {
   try {
     const userId = req.user.id;
+
+    if (isPracticeMode()) {
+      await db.query(
+        `UPDATE users
+            SET identity_verified = TRUE,
+                identity_verified_at = COALESCE(identity_verified_at, NOW()),
+                didit_status = 'verified', didit_verified_at = COALESCE(didit_verified_at, NOW()),
+                updated_at = NOW()
+          WHERE id = $1`,
+        [userId],
+      );
+      await db.query(
+        `UPDATE helper_profiles SET is_identity_verified = TRUE, updated_at = NOW()
+          WHERE user_id = $1`,
+        [userId],
+      );
+      const returnUrl = new URL('/settings?identity=complete&practice=1', process.env.CLIENT_URL || process.env.APP_URL);
+      return res.json({
+        url: returnUrl.toString(),
+        sessionId: `practice_${crypto.randomUUID()}`,
+        status: 'verified',
+        practice: true,
+      });
+    }
+    if (!stripe) return next(new AppError('Identity verification is temporarily unavailable', 503, 'identity_verification_unavailable'));
 
     const session = await stripe.identity.verificationSessions.create({
       type: 'document',

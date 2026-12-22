@@ -31,7 +31,7 @@ const payoutRails = require('./payoutRails');
 let stripe;
 try {
   if (process.env.STRIPE_SECRET_KEY) {
-    stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+    stripe = require('../practice/stripeClient.js').getStripeClient();
   }
 } catch (_) {
   /* Stripe not available in this environment — fee collection will be skipped */

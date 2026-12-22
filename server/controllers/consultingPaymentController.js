@@ -1,5 +1,5 @@
 const db = require('../db');
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const stripe = require('../practice/stripeClient.js').getStripeClient();
 const logger = require('../utils/logger');
 const { processExternalRefund } = require('../services/externalRefundService');
 // D-2066: a refund voids or holds the unpaid session payable in the

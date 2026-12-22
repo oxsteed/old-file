@@ -127,6 +127,15 @@ async function eraseUser(client, userId) {
     const growthSummary = await require('../growth/rights').erase(client,userId);
     summary.growth = growthSummary;
   }
+  await client.query(
+    `UPDATE practice_account_links
+        SET status = 'pending_deletion',
+            deleted_at = COALESCE(deleted_at, NOW()),
+            deletion_requested_at = COALESCE(deletion_requested_at, NOW()),
+            deletion_sent_at = NULL
+      WHERE user_id = $1 AND status <> 'deleted'`,
+    [userId],
+  );
   // Review P3-6-F03: capture the profile photo before it is cleared so the
   // storage object can be queued for deletion instead of orphaned.
   let oldPhotoUrl = null;

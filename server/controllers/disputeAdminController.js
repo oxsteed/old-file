@@ -8,7 +8,7 @@ const { logAdminAction }    = require('../services/auditService');
 const logger                = require('../utils/logger');
 const { withTransaction }   = require('../utils/transaction');
 const { mapResolutionToEscrowStatus } = require('../utils/disputeResolution');
-const stripe = process.env.STRIPE_SECRET_KEY ? require('stripe')(process.env.STRIPE_SECRET_KEY) : null;
+const stripe = require('../practice/stripeClient.js').getStripeClient();
 const { processPaymentRefund } = require('../services/paymentRefundService');
 const { sendMoneyMovementGateResult } = require('../utils/dualApprovalHttp');
 

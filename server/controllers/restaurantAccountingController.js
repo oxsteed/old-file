@@ -1,6 +1,7 @@
 'use strict';
 
 const pool = require('../db');
+const { isPracticeMode } = require('../practice/runtime');
 const { strictInteger } = require('../utils/strictInteger');
 const { attachScope, requireBrand } = require('../services/restaurantReviewScope');
 const AppError = require('../utils/appError');
@@ -12,6 +13,12 @@ const { withTransaction } = require('../utils/transaction');
 const { logBusinessAction } = require('../services/businessAuditLog');
 const { getLocationScope } = require('../services/restaurantLocationAccessService');
 
+function rejectPracticeProviderCall(res) {
+  if (!isPracticeMode()) return false;
+  res.status(403).json({ error: 'External accounting providers are disabled in practice mode.', code: 'practice_external_integration_disabled' });
+  return true;
+}
+
 async function loadIntegration(req) {
   const restaurant=await access(req);
   const provider=accounting.normalizeProvider(req.params.provider);
@@ -19,16 +26,16 @@ async function loadIntegration(req) {
   if(!integration)throw new AppError('Configure the provider company first',409,'accounting_provider_not_ready');
   return {restaurant,integration};
 }
-exports.startOAuth=async(req,res,next)=>{try{
+exports.startOAuth=async(req,res,next)=>{if(rejectPracticeProviderCall(res))return;try{
   const {integration}=await loadIntegration(req);
   res.json(await require('../services/restaurantAccountingProvider').startOAuth(integration,req.user.id));
 }catch(error){next(error);}};
-exports.finishOAuth=async(req,res,next)=>{try{
+exports.finishOAuth=async(req,res,next)=>{if(rejectPracticeProviderCall(res))return;try{
   const {restaurant,integration}=await loadIntegration(req);
   const result=await require('../services/restaurantAccountingProvider').finishOAuth(integration,req.user.id,req.accountingOAuthQuery||{},client=>logBusinessAction(req,{business_id:restaurant.business_id,action:'restaurant.accounting.oauth_connected',target_type:'accounting_integration',target_id:integration.id,client,throwOnError:true}));
   res.set('Cache-Control','no-store').json(result);
 }catch(error){next(error);}};
-exports.reconcileExport=async(req,res,next)=>{try{
+exports.reconcileExport=async(req,res,next)=>{if(rejectPracticeProviderCall(res))return;try{
   const restaurant=await access(req);
   const {rows:[batch]}=await pool.query('SELECT * FROM restaurant_accounting_exports WHERE restaurant_id=$1 AND id=$2',[restaurant.id,require('../utils/restaurantReviewValidation').integer(req.params.exportId,'exportId')]);
   if(!batch)throw new AppError('Accounting export not found',404,'accounting_export_not_found');
@@ -81,6 +88,7 @@ exports.listExports = async (req, res, next) => {
 };
 
 exports.upsert = async (req, res, next) => {
+  if (rejectPracticeProviderCall(res)) return;
   try {
     const restaurant = await access(req);
     const result = await withTransaction(pool, async (client) => {
@@ -105,6 +113,7 @@ exports.upsert = async (req, res, next) => {
 };
 
 exports.queueJournal = async (req, res, next) => {
+  if (rejectPracticeProviderCall(res)) return;
   try {
     const restaurant = await access(req);
     const provider = accounting.normalizeProvider(req.params.provider);

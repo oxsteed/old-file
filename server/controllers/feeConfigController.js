@@ -2,7 +2,7 @@ const db = require('../db');
 const crypto = require('crypto');
 const { invalidateCache, DEFAULTS } = require('../utils/feeCalculator');
 const { invalidateTrialCache, DEFAULT_TRIAL_DURATION_DAYS } = require('../utils/trial');
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const stripe = require('../practice/stripeClient.js').getStripeClient();
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 

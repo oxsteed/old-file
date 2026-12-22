@@ -27,6 +27,7 @@ const nodemailer = require('nodemailer');
 const logger = require('../utils/logger');
 const { maskEmail } = require('../utils/directQuote');
 const { sanitizeDisplayName } = require('../utils/sanitizeDisplayName');
+const { isPracticeMode } = require('../practice/runtime');
 
 /**
  * Build a nodemailer transporter from an SMTP config object.
@@ -68,6 +69,19 @@ function buildTransport(cfg) {
  *                                       platform account.
  */
 async function send({ to, subject, html, text, from, smtpConfig, idempotencyKey, headers }) {
+  if (isPracticeMode()) {
+    const { captureOutboundMessage } = require('./practiceInboxService');
+    const captured = await captureOutboundMessage({
+      channel: 'email', to, subject, body: text || html || '',
+      context: { source: 'email_service' },
+    });
+    if (!captured.captured) {
+      const error = new Error('Practice inbox is unavailable');
+      error.code = 'practice_inbox_unavailable';
+      throw error;
+    }
+    return { messageId: captured.id, provider: 'practice_inbox' };
+  }
   let transporter;
   let fromAddress;
 

@@ -5,6 +5,7 @@ const logger = require('../utils/logger');
 // verifyPhoneWithOTP, which call crypto.createHash with no top-level require
 // (generateOTP only has a function-scoped one).
 const crypto = require('crypto');
+const { isPracticeMode } = require('../practice/runtime');
 
 const client = process.env.TWILIO_ACCOUNT_SID && process.env.TWILIO_AUTH_TOKEN
   ? twilio(process.env.TWILIO_ACCOUNT_SID, process.env.TWILIO_AUTH_TOKEN)
@@ -243,8 +244,8 @@ async function sendSMSIfOptedIn(userId, messageBody, notificationType, orderId =
     let result;
     try {
       result = isOrderSms
-        ? await sendConfiguredSMS(phone_number, messageBody)
-        : await sendTwilioSMS(phone_number, messageBody);
+        ? await sendConfiguredSMS(phone_number, messageBody, userId)
+        : await sendTwilioSMS(phone_number, messageBody, userId);
     } catch (sendErr) {
       // Item 51: a definitive failure must not burn a budget slot. Release
       // the reservation when the provider rejected the send (an HTTP
@@ -288,7 +289,17 @@ async function sendSMSIfOptedIn(userId, messageBody, notificationType, orderId =
 }
 
 // Send SMS via Twilio API
-async function sendTwilioSMS(phoneNumber, messageBody) {
+async function sendTwilioSMS(phoneNumber, messageBody, userId = null) {
+  if (isPracticeMode()) {
+    const { captureOutboundMessage } = require('./practiceInboxService');
+    const captured = await captureOutboundMessage({
+      channel: 'sms', to: phoneNumber, body: messageBody, userId,
+      context: { source: 'twilio_notification' },
+    });
+    return captured.captured
+      ? { sid: `practice_${captured.id}`, status: 'queued' }
+      : { sid: null, status: 'not_captured' };
+  }
   try {
     if (!client) {
       logger.warn('Twilio credentials not configured, SMS not sent');
@@ -518,6 +529,16 @@ async function sendDirectSMS(phoneNumber, messageBody, options = {}) {
 // context (OTP and job-alert messages). Keeping this in the notification
 // service avoids a second Twilio client with different configuration rules.
 async function sendTransactionalSMS(phoneNumber, messageBody, options = {}) {
+  if (isPracticeMode()) {
+    const { captureOutboundMessage } = require('./practiceInboxService');
+    const captured = await captureOutboundMessage({
+      channel: 'sms', to: phoneNumber, body: messageBody, userId: options.userId || null,
+      context: { source: 'transactional_sms' },
+    });
+    return captured.captured
+      ? { success: true, sid: `practice_${captured.id}`, provider: 'practice_inbox' }
+      : { success: false, error: 'Practice inbox is unavailable' };
+  }
   if (!client || !process.env.TWILIO_PHONE_NUMBER) {
     return { success: false, error: 'Twilio not configured' };
   }
@@ -539,7 +560,20 @@ async function sendTransactionalSMS(phoneNumber, messageBody, options = {}) {
 // Support channel delivery must never use the legacy mock fallback. Returning
 // a provider error lets the caller persist an honest failed attempt instead of
 // telling an agent that an SMS was sent when Twilio is unavailable.
-async function sendConfiguredSMS(phoneNumber, messageBody) {
+async function sendConfiguredSMS(phoneNumber, messageBody, userId = null) {
+  if (isPracticeMode()) {
+    const { captureOutboundMessage } = require('./practiceInboxService');
+    const captured = await captureOutboundMessage({
+      channel: 'sms', to: phoneNumber, body: messageBody, userId,
+      context: { source: 'configured_sms' },
+    });
+    if (!captured.captured) {
+      const error = new Error('Practice inbox is unavailable');
+      error.code = 'practice_inbox_unavailable';
+      throw error;
+    }
+    return { sid: `practice_${captured.id}`, status: 'queued' };
+  }
   if (!isTwilioConfigured()) {
     const error = new Error('Twilio is not configured');
     error.code = 'provider_not_configured';

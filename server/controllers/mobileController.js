@@ -31,9 +31,7 @@ const accessFlags = require('../services/access/flags');
 const { isHelperActor } = require('../middleware/requireAccess');
 const { GALLERY_MAX_PHOTOS } = require('../utils/helperLegsCore');
 
-const stripe = process.env.STRIPE_SECRET_KEY
-  ? require('stripe')(process.env.STRIPE_SECRET_KEY)
-  : null;
+const stripe = require('../practice/stripeClient.js').getStripeClient();
 
 const VALID_PROVIDERS = new Set(['apns', 'fcm']);
 const VALID_PLATFORMS = new Set(['ios', 'android', 'web']);

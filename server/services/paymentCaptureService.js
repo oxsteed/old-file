@@ -6,7 +6,6 @@
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
-const Stripe = require('stripe');
 const { logAdminAction } = require('./auditService');
 const { markJobPayoutPaid } = require('./jobPayoutState');
 const payoutRails = require('./payoutRails');
@@ -48,7 +47,7 @@ async function auditPaymentCapture(client, { payment, actorUserId, chargeId = nu
   });
 }
 
-const stripe = new Stripe(process.env.STRIPE_SECRET_KEY);
+const stripe = require('../practice/stripeClient.js').getStripeClient();
 const chargeModel = require('./stripeChargeModel');
 const { currencyExponent } = require('../validation/money');
 const { notifyRefundIssued } = require('./refundNotification');

@@ -1,7 +1,7 @@
 'use strict';
 
 const pool = require('../db');
-const stripe = process.env.STRIPE_SECRET_KEY ? require('stripe')(process.env.STRIPE_SECRET_KEY) : null;
+const stripe = require('../practice/stripeClient.js').getStripeClient();
 const AppError = require('../utils/appError');
 const { withTransaction } = require('../utils/transaction');
 const { logAdminAction } = require('./auditService');

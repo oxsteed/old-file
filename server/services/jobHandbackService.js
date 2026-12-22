@@ -176,7 +176,7 @@ async function handBack(userId, jobId, body = {}) {
   // is still hired and the hold is still in place.
   const releasedPayments = [];
   if (plan.money.stripeAuthorized.length) {
-    const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+    const stripe = require('../practice/stripeClient.js').getStripeClient();
     try {
       // Stamp initiation before the Stripe call (own commit: it
       // exempts the pending-refund retry from the after-start

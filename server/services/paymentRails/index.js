@@ -398,7 +398,7 @@ async function onCancelled(jobId) {
     [jobId]
   );
   if (!held.length) return;
-  const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+  const stripe = require('../../practice/stripeClient.js').getStripeClient();
   const chargeModel = require('../stripeChargeModel');
   for (const payment of held) {
     // Fix round 8: refund under the payment row lock, the same

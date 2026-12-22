@@ -5,9 +5,7 @@
 
 const pool = require('../db');
 const logger = require('../utils/logger');
-const stripe = process.env.STRIPE_SECRET_KEY
-  ? require('stripe')(process.env.STRIPE_SECRET_KEY)
-  : null;
+const stripe = require('../practice/stripeClient.js').getStripeClient();
 const { refundWalletDebitForReference } = require('../services/foodWalletService');
 const {
   canonicalFoodPaymentMode,

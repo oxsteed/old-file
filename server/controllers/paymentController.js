@@ -1,5 +1,6 @@
 const pool = require('../db');
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const stripe = require('../practice/stripeClient.js').getStripeClient();
+const { isPracticeMode } = require('../practice/runtime');
 const {
   validate,
   rules
@@ -122,7 +123,7 @@ async function refreshConnectAccountStatus(userId, accountRow, opts = {}) {
     charges_enabled: false,
     payouts_enabled: false
   };
-  if (!process.env.STRIPE_SECRET_KEY || !accountRow.stripe_account_id) {
+  if ((!process.env.STRIPE_SECRET_KEY && !isPracticeMode()) || !accountRow.stripe_account_id) {
     return unavailable;
   }
   // Review P3-1-F15: payment paths must not do a live Stripe retrieve on
@@ -217,7 +218,7 @@ function sanitizeOnboardingReturnPath(value) {
 
 exports.createConnectAccount = async (req, res, next) => {
   try {
-    if (!process.env.STRIPE_SECRET_KEY) {
+    if (!process.env.STRIPE_SECRET_KEY && !isPracticeMode()) {
       throw new AppError('Stripe is not configured on the server.', 503, 'stripe_not_configured');
     }
     const returnPath = sanitizeOnboardingReturnPath(req.body && req.body.return_path);
@@ -801,7 +802,7 @@ exports.getPayoutBalance = async (req, res, next) => {
     if (!account?.stripe_account_id) {
       return res.json({ connected: false, payouts_enabled: false, tax_identity: taxIdentity });
     }
-    if (!process.env.STRIPE_SECRET_KEY) {
+    if (!process.env.STRIPE_SECRET_KEY && !isPracticeMode()) {
       return res.json({ connected: true, payouts_enabled: Boolean(account.payouts_enabled), configured: false, tax_identity: taxIdentity });
     }
     const balance = await stripe.balance.retrieve({ stripeAccount: account.stripe_account_id });
@@ -867,7 +868,7 @@ exports.requestInstantPayout = async (req, res, next) => {
     if (!refreshedAccount.payouts_enabled) {
       throw new AppError('Payouts are not enabled yet. Finish Stripe onboarding before requesting instant payout.', 400, 'payouts_not_enabled');
     }
-    if (!process.env.STRIPE_SECRET_KEY) {
+    if (!process.env.STRIPE_SECRET_KEY && !isPracticeMode()) {
       return res.status(202).json({
         status: 'pending',
         message: 'Payout account is ready. Stripe is not configured in this environment, so no payout was created.'

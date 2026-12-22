@@ -5,7 +5,7 @@ const { withTransaction } = require('../utils/transaction');
 const { processMarketplaceRefund } = require('../services/marketplaceRefundService');
 const { sendMoneyMovementGateResult } = require('../utils/dualApprovalHttp');
 const { sendNotification } = require('../services/notificationService');
-const stripe = process.env.STRIPE_SECRET_KEY ? require('stripe')(process.env.STRIPE_SECRET_KEY) : null;
+const stripe = require('../practice/stripeClient.js').getStripeClient();
 const { releaseStockForOrder, reconcileOrderPaymentBeforeCancel } = require('../services/marketplaceStock');
 
 // ADM-063: allowed marketplace order status transitions. Mirrors the
