@@ -95,6 +95,18 @@ async function setListFlag(req, res, { table, flag, on }) {
         [userId, parsed.key]
       );
     }
+    // D-2464: triage state is per user, so every other session of the
+    // same user reconciles from this event instead of toggling from a
+    // stale row and naming the wrong direction in its toast.
+    try {
+      socketService.broadcastToUser(userId, 'conversation:list_flag_updated', {
+        conversationId: parsed.key, flag, value: on,
+      });
+    } catch (socketError) {
+      logger.warn('Failed to broadcast conversation list flag', {
+        conversationId: parsed.key, flag, error: socketError.message,
+      });
+    }
     return res.json({ [flag]: on, conversationId: parsed.key });
   } catch (err) {
     return sendError(res, err, `Failed to update conversation ${flag}`);

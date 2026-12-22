@@ -574,8 +574,13 @@ export default function App() {
   function SupportWidgetGate() {
     const { pathname } = useLocation();
     const isMediaPage = /^\/media(?:\/|$)/.test(pathname);
+    // D-2467: Messages carries its own single Help home in the list
+    // footer. The global launcher over it was a second support door
+    // with a second composer and draft.
+    const isMessagesPage = /^\/(?:messages|helper\/messages)(?:\/|$)/.test(pathname)
+      || /^\/business\/[^/]+\/workspace\/messages(?:\/|$)/.test(pathname);
     // Item 12: the full page is the chat; no floating panel over it.
-    if (isMediaPage || pathname === '/support/chat' || pathname === '/support/chat/') return null;
+    if (isMediaPage || isMessagesPage || pathname === '/support/chat' || pathname === '/support/chat/') return null;
     return <SupportWidget />;
   }
 

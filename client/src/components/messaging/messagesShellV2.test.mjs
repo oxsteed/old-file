@@ -28,7 +28,7 @@ test('wrong-person leak: composer clears and guards every per-thread state', () 
     'setCaptions({})',
     'setSafetyCheck(null)',
     'setSizeWarning(null)',
-    'uploadAbortRef.current?.abort()',
+    'uploadAbortRef.current.clear()',
   ]) {
     assert.ok(composer.includes(clear), `composer must clear ${clear} on thread switch`);
   }
@@ -190,4 +190,57 @@ test('live review expansion D-2413..D-2416: session, search truth, feedback, ove
   assert.match(attachments, /msgMedia\.videoLoadFailed/);
   assert.match(translate, /messages\.translateUnavailable/);
   assert.ok(!css.includes('column-reverse'), 'column-reverse hack stays deleted');
+});
+
+test('root classes D-2464..D-2467: row truth, fetch truth, send truth, one overlay/support', () => {
+  const workspace = read('MessagingWorkspace.jsx');
+  const thread = read('ConversationThread.jsx');
+  const composer = read('ConversationComposer.jsx');
+  const gif = read('GifPicker.jsx');
+  const footer = read('MessagesListFooter.jsx');
+  const settings = read('MessageSettingsPanel.jsx');
+  const hook = readFileSync(join(here, '../../hooks/useConversationChat.js'), 'utf8');
+  const outbox = read('OutboxQueue.js');
+  const reactions = readFileSync(join(here, '../MessageReactions.tsx'), 'utf8');
+  const app = readFileSync(join(here, '../../App.jsx'), 'utf8');
+  const listController = readFileSync(join(here, '../../../../server/controllers/messageListController.js'), 'utf8');
+  const controller = readFileSync(join(here, '../../../../server/controllers/messageController.js'), 'utf8');
+
+  // D-2464 one row truth: archived and guest rows carry flags, the
+  // mutation response names the toast, other sessions reconcile.
+  assert.match(controller, /'guest-' \|\| g\.id::text\) AS is_pinned/);
+  assert.ok((controller.match(/AS is_pinned/g) || []).length >= 3, 'active, guest, archived rows carry is_pinned');
+  assert.match(listController, /conversation:list_flag_updated/);
+  assert.match(workspace, /setArchivedConversations\(apply\)/);
+  assert.match(workspace, /const confirmed = typeof data\?\.pinned === 'boolean'/);
+  assert.match(workspace, /const confirmed = typeof data\?\.muted === 'boolean'/);
+  assert.match(workspace, /socket\.on\('conversation:list_flag_updated'/);
+
+  // D-2465 fetch truth: latest wins, URL re-drives list state.
+  assert.match(workspace, /convFetchSeqRef/);
+  assert.match(workspace, /archivedFetchSeqRef/);
+  assert.ok(!workspace.includes('if (archivedLoading) return;'), 'archived refresh is not dropped by the loading guard');
+  assert.match(workspace, /searchParams\.get\('q'\)/);
+
+  // D-2466 send truth: outbox keeps payload, flush slots are correct,
+  // failures name the wait, broken GIF tiles leave, uploads all abort.
+  assert.match(outbox, /metadata: metadata \|\| null/);
+  assert.match(hook, /entry\.metadata \|\| null,[\s\S]*entry\.replyToMessageId/);
+  assert.match(hook, /messages\.sendFailedRetry/);
+  assert.match(hook, /status === 429[\s\S]*messages\.rateLimitedWait/);
+  assert.match(gif, /brokenIds/);
+  assert.match(gif, /onError=/);
+  assert.match(composer, /uploadAbortRef = useRef\(new Set\(\)\)/);
+
+  // D-2467 one overlay and support home, settings rollback, reactions
+  // on tokens with button semantics.
+  assert.ok(!/setShow(QuoteSchedule|HeaderPay|CreditRefund|ThreadSearch)\(true\)/.test(thread), 'no overlay opener bypasses the manager');
+  assert.match(thread, /openThreadOverlay\('search', !showThreadSearch\)/);
+  assert.match(app, /isMessagesPage/);
+  assert.match(workspace, /<MessagesListFooter key=\{userId \|\| 'anon'\}/);
+  assert.match(footer, /supportAttachFirstOnly/);
+  assert.ok(!footer.includes('Springfield'), 'no Springfield literal in the messages footer');
+  assert.match(settings, /setTranslate\(previous\)/);
+  assert.match(reactions, /msg-reaction-chip/);
+  assert.ok(!reactions.includes('bg-gray-'), 'reactions carry no hardcoded gray surface');
 });

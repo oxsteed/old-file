@@ -113,7 +113,9 @@ const ConversationComposer = forwardRef(function ConversationComposer({
   // Slice D (item 37): a photo still over 5 MB after compression waits for
   // an explicit send-anyway before its upload starts.
   const [sizeWarning, setSizeWarning] = useState(null);
-  const uploadAbortRef = useRef(null);
+  // D-2466: every in-flight upload owns a controller. One shared ref
+  // meant cancel and thread-switch abort reached only the last upload.
+  const uploadAbortRef = useRef(new Set());
   const fileInputRef = useRef(null);
   const imageInputRef = useRef(null);
   const textareaRef = inputRef;
@@ -130,11 +132,13 @@ const ConversationComposer = forwardRef(function ConversationComposer({
       setScheduled([]);
       return;
     }
+    const requestedConversationId = conversationId;
     try {
       const { data } = await api.get(`/messages/conversations/${conversationId}/scheduled`);
+      if (conversationIdRef.current !== requestedConversationId) return;
       setScheduled(Array.isArray(data) ? data : []);
     } catch {
-      setScheduled([]);
+      if (conversationIdRef.current === requestedConversationId) setScheduled([]);
     }
   }, [conversationId]);
 
@@ -147,7 +151,8 @@ const ConversationComposer = forwardRef(function ConversationComposer({
   const conversationIdRef = useRef(conversationId);
   conversationIdRef.current = conversationId;
   useEffect(() => {
-    uploadAbortRef.current?.abort();
+    for (const controller of uploadAbortRef.current) controller.abort();
+    uploadAbortRef.current.clear();
     setPendingAttachments([]);
     setAltTexts({});
     setCaptions({});
@@ -190,9 +195,16 @@ const ConversationComposer = forwardRef(function ConversationComposer({
     if (found) {
       setMention({ ...found, activeIndex: 0 });
       if (members === null && conversationId) {
+        const requestedConversationId = conversationId;
         api.get(`/messages/conversations/${conversationId}/members`)
-          .then(({ data }) => setMembers(Array.isArray(data) ? data : []))
-          .catch(() => setMembers([]));
+          .then(({ data }) => {
+            if (conversationIdRef.current === requestedConversationId) {
+              setMembers(Array.isArray(data) ? data : []);
+            }
+          })
+          .catch(() => {
+            if (conversationIdRef.current === requestedConversationId) setMembers([]);
+          });
       }
     } else {
       setMention(null);
@@ -223,6 +235,12 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         return;
       }
     }
+    if (event.key === 'Escape' && (popover || plusOpen)) {
+      event.preventDefault();
+      closePopovers();
+      setPlusOpen(false);
+      return;
+    }
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault();
       submit();
@@ -248,7 +266,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
   const runUpload = async (file) => {
     const uploadConversationId = conversationId;
     const controller = new AbortController();
-    uploadAbortRef.current = controller;
+    uploadAbortRef.current.add(controller);
     setUploadingCount((count) => count + 1);
     setUploadProgress(0);
     setUploadName(file.name || '');
@@ -276,7 +294,7 @@ const ConversationComposer = forwardRef(function ConversationComposer({
       setUploadingCount((count) => Math.max(0, count - 1));
       setUploadProgress(null);
       setUploadName('');
-      uploadAbortRef.current = null;
+      uploadAbortRef.current.delete(controller);
     }
   };
 
@@ -326,7 +344,8 @@ const ConversationComposer = forwardRef(function ConversationComposer({
   }));
 
   const cancelUpload = () => {
-    uploadAbortRef.current?.abort();
+    for (const controller of uploadAbortRef.current) controller.abort();
+    uploadAbortRef.current.clear();
   };
 
   const handleFileChange = async (event) => {
@@ -369,7 +388,9 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         ]);
       }
     } catch {
-      toast.error(t('messages.attachUploadFailed'));
+      if (conversationIdRef.current === uploadConversationId) {
+        toast.error(t('messages.attachUploadFailed'));
+      }
     } finally {
       setUploadingCount((count) => Math.max(0, count - 1));
     }

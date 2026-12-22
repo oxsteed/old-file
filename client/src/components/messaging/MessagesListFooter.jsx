@@ -99,14 +99,27 @@ export default function MessagesListFooter({ userId = null }) {
     const file = event.target.files?.[0];
     event.target.value = '';
     if (!file) return;
+    // D-2467: validate before reading. The escalation endpoint accepts
+    // one png/jpeg/webp screenshot; anything else failed silently or
+    // was dropped on reply.
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setSendError(t('msgShell.supportAttachInvalid'));
+      return;
+    }
     const reader = new FileReader();
-    reader.onload = () => setAttachment({ name: file.name, dataUrl: String(reader.result || '') });
+    reader.onload = () => { setSendError(''); setAttachment({ name: file.name, dataUrl: String(reader.result || '') }); };
+    reader.onerror = () => setSendError(t('msgShell.supportAttachInvalid'));
     reader.readAsDataURL(file);
   };
 
   const sendHelp = async () => {
     const content = draft.trim();
     if (!content || sending) return;
+    if (attachment && help.ticketId) {
+      // The reply endpoint carries no image; never silently drop it.
+      setSendError(t('msgShell.supportAttachFirstOnly'));
+      return;
+    }
     setSending(true);
     setSendError('');
     setSentNote(false);
@@ -172,7 +185,6 @@ export default function MessagesListFooter({ userId = null }) {
       {expanded && (
         <div className="msg-list-legal-expanded">
           <p>{`© ${year} ${t('footer.copyrightSuffix')}`}</p>
-          <p>{t('footer.connectingNeighbors', { city: 'Springfield', state: 'OH' })}</p>
           <nav aria-label={t('msgShell.legal')}>
             {LEGAL_LINKS.map(([to, labelKey]) => (
               <Link key={to} to={to} data-track-private>{t(labelKey)}</Link>
@@ -246,16 +258,18 @@ export default function MessagesListFooter({ userId = null }) {
                 onChange={pickAttachment}
                 aria-label={t('msgShell.supportAttach')}
               />
-              <button
-                type="button"
-                className="msg-help-icon-btn"
-                aria-label={t('msgShell.supportAttach')}
-                title={t('msgShell.supportAttach')}
-                onClick={() => fileRef.current?.click()}
-                data-track-private
-              >
-                <Paperclip size={16} aria-hidden />
-              </button>
+              {!help.ticketId && (
+                <button
+                  type="button"
+                  className="msg-help-icon-btn"
+                  aria-label={t('msgShell.supportAttach')}
+                  title={t('msgShell.supportAttach')}
+                  onClick={() => fileRef.current?.click()}
+                  data-track-private
+                >
+                  <Paperclip size={16} aria-hidden />
+                </button>
+              )}
               <textarea
                 value={draft}
                 onChange={(event) => setDraft(event.target.value)}

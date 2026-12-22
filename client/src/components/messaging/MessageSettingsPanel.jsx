@@ -45,6 +45,7 @@ export default function MessageSettingsPanel({
   if (!open) return null;
 
   const saveTranslate = async (next) => {
+    const previous = translate;
     setTranslate(next);
     onTranslatePrefsChange?.(next);
     if (!conversationId) return;
@@ -57,6 +58,10 @@ export default function MessageSettingsPanel({
         onTranslatePrefsChange?.(data.prefs);
       }
     } catch {
+      // D-2467: a failed save rolls back. Keeping the optimistic value
+      // showed a language the server never stored.
+      setTranslate(previous);
+      onTranslatePrefsChange?.(previous);
       setTranslateError(t('msgA11y.translatePrefsFailed'));
     } finally {
       setTranslateSaving(false);

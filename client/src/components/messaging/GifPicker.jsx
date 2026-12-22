@@ -18,6 +18,9 @@ export default function GifPicker({ onInsert, onClose }) {
   const [results, setResults] = useState(GIF_CATALOG);
   const [loading, setLoading] = useState(false);
   const [usedFallback, setUsedFallback] = useState(false);
+  // D-2466: a GIF tile that fails to load leaves the grid with a named
+  // note instead of rendering a broken image that inserts dead media.
+  const [brokenIds, setBrokenIds] = useState(() => new Set());
   const requestIdRef = useRef(0);
 
   useEffect(() => {
@@ -90,8 +93,11 @@ export default function GifPicker({ onInsert, onClose }) {
       {!loading && results.length === 0 && (
         <p className="msg-composer-popover-note">{t('msgComposer.gifNoResults')}</p>
       )}
+      {brokenIds.size > 0 && (
+        <p className="msg-composer-popover-note" role="status">{t('msgMedia.imageLoadFailed')}</p>
+      )}
       <div className="msg-composer-gif-grid">
-        {results.map((gif) => (
+        {results.filter((gif) => !brokenIds.has(gif.id)).map((gif) => (
           <button
             key={gif.id}
             type="button"
@@ -100,7 +106,12 @@ export default function GifPicker({ onInsert, onClose }) {
             aria-label={gif.title}
             title={gif.title} data-track="ui.7a9caa559b.2"
           >
-            <img src={gif.url} alt={gif.title} loading="lazy" />
+            <img
+              src={gif.url}
+              alt={gif.title}
+              loading="lazy"
+              onError={() => setBrokenIds((previous) => new Set(previous).add(gif.id))}
+            />
           </button>
         ))}
       </div>
