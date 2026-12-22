@@ -30,7 +30,9 @@ export function footerNavigation(user, { showSupportWorkspace = false, visibilit
     // guest entry point to the page that opens every other area.
     link('/access', 'footer.access'),
   ];
-  const services = [link('/direct', 'footer.direct'), link('/pro', 'footer.pro'), link('/delivery', 'footer.delivery')];
+  // D-2472: Pro is invite-only under control-state, so it has no public
+  // footer entry. Invited helpers reach it through their account surface.
+  const services = [link('/direct', 'footer.direct'), link('/delivery', 'footer.delivery')];
   if (visibility.oxsteedMedia) services.push(link('/media', 'footer.media'));
   if (visibility.productMarketplace) services.push(link('/products', 'footer.products'));
   services.push(link('/food-trucks', 'footer.foodTruckDirectory'));

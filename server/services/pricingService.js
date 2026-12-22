@@ -6,13 +6,16 @@
 
 const pool = require('../db');
 const logger = require('../utils/logger');
+const { PRO_PLAN } = require('../validation/pricingPlans');
 
 // Cache pricing data to avoid DB hits
 const priceCache = new Map();
 const CACHE_TTL_MS = 15 * 60 * 1000; // 15 minutes
 let cacheTimestamp = 0;
 
-const DEFAULT_PRICE_CENTS = 2900; // $29 USD
+// D-2472: derive the fallback from the shared Pro plan registry source;
+// the stale $29 literal disagreed with Pro/Upgrade and the pricing registry.
+const DEFAULT_PRICE_CENTS = PRO_PLAN.monthlyMinorUsd;
 const DEFAULT_CURRENCY = 'USD';
 const DEFAULT_COUNTRY = 'US';
 

@@ -6,6 +6,8 @@ import { ChevronDown, Maximize2, Minus, Paperclip, Send, X } from 'lucide-react'
 import api from '../../api/axios';
 import OxSteedIcon from '../OxSteedIcon';
 import { useCookieConsentContext } from '../../context/CookieConsentContext';
+import { legalLinksForSurface } from '../../shared/legalLinks.js';
+import { isPageHiddenCached } from '../../utils/pageVisibilityMatch.js';
 
 /**
  * Essential footer for the messages list pane (mobile refactor v2).
@@ -25,15 +27,6 @@ import { useCookieConsentContext } from '../../context/CookieConsentContext';
  * escalation page.
  */
 
-const LEGAL_LINKS = [
-  ['/terms', 'footer.terms'],
-  ['/legal/credit-terms', 'footer.creditTerms'],
-  ['/privacy', 'footer.privacy'],
-  ['/security', 'footer.security'],
-  ['/cookie-policy', 'footer.cookiePolicy'],
-  ['/do-not-sell', 'footer.doNotSell'],
-  ['/accessibility', 'footer.accessibility'],
-];
 
 function storageKey(kind, userId) {
   return `oxs:msg-${kind}:${userId || 'anon'}`;
@@ -186,8 +179,8 @@ export default function MessagesListFooter({ userId = null }) {
         <div className="msg-list-legal-expanded">
           <p>{`© ${year} ${t('footer.copyrightSuffix')}`}</p>
           <nav aria-label={t('msgShell.legal')}>
-            {LEGAL_LINKS.map(([to, labelKey]) => (
-              <Link key={to} to={to} data-track-private>{t(labelKey)}</Link>
+            {legalLinksForSurface('messages', { isHidden: isPageHiddenCached }).map((link) => (
+              <Link key={link.key} to={link.path} data-track-private>{t(link.labelKey)}</Link>
             ))}
             <button type="button" onClick={openSettings} data-track-private>
               {t('footer.manageCookies')}

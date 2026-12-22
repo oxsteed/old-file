@@ -114,6 +114,7 @@ export default function DiscoverPage() {
   const resultType = ['helper', 'job', 'tool', 'business', 'product'].includes(searchParams.get('type')) ? searchParams.get('type') : null;
   const city = searchParams.get('city');
   const state = searchParams.get('state');
+  const locationText = searchParams.get('location') || '';
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
@@ -133,20 +134,29 @@ export default function DiscoverPage() {
 
   const radius = Math.min(150, Math.max(5, parseInt(radiusParam || '60', 10) || 60));
   const limit = 20;
+  // D-2475: absent coords are not 0,0 (Number(null) === 0 put the map in
+  // the Gulf of Guinea and claimed a geo search that never happened).
+  const searchLat = lat == null || lat === '' ? NaN : Number(lat);
+  const searchLng = lng == null || lng === '' ? NaN : Number(lng);
+  const hasSearchGeo = Number.isFinite(searchLat) && Number.isFinite(searchLng)
+    && Math.abs(searchLat) <= 90 && Math.abs(searchLng) <= 180
+    && !(searchLat === 0 && searchLng === 0);
 
   const buildDiscoverHref = useCallback((term, nextRadius = radius) => {
     const params = new URLSearchParams({ q: String(term || '').trim(), radius: String(nextRadius) });
     if (resultType) params.set('type', resultType);
-    if (lat && lng) {
+    if (hasSearchGeo) {
       params.set('lat', lat);
       params.set('lng', lng);
     }
     if (city && state) {
       params.set('city', city);
       params.set('state', state);
+    } else if (locationText) {
+      params.set('location', locationText);
     }
     return `/discover?${params.toString()}`;
-  }, [city, lat, lng, radius, resultType, state]);
+  }, [city, hasSearchGeo, lat, lng, locationText, radius, resultType, state]);
 
   const highlightTerms = useMemo(() => {
     const base = [q.trim(), ...expandedTerms].filter(Boolean);
@@ -182,29 +192,23 @@ export default function DiscoverPage() {
   const mapRows = q.trim() ? results : popular;
   const mapPlaces = useMemo(
     () => mapRows
-      .filter((r) => r.lat != null && r.lng != null)
+      .filter((r) => r.lat != null && r.lng != null && !(Number(r.lat) === 0 && Number(r.lng) === 0))
       .map((r) => ({ lat: r.lat, lng: r.lng, display_name: r.title, href: r.url })),
     [mapRows],
   );
   const mapCenter = useMemo(() => {
-    const searchLat = Number(lat);
-    const searchLng = Number(lng);
-    if (Number.isFinite(searchLat) && Number.isFinite(searchLng)) return [searchLat, searchLng];
-    if (mapPlaces.length) return [mapPlaces[0].lat, mapPlaces[0].lng];
+    if (hasSearchGeo) return [searchLat, searchLng];
+    const first = mapPlaces.find((place) => !(Number(place.lat) === 0 && Number(place.lng) === 0));
+    if (first) return [first.lat, first.lng];
     return undefined;
-  }, [lat, lng, mapPlaces]);
-  const hasSearchGeo = useMemo(() => {
-    const searchLat = Number(lat);
-    const searchLng = Number(lng);
-    return Number.isFinite(searchLat) && Number.isFinite(searchLng);
-  }, [lat, lng]);
+  }, [hasSearchGeo, searchLat, searchLng, mapPlaces]);
 
   const loadPopular = useCallback(async () => {
     const generation = ++requestGeneration.current;
     setPopularLoading(true);
     try {
-      const params = { radius: 60, ...(resultType ? { type: resultType } : {}), ...(city && state ? { city, state } : {}) };
-      if (lat && lng) {
+      const params = { radius: 60, ...(resultType ? { type: resultType } : {}), ...(city && state ? { city, state } : locationText ? { location: locationText } : {}) };
+      if (hasSearchGeo) {
         params.lat = lat;
         params.lng = lng;
       }
@@ -217,7 +221,7 @@ export default function DiscoverPage() {
     } finally {
       if (generation === requestGeneration.current) setPopularLoading(false);
     }
-  }, [lat, lng, resultType, city, state]);
+  }, [hasSearchGeo, lat, lng, resultType, city, state, locationText]);
 
   const load = useCallback(async (nextOffset = 0, append = false) => {
     const generation = ++requestGeneration.current;
@@ -232,8 +236,8 @@ export default function DiscoverPage() {
     if (!append) setLoading(true);
     setError(null);
     try {
-      const params = { q: q.trim(), radius, limit, offset: nextOffset, ...(resultType ? { type: resultType } : {}), ...(city && state ? { city, state } : {}) };
-      if (lat && lng) {
+      const params = { q: q.trim(), radius, limit, offset: nextOffset, ...(resultType ? { type: resultType } : {}), ...(city && state ? { city, state } : locationText ? { location: locationText } : {}) };
+      if (hasSearchGeo) {
         params.lat = lat;
         params.lng = lng;
       }
@@ -261,7 +265,7 @@ export default function DiscoverPage() {
     } finally {
       if (generation === requestGeneration.current) setLoading(false);
     }
-  }, [q, lat, lng, radius, t, limit, resultType, city, state]);
+  }, [q, hasSearchGeo, lat, lng, radius, t, limit, resultType, city, state, locationText]);
 
   useEffect(() => {
     if (!q.trim()) {
@@ -299,18 +303,16 @@ export default function DiscoverPage() {
   };
 
   const saveAlert = async () => {
-    if (!user) {
-      toast.error(t('discover.signInToSave'));
-      return;
-    }
+    if (!user) return; // D-2475: guests get a sign-in link, not a dead-end alert.
+
     if (!q.trim()) return;
     setSavingAlert(true);
     try {
       await api.post('/discover/alerts', {
         query: q.trim(),
         radius_miles: alertRadius,
-        lat: lat ? parseFloat(lat) : null,
-        lng: lng ? parseFloat(lng) : null,
+        lat: hasSearchGeo ? searchLat : null,
+        lng: hasSearchGeo ? searchLng : null,
       });
       toast.success(t('discover.alertSaved'));
       loadAlerts();
@@ -426,7 +428,7 @@ export default function DiscoverPage() {
         {q.trim() ? (
           <p className="text-sm text-gray-300 mb-4">
             {t('discover.showingFor', { query: q, radius })}
-            {lat && lng ? ` · ${t('discover.nearCoords')}` : ''}
+            {hasSearchGeo ? ` · ${t('discover.nearCoords')}` : locationText ? ` · ${locationText}` : ''}
             {total > 0 ? (
               <span className="text-gray-500"> · {t('discover.resultCount', { shown: results.length, total })}</span>
             ) : null}
@@ -446,6 +448,16 @@ export default function DiscoverPage() {
             ))}
           </div>
         ) : null}
+
+        {!user && q.trim() && (
+          <div className="mb-8 p-4 rounded-xl border border-gray-700 bg-gray-900/60">
+            <h2 className="text-sm font-semibold text-white mb-2">{t('discover.saveAlertTitle')}</h2>
+            <p className="text-xs text-gray-400 mb-3">{t('discover.signInToSave')}</p>
+            <Link to={`/login?next=${encodeURIComponent(`/discover?${searchParams.toString()}`)}`} className="px-4 py-2 rounded-lg bg-orange-500 hover:bg-orange-600 text-white text-sm font-medium inline-block">
+              {t('nav.signIn')}
+            </Link>
+          </div>
+        )}
 
         {user && q.trim() && (
           <div className="mb-8 p-4 rounded-xl border border-gray-700 bg-gray-900/60">

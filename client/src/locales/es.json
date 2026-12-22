@@ -1,4 +1,5 @@
 {
+  "franchiseApplicantDashboard": {"title": "Estado de la solicitud", "territory": "Territorio"},
   "pricingPage": {
     "title": "Precios",
     "heading": "Precios simples. Sin cargos ocultos.",
@@ -3568,6 +3569,8 @@
     "addServices": "Añadir servicios"
   },
   "nav": {
+    "consulting": "Consultoría",
+    "support": "Soporte",
     "findHelp": "Buscar ayuda",
     "discover": "Descubrir",
     "findAHelper": "Buscar un ayudante",
@@ -19256,6 +19259,16 @@
     }
   },
   "booking": {
+    "slotPrerequisites": "Agrega el servicio y la ubicación del servicio antes de elegir una hora.",
+    "moneyTitle": "Dinero antes de confirmar",
+    "moneyUnpriced": "Este servicio aún no tiene precio publicado. Confirmar solo envía la solicitud. No se cobra ningún pago y el precio final debe acordarse antes de empezar el trabajo.",
+    "moneyCustomerPays": "Pagas: {{amount}}",
+    "moneySellerReceives": "El proveedor recibe: {{amount}}",
+    "moneyOxsteedKeeps": "OxSteed conserva: {{amount}}",
+    "moneyCashback": "Reembolso en Crédito Bonus: {{amount}}",
+    "moneyTiming": "El momento del pago se confirma con el proveedor antes de empezar el trabajo.",
+    "moneyLoading": "Cargando el desglose del precio.",
+    "moneyQuoteUnavailable": "Precio publicado: {{amount}}. No se pudo cargar el desglose completo, así que confirma solo si aceptas ese precio publicado.",
     "pageTitle": "Reservar ayuda",
     "invalidBusiness": "Falta el negocio.",
     "bookAgain": "Reservar de nuevo",
@@ -28165,7 +28178,6 @@
       "archivedTitle": "Enlaces archivados ({count})",
       "retiredTitle": "Enlaces retirados ({count})",
       "retiredBadge": "Retirado",
-      "legacyLinkLabel": "Enlace del marketplace",
       "previewAttributesYes": "Este enlace te atribuye las referencias.",
       "previewAttributesNo": "Este enlace no atribuye referencias en este momento.",
       "previewAttributions": "{pending} pendientes · {total} atribuciones en total",

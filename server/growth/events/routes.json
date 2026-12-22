@@ -177,7 +177,6 @@
   "/quote-request",
   "/request-quote",
   "/restaurants",
-  "/restaurants/crew/:restaurantId",
   "/restaurants/inventory/:restaurantId",
   "/restaurants/kiosk/:restaurantId",
   "/restaurants/kitchen/:restaurantId",

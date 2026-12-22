@@ -22,6 +22,7 @@
  * effect.
  */
 const { minorUnitDecimals, isValidCurrencyCode } = require('../utils/currencyPrecision');
+const { PRO_PLAN } = require('../validation/pricingPlans');
 
 const REGISTRY_VERSION = 1;
 
@@ -91,7 +92,8 @@ const SEED_RULES = Object.freeze([
   { channel: 'featured_placement', persona: 'businesses', taxCategory: 'featured', feeType: 'flat', rateBps: null, flatMinorUsd: null, minMinorUsd: null, maxMinorUsd: null, payer: 'seller' },
   // D-P5: Pro placeholder price lives in the registry; Pro stays
   // invite-only and no public price shows until control-state graduation.
-  { channel: 'pro_subscription', persona: 'helpers', taxCategory: 'subscription', feeType: 'flat', rateBps: null, flatMinorUsd: 1499, minMinorUsd: null, maxMinorUsd: null, payer: 'seller', inviteOnly: true },
+  { channel: 'pro_subscription', persona: 'helpers', taxCategory: 'subscription', feeType: 'flat', rateBps: null, flatMinorUsd: PRO_PLAN.monthlyMinorUsd, minMinorUsd: null, maxMinorUsd: null, payer: 'seller', inviteOnly: true },
+  { channel: 'pro_subscription_yearly', persona: 'helpers', taxCategory: 'subscription', feeType: 'flat', rateBps: null, flatMinorUsd: PRO_PLAN.yearlyMinorUsd, minMinorUsd: null, maxMinorUsd: null, payer: 'seller', inviteOnly: true },
   { channel: 'templates', persona: 'businesses', taxCategory: 'service', feeType: 'flat', rateBps: null, flatMinorUsd: 0, minMinorUsd: null, maxMinorUsd: null, payer: 'seller' },
 ].map((r) => Object.freeze({
   country: null, currency: null, version: REGISTRY_VERSION, status: 'active',
@@ -197,7 +199,8 @@ function verifyPrice({ required = false, firstRequired = false, paymentMethod = 
   return { ...VERIFY_PRICING, priceMinorUsd: VERIFY_PRICING.optionalMinorUsd, reason: 'optional' };
 }
 
-// Public payload: exact rates published (D-P1), invite-only prices hidden.
+// Public payload: exact rates published (D-P1). Invite-only rules are
+// omitted entirely under control-state (D-2472): unseen, not teaser-priced.
 function publicRegistry(rules = null) {
   const source = rules || SEED_RULES;
   return {
@@ -205,7 +208,7 @@ function publicRegistry(rules = null) {
     personas: PERSONAS,
     verify: VERIFY_PRICING,
     cashback: CASHBACK,
-    rules: source.filter((r) => r.status === 'active').map((r) => ({
+    rules: source.filter((r) => r.status === 'active' && !r.inviteOnly).map((r) => ({
       channel: r.channel, persona: r.persona, feeType: r.feeType,
       rateBps: r.rateBps, maxRateBps: r.maxRateBps || null,
       flatMinorUsd: r.inviteOnly ? null : r.flatMinorUsd,

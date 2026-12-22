@@ -1,4 +1,5 @@
 {
+  "franchiseApplicantDashboard": {"title": "Eta aplikasyon an", "territory": "Teritwa"},
   "pricingPage": {
     "title": "Pri",
     "heading": "Pri senp. Pa gen frè kache.",
@@ -3568,6 +3569,8 @@
     "addServices": "Ajoute sèvis"
   },
   "nav": {
+    "consulting": "Konsiltasyon",
+    "support": "Sipò",
     "findHelp": "Jwenn èd",
     "discover": "Dekouvri",
     "findAHelper": "Jwenn yon èd",
@@ -19256,6 +19259,16 @@
     }
   },
   "booking": {
+    "slotPrerequisites": "Ajoute sèvis la ak kote sèvis la anvan ou chwazi yon lè.",
+    "moneyTitle": "Lajan anvan ou konfime",
+    "moneyUnpriced": "Sèvis sa a poko gen pri ki afiche. Konfime voye demann nan sèlman. Yo pa pran okenn peman, epi pri final la dwe dakò anvan travay la kòmanse.",
+    "moneyCustomerPays": "Ou peye: {{amount}}",
+    "moneySellerReceives": "Founisè a resevwa: {{amount}}",
+    "moneyOxsteedKeeps": "OxSteed kenbe: {{amount}}",
+    "moneyCashback": "Kachbak Kredi Bonus: {{amount}}",
+    "moneyTiming": "Moman peman an konfime ak founisè a anvan travay la kòmanse.",
+    "moneyLoading": "N ap chaje detay pri a.",
+    "moneyQuoteUnavailable": "Pri ki afiche: {{amount}}. Detay konplè a pa t ka chaje, kidonk konfime sèlman si ou aksepte pri ki afiche a.",
     "pageTitle": "Rezève yon èd",
     "invalidBusiness": "Biznis la manke.",
     "bookAgain": "Rezève ankò",
@@ -28165,7 +28178,6 @@
       "archivedTitle": "Lyen achive ({count})",
       "retiredTitle": "Lyen yo retire ({count})",
       "retiredBadge": "Retire",
-      "legacyLinkLabel": "Lyen mache a",
       "previewAttributesYes": "Lyen sa a ba ou referans yo.",
       "previewAttributesNo": "Lyen sa a pa bay referans pou kounye a.",
       "previewAttributions": "{pending} an atant · {total} atribisyon an total",

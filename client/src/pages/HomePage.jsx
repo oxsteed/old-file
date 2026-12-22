@@ -371,6 +371,9 @@ function HomeSearch() {
       p.set('lat', locCoords.lat.toFixed(6));
       p.set('lng', locCoords.lng.toFixed(6));
       p.set('radius', '60');
+    } else if (locInput.trim()) {
+      // D-2475: typed location is carried as text, never silently dropped.
+      p.set('location', locInput.trim());
     }
     if (availToday) p.set('availableToday', 'true');
     return p;
@@ -393,6 +396,8 @@ function HomeSearch() {
       if (locCoords.lat !== null && locCoords.lng !== null) {
         p.set('lat', locCoords.lat.toFixed(6));
         p.set('lng', locCoords.lng.toFixed(6));
+      } else if (locInput.trim()) {
+        p.set('location', locInput.trim());
       }
       // discoverEverything is on (client default + /api/launch-visibility):
       // /discover renders the cross-entity surface (helpers, jobs,

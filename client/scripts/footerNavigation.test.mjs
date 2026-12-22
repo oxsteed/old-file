@@ -8,7 +8,7 @@ import { LAUNCH_VISIBILITY } from '../src/utils/launchScope.js';
 const paths = groups => groups.map(group => group.links.map(item => item.to));
 const signedInAccount = ['/post-job', '/dashboard', '/dashboard', '/oxsteed-credit', '/referrals', '/careers/me'];
 const expected = [['/helpers', '/restaurants', '/jobs', '/helpers', '/discover', '/top-rated', '/access'],
-  ['/direct', '/pro', '/delivery', '/media', '/products', '/food-trucks'],
+  ['/direct', '/delivery', '/media', '/products', '/food-trucks'],
   ['/how-it-works', '/community', '/tool-rentals', '/learn', '/blog', '/trust'],
   ['/about', '/careers', '/careers/employers', '/careers/salaries', '/careers/interview-tips', '/press'],
   ['/login', '/join', '/dashboard', '/dashboard', '/oxsteed-credit', '/referrals'],
@@ -17,9 +17,9 @@ test('footer destinations and order stay consistent for guests, current modes an
   // Public footer links describe customer discovery and public products.
   // Team, staff, and specialist workspaces are never advertised as guest tools.
   const expectedPro = [expected[0], expected[1], ['/how-it-works', '/community', '/tool-rentals', '/learn', '/blog', '/trust', '/qr-generator'], expected[3], signedInAccount, expected[5]];
-  const mediaOff = [expected[0], ['/direct', '/pro', '/delivery', '/products', '/food-trucks'], expected[2], expected[3], expected[4], expected[5]];
+  const mediaOff = [expected[0], ['/direct', '/delivery', '/products', '/food-trucks'], expected[2], expected[3], expected[4], expected[5]];
   const mediaOffPro = [mediaOff[0], mediaOff[1], ['/how-it-works', '/community', '/tool-rentals', '/learn', '/blog', '/trust', '/qr-generator'], mediaOff[3], signedInAccount, mediaOff[5]];
-  const marketplaceOff = [expected[0], ['/direct', '/pro', '/delivery', '/media', '/food-trucks'], expected[2], expected[3], expected[4], expected[5]];
+  const marketplaceOff = [expected[0], ['/direct', '/delivery', '/media', '/food-trucks'], expected[2], expected[3], expected[4], expected[5]];
   for (const user of [null, ...['customer', 'helper', 'business_owner', 'business_employee', 'admin'].map(default_mode => ({id:1,default_mode}))]) {
     const account = user ? signedInAccount : expected[4];
     const expectedForUser = [...expected.slice(0, 4), account, expected[5]];
@@ -38,7 +38,7 @@ test('footer destinations and order stay consistent for guests, current modes an
 test('launch flags and Pro entitlement independently gate secondary destinations', () => {
   const pro = { id: 1, role: 'helper_pro' };
   const visibility = {...LAUNCH_VISIBILITY, oxsteedMedia:false, productMarketplace:true, footerUtilityPills:false, genericQrGenerator:true};
-  assert.deepEqual(paths(footerNavigation(pro, { visibility })), [expected[0], ['/direct','/pro','/delivery','/products','/food-trucks'], ['/how-it-works','/community','/tool-rentals','/learn','/blog','/trust','/qr-generator'], expected[3], signedInAccount, expected[5]]);
+  assert.deepEqual(paths(footerNavigation(pro, { visibility })), [expected[0], ['/direct','/delivery','/products','/food-trucks'], ['/how-it-works','/community','/tool-rentals','/learn','/blog','/trust','/qr-generator'], expected[3], signedInAccount, expected[5]]);
   for (const user of [null, {id:2,role:'helper',membership_tier:'free'}]) {
     assert.ok(!paths(footerNavigation(user, {visibility})).flat().includes('/qr-generator'));
   }

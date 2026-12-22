@@ -16,7 +16,7 @@ import CountrySelect from '../components/CountrySelect';
 import RegionInput from '../components/RegionInput';
 import PostalCodeInput from '../components/PostalCodeInput';
 import AddressAutocomplete from '../components/AddressAutocomplete';
-import { detectCountryFromLocale, hasPostalCode, requiresPostalCode, hasRegions, getRegionLabel } from '../lib/countries';
+import { detectCountryFromLocale, hasPostalCode, requiresPostalCode, hasRegions, getRegionLabel, SIGNUP_COUNTRY_ALLOWLIST } from '../lib/countries';
 import { listMyInvitations, acceptInvitation, declineInvitation } from '../api/businesses';
 import { normalizeSignupRegion, validateSignup, SIGNUP_FIELD_KEYS } from '../utils/signupValidation';
 import { SIGNUP_INTENT_VALUES, signupEntryForParams } from '../utils/signupPersonas';
@@ -155,7 +155,7 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
   const invitedSector = isSectorKey(params.get('sector')) ? params.get('sector') : null;
   const [draft] = useState(loadDraft);
   const initialIntent = presetIntent || (SIGNUP_INTENT_VALUES.includes(draft?.form?.signupIntent) ? draft.form.signupIntent : 'find_help');
-  const [form, setForm] = useState(() => ({ ...EMPTY, country: detectCountryFromLocale(), ...draft?.form, password: '', signupIntent: initialIntent }));
+  const [form, setForm] = useState(() => { const initial = { ...EMPTY, country: detectCountryFromLocale(), ...draft?.form, password: '', signupIntent: initialIntent }; if (!SIGNUP_COUNTRY_ALLOWLIST.includes(initial.country)) initial.country = 'US'; return initial; });
   const [errors, setErrors] = useState({});
   const draftMatchesGoal = !presetIntent || draft?.form?.signupIntent === presetIntent;
   const [registrationToken, setRegistrationToken] = useState(draftMatchesGoal ? draft?.registrationToken || '' : '');
@@ -335,7 +335,7 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
         token = data.token; setRegistrationToken(token); mergeMetadata(data);
       }
       const { data } = await api.post('/auth/register/accept-terms', {
-        token, email: form.email.trim().toLowerCase(), termsAccepted: form.termsAccepted, privacyAccepted: form.termsAccepted, brokerAccepted: true,
+        token, email: form.email.trim().toLowerCase(), termsAccepted: form.termsAccepted, privacyAccepted: form.termsAccepted,
         electronicSignature: { firstName: form.firstName.trim(), lastName: form.lastName.trim(), date: new Date().toISOString() },
       });
       mergeMetadata(data);
@@ -550,14 +550,14 @@ export default function JoinPage({ embedded = false, embeddedSearch } = {}) {
             <div className="signup-pair">{input('email', t('register.emailAddress'), 'email', 254, 'email')}{input('phone', t('register.phone'), 'tel', 20, 'tel')}</div>
           </fieldset>
           <fieldset disabled={Boolean(busy)} className="signup-section"><legend>{msg('addressTitle')}</legend><p className="signup-help">{msg('locationHelp')}</p>
-            <div className="signup-field"><label htmlFor="country">{t('register.country')}</label><CountrySelect id="country" value={form.country}
+            <div className="signup-field"><label htmlFor="country">{t('register.country')}</label><CountrySelect id="country" value={form.country} options={SIGNUP_COUNTRY_ALLOWLIST}
               onChange={value => { set('country', value); set('state', ''); set('zipCode', ''); }}
               className="signup-input" required {...aria('country')} />{fieldError('country')}</div>
             <div className="signup-field"><label htmlFor="addressLine1">{t('register.streetAddress')}</label><AddressAutocomplete
               id="addressLine1" name="addressLine1" value={form.addressLine1} onChange={value => set('addressLine1', value)}
               onSelect={place => { setForm(previous => ({ ...previous, addressLine1: place.addressLine1 || place.display,
                 city: place.city || previous.city, state: place.state || previous.state, zipCode: place.zip || previous.zipCode,
-                country: place.country || previous.country })); setRegistrationToken(''); setMetadata({}); setErrors({}); }}
+                country: SIGNUP_COUNTRY_ALLOWLIST.includes(place.country) ? place.country : previous.country })); setRegistrationToken(''); setMetadata({}); setErrors({}); }}
               inputClassName="signup-input signup-address-input" ariaLabel={t('register.streetAddress')} required maxLength={255}
               ariaInvalid={Boolean(errors.addressLine1)} ariaDescribedBy={errors.addressLine1 ? 'error-addressLine1' : undefined}
               leading={<MapPin size={18} aria-hidden="true" />} />{fieldError('addressLine1')}</div>

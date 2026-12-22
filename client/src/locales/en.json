@@ -1,4 +1,5 @@
 {
+  "franchiseApplicantDashboard": {"title": "Application status", "territory": "Territory"},
   "pricingPage": {
     "title": "Pricing",
     "heading": "Simple pricing. No hidden fees.",
@@ -3568,6 +3569,8 @@
     "addServices": "Add services"
   },
   "nav": {
+    "consulting": "Consulting",
+    "support": "Support",
     "findHelp": "Find Help",
     "discover": "Discover",
     "findAHelper": "Find a Helper",
@@ -18476,6 +18479,16 @@
     }
   },
   "booking": {
+    "slotPrerequisites": "Add the service and service location before choosing a time.",
+    "moneyTitle": "Money before you confirm",
+    "moneyUnpriced": "This service has no listed price yet. Confirming sends the request only. No payment is taken, and the final price must be agreed before work starts.",
+    "moneyCustomerPays": "You pay: {{amount}}",
+    "moneySellerReceives": "Provider receives: {{amount}}",
+    "moneyOxsteedKeeps": "OxSteed keeps: {{amount}}",
+    "moneyCashback": "Bonus Credit cashback: {{amount}}",
+    "moneyTiming": "Payment timing is confirmed with the provider before work starts.",
+    "moneyLoading": "Loading the price breakdown.",
+    "moneyQuoteUnavailable": "Listed price: {{amount}}. The full breakdown could not load, so confirm only if you accept that listed price.",
     "pageTitle": "Book a Helper",
     "invalidBusiness": "Business is missing.",
     "bookAgain": "Book again",
@@ -28165,7 +28178,6 @@
       "archivedTitle": "Archived links ({count})",
       "retiredTitle": "Retired links ({count})",
       "retiredBadge": "Retired",
-      "legacyLinkLabel": "Marketplace link",
       "previewAttributesYes": "This link attributes referrals to you.",
       "previewAttributesNo": "This link does not attribute referrals right now.",
       "previewAttributions": "{pending} pending · {total} total attributions",

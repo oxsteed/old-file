@@ -1,4 +1,5 @@
 {
+  "franchiseApplicantDashboard": {"title": "État de la demande", "territory": "Territoire"},
   "pricingPage": {
     "title": "Prix",
     "heading": "Des prix simples. Aucun frais caché.",
@@ -3568,6 +3569,8 @@
     "addServices": "Ajouter des services"
   },
   "nav": {
+    "consulting": "Conseil",
+    "support": "Assistance",
     "findHelp": "Trouver de l’aide",
     "discover": "Découvrir",
     "findAHelper": "Trouver un aide",
@@ -19256,6 +19259,16 @@
     }
   },
   "booking": {
+    "slotPrerequisites": "Ajoutez le service et le lieu du service avant de choisir un horaire.",
+    "moneyTitle": "Argent avant de confirmer",
+    "moneyUnpriced": "Ce service n’a pas encore de prix affiché. Confirmer envoie seulement la demande. Aucun paiement n’est prélevé et le prix final doit être convenu avant le début du travail.",
+    "moneyCustomerPays": "Vous payez : {{amount}}",
+    "moneySellerReceives": "Le prestataire reçoit : {{amount}}",
+    "moneyOxsteedKeeps": "OxSteed conserve : {{amount}}",
+    "moneyCashback": "Remise en Crédit Bonus : {{amount}}",
+    "moneyTiming": "Le moment du paiement est confirmé avec le prestataire avant le début du travail.",
+    "moneyLoading": "Chargement du détail du prix.",
+    "moneyQuoteUnavailable": "Prix affiché : {{amount}}. Le détail complet n’a pas pu se charger, confirmez seulement si vous acceptez ce prix affiché.",
     "pageTitle": "Réserver un prestataire",
     "invalidBusiness": "Entreprise manquante.",
     "bookAgain": "Réserver à nouveau",
@@ -28165,7 +28178,6 @@
       "archivedTitle": "Liens archivés ({count})",
       "retiredTitle": "Liens retirés ({count})",
       "retiredBadge": "Retiré",
-      "legacyLinkLabel": "Lien de la place de marché",
       "previewAttributesYes": "Ce lien vous attribue les parrainages.",
       "previewAttributesNo": "Ce lien n’attribue pas de parrainage pour le moment.",
       "previewAttributions": "{pending} en attente · {total} attributions au total",

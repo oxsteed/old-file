@@ -1,4 +1,5 @@
 {
+  "franchiseApplicantDashboard": {"title": "حالة الطلب", "territory": "المنطقة"},
   "pricingPage": {
     "title": "الأسعار",
     "heading": "أسعار بسيطة. بدون رسوم خفية.",
@@ -3568,6 +3569,8 @@
     "addServices": "إضافة خدمات"
   },
   "nav": {
+    "consulting": "الاستشارات",
+    "support": "الدعم",
     "findHelp": "العثور على مساعدة",
     "discover": "اكتشف",
     "findAHelper": "ابحث عن مساعد",
@@ -18479,6 +18482,16 @@
     }
   },
   "booking": {
+    "slotPrerequisites": "أضف الخدمة وموقع الخدمة قبل اختيار الوقت.",
+    "moneyTitle": "المال قبل التأكيد",
+    "moneyUnpriced": "لا يوجد سعر معلن لهذه الخدمة بعد. التأكيد يرسل الطلب فقط. لا يتم أخذ أي دفعة، ويجب الاتفاق على السعر النهائي قبل بدء العمل.",
+    "moneyCustomerPays": "تدفع: {{amount}}",
+    "moneySellerReceives": "يتلقى مقدم الخدمة: {{amount}}",
+    "moneyOxsteedKeeps": "تحتفظ OxSteed بمبلغ: {{amount}}",
+    "moneyCashback": "استرداد رصيد المكافأة: {{amount}}",
+    "moneyTiming": "يتم تأكيد توقيت الدفع مع مقدم الخدمة قبل بدء العمل.",
+    "moneyLoading": "جارٍ تحميل تفاصيل السعر.",
+    "moneyQuoteUnavailable": "السعر المعلن: {{amount}}. تعذر تحميل التفاصيل الكاملة، لذا أكد فقط إذا قبلت ذلك السعر المعلن.",
     "pageTitle": "حجز مساعد",
     "invalidBusiness": "بيانات النشاط التجاري مفقودة.",
     "bookAgain": "احجز مرة أخرى",
@@ -28176,7 +28189,6 @@
       "archivedTitle": "الروابط المؤرشفة ({count})",
       "retiredTitle": "الروابط المتقاعدة ({count})",
       "retiredBadge": "متقاعد",
-      "legacyLinkLabel": "رابط السوق",
       "previewAttributesYes": "هذا الرابط ينسب الإحالات إليك.",
       "previewAttributesNo": "هذا الرابط لا ينسب الإحالات حاليًا.",
       "previewAttributions": "{pending} قيد الانتظار · {total} إجمالي الإحالات",

@@ -8,13 +8,14 @@ const { hashIP } = require('../utils/encryption');
 const { TERMS_CONFIG } = require('../constants/termsConfig');
 const { AppError } = require('../middleware/errorHandler');
 
-const NAME_WORD = /^[A-Za-zÀ-ÖØ-öø-ÿ''-]+$/;
-const normalizeName = (s) => (s || '').trim().replace(/\s+/g, ' ').toLowerCase();
+// D-2474: Unicode signature names, mirroring client/src/shared/loginPrerequisites.js.
+const NAME_WORD = /^[\p{L}\p{M}][\p{L}\p{M}'’-]*$/u;
+const normalizeName = (s) => String(s || '').normalize('NFC').trim().replace(/\s+/g, ' ').toLowerCase();
 
 function isValidSignatureName(agreementName) {
-  const trimmed = String(agreementName || '').trim();
-  const words = trimmed.split(/\s+/).filter(Boolean);
-  return trimmed.length >= 5 && words.length >= 2 && words.every((w) => NAME_WORD.test(w));
+  const trimmed = String(agreementName || '').normalize('NFC').trim().replace(/\s+/g, ' ');
+  const words = trimmed.split(' ').filter(Boolean);
+  return [...trimmed].length >= 5 && words.length >= 2 && words.every((w) => NAME_WORD.test(w));
 }
 
 // Throws the same AppErrors as password login.

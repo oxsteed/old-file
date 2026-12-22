@@ -12,6 +12,12 @@ const path = require('path');
 const ROOT = path.join(__dirname, '..');
 const SURFACES = [
   'client/src/pages/PricingPage.jsx',
+  'client/src/pages/ProPage.jsx',
+  'client/src/pages/UpgradePage.jsx',
+  'client/src/pages/JoinPage.jsx',
+  'client/src/utils/footerNavigation.js',
+  'server/services/pricingService.js',
+  'server/pricing/pricingRegistry.js',
   'client/src/admin/pages/super/PricingConfig.jsx',
   'server/utils/feeCalculator.js',
   'server/services/feeService.js',
@@ -23,6 +29,8 @@ const PATTERNS = [
   /\b\d+(?:\.\d+)?\s*%\s*(?:platform|commission|service fee|cashback|fee)\b/i,
   /\b(?:platform fee|commission|service fee|cashback|verification|subscription)\b[^.\n]{0,40}\$\s?\d/i,
   /\b(?:platform_pct|feeRate|commissionRate|rateBps)\s*[:=]\s*0?\.\d+/,
+  /\b(?:proMonthly|proYearly|PRO_MONTHLY|PRO_YEARLY|DEFAULT_PRICE_CENTS)\s*[:=]\s*\d/,
+  /\bflatMinorUsd\s*:\s*\d{3,}/,
 ];
 
 let failures = 0;
