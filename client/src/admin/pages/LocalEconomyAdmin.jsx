@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import '../../pages/LocalEconomyPage.css';
 
-// Local Economy Backbone P1 admin registry (D-2496). Grant-gated by
+// Local Economy Backbone P1+P2 admin registry (D-2496, D-2501..D-2505). Grant-gated by
 // manage_operations in the route manifest and on the server. Creating a
 // row never publishes it: residents only see a service when the operator
 // credential is verified, the facility is open and the offering active.
@@ -11,12 +11,28 @@ const FACILITY_KINDS = [
   'service_center', 'clinic', 'pharmacy', 'lab', 'dental', 'maternal',
   'school', 'childcare', 'library', 'computer_center', 'utility_office',
   'water_point', 'power_station',
+  'housing_office', 'construction_yard', 'materials_depot',
+  'farm', 'cooperative_store', 'cold_storage', 'market',
+  'shelter', 'emergency_station',
+  'community_hall', 'plaza', 'sports_field', 'faith_center',
 ];
 const OFFERING_KINDS = [
   'utility_account', 'utility_ticket', 'health_appointment',
   'pharmacy_order', 'education_fee', 'childcare_booking',
+  'housing_rent', 'housing_maintenance', 'construction_project',
+  'materials_order',
+  'farm_input', 'produce_contract', 'storage_booking', 'group_buy',
+  'shelter_booking', 'incident_report',
+  'civic_event', 'hall_booking', 'volunteer_shift', 'permit_application',
 ];
-const OPERATOR_KINDS = ['utility', 'health', 'education', 'municipal', 'cooperative', 'private'];
+const OPERATOR_KINDS = [
+  'utility', 'health', 'education', 'municipal', 'cooperative', 'private',
+  'housing', 'agriculture', 'safety', 'civic',
+];
+const ALERT_KINDS = [
+  'weather', 'fire', 'flood', 'security', 'health', 'outage',
+  'missing_person', 'shelter_open', 'other',
+];
 
 export default function LocalEconomyAdmin() {
   const { t } = useTranslation();
@@ -27,6 +43,8 @@ export default function LocalEconomyAdmin() {
   const [operator, setOperator] = useState({ kind: 'utility', status: 'pending', credentialStatus: 'unverified' });
   const [facility, setFacility] = useState({ kind: 'service_center', status: 'draft' });
   const [offering, setOffering] = useState({ kind: 'utility_account', status: 'draft' });
+  const [alert, setAlert] = useState({ kind: 'weather', severity: 'info', status: 'draft' });
+  const [marketPrice, setMarketPrice] = useState({ status: 'draft' });
 
   const load = useCallback(async () => {
     try {
@@ -95,6 +113,13 @@ export default function LocalEconomyAdmin() {
         {' · '}{t('localEconomy.operators')}: {overview.operators.length}
         {' · '}{t('localEconomy.facilities')}: {overview.facilities.length}
         {' · '}{t('localEconomy.offerings')}: {overview.offerings.length}
+        {' · '}{t('localEconomy.activeAlerts')}: {
+          (overview.alerts || []).filter((row) => row.status === 'active').length
+        }
+        {' · '}{t('localEconomy.marketPrices')}: {(overview.marketPrices || []).length}
+        {' · '}{t('localEconomy.milestones')}: {
+          (overview.milestoneCounts || []).reduce((sum, row) => sum + row.n, 0)
+        }
         {' · '}{t('localEconomy.openTickets')}: {
           overview.ticketCounts
             .filter((row) => ['open', 'assigned', 'in_progress'].includes(row.status))
@@ -144,12 +169,12 @@ export default function LocalEconomyAdmin() {
           {field('localEconomy.name', operator.name, (v) => setOperator({ ...operator, name: v }))}
           {field('localEconomy.userId', operator.userId, (v) => setOperator({ ...operator, userId: v }))}
           {select('localEconomy.kind', operator.kind, (v) => setOperator({ ...operator, kind: v }),
-            OPERATOR_KINDS.map((kind) => ({ value: kind, label: kind })))}
+            OPERATOR_KINDS.map((kind) => ({ value: kind, label: t(`localEconomy.operator_${kind}`) })))}
           {select('localEconomy.status', operator.status, (v) => setOperator({ ...operator, status: v }),
             statusOptions(['pending', 'active', 'suspended', 'archived']))}
           {select('localEconomy.credentialStatus', operator.credentialStatus,
             (v) => setOperator({ ...operator, credentialStatus: v }),
-            ['unverified', 'verified', 'expired'].map((value) => ({ value, label: value })))}
+            ['unverified', 'verified', 'expired'].map((value) => ({ value, label: t(`localEconomy.status_${value}`) })))}
           <button type="button" className="le-button" onClick={() => run(() => api.post('/admin/local-economy/operators', operator))}>
             {t('localEconomy.create')}
           </button>
@@ -158,7 +183,7 @@ export default function LocalEconomyAdmin() {
           {overview.operators.map((item) => (
             <li key={item.id} className="le-row">
               <span>
-                <bdi>{item.name}</bdi> · {item.kind} · {t(`localEconomy.status_${item.status}`)}
+                <bdi>{item.name}</bdi> · {t(`localEconomy.operator_${item.kind}`)} · {t(`localEconomy.status_${item.status}`)}
                 {' · '}{item.credential_status}
               </span>
               <span className="le-actions">
@@ -185,7 +210,7 @@ export default function LocalEconomyAdmin() {
             [{ value: '', label: t('localEconomy.operator') }, ...operatorOptions])}
           {field('localEconomy.name', facility.name, (v) => setFacility({ ...facility, name: v }))}
           {select('localEconomy.kind', facility.kind, (v) => setFacility({ ...facility, kind: v }),
-            FACILITY_KINDS.map((kind) => ({ value: kind, label: kind })))}
+            FACILITY_KINDS.map((kind) => ({ value: kind, label: t(`localEconomy.facility_${kind}`) })))}
           {select('localEconomy.status', facility.status, (v) => setFacility({ ...facility, status: v }),
             statusOptions(['draft', 'open', 'closed', 'emergency', 'archived']))}
           <button type="button" className="le-button" onClick={() => run(() => api.post('/admin/local-economy/facilities', facility))}>
@@ -195,7 +220,7 @@ export default function LocalEconomyAdmin() {
         <ul className="le-list">
           {overview.facilities.map((item) => (
             <li key={item.id} className="le-row">
-              <span><bdi>{item.name}</bdi> · {item.kind} · {t(`localEconomy.status_${item.status}`)}</span>
+              <span><bdi>{item.name}</bdi> · {t(`localEconomy.facility_${item.kind}`)} · {t(`localEconomy.status_${item.status}`)}</span>
               <span className="le-actions">
                 {['open', 'closed', 'emergency', 'archived'].map((status) => (
                   <button
@@ -255,6 +280,92 @@ export default function LocalEconomyAdmin() {
                   <button
                     key={status} type="button" className="le-button le-button-secondary"
                     onClick={() => run(() => api.post(`/admin/local-economy/offerings/${item.id}/status`, { status }))}
+                  >
+                    {t(`localEconomy.status_${status}`)}
+                  </button>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="le-card">
+        <h2>{t('localEconomy.createAlert')}</h2>
+        <div className="le-form">
+          {select('localEconomy.town', alert.townId, (v) => setAlert({ ...alert, townId: v }),
+            [{ value: '', label: t('localEconomy.town') }, ...townOptions])}
+          {select('localEconomy.facility', alert.facilityId, (v) => setAlert({ ...alert, facilityId: v }),
+            [{ value: '', label: t('localEconomy.facility') }, ...facilityOptions])}
+          {field('localEconomy.titleField', alert.title, (v) => setAlert({ ...alert, title: v }))}
+          {select('localEconomy.alertKind', alert.kind, (v) => setAlert({ ...alert, kind: v }),
+            ALERT_KINDS.map((kind) => ({ value: kind, label: t(`localEconomy.alert_${kind}`) })))}
+          {select('localEconomy.severity', alert.severity, (v) => setAlert({ ...alert, severity: v }),
+            ['info', 'warning', 'critical'].map((value) => ({
+              value, label: t(`localEconomy.severity_${value}`),
+            })))}
+          {select('localEconomy.status', alert.status, (v) => setAlert({ ...alert, status: v }),
+            statusOptions(['draft', 'active', 'resolved', 'archived']))}
+          <button type="button" className="le-button" onClick={() => run(() => api.post('/admin/local-economy/alerts', alert))}>
+            {t('localEconomy.create')}
+          </button>
+        </div>
+        <ul className="le-list">
+          {(overview.alerts || []).map((item) => (
+            <li key={item.id} className="le-row">
+              <span>
+                <bdi>{item.title}</bdi> · {t(`localEconomy.alert_${item.kind}`)}
+                {' · '}{t(`localEconomy.severity_${item.severity}`)}
+                {' · '}{t(`localEconomy.status_${item.status}`)}
+              </span>
+              <span className="le-actions">
+                {['active', 'resolved', 'archived'].map((status) => (
+                  <button
+                    key={status} type="button" className="le-button le-button-secondary"
+                    onClick={() => run(() => api.post(`/admin/local-economy/alerts/${item.id}/status`, { status }))}
+                  >
+                    {t(`localEconomy.status_${status}`)}
+                  </button>
+                ))}
+              </span>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section className="le-card">
+        <h2>{t('localEconomy.createMarketPrice')}</h2>
+        <div className="le-form">
+          {select('localEconomy.town', marketPrice.townId, (v) => setMarketPrice({ ...marketPrice, townId: v }),
+            [{ value: '', label: t('localEconomy.town') }, ...townOptions])}
+          {select('localEconomy.facility', marketPrice.facilityId, (v) => setMarketPrice({ ...marketPrice, facilityId: v }),
+            [{ value: '', label: t('localEconomy.facility') }, ...facilityOptions])}
+          {field('localEconomy.name', marketPrice.name, (v) => setMarketPrice({ ...marketPrice, name: v }))}
+          {field('localEconomy.itemCode', marketPrice.itemCode, (v) => setMarketPrice({ ...marketPrice, itemCode: v }))}
+          {field('localEconomy.unit', marketPrice.unitKind, (v) => setMarketPrice({ ...marketPrice, unitKind: v }))}
+          {field('localEconomy.priceMinor', marketPrice.priceMinor,
+            (v) => setMarketPrice({ ...marketPrice, priceMinor: v === '' ? undefined : Number(v) }),
+            { inputMode: 'numeric' })}
+          {field('localEconomy.currency', marketPrice.currencyCode, (v) => setMarketPrice({ ...marketPrice, currencyCode: v }))}
+          {select('localEconomy.status', marketPrice.status, (v) => setMarketPrice({ ...marketPrice, status: v }),
+            statusOptions(['draft', 'active', 'paused', 'archived']))}
+          <button type="button" className="le-button" onClick={() => run(() => api.post('/admin/local-economy/market-prices', marketPrice))}>
+            {t('localEconomy.create')}
+          </button>
+        </div>
+        <ul className="le-list">
+          {(overview.marketPrices || []).map((item) => (
+            <li key={item.id} className="le-row">
+              <span>
+                <bdi>{item.name}</bdi> · {item.price_minor} {item.currency_code}
+                {' / '}<bdi>{item.unit_kind}</bdi>
+                {' · '}{t(`localEconomy.status_${item.status}`)}
+              </span>
+              <span className="le-actions">
+                {['active', 'paused', 'archived'].map((status) => (
+                  <button
+                    key={status} type="button" className="le-button le-button-secondary"
+                    onClick={() => run(() => api.post(`/admin/local-economy/market-prices/${item.id}/status`, { status }))}
                   >
                     {t(`localEconomy.status_${status}`)}
                   </button>

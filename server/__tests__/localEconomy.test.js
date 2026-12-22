@@ -1,6 +1,6 @@
 'use strict';
 
-// Local Economy Backbone P1 (D-2496..D-2500): pure money/orderable rules
+// Local Economy Backbone P1+P2 (D-2496..D-2505): pure money/orderable rules
 // plus the registration contract (feature/sector catalogs, admin SPA
 // allowlist, destination route, encryption registry, growth exclusion).
 const fs = require('fs');
@@ -78,6 +78,69 @@ describe('orderable-only projection', () => {
     expect(svc.isOrderable({
       ...pharmacy, stock_expires_on: new Date(Date.now() - 86400000),
     })).toBe(false);
+  });
+});
+
+describe('P2 housing/agriculture/safety/civic rules', () => {
+  test('every offering kind has a domain; safety kinds never charge', () => {
+    for (const kind of svc.OFFERING_KINDS) {
+      expect(svc.DOMAIN_BY_OFFERING[kind]).toBeTruthy();
+      expect(svc.CONSENT_KIND_BY_OFFERING[kind]).toBeTruthy();
+    }
+    for (const kind of ['shelter_booking', 'incident_report', 'volunteer_shift',
+      'housing_maintenance', 'utility_ticket']) {
+      expect(svc.CHARGE_KIND_BY_OFFERING[kind]).toBeUndefined();
+    }
+    expect(svc.MILESTONE_OFFERING_KINDS).toEqual(['construction_project', 'produce_contract']);
+    expect(svc.STOCK_OFFERING_KINDS).toContain('materials_order');
+    expect(svc.STOCK_OFFERING_KINDS).toContain('farm_input');
+    expect(svc.STOCK_OFFERING_KINDS).toContain('group_buy');
+  });
+  test('stock quantity math is exact and fails closed', () => {
+    expect(svc.quantityMinor(3, 2500)).toBe(7500);
+    expect(svc.requireQuantity(undefined)).toBe(1);
+    expect(() => svc.quantityMinor(0, 100)).toThrow();
+    expect(() => svc.quantityMinor(1001, 100)).toThrow();
+    expect(() => svc.quantityMinor(2.5, 100)).toThrow();
+    expect(() => svc.requireQuantity('x')).toThrow();
+  });
+  test('materials/farm stock must be on hand and unexpired to project', () => {
+    const base = {
+      town_status: 'active', operator_status: 'active',
+      credential_status: 'verified', credential_expires_at: null,
+      facility_status: 'open', offering_status: 'active',
+      stock_item_id: 'x', stock_status: 'active',
+      quantity_on_hand: 5, stock_expires_on: null,
+    };
+    for (const offering_kind of ['materials_order', 'farm_input', 'group_buy']) {
+      expect(svc.isOrderable({ ...base, offering_kind })).toBe(true);
+      expect(svc.isOrderable({ ...base, offering_kind, quantity_on_hand: 0 })).toBe(false);
+    }
+    // Shelter/incident/civic project on registry state alone.
+    expect(svc.isOrderable({ ...base, offering_kind: 'shelter_booking', stock_item_id: null })).toBe(true);
+    expect(svc.isOrderable({ ...base, offering_kind: 'civic_event', facility_status: 'closed' })).toBe(false);
+  });
+  test('P2 dates validate instead of reaching the database', () => {
+    expect(svc.optionalDate('2026-12-25', 'dueOn')).toBe('2026-12-25');
+    expect(svc.optionalDate('', 'dueOn')).toBeNull();
+    expect(() => svc.optionalDate('25/12/2026', 'dueOn')).toThrow();
+    expect(() => svc.optionalDateTime('not-a-date', 'startsAt')).toThrow();
+  });
+  test('milestone operator transitions cannot skip completion', () => {
+    expect(svc.MILESTONE_OPERATOR_TRANSITIONS.proposed).toEqual(['approved', 'rejected']);
+    expect(svc.MILESTONE_OPERATOR_TRANSITIONS.approved).not.toContain('completed');
+    expect(svc.MILESTONE_OPERATOR_TRANSITIONS.in_progress).toEqual(['completed']);
+    expect(svc.MILESTONE_OPERATOR_TRANSITIONS.completed).toEqual([]);
+    expect(svc.MILESTONE_OPERATOR_TRANSITIONS.confirmed).toEqual([]);
+  });
+  test('P2 narrative encrypted, migration composes P1 tables', () => {
+    expect(classification.ENCRYPTED_COLUMNS.has('public.le_contract_milestones.detail_ciphertext')).toBe(true);
+    expect(classification.ENCRYPTED_COLUMNS.has('public.le_emergency_alerts.detail_ciphertext')).toBe(true);
+    const migration = read('server/migrations/20261222180000_local_economy_p2.sql');
+    for (const table of ['le_contract_milestones', 'le_emergency_alerts', 'le_market_prices']) {
+      expect(migration).toContain(table);
+    }
+    expect(migration).not.toMatch(/INSERT INTO le_(towns|facilities|market_prices|emergency_alerts)/);
   });
 });
 
