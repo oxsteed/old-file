@@ -31445,6 +31445,7 @@
       "linkRevoked": "تم إلغاء الرابط.",
       "linkExpired": "منتهي",
       "linkCopy": "نسخ الرابط",
+      "linkShownOnce": "يظهر الرابط مرة واحدة عند إنشائه. أنشئ رابطًا جديدًا إذا فقدته.",
       "linkCopied": "تم نسخ الرابط.",
       "linkExpires": "تنتهي صلاحيته {{date}}",
       "publicTitle": "ملف الأعمال",
@@ -31700,7 +31701,8 @@
       "resultLinkExpires": "تنتهي صلاحيته {{date}}",
       "resultLinkRevoked": "ملغى",
       "resultLinkRevoke": "إلغاء الرابط",
-      "resultLinkCopy": "نسخ الرابط"
+      "resultLinkCopy": "نسخ الرابط",
+      "resultLinkShownOnce": "يظهر الرابط مرة واحدة عند إنشائه. أنشئ رابطًا جديدًا إذا فقدته."
     },
     "runCohorts": {
       "title": "المجموعات",
@@ -48896,6 +48898,8 @@
   "wsReliability.encryption.errors": "الأخطاء",
   "wsReliability.encryption.sweepFailed": "فشل التدوير؛ تحقق من سجلات الخادم.",
   "wsReliability.encryption.remainderTitle": "مراحل التشفير المتبقية",
+  "wsReliability.encryption.bearerTokensRemaining": "رموز الحامل النصية المتبقية",
+  "wsReliability.encryption.contactBlindIndexesRemaining": "جهات اتصال معلقة بدون فهرس أعمى",
   "wsReliability.encryption.remainderNote": "دين النص العادي حسب المرحلة، مشتق من سجل تصنيف البيانات. أعداد فقط.",
   "wsReliability.encryption.remainderDebt": "أعمدة دين النص العادي",
   "wsReliability.encryption.remainderJsonb": "أعمدة JSONB ذات الدين",

@@ -106,9 +106,11 @@ describe('email-change confirm flow (Dec 2 C9, A4/D-1100)', () => {
       confirmed: 'old',
       awaiting: 'new',
     }));
-    // The presented token is matched by its SHA-256 hash.
+    // D-2640: the presented token matches by dual-read candidates:
+    // v1 bearer hash first, legacy bare SHA-256 still accepted.
     const selectCall = mockQuery.mock.calls.find(([sql]) => String(sql).includes('FOR UPDATE'));
-    expect(selectCall[1][1]).toBe(crypto.createHash('sha256').update('old-token-1').digest('hex'));
+    expect(selectCall[1][1][0]).toMatch(/^v1\.[a-f0-9]{64}$/);
+    expect(selectCall[1][1]).toContain(crypto.createHash('sha256').update('old-token-1').digest('hex'));
     // Only the one side is recorded; the apply UPDATE never runs.
     expect(mockQuery.mock.calls.some(([sql]) => String(sql).includes('SET email_change_old_confirmed_at = NOW()'))).toBe(true);
     expect(mockQuery.mock.calls.some(([sql]) => String(sql).includes('SET email = $1'))).toBe(false);

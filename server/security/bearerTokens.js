@@ -1,0 +1,118 @@
+'use strict';
+/**
+ * Bearer-token hashing home (encryption hardening spec 6.5, D-2640).
+ *
+ * One issuance/lookup contract for every compared-not-read-back token:
+ * the plaintext (256-bit CSPRNG, hex) is shown exactly once to its
+ * holder; only `v1.<sha256(domain:token)>` is stored. A database copy
+ * therefore holds no usable link. Lookups present candidates so legacy
+ * rows keep working during the dual-read window:
+ *   1. the current v1 domain-separated hash (new writes),
+ *   2. the bare SHA-256 some surfaces already stored (reset and
+ *      email-change tokens predate this home),
+ *   3. the presented value itself (legacy plaintext rows only,
+ *      converted by the plaintext sweeper).
+ * A presented value shaped like the stored v1 hash yields NO
+ * candidates: real tokens are 64-hex, so a leaked stored hash can
+ * never be replayed as the token itself.
+ * The sweeper converts legacy plaintext to form 1 guarded on the exact
+ * old value; form 2 cannot be recomputed and stays dual-read until the
+ * token expires or is consumed, which is bounded by each surface TTL.
+ *
+ * Low-entropy codes (6-digit SMS opt-in) must never use a bare hash:
+ * hashLowEntropyCode is HMAC under a server secret and fails closed
+ * when no secret is configured.
+ */
+const crypto = require('crypto');
+
+const STORED_RE = /^v1\.[a-f0-9]{64}$/;
+
+function assertToken(token) {
+  if (typeof token !== 'string' || token.length === 0 || token.length > 512) {
+    throw new Error('bearer token must be a non-empty string (fail closed)');
+  }
+  return token;
+}
+
+/** Stored form for a plaintext bearer token. Never store the input. */
+function hashBearerToken(token) {
+  const digest = crypto.createHash('sha256')
+    .update(`oxsteed-bearer-token:v1:${assertToken(token)}`)
+    .digest('hex');
+  return `v1.${digest}`;
+}
+
+/** Issue a fresh token: plaintext for the holder, hash for the row. */
+function issueBearerToken() {
+  const token = crypto.randomBytes(32).toString('hex');
+  return { token, stored: hashBearerToken(token) };
+}
+
+/**
+ * Candidate stored forms for a presented token, for
+ * `WHERE token = ANY($n::text[])` dual-read lookups. Invalid input
+ * yields no candidates (matches nothing) instead of throwing on a
+ * public endpoint.
+ */
+function bearerTokenCandidates(token) {
+  if (typeof token !== 'string' || token.length === 0 || token.length > 512) return [];
+  if (isStoredBearerHash(token)) return [];
+  const bare = crypto.createHash('sha256').update(token).digest('hex');
+  return [...new Set([hashBearerToken(token), bare, token])];
+}
+
+function isStoredBearerHash(value) {
+  return typeof value === 'string' && STORED_RE.test(value);
+}
+
+/**
+ * HMAC hash for low-entropy codes. Secret separation mirrors the OTP
+ * paths (OTP_HMAC_SECRET, falling back to JWT_SECRET so no new host
+ * value is required); with neither set this fails closed rather than
+ * storing an enumerable bare hash.
+ */
+function hashLowEntropyCode(code, env = process.env) {
+  const secret = env.OTP_HMAC_SECRET || env.JWT_SECRET;
+  if (!secret) {
+    throw new Error('low-entropy code hashing requires OTP_HMAC_SECRET or JWT_SECRET (fail closed)');
+  }
+  const digest = crypto.createHmac('sha256', secret)
+    .update(`oxsteed-low-entropy-code:v1:${assertToken(String(code))}`)
+    .digest('hex');
+  return `v1.${digest}`;
+}
+
+/** Candidates for a presented low-entropy code (new HMAC, legacy bare
+ *  SHA-256, legacy plaintext). Throws only when no secret is set and
+ *  the caller is on a write/verify path that must fail closed. */
+function lowEntropyCodeCandidates(code, env = process.env) {
+  if (code === null || code === undefined || String(code) === '') return [];
+  const value = String(code);
+  if (isStoredBearerHash(value)) return []; // stored hash is never a code
+  const bare = crypto.createHash('sha256').update(value).digest('hex');
+  return [...new Set([hashLowEntropyCode(value, env), bare, value])];
+}
+
+/** Surfaces whose legacy plaintext the sweeper converts in place.
+ *  `expiryColumn` rows past expiry are deleted instead of converted
+ *  where the surface already treats them as dead; null means convert
+ *  regardless (the row still proves history). */
+const BEARER_TOKEN_SURFACES = Object.freeze([
+  { key: 'pendingRegistrations', table: 'pending_registrations', column: 'token', pk: 'id' },
+  { key: 'emailVerifyTokens', table: 'users', column: 'email_verify_token', pk: 'id' },
+  { key: 'businessInviteTokens', table: 'business_invite_tokens', column: 'token', pk: 'id' },
+  { key: 'emailUnsubscribeTokens', table: 'email_unsubscribe_tokens', column: 'token', pk: 'id' },
+  { key: 'newsletterUnsubscribeTokens', table: 'newsletter_subscribers', column: 'unsubscribe_token', pk: 'id' },
+  { key: 'learnerPortfolioLinks', table: 'learner_portfolio_links', column: 'token', pk: 'id' },
+  { key: 'learnerResultLinks', table: 'learner_application_result_links', column: 'token', pk: 'id' },
+]);
+
+module.exports = {
+  issueBearerToken,
+  hashBearerToken,
+  bearerTokenCandidates,
+  isStoredBearerHash,
+  hashLowEntropyCode,
+  lowEntropyCodeCandidates,
+  BEARER_TOKEN_SURFACES,
+};

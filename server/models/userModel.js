@@ -1,9 +1,9 @@
 const db      = require('../db');
 const bcrypt = require('bcrypt');
-const crypto  = require('crypto');
 const { ROLES } = require('../constants/roles');
 const { TERMS_CONFIG } = require('../constants/termsConfig');
 const { hashIP } = require('../utils/encryption');
+const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
 
 const SALT_ROUNDS = 12;
 
@@ -129,7 +129,7 @@ exports.create = async ({
 
   const passwordHash = await hashPassword(password);
   const ipHash       = hashIP(ip);
-  const verifyToken  = crypto.randomBytes(32).toString('hex');
+  const { token: verifyToken, stored: storedVerifyToken } = issueBearerToken();
   const verifyExpiry = new Date(Date.now() + 24 * 60 * 60 * 1000); // 24h
 
   const { rows } = await db.query(
@@ -151,7 +151,7 @@ exports.create = async ({
       phone ?? null,
       ipHash,
       language,
-      verifyToken,
+      storedVerifyToken,
       verifyExpiry,
     ]
   );
@@ -200,11 +200,11 @@ exports.verifyEmail = async (token) => {
          email_verify_token   = NULL,
          email_verify_expires = NULL,
          updated_at           = now()
-     WHERE email_verify_token   = $1
+     WHERE email_verify_token   = ANY($1::text[])
        AND email_verify_expires > now()
        AND email_verified       = false
      RETURNING id, email, first_name, role`,
-    [token]
+    [bearerTokenCandidates(token)]
   );
   return rows[0] ?? null;
 };
@@ -299,9 +299,7 @@ exports.touchLastLogin = async (userId, ip) => {
 
 // ─── Password Reset ───────────────────────────────────────────
 exports.setResetToken = async (email) => {
-  const token   = crypto.randomBytes(32).toString('hex');
-  // M1: store only the SHA-256 hash; the plaintext goes out in the email only.
-  const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+  const { token, stored: tokenHash } = issueBearerToken(); // D-2640: hash at rest only
   const expires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
 
   const { rows } = await db.query(
@@ -320,8 +318,7 @@ exports.setResetToken = async (email) => {
 
 exports.resetPassword = async (token, newPassword) => {
   const hash = await hashPassword(newPassword);
-  // M1: compare the hash of the presented token, never the plaintext.
-  const tokenHash = crypto.createHash('sha256').update(String(token)).digest('hex');
+  const tokenCandidates = bearerTokenCandidates(String(token)); // D-2640 dual-read
 
   const { rows } = await db.query(
     `UPDATE users
@@ -329,10 +326,10 @@ exports.resetPassword = async (token, newPassword) => {
          reset_token         = NULL,
          reset_token_expires = NULL,
          updated_at          = now()
-     WHERE reset_token         = $2
+     WHERE reset_token         = ANY($2::text[])
        AND reset_token_expires > now()
      RETURNING id, email, first_name`,
-    [hash, tokenHash]
+    [hash, tokenCandidates]
   );
 
   return rows[0] ?? null;
