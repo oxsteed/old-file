@@ -2,6 +2,7 @@ import { Navigate, useLocation } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { diditGateSatisfied } from '../utils/diditGate';
 import { isHelperOnboardingRedirectRequired } from '../utils/protectedRouteGates';
+import SessionRecoveryBoundary from './SessionRecoveryBoundary';
 
 // Paths that are themselves part of the identity-verification flow and must
 // NOT trigger the Didit redirect (would create an infinite loop). Media keeps
@@ -18,7 +19,7 @@ const EMAIL_VERIFICATION_EXEMPT_PATHS = [
 ];
 
 export default function ProtectedRoute({ children, requiredRole, requireOnboarded = false, requireIdentityVerification = false }) {
-  const { user, loading, isHelperOnboardingComplete, hasHelperAccess } = useAuth();
+  const { user, loading, verificationUnavailable, isHelperOnboardingComplete, hasHelperAccess } = useAuth();
   const location = useLocation();
 
   if (loading) {
@@ -30,6 +31,13 @@ export default function ProtectedRoute({ children, requiredRole, requireOnboarde
   }
 
   if (!user) {
+    // Verification is temporarily unavailable, so guest vs signed-in is
+    // unknown. Keep the destination and offer a visible retry instead of
+    // a false sign-out redirect (the global boundary only blocks when a
+    // session hint exists, so public pages stay usable for guests).
+    if (verificationUnavailable) {
+      return <SessionRecoveryBoundary force>{children}</SessionRecoveryBoundary>;
+    }
     return <Navigate to="/login" state={{ from: location }} replace />;
   }
 

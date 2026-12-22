@@ -74,24 +74,21 @@
   font-weight: 700;
 }
 
-/* Row wrapper: holds the row button, the bulk checkbox, and the
-   hover/swipe action strip. */
+/* Row wrapper: holds the row button, the bulk checkbox, the overflow
+   door, and (only while open) the in-flow action panel below the row.
+   Nothing is absolutely positioned over the row, so no action can be
+   clipped by the row height or the list width (D-2482). */
 .msg-list-row-wrap {
   position: relative;
   display: flex;
+  flex-wrap: wrap;
   align-items: stretch;
-  overflow: hidden;
 }
 
 .msg-list-row-wrap .messages-row {
   flex: 1;
   min-width: 0;
   width: auto;
-  transition: transform 0.18s ease;
-}
-
-.msg-list-row-wrap.msg-list-row--swiped .messages-row {
-  transform: translateX(-164px);
 }
 
 .msg-list-row--selected .messages-row {
@@ -188,42 +185,55 @@
   border: 0;
 }
 
-/* Row actions: hidden until hover/focus on desktop, revealed by swipe on
-   mobile. The strip sits over the row's right edge on hover and is exposed
-   by the row sliding left after a swipe. */
-.msg-list-row-actions {
-  position: absolute;
-  top: 0;
-  right: 0;
-  bottom: 0;
-  display: flex;
+/* ── Row overflow: visible door, labeled menu ── */
+.msg-list-row-overflow {
+  flex: 0 0 auto;
+  align-self: center;
+  display: inline-flex;
   align-items: center;
-  justify-content: flex-end;
-  gap: 4px;
-  min-width: 164px;
-  padding: 0 10px;
-  background: rgba(15, 23, 42, 0.97);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.15s ease;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin-inline-end: 4px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--messenger-muted, #94a3b8);
+  cursor: pointer;
+  z-index: 2;
 }
 
-.msg-list-row-wrap:hover .msg-list-row-actions,
-.msg-list-row-wrap:focus-within .msg-list-row-actions,
-.msg-list-row-wrap.msg-list-row--swiped .msg-list-row-actions {
-  opacity: 1;
-  pointer-events: auto;
+.msg-list-row-overflow:hover,
+.msg-list-row-overflow[aria-expanded="true"] {
+  background: rgba(249, 115, 22, 0.12);
+  color: var(--messenger-accent, #fb923c);
+}
+
+/* Row actions: one labeled panel in normal flow under the open row.
+   Every action is a full 44px target with its label visible; the panel
+   wraps instead of clipping at any list width, theme, or locale. */
+.msg-list-row-actions {
+  flex: 1 1 100%;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(132px, 1fr));
+  gap: 6px;
+  padding: 8px 12px 12px;
+  background: rgba(15, 23, 42, 0.97);
 }
 
 .msg-list-row-action {
-  display: grid;
-  place-items: center;
-  width: 32px;
-  height: 32px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 0 12px;
   border: 1px solid rgba(148, 163, 184, 0.25);
-  border-radius: 999px;
+  border-radius: 10px;
   background: transparent;
   color: #cbd5e1;
+  font-size: 0.85rem;
+  font-weight: 600;
+  text-align: start;
   cursor: pointer;
 }
 
@@ -240,9 +250,3 @@
   outline-offset: 2px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .msg-list-row-wrap .messages-row,
-  .msg-list-row-actions {
-    transition: none;
-  }
-}

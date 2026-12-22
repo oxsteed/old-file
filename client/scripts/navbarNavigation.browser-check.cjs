@@ -112,6 +112,9 @@ test('projection navbar renders responsive priorities, accessible disclosures an
       for (const width of [320, 390, 768, 1023, 1024, 1279, 1280, 1600]) {
         await page.setViewportSize({ width, height: 850 });
         const mobile = width < 1024;
+        // One nav projection renders at a time (D-2483); the swap is a
+        // resize-driven React render, so wait for it instead of racing it.
+        await page.waitForFunction(isMobile => !!document.querySelector(isMobile ? '.ox-nav-mobile-controls' : '.ox-nav-desktop'), mobile);
         const menu = page.locator('.ox-nav-mobile-controls > button[aria-controls][aria-expanded]');
         if (mobile) { await menu.click(); await waitExpanded(menu, 'true'); }
         const container = page.locator(mobile ? '.ox-nav-mobile-menu' : '.ox-nav-desktop');
@@ -334,10 +337,11 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     await page.locator('.ox-acct-panel--sheet').waitFor();
     await shot('account-sheet-390.png');
     await page.setViewportSize({ width: 1860, height: 900 });
-    const widenedBox = await page.locator('.ox-acct-panel--sheet').boundingBox();
-    assert.ok(widenedBox.width <= 361, `sheet left open anchors narrow at 1860px, got ${widenedBox.width}`);
-    assert.ok(widenedBox.y < 200, 'widened panel anchors under the bar, not the viewport bottom');
-    assert.equal(await page.locator('.ox-acct-panel--sheet .ox-acct-grab').isVisible(), false, 'no drag handle on desktop');
+    await page.waitForFunction(() => !!document.querySelector('.ox-nav-desktop'));
+    // One projection at a time (D-2483): widening unmounts the mobile
+    // branch, so the bottom sheet cannot survive into desktop at all.
+    assert.equal(await page.locator('.ox-acct-panel--sheet').count(), 0, 'no mobile sheet on desktop');
+    assert.equal(await page.locator('.ox-nav-account-panel').count(), 0, 'account panel closes on projection swap');
     await shot('account-anchored-1860.png');
     await page.keyboard.press('Escape');
     await page.waitForFunction(() => !document.querySelector('.ox-nav-account-panel'));
@@ -353,6 +357,7 @@ test('projection navbar renders responsive priorities, accessible disclosures an
     // secondary persona button hidden, account panel anchored narrow.
     await page.evaluate(projection => window.configure({ scenario: 'customer', projection, language: 'en', theme: 'light', userId: 8 }), projections.customer);
     await page.setViewportSize({ width: 1240, height: 850 });
+    await page.waitForFunction(() => !!document.querySelector('.ox-nav-desktop'));
     const hamburger = page.locator('.ox-nav-mobile-controls > button[aria-controls][aria-expanded]');
     assert.equal(await page.locator('.ox-nav-mobile-controls').isVisible(), false, 'hamburger is mobile-only at 1240px');
     assert.equal(await page.locator('.ox-nav-desktop').isVisible(), true, 'desktop bar shows at 1240px');
