@@ -8,6 +8,8 @@ const { S3Client, PutObjectCommand, GetObjectCommand, DeleteObjectCommand, ListO
 const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
 const logger = require('./logger');
 const { safeKeyExtension } = require('./storageContentSafety');
+const { isPracticeMode } = require('../practice/runtime');
+const { currentPracticeContext } = require('../practice/worldContext');
 
 const BUCKET = process.env.AWS_S3_BUCKET || process.env.S3_BUCKET || 'oxsteed-uploads';
 const REGION = process.env.AWS_REGION || 'us-east-1';
@@ -84,6 +86,24 @@ function normalizeKey(key) {
   const normalized = path.posix.normalize(raw).replace(/^\/+/, '');
   if (!normalized || normalized === '.' || normalized.startsWith('..')) return null;
   return normalized;
+}
+
+function scopePracticeObjectKey(value) {
+  const normalized = normalizeKey(value);
+  if (!normalized || !isPracticeMode()) return normalized;
+  const context = currentPracticeContext();
+  const worldId = context?.worldId;
+  const prefix = worldId ? `practice-worlds/${worldId}/` : null;
+  if (normalized.startsWith('practice-worlds/')) {
+    if (!context?.system && (!prefix || !normalized.startsWith(prefix))) {
+      throw new Error('Practice storage key belongs to another world');
+    }
+    return normalized;
+  }
+  if (!prefix || context?.system) {
+    throw new Error('Practice storage operations require a world-scoped key');
+  }
+  return `${prefix}${normalized}`;
 }
 
 // Default-deny public surface (audit P1). Only these key prefixes may ever be
@@ -214,6 +234,7 @@ async function uploadFile(arg1, arg2, arg3, arg4) {
   // invalid folder via generateKey; only the caller-supplied string key can
   // reach this as null.
   if (!key) return null;
+  key = scopePracticeObjectKey(key);
 
   if (s3) {
     await s3.send(new PutObjectCommand({
@@ -230,6 +251,7 @@ async function uploadFile(arg1, arg2, arg3, arg4) {
 }
 
 async function getSignedDownloadUrl(key, expiresIn = 3600) {
+  key = scopePracticeObjectKey(key);
   if (s3) {
     const command = new GetObjectCommand({ Bucket: BUCKET, Key: key });
     return getSignedUrl(s3, command, { expiresIn });
@@ -238,6 +260,7 @@ async function getSignedDownloadUrl(key, expiresIn = 3600) {
 }
 
 async function deleteFile(key) {
+  key = scopePracticeObjectKey(key);
   if (s3) {
     await s3.send(new DeleteObjectCommand({ Bucket: BUCKET, Key: key }));
     return;
@@ -256,7 +279,7 @@ async function deleteFile(key) {
 // get paginated listing, local callers get a bounded directory walk. Sidecar
 // .meta.json files are excluded.
 async function listObjectsByPrefix(prefix, { limit = 1000 } = {}) {
-  const normalized = normalizeKey(String(prefix || '').replace(/\/+$/, ''));
+  const normalized = scopePracticeObjectKey(String(prefix || '').replace(/\/+$/, ''));
   if (!normalized) return [];
   const bounded = Math.max(1, Math.min(Number(limit) || 1000, 5000));
   const objects = [];
@@ -334,8 +357,8 @@ async function listKeysByPrefix(prefix, options) {
  * the original key's visibility. Throws on invalid keys or copy failure.
  */
 async function copyObject(sourceKey, destKey) {
-  const source = normalizeKey(sourceKey);
-  const dest = normalizeKey(destKey);
+  const source = scopePracticeObjectKey(sourceKey);
+  const dest = scopePracticeObjectKey(destKey);
   if (!source || !dest) throw new Error('Invalid storage key');
   if (s3) {
     const { CopyObjectCommand } = require('@aws-sdk/client-s3');
@@ -481,7 +504,7 @@ function resolveLocalStoragePath(key) {
  * stream lifecycle.
  */
 async function getObjectStream(key) {
-  const normalized = normalizeKey(key);
+  const normalized = scopePracticeObjectKey(key);
   if (!normalized) return null;
   if (s3) {
     try {
@@ -509,7 +532,7 @@ async function getObjectStream(key) {
  * Throws on invalid key or download failure.
  */
 async function downloadObjectToFile(key, destPath) {
-  const normalized = normalizeKey(key);
+  const normalized = scopePracticeObjectKey(key);
   if (!normalized) throw new Error('Invalid storage key');
   await fs.mkdir(path.dirname(destPath), { recursive: true });
   if (s3) {
@@ -532,6 +555,7 @@ async function downloadObjectToFile(key, destPath) {
 
 module.exports = {
   uploadFile,
+  scopePracticeObjectKey,
   getSignedDownloadUrl,
   deleteFile,
   LEARN_SUBMISSION_FOLDER,

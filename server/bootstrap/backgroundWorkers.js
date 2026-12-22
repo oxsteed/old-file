@@ -118,6 +118,8 @@ const runtimeState = require('../services/runtimeState');
 const { WorkerOwnership } = require('./workerOwnership');
 const { existsSync } = require('node:fs');
 const { WORKER_ACTIVATION_FILE } = require('../utils/runtimeRole');
+const { isPracticeMode } = require('../practice/runtime');
+const { withPracticeSystemContext } = require('../practice/worldContext');
 
 class BackgroundWorkers {
   constructor({ log = logger, pool, onOwnerAcquired, managed = false } = {}) {
@@ -191,7 +193,10 @@ class BackgroundWorkers {
     this.started = true;
     if (this.ownership) {
       return this.ownership.start({ onAcquired: async () => {
-        try { this.startOwned(); } catch (error) {
+        try {
+          if (isPracticeMode()) withPracticeSystemContext(() => this.startOwned());
+          else this.startOwned();
+        } catch (error) {
           await this.stopOwned();
           throw error;
         }

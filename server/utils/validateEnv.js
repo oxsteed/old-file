@@ -4,6 +4,7 @@
 
 const logger = require('./logger');
 const { parseDatabaseUrl } = require('./databaseConfig');
+const { isPracticeMode, normalizePracticeUrl } = require('../practice/runtime');
 
 const REQUIRED = [
   'JWT_SECRET',
@@ -84,9 +85,11 @@ function warnIfSuspicious(key, note) {
 }
 
 function getProductionConfigurationErrors(env = process.env) {
+  if (isPracticeMode(env)) return getPracticeConfigurationErrors(env);
   if ((env.NODE_ENV || 'production') !== 'production') return [];
 
   const errors = [];
+  errors.push(...getStandardPracticeLinkErrors(env));
   errors.push(...require('../growth/config').configurationErrors(env));
   const requiredProductionSecrets = [
     'JWT_SECRET',
@@ -145,8 +148,222 @@ function getProductionConfigurationErrors(env = process.env) {
   return errors;
 }
 
+function getPracticeConfigurationErrors(env = process.env) {
+  const errors = [];
+  const required = [
+    'JWT_SECRET',
+    'DATABASE_URL',
+    'REDIS_URL',
+    'ENCRYPTION_KEY',
+    'SIGNED_URL_SECRET',
+    'CAREERS_IP_PEPPER',
+    'OXSTEED_CREDIT_LEDGER_HMAC_SECRET',
+    'PRACTICE_DATABASE_NAME',
+    'PRACTICE_APP_DB_ROLE',
+    'PRACTICE_MIGRATIONS_MANAGED',
+    'PRACTICE_DEPLOYMENT',
+    'PRACTICE_HANDOFF_SECRET',
+    'PRACTICE_APP_URL',
+    'PRACTICE_PRODUCTION_API_URL',
+    'AWS_S3_BUCKET',
+    'AWS_ACCESS_KEY_ID',
+    'AWS_SECRET_ACCESS_KEY',
+    'CLAMAV_HOST',
+    'MEDIA_CSAM_MODE',
+    'MEDIA_CLOUDFLARE_HOST',
+    'CSAM_VENDOR',
+  ];
+  required.forEach((key) => {
+    if (!String(env[key] || '').trim()) errors.push(`${key} is required in practice mode`);
+  });
+  if (env.PRACTICE_DEPLOYMENT !== 'true') {
+    errors.push('PRACTICE_DEPLOYMENT=true is required to identify the isolated practice deployment');
+  }
+  if (env.PRACTICE_MIGRATIONS_MANAGED !== 'true' && !env.MIGRATION_DATABASE_URL) {
+    errors.push('MIGRATION_DATABASE_URL is required when practice migrations are not managed separately');
+  }
+  if ((env.NODE_ENV || 'production') !== 'production') {
+    errors.push('Practice deployment must run with NODE_ENV=production');
+  }
+  if (String(env.JWT_SECRET || '').length < 32) {
+    errors.push('Practice JWT_SECRET must be at least 32 characters');
+  }
+  if (String(env.PRACTICE_HANDOFF_SECRET || '').length < 32
+    || looksLikePlaceholder(env.PRACTICE_HANDOFF_SECRET)) {
+    errors.push('PRACTICE_HANDOFF_SECRET must be a generated secret of at least 32 characters');
+  }
+  if (!/^[a-fA-F0-9]{64}$/.test(String(env.ENCRYPTION_KEY || ''))) {
+    errors.push('Practice ENCRYPTION_KEY must be exactly 64 hexadecimal characters');
+  }
+  for (const [key, label] of [
+    ['PRACTICE_APP_URL', 'PRACTICE_APP_URL'],
+    ['PRACTICE_PRODUCTION_API_URL', 'PRACTICE_PRODUCTION_API_URL'],
+  ]) {
+    if (!env[key]) continue;
+    try { normalizePracticeUrl(env[key], label); } catch (error) { errors.push(error.message); }
+  }
+  if (env.DATABASE_URL) {
+    try {
+      const database = parseDatabaseUrl(env.DATABASE_URL);
+      const databaseName = decodeURIComponent(database.pathname.replace(/^\//, '')).toLowerCase();
+      const databaseUser = decodeURIComponent(database.username);
+      if (!/(^|[.-])practice([.-]|$)/i.test(database.hostname)) {
+        errors.push('Practice DATABASE_URL must use a dedicated practice database host');
+      }
+      if (!databaseName.startsWith('practice')) {
+        errors.push('Practice DATABASE_URL must select a database whose name starts with practice');
+      }
+      if (env.PRACTICE_DATABASE_NAME && databaseName !== String(env.PRACTICE_DATABASE_NAME).toLowerCase()) {
+        errors.push('PRACTICE_DATABASE_NAME must match the database selected by DATABASE_URL');
+      }
+      if (databaseUser && env.PRACTICE_APP_DB_ROLE && databaseUser !== env.PRACTICE_APP_DB_ROLE) {
+        errors.push('PRACTICE_APP_DB_ROLE must match the non-owner role in DATABASE_URL');
+      }
+    } catch (error) {
+      errors.push(`Practice DATABASE_URL is invalid: ${error.message}`);
+    }
+  }
+  if (env.MIGRATION_DATABASE_URL) {
+    try {
+      const migrationDatabase = parseDatabaseUrl(env.MIGRATION_DATABASE_URL);
+      const migrationName = decodeURIComponent(migrationDatabase.pathname.replace(/^\//, '')).toLowerCase();
+      const migrationUser = decodeURIComponent(migrationDatabase.username);
+      if (env.DATABASE_URL) {
+        const appDatabase = parseDatabaseUrl(env.DATABASE_URL);
+        if (migrationDatabase.hostname.toLowerCase() !== appDatabase.hostname.toLowerCase()
+          || migrationDatabase.port !== appDatabase.port) {
+          errors.push('MIGRATION_DATABASE_URL must connect to the same isolated practice database host');
+        }
+      }
+      if (env.PRACTICE_DATABASE_NAME && migrationName !== String(env.PRACTICE_DATABASE_NAME).toLowerCase()) {
+        errors.push('MIGRATION_DATABASE_URL must select the configured practice database');
+      }
+      if (migrationUser && env.PRACTICE_APP_DB_ROLE && migrationUser === env.PRACTICE_APP_DB_ROLE) {
+        errors.push('MIGRATION_DATABASE_URL must use a separate schema-owner role');
+      }
+    } catch (error) {
+      errors.push(`MIGRATION_DATABASE_URL is invalid: ${error.message}`);
+    }
+  }
+  if (env.REDIS_URL) {
+    try {
+      const redis = new URL(env.REDIS_URL);
+      if (!['redis:', 'rediss:'].includes(redis.protocol) || !/(^|[.-])practice([.-]|$)/i.test(redis.hostname)) {
+        errors.push('Practice REDIS_URL must use a dedicated practice Redis host');
+      }
+    } catch {
+      errors.push('Practice REDIS_URL is invalid');
+    }
+  }
+  if (String(env.AWS_S3_BUCKET || '').toLowerCase().indexOf('practice') < 0) {
+    errors.push('AWS_S3_BUCKET must identify the separate practice upload bucket');
+  }
+  if (env.FILE_SCAN_REQUIRE_MALWARE !== 'true' || env.FILE_SCAN_ALLOW_SKIP === 'true') {
+    errors.push('Practice uploads require malware scanning with no skip override');
+  }
+
+  if (String(env.MEDIA_CSAM_MODE || '').trim().toLowerCase() !== 'vendor'
+    || String(env.MEDIA_CSAM_CERTIFIED || '').trim().toLowerCase() !== 'true') {
+    errors.push('Practice media requires certified vendor CSAM screening');
+  }
+  const mediaHost = String(env.MEDIA_CLOUDFLARE_HOST || '').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/\/$/, '');
+  if (!mediaHost || mediaHost.includes('/') || /\s/.test(mediaHost)) {
+    errors.push('MEDIA_CLOUDFLARE_HOST must be the dedicated practice media hostname');
+  }
+  if (env.MEDIA_CLOUDFLARE_PUBLIC_BASE_URL) {
+    try {
+      const mediaBase = normalizePracticeUrl(env.MEDIA_CLOUDFLARE_PUBLIC_BASE_URL, 'MEDIA_CLOUDFLARE_PUBLIC_BASE_URL');
+      if (mediaBase.host.toLowerCase() !== mediaHost) errors.push('MEDIA_CLOUDFLARE_PUBLIC_BASE_URL must use MEDIA_CLOUDFLARE_HOST');
+    } catch (error) {
+      errors.push(error.message);
+    }
+  }
+  const csamVendor = String(env.CSAM_VENDOR || '').trim().toLowerCase();
+  const csamCredentials = {
+    thorn: 'CSAM_THORN_API_KEY',
+    photodna: 'PHOTODNA_SUBSCRIPTION_KEY',
+    google_csai: 'GOOGLE_CSAI_CREDENTIALS_JSON',
+  };
+  const csamCredential = csamCredentials[csamVendor];
+  if (!csamCredential) {
+    errors.push('CSAM_VENDOR must select a supported practice content-safety scanner');
+  } else if (!String(env[csamCredential] || '').trim()) {
+    errors.push(`${csamCredential} is required for practice CSAM hash screening`);
+  } else if (looksLikePlaceholder(env[csamCredential])) {
+    errors.push(`${csamCredential} must be a dedicated practice scanner credential`);
+  }
+  for (const [vendorName, credentialName] of Object.entries(csamCredentials)) {
+    if (vendorName !== csamVendor && String(env[credentialName] || '').trim()) {
+      errors.push(`${credentialName} must be unset when CSAM_VENDOR is ${csamVendor || 'unset'}`);
+    }
+  }
+
+  // A webhook signing secret does not reveal whether it came from Stripe's
+  // test or live dashboard. Practice therefore uses simulated payment state
+  // transitions and refuses all Stripe webhook secrets. An optional API key
+  // must be a Stripe test secret; live money paths never start here.
+  if (String(env.STRIPE_WEBHOOK_SECRET || '').trim()) {
+    errors.push('STRIPE_WEBHOOK_SECRET is not allowed in practice mode; use simulated payment completion');
+  }
+  if (String(env.STRIPE_SECRET_KEY || '').trim()) {
+    const { classifyStripeKey } = require('../services/stripeKeyReadiness');
+    const key = classifyStripeKey(env.STRIPE_SECRET_KEY);
+    if (key.mode !== 'test' || key.kind !== 'secret') {
+      errors.push('Practice STRIPE_SECRET_KEY must be a Stripe test secret key');
+    }
+  }
+  if (String(env.STRIPE_PUBLISHABLE_KEY || '').trim()) {
+    const { classifyStripeKey } = require('../services/stripeKeyReadiness');
+    const key = classifyStripeKey(env.STRIPE_PUBLISHABLE_KEY);
+    if (key.mode !== 'test' || key.kind !== 'publishable') {
+      errors.push('Practice STRIPE_PUBLISHABLE_KEY must be a Stripe test publishable key');
+    }
+  }
+
+  const forbiddenProviderCredentials = [
+    'RESEND_API_KEY', 'SMTP_HOST', 'SMTP_USER', 'SMTP_PASS',
+    'SMTP_PASSWORD', 'SENDGRID_API_KEY', 'MAILGUN_API_KEY', 'MAILGUN_DOMAIN',
+    'TWILIO_ACCOUNT_SID', 'TWILIO_AUTH_TOKEN', 'TWILIO_PHONE_NUMBER',
+    'AWS_SMS_ACCESS_KEY_ID', 'AWS_SMS_SECRET_ACCESS_KEY',
+    'AWS_SMS_ORIGINATION_IDENTITY',
+    'AWS_LOCATION_ACCESS_KEY_ID', 'AWS_LOCATION_SECRET_ACCESS_KEY',
+    'DIDIT_API_KEY', 'DIDIT_WEBHOOK_SECRET', 'CHECKR_API_KEY', 'CHECKR_WEBHOOK_SECRET',
+    'STRIPE_CLIENT_ID', 'STRIPE_CLIENT_SECRET', 'STRIPE_CONNECT_CLIENT_ID',
+    'STRIPE_CONNECT_WEBHOOK_SECRET', 'STRIPE_IDENTITY_WEBHOOK_SECRET',
+    'GOOGLE_CALENDAR_CLIENT_ID', 'GOOGLE_CALENDAR_CLIENT_SECRET',
+    'MICROSOFT_GRAPH_CLIENT_ID', 'MICROSOFT_GRAPH_CLIENT_SECRET',
+    'ZOOM_CLIENT_ID', 'ZOOM_CLIENT_SECRET', 'SLACK_CLIENT_ID', 'SLACK_CLIENT_SECRET',
+    'SLACK_SECURITY_WEBHOOK', 'SAMSARA_API_TOKEN', 'MOTIVE_API_TOKEN',
+    'GEOTAB_CLIENT_SECRET', 'VERIZON_CONNECT_CLIENT_SECRET',
+  ];
+  forbiddenProviderCredentials.forEach((key) => {
+    if (String(env[key] || '').trim()) errors.push(`${key} must be unset in practice mode`);
+  });
+  if (String(env.AWS_SMS_ADMIN_VERIFICATION_ENABLED || '').toLowerCase() === 'true') {
+    errors.push('AWS_SMS_ADMIN_VERIFICATION_ENABLED must not be true in practice mode');
+  }
+  if (env.GROWTH_TRACKING_HARD_OFF !== 'true') {
+    errors.push('GROWTH_TRACKING_HARD_OFF=true is required in practice mode');
+  }
+  return errors;
+}
+
+function getStandardPracticeLinkErrors(env = process.env) {
+  if (!String(env.PRACTICE_APP_URL || '').trim()) return [];
+  const errors = [];
+  try { normalizePracticeUrl(env.PRACTICE_APP_URL, 'PRACTICE_APP_URL'); } catch (error) { errors.push(error.message); }
+  if (String(env.PRACTICE_HANDOFF_SECRET || '').length < 32
+    || looksLikePlaceholder(env.PRACTICE_HANDOFF_SECRET)) {
+    errors.push('PRACTICE_HANDOFF_SECRET must be a generated secret of at least 32 characters when practice is enabled');
+  }
+  return errors;
+}
+
 module.exports = function validateEnv() {
-  const missing = REQUIRED.filter(k => !process.env[k]);
+  const required = isPracticeMode()
+    ? REQUIRED.filter((key) => !['STRIPE_SECRET_KEY', 'STRIPE_WEBHOOK_SECRET'].includes(key))
+    : REQUIRED;
+  const missing = required.filter(k => !process.env[k]);
 
   if (missing.length > 0) {
     logger.error('Missing required environment variables', { missing });
@@ -277,3 +494,5 @@ module.exports = function validateEnv() {
 
 module.exports.getProductionConfigurationErrors = getProductionConfigurationErrors;
 module.exports.looksLikePlaceholder = looksLikePlaceholder;
+module.exports.getPracticeConfigurationErrors = getPracticeConfigurationErrors;
+module.exports.getStandardPracticeLinkErrors = getStandardPracticeLinkErrors;
