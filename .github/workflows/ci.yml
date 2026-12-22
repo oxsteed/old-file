@@ -120,6 +120,9 @@ jobs:
       - name: Isolated Credit fixture regression tests
         run: node --test scripts/credit-isolated-seed.test.cjs scripts/media-credit-isolated.test.cjs scripts/pull-ci-redis.test.cjs
 
+      - name: Seeded persona matrix regression tests
+        run: node --test scripts/persona-matrix/persona-matrix.test.cjs
+
       - name: Client smoke tests
         working-directory: client
         run: node --test scripts/*.test.mjs
