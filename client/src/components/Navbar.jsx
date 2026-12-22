@@ -90,11 +90,10 @@ export default function Navbar() {
   // The bar takes only the first three Explore links (D-1805): the footer
   // column grew to six, and all six plus the Resources links measure ~1750px
   // in French at a 1600px viewport, overflowing the desktop bar. The full
-  // six stay in the footer; the bar keeps Find Help, Order Food, Browse Jobs.
+  // six stay in the footer; the bar keeps Discover, Find Help, Order Food.
   const guestPrimaryLinks = (() => {
     const groups = footerNavigation(null);
-    // The footer-only Access entry stays out of the guest bar.
-    const explore = (groups.find((group) => group.id === 'explore')?.links || []).filter((item) => item.to !== '/access').slice(0, 3);
+    const explore = (groups.find((group) => group.id === 'explore')?.links || []).slice(0, 3);
     const resources = (groups.find((group) => group.id === 'resources')?.links || []).slice(0, 2);
     return filterNavItems([...explore, ...resources], featureAccess);
   })();

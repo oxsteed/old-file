@@ -14,14 +14,42 @@ const logger = require('../utils/logger');
 
 const SITE_LINK_KEYS = ['facebook', 'instagram', 'linkedin', 'x', 'googlePlay', 'appStore'];
 
+// Registry defaults (approved footer mockup, 2026-12-22): the real App
+// Store listing is the one store destination that exists today, so it is
+// served even before an admin row is seeded. Social profiles and Google
+// Play have no verified public URL yet and are never invented here: they
+// render only once an admin configures a real URL (orderable-only).
+const DEFAULT_SITE_LINKS = Object.freeze({
+  appStore: 'https://apps.apple.com/us/app/oxsteed-marketplace/id6784977367',
+});
+
+// Placeholder/test hosts must never reach the public footer, whether they
+// were saved by mistake or seeded by a fixture.
+const PLACEHOLDER_HOSTS = new Set([
+  'example.com', 'example.org', 'example.net', 'example.invalid',
+  'localhost', '127.0.0.1',
+]);
+
 function isValidHttpUrl(value) {
   if (typeof value !== 'string') return false;
   try {
     const parsed = new URL(value.trim());
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+    if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') return false;
+    return !PLACEHOLDER_HOSTS.has(parsed.hostname.toLowerCase());
   } catch {
     return false;
   }
+}
+
+// Public projection: registry defaults under admin rows, invalid or
+// placeholder rows dropped instead of rendered as dead footer links.
+function publicLinks(rows) {
+  const links = { ...DEFAULT_SITE_LINKS };
+  for (const row of rows || []) {
+    if (!SITE_LINK_KEYS.includes(row.key)) continue;
+    if (isValidHttpUrl(row.url)) links[row.key] = row.url.trim();
+  }
+  return links;
 }
 
 // ─── GET /api/site-links (public) ────────────────────────────────────────────
@@ -30,11 +58,7 @@ exports.getPublicLinks = async (_req, res) => {
     const { rows } = await db.query(
       'SELECT key, url FROM site_links WHERE url IS NOT NULL AND url <> \'\'',
     );
-    const links = {};
-    for (const row of rows) {
-      if (SITE_LINK_KEYS.includes(row.key)) links[row.key] = row.url;
-    }
-    return res.status(200).json({ links });
+    return res.status(200).json({ links: publicLinks(rows) });
   } catch (err) {
     logger.error('Site links public read failed', { message: err.message });
     return res.status(500).json({ error: 'Could not load site links. Please try again later.' });
@@ -119,3 +143,6 @@ exports.updateAdminLinks = async (req, res) => {
 };
 
 exports.SITE_LINK_KEYS = SITE_LINK_KEYS;
+exports.DEFAULT_SITE_LINKS = DEFAULT_SITE_LINKS;
+exports.publicLinks = publicLinks;
+exports.isValidHttpUrl = isValidHttpUrl;

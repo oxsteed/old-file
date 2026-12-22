@@ -1707,9 +1707,14 @@
     "services": "Services",
     "help": "Help",
     "compactTagline": "Local help, food, and business services.",
-    "teamAccess": "Team access (Vortex)",
+    "teamAccess": "Team access",
     "creditTerms": "OxSteed Credit terms",
     "yourAccess": "Your OxSteed",
+    "verification": "Verification",
+    "yourBusinessWorkspace": "Your business workspace",
+    "needHand": "Need a hand?",
+    "needHandBody": "Chat with support, or reach us at the email and phone above.",
+    "chatWithSupport": "Chat with support",
     "systemStatus": "System status"
   },
   "nav": {
