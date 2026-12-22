@@ -12,17 +12,20 @@ describe('verify product catalog truth', () => {
   test('catalog is the single availability and pricing source', () => {
     expect(service).toContain('PRODUCT_CATALOG');
     expect(service).toContain('buildProductCatalog');
-    expect(service).toContain("production: 'sandbox_only'");
+    // D-2501 supersedes the hardcoded sandbox_only catalog:
+    // availability is capability truth per product leg.
+    expect(service).toContain("leg: 'provider'");
+    expect(service).toContain('productProductionAvailable');
     expect(service).toContain('sandboxSyntheticOnly: true');
     expect(service).toContain('searchableGallery: false');
     expect(routes).toContain("router.get('/products'");
   });
-  test('document, liveness, assisted endpoints exist and fail closed in production', () => {
+  test('document, liveness, assisted endpoints exist and fail closed unconfigured', () => {
     for (const p of ['/tenant/document-check', '/tenant/liveness-face-match', '/tenant/assisted-enrollment']) {
       expect(routes).toContain(p);
     }
     expect(service).toContain('verify_product_unavailable');
-    expect(service).toContain('if (!tenant.sandbox)');
+    expect(service).toContain('if (tenant.sandbox) return tenantSyntheticProduct(args)');
     expect(service).toContain('tenantDocumentCheck');
     expect(service).toContain('tenantLivenessFaceMatch');
     expect(service).toContain('tenantAssistedEnrollment');
@@ -33,18 +36,22 @@ describe('verify product catalog truth', () => {
     expect(migration).toContain('ALTER TABLE verify_events');
     expect(migration).toContain('sandbox boolean NOT NULL DEFAULT false');
     expect(service).toContain('const sandbox = Boolean(tenant && tenant.sandbox)');
-    expect(service).toContain('tenantId && !sandbox ? priceFor');
+    expect(service).toContain('tenantId && !sandbox');
+    expect(service).toContain('priceMinorOverride');
     expect(admin).toContain('adminSandboxTenant');
     expect(admin).toContain('adminKeyScopes');
     expect(admin).toContain('overview.products');
   });
-  test('wallet pass is refused and hidden, printed card follows next-card truth', () => {
+  test('wallet pass is capability-gated, printed card follows next-card truth', () => {
+    // D-2503 supersedes the blanket wallet refusal: real signed
+    // passes when operator signing is configured, refused and
+    // unseen otherwise.
     expect(service).toContain('verify_wallet_pass_unavailable');
-    expect(service).toContain('walletPassAvailable: false');
+    expect(service).toContain('walletAppleAvailable');
     expect(service).not.toContain('pending_operator_pass_certificates');
-    expect(page).not.toContain('wallet_apple');
+    expect(page).toContain('capabilities.walletAppleAvailable');
     expect(page).toContain('printedCardNextFree');
-    expect(page).toContain('printedReissueUnavailable');
+    expect(page).toContain('printedPaidStation');
     expect(service).toContain('printedCardsIssued');
     expect(service).toContain('availableCredentialKinds');
   });

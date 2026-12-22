@@ -166,6 +166,7 @@ const RestaurantCreditPage = lazyWithRetry(() => import('./pages/food/Restaurant
 const OxsteedCreditPage = lazyWithRetry(() => import('./pages/food/OxsteedCreditPage'));
 const CreditCashbackStationsPage = lazyWithRetry(() => import('./pages/CreditCashbackStationsPage'));
 const OxsteedVerifyPage = lazyWithRetry(() => import('./pages/OxsteedVerifyPage'));
+const VerifyProductsPage = lazyWithRetry(() => import('./pages/VerifyProductsPage'));
 const OxsteedParcelsPage = lazyWithRetry(() => import('./pages/OxsteedParcelsPage'));
 const CreditStatementsPage = lazyWithRetry(() => import('./pages/food/CreditStatementsPage'));
 const StatementCenterPage = lazyWithRetry(() => import('./pages/food/StatementCenterPage'));
@@ -1016,6 +1017,7 @@ export default function App() {
                     <Route path="/statements/audit-requests/invite" element={<Guarded><AcceptAuditInvitationPage /></Guarded>} />
                     <Route path="/oxsteed-credit/transactions/:transactionId" element={<Guarded><ProtectedRoute><RouteErrorBoundary><OxsteedCreditTransactionPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/verify" element={<Guarded><ProtectedRoute><RouteErrorBoundary><OxsteedVerifyPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/verify/products" element={<Guarded><RouteErrorBoundary><VerifyProductsPage /></RouteErrorBoundary></Guarded>} />
                     <Route path="/parcels" element={<Guarded><ProtectedRoute><RouteErrorBoundary><OxsteedParcelsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/oxsteed-credit/cashback-stations" element={<Guarded><ProtectedRoute><RouteErrorBoundary><CreditCashbackStationsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/oxsteed-credit/station-confirm" element={<Guarded><RouteErrorBoundary><CreditCashbackStationsPage /></RouteErrorBoundary></Guarded>} />

@@ -1615,6 +1615,11 @@
     "title": "Verify"
   },
   {
+    "path": "/verify/products",
+    "section": "verify",
+    "title": "Verify products"
+  },
+  {
     "path": "/vortex",
     "section": "vortex",
     "title": "Vortex"
