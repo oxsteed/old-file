@@ -127,6 +127,13 @@ fun statusLabel(status: String): String = when (status) {
     "declined" -> stringResource(R.string.status_declined)
     "expired" -> stringResource(R.string.status_expired)
     "active" -> stringResource(R.string.status_active)
+    "in_progress" -> stringResource(R.string.status_in_progress)
+    "published" -> stringResource(R.string.status_published)
+    "matched" -> stringResource(R.string.status_matched)
+    "negotiating" -> stringResource(R.string.status_negotiating)
+    "withdrawn" -> stringResource(R.string.status_withdrawn)
+    "counter_proposed" -> stringResource(R.string.status_counter_proposed)
+    "closed" -> stringResource(R.string.status_closed)
     else -> status
 }
 

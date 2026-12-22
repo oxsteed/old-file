@@ -45,7 +45,11 @@ import kotlinx.coroutines.launch
 import java.util.Locale
 
 @Composable
-fun DiscoverScreen(api: CustomerApi, onRoute: (String) -> Unit) {
+fun DiscoverScreen(
+    api: CustomerApi,
+    onRoute: (String) -> Unit,
+    onBook: (String, String, String) -> Unit = { _, _, _ -> },
+) {
     var query by remember { mutableStateOf("") }
     var submitted by remember { mutableStateOf("") }
     val (state, reload) = rememberLoad(submitted) {
@@ -92,7 +96,7 @@ fun DiscoverScreen(api: CustomerApi, onRoute: (String) -> Unit) {
                         verticalArrangement = Arrangement.spacedBy(12.dp),
                     ) {
                         items(current.data, key = { "${it.type}-${it.id}-${it.title}" }) { result ->
-                            DiscoverRow(result, onRoute)
+                            DiscoverRow(result, onRoute, onBook)
                         }
                     }
                 }
@@ -102,7 +106,11 @@ fun DiscoverScreen(api: CustomerApi, onRoute: (String) -> Unit) {
 }
 
 @Composable
-private fun DiscoverRow(result: DiscoverResult, onRoute: (String) -> Unit) {
+private fun DiscoverRow(
+    result: DiscoverResult,
+    onRoute: (String) -> Unit,
+    onBook: (String, String, String) -> Unit,
+) {
     val route = DeepLinkRouter.routeFor(result.url)
     Card(
         Modifier.fillMaxWidth().then(
@@ -131,6 +139,17 @@ private fun DiscoverRow(result: DiscoverResult, onRoute: (String) -> Unit) {
                     ),
                     style = MaterialTheme.typography.bodySmall,
                 )
+            }
+            // Booking creation targets a helper or business the server
+            // already proved exists; other result types stay read-only.
+            val bookableId = result.id?.takeIf {
+                result.type == "helper" || result.type == "business"
+            }
+            if (bookableId != null) {
+                Button(
+                    onClick = { onBook(result.type, bookableId, result.title) },
+                    modifier = Modifier.heightIn(min = 48.dp),
+                ) { Text(stringResource(R.string.book_service)) }
             }
         }
     }
