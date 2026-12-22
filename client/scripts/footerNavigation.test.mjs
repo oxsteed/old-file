@@ -1,87 +1,96 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
-import { footerNavigation } from '../src/utils/footerNavigation.js';
+import { footerNavigation, footerYourOxSteed } from '../src/utils/footerNavigation.js';
+import { displayPlaceName } from '../src/utils/placeName.js';
 import { setCachedHiddenPagePatterns, clearCachedHiddenPagePatterns } from '../src/utils/pageVisibilityMatch.js';
 import { LAUNCH_VISIBILITY } from '../src/utils/launchScope.js';
 
-const paths = groups => groups.map(group => group.links.map(item => item.to));
-const signedInAccount = ['/post-job', '/dashboard', '/dashboard', '/oxsteed-credit', '/referrals', '/careers/me'];
-const expected = [['/helpers', '/restaurants', '/jobs', '/helpers', '/discover', '/top-rated', '/access'],
-  ['/direct', '/delivery', '/media', '/products', '/food-trucks'],
-  ['/how-it-works', '/community', '/tool-rentals', '/learn', '/blog', '/trust'],
-  ['/about', '/careers', '/careers/employers', '/careers/salaries', '/careers/interview-tips', '/press'],
-  ['/login', '/join', '/dashboard', '/dashboard', '/oxsteed-credit', '/referrals'],
-  ['/support', '/support', '/trust', '/support/report', '/faqs', '/pricing', '/safety', '/status']];
-test('footer destinations and order stay consistent for guests, current modes and legacy accounts', () => {
-  // Public footer links describe customer discovery and public products.
-  // Team, staff, and specialist workspaces are never advertised as guest tools.
-  const expectedPro = [expected[0], expected[1], ['/how-it-works', '/community', '/tool-rentals', '/learn', '/blog', '/trust', '/qr-generator'], expected[3], signedInAccount, expected[5]];
-  const mediaOff = [expected[0], ['/direct', '/delivery', '/products', '/food-trucks'], expected[2], expected[3], expected[4], expected[5]];
-  const mediaOffPro = [mediaOff[0], mediaOff[1], ['/how-it-works', '/community', '/tool-rentals', '/learn', '/blog', '/trust', '/qr-generator'], mediaOff[3], signedInAccount, mediaOff[5]];
-  const marketplaceOff = [expected[0], ['/direct', '/delivery', '/media', '/food-trucks'], expected[2], expected[3], expected[4], expected[5]];
-  for (const user of [null, ...['customer', 'helper', 'business_owner', 'business_employee', 'admin'].map(default_mode => ({id:1,default_mode}))]) {
-    const account = user ? signedInAccount : expected[4];
-    const expectedForUser = [...expected.slice(0, 4), account, expected[5]];
-    const mediaOffForUser = [...mediaOff.slice(0, 4), account, mediaOff[5]];
-    const marketplaceOffForUser = [...marketplaceOff.slice(0, 4), account, marketplaceOff[5]];
-    assert.deepEqual(paths(footerNavigation(user)), expectedForUser);
-    assert.deepEqual(paths(footerNavigation(user, { visibility: { ...LAUNCH_VISIBILITY, oxsteedMedia: false } })), mediaOffForUser);
-    assert.deepEqual(paths(footerNavigation(user, { visibility: { ...LAUNCH_VISIBILITY, productMarketplace: false } })), marketplaceOffForUser);
-    assert.deepEqual(footerNavigation(user).map(group => group.id), ['explore', 'services', 'resources', 'company', 'account', 'support']);
-    assert.ok(!paths(footerNavigation(user)).flat().some(path => ['/vortex', '/consulting-intake', '/logistics'].includes(path)));
+// Approved "Footer After Fixes" mockup (2026-12-22) gate: six balanced
+// columns of six, one home per destination, no /access hub, no internal
+// codenames, stable Your OxSteed strip, legal row with Manage Cookies
+// inline, support lane, newsletter privacy link.
+const paths = groups => groups.map(group => group.links.map(item => item.to || `action:${item.action}`));
+const guestAccount = ['/login', '/join', '/dashboard', '/business-hub', '/oxsteed-credit', 'action:join-team'];
+const signedInAccount = ['/post-job', '/dashboard', '/business-hub', '/oxsteed-credit', '/careers/me', 'action:join-team'];
+const expected = [
+  ['/discover', '/helpers', '/restaurants', '/products', '/jobs', '/food-trucks'],
+  ['/direct', '/delivery', '/media', '/logistics', '/tool-rentals', '/pricing'],
+  ['/how-it-works', '/learn', '/community', '/careers/interview-tips', '/careers/salaries', '/trust'],
+  ['/about', '/careers', '/careers/employers', '/press', '/referrals', '/blog'],
+  guestAccount,
+  ['/support', '/support/report', '/safety', '/verify', '/faqs', '/status'],
+];
+
+test('six balanced columns, one home per destination, for guests and signed-in accounts', () => {
+  for (const user of [null, ...['customer', 'helper', 'business_owner', 'business_employee', 'admin'].map(default_mode => ({ id: 1, default_mode }))]) {
+    const groups = footerNavigation(user);
+    assert.deepEqual(groups.map(group => group.id), ['explore', 'services', 'resources', 'company', 'account', 'support']);
+    assert.deepEqual(paths(groups), [...expected.slice(0, 4), user ? signedInAccount : guestAccount, expected[5]]);
+    assert.deepEqual(groups.map(group => group.links.length), [6, 6, 6, 6, 6, 6]);
+    const destinations = paths(groups).flat().filter(item => item.startsWith('/'));
+    assert.equal(new Set(destinations).size, destinations.length, `duplicate footer destination for ${user?.default_mode || 'guest'}`);
+    for (const banned of ['/access', '/pro', '/vortex', '/consulting-intake']) {
+      assert.ok(!destinations.includes(banned), banned);
+    }
   }
-  const pro = { id: 1, role: 'helper_pro' };
-  assert.deepEqual(paths(footerNavigation(pro)), expectedPro);
-  assert.deepEqual(paths(footerNavigation(pro, { visibility: { ...LAUNCH_VISIBILITY, oxsteedMedia: false } })), mediaOffPro);
 });
-test('launch flags and Pro entitlement independently gate secondary destinations', () => {
-  const pro = { id: 1, role: 'helper_pro' };
-  const visibility = {...LAUNCH_VISIBILITY, oxsteedMedia:false, productMarketplace:true, footerUtilityPills:false, genericQrGenerator:true};
-  assert.deepEqual(paths(footerNavigation(pro, { visibility })), [expected[0], ['/direct','/delivery','/products','/food-trucks'], ['/how-it-works','/community','/tool-rentals','/learn','/blog','/trust','/qr-generator'], expected[3], signedInAccount, expected[5]]);
-  for (const user of [null, {id:2,role:'helper',membership_tier:'free'}]) {
-    assert.ok(!paths(footerNavigation(user, {visibility})).flat().includes('/qr-generator'));
-  }
-  // All-launch flip (2026-11-04): genericQrGenerator defaults on, so a
-  // Pro user gets /qr-generator by default; non-Pro users still do not.
-  assert.ok(paths(footerNavigation(pro)).flat().includes('/qr-generator'));
-  assert.ok(!paths(footerNavigation(null)).flat().includes('/qr-generator'));
-  assert.ok(!paths(footerNavigation(pro, { visibility: { ...LAUNCH_VISIBILITY, genericQrGenerator: false } })).flat().includes('/qr-generator'));
+
+test('launch visibility removes only its own column entry', () => {
+  const mediaOff = footerNavigation(null, { visibility: { ...LAUNCH_VISIBILITY, oxsteedMedia: false } });
+  assert.deepEqual(paths(mediaOff)[1], ['/direct', '/delivery', '/logistics', '/tool-rentals', '/pricing']);
+  const marketplaceOff = footerNavigation(null, { visibility: { ...LAUNCH_VISIBILITY, productMarketplace: false } });
+  assert.deepEqual(paths(marketplaceOff)[0], ['/discover', '/helpers', '/restaurants', '/jobs', '/food-trucks']);
 });
-test('Support workspace requires both a signed-in account and confirmed membership', () => {
-  assert.ok(!paths(footerNavigation(null, {showSupportWorkspace:true})).flat().includes('/support/agent'));
-  assert.ok(!paths(footerNavigation({id:1})).flat().includes('/support/agent'));
-  assert.deepEqual(paths(footerNavigation({id:1}, {showSupportWorkspace:true}))[4], [...signedInAccount, '/support/agent']);
-});
-test('authenticated footer adds only verified contextual persona and workspace links', () => {
-  const user = { id: 1 };
+
+test('Your OxSteed strip is signed-in only, generic-labeled, deduped against columns', () => {
   const projection = {
     flags: { accessProjection: true },
     access: {
       personal: ['customer', 'helper.offer_services', 'business.own'],
-      organizations: [{ id: 'b-7', name: 'Main business' }],
+      organizations: [{ id: 'b-7', name: 'to pare food' }],
       activation: { 'helper.offer_services': 'active', 'business.own': 'active' },
     },
   };
-  const groups = footerNavigation(user, { projection });
-  const contextual = groups.find(group => group.id === 'your-access');
-  assert.ok(contextual);
-  assert.deepEqual(contextual.links.map(item => item.to), ['/jobs', '/helper-dashboard', '/business-hub', '/business/b-7/workspace']);
-  assert.equal(groups.find(group => group.id === 'account').links.some(item => item.to === '/helper-dashboard'), false);
+  assert.deepEqual(footerYourOxSteed(null, { projection }), [], 'guests never see the strip');
+  const strip = footerYourOxSteed({ id: 1 }, { projection });
+  assert.deepEqual(strip.map(item => item.to), ['/helper-dashboard', '/business/b-7/workspace']);
+  assert.equal(strip[1].labelKey, 'footer.yourBusinessWorkspace');
+  assert.ok(!JSON.stringify(strip).includes('to pare food'));
 });
-test('footer does not expose human persona links for nonhuman actors', () => {
-  const groups = footerNavigation({ id: 2 }, {
+
+test('Your OxSteed strip hides nonhuman actors and carries entitled tools', () => {
+  const nonhuman = footerYourOxSteed({ id: 2 }, {
     projection: { flags: { accessProjection: true }, access: { actorType: 'nonhuman', personal: ['helper.offer_services'] } },
   });
-  assert.equal(groups.some(group => group.id === 'your-access'), false);
+  assert.deepEqual(nonhuman, []);
+  const pro = { id: 1, role: 'helper_pro' };
+  assert.deepEqual(footerYourOxSteed(pro).map(item => item.to), ['/qr-generator']);
+  assert.deepEqual(footerYourOxSteed({ id: 1 }, { showSupportWorkspace: true }).map(item => item.to), ['/support/agent']);
+  assert.deepEqual(footerYourOxSteed({ id: 1 }, { showSupportWorkspace: false }), []);
+  assert.deepEqual(footerYourOxSteed(pro, { visibility: { ...LAUNCH_VISIBILITY, genericQrGenerator: false } }), []);
 });
+
+test('place names display with correct casing', () => {
+  assert.equal(displayPlaceName('springfield'), 'Springfield');
+  assert.equal(displayPlaceName('SPRINGFIELD'), 'Springfield');
+  assert.equal(displayPlaceName('new york'), 'New York');
+  assert.equal(displayPlaceName('port-au-prince'), 'Port-Au-Prince');
+  assert.equal(displayPlaceName('McAllen'), 'McAllen', 'deliberate casing passes through');
+  assert.equal(displayPlaceName('  springfield  '), 'Springfield');
+});
+
 test('new footer labels have matching legacy and namespaced translations in all five languages', async () => {
-  for (const language of ['en','es','fr','ht','ar']) {
+  for (const language of ['en', 'es', 'fr', 'ht', 'ar']) {
     const legacy = JSON.parse(await readFile(new URL(`../src/locales/${language}.json`, import.meta.url)));
     const common = JSON.parse(await readFile(new URL(`../src/i18n/locales/${language}/common.json`, import.meta.url)));
-    for (const key of ['explore','services','help','compactTagline','teamAccess']) {
+    for (const key of ['explore', 'services', 'help', 'compactTagline', 'teamAccess', 'verification', 'yourBusinessWorkspace', 'needHand', 'needHandBody', 'chatWithSupport']) {
       assert.ok(legacy.footer[key]?.trim(), `${language} ${key}`);
-      assert.equal(legacy.footer[key], common.footer[key]);
+      assert.equal(legacy.footer[key], common.footer[key], `${language} ${key} parity`);
+    }
+    assert.ok(legacy.newsletter.privacyLink?.trim(), `${language} newsletter.privacyLink`);
+    for (const key of ['vortexTitle', 'vortexTabCode', 'vortexTabToken', 'vortexDesc', 'vortexCodeDesc', 'vortexTokenDesc']) {
+      assert.doesNotMatch(legacy.footer[key], /vortex|legacy/i, `${language} ${key}`);
     }
   }
 });
@@ -99,24 +108,40 @@ test('SWEEP-1: hidden footer links are dropped for guests and non-admins but kep
   }
 });
 
+test('footer surface: strip, support lane, legal inline, deletions stay deleted', async () => {
+  const jsx = await readFile(new URL('../src/components/Footer.jsx', import.meta.url), 'utf8');
+  const css = await readFile(new URL('../src/components/Footer.css', import.meta.url), 'utf8');
+  const newsletter = await readFile(new URL('../src/components/NewsletterSignup.jsx', import.meta.url), 'utf8');
+  assert.match(jsx, /<OxSteedIcon className="site-footer__mark"/);
+  assert.match(jsx, /\{user && \(\s*\n\s*<nav className="site-footer__your-oxsteed"/);
+  assert.ok(jsx.indexOf('site-footer__your-oxsteed') < jsx.indexOf('site-footer__link-grid'));
+  assert.match(css, /\.site-footer__your-oxsteed \{[^}]*min-height:/);
+  assert.ok(jsx.indexOf('site-footer__support-lane') < jsx.indexOf('site-footer__divider'));
+  assert.match(jsx, /oxsteed:open-support/);
+  assert.match(jsx, /footer\.chatWithSupport/);
+  assert.doesNotMatch(jsx, /legal-sep/);
+  assert.match(css, /\.site-footer__legal-links \{[^}]*column-gap:/);
+  const legal = jsx.slice(jsx.indexOf('site-footer__legal-links'), jsx.indexOf('site-footer__badges'));
+  assert.match(legal, /footer\.manageCookies/);
+  assert.doesNotMatch(jsx, /verifiedSafeLocal|site-footer__verified/);
+  assert.equal((jsx.match(/ui\.footer\.vortex_redeem/g) || []).length, 1, 'join action has one home');
+  assert.match(newsletter, /newsletter\.privacyLink/);
+  assert.match(newsletter, /to="\/privacy"/);
+  for (const key of ['facebook', 'instagram', 'linkedin', 'x', 'appStore', 'googlePlay']) {
+    assert.match(jsx, new RegExp(`siteLinks\\.${key}`), key);
+  }
+});
+
 test('mobile footer groups collapse behind heading toggles, desktop stays expanded (D-2010)', async () => {
   const jsx = await readFile(new URL('../src/components/Footer.jsx', import.meta.url), 'utf8');
   const css = await readFile(new URL('../src/components/Footer.css', import.meta.url), 'utf8');
-  // One open group at a time, closed by default.
   assert.match(jsx, /const \[openGroup, setOpenGroup\] = useState\(null\)/);
   assert.match(jsx, /setOpenGroup\(open \? null : group\.id\)/);
-  // CSS owns the breakpoint: a JS width state lags the media query on
-  // resize and the footer grows under a reader scrolled to the page end,
-  // so no width hook and no JS-driven hidden attribute.
   assert.doesNotMatch(jsx, /useIsMobile/);
   assert.doesNotMatch(jsx, /hidden=\{/);
   assert.match(jsx, /className="site-footer__heading-label"/);
-  // Button semantics; the accessible name distinguishes the toggle from
-  // same-named navbar buttons (Account) via footer.groupLinks.
   assert.match(jsx, /className="site-footer__group-toggle"\s*\n\s*aria-expanded=\{open\}\s*\n\s*aria-controls=\{`\$\{footerId\}-\$\{group\.id\}-links`\}\s*\n\s*aria-label=\{t\('footer\.groupLinks'/);
   assert.match(jsx, /data-track=\{`ui\.footer\.group_toggle_\$\{group\.id\}`\}/);
-  // Single-column rows under 720px, chevron rotates, hidden links stay out
-  // of layout, and the bottom row is outside the collapsible groups.
   const mobile = css.slice(css.indexOf('@media (max-width: 720px)'));
   assert.match(mobile, /\.site-footer__link-grid \{ grid-template-columns: 1fr;/);
   assert.match(mobile, /\.site-footer__group:not\(\.is-open\) \.site-footer__group-links \{ display: none; \}/);
@@ -126,4 +151,7 @@ test('mobile footer groups collapse behind heading toggles, desktop stays expand
   assert.match(css, /\.site-footer__group\.is-open \.site-footer__group-toggle::after \{ transform: rotate\(225deg\); \}/);
   assert.ok(jsx.indexOf('site-footer__bottom') > jsx.indexOf('site-footer__link-grid'));
   assert.doesNotMatch(jsx.slice(jsx.indexOf('site-footer__bottom')), /group-toggle|group-links/);
+  assert.ok(jsx.indexOf('site-footer__brand') < jsx.indexOf('site-footer__link-grid'));
+  assert.doesNotMatch(mobile, /\.site-footer__(brand|badges|legal-links|bottom)[^{]*\{[^}]*display: none/);
+  assert.match(mobile, /\.site-footer__support-button \{ width: 100%; \}/);
 });
