@@ -190,3 +190,91 @@ function setWorkspaceAccess(fixture, businesses) {
 }
 
 module.exports.setWorkspaceAccess = setWorkspaceAccess;
+
+// Summarize the on-device job draft without creating its IndexedDB database:
+// opening a missing database here would create version 1 with no object
+// store and break the app's own draft store. indexedDB.databases() lets the
+// poll wait until the app has created it.
+async function readJobDraftSummary(page) {
+  return page.evaluate(async () => {
+    const mirror = Object.keys(localStorage)
+      .filter((key) => key.startsWith('oxsteed:job-draft:'))
+      .map((key) => {
+        try {
+          const record = JSON.parse(localStorage.getItem(key));
+          return {
+            title: record?.payload?.title ?? null,
+            photoCount: record?.photoCount ?? null,
+            savedAt: record?.savedAt ?? null,
+          };
+        } catch {
+          return { title: null, photoCount: null, savedAt: null };
+        }
+      });
+    let records = null;
+    if (typeof indexedDB.databases === 'function') {
+      const databases = await indexedDB.databases();
+      if (!databases.some((db) => db.name === 'oxsteed-job-drafts'))
+        return { mirror, records };
+    }
+    records = await new Promise((resolve) => {
+      const request = indexedDB.open('oxsteed-job-drafts', 1);
+      request.onsuccess = () => {
+        const db = request.result;
+        if (!db.objectStoreNames.contains('drafts')) {
+          db.close();
+          resolve([]);
+          return;
+        }
+        const getAll = db.transaction('drafts').objectStore('drafts').getAll();
+        getAll.onsuccess = () => {
+          db.close();
+          resolve(
+            getAll.result.map((record) => ({
+              title: record?.payload?.title ?? null,
+              photoCount: record?.photoCount ?? null,
+              files: Array.isArray(record?.files) ? record.files.length : null,
+              savedAt: record?.savedAt ?? null,
+            })),
+          );
+        };
+        getAll.onerror = () => {
+          db.close();
+          resolve(null);
+        };
+      };
+      request.onerror = () => resolve(null);
+    });
+    return { mirror, records };
+  });
+}
+
+// Draft photo persistence is asynchronous (file bytes, then an IndexedDB
+// transaction) and a reload's pagehide save supersedes an in-flight save,
+// so a fixed sleep before reloading loses the photo whenever a loaded CI
+// shard runs slower than the sleep. Wait for the committed record instead.
+async function waitForJobDraft(page, { title, photos, timeoutMs = 20000 }) {
+  const deadline = Date.now() + timeoutMs;
+  let summary = null;
+  while (Date.now() < deadline) {
+    summary = await readJobDraftSummary(page).catch(() => null);
+    if (
+      summary?.records?.some(
+        (record) =>
+          record.title === title &&
+          record.files === photos &&
+          record.photoCount === photos,
+      )
+    )
+      return summary;
+    await new Promise((resolve) => setTimeout(resolve, 100));
+  }
+  throw new Error(
+    `job draft not persisted within ${timeoutMs}ms ` +
+      `(wanted title=${JSON.stringify(title)} photos=${photos}): ` +
+      JSON.stringify(summary),
+  );
+}
+
+module.exports.readJobDraftSummary = readJobDraftSummary;
+module.exports.waitForJobDraft = waitForJobDraft;

@@ -1,7 +1,7 @@
 const test = require('node:test'),
   assert = require('node:assert/strict');
 const { chromium, webkit } = require('playwright-core');
-const { startPwaFixture } = require('./pwa-fixture-server.cjs');
+const { startPwaFixture, waitForJobDraft } = require('./pwa-fixture-server.cjs');
 const profiles = [
   {
     name: 'desktop Chromium',
@@ -94,7 +94,7 @@ for (const profile of profiles) {
             require('path').join(__dirname, '../public/icons/icon-192.png'),
           ),
         });
-        await page.waitForTimeout(700);
+        await waitForJobDraft(page, { title: 'Repair the kitchen faucet', photos: 1 });
         await page.reload();
         await title.waitFor();
         await page.waitForFunction(
@@ -148,7 +148,7 @@ for (const profile of profiles) {
         await page.evaluate(() => window.dispatchEvent(new Event('offline')));
         await page.locator('.pwa-connection-offline').waitFor();
         await title.fill('Repair faucet while offline');
-        await page.waitForTimeout(500);
+        await waitForJobDraft(page, { title: 'Repair faucet while offline', photos: 1 });
         assert.equal(await title.inputValue(), 'Repair faucet while offline');
         await context.setOffline(false);
         await page.evaluate(() => window.dispatchEvent(new Event('online')));
@@ -220,7 +220,7 @@ for (const profile of profiles) {
         );
         assert.equal(await title.inputValue(), 'Shared repair');
         await title.fill('Keep draft through update');
-        await page.waitForTimeout(600);
+        await waitForJobDraft(page, { title: 'Keep draft through update', photos: 1 });
         fixture.state.release++;
         await page.evaluate(async () => {
           await (await navigator.serviceWorker.getRegistration()).update();
@@ -275,7 +275,6 @@ for (const profile of profiles) {
           await page.goto(postJobUrl, { waitUntil: 'domcontentloaded' });
         }
         await title.waitFor();
-        await page.waitForTimeout(800);
         await page.waitForFunction(
           () => document.querySelectorAll('.pjw-preview-grid img').length === 1,
         );
