@@ -2,7 +2,9 @@
 
 /**
  * Local Economy Backbone P1 (D-2496..D-2500) + P2 (D-2501..D-2505:
- * housing/construction, agriculture, safety/emergency, social/civic).
+ * housing/construction, agriculture, safety/emergency, social/civic) +
+ * P3 (D-2520..D-2524: elder/disability/funeral, partner portal,
+ * disaster/offline depth, Android parity on the same API).
  *
  * One registry for towns, operators, facilities and service offerings,
  * composing the shared primitives CapacitySlot, Appointment, Ticket,
@@ -33,6 +35,7 @@ const { isValidCurrencyCode } = require('../utils/currencyPrecision');
 const OPERATOR_KINDS = Object.freeze([
   'utility', 'health', 'education', 'municipal', 'cooperative', 'private',
   'housing', 'agriculture', 'safety', 'civic',
+  'elder_care', 'funeral', 'ngo',
 ]);
 const FACILITY_KINDS = Object.freeze([
   'service_center', 'clinic', 'pharmacy', 'lab', 'dental', 'maternal',
@@ -42,6 +45,8 @@ const FACILITY_KINDS = Object.freeze([
   'farm', 'cooperative_store', 'cold_storage', 'market',
   'shelter', 'emergency_station',
   'community_hall', 'plaza', 'sports_field', 'faith_center',
+  'elder_center', 'care_home', 'funeral_home', 'cemetery',
+  'partner_office', 'relief_center',
 ]);
 const OFFERING_KINDS = Object.freeze([
   'utility_account', 'utility_ticket', 'health_appointment',
@@ -51,18 +56,35 @@ const OFFERING_KINDS = Object.freeze([
   'farm_input', 'produce_contract', 'storage_booking', 'group_buy',
   'shelter_booking', 'incident_report',
   'civic_event', 'hall_booking', 'volunteer_shift', 'permit_application',
+  'elder_care_plan', 'caregiver_visit', 'accessibility_support',
+  'funeral_service', 'funeral_savings', 'cemetery_plot',
+  'disaster_relief',
 ]);
 const UTILITY_KINDS = Object.freeze(['water', 'power', 'internet', 'fuel', 'waste']);
 const TICKET_KINDS = Object.freeze([
   'outage', 'leak', 'meter_fault', 'billing', 'connection',
   'maintenance', 'inspection', 'safety_hazard', 'incident',
-  'missing_person', 'permit', 'other',
+  'missing_person', 'permit', 'accessibility', 'caregiver', 'funeral',
+  'disaster_need', 'welfare_check', 'relief', 'other',
 ]);
 // P2 (D-2501): stock-backed orders reserve quantity atomically, exactly
 // like pharmacy; safety/shelter/volunteer kinds never create a charge.
 const STOCK_OFFERING_KINDS = Object.freeze([
   'pharmacy_order', 'materials_order', 'farm_input', 'group_buy',
+  'cemetery_plot',
 ]);
+// P3 (D-2520): ticket-flow kinds open a ticket, plan-flow kinds open a
+// care/savings plan; neither is bookable as an appointment, so consent,
+// activation and savings rules cannot be bypassed by booking directly.
+const TICKET_OFFERING_KINDS = Object.freeze([
+  'utility_ticket', 'housing_maintenance', 'incident_report',
+  'accessibility_support',
+]);
+const PLAN_OFFERING_KINDS = Object.freeze(['elder_care_plan', 'funeral_savings']);
+const PARTNER_SCOPES = Object.freeze([
+  'permits_review', 'subsidies_manage', 'reports_read', 'records_read',
+]);
+const OFFLINE_KINDS = Object.freeze(['ticket', 'appointment', 'alert_ack']);
 const MILESTONE_OFFERING_KINDS = Object.freeze([
   'construction_project', 'produce_contract',
 ]);
@@ -82,6 +104,11 @@ const DOMAIN_BY_OFFERING = Object.freeze({
   shelter_booking: 'safety', incident_report: 'safety',
   civic_event: 'civic', hall_booking: 'civic',
   volunteer_shift: 'civic', permit_application: 'civic',
+  elder_care_plan: 'elder', caregiver_visit: 'elder',
+  accessibility_support: 'elder',
+  funeral_service: 'funeral', funeral_savings: 'funeral',
+  cemetery_plot: 'funeral',
+  disaster_relief: 'safety',
 });
 const CHARGE_KIND_BY_OFFERING = Object.freeze({
   utility_account: 'utility_bill',
@@ -99,6 +126,10 @@ const CHARGE_KIND_BY_OFFERING = Object.freeze({
   civic_event: 'civic_ticket',
   hall_booking: 'hall_fee',
   permit_application: 'permit_fee',
+  elder_care_plan: 'elder_care_fee',
+  caregiver_visit: 'caregiver_fee',
+  funeral_service: 'funeral_fee',
+  cemetery_plot: 'cemetery_fee',
 });
 const CONSENT_KIND_BY_OFFERING = Object.freeze({
   utility_account: 'utility',
@@ -121,6 +152,13 @@ const CONSENT_KIND_BY_OFFERING = Object.freeze({
   hall_booking: 'civic',
   volunteer_shift: 'civic',
   permit_application: 'civic',
+  elder_care_plan: 'elder_care',
+  caregiver_visit: 'elder_care',
+  accessibility_support: 'elder_care',
+  funeral_service: 'funeral',
+  funeral_savings: 'funeral',
+  cemetery_plot: 'funeral',
+  disaster_relief: 'safety',
 });
 
 class LocalEconomyError extends Error {
@@ -277,7 +315,7 @@ const ORDERABLE_SQL = `
   AND (o.credential_expires_at IS NULL OR o.credential_expires_at > NOW())
   AND f.status IN ('open', 'emergency')
   AND s.status = 'active'
-  AND (s.kind NOT IN ('pharmacy_order', 'materials_order', 'farm_input', 'group_buy')
+  AND (s.kind NOT IN ('pharmacy_order', 'materials_order', 'farm_input', 'group_buy', 'cemetery_plot')
     OR s.stock_item_id IS NULL OR (
     st.status = 'active' AND st.quantity_on_hand > 0
     AND (st.expires_on IS NULL OR st.expires_on >= CURRENT_DATE)))`;
@@ -437,9 +475,11 @@ async function bookAppointment(user, input = {}, db = pool) {
     // Ticket-flow and milestone-flow kinds have their own primitives;
     // booking them as appointments would bypass ticket triage and the
     // milestone confirm-before-charge rule (D-2502).
-    if (['utility_ticket', 'housing_maintenance', 'incident_report']
-      .includes(offering.offering_kind)) {
+    if (TICKET_OFFERING_KINDS.includes(offering.offering_kind)) {
       fail('validation_error', 400, 'This service opens a ticket, not a booking');
+    }
+    if (PLAN_OFFERING_KINDS.includes(offering.offering_kind)) {
+      fail('validation_error', 400, 'This service opens a plan, not a booking');
     }
     if (MILESTONE_OFFERING_KINDS.includes(offering.offering_kind)) {
       fail('validation_error', 400, 'This service takes contract milestones, not bookings');
@@ -497,6 +537,10 @@ async function bookAppointment(user, input = {}, db = pool) {
     const appointment = rows[0];
     let charge = null;
     const chargeKind = CHARGE_KIND_BY_OFFERING[offering.offering_kind];
+    if (input.savingsPlanId
+      && !['funeral_service', 'cemetery_plot'].includes(offering.offering_kind)) {
+      fail('validation_error', 400, 'Funeral savings apply only to funeral and cemetery charges');
+    }
     if (chargeKind && offering.price_minor !== null) {
       charge = await insertCharge(client, {
         userId: user.id, offering, kind: chargeKind,
@@ -504,8 +548,11 @@ async function bookAppointment(user, input = {}, db = pool) {
         currencyCode: offering.currency_code,
         appointmentId: appointment.id,
         subsidyId: input.subsidyId || null,
+        savingsPlanId: input.savingsPlanId || null, drawSavings: true,
         idempotencyKey: key ? `appt:${key}` : null,
       });
+    } else if (input.savingsPlanId) {
+      fail('validation_error', 400, 'This service has no priced charge to apply savings to');
     }
     await audit(client, {
       actorUserId: user.id, entityKind: 'appointment',
@@ -542,11 +589,24 @@ async function cancelAppointment(user, appointmentId, db = pool) {
         [offeringRows[0].stock_item_id, Number(appointment.quantity) || 1],
       );
     }
-    await client.query(
+    const { rows: cancelledCharges } = await client.query(
       `UPDATE le_charges SET status = 'cancelled', updated_at = NOW()
-        WHERE appointment_id = $1 AND status = 'due'`,
+        WHERE appointment_id = $1 AND status = 'due' RETURNING *`,
       [appointment.id],
     );
+    // Savings snapshot returns to the plan only when the still-due charge
+    // was cancelled here; a paid charge keeps its snapshot (money already
+    // attested, never auto-corrected).
+    for (const cancelled of cancelledCharges) {
+      if (cancelled.savings_plan_id && Number(cancelled.savings_minor) > 0) {
+        await client.query(
+          `UPDATE le_savings_plans
+              SET saved_minor = saved_minor + $2, updated_at = NOW()
+            WHERE id = $1`,
+          [cancelled.savings_plan_id, Number(cancelled.savings_minor)],
+        );
+      }
+    }
     await audit(client, {
       actorUserId: user.id, entityKind: 'appointment',
       entityId: appointment.id, action: 'cancelled',
@@ -591,7 +651,8 @@ async function createTicket(user, input = {}, db = pool) {
       const { rows: offerings } = await client.query(
         `SELECT id FROM le_service_offerings
           WHERE id = $1 AND facility_id = $2
-            AND kind IN ('utility_ticket', 'housing_maintenance', 'incident_report')`,
+            AND kind IN ('utility_ticket', 'housing_maintenance', 'incident_report',
+                         'accessibility_support')`,
         [requireUuid(input.offeringId, 'offeringId'), facilityId],
       );
       if (!offerings[0]) fail('not_found', 404, 'Ticket service not found at this facility');
@@ -675,27 +736,66 @@ async function insertCharge(client, {
   userId, offering, kind, amountMinor, currencyCode, appointmentId = null,
   meterAccountId = null, subsidyId = null, tariffSnapshotMinor = null,
   usageQuantity = null, idempotencyKey: key = null, milestoneId = null,
+  savingsPlanId = null, drawSavings = false,
 }) {
+  if (key) {
+    // Replay safety before any savings deduction: an existing charge for
+    // this key is returned unchanged, so savings can never deduct twice.
+    const { rows: existing } = await client.query(
+      'SELECT * FROM le_charges WHERE user_id = $1 AND idempotency_key = $2',
+      [userId, key],
+    );
+    if (existing[0]) return existing[0];
+  }
   const subsidy = await loadActiveSubsidy(client, subsidyId, offering.town_id, currencyCode);
   const math = chargeMath(amountMinor, subsidy);
+  // Funeral savings draw (D-2520): subsidy first, then the resident's own
+  // attested savings at the same facility, snapshotted on the charge and
+  // deducted atomically. Any mismatch fails closed before money moves.
+  let savingsMinor = 0;
+  let savingsPlan = null;
+  if (savingsPlanId && drawSavings) {
+    const { rows: plans } = await client.query(
+      `SELECT * FROM le_savings_plans
+        WHERE id = $1 AND user_id = $2 AND facility_id = $3
+          AND status = 'active' AND currency_code = $4 FOR UPDATE`,
+      [requireUuid(savingsPlanId, 'savingsPlanId'), userId,
+        offering.facility_id, currencyCode],
+    );
+    if (!plans[0]) fail('savings_unavailable', 409, 'That savings plan cannot pay this charge');
+    savingsPlan = plans[0];
+    savingsMinor = Math.min(Number(savingsPlan.saved_minor), math.dueMinor);
+    if (savingsMinor > 0) {
+      await client.query(
+        `UPDATE le_savings_plans
+            SET saved_minor = saved_minor - $2, updated_at = NOW()
+          WHERE id = $1 AND saved_minor >= $2`,
+        [savingsPlan.id, savingsMinor],
+      );
+    }
+  }
+  const dueMinor = math.dueMinor - savingsMinor;
   const { rows } = await client.query(
     `INSERT INTO le_charges
        (user_id, offering_id, facility_id, meter_account_id, appointment_id,
-        subsidy_id, milestone_id, kind, amount_minor, subsidy_minor, due_minor,
+        subsidy_id, milestone_id, savings_plan_id, savings_minor, kind,
+        amount_minor, subsidy_minor, due_minor,
         currency_code, tariff_snapshot_minor, usage_quantity, status,
         settlement_kind, settled_at, idempotency_key)
      VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-             $15, $16, $17, $18)
+             $15, $16, $17, $18, $19, $20)
      ON CONFLICT (user_id, idempotency_key) WHERE idempotency_key IS NOT NULL
      DO NOTHING
      RETURNING *`,
     [userId, offering.offering_id, offering.facility_id, meterAccountId,
-      appointmentId, subsidy?.id || null, milestoneId, kind, math.amountMinor,
-      math.subsidyMinor, math.dueMinor, currencyCode, tariffSnapshotMinor,
+      appointmentId, subsidy?.id || null, milestoneId,
+      savingsPlan?.id || savingsPlanId || null, savingsMinor, kind, math.amountMinor,
+      math.subsidyMinor, dueMinor, currencyCode, tariffSnapshotMinor,
       usageQuantity,
-      math.dueMinor === 0 ? 'paid' : 'due',
-      math.dueMinor === 0 ? 'subsidy_zero_due' : null,
-      math.dueMinor === 0 ? new Date() : null, key],
+      dueMinor === 0 ? 'paid' : 'due',
+      dueMinor === 0
+        ? (savingsMinor > 0 ? 'savings_zero_due' : 'subsidy_zero_due') : null,
+      dueMinor === 0 ? new Date() : null, key],
   );
   if (rows[0]) return rows[0];
   const { rows: existing } = await client.query(
@@ -725,6 +825,9 @@ async function createCharge(actor, input = {}, { admin = false } = {}, db = pool
     if (!kind) fail('validation_error', 400, 'This service does not create charges');
     if (MILESTONE_OFFERING_KINDS.includes(offering.offering_kind)) {
       fail('validation_error', 400, 'Milestone charges are created only when the resident confirms completed work');
+    }
+    if (PLAN_OFFERING_KINDS.includes(offering.offering_kind)) {
+      fail('validation_error', 400, 'Plan charges are created only by care-plan activation or a savings contribution');
     }
     let amountMinor;
     let currencyCode;
@@ -796,6 +899,19 @@ async function settleChargeCash(actor, chargeId, input = {}, { admin = false } =
       [charge.id, receiptRef, actor.id],
     );
     if (!updated[0]) fail('charge_not_due', 409, 'This charge is not due');
+    // A settled funeral-savings contribution is the only way a savings
+    // balance grows (D-2520); the target cap fails closed, never clamps.
+    if (charge.kind === 'funeral_savings_contribution' && charge.savings_plan_id) {
+      const { rows: plans } = await client.query(
+        `UPDATE le_savings_plans
+            SET saved_minor = saved_minor + $2, updated_at = NOW()
+          WHERE id = $1 AND status = 'active'
+            AND saved_minor + $2 <= target_minor
+          RETURNING id`,
+        [charge.savings_plan_id, amount],
+      );
+      if (!plans[0]) fail('savings_target_exceeded', 409, 'That contribution would pass the savings target');
+    }
     await audit(client, {
       actorUserId: actor.id, entityKind: 'charge', entityId: charge.id,
       action: 'cash_attested', amountMinor: amount, currencyCode: charge.currency_code,
@@ -1165,6 +1281,659 @@ async function listMarketPrices({ townId = null } = {}, db = pool) {
   }));
 }
 
+// ── P3: elder/disability care plans + funeral savings (D-2520) ─────────
+// Care plans compose offering + consent; the resident proposes with
+// encrypted accessibility/care needs, the facility operator activates,
+// and only activation of a priced plan creates its charge. Funeral
+// savings compose offering + charge: contributions are due charges the
+// operator cash-attests (the only way the balance grows), applied to a
+// funeral/cemetery charge as a snapshot in insertCharge. No withdrawal
+// rail and no ledger auto-correct exist in P3; a closed plan with a
+// balance is an operator/admin settlement conversation, never silent.
+async function createCarePlan(user, input = {}, db = pool) {
+  const key = idempotencyKey(input.idempotencyKey);
+  return withTx(async (client) => {
+    if (key) {
+      const { rows } = await client.query(
+        'SELECT * FROM le_care_plans WHERE user_id = $1 AND idempotency_key = $2',
+        [user.id, key],
+      );
+      if (rows[0]) return { carePlan: rows[0], replayed: true };
+    }
+    const offering = await getOrderableOffering(client, input.offeringId);
+    if (offering.offering_kind !== 'elder_care_plan') {
+      fail('validation_error', 400, 'This service does not open care plans');
+    }
+    // Safeguarding: elder/disability care always requires consent, even
+    // when the offering row forgot to flag it.
+    if (input.consent !== true) fail('consent_required', 400, 'Consent is required for a care plan');
+    const { rows: consents } = await client.query(
+      `INSERT INTO le_consent_records
+         (user_id, offering_id, consent_kind, consent_version_code, detail_ciphertext)
+       VALUES ($1, $2, 'elder_care', $3, $4) RETURNING id`,
+      [user.id, offering.offering_id,
+        cleanText(input.consentVersion, 40) || 'v1',
+        encryptDetail('le_consent_records', 'detail_ciphertext', user.id, input.consentDetail)],
+    );
+    const { rows } = await client.query(
+      `INSERT INTO le_care_plans
+         (user_id, offering_id, facility_id, consent_id, needs_ciphertext,
+          review_on, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+      [user.id, offering.offering_id, offering.facility_id, consents[0].id,
+        encryptDetail('le_care_plans', 'needs_ciphertext', user.id, input.needs),
+        optionalDate(input.reviewOn, 'reviewOn'), key],
+    );
+    await audit(client, {
+      actorUserId: user.id, entityKind: 'care_plan',
+      entityId: rows[0].id, action: 'proposed',
+    });
+    return { carePlan: rows[0], replayed: false };
+  }, db);
+}
+
+const CARE_PLAN_OPERATOR_TRANSITIONS = Object.freeze({
+  pending: ['active', 'closed'],
+  active: ['paused', 'closed'],
+  paused: ['active', 'closed'],
+  closed: [],
+  cancelled: [],
+});
+
+async function transitionCarePlanOperator(actor, carePlanId, status, db = pool) {
+  requireEnum(status, ['active', 'paused', 'closed'], 'status');
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      'SELECT * FROM le_care_plans WHERE id = $1 FOR UPDATE',
+      [requireUuid(carePlanId, 'carePlanId')],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Care plan not found');
+    await assertOperatorOwnsFacility(client, actor.id, rows[0].facility_id);
+    const plan = rows[0];
+    if (!CARE_PLAN_OPERATOR_TRANSITIONS[plan.status]?.includes(status)) {
+      fail('care_plan_state', 409, 'That care plan change is not allowed from its current state');
+    }
+    let charge = null;
+    if (status === 'active' && plan.status === 'pending' && !plan.charge_id) {
+      const { rows: offerings } = await client.query(
+        `${DIRECTORY_SELECT} WHERE s.id = $1`, [plan.offering_id],
+      );
+      if (offerings[0] && offerings[0].price_minor !== null) {
+        charge = await insertCharge(client, {
+          userId: plan.user_id, offering: offerings[0],
+          kind: 'elder_care_fee',
+          amountMinor: Number(offerings[0].price_minor),
+          currencyCode: offerings[0].currency_code,
+          idempotencyKey: `careplan:${plan.id}`,
+        });
+      }
+    }
+    const { rows: updated } = await client.query(
+      `UPDATE le_care_plans
+          SET status = $2, charge_id = COALESCE($3, charge_id), updated_at = NOW()
+        WHERE id = $1 RETURNING *`,
+      [plan.id, status, charge?.id || null],
+    );
+    await audit(client, {
+      actorUserId: actor.id, entityKind: 'care_plan',
+      entityId: plan.id, action: `status_${status}`,
+      amountMinor: charge ? Number(charge.due_minor) : null,
+      currencyCode: charge?.currency_code || null,
+    });
+    return { carePlan: updated[0], charge };
+  }, db);
+}
+
+async function cancelCarePlan(user, carePlanId, db = pool) {
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      `UPDATE le_care_plans SET status = 'cancelled', updated_at = NOW()
+        WHERE id = $1 AND user_id = $2 AND status IN ('pending', 'paused')
+        RETURNING *`,
+      [requireUuid(carePlanId, 'carePlanId'), user.id],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Care plan not found or already active');
+    await audit(client, {
+      actorUserId: user.id, entityKind: 'care_plan',
+      entityId: rows[0].id, action: 'cancelled',
+    });
+    return rows[0];
+  }, db);
+}
+
+async function createSavingsPlan(user, input = {}, db = pool) {
+  const key = idempotencyKey(input.idempotencyKey);
+  return withTx(async (client) => {
+    if (key) {
+      const { rows } = await client.query(
+        'SELECT * FROM le_savings_plans WHERE user_id = $1 AND idempotency_key = $2',
+        [user.id, key],
+      );
+      if (rows[0]) return { savingsPlan: rows[0], replayed: true };
+    }
+    const offering = await getOrderableOffering(client, input.offeringId);
+    if (offering.offering_kind !== 'funeral_savings') {
+      fail('validation_error', 400, 'This service does not open funeral savings');
+    }
+    const targetMinor = optionalMinor(input.targetMinor, 'targetMinor');
+    if (targetMinor === null || targetMinor === 0) {
+      fail('validation_error', 400, 'targetMinor must be a positive integer minor amount');
+    }
+    const currencyCode = requireCurrency(input.currencyCode || offering.currency_code
+      || offering.town_currency_code);
+    const { rows } = await client.query(
+      `INSERT INTO le_savings_plans
+         (user_id, offering_id, facility_id, target_minor, currency_code,
+          idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [user.id, offering.offering_id, offering.facility_id, targetMinor,
+        currencyCode, key],
+    );
+    await audit(client, {
+      actorUserId: user.id, entityKind: 'savings_plan',
+      entityId: rows[0].id, action: 'opened',
+      amountMinor: targetMinor, currencyCode,
+    });
+    return { savingsPlan: rows[0], replayed: false };
+  }, db);
+}
+
+async function contributeSavings(user, savingsPlanId, input = {}, db = pool) {
+  const key = idempotencyKey(input.idempotencyKey);
+  return withTx(async (client) => {
+    if (key) {
+      const { rows } = await client.query(
+        'SELECT * FROM le_charges WHERE user_id = $1 AND idempotency_key = $2',
+        [user.id, `savings:${key}`],
+      );
+      if (rows[0]) return { charge: rows[0], replayed: true };
+    }
+    const { rows: plans } = await client.query(
+      `SELECT * FROM le_savings_plans
+        WHERE id = $1 AND user_id = $2 AND status = 'active' FOR UPDATE`,
+      [requireUuid(savingsPlanId, 'savingsPlanId'), user.id],
+    );
+    if (!plans[0]) fail('not_found', 404, 'Active savings plan not found');
+    const plan = plans[0];
+    const amountMinor = optionalMinor(input.amountMinor, 'amountMinor');
+    if (amountMinor === null || amountMinor === 0) {
+      fail('validation_error', 400, 'amountMinor must be a positive integer minor amount');
+    }
+    // Remaining room counts due contributions too, so two pending
+    // contributions cannot together promise past the target.
+    const { rows: due } = await client.query(
+      `SELECT COALESCE(SUM(due_minor), 0)::bigint AS due_minor
+         FROM le_charges
+        WHERE savings_plan_id = $1
+          AND kind = 'funeral_savings_contribution' AND status = 'due'`,
+      [plan.id],
+    );
+    const room = Number(plan.target_minor) - Number(plan.saved_minor)
+      - Number(due[0].due_minor);
+    if (amountMinor > room) {
+      fail('savings_target_exceeded', 409, 'That contribution would pass the savings target');
+    }
+    const { rows: offerings } = await client.query(
+      `${DIRECTORY_SELECT} WHERE s.id = $1`, [plan.offering_id],
+    );
+    if (!offerings[0]) fail('not_found', 404, 'Service not found');
+    const charge = await insertCharge(client, {
+      userId: user.id, offering: offerings[0],
+      kind: 'funeral_savings_contribution',
+      amountMinor, currencyCode: plan.currency_code,
+      savingsPlanId: plan.id,
+      idempotencyKey: key ? `savings:${key}` : null,
+    });
+    await audit(client, {
+      actorUserId: user.id, entityKind: 'savings_plan',
+      entityId: plan.id, action: 'contribution_due',
+      amountMinor, currencyCode: plan.currency_code,
+    });
+    return { charge, replayed: false };
+  }, db);
+}
+
+/** Resident cancels a still-due charge; savings snapshot returns (above). */
+async function cancelDueCharge(user, chargeId, db = pool) {
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      `UPDATE le_charges SET status = 'cancelled', updated_at = NOW()
+        WHERE id = $1 AND user_id = $2 AND status = 'due' RETURNING *`,
+      [requireUuid(chargeId, 'chargeId'), user.id],
+    );
+    if (!rows[0]) fail('not_found', 404, 'Due charge not found');
+    const charge = rows[0];
+    if (charge.kind !== 'funeral_savings_contribution'
+      && charge.savings_plan_id && Number(charge.savings_minor) > 0) {
+      await client.query(
+        `UPDATE le_savings_plans
+            SET saved_minor = saved_minor + $2, updated_at = NOW()
+          WHERE id = $1`,
+        [charge.savings_plan_id, Number(charge.savings_minor)],
+      );
+    }
+    await audit(client, {
+      actorUserId: user.id, entityKind: 'charge',
+      entityId: charge.id, action: 'cancelled_by_resident',
+    });
+    return charge;
+  }, db);
+}
+
+// ── P3: partner portal (D-2521) ────────────────────────────────────────
+// A partner (municipal/NGO) works only inside an admin-granted town +
+// scope, until expiry or revocation. Data minimization is structural:
+// reports are aggregate counts, the permit queue carries no resident
+// narrative, and no partner read returns another resident's charges,
+// care needs or check-in detail. Every partner action is audited.
+async function requirePartnerGrant(client, userId, townId, scope) {
+  const { rows } = await client.query(
+    `SELECT g.*, t.name AS town_name, o.name AS operator_name
+       FROM le_partner_grants g
+       JOIN le_towns t ON t.id = g.town_id
+       LEFT JOIN le_operators o ON o.id = g.operator_id
+      WHERE g.user_id = $1 AND g.town_id = $2 AND g.scope = $3
+        AND g.status = 'active'
+        AND (g.expires_at IS NULL OR g.expires_at > NOW())`,
+    [userId, requireUuid(townId, 'townId'), requireEnum(scope, PARTNER_SCOPES, 'scope')],
+  );
+  if (!rows[0]) fail('forbidden', 403, 'No active partner grant for this town and scope');
+  return rows[0];
+}
+
+async function listPartnerGrants(user, db = pool) {
+  const { rows } = await db.query(
+    `SELECT g.id, g.town_id, g.operator_id, g.scope, g.status, g.expires_at,
+            t.name AS town_name, t.country_code, o.name AS operator_name
+       FROM le_partner_grants g
+       JOIN le_towns t ON t.id = g.town_id
+       LEFT JOIN le_operators o ON o.id = g.operator_id
+      WHERE g.user_id = $1 AND g.status = 'active'
+        AND (g.expires_at IS NULL OR g.expires_at > NOW())
+      ORDER BY t.name, g.scope`,
+    [user.id],
+  );
+  return rows.map((r) => ({
+    id: r.id, townId: r.town_id, townName: r.town_name,
+    countryCode: r.country_code, operatorId: r.operator_id,
+    operatorName: r.operator_name, scope: r.scope, status: r.status,
+    expiresAt: r.expires_at,
+  }));
+}
+
+async function partnerTownAggregates(client, townId) {
+  // Sequential: one pg client cannot run concurrent queries.
+  const facilities = await client.query(
+      `SELECT status, COUNT(*)::int AS n FROM le_facilities
+        WHERE town_id = $1 GROUP BY status`, [townId]);
+  const tickets = await client.query(
+      `SELECT tk.kind, tk.status, COUNT(*)::int AS n
+         FROM le_tickets tk JOIN le_facilities f ON f.id = tk.facility_id
+        WHERE f.town_id = $1 GROUP BY tk.kind, tk.status`, [townId]);
+  const appointments = await client.query(
+      `SELECT s.kind, a.status, COUNT(*)::int AS n
+         FROM le_appointments a
+         JOIN le_facilities f ON f.id = a.facility_id
+         JOIN le_service_offerings s ON s.id = a.offering_id
+        WHERE f.town_id = $1 GROUP BY s.kind, a.status`, [townId]);
+  const charges = await client.query(
+      `SELECT c.status, c.currency_code, COUNT(*)::int AS n,
+              COALESCE(SUM(c.due_minor), 0)::bigint AS due_minor,
+              COALESCE(SUM(c.subsidy_minor), 0)::bigint AS subsidy_minor
+         FROM le_charges c JOIN le_facilities f ON f.id = c.facility_id
+        WHERE f.town_id = $1 GROUP BY c.status, c.currency_code`, [townId]);
+  const alerts = await client.query(
+      `SELECT status, severity, COUNT(*)::int AS n
+         FROM le_emergency_alerts WHERE town_id = $1
+        GROUP BY status, severity`, [townId]);
+  const acks = await client.query(
+      `SELECT COUNT(*)::int AS n FROM le_alert_acks ack
+         JOIN le_emergency_alerts a ON a.id = ack.alert_id
+        WHERE a.town_id = $1`, [townId]);
+  const checkins = await client.query(
+      `SELECT status, COUNT(*)::int AS n FROM le_safety_checkins
+        WHERE town_id = $1 GROUP BY status`, [townId]);
+  const milestones = await client.query(
+      `SELECT m.status, COUNT(*)::int AS n
+         FROM le_contract_milestones m
+         JOIN le_facilities f ON f.id = m.facility_id
+        WHERE f.town_id = $1 GROUP BY m.status`, [townId]);
+  const carePlans = await client.query(
+      `SELECT cp.status, COUNT(*)::int AS n
+         FROM le_care_plans cp
+         JOIN le_facilities f ON f.id = cp.facility_id
+        WHERE f.town_id = $1 GROUP BY cp.status`, [townId]);
+  return {
+    facilities: facilities.rows,
+    tickets: tickets.rows,
+    appointments: appointments.rows,
+    charges: charges.rows.map((r) => ({
+      ...r, due_minor: Number(r.due_minor), subsidy_minor: Number(r.subsidy_minor),
+    })),
+    alerts: alerts.rows,
+    alertAcks: acks.rows[0].n,
+    safetyCheckins: checkins.rows,
+    milestones: milestones.rows,
+    carePlans: carePlans.rows,
+  };
+}
+
+async function partnerOverview(user, townId, db = pool) {
+  return withTx(async (client) => {
+    const grants = await listPartnerGrants(user, client);
+    const townGrants = grants.filter((g) => g.townId === townId);
+    if (!townGrants.length) fail('forbidden', 403, 'No active partner grant for this town');
+    const scopes = townGrants.map((g) => g.scope);
+    const result = {
+      townId, townName: townGrants[0].townName,
+      operatorName: townGrants.find((g) => g.operatorName)?.operatorName || null,
+      scopes, aggregates: null, permits: [], subsidies: [],
+    };
+    if (scopes.includes('reports_read') || scopes.includes('records_read')) {
+      result.aggregates = await partnerTownAggregates(client, townId);
+    }
+    if (scopes.includes('permits_review')) {
+      const { rows } = await client.query(
+        `SELECT a.id, a.status, a.created_at, s.name AS offering_name,
+                f.name AS facility_name, o.name AS operator_name
+           FROM le_appointments a
+           JOIN le_service_offerings s ON s.id = a.offering_id
+           JOIN le_facilities f ON f.id = a.facility_id
+           JOIN le_operators o ON o.id = f.operator_id
+           LEFT JOIN le_partner_reviews r ON r.appointment_id = a.id
+          WHERE f.town_id = $1 AND s.kind = 'permit_application'
+            AND a.status = 'booked' AND r.id IS NULL
+          ORDER BY a.created_at LIMIT 100`,
+        [townId],
+      );
+      result.permits = rows.map((r) => ({
+        id: r.id, status: r.status, createdAt: r.created_at,
+        offeringName: r.offering_name, facilityName: r.facility_name,
+        operatorName: r.operator_name,
+      }));
+    }
+    if (scopes.includes('subsidies_manage') || scopes.includes('records_read')) {
+      const { rows } = await client.query(
+        `SELECT id, name, funder_kind, percent_bps, cap_minor, currency_code,
+                status, starts_at, ends_at
+           FROM le_subsidies WHERE town_id = $1
+          ORDER BY created_at DESC LIMIT 100`,
+        [townId],
+      );
+      result.subsidies = rows.map((r) => ({
+        id: r.id, name: r.name, funderKind: r.funder_kind,
+        percentBps: r.percent_bps,
+        capMinor: r.cap_minor === null ? null : Number(r.cap_minor),
+        currencyCode: r.currency_code, status: r.status,
+        startsAt: r.starts_at, endsAt: r.ends_at,
+      }));
+    }
+    await audit(client, {
+      actorUserId: user.id, entityKind: 'partner_town',
+      entityId: townId, action: 'overview_read',
+    });
+    return result;
+  }, db);
+}
+
+async function partnerReviewPermit(user, appointmentId, input = {}, db = pool) {
+  const decision = requireEnum(input.decision, ['approved', 'rejected'], 'decision');
+  return withTx(async (client) => {
+    const { rows } = await client.query(
+      `SELECT a.*, f.town_id, s.kind AS offering_kind
+         FROM le_appointments a
+         JOIN le_facilities f ON f.id = a.facility_id
+         JOIN le_service_offerings s ON s.id = a.offering_id
+        WHERE a.id = $1 FOR UPDATE OF a`,
+      [requireUuid(appointmentId, 'appointmentId')],
+    );
+    if (!rows[0] || rows[0].offering_kind !== 'permit_application') {
+      fail('not_found', 404, 'Permit application not found');
+    }
+    const appointment = rows[0];
+    const grant = await requirePartnerGrant(
+      client, user.id, appointment.town_id, 'permits_review',
+    );
+    if (appointment.status !== 'booked') {
+      fail('permit_state', 409, 'That permit application is already decided or closed');
+    }
+    const { rows: charges } = await client.query(
+      'SELECT * FROM le_charges WHERE appointment_id = $1 FOR UPDATE',
+      [appointment.id],
+    );
+    if (decision === 'rejected' && charges.some((c) => c.status === 'paid')) {
+      // Money already attested cannot be silently unwound by a partner;
+      // an admin owns the refund conversation.
+      fail('permit_paid', 409, 'A paid permit fee needs an admin before rejection');
+    }
+    const { rows: reviews } = await client.query(
+      `INSERT INTO le_partner_reviews
+         (appointment_id, grant_id, partner_user_id, decision, detail_ciphertext)
+       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+      [appointment.id, grant.id, user.id, decision,
+        encryptDetail('le_partner_reviews', 'detail_ciphertext', user.id, input.detail)],
+    );
+    await client.query(
+      'UPDATE le_appointments SET status = $2, updated_at = NOW() WHERE id = $1',
+      [appointment.id, decision === 'approved' ? 'completed' : 'cancelled'],
+    );
+    if (decision === 'rejected') {
+      if (appointment.slot_id) {
+        await client.query(
+          `UPDATE le_capacity_slots
+              SET booked_count = GREATEST(booked_count - 1, 0), updated_at = NOW()
+            WHERE id = $1`,
+          [appointment.slot_id],
+        );
+      }
+      await client.query(
+        `UPDATE le_charges SET status = 'cancelled', updated_at = NOW()
+          WHERE appointment_id = $1 AND status = 'due'`,
+        [appointment.id],
+      );
+    }
+    await audit(client, {
+      actorUserId: user.id, entityKind: 'partner_review',
+      entityId: reviews[0].id, action: `permit_${decision}`,
+    });
+    return { review: reviews[0], decision };
+  }, db);
+}
+
+async function partnerCreateSubsidy(user, input = {}, db = pool) {
+  return withTx(async (client) => {
+    const townId = requireUuid(input.townId, 'townId');
+    const grant = await requirePartnerGrant(client, user.id, townId, 'subsidies_manage');
+    const percentBps = Number(input.percentBps);
+    if (!Number.isSafeInteger(percentBps) || percentBps < 0 || percentBps > 10000) {
+      fail('validation_error', 400, 'percentBps must be between 0 and 10000');
+    }
+    const startsAt = optionalDateTime(input.startsAt, 'startsAt');
+    const endsAt = optionalDateTime(input.endsAt, 'endsAt');
+    requireWindow(startsAt, endsAt);
+    const { rows } = await client.query(
+      `INSERT INTO le_subsidies
+         (town_id, name, funder_kind, percent_bps, cap_minor, currency_code,
+          status, starts_at, ends_at, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) RETURNING *`,
+      [townId, requireText(input.name, 'name'),
+        requireEnum(input.funderKind || 'ngo', ['municipal', 'ngo'], 'funderKind'),
+        percentBps, optionalMinor(input.capMinor, 'capMinor'),
+        requireCurrency(input.currencyCode),
+        requireEnum(input.status || 'draft', ['draft', 'active', 'paused'], 'status'),
+        startsAt, endsAt, user.id],
+    );
+    await audit(client, {
+      actorUserId: user.id, entityKind: 'partner_grant',
+      entityId: grant.id, action: 'subsidy_created',
+    });
+    return rows[0];
+  }, db);
+}
+
+// ── P3: disaster depth + offline sync (D-2522) ─────────────────────────
+// Alert acknowledgement and safety check-in are resident signals;
+// operators/partners read aggregates only. The offline queue syncs
+// ticket/appointment/alert-ack intents through the same primitives with
+// a deterministic idempotency key, and the stored submission outcome
+// makes a double sync replay instead of double-booking. Nothing here
+// fakes success: a rejected item stays rejected with its error code.
+async function ackAlert(user, alertId, db = pool) {
+  return withTx(async (client) => {
+    const { rows: alerts } = await client.query(
+      `SELECT a.id FROM le_emergency_alerts a
+         JOIN le_towns t ON t.id = a.town_id
+        WHERE a.id = $1 AND a.status = 'active'
+          AND t.status IN ('active', 'emergency')
+          AND (a.starts_at IS NULL OR a.starts_at <= NOW())
+          AND (a.ends_at IS NULL OR a.ends_at > NOW())`,
+      [requireUuid(alertId, 'alertId')],
+    );
+    if (!alerts[0]) fail('not_found', 404, 'Active alert not found');
+    const { rows } = await client.query(
+      `INSERT INTO le_alert_acks (user_id, alert_id) VALUES ($1, $2)
+       ON CONFLICT (user_id, alert_id) DO NOTHING RETURNING *`,
+      [user.id, alerts[0].id],
+    );
+    return { ack: rows[0] || null, replayed: !rows[0] };
+  }, db);
+}
+
+async function safetyCheckin(user, input = {}, db = pool) {
+  const key = idempotencyKey(input.idempotencyKey);
+  return withTx(async (client) => {
+    if (key) {
+      const { rows } = await client.query(
+        'SELECT * FROM le_safety_checkins WHERE user_id = $1 AND idempotency_key = $2',
+        [user.id, key],
+      );
+      if (rows[0]) return { checkin: rows[0], replayed: true };
+    }
+    const townId = requireUuid(input.townId, 'townId');
+    const { rows: towns } = await client.query(
+      `SELECT id FROM le_towns
+        WHERE id = $1 AND status IN ('active', 'emergency')`,
+      [townId],
+    );
+    if (!towns[0]) fail('not_orderable', 404, 'This town is not available right now');
+    let alertId = null;
+    if (input.alertId) {
+      const { rows: alerts } = await client.query(
+        `SELECT id FROM le_emergency_alerts
+          WHERE id = $1 AND town_id = $2 AND status = 'active'`,
+        [requireUuid(input.alertId, 'alertId'), townId],
+      );
+      if (!alerts[0]) fail('not_found', 404, 'Active alert not found in this town');
+      alertId = alerts[0].id;
+    }
+    const { rows } = await client.query(
+      `INSERT INTO le_safety_checkins
+         (user_id, town_id, alert_id, status, detail_ciphertext, idempotency_key)
+       VALUES ($1, $2, $3, $4, $5, $6) RETURNING *`,
+      [user.id, townId, alertId,
+        requireEnum(input.status, ['safe', 'needs_help'], 'status'),
+        encryptDetail('le_safety_checkins', 'detail_ciphertext', user.id, input.detail),
+        key],
+    );
+    await audit(client, {
+      actorUserId: user.id, entityKind: 'safety_checkin',
+      entityId: rows[0].id, action: `checkin_${rows[0].status}`,
+    });
+    return { checkin: rows[0], replayed: false };
+  }, db);
+}
+
+async function syncOffline(user, input = {}, db = pool) {
+  const items = Array.isArray(input.items) ? input.items : null;
+  if (!items || items.length === 0 || items.length > 20) {
+    fail('validation_error', 400, 'items must contain between 1 and 20 queued submissions');
+  }
+  const results = [];
+  for (const item of items) {
+    const clientSubmissionId = cleanText(item?.clientSubmissionId, 120);
+    const kind = item?.kind;
+    if (!clientSubmissionId || !OFFLINE_KINDS.includes(kind)) {
+      results.push({
+        clientSubmissionId: clientSubmissionId || null, kind: kind || null,
+        status: 'rejected', errorCode: 'validation_error', replayed: false,
+      });
+      continue;
+    }
+    const { rows: existing } = await db.query(
+      `SELECT * FROM le_offline_submissions
+        WHERE user_id = $1 AND client_submission_id = $2`,
+      [user.id, clientSubmissionId],
+    );
+    if (existing[0]) {
+      results.push({
+        clientSubmissionId, kind: existing[0].kind,
+        status: existing[0].status, entityId: existing[0].entity_id,
+        errorCode: existing[0].error_code, replayed: true,
+      });
+      continue;
+    }
+    let outcome;
+    try {
+      const payload = (item.payload && typeof item.payload === 'object')
+        ? item.payload : {};
+      const idempotencyKey = `offline:${clientSubmissionId}`;
+      let entityId = null;
+      if (kind === 'ticket') {
+        const result = await createTicket(user, { ...payload, idempotencyKey }, db);
+        entityId = result.ticket.id;
+      } else if (kind === 'appointment') {
+        const result = await bookAppointment(user, { ...payload, idempotencyKey }, db);
+        entityId = result.appointment.id;
+      } else {
+        await ackAlert(user, payload.alertId, db);
+        entityId = requireUuid(payload.alertId, 'alertId');
+      }
+      outcome = { status: 'accepted', entityId, errorCode: null };
+    } catch (err) {
+      if (!(err instanceof LocalEconomyError)) throw err;
+      outcome = { status: 'rejected', entityId: null, errorCode: err.code };
+    }
+    const { rows: stored } = await db.query(
+      `INSERT INTO le_offline_submissions
+         (user_id, client_submission_id, kind, status, entity_id, error_code)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (user_id, client_submission_id) DO NOTHING
+       RETURNING *`,
+      [user.id, clientSubmissionId, kind, outcome.status,
+        outcome.entityId, outcome.errorCode],
+    );
+    if (stored[0]) {
+      results.push({ clientSubmissionId, kind, ...outcome, replayed: false });
+    } else {
+      const { rows: raced } = await db.query(
+        `SELECT * FROM le_offline_submissions
+          WHERE user_id = $1 AND client_submission_id = $2`,
+        [user.id, clientSubmissionId],
+      );
+      results.push({
+        clientSubmissionId, kind: raced[0].kind, status: raced[0].status,
+        entityId: raced[0].entity_id, errorCode: raced[0].error_code,
+        replayed: true,
+      });
+    }
+  }
+  return { results };
+}
+
+/** One data-light snapshot for offline/disaster clients (D-2522). */
+async function offlineSnapshot({ townId = null } = {}, db = pool) {
+  const [towns, directory, alerts, marketPrices] = await Promise.all([
+    listTowns(db),
+    listDirectory({ townId }, db),
+    listAlerts({ townId }, db),
+    listMarketPrices({ townId }, db),
+  ]);
+  return {
+    generatedAt: new Date().toISOString(),
+    towns, directory, alerts, marketPrices,
+  };
+}
+
 module.exports = {
   OPERATOR_KINDS,
   FACILITY_KINDS,
@@ -1173,6 +1942,11 @@ module.exports = {
   TICKET_KINDS,
   STOCK_OFFERING_KINDS,
   MILESTONE_OFFERING_KINDS,
+  TICKET_OFFERING_KINDS,
+  PLAN_OFFERING_KINDS,
+  PARTNER_SCOPES,
+  OFFLINE_KINDS,
+  CARE_PLAN_OPERATOR_TRANSITIONS,
   ALERT_KINDS,
   ALERT_SEVERITIES,
   DOMAIN_BY_OFFERING,
@@ -1221,5 +1995,20 @@ module.exports = {
   resolveAlert,
   createMarketPrice,
   listMarketPrices,
+  createCarePlan,
+  transitionCarePlanOperator,
+  cancelCarePlan,
+  createSavingsPlan,
+  contributeSavings,
+  cancelDueCharge,
+  requirePartnerGrant,
+  listPartnerGrants,
+  partnerOverview,
+  partnerReviewPermit,
+  partnerCreateSubsidy,
+  ackAlert,
+  safetyCheckin,
+  syncOffline,
+  offlineSnapshot,
   assertOperatorOwnsFacility,
 };

@@ -102,6 +102,68 @@ Decisions (flippable):
   safety/civic) is a server projection on every offering, so the
   resident filter cannot drift from the registry kinds.
 
+
+## P3 (this build, D-2520..D-2524)
+
+Elder/disability/funeral, local government/NGO partner portal,
+disaster/offline depth and Android parity compose the P1/P2 primitives;
+five shared primitives join them: CarePlan, SavingsPlan, PartnerGrant
+(+review), AlertAck/SafetyCheckin and OfflineSubmission (migration
+`20261222203000_local_economy_p3.sql`). Same invite-only unseen feature,
+orderable-only projection, tenant identity, five locales and
+cash-attested settlement; nothing seeds a town, facility, price, grant
+or alert.
+
+- Elder/disability/funeral: care plans (consent always, encrypted needs,
+  operator activation creates the priced charge), caregiver visits and
+  accessibility tickets, funeral service and stock-backed cemetery
+  plots, funeral savings whose balance grows only from attested
+  contribution charges and applies to a funeral/cemetery charge as a
+  snapshot (due = amount - subsidy - savings, restored only on cancel
+  of the still-due charge).
+- Partner portal: admin-granted town + scope (permits review, subsidies
+  manage, reports/records read) with expiry/revocation; aggregate town
+  reports, a permit queue with no resident narrative, partner subsidy
+  creation, paid-permit rejection refused. Every partner read/action
+  is audited.
+- Disaster/offline depth: alert acknowledgement, safety check-ins
+  (aggregate-only for operators/partners), disaster relief slots and
+  disaster/welfare tickets, one data-light offline snapshot, and an
+  offline submission primitive: web/Android queue ticket/appointment/
+  alert-ack intents on device (per-user, encrypted on Android), sync
+  replays the stored outcome instead of double-booking, rejected items
+  stay rejected with their error code.
+- Android parity: local services tab only after the server invite
+  probe passes (no tab, teaser or deep link otherwise), tenant identity
+  cards, alerts/ack, booking/ticket/care/savings forms, check-ins,
+  partner grants/permits, offline queue and stale-labeled snapshot
+  cache, five locales.
+
+Decisions (flippable):
+
+- D-2520: elder/funeral money fails closed. A care plan charges only on
+  operator activation (once); funeral savings grow only from exact
+  cash-attested contributions capped by target room including due
+  contributions, and savings applied to a charge is a snapshot restored
+  only when the still-due charge cancels. No withdrawal rail or ledger
+  auto-correct in P3; a closed plan with a balance is an operator/admin
+  settlement conversation.
+- D-2521: partner authorization is the grant row, not a user role.
+  Data minimization is structural: aggregates and a narrative-free
+  permit queue, no resident charges/care needs/check-in detail, scope
+  checked per action, expiry and revocation honored on every call.
+- D-2522: offline honesty is a server primitive, not client retry
+  hope. Submissions store kind/outcome/entity only, never the payload;
+  deterministic idempotency makes double sync a replay. Plan and money
+  intents are never offline-queued on web or Android.
+- D-2523: Android parity stays invite-only unseen: the tab renders only
+  after a successful server probe, deep links do not route to the
+  surface, and the queue/snapshot cache is per-user encrypted and
+  cleared on sign-out.
+- D-2524: domain (elder/funeral) joins the server projection (D-2505);
+  disaster relief projects under safety. Accessibility and disaster
+  relief never create charges.
+
 ## Deletions
 
 - Hardcoded town/service lists for these domains: none are introduced;
@@ -111,6 +173,13 @@ Decisions (flippable):
   education: replaced by the shared primitives above.
 - No legacy surface is removed in P1 because none of these domains had
   a live OxSteed surface; P2/P3 deletions are named in their phases.
+- P3 deletes, as the shapes for these domains: helper-only elder care
+  (care plans, caregiver dispatch, accessibility tickets), admin-only
+  partner work (grant-scoped partner portal), support-only disaster
+  response (alert acks, safety check-ins, relief slots, offline sync
+  primitive) and web-only local economy (Android parity on the same
+  API). No legacy code surface existed for these domains, so the
+  deletion is of shape, recorded here; no file is removed.
 - P2 deletes, as the shapes for these domains: the job-only
   construction flow (replaced by materials stock + contract
   milestones), retail-only food (farm inputs, group buy, storage,
@@ -137,16 +206,20 @@ Decisions (flippable):
 - i18n: `localEconomy` namespace plus sector/feature/area/admin labels
   in en/es/fr/ht/ar; catalogs re-split.
 - Growth: route excluded (D-2500); instrumentation check stays green.
+- P3: partner scope/expiry/wrong-town, savings target/snapshot/restore,
+  offline replay/rejection, Android invite probe and locale parity.
 - Tenant identity component on every facility surface; RTL logical CSS;
   light/dark theme tokens; 44px touch targets.
 
-## Flagged P2/P3 (not built here)
+## Flagged remainder (not built here)
 
-- P3: elder/disability/funeral, local government/NGO partner portal,
-  disaster/offline depth, Android customer/operator parity.
 - Settlement rails (Credit/card/station cash-in) behind `le_charges`;
   operator payroll and merchant settlement; notifications/messages
   wiring for ticket and appointment updates; Discover/palette
   projection after control-state graduation; document vault and
   referral/transport primitives; inventory lots beyond pharmacy stock.
+- Funeral savings withdrawal/settlement rail, operator payroll and
+  merchant settlement, notifications/messages wiring, Discover/palette
+  projection after graduation, document vault and referral/transport
+  primitives, inventory lots beyond stock.
 - Physical/legal/operator activation, deploy and live money: Emile.
