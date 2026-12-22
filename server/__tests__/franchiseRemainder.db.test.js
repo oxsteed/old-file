@@ -286,7 +286,7 @@ describeDb('franchise findings checkpoint D-2394..D-2397', () => {
     await request(app)
       .post(`/api/franchise/my-applications/${applicationId}/training-escalations`)
       .set('x-test-user', operator)
-      .send({ module_title: 'Food safety', reason: 'Operator escalation' })
+      .send({ member_user_id: operator, module_title: 'Food safety', reason: 'Operator escalation' })
       .expect(201);
     const memberList = await request(app)
       .get(`/api/franchise/my-applications/${applicationId}/training-escalations`)

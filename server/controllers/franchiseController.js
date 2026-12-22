@@ -7427,7 +7427,7 @@ async function fetchEscalations(applicationId, { ownUserId = null, page = null, 
        LEFT JOIN franchise_locations l ON l.id = t.franchise_location_id
        LEFT JOIN users u ON u.id = e.escalated_by
       WHERE e.application_id = $1
-        AND ($2::uuid IS NULL OR e.member_user_id = $2 OR e.escalated_by = $2)
+        AND ($2::uuid IS NULL OR t.user_id = $2 OR e.escalated_by = $2)
       ORDER BY e.created_at DESC, e.id DESC${franchisePageClause(params, page)}`,
     params
   );
