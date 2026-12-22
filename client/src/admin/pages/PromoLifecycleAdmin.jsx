@@ -40,7 +40,7 @@ export default function PromoLifecycleAdmin() {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center" role="status" aria-label={t(`${K}.loading`)}>
-        <Loader2 className="h-8 w-8 animate-spin text-orange-500" />
+        <Loader2 className="h-8 w-8 animate-spin text-fg-orange" />
       </div>
     );
   }
