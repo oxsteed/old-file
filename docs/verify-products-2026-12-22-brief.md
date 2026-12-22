@@ -2,7 +2,9 @@
 
 Quality and long-term stability prioritized over speed. Base backup
 9186afe75. No merge, deploy, legal determination, or live money in
-this build. Decisions D-2501..D-2506 (flippable).
+this build. Decisions D-2506..D-2511 (flippable; renumbered from
+D-2501..D-2506 after Local Economy P2 took D-2501..D-2505 on backup
+467f52977).
 
 ## Long-term system
 
@@ -63,29 +65,29 @@ generation in `verifyWalletPass` and the provider bridge in
 
 ## Decisions
 
-- D-2501: production document/liveness availability requires the
+- D-2506: production document/liveness availability requires the
   per-product Didit workflow env (`DIDIT_VERIFY_DOCUMENT_WORKFLOW_ID`,
   `DIDIT_VERIFY_LIVENESS_WORKFLOW_ID`) plus `DIDIT_API_KEY` and
   `DIDIT_WEBHOOK_SECRET`; unset means sandbox-only, fail closed.
   Price is quoted at session creation and charged (recorded) once
   on a terminal verdict; expired or abandoned sessions record no
   event and no price.
-- D-2502: tenant webhooks are signed HMAC-SHA256 over
+- D-2507: tenant webhooks are signed HMAC-SHA256 over
   `timestamp.body` with a secret shown once and stored encrypted;
   deliveries are an outbox with bounded retries and a tenant/admin
   retry path. Webhook URLs must be public HTTPS (SSRF guard).
-- D-2503: wallet signing keys are operator env only
+- D-2508: wallet signing keys are operator env only
   (`APPLE_WALLET_*`, `GOOGLE_WALLET_*`); no key, no pass, no button.
   Pass revocation is online-verify plus expiry until Apple/Google
   push update credentials exist (Emile domain).
-- D-2504: paid printed reissue settles at the station in person;
+- D-2509: paid printed reissue settles at the station in person;
   token withheld until printed. Printed-card currency is admin
   config (`printed_card_currency`, USD or HTG), default USD.
-- D-2505: assisted tenant sessions settle only by the operator of
+- D-2510: assisted tenant sessions settle only by the operator of
   the bound station presenting the referral code and the enrolled
   OxSteed ID at Tier 1 or above for a pass; fail and review settle
   without an identity. One settlement, one priced event.
-- D-2506: sell events, never biometric data, remains structural:
+- D-2511: sell events, never biometric data, remains structural:
   no route, webhook, pass, card, or admin surface returns an
   embedding, face, document image, document number, or candidate
   identity, and there is no searchable gallery.

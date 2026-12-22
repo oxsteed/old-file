@@ -50,3 +50,27 @@ test('five locales carry localEconomy keys with parity', () => {
     assert.ok(catalogs[lang].adminNav.localEconomy, lang);
   }
 });
+
+test('P2 surfaces: alerts, market prices, milestones, domains, no charge for safety', () => {
+  const page = read('client/src/pages/LocalEconomyPage.jsx');
+  for (const marker of [
+    '/local-economy/alerts', '/local-economy/market-prices',
+    '/local-economy/me/milestones', '/local-economy/milestones',
+    'domain_', 'confirmWork', 'proposeMilestone', 'quantity',
+    'operator/milestones', 'operator/alerts', 'operator/market-prices', 'createAlert', 'createMarketPrice',
+  ]) assert.match(page, new RegExp(marker.replace(/[/]/g, '\\/')), marker);
+  const admin = read('client/src/admin/pages/LocalEconomyAdmin.jsx');
+  for (const kind of ['housing_rent', 'construction_project', 'farm_input',
+    'produce_contract', 'shelter_booking', 'incident_report', 'civic_event',
+    'permit_application', 'materials_depot', 'cold_storage', 'community_hall']) {
+    assert.match(admin, new RegExp(kind), kind);
+  }
+  assert.match(admin, /admin\/local-economy\/alerts/);
+  assert.match(admin, /admin\/local-economy\/market-prices/);
+  const en = JSON.parse(read('client/src/locales/en.json')).localEconomy;
+  for (const key of ['kind_housing_rent', 'kind_farm_input', 'kind_shelter_booking',
+    'kind_civic_event', 'alerts', 'marketPrices', 'milestones', 'domain_housing',
+    'domain_agriculture', 'domain_safety', 'domain_civic']) {
+    assert.ok(en[key], key);
+  }
+});

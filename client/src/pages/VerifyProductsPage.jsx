@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import api from '../api/axios';
 import './OxsteedVerifyPage.css';
 
-// OxSteed Verify developer docs and pricing (D-2501, D-2506).
+// OxSteed Verify developer docs and pricing (D-2506, D-2511).
 // One catalog truth from GET /api/verify/products: availability is
 // capability truth, pricing is per completed check, sandbox is
 // synthetic and free, tenant access is invite-only. Nothing here

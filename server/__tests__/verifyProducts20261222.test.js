@@ -1,5 +1,5 @@
 'use strict';
-/** Verify products build (D-2501..D-2506): capability truth gate. */
+/** Verify products build (D-2506..D-2511): capability truth gate. */
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
@@ -9,7 +9,7 @@ const routes = read('server/routes/oxsteedVerify.js');
 const page = read('client/src/pages/OxsteedVerifyPage.jsx');
 const productsPage = read('client/src/pages/VerifyProductsPage.jsx');
 const admin = read('client/src/admin/pages/OxsteedVerifyAdmin.jsx');
-const migration = read('server/migrations/20261222190000_verify_products.sql');
+const migration = read('server/migrations/20261222201500_verify_products.sql');
 const webhook = read('server/controllers/webhookController.js');
 
 const WALLET_ENV = [

@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Local Economy Backbone P1 resident + operator API.
+ * Local Economy Backbone P1+P2 resident + operator API.
  * Mounted at /api/local-economy behind the localEconomy invite-only
  * feature gate (featureAccessGate) and authenticate on every route.
  * Admin registry management lives in routes/adminLocalEconomy.js.
@@ -29,7 +29,7 @@ function handle(fn) {
 
 const appointmentView = (row) => ({
   id: row.id, offeringId: row.offering_id, facilityId: row.facility_id,
-  slotId: row.slot_id, status: row.status,
+  slotId: row.slot_id, status: row.status, quantity: row.quantity || 1,
   reason: svc.decryptDetail('le_appointments', 'reason_ciphertext', row.user_id, row.reason_ciphertext),
   createdAt: row.created_at,
 });
@@ -45,10 +45,24 @@ const ticketView = (row, { withDetail = true } = {}) => ({
 const chargeView = (row) => ({
   id: row.id, offeringId: row.offering_id, facilityId: row.facility_id,
   meterAccountId: row.meter_account_id, appointmentId: row.appointment_id,
+  milestoneId: row.milestone_id || null,
   kind: row.kind, amountMinor: Number(row.amount_minor),
   subsidyMinor: Number(row.subsidy_minor), dueMinor: Number(row.due_minor),
   currencyCode: row.currency_code, status: row.status,
   settlementKind: row.settlement_kind, settledAt: row.settled_at,
+  createdAt: row.created_at,
+});
+const milestoneView = (row) => ({
+  id: row.id, offeringId: row.offering_id, facilityId: row.facility_id,
+  chargeId: row.charge_id, amountMinor: Number(row.amount_minor),
+  currencyCode: row.currency_code, status: row.status, dueOn: row.due_on,
+  detail: svc.decryptDetail('le_contract_milestones', 'detail_ciphertext', row.user_id, row.detail_ciphertext),
+  confirmedAt: row.confirmed_at, createdAt: row.created_at,
+});
+const alertView = (row) => ({
+  id: row.id, townId: row.town_id, facilityId: row.facility_id,
+  kind: row.kind, severity: row.severity, status: row.status,
+  title: row.title, startsAt: row.starts_at, endsAt: row.ends_at,
   createdAt: row.created_at,
 });
 const meterView = (row) => ({
@@ -198,20 +212,63 @@ router.post('/consents/:id/revoke', handle(async (req, res) => {
   return res.json({ revoked: true });
 }));
 
+// ── P2 resident: alerts, market prices, contract milestones ───────────
+router.get('/alerts', handle(async (req, res) => {
+  res.json({ items: await svc.listAlerts({ townId: req.query.townId || null }) });
+}));
+
+router.get('/market-prices', handle(async (req, res) => {
+  res.json({ items: await svc.listMarketPrices({ townId: req.query.townId || null }) });
+}));
+
+router.get('/me/milestones', handle(async (req, res) => {
+  const { rows } = await pool.query(
+    'SELECT * FROM le_contract_milestones WHERE user_id = $1 ORDER BY created_at DESC LIMIT 100',
+    [req.user.id],
+  );
+  res.json({ items: rows.map(milestoneView) });
+}));
+
+router.post('/milestones', handle(async (req, res) => {
+  const result = await svc.createMilestone(req.user, req.body || {});
+  res.status(result.replayed ? 200 : 201).json({
+    milestone: milestoneView(result.milestone), replayed: result.replayed,
+  });
+}));
+
+router.post('/milestones/:id/confirm', handle(async (req, res) => {
+  const result = await svc.confirmMilestone(req.user, req.params.id);
+  res.json({
+    milestone: milestoneView(result.milestone),
+    charge: result.charge ? chargeView(result.charge) : null,
+    replayed: result.replayed,
+  });
+}));
+
+router.post('/milestones/:id/cancel', handle(async (req, res) => {
+  const milestone = await svc.cancelMilestone(req.user, req.params.id);
+  res.json({ milestone: milestoneView(milestone) });
+}));
+
 // ── Operator workspace (scoped to le_operators.user_id) ───────────────
 router.get('/operator/overview', handle(async (req, res) => {
   const { rows: operators } = await pool.query(
     'SELECT * FROM le_operators WHERE user_id = $1 ORDER BY created_at',
     [req.user.id],
   );
-  if (!operators.length) return res.json({ operators: [], facilities: [], tickets: [], appointments: [], charges: [] });
+  if (!operators.length) {
+    return res.json({
+      operators: [], facilities: [], tickets: [], appointments: [],
+      charges: [], milestones: [], alerts: [],
+    });
+  }
   const operatorIds = operators.map((o) => o.id);
   const { rows: facilities } = await pool.query(
     'SELECT * FROM le_facilities WHERE operator_id = ANY($1::uuid[]) ORDER BY name',
     [operatorIds],
   );
   const facilityIds = facilities.map((f) => f.id);
-  const [tickets, appointments, charges] = facilityIds.length ? await Promise.all([
+  const [tickets, appointments, charges, milestones, alerts] = facilityIds.length ? await Promise.all([
     pool.query(
       `SELECT * FROM le_tickets WHERE facility_id = ANY($1::uuid[])
         AND status IN ('open', 'assigned', 'in_progress')
@@ -222,7 +279,15 @@ router.get('/operator/overview', handle(async (req, res) => {
     pool.query(
       `SELECT * FROM le_charges WHERE facility_id = ANY($1::uuid[])
         AND status = 'due' ORDER BY created_at DESC LIMIT 100`, [facilityIds]),
-  ]) : [{ rows: [] }, { rows: [] }, { rows: [] }];
+    pool.query(
+      `SELECT * FROM le_contract_milestones WHERE facility_id = ANY($1::uuid[])
+        AND status IN ('proposed', 'approved', 'in_progress', 'completed')
+       ORDER BY created_at DESC LIMIT 100`, [facilityIds]),
+    pool.query(
+      `SELECT * FROM le_emergency_alerts WHERE facility_id = ANY($1::uuid[])
+        AND status IN ('draft', 'active') ORDER BY created_at DESC LIMIT 100`,
+      [facilityIds]),
+  ]) : [{ rows: [] }, { rows: [] }, { rows: [] }, { rows: [] }, { rows: [] }];
   return res.json({
     operators: operators.map((o) => ({
       id: o.id, name: o.name, kind: o.kind, status: o.status,
@@ -239,6 +304,12 @@ router.get('/operator/overview', handle(async (req, res) => {
       slotId: r.slot_id, status: r.status, createdAt: r.created_at,
     })),
     charges: charges.rows.map(chargeView),
+    milestones: milestones.rows.map((r) => ({
+      id: r.id, offeringId: r.offering_id, facilityId: r.facility_id,
+      amountMinor: Number(r.amount_minor), currencyCode: r.currency_code,
+      status: r.status, dueOn: r.due_on, createdAt: r.created_at,
+    })),
+    alerts: alerts.rows.map(alertView),
   });
 }));
 
@@ -357,5 +428,41 @@ router.post('/operator/offerings/:id/slots', handle(async (req, res) => {
   });
 }));
 
+router.post('/operator/milestones/:id/status', handle(async (req, res) => {
+  const milestone = await svc.transitionMilestoneOperator(
+    req.user, req.params.id, req.body?.status,
+  );
+  res.json({
+    milestone: {
+      id: milestone.id, status: milestone.status,
+      facilityId: milestone.facility_id, offeringId: milestone.offering_id,
+      amountMinor: Number(milestone.amount_minor),
+      currencyCode: milestone.currency_code,
+    },
+  });
+}));
+
+router.post('/operator/alerts', handle(async (req, res) => {
+  const alert = await svc.createAlert(req.user, req.body || {});
+  res.status(201).json({ alert: alertView(alert) });
+}));
+
+router.post('/operator/alerts/:id/resolve', handle(async (req, res) => {
+  const result = await svc.resolveAlert(req.user, req.params.id);
+  res.json({ alert: alertView(result.alert), replayed: result.replayed });
+}));
+
+router.post('/operator/market-prices', handle(async (req, res) => {
+  const price = await svc.createMarketPrice(req.user, req.body || {});
+  res.status(201).json({
+    marketPrice: {
+      id: price.id, townId: price.town_id, facilityId: price.facility_id,
+      itemCode: price.item_code, name: price.name, unitKind: price.unit_kind,
+      priceMinor: Number(price.price_minor), currencyCode: price.currency_code,
+      status: price.status,
+    },
+  });
+}));
+
 module.exports = router;
-module.exports.views = { appointmentView, ticketView, chargeView, meterView };
+module.exports.views = { appointmentView, ticketView, chargeView, meterView, milestoneView, alertView };

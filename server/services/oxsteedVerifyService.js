@@ -25,7 +25,7 @@ const isUuid = (v) => typeof v === 'string' && UUID_RE.test(v);
 
 const PRICING_PRODUCTS = ['document_check', 'liveness_face_match', 'dedup_check',
   'dedup_enroll', 'tier_attestation', 'assisted_enrollment'];
-// Verify products (D-2405..D-2408, D-2501..D-2506): one catalog
+// Verify products (D-2405..D-2408, D-2506..D-2511): one catalog
 // truth for docs, pricing, admin, and tenant availability.
 // Availability is computed from real capability, never hardcoded:
 // a product is production-available only when its full leg can
@@ -792,8 +792,8 @@ async function documentTierUpgrade({ userId }) {
 // credential claim until a verified-name source exists.
 //
 // Wallet kinds issue only when operator signing configuration is
-// complete (D-2503); otherwise the kind is refused and unseen.
-// Printed cards always create a print job (D-2504): free cards
+// complete (D-2508); otherwise the kind is refused and unseen.
+// Printed cards always create a print job (D-2509): free cards
 // print at once (self-print payload, or a station queue job), a
 // paid reissue is a station job whose token is withheld until the
 // operator confirms payment collected in person and marks it
@@ -1434,7 +1434,7 @@ async function adminRecoveryQueue() {
 // ── Enrollment sessions (assisted and diaspora sponsor) ─────────────
 async function startEnrollmentSession({ userId, kind, stationId = null, tenantId = null }) {
   // Tenant assisted billing exists only through tenant referral
-  // sessions the tenant created with its own key (D-2505). A caller
+  // sessions the tenant created with its own key (D-2510). A caller
   // naming a tenant here could bill a tenant that never asked.
   if (tenantId) {
     fail('Tenant assisted enrollment starts from the tenant referral, not a self-created session',
@@ -1859,7 +1859,7 @@ async function tenantDedupEnroll({ tenant, subjectRef, consentRef, embedding, mo
   }, 'verify_tenant_dedup_enroll');
 }
 
-// Document, liveness, and assisted tenant products (D-2501, D-2505).
+// Document, liveness, and assisted tenant products (D-2506, D-2510).
 // Sandbox tenants get synthetic verdict events for integration
 // testing, stamped and zero-priced. Production document/liveness
 // checks are hosted provider sessions: the tenant creates a
@@ -2223,7 +2223,7 @@ async function settleAssistedSession({ operatorUserId, sessionId, referralCode,
   }, 'verify_assisted_settle');
 }
 
-// ── Tenant webhooks (D-2502) ────────────────────────────────────────
+// ── Tenant webhooks (D-2507) ────────────────────────────────────────
 // Secret shown once, stored encrypted. Deliveries are an outbox:
 // enqueue inside the settlement transaction, deliver after commit
 // (best effort) and by retry sweep, signed HMAC over timestamp.body.

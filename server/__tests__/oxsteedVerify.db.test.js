@@ -549,7 +549,7 @@ describeDb('oxsteed verify', () => {
     const { rows: stations } = await pool.query(
       `INSERT INTO credit_stations(owner_user_id, name, country_code, status)
        VALUES ($1,$2,'HT','active') RETURNING id`, [admin, `${tag} aid station`]);
-    // D-2505: tenant assisted billing starts from the tenant
+    // D-2510: tenant assisted billing starts from the tenant
     // referral the tenant created with its own key. A caller naming
     // a tenant on a self-created session bills nobody and is refused.
     await expect(verify.startEnrollmentSession({

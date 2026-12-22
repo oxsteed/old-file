@@ -12,7 +12,7 @@ describe('verify product catalog truth', () => {
   test('catalog is the single availability and pricing source', () => {
     expect(service).toContain('PRODUCT_CATALOG');
     expect(service).toContain('buildProductCatalog');
-    // D-2501 supersedes the hardcoded sandbox_only catalog:
+    // D-2506 supersedes the hardcoded sandbox_only catalog:
     // availability is capability truth per product leg.
     expect(service).toContain("leg: 'provider'");
     expect(service).toContain('productProductionAvailable');
@@ -43,7 +43,7 @@ describe('verify product catalog truth', () => {
     expect(admin).toContain('overview.products');
   });
   test('wallet pass is capability-gated, printed card follows next-card truth', () => {
-    // D-2503 supersedes the blanket wallet refusal: real signed
+    // D-2508 supersedes the blanket wallet refusal: real signed
     // passes when operator signing is configured, refused and
     // unseen otherwise.
     expect(service).toContain('verify_wallet_pass_unavailable');
