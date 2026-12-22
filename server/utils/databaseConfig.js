@@ -28,11 +28,40 @@ function envFlag(name) {
 }
 
 /**
- * Database TLS posture (D-2430):
- * - Production verifies certificates by default.
- * - sslmode=disable in production is refused unless the operator sets the
- *   named opt-out DATABASE_SSL_ALLOW_PLAINTEXT=true (private-network DB
- *   with no TLS listener). Plaintext is never silent.
+ * Private-network database hosts (D-2439): Compose/Coolify service names
+ * (single label, no dot), .internal/.local names, loopback, and RFC1918 /
+ * link-local / ULA addresses. Traffic to these never leaves the private
+ * container network, and the bundled Postgres image serves no TLS
+ * listener, so forcing verified TLS there crash-loops production
+ * (2026-12-21 outage: D-2430 verified-by-default against the internal
+ * Coolify Postgres, schema preparation refused, site 503).
+ */
+function isPrivateDatabaseHost(hostname) {
+  const host = String(hostname || '').trim().toLowerCase().replace(/^\[|\]$/g, '');
+  if (!host) return false;
+  if (host === 'localhost' || host === '::1') return true;
+  if (!host.includes('.') && !host.includes(':')) return true;
+  if (host.endsWith('.internal') || host.endsWith('.local')) return true;
+  const v4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
+  if (v4) {
+    const [a, b] = [Number(v4[1]), Number(v4[2])];
+    return a === 10 || a === 127 || (a === 172 && b >= 16 && b <= 31)
+      || (a === 192 && b === 168) || (a === 169 && b === 254);
+  }
+  return host.startsWith('fc') || host.startsWith('fd') || host.startsWith('fe80:');
+}
+
+/**
+ * Database TLS posture (D-2430, topology refinement D-2439):
+ * - Production verifies certificates by default for public hosts.
+ * - Private-network hosts (Compose service name, .internal/.local,
+ *   loopback, RFC1918) without an explicit sslmode use plaintext on the
+ *   private container network: the bundled Postgres has no TLS listener
+ *   and no verifiable certificate exists for a service name. Explicit
+ *   sslmode=require/verify-* still forces TLS on private hosts, so
+ *   enabling Postgres TLS later is a URL change, not a code change.
+ * - sslmode=disable to a public host in production is refused unless the
+ *   operator sets DATABASE_SSL_ALLOW_PLAINTEXT=true.
  * - DATABASE_SSL_INSECURE_SKIP_VERIFY=true downgrades verification only
  *   when the URL did not explicitly demand verify-ca/verify-full; an
  *   explicit verify mode in the URL cannot be silently weakened by env.
@@ -42,16 +71,14 @@ function envFlag(name) {
  */
 function getDatabaseSslConfig(databaseUrl = process.env.DATABASE_URL, nodeEnv = process.env.NODE_ENV) {
   const value = String(databaseUrl || '');
-  const sslMode = (() => {
-    try {
-      return new URL(value).searchParams.get('sslmode');
-    } catch {
-      return null;
-    }
+  const parsed = (() => {
+    try { return new URL(value); } catch { return null; }
   })();
+  const sslMode = parsed?.searchParams.get('sslmode') || null;
+  const privateHost = isPrivateDatabaseHost(parsed?.hostname);
 
   if (sslMode === 'disable') {
-    if (nodeEnv === 'production' && !envFlag('DATABASE_SSL_ALLOW_PLAINTEXT')) {
+    if (nodeEnv === 'production' && !privateHost && !envFlag('DATABASE_SSL_ALLOW_PLAINTEXT')) {
       throw new Error(
         'DATABASE_URL sets sslmode=disable in production. Provide TLS (sslmode=verify-full with '
         + 'DATABASE_SSL_CA or PGSSLROOTCERT), or set DATABASE_SSL_ALLOW_PLAINTEXT=true to accept '
@@ -60,7 +87,10 @@ function getDatabaseSslConfig(databaseUrl = process.env.DATABASE_URL, nodeEnv = 
     }
     return false;
   }
-  const needsSsl = nodeEnv === 'production' || ['require', 'verify-ca', 'verify-full'].includes(sslMode);
+  const explicitSsl = ['require', 'verify-ca', 'verify-full'].includes(sslMode);
+  const caConfigured = Boolean(String(process.env.DATABASE_SSL_CA || '').trim()
+    || String(process.env.PGSSLROOTCERT || process.env.DATABASE_SSL_CA_PATH || '').trim());
+  const needsSsl = explicitSsl || caConfigured || (nodeEnv === 'production' && !privateHost);
   if (!needsSsl) return false;
 
   const mustVerify = sslMode === 'verify-ca' || sslMode === 'verify-full';
@@ -120,6 +150,13 @@ function classifyDatabaseError(error) {
       hint: 'PostgreSQL is not accepting connections at the DATABASE_URL host and port, or the service is not on the application network.',
     };
   }
+  if (/self[- ]signed|unable to verify|certificate|ssl|tls/i.test(message)
+    || ['DEPTH_ZERO_SELF_SIGNED_CERT', 'SELF_SIGNED_CERT_IN_CHAIN', 'UNABLE_TO_VERIFY_LEAF_SIGNATURE', 'CERT_HAS_EXPIRED'].includes(code)) {
+    return {
+      category: 'tls_verification',
+      hint: 'PostgreSQL TLS could not be verified. For a private-network database leave sslmode unset; for a public database provide DATABASE_SSL_CA/PGSSLROOTCERT or set DATABASE_SSL_INSECURE_SKIP_VERIFY=true explicitly.',
+    };
+  }
   if (code === 'ENOTFOUND' || /getaddrinfo.*not found/i.test(message)) {
     return {
       category: 'host_not_found',
@@ -134,6 +171,7 @@ function classifyDatabaseError(error) {
 
 module.exports = {
   parseDatabaseUrl,
+  isPrivateDatabaseHost,
   getDatabaseSslConfig,
   describeDatabaseTarget,
   classifyDatabaseError,
