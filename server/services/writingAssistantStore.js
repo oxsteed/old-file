@@ -11,6 +11,7 @@
 
 const pool = require('../db');
 const { hasProAccess } = require('../utils/trial');
+const { TONES } = require('./writingAssistant');
 
 function createStore(db = pool) {
   async function getSettings() {
@@ -100,7 +101,10 @@ function createStore(db = pool) {
       }))
       .filter((t) => t.avoid && t.use)
       .slice(0, 100);
-    const cleanTone = tone ? String(tone).trim().slice(0, 40) : null;
+    // Closed tone enum only: the stored value is interpolated into the
+    // rewrite system prompt, so free text here would be prompt injection
+    // persisted in the guide. Anything outside TONES stores as null.
+    const cleanTone = TONES.includes(tone) ? tone : null;
     const { rows } = businessId
       ? await db.query(
         `INSERT INTO writing_style_guides (user_id, business_id, terms, tone, updated_at)
