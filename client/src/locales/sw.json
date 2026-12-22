@@ -14966,7 +14966,7 @@
     "heroSubtitle": "Akaunti moja. Chagua jinsi unavyotaka kujitokeza.",
     "heroNote": "Unaweza kubadilisha hali yako wakati wowote kutoka kwa kibadilishaji cha ndani ya programu.",
     "modeLabel": "Ninajiunga kama",
-    "termsLabel": "Ninakubali <a href='/terms' target='_blank' class='text-orange-400 underline'>Sheria na Masharti</a> na <a href='/privacy' target='_blank' class='text-orange-400 underline'>Sera ya Faragha</a>.",
+    "termsLabel": "Ninakubali <a href='/terms' target='_blank' class='text-fg-orange-muted underline'>Sheria na Masharti</a> na <a href='/privacy' target='_blank' class='text-fg-orange-muted underline'>Sera ya Faragha</a>.",
     "submit": "Endelea",
     "submitting": "Inatuma nambari ya kuthibitisha...",
     "otpTitle": "Angalia barua pepe yako",

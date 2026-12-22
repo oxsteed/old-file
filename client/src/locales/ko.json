@@ -15104,7 +15104,7 @@
     "heroSubtitle": "하나의 계정. 표시할 방법을 선택하세요.",
     "heroNote": "앱 내 전환기에서 언제든지 모드를 변경할 수 있습니다.",
     "modeLabel": "나는 다음과 같이 합류한다",
-    "termsLabel": "<a href='/terms' target='_blank' class='text-orange-400 underline'>서비스 약관</a> 및 <a href='/privacy' target='_blank' class='text-orange-400 underline'>개인정보 보호정책</a>에 동의합니다.",
+    "termsLabel": "<a href='/terms' target='_blank' class='text-fg-orange-muted underline'>서비스 약관</a> 및 <a href='/privacy' target='_blank' class='text-fg-orange-muted underline'>개인정보 보호정책</a>에 동의합니다.",
     "submit": "계속",
     "submitting": "인증 코드를 보내는 중...",
     "otpTitle": "이메일을 확인하세요",

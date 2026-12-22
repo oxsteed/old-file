@@ -185,3 +185,31 @@ test('fg token utilities are generated for every tier and variant (P3)', async (
   }
   assert.match(output.css, /color: var\(--fg-red\)/);
 });
+
+test('phase 5: pale text remap deleted, fg tokens carry migrated surfaces (D-2660)', () => {
+  const indexCss = read('src/index.css');
+  // No selector remaps a banned pale text class (dark: pairings excluded).
+  const withoutDarkVariant = indexCss.replace(/\.dark\\:text-[a-z]+-\d+/g, '');
+  assert.doesNotMatch(
+    withoutDarkVariant,
+    /\.(?:text|placeholder)-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|brand|slate|gray|zinc|neutral|stone)-(?:50|100|200|300|400)\b/,
+  );
+  assert.doesNotMatch(withoutDarkVariant, /\.placeholder\\:text-[a-z]+-(?:50|100|200|300|400)\b/);
+  // The locale-embedded terms links and the consultant arbitrary pale
+  // hexes migrated to fg tokens instead of relying on the remap.
+  for (const locale of ['en', 'es', 'fr', 'ht', 'ar']) {
+    const catalog = read(`src/locales/${locale}.json`);
+    assert.doesNotMatch(catalog, /class='text-orange-400/, `${locale} termsLabel pale class`);
+    assert.match(catalog, /class='text-fg-orange-muted underline'/, `${locale} termsLabel fg token`);
+  }
+  const consulting = read('src/pages/ConsultingFullPortal.jsx');
+  assert.doesNotMatch(consulting, /text-\[#(?:6ee7b7|fca5a5)\]/);
+  assert.match(consulting, /text-fg-emerald/);
+  assert.match(consulting, /text-fg-red/);
+  // Named remaining slices stay: text-white flip, a used dark-surface
+  // flip, its island restore, and the disabled floor.
+  assert.match(indexCss, /html:not\(\.dark\) \.text-white \{/);
+  assert.match(indexCss, /html:not\(\.dark\) \.bg-purple-900 \{/);
+  assert.match(indexCss, /\[data-surface="inverse"\] \.bg-purple-950/);
+  assert.match(indexCss, /:disabled \{ opacity: 0\.85/);
+});
