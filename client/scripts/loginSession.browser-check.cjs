@@ -495,8 +495,9 @@ test('passkey login hydrates shared authentication without posting its response 
     });
     await page.locator('#email').fill('synthetic@example.invalid');
     await page.evaluate(()=>localStorage.setItem('refreshToken','synthetic-legacy-revoked'));
-    // P1-113: passkey sign-in needs the same agreement + signature as password sign-in.
-    await page.getByRole('button', { name: 'login.signInWithPasskey' }).click();
+    // P1-113/D-2474: passkey sign-in needs the same agreement + signature
+    // as password sign-in; the shared prerequisites disable it until met.
+    assert.equal(await page.getByRole('button', { name: 'login.signInWithPasskey' }).isDisabled(), true);
     assert.equal(env.calls.filter(call => call.path.startsWith('/api/passkeys/authentication')).length, 0);
     await page.locator('#terms-agree').check();
     await page.locator('#signature-name').fill('Synthetic Person');
