@@ -16,7 +16,10 @@ test('session truth: guest probe failure stays guest, no guest refresh storm', (
   const context = read('src/context/AuthContext.jsx');
   assert.match(auth, /hasSessionHint/);
   assert.match(auth, /code === 'no_token'[\s\S]*!hasSessionHint\(\)/);
-  assert.match(context, /hasSessionHint\(\)\) setSessionRecovering\(true\)/);
+  assert.match(context, /if \(hasSessionHint\(\)\) setSessionRecovering\(true\)/);
+  assert.match(context, /setVerificationUnavailable\(true\)/);
+  const protectedRoute = read('src/components/ProtectedRoute.jsx');
+  assert.match(protectedRoute, /verificationUnavailable[\s\S]*SessionRecoveryBoundary force/);
 });
 
 test('async honest state: failed sections are named, never emptied', () => {

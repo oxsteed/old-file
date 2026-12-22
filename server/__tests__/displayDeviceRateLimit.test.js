@@ -4,9 +4,11 @@
 // budget, and must be counted per pairing id instead.
 //
 // The test app applies the real limiter stack the way production does:
-// generalLimiter and deviceApiLimiter globally on /api/, then
-// displayPollLimiter on the heartbeat-style route. A valid display token fires 250 requests with zero
-// 429s; anonymous traffic on the same IP 429s after 200. The db is stubbed;
+// the D-2481 read/mutation guest and authenticated limiters plus
+// deviceApiLimiter globally on /api/, then displayPollLimiter on the
+// heartbeat-style route. A valid display token fires 250 requests with zero
+// 429s; anonymous mutations on the same IP 429 after 200 (anonymous reads
+// have the separate 900 budget). The db is stubbed;
 // the limiter store is in-memory (redis mocked out), exactly like the
 // existing displayPollLimiter test.
 
@@ -41,10 +43,13 @@ function buildApp() {
   const app = express();
   app.set('trust proxy', 1);
   app.use(express.json());
+  app.use('/api/', rateLimiter.guestReadLimiter);
   app.use('/api/', rateLimiter.generalLimiter);
   // Production mounts the device budget globally so public feeds and other
   // display-token routes cannot bypass it.
   app.use('/api/', rateLimiter.deviceApiLimiter);
+  app.use('/api/', rateLimiter.authenticatedReadLimiter);
+  app.use('/api/', rateLimiter.authenticatedLimiter);
   // Mirrors the kitchen ticket surface (restaurants.js).
   app.get(
     '/api/restaurants/:restaurantId/kitchen/feed',
@@ -52,6 +57,12 @@ function buildApp() {
   );
   app.get(
     '/api/food/restaurants/:restaurantId/queue-board',
+    (req, res) => res.json({ ok: true })
+  );
+  // Mutation surface with no route limiter: proves the anonymous
+  // 200/15min mutation budget still fails closed (D-2481 split).
+  app.post(
+    '/api/restaurants/:restaurantId/kitchen/action',
     (req, res) => res.json({ ok: true })
   );
   // Mirrors the paired-display routes (restaurantDisplays.js): the poll
@@ -111,7 +122,7 @@ test('getVerifiedDisplayDevice verifies, caches, and treats unknown tokens as an
   expect(db.query).toHaveBeenCalledTimes(2);
 });
 
-test('complete chain: 250 device requests see zero 429s; anonymous 429s after 200', async () => {
+test('complete chain: 250 device requests see zero 429s; anonymous mutations 429 after 200', async () => {
   const app = buildApp();
   const ip = nextIp();
 
@@ -122,9 +133,12 @@ test('complete chain: 250 device requests see zero 429s; anonymous 429s after 20
   const statusesB = await fire(app, { ip, token: TOKEN_B, method: 'get', route: '/api/restaurants/42/kitchen/feed', count: 250 });
   expect(statusesB.every((s) => s === 200)).toBe(true);
 
-  // The same IP without a device token gets the 200/15min anonymous budget.
+  // The same IP without a device token gets the 900/15min anonymous read
+  // budget on reads and the 200/15min budget on mutations.
   const anonIp = nextIp();
-  const anon = await fire(app, { ip: anonIp, method: 'get', route: '/api/restaurants/42/kitchen/feed', count: 250 });
+  const read = await request(app).get('/api/restaurants/42/kitchen/feed').set('X-Forwarded-For', anonIp);
+  expect(read.headers['ratelimit-limit']).toBe('900');
+  const anon = await fire(app, { ip: anonIp, method: 'post', route: '/api/restaurants/42/kitchen/action', count: 250 });
   const ok = anon.filter((s) => s === 200).length;
   const blocked = anon.filter((s) => s === 429).length;
   expect(ok).toBe(200);
@@ -143,7 +157,7 @@ test('displayPollLimiter and deviceApiLimiter compose on heartbeat', async () =>
   // limited by IP like any other unauthenticated request (fail closed).
   const bogus = crypto.randomBytes(32).toString('hex');
   const bogusIp = nextIp();
-  const bogusStatuses = await fire(app, { ip: bogusIp, token: bogus, method: 'get', route: '/api/restaurants/42/kitchen/feed', count: 210 });
+  const bogusStatuses = await fire(app, { ip: bogusIp, token: bogus, method: 'post', route: '/api/restaurants/42/kitchen/action', count: 210 });
   expect(bogusStatuses.filter((s) => s === 200).length).toBe(200);
   expect(bogusStatuses.filter((s) => s === 429).length).toBe(10);
 }, 120000);

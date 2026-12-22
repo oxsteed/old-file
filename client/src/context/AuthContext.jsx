@@ -44,6 +44,11 @@ export function AuthProvider({ children }) {
   const [loading, setLoading] = useState(true);
   const [initialized, setInitialized] = useState(false);
   const [sessionRecovering, setSessionRecovering] = useState(false);
+  // Transient verification failure with no identity yet. Public pages stay
+  // usable for a pure guest (no hint), but a protected destination must
+  // show recovery instead of a false sign-out: a cookie session whose
+  // hint/storage was evicted is indistinguishable from a guest here.
+  const [verificationUnavailable, setVerificationUnavailable] = useState(false);
   const { syncLanguageFromServer } = useLanguage();
   const accessProjection = useAccessProjection(user);
   const captureEpoch = useCallback(() => ({ local: sessionEpoch.current, transport: currentAuthEpoch() }), []);
@@ -62,6 +67,7 @@ export function AuthProvider({ children }) {
     setNavigationAccount(nextId);
     setUser(nextUser || null);
     setSessionRecovering(false);
+    setVerificationUnavailable(false);
     if (broadcast && identityChanged && nextId) {
       broadcastAuthSession({ type: 'session-established', accountId: nextId, reason: 'account-hydrated' });
     }
@@ -77,6 +83,7 @@ export function AuthProvider({ children }) {
     setNavigationAccount(null);
     setUser(null);
     setSessionRecovering(false);
+    setVerificationUnavailable(false);
     if (broadcast && hadIdentity) broadcastAuthSession({ type: 'session-cleared', reason });
   }, []);
 
@@ -119,11 +126,16 @@ export function AuthProvider({ children }) {
       clearStoredSession({ reason: 'verification-failed' });
       clearAuthState();
     }
-    // D-2481: recovery blocks the app only when this browser has a
+    // D-2481: global recovery blocks the app only when this browser has a
     // session to recover. A pure guest whose probe hit a transient
     // failure (for example a 429) stays a guest: public home, cart and
     // browsing keep working instead of a full-screen recovery page.
-    else if (identity.current === null && hasSessionHint()) setSessionRecovering(true);
+    // verificationUnavailable still records the honest unknown so a
+    // protected route can recover in place rather than redirect to login.
+    else if (identity.current === null) {
+      setVerificationUnavailable(true);
+      if (hasSessionHint()) setSessionRecovering(true);
+    }
   }, [clearAuthState, isCurrentEpoch]);
 
   const handleExternalSession = useCallback(async (event) => {
@@ -318,6 +330,7 @@ export function AuthProvider({ children }) {
     loading,
     initialized,
     sessionRecovering,
+    verificationUnavailable,
     isAuthenticated: !!user,
     hasHelperAccess,
     isCustomer,
@@ -346,6 +359,7 @@ export function AuthProvider({ children }) {
     loading,
     initialized,
     sessionRecovering,
+    verificationUnavailable,
     hasHelperAccess,
     isCustomer,
     membershipTier,
