@@ -112,6 +112,10 @@ async function report(bookingId,userId,body){
   const {rows:[version]}=await db.query('SELECT COALESCE(MAX(version),0)::int AS n FROM equipment_reports WHERE booking_id=$1 AND actor_id=$2 AND phase=$3',[bookingId,userId,body.phase]);
   if(version.n!==body.expectedVersion)fail(409,'equipment_changed');if(version.n>=20)fail(409,'record_limit');
   const {rows:[saved]}=await db.query('INSERT INTO equipment_reports(booking_id,actor_id,phase,version,counts,checklist,notes) VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING *',[bookingId,userId,body.phase,version.n+1,JSON.stringify(counts),JSON.stringify(checklist),notes]);
+  // G11S-B4: a pickup report also tells the counterparty; checkout
+  // acknowledgment needs both sides' reports, so silence here hid the
+  // exact evidence the other party was waiting on.
+  if(body.phase==='pickup')notice={booking:row,pickup:true,reportId:saved.id};
   if(body.phase==='return'){
    const {rows:[pickup]}=await db.query("SELECT counts FROM equipment_reports WHERE booking_id=$1 AND actor_id=$2 AND phase='pickup' ORDER BY version DESC LIMIT 1",[bookingId,row.owner_id]);
    const expected=pickup?.counts||inventory,missing=expected.map((item,index)=>({name:item.name,quantity:Math.max(0,item.quantity-counts[index].quantity)})).filter(item=>item.quantity>0);
@@ -120,7 +124,9 @@ async function report(bookingId,userId,body){
   }
   return saved;
  },'equipment_condition_report');
- if(notice){
+ if(notice&&notice.pickup){
+  await notifyRentalCounterparty({booking:notice.booking,actorId:userId,type:'tool_rental_pickup_report_filed',eventKey:`pickup-report:${notice.reportId}`});
+ }else if(notice){
   await notifyRentalCounterparty({booking:notice.booking,actorId:userId,type:'tool_rental_return_report_filed',eventKey:`return-report:${notice.reportId}`});
   if(notice.missingCount>0)await notifyRentalCounterparty({booking:notice.booking,actorId:userId,type:'tool_rental_missing_accessory_recorded',eventKey:`missing-recorded:${notice.reportId}`});
  }
@@ -179,10 +185,13 @@ async function decideExtension(bookingId,userId,extensionId,body){
    await db.query('UPDATE tool_rentals_bookings SET end_date=$2 WHERE id=$1',[bookingId,extension.requested_end]);
   }
   const updated=(await db.query('UPDATE equipment_extensions SET status=$2,decided_at=NOW(),decided_by=$3 WHERE id=$1 RETURNING *',[extensionId,body.status,userId])).rows[0];
-  if(body.status==='approved'||body.status==='declined')notice={booking:row,status:body.status};
+  // G11S-B4: a renter cancelling their extension also notifies (the
+  // owner was told about the request, so silence read as still open).
+  notice={booking:row,status:body.status};
   return updated;
  },'equipment_extension_decide');
- if(notice)await notifyRental({userId:notice.booking.customer_id,type:notice.status==='approved'?'tool_rental_extension_approved':'tool_rental_extension_declined',bookingId,eventKey:`extension-${notice.status}:${extensionId}`});
+ if(notice&&notice.status==='cancelled')await notifyRental({userId:notice.booking.owner_id,type:'tool_rental_extension_cancelled',bookingId,eventKey:`extension-cancelled:${extensionId}`});
+ else if(notice)await notifyRental({userId:notice.booking.customer_id,type:notice.status==='approved'?'tool_rental_extension_approved':'tool_rental_extension_declined',bookingId,eventKey:`extension-${notice.status}:${extensionId}`});
  return decided;
 }
 async function record(toolId,userId,body){

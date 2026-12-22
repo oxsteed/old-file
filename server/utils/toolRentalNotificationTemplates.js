@@ -43,8 +43,8 @@ exports.toolRentalNotifications = {
   },
   // G11R-A5: a pending request expired without owner approval.
   tool_rental_booking_expired: {
-    title: t('A rental request expired', 'Una solicitud de alquiler expiró', 'Une demande de location a expiré', 'Yon demann lokasyon ekspire', 'انتهت صلاحية طلب إيجار'),
-    body: t('A pending rental request expired because it was not approved in time. The dates are open again.', 'Una solicitud de alquiler pendiente expiró porque no se aprobó a tiempo. Las fechas están disponibles de nuevo.', 'Une demande de location en attente a expiré car elle n’a pas été approuvée à temps. Les dates sont à nouveau disponibles.', 'Yon demann lokasyon ki te annatant ekspire paske yo pa t apwouve l alè. Dat yo disponib ankò.', 'انتهت صلاحية طلب إيجار معلق لأنه لم تتم الموافقة عليه في الوقت المناسب. التواريخ متاحة من جديد.'),
+    title: t('A rental booking expired', 'Una solicitud de alquiler expiró', 'Une demande de location a expiré', 'Yon demann lokasyon ekspire', 'انتهت صلاحية طلب إيجار'),
+    body: t('A rental booking expired because it was not completed in time. The dates are open again.', 'Una solicitud de alquiler pendiente expiró porque no se aprobó a tiempo. Las fechas están disponibles de nuevo.', 'Une demande de location en attente a expiré car elle n’a pas été approuvée à temps. Les dates sont à nouveau disponibles.', 'Yon demann lokasyon ki te annatant ekspire paske yo pa t apwouve l alè. Dat yo disponib ankò.', 'انتهت صلاحية طلب إيجار معلق لأنه لم تتم الموافقة عليه في الوقت المناسب. التواريخ متاحة من جديد.'),
   },
   // G11-B2 (D-609): the tool was marked returned.
   tool_rental_return_marked: {
@@ -132,6 +132,16 @@ exports.toolRentalNotifications = {
   tool_rental_return_report_filed: {
     title: t('A return condition report was filed', 'Se presentó un informe de condición de devolución', 'Un rapport d’état de retour a été déposé', 'Yo depoze yon rapò kondisyon retou', 'تم تقديم تقرير حالة الإعادة'),
     body: t('The other party filed a return condition report on a booking. Open the booking to review it.', 'La otra parte presentó un informe de condición de devolución en una reserva. Abre la reserva para revisarlo.', 'L’autre partie a déposé un rapport d’état de retour sur une réservation. Ouvrez la réservation pour le vérifier.', 'Lòt pati a depoze yon rapò kondisyon retou sou yon rezervasyon. Louvri rezervasyon an pou revize li.', 'قدّم الطرف الآخر تقرير حالة إعادة على حجز. افتح الحجز لمراجعته.'),
+  },
+  // G11S-B4: a pickup condition report was filed.
+  tool_rental_pickup_report_filed: {
+    title: t('A pickup condition report was filed', 'Se presentó un informe de condición de recogida', 'Un rapport d’état de récupération a été déposé', 'Yo depoze yon rapò kondisyon ramase', 'تم تقديم تقرير حالة الاستلام'),
+    body: t('The other party filed a pickup condition report on a booking. Open the booking to review it before pickup is confirmed.', 'La otra parte presentó un informe de condición de recogida en una reserva. Abre la reserva para revisarlo antes de confirmar la recogida.', 'L’autre partie a déposé un rapport d’état de récupération sur une réservation. Ouvrez la réservation pour le vérifier avant la confirmation de la récupération.', 'Lòt pati a depoze yon rapò kondisyon ramase sou yon rezervasyon. Louvri rezervasyon an pou revize l anvan yo konfime ramase a.', 'قدّم الطرف الآخر تقرير حالة استلام على حجز. افتح الحجز لمراجعته قبل تأكيد الاستلام.'),
+  },
+  // G11S-B4: the renter cancelled their extension request.
+  tool_rental_extension_cancelled: {
+    title: t('A rental extension request was cancelled', 'Se canceló una solicitud de extensión de alquiler', 'Une demande de prolongation de location a été annulée', 'Yo anile yon demann ekstansyon lokasyon', 'تم إلغاء طلب تمديد إيجار'),
+    body: t('The renter cancelled their extension request. The original return date stands. Open the booking to review it.', 'El arrendatario canceló su solicitud de extensión. La fecha de devolución original se mantiene. Abre la reserva para revisarla.', 'Le locataire a annulé sa demande de prolongation. La date de retour d’origine reste valable. Ouvrez la réservation pour la vérifier.', 'Lokatè a anile demann ekstansyon li. Dat retou orijinal la rete. Louvri rezervasyon an pou revize l.', 'ألغى المستأجر طلب التمديد الخاص به. يبقى موعد الإعادة الأصلي قائمًا. افتح الحجز لمراجعته.'),
   },
   // G11R-B2: missing accessories were recorded on the return report.
   tool_rental_missing_accessory_recorded: {

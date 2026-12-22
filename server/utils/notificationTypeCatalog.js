@@ -590,6 +590,9 @@ const NOTIFICATION_TYPES = [
   { type: 'tool_rental_extension_requested', group: 'support' },
   { type: 'tool_rental_extension_approved', group: 'support' },
   { type: 'tool_rental_extension_declined', group: 'support' },
+  // G11S-B4: extension-cancel and pickup-report notices.
+  { type: 'tool_rental_extension_cancelled', group: 'support' },
+  { type: 'tool_rental_pickup_report_filed', group: 'support' },
   { type: 'tool_rental_return_report_filed', group: 'support' },
   { type: 'tool_rental_missing_accessory_recorded', group: 'support' },
   { type: 'tool_rental_missing_accessory_resolved', group: 'support' },
