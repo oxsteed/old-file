@@ -16,6 +16,7 @@ import ProfileStudioShell from './profileStudio/ProfileStudioShell';
 import ProfileMediaSection from './profileStudio/ProfileMediaSection';
 import PriceGuidance from './PriceGuidance';
 import QuickProfileDrafter from './quick/QuickProfileDrafter';
+import WritingAssistant from './writing/WritingAssistant';
 import ProfilePreviewCard from './profileStudio/ProfilePreviewCard';
 import HelperAvailabilityEditor from './HelperAvailabilityEditor';
 import { LAUNCH_VISIBILITY } from '../utils/launchScope';
@@ -767,6 +768,7 @@ export default function EditProfileTab() {
         <Textarea label={t('helperDashboard.bio')} rows={5} value={core.bio_long}
           onChange={e => setCore({ ...core, bio_long: e.target.value })}
           placeholder={t('helperDashboard.bioPlaceholder')} maxLength={1500} />
+        <WritingAssistant value={core.bio_long} onChange={(bio_long) => setCore((c) => ({ ...c, bio_long }))} surface="profiles" />
         <p className="text-right text-xs text-gray-500 -mt-2">
           {t('profileStudio.charCount', { count: (core.bio_long || '').length, max: 1500 })}
         </p>

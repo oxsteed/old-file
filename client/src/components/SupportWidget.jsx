@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../api/axios';
 import { useTranslation } from 'react-i18next';
 import SpeechToTextInput from './SpeechToTextInput';
+import WritingAssistant from './writing/WritingAssistant';
 import SupportLauncher from './SupportLauncher';
 import { useCapabilities } from '../hooks/useCapabilities';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -1454,6 +1455,9 @@ function markProactiveDismissed() {
                   </div>
                 )}
 
+                <div className="px-4 flex-shrink-0">
+                  <WritingAssistant value={input} onChange={setInput} surface="support" disabled={loading} />
+                </div>
                 {/* Input composer */}
                 <form onSubmit={handleSubmit} className="flex items-end gap-2 px-4 py-3 border-t border-gray-800 flex-shrink-0">
                   <input
