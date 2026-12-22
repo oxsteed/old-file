@@ -179,7 +179,10 @@ test('operations command center has a registered route and read-only API contrac
   assert.doesNotMatch(page, /to=\{['"]\/admin\/settings['"]\}/);
   assert.doesNotMatch(page, /manage_credit/);
   assert.match(layout, /aria-expanded=\{sidebarOpen\}/);
-  assert.match(layout, /inert=\{!sidebarOpen \? '' : undefined\}/);
+  // One sidebar instance: inert only while it is a closed mobile
+  // drawer; the desktop rail must stay interactive.
+  assert.match(layout, /inert=\{!isDesktop && !sidebarOpen \? '' : undefined\}/);
+  assert.match(layout, /aria-controls="admin-sidebar"/);
 });
 
 test('settings routes expose transactional rollback contracts', () => {
