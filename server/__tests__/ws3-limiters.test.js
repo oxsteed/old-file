@@ -15,7 +15,9 @@ const request = require('supertest');
 const {
   getVerifiedBearerUserId,
   generalLimiter,
+  guestReadLimiter,
   authenticatedLimiter,
+  authenticatedReadLimiter,
   discoverLimiter,
   discoverAuthLimiter,
 } = require('../middleware/rateLimiter');
@@ -85,32 +87,58 @@ describe('M3 getVerifiedBearerUserId', () => {
 
 // ── M3: garbage Bearer tokens stay in the anonymous bucket ──────────────────
 describe('M3 limiter skip behavior', () => {
-  test('generalLimiter counts garbage Bearer tokens (RateLimit headers set)', async () => {
-    const res = await request(testApp(generalLimiter)).get('/t').set('Authorization', 'Bearer garbage');
+  test('generalLimiter counts garbage Bearer tokens on mutations (RateLimit headers set)', async () => {
+    const res = await request(testApp(generalLimiter, 'post')).post('/t').set('Authorization', 'Bearer garbage');
     expect(res.status).toBe(200);
     expect(res.headers['ratelimit-limit']).toBe('200');
   });
 
   test('generalLimiter skips verified Bearer tokens (no RateLimit headers)', async () => {
-    const res = await request(testApp(generalLimiter))
-      .get('/t')
+    const res = await request(testApp(generalLimiter, 'post'))
+      .post('/t')
       .set('Authorization', `Bearer ${signToken({ id: 1 })}`);
     expect(res.status).toBe(200);
     expect(res.headers['ratelimit-limit']).toBeUndefined();
   });
 
   test('authenticatedLimiter skips requests without a verified token', async () => {
-    const res = await request(testApp(authenticatedLimiter)).get('/t');
+    const res = await request(testApp(authenticatedLimiter, 'post')).post('/t');
     expect(res.status).toBe(200);
     expect(res.headers['ratelimit-limit']).toBeUndefined();
   });
 
-  test('authenticatedLimiter counts verified Bearer tokens per user', async () => {
-    const res = await request(testApp(authenticatedLimiter))
-      .get('/t')
+  test('authenticatedLimiter counts verified Bearer tokens per user on mutations', async () => {
+    const res = await request(testApp(authenticatedLimiter, 'post'))
+      .post('/t')
       .set('Authorization', `Bearer ${signToken({ id: 5 })}`);
     expect(res.status).toBe(200);
     expect(res.headers['ratelimit-limit']).toBe('500');
+  });
+
+  // D-2481: safe reads have their own budgets and never consume the
+  // mutation buckets above (and the reverse).
+  test('guestReadLimiter counts garbage Bearer tokens on reads at 900', async () => {
+    const res = await request(testApp(guestReadLimiter)).get('/t').set('Authorization', 'Bearer garbage');
+    expect(res.status).toBe(200);
+    expect(res.headers['ratelimit-limit']).toBe('900');
+  });
+
+  test('guestReadLimiter skips verified tokens and mutations', async () => {
+    const verified = await request(testApp(guestReadLimiter))
+      .get('/t')
+      .set('Authorization', `Bearer ${signToken({ id: 3 })}`);
+    expect(verified.headers['ratelimit-limit']).toBeUndefined();
+    const mutation = await request(testApp(guestReadLimiter, 'post')).post('/t');
+    expect(mutation.headers['ratelimit-limit']).toBeUndefined();
+  });
+
+  test('authenticatedReadLimiter counts verified reads per user at 1800, skips anonymous', async () => {
+    const verified = await request(testApp(authenticatedReadLimiter))
+      .get('/t')
+      .set('Authorization', `Bearer ${signToken({ id: 6 })}`);
+    expect(verified.headers['ratelimit-limit']).toBe('1800');
+    const anonymous = await request(testApp(authenticatedReadLimiter)).get('/t');
+    expect(anonymous.headers['ratelimit-limit']).toBeUndefined();
   });
 
   test('discoverAuthLimiter skips garbage Bearer tokens', async () => {

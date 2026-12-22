@@ -75,6 +75,7 @@ import {
 import '../../pages/MessagesPage.css';
 import './SharedMessengerShell.css';
 import './MsgShellV2.css';
+import { isRateLimited, settleSections } from '../../lib/asyncState';
 
 const ARCHIVE_PAGE_SIZE = 50;
 const CONVERSATIONS_PAGE_SIZE = 25;
@@ -87,10 +88,10 @@ function sortConversationsByActivity(list) {
   });
 }
 
-function normalizeBusinessConversation(conversation) {
+function normalizeBusinessConversation(conversation, labels = {}) {
   const name = conversation.customer_name
     || conversation.subject
-    || (conversation.conversation_type === 'team' ? 'Team conversation' : 'Business conversation');
+    || (conversation.conversation_type === 'team' ? labels.team : labels.business);
   return {
     ...conversation,
     other_user_name: conversation.other_user_name || name,
@@ -297,13 +298,19 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     let cancelled = false;
     (async () => {
       try {
-        const [ownedRes, managedRes] = await Promise.all([
-          api.get('/businesses').catch(() => ({ data: { businesses: [] } })),
-          api.get('/businesses/managed').catch(() => ({ data: { businesses: [] } })),
-        ]);
+        const settled = await settleSections({
+          owned: api.get('/businesses'),
+          managed: api.get('/businesses/managed'),
+        });
+        if (settled.hasFailure && !cancelled) {
+          // A failed business list must not read as "no businesses":
+          // the filter would silently vanish. Keep what loaded and
+          // surface the partial failure with the list error banner.
+          setLoadError(t('messages.businessListFailed'));
+        }
         const all = [
-          ...(ownedRes.data.businesses || []).map((b) => ({ id: b.id, name: b.business_name })),
-          ...(managedRes.data.businesses || []).map((b) => ({ id: b.id, name: b.business_name })),
+          ...(settled.values.owned?.data.businesses || []).map((b) => ({ id: b.id, name: b.business_name })),
+          ...(settled.values.managed?.data.businesses || []).map((b) => ({ id: b.id, name: b.business_name })),
         ];
         const seen = new Set();
         if (cancelled) return;
@@ -317,7 +324,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       }
     })();
     return () => { cancelled = true; };
-  }, [businessId]);
+  }, [businessId, t]);
 
   // Paginated conversation list (server limit/offset + hasMore). `append`
   // loads the next page; otherwise the list resets to the first page.
@@ -335,25 +342,39 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         setLoading(true);
       }
       if (businessId) {
-        const [data, guestRes] = await Promise.all([
-          getBusinessConversations(businessId, { limit: 100, offset: 0 }),
-          api.get('/messages/guest-inquiries', { params: { business_id: businessId } }).catch(() => ({ data: [] })),
-        ]);
+        const settled = await settleSections({
+          conversations: getBusinessConversations(businessId, { limit: 100, offset: 0 }),
+          guestInquiries: api.get('/messages/guest-inquiries', { params: { business_id: businessId } }),
+        });
         if (!isCurrentFetch()) return;
-        const businessConversations = (data?.conversations || []).map(normalizeBusinessConversation);
-        const guestInquiries = Array.isArray(guestRes.data) ? guestRes.data : [];
+        if (settled.allFailed) throw settled.errors.conversations;
+        if (settled.hasFailure) {
+          setLoadError(isRateLimited(settled.errors.guestInquiries || settled.errors.conversations)
+            ? t('messages.rateLimitedWait') : t('messages.partialLoadFailed'));
+        }
+        const businessConversations = (settled.values.conversations?.conversations || [])
+          .map((conversation) => normalizeBusinessConversation(conversation, { team: t('messages.teamConversation'), business: t('messages.businessConversation') }));
+        const guestInquiries = Array.isArray(settled.values.guestInquiries?.data)
+          ? settled.values.guestInquiries.data : [];
         setConversations(sortConversationsByActivity([...guestInquiries, ...businessConversations]));
         return;
       }
       const baseParams = businessFilter !== 'all' ? { business_id: businessFilter } : undefined;
       const offset = append ? page.offset : 0;
       const params = { ...(baseParams || {}), limit: CONVERSATIONS_PAGE_SIZE, offset };
-      const [convRes, guestRes] = await Promise.all([
-        api.get('/messages/conversations', { params }),
-        append
+      const settled = await settleSections({
+        conversations: api.get('/messages/conversations', { params }),
+        guestInquiries: append
           ? Promise.resolve({ data: [] })
-          : api.get('/messages/guest-inquiries', { params: baseParams }).catch(() => ({ data: [] })),
-      ]);
+          : api.get('/messages/guest-inquiries', { params: baseParams }),
+      });
+      if (settled.errors.conversations) throw settled.errors.conversations;
+      if (settled.hasFailure && isCurrentFetch()) {
+        setLoadError(isRateLimited(settled.errors.guestInquiries || settled.errors.conversations)
+          ? t('messages.rateLimitedWait') : t('messages.partialLoadFailed'));
+      }
+      const convRes = settled.values.conversations || { data: { conversations: [], hasMore: false } };
+      const guestRes = settled.values.guestInquiries || { data: [] };
       // The paginated shape is { conversations, hasMore }; a bare array is the
       // legacy full-list shape (treated as a single complete page).
       if (!isCurrentFetch()) return;
@@ -377,7 +398,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     } catch (err) {
       if (!isCurrentFetch()) return;
       console.error('Failed to load conversations:', err);
-      setLoadError(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.loadFailed')));
+      setLoadError(isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.loadFailed'));
     } finally {
       if (isCurrentFetch()) {
         setLoading(false);
@@ -404,7 +425,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           offset: nextOffset,
         });
         if (!isCurrentFetch()) return;
-        const incoming = (data?.conversations || []).map(normalizeBusinessConversation);
+        const incoming = (data?.conversations || []).map((conversation) => normalizeBusinessConversation(conversation, { team: t('messages.teamConversation'), business: t('messages.businessConversation') }));
         setArchivedConversations((previous) => {
           if (!append) return incoming;
           const seen = new Set(previous.map((item) => String(item.id)));
@@ -428,8 +449,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       }
     } catch (err) {
       if (!isCurrentFetch()) return;
-      setArchivedError(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.loadFailed')));
-      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.loadFailed')));
+      setArchivedError(isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.loadFailed'));
+      toast.error(isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.loadFailed'));
     } finally {
       if (isCurrentFetch()) setArchivedLoading(false);
     }
@@ -629,7 +650,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         navigate(`${basePath}/${res.data.id}`, { replace: true });
       })
       .catch((err) => {
-        const message = err.response?.data?.error || t('messages.startFailed');
+        const message = isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.startFailed');
         toast.error(message);
       })
       .finally(() => {
@@ -715,7 +736,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       setConversations((previous) => previous.map((conv) => ({ ...conv, unread_count: 0 })));
       toast.success(t('msgNotify.markedAllRead'));
     } catch (err) {
-      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.loadFailed')));
+      toast.error(isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.loadFailed'));
     }
   };
 
@@ -806,7 +827,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         else navigate(`${basePath}${listSearchString()}`);
       }
     } catch (err) {
-      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.restoreFailed')));
+      toast.error(isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.restoreFailed'));
     } finally {
       setArchiveActionId(null);
     }
@@ -831,7 +852,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         else navigate(`${basePath}${listSearchString()}`);
       }
     } catch (err) {
-      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.archiveFailed')));
+      toast.error(isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.archiveFailed'));
     } finally {
       setArchiveActionId(null);
     }
@@ -868,7 +889,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       toast.success(t(confirmed ? 'msgList.pinnedToast' : 'msgList.unpinnedToast'));
     } catch (err) {
       patchConversation(id, { is_pinned: !next });
-      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t(next ? 'msgList.pinFailed' : 'msgList.unpinFailed')));
+      toast.error(isRateLimited(err) ? t('messages.rateLimitedWait') : t(next ? 'msgList.pinFailed' : 'msgList.unpinFailed'));
     }
   };
 
@@ -887,7 +908,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       toast.success(t(confirmed ? 'msgShell.starredToast' : 'msgShell.unstarredToast'));
     } catch (err) {
       patchConversation(id, { is_starred: !next });
-      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t(next ? 'msgList.starFailed' : 'msgList.unstarFailed')));
+      toast.error(isRateLimited(err) ? t('messages.rateLimitedWait') : t(next ? 'msgList.starFailed' : 'msgList.unstarFailed'));
     }
   };
 
@@ -906,7 +927,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       toast.success(t(confirmed ? 'msgList.mutedToast' : 'msgList.unmutedToast'));
     } catch (err) {
       patchConversation(id, { is_muted: !next });
-      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t(next ? 'msgList.muteFailed' : 'msgList.unmuteFailed')));
+      toast.error(isRateLimited(err) ? t('messages.rateLimitedWait') : t(next ? 'msgList.muteFailed' : 'msgList.unmuteFailed'));
     }
   };
 
@@ -922,7 +943,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         return next;
       });
     } catch (err) {
-      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.loadFailed')));
+      toast.error(isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.loadFailed'));
     }
   };
 
@@ -984,7 +1005,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         toast.success(t('messages.archived'));
         await fetchConversations();
       } catch (err) {
-        toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.archiveFailed')));
+        toast.error(isRateLimited(err) ? t('messages.rateLimitedWait') : t('messages.archiveFailed'));
       }
       return;
     }

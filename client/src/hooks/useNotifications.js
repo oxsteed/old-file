@@ -25,8 +25,8 @@ function getStore(userId) {
   const key = JSON.stringify([userId]);
   if (stores.has(key)) return stores.get(key);
   let state = {
-    notifications: [], unreadCount: 0, loading: Boolean(userId),
-    mediaNotifications: [], mediaUnreadCount: 0, mediaLoading: Boolean(userId),
+    notifications: [], unreadCount: 0, loading: Boolean(userId), error: false,
+    mediaNotifications: [], mediaUnreadCount: 0, mediaLoading: Boolean(userId), mediaError: false,
   };
   const listeners = new Set();
   const update = patch => { state = { ...state, ...patch }; listeners.forEach(fn => fn()); };
@@ -41,8 +41,8 @@ function getStore(userId) {
           const { data } = await getAccountSnapshot(userId, '/notifications', { limit: 100 });
           const rows = Array.isArray(data) ? data : data?.notifications || [];
           store.loaded = true;
-          update({ notifications: rows, unreadCount: data?.unread_count ?? unreadOf(rows), loading: false });
-        } catch { update({ loading: false }); }
+          update({ notifications: rows, unreadCount: data?.unread_count ?? unreadOf(rows), loading: false, error: false });
+        } catch { update({ loading: false, error: true }); }
         finally { store.pending = null; }
       })();
       return store.pending;
@@ -58,8 +58,8 @@ function getStore(userId) {
           const { data } = await getAccountSnapshot(userId, '/notifications', { limit: 100, scope: 'media' });
           const rows = Array.isArray(data) ? data : data?.notifications || [];
           store.mediaLoaded = true;
-          update({ mediaNotifications: rows, mediaUnreadCount: data?.unread_count ?? unreadOf(rows), mediaLoading: false });
-        } catch { update({ mediaLoading: false }); }
+          update({ mediaNotifications: rows, mediaUnreadCount: data?.unread_count ?? unreadOf(rows), mediaLoading: false, mediaError: false });
+        } catch { update({ mediaLoading: false, mediaError: true }); }
         finally { store.mediaPending = null; }
       })();
       return store.mediaPending;
@@ -159,7 +159,7 @@ export default function useNotifications(scope = null) {
   }, [store, socket, userId, scope]);
   const safe = action => (...args) => action(...args).catch(() => {});
   if (scope === 'media') {
-    return { ...state, notifications: state.mediaNotifications, unreadCount: state.mediaUnreadCount, loading: state.mediaLoading, refresh: store.refreshMedia, markAsRead: safe(store.markAsRead), markAllAsRead: safe(() => store.markAllAsRead(scope)), deleteNotification: safe(store.deleteNotification) };
+    return { ...state, notifications: state.mediaNotifications, unreadCount: state.mediaUnreadCount, loading: state.mediaLoading, error: state.mediaError, refresh: store.refreshMedia, markAsRead: safe(store.markAsRead), markAllAsRead: safe(() => store.markAllAsRead(scope)), deleteNotification: safe(store.deleteNotification) };
   }
   // Review follow-up (D-2197): the safe wrappers swallow failures, which
   // left Activity's rollback dead. Expose the throwing versions too so a
