@@ -498,7 +498,7 @@ async function uploadAttachment(req, res, next) {
     const { buffer, originalname, mimetype, size } = req.file;
     uploadedKey = await uploadFile(buffer, 'business-message-attachments', originalname, mimetype);
     if (!uploadedKey) return next(new AppError('File storage unavailable', 503, 'storage_unavailable'));
-    const url = await getSignedDownloadUrl(uploadedKey, 3600);
+    const url = await getSignedDownloadUrl(uploadedKey, 900);
     if (!url) throw new AppError('File storage unavailable', 503, 'storage_unavailable');
     // Slice D (item 40): audit-record the scan verdict set by
     // validateFileUpload. Best-effort; never fails the upload.

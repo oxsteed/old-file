@@ -43,6 +43,13 @@ const ENCRYPTED_COLUMNS = Object.freeze([
   { table: 'public.le_tickets', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.le_appointments', column: 'reason_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.le_consent_records', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
+  // Phase 2 identity-tax slice (D-2507).
+  { table: 'public.delivery_vehicles', column: 'plate_encrypted', purpose: 'background', pkColumns: ['id'], bindingColumn: 'owner_user_id' },
+  { table: 'public.w9_records', column: 'signature_data_encrypted', purpose: 'tax', pkColumns: ['id'], bindingColumn: 'user_id' },
+  { table: 'public.work_agreement_signatures', column: 'signature_data_encrypted', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'signer_id' },
+  { table: 'public.work_agreement_change_orders', column: 'proposer_signature_data_encrypted', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'agreement_id' },
+  { table: 'public.work_agreement_change_orders', column: 'decider_signature_data_encrypted', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'agreement_id' },
+  { table: 'public.verify_identities', column: 'birth_year_encrypted', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.le_contract_milestones', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.le_emergency_alerts', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'created_by' },
   // Local Economy P3 (D-2520..D-2522): care needs and check-in detail bound

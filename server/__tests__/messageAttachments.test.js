@@ -87,7 +87,7 @@ describe('message attachments', () => {
       expect.any(Buffer), 'chat-attachments/c-conv-1', 'photo.jpg', 'image/jpeg'
     );
     expect(res.body.key).toBe('chat-attachments/c-conv-1/photo.jpg');
-    expect(storage.getSignedDownloadUrl).toHaveBeenCalledWith('chat-attachments/c-conv-1/photo.jpg', 3600);
+    expect(storage.getSignedDownloadUrl).toHaveBeenCalledWith('chat-attachments/c-conv-1/photo.jpg', 900);
   });
 
   test('removes the attachment when signed URL generation fails', async () => {

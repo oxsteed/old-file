@@ -7,6 +7,7 @@ const AppError = require('../utils/appError');
 const { calculateLocalDeliveryQuote } = require('../services/localDeliveryService');
 const { calculateLocalDeliveryPrice, PACKAGE_TYPES } = require('../services/localDeliveryPricing');
 const { getSignedDownloadUrl } = require('../utils/storage');
+const { encryptPlate, decryptPlate, serializeVehicle } = require('../security/phase2IdentityFields');
 const { geocodeAddress } = require('./geoController');
 const { broadcastToUser } = require('../services/socketService');
 const { createLinkedSupportTicket } = require('../services/supportTicketLinkService');
@@ -828,7 +829,7 @@ exports.get = async (req,res,next) => {
       contentType: photo.content_type,
       sizeBytes: photo.size_bytes,
       createdAt: photo.created_at,
-      url: await getSignedDownloadUrl(photo.object_key, 3600).catch(() => null),
+      url: await getSignedDownloadUrl(photo.object_key, 900).catch(() => null),
     })));
     // Group 9 Slice C (items 462/463): the stop sequence for this job
     // (stored rows, or the two legacy stops when the job has none) and
@@ -1717,7 +1718,8 @@ exports.internalQueue = async (_req, res, next) => {
 exports.internalVehicles = async (_req, res, next) => {
   try {
     const { rows } = await pool.query('SELECT * FROM delivery_vehicles WHERE active = TRUE ORDER BY label ASC');
-    res.json({ success: true, vehicles: rows });
+    // D-2507: ops reads never carry plate plaintext or ciphertext.
+    res.json({ success: true, vehicles: rows.map((row) => serializeVehicle(row)) });
   } catch (error) {
     next(error);
   }
@@ -1738,7 +1740,7 @@ exports.createVehicle = async (req, res, next) => {
     // vehicle_insurance. Persist the full form payload, mirroring
     // upsertDriver.
     const { rows } = await pool.query('INSERT INTO delivery_vehicles (label, vehicle_type, max_payload_lbs, cargo_length_in, cargo_width_in, cargo_height_in, equipment, max_pieces, fragile_supported, perishable_supported, service_area, insurance_acknowledged, insurance_expires_at, available_from, available_until, created_by_user_id) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *', [label, vehicleType, maxPayloadLbs, positiveNumber(req.body.cargoLengthIn), positiveNumber(req.body.cargoWidthIn), positiveNumber(req.body.cargoHeightIn), JSON.stringify(normalizeHandling(req.body.equipment)), Math.max(1, nonNegativeInteger(req.body.maxPieces ?? req.body.max_pieces, 1)), req.body.fragileSupported === true || req.body.fragile_supported === true, req.body.perishableSupported === true || req.body.perishable_supported === true, JSON.stringify(normalizeServiceArea(req.body.serviceArea ?? req.body.service_area)), req.body.insuranceAcknowledged === true || req.body.insurance_acknowledged === true, isoDate(req.body.insuranceExpiresAt ?? req.body.insurance_expires_at, 'insuranceExpiresAt'), isoDate(req.body.availableFrom ?? req.body.available_from, 'availableFrom'), isoDate(req.body.availableUntil ?? req.body.available_until, 'availableUntil'), req.user.id]);
-    res.status(201).json({ success: true, vehicle: rows[0] });
+    res.status(201).json({ success: true, vehicle: serializeVehicle(rows[0]) });
   } catch (error) {
     next(error);
   }
@@ -2121,8 +2123,8 @@ exports.getDriverProfile = async (req, res, next) => {
     res.json({
       success: true,
       profile: { ...profile, service_area: coerceStoredServiceArea(profile.service_area) },
-      vehicles: vehicles.rows,
-      activeVehicle,
+      vehicles: vehicles.rows.map((row) => serializeVehicle(row, { includePlate: true })),
+      activeVehicle: activeVehicle ? serializeVehicle(activeVehicle, { includePlate: true }) : null,
       documents: withExpiry,
     });
   } catch (error) {
@@ -2184,7 +2186,7 @@ exports.listDriverVehicles = async (req, res, next) => {
     if (!(await isAdmittedDriver(req.user))) throw new AppError('Helper access required', 403, 'delivery_helper_required');
     const { rows } = await pool.query('SELECT * FROM delivery_vehicles WHERE owner_user_id = $1 AND active = TRUE ORDER BY created_at ASC', [req.user.id]);
     const { rows: [profile] } = await pool.query('SELECT active_vehicle_id FROM delivery_driver_profiles WHERE user_id = $1', [req.user.id]);
-    res.json({ success: true, vehicles: rows, activeVehicleId: profile?.active_vehicle_id || null });
+    res.json({ success: true, vehicles: rows.map((row) => serializeVehicle(row, { includePlate: true })), activeVehicleId: profile?.active_vehicle_id || null });
   } catch (error) {
     next(error);
   }
@@ -2198,15 +2200,18 @@ exports.createDriverVehicle = async (req, res, next) => {
     if (!DRIVER_VEHICLE_TYPES.has(vehicleType) || !maxPayloadLbs) {
       throw new AppError('Vehicle type and payload are required', 400, 'delivery_vehicle_invalid');
     }
+    // D-2507: the label never embeds the plate; the plate is stored
+    // only as ciphertext + blind index + last-4.
     const label = text(req.body.label, 120)
-      || [text(req.body.make, 80), text(req.body.model, 80), text(req.body.plate, 32)].filter(Boolean).join(' ')
+      || [text(req.body.make, 80), text(req.body.model, 80)].filter(Boolean).join(' ')
       || vehicleType;
+    const plateCols = encryptPlate(req.user.id, text(req.body.plate, 32) || null);
     const { rows } = await pool.query(
       `INSERT INTO delivery_vehicles
          (label, vehicle_type, max_payload_lbs, cargo_length_in, cargo_width_in, cargo_height_in,
           equipment, max_pieces, fragile_supported, perishable_supported,
-          owner_user_id, plate, make, model, year, created_by_user_id)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16) RETURNING *`,
+          owner_user_id, plate_encrypted, plate_blind_index, plate_last4, make, model, year, created_by_user_id)
+       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18) RETURNING *`,
       [label, vehicleType, maxPayloadLbs,
         positiveNumber(req.body.cargoLengthIn ?? req.body.cargo_length_in),
         positiveNumber(req.body.cargoWidthIn ?? req.body.cargo_width_in),
@@ -2215,10 +2220,11 @@ exports.createDriverVehicle = async (req, res, next) => {
         Math.max(1, nonNegativeInteger(req.body.maxPieces ?? req.body.max_pieces, 1)),
         req.body.fragileSupported === true || req.body.fragile_supported === true,
         req.body.perishableSupported === true || req.body.perishable_supported === true,
-        req.user.id, text(req.body.plate, 32) || null, text(req.body.make, 80) || null,
+        req.user.id, plateCols.plate_encrypted, plateCols.plate_blind_index, plateCols.plate_last4,
+        text(req.body.make, 80) || null,
         text(req.body.model, 80) || null, driverVehicleYear(req.body.year), req.user.id],
     );
-    res.status(201).json({ success: true, vehicle: rows[0] });
+    res.status(201).json({ success: true, vehicle: serializeVehicle(rows[0], { includePlate: true }) });
   } catch (error) {
     next(error);
   }
@@ -2240,12 +2246,19 @@ exports.updateDriverVehicle = async (req, res, next) => {
     const nextCargoHeight = pickNumber(req.body.cargoHeightIn ?? req.body.cargo_height_in, vehicle.cargo_height_in);
     const nextMaxPieces = (req.body.maxPieces ?? req.body.max_pieces) === undefined
       ? vehicle.max_pieces : Math.max(1, nonNegativeInteger(req.body.maxPieces ?? req.body.max_pieces, 1));
+    // D-2507: plate updates re-encrypt and null any legacy plaintext;
+    // an omitted plate keeps the stored value (decrypt dual-read).
+    const plateCols = encryptPlate(
+      req.user.id,
+      req.body.plate !== undefined ? (text(req.body.plate, 32) || null) : decryptPlate(vehicle),
+    );
     const { rows } = await pool.query(
       `UPDATE delivery_vehicles SET
          label = $2, vehicle_type = $3, max_payload_lbs = $4,
          cargo_length_in = $5, cargo_width_in = $6, cargo_height_in = $7,
          equipment = $8, max_pieces = $9, fragile_supported = $10, perishable_supported = $11,
-         plate = $12, make = $13, model = $14, year = $15, updated_at = NOW()
+         plate = NULL, plate_encrypted = $12, plate_blind_index = $13, plate_last4 = $14,
+         make = $15, model = $16, year = $17, updated_at = NOW()
        WHERE id = $1 RETURNING *`,
       [vehicle.id,
         text(req.body.label, 120) || vehicle.label,
@@ -2255,12 +2268,12 @@ exports.updateDriverVehicle = async (req, res, next) => {
         nextMaxPieces,
         pickBool(req.body.fragileSupported ?? req.body.fragile_supported, vehicle.fragile_supported),
         pickBool(req.body.perishableSupported ?? req.body.perishable_supported, vehicle.perishable_supported),
-        req.body.plate !== undefined ? (text(req.body.plate, 32) || null) : vehicle.plate,
+        plateCols.plate_encrypted, plateCols.plate_blind_index, plateCols.plate_last4,
         req.body.make !== undefined ? (text(req.body.make, 80) || null) : vehicle.make,
         req.body.model !== undefined ? (text(req.body.model, 80) || null) : vehicle.model,
         req.body.year !== undefined ? driverVehicleYear(req.body.year) : vehicle.year],
     );
-    res.json({ success: true, vehicle: rows[0] });
+    res.json({ success: true, vehicle: serializeVehicle(rows[0], { includePlate: true }) });
   } catch (error) {
     next(error);
   }
@@ -2287,7 +2300,7 @@ exports.activateDriverVehicle = async (req, res, next) => {
       [vehicle.id, req.user.id],
     );
     if (!profile) throw new AppError('Driver profile not found', 404, 'delivery_not_found');
-    res.json({ success: true, profile, activeVehicle: vehicle });
+    res.json({ success: true, profile, activeVehicle: serializeVehicle(vehicle, { includePlate: true }) });
   } catch (error) {
     next(error);
   }

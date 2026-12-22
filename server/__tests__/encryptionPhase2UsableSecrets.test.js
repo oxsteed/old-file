@@ -73,7 +73,7 @@ describe('plaintext sweeper (zero-plaintext proof)', () => {
         return { rows: [], rowCount: before - state.ccpa.length };
       }
       if (text.includes('FROM ccpa_data_exports') && text.includes('content NOT LIKE')) {
-        if (text.includes('COUNT')) return { rows: [{ ccpa: 0, push: 0, integrations: 0, webhooks: 0, business_ein: 0 }] };
+        if (text.includes('COUNT')) return { rows: [{ ccpa: 0, push: 0, integrations: 0, webhooks: 0, business_ein: 0, vehicle_plate: 0, signatures: 0, birth_year: 0 }] };
         return { rows: state.ccpa.filter((r) => !r.content.startsWith('v2.')) };
       }
       if (text.startsWith('UPDATE ccpa_data_exports')) {
@@ -127,6 +127,10 @@ describe('plaintext sweeper (zero-plaintext proof)', () => {
         row.ein = null;
         return { rows: [], rowCount: 1 };
       }
+      // D-2501 identity surfaces: no legacy rows in this fixture.
+      if (/FROM (delivery_vehicles|w9_records|work_agreement_signatures|work_agreement_change_orders|verify_identities)/.test(text)) {
+        return { rows: [] };
+      }
       throw new Error(`unexpected query: ${text.slice(0, 80)}`);
     });
     return { state, query };
@@ -171,6 +175,9 @@ describe('plaintext sweeper (zero-plaintext proof)', () => {
       }
       if (text.includes('FROM business_webhooks')) return { rows: db.state.webhooks };
       if (text.includes('FROM businesses')) return { rows: db.state.businesses };
+      if (/FROM (delivery_vehicles|w9_records|work_agreement_signatures|work_agreement_change_orders|verify_identities)/.test(text)) {
+        return { rows: [] };
+      }
       throw new Error(`unexpected query: ${text.slice(0, 80)}`);
     });
     const report = await sweeper._internals.sweepPlaintextSecrets(db, {

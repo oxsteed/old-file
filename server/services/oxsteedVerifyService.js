@@ -14,6 +14,8 @@ const { withTransaction } = require('../utils/transaction');
 const { AppError } = require('../middleware/errorHandler');
 const { isDiditVerificationFresh } = require('../utils/diditGate');
 const vc = require('./verifyCrypto');
+const { encryptBirthYear } = require('../security/phase2IdentityFields');
+const { encryptJsonbPayload } = require('../security/jsonbEncryption');
 
 function fail(msg, code, status = 400) { throw new AppError(msg, status, code); }
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -152,11 +154,27 @@ async function setConfig({ key, value, actorUserId }) {
   await audit(pool, { actorUserId, action: 'config_set', detail: { key } });
   return getConfig();
 }
+// D-2508: verify audit detail is the first JSONB writer on the strict
+// per-value gate. Operational keys are inventoried here; S2/S3 values
+// (tenant name) encrypt per value, S1/unknown keys fail closed.
+const VERIFY_AUDIT_OPERATIONAL_KEYS = Object.freeze([
+  'key', 'keyId', 'enrolledVia', 'purpose', 'scope', 'verdict', 'scanned',
+  'incomparable', 'kind', 'credentialId', 'method', 'recoveryId',
+  'viaTrustedPerson', 'viaStationOperator', 'sandbox', 'product',
+  'syntheticVerdict', 'tier', 'status', 'reviewId', 'replacing', 'scopes',
+]);
 async function audit(client, { actorUserId = null, identityId = null, tenantId = null, action, detail = {} }) {
+  // AAD binding is identity/tenant/actor in that order; a future reader
+  // must reconstruct the same binding from the audit row columns.
+  const safeDetail = encryptJsonbPayload(detail, {
+    table: 'verify_audit_log', column: 'detail',
+    rowId: identityId || tenantId || actorUserId || 'system',
+    operationalKeys: VERIFY_AUDIT_OPERATIONAL_KEYS,
+  });
   await client.query(
     `INSERT INTO verify_audit_log(actor_user_id, identity_id, tenant_id, action, detail)
      VALUES ($1,$2,$3,$4,$5::jsonb)`,
-    [actorUserId, identityId, tenantId, action, JSON.stringify(detail)]);
+    [actorUserId, identityId, tenantId, action, JSON.stringify(safeDetail)]);
 }
 function publicIdentity(row) {
   if (!row) return null;
@@ -260,12 +278,12 @@ async function enroll({ userId, dateOfBirth, displayName = null, countryCode = n
       const identity = await withTransaction(pool, async (client) => {
         const { rows } = await client.query(
           `INSERT INTO verify_identities
-             (user_id, oxsteed_id, entity_type, display_name, birth_year,
+             (user_id, oxsteed_id, entity_type, display_name, birth_year, birth_year_encrypted,
               age_attested_at, country_code, enrolled_via, station_id)
-           VALUES ($1,$2,$3,$4,$5,now(),$6,$7,$8) RETURNING *`,
+           VALUES ($1,$2,$3,$4,NULL,$5,now(),$6,$7,$8) RETURNING *`,
           [userId, vc.generateOxsteedId(entityType), entityType,
             displayName ? String(displayName).slice(0, 160) : null,
-            birthYear, cc, enrolledVia, stationId]);
+            encryptBirthYear(userId, birthYear), cc, enrolledVia, stationId]);
         const row = rows[0];
         await recordTierEvent(client, { ...row, tier: 0 }, 0,
           { kind: 'enrollment', enrolledVia }, userId);
