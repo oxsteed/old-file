@@ -101,6 +101,12 @@ independent of Cloudflare, alerting Emile if status itself goes dark.
   read-only probe signals at `/api/health/probes/{payments,credit,verify,
   search-maps,database}` (status-only payloads; unconfigured subsystems
   report Unknown, never green). `PROBE_*_URL` env overrides any default.
+- Probe honesty: payments degrades on broken Stripe key shape (see
+  `docs/stripe-restricted-key-readiness.md`), verify degrades while the
+  money-tier workflow is unset, search-maps accepts AWS Location or
+  Google, and database claims cache only when Redis is configured and
+  answering. Heartbeats prove heartbeat components only; the Worker
+  refuses beats for web, API, or payments.
 - Heartbeat components (email-sms, uploads, jobs, logistics): the app
   sends automatically from the worker-owner replica when
   `STATUS_HEARTBEAT_SECRET` and `STATUS_URL` are set in the app env
