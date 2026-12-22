@@ -37,6 +37,32 @@ Auth/API checkpoint (2026-12-21): sign-in shell against the existing API
 - API base defaults to `https://oxsteed.com/api`; override with
   `-PoxsteedApiBaseUrl=...` for staging.
 
-Next: customer core, assetlinks server leg once the signing fingerprint
-exists, push verification on a physical device.
-Money paths fail closed; offline state never fakes success.
+Customer core checkpoint (2026-12-22): real surfaces on the existing API,
+no placeholder tabs.
+
+- Persona home with server-truth summary cards (unread notifications,
+  active orders, Credit available balance for customers); a failed fetch
+  says so instead of rendering a fake zero. Tenant identity contract kept.
+- Discover: popular plus search against `/discover`, results only open
+  surfaces the app can prove exist.
+- Orders: food orders with item list and money breakdown (who pays, who
+  receives, OxSteed keeps and Bonus Credit only when the server stamped
+  them, payment state as timing), plus bookings.
+- Messages: conversation list and thread; sends carry a client
+  idempotency key, offline sends are saved encrypted on the phone,
+  labeled waiting, and replayed in order. Never shown as sent early.
+  The queue is owner-scoped and cleared on sign-out.
+- Wallet: OxSteed Credit balance/available/reserved and recent activity;
+  no wallet yet reads as no wallet, never a minted zero.
+- Notifications center with unread badge and mark-read that only applies
+  on server success. Deep links and push payloads route to the exact
+  surface; unknown destinations stay put.
+- Offline banner from real connectivity state; skeletons for known
+  layouts, honest empty and error states, five locales, light/dark.
+- FCM: token rotation while signed out is stored encrypted and registered
+  on the next session adopt. Still gated on the real
+  `app/google-services.json` (Emile domain, absent, never faked).
+
+Next: checkout/booking creation and earner core, assetlinks server leg
+once the signing fingerprint exists, push verification on a physical
+device. Money paths fail closed; offline state never fakes success.
