@@ -150,7 +150,7 @@ function assertConnectDestinationReady(connect) {
 }
 
 function invoiceCardApplicationFeeCents(amountCents) {
-  const feeBps = Math.max(0, Math.min(10000, Number(process.env.INVOICE_CARD_FEE_BPS ?? process.env.FOOD_CARD_FEE_BPS ?? 0) || 0));
+  const feeBps = Math.max(0, Math.min(10000, require('../pricing/pricingRegistry').currentRule('invoice', { currency: 'USD' }).rateBps || 0));
   return Math.floor(amountCents * feeBps / 10000);
 }
 
