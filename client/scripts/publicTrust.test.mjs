@@ -57,3 +57,16 @@ test('D-2476 booking: money before confirm, no dead back, slot prerequisites', (
     }
   }
 });
+
+test('D-2475 server legs: typed location filters, real service price field', () => {
+  // Server registration stays country-aware (global-first); the US/HT
+  // allowlist governs presented signup options + country-access gate.
+  const discover = read('server/controllers/discoverController.js');
+  assert.match(discover, /locationText/);
+  assert.match(discover, /query\.location/);
+  const helpers = read('server/controllers/helpersController.js');
+  assert.match(helpers, /hp\.service_city/);
+  assert.match(helpers, /locationText/);
+  const calendar = read('client/src/components/booking/BookingCalendar.jsx');
+  assert.match(calendar, /base_price_cents/);
+});

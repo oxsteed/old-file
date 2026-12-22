@@ -143,7 +143,7 @@ export default function BookingCalendar({
   const selectedServicePrice = () => {
     const selected = services.find((service) => String(service.id) === String(serviceId));
     if (!selected) return null;
-    const minor = selected.price_minor ?? selected.priceMinor ?? selected.amount_minor ?? null;
+    const minor = selected.base_price_cents ?? selected.price_minor ?? selected.priceMinor ?? selected.amount_minor ?? null;
     const major = selected.price ?? selected.base_price ?? selected.hourly_rate ?? null;
     const amountMinor = minor != null ? Number(minor) : major != null ? Math.round(Number(major) * 100) : null;
     if (!Number.isFinite(amountMinor) || amountMinor < 0) return null;
