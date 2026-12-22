@@ -956,6 +956,22 @@ async function decideAppeal(req, res, next) {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    // G16-A16: serialize concurrent deciders on the appeal row before
+    // reading any state. Without the lock, the loser could read the
+    // appeal as open, then read the assessment after the winner
+    // committed, and 409 with assessment_not_appealed instead of the
+    // deterministic appeal_not_open (the PR1245 shard-2 flake). With
+    // the lock the loser waits for the winner's commit, then reads
+    // the resolved appeal and 409s appeal_not_open every time; if the
+    // winner rolls back, the loser proceeds against the open appeal.
+    const { rows: locked } = await client.query(
+      `SELECT id FROM learner_assessment_appeals WHERE id = $1 FOR UPDATE`,
+      [appealId],
+    );
+    if (!locked.length) {
+      await client.query('ROLLBACK');
+      return next(new AppError('Assessment appeal not found', 404, 'assessment_appeal_not_found'));
+    }
     const appeal = await assessment.loadAppealById(client, appealId);
     if (!appeal) {
       await client.query('ROLLBACK');
@@ -986,12 +1002,11 @@ async function decideAppeal(req, res, next) {
         code: 'appeal_assessor_conflict',
       });
     }
-    // G16-A16: claim both transitions atomically. The guarded appeal
-    // UPDATE takes the row lock; a concurrent appeal decision blocks
-    // on it and then matches zero rows, so the loser 409s and the
-    // learner only ever gets the winning outcome's notice. The
-    // guarded assessment UPDATE is the second leg: if it matches
-    // zero rows the whole transaction rolls back, appeal included.
+    // G16-A16: claim both transitions atomically under the appeal row
+    // lock taken above, so the loser 409s and the learner only ever
+    // gets the winning outcome's notice. The guarded assessment
+    // UPDATE is the second leg: if it matches zero rows the whole
+    // transaction rolls back, appeal included.
     const { rows } = await client.query(
       `UPDATE learner_assessment_appeals
           SET status = 'resolved', decision = $2, decision_note = $3,
