@@ -19,6 +19,22 @@ COOLIFY_CONTAINER="${COOLIFY_CONTAINER:-coolify}"
 CLOUDFLARE_TOKEN_FILE="${CLOUDFLARE_TOKEN_FILE:-/Users/oxsteed/Library/Application Support/OxSteed/cloudflared/tunnel.token}"
 RETENTION_DAYS="${RETENTION_DAYS:-30}"
 BACKUP_MIRROR_ROOT="${BACKUP_MIRROR_ROOT:-}"
+# Encryption Phase 3 (spec section 10, D-2511): asymmetric snapshot
+# encryption. The production host holds only age public recipients
+# (encrypt-only); the private key custody is Emile's and never touches
+# this host. Data artifacts and the secrets bundle (Coolify env/storage
+# + tunnel token) encrypt to separate recipients when both are set, and
+# plaintext is deleted before the snapshot is published. Setting
+# BACKUP_REQUIRE_ENCRYPTION=1 (and BACKUP_REQUIRE_MIRROR=1) makes a
+# missing recipient/mirror a loud failure before any dump runs, instead
+# of a silent plaintext snapshot. Custody execution (key generation,
+# recipient values, mirror target) is Emile's; this script only
+# consumes the values he sets.
+AGE_BIN="${AGE_BIN:-age}"
+BACKUP_AGE_RECIPIENT="${BACKUP_AGE_RECIPIENT:-}"
+BACKUP_AGE_SECRETS_RECIPIENT="${BACKUP_AGE_SECRETS_RECIPIENT:-$BACKUP_AGE_RECIPIENT}"
+BACKUP_REQUIRE_ENCRYPTION="${BACKUP_REQUIRE_ENCRYPTION:-0}"
+BACKUP_REQUIRE_MIRROR="${BACKUP_REQUIRE_MIRROR:-0}"
 
 export DOCKER_CONTEXT="${DOCKER_CONTEXT:-colima}"
 
@@ -52,6 +68,19 @@ acquire_backup_lock() {
   printf '%s\n' "$$" >"$LOCK_OWNER"
   chmod 600 "$LOCK_OWNER"
 }
+
+if [[ "$BACKUP_REQUIRE_ENCRYPTION" == "1" && -z "$BACKUP_AGE_RECIPIENT" ]]; then
+  echo "BACKUP_REQUIRE_ENCRYPTION=1 but BACKUP_AGE_RECIPIENT is unset; refusing a plaintext snapshot" >&2
+  exit 1
+fi
+if [[ -n "$BACKUP_AGE_RECIPIENT" ]] && ! command -v "$AGE_BIN" >/dev/null 2>&1; then
+  echo "age binary not found ($AGE_BIN); refusing to fall back to a plaintext snapshot" >&2
+  exit 1
+fi
+if [[ "$BACKUP_REQUIRE_MIRROR" == "1" && -z "$BACKUP_MIRROR_ROOT" ]]; then
+  echo "BACKUP_REQUIRE_MIRROR=1 but BACKUP_MIRROR_ROOT is unset; refusing a single-copy snapshot" >&2
+  exit 1
+fi
 
 acquire_backup_lock
 
@@ -97,11 +126,28 @@ install -m 600 "$CLOUDFLARE_TOKEN_FILE" "$TMP_DIR/cloudflared-tunnel.token"
 gzip -t "$TMP_DIR/coolify-db.sql.gz"
 tar -tzf "$TMP_DIR/coolify-config-and-storage.tgz" >/dev/null
 
+ARTIFACTS='oxsteed-db.dump,coolify-db.sql.gz,coolify-config-and-storage.tgz,cloudflared-tunnel.token'
+ENCRYPTION='none'
+if [[ -n "$BACKUP_AGE_RECIPIENT" ]]; then
+  for artifact in oxsteed-db.dump coolify-db.sql.gz; do
+    "$AGE_BIN" --recipient "$BACKUP_AGE_RECIPIENT" --output "$TMP_DIR/$artifact.age" "$TMP_DIR/$artifact"
+    rm -f -- "$TMP_DIR/$artifact"
+  done
+  for artifact in coolify-config-and-storage.tgz cloudflared-tunnel.token; do
+    "$AGE_BIN" --recipient "$BACKUP_AGE_SECRETS_RECIPIENT" --output "$TMP_DIR/$artifact.age" "$TMP_DIR/$artifact"
+    rm -f -- "$TMP_DIR/$artifact"
+  done
+  chmod 600 "$TMP_DIR"/*.age
+  ARTIFACTS='oxsteed-db.dump.age,coolify-db.sql.gz.age,coolify-config-and-storage.tgz.age,cloudflared-tunnel.token.age'
+  ENCRYPTION='age'
+fi
+
 printf 'created_at_utc=%s\n' "$STAMP" >"$TMP_DIR/MANIFEST"
 printf 'app_db_container=%s\n' "$APP_DB_CONTAINER" >>"$TMP_DIR/MANIFEST"
 printf 'coolify_db_container=%s\n' "$COOLIFY_DB_CONTAINER" >>"$TMP_DIR/MANIFEST"
 printf 'coolify_container=%s\n' "$COOLIFY_CONTAINER" >>"$TMP_DIR/MANIFEST"
-printf 'artifacts=oxsteed-db.dump,coolify-db.sql.gz,coolify-config-and-storage.tgz,cloudflared-tunnel.token\n' >>"$TMP_DIR/MANIFEST"
+printf 'artifacts=%s\n' "$ARTIFACTS" >>"$TMP_DIR/MANIFEST"
+printf 'encryption=%s\n' "$ENCRYPTION" >>"$TMP_DIR/MANIFEST"
 printf 'validation=pg_restore-list,gzip-test,tar-list\n' >>"$TMP_DIR/MANIFEST"
 
 [[ ! -e "$FINAL_DIR" ]] || {

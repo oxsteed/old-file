@@ -27,6 +27,9 @@ const {
 } = require('../security/usableSecrets');
 const { hashWebhookSecret } = require('./businessWebhookSecrets');
 const { encryptEin } = require('../security/businessEin');
+const {
+  encryptPlate, encryptSignature, encryptBirthYear,
+} = require('../security/phase2IdentityFields');
 
 const V1_SQL_PATTERN = '^[0-9a-fA-F]{32}:[0-9a-fA-F]{32}:';
 
@@ -182,6 +185,9 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
     integrationTokens: { converted: 0, errors: 0, remainingPlaintext: 0 },
     webhookSecrets: { converted: 0, errors: 0, remainingPlaintext: 0 },
     businessEin: { converted: 0, errors: 0, remainingPlaintext: 0 },
+    vehiclePlate: { converted: 0, errors: 0, remainingPlaintext: 0 },
+    signatures: { converted: 0, errors: 0, remainingPlaintext: 0 },
+    birthYear: { converted: 0, errors: 0, remainingPlaintext: 0 },
   };
   const limit = batchSize * maxBatches;
 
@@ -388,6 +394,114 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
     }
   }
 
+  // Identity-tax slice (D-2507): plate, drawn signatures, birth year.
+  // One guarded conversion shape per surface: encrypt from the exact
+  // legacy plaintext, null it in the same update, leave error rows
+  // untouched. Binding ids match the writers exactly.
+  const identitySurfaces = [
+    {
+      key: 'vehiclePlate', table: 'delivery_vehicles', legacy: 'plate',
+      select: 'id, owner_user_id, plate, label',
+      convert: (row) => {
+        const cols = encryptPlate(row.owner_user_id, row.plate);
+        // Legacy labels could embed the plate (pre-D-2507 create path);
+        // scrub it so the label stops being a plaintext copy.
+        const label = String(row.label || '').split(row.plate).join('').replace(/\s+/g, ' ').trim()
+          || 'Vehicle';
+        return {
+          sql: `UPDATE delivery_vehicles
+                   SET plate_encrypted = $1, plate_blind_index = $2,
+                       plate_last4 = $3, plate = NULL, label = $6, updated_at = NOW()
+                 WHERE id = $4 AND plate = $5`,
+          params: [cols.plate_encrypted, cols.plate_blind_index, cols.plate_last4, row.id, row.plate, label],
+        };
+      },
+    },
+    {
+      key: 'signatures', table: 'w9_records', legacy: 'signature_data',
+      select: 'id, user_id, signature_data',
+      convert: (row) => ({
+        sql: `UPDATE w9_records
+                 SET signature_data_encrypted = $1, signature_data = NULL
+               WHERE id = $2 AND signature_data = $3`,
+        params: [encryptSignature('w9', row.user_id, row.signature_data), row.id, row.signature_data],
+      }),
+    },
+    {
+      key: 'signatures', table: 'work_agreement_signatures', legacy: 'signature_data',
+      select: 'id, signer_id, signature_data',
+      convert: (row) => ({
+        sql: `UPDATE work_agreement_signatures
+                 SET signature_data_encrypted = $1, signature_data = NULL
+               WHERE id = $2 AND signature_data = $3`,
+        params: [encryptSignature('agreement', row.signer_id, row.signature_data), row.id, row.signature_data],
+      }),
+    },
+    {
+      key: 'signatures', table: 'work_agreement_change_orders', legacy: 'proposer_signature_data',
+      select: 'id, agreement_id, proposer_signature_data',
+      convert: (row) => ({
+        sql: `UPDATE work_agreement_change_orders
+                 SET proposer_signature_data_encrypted = $1, proposer_signature_data = NULL
+               WHERE id = $2 AND proposer_signature_data = $3`,
+        params: [encryptSignature('proposer', row.agreement_id, row.proposer_signature_data), row.id, row.proposer_signature_data],
+      }),
+    },
+    {
+      key: 'signatures', table: 'work_agreement_change_orders', legacy: 'decider_signature_data',
+      select: 'id, agreement_id, decider_signature_data',
+      convert: (row) => ({
+        sql: `UPDATE work_agreement_change_orders
+                 SET decider_signature_data_encrypted = $1, decider_signature_data = NULL
+               WHERE id = $2 AND decider_signature_data = $3`,
+        params: [encryptSignature('decider', row.agreement_id, row.decider_signature_data), row.id, row.decider_signature_data],
+      }),
+    },
+    {
+      key: 'birthYear', table: 'verify_identities', legacy: 'birth_year',
+      select: 'id, user_id, birth_year',
+      convert: (row) => ({
+        sql: `UPDATE verify_identities
+                 SET birth_year_encrypted = $1, birth_year = NULL, updated_at = now()
+               WHERE id = $2 AND birth_year = $3`,
+        params: [encryptBirthYear(row.user_id, row.birth_year), row.id, row.birth_year],
+      }),
+    },
+  ];
+  for (const surface of identitySurfaces) {
+    const where = surface.legacy === 'birth_year'
+      ? `${surface.legacy} IS NOT NULL`
+      : `${surface.legacy} IS NOT NULL AND ${surface.legacy} <> ''`;
+    const { rows } = await db.query(
+      `SELECT ${surface.select} FROM ${surface.table} WHERE ${where} LIMIT $1`,
+      [dryRun ? limit : batchSize]);
+    if (dryRun) {
+      surfaces[surface.key].converted += rows.length;
+      continue;
+    }
+    let remaining = rows;
+    for (let batch = 0; batch < maxBatches && remaining.length; batch += 1) {
+      let progressed = 0;
+      for (const row of remaining) {
+        try {
+          const { sql, params } = surface.convert(row);
+          const { rowCount } = await db.query(sql, params);
+          if (rowCount === 1) { surfaces[surface.key].converted += 1; progressed += 1; }
+        } catch (err) {
+          surfaces[surface.key].errors += 1;
+          logger.error('Plaintext sweep: identity field left untouched', {
+            table: surface.table, column: surface.legacy, rowId: row.id, error: err.message,
+          });
+        }
+      }
+      if (!progressed) break;
+      if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+      ({ rows: remaining } = await db.query(
+        `SELECT ${surface.select} FROM ${surface.table} WHERE ${where} LIMIT $1`,
+        [batchSize]));
+    }
+  }
+
   if (!dryRun) {
     const counts = await db.query(
       `SELECT
@@ -401,18 +515,35 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
          (SELECT COUNT(*)::int FROM business_webhooks
            WHERE webhook_secret IS NOT NULL AND webhook_secret <> '') AS webhooks,
          (SELECT COUNT(*)::int FROM businesses
-           WHERE ein IS NOT NULL AND ein <> '') AS business_ein`,
+           WHERE ein IS NOT NULL AND ein <> '') AS business_ein,
+         (SELECT COUNT(*)::int FROM delivery_vehicles
+           WHERE plate IS NOT NULL AND plate <> '') AS vehicle_plate,
+         ((SELECT COUNT(*)::int FROM w9_records
+             WHERE signature_data IS NOT NULL AND signature_data <> '')
+          + (SELECT COUNT(*)::int FROM work_agreement_signatures
+             WHERE signature_data IS NOT NULL AND signature_data <> '')
+          + (SELECT COUNT(*)::int FROM work_agreement_change_orders
+             WHERE (proposer_signature_data IS NOT NULL AND proposer_signature_data <> '')
+                OR (decider_signature_data IS NOT NULL AND decider_signature_data <> ''))) AS signatures,
+         (SELECT COUNT(*)::int FROM verify_identities
+           WHERE birth_year IS NOT NULL) AS birth_year`,
       [V1_SQL_PATTERN]);
     surfaces.ccpaExports.remainingPlaintext = counts.rows[0].ccpa;
     surfaces.pushTokens.remainingPlaintext = counts.rows[0].push;
     surfaces.integrationTokens.remainingPlaintext = counts.rows[0].integrations;
     surfaces.webhookSecrets.remainingPlaintext = counts.rows[0].webhooks;
     surfaces.businessEin.remainingPlaintext = counts.rows[0].business_ein;
+    surfaces.vehiclePlate.remainingPlaintext = counts.rows[0].vehicle_plate;
+    surfaces.signatures.remainingPlaintext = counts.rows[0].signatures;
+    surfaces.birthYear.remainingPlaintext = counts.rows[0].birth_year;
   } else {
     surfaces.pushTokens.remainingPlaintext = surfaces.pushTokens.converted;
     surfaces.integrationTokens.remainingPlaintext = surfaces.integrationTokens.converted;
     surfaces.webhookSecrets.remainingPlaintext = surfaces.webhookSecrets.converted;
     surfaces.businessEin.remainingPlaintext = surfaces.businessEin.converted;
+    surfaces.vehiclePlate.remainingPlaintext = surfaces.vehiclePlate.converted;
+    surfaces.signatures.remainingPlaintext = surfaces.signatures.converted;
+    surfaces.birthYear.remainingPlaintext = surfaces.birthYear.converted;
   }
 
   const converted = Object.values(surfaces).reduce((n, x) => n + x.converted, 0);

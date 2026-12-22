@@ -8,6 +8,7 @@ const { issueSessionCsrf } = require('../middleware/csrf');
 const { formatAuthUser } = require('./authController');
 const { sendOTPEmail } = require('../utils/email');
 const { encrypt, hashTIN, maskTIN, hashIP } = require('../utils/encryption');
+const { encryptSignature } = require('../security/phase2IdentityFields');
 const { trialDefaults, hasProAccess } = require('../utils/trial');
 const { validate, rules } = require('../utils/validate');
 const { assertRegistrationsOpen } = require('../middleware/maintenanceGate'); // Review P3-7-F07
@@ -677,12 +678,12 @@ async function saveW9(req, res) {
       await client.query(
         `INSERT INTO w9_records
          (user_id, legal_name, business_name, tax_classification, ssn_last4, tin_encrypted,
-          address, signature_data, signed_at, ip_address, user_agent, year_applicable)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), $9, $10, $11)`,
+          address, signature_data, signature_data_encrypted, signed_at, ip_address, user_agent, year_applicable)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, $8, NOW(), $9, $10, $11)`,
         [
           userId, legalName, businessName || null, taxClassification,
           maskTIN(sanitizedTIN).slice(-4), encrypt(sanitizedTIN, { purpose: 'tax', table: 'w9_records', column: 'tin_encrypted', rowId: userId }),
-          address, signatureData,
+          address, encryptSignature('w9', userId, signatureData),
           hashIP(req.ip || 'unknown'), req.headers['user-agent'] || '',
           new Date().getUTCFullYear()
         ]
