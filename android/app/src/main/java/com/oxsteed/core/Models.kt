@@ -341,7 +341,17 @@ object DeepLinkRouter {
         return when (segments[0].lowercase(Locale.US)) {
             "home" -> "home"
             "discover", "search" -> "discover"
-            "messages" -> if (segments.size >= 2) "conversation/${segments[1]}" else "messages"
+            "messages" -> {
+                // Only a plain id may become a route argument; an encoded
+                // slash or other punctuation would build an unknown
+                // destination and crash navigation, so fall back to the list.
+                val id = segments.getOrNull(1)
+                if (id != null && id.all { it.isLetterOrDigit() || it == '-' || it == '_' }) {
+                    "conversation/$id"
+                } else {
+                    "messages"
+                }
+            }
             "wallet", "credit", "oxsteed-credit" -> "wallet"
             "orders", "food" -> "orders"
             "bookings" -> "orders"
