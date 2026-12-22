@@ -2584,7 +2584,7 @@ async function updateProfile(req, res) {
     if (err.code === '23514' && /OxSteed Credit/.test(err.message || '')) {
       return res.status(409).json({
         error: 'credit_customer_mode_locked',
-        message: 'This account has OxSteed Credit activity and must remain in Customer mode.',
+        message: 'This account has OxSteed Credit activity and must keep a Credit wallet role.',
       });
     }
     res.status(500).json({ error: 'Failed to update profile' });
@@ -3145,7 +3145,7 @@ async function switchRole(req, res) {
     if (err.code === '23514' && /OxSteed Credit/.test(err.message || '')) {
       return res.status(409).json({
         error: 'credit_customer_mode_locked',
-        message: 'This account has OxSteed Credit activity and must remain in Customer mode.',
+        message: 'This account has OxSteed Credit activity and must keep a Credit wallet role.',
       });
     }
     res.status(500).json({ error: 'Failed to switch mode' });

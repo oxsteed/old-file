@@ -12,6 +12,7 @@ const socketService = require('../services/socketService');
 const { logUserAction } = require('../services/auditService');
 const { isDiditVerificationFresh } = require('../utils/diditGate');
 const { redactTranscriptLine } = require('../utils/msgTrustRedact');
+const { conversationParticipantSql } = require('../services/chatThreadAccess');
 
 const ID_PATTERN = /^(?:[1-9][0-9]*|[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12})$/i;
 const BLOCK_REASONS = ['spam', 'harassment', 'fraud', 'scam', 'inappropriate', 'other'];
@@ -53,24 +54,13 @@ function verifyTranscriptToken(token) {
   return { id, expSeconds };
 }
 
-// Core participant check: customer, helper, active business member, or
-// business owner. Crew/site-contact admission (messageController) is out
-// of scope for trust actions, which are participant-only by design.
+// D-2486: canonical conversation access (membership expiry + message
+// permission scope). Crew/site-contact admission (messageController) is
+// out of scope for trust actions, which are participant-only by design.
 const PARTICIPANT_SELECT = `
   SELECT c.id, c.customer_id, c.helper_id, c.business_id, c.job_id, c.status
   FROM conversations c
-  WHERE c.id = $1 AND (
-    c.customer_id = $2
-    OR c.helper_id = $2
-    OR (c.business_id IS NOT NULL AND EXISTS(
-      SELECT 1 FROM business_members bm
-      WHERE bm.business_id = c.business_id AND bm.member_id = $2 AND bm.status = 'active'
-    ))
-    OR (c.business_id IS NOT NULL AND EXISTS(
-      SELECT 1 FROM businesses b
-      WHERE b.id = c.business_id AND b.user_id = $2 AND b.is_active = TRUE
-    ))
-  )`;
+  WHERE c.id = $1 AND ${conversationParticipantSql('$2')}`;
 
 async function findConversation(db, conversationId, userId) {
   const result = await db.query(PARTICIPANT_SELECT, [conversationId, userId]);

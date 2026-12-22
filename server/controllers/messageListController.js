@@ -10,6 +10,7 @@ const pool = require('../db');
 const logger = require('../utils/logger');
 const socketService = require('../services/socketService');
 const { verifyConversationAccess } = require('../utils/conversationAccess');
+const { assertGuestInquiryAccess } = require('../services/chatThreadAccess');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
@@ -29,40 +30,25 @@ function parseConversationKey(raw) {
 }
 
 /**
- * Guest access mirrors assertGuestInquiryAccess in messageController:
- * the inquiry's helper, or an active member of its business.
+ * D-2486: guest access is the canonical chatThreadAccess check
+ * (helper party inside live membership/message scope, or an in-scope
+ * business member); the local any-active-member copy is deleted.
  */
-async function assertGuestInquiryAccess(userId, guestId) {
-  const { rows: [row] } = await pool.query(
-    `SELECT g.id, g.helper_id, g.business_id
-       FROM guest_profile_chat_inbound g
-      WHERE g.id = $1`,
-    [guestId]
-  );
+async function assertGuestListAccess(userId, guestId) {
+  const row = await assertGuestInquiryAccess(userId, guestId, 'view');
   if (!row) {
-    const err = new Error('Not found');
-    err.status = 404;
-    throw err;
-  }
-  let allowed = String(row.helper_id) === String(userId);
-  if (!allowed && row.business_id != null) {
-    const rep = await pool.query(
-      `SELECT 1 FROM business_members bm
-        WHERE bm.business_id = $1 AND bm.member_id = $2 AND bm.status = 'active'`,
-      [row.business_id, userId]
-    );
-    allowed = rep.rows.length > 0;
-  }
-  if (!allowed) {
-    const err = new Error('Access denied');
-    err.status = 403;
+    const { rows } = await pool.query(
+      'SELECT id FROM guest_profile_chat_inbound WHERE id = $1', [guestId],
+    ).catch(() => ({ rows: [] }));
+    const err = new Error(rows[0] ? 'Access denied' : 'Not found');
+    err.status = rows[0] ? 403 : 404;
     throw err;
   }
 }
 
 async function assertListAccess(userId, parsed) {
   if (parsed.guestId) {
-    await assertGuestInquiryAccess(userId, parsed.guestId);
+    await assertGuestListAccess(userId, parsed.guestId);
     return;
   }
   await verifyConversationAccess(parsed.conversationId, userId);
