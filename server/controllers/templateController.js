@@ -196,6 +196,12 @@ exports.adminUpdatePricing = async (req, res, next) => {
       is_free,
     } = req.body;
 
+    // All templates are free (standing decision): this endpoint can
+    // only reaffirm free, never set a price the public page denies.
+    const priceFields = [monthly_price_cents, lifetime_price_cents, bundle_monthly_cents, bundle_lifetime_cents];
+    if (priceFields.some((v) => v !== undefined && Number(v) !== 0) || is_free === false) {
+      throw new AppError('All profile templates are free and cannot be priced.', 400, 'templates_free');
+    }
     const tplRes = await pool.query(
       `SELECT id FROM template_pricing WHERE slug = $1`,
       [slug]
@@ -242,6 +248,10 @@ exports.adminBulkUpdatePricing = async (req, res, next) => {
       const updated = [];
       for (const t of templates) {
         if (!t.slug) continue;
+        const priceFields = [t.monthly_price_cents, t.lifetime_price_cents, t.bundle_monthly_cents, t.bundle_lifetime_cents];
+        if (priceFields.some((v) => v !== undefined && v !== null && Number(v) !== 0) || t.is_free === false) {
+          throw new AppError('All profile templates are free and cannot be priced.', 400, 'templates_free');
+        }
         const { rows } = await client.query(
           `UPDATE template_pricing SET
              monthly_price_cents   = COALESCE($1, monthly_price_cents),

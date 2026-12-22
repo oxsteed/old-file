@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
-import { formatMoney } from '../../lib/format';
+import { moneyMinor } from '../../lib/moneyExact';
 
 // D-2476: money truth before confirm. A priced service is quoted through
 // the pricing registry (POST /pricing/quote, job channel) so customer
@@ -36,7 +36,7 @@ export default function BookingMoneyBreakdown({ servicePrice }) {
       </div>
     );
   }
-  const fmt = (minor) => formatMoney(minor / 100, { currency, locale: i18n.language });
+  const fmt = (minor) => moneyMinor(minor, currency, i18n.language);
   return (
     <div className="booking-info-box" role="note" aria-live="polite">
       <div>
@@ -46,7 +46,7 @@ export default function BookingMoneyBreakdown({ servicePrice }) {
             <li>{t('booking.moneyCustomerPays', { amount: fmt(quote.customerPaysMinor) })}</li>
             <li>{t('booking.moneySellerReceives', { amount: fmt(quote.sellerReceivesMinor) })}</li>
             <li>{t('booking.moneyOxsteedKeeps', { amount: fmt(quote.oxsteedKeepsMinor) })}</li>
-            <li>{t('booking.moneyCashback', { amount: fmt(quote.cashbackMinor) })}</li>
+            {quote.cashbackMinor > 0 && <li>{t('booking.moneyCashback', { amount: fmt(quote.cashbackMinor) })}</li>}
             <li>{t('booking.moneyTiming')}</li>
           </ul>
         ) : (

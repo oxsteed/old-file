@@ -64,11 +64,6 @@ const BOOLEAN_SETTING_KEYS = new Set([
 ]);
 
 const NUMERIC_SETTING_LIMITS = {
-  platform_fee_starter: [0, 1],
-  platform_fee_pro: [0, 1],
-  platform_fee_elite: [0, 1],
-  platform_fee_broker: [0, 1],
-  broker_cut_rate: [0, 1],
   max_job_budget: [0.01, 1000000],
   bid_expiry_hours: [1, 720],
   // Reconciled with migration 591: a zero escrow delay (immediate release)
@@ -2611,24 +2606,16 @@ exports.getMoneyOverview = async (req, res) => {
       pricing.overrideCount = rows.length;
       pricing.overrideCountries = rows.map((row) => row.country_code);
     }
-    if (hasPlatformSettings) {
-      const { rows } = await db.query(`
-        SELECT key, value
-        FROM platform_settings
-        WHERE key IN (
-          'platform_fee_starter',
-          'platform_fee_pro',
-          'platform_fee_elite',
-          'platform_fee_broker',
-          'broker_cut_rate',
-          'tier2_subscription_cents',
-          'tier3_subscription_cents'
-        )
-      `);
-      pricing.feeSettings = rows.reduce((acc, row) => {
-        acc[row.key] = row.value;
-        return acc;
-      }, {});
+    // Fee truth is the pricing registry, not platform_settings rows
+    // no charge path reads (D-2487).
+    {
+      const { currentRule } = require('../pricing/pricingRegistry');
+      pricing.feeSettings = Object.fromEntries(
+        ['job', 'qr', 'consulting', 'food', 'retail', 'delivery'].map((channel) => [
+          channel,
+          currentRule(channel, { currency: 'USD' }).rateBps || 0,
+        ]),
+      );
     }
 
     // The headline shares the registry definition and currency with dashboard

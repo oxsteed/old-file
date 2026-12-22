@@ -157,7 +157,7 @@ describe('card payment intent', () => {
     expect(first.body).toEqual({ clientSecret: 'secret_1', paymentIntentId: 'pi_1', amountCents: 2500, grossAmountCents: 2500, bonusPaidMinor: 0 });
 
     // Destination charge to the restaurant's Connect account with the
-    // platform fee from FOOD_CARD_FEE_BPS (default 0 -> omitted).
+    // platform fee from the pricing registry food rule (default 0 -> omitted).
     const [createParams, createOpts] = stripeMock.paymentIntents.create.mock.calls[0];
     expect(createParams.amount).toBe(2500);
     expect(createParams.currency).toBe('usd');

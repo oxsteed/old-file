@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import api from '../../../api/axios';
 import { useTranslation } from 'react-i18next';
+import { collectAdminActionStepup } from '../../lib/adminActionStepup';
 
 /**
  * Pricing registry admin. Replaces the old tier price form, which kept
@@ -16,6 +17,8 @@ export default function PricingConfig() {
   const [channel, setChannel] = useState('job');
   const [rateBps, setRateBps] = useState('');
   const [flatMinorUsd, setFlatMinorUsd] = useState('');
+  const [minMinorUsd, setMinMinorUsd] = useState('');
+  const [effectiveFrom, setEffectiveFrom] = useState('');
   const [impact, setImpact] = useState(null);
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -42,8 +45,15 @@ export default function PricingConfig() {
     const changes = {};
     if (rateBps !== '') changes.rateBps = Number(rateBps);
     if (flatMinorUsd !== '') changes.flatMinorUsd = Number(flatMinorUsd);
+    if (minMinorUsd !== '') changes.minMinorUsd = Number(minMinorUsd);
+    if (Object.keys(changes).length === 0) { setError(t('pricingPage.admin.noChanges')); return; }
     try {
-      const { data } = await api.post('/pricing/admin/drafts', { channel, changes });
+      const stepup = await collectAdminActionStepup(api, '/pricing/admin/stepup-challenges', t);
+      const { data } = await api.post('/pricing/admin/drafts', {
+        channel, changes,
+        effectiveFrom: effectiveFrom ? new Date(effectiveFrom).toISOString() : undefined,
+        ...stepup,
+      });
       setImpact(data.impact || null);
       setMessage(t('pricingPage.admin.draftCreated'));
       await load();
@@ -55,7 +65,8 @@ export default function PricingConfig() {
   const approve = async (id) => {
     setError(''); setMessage('');
     try {
-      await api.post(`/pricing/admin/drafts/${id}/approve`);
+      const stepup = await collectAdminActionStepup(api, '/pricing/admin/stepup-challenges', t);
+      await api.post(`/pricing/admin/drafts/${id}/approve`, stepup);
       setMessage(t('pricingPage.admin.approved'));
       await load();
     } catch (err) {
@@ -66,7 +77,8 @@ export default function PricingConfig() {
   const rollback = async () => {
     setError(''); setMessage('');
     try {
-      await api.post('/pricing/admin/rollback', { channel });
+      const stepup = await collectAdminActionStepup(api, '/pricing/admin/stepup-challenges', t);
+      await api.post('/pricing/admin/rollback', { channel, ...stepup });
       setMessage(t('pricingPage.admin.rollbackDrafted'));
       await load();
     } catch (err) {
@@ -76,11 +88,15 @@ export default function PricingConfig() {
 
   const valueLabel = (rule) => {
     if (rule.feeType === 'flat') {
-      return rule.flatMinorUsd == null ? t('pricingPage.pricedInDashboard') : String(rule.flatMinorUsd);
+      return rule.flatMinorUsd == null
+        ? t('pricingPage.pricedInDashboard')
+        : `$${(rule.flatMinorUsd / 100).toFixed(2)}`;
     }
-    if (rule.feeType === 'band') return String(rule.maxRateBps ?? '');
-    return String(rule.rateBps ?? '');
+    if (rule.feeType === 'band') return `≤ ${((rule.maxRateBps || 0) / 100).toFixed(2)}%`;
+    const rate = `${((rule.rateBps || 0) / 100).toFixed(2)}%`;
+    return rule.minMinorUsd ? `${rate} (min $${(rule.minMinorUsd / 100).toFixed(2)})` : rate;
   };
+  const channels = [...new Set(rules.map((rule) => rule.channel))];
 
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 text-gray-900 dark:text-white p-8">
@@ -108,6 +124,8 @@ export default function PricingConfig() {
                   <td>{valueLabel(rule)}</td>
                   <td>{rule.stripeTaxCode}</td>
                   <td>{rule.version}</td>
+                  <td>{[rule.country, rule.currency].filter(Boolean).join('/') || 'global'}</td>
+                  <td>{rule.effectiveFrom ? new Date(rule.effectiveFrom).toLocaleDateString() : ''}</td>
                 </tr>
               ))}
             </tbody>
@@ -119,7 +137,7 @@ export default function PricingConfig() {
           <label>
             {t('pricingPage.channel')}
             <select value={channel} onChange={(e) => setChannel(e.target.value)} className="ml-2 bg-gray-100 dark:bg-gray-800 rounded px-3 py-2">
-              {rules.map((rule) => <option key={rule.channel} value={rule.channel}>{rule.channel}</option>)}
+              {channels.map((ch) => <option key={ch} value={ch}>{ch}</option>)}
             </select>
           </label>
           <label>
@@ -129,6 +147,14 @@ export default function PricingConfig() {
           <label>
             {t('pricingPage.admin.flatMinor')}
             <input inputMode="numeric" value={flatMinorUsd} onChange={(e) => setFlatMinorUsd(e.target.value)} className="ml-2 bg-gray-100 dark:bg-gray-800 rounded px-3 py-2" />
+          </label>
+          <label>
+            {t('pricingPage.admin.minMinor')}
+            <input inputMode="numeric" value={minMinorUsd} onChange={(e) => setMinMinorUsd(e.target.value)} className="ml-2 bg-gray-100 dark:bg-gray-800 rounded px-3 py-2" />
+          </label>
+          <label>
+            {t('pricingPage.admin.effectiveFrom')}
+            <input type="datetime-local" value={effectiveFrom} onChange={(e) => setEffectiveFrom(e.target.value)} className="ml-2 bg-gray-100 dark:bg-gray-800 rounded px-3 py-2" />
           </label>
           <button type="button" onClick={createDraft} className="bg-orange-500 hover:bg-orange-600 text-white px-5 py-2 rounded font-medium">
             {t('pricingPage.admin.createDraft')}

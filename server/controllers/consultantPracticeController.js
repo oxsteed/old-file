@@ -4,7 +4,7 @@ const db = require('../db');
 const logger = require('../utils/logger');
 const { withTransaction } = require('../utils/transaction');
 const { notifySupportStaff } = require('../services/supportNotificationService');
-const { getCutFloorBps, effectiveCutBps } = require('../services/consultantCutService');
+const { getCutFloorBps, effectiveCutBps, defaultCutBps } = require('../services/consultantCutService');
 
 // Group 10 Slice I (items 546-550): operate the practice.
 // The consultant's own practice reports (546-549) are read-only
@@ -372,7 +372,7 @@ async function getEarnings(req, res) {
     // explicitly by an admin) and is used as written.
     const floorBps = await getCutFloorBps();
     const defaultCutBps = effectiveCutBps(
-      profile?.default_oxsteed_cut_bps ?? 2000,
+      profile?.default_oxsteed_cut_bps ?? defaultCutBps(),
       floorBps,
       profile?.cut_below_floor_approved_bps
     );

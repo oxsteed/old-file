@@ -236,15 +236,11 @@ export default function MoneyPage() {
 
   const feeSettingRows = useMemo(() => {
     const settings = payload?.controls?.feeSettings || {};
-    return [
-      ['starter', 'superMoney.feeStarter', settings.platform_fee_starter],
-      ['pro', 'superMoney.feePro', settings.platform_fee_pro],
-      ['elite', 'superMoney.feeElite', settings.platform_fee_elite],
-      ['broker', 'superMoney.feeBroker', settings.platform_fee_broker],
-      ['brokerCut', 'superMoney.feeBrokerCut', settings.broker_cut_rate],
-      ['tier2', 'superMoney.feeTier2', settings.tier2_subscription_cents ? formatMoneyFromCents(Number(settings.tier2_subscription_cents)) : null],
-      ['tier3', 'superMoney.feeTier3', settings.tier3_subscription_cents ? formatMoneyFromCents(Number(settings.tier3_subscription_cents)) : null],
-    ].filter(([, , value]) => value !== undefined && value !== null && value !== '');
+    return Object.entries(settings).map(([channel, rateBps]) => [
+      channel,
+      `pricingPage.channels.${channel}`,
+      `${(Number(rateBps) / 100).toFixed(2).replace(/\.?0+$/, '')}%`,
+    ]);
   }, [payload]);
 
   const recentMovements = payload?.recentMovements || [];

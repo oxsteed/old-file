@@ -89,7 +89,7 @@ export default function UpgradePage() {
   const proYearly = PRO_PLAN.yearlyMinorUsd / 100;
   const proYearlySavings = Math.round((1 - (proYearly / (proMonthly * 12))) * 100);
   const displayPrice = billing === 'yearly' ? proYearly : proMonthly;
-  const displayPriceText = formatMoney(displayPrice);
+  const displayPriceText = isSubscribed ? formatMoney(displayPrice) : t('pricingPage.inviteOnly');
   const displayPeriod = billing === 'yearly' ? t('plans.year') : t('plans.month');
   const yearlyPerMonthText = formatMoney(proYearly / 12);
   const yearlySavingsText = formatMoney((proMonthly * 12) - proYearly);
@@ -304,9 +304,9 @@ export default function UpgradePage() {
 
                 <div className="flex items-baseline gap-1 mb-1">
                   <span className="text-4xl font-bold text-orange-400">{displayPriceText}</span>
-                  <span className="text-gray-500 text-sm">/{displayPeriod}</span>
+                  {isSubscribed && <span className="text-gray-500 text-sm">/{displayPeriod}</span>}
                 </div>
-                {billing === 'yearly' && (
+                {isSubscribed && billing === 'yearly' && (
                   <p className="text-emerald-400 text-xs font-medium mb-5">
                     {t('upgrade.yearlySavingsFormatted', {
                       monthly: yearlyPerMonthText,
@@ -462,16 +462,18 @@ export default function UpgradePage() {
                 <FaqItem q={t('upgrade.faq3Q')} a={t('upgrade.faq3A')} />
                 <FaqItem q={t('upgrade.faq4Q')} a={t('upgrade.faq4A')} />
                 <FaqItem q={t('upgrade.faq5Q')} a={t('upgrade.faq5A')} />
-                <FaqItem
-                  q={t('upgrade.faq6Q')}
-                  a={t('upgrade.faq6AFormatted', {
-                    monthly: formatMoney(proMonthly),
-                    yearly: formatMoney(proYearly),
-                    perMonth: yearlyPerMonthText,
-                    savings: yearlySavingsText,
-                    pct: proYearlySavings,
-                  })}
-                />
+                {isSubscribed && (
+                  <FaqItem
+                    q={t('upgrade.faq6Q')}
+                    a={t('upgrade.faq6AFormatted', {
+                      monthly: formatMoney(proMonthly),
+                      yearly: formatMoney(proYearly),
+                      perMonth: yearlyPerMonthText,
+                      savings: yearlySavingsText,
+                      pct: proYearlySavings,
+                    })}
+                  />
+                )}
                 <FaqItem q={t('upgrade.faq7Q')} a={t('upgrade.faq7A')} />
               </div>
             </div>
@@ -479,7 +481,7 @@ export default function UpgradePage() {
             {/* ── Bottom CTA ──────────────────────────────────────── */}
             <div className="text-center mb-8">
               <div className="inline-block bg-gray-900/70 border border-gray-700/50 text-gray-300 font-bold px-10 py-4 rounded-xl text-base">
-                {t('upgrade.getProBtnFormatted', { price: displayPriceText, period: displayPeriod })} (coming soon)
+                {isSubscribed ? t('upgrade.getProBtnFormatted', { price: displayPriceText, period: displayPeriod }) : t('pricingPage.inviteOnly')} (coming soon)
               </div>
               <p className="text-gray-600 text-xs mt-3">
                 Billing is managed outside the launch flow for now. Contact support if you need help with plan access.
