@@ -9,17 +9,17 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1643,
-   "columns": 20289,
+   "tables": 1644,
+   "columns": 20295,
    "jsonbColumns": 546,
    "byClass": {
-    "O1": 14292,
+    "O1": 14298,
     "S1": 329,
     "S3": 4499,
     "S2": 1169
    },
    "byProtection": {
-    "plaintext-justified": 14292,
+    "plaintext-justified": 14298,
     "encrypted": 27,
     "plaintext-debt": 5748,
     "hashed": 219,
@@ -38129,6 +38129,38 @@
     "O1",
     "plaintext-justified",
     "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.credit_station_ratings": {
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "customer_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "rating": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "station_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "transaction_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
    ]
   },
   "public.credit_station_reservations": {
