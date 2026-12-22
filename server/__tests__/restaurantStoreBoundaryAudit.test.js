@@ -17,6 +17,7 @@ const STORE_TABLES = [
   'business_staff_schedule_changes',
   'business_staff_shifts',
   'display_pairings',
+  'food_order_quotes',
   'food_orders',
   'oxsteed_credit_kiosk_shifts',
   'oxsteed_credit_location_period_reviews',
@@ -209,6 +210,12 @@ const REVIEWED = {
   'services/restaurantInventoryStockService.js': SCOPED_CALLER,
   'services/restaurantKitchenFireService.js': SCOPED_CALLER,
   'services/restaurantKitchenPrinterService.js': SCOPED_CALLER,
+  // Persisted order quotes: persistQuote writes the caller-resolved
+  // restaurant/location/customer; loadQuote reads by unguessable quote
+  // UUID and every foodController caller checks the restaurant +
+  // customer binding (assertQuoteBinding / quoteBindingError, with the
+  // store in the request fingerprint) before use. No staff caller.
+  'services/restaurantOrderQuoteService.js': CUSTOMER_OR_SELF,
   'services/restaurantOrderTaxService.js': SCOPED_CALLER,
   'services/restaurantPosPaymentLedgerService.js': SCOPED_CALLER,
   'services/restaurantPrepTimeService.js': SCOPED_CALLER,

@@ -145,6 +145,12 @@ export function AuthProvider({ children }) {
       return;
     }
 
+    // A sibling tab re-establishing the account this tab already verified
+    // changes nothing here. Clearing first would delete this account's
+    // private draft (setDraftAccount(null) clears the previous account)
+    // and then re-verify the same identity into an empty form.
+    if (event.accountId && event.accountId === identity.current) return;
+
     // A login, account switch, or role handoff in another tab invalidates all
     // in-memory private views before re-verification. The cookie is shared by
     // tabs, but the profile and drafts must never be trusted across identities.

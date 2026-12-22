@@ -32859,6 +32859,8 @@
       "guestContactRequired": "Veuillez fournir un numéro de téléphone ou un courriel pour les mises à jour de la commande.",
       "guestPaymentUnavailable": "Ce mode de paiement exige une connexion. Choisissez le paiement au restaurant ou le crédit invité, ou connectez-vous.",
       "quoteLoading": "Calcul de votre total en cours…",
+      "quoteExpired": "Ce devis a expiré. Vérifiez votre commande pour obtenir un nouveau total.",
+      "paidOrderRecovery": "Votre paiement par carte a réussi mais la commande n’a pas fini d’être passée. Touchez passer la commande à nouveau pour terminer avec le même paiement. Vous ne serez pas facturé à nouveau.",
       "trackOrder": "Suivre la commande",
       "reviewAfterCompleted": "Une fois votre commande terminée, vous pourrez laisser un avis depuis la page de suivi.",
       "reviewsLoadError": "Impossible de charger les avis.",
@@ -33078,6 +33080,7 @@
       "openRunner": "Runner",
       "openEmployeePortal": "Portail employé",
       "orderCenter": {
+        "unavailable": "Commandes indisponibles",
         "eyebrow": "Opérations du restaurant",
         "title": "Commandes",
         "subtitle": "Gérez le service en direct et retrouvez chaque commande terminée, annulée ou remboursée.",
@@ -34390,6 +34393,14 @@
           "archivedAggregateNote": "Les totaux incluent {{count}} magasin(s) archivé(s), affichés à titre de référence. Les magasins archivés ne peuvent pas recevoir de nouvelles commandes."
         },
         "truth": {
+          "acceptingSetupIncomplete": "Commandes acceptées, configuration incomplète",
+          "channelAcceptingSetup": "Acceptation, configuration incomplète",
+          "utcDayWarning": "La journée commerciale utilise UTC. Réglez le fuseau horaire du magasin dans Paramètres si ce n’est pas votre jour local.",
+          "blockers": {
+            "menu_not_published": "Aucun article de menu publié pour le moment",
+            "payments_not_connected": "Paiements par carte non connectés",
+            "marketplace_not_connected": "Marketplace non connectée"
+          },
           "title": "Ouvert et acceptant",
           "accepting": "Acceptation des commandes",
           "notAccepting": "N'accepte pas de commandes",
@@ -34415,6 +34426,8 @@
           "resume": "Reprendre",
           "manageInSettings": "Gérer dans les Paramètres",
           "source": {
+            "menu_not_published": "Publiez au moins un article du menu avant que ce canal puisse prendre des commandes.",
+            "marketplace_not_connected": "Connectez une marketplace de livraison avant que ce canal puisse prendre des commandes.",
             "channel_disabled": "Ce canal est désactivé dans les paramètres.",
             "legacy_pause": "Les commandes ont été mises en pause depuis l'ancien contrôle.",
             "temporarily_closed": "Le restaurant est temporairement fermé.",
@@ -35133,6 +35146,13 @@
       "title": "Opérations",
       "subtitle": "Gérez votre restaurant avec des systèmes de niveau franchise.",
       "hosting": {
+        "loading": "Chargement de l’accueil…",
+        "noStore": "Aucun magasin n’est encore disponible pour l’accueil. Ajoutez ou attribuez d’abord un magasin.",
+        "loadFailed": "L’accueil n’a pas pu être chargé. Tables, réservations et liste d’attente sont inconnues, pas vides.",
+        "timezoneMissing": "Le fuseau horaire du magasin est manquant, les dates de réservation ne peuvent donc pas être affichées honnêtement. Réglez-le dans Paramètres.",
+        "emptyTables": "Pas encore de tables. Ajoutez la première table ci-dessus.",
+        "emptyReservations": "Aucune réservation dans cette plage.",
+        "emptyWaitlist": "Personne n’est sur la liste d’attente.",
         "title": "Accueil",
         "subtitle": "Gérez les tables, réservations et arrivées sans réservation.",
         "tablesTitle": "Tables",
@@ -35699,6 +35719,8 @@
       "opAuditsDesc": "Notez les inspections, consignez les constats et suivez les actions correctives jusqu’à leur clôture.",
       "opReportsDesc": "Ventes, stock et performance des opérations en un coup d’œil.",
       "shared": {
+        "noStores": "Aucun magasin",
+        "noStoresHint": "Aucun magasin n’est encore disponible. Ajoutez ou attribuez d’abord un magasin.",
         "store": "Établissement",
         "loadError": "Impossible de charger les données",
         "saveError": "Impossible d’enregistrer les modifications",

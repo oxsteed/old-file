@@ -32859,6 +32859,8 @@
       "guestContactRequired": "Please provide a phone number or email for order updates.",
       "guestPaymentUnavailable": "This payment method requires sign-in. Choose pay at restaurant or Guest Credit, or sign in.",
       "quoteLoading": "Still calculating your total…",
+      "quoteExpired": "This quote expired. Review your order to get a fresh total.",
+      "paidOrderRecovery": "Your card payment succeeded but the order did not finish placing. Tap place order again to finish with the same payment. You will not be charged again.",
       "trackOrder": "Track order",
       "reviewAfterCompleted": "Once your order is completed, you can leave a review from the tracking page.",
       "reviewsLoadError": "Could not load reviews.",
@@ -33078,6 +33080,7 @@
       "openRunner": "Runner",
       "openEmployeePortal": "Employee portal",
       "orderCenter": {
+        "unavailable": "Orders unavailable",
         "eyebrow": "Restaurant operations",
         "title": "Orders",
         "subtitle": "Manage live service and find every completed, cancelled, or refunded order.",
@@ -34390,6 +34393,14 @@
           "archivedAggregateNote": "Totals include {{count}} archived store(s), shown for reference. Archived stores cannot take new orders."
         },
         "truth": {
+          "acceptingSetupIncomplete": "Accepting orders, setup incomplete",
+          "channelAcceptingSetup": "Accepting, setup incomplete",
+          "utcDayWarning": "Business day uses UTC. Set the store timezone in Settings if that is not your local day.",
+          "blockers": {
+            "menu_not_published": "No published menu items yet",
+            "payments_not_connected": "Card payments not connected",
+            "marketplace_not_connected": "Marketplace not connected"
+          },
           "title": "Open and accepting",
           "accepting": "Accepting orders",
           "notAccepting": "Not accepting orders",
@@ -34415,6 +34426,8 @@
           "resume": "Resume",
           "manageInSettings": "Manage in Settings",
           "source": {
+            "menu_not_published": "Publish at least one menu item before this channel can take orders.",
+            "marketplace_not_connected": "Connect a delivery marketplace before this channel can take orders.",
             "channel_disabled": "This channel is turned off in settings.",
             "legacy_pause": "Ordering was paused from the older pause control.",
             "temporarily_closed": "The restaurant is temporarily closed.",
@@ -35133,6 +35146,13 @@
       "title": "Operations",
       "subtitle": "Run your restaurant with franchise-grade systems.",
       "hosting": {
+        "loading": "Loading host stand…",
+        "noStore": "No store is available for the host stand yet. Add or assign a store first.",
+        "loadFailed": "Host stand could not be loaded. Tables, reservations, and waitlist are unknown, not empty.",
+        "timezoneMissing": "Store timezone is missing, so reservation dates cannot be shown honestly. Set it in Settings.",
+        "emptyTables": "No tables yet. Add the first table above.",
+        "emptyReservations": "No reservations in this range.",
+        "emptyWaitlist": "No one is on the waitlist.",
         "title": "Host stand",
         "subtitle": "Manage tables, reservations, and walk-ins for this restaurant.",
         "tablesTitle": "Tables",
@@ -36338,6 +36358,8 @@
       "opAuditsDesc": "Score inspections, log findings, and track corrective actions to closure.",
       "opReportsDesc": "Sales, inventory, and operations performance at a glance.",
       "shared": {
+        "noStores": "No stores",
+        "noStoresHint": "No store is available yet. Add or assign a store first.",
         "store": "Store",
         "loadError": "Could not load data",
         "saveError": "Could not save changes",
