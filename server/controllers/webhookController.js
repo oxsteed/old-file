@@ -593,6 +593,10 @@ async function applyMarketplaceOrderPaymentState(client, { orderId, paymentInten
     const { commitStockForOrder } = require('../services/marketplaceStock');
     await commitStockForOrder(client, order.id);
   }
+  // D-2478: redeem the marketplace promo with the paid state (also
+  // heals a reserved row when this event replays an already-paid
+  // order; terminal orders returned above and never redeem).
+  await promoRedemption.markRedeemed(client, { surface: 'marketplace', referenceId: order.id });
   if (updatedRows[0] && order.status !== 'paid') {
     const { emitDomainEvent, commerceEventProps } = require('../growth/emit');
     await emitDomainEvent(client, 'marketplace.order_paid', commerceEventProps({

@@ -60,7 +60,7 @@ function financialMetricSql(metric, { interval = '30 days', trunc = null } = {})
         GROUP BY 1 ORDER BY 1`, params: [], columns: ['currency_code', 'escrow_held_cents'] };
     case 'promo_discount_cents':
       // Decision 2: redeemed checkout promo discounts, by redemption time.
-      // Funding follows the surface (jobs/bookings platform, food restaurant).
+      // Funding follows the surface (jobs/bookings/marketplace platform, food restaurant).
       return { text: `SELECT UPPER(currency_code) AS currency_code,
           COALESCE(SUM(discount_cents),0)::BIGINT AS promo_discount_cents,
           COUNT(*)::INT AS redemptions,
