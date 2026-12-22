@@ -13,8 +13,9 @@ const EarlyAccessPage = lazyWithRetry(() => import('../../pages/EarlyAccessPage'
 const SectorEarlyAccessPage = lazyWithRetry(() => import('../../pages/SectorEarlyAccessPage'));
 
 /**
- * Renders the early-access page, the Pro upgrade or home for client routes
- * owned by a gated feature. Everything else renders untouched.
+ * Renders the Pro upgrade or home for client routes owned by a gated
+ * feature; invite-only routes go home unseen unless invited. Everything
+ * else renders untouched.
  */
 export default function FeatureAccessRouteGate({ children }) {
   const { pathname, search } = useLocation();

@@ -19,6 +19,7 @@ import api from '../api/axios';
 import { useAuth } from '../context/AuthContext';
 import useAccessProjection from '../hooks/useAccessProjection';
 import { buildPaletteIndex } from '../utils/paletteIndex';
+import { useFeatureAccess } from '../components/featureAccess/FeatureAccessContext';
 import { isAdminRole } from '../utils/pageVisibilityMatch';
 import { searchItems } from '../utils/paletteSearch';
 import RecentlyViewedStrip from '../components/RecentlyViewedStrip';
@@ -176,14 +177,15 @@ export default function DiscoverPage() {
   // The index is projection-gated like the palette, and the /discover entry
   // itself is dropped (it would link to this page).
   const projection = useAccessProjection(user);
+  const featureAccess = useFeatureAccess();
   const pageMatches = useMemo(() => {
     const query = q.trim();
     if (!query) return [];
     // SWEEP-1: signed-in admins see hidden pages as normal in Discover.
-    const { pages, actions } = buildPaletteIndex(t, projection, { isAdmin: isAdminRole(user?.role) });
+    const { pages, actions } = buildPaletteIndex(t, projection, { isAdmin: isAdminRole(user?.role), featureAccess });
     const entries = [...pages, ...actions].filter((entry) => entry.path !== '/discover');
     return searchItems(entries, query).slice(0, 8);
-  }, [q, t, projection, user?.role]);
+  }, [q, t, projection, user?.role, featureAccess]);
 
   // Group 1, item 2: map search. The rows on screen (search results while
   // querying, popular listings otherwise) that carry coordinates become map
