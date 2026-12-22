@@ -164,6 +164,8 @@ const VERIFY_AUDIT_OPERATIONAL_KEYS = Object.freeze([
   'syntheticVerdict', 'tier', 'status', 'reviewId', 'replacing', 'scopes',
 ]);
 async function audit(client, { actorUserId = null, identityId = null, tenantId = null, action, detail = {} }) {
+  // AAD binding is identity/tenant/actor in that order; a future reader
+  // must reconstruct the same binding from the audit row columns.
   const safeDetail = encryptJsonbPayload(detail, {
     table: 'verify_audit_log', column: 'detail',
     rowId: identityId || tenantId || actorUserId || 'system',

@@ -401,15 +401,19 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
   const identitySurfaces = [
     {
       key: 'vehiclePlate', table: 'delivery_vehicles', legacy: 'plate',
-      select: 'id, owner_user_id, plate',
+      select: 'id, owner_user_id, plate, label',
       convert: (row) => {
         const cols = encryptPlate(row.owner_user_id, row.plate);
+        // Legacy labels could embed the plate (pre-D-2501 create path);
+        // scrub it so the label stops being a plaintext copy.
+        const label = String(row.label || '').split(row.plate).join('').replace(/\s+/g, ' ').trim()
+          || 'Vehicle';
         return {
           sql: `UPDATE delivery_vehicles
                    SET plate_encrypted = $1, plate_blind_index = $2,
-                       plate_last4 = $3, plate = NULL, updated_at = NOW()
+                       plate_last4 = $3, plate = NULL, label = $6, updated_at = NOW()
                  WHERE id = $4 AND plate = $5`,
-          params: [cols.plate_encrypted, cols.plate_blind_index, cols.plate_last4, row.id, row.plate],
+          params: [cols.plate_encrypted, cols.plate_blind_index, cols.plate_last4, row.id, row.plate, label],
         };
       },
     },
