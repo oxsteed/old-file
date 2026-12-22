@@ -747,6 +747,9 @@ button.ox-chip{min-height:44px}
   animation: ox-shimmer 1.5s ease-in-out infinite;
   border-radius: var(--radius-md);
 }
+@media (prefers-reduced-motion: reduce) {
+  .ox-skeleton { animation: none; }
+}
 
 /* ═══════════════════════════════════════════════════════════════
    Spinner

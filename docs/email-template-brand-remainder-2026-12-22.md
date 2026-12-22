@@ -65,11 +65,13 @@ template system, template business modes, and brand/loading;
 ### 3. Brand streaming SSR, skeletons, brand moment
 
 - System: prerender responses stream. `server/utils/prerenderStream.js`
-  splits the built template at the shell insertion point and flushes
-  head plus a branded known-layout skeleton first, then the SEO shell
-  content, then the rest of the document, so first paint no longer
-  waits on profile/marketing data work. Chunked transfer, no
-  Content-Length, same final bytes as the buffered send. Shared
+  splits every prerendered document into head, SEO shell body and
+  script tail and flushes them in order, so the browser discovers
+  head assets first and paints the shell before the script tail
+  arrives. Chunked transfer, proxy buffering disabled, no
+  Content-Length, same final bytes as the buffered send. Meta is
+  never flushed before profile data resolves, so SEO truth is
+  unchanged. Shared
   `Skeleton` primitives (`client/src/components/ui/Skeleton.jsx`,
   token colors, reduced motion, RTL-safe) replace page-level generic
   spinners on known-layout surfaces; unknown-layout route/auth waits
@@ -78,8 +80,8 @@ template system, template business modes, and brand/loading;
 - Deletes: buffered `res.send` of the whole prerender document,
   blue/generic route spinners in App/guards, and the unused full
   variant sitting unplaced.
-- Gate: `server/__tests__/prerenderStream.test.js` (flush order, byte
-  identity with buffered output, skeleton marker, headers),
+- Gate: `server/__tests__/prerenderStream.test.js` (chunk order, byte
+  identity with buffered output, headers, every send site streams),
   `prerenderMarketing` suite, brand-assets gate extended for skeleton
   primitives, full-variant placement and spinner ratchet, client
   `build:ci`, CI green on the exact head.
@@ -101,8 +103,9 @@ template system, template business modes, and brand/loading;
 - D-2724: dead TemplateBehaviorPanel and its invented copy are
   deleted; mode depth lives in routing, CTA and admin visibility, not
   in unrendered marketing lists.
-- D-2725: prerender streams head+skeleton first with byte-identical
-  final output; SEO shell content is never dropped for speed.
+- D-2725: prerender streams head, shell, then script tail with
+  byte-identical final output; SEO shell content is never dropped
+  for speed and meta never flushes before its data resolves.
 - D-2726: known-layout waits use shared skeletons, unknown-layout
   waits use the animated logo; button-level busy spinners stay.
 - D-2727: full-variant animated logo appears once, on About; pulse
