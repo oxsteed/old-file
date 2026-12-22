@@ -210,6 +210,9 @@ const VERIFY_AUDIT_OPERATIONAL_KEYS = Object.freeze([
   'incomparable', 'kind', 'credentialId', 'method', 'recoveryId',
   'viaTrustedPerson', 'viaStationOperator', 'sandbox', 'product',
   'syntheticVerdict', 'tier', 'status', 'reviewId', 'replacing', 'scopes',
+  // Verify products (D-2513..D-2518): print-job/session/station row
+  // references and the closed payment-status enum.
+  'paymentStatus', 'jobId', 'stationId', 'sessionId',
 ]);
 async function audit(client, { actorUserId = null, identityId = null, tenantId = null, action, detail = {} }) {
   // AAD binding is identity/tenant/actor in that order; a future reader
