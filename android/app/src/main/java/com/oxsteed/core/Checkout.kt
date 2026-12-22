@@ -108,7 +108,8 @@ data class MenuItem(
                     g.optJSONArray("options")?.let { opts ->
                         for (j in 0 until opts.length()) {
                             val opt = opts.optJSONObject(j) ?: continue
-                            val optId = opt.optString("id").ifBlank { continue }
+                            val optId = opt.optString("id")
+                            if (optId.isBlank()) continue
                             options += ModifierOption(
                                 id = optId,
                                 name = opt.optString("name"),
@@ -204,7 +205,8 @@ object Cart {
             val out = mutableListOf<CartLine>()
             for (i in 0 until arr.length()) {
                 val o = arr.optJSONObject(i) ?: continue
-                val id = o.optString("menuItemId").ifBlank { continue }
+                val id = o.optString("menuItemId")
+                if (id.isBlank()) continue
                 fun strings(key: String): List<String> {
                     val a = o.optJSONArray(key) ?: return emptyList()
                     return (0 until a.length()).mapNotNull { a.optString(it).ifBlank { null } }
