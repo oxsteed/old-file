@@ -32,7 +32,7 @@ const { otelRequestContext } = require('./middleware/otelRequestContext');
 const { attachCsrfToken, validateCsrfToken } = require('./middleware/csrf');
 const { parseAuthIdentity } = require('./middleware/auth');
 const sanitizeInputs = require('./middleware/sanitize');
-const { generalLimiter, authenticatedLimiter, deviceApiLimiter, strictLimiter, channelWebhookLimiter, creditExportLimiter } = require('./middleware/rateLimiter');
+const { generalLimiter, guestReadLimiter, authenticatedLimiter, authenticatedReadLimiter, deviceApiLimiter, strictLimiter, channelWebhookLimiter, creditExportLimiter } = require('./middleware/rateLimiter');
 const { webhookRateLimit } = require('./middleware/webhookAuth');
 const { authenticate, requireRole } = require('./middleware/auth');
 const { requireAdmin } = require('./middleware/adminAuth');
@@ -402,14 +402,17 @@ app.post('/api/delivery/webhooks/phone-relay', webhookRateLimit, express.urlenco
 // and must keep flowing during maintenance) and after CORS (so preflights
 // and the 503 JSON stay readable cross-origin).
 app.use(require('./middleware/maintenanceGate').createMaintenanceGate());
-// Unauthenticated requests: 200 req / 15 min / IP
-// Authenticated requests:   500 req / 15 min / user ID
-// Each limiter skips the other's traffic so they don't double-count.
+// Budgets split by method class (D-2481): guest reads 900 and guest
+// mutations 200 per 15 min per IP; signed-in reads 1800 and mutations
+// 500 per 15 min per user. Each limiter skips the other classes so
+// browsing never exhausts the write budget or the reverse.
+app.use('/api/', guestReadLimiter);
 app.use('/api/', generalLimiter);
 // Paired display credentials get a bounded per-device budget on every API
 // route. This must be global because display tokens are also used by public
 // food feeds and device-authorized order status routes.
 app.use('/api/', deviceApiLimiter);
+app.use('/api/', authenticatedReadLimiter);
 app.use('/api/', authenticatedLimiter);
 // Auth routes apply operation-specific limits once, after body parsing.
 // A shared mount here double-counted login attempts and let session traffic

@@ -578,8 +578,16 @@ function BusinessHubInner() {
   const tab = !currentBiz || loadingBiz
     ? requestedTab
     : (visibleTabs.includes(aliasedTab) ? aliasedTab : visibleTabs[0] ?? 'team');
-  // Settle the permitted section before child panels render or start requests.
-  if (tab !== requestedTab) setTab(tab);
+  // D-2484: an unknown or impermissible tab is not a silent fallback.
+  // The derived tab above keeps child panels on a permitted section
+  // without setState during render, and the notice below names the
+  // section that could not open. Denied sections keep their existing
+  // request-access surface; this covers names that do not exist here.
+  const invalidRequestedTab = Boolean(
+    currentBiz && !loadingBiz
+    && !visibleTabs.includes(aliasedTab)
+    && !deniedTabs.includes(aliasedTab)
+  ) ? requestedTab : null;
 
   // modal state
   const [modal, setModal]     = useState(null); // 'add-biz' | 'add-inv' | 'edit-inv' | 'pay-inv' | 'add-goal' | 'edit-goal' | 'pay-tax'
@@ -810,12 +818,11 @@ function BusinessHubInner() {
     if (!routeBusinessId) return;
     if (loadingBiz) return;
     const known = businesses.some((b) => String(b.id) === routeBusinessId);
-    // G5-31 (299): the routed business is gone from the member's list
-    // (removed while the tab was open, or a stale link). Land on
-    // Personal Home instead of an empty workspace; ModeHomeRoute shows
-    // the workspace-unavailable notice there. No redirect while the
-    // list is empty: a failed list must keep the try-again empty state.
-    if (!known && businesses.length > 0) { navigate('/', { replace: true }); return; }
+    // D-2484: the routed business is gone from the member's list
+    // (removed while the tab was open, a stale link, or a mistyped id).
+    // Stay on the route and show the workspace-unavailable panel with
+    // recovery links instead of silently redirecting home, which hid
+    // whether the link was wrong or access was removed.
     if (!known) return;
     if (String(bizId) !== routeBusinessId) setBizId(routeBusinessId);
     if (routeTab && routeTab !== tab) setTab(routeTab);
@@ -1976,15 +1983,14 @@ function BusinessHubInner() {
         {loadingBiz ? (
           <p className="bh-loading">{t('businessHub.loadingBusinesses')}</p>
         ) : workspaceMissing ? (
-          <div className="bh-empty">
-            <p style={{ fontWeight: 700 }}>{t('businessHub.noBiz')}</p>
-            <p>{t('businessHub.noBizDesc')}</p>
+          <div className="bh-empty" role="alert">
+            <p style={{ fontWeight: 700 }}>{t('businessHub.workspaceUnavailableTitle')}</p>
+            <p>{t('businessHub.workspaceUnavailableBody')}</p>
             <button className="bh-btn" onClick={() => loadBusinesses()} data-track="ui.83b215c0c9.2">
               {t('businessHub.tryAgain')}
             </button>
-            <button className="bh-btn primary" onClick={() => { setFormErr(''); setModal('add-biz'); }} data-track="ui.83b215c0c9.3">
-              {t('businessHub.addABusiness')}
-            </button>
+            <Link className="bh-btn primary" to="/business-hub">{t('businessHub.openBusinessHub')}</Link>
+            <Link className="bh-btn" to="/">{t('tenantIdentity.exitHome')}</Link>
           </div>
         ) : businesses.length === 0 ? (
           <div className="bh-empty">
@@ -2156,6 +2162,13 @@ function BusinessHubInner() {
                 onSelectTab={(tb) => setTab(tb)}
               />
             ) : null}
+
+            {invalidRequestedTab && (
+              <div className="bh-empty" role="alert">
+                <p style={{ fontWeight: 700 }}>{t('businessHub.unknownSectionTitle')}</p>
+                <p>{t('businessHub.unknownSectionBody', { section: invalidRequestedTab })}</p>
+              </div>
+            )}
 
             {/* Tabs */}
             <div className="bh-tabs" role="group" aria-label={t('businessHub.menu.aria')}>
