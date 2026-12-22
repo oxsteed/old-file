@@ -12,7 +12,7 @@
 // footer will carry. It returns a minimal HTML confirmation page (D-1777):
 // the URL is a link a human clicks in a browser, not an API call.
 
-const crypto = require('crypto');
+const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
 const db = require('../db');
 const logger = require('../utils/logger');
 const { validate, rules } = require('../utils/validate');
@@ -52,7 +52,7 @@ exports.subscribe = async (req, res) => {
              source = EXCLUDED.source,
              subscribed_at = NOW(),
              unsubscribed_at = NULL`,
-      [email, locale, source, crypto.randomBytes(32).toString('hex')],
+      [email, locale, source, issueBearerToken().stored],
     );
     return res.status(200).json({ ok: true });
   } catch (err) {
@@ -83,8 +83,8 @@ exports.unsubscribe = async (req, res) => {
     const { rowCount } = await db.query(
       `UPDATE newsletter_subscribers
           SET unsubscribed_at = COALESCE(unsubscribed_at, NOW())
-        WHERE unsubscribe_token = $1`,
-      [token],
+        WHERE unsubscribe_token = ANY($1::text[])`,
+      [bearerTokenCandidates(token)],
     );
     if (rowCount === 0) {
       return res.status(404).type('html').send(unsubscribePage(

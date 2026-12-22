@@ -31438,6 +31438,7 @@
       "linkRevoked": "Lien révoqué.",
       "linkExpired": "Expiré",
       "linkCopy": "Copier le lien",
+      "linkShownOnce": "Le lien ne s'affiche qu'une fois, à sa création. Créez un nouveau lien si vous l'avez perdu.",
       "linkCopied": "Lien copié.",
       "linkExpires": "Expire le {{date}}",
       "publicTitle": "Portfolio",
@@ -31693,7 +31694,8 @@
       "resultLinkExpires": "Expire le {{date}}",
       "resultLinkRevoked": "Révoqué",
       "resultLinkRevoke": "Révoquer le lien",
-      "resultLinkCopy": "Copier le lien"
+      "resultLinkCopy": "Copier le lien",
+      "resultLinkShownOnce": "Le lien ne s'affiche qu'une fois, à sa création. Créez un nouveau lien si vous l'avez perdu."
     },
     "runCohorts": {
       "title": "Cohortes",
@@ -48851,6 +48853,8 @@
   "wsReliability.encryption.errors": "Erreurs",
   "wsReliability.encryption.sweepFailed": "La rotation a échoué ; consultez les journaux du serveur.",
   "wsReliability.encryption.remainderTitle": "Phases de chiffrement restantes",
+  "wsReliability.encryption.bearerTokensRemaining": "Jetons porteurs en clair restants",
+  "wsReliability.encryption.contactBlindIndexesRemaining": "Contacts en attente sans index aveugle",
   "wsReliability.encryption.remainderNote": "Dette en texte clair par phase, dérivée du registre de classification des données. Comptages uniquement.",
   "wsReliability.encryption.remainderDebt": "Colonnes en dette texte clair",
   "wsReliability.encryption.remainderJsonb": "Colonnes JSONB en dette",

@@ -16,6 +16,7 @@ if (database) process.env.DATABASE_URL = database;
 const describeDatabase = database ? describe : describe.skip;
 
 const express = require('express');
+const { hashBearerToken } = require('../security/bearerTokens');
 const request = require('supertest');
 
 jest.setTimeout(60000);
@@ -88,7 +89,8 @@ describeDatabase('newsletter subscribe/unsubscribe (real DB)', () => {
     expect(row.locale).toBe('fr');
     expect(row.source).toBe('footer');
     expect(row.unsubscribed_at).toBeNull();
-    expect(row.unsubscribe_token).toMatch(/^[0-9a-f]{64}$/);
+    // D-2640: only the v1 bearer hash is stored, never a usable token.
+    expect(row.unsubscribe_token).toMatch(/^v1\.[0-9a-f]{64}$/);
   });
 
   test('dedupes by email case-insensitively: a second subscribe keeps one row', async () => {
@@ -140,9 +142,20 @@ describeDatabase('newsletter subscribe/unsubscribe (real DB)', () => {
       .set('X-Forwarded-For', freshIp())
       .send({ email: address, locale: 'en', source: 'footer' });
     const row = await rowFor(address);
-    const res = await request(app)
+    // D-2640: the stored hash itself is not a usable token.
+    const replay = await request(app)
       .get('/api/newsletter/unsubscribe')
       .query({ token: row.unsubscribe_token });
+    expect(replay.status).toBe(404);
+    // Seed a known token's hash (the future email link carries the
+    // plaintext) and present the plaintext.
+    const knownToken = 'c'.repeat(64);
+    await pool.query(
+      'UPDATE newsletter_subscribers SET unsubscribe_token = $1 WHERE email = $2',
+      [hashBearerToken(knownToken), address]);
+    const res = await request(app)
+      .get('/api/newsletter/unsubscribe')
+      .query({ token: knownToken });
     expect(res.status).toBe(200);
     expect(res.headers['content-type']).toMatch(/text\/html/);
     expect(res.text).toMatch(/Unsubscribed/);
@@ -154,11 +167,14 @@ describeDatabase('newsletter subscribe/unsubscribe (real DB)', () => {
     await request(app).post('/api/newsletter/subscribe')
       .set('X-Forwarded-For', freshIp())
       .send({ email: address, locale: 'en', source: 'footer' });
-    const row = await rowFor(address);
-    await request(app).get('/api/newsletter/unsubscribe').query({ token: row.unsubscribe_token });
+    const knownToken = 'd'.repeat(64);
+    await pool.query(
+      'UPDATE newsletter_subscribers SET unsubscribe_token = $1 WHERE email = $2',
+      [hashBearerToken(knownToken), address]);
+    await request(app).get('/api/newsletter/unsubscribe').query({ token: knownToken });
     const res = await request(app)
       .get('/api/newsletter/unsubscribe')
-      .query({ token: row.unsubscribe_token });
+      .query({ token: knownToken });
     expect(res.status).toBe(200);
     expect(res.text).toMatch(/Unsubscribed/);
   });

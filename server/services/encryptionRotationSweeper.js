@@ -30,6 +30,8 @@ const { encryptEin } = require('../security/businessEin');
 const {
   encryptPlate, encryptSignature, encryptBirthYear,
 } = require('../security/phase2IdentityFields');
+const { hashBearerToken, BEARER_TOKEN_SURFACES } = require('../security/bearerTokens');
+const { blindIndex } = require('../utils/blindIndex');
 
 const V1_SQL_PATTERN = '^[0-9a-fA-F]{32}:[0-9a-fA-F]{32}:';
 
@@ -188,6 +190,8 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
     vehiclePlate: { converted: 0, errors: 0, remainingPlaintext: 0 },
     signatures: { converted: 0, errors: 0, remainingPlaintext: 0 },
     birthYear: { converted: 0, errors: 0, remainingPlaintext: 0 },
+    bearerTokens: { converted: 0, errors: 0, remainingPlaintext: 0, bySurface: {} },
+    contactBlindIndexes: { converted: 0, errors: 0, remainingPlaintext: 0 },
   };
   const limit = batchSize * maxBatches;
 
@@ -502,6 +506,96 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
     }
   }
 
+  // Bearer tokens (D-2640): legacy plaintext token columns convert in
+  // place to the v1 stored hash, guarded on the exact old value. New
+  // writes already store the hash; dual-read covers the window. A row
+  // that cannot convert is counted and left untouched.
+  for (const surface of BEARER_TOKEN_SURFACES) {
+    surfaces.bearerTokens.bySurface[surface.key] = { converted: 0, errors: 0, remainingPlaintext: 0 };
+    const where = `${quoteIdent(surface.column)} IS NOT NULL AND ${quoteIdent(surface.column)} <> ''
+          AND ${quoteIdent(surface.column)} NOT LIKE 'v1.%'`;
+    const { rows } = await db.query(
+      `SELECT ${quoteIdent(surface.pk)} AS pk, ${quoteIdent(surface.column)} AS value
+         FROM ${qualifiedTable(surface.table)} WHERE ${where} LIMIT $1`,
+      [dryRun ? limit : batchSize]);
+    if (dryRun) {
+      surfaces.bearerTokens.converted += rows.length;
+      surfaces.bearerTokens.bySurface[surface.key].converted = rows.length;
+      surfaces.bearerTokens.bySurface[surface.key].remainingPlaintext = rows.length;
+      continue;
+    }
+    let remaining = rows;
+    for (let batch = 0; batch < maxBatches && remaining.length; batch += 1) {
+      let progressed = 0;
+      for (const row of remaining) {
+        try {
+          const { rowCount } = await db.query(
+            `UPDATE ${qualifiedTable(surface.table)}
+                SET ${quoteIdent(surface.column)} = $1
+              WHERE ${quoteIdent(surface.pk)} = $2 AND ${quoteIdent(surface.column)} = $3`,
+            [hashBearerToken(String(row.value)), row.pk, row.value]);
+          if (rowCount === 1) {
+            surfaces.bearerTokens.converted += 1;
+            surfaces.bearerTokens.bySurface[surface.key].converted += 1;
+            progressed += 1;
+          }
+        } catch (err) {
+          surfaces.bearerTokens.errors += 1;
+          surfaces.bearerTokens.bySurface[surface.key].errors += 1;
+          logger.error('Plaintext sweep: bearer token left untouched', {
+            table: surface.table, column: surface.column, rowId: row.pk, error: err.message,
+          });
+        }
+      }
+      if (!progressed) break;
+      if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+      ({ rows: remaining } = await db.query(
+        `SELECT ${quoteIdent(surface.pk)} AS pk, ${quoteIdent(surface.column)} AS value
+           FROM ${qualifiedTable(surface.table)} WHERE ${where} LIMIT $1`,
+        [batchSize]));
+    }
+  }
+
+  // Contact blind indexes (D-2642): backfill pending-registration
+  // email/phone HMAC indexes from the plaintext columns, guarded on
+  // the exact email/phone read. Plaintext columns stay named debt.
+  {
+    const where = 'email_blind_index IS NULL OR phone_blind_index IS NULL';
+    const { rows } = await db.query(
+      `SELECT id, email, phone FROM pending_registrations WHERE ${where} LIMIT $1`,
+      [dryRun ? limit : batchSize]);
+    if (dryRun) {
+      surfaces.contactBlindIndexes.converted = rows.length;
+    } else {
+      let remaining = rows;
+      for (let batch = 0; batch < maxBatches && remaining.length; batch += 1) {
+        let progressed = 0;
+        for (const row of remaining) {
+          try {
+            const { rowCount } = await db.query(
+              `UPDATE pending_registrations
+                  SET email_blind_index = $1, phone_blind_index = $2
+                WHERE id = $3 AND email = $4 AND phone IS NOT DISTINCT FROM $5`,
+              [blindIndex('contact-email', 'email', row.email),
+                blindIndex('contact-phone', 'phone', row.phone),
+                row.id, row.email, row.phone]);
+            if (rowCount === 1) { surfaces.contactBlindIndexes.converted += 1; progressed += 1; }
+          } catch (err) {
+            surfaces.contactBlindIndexes.errors += 1;
+            logger.error('Plaintext sweep: contact blind index left untouched', {
+              rowId: row.id, error: err.message,
+            });
+          }
+        }
+        if (!progressed) break;
+        if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+        ({ rows: remaining } = await db.query(
+          `SELECT id, email, phone FROM pending_registrations WHERE ${where} LIMIT $1`,
+          [batchSize]));
+      }
+    }
+  }
+
   if (!dryRun) {
     const counts = await db.query(
       `SELECT
@@ -526,7 +620,25 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
              WHERE (proposer_signature_data IS NOT NULL AND proposer_signature_data <> '')
                 OR (decider_signature_data IS NOT NULL AND decider_signature_data <> ''))) AS signatures,
          (SELECT COUNT(*)::int FROM verify_identities
-           WHERE birth_year IS NOT NULL) AS birth_year`,
+           WHERE birth_year IS NOT NULL) AS birth_year,
+         ((SELECT COUNT(*)::int FROM pending_registrations
+             WHERE token IS NOT NULL AND token <> '' AND token NOT LIKE 'v1.%')
+          + (SELECT COUNT(*)::int FROM users
+             WHERE email_verify_token IS NOT NULL AND email_verify_token <> ''
+               AND email_verify_token NOT LIKE 'v1.%')
+          + (SELECT COUNT(*)::int FROM business_invite_tokens
+             WHERE token IS NOT NULL AND token <> '' AND token NOT LIKE 'v1.%')
+          + (SELECT COUNT(*)::int FROM email_unsubscribe_tokens
+             WHERE token IS NOT NULL AND token <> '' AND token NOT LIKE 'v1.%')
+          + (SELECT COUNT(*)::int FROM newsletter_subscribers
+             WHERE unsubscribe_token IS NOT NULL AND unsubscribe_token <> ''
+               AND unsubscribe_token NOT LIKE 'v1.%')
+          + (SELECT COUNT(*)::int FROM learner_portfolio_links
+             WHERE token IS NOT NULL AND token <> '' AND token NOT LIKE 'v1.%')
+          + (SELECT COUNT(*)::int FROM learner_application_result_links
+             WHERE token IS NOT NULL AND token <> '' AND token NOT LIKE 'v1.%')) AS bearer_tokens,
+         (SELECT COUNT(*)::int FROM pending_registrations
+           WHERE email_blind_index IS NULL OR phone_blind_index IS NULL) AS contact_blind_indexes`,
       [V1_SQL_PATTERN]);
     surfaces.ccpaExports.remainingPlaintext = counts.rows[0].ccpa;
     surfaces.pushTokens.remainingPlaintext = counts.rows[0].push;
@@ -536,6 +648,8 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
     surfaces.vehiclePlate.remainingPlaintext = counts.rows[0].vehicle_plate;
     surfaces.signatures.remainingPlaintext = counts.rows[0].signatures;
     surfaces.birthYear.remainingPlaintext = counts.rows[0].birth_year;
+    surfaces.bearerTokens.remainingPlaintext = counts.rows[0].bearer_tokens;
+    surfaces.contactBlindIndexes.remainingPlaintext = counts.rows[0].contact_blind_indexes;
   } else {
     surfaces.pushTokens.remainingPlaintext = surfaces.pushTokens.converted;
     surfaces.integrationTokens.remainingPlaintext = surfaces.integrationTokens.converted;
@@ -544,6 +658,8 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
     surfaces.vehiclePlate.remainingPlaintext = surfaces.vehiclePlate.converted;
     surfaces.signatures.remainingPlaintext = surfaces.signatures.converted;
     surfaces.birthYear.remainingPlaintext = surfaces.birthYear.converted;
+    surfaces.bearerTokens.remainingPlaintext = surfaces.bearerTokens.converted;
+    surfaces.contactBlindIndexes.remainingPlaintext = surfaces.contactBlindIndexes.converted;
   }
 
   const converted = Object.values(surfaces).reduce((n, x) => n + x.converted, 0);

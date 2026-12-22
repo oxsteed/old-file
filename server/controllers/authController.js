@@ -40,6 +40,8 @@ const signupIntent = require('../services/access/signupIntent');
 const accessModeGate = require('../services/access/modeGate');
 const { readDeviceFingerprint } = require('../utils/deviceFingerprint'); // Review P2-6-F12
 const { normalizeStoredPublicUrl } = require('../utils/storage');
+const { issueBearerToken, bearerTokenCandidates, isStoredBearerHash } = require('../security/bearerTokens');
+const { blindIndex } = require('../utils/blindIndex');
 const { liftExpiredSuspension } = require('../utils/suspension');
 const {
   isValidReferralLinkCode,
@@ -125,6 +127,10 @@ function registrationMetadata(pending, sentAt, otpExpires) {
 // other's count, an active lock is never extended or cleared by a racing
 // failure, and attempts survive resends (see resend paths below).
 async function bumpPendingOtpFailure(token) {
+  // Internal callers may already hold the stored form (resume reads the
+  // row by email); match it exactly instead of through candidates,
+  // which refuse stored-shaped presented values by design (D-2640).
+  const candidates = isStoredBearerHash(token) ? [token] : bearerTokenCandidates(token);
   const { rows } = await pool.query(
     `UPDATE pending_registrations SET
         otp_attempts = COALESCE(otp_attempts, 0) + 1,
@@ -132,10 +138,10 @@ async function bumpPendingOtpFailure(token) {
           WHEN COALESCE(otp_attempts, 0) + 1 >= 3 THEN NOW() + interval '1 hour'
           ELSE otp_locked_until
         END
-      WHERE token = $1
+      WHERE token = ANY($1::text[])
         AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
       RETURNING otp_attempts, otp_locked_until`,
-    [token],
+    [candidates],
   );
   return rows[0] || null;
 }
@@ -1689,27 +1695,31 @@ async function startRegistration(req, res) {
       });
     }
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-    const token = crypto.randomBytes(32).toString('hex');
+    const { token, stored: storedToken } = issueBearerToken();
     const normalizedState = stateTrim || null;
     const normalizedZip = normalized.zip || null;
     const { rows: insertRows } = await pool.query(
       `INSERT INTO pending_registrations (
          token, email, password_hash, first_name, last_name, phone, zip_code,
          address_line1, city, state, country,
-         age_confirmed, role, referral_ref, default_mode, signup_intent, signup_return_to, referral_link_code
-       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)
+         age_confirmed, role, referral_ref, default_mode, signup_intent, signup_return_to, referral_link_code,
+         email_blind_index, phone_blind_index
+       ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20)
        ON CONFLICT (email) DO UPDATE SET
          token = $1, password_hash = $3, first_name = $4, last_name = $5, phone = $6, zip_code = $7,
          address_line1 = $8, city = $9, state = $10, country = $11,
          age_confirmed = $12, role = $13, referral_ref = $14, default_mode = $15,
+         email_blind_index = $19, phone_blind_index = $20,
          signup_intent = $16, signup_return_to = $17, referral_link_code = $18, updated_at = NOW(),
          expires_at = NOW() + interval '30 minutes', otp_code = NULL, otp_expires_at = NULL
        RETURNING id, expires_at`,
       [
-        token, normalized.email, passwordHash, normalized.firstName, normalized.lastName, formattedPhone, normalizedZip,
+        storedToken, normalized.email, passwordHash, normalized.firstName, normalized.lastName, formattedPhone, normalizedZip,
         normalized.addressLine1, normalized.city, normalizedState, normalized.country,
         normalized.ageConfirmed, dbRole, normalized.ref, storedMode,
         intentFields ? intentFields.intent : null, intentFields ? intentFields.returnTo : null, referralLinkCode,
+        blindIndex('contact-email', 'email', normalized.email),
+        blindIndex('contact-phone', 'phone', formattedPhone),
       ],
     );
     if (insertRows.length === 0) {
@@ -1734,7 +1744,7 @@ async function acceptTerms(req, res) {
     // 404. No pending row exists for a decoy, so this runs before the lookup.
     if (isDecoyRegistrationToken(token, email)) return decoyRegistrationResponse(res);
     const { rows } = await pool.query(
-      'SELECT * FROM pending_registrations WHERE token = $1 AND expires_at > NOW()', [token]
+      'SELECT * FROM pending_registrations WHERE token = ANY($1::text[]) AND expires_at > NOW()', [bearerTokenCandidates(token)]
     );
     if (rows.length === 0) return res.status(404).json({ error: 'Invalid or expired registration', code: 'registration_expired' });
     const pending = rows[0];
@@ -1761,12 +1771,12 @@ async function acceptTerms(req, res) {
               terms_acceptance_ua = $4, otp_code = $5, otp_expires_at = $6,
               signup_device_fingerprint = $7,
               otp_attempts = COALESCE(otp_attempts, 0)
-        WHERE token = $1
+        WHERE token = ANY($1::text[])
           AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
           AND (otp_last_sent_at IS NULL
                OR otp_last_sent_at <= NOW() - ($8::int * interval '1 millisecond'))
         RETURNING otp_locked_until`,
-      [token, termsVersion, ip, userAgent, otpHash, otpExpires, readDeviceFingerprint(req), OTP_RESEND_COOLDOWN_MS]
+      [bearerTokenCandidates(token), termsVersion, ip, userAgent, otpHash, otpExpires, readDeviceFingerprint(req), OTP_RESEND_COOLDOWN_MS]
     );
     if (!claimedTerms.length) {
       return res.status(429).json({ error: 'Please wait before requesting another code.', code: 'resend_cooldown',
@@ -1777,7 +1787,7 @@ async function acceptTerms(req, res) {
       return res.status(503).json({ error: 'Unable to send OTP. Please try again.', code: 'otp_send_failed' });
     }
     const sentAt = new Date();
-    await pool.query('UPDATE pending_registrations SET otp_last_sent_at = NOW() WHERE token = $1', [token]);
+    await pool.query('UPDATE pending_registrations SET otp_last_sent_at = NOW() WHERE token = ANY($1::text[])', [bearerTokenCandidates(token)]);
     res.json({ message: 'Terms accepted, OTP sent', ...registrationMetadata(pending, sentAt, otpExpires) });
   } catch (err) {
     logger.error('Accept terms error', { err });
@@ -1791,7 +1801,7 @@ async function verifyRegistrationOTP(req, res) {
     if (!token || !otp) return res.status(400).json({ error: 'Token and OTP required', code: 'otp_required' });
     if (isDecoyRegistrationToken(token, email)) return decoyRegistrationResponse(res);
     const { rows } = await pool.query(
-      'SELECT * FROM pending_registrations WHERE token = $1 AND expires_at > NOW()', [token]
+      'SELECT * FROM pending_registrations WHERE token = ANY($1::text[]) AND expires_at > NOW()', [bearerTokenCandidates(token)]
     );
     if (rows.length === 0) return res.status(404).json({ error: 'Invalid or expired registration', code: 'registration_expired' });
     const pending = rows[0];
@@ -1921,7 +1931,7 @@ async function verifyRegistrationOTP(req, res) {
     // Dec 1 audit batch (A5): attach prior guest career applications the
     // same way, once the email is verified on the account.
     claimGuestApplications(pool, user);
-    const { rows: delRows } = await pool.query('DELETE FROM pending_registrations WHERE token = $1 RETURNING id', [token]);
+    const { rows: delRows } = await pool.query('DELETE FROM pending_registrations WHERE token = ANY($1::text[]) RETURNING id', [bearerTokenCandidates(token)]);
     if (delRows.length === 0) {
       // Pentest fix: the pending-registration token is bearer-equivalent;
       // it must not be written to logs.
@@ -2041,7 +2051,7 @@ async function resendRegistrationOTP(req, res) {
     const { token, email } = req.body;
     if (isDecoyRegistrationToken(token, email)) return decoyRegistrationResponse(res);
     const { rows } = await pool.query(
-      'SELECT * FROM pending_registrations WHERE token = $1 AND expires_at > NOW()', [token]
+      'SELECT * FROM pending_registrations WHERE token = ANY($1::text[]) AND expires_at > NOW()', [bearerTokenCandidates(token)]
     );
     if (rows.length === 0) return res.status(404).json({ error: 'Invalid or expired registration', code: 'registration_expired' });
     const pending = rows[0];
@@ -2063,12 +2073,12 @@ async function resendRegistrationOTP(req, res) {
     const { rows: claimedResend } = await pool.query(
       `UPDATE pending_registrations
           SET otp_code = $2, otp_expires_at = $3
-        WHERE token = $1
+        WHERE token = ANY($1::text[])
           AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
           AND (otp_last_sent_at IS NULL
                OR otp_last_sent_at <= NOW() - ($4::int * interval '1 millisecond'))
         RETURNING id`,
-      [token, otpHash, otpExpires, OTP_RESEND_COOLDOWN_MS]
+      [bearerTokenCandidates(token), otpHash, otpExpires, OTP_RESEND_COOLDOWN_MS]
     );
     if (!claimedResend.length) {
       return res.status(429).json({ error: 'Please wait before requesting another code.', code: 'resend_cooldown',
@@ -2082,7 +2092,7 @@ async function resendRegistrationOTP(req, res) {
       return res.status(503).json({ error: 'Unable to send OTP. Please try again.', code: 'otp_send_failed' });
     }
     const sentAt = new Date();
-    await pool.query('UPDATE pending_registrations SET otp_last_sent_at = NOW() WHERE token = $1', [token]);
+    await pool.query('UPDATE pending_registrations SET otp_last_sent_at = NOW() WHERE token = ANY($1::text[])', [bearerTokenCandidates(token)]);
     res.json({ message: 'OTP resent', ...registrationMetadata(pending, sentAt, otpExpires) });
   } catch (err) {
     logger.error('Resend OTP error', { err });
@@ -2108,8 +2118,10 @@ async function resumeRegistration(req, res) {
     const invalid = () => res.status(400).json({ error: 'Invalid or expired code', code: 'otp_invalid' });
     if (!email || !otp) return invalid();
     const { rows } = await pool.query(
-      `SELECT * FROM pending_registrations WHERE email = $1 AND expires_at > NOW() ORDER BY updated_at DESC LIMIT 1`,
-      [email],
+      `SELECT * FROM pending_registrations
+        WHERE (email_blind_index = $2 OR email = $1) AND expires_at > NOW()
+        ORDER BY updated_at DESC LIMIT 1`,
+      [email, blindIndex('contact-email', 'email', email)],
     );
     if (rows.length === 0) return invalid();
     const pending = rows[0];
@@ -2132,9 +2144,18 @@ async function resumeRegistration(req, res) {
       return res.status(400).json({ error: 'Invalid or expired OTP', code: expired ? 'otp_expired' : 'otp_invalid',
         attemptsRemaining: 3 - newAttempts, ...registrationMetadata(pending) });
     }
+    // The stored token is a hash (D-2640) and cannot be handed back, so
+    // resume rotates it: the OTP proof mints a fresh token, guarded on
+    // the exact stored form so a racing resume cannot both win.
+    const rotated = issueBearerToken();
+    const { rowCount: rotatedCount } = await pool.query(
+      'UPDATE pending_registrations SET token = $1 WHERE id = $2 AND token = $3',
+      [rotated.stored, pending.id, pending.token],
+    );
+    if (!rotatedCount) return invalid();
     // Deliberately no password and no OTP in the response.
     return res.json({
-      token: pending.token,
+      token: rotated.token,
       otpSent: true,
       draft: {
         firstName: pending.first_name || '',
@@ -2178,12 +2199,9 @@ async function forgotPassword(req, res) {
       return res.json(genericResponse);
     }
 
-    const resetToken = crypto.randomBytes(32).toString('hex');
+    const { token: resetToken, stored: resetTokenHash } = issueBearerToken();
     const resetExpires = new Date(Date.now() + 60 * 60 * 1000); // 1 hour
-
-    // M1: store only the SHA-256 of the reset token (mirrors the email-change
-    // flow). The plaintext token travels only inside the emailed link.
-    const resetTokenHash = crypto.createHash('sha256').update(resetToken).digest('hex');
+    // D-2640: store only the v1 bearer hash; plaintext travels in the link.
     await pool.query(
       `UPDATE users
        SET reset_token = $1, reset_token_expires = $2, updated_at = NOW()
@@ -2216,14 +2234,14 @@ async function resetPassword(req, res) {
     }
 
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-    // M1: compare against the stored SHA-256; the plaintext token never
-    // touches the database.
-    const presentedTokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    // D-2640 dual-read: v1 hash or legacy bare SHA-256; reset tokens
+    // were never plaintext, so plaintext stays out of the query.
+    const presentedTokenCandidates = bearerTokenCandidates(token, { legacyPlaintext: false });
     const { rows: resetUsers } = await pool.query(
       `SELECT id FROM users
-       WHERE reset_token = $1
+       WHERE reset_token = ANY($1::text[])
          AND reset_token_expires > NOW()`,
-      [presentedTokenHash],
+      [presentedTokenCandidates],
     );
     if (resetUsers.length === 0) {
       return res.status(400).json({ error: 'Reset link is invalid or expired.' });
@@ -2250,10 +2268,10 @@ async function resetPassword(req, res) {
              reset_token_expires = NULL,
              updated_at = NOW()
          WHERE id = $3
-           AND reset_token = $2
+           AND reset_token = ANY($2::text[])
            AND reset_token_expires > NOW()
          RETURNING id`,
-        [passwordHash, presentedTokenHash, resetUsers[0].id]
+        [passwordHash, presentedTokenCandidates, resetUsers[0].id]
       );
       if (!result.rows.length) return result;
 
@@ -2738,10 +2756,8 @@ async function changeEmail(req, res, next) {
     }
 
     // Generate verification tokens for both old and new email
-    const oldEmailToken = crypto.randomBytes(32).toString('hex');
-    const newEmailToken = crypto.randomBytes(32).toString('hex');
-    const oldTokenHash = crypto.createHash('sha256').update(oldEmailToken).digest('hex');
-    const newTokenHash = crypto.createHash('sha256').update(newEmailToken).digest('hex');
+    const { token: oldEmailToken, stored: oldTokenHash } = issueBearerToken();
+    const { token: newEmailToken, stored: newTokenHash } = issueBearerToken();
 
     // Store pending email change (not applied yet). A fresh request resets
     // both per-side confirmations (Dec 2 audit batch, A4/D-1100).
@@ -2825,9 +2841,8 @@ async function confirmEmailChange(req, res, next) {
       const conditions = [];
       const params = [req.user.id];
       for (const side of sides) {
-        const hash = crypto.createHash('sha256').update(presented[side]).digest('hex');
-        params.push(hash);
-        conditions.push(`email_change_${side}_token = $${params.length}`);
+        params.push(bearerTokenCandidates(presented[side], { legacyPlaintext: false }));
+        conditions.push(`email_change_${side}_token = ANY($${params.length}::text[])`);
       }
       const { rows } = await client.query(
         `SELECT id, email, pending_email, email_change_requested_at,

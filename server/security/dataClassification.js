@@ -115,6 +115,7 @@ const OVERRIDES = {
   'public.users.background_check_report_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
   'public.lender_profiles.stripe_bank_payment_method_id': ['S2', 'plaintext-debt', 'phase2-payroll-payout: field-encrypt per spec section 6.4'],
   'public.verify_audit_log.detail': ['S3', 'plaintext-debt', 'phase-jsonb: writer encrypts S2/S3 values per value and fails closed on S1/unknown keys (D-2508); legacy rows dual-read until the JSONB sweep converts them'],
+  'public.writing_style_guides.terms': ['S3', 'plaintext-debt', 'phase-jsonb: writer encrypts owner-typed terms whole under the jsonb DEK (D-2643); legacy plaintext arrays dual-read until the JSONB sweep converts them'],
   // Phase 2 checkpoint 2A (spec 6.5): client secrets and the dead
   // api_webhook_secret are nulled by migration and CHECK-blocked from
   // ever being stored again; checkout resume re-fetches from Stripe.
@@ -123,6 +124,28 @@ const OVERRIDES = {
   'public.business_advanced_settings.api_webhook_secret': ['S1', 'never-stored', 'No reader or writer exists; CHECK (api_webhook_secret IS NULL) blocks re-storage'],
   'public.mobile_push_tokens.token': ['S1', 'plaintext-debt', 'phase2-usable-secrets: legacy plaintext dual-read only; new writes use token_encrypted + token_hash, sweeper nulls this column, drop after zero-plaintext proof'],
   'public.business_webhooks.webhook_secret': ['S1', 'plaintext-debt', 'phase2-usable-secrets: legacy plaintext dual-read only; new writes use webhook_secret_encrypted, sweeper nulls this column, drop after zero-plaintext proof'],
+  // Bearer-token hashing slice (D-2640..D-2643): writers store only
+  // v1.<sha256(domain:token)> via security/bearerTokens; plaintext is
+  // shown once. Legacy plaintext dual-reads until the sweeper converts
+  // it in place, so these columns are hashed, not plaintext debt. The
+  // already-hashed auth columns are recorded truthfully instead of
+  // counting as usable secrets (writers verified 2026-12-22).
+  'public.pending_registrations.token': ['S1', 'hashed', 'v1 bearer hash (D-2640); legacy plaintext dual-read until swept, resume rotates'],
+  'public.users.email_verify_token': ['S1', 'hashed', 'v1 bearer hash (D-2640); legacy plaintext dual-read until swept or consumed'],
+  'public.business_invite_tokens.token': ['S1', 'hashed', 'v1 bearer hash (D-2640); shown once at creation, never listed'],
+  'public.email_unsubscribe_tokens.token': ['S1', 'hashed', 'v1 bearer hash (D-2640); legacy plaintext dual-read until swept or consumed'],
+  'public.newsletter_subscribers.unsubscribe_token': ['S1', 'hashed', 'v1 bearer hash (D-2640); legacy plaintext dual-read until swept'],
+  'public.learner_portfolio_links.token': ['S1', 'hashed', 'v1 bearer hash (D-2640); shown once at creation, list reads tokenOnFile only'],
+  'public.learner_application_result_links.token': ['S1', 'hashed', 'v1 bearer hash (D-2640); shown once at creation, list reads tokenOnFile only'],
+  'public.sms_opt_in_tokens.token': ['S1', 'hashed', 'HMAC hash of the 6-digit code under a server secret (D-2641); legacy bare hash dual-read until expiry'],
+  'public.users.reset_token': ['S1', 'hashed', 'v1 bearer hash (D-2640); legacy bare SHA-256 dual-read until expiry'],
+  'public.users.email_change_old_token': ['S1', 'hashed', 'v1 bearer hash (D-2640); legacy bare SHA-256 dual-read until expiry'],
+  'public.users.email_change_new_token': ['S1', 'hashed', 'v1 bearer hash (D-2640); legacy bare SHA-256 dual-read until expiry'],
+  'public.users.otp_code': ['S1', 'hashed', 'HMAC hash of the 6-digit code under OTP_HMAC_SECRET/JWT_SECRET; plaintext never stored'],
+  'public.pending_registrations.otp_code': ['S1', 'hashed', 'HMAC hash of the 6-digit code under OTP_HMAC_SECRET/JWT_SECRET; plaintext never stored'],
+  'public.sessions.refresh_token': ['S1', 'hashed', 'SHA-256 hash of the refresh token; plaintext only in the client cookie/body'],
+  'public.pending_registrations.email_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-email purpose) for resume/dedupe without reading plaintext email (D-2642)'],
+  'public.pending_registrations.phone_blind_index': ['S2', 'hashed', 'HMAC blind index (contact-phone purpose) for lookup without reading plaintext phone (D-2642)'],
   'public.messages.content': ['S2', 'plaintext-debt', 'phase-messages: field-encrypt with messaging DEK'],
   'public.users.email': ['S2', 'plaintext-debt', 'phase2-contact: encrypt + blind index'],
   'public.users.phone': ['S2', 'plaintext-debt', 'phase2-contact: encrypt + blind index'],

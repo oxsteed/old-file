@@ -12,6 +12,27 @@
 const pool = require('../db');
 const { hasProAccess } = require('../utils/trial');
 const { TONES } = require('./writingAssistant');
+const { encryptJsonbPayload, decryptJsonbPayload } = require('../security/jsonbEncryption');
+
+// D-2643: owner-typed style-guide terms are S3 personal content and
+// encrypt per value (whole array) under the jsonb DEK, bound to the
+// owning user or business. Legacy plaintext arrays dual-read.
+function termsBinding(userId, businessId) {
+  return businessId ? `business:${businessId}` : `user:${userId}`;
+}
+function encryptTerms(cleanTerms, userId, businessId) {
+  return encryptJsonbPayload({ terms: cleanTerms }, {
+    table: 'writing_style_guides', column: 'terms', rowId: termsBinding(userId, businessId),
+  });
+}
+function decryptTerms(stored, userId, businessId) {
+  if (Array.isArray(stored)) return stored; // legacy plaintext dual-read
+  if (!stored || typeof stored !== 'object') return [];
+  const plain = decryptJsonbPayload(stored, {
+    table: 'writing_style_guides', column: 'terms', rowId: termsBinding(userId, businessId),
+  });
+  return Array.isArray(plain.terms) ? plain.terms : [];
+}
 
 function createStore(db = pool) {
   async function getSettings() {
@@ -87,7 +108,7 @@ function createStore(db = pool) {
     return {
       id: rows[0].id,
       businessId: rows[0].business_id,
-      terms: Array.isArray(rows[0].terms) ? rows[0].terms : [],
+      terms: decryptTerms(rows[0].terms, rows[0].user_id, rows[0].business_id),
       tone: rows[0].tone || null,
       updatedAt: rows[0].updated_at,
     };
@@ -113,18 +134,18 @@ function createStore(db = pool) {
            SET user_id = EXCLUDED.user_id, terms = EXCLUDED.terms,
                tone = EXCLUDED.tone, updated_at = NOW()
          RETURNING id, business_id, terms, tone, updated_at`,
-        [userId, businessId, JSON.stringify(cleanTerms), cleanTone])
+        [userId, businessId, JSON.stringify(encryptTerms(cleanTerms, userId, businessId)), cleanTone])
       : await db.query(
         `INSERT INTO writing_style_guides (user_id, business_id, terms, tone, updated_at)
          VALUES ($1, NULL, $2::jsonb, $3, NOW())
          ON CONFLICT (user_id) WHERE business_id IS NULL DO UPDATE
            SET terms = EXCLUDED.terms, tone = EXCLUDED.tone, updated_at = NOW()
          RETURNING id, business_id, terms, tone, updated_at`,
-        [userId, JSON.stringify(cleanTerms), cleanTone]);
+        [userId, JSON.stringify(encryptTerms(cleanTerms, userId, null)), cleanTone]);
     return {
       id: rows[0].id,
       businessId: rows[0].business_id,
-      terms: rows[0].terms,
+      terms: cleanTerms,
       tone: rows[0].tone,
       updatedAt: rows[0].updated_at,
     };
