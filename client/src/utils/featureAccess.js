@@ -39,9 +39,15 @@ export function matchSectorRoute(pathname, sectorRoutes = []) {
 }
 
 function decideFor(state) {
-  if (!state) return 'early_access';
+  // Invite-only is unseen unless invited: the direct route goes home like
+  // an off feature, never to an early-access teaser. The unlinked
+  // /early-access/:key door sent to invitees still redeems codes. A missing
+  // state for a gated route fails closed the same way. Only an invited
+  // person stopped by the identity gate sees the early-access page, which
+  // directs them to re-verify.
+  if (!state) return 'home';
   if (state.allowed) return 'render';
-  if (state.reason === 'off') return 'home';
+  if (state.reason === 'off' || state.reason === 'invite_only') return 'home';
   if (state.reason === 'pro_required') return 'upgrade';
   return 'early_access';
 }
@@ -59,7 +65,7 @@ export function decideRoute(pathname, access) {
   const sectorKey = matchSectorRoute(pathname, access.sectorRoutes);
   if (!featureKey && !sectorKey) return none;
   if (access.loading) return { action: 'loading', featureKey, sectorKey };
-  // Fail closed: a gated path with no answer shows the early-access page.
+  // Fail closed: a gated path with no answer goes home (unseen).
   const order = ['render', 'upgrade', 'early_access', 'home'];
   const featureAction = featureKey ? decideFor(access.features?.[featureKey]) : 'render';
   const sectorAction = sectorKey ? decideFor(access.sectors?.[sectorKey]) : 'render';
@@ -74,13 +80,22 @@ export function decideRoute(pathname, access) {
  * that is off or closed to them are hidden, and while the new-user starter
  * set applies only starter sectors (plus sectors they were invited to) show.
  * Links outside every sector (messages, account, help) always show. Links to
- * a feature that is off are hidden too.
+ * a feature that is off or invite-only for this person are hidden too: the
+ * same predicate filters nav, footer, palette and Discover search.
  */
 export function navLinkVisible(to, access) {
-  if (!access || access.loading || !to) return true;
+  if (!access || !to) return true;
   const path = String(to).split('?')[0];
   const featureKey = matchFeatureRoute(path, access.routes);
-  if (featureKey && access.features?.[featureKey]?.reason === 'off') return false;
+  // While the projection loads, a link into a gated feature stays hidden so
+  // an invite-only destination never flashes to an uninvited person.
+  if (access.loading) return !featureKey;
+  if (featureKey) {
+    const state = access.features?.[featureKey];
+    if (!state || state.visible === false) return false;
+    if (!state.allowed && (state.level === 'invite_only' || state.level === 'off'
+      || state.reason === 'invite_only' || state.reason === 'off')) return false;
+  }
   const sectorKey = matchSectorRoute(path, access.sectorRoutes);
   if (!sectorKey) return true;
   const state = access.sectors?.[sectorKey];

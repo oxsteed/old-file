@@ -326,6 +326,11 @@ async function settleRefund(reservation, providerRefund) {
     if (fullRefund) {
       const { restockStockForOrder } = require('./marketplaceStock');
       await restockStockForOrder(client, reservation.order.id);
+      // D-2478: a full refund releases the promo usage slot in the
+      // same transaction; a partial refund keeps the redemption
+      // (the buyer kept part of the discounted order).
+      await require('./promoRedemptionService').reversePromo(client, {
+        surface: 'marketplace', referenceId: reservation.order.id, reason: 'order_refunded' });
     }
     let returnRefunded = null;
     if (fullRefund) {
@@ -453,7 +458,7 @@ const BONUS_ONLY_REFUNDABLE_STATUSES = REFUNDABLE_STATUSES;
 
 async function probeBonusOnlyOrder(orderId) {
   const { rows } = await pool.query(
-    `SELECT o.id, o.customer_id, o.status, o.total_cents, o.bonus_paid_minor,
+    `SELECT o.id, o.customer_id, o.status, o.total_cents, o.bonus_paid_minor, o.discount_cents,
             o.currency_code,
             mt.id AS transaction_id, mt.amount_cents, mt.payment_intent_id, mt.currency
        FROM marketplace_orders o
@@ -464,9 +469,12 @@ async function probeBonusOnlyOrder(orderId) {
   );
   const row = rows[0] || null;
   if (!row) return null;
+  // D-2478: zero-charge orders settle locally whether Bonus Credit,
+  // a promo, or both covered the total (promo:/bonus: marker).
   const isBonusOnly = Number(row.amount_cents) === 0
-    && String(row.payment_intent_id || '').startsWith('bonus:')
-    && Math.max(0, Number(row.bonus_paid_minor) || 0) > 0;
+    && /^(bonus|promo):/.test(String(row.payment_intent_id || ''))
+    && (Math.max(0, Number(row.bonus_paid_minor) || 0) > 0
+      || Math.max(0, Number(row.discount_cents) || 0) > 0);
   return isBonusOnly ? row : null;
 }
 
@@ -487,11 +495,13 @@ async function reconcileBonusOnlyAftermath(row, orderId) {
   }).catch((err) => logger.warn('[marketplaceRefund] bonus-only earn clawback failed', {
     orderId, error: err.message,
   }));
-  await require('./bonusTenderService').restoreBonusTenderFull({
-    userId: row.customer_id, currencyCode: bonusOnlyCurrency(row),
-    referenceType: 'marketplace_order', referenceId: String(orderId),
-    reason: 'bonus_only_refund',
-  });
+  if (Math.max(0, Number(row.bonus_paid_minor) || 0) > 0) {
+    await require('./bonusTenderService').restoreBonusTenderFull({
+      userId: row.customer_id, currencyCode: bonusOnlyCurrency(row),
+      referenceType: 'marketplace_order', referenceId: String(orderId),
+      reason: 'bonus_only_refund',
+    });
+  }
 }
 
 async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund, reason, actorUserId, requestId, dualApproval, skipDualApproval, expectedRefund, approvalExecution }) {
@@ -513,7 +523,7 @@ async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund
   if (fullRefund !== true
     && !(Number.isSafeInteger(requestedAmountCents) && requestedAmountCents >= totalCents)) {
     throw new AppError(
-      'Partial refunds of bonus-only orders are not supported yet; refund the full order or contact support.',
+      'Partial refunds of zero-charge orders are not supported yet; refund the full order or contact support.',
       409, 'bonus_only_partial_refund_unsupported');
   }
   // Dual approval (ADM-016) applies to bonus money exactly as to
@@ -565,9 +575,10 @@ async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund
     const tx = lockedTx.rows[0];
     if (!tx || Number(tx.order_id) !== Number(orderId)
       || Number(tx.amount_cents) !== 0
-      || !String(tx.payment_intent_id || '').startsWith('bonus:')
-      || Math.max(0, Number(order.bonus_paid_minor) || 0) <= 0) {
-      throw new AppError('Order is not a bonus-only order', 409, 'order_not_bonus_only');
+      || !/^(bonus|promo):/.test(String(tx.payment_intent_id || ''))
+      || (Math.max(0, Number(order.bonus_paid_minor) || 0) <= 0
+        && Math.max(0, Number(order.discount_cents) || 0) <= 0)) {
+      throw new AppError('Order is not a zero-charge order', 409, 'order_not_bonus_only');
     }
     // Execution re-checks the approved total under the lock: the
     // bonus stamp the checker approved is the bonus restored.
@@ -598,6 +609,9 @@ async function settleBonusOnlyRefund({ orderId, requestedAmountCents, fullRefund
     const affiliateVoid = await voidClaimedCommissionsForRefund(client, orderId);
     const { restockStockForOrder } = require('./marketplaceStock');
     await restockStockForOrder(client, orderId);
+    // D-2478: the full zero-charge refund releases the promo slot.
+    await require('./promoRedemptionService').reversePromo(client, {
+      surface: 'marketplace', referenceId: orderId, reason: 'order_refunded' });
     const { markReturnRefunded } = require('./affiliateSupplierReturns');
     const returnRefunded = await markReturnRefunded(client, {
       orderId, actorId: actorUserId || null,

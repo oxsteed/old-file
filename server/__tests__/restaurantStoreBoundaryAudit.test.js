@@ -142,6 +142,11 @@ const REVIEWED = {
   'services/cardStoreForward.js': SCOPED_CALLER,
   'services/runnerJobContract.js': SCOPED_CALLER, // D-2296 SQL fragments/projection only; dashboard/offers callers scope restaurant + location and own-task for non-managers
   'services/runnerCashLedger.js': SCOPED_CALLER, // D-2356 ledger append helper only; settlement/proof/dispute callers resolved restaurant + location scope and locked the scoped row first
+  // Single runner-task creation path: manual caller resolved the location
+  // scope (resolveTaskLocation + assigned-store check) before calling;
+  // automatic POS/online callers pass the already-created order row, whose
+  // restaurant_id/location_id are copied, never a client-sent store id.
+  'services/runnerTaskFactory.js': SCOPED_CALLER,
   'services/runnerActor.js': 'own-user aggregate count only (D-2436); countActiveJobs counts the signed-in runner own assigned tasks across stores for capacity, returns no store data; standing/assignee reads are restaurant-scoped by caller-resolved restaurant',
   // D-2345 offline punch apply; clock-in store resolves through
   // payrollLocation and every punch row is own-user + business scoped

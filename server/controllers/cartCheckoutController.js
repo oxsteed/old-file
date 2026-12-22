@@ -5,7 +5,7 @@ const { withTransaction } = require('../utils/transaction');
 const logger = require('../utils/logger');
 const { sendError, sendValidationError, AppError } = require('../utils/apiError');
 const { calculateTax } = require('../services/taxService');
-const { validateAndApplyDiscount, recordDiscountUsage } = require('../services/discountService');
+const promoRedemption = require('../services/promoRedemptionService');
 const { calculateShipping, isValidShippingAddress } = require('../services/shippingService');
 const { sendOrderConfirmationEmail, sendPaymentReceivedEmail } = require('../services/orderNotificationService');
 const { logAdminAction } = require('../services/auditService');
@@ -278,7 +278,7 @@ async function createPaymentIntent(req, res) {
     if (!cart.rows.length) return sendError(res, 404, 'Cart not found');
 
     const items = await pool.query(
-      `SELECT sci.*, mp.id as product_id, mp.price_cents, mp.affiliate_url, mp.source,
+      `SELECT sci.*, mp.id as product_id, mp.price_cents, mp.category, mp.affiliate_url, mp.source,
               mp.quantity_available, mp.reserved_quantity,
               mp.business_product_id, mp.source_business_id,
               mp.is_active, mp.is_available
@@ -335,26 +335,57 @@ async function createPaymentIntent(req, res) {
       ? calculateShipping(shippingAddress, lineItems.length, 0)
       : 0;
 
-    // Apply discount code if provided
+    // D-2477/D-2478: marketplace promo codes run through the shared
+    // redemption lifecycle (platform-funded, merchandise subtotal is
+    // the fundable cap; tax/shipping are never discounted). This
+    // read-only evaluation prices the checkout; the reservation is
+    // taken under the code row lock inside the order transaction
+    // below and must match this amount or the order rolls back.
+    // A supplied promo that cannot apply fails closed (D-2469)
+    // instead of silently charging the undiscounted total.
     let discountCents = 0;
-    let discountCodeId = null;
-    let discountValidation = null;
-
-    if (discountCode) {
-      const productIds = lineItems.map(item => item.product_id);
-      discountValidation = await validateAndApplyDiscount(discountCode, subtotal, null, productIds);
-      if (!discountValidation.isValid) {
-        // D-2469: a supplied promo that cannot apply fails closed instead
-        // of silently charging the undiscounted total.
-        return sendValidationError(res, { discountCode: discountValidation.message || 'Promo code could not be applied' });
-      }
-      discountCents = discountValidation.discountCents;
-      discountCodeId = discountValidation.codeId;
+    let promoEvaluation = null;
+    const requestedPromoCode = typeof discountCode === 'string' && discountCode.trim()
+      ? discountCode.trim() : null;
+    if (discountCode != null && discountCode !== '' && !requestedPromoCode) {
+      return sendValidationError(res, { discountCode: 'Promo code could not be applied' });
     }
+    if (requestedPromoCode) {
+      // A live reservation on this cart's pending order (resume or
+      // terms-change retire below) must not count against itself.
+      const { rows: [stalePromo] } = await pool.query(
+        `SELECT pr.reference_id FROM promo_redemptions pr
+           JOIN marketplace_orders o ON o.id::text = pr.reference_id
+          WHERE pr.surface = 'marketplace' AND pr.status <> 'reversed'
+            AND UPPER(pr.code) = UPPER($1) AND pr.user_id = $2
+            AND o.cart_id = $3 AND o.customer_id = $2 AND o.status = 'pending'
+          ORDER BY pr.id DESC LIMIT 1`,
+        [requestedPromoCode, userId, cartId]);
+      try {
+        promoEvaluation = await promoRedemption.evaluatePromo(pool, {
+          excludeReferenceId: stalePromo?.reference_id || null,
+          code: requestedPromoCode, userId, surface: 'marketplace',
+          currency: 'USD', grossCents: subtotal, fundableCents: subtotal,
+          eligibleCategories: items.rows.map((i) => i.category).filter(Boolean),
+          eligibleProductIds: lineItems.map((item) => item.product_id),
+        });
+      } catch (promoErr) {
+        if (promoErr && typeof promoErr.code === 'string' && promoErr.code.startsWith('promo_')) {
+          return sendValidationError(res, { discountCode: promoErr.message || 'Promo code could not be applied' });
+        }
+        throw promoErr;
+      }
+      discountCents = promoEvaluation.discountCents;
+    }
+    const promoFields = promoEvaluation ? {
+      promoCode: promoEvaluation.code,
+      promoFundedBy: promoEvaluation.fundedBy,
+      promoLimited: promoEvaluation.limited === true,
+    } : { promoCode: null, promoFundedBy: null, promoLimited: false };
 
     const total = subtotal + tax + shipping - discountCents;
 
-    if (total <= 0) return sendError(res, 400, 'Invalid order total');
+    if (total < 0) return sendError(res, 400, 'Invalid order total');
 
     // Bonus tender (slice D): default-on, opt-out in the UI,
     // capped by spendable balance and total. The seller settles
@@ -399,9 +430,13 @@ async function createPaymentIntent(req, res) {
     const reuse = await withTransaction(pool, async (client) => {
       await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`marketplace-cart-checkout:${cartId}`]);
       const { rows } = await client.query(
-        `SELECT o.id, o.bonus_paid_minor, mt.payment_intent_id
+        `SELECT o.id, o.bonus_paid_minor, o.discount_cents, mt.payment_intent_id,
+                pr.code AS promo_code
            FROM marketplace_orders o
            JOIN marketplace_transactions mt ON mt.order_id = o.id
+           LEFT JOIN promo_redemptions pr
+             ON pr.surface = 'marketplace' AND pr.reference_id = o.id::text
+            AND pr.status <> 'reversed'
           WHERE o.cart_id = $1 AND o.customer_id = $2 AND o.status = 'pending'
             AND o.total_cents = $3 AND o.created_at > NOW() - INTERVAL '30 minutes'
             AND o.fulfillment_method = $4
@@ -412,10 +447,17 @@ async function createPaymentIntent(req, res) {
       );
       return rows[0] || null;
     });
-    if (reuse && Math.max(0, Number(reuse.bonus_paid_minor) || 0) !== bonusPaidMinor) {
-      // Tender terms changed (opt-out toggled or balance moved):
-      // retire the stale pending order, restore its bonus, and
-      // mint a fresh intent on the new terms.
+    // D-2478: reuse is only honest on identical money terms. A promo
+    // added, removed, or swapped (even at the same total) retires the
+    // stale order and releases its reservation in the same
+    // transaction, so a per-user/global slot is never double-held.
+    const reusePromoMismatch = reuse && (
+      Math.max(0, Number(reuse.discount_cents) || 0) !== discountCents
+      || String(reuse.promo_code || '').toUpperCase() !== String(promoFields.promoCode || '').toUpperCase());
+    if (reuse && (reusePromoMismatch
+      || Math.max(0, Number(reuse.bonus_paid_minor) || 0) !== bonusPaidMinor)) {
+      // Tender/promo terms changed: retire the stale pending order,
+      // restore its bonus, release its promo, mint a fresh intent.
       await cancelIntentVerified(reuse.payment_intent_id);
       const retired = await withTransaction(pool, async (client) => {
         const { rows: cancelled } = await client.query(
@@ -423,7 +465,11 @@ async function createPaymentIntent(req, res) {
             WHERE id = $1 AND status = 'pending' RETURNING id`,
           [reuse.id],
         );
-        if (cancelled.length) await releaseStockForOrder(client, reuse.id);
+        if (cancelled.length) {
+          await releaseStockForOrder(client, reuse.id);
+          await promoRedemption.reversePromo(client, {
+            surface: 'marketplace', referenceId: reuse.id, reason: 'checkout_terms_changed' });
+        }
         return cancelled.length > 0;
       });
       if (!retired) {
@@ -483,7 +529,11 @@ async function createPaymentIntent(req, res) {
               RETURNING id`,
             [reuse.id],
           );
-          if (cancelled.length) await releaseStockForOrder(client, reuse.id);
+          if (cancelled.length) {
+            await releaseStockForOrder(client, reuse.id);
+            await promoRedemption.reversePromo(client, {
+              surface: 'marketplace', referenceId: reuse.id, reason: 'checkout_intent_unusable' });
+          }
           return cancelled.length > 0;
         });
         // Slice C MED: gate on the RETIRED order's bonus, not the
@@ -519,6 +569,7 @@ async function createPaymentIntent(req, res) {
           discount: discountCents,
           fees: 0,
           promoApplied: discountCents > 0,
+          ...promoFields,
           taxIsEstimate: false,
           shippingIsEstimate: false,
           cashback_preview: cashbackPreview,
@@ -591,6 +642,30 @@ async function createPaymentIntent(req, res) {
       // conditional update refuses oversell atomically; a refusal
       // rolls the whole order back and surfaces as out_of_stock.
       await reserveStockForOrder(client, orderId, lineItems);
+      // D-2478: reserve the promo in the same transaction as the
+      // order (code row locked, limits counted from the ledger). A
+      // discount that moved since the read-only evaluation rolls
+      // the whole order back instead of charging unpriced terms.
+      if (promoEvaluation) {
+        let reservation;
+        try {
+          reservation = await promoRedemption.reservePromo(client, {
+            code: requestedPromoCode, userId, surface: 'marketplace',
+            referenceId: orderId, idempotencyKey: `marketplace:${orderId}:promo`,
+            currency: 'USD', grossCents: subtotal, fundableCents: subtotal,
+            eligibleCategories: items.rows.map((i) => i.category).filter(Boolean),
+            eligibleProductIds: lineItems.map((item) => item.product_id),
+          });
+        } catch (promoErr) {
+          if (promoErr && typeof promoErr.code === 'string' && promoErr.code.startsWith('promo_')) {
+            throw new AppError(promoErr.message, 409, promoErr.code);
+          }
+          throw promoErr;
+        }
+        if (reservation.discountCents !== discountCents) {
+          throw new AppError('Promo terms changed; review your order again', 409, 'promo_terms_changed');
+        }
+      }
       if (bonusPaidMinor > 0) {
         await client.query(
           'UPDATE marketplace_orders SET bonus_spend_reference = $2 WHERE id = $1',
@@ -616,15 +691,16 @@ async function createPaymentIntent(req, res) {
     }
 
     if (chargeTotal <= 0) {
-      // Full-bonus order: no Stripe intent exists to confirm, so
-      // the order settles paid here, stock commits, and the earn
-      // base already excludes the bonus portion.
+      // Zero-charge order (Bonus Credit and/or a promo covering the
+      // whole total): no Stripe intent exists to confirm, so the
+      // order settles paid here, stock commits, the promo redeems,
+      // and the earn base already excludes discount/bonus portions.
       await withTransaction(pool, async (client) => {
         await client.query(
           `INSERT INTO marketplace_transactions
              (order_id, payment_intent_id, amount_cents, currency, status, completed_at)
            VALUES ($1, $2, 0, 'usd', 'succeeded', CURRENT_TIMESTAMP)`,
-          [order.id, `bonus:${order.id}`],
+          [order.id, bonusPaidMinor > 0 ? `bonus:${order.id}` : `promo:${order.id}`],
         );
         const transitioned = await client.query(
           `UPDATE marketplace_orders
@@ -636,6 +712,7 @@ async function createPaymentIntent(req, res) {
           throw new AppError('Order state changed while settling bonus payment', 409, 'order_state_conflict');
         }
         await commitStockForOrder(client, order.id);
+        await promoRedemption.markRedeemed(client, { surface: 'marketplace', referenceId: order.id });
         const { emitDomainEvent, commerceEventProps } = require('../growth/emit');
         await emitDomainEvent(client, 'marketplace.order_paid', commerceEventProps({
           id: order.id, amount_minor: 0, currency: 'USD',
@@ -650,7 +727,7 @@ async function createPaymentIntent(req, res) {
         action: 'marketplace_order_paid',
         targetType: 'marketplace_order',
         targetId: String(order.id),
-        description: `Marketplace order ${order.id} paid in full with Bonus Credit (${bonusPaidMinor} USD minor)`,
+        description: `Marketplace order ${order.id} settled with no card charge (bonus ${bonusPaidMinor}, promo discount ${discountCents} USD minor)`,
         before: { status: 'pending' },
         after: { status: 'paid', amount_cents: 0, bonus_paid_minor: bonusPaidMinor, currency: 'usd' },
         throwOnError: true,
@@ -665,7 +742,8 @@ async function createPaymentIntent(req, res) {
         success: true,
         data: {
           orderId: order.id,
-          paidByBonus: true,
+          paidByBonus: bonusPaidMinor > 0,
+          paidInFull: true,
           status: 'paid',
           total,
           charge_total: 0,
@@ -676,6 +754,7 @@ async function createPaymentIntent(req, res) {
           discount: discountCents,
           fees: 0,
           promoApplied: discountCents > 0,
+          ...promoFields,
           taxIsEstimate: false,
           shippingIsEstimate: false,
           cashback_preview: cashbackPreview,
@@ -697,10 +776,24 @@ async function createPaymentIntent(req, res) {
         orderId: order.id.toString(),
         cartId: cartId.toString(),
         userId: userId.toString(),
-        ...(bonusPaidMinor > 0 ? { bonus_paid_minor: String(bonusPaidMinor) } : {})
+        ...(bonusPaidMinor > 0 ? { bonus_paid_minor: String(bonusPaidMinor) } : {}),
+        ...(discountCents > 0 ? {
+          promo_discount_cents: String(discountCents),
+          promo_code: promoFields.promoCode,
+          promo_funded_by: promoFields.promoFundedBy,
+        } : {})
       }
     }, { idempotencyKey: `marketplace-order-pi:${order.id}` });
     const validatedPaymentIntent = requirePaymentIntentHandoff(paymentIntent);
+    if (discountCents > 0) {
+      await promoRedemption.attachProviderReference(
+        pool,
+        (await pool.query(
+          `SELECT id FROM promo_redemptions
+            WHERE surface = 'marketplace' AND reference_id = $1 AND status = 'reserved'`,
+          [String(order.id)])).rows[0]?.id,
+        validatedPaymentIntent.id);
+    }
 
     // Store transaction record (amount is the cash charge; refund
     // caps and earn reconcile key on it).
@@ -727,6 +820,7 @@ async function createPaymentIntent(req, res) {
         discount: discountCents,
         fees: 0,
         promoApplied: discountCents > 0,
+        ...promoFields,
         taxIsEstimate: false,
         shippingIsEstimate: false,
         cashback_preview: cashbackPreview,
@@ -768,7 +862,11 @@ async function createPaymentIntent(req, res) {
             RETURNING id`,
           [order.id]
         );
-        if (cancelled.length) await releaseStockForOrder(client, order.id);
+        if (cancelled.length) {
+          await releaseStockForOrder(client, order.id);
+          await promoRedemption.reversePromo(client, {
+            surface: 'marketplace', referenceId: order.id, reason: 'checkout_intent_failed' });
+        }
         return cancelled.length > 0;
       }).catch((cancelError) => {
         logger.error('Failed to cancel marketplace order after checkout error', {
@@ -789,6 +887,9 @@ async function createPaymentIntent(req, res) {
       return sendError(res, 409, error.message, error.code);
     }
     logger.error('Error creating payment intent', { error });
+    if (error instanceof AppError && typeof error.code === 'string' && error.code.startsWith('promo_')) {
+      return sendValidationError(res, { discountCode: error.message });
+    }
     if (error instanceof AppError) {
       return sendError(res, error.status, error.message, error.code);
     }
@@ -914,6 +1015,8 @@ async function confirmPayment(req, res) {
           );
           // MK-02: commit the reservation with the paid transition.
           await commitStockForOrder(client, orderId);
+          // D-2478: the promo redeems with the paid transition.
+          await promoRedemption.markRedeemed(client, { surface: 'marketplace', referenceId: orderId });
         }
 
         if (transitioned.rows.length) {

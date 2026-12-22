@@ -4,6 +4,7 @@ import adminApi from '../../../lib/adminApi';
 import { useAbortableFetch } from '../../lib/useAbortableFetch';
 import AdminErrorState from '../../lib/AdminErrorState';
 import ConfirmDialog from '../../lib/ConfirmDialog';
+import { requestStepUpCode } from '../../../components/stepup/stepUpPrompt';
 
 const TABS = ['all', 'pending', 'processing', 'completed', 'failed', 'reversed'];
 const PAGE_SIZE = 20;
@@ -70,7 +71,7 @@ export default function AffiliatePayouts() {
       const challengeResponse = await adminApi.post(`/affiliate/${payout.id}/stepup-challenges`, {});
       const challengeId = challengeResponse.data?.challenge?.id;
       if (!challengeId) throw new Error(t('affiliatePayouts.stepupFailed'));
-      const code = window.prompt(t('affiliatePayouts.stepupPrompt'));
+      const code = await requestStepUpCode({ body: t('affiliatePayouts.stepupPrompt') });
       if (!code?.trim()) throw new Error(t('affiliatePayouts.stepupRequired'));
       const { data: body } = await adminApi.post(`/affiliate/${payout.id}/process`, {
         stepupChallengeId: challengeId,

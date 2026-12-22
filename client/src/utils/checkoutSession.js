@@ -142,9 +142,9 @@ export function attachCheckoutIntent(session, intent, stripePromise = null) {
     stripePromise,
     intentError: '',
     cardConfirmed: false,
-    phase: intent.paidByBonus ? CHECKOUT_PHASES.PAID : CHECKOUT_PHASES.READY,
-    cardPaid: intent.paidByBonus
-      ? { orderId: intent.orderId, status: 'paid', paidByBonus: true }
+    phase: (intent.paidByBonus || intent.paidInFull) ? CHECKOUT_PHASES.PAID : CHECKOUT_PHASES.READY,
+    cardPaid: (intent.paidByBonus || intent.paidInFull)
+      ? { orderId: intent.orderId, status: 'paid', paidByBonus: Boolean(intent.paidByBonus), paidInFull: Boolean(intent.paidInFull) }
       : session.cardPaid,
   };
 }

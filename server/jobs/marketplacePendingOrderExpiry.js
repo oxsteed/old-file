@@ -78,6 +78,9 @@ async function runMarketplacePendingOrderExpiry({ stripe = null } = {}) {
           );
           if (!cancelled.length) return false;
           await releaseStockForOrder(client, row.id);
+          // D-2478: expiry releases the promo reservation.
+          await require('../services/promoRedemptionService').reversePromo(client, {
+            surface: 'marketplace', referenceId: row.id, reason: 'checkout_expired' });
           return cancelled[0];
         });
         if (moved && Math.max(0, Number(moved.bonus_paid_minor) || 0) > 0) {

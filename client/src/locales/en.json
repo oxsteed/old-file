@@ -20341,6 +20341,9 @@
     "promoNone": "None applied",
     "promoApplied": "Promo applied: -{{amount}}",
     "promoInvalid": "That promo code could not be applied. No discount was added.",
+    "promoHint": "Applied to the merchandise subtotal when you continue to payment. Tax and shipping are not discounted.",
+    "promoRemove": "Remove code",
+    "promoPending": "Code entered. It is checked and applied when you continue to payment; an invalid code stops checkout with no discount added.",
     "creditTitle": "OxSteed Credit and cashback",
     "creditNone": "No Bonus Credit is applied to this order.",
     "cashbackNone": "No cashback preview is available for this order.",
@@ -50792,6 +50795,15 @@
   "helperProfileEdit": {
     "title": "Edit profile"
   },
+  "stepUp": {
+      "title": "Verify it's you",
+      "body": "Enter the verification code to authorize this action.",
+      "codeLabel": "Verification code",
+      "verify": "Verify",
+      "verifying": "Verifying…",
+      "cancel": "Cancel",
+      "failed": "That code was not accepted. Enter a fresh code and try again."
+  },
   "helperPayouts": {
     "title": "Payouts",
     "loading": "Loading your balance…",
@@ -50827,6 +50839,10 @@
     "requesting": "Requesting…",
     "instantButton": "Pay out {{amount}} now",
     "confirm": "Send {{amount}} to your bank now?",
+    "stepupEmailBody": "Send {{amount}} to your bank now? We emailed you a verification code. Enter it to authorize this payout.",
+    "stepupTotpBody": "Send {{amount}} to your bank now? Enter the current code from your authenticator app to authorize this payout.",
+    "stepupSubmit": "Pay out {{amount}}",
+    "stepupFailed": "Verification failed. No payout was sent. Request a fresh code and try again.",
     "noBalance": "No balance is available for instant payout yet.",
     "requested": "Instant payout of {{amount}} requested.",
     "failed": "Couldn't request the payout. Try again later.",

@@ -226,7 +226,7 @@ const METRICS = Object.freeze({
     definition: `SUM(discount_cents) FROM promo_redemptions WHERE status = 'redeemed' AND redeemed_at in the period, grouped by currency`,
     dimensions: ['period'],
     owner: 'platform/growth',
-    notes: 'Checkout promo codes (decision 2). Reserved and reversed (refunded/cancelled) redemptions are excluded; platform_funded_cents splits jobs/bookings from restaurant-funded food.',
+    notes: 'Checkout promo codes (decision 2). Reserved and reversed (refunded/cancelled) redemptions are excluded; platform_funded_cents splits jobs/bookings/marketplace from restaurant-funded food.',
   }),
   // Growth engine metrics (Demand & Sales Engine spec 21.1). Executable SQL
   // lives in queryBuilder.js (buildGrowthMetric) and financialMetrics.js;

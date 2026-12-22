@@ -141,4 +141,21 @@ const TABLES = ['users', 'discount_codes', 'promo_redemptions'];
     ({ rows: metric } = await db.query(built.text, built.params));
     expect(metric[0]).toMatchObject({ promo_discount_cents: '300', redemptions: 1 });
   });
+
+  test('marketplace surface reserves platform-funded and reverses (D-2477)', async () => {
+    await code('MKTDB', { type: 'fixed_cents', amount: 400, surfaces: ['marketplace'] });
+    const r = await tx((c) => promo.reservePromo(c, { code: 'MKTDB', userId: alice,
+      surface: 'marketplace', referenceId: '777', currency: 'USD', grossCents: 5000,
+      fundableCents: 5000, idempotencyKey: 'marketplace:777:promo' }));
+    expect(r.discountCents).toBe(400);
+    const { rows } = await db.query(
+      `SELECT surface, funded_by, status FROM promo_redemptions WHERE code='MKTDB'`);
+    expect(rows).toEqual([{ surface: 'marketplace', funded_by: 'platform', status: 'reserved' }]);
+    await expect(db.query(`UPDATE promo_redemptions SET funded_by='restaurant' WHERE code='MKTDB'`))
+      .rejects.toMatchObject({ code: '23514' });
+    expect(await promo.markRedeemed(db, { surface: 'marketplace', referenceId: '777' })).toBe(1);
+    expect(await promo.reversePromo(db, { surface: 'marketplace', referenceId: '777', reason: 'order_refunded' })).toBe(1);
+    const { rows: [c] } = await db.query(`SELECT usage_count FROM discount_codes WHERE code='MKTDB'`);
+    expect(c.usage_count).toBe(0);
+  });
 });

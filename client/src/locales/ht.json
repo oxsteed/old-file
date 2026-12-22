@@ -20260,6 +20260,9 @@
     "promoNone": "Pa gen ki aplike",
     "promoApplied": "Pwomo aplike: -{{amount}}",
     "promoInvalid": "Kòd pwomo sa a pa ka aplike. Pa gen rabè ki ajoute.",
+    "promoHint": "Li aplike sou soutotal pwodwi yo lè w kontinye ale peye. Taks ak livrezon pa gen rabè.",
+    "promoRemove": "Retire kòd la",
+    "promoPending": "Kòd antre. Yo verifye l epi aplike l lè w kontinye ale peye; yon kòd ki pa valab kanpe peman an san rabè.",
     "creditTitle": "Kredi OxSteed ak remiz",
     "creditNone": "Pa gen Kredi Bonis ki aplike sou kòmand sa a.",
     "cashbackNone": "Pa gen apèsi remiz pou kòmand sa a.",
@@ -50792,6 +50795,15 @@
   "helperProfileEdit": {
     "title": "Modifye pwofil"
   },
+  "stepUp": {
+      "title": "Verifye se ou",
+      "body": "Antre kòd verifikasyon an pou otorize aksyon sa a.",
+      "codeLabel": "Kòd verifikasyon",
+      "verify": "Verifye",
+      "verifying": "N ap verifye…",
+      "cancel": "Anile",
+      "failed": "Kòd sa a pa aksepte. Antre yon nouvo kòd epi eseye ankò."
+  },
   "helperPayouts": {
     "title": "Peman",
     "loading": "N ap chaje balans ou…",
@@ -50827,6 +50839,10 @@
     "requesting": "N ap mande…",
     "instantButton": "Touche {{amount}} kounye a",
     "confirm": "Voye {{amount}} nan bank ou kounye a?",
+    "stepupEmailBody": "Voye {{amount}} nan bank ou kounye a? Nou voye yon kòd verifikasyon ba ou pa imèl. Antre li pou otorize peman sa a.",
+    "stepupTotpBody": "Voye {{amount}} nan bank ou kounye a? Antre kòd aktyèl aplikasyon otantifikatè ou a pou otorize peman sa a.",
+    "stepupSubmit": "Touche {{amount}}",
+    "stepupFailed": "Verifikasyon an echwe. Pa gen peman ki voye. Mande yon nouvo kòd epi eseye ankò.",
     "noBalance": "Poko gen balans disponib pou peman imedya.",
     "requested": "Yo mande yon peman imedya {{amount}}.",
     "failed": "Nou pa t ka mande peman an. Eseye ankò pita.",

@@ -20260,6 +20260,9 @@
     "promoNone": "Ninguno aplicado",
     "promoApplied": "Promoción aplicada: -{{amount}}",
     "promoInvalid": "Ese código no se pudo aplicar. No se agregó ningún descuento.",
+    "promoHint": "Se aplica al subtotal de productos cuando continúas al pago. Los impuestos y el envío no tienen descuento.",
+    "promoRemove": "Quitar código",
+    "promoPending": "Código ingresado. Se verifica y se aplica cuando continúas al pago; un código no válido detiene el pago sin agregar descuento.",
     "creditTitle": "Crédito OxSteed y reembolso",
     "creditNone": "No se aplica Crédito Bonus a este pedido.",
     "cashbackNone": "No hay vista previa de reembolso para este pedido.",
@@ -50792,6 +50795,15 @@
   "helperProfileEdit": {
     "title": "Editar perfil"
   },
+  "stepUp": {
+      "title": "Verifica tu identidad",
+      "body": "Escribe el código de verificación para autorizar esta acción.",
+      "codeLabel": "Código de verificación",
+      "verify": "Verificar",
+      "verifying": "Verificando…",
+      "cancel": "Cancelar",
+      "failed": "Ese código no fue aceptado. Escribe un código nuevo e inténtalo de nuevo."
+  },
   "helperPayouts": {
     "title": "Pagos",
     "loading": "Cargando tu saldo…",
@@ -50827,6 +50839,10 @@
     "requesting": "Solicitando…",
     "instantButton": "Cobrar {{amount}} ahora",
     "confirm": "¿Enviar {{amount}} a tu banco ahora?",
+    "stepupEmailBody": "¿Enviar {{amount}} a tu banco ahora? Te enviamos un código de verificación por correo. Escríbelo para autorizar este pago.",
+    "stepupTotpBody": "¿Enviar {{amount}} a tu banco ahora? Escribe el código actual de tu aplicación autenticadora para autorizar este pago.",
+    "stepupSubmit": "Cobrar {{amount}}",
+    "stepupFailed": "La verificación falló. No se envió ningún pago. Solicita un código nuevo e inténtalo de nuevo.",
     "noBalance": "Aún no hay saldo disponible para pago instantáneo.",
     "requested": "Se solicitó un pago instantáneo de {{amount}}.",
     "failed": "No se pudo solicitar el pago. Inténtalo más tarde.",

@@ -4,10 +4,11 @@
  * layout, so both the lazy palette module (commandPaletteItems.js) and the
  * Discover page can build the same index. One implementation, two doors.
  */
-import { getLaunchRedirect } from './launchScope';
-import { paletteAllowedDestinations, isPalettePageVisible, derivePalettePages } from './paletteVisibility';
-import { CLIENT_PAGE_EXTRAS, CLIENT_ACTIONS } from './paletteRegistry';
+import { getLaunchRedirect } from './launchScope.js';
+import { paletteAllowedDestinations, isPalettePageVisible, derivePalettePages } from './paletteVisibility.js';
+import { CLIENT_PAGE_EXTRAS, CLIENT_ACTIONS } from './paletteRegistry.js';
 import { filterVisiblePageLinks } from './pageVisibilityMatch.js';
+import { navLinkVisible } from './featureAccess.js';
 
 /**
  * Build the client palette's pages and actions for a projection.
@@ -21,7 +22,7 @@ import { filterVisiblePageLinks } from './pageVisibilityMatch.js';
  * the paths the nav does not render; an extra carrying `requires` still
  * shows only when the projection offers one of those destinations.
  */
-export function buildPaletteIndex(t, projection, { isAdmin = false } = {}) {
+export function buildPaletteIndex(t, projection, { isAdmin = false, featureAccess = null } = {}) {
   const allowed = paletteAllowedDestinations(projection, { isAdmin });
   const pages = [];
   const seen = new Set();
@@ -69,8 +70,13 @@ export function buildPaletteIndex(t, projection, { isAdmin = false } = {}) {
   // whose destination path is hidden. The filter is a no-op until the
   // one-per-session hidden-patterns fetch resolves. SWEEP-1: signed-in
   // admins see pages as normal, so the filter is skipped for them.
+  // Invite-only is unseen unless invited, in search too: drop every entry
+  // whose destination the feature-access projection hides for this person
+  // (the same predicate the navbar and footer use). Admins previewing as
+  // another audience get that audience's projection, so no admin bypass.
+  const inviteVisible = (entry) => navLinkVisible(entry.path, featureAccess);
   return {
-    pages: filterVisiblePageLinks(pages, { isAdmin }),
-    actions: filterVisiblePageLinks(actions, { isAdmin }),
+    pages: filterVisiblePageLinks(pages.filter(inviteVisible), { isAdmin }),
+    actions: filterVisiblePageLinks(actions.filter(inviteVisible), { isAdmin }),
   };
 }

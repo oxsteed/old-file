@@ -106,11 +106,18 @@ async function loadGrantForReview(user, grantId, db = pool) {
  */
 async function listChangeQueue(user, { kind = 'suspended', limit = 25, after = null } = {}) {
   if (!QUEUE_KINDS.includes(kind)) throw err(400, 'validation_failed', 'Unknown queue kind.', { fields: { kind: 'invalid' } });
+  // Reviewer 851-900 re-audit: a malformed cursor is a client bug, never
+  // a silent restart at page one (the access and provisioning queues
+  // already 400 the same way). Validated before any read so a bad cursor
+  // cannot masquerade as an empty or first page.
+  if (after != null && after !== '' && !/^\d{1,18}$/.test(String(after))) {
+    throw err(400, 'validation_failed', 'Invalid cursor.', { fields: { after: 'invalid' } });
+  }
   const lim = Math.max(1, Math.min(100, Number(limit) || 25));
   const reviewer = await loadReviewer(user);
   const caps = reviewableCapabilities(reviewer);
   if (!caps.length) return { items: [], total: 0, nextCursor: null, kind };
-  const afterId = /^\d{1,18}$/.test(String(after || '')) ? Number(after) : null;
+  const afterId = after != null && after !== '' ? Number(after) : null;
 
   if (kind === 'followups') {
     const where = ['f.status = \'pending\'', 'c.capability = ANY($1::text[])'];
