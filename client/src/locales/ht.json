@@ -34960,7 +34960,20 @@
           "excluded_premium_currency": "Yo te anrejistre yon prim chanjman orè nan yon lòt lajan epi li pa nan total sa a.",
           "other_currency_tips": "Gen kèk poubwa ou te genyen nan yon lòt lajan epi yo liste separe, san konvèsyon."
         },
-        "statusPaid": "Peye"
+        "statusPaid": "Peye",
+        "tipPoolTitle": "Kijan yo pataje tip ou yo",
+        "tipPoolOff": "Pataj tip la fèmen. Ou kenbe tip ou yo, apa nenpòt pataj ki anba a.",
+        "tipPoolRule": "{{percent}}% ale bay {{target}}, separe selon {{basis}}.",
+        "tipPoolTargetPool": "fon komen an",
+        "basisEqual": "pati egal",
+        "basisHours": "èdtan travay",
+        "basisGrossTips": "tip brit",
+        "estimateFinalTitle": "Estimasyon konpare ak peman final la",
+        "estimateFinalNote": "Estimasyon ou pou peryòd sa a bò kote peman final menm peryòd la. Yo montre diferans la, yo pa janm kache li.",
+        "estimateLabel": "Estimasyon",
+        "finalLabel": "Final",
+        "differenceLabel": "Diferans",
+        "noFinal": "Pa gen peman final ki kouvri egzakteman peryòd sa a ankò, kidonk pa gen anyen onèt pou konpare."
       },
       "schedule": {
         "title": "Orè mwen",
@@ -34973,7 +34986,10 @@
         "acknowledged": "Konfime",
         "needsAcknowledgement": "Poko konfime",
         "changedSinceAcknowledgement": "Chanje depi ou te konfime",
-        "acknowledgeError": "Pa t ka konfime chif sa a. Eseye ankò."
+        "acknowledgeError": "Pa t ka konfime chif sa a. Eseye ankò.",
+        "version": "Vèsyon {{version}}",
+        "versionRate": "Pri ki friz nan vèsyon sa a: {{rate}} pa èdtan",
+        "versionRules": "Règ ki friz nan vèsyon sa a: {{code}}"
       },
       "availability": {
         "title": "Disponibilite mwen",
@@ -36378,6 +36394,15 @@
           "scopeLabel": "Limit fon tip la",
           "scopeAll": "Tout magazen (fon restoran an)",
           "scopeHint": "Fon pa yon magazen ranplase fon restoran an pou magazen sa a. Lòt magazen yo kenbe fon restoran an."
+        },
+        "ackQueue": {
+          "title": "Konfimasyon chif yo",
+          "intro": "Chif yo pibliye nan 60 jou k ap vini yo ak si chak manm te konfime vèsyon aktyèl la.",
+          "empty": "Pa gen chif pibliye nan 60 jou k ap vini yo.",
+          "truncated": "Se premye chif yo sèlman k ap parèt. Diminye kantite magazen pou wè rès la.",
+          "loadError": "Yo pa t ka chaje konfimasyon yo.",
+          "summary": "{{acknowledged}} konfime, {{needs}} poko konfime, {{changed}} chanje depi konfimasyon an",
+          "version": "Vèsyon {{version}}"
         },
         "exceptions": {
           "title": "Eksepsyon pa anplwaye",

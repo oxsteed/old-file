@@ -187,6 +187,12 @@ describe('finding 9: a manager cannot decide their own shift swap', () => {
           start_time: '09:00:00', end_time: '17:00:00', location_id: null, restaurant_id: null,
         }] };
       }
+      if (s.includes('business_staff_shift_versions')) {
+        // D-2602: published shift whose latest version matches its terms.
+        const { shiftFingerprint } = require('../services/restaurantPortalSchedulePay');
+        const terms = { shift_date: '2027-01-15', start_time: '09:00:00', end_time: '17:00:00', role_label: null, location_id: null };
+        return { rows: [{ id: 3, user_id: requester, ...terms, published_at: '2027-01-01T00:00:00Z', cancelled_at: null, version_fingerprint: shiftFingerprint(terms), version_user_id: requester, version_number: 1 }] };
+      }
       if (s.includes('AS start_at')) {
         return { rows: [{ start_at: '2027-01-15T14:00:00.000Z', end_at: '2027-01-15T22:00:00.000Z' }] };
       }

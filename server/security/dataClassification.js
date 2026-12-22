@@ -210,6 +210,13 @@ const OVERRIDES = {
   'public.food_order_quotes.payment_mode': ['O1', 'plaintext-justified', 'Closed canonical payment-mode enum validated by normalizeFoodPaymentMode before persisting; not user content.'],
   'public.food_order_quotes.order_source': ['O1', 'plaintext-justified', 'Closed order-source enum (mobile/web/kiosk/counter/tablet) validated before persisting; not user content.'],
   'public.food_order_quotes.snapshot': ['O1', 'plaintext-justified', 'Server-priced quote snapshot written by one call site: cent amounts, menu item ids, and quantities only; no user content.'],
+  // Portal shift versions (D-2600): source is a closed CHECK enum set
+  // only by the capture trigger, and rule_snapshot is written only by
+  // that trigger from jurisdiction/labor-policy numeric parameters; no
+  // user content. The frozen hourly wage and role label stay named
+  // payroll/personal debt like their source columns.
+  'public.business_staff_shift_versions.source': ['O1', 'plaintext-justified', 'Closed source enum (published/edited/cancelled/reassigned/backfill) CHECK-constrained and set only by the capture trigger; not user content.'],
+  'public.business_staff_shift_versions.rule_snapshot': ['O1', 'plaintext-justified', 'Trigger-written snapshot of jurisdiction and labor-policy numeric parameters only; no user content.'],
   // Local Economy P1 (D-2499): registry display names/slugs/codes are
   // public-by-design directory fields shown to invited residents; actor
   // FKs and service-generated idempotency keys are operational; the meter
