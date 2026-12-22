@@ -50,7 +50,7 @@ describe('discover search routes', () => {
       .mockResolvedValueOnce({ rows: [{ id: 1, first_name: 'Local', last_name: 'Helper' }] })
       .mockResolvedValueOnce({ rows: [] })
       .mockResolvedValueOnce({ rows: [] })
-      .mockResolvedValueOnce({ rows: [{ id: 2, title: 'Local business' }] });
+      .mockResolvedValueOnce({ rows: [{ id: 2, title: 'Local business', service_city: 'Springfield', service_state: 'OH' }] });
     const result = await request(buildApp()).get('/api/discover/popular?type=business&city=Springfield&state=OH');
     expect(result.status).toBe(200);
     expect(result.body.results.map(item => item.type)).toEqual(['business']);

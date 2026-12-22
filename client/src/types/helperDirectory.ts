@@ -194,6 +194,8 @@ export interface DirectoryFilters {
   /** miles; 0 = any */
   maxDistance: number;
   zipCode: string;
+  /** Typed location text carried from search when coordinates are unresolved (D-2475) */
+  locationText: string;
   /** Coordinates from browser geolocation or a geocoded location input */
   lat: number | null;
   lng: number | null;
@@ -214,6 +216,7 @@ export const DEFAULT_FILTERS: DirectoryFilters = {
   priceRange: null,
   maxDistance: 60,
   zipCode: '',
+  locationText: '',
   lat: null,
   lng: null,
   availableToday: false,

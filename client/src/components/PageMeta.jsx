@@ -6,6 +6,7 @@
 import { Helmet } from 'react-helmet-async';
 import { useTranslation } from 'react-i18next';
 import { getPublicSiteUrl, toAbsoluteUrl } from '../utils/seoDescription';
+import { legalLocalizedPaths } from '../shared/legalLinks.js';
 
 const SITE_NAME = 'OxSteed';
 const TWITTER_HANDLE = '@oxsteed';
@@ -15,11 +16,7 @@ const LOCALIZED_PATHS = new Set([
   '/', '/about', '/careers', '/join', '/jobs', '/helpers', '/how-it-works', '/delivery', '/restaurants',
   '/consulting-intake', '/direct', '/direct/services', '/direct/request-quote',
   '/direct/view-quote',
-  '/support/escalation', '/terms', '/privacy', '/security', '/accessibility',
-  '/enforcement-policy', '/do-not-sell', '/cookie-policy',
-  '/legal/background-check', '/legal/arbitration', '/legal/escrow-policy',
-  '/legal/account-termination', '/legal/dispute-resolution',
-  '/legal/independent-contractor',
+  '/support/escalation', ...legalLocalizedPaths(),
 ]);
 
 function getLocalizedPath(pathname) {

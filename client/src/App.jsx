@@ -38,6 +38,7 @@ import { lazyWithRetry } from './utils/lazyWithRetry';
 import { settingsAccessRedirectTarget } from './utils/settingsAccessRedirect';
 import { subscribeSocketReconnect } from './hooks/useSocket';
 import { routeLoaders } from './utils/routePrefetch';
+import { RESERVED_ROUTE_ALIASES } from './shared/legalLinks.js';
 const ImpersonatePage = lazyWithRetry(() => import('./pages/ImpersonatePage'));
 // Page Visibility (D-1763): admin-only banner, lazy so its code stays out
 // of the PWA startup bundle; it renders null for everyone except admins
@@ -801,7 +802,7 @@ export default function App() {
                     <Route path="/kits/:kitId"             element={<Guarded><KitPreviewPage /></Guarded>} />
                     <Route path="/cart/:cartId"           element={<Guarded><ProtectedRoute><PageShell><ShoppingCartPage /></PageShell></ProtectedRoute></Guarded>} />
                     <Route path="/shared-cart/:shareToken" element={<Guarded><PageShell><SharedCartPage /></PageShell></Guarded>} />
-                    <Route path="/checkout/:cartId"       element={<Guarded><ProtectedRoute><RouteErrorBoundary><PageShell><CheckoutPage /></PageShell></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/checkout/:cartId"       element={<Guarded><ProtectedRoute><RouteErrorBoundary><PageShell hideFooter><CheckoutPage /></PageShell></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     {/* Marketplace order detail lives under /marketplace/orders, NOT
                         /checkout: the order page is buyer-scoped and read-only, and
                         keeping it out of the /checkout prefix avoids coupling it to
@@ -853,6 +854,12 @@ export default function App() {
                     <Route path="/legal/arbitration"           element={<Guarded><ArbitrationPage /></Guarded>} />
                     <Route path="/legal/escrow-policy"         element={<Guarded><EscrowPolicyPage /></Guarded>} />
                     <Route path="/legal/credit-terms"          element={<Guarded><CreditTermsPage /></Guarded>} />
+                    {/* D-2470: reserved aliases redirect to the canonical legal
+                        path from the shared registry; aliases are never
+                        indexable destinations of their own. */}
+                    {RESERVED_ROUTE_ALIASES.map(({ alias, canonical }) => (
+                      <Route key={alias} path={alias} element={<Navigate to={canonical} replace />} />
+                    ))}
                     <Route path="/legal/account-termination"   element={<Guarded><AccountTerminationPage /></Guarded>} />
                     <Route path="/legal/dispute-resolution"    element={<Guarded><DisputeResolutionPage /></Guarded>} />
                     <Route path="/legal/independent-contractor" element={<Guarded><IndependentContractorPage /></Guarded>} />

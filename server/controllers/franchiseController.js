@@ -7561,7 +7561,7 @@ async function escalateTicketToTerritory(req, res, { asAdmin = false } = {}) {
         await notifyFranchiseAdmins({
           applicationId: id, type: 'franchise_exception_escalated',
           params: { ticketNumber: escalated.ticket.ticket_number },
-          actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+          actionUrl: '/admin/super/franchises', excludeUserId: req.user?.id,
           idempotencyKey: `franchise-exception-escalated:${escalated.escalation.id}:admin`,
         });
       }
@@ -9053,7 +9053,7 @@ async function createPolicyQuestion(req, res) {
       await client.query('COMMIT');
       await notifyFranchiseAdmins({
         applicationId: id, type: 'franchise_escalation_created', params: { kind: 'policy question' },
-        actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+        actionUrl: '/admin/super/franchises', excludeUserId: req.user?.id,
         idempotencyKey: `franchise-policy-question:${ticket.id}`,
       });
       // G12S-B4 (D-2395): a member creator reads back only their own
@@ -9379,7 +9379,7 @@ async function cancelOpsBooking(req, res) {
       await notifyFranchiseAdmins({
         applicationId: id, type: 'franchise_ops_appointment_updated',
         params: { transition: 'cancelled', startsAt: rows[0].starts_at.toISOString() },
-        actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+        actionUrl: '/admin/super/franchises', excludeUserId: req.user?.id,
         idempotencyKey: `franchise-ops-appointment:${slotId}:cancelled:admin`,
       });
       const opsAppointments = await fetchOpsAppointments(id);
@@ -9747,7 +9747,7 @@ async function escalateTraining(req, res, { asAdmin = false } = {}) {
       await client.query('COMMIT');
       await notifyFranchiseAdmins({
         applicationId: id, type: 'franchise_escalation_created', params: { kind: 'training' },
-        actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+        actionUrl: '/admin/super/franchises', excludeUserId: req.user?.id,
         idempotencyKey: `franchise-training-escalated:${escalated.escalation.id}:admin`,
       });
       if (escalated.escalation.member_user_id
@@ -11781,7 +11781,7 @@ async function createCandidateLocation(req, res, { asAdmin = false } = {}) {
       if (!asAdmin) {
         await notifyFranchiseAdmins({
           applicationId: id, type: 'franchise_candidate_proposed', params: {},
-          actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+          actionUrl: '/admin/super/franchises', excludeUserId: req.user?.id,
           idempotencyKey: `franchise-candidate-proposed:${rows[0].id}`,
         });
       }
@@ -13454,7 +13454,7 @@ async function createHandoff(req, res) {
       });
       await notifyFranchiseAdmins({
         applicationId: id, type: 'franchise_handoff_initiated', params: {},
-        actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+        actionUrl: '/admin/super/franchises', excludeUserId: req.user?.id,
         idempotencyKey: `franchise-handoff-initiated:${rows[0].id}:admin`,
       });
       const handoffs = await buildHandoffs(id);
@@ -13807,7 +13807,7 @@ async function acceptHandoff(req, res) {
       await client.query('COMMIT');
       await notifyFranchiseAdmins({
         applicationId: id, type: 'franchise_handoff_initiated', params: {},
-        actionUrl: '/admin/franchise', excludeUserId: req.user?.id,
+        actionUrl: '/admin/super/franchises', excludeUserId: req.user?.id,
         idempotencyKey: `franchise-handoff-accepted:${handoffId}:admin`,
       });
       return res.json({ handoff: updated[0] });

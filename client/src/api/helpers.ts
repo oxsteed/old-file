@@ -53,7 +53,8 @@ export async function fetchHelpers(
     params.minPrice = filters.priceRange[0];
     params.maxPrice = filters.priceRange[1];
   }
-  if (filters.lat !== null && filters.lng !== null) {
+  if (filters.locationText) params.location = filters.locationText;
+  if (filters.lat !== null && filters.lng !== null && !(filters.lat === 0 && filters.lng === 0)) {
     params.lat = filters.lat;
     params.lng = filters.lng;
     params.radius = filters.maxDistance || 60;

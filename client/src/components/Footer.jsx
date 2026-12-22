@@ -16,6 +16,8 @@ import { useSupportWorkspaceAccess } from '../hooks/useSupportWorkspaceAccess';
 import useAccessProjection from '../hooks/useAccessProjection';
 import { getSiteLinks } from '../api/siteLinks';
 import { resolveVisitorLocation, FALLBACK_LOCATION } from '../utils/visitorLocation';
+import { legalLinksForSurface } from '../shared/legalLinks.js';
+import { isPageHiddenCached } from '../utils/pageVisibilityMatch.js';
 import './Footer.css';
 
 // Below the fold on every page: keep the newsletter form out of the
@@ -212,20 +214,12 @@ export default function Footer() {
           <div className="site-footer__bottom-copy">
             <p className="site-footer__copyright">&copy; {year} {t('footer.copyrightSuffix')}<br />{neighborsLine}</p>
             <nav className="site-footer__legal-links" aria-label={t('footer.legal')}>
-              <FooterLink to="/terms">{t('footer.terms')}</FooterLink>
-              <span className="site-footer__legal-sep" aria-hidden="true">·</span>
-              <FooterLink to="/legal/credit-terms">{t('footer.creditTerms')}</FooterLink>
-              <span className="site-footer__legal-sep" aria-hidden="true">·</span>
-              <FooterLink to="/privacy">{t('footer.privacy')}</FooterLink>
-              <span className="site-footer__legal-sep" aria-hidden="true">·</span>
-              <FooterLink to="/security">{t('footer.security')}</FooterLink>
-              <span className="site-footer__legal-sep" aria-hidden="true">·</span>
-              <FooterLink to="/cookie-policy">{t('footer.cookiePolicy')}</FooterLink>
-              <span className="site-footer__legal-sep" aria-hidden="true">·</span>
-              <FooterLink to="/do-not-sell">{t('footer.doNotSell')}</FooterLink>
-              <span className="site-footer__legal-sep" aria-hidden="true">·</span>
-              <FooterLink to="/accessibility">{t('footer.accessibility')}</FooterLink>
-              <span className="site-footer__legal-sep" aria-hidden="true">·</span>
+              {legalLinksForSurface('footer', { isHidden: isPageHiddenCached }).map((link) => (
+                <span key={link.key} className="site-footer__legal-item">
+                  <FooterLink to={link.path}>{t(link.labelKey)}</FooterLink>
+                  <span className="site-footer__legal-sep" aria-hidden="true">·</span>
+                </span>
+              ))}
               <button
                 type="button"
                 onClick={openSettings}

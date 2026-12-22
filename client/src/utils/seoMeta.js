@@ -19,6 +19,8 @@
 // are emitted as {origin}{path}?lang={locale} for es/fr/ht/ar, and as the
 // bare path for en and x-default, exactly like the sitemap.
 
+import { LEGAL_LINKS, legalLocalizedPaths } from '../shared/legalLinks.js';
+
 export const SEO_LOCALES = Object.freeze(['en', 'es', 'fr', 'ht', 'ar']);
 
 export const SITE_NAME = 'OxSteed';
@@ -76,11 +78,7 @@ export function hreflangAlternates(path) {
 const LOCALIZED_PATHS = new Set([
   '/', '/about', '/careers', '/join', '/jobs', '/helpers', '/how-it-works', '/delivery', '/restaurants',
   '/food', '/consulting-intake', '/direct', '/direct/services', '/direct/request-quote',
-  '/support/escalation', '/terms', '/privacy', '/security', '/accessibility',
-  '/enforcement-policy', '/do-not-sell', '/cookie-policy',
-  '/legal/background-check', '/legal/arbitration', '/legal/escrow-policy',
-  '/legal/account-termination', '/legal/dispute-resolution',
-  '/legal/independent-contractor',
+  '/support/escalation', ...legalLocalizedPaths(),
 ]);
 
 export function isLocalizedPath(path) {
@@ -142,20 +140,10 @@ const INDEXABLE_ROUTES = [
   { pattern: /^\/business\/[^/]+\/careers$/, key: 'careers' },
   { pattern: /^\/careers$/, key: 'careers' },
   { pattern: /^\/help\/.+$/, key: 'help' },
-  { pattern: /^\/terms$/, key: 'terms' },
-  { pattern: /^\/privacy\/upcoming$/, key: 'privacy' },
-  { pattern: /^\/privacy$/, key: 'privacy' },
-  { pattern: /^\/security$/, key: 'security' },
-  { pattern: /^\/accessibility$/, key: 'accessibility' },
-  { pattern: /^\/cookie-policy$/, key: 'cookiePolicy' },
-  { pattern: /^\/do-not-sell$/, key: 'doNotSell' },
-  { pattern: /^\/enforcement-policy$/, key: 'enforcementPolicy' },
-  { pattern: /^\/legal\/background-check$/, key: 'legalBackgroundCheck' },
-  { pattern: /^\/legal\/arbitration$/, key: 'legalArbitration' },
-  { pattern: /^\/legal\/escrow-policy$/, key: 'legalEscrowPolicy' },
-  { pattern: /^\/legal\/account-termination$/, key: 'legalAccountTermination' },
-  { pattern: /^\/legal\/dispute-resolution$/, key: 'legalDisputeResolution' },
-  { pattern: /^\/legal\/independent-contractor$/, key: 'legalIndependentContractor' },
+  ...LEGAL_LINKS.filter((link) => link.sitemap && link.visibility === 'public').map((link) => ({
+    pattern: new RegExp('^' + link.path.split('/').join('\\/') + '$'),
+    key: link.seoKey,
+  })),
   { pattern: /^\/join$/, key: 'join' },
   { pattern: /^\/status$/, key: 'status' },
   { pattern: /^\/delivery$/, key: 'delivery' },

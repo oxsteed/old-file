@@ -24,6 +24,7 @@ const { getPublicSiteUrl } = require('../utils/publicSiteUrl');
 const { isPageHidden } = require('../services/pageVisibility');
 const { rootSlugPath, typedProfilePath } = require('../utils/profileSlug');
 const { publicToolGateSql } = require('../utils/toolRentalVisibility');
+const { legalSitemapPaths, legalLocalizedPaths } = require('../validation/legalLinks');
 
 const SUPPORTED_LANGUAGES = ['en', 'es', 'fr', 'ht', 'ar'];
 
@@ -107,20 +108,10 @@ router.get('/', async (_req, res) => {
         { loc: `${origin}/media/communities`, changefreq: 'daily', priority: '0.6', localized: false },
         { loc: `${origin}/media/creator`, changefreq: 'monthly', priority: '0.5', localized: false },
       ] : []),
-      { loc: `${origin}/terms`, changefreq: 'yearly', priority: '0.2', localized: true },
-      { loc: `${origin}/privacy`, changefreq: 'yearly', priority: '0.2', localized: true },
-      { loc: `${origin}/privacy/upcoming`, changefreq: 'yearly', priority: '0.2', localized: true },
-      { loc: `${origin}/security`, changefreq: 'yearly', priority: '0.2', localized: true },
-      { loc: `${origin}/accessibility`, changefreq: 'yearly', priority: '0.2', localized: true },
-      { loc: `${origin}/enforcement-policy`, changefreq: 'yearly', priority: '0.2', localized: true },
-      { loc: `${origin}/do-not-sell`, changefreq: 'yearly', priority: '0.2', localized: true },
-      { loc: `${origin}/cookie-policy`, changefreq: 'yearly', priority: '0.2', localized: true },
-      { loc: `${origin}/legal/background-check`, changefreq: 'yearly', priority: '0.2', localized: true },
-      { loc: `${origin}/legal/arbitration`, changefreq: 'yearly', priority: '0.2', localized: true },
-      { loc: `${origin}/legal/escrow-policy`, changefreq: 'yearly', priority: '0.2', localized: true },
-      { loc: `${origin}/legal/account-termination`, changefreq: 'yearly', priority: '0.2', localized: true },
-      { loc: `${origin}/legal/dispute-resolution`, changefreq: 'yearly', priority: '0.2', localized: true },
-      { loc: `${origin}/legal/independent-contractor`, changefreq: 'yearly', priority: '0.2', localized: true },
+      ...legalSitemapPaths().map((path) => ({
+        loc: `${origin}${path}`, changefreq: 'yearly', priority: '0.2',
+        localized: legalLocalizedPaths().includes(path),
+      })),
     ];
 
     const { rows: helpers } = await pool.query(

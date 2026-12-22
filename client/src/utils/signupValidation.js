@@ -1,4 +1,4 @@
-import { ALL_COUNTRIES, getRegionsFor, requiresPostalCode, hasRegions, isValidPostal } from '../lib/countries';
+import { SIGNUP_COUNTRY_ALLOWLIST, getRegionsFor, requiresPostalCode, hasRegions, isValidPostal } from '../lib/countries';
 
 // Mirrored by server/utils/signupValidation.js; regression tests assert parity.
 export function isSignupPasswordValid(value) {
@@ -36,7 +36,7 @@ export function validateSignup(form, intents) {
   const email = String(form.email || '').trim();
   if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254) fail('email');
   if (!isSignupPhoneValid(form.phone, form.country)) fail('phone');
-  if (!ALL_COUNTRIES[form.country]) fail('country');
+  if (!SIGNUP_COUNTRY_ALLOWLIST.includes(form.country)) fail('country');
   const region = normalizeSignupRegion(form.country, form.state);
   const regions = getRegionsFor(form.country);
   if ((hasRegions(form.country) && (!region || !regions.includes(region))) || region.length > 100 || /<script|javascript:|on\w+\s*=/i.test(region)) fail('state');

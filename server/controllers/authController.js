@@ -32,7 +32,7 @@ const { claimGuestQuoteRequestsForUser } = require('../services/quoteRequestClai
 const { claimGuestApplications } = require('../services/careers/applications'); // Dec 1 audit batch A5: claim guest career applications on verified registration / login
 const { invalidateGuestHistoryAccessCodesForEmail } = require('../services/guestProfileChatVerification');
 const { logSecurityEvent, extractRequestDetails } = require('../services/auditLoggerService');
-const { recordLoginAgreement } = require('../services/loginAgreementService'); // Review P1-1-F05
+const { assertLoginAgreement, recordLoginAgreement } = require('../services/loginAgreementService'); // Review P1-1-F05
 const { consumeTotpCounter } = require('../services/totpReplayGuard'); // Domain 6 #7
 const modeRoleUtil = require('../utils/modeRole');
 const accessFlags = require('../services/access/flags');
@@ -520,42 +520,9 @@ async function login(req, res, next) {
     // emails from others without a password (role enumeration). It now
     // runs only after the password verifies: a wrong password returns the
     // identical generic 401 for every role.
-    if (!isAdminUser && !termsAgreed) {
-      throw new AppError(
-        'You must agree to the Terms of Service and Privacy Policy to sign in',
-        400, 'validation_failed',
-        { termsAgreed: 'Required' }
-      );
-    }
-    if (!isAdminUser) {
-      const nameTrimmed = String(agreementName || '').trim();
-      const nameWords   = nameTrimmed.split(/\s+/).filter(Boolean);
-      const nameValid   =
-        nameTrimmed.length >= 5 &&
-        nameWords.length >= 2 &&
-        nameWords.every((w) => /^[A-Za-zÀ-ÖØ-öø-ÿ''-]+$/.test(w));
-      if (!nameValid) {
-        throw new AppError(
-          'Please enter your full name (first and last name) as your digital signature',
-          400, 'validation_failed',
-          { agreementName: 'Full name required (first and last name)' }
-        );
-      }
-    }
-
-    // Signature must match the name on the account (case- and whitespace-insensitive)
-    if (!isAdminUser) {
-      const normalize = (s) => (s || '').trim().replace(/\s+/g, ' ').toLowerCase();
-      const accountName = normalize(`${user.first_name} ${user.last_name}`);
-      const enteredName = normalize(agreementName);
-      if (!accountName || enteredName !== accountName) {
-        throw new AppError(
-          'The name you entered does not match the name on your account. Please use your full name exactly as registered.',
-          400, 'signature_name_mismatch',
-          { agreementName: 'Name does not match account' }
-        );
-      }
-    }
+    // D-2474: password and passkey share assertLoginAgreement (Unicode
+    // signature, terms, account-name match). Admin exemption preserved.
+    if (!isAdminUser) assertLoginAgreement({ termsAgreed, agreementName }, user);
 
     if (user.totp_enabled) {
       // Review P1-1-F05: carry the per-login digital signature into the MFA

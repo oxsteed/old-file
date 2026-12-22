@@ -4,15 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { useCookieConsentContext } from '../../context/CookieConsentContext';
 import OxSteedIcon from '../../components/OxSteedIcon';
 import { trapMediaDialogFocus } from './mediaDialogFocus';
-
-const LEGAL_LINKS = [
-  ['terms', '/terms'],
-  ['privacy', '/privacy'],
-  ['security', '/security'],
-  ['cookiePolicy', '/cookie-policy'],
-  ['doNotSell', '/do-not-sell'],
-  ['accessibility', '/accessibility'],
-];
+import { legalLinksForSurface } from '../../shared/legalLinks.js';
+import { isPageHiddenCached } from '../../utils/pageVisibilityMatch.js';
 
 const LEGAL_PAGES = {
   '/terms': lazy(() => import('../terms')),
@@ -78,8 +71,8 @@ export default function MediaFooter() {
           <span className="media-footer-branch">Media</span>
         </div>
         <nav className="media-footer-links" aria-label={t('footer.legal')}>
-          {LEGAL_LINKS.map(([key, path]) => (
-            <a key={path} href={path} onClick={(event) => openLegalPage(event, path)} data-track="ui.6369910c3e.1">{t(`footer.${key}`)}</a>
+          {legalLinksForSurface('media', { isHidden: isPageHiddenCached }).map((link) => (
+            <a key={link.path} href={link.path} onClick={(event) => openLegalPage(event, link.path)} data-track="ui.6369910c3e.1">{t(link.labelKey)}</a>
           ))}
           <button type="button" onClick={openSettings} data-track="ui.6369910c3e.2">{t('footer.manageCookies')}</button>
         </nav>
@@ -98,7 +91,7 @@ export default function MediaFooter() {
             <header className="media-legal-dialog-header">
               <div>
                 <span className="media-legal-dialog-kicker">{t('media.feed.title')}</span>
-                <h2 id="media-legal-title">{t(`footer.${LEGAL_LINKS.find(([, path]) => path === openLegal)?.[0]}`)}</h2>
+                <h2 id="media-legal-title">{t(legalLinksForSurface('media').find((link) => link.path === openLegal)?.labelKey || 'footer.legal')}</h2>
               </div>
               <div className="media-legal-dialog-actions">
                 <Link

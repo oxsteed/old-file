@@ -7,6 +7,7 @@ import api from '../api/axios';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import { formatDate, formatMoney } from '../lib/format';
+import { PRO_PLAN } from '../shared/pricingPlans.js';
 
 // ── Icons ─────────────────────────────────────────────────────────────────
 const Ico = ({ children, size = 18, cls = 'text-gray-400' }) => (
@@ -84,8 +85,8 @@ export default function UpgradePage() {
     return () => { cancelled = true; };
   }, [isSubscribed]);
 
-  const proMonthly = 14.99;
-  const proYearly = 79.99;
+  const proMonthly = PRO_PLAN.monthlyMinorUsd / 100;
+  const proYearly = PRO_PLAN.yearlyMinorUsd / 100;
   const proYearlySavings = Math.round((1 - (proYearly / (proMonthly * 12))) * 100);
   const displayPrice = billing === 'yearly' ? proYearly : proMonthly;
   const displayPriceText = formatMoney(displayPrice);

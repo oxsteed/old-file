@@ -275,3 +275,7 @@ export function isValidPostal(country, value) {
 }
 
 export const SUPPORTED_COUNTRIES = COUNTRY_CODES_SORTED;
+
+// D-2474: signup offers exactly the open-country allowlist (USA and Haiti,
+// Emile 2026-12-13). Other surfaces keep the full country catalog.
+export const SIGNUP_COUNTRY_ALLOWLIST = Object.freeze(['US', 'HT']);

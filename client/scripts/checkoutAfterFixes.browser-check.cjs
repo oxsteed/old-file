@@ -1,0 +1,200 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const http = require('node:http');
+const { build } = require('esbuild');
+const { chromium } = require('playwright-core');
+
+const root = path.resolve(__dirname, '..');
+const translation = JSON.parse(fs.readFileSync(path.join(root, 'src/locales/en.json'), 'utf8'));
+
+// D-2468..D-2470 browser fixture: blank address, 503, and empty cart keep
+// Pay disabled; a complete address enables an amount-bearing button; the
+// intent clears on edit; manual proof stays collapsed and secondary; the
+// summary states fees, promo, Credit, and cashback truth in light, dark,
+// and mobile. Stripe and the API are mocked; no real payment is taken.
+test('checkout after-fixes: gating, invalidation, truth rows, mobile and dark', { timeout: 120000 }, async () => {
+  const mocks = {
+    '../api/axios': `
+      const scenario = () => new URLSearchParams(window.location.search).get('scenario') || 'normal';
+      const session = {
+        cartId: 'cart-1', currency: 'USD',
+        items: [
+          { id: 1, name: 'Item 1', quantity: 1, totalPrice: 12999 },
+          { id: 2, name: 'Item 2', quantity: 1, totalPrice: 1999 },
+        ],
+        subtotal: 14998, tax: 1200, shipping: 0, discount: 0, fees: 0,
+        promoApplied: false, shippingIsEstimate: true, taxIsEstimate: true,
+        total: 16198, cashback_preview: null, bonus_tender: null,
+      };
+      export default {
+        get: async () => {
+          if (scenario() === 'error') {
+            const err = new Error('Service unavailable');
+            err.response = { status: 503, data: { error: 'Service unavailable' } };
+            throw err;
+          }
+          if (scenario() === 'empty') {
+            const err = new Error('Cart is empty');
+            err.response = { status: 400, data: { error: 'Cart is empty', code: 'cart_empty' } };
+            throw err;
+          }
+          return { data: { data: session } };
+        },
+        post: async (url) => {
+          if (url.includes('payment-intent')) {
+            return { data: { data: {
+              orderId: 42, paymentIntentId: 'pi_test', clientSecret: 'cs_test',
+              publishableKey: 'pk_test', currency: 'USD', subtotal: 14998,
+              tax: 862, shipping: 550, discount: 0, fees: 0, promoApplied: false,
+              taxIsEstimate: false, shippingIsEstimate: false, total: 16410,
+              charge_total: 16410, bonus_paid_minor: 0, cashback_preview: null,
+              fulfillmentMethod: 'shipping',
+            } } };
+          }
+          return { data: { data: { orderId: 42, status: 'paid' } } };
+        },
+      };`,
+    '../components/PageMeta': 'export default () => null;',
+    '../context/AuthContext': "export const useAuth = () => ({ user: { id: 'u1', email: 'buyer@example.com' } });",
+    '../components/OrderErrorBoundary': 'export default ({ children }) => children;',
+    '../components/DirectPaymentRecordModal': 'export default () => null;',
+    '../components/BonusTenderToggle.jsx': 'export default () => null;',
+    '@stripe/stripe-js': 'export const loadStripe = async () => ({});',
+    '@stripe/react-stripe-js': `
+      export const CardElement = () => <div data-testid="card-element">Card</div>;
+      export const Elements = ({ children }) => <div>{children}</div>;
+      export const useStripe = () => ({ confirmCardPayment: async () => ({ paymentIntent: { status: 'succeeded' } }) });
+      export const useElements = () => ({ getElement: () => ({}) });`,
+  };
+  const bundle = await build({
+    stdin: {
+      contents: `
+        import React from 'react';
+        import { createRoot } from 'react-dom/client';
+        import { BrowserRouter, Routes, Route } from 'react-router-dom';
+        import { createInstance } from 'i18next';
+        import { I18nextProvider } from 'react-i18next';
+        import CheckoutPage from './src/pages/CheckoutPage';
+        import OxSteedIcon from './src/components/OxSteedIcon';
+        const i18n = createInstance();
+        await i18n.init({ lng: 'en', fallbackLng: 'en', resources: ${JSON.stringify({ en: { translation } })} });
+        createRoot(document.getElementById('root')).render(
+          <BrowserRouter>
+            <I18nextProvider i18n={i18n}>
+              <header className="fixture-header">
+                <a href="/" aria-label="OxSteed home"><OxSteedIcon size={30} /><span>OxSteed</span></a>
+                <nav><a href="/products">Shop</a><a href="/orders">Orders</a><a href="/support/escalation">Help</a></nav>
+              </header>
+              <Routes><Route path="/checkout/:cartId" element={<CheckoutPage />} /></Routes>
+            </I18nextProvider>
+          </BrowserRouter>,
+        );`,
+      resolveDir: root,
+      loader: 'jsx',
+    },
+    bundle: true,
+    write: false,
+    format: 'esm',
+    jsx: 'automatic',
+    loader: { '.css': 'empty' },
+    define: { 'import.meta.env': '{}' },
+    plugins: [{
+      name: 'checkout-fixture',
+      setup(p) {
+        p.onResolve({ filter: /.*/ }, (args) => (mocks[args.path] ? { path: args.path, namespace: 'mock' } : undefined));
+        p.onLoad({ filter: /.*/, namespace: 'mock' }, (args) => ({ contents: mocks[args.path], loader: 'jsx', resolveDir: root }));
+      },
+    }],
+  });
+  const css = fs.readFileSync(path.join(root, 'src/pages/CheckoutPage.css'), 'utf8');
+  const server = http.createServer((req, res) => {
+    if (req.url === '/app.js') {
+      res.setHeader('Content-Type', 'application/javascript');
+      res.end(bundle.outputFiles[0].contents);
+    } else {
+      res.end(`<!doctype html><html lang="en"><head><meta name="viewport" content="width=device-width,initial-scale=1"><style>
+        :root { --color-bg:#f4f5f7; --color-surface:#ffffff; --color-surface-2:#f8f9fb; --color-border:#d9dee7; --color-border-strong:#b9c2d0; --color-text:#161a22; --color-text-muted:#525b6b; --color-primary:#c2410c; --color-primary-hover:#9a3412; --color-primary-bg:#fff3ea; --color-success:#14713c; --color-success-bg:#e8f6ee; --color-error:#b42318; --color-error-bg:#fdf0ef; --color-warning:#92580a; --color-warning-bg:#fdf4e0; }
+        [data-theme="dark"] { --color-bg:#0d1117; --color-surface:#161c26; --color-surface-2:#1c2431; --color-border:#2b3546; --color-border-strong:#44536b; --color-text:#f2f5f9; --color-text-muted:#a9b4c4; --color-primary:#f0732a; --color-primary-hover:#ff8438; --color-primary-bg:#2c1d12; --color-success:#4cc38a; --color-success-bg:#12291d; --color-error:#ff8a7a; --color-error-bg:#331714; --color-warning:#f2c14e; --color-warning-bg:#2e2410; }
+        * { box-sizing: border-box; } body { margin: 0; background: var(--color-bg); color: var(--color-text); font-family: sans-serif; }
+        .fixture-header { display:flex; align-items:center; gap:1.5rem; padding:.75rem 1.25rem; background:var(--color-surface); border-bottom:1px solid var(--color-border); }
+        .fixture-header a { color: var(--color-text); font-weight:700; text-decoration:none; display:inline-flex; align-items:center; gap:.5rem; }
+        .fixture-header nav { display:flex; gap:1rem; margin-left:auto; }
+        ${css}
+      </style></head><body><div id="root"></div><script type="module" src="/app.js"></script></body></html>`);
+    }
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  let browser;
+  try {
+    browser = await chromium.launch({ channel: 'chrome', headless: true });
+    const page = await browser.newPage({ viewport: { width: 1280, height: 1000 } });
+    const errors = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    page.on('console', (msg) => { if (msg.type() === 'error') errors.push(msg.text()); });
+    const base = `http://127.0.0.1:${server.address().port}`;
+
+    await page.goto(`${base}/checkout/cart-1`);
+    await page.waitForTimeout(2000);
+    assert.match(await page.locator('body').textContent(), /Checkout/, `page did not render: ${errors.join(' | ')}`);
+    await page.getByRole('heading', { name: 'Checkout', exact: true }).waitFor();
+    assert.ok(await page.locator('.fixture-header svg').count(), 'real logo asset renders in header');
+    const prepare = page.locator('.ox-checkout__pay-btn');
+    assert.equal(await prepare.isDisabled(), true, 'blank address disables Pay preparation');
+    assert.match(await prepare.textContent(), /\$161\.98/, 'button carries the amount');
+    assert.match(await page.locator('body').textContent(), /Tax \(estimated\)/);
+    assert.match(await page.locator('body').textContent(), /Fees/);
+    assert.match(await page.locator('body').textContent(), /None applied/);
+    assert.match(await page.locator('body').textContent(), /No Bonus Credit is applied/);
+    assert.match(await page.locator('body').textContent(), /No cashback preview/);
+    assert.match(await page.locator('body').textContent(), /powered by Stripe/);
+    assert.equal(await page.locator('.ox-checkout__manual').evaluate((el) => el.open), false, 'manual proof starts collapsed');
+    assert.equal(await page.locator('.site-footer').count(), 0, 'marketing footer absent');
+    assert.ok(await page.locator('.ox-checkout__footer a[href="/legal/credit-terms"]').count(), 'minimal footer links Credit terms');
+
+    await page.getByLabel(/Street address/).fill('1200 Main Street');
+    await page.getByLabel(/^City/).fill('Springfield');
+    await page.getByLabel(/State or region/).fill('OH');
+    await page.getByLabel(/ZIP or postal code/).fill('45501');
+    await page.getByLabel(/^Country/).fill('US');
+    await page.waitForFunction(() => !document.querySelector('.ox-checkout__pay-btn')?.disabled);
+    await prepare.click();
+    await page.waitForTimeout(1500);
+    assert.match(await page.locator('body').textContent(), /Pay \$164\.10/, `intent did not attach: ${errors.join(' | ')} :: ${await page.locator('body').textContent()}`);
+    await page.getByRole('button', { name: /Pay \$164\.10/ }).first().waitFor();
+    assert.match(await page.locator('body').textContent(), /Final shipping/);
+    const manualButton = page.locator('.ox-checkout__manual button');
+    assert.equal(await manualButton.isDisabled(), true, 'manual proof disabled during card payment');
+
+    // Editing the address invalidates the intent by snapshot hash.
+    await page.getByLabel(/^City/).fill('Dayton');
+    await page.getByText(/previous payment total was cleared/).waitFor();
+    assert.equal(await page.getByRole('button', { name: /Pay \$164\.10/ }).count(), 0, 'stale intent is not offered');
+
+    // Dark theme and mobile sticky bar.
+    await page.evaluate(() => document.documentElement.setAttribute('data-theme', 'dark'));
+    await page.setViewportSize({ width: 390, height: 844 });
+    const mobileBar = page.locator('.ox-checkout__mobile-bar');
+    assert.equal(await mobileBar.isVisible(), true, 'mobile pay bar visible');
+    assert.match(await mobileBar.textContent(), /\$/);
+    const overflow = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+    assert.ok(overflow <= 1, `no horizontal overflow at mobile width (${overflow})`);
+
+    // 503 keeps Pay disabled behind the error banner.
+    await page.goto(`${base}/checkout/cart-1?scenario=error`);
+    await page.getByText(/could not refresh your checkout/i).waitFor();
+    assert.equal(await page.locator('.ox-checkout__pay-btn').isDisabled(), true, 'error disables Pay');
+    assert.equal(await page.locator('.ox-checkout__mobile-bar button').isDisabled(), true, 'error disables mobile Pay');
+
+    // Empty cart is its own state, never a payable checkout.
+    await page.goto(`${base}/checkout/cart-1?scenario=empty`);
+    await page.getByText(/Your cart is empty/).first().waitFor();
+    assert.equal(await page.locator('.ox-checkout__pay-btn').isDisabled(), true, 'empty cart disables Pay');
+
+    assert.deepEqual(errors, []);
+  } finally {
+    await browser?.close();
+    server.close();
+  }
+});

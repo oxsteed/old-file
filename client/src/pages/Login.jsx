@@ -12,19 +12,8 @@ import Footer from '../components/Footer';
 import AuthNavbar from '../components/AuthNavbar';
 import { resolveAuthReturnPath } from '../utils/authReturnPath';
 import { diditGateSatisfied } from '../utils/diditGate';
+import { isValidSignatureName, loginPrerequisites } from '../shared/loginPrerequisites.js';
 
-/**
- * Returns true when `name` looks like a real full name:
- * at least 2 words (first + last), minimum 5 total characters,
- * only letters, spaces, hyphens, and apostrophes.
- */
-function isValidFullName(name) {
-  const trimmed = (name || '').trim();
-  if (trimmed.length < 5) return false;
-  const words = trimmed.split(/\s+/).filter(Boolean);
-  if (words.length < 2) return false;
-  return words.every((w) => /^[A-Za-zÀ-ÖØ-öø-ÿ''-]+$/.test(w));
-}
 
 // ── Left-panel feature data ────────────────────────────────────────────────────
 function FeatureItem({ icon, title, sub }) {
@@ -90,7 +79,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
   })();
 
   // Button is only enabled when all conditions are met — full name required (≥2 words)
-  const canSubmit = email.trim() && password && termsAgreed && isValidFullName(signatureName);
+  const canSubmit = loginPrerequisites({ email, password, requirePassword: true, termsAgreed, signatureName }).ok;
 
   const finishLogin = (result) => {
     const loggedInUser = result?.user;
@@ -140,7 +129,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
       toast.error(t('login.agreementRequired'));
       return;
     }
-    if (!isValidFullName(signatureName)) {
+    if (!isValidSignatureName(signatureName)) {
       toast.error(t('login.signatureFullNameRequired'));
       return;
     }
@@ -165,7 +154,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
       toast.error(t('login.agreementRequired'));
       return;
     }
-    if (!isValidFullName(signatureName)) {
+    if (!isValidSignatureName(signatureName)) {
       toast.error(t('login.signatureFullNameRequired'));
       return;
     }
@@ -487,7 +476,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
                     spellCheck={false}
                     aria-describedby="signature-hint"
                   />
-                  {signatureName.trim().length > 0 && !isValidFullName(signatureName) ? (
+                  {signatureName.trim().length > 0 && !isValidSignatureName(signatureName) ? (
                     <p id="signature-hint" className="mt-1.5 text-xs text-orange-400 leading-relaxed" role="alert">
                       {t('login.signatureFullNameRequired')}
                     </p>
@@ -535,7 +524,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
                 <button
                   type="button"
                   onClick={handlePasskeySignIn}
-                  disabled={passkeyLoading || loading || !email.trim()}
+                  disabled={passkeyLoading || loading || !loginPrerequisites({ email, termsAgreed, signatureName }).ok}
                   className="w-full flex items-center justify-center gap-2 py-3 px-4 border border-gray-700 hover:border-gray-500 text-[var(--color-text)] font-semibold rounded-xl focus:outline-none focus:ring-2 focus:ring-orange-500 disabled:opacity-40 disabled:cursor-not-allowed transition-all duration-200" data-track-private
                 >
                   <KeyRound size={18} />

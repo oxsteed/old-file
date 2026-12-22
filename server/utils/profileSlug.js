@@ -9,6 +9,8 @@
 
 'use strict';
 
+const { RESERVED_ROUTE_SLUGS } = require('../validation/legalLinks');
+
 const SLUG_RE = /^[a-z0-9]([a-z0-9-]{1,62}[a-z0-9])?$/;
 const MIN_LEN = 3;
 const MAX_LEN = 64;
@@ -36,6 +38,9 @@ const RESERVED = new Set([
   // route segment is not reserved here, so /:slug can never shadow it.
   'access','access-gate','accessibility','activity','agreements','bids','business-hub','business-launch-status','car-care','cart','confirm-email-change','consultant-availability','consultants','consulting','consulting-intake','cookie-policy','direct','disputes','do-not-sell','early-access','enforcement-policy','features','food-trucks','forgot-password','helper-earnings','hire','house','household','impersonate','internal','investments','investor','invoice','invoices','kits','lender','life-dashboard','my-bids','my-properties','my-quotes','network','offers','orders','oxsteed-credit','parcels','pay','planned-needs','products','promote','qr-generator','qr-payments','quote-request','receipts','request-quote','reset-password','restaurant-credit','restaurant-settlement','saved-searches','security','shared-cart','statements','templates','tool-rentals','top-rated','upgrade','vehicles','verify-email','vortex',
   // System namespaces that are not App routes but must never be a profile.
+  // D-2470: reserved legal aliases (for example credit-terms) can never
+  // be claimed as a profile slug and shadow the canonical legal page.
+  ...RESERVED_ROUTE_SLUGS,
   'icons','uploads','qr-codes','well-known','home','index','welcome','get-started','sign-in','sign-up','log-in','log-out','unsubscribe','webhook','webhooks','callback','oauth','sso','socket','healthz','readyz','metrics',
 ]);
 

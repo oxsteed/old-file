@@ -144,7 +144,7 @@ async function getCheckoutSession(req, res) {
       [cartId]
     );
 
-    if (!items.rows.length) return sendError(res, 400, 'Cart is empty');
+    if (!items.rows.length) return sendError(res, 400, 'Cart is empty', 'cart_empty');
 
     const unavailable = items.rows.filter(item => item.is_active !== true || item.is_available !== true);
     if (unavailable.length) {
@@ -233,6 +233,12 @@ async function getCheckoutSession(req, res) {
         shipping,
         total,
         fulfillmentMethod: fulfillmentMethod === 'pickup' ? 'pickup' : 'shipping',
+        // D-2469 summary truth: no promo or fee is applied at session
+        // stage, and shipping is not final until a destination exists.
+        discount: 0,
+        fees: 0,
+        promoApplied: false,
+        shippingIsEstimate: fulfillmentMethod === 'shipping' && !hasDestination,
         taxIsEstimate: !hasDestination
       }
     });
@@ -280,7 +286,7 @@ async function createPaymentIntent(req, res) {
       [cartId]
     );
 
-    if (!items.rows.length) return sendError(res, 400, 'Cart is empty');
+    if (!items.rows.length) return sendError(res, 400, 'Cart is empty', 'cart_empty');
 
     const unavailable = items.rows.filter(item => item.is_active !== true || item.is_available !== true);
     if (unavailable.length) {
@@ -335,10 +341,13 @@ async function createPaymentIntent(req, res) {
     if (discountCode) {
       const productIds = lineItems.map(item => item.product_id);
       discountValidation = await validateAndApplyDiscount(discountCode, subtotal, null, productIds);
-      if (discountValidation.isValid) {
-        discountCents = discountValidation.discountCents;
-        discountCodeId = discountValidation.codeId;
+      if (!discountValidation.isValid) {
+        // D-2469: a supplied promo that cannot apply fails closed instead
+        // of silently charging the undiscounted total.
+        return sendValidationError(res, { discountCode: discountValidation.message || 'Promo code could not be applied' });
       }
+      discountCents = discountValidation.discountCents;
+      discountCodeId = discountValidation.codeId;
     }
 
     const total = subtotal + tax + shipping - discountCents;
@@ -506,6 +515,10 @@ async function createPaymentIntent(req, res) {
           tax,
           shipping,
           discount: discountCents,
+          fees: 0,
+          promoApplied: discountCents > 0,
+          taxIsEstimate: false,
+          shippingIsEstimate: false,
           cashback_preview: cashbackPreview,
           fulfillmentMethod: fulfillment.method,
           email,
@@ -659,6 +672,10 @@ async function createPaymentIntent(req, res) {
           tax,
           shipping,
           discount: discountCents,
+          fees: 0,
+          promoApplied: discountCents > 0,
+          taxIsEstimate: false,
+          shippingIsEstimate: false,
           cashback_preview: cashbackPreview,
           fulfillmentMethod: fulfillment.method,
           pickupCode: order.pickup_code || null,
@@ -705,6 +722,10 @@ async function createPaymentIntent(req, res) {
         tax,
         shipping,
         discount: discountCents,
+        fees: 0,
+        promoApplied: discountCents > 0,
+        taxIsEstimate: false,
+        shippingIsEstimate: false,
         cashback_preview: cashbackPreview,
         fulfillmentMethod: fulfillment.method,
         pickupCode: order.pickup_code || null,
