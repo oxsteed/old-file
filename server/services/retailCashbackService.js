@@ -280,6 +280,9 @@ async function applyExternalStripeRetailRefund({
         `UPDATE marketplace_orders SET status = 'refunded', updated_at = NOW()
           WHERE id = $1 AND status IN ('paid', 'processing', 'completed')`,
         [tx.order_id]);
+      // D-2478: an external full refund releases the promo slot.
+      await require('./promoRedemptionService').reversePromo(client, {
+        surface: 'marketplace', referenceId: tx.order_id, reason: 'order_refunded_external' });
     }
     return { orderId: tx.order_id, cumulativeRefundedMinor: cumulative };
   });

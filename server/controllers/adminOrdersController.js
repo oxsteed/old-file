@@ -474,6 +474,8 @@ async function cancelOrder(req, res) {
         throw new Error('Order state changed while cancelling');
       }
       await releaseStockForOrder(client, orderId);
+      await require('../services/promoRedemptionService').reversePromo(client, {
+        surface: 'marketplace', referenceId: orderId, reason: 'order_cancelled_admin' });
 
       // Log action
       await client.query(

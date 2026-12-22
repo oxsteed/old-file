@@ -204,7 +204,11 @@ async function cancelOrder(req, res, next) {
          RETURNING *`,
         [orderId, userId]
       );
-      if (result.rows.length) await releaseStockForOrder(client, orderId);
+      if (result.rows.length) {
+        await releaseStockForOrder(client, orderId);
+        await require('../services/promoRedemptionService').reversePromo(client, {
+          surface: 'marketplace', referenceId: orderId, reason: 'order_cancelled' });
+      }
       return result;
     });
     if (!updatedOrder.rows.length) {
