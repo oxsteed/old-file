@@ -55,6 +55,7 @@ import api from '../api/axios';
 import { marketplaceApi } from '../api/marketplaceApi';
 import { recordView } from '../hooks/useRecentlyViewed';
 import RecentlyViewedStrip from '../components/RecentlyViewedStrip';
+import WritingAssistant from '../components/writing/WritingAssistant';
 import './LearnModePage.css';
 
 const COMPLETIONS_KEY  = 'oxs:learn:completions';
@@ -10109,6 +10110,7 @@ export default function LearnModePage() {
               onChange={(e) => setHandoffCover(e.target.value)}
               placeholder={t('learn.transitionToWork.coverPlaceholder')}
             />
+            <WritingAssistant value={handoffCover} onChange={setHandoffCover} surface="learn" />
             {record?.portfolio?.status === 'published' && (
               <label className="lrn-opp-check">
                 <input

@@ -1,4 +1,6 @@
 {
+  "writingAssistant": {"open": "Escritura", "title": "Asistente de escritura", "close": "Cerrar el asistente de escritura", "privacy": "Revise ortografía, gramática, puntuación y mayúsculas gratis. Su texto se revisa solo cuando usted lo pide, nunca se guarda y nunca se usa para entrenar nada. Actívelo para empezar.", "privacyShort": "El texto nunca se guarda ni se usa para entrenar.", "enable": "Activar la ayuda de escritura", "turnOff": "Desactivar", "empty": "Escriba algo primero y revíselo aquí.", "checking": "Revisando su texto", "working": "Trabajando en ello", "noIssues": "No se encontraron problemas. Buena escritura.", "apply": "Corregir", "applyAll": "Corregir todo", "rewrite": "Reescribir", "clarity": "Hacer más claro", "tone": "Tono", "applyTone": "Cambiar tono", "translateTo": "Traducir a", "translate": "Traducir", "useThis": "Usar esto", "dismiss": "Descartar", "error": "La ayuda de escritura no pudo terminar. Inténtelo de nuevo.", "styleGuide": "Guía de estilo", "styleGuideHint": "Un término por línea: palabra a evitar = palabra a usar. Se aplica a cada revisión.", "styleGuidePlaceholder": "barato = asequible", "saveGuide": "Guardar guía de estilo", "styleGuidePro": "Las guías de estilo con sus términos preferidos forman parte de Pro y de las cuentas de empresa. La revisión básica sigue siendo gratis.", "issues": {"spelling": "Ortografía: {{original}} debería ser {{suggestion}}", "grammar": "Gramática: {{original}} debería ser {{suggestion}}", "punctuation": "Puntuación: corrija {{original}}", "capitalization": "Mayúsculas: {{original}} debería ser {{suggestion}}", "repeatedWord": "Palabra repetida: {{original}}", "styleGuide": "Guía de estilo: use {{suggestion}} en lugar de {{original}}"}, "tones": {"friendly": "Amable", "professional": "Profesional", "concise": "Conciso", "confident": "Seguro", "warm": "Cálido"}, "locales": {"en": "Inglés", "es": "Español", "fr": "Francés", "ht": "Criollo haitiano", "ar": "Árabe"}, "surfaces": {"messages": "Mensajes", "listings": "Anuncios", "menus": "Menús", "support": "Soporte", "learn": "Aprender", "profiles": "Perfiles", "jobs": "Trabajos", "other": "Otro"}, "actions": {"check": "Revisión", "rewrite": "Reescritura", "tone": "Tono", "clarity": "Claridad", "translate": "Traducción"}},
+  "adminWritingAssistant": {"title": "Asistente de escritura", "subtitle": "Revisión básica gratuita en cinco idiomas, con reescritura, tono, claridad y traducción de Ollama solo mientras el servidor del modelo esté sano.", "enabled": "El asistente está activado", "disabled": "El asistente está desactivado", "turnOn": "Activar", "turnOff": "Desactivar", "aiAvailable": "Acciones de escritura de Ollama disponibles", "aiUnavailable": "Acciones de escritura de Ollama ocultas (servidor del modelo no verificado)", "window": "Últimos 30 días", "events": "Usos", "users": "Personas", "issues": "Problemas encontrados", "optedIn": "Con consentimiento", "styleGuides": "Guías de estilo", "bySurface": "Por superficie", "byAction": "Por acción", "byLocale": "Por idioma", "privacyNote": "Solo conteos. El texto revisado y reescrito nunca se guarda, así que no hay texto de usuarios para revisar aquí.", "loadError": "No se pudieron cargar los datos del asistente de escritura.", "updated": "Ajuste del asistente de escritura guardado.", "none": "Aún no hay usos."},
   "franchiseApplicantDashboard": {"title": "Estado de la solicitud", "territory": "Territorio"},
   "pricingPage": {
     "title": "Precios",
@@ -42315,6 +42317,7 @@
     "platform": "Plataforma"
   },
   "adminNav": {
+    "writingAssistant": "Asistente de escritura",
     "businessReviews": "Revisiones de negocios",
     "accessControl": "Control de acceso",
     "investReviewQueue": "Revisiones de inversión",
@@ -56072,7 +56075,7 @@
           "legal": "Legal",
           "governance": "Gobernanza",
           "modePolicies": "Políticas de modo",
-          "countryAccess": "Acceso por país"
+          "countryAccess": "Acceso por país", "writingAssistant": "Asistente de escritura"
         },
         "guardrailsTitle": "Protecciones en este panel",
         "guardrailsBody": "El movimiento de dinero y los cambios de superadministrador necesitan dos administradores distintos. Los cambios de nivel de función necesitan dos administradores distintos. El último superadministrador activo nunca se puede desactivar. Cada decisión en este panel se escribe en el registro de auditoría con quién la tomó y cuándo."

@@ -10,6 +10,7 @@ import toast from 'react-hot-toast';
 import { useTranslation } from 'react-i18next';
 import '../../styles/ProductManagement.css';
 import QuickAddRow, { autoSku } from '../quick/QuickAddRow';
+import WritingAssistant from '../writing/WritingAssistant';
 
 export function ProductManagement({ businessId }) {
   const { t } = useTranslation();
@@ -245,6 +246,7 @@ export function ProductManagement({ businessId }) {
               <input type="number" placeholder={`${t('common.price')} *`} value={productForm.price} onChange={e => setProductForm({ ...productForm, price: e.target.value })} step="0.01" min="0" required />
               <input type="number" placeholder={t('products.cost', { defaultValue: 'Cost (optional)' })} value={productForm.cost} onChange={e => setProductForm({ ...productForm, cost: e.target.value })} step="0.01" min="0" />
               <textarea placeholder={t('common.description')} value={productForm.description} onChange={e => setProductForm({ ...productForm, description: e.target.value })} rows="3" />
+              <WritingAssistant value={productForm.description} onChange={(description) => setProductForm((f) => ({ ...f, description }))} surface="listings" businessId={businessId} />
               <div className="pm-modal-actions">
                 <button type="button" onClick={() => setShowNewProductModal(false)} data-track="ui.4585c3174b.7">{t('common.cancel')}</button>
                 <button type="submit" className="pm-btn-primary" data-track="ui.4585c3174b.8">{t('common.create')}</button>

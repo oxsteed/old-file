@@ -634,6 +634,8 @@ app.use('/api/admin/operational-notices', require('./routes/adminOperationalNoti
 app.use('/api/admin/access-control', require('./routes/adminAccessControl'));
 app.use('/api/admin/country-access', require('./routes/adminCountryAccess'));
 app.use('/api/feature-access', require('./routes/featureAccess'));
+app.use('/api/writing-assistant', require('./routes/writingAssistant').router);
+app.use('/api/admin/writing-assistant', require('./routes/writingAssistant').adminRouter);
 app.use('/api/privacy', privacyRoutes);
 app.use('/api/config', configRoutes);
 app.use('/api/price-guidance', priceGuidanceRoutes);

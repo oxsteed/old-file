@@ -139,6 +139,7 @@ const Moderation = lazyWithRetry(() => import('./pages/Moderation'));
 const SkillsManager = lazyWithRetry(() => import('./pages/SkillsManager'));
 const LicensesManager = lazyWithRetry(() => import('./pages/LicensesManager'));
 const CountryAccess = lazyWithRetry(() => import('./pages/CountryAccess'));
+const WritingAssistantAdmin = lazyWithRetry(() => import('./pages/WritingAssistantAdmin'));
 const CreditCashbackStationsAdmin = lazyWithRetry(() => import('./pages/CreditCashbackStationsAdmin'));
 const OxsteedVerifyAdmin = lazyWithRetry(() => import('./pages/OxsteedVerifyAdmin'));
 const OxsteedLogisticsAdmin = lazyWithRetry(() => import('./pages/OxsteedLogisticsAdmin'));
@@ -326,6 +327,7 @@ export default function AdminApp() {
           <Route path={adminRoute('skills').relative} element={<GrantGuard grant={adminRoute('skills').grant}><SkillsManager /></GrantGuard>} />
           <Route path={adminRoute('licenses').relative} element={<GrantGuard grant={adminRoute('licenses').grant}><LicensesManager /></GrantGuard>} />
           <Route path={adminRoute('countryAccess').relative} element={<GrantGuard grant={adminRoute('countryAccess').grant}><CountryAccess /></GrantGuard>} />
+          <Route path={adminRoute('writingAssistant').relative} element={<GrantGuard grant={adminRoute('writingAssistant').grant}><WritingAssistantAdmin /></GrantGuard>} />
           <Route path={adminRoute('creditCashbackStations').relative} element={<GrantGuard grant={adminRoute('creditCashbackStations').grant}><CreditCashbackStationsAdmin /></GrantGuard>} />
           <Route path={adminRoute('oxsteedVerify').relative} element={<GrantGuard grant={adminRoute('oxsteedVerify').grant}><OxsteedVerifyAdmin /></GrantGuard>} />
           <Route path={adminRoute('oxsteedLogistics').relative} element={<GrantGuard grant={adminRoute('oxsteedLogistics').grant}><OxsteedLogisticsAdmin /></GrantGuard>} />
