@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import api from '../api/axios';
@@ -51,6 +51,9 @@ export default function DirectPaymentRecordModal({
   payerId = null,
   payeeId = null,
   businessId = null,
+  promoCode = null,
+  promoDiscountCents = null,
+  checkoutBody = null,
   defaultProvider = 'cash',
   onClose,
   onSuccess,
@@ -63,6 +66,7 @@ export default function DirectPaymentRecordModal({
   const [uploadingProof, setUploadingProof] = useState(false);
   const [note, setNote] = useState('');
   const [loading, setLoading] = useState(false);
+  const idempotencyRef = useRef(null);
   const [error, setError] = useState('');
 
   const displayAmount = useMemo(() => currencyLabel(amountCents, currencyCode), [amountCents, currencyCode]);
@@ -77,6 +81,11 @@ export default function DirectPaymentRecordModal({
     setError('');
     setLoading(false);
     setUploadingProof(false);
+    // One idempotency key per open: a retry of this record replays
+    // instead of reserving the promo (or recording the proof) twice.
+    idempotencyRef.current = window.crypto?.randomUUID
+      ? window.crypto.randomUUID()
+      : `manual-proof-${Date.now()}-${Math.random().toString(36).slice(2)}`;
   }, [isOpen, defaultProvider, sourceId, sourceType]);
 
   if (!isOpen) return null;
@@ -130,6 +139,8 @@ export default function DirectPaymentRecordModal({
         description: sourceLabel || title || t('payment.directRecordKicker', 'Direct payment record'),
         settlementMode: 'manual_direct',
         externalProvider: provider,
+        idempotencyKey: idempotencyRef.current,
+        ...(promoCode ? { promoCode, ...(checkoutBody || {}) } : {}),
         metadata: {
           confirmationCode: confirmationCode.trim() || null,
           proofLink: proofLink.trim() || proofAttachment?.url || null,
@@ -201,6 +212,14 @@ export default function DirectPaymentRecordModal({
           <div style={{ marginTop: 4, color: 'var(--color-text-muted)', fontSize: '0.92rem' }}>
             {t('payment.amountStatus', 'Amount:')} <strong style={{ color: 'var(--color-text)' }}>{displayAmount}</strong> · {t('payment.directRecordDescription', 'This creates a record in the app so both sides can keep proof and follow up later.')}
           </div>
+          {promoCode && (
+            <div style={{ marginTop: 6, color: 'var(--color-text-muted)', fontSize: '0.92rem' }} role="status">
+              {t('payment.promoManualHeld', {
+                code: promoCode,
+                amount: currencyLabel(promoDiscountCents || 0, currencyCode),
+              })}
+            </div>
+          )}
         </div>
 
         <form onSubmit={handleSubmit} style={{ display: 'grid', gap: '1rem' }} data-track-private>

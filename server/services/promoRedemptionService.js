@@ -24,6 +24,16 @@
  * promo_redemptions, and the reservation is idempotent per checkout key.
  * Reversal (payment failed/cancelled, refund, booking ended) is idempotent
  * and releases the usage slot.
+ *
+ * D-2580..D-2582 (remainder): partial refunds and lost disputes
+ * pro-rate the funded discount by the cumulative value returned
+ * (applyPromoValueReturn) instead of keeping it whole until a full
+ * refund; an opened dispute holds its share and a won dispute
+ * reinstates it (applyPromoDispute); a manual payment proof reserves
+ * through this same ledger and redeems only on confirmation. Every
+ * adjustment is an append-only, idempotent audit row; the usage slot
+ * is released only when the final reversal reaches the full discount,
+ * because a buyer who kept part of the order kept part of the promo.
  */
 
 const { AppError } = require('../middleware/errorHandler');
@@ -161,6 +171,15 @@ async function reservePromo(client, args) {
       Math.round(Number(args.grossCents)), evaluation.discountCents, providerReference, FUNDED_BY[surface]]);
   await client.query(`UPDATE discount_codes SET usage_count = COALESCE(usage_count, 0) + 1, updated_at = NOW() WHERE id = $1`,
     [evaluation.promo.id]);
+  if (args.adjustmentKind) {
+    await insertAdjustment(client, {
+      redemptionId: redemption.id, kind: args.adjustmentKind, amountCents: 0,
+      cumulativeReversedCents: 0, finalReversedCents: 0, heldReversedCents: 0,
+      currencyCode: evaluation.currency, reason: args.adjustmentReason || null,
+      sourceReference: args.adjustmentSourceReference || null,
+      actorUserId: userId, idempotencyKey: `${key}:adjustment`,
+    });
+  }
   return { redemption, replayed: false, discountCents: evaluation.discountCents, limited: evaluation.limited };
 }
 
@@ -174,30 +193,354 @@ async function attachProviderReference(db, redemptionId, providerReference) {
  *  out.transitioned receives the transitioned rows (id, user_id,
  *  discount_cents, currency_code) so callers can react per redemption
  *  without a second query. */
-async function markRedeemed(db, { surface, referenceId = null, providerReference = null }, out = null) {
+async function markRedeemed(db, { surface, referenceId = null, providerReference = null, adjustmentKind = null, adjustmentReason = null, adjustmentSourceReference = null, actorUserId = null }, out = null) {
   const { rows } = await db.query(
     `UPDATE promo_redemptions SET status = 'redeemed', redeemed_at = COALESCE(redeemed_at, NOW())
       WHERE status = 'reserved' AND surface = $1
         AND (($2::TEXT IS NOT NULL AND reference_id = $2) OR ($3::TEXT IS NOT NULL AND provider_reference = $3))
-      RETURNING id, user_id, discount_cents, currency_code`, [surface, referenceId == null ? null : String(referenceId), providerReference]);
+      RETURNING id, user_id, discount_cents, currency_code, reversed_cents, final_reversed_cents, held_reversed_cents`, [surface, referenceId == null ? null : String(referenceId), providerReference]);
+  if (adjustmentKind) {
+    for (const row of rows) {
+      await insertAdjustment(db, {
+        redemptionId: row.id, kind: adjustmentKind, amountCents: 0,
+        cumulativeReversedCents: Number(row.reversed_cents || 0),
+        finalReversedCents: Number(row.final_reversed_cents || 0),
+        heldReversedCents: Number(row.held_reversed_cents || 0),
+        currencyCode: row.currency_code, reason: adjustmentReason,
+        sourceReference: adjustmentSourceReference, actorUserId,
+        idempotencyKey: `promo:${row.id}:${adjustmentKind}:${adjustmentSourceReference || referenceId || providerReference}`,
+      });
+    }
+  }
   if (out) out.transitioned = rows;
   return rows.length;
 }
 
-/** Reverse the live redemption (idempotent); releases the usage slot. */
-async function reversePromo(db, { surface, referenceId = null, providerReference = null, reason }) {
+async function insertAdjustment(db, a) {
   const { rows } = await db.query(
-    `WITH reversed AS (
-       UPDATE promo_redemptions SET status = 'reversed', reversed_at = NOW(), reversal_reason = LEFT($4, 120)
+    `INSERT INTO promo_redemption_adjustments
+       (redemption_id, kind, amount_cents, cumulative_reversed_cents,
+        final_reversed_cents, held_reversed_cents, cumulative_value_cents,
+        original_value_cents, currency_code, reason, source_reference,
+        actor_user_id, idempotency_key)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13)
+     ON CONFLICT (idempotency_key) DO NOTHING RETURNING *`,
+    [a.redemptionId, a.kind, a.amountCents, a.cumulativeReversedCents,
+      a.finalReversedCents, a.heldReversedCents,
+      a.cumulativeValueCents ?? null, a.originalValueCents ?? null,
+      a.currencyCode, a.reason ? String(a.reason).slice(0, 120) : null,
+      a.sourceReference ? String(a.sourceReference).slice(0, 200) : null,
+      a.actorUserId || null, String(a.idempotencyKey).slice(0, 250)]);
+  return rows[0] || null;
+}
+
+/**
+ * Reverse the live redemption in full (idempotent); releases the usage
+ * slot and records the final adjustment delta in the same statement,
+ * so a prior partial pro-rating is topped up to the full discount
+ * exactly once and never double-counted.
+ */
+async function reversePromo(db, { surface, referenceId = null, providerReference = null, reason, adjustmentKind = 'full_reversal', adjustmentSourceReference = null, actorUserId = null }) {
+  const { rows } = await db.query(
+    `WITH prior AS (
+       SELECT id, COALESCE(reversed_cents, 0) AS prior_reversed
+         FROM promo_redemptions
         WHERE status <> 'reversed' AND surface = $1
           AND (($2::TEXT IS NOT NULL AND reference_id = $2) OR ($3::TEXT IS NOT NULL AND provider_reference = $3))
-        RETURNING id, discount_code_id)
+        FOR UPDATE),
+     reversed AS (
+       UPDATE promo_redemptions pr
+          SET status = 'reversed', reversed_at = NOW(), reversal_reason = LEFT($4, 120),
+              final_reversed_cents = pr.discount_cents,
+              held_reversed_cents = pr.discount_cents,
+              reversed_cents = pr.discount_cents,
+              last_adjustment_at = NOW()
+         FROM prior
+        WHERE pr.id = prior.id
+        RETURNING pr.id, pr.discount_code_id, pr.discount_cents, pr.currency_code,
+                  prior.prior_reversed),
+     adjusted AS (
+       INSERT INTO promo_redemption_adjustments
+         (redemption_id, kind, amount_cents, cumulative_reversed_cents,
+          final_reversed_cents, held_reversed_cents, currency_code, reason,
+          source_reference, actor_user_id, idempotency_key)
+       SELECT id, $5, discount_cents - prior_reversed, discount_cents,
+              discount_cents, discount_cents, currency_code, LEFT($4, 120),
+              $6, $7, 'promo:' || id || ':full-reversal'
+         FROM reversed
+       ON CONFLICT (idempotency_key) DO NOTHING RETURNING id)
      UPDATE discount_codes d SET usage_count = GREATEST(0, COALESCE(d.usage_count, 0) - r.n), updated_at = NOW()
        FROM (SELECT discount_code_id, COUNT(*)::INT AS n FROM reversed GROUP BY 1) r
       WHERE d.id = r.discount_code_id
       RETURNING d.id`,
-    [surface, referenceId == null ? null : String(referenceId), providerReference, String(reason || 'reversed')]);
+    [surface, referenceId == null ? null : String(referenceId), providerReference,
+      String(reason || 'reversed'), adjustmentKind,
+      adjustmentSourceReference ? String(adjustmentSourceReference).slice(0, 200) : null,
+      actorUserId || null]);
   return rows.length;
+}
+
+/** Pure pro-rating: floor(discount * cumulative / original), full at
+ *  or past the original value. Integer math only. */
+function proRatedReversalCents(discountCents, cumulativeValueCents, originalValueCents) {
+  const discount = Number(discountCents);
+  const cumulative = Number(cumulativeValueCents);
+  const original = Number(originalValueCents);
+  if (!Number.isSafeInteger(discount) || discount < 0
+    || !Number.isSafeInteger(cumulative) || cumulative < 0
+    || !Number.isSafeInteger(original) || original <= 0) {
+    throw promoError('promo_adjustment_invalid', 'Promo adjustment amounts are invalid', 409);
+  }
+  if (cumulative >= original) return discount;
+  return Number((BigInt(discount) * BigInt(cumulative)) / BigInt(original));
+}
+
+const VALUE_RETURN_KINDS = Object.freeze(['refund', 'dispute_hold', 'dispute_lost', 'dispute_reinstate']);
+
+/**
+ * D-2580/D-2582: compose a value return (partial/full refund, dispute
+ * hold/lost/won) into the shared ledger. The caller supplies the
+ * CUMULATIVE value returned against the original value, so repeated
+ * partials converge on one target and replays are no-ops; the
+ * idempotency key makes each source event apply at most once.
+ * Final kinds (refund, dispute_lost) raise final_reversed_cents;
+ * dispute_hold raises only the provisional hold; dispute_reinstate
+ * clears the hold back to the final floor. The usage slot releases
+ * only when a final kind reaches the full discount. No live promo is
+ * a skip, never an error: most charges carry no promo. Ambiguity,
+ * currency mismatch, and invalid amounts fail closed.
+ * Runs on the caller's transaction client when one is given.
+ */
+async function applyPromoValueReturn(db, args) {
+  const {
+    surface = null, referenceId = null, providerReference = null,
+    kind, cumulativeValueCents = null, originalValueCents = null,
+    currencyCode = null, reason = null, sourceReference = null,
+    actorUserId = null, idempotencyKey,
+  } = args || {};
+  if (!VALUE_RETURN_KINDS.includes(kind)) throw new Error('Unknown promo adjustment kind');
+  const key = String(idempotencyKey || '').slice(0, 250);
+  if (!key) throw new Error('Promo adjustment idempotency key is required');
+  if (!referenceId && !providerReference) throw new Error('Promo adjustment reference is required');
+  if (surface && !SURFACES.includes(surface)) throw new Error('Unknown promo surface');
+
+  const prior = await db.query(
+    'SELECT * FROM promo_redemption_adjustments WHERE idempotency_key = $1', [key]);
+  if (prior.rows[0]) return { applied: false, replayed: true, adjustment: prior.rows[0] };
+
+  const { rows } = await db.query(
+    `SELECT * FROM promo_redemptions
+      WHERE status <> 'reversed'
+        AND ($1::TEXT IS NULL OR surface = $1)
+        AND (($2::TEXT IS NOT NULL AND reference_id = $2)
+          OR ($3::TEXT IS NOT NULL AND provider_reference = $3))
+      ORDER BY id FOR UPDATE`,
+    [surface, referenceId == null ? null : String(referenceId), providerReference]);
+  if (!rows.length) return { applied: false, skipped: 'no_live_promo' };
+  if (rows.length > 1) {
+    throw promoError('promo_adjustment_ambiguous',
+      'More than one live promo matches this payment; refusing to guess', 409);
+  }
+  const redemption = rows[0];
+  const ccy = currencyCode ? String(currencyCode).toUpperCase() : null;
+  if (ccy && ccy !== redemption.currency_code) {
+    throw promoError('promo_currency_mismatch',
+      'Promo currency does not match the returned payment', 409, { currency: redemption.currency_code });
+  }
+  const discount = Number(redemption.discount_cents);
+  let finalReversed = Number(redemption.final_reversed_cents || 0);
+  let heldReversed = Number(redemption.held_reversed_cents || 0);
+  const priorEffective = Math.max(finalReversed, heldReversed);
+  let target = null;
+  if (kind === 'dispute_reinstate') {
+    heldReversed = finalReversed;
+  } else {
+    target = proRatedReversalCents(discount, cumulativeValueCents, originalValueCents);
+    if (kind === 'dispute_hold') heldReversed = Math.max(heldReversed, target);
+    else {
+      finalReversed = Math.max(finalReversed, target);
+      heldReversed = Math.max(heldReversed, finalReversed);
+    }
+  }
+  const effective = Math.max(finalReversed, heldReversed);
+  const fullyReversed = finalReversed >= discount && kind !== 'dispute_hold' && kind !== 'dispute_reinstate';
+  const disputeState = kind === 'dispute_hold' ? 'held'
+    : kind === 'dispute_lost' ? 'lost'
+      : kind === 'dispute_reinstate' ? 'won' : redemption.dispute_state;
+  const { rows: [updated] } = await db.query(
+    `UPDATE promo_redemptions
+        SET final_reversed_cents = $2, held_reversed_cents = $3,
+            reversed_cents = $4, dispute_state = $5,
+            status = CASE WHEN $6 THEN 'reversed' ELSE status END,
+            reversed_at = CASE WHEN $6 THEN NOW() ELSE reversed_at END,
+            reversal_reason = CASE WHEN $6 THEN LEFT($7, 120) ELSE reversal_reason END,
+            last_adjustment_at = NOW()
+      WHERE id = $1 AND status <> 'reversed'
+      RETURNING *`,
+    [redemption.id, finalReversed, heldReversed, effective, disputeState,
+      fullyReversed, String(reason || kind)]);
+  if (!updated) return { applied: false, skipped: 'already_reversed' };
+  if (fullyReversed) {
+    await db.query(
+      `UPDATE discount_codes SET usage_count = GREATEST(0, COALESCE(usage_count, 0) - 1), updated_at = NOW()
+        WHERE id = $1`, [redemption.discount_code_id]);
+  }
+  const adjustment = await insertAdjustment(db, {
+    redemptionId: redemption.id, kind, amountCents: effective - priorEffective,
+    cumulativeReversedCents: effective, finalReversedCents: finalReversed,
+    heldReversedCents: heldReversed,
+    cumulativeValueCents: kind === 'dispute_reinstate' ? null : Number(cumulativeValueCents),
+    originalValueCents: kind === 'dispute_reinstate' ? null : Number(originalValueCents),
+    currencyCode: redemption.currency_code, reason, sourceReference,
+    actorUserId, idempotencyKey: key,
+  });
+  if (!adjustment) return { applied: false, replayed: true };
+  return {
+    applied: true, replayed: false, adjustment, redemption: updated,
+    discountCents: discount, reversedCents: effective,
+    netDiscountCents: discount - effective, fullyReversed,
+    targetReversedCents: target,
+  };
+}
+
+/**
+ * D-2582: resolve a Stripe dispute against the shared ledger. Phase
+ * 'held' (dispute created) provisionally holds the disputed share,
+ * 'lost' finalizes it, 'won' reinstates it. The cumulative basis
+ * composes with refunds already recorded on the surface counter
+ * (marketplace transaction, food order counter, job payment), so a
+ * partial refund followed by a dispute on the remainder converges on
+ * the full discount instead of double-counting or under-reversing.
+ * Food promos carry no provider reference, so the caller may hint the
+ * food order id from charge metadata.
+ */
+async function applyPromoDispute(db, { dispute, phase, foodOrderId = null, marketplaceOrderId = null }) {
+  const disputeId = dispute?.id ? String(dispute.id) : null;
+  const piId = typeof dispute?.payment_intent === 'string'
+    ? dispute.payment_intent : dispute?.payment_intent?.id || null;
+  if (!disputeId || !['held', 'lost', 'won'].includes(phase)) {
+    return { applied: false, skipped: 'invalid_dispute' };
+  }
+  const kind = phase === 'held' ? 'dispute_hold' : phase === 'lost' ? 'dispute_lost' : 'dispute_reinstate';
+  const key = `stripe-dispute:${disputeId}:${phase}:promo`;
+  if (phase === 'won') {
+    const byProvider = piId ? await applyPromoValueReturn(db, {
+      providerReference: piId, kind, reason: 'dispute_won',
+      sourceReference: disputeId, idempotencyKey: key,
+      currencyCode: dispute.currency || null }) : { applied: false, skipped: 'no_payment_intent' };
+    if (byProvider.applied || byProvider.replayed) return byProvider;
+    if (foodOrderId) {
+      return applyPromoValueReturn(db, {
+        surface: 'food', referenceId: foodOrderId, kind, reason: 'dispute_won',
+        sourceReference: disputeId, idempotencyKey: key,
+        currencyCode: dispute.currency || null });
+    }
+    if (piId) {
+      const { rows: [foodOrder] } = await db.query(
+        'SELECT id FROM food_orders WHERE stripe_payment_intent_id = $1 ORDER BY id LIMIT 1', [piId]);
+      if (foodOrder) {
+        return applyPromoValueReturn(db, {
+          surface: 'food', referenceId: foodOrder.id, kind, reason: 'dispute_won',
+          sourceReference: disputeId, idempotencyKey: key,
+          currencyCode: dispute.currency || null });
+      }
+    }
+    return byProvider;
+  }
+  const disputeAmount = Number(dispute.amount);
+  if (!Number.isSafeInteger(disputeAmount) || disputeAmount <= 0) {
+    return { applied: false, skipped: 'no_dispute_amount' };
+  }
+  // Find the live redemption first so the basis reads its surface.
+  const { rows } = await db.query(
+    `SELECT * FROM promo_redemptions WHERE status <> 'reversed' AND (
+       ($1::TEXT IS NOT NULL AND provider_reference = $1)
+       OR ($2::TEXT IS NOT NULL AND surface = 'food' AND reference_id = $2)
+       OR ($3::TEXT IS NOT NULL AND surface = 'marketplace' AND reference_id = $3)
+       OR ($1::TEXT IS NOT NULL AND surface = 'food' AND reference_id IN
+             (SELECT id::text FROM food_orders WHERE stripe_payment_intent_id = $1))
+       OR ($1::TEXT IS NOT NULL AND surface = 'marketplace' AND reference_id IN
+             (SELECT order_id::text FROM marketplace_transactions WHERE payment_intent_id = $1)))
+     ORDER BY id`,
+    [piId, foodOrderId == null ? null : String(foodOrderId),
+      marketplaceOrderId == null ? null : String(marketplaceOrderId)]);
+  if (!rows.length) return { applied: false, skipped: 'no_live_promo' };
+  if (rows.length > 1) {
+    throw promoError('promo_adjustment_ambiguous',
+      'More than one live promo matches this dispute; refusing to guess', 409);
+  }
+  const redemption = rows[0];
+  let cumulativeValueCents = disputeAmount;
+  let originalValueCents = null;
+  if (redemption.surface === 'marketplace') {
+    const { rows: [tx] } = await db.query(
+      `SELECT mt.amount_cents, mt.refunded_amount_cents, o.total_cents, o.bonus_paid_minor
+         FROM marketplace_orders o
+         LEFT JOIN marketplace_transactions mt ON mt.order_id = o.id
+        WHERE o.id::text = $1 ORDER BY mt.id DESC LIMIT 1`,
+      [redemption.reference_id]);
+    if (tx) {
+      const charge = Number(tx.amount_cents || 0);
+      const total = Number(tx.total_cents || 0);
+      const bonus = Math.max(0, Number(tx.bonus_paid_minor || 0));
+      // On 'lost' the retail dispute stamp already added this dispute
+      // to refunded_amount_cents; on 'held' it has not run yet.
+      const cashReturned = Math.min(charge,
+        Number(tx.refunded_amount_cents || 0) + (phase === 'held' ? disputeAmount : 0));
+      const bonusReturned = charge > 0 ? Math.floor((bonus * cashReturned) / charge) : bonus;
+      cumulativeValueCents = cashReturned + bonusReturned;
+      originalValueCents = total > 0 ? total : charge + bonus;
+    }
+  } else if (redemption.surface === 'food') {
+    const { rows: [order] } = await db.query(
+      'SELECT total_cents, bonus_paid_minor, metadata FROM food_orders WHERE id::text = $1',
+      [redemption.reference_id]);
+    if (order) {
+      const total = Number(order.total_cents || 0);
+      const bonus = Math.min(total, Math.max(0, Number(order.bonus_paid_minor || 0)));
+      const cashTotal = total - bonus;
+      const meta = order.metadata && typeof order.metadata === 'object' ? order.metadata : {};
+      const counter = Math.max(0, Number(meta.refunded_cents) || 0, Number(meta.admin_refunded_cents) || 0);
+      // On 'lost' the food dispute stamp already grossed this dispute
+      // into the counter; on 'held' gross it up here the same way.
+      const grossDispute = cashTotal > 0
+        ? Math.min(total, Math.ceil((disputeAmount * total) / cashTotal)) : total;
+      cumulativeValueCents = Math.min(total, counter + (phase === 'held' ? grossDispute : 0));
+      originalValueCents = total;
+    }
+  } else if (redemption.surface === 'job') {
+    const { rows: [payment] } = await db.query(
+      `SELECT amount, refunded_amount FROM payments
+        WHERE stripe_payment_intent_id = $1 ORDER BY id DESC LIMIT 1`, [piId]);
+    if (payment) {
+      const original = Math.round(Number(payment.amount || 0) * 100);
+      const refunded = Math.round(Number(payment.refunded_amount || 0) * 100);
+      cumulativeValueCents = Math.min(original, refunded + disputeAmount);
+      originalValueCents = original;
+    }
+  } else if (redemption.surface === 'booking') {
+    const { rows: [booking] } = await db.query(
+      'SELECT payment_amount_cents FROM booking_requests WHERE id::text = $1',
+      [redemption.reference_id]);
+    if (booking && Number(booking.payment_amount_cents) > 0) {
+      originalValueCents = Number(booking.payment_amount_cents);
+      cumulativeValueCents = Math.min(originalValueCents, disputeAmount);
+    }
+  }
+  if (!originalValueCents || originalValueCents <= 0) {
+    // No surface basis could be proven: fail closed rather than
+    // pro-rating against an invented denominator. The webhook retry
+    // and reconciliation exception carry the operator trail.
+    throw promoError('promo_dispute_basis_unproven',
+      'Promo dispute basis could not be proven for this payment', 409);
+  }
+  return applyPromoValueReturn(db, {
+    surface: redemption.surface, referenceId: redemption.reference_id,
+    kind, cumulativeValueCents, originalValueCents,
+    currencyCode: dispute.currency || null,
+    reason: phase === 'held' ? 'dispute_opened' : 'dispute_lost',
+    sourceReference: disputeId, idempotencyKey: key,
+  });
 }
 
 /** Map a promo AppError to a client-safe response body. */
@@ -207,5 +550,6 @@ function promoErrorBody(err) {
 
 module.exports = {
   SURFACES, FUNDED_BY, normalizeCode, computeDiscount, evaluatePromo, reservePromo, attachProviderReference,
-  markRedeemed, reversePromo, promoErrorBody,
+  markRedeemed, reversePromo, promoErrorBody, proRatedReversalCents,
+  applyPromoValueReturn, applyPromoDispute, insertAdjustment,
 };

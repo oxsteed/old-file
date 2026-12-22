@@ -86,6 +86,7 @@ export const DASHBOARD_GROUPS = Object.freeze([
     { routeKey: 'legalComplianceMetrics', labelKey: 'unifiedDashboard.groups.growth.sections.complianceMetrics' },
     { routeKey: 'visitors', labelKey: 'unifiedDashboard.groups.growth.sections.visitors' },
     { routeKey: 'logistics', labelKey: 'unifiedDashboard.groups.growth.sections.logistics' },
+    { routeKey: 'promoLifecycle', labelKey: 'unifiedDashboard.groups.growth.sections.promoLifecycle' },
   ] },
   { key: 'settings', sections: [
     { routeKey: 'settings', labelKey: 'unifiedDashboard.groups.settings.sections.settings' },

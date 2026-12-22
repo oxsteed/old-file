@@ -280,9 +280,28 @@ async function applyExternalStripeRetailRefund({
         `UPDATE marketplace_orders SET status = 'refunded', updated_at = NOW()
           WHERE id = $1 AND status IN ('paid', 'processing', 'completed')`,
         [tx.order_id]);
-      // D-2478: an external full refund releases the promo slot.
-      await require('./promoRedemptionService').reversePromo(client, {
-        surface: 'marketplace', referenceId: tx.order_id, reason: 'order_refunded_external' });
+    }
+    // D-2580: an external refund pro-rates the promo by the same
+    // cumulative fraction as an internal one (cash plus bonus share
+    // against the discounted total); full releases the slot. The
+    // cumulative key makes webhook replays and the internal-refund
+    // echo converge instead of double-reversing.
+    {
+      const { rows: [order] } = await client.query(
+        'SELECT total_cents, bonus_paid_minor FROM marketplace_orders WHERE id = $1', [tx.order_id]);
+      const orderTotal = Number(order?.total_cents || 0);
+      const charge = intOrNull(tx.amount_cents) || 0;
+      const bonusPaid = Math.max(0, Number(order?.bonus_paid_minor) || 0);
+      const bonusReturned = charge > 0 ? Math.floor((bonusPaid * cumulative) / charge) : bonusPaid;
+      if (orderTotal > 0) {
+        await require('./promoRedemptionService').applyPromoValueReturn(client, {
+          surface: 'marketplace', referenceId: tx.order_id, kind: 'refund',
+          cumulativeValueCents: Math.min(orderTotal, cumulative + bonusReturned),
+          originalValueCents: orderTotal, currencyCode: tx.currency || null,
+          reason: 'order_refunded_external', sourceReference: paymentIntentId,
+          idempotencyKey: `marketplace-external-refund:${tx.order_id}:${cumulative}:promo`,
+        });
+      }
     }
     return { orderId: tx.order_id, cumulativeRefundedMinor: cumulative };
   });

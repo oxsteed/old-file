@@ -713,6 +713,21 @@ async function stampExternalFoodRefund(order, grossTargetCents, disputeId = null
       `UPDATE food_orders SET metadata = $2::jsonb, payment_status = $3, updated_at = NOW()
         WHERE id = $1`,
       [fresh.id, JSON.stringify(nextMeta), paymentStatus]);
+    // D-2580: an external partial refund pro-rates the
+    // restaurant-funded promo by the stamped gross fraction in the
+    // same transaction. A lost dispute stamps here too, but its
+    // promo leg runs through applyPromoDispute after this stamp so
+    // the hold/lost/won lifecycle stays in one place.
+    if (!disputeId && totalCents > 0 && cumulative > 0) {
+      await require('./promoRedemptionService').applyPromoValueReturn(client, {
+        surface: 'food', referenceId: fresh.id, kind: 'refund',
+        cumulativeValueCents: cumulative, originalValueCents: totalCents,
+        currencyCode: fresh.currency_code || null,
+        reason: 'order_refunded_external',
+        sourceReference: fresh.stripe_payment_intent_id || null,
+        idempotencyKey: `food-external-refund:${fresh.id}:${cumulative}:promo`,
+      });
+    }
     return cumulative;
   });
   if (stamped == null) return { skipped: 'order_not_found' };
