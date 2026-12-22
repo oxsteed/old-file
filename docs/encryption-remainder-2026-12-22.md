@@ -18,7 +18,7 @@ sweep, or custody execution in this checkpoint.
   secrets/PII); the silent plaintext-backup path when encryption/mirror
   are required.
 - Gate: `encryptionRemainder20261222.test.js` plus the registry verify
-  script. Registry debt 5,748 -> 5,627; encrypted columns 27 -> 33.
+  script. Registry debt 5,748 -> 5,627 at first head (5,628 after merging the writing-assistant tables, +1 JSONB debt); encrypted columns 27 -> 33.
   Legacy plaintext columns stay tagged debt until the sweeper reports
   zero and a later checkpoint drops them. The debt is not zero and this
   checkpoint does not claim otherwise: contact, address, personal
@@ -108,7 +108,7 @@ acceptable labeling. No E2EE claim is made in product copy.
 
 ## Remaining named debt after this checkpoint
 
-5,627 columns: personal 3,833, messages 685, JSONB 540, contact 159,
+5,628 columns: personal 3,833, messages 685, JSONB 541, contact 159,
 address 130, uploads 130, usable secrets 53, hashing 46, payroll 26,
 identity-tax 18, background 7 (incl. restored provider ids). Next
 slices in spec order: usable-secret token hashing, contact blind
