@@ -2,12 +2,18 @@ package com.oxsteed.auth
 
 import android.content.Context
 import com.oxsteed.BuildConfig
+import com.oxsteed.core.PendingPushToken
 import com.oxsteed.push.PushRegistrar
 import com.oxsteed.push.PushRegistrars
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+
+/** Seam so customer-core calls share the session refresh-and-retry rule. */
+interface AccessTokenProvider {
+    suspend fun <T> withAccessToken(block: suspend (String) -> T): T
+}
 
 sealed interface SessionState {
     data object Restoring : SessionState
@@ -27,7 +33,8 @@ class SessionManager(
     private val api: AuthApi = AuthApi(),
     private val tokenStore: TokenStore = TokenStore(context),
     private val push: PushRegistrar = PushRegistrars.create(context),
-) {
+    private val appContext: Context = context.applicationContext,
+) : AccessTokenProvider {
     private val _state = MutableStateFlow<SessionState>(SessionState.Restoring)
     val state: StateFlow<SessionState> = _state
 
@@ -101,7 +108,7 @@ class SessionManager(
     }
 
     /** Run an authenticated call, refreshing once on 401. */
-    suspend fun <T> withAccessToken(block: suspend (String) -> T): T {
+    override suspend fun <T> withAccessToken(block: suspend (String) -> T): T {
         val token = accessToken ?: throw ApiException(401, null)
         return try {
             block(token)
@@ -135,8 +142,14 @@ class SessionManager(
     private suspend fun registerPush(access: String) {
         if (!push.available) return
         try {
-            push.currentToken()?.let {
-                api.registerPushToken(access, it, BuildConfig.VERSION_NAME)
+            // A token rotated while signed out was stored by the messaging
+            // service; register it first, then the registrar's current one.
+            val pending = PendingPushToken.load(appContext)
+            val current = push.currentToken()
+            val token = current ?: pending
+            if (token != null) {
+                api.registerPushToken(access, token, BuildConfig.VERSION_NAME)
+                if (pending != null) PendingPushToken.clear(appContext)
             }
         } catch (_: Exception) {
             // Push registration failure never blocks or fakes the session;
