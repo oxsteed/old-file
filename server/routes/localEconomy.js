@@ -425,8 +425,9 @@ router.get('/operator/overview', handle(async (req, res) => {
         WHERE a.facility_id = ANY($1::uuid[])`, [facilityIds]),
     pool.query(
       `SELECT sc.status, COUNT(*)::int AS n FROM le_safety_checkins sc
-         JOIN le_facilities f ON f.town_id = sc.town_id
-        WHERE f.id = ANY($1::uuid[]) GROUP BY sc.status`, [facilityIds]),
+        WHERE sc.town_id IN (SELECT DISTINCT town_id FROM le_facilities
+                              WHERE id = ANY($1::uuid[]))
+        GROUP BY sc.status`, [facilityIds]),
   ]) : [{ rows: [] }, { rows: [] }, { rows: [] }, { rows: [] }, { rows: [] },
     { rows: [] }, { rows: [] }, { rows: [{ n: 0 }] }, { rows: [] }];
   return res.json({

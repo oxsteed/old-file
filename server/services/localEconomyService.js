@@ -1473,12 +1473,11 @@ async function contributeSavings(user, savingsPlanId, input = {}, db = pool) {
     if (amountMinor > room) {
       fail('savings_target_exceeded', 409, 'That contribution would pass the savings target');
     }
-    const { rows: offerings } = await client.query(
-      `${DIRECTORY_SELECT} WHERE s.id = $1`, [plan.offering_id],
-    );
-    if (!offerings[0]) fail('not_found', 404, 'Service not found');
+    // Orderable-only: contributions stop when the facility/operator is no
+    // longer completable, instead of taking money into a closed plan.
+    const offering = await getOrderableOffering(client, plan.offering_id);
     const charge = await insertCharge(client, {
-      userId: user.id, offering: offerings[0],
+      userId: user.id, offering,
       kind: 'funeral_savings_contribution',
       amountMinor, currencyCode: plan.currency_code,
       savingsPlanId: plan.id,

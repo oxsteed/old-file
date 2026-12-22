@@ -90,14 +90,21 @@ fun LocalEconomyScreen(
             val cached = if (e.status == 0) store.loadSnapshot(userId) else null
             if (cached != null) cached to true else throw e
         }
+        // Stale snapshot: records are not fetched offline and their
+        // sections hide under the stale label instead of faking empty.
         LeScreenData(
             snapshot = snapshot.first,
             stale = snapshot.second,
-            appointments = api.myRecords("/local-economy/me/appointments"),
-            tickets = api.myRecords("/local-economy/me/tickets"),
-            charges = api.myRecords("/local-economy/me/charges"),
-            carePlans = api.myRecords("/local-economy/me/care-plans"),
-            savingsPlans = api.myRecords("/local-economy/me/savings-plans"),
+            appointments = if (snapshot.second) emptyList()
+                else api.myRecords("/local-economy/me/appointments"),
+            tickets = if (snapshot.second) emptyList()
+                else api.myRecords("/local-economy/me/tickets"),
+            charges = if (snapshot.second) emptyList()
+                else api.myRecords("/local-economy/me/charges"),
+            carePlans = if (snapshot.second) emptyList()
+                else api.myRecords("/local-economy/me/care-plans"),
+            savingsPlans = if (snapshot.second) emptyList()
+                else api.myRecords("/local-economy/me/savings-plans"),
         )
     }
 
@@ -474,9 +481,9 @@ private fun LePartnerSection(
     val scope = rememberCoroutineScope()
     var tick by remember { mutableIntStateOf(0) }
     val (grantsState, _) = rememberLoad(tick) { api.partnerGrants() }
+    var overview by remember { mutableStateOf<JSONObject?>(null) }
     val grants = (grantsState as? LoadState.Content)?.data ?: return
     if (grants.isEmpty()) return
-    var overview by remember { mutableStateOf<JSONObject?>(null) }
     Text(stringResource(R.string.le_partner_portal), style = MaterialTheme.typography.titleLarge)
     grants.forEach { grant ->
         Card(Modifier.fillMaxWidth()) {

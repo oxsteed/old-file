@@ -221,7 +221,7 @@ export default function LocalEconomyPage() {
       setSelected(null);
       await load();
     } catch (e) {
-      if (!e?.response && user?.id) {
+      if (!e?.response && user?.id && !savingsPlan) {
         persistQueue(enqueueOffline(loadOfflineQueue(user.id), {
           clientSubmissionId: newClientSubmissionId(),
           kind: isTicket ? 'ticket' : 'appointment',

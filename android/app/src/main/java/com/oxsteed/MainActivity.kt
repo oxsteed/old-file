@@ -162,7 +162,12 @@ private fun SignedInShell(
     // Invite-only unseen (D-2523): the local services tab exists only
     // after the server proves this account is invited. Offline or
     // uninvited, there is no tab, teaser or deep link.
-    val (localEconomyState, _) = rememberLoad(Unit) { localEconomyApi.available() }
+    val onlineForProbe by remember(context) {
+        connectivityFlow(context.applicationContext)
+    }.collectAsState(initial = true)
+    val (localEconomyState, _) = rememberLoad(onlineForProbe) {
+        localEconomyApi.available()
+    }
     val localEconomyAvailable =
         (localEconomyState as? LoadState.Content)?.data == true
     val pendingStore = remember(context) { PendingMessageStore(context.applicationContext) }
