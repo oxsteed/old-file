@@ -5,6 +5,7 @@ import { LanguageProvider } from '../context/LanguageContext';
 import { ThemeProvider } from '../context/ThemeContext';
 import { CookieConsentProvider } from '../context/CookieConsentContext';
 import CookieConsent from '../components/CookieConsent';
+import StepUpHost from '../components/stepup/StepUpHost';
 
 export default function AdminProviders({ children }) {
   return (
@@ -14,6 +15,7 @@ export default function AdminProviders({ children }) {
           <CookieConsentProvider>
             <AuthProvider>
               {children}
+              <StepUpHost />
               <CookieConsent />
               <Toaster position="top-right" toastOptions={{ duration: 4000 }} />
             </AuthProvider>

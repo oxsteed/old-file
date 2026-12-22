@@ -12,6 +12,7 @@ import AdminErrorState from '../lib/AdminErrorState';
 import ConfirmDialog from '../lib/ConfirmDialog';
 import { useHasGrant } from '../lib/GrantGuard';
 import AdminJobRevisionsPanel from '../components/AdminJobRevisionsPanel';
+import { requestStepUpCode } from '../../components/stepup/stepUpPrompt';
 
 // ── Helpers ───────────────────────────────────────────────────────────────────
 
@@ -184,7 +185,7 @@ export default function JobDetail() {
       throw new Error(t('adminJobDetail.modals.refund.stepupFailed'));
     }
     if (!challengeId) throw new Error(t('adminJobDetail.modals.refund.stepupFailed'));
-    const code = window.prompt(t('adminJobDetail.modals.refund.stepupPrompt'));
+    const code = await requestStepUpCode({ body: t('adminJobDetail.modals.refund.stepupPrompt') });
     if (!code || !code.trim()) throw new Error(t('adminJobDetail.modals.refund.stepupRequired'));
     // ADM-009: this flow is always a full refund of the remaining balance;
     // declare it explicitly. The server rejects a missing amount without

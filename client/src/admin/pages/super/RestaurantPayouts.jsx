@@ -5,6 +5,7 @@ import { useAbortableFetch } from '../../lib/useAbortableFetch';
 import AdminErrorState from '../../lib/AdminErrorState';
 import AuditQueuePager from '../../lib/AuditQueuePager';
 import ConfirmDialog from '../../lib/ConfirmDialog';
+import { requestStepUpCode } from '../../../components/stepup/stepUpPrompt';
 
 const TABS = ['requested', 'approved', 'processing', 'completed', 'failed', 'rejected'];
 const PAGE_SIZE = 50;
@@ -65,7 +66,7 @@ export default function RestaurantPayouts() {
         const challengeResponse = await adminApi.post('/admin/restaurant-payouts/stepup-challenges', { payoutId: payout.id });
         const challengeId = challengeResponse.data?.challenge?.id;
         if (!challengeId) throw new Error(t('restaurantPayouts.stepupFailed'));
-        const code = window.prompt(t('restaurantPayouts.stepupPrompt'));
+        const code = await requestStepUpCode({ body: t('restaurantPayouts.stepupPrompt') });
         if (!code || !code.trim()) throw new Error(t('restaurantPayouts.stepupRequired'));
         body = { stepupChallengeId: challengeId, stepupCode: code.trim() };
       }
