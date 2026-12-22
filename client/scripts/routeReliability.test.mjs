@@ -23,12 +23,14 @@ test('account and business pages do not inherit helper work eligibility', () => 
   let user;
   let pathname;
   let complete = false;
+  let verificationUnavailable = false;
   const module = { exports: {} };
   vm.runInNewContext(code, { module, exports: module.exports, require(name) {
     if (name === 'react-router-dom') return { Navigate() {}, useLocation: () => ({ pathname }) };
-    if (name === '../context/AuthContext') return { useAuth: () => ({ user, loading: false, isOnboardingComplete: complete, isHelperOnboardingComplete: complete }) };
+    if (name === '../context/AuthContext') return { useAuth: () => ({ user, loading: false, verificationUnavailable, isOnboardingComplete: complete, isHelperOnboardingComplete: complete }) };
     if (name === '../utils/diditGate') return { diditGateSatisfied };
     if (name === '../utils/protectedRouteGates') return { isHelperOnboardingRedirectRequired };
+    if (name === './SessionRecoveryBoundary') return { __esModule: true, default: function SessionRecoveryBoundary() {} };
     return require(name);
   } });
   const render = (props = {}) => {
@@ -61,6 +63,10 @@ test('account and business pages do not inherit helper work eligibility', () => 
   assert.equal(render(), '/verify-email');
   user = null;
   assert.equal(render(), '/login');
+  verificationUnavailable = true;
+  const recovery = module.exports.default({ children: 'allowed' });
+  assert.equal(recovery.type.name, 'SessionRecoveryBoundary');
+  assert.equal(recovery.props.force, true);
 });
 
 test('main and admin route imports use resilient lazy loading', () => {

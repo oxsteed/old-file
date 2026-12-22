@@ -113,6 +113,7 @@ export default function ConversationList({
   };
   const [swipedId, setSwipedId] = useState(null);
   const touchStartRef = useRef(null);
+  const longPressRef = useRef(null);
 
   if (loading) {
     return <SkeletonRows count={6} />;
@@ -151,7 +152,6 @@ export default function ConversationList({
     onSelect?.(conv);
   };
 
-  const longPressRef = useRef(null);
   const handleTouchStart = (conv) => (event) => {
     const touch = event.touches?.[0];
     if (!touch) return;
@@ -175,17 +175,21 @@ export default function ConversationList({
     else if (dx >= SWIPE_OPEN_PX) setSwipedId(null);
   };
 
-  const renderRowActions = (conv, { name, unread }) => {
-    if (!hasRowActions || selectMode || onRestore) return null;
+  const renderRowActions = (conv, { name, unread, open }) => {
+    // One row action layout (D-2482): actions exist only while the row
+    // menu is open, as an in-flow labeled panel under the row. The old
+    // always-rendered hover strip was clipped by the row height and
+    // left invisible focusable buttons in the tab order.
+    if (!open || !hasRowActions || selectMode || onRestore) return null;
     const pinned = isPinnedConversation(conv);
     const muted = isMutedConversation(conv);
     return (
-      <div className="msg-list-row-actions" role="group" aria-label={t('msgList.rowActions', { name })}>
+      <div id={`msg-row-actions-${conv.id}`} className="msg-list-row-actions" role="group" aria-label={t('msgList.rowActions', { name })}>
         {onTogglePin && (
           <button
             type="button"
             className="msg-list-row-action" data-track="ui.dbc4186eb0.3"
-            onClick={(event) => { event.stopPropagation(); onTogglePin(conv); }}
+            onClick={(event) => { event.stopPropagation(); onTogglePin(conv); setSwipedId(null); }}
             aria-label={`${pinned ? t('msgList.unpin') : t('msgList.pin')} ${name}`}
             title={pinned ? t('msgList.unpin') : t('msgList.pin')}
           >
@@ -197,7 +201,7 @@ export default function ConversationList({
           <button
             type="button"
             className="msg-list-row-action" data-track="ui.dbc4186eb0.4"
-            onClick={(event) => { event.stopPropagation(); onToggleMute(conv); }}
+            onClick={(event) => { event.stopPropagation(); onToggleMute(conv); setSwipedId(null); }}
             aria-label={`${muted ? t('msgList.unmute') : t('msgList.mute')} ${name}`}
             title={muted ? t('msgList.unmute') : t('msgList.mute')}
           >
@@ -222,7 +226,7 @@ export default function ConversationList({
           <button
             type="button"
             className="msg-list-row-action" data-track="ui.dbc4186eb0.5"
-            onClick={(event) => { event.stopPropagation(); onMarkRead(conv); }}
+            onClick={(event) => { event.stopPropagation(); onMarkRead(conv); setSwipedId(null); }}
             aria-label={`${t('msgList.markRead')} ${name}`}
             title={t('msgList.markRead')}
           >
@@ -234,7 +238,7 @@ export default function ConversationList({
           <button
             type="button"
             className="msg-list-row-action" data-track="ui.dbc4186eb0.6"
-            onClick={(event) => { event.stopPropagation(); onArchive(conv); }}
+            onClick={(event) => { event.stopPropagation(); onArchive(conv); setSwipedId(null); }}
             aria-label={`${t('msgList.archive')} ${name}`}
             title={t('msgList.archive')}
           >
@@ -441,6 +445,8 @@ export default function ConversationList({
             className="msg-list-row-overflow"
             aria-label={t('msgShell.rowActionsFor', { name })}
             aria-expanded={swiped}
+            aria-haspopup="true"
+            aria-controls={`msg-row-actions-${conv.id}`}
             title={t('msgShell.rowActionsFor', { name })}
             onClick={(event) => {
               event.stopPropagation();
@@ -451,7 +457,7 @@ export default function ConversationList({
             <MoreVertical size={17} aria-hidden />
           </button>
         )}
-        {renderRowActions(conv, { name, unread })}
+        {renderRowActions(conv, { name, unread, open: swiped })}
       </div>
     );
   };

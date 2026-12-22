@@ -190,7 +190,7 @@ async function authenticate(req, res, next) {
     ? bearerToken
     : cookieToken || bearerToken;
   if (!token) {
-    return res.status(401).json({ error: 'No token provided' });
+    return res.status(401).json({ error: 'No token provided', code: 'no_token' });
   }
   try {
     const decoded = jwt.verify(token, JWT_SECRET, { algorithms: ['HS256'] });

@@ -970,7 +970,7 @@ export default function BusinessProfilePage() {
         <main className="py-16">
           <ProfileError
             headline={t('businessProfile.unableToLoad')}
-            message={error ?? 'Unknown error'}
+            message={error ?? t('businessProfile.loadFailed')}
             onRetry={() => loadProfile()}
           />
         </main>

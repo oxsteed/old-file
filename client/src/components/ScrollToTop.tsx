@@ -20,11 +20,24 @@ export default function ScrollToTop() {
     const key = 'scroll:' + location.key;
     const position = navigationType === 'POP' ? readNavigationState(key) : null;
     let frame = 0,
+      timer = 0,
+      attempt = 0,
       stopped = false;
     let lastPosition = position || { x: window.scrollX, y: window.scrollY };
+    const mountPosition = { x: window.scrollX, y: window.scrollY };
     const started = performance.now();
-    const restore = () => {
-      if (stopped) return;
+    // rAF can be throttled indefinitely in a backgrounded/headless tab, so
+    // every restore attempt also arms a timer fallback; the attempt token
+    // keeps the two from double-running.
+    function schedule() {
+      const id = ++attempt;
+      frame = requestAnimationFrame(() => restore(id));
+      timer = window.setTimeout(() => restore(id), 100);
+    }
+    function restore(id: number) {
+      if (stopped || id !== attempt) return;
+      cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
       const ready =
         document.documentElement.scrollHeight - window.innerHeight >=
         (position?.y || 0);
@@ -33,13 +46,15 @@ export default function ScrollToTop() {
         window.scrollTo(position?.x || 0, position?.y || 0);
         return;
       }
-      frame = requestAnimationFrame(restore);
-    };
-    if (position) frame = requestAnimationFrame(restore);
+      schedule();
+    }
+    if (position) schedule();
     else if (navigationType === 'PUSH') window.scrollTo(0, 0);
     const stop = () => {
       stopped = true;
+      attempt++;
       cancelAnimationFrame(frame);
+      window.clearTimeout(timer);
     };
     const save = () => {
       lastPosition = { x: window.scrollX, y: window.scrollY };
@@ -54,7 +69,23 @@ export default function ScrollToTop() {
     // stale. Record the live position at the start of every interaction, while
     // this page is still rendered, unless a restore is still pending.
     const intent = () => {
-      if (stopped || !position) save();
+      if (stopped || !position) {
+        save();
+        return;
+      }
+      // Restore still pending. A live position moved away from where this
+      // entry mounted means the user already scrolled (possibly in the
+      // same task as this interaction, before any scroll event): record
+      // that position and cancel the pending restore. An unmoved live
+      // position is just the pre-restore state and must not overwrite
+      // the saved target.
+      if (
+        Math.abs(window.scrollX - mountPosition.x) > 4 ||
+        Math.abs(window.scrollY - mountPosition.y) > 4
+      ) {
+        stop();
+        save();
+      }
     };
     window.addEventListener('scroll', scrolled, { passive: true });
     window.addEventListener('pagehide', save);
