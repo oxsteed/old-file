@@ -15,6 +15,8 @@
 // data ever enters a pass.
 const crypto = require('crypto');
 const zlib = require('zlib');
+const fs = require('fs');
+const path = require('path');
 const { AppError } = require('../middleware/errorHandler');
 
 function fail(msg, code, status = 503) { throw new AppError(msg, status, code); }
@@ -273,6 +275,30 @@ function passIconPng(size = 58) {
   ]);
 }
 
+// The real OxSteed logo asset, always: the pass icon and logo are
+// the shipped brand icon, never a generated substitute. The
+// generated square is only a last resort when the asset is absent
+// from the deployment, so pass issuance never hard-fails on art.
+let cachedLogoIcon = null;
+function realLogoIcon() {
+  if (cachedLogoIcon) return cachedLogoIcon;
+  const candidates = [
+    path.join(__dirname, '..', '..', 'client', 'public', 'icons', 'icon-192.png'),
+    path.join(__dirname, '..', '..', 'client', 'dist', 'icons', 'icon-192.png'),
+  ];
+  for (const candidate of candidates) {
+    try {
+      const data = fs.readFileSync(candidate);
+      if (data.length > 8 && data[0] === 0x89 && data[1] === 0x50) {
+        cachedLogoIcon = data;
+        return data;
+      }
+    } catch { /* try next candidate */ }
+  }
+  cachedLogoIcon = passIconPng(58);
+  return cachedLogoIcon;
+}
+
 // ── Pass builders ───────────────────────────────────────────────────
 function buildApplePass({ credentialId, oxsteedId, tier, entity, token, expiresAt }) {
   const cfg = appleConfig();
@@ -313,10 +339,12 @@ function buildApplePass({ credentialId, oxsteedId, tier, entity, token, expiresA
       messageEncoding: 'iso-8859-1', altText: oxsteedId,
     }],
   };
+  const icon = realLogoIcon();
   const files = [
     { name: 'pass.json', data: Buffer.from(JSON.stringify(pass), 'utf8') },
-    { name: 'icon.png', data: passIconPng(58) },
-    { name: 'icon@2x.png', data: passIconPng(116) },
+    { name: 'icon.png', data: icon },
+    { name: 'icon@2x.png', data: icon },
+    { name: 'logo.png', data: icon },
   ];
   const manifest = {};
   for (const file of files) {

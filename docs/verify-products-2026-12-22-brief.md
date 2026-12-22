@@ -103,7 +103,8 @@ CI exact-head is the merge gate.
 ## Remainder (named, not hidden)
 
 Apple/Google pass push updates and revocation push (needs wallet
-push credentials), paid card payment by Credit or card rail (needs
+push credentials), Google Wallet class creation and Apple pass
+type registration in the operator consoles, paid card payment by Credit or card rail (needs
 a money decision), provider accuracy evaluation on Haitian
 documents, tenant self-serve onboarding (deliberately invite-only),
 and all Coolify values, wallet certificates, Didit workflow

@@ -1966,7 +1966,18 @@ async function tenantProviderProduct({ tenant, product, subjectRef, consentRef,
     const replay = await findProviderSessionReplay(client, {
       tenant, product, idempotencyKey, requestHash,
     });
-    if (replay) return { replay };
+    if (replay && replay.status !== 'cancelled') return { replay };
+    if (replay) {
+      // A reservation cancelled by a provider failure may retry
+      // under the same idempotency key and fingerprint.
+      const { rows: revived } = await client.query(
+        `UPDATE verify_provider_sessions
+         SET status='pending', provider_session_id=NULL,
+             hosted_url_ciphertext=NULL,
+             expires_at=now() + INTERVAL '7 days', updated_at=now()
+         WHERE id=$1 RETURNING *`, [replay.id]);
+      return { session: revived[0] };
+    }
     const { rows } = await client.query(
       `INSERT INTO verify_provider_sessions
          (tenant_id, product, subject_ref_hash, consent_ref_hash, currency_code,
