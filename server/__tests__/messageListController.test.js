@@ -52,6 +52,12 @@ describe('message list triage endpoints (slice A)', () => {
       expect.stringContaining('INSERT INTO conversation_pins'),
       [USER_ID, CONV_ID]
     );
+    // D-2464: other sessions of the same user reconcile triage state.
+    expect(socketService.broadcastToUser).toHaveBeenCalledWith(
+      USER_ID,
+      'conversation:list_flag_updated',
+      { conversationId: CONV_ID, flag: 'pinned', value: true }
+    );
   });
 
   test('unpin deletes the pin', async () => {

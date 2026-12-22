@@ -189,6 +189,8 @@ const getOwnerDashboard = async (req, res) => {
         totalInvoiced: 0,
         revenueCurrency: null,
         invoicedCurrency: null,
+        revenueByCurrency: [],
+        invoicedByCurrency: [],
         averageRating: 0,
         monthlyRevenue: [],
         toolMetrics: []
@@ -243,21 +245,42 @@ const getOwnerDashboard = async (req, res) => {
     // vanishing. invoice_sent rows have no stamp and keep their
     // creation month, which is where the invoiced amount belongs.
     // Revenue counts payment_confirmed/returned/completed (G11R-B5).
+    // G11S-B1 (D-2453): earnings aggregates are per stamped currency.
+    // A cross-currency sum is not a number an owner can act on, so the
+    // monthly series and the totals breakdown group by currency and
+    // never add unlike currencies together. Unstamped legacy bookings
+    // group under currency null, labeled as such, never guessed.
     const monthlyResult = await db.query(
       `SELECT
          DATE_TRUNC('month', COALESCE(payment_confirmed_at, created_at))::date as month,
+         currency,
          SUM(CASE WHEN status IN ('payment_confirmed', 'returned', 'completed') THEN total_price ELSE 0 END) as revenue,
          SUM(CASE WHEN status = 'invoice_sent' THEN total_price ELSE 0 END) as invoiced,
-         ARRAY_AGG(DISTINCT currency) as currencies,
-         COUNT(*) FILTER (WHERE currency IS NULL) as unstamped,
          COUNT(*) as bookings
        FROM tool_rentals_bookings
        WHERE tool_id = ANY($1) AND status IN ('invoice_sent', 'payment_confirmed', 'returned', 'completed')
-       GROUP BY DATE_TRUNC('month', COALESCE(payment_confirmed_at, created_at))
-       ORDER BY month DESC
-       LIMIT 12`,
+       GROUP BY DATE_TRUNC('month', COALESCE(payment_confirmed_at, created_at)), currency
+       ORDER BY month DESC, currency ASC NULLS LAST
+       LIMIT 60`,
       [toolIds]
     );
+    const byCurrencyResult = await db.query(
+      `SELECT currency,
+         COALESCE(SUM(total_price) FILTER (WHERE status IN ('payment_confirmed', 'returned', 'completed')), 0) as revenue,
+         COALESCE(SUM(total_price) FILTER (WHERE status = 'invoice_sent'), 0) as invoiced
+       FROM tool_rentals_bookings
+       WHERE tool_id = ANY($1)
+         AND status IN ('invoice_sent', 'payment_confirmed', 'returned', 'completed')
+       GROUP BY currency
+       ORDER BY currency ASC NULLS LAST`,
+      [toolIds]
+    );
+    const revenueByCurrency = byCurrencyResult.rows
+      .filter((row) => Number(row.revenue) !== 0)
+      .map((row) => ({ currency: row.currency || null, amount: parseFloat(row.revenue) || 0 }));
+    const invoicedByCurrency = byCurrencyResult.rows
+      .filter((row) => Number(row.invoiced) !== 0)
+      .map((row) => ({ currency: row.currency || null, amount: parseFloat(row.invoiced) || 0 }));
 
     // Get per-tool metrics
     const toolMetricsResult = await db.query(
@@ -325,11 +348,14 @@ const getOwnerDashboard = async (req, res) => {
       invoicedCurrency: Number(bookingStats.invoiced_unstamped) > 0
         ? null
         : singleAggregateCurrency(bookingStats.invoiced_currencies || []),
+      revenueByCurrency,
+      invoicedByCurrency,
       monthlyRevenue: monthlyResult.rows.map((row) => ({
-        ...row,
-        currency: Number(row.unstamped) > 0 ? null : singleAggregateCurrency(row.currencies || []),
-        currencies: undefined,
-        unstamped: undefined,
+        month: row.month,
+        currency: row.currency || null,
+        revenue: parseFloat(row.revenue) || 0,
+        invoiced: parseFloat(row.invoiced) || 0,
+        bookings: parseInt(row.bookings, 10) || 0,
       })),
       toolMetrics: toolMetricsResult.rows.map((row) => ({
         ...row,

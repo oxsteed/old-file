@@ -23,6 +23,12 @@
 //   at one open thread per booking per party.
 
 const PENDING_BOOKING_TTL_HOURS = 72;
+// G11S-A8 (D-2452): the same 72-hour clock runs after owner approval
+// (approved but never invoiced) and after invoicing (invoice sent but
+// never paid, with no payment proof submitted). Either state otherwise
+// blocks the calendar forever.
+const APPROVED_UNINVOICED_TTL_HOURS = 72;
+const INVOICE_SENT_TTL_HOURS = 72;
 const MAX_RENTAL_DAYS = 90;
 const CHECKOUT_EARLY_GRACE_DAYS = 1;
 const CHECKOUT_LATE_GRACE_DAYS = 1;
@@ -66,16 +72,31 @@ function validateBookingDates(startDate, endDate, now = new Date()) {
 }
 
 function isPendingExpired(booking, now = new Date()) {
-  if (!booking || booking.status !== 'pending') return false;
-  // An approved-but-uninvoiced request is still pending; the owner has
-  // acted, so the request TTL no longer applies. A start date in the
-  // past still expires it: the rental can no longer begin as booked.
+  if (!booking || !['pending', 'invoice_sent'].includes(booking.status)) return false;
+  // G11S-A8 (D-2452): expiry covers every unpaid pre-rental state, not
+  // only an unapproved request. A start date in the past expires any of
+  // them: the rental can no longer begin as booked. An invoice with
+  // payment proof submitted never expires here; the owner confirming
+  // receipt late must not lose a paid booking.
+  if (booking.status === 'invoice_sent' && booking.payment_proof_submitted_at) return false;
   const start = dateOnlyString(booking.start_date);
   if (start && start < todayUtcString(now)) return true;
+  const ttlMs = (hours) => hours * 60 * 60 * 1000;
+  const ageMs = (value) => {
+    const at = value ? new Date(value).getTime() : NaN;
+    return Number.isFinite(at) ? now.getTime() - at : null;
+  };
+  if (booking.status === 'invoice_sent') {
+    const age = ageMs(booking.invoice_sent_at);
+    return age !== null && age >= ttlMs(INVOICE_SENT_TTL_HOURS);
+  }
+  if (booking.owner_approval === 'approved') {
+    const age = ageMs(booking.owner_approval_at);
+    return age !== null && age >= ttlMs(APPROVED_UNINVOICED_TTL_HOURS);
+  }
   if (booking.owner_approval && booking.owner_approval !== 'pending') return false;
-  const created = booking.created_at ? new Date(booking.created_at).getTime() : NaN;
-  if (!Number.isFinite(created)) return false;
-  return now.getTime() - created >= PENDING_BOOKING_TTL_HOURS * 60 * 60 * 1000;
+  const age = ageMs(booking.created_at);
+  return age !== null && age >= ttlMs(PENDING_BOOKING_TTL_HOURS);
 }
 
 // Lazily expire stale pending bookings. `queryable` is a pg pool or a
@@ -88,15 +109,31 @@ async function expireStalePendingBookings(queryable, { toolId = null, bookingId 
   let scope = '';
   if (toolId != null) { params.push(toolId); scope += ` AND tool_id = $${params.length}`; }
   if (bookingId != null) { params.push(bookingId); scope += ` AND id = $${params.length}`; }
+  // G11S-A8 (D-2452): mirror isPendingExpired in SQL. All three TTLs
+  // are 72 hours today, so one interval parameter serves every leg;
+  // the constants above are the flippable record if they diverge.
   const { rows } = await queryable.query(
-    `UPDATE tool_rentals_bookings
+    `UPDATE tool_rentals_bookings b
         SET status = 'expired', expired_at = NOW()
-      WHERE status = 'pending'
-        AND (start_date < CURRENT_DATE
-             OR (COALESCE(owner_approval, 'pending') = 'pending'
-                 AND created_at <= NOW() - ($1 || ' hours')::interval))
-        ${scope}
-      RETURNING id, tool_id, customer_id, owner_id, status, start_date, end_date`,
+      WHERE (
+        (b.status = 'pending'
+          AND (b.start_date < CURRENT_DATE
+               OR (COALESCE(b.owner_approval, 'pending') = 'pending'
+                   AND b.created_at <= NOW() - ($1 || ' hours')::interval)
+               OR (b.owner_approval = 'approved'
+                   AND b.owner_approval_at IS NOT NULL
+                   AND b.owner_approval_at <= NOW() - ($1 || ' hours')::interval)))
+        OR (b.status = 'invoice_sent'
+          AND (b.start_date < CURRENT_DATE
+               OR (b.invoice_sent_at IS NOT NULL
+                   AND b.invoice_sent_at <= NOW() - ($1 || ' hours')::interval))
+          AND NOT EXISTS (
+            SELECT 1 FROM tool_rental_invoices inv
+             WHERE inv.booking_id = b.id
+               AND inv.payment_proof_submitted_at IS NOT NULL))
+      )
+        ${scope.replace('tool_id', 'b.tool_id').replace(' id =', ' b.id =')}
+      RETURNING b.id, b.tool_id, b.customer_id, b.owner_id, b.status, b.start_date, b.end_date`,
     params,
   );
   return rows;
@@ -240,8 +277,28 @@ function clampPaging(limit, offset, { defaultLimit = 30, maxLimit = 100 } = {}) 
   };
 }
 
+// G11S-A6 (D-2455): the appointment both parties see. The timezone is
+// the one frozen in the agreement snapshot at booking time, never the
+// viewer's zone, and owner_confirmed is true only while the owner
+// approval stands on a live booking. A pickup time without owner
+// confirmation reads as awaiting, not as a made appointment.
+function deriveAppointment(booking = {}) {
+  const rental = booking.agreement_snapshot?.rental || {};
+  const live = ['pending', 'invoice_sent', 'payment_confirmed'].includes(booking.status);
+  return {
+    pickup_time: booking.pickup_time || rental.pickupTime || null,
+    return_time: booking.return_time || rental.returnTime || null,
+    arrange_in_chat: rental.pickupArrangeInChat === true,
+    timezone: validTimezone(rental.pickupTimezone),
+    owner_confirmed: live && booking.owner_approval === 'approved',
+    owner_approval: booking.owner_approval || 'pending',
+  };
+}
+
 module.exports = {
   PENDING_BOOKING_TTL_HOURS,
+  APPROVED_UNINVOICED_TTL_HOURS,
+  INVOICE_SENT_TTL_HOURS,
   MAX_RENTAL_DAYS,
   CHECKOUT_EARLY_GRACE_DAYS,
   CHECKOUT_LATE_GRACE_DAYS,
@@ -265,6 +322,7 @@ module.exports = {
   unresolvedDamageHoldSql,
   validateRescheduleDate,
   validTimezone,
+  deriveAppointment,
   clampPaging,
   addDays,
 };

@@ -43,6 +43,9 @@ interface DashboardData {
   totalInvoiced: number;
   revenueCurrency?: string | null;
   invoicedCurrency?: string | null;
+  // G11S-B1: earnings grouped by stamped currency, never summed across.
+  revenueByCurrency?: Array<{ currency: string | null; amount: number }>;
+  invoicedByCurrency?: Array<{ currency: string | null; amount: number }>;
   monthlyRevenue: MonthlyRevenue[];
   toolMetrics: ToolMetric[];
 }
@@ -216,9 +219,19 @@ const ToolRentalsAnalytics: React.FC = () => {
           </div>
           <div className="analytics-metric-content">
             <div className="analytics-metric-label">{t('toolRentals.totalRevenue') || 'Total Revenue'}</div>
-            <div className="analytics-metric-value">{formatRentalMoney(data.totalRevenue, data.revenueCurrency)}</div>
+            {(data.revenueByCurrency?.length ?? 0) > 1 ? (
+              <div className="analytics-metric-value">
+                {data.revenueByCurrency!.map((row) => (
+                  <div key={row.currency || 'unstamped'}>{formatRentalMoney(row.amount, row.currency)}</div>
+                ))}
+              </div>
+            ) : (
+              <div className="analytics-metric-value">{formatRentalMoney(data.totalRevenue, data.revenueCurrency)}</div>
+            )}
             <div className="analytics-metric-subtext">
-              {t('toolRentals.totalRevenueSubtext') || 'Paid or completed bookings'}
+              {(data.revenueByCurrency?.length ?? 0) > 1
+                ? t('toolRentals.earningsByCurrency')
+                : t('toolRentals.totalRevenueSubtext') || 'Paid or completed bookings'}
             </div>
           </div>
         </div>
@@ -231,7 +244,15 @@ const ToolRentalsAnalytics: React.FC = () => {
           </div>
           <div className="analytics-metric-content">
             <div className="analytics-metric-label">{t('toolRentals.totalInvoiced') || 'Invoiced'}</div>
-            <div className="analytics-metric-value">{formatRentalMoney(data.totalInvoiced, data.invoicedCurrency)}</div>
+            {(data.invoicedByCurrency?.length ?? 0) > 1 ? (
+              <div className="analytics-metric-value">
+                {data.invoicedByCurrency!.map((row) => (
+                  <div key={row.currency || 'unstamped'}>{formatRentalMoney(row.amount, row.currency)}</div>
+                ))}
+              </div>
+            ) : (
+              <div className="analytics-metric-value">{formatRentalMoney(data.totalInvoiced, data.invoicedCurrency)}</div>
+            )}
             <div className="analytics-metric-subtext">
               {t('toolRentals.totalInvoicedSubtext') || 'Unpaid invoices'}
             </div>
@@ -282,7 +303,7 @@ const ToolRentalsAnalytics: React.FC = () => {
                   <div
                     className="analytics-bar"
                     style={{
-                      height: `${(month.revenue / Math.max(...data.monthlyRevenue.map(m => m.revenue), 1)) * 180}px`
+                      height: `${(month.revenue / Math.max(...data.monthlyRevenue.filter(m => (m.currency || null) === (month.currency || null)).map(m => m.revenue), 1)) * 180}px`
                     }}
                   />
                 </div>

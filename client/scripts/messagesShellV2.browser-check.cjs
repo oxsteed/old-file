@@ -19,6 +19,7 @@ const css = [
   '../src/components/messaging/MsgMedia.css',
   '../src/components/messaging/MsgTrust.css',
   '../src/components/messaging/MsgThread.css',
+  '../src/components/messaging/MsgComposer.css',
 ].map((file) => readFileSync(path.join(__dirname, file), 'utf8')).join('\n');
 
 function pageHtml({ hasThread, detailsOpen, dark, rtl }) {
@@ -60,6 +61,8 @@ function pageHtml({ hasThread, detailsOpen, dark, rtl }) {
           <div class="messages-bubble-actions"><button>Reply</button><button>Star</button><details class="messages-bubble-overflow" open><summary>More</summary><div class="messages-bubble-overflow-menu"><button>Copy</button></div></details></div>
           ${'<p>message</p>'.repeat(30)}<p data-order="3">newest</p>
         </div>
+        <div class="msg-reactions"><button class="msg-reaction-chip is-mine" aria-pressed="true">heart 2</button><span class="msg-reactions-picker-wrap"><span class="msg-reactions-picker" role="menu"><button class="msg-reactions-picker-btn">+</button></span></span></div>
+        <div style="position:relative"><div class="msg-composer-popover"><div class="msg-composer-gif-grid"><button class="msg-composer-gif">GIF</button></div></div></div>
         <button class="messages-jump-latest">New messages</button>
         <div class="msg-reply-banner"><span class="msg-reply-banner-text">Replying to a long message that must remain fully readable instead of clipped.</span><button>Cancel</button></div>
         <div class="messages-composer"><form class="messages-composer-row"><textarea aria-label="Message"></textarea><button type="submit" disabled aria-label="Send">Send</button></form></div>
@@ -105,6 +108,8 @@ async function layout(page, options) {
       bubbleMenu: rectOf('.messages-bubble-overflow-menu'),
       rowMenu: rectOf('.msg-list-row-actions'),
       banner: rectOf('.msg-trust-scam-banner'),
+      reactionPicker: rectOf('.msg-reactions-picker'),
+      gifPopover: rectOf('.msg-composer-popover'),
       replyBanner: rectOf('.msg-reply-banner'),
       retryVisible: visible('.msg-media-image-retry'),
       sendDisabled: Boolean(send?.disabled),
@@ -170,7 +175,7 @@ test('messages shell v2 pane scale, bounded height, footer', async () => {
       assert.equal(result.retryVisible, true, 'broken photo retry visible');
       assert.equal(result.sendDisabled, true, 'empty send disabled');
       assert.equal(result.sendStyle.cursor, 'not-allowed', 'empty send visibly disabled');
-      for (const key of ['pill', 'menu', 'bubbleMenu', 'banner', 'replyBanner']) {
+      for (const key of ['pill', 'menu', 'bubbleMenu', 'banner', 'replyBanner', 'reactionPicker', 'gifPopover']) {
         assert.ok(result[key]?.inViewport, `${key} in viewport ${JSON.stringify(variant)} ${JSON.stringify(result[key])}`);
       }
       assert.notEqual(result.menu.color, result.menu.background, 'menu text contrasts with menu surface');

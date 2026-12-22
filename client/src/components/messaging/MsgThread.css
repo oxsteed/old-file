@@ -648,3 +648,17 @@ html:not(.dark) .msg-gallery-tabs button.on {
   border-color: var(--color-primary);
   color: var(--color-primary);
 }
+
+/* D-2467: reactions use messenger tokens in light, dark, and RTL.
+   The picker clamps to the viewport with logical positioning instead
+   of a hardcoded dark surface that could overflow on mobile. */
+.msg-reactions { position: relative; display: flex; flex-wrap: wrap; gap: 0.25rem; align-items: center; margin-top: 0.5rem; }
+.msg-reaction-chip { display: inline-flex; align-items: center; gap: 0.25rem; padding: 0.25rem 0.5rem; border: 1px solid var(--messenger-border, var(--color-border)); border-radius: 999px; background: var(--messenger-surface, var(--color-surface-2)); color: var(--messenger-text, var(--color-text)); font-size: 0.875rem; cursor: pointer; }
+.msg-reaction-chip.is-mine { border-color: var(--messenger-accent, var(--color-primary)); }
+.msg-reaction-chip-x { margin-inline-start: 0.25rem; opacity: 0; }
+.msg-reaction-chip:hover .msg-reaction-chip-x, .msg-reaction-chip:focus-visible .msg-reaction-chip-x { opacity: 1; }
+.msg-reactions-add { padding: 0.25rem; border: 0; background: transparent; color: var(--messenger-muted, var(--color-text-muted)); cursor: pointer; }
+.msg-reactions-picker-wrap { position: relative; }
+.msg-reactions-picker { position: absolute; bottom: calc(100% + 0.5rem); inset-inline-start: 0; z-index: 50; display: flex; flex-wrap: wrap; gap: 0.25rem; max-width: min(16rem, calc(100vw - 24px)); padding: 0.5rem; border: 1px solid var(--messenger-border, var(--color-border)); border-radius: 0.5rem; background: var(--messenger-surface-raised, var(--color-surface)); color: var(--messenger-text, var(--color-text)); box-shadow: var(--shadow-md); }
+.msg-reactions-picker-btn { padding: 0.25rem; border: 0; border-radius: 0.375rem; background: transparent; font-size: 1.125rem; cursor: pointer; }
+.msg-reactions-picker-btn:hover { background: var(--messenger-surface, var(--color-surface-2)); }

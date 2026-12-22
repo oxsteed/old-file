@@ -650,7 +650,7 @@ export function useConversationChat(
         const queue = getBrowserOutboxQueue();
         if (queue) {
           try {
-            await queue.enqueue({ conversationId, content, attachments, clientMessageId, tempId });
+            await queue.enqueue({ conversationId, content, attachments, clientMessageId, tempId, metadata, replyToMessageId: reply?.replyToMessageId || null, replyTo: reply?.replyTo || null });
             pendingTempRef.current.delete(tempId);
             setMessages((prev) =>
               prev.map((m) => (m.id === tempId ? { ...m, _pending: true, _failed: false, _queued: true } : m))
@@ -663,6 +663,11 @@ export function useConversationChat(
         }
       }
       console.error('[useConversationChat] send error:', err);
+      if (!fromOutbox) {
+        toast.error(err?.response?.status === 429
+          ? t('messages.rateLimitedWait')
+          : t('messages.sendFailedRetry'));
+      }
       pendingTempRef.current.delete(tempId);
       setMessages((prev) =>
         prev.map((m) => (m.id === tempId ? { ...m, _pending: false, _failed: true } : m))
@@ -743,6 +748,9 @@ export function useConversationChat(
             attachments: storedAttachments,
             clientMessageId,
             tempId,
+            metadata: metadata || null,
+            replyToMessageId: replyToMessageId || null,
+            replyTo: replyTo || null,
           });
           await refreshOutboxCount();
         } catch {
@@ -762,11 +770,16 @@ export function useConversationChat(
     const queue = getBrowserOutboxQueue();
     if (!queue || !conversationId) return;
     const result = await queue.flushFor(conversationId, async (entry) => {
+      // D-2466: flush replays the queued payload exactly, with
+      // fromOutbox in its own slot. Passing true as metadata lost the
+      // reply/metadata and re-enqueued failures as duplicates.
       const ok = await sendContent(
         entry.content,
         entry.tempId || `temp_${entry.id}`,
         entry.attachments || [],
         entry.clientMessageId,
+        entry.metadata || null,
+        { replyToMessageId: entry.replyToMessageId || null, replyTo: entry.replyTo || null },
         true,
       );
       if (!ok) throw new Error('Outbox send failed');

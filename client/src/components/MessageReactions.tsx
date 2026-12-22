@@ -40,6 +40,13 @@ export default function MessageReactions({
   const [loading, setLoading] = useState(false);
   const pickerRef = useRef<HTMLDivElement>(null);
 
+  useEffect(() => {
+    if (!showPicker) return undefined;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setShowPicker(false); };
+    document.addEventListener('keydown', onKey);
+    return () => document.removeEventListener('keydown', onKey);
+  }, [showPicker]);
+
   // Close picker when clicking outside
   useEffect(() => {
     const handleClickOutside = (e: MouseEvent) => {
@@ -65,6 +72,8 @@ export default function MessageReactions({
     } catch (error: any) {
       if (error.response?.status === 404) {
         toast.error(t('messages.messageNotFound'));
+      } else if (error.response?.status === 429) {
+        toast.error(t('messages.rateLimitedWait'));
       } else {
         toast.error(t('common.error'));
       }
@@ -82,7 +91,7 @@ export default function MessageReactions({
       );
       onReactionsUpdate?.(response.data.allReactions);
     } catch (error: any) {
-      toast.error(t('common.error'));
+      toast.error(error.response?.status === 429 ? t('messages.rateLimitedWait') : t('common.error'));
     } finally {
       setLoading(false);
     }
@@ -92,7 +101,7 @@ export default function MessageReactions({
     return (
       <button
         onClick={() => setShowPicker(true)}
-        className="mt-2 p-1 text-gray-500 hover:text-orange-500 transition-colors"
+        className="msg-reactions-add"
         title={t('messages.addReaction')}
         disabled={loading} data-track-private
       >
@@ -102,35 +111,38 @@ export default function MessageReactions({
   }
 
   return (
-    <div className="mt-2 relative flex flex-wrap gap-1 items-center">
+    <div className="msg-reactions">
       {/* Display existing reactions */}
       {reactions.map((r) => (
-        <div
+        <button
+          type="button"
           key={r.reaction}
-          className="inline-flex items-center gap-1 px-2 py-1 bg-gray-700 hover:bg-gray-600 rounded-full text-sm cursor-pointer transition-colors group"
+          className={`msg-reaction-chip${r.user_reacted ? ' is-mine' : ''}`}
+          aria-pressed={Boolean(r.user_reacted)}
+          disabled={loading}
           onClick={() =>
             r.user_reacted
               ? handleRemoveReaction(r.reaction)
               : handleAddReaction(r.reaction)
           }
-          title={r.users?.map((u) => u.name).join(', ')}
+          title={r.users?.map((u) => u.name).join(', ')} data-track-private
         >
           <span>{REACTION_EMOJI[r.reaction]}</span>
-          <span className="text-gray-300">{r.count}</span>
+          <span>{r.count}</span>
           {r.user_reacted && (
             <X
               size={12}
-              className="ms-1 opacity-0 group-hover:opacity-100 transition-opacity"
+              className="msg-reaction-chip-x"
             />
           )}
-        </div>
+        </button>
       ))}
 
       {/* Add reaction button */}
-      <div className="relative" ref={pickerRef}>
+      <div className="msg-reactions-picker-wrap" ref={pickerRef}>
         <button
           onClick={() => setShowPicker(!showPicker)}
-          className="p-1 text-gray-500 hover:text-orange-500 transition-colors"
+          className="msg-reactions-add"
           title={t('messages.addReaction')}
           disabled={loading} data-track-private
         >
@@ -139,12 +151,12 @@ export default function MessageReactions({
 
         {/* Reaction picker */}
         {showPicker && (
-          <div className="absolute bottom-full mb-2 bg-gray-800 border border-gray-700 rounded-lg shadow-lg p-2 flex gap-1 z-50">
+          <div className="msg-reactions-picker" role="menu" aria-label={t('messages.addReaction')}>
             {REACTION_KEYS.map((reaction) => (
               <button
                 key={reaction}
                 onClick={() => handleAddReaction(reaction)}
-                className="text-lg hover:scale-125 transition-transform p-1 rounded hover:bg-gray-700"
+                className="msg-reactions-picker-btn"
                 title={t(`messages.reactions.${reaction}`)}
                 disabled={loading} data-track-private
               >

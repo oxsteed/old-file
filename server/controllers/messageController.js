@@ -336,6 +336,11 @@ function mapGuestInquiryRow(r) {
       helper_business_name: null,
       conversation_business_name: r.conversation_business_name,
       unread_count: Number(r.unread_count) || 0,
+      // D-2464: guest rows carry the same per-user triage flags as real
+      // conversations; without them pin/mute toggles from a false base.
+      is_pinned: Boolean(r.is_pinned),
+      is_muted: Boolean(r.is_muted),
+      is_starred: Boolean(r.is_starred),
       guest_email: r.guest_email,
       guest_message_full: r.message,
     };
@@ -350,6 +355,9 @@ const getGuestInquiries = async (req, res) => {
               g.last_activity_at, cb.business_name AS conversation_business_name,
               COALESCE(latest.message, g.message) AS last_message,
               COALESCE(latest.created_at, g.last_guest_message_at, g.created_at) AS last_message_at,
+              EXISTS (SELECT 1 FROM conversation_pins p WHERE p.user_id = $1 AND p.conversation_key = 'guest-' || g.id::text) AS is_pinned,
+              EXISTS (SELECT 1 FROM conversation_mutes m WHERE m.user_id = $1 AND m.conversation_key = 'guest-' || g.id::text) AS is_muted,
+              EXISTS (SELECT 1 FROM conversation_stars st WHERE st.user_id = $1 AND st.conversation_key = 'guest-' || g.id::text) AS is_starred,
               COALESCE(unread.unread_count, 0) + CASE
                 WHEN g.message IS NOT NULL
                   AND COALESCE(unread.total_guest_messages, 0) = 0
@@ -1949,13 +1957,39 @@ const getArchivedConversations = async (req, res) => {
                 WHEN c.helper_id   = $1 THEN cu.first_name || ' ' || cu.last_name
                 ELSE cu.first_name || ' ' || cu.last_name
               END AS other_user_name,
+              CASE
+                WHEN c.customer_id = $1 THEN c.helper_id
+                WHEN c.helper_id   = $1 THEN c.customer_id
+                ELSE c.customer_id
+              END AS other_user_id,
               j.title AS job_title,
+              -- D-2464: archived rows carry the same triage flags and
+              -- preview shape as active rows, so mute/pin state and the
+              -- thread header never read a missing field as false.
+              EXISTS (SELECT 1 FROM conversation_pins p WHERE p.user_id = $1 AND p.conversation_key = c.id::text) AS is_pinned,
+              EXISTS (SELECT 1 FROM conversation_mutes m WHERE m.user_id = $1 AND m.conversation_key = c.id::text) AS is_muted,
+              EXISTS (SELECT 1 FROM conversation_stars st WHERE st.user_id = $1 AND st.conversation_key = c.id::text) AS is_starred,
+              lm.content AS last_message,
+              lm.sender_id AS last_message_sender_id,
+              COALESCE(uc.cnt, 0) AS unread_count,
               lq.total_cents AS quote_amount_cents,
               lq.currency_code AS quote_currency
        FROM conversations c
        LEFT JOIN users h  ON c.helper_id   = h.id
        LEFT JOIN users cu ON c.customer_id = cu.id
        LEFT JOIN jobs j   ON c.job_id      = j.id
+       LEFT JOIN LATERAL (
+         SELECT content, sender_id
+         FROM messages
+         WHERE conversation_id = c.id
+         ORDER BY created_at DESC
+         LIMIT 1
+       ) lm ON TRUE
+       LEFT JOIN LATERAL (
+         SELECT COUNT(*) AS cnt
+         FROM messages
+         WHERE conversation_id = c.id AND sender_id != $1 AND is_read = FALSE
+       ) uc ON TRUE
        LEFT JOIN LATERAL (
          SELECT total_cents, currency_code FROM (
            SELECT total_cents, currency_code, created_at FROM helper_quotes

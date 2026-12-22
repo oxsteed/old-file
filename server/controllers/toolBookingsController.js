@@ -11,7 +11,7 @@ const { notifyRental, notifyRentalCounterparty } = require('../utils/toolRentalN
 const {
   validateBookingDates, expireStalePendingBookings, notifyExpiredBookings,
   checkoutWindowOpen, cancelBlockReason, returnAllowed,
-  maintenanceOverlapSql, unresolvedDamageHoldSql, validateRescheduleDate, validTimezone,
+  maintenanceOverlapSql, unresolvedDamageHoldSql, validateRescheduleDate, validTimezone, deriveAppointment,
 } = require('../utils/toolRentalRules');
 
 // G11R-A1: pickup coordinates are revealed only to the owner and to a
@@ -501,6 +501,8 @@ const getMyBookings = async (req, res, next) => {
     // booking (Didit state; 'skipped' is not verified).
     res.json(result.rows.map((row) => ({
       ...withPickupLocation(row, userId),
+      // G11S-A6: appointment with frozen timezone + owner confirmation.
+      appointment: deriveAppointment(row),
       renter_identity: rentalIdentityStatus({
         didit_status: row.renter_didit_status,
         didit_verified_at: row.renter_didit_verified_at,
@@ -561,6 +563,7 @@ const getBookingsByOwner = async (req, res, next) => {
     );
     res.json(result.rows.map((row) => ({
       ...withPickupLocation(row, ownerId),
+      appointment: deriveAppointment(row),
       renter_identity: rentalIdentityStatus({
         didit_status: row.renter_didit_status,
         didit_verified_at: row.renter_didit_verified_at,
@@ -877,7 +880,7 @@ const getBookingReceipt = async (req, res, next) => {
     const snapshotReplacement = snapshot.tool?.replacementValue;
     const snapshotCurrency = snapshot.rental?.currency ?? snapshot.tool?.currency;
     res.json({
-      booking: withPickupLocation(booking, userId),
+      booking: { ...withPickupLocation(booking, userId), appointment: deriveAppointment(booking) },
       tool: {
         id: booking.tool_id,
         name: booking.tool_name,

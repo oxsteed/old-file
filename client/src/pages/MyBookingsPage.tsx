@@ -99,6 +99,16 @@ interface Booking {
   owner_approval_at?: string | null;
   owner_decline_reason?: string | null;
   pickup_time?: string | null;
+  // G11S-A6: appointment with the frozen listing timezone and whether
+  // the owner has confirmed it (approval on a live booking).
+  appointment?: {
+    pickup_time?: string | null;
+    return_time?: string | null;
+    arrange_in_chat?: boolean;
+    timezone?: string | null;
+    owner_confirmed?: boolean;
+    owner_approval?: string;
+  } | null;
   // Group 11 item 576: return time + reschedule state.
   return_time?: string | null;
   return_reschedule_status?: 'none' | 'proposed' | 'approved' | 'declined';
@@ -980,7 +990,19 @@ const MyBookingsPageContent = () => {
             <dd>{formatDate(booking.start_date)} - {formatDate(booking.end_date)} ({t('myBookings.daysCount', { count: calculateDays(booking.start_date, booking.end_date) })})</dd>
           </div>
           {booking.pickup_time && (
-            <div><dt>{t('toolRentals.receiptPickupTime') || 'Pickup time'}</dt><dd>{formatTime(booking.pickup_time, locale)}</dd></div>
+            <div>
+              <dt>{t('toolRentals.receiptPickupTime') || 'Pickup time'}</dt>
+              <dd>
+                {formatTime(booking.pickup_time, locale)}
+                {booking.appointment?.timezone && (
+                  <> ({t('toolRentals.pickupTimezoneHint', { timezone: booking.appointment.timezone })})</>
+                )}
+                {' · '}
+                {booking.appointment?.owner_confirmed
+                  ? t('toolRentals.appointmentOwnerConfirmed')
+                  : t('toolRentals.appointmentAwaitingOwner')}
+              </dd>
+            </div>
           )}
           {booking.return_time && (
             <div><dt>{t('toolRentals.receiptReturnTime') || 'Return time'}</dt><dd>{formatTime(booking.return_time, locale)}</dd></div>
@@ -1231,6 +1253,13 @@ const MyBookingsPageContent = () => {
           {booking.pickup_time && (
             <span className="booking-card-pickup-time">
               {t('toolRentals.pickupTimeLabel') || 'Pickup time'}: {formatTime(booking.pickup_time, locale)}
+              {booking.appointment?.timezone && (
+                <> ({t('toolRentals.pickupTimezoneHint', { timezone: booking.appointment.timezone })})</>
+              )}
+              {' · '}
+              {booking.appointment?.owner_confirmed
+                ? t('toolRentals.appointmentOwnerConfirmed')
+                : t('toolRentals.appointmentAwaitingOwner')}
             </span>
           )}
           {/* Group 11 item 576: return appointment time. */}
