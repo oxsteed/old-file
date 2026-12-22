@@ -2129,15 +2129,24 @@ async function settleProviderSession(client, session, verdict, { identityId = nu
 }
 // Called by the signed Didit webhook handler after signature
 // verification. Only the status crosses into Verify; the decision
-// payload is read by nobody here and stored nowhere.
-async function settleProviderWebhook({ providerSessionId, rawStatus }) {
+// payload is read by nobody here and stored nowhere. The seam is
+// the vendor_data label set at session creation: tenant product
+// sessions carry `verify:<sessionId>`, ordinary OxSteed user
+// sessions carry the user id. A webhook without the verify label
+// is not a tenant session and must not touch Verify state (or
+// consume the user-session path) at all.
+async function settleProviderWebhook({ providerSessionId, rawStatus, vendorData }) {
   if (!providerSessionId) return { matched: false };
+  const label = typeof vendorData === 'string' ? vendorData : '';
+  if (!label.startsWith('verify:')) return { matched: false };
+  const expectedSessionId = label.slice('verify:'.length);
+  if (!isUuid(expectedSessionId)) return { matched: false };
   const mapped = providerClient.verdictFromProviderStatus(rawStatus);
   return withTransaction(pool, async (client) => {
     const { rows } = await client.query(
       `SELECT * FROM verify_provider_sessions
-       WHERE provider='didit' AND provider_session_id=$1 FOR UPDATE`,
-      [String(providerSessionId)]);
+       WHERE provider='didit' AND provider_session_id=$1 AND id=$2 FOR UPDATE`,
+      [String(providerSessionId), expectedSessionId]);
     const session = rows[0];
     if (!session) return { matched: false };
     if (session.status !== 'pending') {

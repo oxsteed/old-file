@@ -203,18 +203,21 @@ describeDb('verify products', () => {
           vc.sha256('consent'), vc.sha256(`req-${providerId}`), providerId]);
       return rows[0].id;
     };
-    await mkSession(`${tag}-doc-1`);
+    const doc1 = await mkSession(`${tag}-doc-1`);
     const settled = await verify.settleProviderWebhook({
       providerSessionId: `${tag}-doc-1`, rawStatus: 'Approved',
+      vendorData: `verify:${doc1}`,
     });
     expect(settled).toMatchObject({ matched: true, status: 'pass' });
     const dup = await verify.settleProviderWebhook({
       providerSessionId: `${tag}-doc-1`, rawStatus: 'Declined',
+      vendorData: `verify:${doc1}`,
     });
     expect(dup).toMatchObject({ matched: true, duplicate: true, status: 'pass' });
-    await mkSession(`${tag}-doc-2`);
+    const doc2 = await mkSession(`${tag}-doc-2`);
     const expired = await verify.settleProviderWebhook({
       providerSessionId: `${tag}-doc-2`, rawStatus: 'Expired',
+      vendorData: `verify:${doc2}`,
     });
     expect(expired).toMatchObject({ matched: true, status: 'expired' });
     const { rows: events } = await pool.query(
@@ -224,8 +227,21 @@ describeDb('verify products', () => {
     expect(Number(events[0].price_minor)).toBe(33);
     const unknown = await verify.settleProviderWebhook({
       providerSessionId: `${tag}-unknown`, rawStatus: 'Approved',
+      vendorData: `verify:${doc1}`,
     });
     expect(unknown).toEqual({ matched: false });
+    // An ordinary OxSteed user session (vendor_data is the user id,
+    // not the verify label) never enters tenant settlement, even
+    // when its provider session id collides with a tenant row.
+    const userSession = await verify.settleProviderWebhook({
+      providerSessionId: `${tag}-doc-2`, rawStatus: 'Approved',
+      vendorData: admin,
+    });
+    expect(userSession).toEqual({ matched: false });
+    const unlabeled = await verify.settleProviderWebhook({
+      providerSessionId: `${tag}-doc-2`, rawStatus: 'Approved',
+    });
+    expect(unlabeled).toEqual({ matched: false });
   });
 
   test('sandbox stays synthetic and zero-priced; tenant billing cannot be self-asserted', async () => {

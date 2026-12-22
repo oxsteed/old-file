@@ -2611,7 +2611,11 @@ exports.diditWebhook = async (req, res, next) => {
     // into Verify, the decision payload is never stored there, and
     // a tenant subject is never treated as an OxSteed user session.
     const verifySettlement = await require('../services/oxsteedVerifyService')
-      .settleProviderWebhook({ providerSessionId: session_id, rawStatus: normalizedStatus });
+      .settleProviderWebhook({
+        providerSessionId: session_id,
+        rawStatus: normalizedStatus,
+        vendorData: body.vendor_data ?? decision?.vendor_data ?? null,
+      });
     if (verifySettlement.matched) {
       await markWebhookEventProcessed(receiptId);
       // Best-effort immediate tenant webhook delivery; the outbox
