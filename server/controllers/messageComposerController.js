@@ -28,7 +28,7 @@ function badRequest(message, fields) {
   throw new AppError(message, 400, 'validation_failed', fields || {});
 }
 
-/** D-2481: caller must pass canonical conversation access (expiry + scope). */
+/** D-2486: caller must pass canonical conversation access (expiry + scope). */
 async function requireConversationParticipant(conversationId, userId) {
   const result = await pool.query(
     `SELECT c.customer_id, c.helper_id, c.business_id, c.status, c.archived_at

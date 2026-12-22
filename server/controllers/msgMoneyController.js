@@ -55,7 +55,7 @@ function toIsoDate(value) {
 
 const CHECKLIST_KINDS = new Set(['parts_ordered', 'arrival_time', 'completion_photo', 'note']);
 
-/** D-2481: canonical conversation access (expiry + message permission scope). */
+/** D-2486: canonical conversation access (expiry + message permission scope). */
 async function loadConversationForUser(conversationId, userId) {
   const { rows } = await pool.query(
     `SELECT c.id, c.job_id, c.customer_id, c.helper_id, c.business_id, c.status,

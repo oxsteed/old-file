@@ -11,7 +11,7 @@ const memberScope = require('./businessMemberScope');
 const { businessHelperPartySql, businessMessageScopeSql } = memberScope;
 
 /**
- * D-2481: the one canonical conversation-access SQL fragment.
+ * D-2486: the one canonical conversation-access SQL fragment.
  *
  * Every Messages read/write surface (money context, search, composer,
  * trust, notify, display prefs, quotes) restricts conversation rows

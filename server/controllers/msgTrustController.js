@@ -54,7 +54,7 @@ function verifyTranscriptToken(token) {
   return { id, expSeconds };
 }
 
-// D-2481: canonical conversation access (membership expiry + message
+// D-2486: canonical conversation access (membership expiry + message
 // permission scope). Crew/site-contact admission (messageController) is
 // out of scope for trust actions, which are participant-only by design.
 const PARTICIPANT_SELECT = `

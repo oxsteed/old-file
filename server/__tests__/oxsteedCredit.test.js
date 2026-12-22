@@ -647,7 +647,7 @@ test('returns customer-facing daily Credit limits and remaining allowance', asyn
   expect(mockQuery.mock.calls[0][1]).toEqual([CUSTOMER_ID, 'USD']);
 });
 
-test('does not create or expose an OxSteed Credit wallet for an ineligible role (D-2480)', async () => {
+test('does not create or expose an OxSteed Credit wallet for an ineligible role (D-2485)', async () => {
   mockQuery.mockResolvedValue({ rows: [], rowCount: 0 });
   const response = await request(createCustomerApp('admin')).get('/account');
 
@@ -1423,7 +1423,7 @@ test('rejects malformed recipient ids before any credit transfer query', async (
   expect(mockQuery).not.toHaveBeenCalled();
 });
 
-test('keeps credit transfers restricted to wallet-capable accounts (D-2480)', async () => {
+test('keeps credit transfers restricted to wallet-capable accounts (D-2485)', async () => {
   const response = await request(createCustomerApp('admin'))
     .post('/transfers')
     .set('Idempotency-Key', 'transfer-helper-1')

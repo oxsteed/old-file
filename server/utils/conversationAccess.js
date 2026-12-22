@@ -8,7 +8,7 @@ const { conversationParticipantSql } = require('../services/chatThreadAccess');
  * @param {number} conversationId - The conversation ID
  * @param {number} userId - The user attempting to access
  * @param {string} includeBusinessName - Optional; if true, JOIN businesses table for business_name
- * @param {object} options - { action: 'view' | 'reply' } (D-2481 canonical scope)
+ * @param {object} options - { action: 'view' | 'reply' } (D-2486 canonical scope)
  * @returns {Promise<object>} Conversation row with access verified
  * @throws {Error} Error with status=403 if access denied
  */

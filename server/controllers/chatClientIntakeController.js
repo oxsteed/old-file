@@ -30,7 +30,7 @@ function normalizeFields(raw, startIndex = 0) {
   });
 }
 
-// D-2481: canonical guest-inquiry access (live membership + message
+// D-2486: canonical guest-inquiry access (live membership + message
 // scope). Creating an intake posts into the thread, so reply scope.
 async function assertProviderAccess(userId, sessionId) {
   const session = await assertGuestInquiryAccess(userId, sessionId, 'reply');

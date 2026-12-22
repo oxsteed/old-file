@@ -183,7 +183,7 @@ test('searches agreements by partner or restaurant identity', async () => {
   expect(mockQuery.mock.calls[1][1]).toEqual(['%cafe%', 11, 0]);
 });
 
-test('does not grant a Credit entitlement to an ineligible identity (D-2480)', async () => {
+test('does not grant a Credit entitlement to an ineligible identity (D-2485)', async () => {
   mockQuery
     .mockResolvedValueOnce({ rows: [{ id: 'agreement-1', partner_id: 41, status: 'active', partner_status: 'active', restaurant_status: 'active' }] })
     .mockResolvedValueOnce({ rows: [] });

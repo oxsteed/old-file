@@ -30,7 +30,7 @@ function parseConversationKey(raw) {
 }
 
 /**
- * D-2481: guest access is the canonical chatThreadAccess check
+ * D-2486: guest access is the canonical chatThreadAccess check
  * (helper party inside live membership/message scope, or an in-scope
  * business member); the local any-active-member copy is deleted.
  */

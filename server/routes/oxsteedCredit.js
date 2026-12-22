@@ -24,7 +24,7 @@ function noStoreCreditResponse(_req, res, next) {
   next();
 }
 
-// D-2480: Credit is a wallet capability, not the customer persona. Any
+// D-2485: Credit is a wallet capability, not the customer persona. Any
 // eligible wallet-owner role may use their own wallet in any mode;
 // admin/employee roles fail closed (admins use the admin surfaces).
 router.use(authenticate, requireRole(...CREDIT_WALLET_ROLES), noStoreCreditResponse);

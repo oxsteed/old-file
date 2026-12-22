@@ -1,4 +1,4 @@
--- D-2480: OxSteed Credit is a wallet capability, not the customer persona.
+-- D-2485: OxSteed Credit is a wallet capability, not the customer persona.
 --
 -- Migration 751 already let a wallet owner keep their wallet across the
 -- customer/helper/helper_pro/broker roles, but the spend, hold,

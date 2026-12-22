@@ -26,7 +26,7 @@ const MAX_LIMIT = 50;
 const MAX_QUERY_LENGTH = 200;
 const VALID_SENDERS = ['all', 'me', 'other'];
 
-// D-2481: canonical conversation access (membership expiry + message
+// D-2486: canonical conversation access (membership expiry + message
 // permission scope), plus the G-7 booking site-contact leg search has
 // always admitted. One fragment, owned by chatThreadAccess.
 function conversationAccessSql(userParam) {

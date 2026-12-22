@@ -12,7 +12,7 @@ test('Media helper payer dispute opt-in is limited to the debit wallet and Media
   expect(sql).toContain('a.id = t.debit_account_id AND t.actor_user_id = $2');
 });
 
-test('standard disputes use the wallet-capable owner set (D-2480)', async () => {
+test('standard disputes use the wallet-capable owner set (D-2485)', async () => {
   mockQuery.mockResolvedValue({ rows: [] });
   await expect(credit.openCreditDispute({ customerId: 'helper', actorUserId: 'helper', transactionId: 'tx', reasonCode: 'incorrect_amount', description: 'Amount differs.', idempotencyKey: 'key' })).rejects.toMatchObject({ code: 'credit_transaction_not_found' });
   expect(mockQuery.mock.calls[0][0]).toContain("owner.role IN ('customer','helper','helper_pro','broker')");

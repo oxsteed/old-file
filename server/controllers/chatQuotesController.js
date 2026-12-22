@@ -26,7 +26,7 @@ const { mirrorLegacyMessage } = require('../services/businessConversationSync');
 const { enqueueConversationMessageNotifications } = require('../services/messageNotificationService');
 const { withTransaction } = require('../utils/transaction');
 const { emitDomainEvent, serviceEventProps } = require('../growth/emit');
-// D-2481: canonical conversation/guest/business access. The local shadow
+// D-2486: canonical conversation/guest/business access. The local shadow
 // copies that admitted any active business member (no expiry, no message
 // permission scope) are deleted; these are the only implementations.
 const {

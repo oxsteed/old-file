@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * D-2480/D-2481 regression gate.
+ * D-2485/D-2486 regression gate.
  *
  * Credit is a wallet capability, not the customer persona: switching
  * into helper/owner mode must not strand a person's own wallet, and
@@ -25,7 +25,7 @@ const { conversationParticipantSql } = require('../services/chatThreadAccess');
 const SERVER = path.join(__dirname, '..');
 const read = (rel) => fs.readFileSync(path.join(SERVER, rel), 'utf8');
 
-describe('D-2480 credit wallet capability', () => {
+describe('D-2485 credit wallet capability', () => {
   test('eligible wallet-owner roles pass in any persona mode', () => {
     expect(CREDIT_WALLET_ROLES).toEqual(['customer', 'helper', 'helper_pro', 'broker']);
     for (const role of CREDIT_WALLET_ROLES) {
@@ -83,7 +83,7 @@ describe('D-2480 credit wallet capability', () => {
   });
 });
 
-describe('D-2481 canonical conversation access', () => {
+describe('D-2486 canonical conversation access', () => {
   test('fragment enforces membership expiry and message permission scope', () => {
     const sql = conversationParticipantSql('$2');
     expect(sql).toContain('c.customer_id = $2');

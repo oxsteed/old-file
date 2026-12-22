@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * D-2480: OxSteed Credit is a wallet capability, not a persona.
+ * D-2485: OxSteed Credit is a wallet capability, not a persona.
  *
  * A user's visible mode (customer, helper, business owner, ...) derives
  * `users.role`, and switching mode must never strand the person's own

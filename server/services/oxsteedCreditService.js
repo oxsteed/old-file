@@ -918,7 +918,7 @@ async function ensureAccount(client, { accountType, customerId = null, partnerId
     }
   }
 
-  // D-2480: wallet capability, not persona. allowNonCustomerOwner is
+  // D-2485: wallet capability, not persona. allowNonCustomerOwner is
   // accepted for caller compatibility; the eligible set no longer varies.
   const walletOwnerRoles = "('customer', 'helper', 'helper_pro', 'broker')";
   const insertQuery = accountType === 'customer_wallet'
@@ -2745,7 +2745,7 @@ async function transferCreditInTransaction(client, { senderCustomerId, recipient
   await assertCreditRailEnabled(client);
   const customerLockKeys = [String(senderCustomerId), String(recipientCustomerId)].sort();
   await client.query(`SELECT pg_advisory_xact_lock(hashtext($1))`, [`oxsteed-credit-transfer:${customerLockKeys.join(':')}`]);
-  const recipientRoles = "('customer', 'helper', 'helper_pro', 'broker')"; // D-2480, see ensureAccount
+  const recipientRoles = "('customer', 'helper', 'helper_pro', 'broker')"; // D-2485, see ensureAccount
   const { rows: recipientRows } = await client.query(
     `SELECT id FROM users WHERE id = $1 AND role IN ${recipientRoles} AND is_active = TRUE AND deleted_at IS NULL LIMIT 1`,
     [recipientCustomerId]
