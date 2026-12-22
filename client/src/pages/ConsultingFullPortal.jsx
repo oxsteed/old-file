@@ -48,7 +48,7 @@ import {
 function Spinner() {
   return (
     <div className="min-h-screen flex items-center justify-center" style={{ background: 'var(--color-bg, #06080d)' }}>
-      <Loader2 size={24} className="animate-spin text-orange-500" />
+      <Loader2 size={24} className="animate-spin text-fg-orange-muted" />
     </div>
   );
 }
@@ -161,7 +161,7 @@ function ActionItemRow({ item, t }) {
   return (
     <li className="py-2.5 flex items-start gap-3">
       {isDone
-        ? <CheckCircle2 size={16} className="text-green-400 mt-0.5 flex-shrink-0" />
+        ? <CheckCircle2 size={16} className="text-fg-green-muted mt-0.5 flex-shrink-0" />
         : <Circle size={16} className="text-gray-500 mt-0.5 flex-shrink-0" />}
       <div className="flex-1 min-w-0">
         <div className={`text-sm ${isDone ? 'line-through opacity-60' : ''}`} style={{ color: 'var(--color-text)' }}>
@@ -251,7 +251,7 @@ function ActiveSessionHero({ session, t, onBookReschedule, onScheduleSession, sc
                   href={session.meeting_link}
                   target="_blank"
                   rel="noreferrer"
-                  className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-orange-400 hover:text-orange-300" data-track="ui.719d896ad2.1"
+                  className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-fg-orange-muted hover:text-fg-orange" data-track="ui.719d896ad2.1"
                 >
                   <Video size={11} /> {t('consultingPortal.joinMeeting', { defaultValue: 'Join meeting' })}
                 </a>
@@ -259,7 +259,7 @@ function ActiveSessionHero({ session, t, onBookReschedule, onScheduleSession, sc
                 <button
                   type="button"
                   onClick={() => toast(t('consultingPortal.meetingLinkSoon', { defaultValue: 'Meeting link will be available 15 min before.' }))}
-                  className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-orange-400 hover:text-orange-300" data-track="ui.719d896ad2.1"
+                  className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-fg-orange-muted hover:text-fg-orange" data-track="ui.719d896ad2.1"
                 >
                   <Video size={11} /> {t('consultingPortal.joinMeeting', { defaultValue: 'Join meeting' })}
                 </button>
@@ -327,13 +327,13 @@ function SchedulePanel({ session, detail, t, onChanged, onReschedule, onCancel }
   return (
     <Card>
       <h3 className="text-sm font-semibold flex items-center gap-2 mb-3">
-        <CalendarClock size={16} className="text-orange-500" />
+        <CalendarClock size={16} className="text-fg-orange-muted" />
         {t('consultingPortal.schedulePanelTitle')}
       </h3>
 
       {proposals.length > 0 && (
         <div className="mb-4 rounded-lg border border-amber-500/40 bg-amber-500/5 p-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wider mb-2 text-amber-300">
+          <div className="text-[11px] font-semibold uppercase tracking-wider mb-2 text-fg-amber">
             {t('consultingPortal.pendingProposals')}
           </div>
           <ul className="flex flex-col gap-2">
@@ -400,12 +400,12 @@ function SchedulePanel({ session, detail, t, onChanged, onReschedule, onCancel }
           </button>
         )}
         {clientConfirmed && (
-          <span className="inline-flex items-center gap-1 text-xs text-emerald-400">
+          <span className="inline-flex items-center gap-1 text-xs text-fg-emerald-muted">
             <CheckCircle2 size={12} /> {t('scheduling.attendanceConfirmedByYou')}
           </span>
         )}
         {consultantConfirmed && (
-          <span className="inline-flex items-center gap-1 text-xs text-gray-400">
+          <span className="inline-flex items-center gap-1 text-xs text-fg-gray-muted">
             <CheckCircle2 size={12} /> {t('scheduling.attendanceConfirmedByConsultant')}
           </span>
         )}
@@ -421,7 +421,7 @@ function SchedulePanel({ session, detail, t, onChanged, onReschedule, onCancel }
             <button
               type="button"
               onClick={onCancel}
-              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md border border-red-700 text-red-300 hover:bg-red-600/10" data-track="ui.719d896ad2.10"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md border border-red-700 text-fg-red hover:bg-red-600/10" data-track="ui.719d896ad2.10"
             >
               {t('scheduling.cancelSession')}
             </button>
@@ -439,11 +439,11 @@ function ConsultantCard({ session, t }) {
     return (
       <Card>
         <h3 className="text-sm font-semibold flex items-center gap-2 mb-2">
-          <User size={16} className="text-orange-500" />
+          <User size={16} className="text-fg-orange-muted" />
           {t('consultingPortal.yourConsultant', { defaultValue: 'Your consultant' })}
         </h3>
         <div className="text-xs flex items-start gap-2" style={{ color: 'var(--color-text-muted)' }}>
-          <Clock size={14} className="text-orange-400 mt-0.5 flex-shrink-0" />
+          <Clock size={14} className="text-fg-orange-muted mt-0.5 flex-shrink-0" />
           <span>{t('consultingPortal.consultantPending', { defaultValue: 'A consultant will be assigned to you shortly. You\'ll get an email when they reach out.' })}</span>
         </div>
       </Card>
@@ -452,7 +452,7 @@ function ConsultantCard({ session, t }) {
   return (
     <Card>
       <h3 className="text-sm font-semibold flex items-center gap-2 mb-3">
-        <User size={16} className="text-orange-500" />
+        <User size={16} className="text-fg-orange-muted" />
         {t('consultingPortal.yourConsultant', { defaultValue: 'Your consultant' })}
       </h3>
       <div className="flex items-center gap-3">
@@ -468,7 +468,7 @@ function ConsultantCard({ session, t }) {
       </div>
       <Link
         to="/messages"
-        className="inline-flex items-center gap-1.5 text-xs mt-3 text-orange-400 hover:text-orange-300 font-semibold"
+        className="inline-flex items-center gap-1.5 text-xs mt-3 text-fg-orange-muted hover:text-fg-orange font-semibold"
       >
         <MessageSquare size={12} /> {t('consultingPortal.openConversation', { defaultValue: 'Open conversation' })}
       </Link>
@@ -484,7 +484,7 @@ function PackageGrid({ packages, t }) {
     <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
       {packages.slice(0, 3).map((p) => (
         <Card key={p.id}>
-          <div className="text-[10px] font-bold uppercase tracking-wider text-orange-400">{p.service_tier || p.tier}</div>
+          <div className="text-[10px] font-bold uppercase tracking-wider text-fg-orange-muted">{p.service_tier || p.tier}</div>
           <h3 className="text-lg font-semibold mt-1">{p.package_name || p.name}</h3>
           <p className="text-xs mt-1 text-[var(--color-text-muted)]">{p.description}</p>
           <div className="text-2xl font-bold mt-3">
@@ -494,7 +494,7 @@ function PackageGrid({ packages, t }) {
           </div>
           <Link
             to="/consulting-intake"
-            className="inline-flex items-center gap-1.5 mt-3 text-xs font-semibold text-orange-400 hover:text-orange-300"
+            className="inline-flex items-center gap-1.5 mt-3 text-xs font-semibold text-fg-orange-muted hover:text-fg-orange"
           >
             {t('consultingPortal.startWith', { defaultValue: 'Start with this' })} <ArrowRight size={12} />
           </Link>
@@ -584,7 +584,7 @@ function ParticipatingEngagements({ user }) {
   return (
     <section className="flex flex-col gap-4">
       <h2 className="text-lg font-semibold flex items-center gap-2">
-        <ShieldCheck size={18} className="text-orange-500" />
+        <ShieldCheck size={18} className="text-fg-orange-muted" />
         {t('consultantConfidentiality.participatingTitle', { defaultValue: 'Engagements you participate in' })}
       </h2>
       {engagements.map((item) => {
@@ -613,13 +613,13 @@ function ParticipatingEngagements({ user }) {
                 type="button"
                 onClick={() => exportRecord(item.id)}
                 disabled={busy === `export-${item.id}`}
-                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-semibold transition hover:border-orange-400 hover:text-orange-300 disabled:opacity-60 border-[rgba(148,163,184,0.22)] text-[var(--color-text)]" data-track="ui.719d896ad2.12"
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl border text-xs font-semibold transition hover:border-orange-400 hover:text-fg-orange disabled:opacity-60 border-[rgba(148,163,184,0.22)] text-[var(--color-text)]" data-track="ui.719d896ad2.12"
               >
                 {t('consultantConfidentiality.export', { defaultValue: 'Export engagement record' })}
               </button>
             </div>
             {pending.length === 0 ? (
-              <p className="text-xs mt-3 text-[#6ee7b7]">
+              <p className="text-xs mt-3 text-fg-emerald">
                 {t('consultantConfidentiality.ackDone', { defaultValue: 'Everyone on this engagement has acknowledged confidentiality.' })}
               </p>
             ) : (
@@ -645,7 +645,7 @@ function ParticipatingEngagements({ user }) {
               </div>
             )}
             {myAck?.acknowledgedAt && (
-              <p className="text-xs mt-3 text-[#6ee7b7]">
+              <p className="text-xs mt-3 text-fg-emerald">
                 {t('consultantConfidentiality.ackYou', { defaultValue: 'You have acknowledged confidentiality.' })}
               </p>
             )}
@@ -663,14 +663,14 @@ function ParticipatingEngagements({ user }) {
                           <li key={doc.id} className="flex items-center gap-2 text-xs">
                             <span className="flex-1 min-w-0 truncate">{doc.originalName}</span>
                             {doc.expired ? (
-                              <span className="text-[#fca5a5]">{t('consultantConfidentiality.docExpired', { defaultValue: 'Access expired' })}</span>
+                              <span className="text-fg-red">{t('consultantConfidentiality.docExpired', { defaultValue: 'Access expired' })}</span>
                             ) : doc.expiresAt ? (
                               <span className="text-[var(--color-text-muted)]">{t('consultantConfidentiality.docExpiry', { defaultValue: 'Access until {{date}}', date: String(doc.expiresAt).slice(0, 10) })}</span>
                             ) : null}
                             <button
                               type="button"
                               onClick={() => downloadDocument(doc)}
-                              className="font-semibold text-indigo-300 hover:text-indigo-200" data-track="ui.719d896ad2.14"
+                              className="font-semibold text-fg-indigo hover:text-fg-indigo-strong" data-track="ui.719d896ad2.14"
                             >
                               {t('consultantDeliverable.download', { defaultValue: 'Download' })}
                             </button>
@@ -919,7 +919,7 @@ export default function ConsultingFullPortal() {
                   </Link>
                   <Link
                     to="/business-launch-status"
-                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border text-sm font-semibold transition hover:border-orange-400 hover:text-orange-300"
+                    className="inline-flex items-center gap-2 px-5 py-3 rounded-xl border text-sm font-semibold transition hover:border-orange-400 hover:text-fg-orange"
                     style={{ borderColor: 'rgba(148,163,184,0.22)', color: 'var(--color-text)' }}
                   >
                     {t('consultingPortal.viewLaunchStatus', { defaultValue: 'View launch status' })}
@@ -956,7 +956,7 @@ export default function ConsultingFullPortal() {
                 }}
               >
                 <h2 className="text-base font-semibold flex items-center gap-2">
-                  <TrendingUp size={16} className="text-orange-500" />
+                  <TrendingUp size={16} className="text-fg-orange-muted" />
                   {t('consultingPortal.emptyPreviewTitle', { defaultValue: 'What this portal becomes after purchase' })}
                 </h2>
                 <div className="mt-4 grid gap-3">
@@ -988,7 +988,7 @@ export default function ConsultingFullPortal() {
           {packages.length > 0 && (
             <section className="flex flex-col gap-4">
               <h2 className="text-lg font-semibold flex items-center gap-2">
-                <Package size={18} className="text-orange-500" />
+                <Package size={18} className="text-fg-orange-muted" />
                 {t('consultingPortal.packagesTitle', { defaultValue: 'Choose a starting package' })}
               </h2>
               <PackageGrid packages={packages} t={t} />
@@ -1098,7 +1098,7 @@ export default function ConsultingFullPortal() {
             <Card>
               <header className="flex items-center justify-between mb-3">
                 <h3 className="text-sm font-semibold flex items-center gap-2">
-                  <Target size={16} className="text-orange-500" />
+                  <Target size={16} className="text-fg-orange-muted" />
                   {t('consultingPortal.actionItems', { defaultValue: 'Action items' })}
                 </h3>
                 {openItems.length > 0 && (
@@ -1161,7 +1161,7 @@ export default function ConsultingFullPortal() {
             {upcomingSessions.length > 0 && (
               <Card>
                 <header className="flex items-center gap-2 mb-3">
-                  <CalendarClock size={16} className="text-orange-500" />
+                  <CalendarClock size={16} className="text-fg-orange-muted" />
                   <h3 className="text-sm font-semibold">{t('consultingPortal.upcomingSessionsTitle', { defaultValue: 'Upcoming sessions' })}</h3>
                 </header>
                 <ul className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
@@ -1189,7 +1189,7 @@ export default function ConsultingFullPortal() {
                           <button
                             type="button"
                             onClick={() => setCancelTarget(s)}
-                            className="text-xs text-red-400 hover:text-red-300 inline-flex items-center gap-1" data-track="ui.719d896ad2.11"
+                            className="text-xs text-fg-red-muted hover:text-fg-red inline-flex items-center gap-1" data-track="ui.719d896ad2.11"
                           >
                             {t('scheduling.cancelSession')}
                           </button>
@@ -1197,7 +1197,7 @@ export default function ConsultingFullPortal() {
                         <button
                           type="button"
                           onClick={() => openBookingFor(s)}
-                          className="text-xs text-orange-400 hover:text-orange-300 inline-flex items-center gap-1 flex-shrink-0" data-track="ui.719d896ad2.4"
+                          className="text-xs text-fg-orange-muted hover:text-fg-orange inline-flex items-center gap-1 flex-shrink-0" data-track="ui.719d896ad2.4"
                         >
                           {t('consultingPortal.reschedule')} <ArrowRight size={11} />
                         </button>
@@ -1211,7 +1211,7 @@ export default function ConsultingFullPortal() {
             {pastSessions.length > 0 && (
               <Card>
                 <header className="flex items-center gap-2 mb-3">
-                  <Award size={16} className="text-orange-500" />
+                  <Award size={16} className="text-fg-orange-muted" />
                   <h3 className="text-sm font-semibold">{t('consultingPortal.pastSessionsTitle', { defaultValue: 'Past sessions' })}</h3>
                 </header>
                 <ul className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
@@ -1242,7 +1242,7 @@ export default function ConsultingFullPortal() {
             {purchases.length > 0 && (
               <Card>
                 <header className="flex items-center gap-2 mb-3">
-                  <FileText size={16} className="text-orange-500" />
+                  <FileText size={16} className="text-fg-orange-muted" />
                   <h3 className="text-sm font-semibold">{t('consultingPortal.activePackages', { defaultValue: 'Your packages' })}</h3>
                 </header>
                 <ul className="flex flex-col gap-2">

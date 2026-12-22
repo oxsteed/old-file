@@ -15104,7 +15104,7 @@
     "heroSubtitle": "Одна учётная запись. Выберите, как вы хотите выглядеть.",
     "heroNote": "Вы можете изменить режим в любое время через внутриприложенческий переключатель.",
     "modeLabel": "Я присоединяюсь как",
-    "termsLabel": "Я соглашаюсь с <a href='/terms' target='_blank' class='text-orange-400 underline'>Условиями использования</a> и <a href='/privacy' target='_blank' class='text-orange-400 underline'>Политикой конфиденциальности</a>.",
+    "termsLabel": "Я соглашаюсь с <a href='/terms' target='_blank' class='text-fg-orange-muted underline'>Условиями использования</a> и <a href='/privacy' target='_blank' class='text-fg-orange-muted underline'>Политикой конфиденциальности</a>.",
     "submit": "Продолжить",
     "submitting": "Отправка кода проверки...",
     "otpTitle": "Проверьте вашу почту",

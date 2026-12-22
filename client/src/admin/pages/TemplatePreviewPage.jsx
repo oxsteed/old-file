@@ -18,7 +18,7 @@ export default function TemplatePreviewPage() {
       <PageMeta title={`${displayName} - ${t('adminTemplates.previewPageTitle')}`} />
       <div className="sticky top-0 z-20 border-b border-gray-200 dark:border-gray-800 bg-gray-50/95 dark:bg-gray-950/95 backdrop-blur px-4 py-3 flex flex-wrap items-center justify-between gap-3">
         <div>
-          <p className="text-xs text-amber-400 font-semibold uppercase tracking-wide">
+          <p className="text-xs text-fg-amber-muted font-semibold uppercase tracking-wide">
             {t('adminTemplates.sampleBanner')}
           </p>
           <h1 className="text-lg font-bold text-gray-900 dark:text-white">{displayName}</h1>
@@ -26,7 +26,7 @@ export default function TemplatePreviewPage() {
         </div>
         <Link
           to="/admin/templates"
-          className="text-sm text-blue-400 hover:text-blue-300 font-medium"
+          className="text-sm text-fg-blue-muted hover:text-fg-blue font-medium"
         >
           {t('adminTemplates.backToManagement')}
         </Link>

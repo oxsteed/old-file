@@ -126,6 +126,10 @@ function CheckoutPageContent() {
   const [error, setError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
   const [paymentRecordOpen, setPaymentRecordOpen] = useState(false);
+  const [manualQuote, setManualQuote] = useState(null);
+  const [manualRecord, setManualRecord] = useState(null);
+  const [manualBusy, setManualBusy] = useState(false);
+  const [manualError, setManualError] = useState('');
   const [intentLoading, setIntentLoading] = useState(false);
   const [fulfillmentError, setFulfillmentError] = useState('');
   const [editedAfterIntent, setEditedAfterIntent] = useState(false);
@@ -301,6 +305,74 @@ function CheckoutPageContent() {
     }
   };
 
+  // D-2581: a manual proof with a promo code records the discounted
+  // total the server quotes for this exact snapshot and reserves the
+  // code while the proof is pending. No quote, no record: an invalid
+  // code stops here instead of recording unpriced terms.
+  const openManualProof = async () => {
+    setManualError('');
+    if (!inputs.promoCode) {
+      setManualQuote(null);
+      setPaymentRecordOpen(true);
+      return;
+    }
+    if (!derived.prerequisites.complete) {
+      setManualError(t(fulfillmentMethod === 'pickup'
+        ? 'checkout.payWhyPickup' : 'checkout.payWhyAddress'));
+      return;
+    }
+    setManualBusy(true);
+    try {
+      const response = await api.post(`/carts/${cartId}/promo-quote`, {
+        cartId,
+        fulfillmentMethod,
+        ...(fulfillmentMethod === 'shipping'
+          ? { shippingAddress: { ...address, country: address.country.trim().toUpperCase() } }
+          : {}),
+        ...(fulfillmentMethod === 'pickup' && pickupWindow.start
+          ? {
+              pickupWindowStart: new Date(pickupWindow.start).toISOString(),
+              pickupWindowEnd: new Date(pickupWindow.end).toISOString(),
+            }
+          : {}),
+        discountCode: inputs.promoCode,
+      });
+      const quote = response.data?.data;
+      if (!quote || !Number.isSafeInteger(quote.discountedTotal)) {
+        throw new Error(t('checkout.promoInvalid'));
+      }
+      setManualQuote({ ...quote, snapshotHash: session.snapshotHash });
+      setPaymentRecordOpen(true);
+    } catch (err) {
+      setManualError(err.response?.data?.fields?.discountCode
+        ? t('checkout.promoInvalid')
+        : err.response?.data?.message || err.message || t('checkout.promoInvalid'));
+    } finally {
+      setManualBusy(false);
+    }
+  };
+
+  const cancelManualRecord = async () => {
+    if (!manualRecord?.id || manualBusy) return;
+    setManualBusy(true);
+    setManualError('');
+    try {
+      const response = await api.post(`/main-app/payment-requests/${manualRecord.id}/cancel`, {});
+      const updated = response.data?.paymentRequest;
+      setManualRecord((current) => ({
+        ...current,
+        status: updated?.status || 'cancelled',
+        promoStatus: updated?.promoStatus || 'released',
+      }));
+      setSession((current) => ({ ...current, paymentRecorded: false }));
+    } catch (err) {
+      setManualError(err.response?.data?.error?.message
+        || err.response?.data?.message || err.message || t('checkout.promoInvalid'));
+    } finally {
+      setManualBusy(false);
+    }
+  };
+
   return (
     <>
       <PageMeta title={t('checkout.title')} description={t('checkout.pageDescription')} />
@@ -353,7 +425,34 @@ function CheckoutPageContent() {
           )}
 
           {session.paymentRecorded && (
-            <div className="ox-checkout__notice" role="status">{t('checkout.paymentSaved')}</div>
+            <div className="ox-checkout__notice" role="status">
+              {t('checkout.paymentSaved')}
+              {manualRecord?.promoCode && manualRecord.promoStatus === 'reserved' && (
+                <>
+                  {' '}{t('checkout.promoManualHeld', {
+                    code: manualRecord.promoCode,
+                    amount: money(manualRecord.promoDiscountCents || 0),
+                  })}
+                  {' '}
+                  <button
+                    type="button"
+                    className="ox-checkout__ghost"
+                    disabled={manualBusy}
+                    onClick={cancelManualRecord} data-track="ui.137ad6cada.14"
+                  >
+                    {t('checkout.promoManualCancel')}
+                  </button>
+                </>
+              )}
+            </div>
+          )}
+          {manualRecord?.promoCode && manualRecord.promoStatus === 'released' && (
+            <div className="ox-checkout__notice" role="status">
+              {t('checkout.promoManualReleased', { code: manualRecord.promoCode })}
+            </div>
+          )}
+          {manualError && (
+            <div className="ox-checkout__banner" role="alert">{manualError}</div>
           )}
           {cardPaid && (
             <div className="ox-checkout__notice" role="status">
@@ -568,8 +667,8 @@ function CheckoutPageContent() {
                         <button
                           type="button"
                           className="ox-checkout__ghost"
-                          disabled={!derived.canRecordManual}
-                          onClick={() => setPaymentRecordOpen(true)}
+                          disabled={!derived.canRecordManual || manualBusy}
+                          onClick={openManualProof}
                           data-track="ui.137ad6cada.3"
                         >
                           {t('checkout.recordPaymentProofClear')}
@@ -783,14 +882,31 @@ function CheckoutPageContent() {
         sourceType="other"
         sourceId={cartId}
         sourceLabel={orderDetails?.cartId ? `${t('checkout.cartCheckout')} · ${orderDetails.cartId}` : t('checkout.cartCheckout')}
-        amountCents={totalCents}
+        amountCents={manualQuote && manualQuote.snapshotHash === session.snapshotHash
+          ? manualQuote.discountedTotal : totalCents}
+        promoCode={inputs.promoCode || null}
+        promoDiscountCents={manualQuote && manualQuote.snapshotHash === session.snapshotHash
+          ? manualQuote.discount : null}
+        checkoutBody={{
+          fulfillmentMethod,
+          ...(fulfillmentMethod === 'shipping'
+            ? { shippingAddress: { ...address, country: address.country.trim().toUpperCase() } }
+            : {}),
+          ...(fulfillmentMethod === 'pickup' && pickupWindow.start
+            ? {
+                pickupWindowStart: new Date(pickupWindow.start).toISOString(),
+                pickupWindowEnd: new Date(pickupWindow.end).toISOString(),
+              }
+            : {}),
+        }}
         currencyCode={checkoutCurrency}
         payerId={null}
         payeeId={null}
         businessId={null}
         onClose={() => setPaymentRecordOpen(false)}
-        onSuccess={() => {
+        onSuccess={(data) => {
           setPaymentRecordOpen(false);
+          setManualRecord(data?.paymentRequest || null);
           setSession((current) => ({ ...current, paymentRecorded: true }));
         }}
       />

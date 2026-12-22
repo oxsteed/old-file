@@ -39,6 +39,7 @@ import './MsgComposer.css';import {
 } from '../../utils/msgMedia';
 import { compressImageFile } from '../../utils/msgMediaImage';
 import './MsgMedia.css';
+import WritingAssistant from '../writing/WritingAssistant';
 
 const MAX_CHARS = 4000;
 const MAX_ALT_TEXT = 200;
@@ -924,6 +925,12 @@ const ConversationComposer = forwardRef(function ConversationComposer({
         />
       ) : null}
 
+      <WritingAssistant
+        value={value}
+        onChange={(next) => onChange({ target: { value: next } })}
+        surface="messages"
+        disabled={disabled}
+      />
       <form
         className="messages-composer-row"
         onSubmit={(event) => {

@@ -13,6 +13,7 @@
 // (so the experience is consistent and the "Add another business" CTA is
 // always visible) but it's a single card occupying the full row.
 
+import { SkeletonList } from '../components/ui/Skeleton';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -125,7 +126,7 @@ function BusinessCard({ biz, currency, signals, t }) {
     >
       <header className="px-5 pt-4 pb-3" style={{ borderBottom: '1px solid var(--color-border)' }}>
         {actionLinks.length > 0 ? (
-          <Link to={workspaceHref} className="block hover:text-orange-400 transition">
+          <Link to={workspaceHref} className="block hover:text-fg-orange-muted transition">
             <TenantIdentity name={biz.business_name} logoUrl={biz.logo_url} accentHex={accent} size="sm" headingLevel={null} />
           </Link>
         ) : (
@@ -145,7 +146,7 @@ function BusinessCard({ biz, currency, signals, t }) {
               </span>
             )}
             {biz.is_primary && (
-              <span className="text-orange-400">{t('dashboards.businessOwner.primary', { defaultValue: 'Primary' })}</span>
+              <span className="text-fg-orange-muted">{t('dashboards.businessOwner.primary', { defaultValue: 'Primary' })}</span>
             )}
             {activeSignals.length > 0 && (
               <span
@@ -243,7 +244,7 @@ function BusinessCard({ biz, currency, signals, t }) {
         {actionLinks.length > 0 ? (
           <Link
             to={workspaceHref}
-            className="text-xs font-semibold inline-flex items-center gap-1 hover:text-orange-400 transition"
+            className="text-xs font-semibold inline-flex items-center gap-1 hover:text-fg-orange-muted transition"
             style={{ color: accent }}
           >
             {isRestaurant
@@ -254,7 +255,7 @@ function BusinessCard({ biz, currency, signals, t }) {
         {isRestaurant && biz.restaurant_id && biz.is_listed && biz.restaurant_discovery_status === 'visible' ? (
           <Link
             to={`/restaurants/r/${biz.restaurant_id}`}
-            className="text-xs hover:text-orange-300 inline-flex items-center gap-1"
+            className="text-xs hover:text-fg-orange inline-flex items-center gap-1"
             style={{ color: 'var(--color-text-muted)' }}
           >
             <Store size={12} /> {t('dashboards.businessOwner.viewStore', { defaultValue: 'View store' })}
@@ -262,7 +263,7 @@ function BusinessCard({ biz, currency, signals, t }) {
         ) : LAUNCH_VISIBILITY.businessHubGrowthTools ? (
           <Link
             to={`/business/${businessId}/workspace/analytics`}
-            className="text-xs text-orange-400 hover:text-orange-300 inline-flex items-center gap-1"
+            className="text-xs text-fg-orange-muted hover:text-fg-orange inline-flex items-center gap-1"
           >
             <BarChart3 size={12} /> {t('dashboards.businessOwner.analytics', { defaultValue: 'Analytics' })}
           </Link>
@@ -452,8 +453,8 @@ export default function BusinessOwnerDashboard() {
   if (!loaded) {
     return (
       <div className="min-h-screen flex flex-col" style={{ background: 'var(--color-bg, #030712)' }}>
-        <main className="flex-1 flex items-center justify-center">
-          <div className="w-8 h-8 border-2 border-orange-500/20 border-t-orange-500 rounded-full animate-spin" />
+        <main className="flex-1 max-w-6xl w-full mx-auto px-4 py-8">
+          <SkeletonList count={6} />
         </main>
         <PoweredByOxSteed />
       </div>
@@ -579,7 +580,7 @@ export default function BusinessOwnerDashboard() {
 
         {LAUNCH_VISIBILITY.businessHubGrowthTools && (
           <section className="rounded-xl border p-5 flex items-center gap-4 flex-wrap" style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}>
-            <TrendingUp size={20} className="text-orange-500" />
+            <TrendingUp size={20} className="text-fg-orange-muted" />
             <div className="flex-1 min-w-0">
               <div className="text-sm font-semibold">
                 {t('dashboards.businessOwner.growHero', { defaultValue: 'Looking to grow?' })}

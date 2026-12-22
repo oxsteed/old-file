@@ -68,12 +68,12 @@ test('footer layouts, shared support access, cookie settings and preserved invit
     await page.goto(`http://127.0.0.1:${server.address().port}`);await page.waitForFunction(()=>window.configure);await page.locator('.newsletter-signup__input').waitFor();
     // The public footer stays customer-first. Signed-in accounts get their
     // personal entry points, while team/staff workspaces remain access-gated.
-    const expected=[['/helpers','/restaurants','/jobs','/helpers','/discover','/top-rated','/access'],['/direct','/delivery','/media','/products','/food-trucks'],['/how-it-works','/community','/tool-rentals','/learn','/blog','/trust'],['/about','/careers','/careers/employers','/careers/salaries','/careers/interview-tips','/press'],['/login','/join','/dashboard','/dashboard','/oxsteed-credit','/referrals'],['/support','/support','/trust','/support/report','/faqs','/pricing','/safety','/status']];
+    const expected=[['/discover','/helpers','/restaurants','/products','/jobs','/food-trucks'],['/direct','/delivery','/media','/logistics','/tool-rentals','/pricing'],['/how-it-works','/learn','/community','/careers/interview-tips','/careers/salaries','/trust'],['/about','/careers','/careers/employers','/press','/referrals','/blog'],['/login','/join','/dashboard','/business-hub','/oxsteed-credit'],['/support','/support/report','/safety','/verify','/faqs','/status']];
     for(const language of ['en','fr','ar'])for(const theme of ['dark','light'])for(const mode of ['guest','customer','helper','business_owner']){
       await page.evaluate(options=>window.configure(options),{mode,language,theme});
       for(const width of [320,390,768,1360,1600]){
         await page.setViewportSize({width,height:850});await page.evaluate(()=>scrollTo(0,document.documentElement.scrollHeight));
-        const accountLinks=mode==='guest'?expected[4]:['/post-job','/dashboard','/dashboard','/oxsteed-credit','/referrals','/careers/me'];
+        const accountLinks=mode==='guest'?expected[4]:['/post-job','/dashboard','/business-hub','/oxsteed-credit','/careers/me'];
         assert.deepEqual(await page.locator('.site-footer__group').evaluateAll(groups=>groups.map(group=>[...group.querySelectorAll('a')].map(a=>a.getAttribute('href')))),[...expected.slice(0,4),accountLinks,expected[5]],`${mode} ${language} ${theme} ${width}`);
         assert.equal(await page.locator('.site-footer__legal-links a').count(),7);
         assert.equal(await page.locator('.site-footer__legal-links button').count(),1);

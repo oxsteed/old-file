@@ -31,7 +31,7 @@ function ToggleRow({ label, checked, onChange, hint, disabled }) {
       className="w-full flex items-start gap-3 p-3 rounded-lg border border-gray-200 dark:border-gray-800 hover:border-gray-300 dark:hover:border-gray-700 transition text-left"
     >
       {checked
-        ? <ToggleRight size={26} className="text-orange-500 flex-shrink-0 mt-0.5" />
+        ? <ToggleRight size={26} className="text-fg-orange-muted flex-shrink-0 mt-0.5" />
         : <ToggleLeft size={26} className="text-gray-600 flex-shrink-0 mt-0.5" />}
       <div className="flex-1 min-w-0">
         <div className="text-sm font-semibold text-gray-900 dark:text-white">{label}</div>
@@ -143,7 +143,7 @@ function PolicyCard({ policy, onChange }) {
       <header className="flex items-center justify-between gap-3 flex-wrap">
         <div>
           <h3 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-            <ShieldCheck size={16} className="text-orange-500" />
+            <ShieldCheck size={16} className="text-fg-orange-muted" />
             {policy.mode}
           </h3>
           <div className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
@@ -190,7 +190,7 @@ function PolicyCard({ policy, onChange }) {
       </div>
 
       <div className="border-t border-gray-200 dark:border-gray-800 pt-3">
-        <button type="button" className="text-xs font-semibold text-orange-300 hover:text-orange-200" onClick={loadRevisions} disabled={loadingRevisions}>
+        <button type="button" className="text-xs font-semibold text-fg-orange hover:text-fg-orange-strong" onClick={loadRevisions} disabled={loadingRevisions}>
           {loadingRevisions ? t('superModePolicies.loadingHistory', { defaultValue: 'Loading history...' }) : t('superModePolicies.showHistory', { defaultValue: 'Show immutable revision history' })}
         </button>
         {revisions && (
@@ -198,7 +198,7 @@ function PolicyCard({ policy, onChange }) {
             {!revisions.length && <p className="text-xs text-gray-500">{t('superModePolicies.noHistory', { defaultValue: 'No saved revisions yet.' })}</p>}
             {revisions.map((revision) => (
               <div key={revision.id} className="rounded-md border border-gray-200 dark:border-gray-800 bg-gray-50/40 dark:bg-gray-950/40 p-2 text-xs text-gray-600 dark:text-gray-400">
-                <div className="flex flex-wrap justify-between gap-2 items-center"><span>{revision.policy_updated_at || revision.created_at}</span><span>{revision.change_reason || t('superModePolicies.noReason', { defaultValue: 'No reason recorded' })}</span><button type="button" className="text-orange-300 hover:text-orange-200" onClick={() => { setRollbackRevision(revision); setRollbackReason(''); }}>{t('superModePolicies.rollback', { defaultValue: 'Rollback' })}</button></div>
+                <div className="flex flex-wrap justify-between gap-2 items-center"><span>{revision.policy_updated_at || revision.created_at}</span><span>{revision.change_reason || t('superModePolicies.noReason', { defaultValue: 'No reason recorded' })}</span><button type="button" className="text-fg-orange hover:text-fg-orange-strong" onClick={() => { setRollbackRevision(revision); setRollbackReason(''); }}>{t('superModePolicies.rollback', { defaultValue: 'Rollback' })}</button></div>
                 <div className="mt-1 text-gray-500">{revision.gated_actions?.join(', ') || t('superModePolicies.noGates', { defaultValue: 'No gated actions' })}</div>
                 {rollbackRevision?.id === revision.id && (
                   <div className="mt-2 flex flex-wrap gap-2 items-center">
@@ -220,7 +220,7 @@ function PolicyCard({ policy, onChange }) {
           rows={12}
           className={`w-full py-2 px-3 bg-gray-100/50 dark:bg-gray-800/50 border rounded-md text-gray-900 dark:text-white text-xs font-mono placeholder-gray-500 focus:outline-none focus:border-orange-500 ${schemaError ? 'border-red-500' : 'border-gray-300 dark:border-gray-700'}`}
         />
-        {schemaError && <span className="text-[11px] text-red-400">{schemaError}</span>}
+        {schemaError && <span className="text-[11px] text-fg-red-muted">{schemaError}</span>}
         <p className="text-[11px] text-gray-500">
           Shape: <code className="px-1 bg-gray-100 dark:bg-gray-800 rounded">{'{ "fields": [{ "name", "type", "label", "required", "hint?", "minLength?", "maxLength?", "min?", "max?" }] }'}</code>
         </p>
@@ -268,7 +268,7 @@ export default function ModePolicies() {
 
       {loading ? (
         <div className="flex items-center justify-center py-16">
-          <Loader2 size={24} className="animate-spin text-orange-500" />
+          <Loader2 size={24} className="animate-spin text-fg-orange-muted" />
         </div>
       ) : error ? (
         <AdminErrorState onRetry={reload} />
@@ -282,9 +282,9 @@ export default function ModePolicies() {
                 {coverage.map((item) => (
                   <div key={item.mode} className="flex flex-wrap items-center gap-2 text-xs">
                     <span className="font-semibold text-gray-900 dark:text-white min-w-[7rem]">{item.mode}</span>
-                    <span className={item.complete ? 'text-green-400' : 'text-red-400'}>{item.complete ? t('superModePolicies.coverageComplete', { defaultValue: 'Complete' }) : t('superModePolicies.coverageIncomplete', { defaultValue: 'Needs review' })}</span>
-                    {item.missing_actions?.length > 0 && <span className="text-red-300">{t('superModePolicies.missingActions', { actions: item.missing_actions.join(', '), defaultValue: `Missing: ${item.missing_actions.join(', ')}` })}</span>}
-                    {item.unknown_actions?.length > 0 && <span className="text-amber-300">{t('superModePolicies.unknownActions', { actions: item.unknown_actions.join(', '), defaultValue: `Unknown: ${item.unknown_actions.join(', ')}` })}</span>}
+                    <span className={item.complete ? 'text-fg-green-muted' : 'text-fg-red-muted'}>{item.complete ? t('superModePolicies.coverageComplete', { defaultValue: 'Complete' }) : t('superModePolicies.coverageIncomplete', { defaultValue: 'Needs review' })}</span>
+                    {item.missing_actions?.length > 0 && <span className="text-fg-red">{t('superModePolicies.missingActions', { actions: item.missing_actions.join(', '), defaultValue: `Missing: ${item.missing_actions.join(', ')}` })}</span>}
+                    {item.unknown_actions?.length > 0 && <span className="text-fg-amber">{t('superModePolicies.unknownActions', { actions: item.unknown_actions.join(', '), defaultValue: `Unknown: ${item.unknown_actions.join(', ')}` })}</span>}
                   </div>
                 ))}
               </div>

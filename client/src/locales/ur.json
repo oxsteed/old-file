@@ -15104,7 +15104,7 @@
     "heroSubtitle": "ایک کھاتہ۔ منتخب کریں کہ آپ کیسے ظاہر ہونا چاہتے ہیں۔",
     "heroNote": "آپ ایپ کے اندر سوئچر سے کسی بھی وقت اپنا موڈ تبدیل کر سکتے ہیں۔",
     "modeLabel": "میں شامل ہو رہا ہوں بطور",
-    "termsLabel": "میں <a href='/terms' target='_blank' class='text-orange-400 underline'>شرائطِ خدمت</a> اور <a href='/privacy' target='_blank' class='text-orange-400 underline'>رازداری کی پالیسی</a> سے متفق ہوں۔",
+    "termsLabel": "میں <a href='/terms' target='_blank' class='text-fg-orange-muted underline'>شرائطِ خدمت</a> اور <a href='/privacy' target='_blank' class='text-fg-orange-muted underline'>رازداری کی پالیسی</a> سے متفق ہوں۔",
     "submit": "جاری رکھیں",
     "submitting": "تصدیقی کوڈ بھیجا جا رہا ہے...",
     "otpTitle": "اپنی ای میل چیک کریں",

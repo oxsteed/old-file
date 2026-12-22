@@ -69,7 +69,7 @@ export default function PricingOverrides() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-orange-500" />
+        <Loader2 className="w-8 h-8 animate-spin text-fg-orange-muted" />
       </div>
     );
   }
@@ -78,7 +78,7 @@ export default function PricingOverrides() {
     <div className="space-y-8">
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-3">
-          <DollarSign className="w-6 h-6 text-orange-500" />
+          <DollarSign className="w-6 h-6 text-fg-orange-muted" />
           <h1 className="text-2xl font-bold text-gray-900">
             {t('superPricingOverrides.title')}
           </h1>

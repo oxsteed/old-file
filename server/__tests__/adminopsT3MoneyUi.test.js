@@ -157,8 +157,8 @@ describe('item 4: transfer recipient lookup for the review panel', () => {
     expect(response.status).toBe(200);
     expect(response.body.recipient).toEqual({ customerId: OTHER_CUSTOMER_ID, displayName: 'Ada Example' });
     expect(JSON.stringify(response.body)).not.toContain('@');
-    // The lookup mirrors the transfer recipient check: active customers only.
-    expect(seenSql.join('\n')).toContain("role = 'customer'");
+    // The lookup mirrors the transfer recipient check: active wallet-capable accounts only (D-2485).
+    expect(seenSql.join('\n')).toContain("role IN ('customer','helper','helper_pro','broker')");
     expect(seenSql.join('\n')).toContain('is_active');
   });
 

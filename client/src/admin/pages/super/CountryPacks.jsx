@@ -9,8 +9,8 @@ import useDestructiveConfirm from '../../hooks/useDestructiveConfirm';
 // Activating a country is a one-row status flip — never a deploy.
 
 const STATUS_STYLES = {
-  active: 'bg-green-500/10 text-green-400 border-green-500/30',
-  coming_soon: 'bg-amber-500/10 text-amber-400 border-amber-500/30',
+  active: 'bg-green-500/10 text-fg-green-muted border-green-500/30',
+  coming_soon: 'bg-amber-500/10 text-fg-amber-muted border-amber-500/30',
   disabled: 'bg-gray-500/10 text-gray-600 dark:text-gray-400 border-gray-500/30',
 };
 
@@ -67,7 +67,7 @@ export default function CountryPacks() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-orange-500" />
+        <Loader2 className="w-8 h-8 animate-spin text-fg-orange-muted" />
       </div>
     );
   }
@@ -77,7 +77,7 @@ export default function CountryPacks() {
       {confirmDialog}
       <div className="flex items-center gap-3">
         <div className="w-10 h-10 rounded-xl bg-orange-500/10 flex items-center justify-center">
-          <Globe size={20} className="text-orange-400" />
+          <Globe size={20} className="text-fg-orange-muted" />
         </div>
         <div>
           <h1 className="text-xl font-bold text-gray-900 dark:text-white">{t('superCountryPacks.title')}</h1>
@@ -158,16 +158,16 @@ function FragmentRow({ pack: p, cfg, busy, expanded, onToggleExpand, onSetStatus
         <td className="px-4 py-3">
           <div className="flex justify-end gap-1.5">
             {busy ? (
-              <Loader2 className="w-4 h-4 animate-spin text-orange-400" />
+              <Loader2 className="w-4 h-4 animate-spin text-fg-orange-muted" />
             ) : (
               <>
                 {p.status !== 'active' && (
-                  <ActionBtn title={t('superCountryPacks.activate')} color="text-green-400 hover:bg-green-500/10" onClick={() => onSetStatus(p, 'active')}>
+                  <ActionBtn title={t('superCountryPacks.activate')} color="text-fg-green-muted hover:bg-green-500/10" onClick={() => onSetStatus(p, 'active')}>
                     <Power size={14} />
                   </ActionBtn>
                 )}
                 {p.status !== 'coming_soon' && (
-                  <ActionBtn title={t('superCountryPacks.markComingSoon')} color="text-amber-400 hover:bg-amber-500/10" onClick={() => onSetStatus(p, 'coming_soon')}>
+                  <ActionBtn title={t('superCountryPacks.markComingSoon')} color="text-fg-amber-muted hover:bg-amber-500/10" onClick={() => onSetStatus(p, 'coming_soon')}>
                     <Clock size={14} />
                   </ActionBtn>
                 )}

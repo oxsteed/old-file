@@ -112,14 +112,14 @@ const LocationSection: React.FC<LocationSectionProps> = ({ location, customerSna
           role="region"
           aria-label={mapAria}
         >
-          {customerSnapshot && <p className="p-4 text-sm text-gray-400">{t('adminProfileVisibility.customerMapOmitted')}</p>}
+          {customerSnapshot && <p className="p-4 text-sm text-fg-gray-muted">{t('adminProfileVisibility.customerMapOmitted')}</p>}
           {!customerSnapshot && loadingMap && (
             <div
               className="absolute inset-0 flex items-center justify-center bg-gray-900/80 z-[5]"
               aria-busy="true"
               aria-live="polite"
             >
-              <span className="text-xs text-gray-400">{t('helperProfile.location.mapLoading')}</span>
+              <span className="text-xs text-fg-gray-muted">{t('helperProfile.location.mapLoading')}</span>
             </div>
           )}
 
@@ -155,7 +155,7 @@ const LocationSection: React.FC<LocationSectionProps> = ({ location, customerSna
                     <div className="w-4 h-4 rounded-full bg-brand-500" />
                   </div>
                 </div>
-                <p className="text-xs text-gray-400 mt-2 px-2 text-center">
+                <p className="text-xs text-fg-gray-muted mt-2 px-2 text-center">
                   {geoFailed
                     ? t('helperProfile.location.mapUnavailable')
                     : t('helperProfile.location.noLocationSet')}
@@ -172,7 +172,7 @@ const LocationSection: React.FC<LocationSectionProps> = ({ location, customerSna
         {/* Details */}
         <div className="space-y-3 pt-2">
           <div className="flex items-start gap-3">
-            <MapPin className="w-4 h-4 text-brand-400 mt-0.5 flex-shrink-0" aria-hidden="true" />
+            <MapPin className="w-4 h-4 text-fg-brand-muted mt-0.5 flex-shrink-0" aria-hidden="true" />
             <div>
               {[location.city, location.state].filter(Boolean).length > 0 ? (
                 <p className="text-sm text-white font-medium">
@@ -186,7 +186,7 @@ const LocationSection: React.FC<LocationSectionProps> = ({ location, customerSna
           </div>
 
           {radiusMiles != null && (<div className="flex items-start gap-3">
-            <Navigation className="w-4 h-4 text-brand-400 mt-0.5 flex-shrink-0" aria-hidden="true" />
+            <Navigation className="w-4 h-4 text-fg-brand-muted mt-0.5 flex-shrink-0" aria-hidden="true" />
             <div>
               <p className="text-sm text-white font-medium">
                 {t('helperProfile.location.servesUpTo', {
@@ -200,7 +200,7 @@ const LocationSection: React.FC<LocationSectionProps> = ({ location, customerSna
 
           {location.servesRemotely && (
             <div className="flex items-start gap-3">
-              <Wifi className="w-4 h-4 text-brand-400 mt-0.5 flex-shrink-0" aria-hidden="true" />
+              <Wifi className="w-4 h-4 text-fg-brand-muted mt-0.5 flex-shrink-0" aria-hidden="true" />
               <div>
                 <p className="text-sm text-white font-medium">{t('helperProfile.location.remoteAvailable')}</p>
                 {location.remoteNote && (

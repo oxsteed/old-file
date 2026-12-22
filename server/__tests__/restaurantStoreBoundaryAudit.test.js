@@ -15,8 +15,10 @@ const path = require('path');
 const STORE_TABLES = [
   'business_shift_template_shifts',
   'business_staff_schedule_changes',
+  'business_staff_shift_versions',
   'business_staff_shifts',
   'display_pairings',
+  'food_order_quotes',
   'food_orders',
   'oxsteed_credit_kiosk_shifts',
   'oxsteed_credit_location_period_reviews',
@@ -71,6 +73,7 @@ const STORE_TABLES = [
   'restaurant_printer_settings',
   'restaurant_reservations',
   'restaurant_retention_policies',
+  'restaurant_runner_bond_reservations',
   'restaurant_runner_cash_ledger_events',
   'restaurant_runner_dispatch_events',
   'restaurant_runner_offline_events',
@@ -132,6 +135,7 @@ const REVIEWED = {
   'controllers/restaurantMediaController.js': AGGREGATE_ONLY,
   'controllers/supportConversationsController.js': PLATFORM_ADMIN,
   'controllers/webhookController.js': SYSTEM_JOB,
+  'services/promoRedemptionService.js': 'platform promo ledger (D-2582): dispute basis reads one food_orders row by order id or Stripe payment intent from a provider webhook, never a staff store listing',
   'routes/privacy.js': CUSTOMER_OR_SELF,
   'routes/statementInvestigation.js': PLATFORM_ADMIN,
   'services/abandonedRecoveryWorker.js': SYSTEM_JOB,
@@ -148,6 +152,18 @@ const REVIEWED = {
   // restaurant_id/location_id are copied, never a client-sent store id.
   'services/runnerTaskFactory.js': SCOPED_CALLER,
   'services/runnerActor.js': 'own-user aggregate count only (D-2436); countActiveJobs counts the signed-in runner own assigned tasks across stores for capacity, returns no store data; standing/assignee reads are restaurant-scoped by caller-resolved restaurant',
+  // D-2680..D-2682 bond leg: helper only. Claim/dispatch/create/
+  // settlement/cancel callers resolved restaurant + location scope and
+  // locked the scoped task row first; manager bond endpoints gate on
+  // requireRestaurantAccess + runner.manage. Reservations are keyed by
+  // that task id, bond cover itself is profile-global by design.
+  'services/runnerBond.js': SCOPED_CALLER,
+  // D-2683/D-2684: independent tier standing is per restaurant
+  // (per-location opt-in parked, D-2685), so manager bond/payout/
+  // fairness reads are restaurant-level behind requireRestaurantAccess
+  // + runner.manage; self reads are own-user only and 404 for
+  // non-invitees. No location-assigned staff surface reads these rows.
+  'controllers/runnerIndependentController.js': BUSINESS_LEVEL,
   // D-2345 offline punch apply; clock-in store resolves through
   // payrollLocation and every punch row is own-user + business scoped
   // under the entry lock. The punch inbox is business_id-scoped (no
@@ -209,6 +225,12 @@ const REVIEWED = {
   'services/restaurantInventoryStockService.js': SCOPED_CALLER,
   'services/restaurantKitchenFireService.js': SCOPED_CALLER,
   'services/restaurantKitchenPrinterService.js': SCOPED_CALLER,
+  // Persisted order quotes: persistQuote writes the caller-resolved
+  // restaurant/location/customer; loadQuote reads by unguessable quote
+  // UUID and every foodController caller checks the restaurant +
+  // customer binding (assertQuoteBinding / quoteBindingError, with the
+  // store in the request fingerprint) before use. No staff caller.
+  'services/restaurantOrderQuoteService.js': CUSTOMER_OR_SELF,
   'services/restaurantOrderTaxService.js': SCOPED_CALLER,
   'services/restaurantPosPaymentLedgerService.js': SCOPED_CALLER,
   'services/restaurantPrepTimeService.js': SCOPED_CALLER,

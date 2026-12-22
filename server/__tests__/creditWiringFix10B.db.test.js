@@ -284,7 +284,7 @@ describeDb('credit wiring fix10 B station key planting', () => {
     });
     const custBefore = await walletBalance(customerId, 'NZD');
     const done = await stations.confirmSession({
-      token: session.token, agentCode: session.agentCode,
+      token: session.token, consentToken: session.consentToken, agentCode: session.agentCode,
       customerUserId: customerId, pin: '1234',
     });
     expect(await walletBalance(customerId, 'NZD')).toBe(custBefore + 5000);

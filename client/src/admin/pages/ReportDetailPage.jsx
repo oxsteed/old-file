@@ -65,46 +65,46 @@ export default function ReportDetailPage() {
       ) : (
         <div className="mt-6 rounded-2xl border border-gray-700 bg-gray-800 p-5">
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className="rounded bg-gray-700 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-gray-300">
+            <span className="rounded bg-gray-700 px-2 py-0.5 text-xs font-semibold uppercase tracking-wider text-fg-gray">
               {report.target_type}
             </span>
             <span className="rounded-full px-2 py-0.5 text-xs font-medium capitalize">
               {report.reason}
             </span>
             <span className="text-xs text-gray-500">{adminDateTime(report.created_at)}</span>
-            <span className="text-xs capitalize text-gray-400">{report.status}</span>
+            <span className="text-xs capitalize text-fg-gray-muted">{report.status}</span>
           </div>
-          <p className="text-sm text-gray-300">{report.description || t('adminReports.noDescription')}</p>
+          <p className="text-sm text-fg-gray">{report.description || t('adminReports.noDescription')}</p>
           {report.target_id && report.target_type === 'job' && (
-            <Link to={`/admin/jobs/${report.target_id}`} className="mt-2 inline-flex text-xs font-medium text-orange-400 hover:text-orange-300">
+            <Link to={`/admin/jobs/${report.target_id}`} className="mt-2 inline-flex text-xs font-medium text-fg-orange-muted hover:text-fg-orange">
               {t('adminReports.viewReportedJob')} →
             </Link>
           )}
           {report.target_id && report.target_type === 'user' && (
-            <Link to={`/admin/users/${report.target_id}`} className="mt-2 inline-flex text-xs font-medium text-orange-400 hover:text-orange-300">
+            <Link to={`/admin/users/${report.target_id}`} className="mt-2 inline-flex text-xs font-medium text-fg-orange-muted hover:text-fg-orange">
               {t('adminReports.viewReportedUser')} →
             </Link>
           )}
           <p className="mt-2 text-xs text-gray-500">
-            {t('adminReports.reportedBy')} <span className="text-gray-400">{report.reporter_name || t('adminReports.anonymous')} - {report.reporter_email || ''}</span>
+            {t('adminReports.reportedBy')} <span className="text-fg-gray-muted">{report.reporter_name || t('adminReports.anonymous')} - {report.reporter_email || ''}</span>
           </p>
           {report.reviewed_by_name && (
             <p className="mt-1 text-xs text-gray-500">
-              {t('adminReports.reviewedBy')} <span className="text-gray-400">{report.reviewed_by_name}</span>
+              {t('adminReports.reviewedBy')} <span className="text-fg-gray-muted">{report.reviewed_by_name}</span>
             </p>
           )}
           {message && (
-            <div className={`mt-4 rounded-xl px-4 py-3 text-sm ${message.type === 'success' ? 'border border-green-700 bg-green-900 text-green-300' : 'border border-red-700 bg-red-900 text-red-300'}`}>
+            <div className={`mt-4 rounded-xl px-4 py-3 text-sm ${message.type === 'success' ? 'border border-green-700 bg-green-900 text-fg-green' : 'border border-red-700 bg-red-900 text-fg-red'}`}>
               {message.text}
             </div>
           )}
           {String(report.status || '').toLowerCase() === 'pending' && (
             <div className="mt-4 flex flex-wrap gap-2">
               {[
-                { action: 'dismiss', label: t('adminReports.dismiss'), cls: 'bg-gray-700 text-gray-300 hover:bg-gray-600' },
-                { action: 'warn_user', label: t('adminReports.actionShort.warn_user'), cls: 'bg-yellow-900 text-yellow-300 hover:bg-yellow-800' },
-                { action: 'remove_content', label: t('adminReports.actionShort.remove_content'), cls: 'bg-red-900 text-red-300 hover:bg-red-800' },
-                { action: 'escalate', label: t('adminReports.actionShort.escalate'), cls: 'bg-orange-900 text-orange-300 hover:bg-orange-800' },
+                { action: 'dismiss', label: t('adminReports.dismiss'), cls: 'bg-gray-700 text-fg-gray hover:bg-gray-600' },
+                { action: 'warn_user', label: t('adminReports.actionShort.warn_user'), cls: 'bg-yellow-900 text-fg-yellow hover:bg-yellow-800' },
+                { action: 'remove_content', label: t('adminReports.actionShort.remove_content'), cls: 'bg-red-900 text-fg-red hover:bg-red-800' },
+                { action: 'escalate', label: t('adminReports.actionShort.escalate'), cls: 'bg-orange-900 text-fg-orange hover:bg-orange-800' },
               ].map(({ action, label, cls }) => (
                 <button
                   key={action}

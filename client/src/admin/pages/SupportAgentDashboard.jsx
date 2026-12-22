@@ -110,7 +110,7 @@ function MissedConversationCard({ conversation, onUpdated }) {
           {conversation.customer_email ? (
             <a
               href={`mailto:${conversation.customer_email}`}
-              className="mt-2 inline-flex items-center gap-2 break-all text-sm text-orange-300 hover:text-orange-200"
+              className="mt-2 inline-flex items-center gap-2 break-all text-sm text-fg-orange hover:text-fg-orange-strong"
             >
               <Mail size={14} /> {conversation.customer_email}
             </a>
@@ -285,21 +285,21 @@ export default function SupportAgentDashboard() {
             label: t('adminSupportAgentDashboard.statLiveConversations'),
             value: stats.active_conversations || 0,
             detail: t('adminSupportAgentDashboard.statLiveConversationsDetail'),
-            tone: 'text-orange-300',
+            tone: 'text-fg-orange',
           },
           {
             icon: Clock,
             label: t('adminSupportAgentDashboard.statAvgResponse'),
             value: formatSeconds(stats.avg_response_time_seconds),
             detail: t('adminSupportAgentDashboard.statAvgResponseDetail'),
-            tone: 'text-blue-300',
+            tone: 'text-fg-blue',
           },
           {
             icon: TrendingUp,
             label: t('adminSupportAgentDashboard.statResolutionRate'),
             value: `${stats.resolution_rate || 0}%`,
             detail: t('adminSupportAgentDashboard.statResolutionRateDetail'),
-            tone: 'text-green-300',
+            tone: 'text-fg-green',
           },
         ]}
       />
@@ -396,7 +396,7 @@ export default function SupportAgentDashboard() {
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 p-4">
             <div className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-              <Activity size={15} className="text-orange-300" />
+              <Activity size={15} className="text-fg-orange" />
               {t('adminSupportAgentDashboard.pulseQueue')}
             </div>
             <div className="mt-2 text-sm leading-6 text-gray-500">
@@ -405,7 +405,7 @@ export default function SupportAgentDashboard() {
           </div>
           <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 p-4">
             <div className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-              <Clock size={15} className="text-blue-300" />
+              <Clock size={15} className="text-fg-blue" />
               {t('adminSupportAgentDashboard.pulseResponse')}
             </div>
             <div className="mt-2 text-sm leading-6 text-gray-500">
@@ -414,7 +414,7 @@ export default function SupportAgentDashboard() {
           </div>
           <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 p-4">
             <div className="flex items-center gap-2 text-sm font-medium text-gray-700 dark:text-gray-300">
-              <TrendingUp size={15} className="text-green-300" />
+              <TrendingUp size={15} className="text-fg-green" />
               {t('adminSupportAgentDashboard.pulseResolution')}
             </div>
             <div className="mt-2 text-sm leading-6 text-gray-500">

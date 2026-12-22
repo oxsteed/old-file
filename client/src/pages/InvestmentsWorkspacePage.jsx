@@ -28,13 +28,13 @@ export default function InvestmentsWorkspacePage() {
       <div className="min-h-screen bg-gray-950 px-4 py-8 text-white md:px-8">
         <div className="mx-auto max-w-6xl space-y-8">
           <header className="max-w-3xl">
-            <p className="text-xs uppercase tracking-[0.2em] text-emerald-400">
+            <p className="text-xs uppercase tracking-[0.2em] text-fg-emerald-muted">
               {t('investorDashboard.header.mode')}
             </p>
             <h1 className="mt-2 text-3xl font-bold tracking-tight">
               {t('invest.workspace.title')}
             </h1>
-            <p className="mt-3 text-base leading-relaxed text-gray-300">
+            <p className="mt-3 text-base leading-relaxed text-fg-gray">
               {t('invest.workspace.intro')}
             </p>
           </header>
@@ -62,15 +62,15 @@ export default function InvestmentsWorkspacePage() {
                     className="flex min-h-[250px] flex-col rounded-2xl border border-gray-700 bg-gray-900 p-6 shadow-lg"
                   >
                     <div className="flex items-start justify-between gap-4">
-                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/10 text-emerald-300">
+                      <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-emerald-500/10 text-fg-emerald">
                         <Icon size={22} aria-hidden="true" />
                       </div>
-                      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${section.available ? 'bg-emerald-500/15 text-emerald-300' : 'bg-amber-500/15 text-amber-200'}`}>
+                      <span className={`rounded-full px-3 py-1 text-xs font-semibold ${section.available ? 'bg-emerald-500/15 text-fg-emerald' : 'bg-amber-500/15 text-fg-amber-strong'}`}>
                         {t(statusKey)}
                       </span>
                     </div>
                     <h2 className="mt-6 text-xl font-semibold">{t(section.titleKey)}</h2>
-                    <p className="mt-2 flex-1 text-sm leading-relaxed text-gray-400">
+                    <p className="mt-2 flex-1 text-sm leading-relaxed text-fg-gray-muted">
                       {t(section.descriptionKey)}
                     </p>
                     <Link

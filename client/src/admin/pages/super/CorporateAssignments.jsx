@@ -49,7 +49,7 @@ function StatusPill({ assignment }) {
   const { t } = useTranslation();
   if (assignment.is_active) {
     return (
-      <span className="px-2 py-0.5 text-xs rounded-full bg-green-900 text-green-300 font-medium">
+      <span className="px-2 py-0.5 text-xs rounded-full bg-green-900 text-fg-green font-medium">
         {t('adminCorporateAssignments.statusActive')}
       </span>
     );
@@ -286,7 +286,7 @@ function AssignModal({ catalog, regions, initial, onClose, onSaved }) {
           </div>
 
           {error && (
-            <div className="text-sm text-red-300 bg-red-900/30 border border-red-900 rounded-lg px-3 py-2 flex items-center gap-2">
+            <div className="text-sm text-fg-red bg-red-900/30 border border-red-900 rounded-lg px-3 py-2 flex items-center gap-2">
               <AlertTriangle size={16} />
               {error}
             </div>
@@ -429,7 +429,7 @@ export default function CorporateAssignments() {
       </div>
 
       {error && (
-        <div className="bg-red-900/30 border border-red-900 rounded-lg px-4 py-3 mb-4 text-red-300 text-sm flex items-center justify-between gap-3">
+        <div className="bg-red-900/30 border border-red-900 rounded-lg px-4 py-3 mb-4 text-fg-red text-sm flex items-center justify-between gap-3">
           <span>{error}</span>
           <button type="button" onClick={reload} className="font-semibold underline underline-offset-2 hover:text-gray-900 dark:hover:text-white shrink-0">
             {t('adminCorporateAssignments.tryAgainButton')}
@@ -468,7 +468,7 @@ export default function CorporateAssignments() {
                   </td>
                   <td className="px-4 py-3">
                     <div className="text-gray-900 dark:text-white flex items-center gap-2">
-                      {row.is_csuite && <Crown size={14} className="text-yellow-400" />}
+                      {row.is_csuite && <Crown size={14} className="text-fg-yellow-muted" />}
                       {row.title_name}
                     </div>
                     <div className="text-xs text-gray-500">L{row.seniority_level}</div>
@@ -494,7 +494,7 @@ export default function CorporateAssignments() {
                     {row.is_active && user?.role === 'super_admin' && (
                       <button
                         onClick={() => setEndTarget(row.id)}
-                        className="text-gray-600 dark:text-gray-400 hover:text-red-400 p-1 ml-1"
+                        className="text-gray-600 dark:text-gray-400 hover:text-fg-red-muted p-1 ml-1"
                         title={t('adminCorporateAssignments.endAssignmentTitle')}
                       >
                         <Trash2 size={15} />

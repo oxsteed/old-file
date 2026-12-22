@@ -39,6 +39,24 @@ const ENCRYPTED_COLUMNS = Object.freeze([
   { table: 'public.business_integrations', column: 'auth_refresh_token', purpose: 'tokens', pkColumns: ['id'], bindingColumn: 'business_id' },
   // Phase 2 identity-tax slice (D-2447): AAD bound to the business id.
   { table: 'public.businesses', column: 'ein_encrypted', purpose: 'tax', pkColumns: ['id'], bindingColumn: 'id' },
+  // Local Economy P1 (D-2499): resident-bound sensitive narrative.
+  { table: 'public.le_tickets', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
+  { table: 'public.le_appointments', column: 'reason_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
+  { table: 'public.le_consent_records', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
+  // Phase 2 identity-tax slice (D-2507).
+  { table: 'public.delivery_vehicles', column: 'plate_encrypted', purpose: 'background', pkColumns: ['id'], bindingColumn: 'owner_user_id' },
+  { table: 'public.w9_records', column: 'signature_data_encrypted', purpose: 'tax', pkColumns: ['id'], bindingColumn: 'user_id' },
+  { table: 'public.work_agreement_signatures', column: 'signature_data_encrypted', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'signer_id' },
+  { table: 'public.work_agreement_change_orders', column: 'proposer_signature_data_encrypted', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'agreement_id' },
+  { table: 'public.work_agreement_change_orders', column: 'decider_signature_data_encrypted', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'agreement_id' },
+  { table: 'public.verify_identities', column: 'birth_year_encrypted', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
+  { table: 'public.le_contract_milestones', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
+  { table: 'public.le_emergency_alerts', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'created_by' },
+  // Local Economy P3 (D-2520..D-2522): care needs and check-in detail bound
+  // to the resident, partner review detail bound to the partner author.
+  { table: 'public.le_care_plans', column: 'needs_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
+  { table: 'public.le_safety_checkins', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'user_id' },
+  { table: 'public.le_partner_reviews', column: 'detail_ciphertext', purpose: 'identity', pkColumns: ['id'], bindingColumn: 'partner_user_id' },
 ]);
 
 function contextFor(entry, row) {

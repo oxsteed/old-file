@@ -42,6 +42,10 @@ async function renderWithUser(user) {
     '../components/PageMeta': `export default () => null;`,
     '../api/axios': `export default {};`,
     '../api/marketplaceApi': `export const marketplaceApi = {};`,
+    // WritingAssistant (mounted on the Learn handoff cover letter) deps.
+    '../../context/AuthContext': `export const useAuth = () => ({ user: ${user ? "{ id: 'u1' }" : 'null'} });`,
+    '../../api/axios': `export default { get: async () => ({ data: null }), post: async () => ({ data: {} }), put: async () => ({ data: {} }) };`,
+    '../../hooks/useCapabilities': `export const useCapabilities = () => ({ isAvailable: () => false });`,
   };
   const result = await build({
     stdin: {

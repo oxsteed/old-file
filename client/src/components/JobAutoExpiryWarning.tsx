@@ -36,21 +36,21 @@ const JobAutoExpiryWarning: React.FC<JobAutoExpiryWarningProps> = ({
       }`}
     >
       {isUrgent ? (
-        <AlertTriangle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
+        <AlertTriangle className="w-5 h-5 text-fg-red-muted flex-shrink-0 mt-0.5" />
       ) : (
-        <Clock className="w-5 h-5 text-amber-500 flex-shrink-0 mt-0.5" />
+        <Clock className="w-5 h-5 text-fg-amber-muted flex-shrink-0 mt-0.5" />
       )}
 
       <div className="flex-1 space-y-1">
-        <p className={`font-semibold ${isUrgent ? 'text-red-200' : 'text-amber-200'}`}>
+        <p className={`font-semibold ${isUrgent ? 'text-fg-red-strong' : 'text-fg-amber-strong'}`}>
           {t('jobAutoExpiry.title')}
         </p>
-        <p className={`text-sm ${isUrgent ? 'text-red-300' : 'text-amber-300'}`}>
+        <p className={`text-sm ${isUrgent ? 'text-fg-red' : 'text-fg-amber'}`}>
           {t('jobAutoExpiry.message', {
             days: daysUntilExpiry,
           })}
         </p>
-        <p className={`text-xs ${isUrgent ? 'text-red-400' : 'text-amber-400'}`}>
+        <p className={`text-xs ${isUrgent ? 'text-fg-red-muted' : 'text-fg-amber-muted'}`}>
           {t('jobAutoExpiry.note')}
         </p>
       </div>

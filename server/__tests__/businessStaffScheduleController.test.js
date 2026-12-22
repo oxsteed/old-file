@@ -290,6 +290,7 @@ describe('businessStaffScheduleController availability and shift swaps', () => {
       // G5-R10 (D-1835): approval moves the day's appointments with the
       // shift — shiftWindow (tz + window) then reassignWindowWork (staff,
       // crew, cover selects; no overlapping work here, so nothing moves).
+      .mockResolvedValueOnce({ rows: [{ id: 7, published_at: null, cancelled_at: null }] }) // D-2602 version check: draft shift, versions at publish
       .mockResolvedValueOnce({ rows: [{ timezone: 'UTC' }] }) // business timezone
       .mockResolvedValueOnce({ rows: [{ start_at: '2027-01-14T09:00:00.000Z', end_at: '2027-01-14T17:00:00.000Z' }] }) // shift window
       .mockResolvedValueOnce({ rows: [] }) // requester's appointments that day
@@ -306,7 +307,7 @@ describe('businessStaffScheduleController availability and shift swaps', () => {
     await ctrl.approveShiftSwapRequest(req, res, next);
     expect(res.statusCode).toBe(200);
     expect(res.body.request.status).toBe('approved');
-    expect(mockQuery.mock.calls[10][0]).toMatch(/UPDATE business_staff_shifts SET user_id/);
+    expect(mockQuery.mock.calls[11][0]).toMatch(/UPDATE business_staff_shifts SET user_id/);
   });
 
   test('manager approval before target acceptance is a 409', async () => {

@@ -23,14 +23,25 @@ jobs:
       - name: Locale completeness gate
         run: |
           python3 - <<'PY'
-          import xml.etree.ElementTree as ET, pathlib, sys
+          import xml.etree.ElementTree as ET, pathlib, re, sys
           base={e.get('name') for e in ET.parse('app/src/main/res/values/strings.xml').getroot()}
           ok=True
           for loc in ['es','fr','ht','ar']:
               keys={e.get('name') for e in ET.parse(f'app/src/main/res/values-{loc}/strings.xml').getroot()}
               if keys!=base: print(loc,'missing',base-keys,'extra',keys-base); ok=False
+          # aapt rejects unescaped apostrophes in string resources
+          # (French elisions); catch them before the Gradle build.
+          for path in pathlib.Path('app/src/main/res').glob('values*/strings.xml'):
+              for line in path.read_text().splitlines():
+                  if re.search(r"(?<!\\)'", line.split('>',1)[-1]):
+                      print(path,'unescaped apostrophe:',line.strip()); ok=False
           sys.exit(0 if ok else 1)
           PY
+      - name: No placeholder surfaces gate
+        run: |
+          if grep -rn "PlaceholderScreen\|coming_next" app/src/main; then
+            echo "Placeholder surface found; customer core must ship real surfaces"; exit 1
+          fi
       - run: ./gradlew lintDebug testDebugUnitTest assembleDebug bundleDebug --stacktrace
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: oxsteed-debug-aab, path: android/app/build/outputs/bundle/debug/*.aab }

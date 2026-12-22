@@ -13,10 +13,10 @@ import SupportSubNav from '../components/SupportSubNav';
 function MemberCard({ member, onEdit, onRemove }) {
   const { t } = useTranslation();
   const getRoleColor = (role) => {
-    if (role === 'director') return 'bg-red-900/30 text-red-300';
-    if (role === 'manager') return 'bg-orange-900/30 text-orange-300';
-    if (role === 'supervisor') return 'bg-yellow-900/30 text-yellow-300';
-    return 'bg-blue-900/30 text-blue-300';
+    if (role === 'director') return 'bg-red-900/30 text-fg-red';
+    if (role === 'manager') return 'bg-orange-900/30 text-fg-orange';
+    if (role === 'supervisor') return 'bg-yellow-900/30 text-fg-yellow';
+    return 'bg-blue-900/30 text-fg-blue';
   };
 
   return (
@@ -28,7 +28,7 @@ function MemberCard({ member, onEdit, onRemove }) {
         </div>
         <div className="flex-1">
           <p className="text-white font-medium">{member.name}</p>
-          <p className="text-gray-400 text-xs mb-2">{member.email}</p>
+          <p className="text-fg-gray-muted text-xs mb-2">{member.email}</p>
           <div className="flex items-center gap-2 flex-wrap">
             <span className={`px-2 py-1 rounded text-xs font-semibold ${getRoleColor(member.role)}`}>
               {t(`adminSupportTeam.role${member.role.charAt(0).toUpperCase()}${member.role.slice(1)}`, { defaultValue: member.role })}
@@ -36,12 +36,12 @@ function MemberCard({ member, onEdit, onRemove }) {
             {member.skills && member.skills.length > 0 && (
               <div className="flex gap-1">
                 {member.skills.slice(0, 3).map((skill, idx) => (
-                  <span key={idx} className="px-2 py-1 bg-gray-600 text-gray-200 text-xs rounded">
+                  <span key={idx} className="px-2 py-1 bg-gray-600 text-fg-gray-strong text-xs rounded">
                     {skill}
                   </span>
                 ))}
                 {member.skills.length > 3 && (
-                  <span className="px-2 py-1 bg-gray-600 text-gray-400 text-xs rounded">
+                  <span className="px-2 py-1 bg-gray-600 text-fg-gray-muted text-xs rounded">
                     +{member.skills.length - 3}
                   </span>
                 )}
@@ -56,14 +56,14 @@ function MemberCard({ member, onEdit, onRemove }) {
           aria-label={t('adminSupportTeam.editMemberAria', { name: member.name || t('adminSupportTeam.teamMemberFallback') })}
           className="p-2 hover:bg-gray-600 rounded transition"
         >
-          <Edit2 size={16} className="text-gray-400 hover:text-white" />
+          <Edit2 size={16} className="text-fg-gray-muted hover:text-white" />
         </button>
         <button
           onClick={() => onRemove(member.id)}
           aria-label={t('adminSupportTeam.removeMemberAria', { name: member.name || t('adminSupportTeam.teamMemberFallback') })}
           className="p-2 hover:bg-red-900/30 rounded transition"
         >
-          <Trash2 size={16} className="text-red-400" />
+          <Trash2 size={16} className="text-fg-red-muted" />
         </button>
       </div>
     </div>
@@ -82,10 +82,10 @@ function DepartmentSection({ department, onEditMember, onRemoveMember }) {
           onClick={() => setExpanded(!expanded)}
           className="flex items-center gap-3 flex-1 text-left hover:opacity-80 transition"
         >
-          <ChevronRight size={20} className={`text-orange-400 transition-transform ${expanded ? 'rotate-90' : ''}`} />
+          <ChevronRight size={20} className={`text-fg-orange-muted transition-transform ${expanded ? 'rotate-90' : ''}`} />
           <div>
             <h3 className="text-white font-bold text-lg">{department.name}</h3>
-            <p className="text-gray-400 text-sm">{t('adminSupportTeam.membersCount', { count: department.members?.length || 0 })}</p>
+            <p className="text-fg-gray-muted text-sm">{t('adminSupportTeam.membersCount', { count: department.members?.length || 0 })}</p>
           </div>
         </button>
       </div>
@@ -102,7 +102,7 @@ function DepartmentSection({ department, onEditMember, onRemoveMember }) {
               />
             ))
           ) : (
-            <p className="text-gray-400 text-sm italic">{t('adminSupportTeam.noMembers')}</p>
+            <p className="text-fg-gray-muted text-sm italic">{t('adminSupportTeam.noMembers')}</p>
           )}
         </div>
       )}
@@ -147,7 +147,7 @@ function MemberFormModal({ member, roles, skills, departmentName, onClose, onSav
 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           <div>
-            <label className="block text-gray-400 text-sm mb-2">{t('adminSupportTeam.labelName')}</label>
+            <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportTeam.labelName')}</label>
             <input
               type="text"
               value={formData.name}
@@ -160,7 +160,7 @@ function MemberFormModal({ member, roles, skills, departmentName, onClose, onSav
           </div>
 
           <div>
-            <label className="block text-gray-400 text-sm mb-2">{t('adminSupportTeam.labelEmail')}</label>
+            <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportTeam.labelEmail')}</label>
             <input
               type="email"
               value={formData.email}
@@ -173,7 +173,7 @@ function MemberFormModal({ member, roles, skills, departmentName, onClose, onSav
           </div>
 
           <div>
-            <label className="block text-gray-400 text-sm mb-2">{t('adminSupportTeam.labelRole')}</label>
+            <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportTeam.labelRole')}</label>
             <select
               value={formData.role}
               onChange={e => setFormData({ ...formData, role: e.target.value })}
@@ -190,8 +190,8 @@ function MemberFormModal({ member, roles, skills, departmentName, onClose, onSav
           </div>
 
           <div>
-            <label className="block text-gray-400 text-sm mb-2">{t('adminSupportTeam.labelDepartment')}</label>
-            <p className="px-3 py-2 bg-gray-700/50 border border-gray-600 rounded-lg text-sm text-gray-300">
+            <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportTeam.labelDepartment')}</label>
+            <p className="px-3 py-2 bg-gray-700/50 border border-gray-600 rounded-lg text-sm text-fg-gray">
               {departmentName || t('adminSupportTeam.assignedAuto')}
               {!member && (
                 <span className="block text-xs text-gray-500 mt-0.5">
@@ -202,7 +202,7 @@ function MemberFormModal({ member, roles, skills, departmentName, onClose, onSav
           </div>
 
           <div>
-            <label className="block text-gray-400 text-sm mb-3">{t('adminSupportTeam.labelSkills')}</label>
+            <label className="block text-fg-gray-muted text-sm mb-3">{t('adminSupportTeam.labelSkills')}</label>
             <div className="grid grid-cols-2 gap-2">
               {skills.map(skill => (
                 <label key={skill} className="flex items-center gap-2 cursor-pointer">
@@ -212,7 +212,7 @@ function MemberFormModal({ member, roles, skills, departmentName, onClose, onSav
                     onChange={() => handleSkillToggle(skill)}
                     className="w-4 h-4 accent-orange-500"
                   />
-                  <span className="text-gray-300 text-sm">{skill}</span>
+                  <span className="text-fg-gray text-sm">{skill}</span>
                 </label>
               ))}
             </div>
@@ -324,13 +324,13 @@ export default function SupportTeamHierarchy() {
       <div className="flex items-start justify-between mb-8">
         <div>
           <h1 className="text-white font-bold text-3xl mb-2">{t('adminSupportTeam.title')}</h1>
-          <p className="text-gray-400 text-sm">{t('adminSupportTeam.description')}</p>
+          <p className="text-fg-gray-muted text-sm">{t('adminSupportTeam.description')}</p>
         </div>
         <div className="flex items-center gap-3">
           <button
             onClick={loadData}
             disabled={loading}
-            className="p-2.5 bg-gray-700 border border-gray-600 text-gray-400 rounded-lg
+            className="p-2.5 bg-gray-700 border border-gray-600 text-fg-gray-muted rounded-lg
                        hover:text-white transition disabled:opacity-50"
           >
             <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
@@ -353,13 +353,13 @@ export default function SupportTeamHierarchy() {
       {/* Stats */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-5 mb-8">
         <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
-          <p className="text-gray-400 text-sm mb-2">{t('adminSupportTeam.statTotal')}</p>
+          <p className="text-fg-gray-muted text-sm mb-2">{t('adminSupportTeam.statTotal')}</p>
           <p className="text-white text-3xl font-bold">{stats.total_members || 0}</p>
           <p className="text-gray-500 text-xs mt-2">{t('adminSupportTeam.statTotalDetail')}</p>
         </div>
 
         <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
-          <p className="text-gray-400 text-sm mb-2 flex items-center gap-2">
+          <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <Shield size={14} />
             {t('adminSupportTeam.statManagers')}
           </p>
@@ -367,7 +367,7 @@ export default function SupportTeamHierarchy() {
         </div>
 
         <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
-          <p className="text-gray-400 text-sm mb-2 flex items-center gap-2">
+          <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <Zap size={14} />
             {t('adminSupportTeam.statSupervisors')}
           </p>
@@ -375,7 +375,7 @@ export default function SupportTeamHierarchy() {
         </div>
 
         <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
-          <p className="text-gray-400 text-sm mb-2 flex items-center gap-2">
+          <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <Users size={14} />
             {t('adminSupportTeam.statAgents')}
           </p>
@@ -386,14 +386,14 @@ export default function SupportTeamHierarchy() {
       {/* Department Hierarchy */}
       <div>
         <h2 className="text-white font-bold text-xl mb-4 flex items-center gap-2">
-          <Users size={20} className="text-orange-400" />
+          <Users size={20} className="text-fg-orange-muted" />
           {t('adminSupportTeam.sectionTitle')}
         </h2>
 
         {departments.length === 0 ? (
           <div className="text-center py-12 bg-gray-800 border border-gray-700 rounded-xl">
             <Users size={40} className="mx-auto mb-3 text-gray-600" />
-            <p className="text-gray-400">{t('adminSupportTeam.emptyDepartments')}</p>
+            <p className="text-fg-gray-muted">{t('adminSupportTeam.emptyDepartments')}</p>
           </div>
         ) : (
           <div>

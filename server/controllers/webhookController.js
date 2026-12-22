@@ -2101,6 +2101,16 @@ async function handleVerifiedStripeEvent(event, destination, res, next, options 
         // throw here marks the webhook failed so Stripe retries (the
         // ingestion is idempotent on the Stripe dispute id).
         await ingestStripeChargeback({ eventType: event.type, dispute });
+        // D-2582: an opened dispute withdraws funds immediately, so
+        // the promo share is held in the shared ledger now (net
+        // funding drops) and reinstated if the dispute is won. Fail
+        // closed: a throw retries the webhook, and the adjustment is
+        // idempotent on the dispute id.
+        await withTransaction(db, (client) => promoRedemption.applyPromoDispute(client, {
+          dispute, phase: 'held',
+          foodOrderId: extractFoodOrderId(dispute?.metadata),
+          marketplaceOrderId: dispute?.metadata?.orderId || dispute?.metadata?.order_id || null,
+        }), 'stripe_dispute_promo_hold');
         // P3-814: track the evidence deadline and stage evidence at Stripe.
         // A throw marks the webhook failed so Stripe retries (idempotent on
         // the dispute id).
@@ -2166,6 +2176,15 @@ async function handleVerifiedStripeEvent(event, destination, res, next, options 
               disputeAmountMinor: Number(dispute?.amount) || 0,
               currencyCode: dispute?.currency || null,
             });
+            // D-2582: finalize the promo hold as a lost-dispute
+            // reversal, composed with the refund counters the food
+            // and retail stamps just updated. Full loss releases the
+            // usage slot; partial loss keeps the net remainder.
+            await withTransaction(db, (client) => promoRedemption.applyPromoDispute(client, {
+              dispute, phase: 'lost',
+              foodOrderId: extractFoodOrderId(dispute?.metadata),
+              marketplaceOrderId: dispute?.metadata?.orderId || dispute?.metadata?.order_id || null,
+            }), 'stripe_dispute_promo_lost');
           } catch (err) {
             logger.error('[Stripe] Failed to record lost-dispute financials', {
               disputeId: dispute?.id,
@@ -2184,6 +2203,15 @@ async function handleVerifiedStripeEvent(event, destination, res, next, options 
             });
             throw err;
           }
+        }
+        // D-2582: a won dispute reinstates the held promo share;
+        // the final floor from any real refund stays reversed.
+        if (dispute?.status === 'won') {
+          await withTransaction(db, (client) => promoRedemption.applyPromoDispute(client, {
+            dispute, phase: 'won',
+            foodOrderId: extractFoodOrderId(dispute?.metadata),
+            marketplaceOrderId: dispute?.metadata?.orderId || dispute?.metadata?.order_id || null,
+          }), 'stripe_dispute_promo_won');
         }
         // Phase 8: OxSteed Credit chargeback ingestion (see
         // charge.dispute.created above for the contract).
@@ -2605,6 +2633,25 @@ exports.diditWebhook = async (req, res, next) => {
 
     // Didit sends capitalized status: "Approved", "Declined"
     const normalizedStatus = (decision?.status || status || '').toLowerCase().replace(/[\s-]+/g, '_');
+
+    // OxSteed Verify tenant product sessions (D-2513) settle here,
+    // on the one signed provider webhook: only the status crosses
+    // into Verify, the decision payload is never stored there, and
+    // a tenant subject is never treated as an OxSteed user session.
+    const verifySettlement = await require('../services/oxsteedVerifyService')
+      .settleProviderWebhook({
+        providerSessionId: session_id,
+        rawStatus: normalizedStatus,
+        vendorData: body.vendor_data ?? decision?.vendor_data ?? null,
+      });
+    if (verifySettlement.matched) {
+      await markWebhookEventProcessed(receiptId);
+      // Best-effort immediate tenant webhook delivery; the outbox
+      // retry sweep owns anything that fails here.
+      require('../services/oxsteedVerifyService')
+        .retryDueWebhookDeliveries({ limit: 10 }).catch(() => {});
+      return res.json({ received: true, verify: verifySettlement.status || 'pending' });
+    }
     const idVerification = decision?.id_verifications?.[0] || {};
     const livenessCheck = decision?.liveness_checks?.[0] || {};
     const faceMatch = decision?.face_matches?.[0] || {};

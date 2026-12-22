@@ -51,10 +51,10 @@ function TableHead({ columns }) {
 function StatusBadge({ status }) {
   const { t } = useTranslation();
   const styles = {
-    deployed:   'bg-green-900 text-green-300',
-    rolled_back: 'bg-yellow-900 text-yellow-300',
-    failed:     'bg-red-900 text-red-300',
-    applied:    'bg-green-900 text-green-300',
+    deployed:   'bg-green-900 text-fg-green',
+    rolled_back: 'bg-yellow-900 text-fg-yellow',
+    failed:     'bg-red-900 text-fg-red',
+    applied:    'bg-green-900 text-fg-green',
   };
   return (
     <span className={`px-2 py-0.5 text-xs rounded-full font-medium ${styles[status] || 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'}`}>
@@ -107,7 +107,7 @@ function CurrentReleasePanel() {
         </div>
       </dl>
       {lastKnownGood && (mismatch ? (
-        <p role="alert" className="flex items-start gap-2 text-sm text-amber-300 bg-amber-950/40 border border-amber-900/60 rounded-md px-3 py-2">
+        <p role="alert" className="flex items-start gap-2 text-sm text-fg-amber bg-amber-950/40 border border-amber-900/60 rounded-md px-3 py-2">
           <AlertTriangle size={16} className="shrink-0 mt-0.5" />
           {t('wsReliability.currentRelease.mismatch', {
             recorded: shortSha(lastKnownGood.commit_sha),
@@ -115,7 +115,7 @@ function CurrentReleasePanel() {
           })}
         </p>
       ) : (
-        <p className="flex items-start gap-2 text-sm text-green-400">
+        <p className="flex items-start gap-2 text-sm text-fg-green-muted">
           <CheckCircle size={16} className="shrink-0 mt-0.5" />
           {t('wsReliability.currentRelease.match')}
         </p>
@@ -212,7 +212,7 @@ function ReleasesTab() {
               />
             </div>
             {formError && (
-              <p className="md:col-span-2 text-sm text-red-400">{formError}</p>
+              <p className="md:col-span-2 text-sm text-fg-red-muted">{formError}</p>
             )}
             <div className="md:col-span-2 flex justify-end gap-2">
               <button
@@ -347,8 +347,8 @@ function HealthSummary() {
     <Panel className="p-5">
       <div className="flex items-center gap-3">
         {healthy
-          ? <CheckCircle size={22} className="text-green-400" />
-          : <AlertTriangle size={22} className="text-yellow-400" />}
+          ? <CheckCircle size={22} className="text-fg-green-muted" />
+          : <AlertTriangle size={22} className="text-fg-yellow-muted" />}
         <div>
           <p className="text-sm font-semibold text-gray-900 dark:text-white">
             {t(healthy ? 'wsReliability.integrations.healthy' : 'wsReliability.integrations.degraded')}
@@ -360,7 +360,7 @@ function HealthSummary() {
         <ul className="mt-4 space-y-2">
           {(data.alerts || []).map((a, i) => (
             <li key={i} className="flex items-start gap-2 text-sm">
-              <ChevronRight size={15} className={a.severity === 'critical' ? 'text-red-400 mt-0.5' : 'text-yellow-400 mt-0.5'} />
+              <ChevronRight size={15} className={a.severity === 'critical' ? 'text-fg-red-muted mt-0.5' : 'text-fg-yellow-muted mt-0.5'} />
               <span className="text-gray-700 dark:text-gray-300">{a.message}</span>
             </li>
           ))}
@@ -499,7 +499,7 @@ function WebhookRetryPanel() {
         </button>
       </form>
       {result && (
-        <p className={`mt-3 text-sm ${result.ok ? 'text-green-400' : 'text-red-400'}`}>{result.message}</p>
+        <p className={`mt-3 text-sm ${result.ok ? 'text-fg-green-muted' : 'text-fg-red-muted'}`}>{result.message}</p>
       )}
     </Panel>
   );
@@ -558,7 +558,7 @@ function BudgetsTab() {
                     <td className="px-5 py-3">
                       <span className={`px-2 py-0.5 text-xs rounded-full font-medium ${
                         (b.state?.active ?? 0) >= (b.config?.maxConcurrent ?? Infinity)
-                          ? 'bg-red-900 text-red-300'
+                          ? 'bg-red-900 text-fg-red'
                           : 'bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300'
                       }`}>
                         {b.state?.active ?? '-'}
@@ -712,8 +712,12 @@ function EncryptionTab() {
                 {' · '}{data.zeroV1 ? t('wsReliability.encryption.zeroV1') : t('wsReliability.encryption.v1Remain')}
               </p>
               {result && !result.error && (
-                <p>{t('wsReliability.encryption.converted')}: <span className="font-medium">{result.converted ?? 0}</span>
-                  {' · '}{t('wsReliability.encryption.errors')}: <span className="font-medium">{result.errors ?? 0}</span></p>
+                <>
+                  <p>{t('wsReliability.encryption.converted')}: <span className="font-medium">{result.converted ?? 0}</span>
+                    {' · '}{t('wsReliability.encryption.errors')}: <span className="font-medium">{result.errors ?? 0}</span></p>
+                  <p>{t('wsReliability.encryption.bearerTokensRemaining')}: <span className="font-medium">{result.plaintextSecrets?.surfaces?.bearerTokens?.remainingPlaintext ?? '-'}</span>
+                    {' · '}{t('wsReliability.encryption.contactBlindIndexesRemaining')}: <span className="font-medium">{result.plaintextSecrets?.surfaces?.contactBlindIndexes?.remainingPlaintext ?? '-'}</span></p>
+                </>
               )}
               {result?.error && <p className="text-red-600 dark:text-red-400">{t('wsReliability.encryption.sweepFailed')}</p>}
             </div>

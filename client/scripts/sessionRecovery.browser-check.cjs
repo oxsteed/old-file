@@ -1,7 +1,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { chromium } = require('playwright-core');
-const { startPwaFixture } = require('./pwa-fixture-server.cjs');
+const { startPwaFixture, readJobDraftSummary, waitForJobDraft } = require('./pwa-fixture-server.cjs');
 
 test('built app recovers a cold outage and transient refresh without losing a private draft or replaying writes', { timeout: 60000 }, async () => {
   const fixture = await startPwaFixture();
@@ -23,7 +23,9 @@ test('built app recovers a cold outage and transient refresh without losing a pr
     await page.locator('input[type=file][accept="image/*"]').setInputFiles({
       name: 'repair.png', mimeType: 'image/png', buffer: require('fs').readFileSync(require('path').join(__dirname, '../public/icons/icon-192.png')),
     });
-    await page.waitForTimeout(800);
+    // The draft, photo included, must be committed on-device before the
+    // outage reload; a fixed sleep loses it on a loaded CI shard.
+    await waitForJobDraft(page, { title: 'Private draft saved before an outage', photos: 1 });
     fixture.state.failures['/api/auth/me'] = 503;
     await page.reload();
     await page.getByRole('heading', { name: 'We couldn’t check your session' }).waitFor({ timeout: 12000 }).catch(async error => {
@@ -55,7 +57,9 @@ test('built app recovers a cold outage and transient refresh without losing a pr
     const pageRetry = page.getByRole('button', { name: 'Try again', exact: true });
     if (await pageRetry.count()) await pageRetry.click();
     await title.waitFor();
-    await page.waitForFunction(() => document.querySelectorAll('.pjw-preview-grid img').length === 1);
+    await page.waitForFunction(() => document.querySelectorAll('.pjw-preview-grid img').length === 1).catch(async error => {
+      throw new Error(`${error.message}\nTitle: ${JSON.stringify(await title.inputValue().catch(() => null))}\nDraft storage: ${JSON.stringify(await readJobDraftSummary(page).catch(() => null))}\nRendered page: ${(await page.locator('body').innerText()).slice(0,2500)}`);
+    });
     assert.equal(await title.inputValue(), 'Private draft saved before an outage');
     // A later failure must retain the mounted form and its current edits.
     await title.fill('Private unsent edit during a refresh outage');

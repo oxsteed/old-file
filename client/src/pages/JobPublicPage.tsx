@@ -52,38 +52,38 @@ function statusChip(status: string, t) {
   switch (status) {
     case 'published':
       return (
-        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400">
+        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-fg-emerald-muted">
           <CheckCircle2 className="w-3 h-3" /> {statusMap.published}
         </span>
       );
     case 'assigned':
     case 'in_progress':
       return (
-        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-blue-500/15 text-blue-400">
+        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-blue-500/15 text-fg-blue-muted">
           <Clock className="w-3 h-3" /> {statusMap.in_progress}
         </span>
       );
     case 'completed':
       return (
-        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-zinc-500/15 text-zinc-400">
+        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-zinc-500/15 text-fg-zinc-muted">
           <CheckCircle2 className="w-3 h-3" /> {statusMap.completed}
         </span>
       );
     case 'open':
       return (
-        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-emerald-400">
+        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-emerald-500/15 text-fg-emerald-muted">
           <CheckCircle2 className="w-3 h-3" /> {statusMap.open}
         </span>
       );
     case 'cancelled':
       return (
-        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-red-500/15 text-red-400">
+        <span className="inline-flex items-center gap-1 text-xs font-bold px-2.5 py-1 rounded-full bg-red-500/15 text-fg-red-muted">
           <XCircle className="w-3 h-3" /> {statusMap.cancelled}
         </span>
       );
     default:
       return (
-        <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-zinc-700 text-zinc-300 capitalize">
+        <span className="text-xs font-bold px-2.5 py-1 rounded-full bg-zinc-700 text-fg-zinc capitalize">
 {statusMap[status] || t('jobPublicPage.statusDefault', { defaultValue: status.charAt(0).toUpperCase() + status.slice(1) })}
         </span>
       );
@@ -153,7 +153,7 @@ export default function JobPublicPage() {
         {/* Back */}
         <button
           onClick={() => navigate(-1)}
-          className="flex items-center gap-1.5 text-sm text-zinc-400 hover:text-white mb-6 transition" data-track="ui.2dfd4d852d.1"
+          className="flex items-center gap-1.5 text-sm text-fg-zinc-muted hover:text-white mb-6 transition" data-track="ui.2dfd4d852d.1"
         >
           <ArrowLeft className="w-4 h-4" /> {t('jobPublicPage.back', { defaultValue: 'Back' })}
         </button>
@@ -168,7 +168,7 @@ export default function JobPublicPage() {
 
         {/* Error */}
         {error && !loading && (
-          <div className="flex items-center gap-3 bg-red-500/10 border border-red-500/20 rounded-2xl px-5 py-4 text-sm text-red-300">
+          <div className="flex items-center gap-3 bg-red-500/10 border border-red-500/20 rounded-2xl px-5 py-4 text-sm text-fg-red">
             <AlertCircle className="w-5 h-5 flex-shrink-0" />
             {error}
           </div>
@@ -182,12 +182,12 @@ export default function JobPublicPage() {
               <div className="flex items-start justify-between gap-3">
                 <div className="flex items-center gap-3">
                   <div className="w-12 h-12 rounded-xl bg-orange-500/15 flex items-center justify-center">
-                    <Hammer className="w-6 h-6 text-orange-400" />
+                    <Hammer className="w-6 h-6 text-fg-orange-muted" />
                   </div>
                   <div>
                     <h1 className="text-xl font-black leading-tight">{job.title}</h1>
                     {job.category_name && (
-                      <p className="text-sm text-zinc-400 mt-0.5">{job.category_name}</p>
+                      <p className="text-sm text-fg-zinc-muted mt-0.5">{job.category_name}</p>
                     )}
                   </div>
                 </div>
@@ -195,7 +195,7 @@ export default function JobPublicPage() {
               </div>
 
               {/* Meta row */}
-              <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-zinc-400">
+              <div className="flex flex-wrap gap-x-5 gap-y-2 text-sm text-fg-zinc-muted">
                 {(job.location_city || job.location_state) && (
                   <span className="flex items-center gap-1.5">
                     <MapPin className="w-4 h-4 text-zinc-500" />
@@ -226,10 +226,10 @@ export default function JobPublicPage() {
             {/* Description */}
             {job.description && (
               <div className="rounded-2xl bg-zinc-900 border border-white/[0.07] p-6">
-                <h2 className="text-sm font-bold text-zinc-300 uppercase tracking-widest mb-3">
+                <h2 className="text-sm font-bold text-fg-zinc uppercase tracking-widest mb-3">
                   {t('jobPublicPage.description', { defaultValue: 'Description' })}
                 </h2>
-                <p className="text-sm text-zinc-300 whitespace-pre-wrap leading-relaxed">
+                <p className="text-sm text-fg-zinc whitespace-pre-wrap leading-relaxed">
                   {job.description}
                 </p>
               </div>
@@ -238,7 +238,7 @@ export default function JobPublicPage() {
             {/* Media */}
             {job.media && job.media.length > 0 && (
               <div className="rounded-2xl bg-zinc-900 border border-white/[0.07] p-6">
-                <h2 className="text-sm font-bold text-zinc-300 uppercase tracking-widest mb-3">
+                <h2 className="text-sm font-bold text-fg-zinc uppercase tracking-widest mb-3">
                   {t('jobPublicPage.photos', { defaultValue: 'Photos' })}
                 </h2>
                 <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -276,7 +276,7 @@ export default function JobPublicPage() {
             <div className="text-center">
               <Link
                 to="/jobs"
-                className="text-sm text-orange-400 hover:text-orange-300 transition"
+                className="text-sm text-fg-orange-muted hover:text-fg-orange transition"
               >
                 {t('jobPublicPage.browseMore', { defaultValue: '← Browse more opportunities' })}
               </Link>

@@ -33,8 +33,10 @@ test('a paid deposit on a cancelled booking is refunded with a per-booking key',
   );
   expect(mockQuery.mock.calls.some(([sql]) => /SET payment_status = 'refunded'/.test(String(sql)))).toBe(true);
   // Decision 2: the refunded booking releases its promo redemption.
-  const reversal = mockQuery.mock.calls.find(([sql]) => /UPDATE promo_redemptions SET status = 'reversed'/.test(String(sql)));
-  expect(reversal[1]).toEqual(['booking', 'b1', null, 'booking_refunded']);
+  // D-2580: full reversal tops up through the shared ledger CTE and
+  // appends a full_reversal adjustment in the same statement.
+  const reversal = mockQuery.mock.calls.find(([sql]) => /promo_redemptions/.test(String(sql)) && /'reversed'/.test(String(sql)));
+  expect(reversal[1]).toEqual(['booking', 'b1', null, 'booking_refunded', 'full_reversal', null, null]);
 });
 
 test('a paid booking is not marked refunded when Stripe omits the refund id', async () => {
@@ -116,7 +118,7 @@ test('webhook success redeems the booking promo; a canceled intent releases it',
     id: 'pi_b', metadata: { booking_request_id: 'b1', source: 'mobile_booking' },
   });
   expect(String(mockQuery.mock.calls[1][0])).toMatch(/SET status = 'reversed'/);
-  expect(mockQuery.mock.calls[1][1]).toEqual(['booking', null, 'pi_b', 'intent_canceled']);
+  expect(mockQuery.mock.calls[1][1]).toEqual(['booking', null, 'pi_b', 'intent_canceled', 'full_reversal', null, null]);
 
   mockQuery.mockClear();
   await svc.applyBookingIntentWebhook('payment_intent.payment_failed', {

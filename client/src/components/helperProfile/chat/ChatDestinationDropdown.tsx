@@ -88,7 +88,7 @@ const ChatDestinationDropdown: React.FC<ChatDestinationDropdownProps> = ({
         </div>
         <StatusBadge status={currentStatus} className="flex-shrink-0" />
         <ChevronDown
-          className={`w-4 h-4 text-gray-400 flex-shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
+          className={`w-4 h-4 text-fg-gray-muted flex-shrink-0 transition-transform ${open ? 'rotate-180' : ''}`}
           aria-hidden="true"
         />
       </button>
@@ -131,7 +131,7 @@ const ChatDestinationDropdown: React.FC<ChatDestinationDropdownProps> = ({
                   }`}
                 >
                   <Icon
-                    className={`w-4 h-4 ${selected ? 'text-brand-400' : 'text-gray-400'}`}
+                    className={`w-4 h-4 ${selected ? 'text-fg-brand-muted' : 'text-fg-gray-muted'}`}
                     aria-hidden="true"
                   />
                 </div>
@@ -139,18 +139,18 @@ const ChatDestinationDropdown: React.FC<ChatDestinationDropdownProps> = ({
                   <div className="flex items-center gap-2">
                     <p
                       className={`text-sm font-medium truncate ${
-                        selected ? 'text-white' : 'text-gray-300'
+                        selected ? 'text-white' : 'text-fg-gray'
                       }`}
                     >
                       {title}
                     </p>
                     {key === 'helper' && helperStatus === 'live' && allowLiveChat && (
-                      <span className="inline-block px-2 py-0.5 bg-emerald-500/20 text-emerald-300 text-xs font-semibold rounded">
+                      <span className="inline-block px-2 py-0.5 bg-emerald-500/20 text-fg-emerald text-xs font-semibold rounded">
                         LIVE
                       </span>
                     )}
                     {key === 'oxsteed' && aiAvailable && (
-                      <span className="inline-block px-2 py-0.5 bg-sky-500/20 text-sky-300 text-xs font-semibold rounded">
+                      <span className="inline-block px-2 py-0.5 bg-sky-500/20 text-fg-sky text-xs font-semibold rounded">
                         AI
                       </span>
                     )}

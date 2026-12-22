@@ -19,11 +19,11 @@ const STATUS_KEY_SUFFIX = {
 };
 
 const STATUS_BADGES = {
-  new: 'bg-blue-500/15 text-blue-300 border-blue-500/25',
-  reviewing: 'bg-yellow-500/15 text-yellow-300 border-yellow-500/25',
-  quoted: 'bg-orange-500/15 text-orange-300 border-orange-500/25',
-  contacted: 'bg-purple-500/15 text-purple-300 border-purple-500/25',
-  closed: 'bg-green-500/15 text-green-300 border-green-500/25',
+  new: 'bg-blue-500/15 text-fg-blue border-blue-500/25',
+  reviewing: 'bg-yellow-500/15 text-fg-yellow border-yellow-500/25',
+  quoted: 'bg-orange-500/15 text-fg-orange border-orange-500/25',
+  contacted: 'bg-purple-500/15 text-fg-purple border-purple-500/25',
+  closed: 'bg-green-500/15 text-fg-green border-green-500/25',
   cancelled: 'bg-gray-500/15 text-gray-700 dark:text-gray-300 border-gray-500/20',
 };
 
@@ -200,7 +200,7 @@ export default function QuoteRequestsInbox() {
     <div className="flex min-h-[calc(100vh-64px)] flex-col gap-4 bg-gray-50 dark:bg-gray-950 p-4 text-gray-900 dark:text-white xl:h-[calc(100vh-64px)] xl:overflow-hidden">
       <div className="flex flex-col gap-4 rounded-[28px] border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 p-5 shadow-2xl xl:flex-row xl:items-end xl:justify-between">
         <div>
-          <div className="flex items-center gap-2 text-sm font-medium text-orange-300">
+          <div className="flex items-center gap-2 text-sm font-medium text-fg-orange">
             <FileText size={15} />
             {t('adminQuoteRequests.inboxLabel')}
           </div>
@@ -216,13 +216,13 @@ export default function QuoteRequestsInbox() {
             <div className="mt-1 text-xs uppercase tracking-[0.16em] text-gray-500">{t('adminQuoteRequests.statTotal')}</div>
           </div>
           <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 px-4 py-3">
-            <div className="text-2xl font-semibold text-blue-300">
+            <div className="text-2xl font-semibold text-fg-blue">
               {requests.filter((item) => item.status === 'new').length}
             </div>
             <div className="mt-1 text-xs uppercase tracking-[0.16em] text-gray-500">{t('adminQuoteRequests.statNew')}</div>
           </div>
           <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 px-4 py-3">
-            <div className="text-2xl font-semibold text-orange-300">
+            <div className="text-2xl font-semibold text-fg-orange">
               {requests.filter((item) => ['reviewing', 'quoted', 'contacted'].includes(item.status)).length}
             </div>
             <div className="mt-1 text-xs uppercase tracking-[0.16em] text-gray-500">{t('adminQuoteRequests.statActive')}</div>
@@ -366,7 +366,7 @@ export default function QuoteRequestsInbox() {
             <div className="flex h-full min-h-0 flex-col gap-5">
               <div className="flex flex-col gap-4 border-b border-gray-200 dark:border-gray-800 pb-4 xl:flex-row xl:items-start xl:justify-between">
                 <div>
-                  <div className="flex items-center gap-2 text-sm font-medium text-orange-300">
+                  <div className="flex items-center gap-2 text-sm font-medium text-fg-orange">
                     <User size={15} />
                     {t('adminQuoteRequests.quoteNumber', { id: selectedRequest.id })}
                   </div>

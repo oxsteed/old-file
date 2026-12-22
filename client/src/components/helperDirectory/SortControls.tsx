@@ -23,7 +23,7 @@ const SortControls: React.FC<SortControlsProps> = ({ value, onChange, resultCoun
 
   return (
     <div className="directory-sort-controls flex min-w-0 items-center justify-between gap-3">
-      <p className="directory-sort-count text-sm text-gray-400 flex-shrink-0">
+      <p className="directory-sort-count text-sm text-fg-gray-muted flex-shrink-0">
         {t('helpersDir.helperCount', { count: resultCount })}
       </p>
       <div className="directory-sort-field relative flex min-w-0 items-center gap-2">

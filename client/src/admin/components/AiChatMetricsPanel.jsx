@@ -45,19 +45,19 @@ export default function AiChatMetricsPanel() {
               value={days}
               onChange={(e) => { const v = Number(e.target.value); setDays(v); load(v); }}
               aria-label={t('adminSupportTickets.aiMetrics.range')}
-              className="rounded-lg border border-gray-700 bg-gray-900 px-2 py-1 text-xs text-gray-200"
+              className="rounded-lg border border-gray-700 bg-gray-900 px-2 py-1 text-xs text-fg-gray-strong"
             >
               {[7, 30, 90].map((d) => <option key={d} value={d}>{t('adminSupportTickets.aiMetrics.days', { count: d })}</option>)}
             </select>
           )}
-          <button type="button" onClick={toggle} aria-expanded={open} className="rounded-lg border border-gray-700 px-2.5 py-1 text-xs text-gray-200 hover:bg-gray-800">
+          <button type="button" onClick={toggle} aria-expanded={open} className="rounded-lg border border-gray-700 px-2.5 py-1 text-xs text-fg-gray-strong hover:bg-gray-800">
             {open ? t('adminSupportTickets.aiMetrics.hide') : t('adminSupportTickets.aiMetrics.show')}
           </button>
         </div>
       </div>
       {open && (
         <div className="mt-3" aria-busy={loading}>
-          {error && <p className="text-xs text-red-400">{t('adminSupportTickets.aiMetrics.failed')}</p>}
+          {error && <p className="text-xs text-fg-red-muted">{t('adminSupportTickets.aiMetrics.failed')}</p>}
           {data && !error && (
             <>
               <dl className="grid grid-cols-2 gap-3 text-xs sm:grid-cols-5">
@@ -78,7 +78,7 @@ export default function AiChatMetricsPanel() {
                 <p className="mt-3 text-xs text-gray-500">{t('adminSupportTickets.aiMetrics.empty')}</p>
               ) : (
                 <div className="mt-3 overflow-x-auto">
-                  <table className="w-full text-start text-xs text-gray-300">
+                  <table className="w-full text-start text-xs text-fg-gray">
                     <thead className="text-gray-500">
                       <tr>
                         {['page', 'locale', 'replies', 'deflection', 'handoffRate', 'thumbsDownRate'].map((k) => (
@@ -102,7 +102,7 @@ export default function AiChatMetricsPanel() {
                 </div>
               )}
               {data.thumbs_down_reasons?.length > 0 && (
-                <p className="mt-3 text-xs text-gray-400">
+                <p className="mt-3 text-xs text-fg-gray-muted">
                   {t('adminSupportTickets.aiMetrics.reasons')}{' '}
                   {data.thumbs_down_reasons.map((r) => `${t(`supportWidget.feedbackReason_${r.reason}`)} (${r.count})`).join(' · ')}
                 </p>

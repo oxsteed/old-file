@@ -3601,3 +3601,15 @@ html.dark .fd-runner-roster-row { background: #1e293b; border-color: #334155; }
 .fd-runner-text-first .fd-runner-address a { display: none; }
 .fd-runner-text-first .fd-runner-card,
 .fd-runner-text-first .fd-runner-offer { box-shadow: none; }
+
+/* Merchant host truth: ops forms stack full-width. fd-form-stack had
+   no rule, so host-stand inputs rendered inline and overlapped. */
+.fd-form-stack { display: grid; gap: 0.6rem; grid-template-columns: minmax(0, 1fr); }
+.fd-form-stack input,
+.fd-form-stack select,
+.fd-form-stack textarea,
+.fd-form-stack button { width: 100%; min-width: 0; box-sizing: border-box; }
+.fd-settings-grid > * { min-width: 0; }
+[data-testid="restaurant-hosting-panel"] li { overflow-wrap: anywhere; }
+[data-testid="restaurant-hosting-panel"] li select,
+[data-testid="restaurant-hosting-panel"] .fd-row select { max-width: 100%; min-width: 0; }

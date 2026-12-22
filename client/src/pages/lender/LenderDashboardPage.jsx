@@ -46,16 +46,16 @@ export default function LenderDashboardPage() {
     <PageShell>
       <div className="mx-auto max-w-6xl px-4 py-8">
         <h1 className="text-2xl font-bold text-white">{t('lender.dashboard.title')}</h1>
-        <p className="mt-2 text-sm text-gray-400">{t('lender.dashboard.intro')}</p>
+        <p className="mt-2 text-sm text-fg-gray-muted">{t('lender.dashboard.intro')}</p>
 
-        {error ? <p className="mt-4 text-sm text-red-300" role="alert">{error}</p> : null}
-        {loading ? <p className="mt-4 text-sm text-gray-400">{t('lender.common.loading')}</p> : null}
+        {error ? <p className="mt-4 text-sm text-fg-red" role="alert">{error}</p> : null}
+        {loading ? <p className="mt-4 text-sm text-fg-gray-muted">{t('lender.common.loading')}</p> : null}
 
         {dashboard ? (
           <div className="mt-6 grid gap-6">
             <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
               <h2 className="text-base font-semibold text-white">{t('lender.dashboard.balanceTitle')}</h2>
-              <p className="mt-2 text-2xl font-bold text-orange-400">{formatUsdCents(dashboard.activeBalanceCents)}</p>
+              <p className="mt-2 text-2xl font-bold text-fg-orange-muted">{formatUsdCents(dashboard.activeBalanceCents)}</p>
               <Link className={`${lenderButtonClassName} mt-4 inline-block`} to="/lender/raises">{t('lender.dashboard.viewRaises')}</Link>
             </section>
 
@@ -63,10 +63,10 @@ export default function LenderDashboardPage() {
               <h2 className="text-base font-semibold text-white">{t('lender.dashboard.positionsTitle')}</h2>
               <ul className="mt-3 space-y-3">
                 {(dashboard.positions || []).map((p) => (
-                  <li key={p.commitment_id} className="rounded-lg border border-gray-800 p-3 text-sm text-gray-300">
+                  <li key={p.commitment_id} className="rounded-lg border border-gray-800 p-3 text-sm text-fg-gray">
                     <div className="font-medium text-white">{p.raise_title}</div>
                     <div>{formatUsdCents(p.amount_cents)} · {t(`lender.dashboard.status.${p.status}`, { defaultValue: p.status })}</div>
-                    <Link className="mt-2 inline-block text-orange-300" to={`/lender/raises/${p.raise_id}`}>{t('lender.dashboard.openRaise')}</Link>
+                    <Link className="mt-2 inline-block text-fg-orange" to={`/lender/raises/${p.raise_id}`}>{t('lender.dashboard.openRaise')}</Link>
                   </li>
                 ))}
               </ul>
@@ -75,7 +75,7 @@ export default function LenderDashboardPage() {
             {dashboard.nextPayout ? (
               <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
                 <h2 className="text-base font-semibold text-white">{t('lender.dashboard.nextPayoutTitle')}</h2>
-                <p className="mt-2 text-sm text-gray-300">
+                <p className="mt-2 text-sm text-fg-gray">
                   {dashboard.nextPayout.due_date} · {formatUsdCents(dashboard.nextPayout.amount_cents)} · {t(`lender.calculator.kind.${dashboard.nextPayout.kind}`)}
                 </p>
               </section>
@@ -85,7 +85,7 @@ export default function LenderDashboardPage() {
 
             <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
               <h2 className="text-base font-semibold text-white">{t('lender.dashboard.withdrawalsTitle')}</h2>
-              <ul className="mt-3 space-y-2 text-sm text-gray-300">
+              <ul className="mt-3 space-y-2 text-sm text-fg-gray">
                 {(dashboard.withdrawals || []).map((w) => (
                   <li key={w.id}>
                     {formatUsdCents(w.amount_cents)} · {w.status} · {t('lender.dashboard.earliestRelease', { date: new Date(w.earliest_release_at).toLocaleDateString() })}
@@ -116,12 +116,12 @@ export default function LenderDashboardPage() {
                 {taxBusy ? t('lender.dashboard.loadingTax') : t('lender.dashboard.loadTax', { year: new Date().getFullYear() - 1 })}
               </button>
               {taxPreview ? (
-                <p className="mt-3 text-sm text-gray-300">
+                <p className="mt-3 text-sm text-fg-gray">
                   {taxPreview.tax_year}: {formatUsdCents(taxPreview.total_interest_cents)} {t('lender.dashboard.interestLabel')},{' '}
                   {formatUsdCents(taxPreview.total_principal_returned_cents)} {t('lender.dashboard.principalLabel')}
                 </p>
               ) : null}
-              <ul className="mt-3 space-y-2 text-sm text-gray-300">
+              <ul className="mt-3 space-y-2 text-sm text-fg-gray">
                 {(dashboard.taxStatements || []).map((s) => (
                   <li key={s.id}>{s.tax_year}: {formatUsdCents(s.total_interest_cents)} {t('lender.dashboard.interestLabel')}</li>
                 ))}

@@ -3733,7 +3733,7 @@ exports.uploadSitePhoto = async (req, res) => {
     const result = await doPhotoUpload(loaded.booking, loaded.party, req.file);
     if (result.error === 'file') return sendValidationError(res, { file: 'A photo file is required' });
     if (result.error === 'upload') return sendError(res, 500, 'Photo upload failed');
-    const url = await getSignedDownloadUrl(result.key, 3600).catch(() => null);
+    const url = await getSignedDownloadUrl(result.key, 900).catch(() => null);
     return res.status(201).json({
       success: true,
       data: { id: String(result.row.id), key: result.key, url: url || null, createdAt: result.row.created_at },
@@ -3751,7 +3751,7 @@ exports.uploadTokenSitePhoto = async (req, res) => {
     const result = await doPhotoUpload(loaded.booking, loaded.party, req.file);
     if (result.error === 'file') return sendValidationError(res, { file: 'A photo file is required' });
     if (result.error === 'upload') return sendError(res, 500, 'Photo upload failed');
-    const url = await getSignedDownloadUrl(result.key, 3600).catch(() => null);
+    const url = await getSignedDownloadUrl(result.key, 900).catch(() => null);
     return res.status(201).json({
       success: true,
       data: { id: String(result.row.id), key: result.key, url: url || null, createdAt: result.row.created_at },
@@ -3772,7 +3772,7 @@ exports.listSitePhotos = async (req, res) => {
     );
     const photos = [];
     for (const row of rows) {
-      const url = await getSignedDownloadUrl(row.storage_key, 3600).catch(() => null);
+      const url = await getSignedDownloadUrl(row.storage_key, 900).catch(() => null);
       photos.push({
         id: String(row.id),
         contributorType: row.contributor_type,
@@ -3804,7 +3804,7 @@ exports.listTokenSitePhotos = async (req, res) => {
     );
     const photos = [];
     for (const row of rows) {
-      const url = await getSignedDownloadUrl(row.storage_key, 3600).catch(() => null);
+      const url = await getSignedDownloadUrl(row.storage_key, 900).catch(() => null);
       photos.push({
         id: String(row.id),
         contributorType: row.contributor_type,

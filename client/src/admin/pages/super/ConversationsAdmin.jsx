@@ -18,8 +18,8 @@ const STATUS_TABS = [
 
 function convStatusBadge(status) {
   switch (status) {
-    case 'active':   return 'bg-green-500/20 text-green-400';
-    case 'blocked':  return 'bg-red-500/20 text-red-400';
+    case 'active':   return 'bg-green-500/20 text-fg-green-muted';
+    case 'blocked':  return 'bg-red-500/20 text-fg-red-muted';
     case 'archived': return 'bg-gray-500/20 text-gray-600 dark:text-gray-400';
     default:         return 'bg-gray-500/20 text-gray-600 dark:text-gray-400';
   }
@@ -50,7 +50,7 @@ function TotpStepUpDialog({ open, verifying, error, onSubmit, onCancel, title, b
           <input ref={inputRef} value={code} onChange={e => setCode(e.target.value)} inputMode="numeric" autoComplete="one-time-code" disabled={verifying}
             placeholder={codeLabel || t('superConversations.blockStepupCode')}
             className="w-full px-3 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-sm text-gray-900 dark:text-white focus:outline-none focus:border-orange-500" />
-          {error && <p role="alert" className="text-red-400 text-xs">{error}</p>}
+          {error && <p role="alert" className="text-fg-red-muted text-xs">{error}</p>}
           <div className="flex gap-3">
             <button type="button" onClick={onCancel} disabled={verifying} className="flex-1 px-3 py-2 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 rounded-lg text-sm disabled:opacity-50">{cancelLabel || t('superConversations.cancel')}</button>
             <button type="submit" disabled={verifying || !code.trim()} className="flex-1 px-3 py-2 bg-orange-500 hover:bg-orange-600 text-white rounded-lg text-sm font-semibold disabled:opacity-50">{verifying ? '…' : (verifyLabel || t('superConversations.confirm'))}</button>
@@ -146,8 +146,8 @@ function ThreadDetail({ conv, onStatusChange, actionBusy, breakGlassReason }) {
     <div className="flex-1 flex flex-col min-h-0">
       {/* Audit banner */}
       <div className="px-5 py-2 bg-yellow-900/30 border-b border-yellow-700/30 flex items-center gap-2">
-        <AlertTriangle size={13} className="text-yellow-400 shrink-0" />
-        <p className="text-yellow-300 text-xs">
+        <AlertTriangle size={13} className="text-fg-yellow-muted shrink-0" />
+        <p className="text-fg-yellow text-xs">
           {t('superConversations.auditBanner', { reason: breakGlassReason })}
         </p>
       </div>
@@ -187,10 +187,10 @@ function ThreadDetail({ conv, onStatusChange, actionBusy, breakGlassReason }) {
                   currentStatus === s.key
                     ? 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 cursor-default'
                     : s.key === 'blocked'
-                      ? 'bg-red-900/40 text-red-400 hover:bg-red-900/70'
+                      ? 'bg-red-900/40 text-fg-red-muted hover:bg-red-900/70'
                       : s.key === 'archived'
                         ? 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700'
-                        : 'bg-green-900/40 text-green-400 hover:bg-green-900/70'
+                        : 'bg-green-900/40 text-fg-green-muted hover:bg-green-900/70'
                 }`}
             >
               {t(s.labelKey)}
@@ -312,7 +312,7 @@ function LinkedArtifacts({ thread }) {
       <p className="text-gray-600 dark:text-gray-400 font-semibold uppercase tracking-wide">{t('superConversations.linkedArtifacts')}</p>
       {quotes.length > 0 && (
         <div>
-          <span className="text-orange-300">{t('superConversations.quotesCount', { count: quotes.length })}</span>
+          <span className="text-fg-orange">{t('superConversations.quotesCount', { count: quotes.length })}</span>
           <ul className="mt-1 space-y-1">
             {quotes.slice(0, 8).map((q) => (
               <li key={`${q.kind}-${q.id}`}>{q.kind} · {q.title || q.id} · {q.status}</li>
@@ -322,7 +322,7 @@ function LinkedArtifacts({ thread }) {
       )}
       {pops.length > 0 && (
         <div>
-          <span className="text-orange-300">{t('superConversations.popsCount', { count: pops.length })}</span>
+          <span className="text-fg-orange">{t('superConversations.popsCount', { count: pops.length })}</span>
           <ul className="mt-1 space-y-1">
             {pops.slice(0, 8).map((p) => (
               <li key={p.id}>{adminMoney(p.amount_cents / 100, p.currency)} · {p.status}</li>
@@ -332,7 +332,7 @@ function LinkedArtifacts({ thread }) {
       )}
       {agreements.length > 0 && (
         <div>
-          <span className="text-orange-300">{t('superConversations.agreementsCount', { count: agreements.length })}</span>
+          <span className="text-fg-orange">{t('superConversations.agreementsCount', { count: agreements.length })}</span>
           <ul className="mt-1 space-y-1">
             {agreements.slice(0, 8).map((a) => (
               <li key={a.id}>{a.title} · v{a.version} · {a.status}</li>
@@ -342,7 +342,7 @@ function LinkedArtifacts({ thread }) {
       )}
       {bookings.length > 0 && (
         <div>
-          <span className="text-orange-300">{t('superConversations.bookingsCount', { count: bookings.length })}</span>
+          <span className="text-fg-orange">{t('superConversations.bookingsCount', { count: bookings.length })}</span>
           <ul className="mt-1 space-y-1">
             {bookings.slice(0, 8).map((b) => (
               <li key={b.id}>{b.service_name || b.id} · {b.status}</li>
@@ -493,7 +493,7 @@ export default function ConversationsAdmin() {
         <div className="px-5 py-4 border-b border-gray-200 dark:border-gray-800">
           <div className="flex items-center justify-between mb-3">
             <h1 className="text-gray-900 dark:text-white font-bold text-lg flex items-center gap-2">
-              <MessageSquare size={20} className="text-orange-500" />
+              <MessageSquare size={20} className="text-fg-orange-muted" />
               {t('superConversations.title')}
             </h1>
             <div className="flex items-center gap-2">
@@ -552,7 +552,7 @@ export default function ConversationsAdmin() {
         {/* List */}
         <div className="flex-1 overflow-y-auto">
           {error && (
-            <div className="m-3 flex items-center justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-red-200" role="alert">
+            <div className="m-3 flex items-center justify-between gap-3 rounded-lg border border-red-500/30 bg-red-500/10 px-3 py-2 text-xs text-fg-red-strong" role="alert">
               <span>{error}</span>
               <button type="button" onClick={reload} className="font-semibold underline underline-offset-2 hover:text-gray-900 dark:hover:text-white">
                 {t('superConversations.tryAgain')}
@@ -619,7 +619,7 @@ export default function ConversationsAdmin() {
       {pendingConv && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4">
           <div className="w-full max-w-md rounded-xl border border-yellow-700/40 bg-white dark:bg-gray-900 p-5 shadow-xl">
-            <div className="mb-3 flex items-center gap-2 text-yellow-300">
+            <div className="mb-3 flex items-center gap-2 text-fg-yellow">
               <AlertTriangle size={16} />
               <h2 className="font-semibold text-gray-900 dark:text-white">{t('superConversations.breakGlassTitle')}</h2>
             </div>

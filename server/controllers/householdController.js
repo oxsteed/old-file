@@ -9,6 +9,7 @@ const pool = require('../db');
 const logger = require('../utils/logger');
 const { sendValidationError, sendError } = require('../utils/apiError');
 const { sendEmail } = require('../utils/email');
+const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const svc = require('../services/householdDelegationService');
 
 const {
@@ -391,10 +392,17 @@ exports.inviteDelegation = async (req, res) => {
     // (listInvitations matches by email; acceptDelegation needs no
     // token). The accept-by-token endpoint stays for links already sent.
     try {
+      const inviteText = `You were invited to help manage a household on OxSteed. If you do not have an OxSteed account yet, create one with this email first. Then sign in with this email and open ${safeBaseUrl()}/household to accept the invitation. The invitation expires in 90 days.`;
+      const inviteRendered = renderOxSteedEmail({
+        title: 'You were invited to help manage a household on OxSteed',
+        intro: inviteText,
+        cta: { label: 'Open your household invitations', url: `${safeBaseUrl()}/household` },
+      });
       await sendEmail({
         to: email,
         subject: 'You were invited to help manage a household on OxSteed',
-        text: `You were invited to help manage a household on OxSteed. If you do not have an OxSteed account yet, create one with this email first. Then sign in with this email and open ${safeBaseUrl()}/household to accept the invitation. The invitation expires in 90 days.`,
+        text: inviteText,
+        html: inviteRendered.html,
       });
     } catch (err) {
       logger.warn('Failed to email household invite', { delegationId: row.id, error: err.message });
@@ -1106,10 +1114,17 @@ exports.reinviteDelegation = async (req, res) => {
       });
     }
     try {
+      const reinviteText = `You were invited again to help manage a household on OxSteed. If you do not have an OxSteed account yet, create one with this email first. Then sign in with this email and open ${safeBaseUrl()}/household to accept the invitation. The invitation expires in 90 days.`;
+      const reinviteRendered = renderOxSteedEmail({
+        title: 'You were invited again to help manage a household on OxSteed',
+        intro: reinviteText,
+        cta: { label: 'Open your household invitations', url: `${safeBaseUrl()}/household` },
+      });
       await sendEmail({
         to: created.rows[0].delegate_email,
         subject: 'You were invited again to help manage a household on OxSteed',
-        text: `You were invited again to help manage a household on OxSteed. If you do not have an OxSteed account yet, create one with this email first. Then sign in with this email and open ${safeBaseUrl()}/household to accept the invitation. The invitation expires in 90 days.`, // Dec 2 B6: no bearer token in the mail; accept from the invitations list on /household
+        text: reinviteText,
+        html: reinviteRendered.html,
       });
     } catch (err) {
       logger.warn('Failed to email household re-invite', { delegationId: created.rows[0].id, error: err.message });

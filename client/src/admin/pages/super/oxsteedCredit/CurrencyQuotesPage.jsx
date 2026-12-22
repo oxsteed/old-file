@@ -39,7 +39,7 @@ function QuoteDetail({ quote, customerDisplayName }) {
     </div>
     <dl className="mt-4 grid gap-3 text-xs sm:grid-cols-3">
       <div><dt className="text-gray-600">{t('adminCurrencyQuotes.sourceAmount')}</dt><dd className="mt-1 font-semibold text-gray-900 dark:text-white">{money(quote.sourceAmountMinorUnits, quote.sourceCurrencyCode)}</dd></div>
-      <div><dt className="text-gray-600">{t('adminCurrencyQuotes.targetAmount')}</dt><dd className="mt-1 font-semibold text-emerald-300">{money(quote.targetAmountMinorUnits, quote.targetCurrencyCode)}</dd></div>
+      <div><dt className="text-gray-600">{t('adminCurrencyQuotes.targetAmount')}</dt><dd className="mt-1 font-semibold text-fg-emerald">{money(quote.targetAmountMinorUnits, quote.targetCurrencyCode)}</dd></div>
       <div><dt className="text-gray-600">{t('adminCurrencyQuotes.feeAmount')}</dt><dd className="mt-1 font-semibold text-gray-900 dark:text-white">{money(quote.feeAmountMinorUnits, quote.sourceCurrencyCode)}</dd></div>
       <div><dt className="text-gray-600">{t('adminCurrencyQuotes.rate')}</dt><dd className="mt-1 break-all font-mono text-[11px] text-gray-700 dark:text-gray-300">{rateText}</dd></div>
       <div><dt className="text-gray-600">{t('adminCurrencyQuotes.roundingMode')}</dt><dd className="mt-1 text-gray-700 dark:text-gray-300">{quote.roundingMode || t('adminCurrencyQuotes.unknownRate')}</dd></div>
@@ -255,13 +255,13 @@ export default function OxsteedCreditCurrencyQuotesPage() {
         <CreditSubNav />
         <header className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-[#17131d] via-[#111318] to-[#101923] p-5 sm:p-7">
           <div className="max-w-3xl">
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-orange-400">{t('adminSuperAdmin')}</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-fg-orange-muted">{t('adminSuperAdmin')}</p>
             <h1 className="mt-2 text-2xl font-semibold tracking-tight text-gray-900 dark:text-white sm:text-3xl">{t('adminCurrencyQuotes.title')}</h1>
             <p className="mt-2 text-sm leading-6 text-gray-600 dark:text-gray-400">{t('adminCurrencyQuotes.description')}</p>
           </div>
         </header>
-        {error && <div role="alert" aria-live="assertive" className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-950/25 px-4 py-3 text-sm text-red-300"><AlertTriangle className="h-4 w-4 shrink-0" />{error}</div>}
-        {notice && <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/25 px-4 py-3 text-sm text-emerald-300"><CheckCircle2 className="h-4 w-4 shrink-0" />{notice}</div>}
+        {error && <div role="alert" aria-live="assertive" className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-950/25 px-4 py-3 text-sm text-fg-red"><AlertTriangle className="h-4 w-4 shrink-0" />{error}</div>}
+        {notice && <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/25 px-4 py-3 text-sm text-fg-emerald"><CheckCircle2 className="h-4 w-4 shrink-0" />{notice}</div>}
         <Section eyebrow={t('adminCurrencyQuotes.createTitle')} title={t('adminCurrencyQuotes.createTitle')} detail={t('adminCurrencyQuotes.description')}>
           <form onSubmit={createQuote} className="mt-5 grid gap-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/40 dark:bg-gray-950/40 p-4 sm:grid-cols-2">
             <div className="flex flex-wrap gap-2 sm:col-span-2">
@@ -273,8 +273,8 @@ export default function OxsteedCreditCurrencyQuotesPage() {
               <span className="mb-1 block text-xs font-semibold text-gray-500">{t('adminCurrencyQuotes.customer')}</span>
               <input required value={customerId} onChange={(event) => { setCustomerId(event.target.value); scheduleCustomerLookup(event.target.value); }} placeholder={t('adminCurrencyQuotes.customerPlaceholder')} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none placeholder:text-gray-600 focus:border-orange-400" />
               {recipientLoading && <span className="mt-1 block text-xs text-gray-500">{t('adminCurrencyQuotes.customerLookupLoading')}</span>}
-              {recipientError && <span role="alert" className="mt-1 block text-xs font-semibold text-red-300">{recipientError}</span>}
-              {recipientOk && <span className="mt-1 block text-xs font-semibold text-emerald-300">{t('adminCurrencyQuotes.customerResolved', { name: recipient.displayName })}</span>}
+              {recipientError && <span role="alert" className="mt-1 block text-xs font-semibold text-fg-red">{recipientError}</span>}
+              {recipientOk && <span className="mt-1 block text-xs font-semibold text-fg-emerald">{t('adminCurrencyQuotes.customerResolved', { name: recipient.displayName })}</span>}
             </label>
             <label>
               <span className="mb-1 block text-xs font-semibold text-gray-500">{t('adminCurrencyQuotes.reason')}</span>
@@ -315,7 +315,7 @@ export default function OxsteedCreditCurrencyQuotesPage() {
               </label>
               <label>
                 <span className="mb-1 block text-xs font-semibold text-gray-500">{t('adminCurrencyQuotes.roundingMode')}</span>
-                <input readOnly value={t('adminCurrencyQuotes.roundingHalfUp')} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-950/70 px-3 py-3 text-sm font-semibold text-sky-300 outline-none" />
+                <input readOnly value={t('adminCurrencyQuotes.roundingHalfUp')} className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50/70 dark:bg-gray-950/70 px-3 py-3 text-sm font-semibold text-fg-sky outline-none" />
               </label>
               <label>
                 <span className="mb-1 block text-xs font-semibold text-gray-500">{t('adminCurrencyQuotes.provider')}</span>
@@ -334,7 +334,7 @@ export default function OxsteedCreditCurrencyQuotesPage() {
               <button disabled={busy || loading} className="inline-flex items-center justify-center gap-2 rounded-xl bg-sky-600 px-4 py-3 text-sm font-semibold text-white hover:bg-sky-500 disabled:opacity-50"><Plus className="h-4 w-4" /> {t('adminCurrencyQuotes.createButton')}</button>
             </div>
           </form>
-          {pendingReceipt && <div className="mt-4 rounded-xl border border-sky-500/30 bg-sky-950/20 px-4 py-3 text-xs leading-5 text-sky-300">{t('adminCurrencyQuotes.pendingReceipt', { id: pendingReceipt.id || '' })} {t('adminCurrencyQuotes.pendingReceiptHint')}</div>}
+          {pendingReceipt && <div className="mt-4 rounded-xl border border-sky-500/30 bg-sky-950/20 px-4 py-3 text-xs leading-5 text-fg-sky">{t('adminCurrencyQuotes.pendingReceipt', { id: pendingReceipt.id || '' })} {t('adminCurrencyQuotes.pendingReceiptHint')}</div>}
           {createdQuote && <div className="mt-4"><QuoteDetail quote={createdQuote} customerDisplayName={displayNameFor(createdQuote)} /></div>}
         </Section>
         <Section eyebrow={t('adminCurrencyQuotes.lookupTitle')} title={t('adminCurrencyQuotes.lookupTitle')} detail={t('adminCurrencyQuotes.lookupDetail')}>

@@ -990,13 +990,39 @@ function IndependentTierSection({ restaurantId, canManage }) {
   const [storeTier, setStoreTier] = useState(null);
   const [inviteEmail, setInviteEmail] = useState('');
   const [busy, setBusy] = useState(false);
+  const [bondDetail, setBondDetail] = useState(null);
+  const [reconciliation, setReconciliation] = useState(null);
+  const [fairness, setFairness] = useState(null);
+  const [storeBond, setStoreBond] = useState(null);
+  const [storeReconciliation, setStoreReconciliation] = useState(null);
+  const [storeFairness, setStoreFairness] = useState(null);
+  const [bondAmount, setBondAmount] = useState('');
+  const [bondReference, setBondReference] = useState('');
 
   const load = useCallback(async () => {
+    let self = null;
     try {
       const { data } = await api.get('/runner/independent/me', { params: { restaurantId } });
-      setIndependent(data?.independent || null);
+      self = data?.independent || null;
+      setIndependent(self);
     } catch {
       setIndependent(null);
+    }
+    if (self) {
+      // Bond, payout reconciliation, and fairness: the runner reads
+      // the same numbers the manager reads (D-2683/D-2684).
+      try {
+        const { data } = await api.get('/runner/independent/me/bond', { params: { restaurantId } });
+        setBondDetail(data || null);
+      } catch { setBondDetail(null); }
+      try {
+        const { data } = await api.get('/runner/independent/me/reconciliation', { params: { restaurantId } });
+        setReconciliation(data?.reconciliation || null);
+      } catch { setReconciliation(null); }
+      try {
+        const { data } = await api.get('/runner/independent/me/fairness', { params: { restaurantId } });
+        setFairness(data?.fairness || null);
+      } catch { setFairness(null); }
     }
     if (canManage) {
       try {
@@ -1005,6 +1031,18 @@ function IndependentTierSection({ restaurantId, canManage }) {
       } catch {
         setStoreTier(null);
       }
+      try {
+        const { data } = await api.get(`/runner/independent/stores/${restaurantId}/bond`);
+        setStoreBond(data || null);
+      } catch { setStoreBond(null); }
+      try {
+        const { data } = await api.get(`/runner/independent/stores/${restaurantId}/reconciliation`);
+        setStoreReconciliation(data?.reconciliation || null);
+      } catch { setStoreReconciliation(null); }
+      try {
+        const { data } = await api.get(`/runner/independent/stores/${restaurantId}/fairness-audit`);
+        setStoreFairness(data?.fairness || null);
+      } catch { setStoreFairness(null); }
     }
   }, [restaurantId, canManage]);
 
@@ -1025,6 +1063,66 @@ function IndependentTierSection({ restaurantId, canManage }) {
   };
 
   const money = (cents) => moneyMinor(cents ?? 0, independent?.currency_code, i18n.language);
+  const bondMoney = (cents, currency) => moneyMinor(cents ?? 0, currency || independent?.currency_code, i18n.language);
+  const idempotencyKey = () => (window.crypto?.randomUUID
+    ? window.crypto.randomUUID()
+    : `bond-${Date.now()}-${Math.random().toString(36).slice(2)}`);
+  const renderReconciliation = (recon) => recon && (
+    <div>
+      <div className="fd-card-meta"><strong>{t('food.runner.reconTitle')}</strong></div>
+      {(recon.totals || []).map((row) => (
+        <div key={row.currency_code} className="fd-card-meta">
+          {t('food.runner.reconTotals', {
+            currency: row.currency_code,
+            earned: bondMoney(row.earnings_cents, row.currency_code),
+            paid: bondMoney(row.paid_cents, row.currency_code),
+            pending: bondMoney(row.pending_cents, row.currency_code),
+            owed: bondMoney(row.cash_owed_cents, row.currency_code),
+          })}
+        </div>
+      ))}
+      {recon.reconciled
+        ? <div className="fd-card-meta">{t('food.runner.reconOk')}</div>
+        : (recon.breaks || []).map((entry, index) => (
+          <div key={`${entry.code}-${entry.settlement_id || index}`} className="fd-card-meta" role="alert">
+            {t(`food.runner.reconBreak_${entry.code}`)}
+            {entry.task_id ? ` · #${entry.task_id}` : ''}
+          </div>
+        ))}
+      {recon.truncated && <div className="fd-card-meta">{t('food.runner.reconTruncated')}</div>}
+    </div>
+  );
+  const renderFairness = (audit, ownOnly) => audit && (
+    <div>
+      <div className="fd-card-meta"><strong>{t('food.runner.fairTitle')}</strong></div>
+      <div className="fd-card-meta">{t('food.runner.fairDeclineTruth')}</div>
+      <div className="fd-card-meta">
+        {t('food.runner.fairSummary', {
+          assigned: audit.summary?.assigned ?? 0,
+          completed: audit.summary?.completed ?? 0,
+          declines: audit.summary?.declines ?? 0,
+          days: audit.window_days ?? 30,
+        })}
+      </div>
+      {(audit.runners || []).map((runner) => (
+        <div key={runner.runner_user_id} className="fd-card-meta">
+          {t('food.runner.fairRunnerLine', {
+            name: ownOnly ? t('food.runner.fairYou') : (runner.display_name || runner.runner_user_id),
+            assigned: runner.assigned,
+            declines: runner.declines,
+            avg: runner.avg_payout_cents == null ? '-' : money(runner.avg_payout_cents),
+          })}
+        </div>
+      ))}
+      {(audit.flags || []).length === 0
+        ? <div className="fd-card-meta">{t('food.runner.fairNoFlags')}</div>
+        : audit.flags.map((flag, index) => (
+          <div key={`${flag.code}-${index}`} className="fd-card-meta" role="alert">
+            {t(`food.runner.fairFlag_${flag.code}`)}
+          </div>
+        ))}
+    </div>
+  );
 
   return (
     <section className="fd-runner-offline" aria-label={t('food.runner.independentTitle')}>
@@ -1054,6 +1152,42 @@ function IndependentTierSection({ restaurantId, canManage }) {
           {independent.offers_open && (
             <p className="fd-card-meta">{t('food.runner.independentOffersOpen')}</p>
           )}
+          {bondDetail?.bond && (
+            <div>
+              <div className="fd-card-meta"><strong>{t('food.runner.bondTitle')}</strong></div>
+              <div className="fd-card-meta">
+                {bondDetail.bond.bond_currency
+                  ? t('food.runner.bondSummary', {
+                    currency: bondDetail.bond.bond_currency,
+                    available: bondMoney(bondDetail.bond.bond_available_cents, bondDetail.bond.bond_currency),
+                    reserved: bondMoney(bondDetail.bond.bond_reserved_cents, bondDetail.bond.bond_currency),
+                    free: bondMoney(bondDetail.bond.bond_free_cents, bondDetail.bond.bond_currency),
+                  })
+                  : t('food.runner.bondNone')}
+              </div>
+              {(bondDetail.reservations || [])
+                .filter((r) => r.status === 'reserved')
+                .map((r) => (
+                  <div key={r.id} className="fd-card-meta">
+                    {t('food.runner.bondReservation', {
+                      task: r.task_id,
+                      amount: bondMoney(r.amount_cents - r.slashed_cents, r.currency_code),
+                    })}
+                  </div>
+                ))}
+              {(bondDetail.slash_requests || []).map((q) => (
+                <div key={q.id} className="fd-card-meta" role={q.status === 'pending' ? 'alert' : undefined}>
+                  {t('food.runner.bondSlashLine', {
+                    amount: bondMoney(q.amount_cents, q.currency_code),
+                    status: t(`food.runner.bondSlashStatus_${q.status}`),
+                    reason: q.reason,
+                  })}
+                </div>
+              ))}
+            </div>
+          )}
+          {renderReconciliation(reconciliation)}
+          {renderFairness(fairness, true)}
           <label className="fd-card-meta">
             {t('food.runner.independentVehicle')}{' '}
             <select
@@ -1142,6 +1276,20 @@ function IndependentTierSection({ restaurantId, canManage }) {
               {t('food.runner.independentInvite')}
             </button>
           </div>
+          <div>
+            <input
+              type="number" min="1" step="1" value={bondAmount}
+              onChange={(event) => setBondAmount(event.target.value)}
+              placeholder={t('food.runner.bondAmountMinor')}
+              aria-label={t('food.runner.bondAmountMinor')}
+            />
+            <input
+              type="text" value={bondReference}
+              onChange={(event) => setBondReference(event.target.value)}
+              placeholder={t('food.runner.bondReference')}
+              aria-label={t('food.runner.bondReference')}
+            />
+          </div>
           {(storeTier.members || []).map((member) => (
             <div key={member.user_id} className="fd-card-meta">
               {member.email}
@@ -1152,6 +1300,54 @@ function IndependentTierSection({ restaurantId, canManage }) {
               {' · '}{member.vehicle_verified
                 ? t('food.runner.independentVehicleVerified')
                 : t('food.runner.independentBlocker_vehicle_unverified')}
+              {' · '}{member.bond_currency
+                ? t('food.runner.bondSummary', {
+                  currency: member.bond_currency,
+                  available: bondMoney(member.bond_available_cents, member.bond_currency),
+                  reserved: bondMoney(member.bond_reserved_cents, member.bond_currency),
+                  free: bondMoney(member.bond_free_cents, member.bond_currency),
+                })
+                : t('food.runner.bondNone')}
+              <button
+                type="button" className="fd-btn-secondary fd-btn-sm"
+                disabled={busy || !bondAmount || !bondReference.trim()}
+                onClick={() => act(async () => {
+                  await api.post(
+                    `/runner/independent/stores/${restaurantId}/members/${member.user_id}/bond-movements`,
+                    {
+                      direction: 'deposit',
+                      amountCents: Number(bondAmount),
+                      currencyCode: member.bond_currency || storeTier.settings?.currency_code || independent?.currency_code || undefined,
+                      reference: bondReference.trim(),
+                      idempotencyKey: idempotencyKey(),
+                    }
+                  );
+                  toast.success(t('food.runner.bondRecorded'));
+                })}
+                data-track="ui.runner-independent.bond-deposit"
+              >
+                {t('food.runner.bondDeposit')}
+              </button>
+              <button
+                type="button" className="fd-btn-secondary fd-btn-sm"
+                disabled={busy || !bondAmount || !bondReference.trim() || !member.bond_currency}
+                onClick={() => act(async () => {
+                  await api.post(
+                    `/runner/independent/stores/${restaurantId}/members/${member.user_id}/bond-movements`,
+                    {
+                      direction: 'withdraw',
+                      amountCents: Number(bondAmount),
+                      currencyCode: member.bond_currency,
+                      reference: bondReference.trim(),
+                      idempotencyKey: idempotencyKey(),
+                    }
+                  );
+                  toast.success(t('food.runner.bondRecorded'));
+                })}
+                data-track="ui.runner-independent.bond-withdraw"
+              >
+                {t('food.runner.bondWithdraw')}
+              </button>
               {member.vehicle_type && !member.vehicle_verified && (
                 <button
                   type="button" className="fd-btn-secondary fd-btn-sm"
@@ -1167,6 +1363,80 @@ function IndependentTierSection({ restaurantId, canManage }) {
               )}
             </div>
           ))}
+          {storeBond && (
+            <div>
+              <div className="fd-card-meta"><strong>{t('food.runner.bondTitle')}</strong></div>
+              {(storeBond.reservations || [])
+                .filter((r) => r.status === 'reserved')
+                .map((r) => (
+                  <div key={r.id} className="fd-card-meta">
+                    {t('food.runner.bondReservation', {
+                      task: r.task_id,
+                      amount: bondMoney(r.amount_cents - r.slashed_cents, r.currency_code),
+                    })}
+                    <button
+                      type="button" className="fd-btn-secondary fd-btn-sm"
+                      disabled={busy}
+                      onClick={() => {
+                        const amount = window.prompt(t('food.runner.bondSlashAmountPrompt'));
+                        if (!amount) return;
+                        const reason = window.prompt(t('food.runner.bondSlashReasonPrompt'));
+                        if (!reason) return;
+                        act(() => api.post(
+                          `/runner/independent/stores/${restaurantId}/bond-slash-requests`,
+                          {
+                            reservationId: r.id,
+                            amountCents: Number(amount),
+                            reason,
+                            idempotencyKey: idempotencyKey(),
+                          }
+                        ));
+                      }}
+                      data-track="ui.runner-independent.bond-slash-request"
+                    >
+                      {t('food.runner.bondSlashRequest')}
+                    </button>
+                  </div>
+                ))}
+              {(storeBond.slash_requests || []).map((q) => (
+                <div key={q.id} className="fd-card-meta">
+                  {t('food.runner.bondSlashLine', {
+                    amount: bondMoney(q.amount_cents, q.currency_code),
+                    status: t(`food.runner.bondSlashStatus_${q.status}`),
+                    reason: q.reason,
+                  })}
+                  {q.status === 'pending' && (
+                    <>
+                      <button
+                        type="button" className="fd-btn-secondary fd-btn-sm"
+                        disabled={busy}
+                        onClick={() => act(() => api.post(
+                          `/runner/independent/stores/${restaurantId}/bond-slash-requests/${q.id}/decide`,
+                          { approve: true }
+                        ))}
+                        data-track="ui.runner-independent.bond-slash-approve"
+                      >
+                        {t('food.runner.bondSlashApprove')}
+                      </button>
+                      <button
+                        type="button" className="fd-btn-secondary fd-btn-sm"
+                        disabled={busy}
+                        onClick={() => act(() => api.post(
+                          `/runner/independent/stores/${restaurantId}/bond-slash-requests/${q.id}/decide`,
+                          { approve: false }
+                        ))}
+                        data-track="ui.runner-independent.bond-slash-reject"
+                      >
+                        {t('food.runner.bondSlashReject')}
+                      </button>
+                    </>
+                  )}
+                </div>
+              ))}
+            </div>
+          )}
+          {renderReconciliation(storeReconciliation)}
+          {renderFairness(storeFairness, false)}
         </>
       )}
     </section>
@@ -1965,9 +2235,16 @@ export default function RestaurantRunnerPage() {
                       <span className={`fd-runner-presence-dot${person.presence?.online ? ' fd-online' : ''}`} aria-hidden="true" />
                       <strong>{person.display_name || person.user_id}</strong>
                       <span className="fd-card-meta">
+                        {person.tier === 'independent' ? `${t('food.runner.rosterIndependent')} · ` : ''}
                         {person.presence?.online ? t('food.runner.online') : t('food.runner.offline')}
                         {' · '}{t('food.runner.activeCustody')}: {person.active_custody}
                         {' · '}{t('food.runner.cashOutstanding')}: {contextMoney(person.cash_outstanding_cents)}
+                        {person.tier === 'independent' && person.bond_currency
+                          ? ` · ${t('food.runner.rosterBondFree', { amount: moneyMinor(person.bond_free_cents ?? 0, person.bond_currency, i18n.language) })}`
+                          : ''}
+                        {person.tier === 'independent' && (person.independent_blockers || []).length > 0
+                          ? ` · ${person.independent_blockers.map((b) => t(`food.runner.independentBlocker_${b}`)).join(' ')}`
+                          : ''}
                       </span>
                     </div>
                   ))}

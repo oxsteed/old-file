@@ -80,11 +80,11 @@ export default function PrivacyDataDownloadPage() {
       <main className="mx-auto max-w-lg px-4 py-16">
         <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 p-8 text-center shadow-sm">
           {status === 'downloaded' ? (
-            <CheckCircle2 className="mx-auto h-12 w-12 text-emerald-500" />
+            <CheckCircle2 className="mx-auto h-12 w-12 text-fg-emerald-muted" />
           ) : status === 'error' ? (
-            <ShieldAlert className="mx-auto h-12 w-12 text-red-500" />
+            <ShieldAlert className="mx-auto h-12 w-12 text-fg-red-muted" />
           ) : (
-            <Download className="mx-auto h-12 w-12 text-orange-500" />
+            <Download className="mx-auto h-12 w-12 text-fg-orange-muted" />
           )}
           <h1 className="mt-4 text-xl font-bold text-gray-900 dark:text-white">{heading}</h1>
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{body}</p>

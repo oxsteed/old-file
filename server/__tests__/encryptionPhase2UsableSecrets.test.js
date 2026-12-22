@@ -64,6 +64,9 @@ describe('plaintext sweeper (zero-plaintext proof)', () => {
         { id: 'w1', webhook_secret: 'whsec_legacy', webhook_secret_encrypted: null },
         { id: 'w2', webhook_secret: 'whsec_redundant', webhook_secret_encrypted: 'v2.existing' },
       ],
+      // D-2640 bearer surfaces + D-2642 contact blind indexes.
+      pending: [{ id: 'pr1', token: 'a'.repeat(64), email: 'a@example.com', phone: '+15551234567', email_blind_index: null, phone_blind_index: null }],
+      learnerLinks: [{ id: 'll1', token: 'b'.repeat(64) }],
     };
     const query = jest.fn(async (sql, params = []) => {
       const text = String(sql);
@@ -73,7 +76,14 @@ describe('plaintext sweeper (zero-plaintext proof)', () => {
         return { rows: [], rowCount: before - state.ccpa.length };
       }
       if (text.includes('FROM ccpa_data_exports') && text.includes('content NOT LIKE')) {
-        if (text.includes('COUNT')) return { rows: [{ ccpa: 0, push: 0, integrations: 0, webhooks: 0, business_ein: 0 }] };
+        if (text.includes('COUNT')) return { rows: [{
+          ccpa: 0, push: 0, integrations: 0, webhooks: 0, business_ein: 0,
+          vehicle_plate: 0, signatures: 0, birth_year: 0,
+          bearer_tokens: [...state.pending, ...state.learnerLinks]
+            .filter((r) => r.token && !r.token.startsWith('v1.')).length,
+          contact_blind_indexes: state.pending
+            .filter((r) => !r.email_blind_index || !r.phone_blind_index).length,
+        }] };
         return { rows: state.ccpa.filter((r) => !r.content.startsWith('v2.')) };
       }
       if (text.startsWith('UPDATE ccpa_data_exports')) {
@@ -127,6 +137,34 @@ describe('plaintext sweeper (zero-plaintext proof)', () => {
         row.ein = null;
         return { rows: [], rowCount: 1 };
       }
+      // D-2640 bearer-token surfaces (quoted identifiers).
+      if (text.includes('AS pk') && text.includes('"pending_registrations"')) {
+        return { rows: state.pending.filter((r) => !r.token.startsWith('v1.')).map((r) => ({ pk: r.id, value: r.token })) };
+      }
+      if (text.includes('AS pk') && text.includes('"learner_portfolio_links"')) {
+        return { rows: state.learnerLinks.filter((r) => !r.token.startsWith('v1.')).map((r) => ({ pk: r.id, value: r.token })) };
+      }
+      if (text.includes('AS pk')) return { rows: [] };
+      if (text.startsWith('UPDATE "pending_registrations"') || text.startsWith('UPDATE "learner_portfolio_links"')) {
+        const rows = text.includes('pending_registrations') ? state.pending : state.learnerLinks;
+        const row = rows.find((r) => r.id === params[1] && r.token === params[2]);
+        if (!row) return { rows: [], rowCount: 0 };
+        row.token = params[0];
+        return { rows: [], rowCount: 1 };
+      }
+      if (text.includes('FROM pending_registrations WHERE email_blind_index IS NULL')) {
+        return { rows: state.pending.filter((r) => !r.email_blind_index || !r.phone_blind_index) };
+      }
+      if (text.startsWith('UPDATE pending_registrations')) {
+        const row = state.pending.find((r) => r.id === params[2] && r.email === params[3]);
+        if (!row) return { rows: [], rowCount: 0 };
+        [row.email_blind_index, row.phone_blind_index] = [params[0], params[1]];
+        return { rows: [], rowCount: 1 };
+      }
+      // D-2501 identity surfaces: no legacy rows in this fixture.
+      if (/FROM (delivery_vehicles|w9_records|work_agreement_signatures|work_agreement_change_orders|verify_identities)/.test(text)) {
+        return { rows: [] };
+      }
       throw new Error(`unexpected query: ${text.slice(0, 80)}`);
     });
     return { state, query };
@@ -144,6 +182,11 @@ describe('plaintext sweeper (zero-plaintext proof)', () => {
     expect(report.surfaces.integrationTokens.converted).toBe(1);
     expect(report.surfaces.webhookSecrets.converted).toBe(2);
     expect(report.surfaces.businessEin.converted).toBe(1);
+    expect(report.surfaces.bearerTokens.converted).toBe(2);
+    expect(report.surfaces.contactBlindIndexes.converted).toBe(1);
+    expect(db.state.pending[0].token).toMatch(/^v1\.[a-f0-9]{64}$/);
+    expect(db.state.pending[0].email_blind_index).toMatch(/^[a-f0-9]{64}$/);
+    expect(db.state.learnerLinks[0].token).toMatch(/^v1\.[a-f0-9]{64}$/);
     expect(db.state.businesses[0].ein).toBeNull();
     expect(db.state.businesses[0].ein_encrypted).toMatch(/^v2\.tax-/);
     expect(db.state.businesses[0].ein_blind_index).toMatch(/^[a-f0-9]{64}$/);
@@ -171,12 +214,19 @@ describe('plaintext sweeper (zero-plaintext proof)', () => {
       }
       if (text.includes('FROM business_webhooks')) return { rows: db.state.webhooks };
       if (text.includes('FROM businesses')) return { rows: db.state.businesses };
+      if (/FROM (delivery_vehicles|w9_records|work_agreement_signatures|work_agreement_change_orders|verify_identities)/.test(text)) {
+        return { rows: [] };
+      }
+      if (text.includes('AS pk') && text.includes('"pending_registrations"')) return { rows: [{ pk: 'pr1', value: 'a'.repeat(64) }] };
+      if (text.includes('AS pk') && text.includes('"learner_portfolio_links"')) return { rows: [{ pk: 'll1', value: 'b'.repeat(64) }] };
+      if (text.includes('AS pk')) return { rows: [] };
+      if (text.includes('FROM pending_registrations WHERE email_blind_index IS NULL')) return { rows: [{ id: 'pr1' }] };
       throw new Error(`unexpected query: ${text.slice(0, 80)}`);
     });
     const report = await sweeper._internals.sweepPlaintextSecrets(db, {
       batchSize: 10, maxBatches: 5, delayMs: 0, dryRun: true,
     });
-    expect(report.converted).toBe(6);
+    expect(report.converted).toBe(9);
     expect(report.surfaces.ccpaExports.deletedExpired).toBe(1);
     expect(db.state.push[0].token).toBe('push-plain');
   });

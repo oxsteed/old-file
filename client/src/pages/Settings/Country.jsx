@@ -61,7 +61,7 @@ export default function CountrySettings() {
           {entry.flag_emoji || '🌍'}
         </span>
         <span className="flex-1 min-w-0">
-          <span className={`block text-sm font-bold ${selectable ? 'text-white' : 'text-gray-400'}`}>
+          <span className={`block text-sm font-bold ${selectable ? 'text-white' : 'text-fg-gray-muted'}`}>
             {entry.name}
           </span>
           {Array.isArray(entry.locales) && entry.locales.length > 0 && (
@@ -70,9 +70,9 @@ export default function CountrySettings() {
             </span>
           )}
         </span>
-        {isSelected && <Check size={18} className="text-orange-400 shrink-0" />}
+        {isSelected && <Check size={18} className="text-fg-orange-muted shrink-0" />}
         {!selectable && (
-          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-amber-400 bg-amber-500/10 px-2 py-1 rounded-full shrink-0">
+          <span className="inline-flex items-center gap-1 text-[10px] font-bold text-fg-amber-muted bg-amber-500/10 px-2 py-1 rounded-full shrink-0">
             <Clock size={10} />
             {t('country.comingSoonBadge')}
           </span>
@@ -89,7 +89,7 @@ export default function CountrySettings() {
         <div className="max-w-2xl mx-auto px-4 py-10">
           <Link
             to="/dashboard"
-            className="inline-flex items-center gap-2 text-gray-400 hover:text-white mb-8 transition text-sm"
+            className="inline-flex items-center gap-2 text-fg-gray-muted hover:text-white mb-8 transition text-sm"
           >
             <ArrowLeft size={16} />
             {t('common.goBack')}
@@ -97,17 +97,17 @@ export default function CountrySettings() {
 
           <div className="flex items-center gap-3 mb-8">
             <div className="w-10 h-10 rounded-xl bg-orange-500/10 flex items-center justify-center shrink-0">
-              <Globe size={20} className="text-orange-400" />
+              <Globe size={20} className="text-fg-orange-muted" />
             </div>
             <div>
               <h1 className="text-2xl font-bold text-white">{t('country.title')}</h1>
-              <p className="text-sm text-gray-400 mt-0.5">{t('country.subtitle')}</p>
+              <p className="text-sm text-fg-gray-muted mt-0.5">{t('country.subtitle')}</p>
             </div>
           </div>
 
           {loading ? (
             <div className="flex justify-center py-16">
-              <svg className="animate-spin h-6 w-6 text-orange-400" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+              <svg className="animate-spin h-6 w-6 text-fg-orange-muted" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
                 <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
                 <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8v8H4z" />
               </svg>
@@ -116,7 +116,7 @@ export default function CountrySettings() {
             <div className="space-y-8">
               {available.length > 0 && (
                 <section>
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-fg-gray-muted mb-3">
                     {t('country.available')}
                   </h2>
                   <div className="space-y-2.5">{available.map((c) => row(c, true))}</div>
@@ -125,7 +125,7 @@ export default function CountrySettings() {
 
               {comingSoon.length > 0 && (
                 <section>
-                  <h2 className="text-xs font-bold uppercase tracking-wider text-gray-400 mb-3">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-fg-gray-muted mb-3">
                     {t('country.comingSoon')}
                   </h2>
                   <div className="space-y-2.5">{comingSoon.map((c) => row(c, false))}</div>

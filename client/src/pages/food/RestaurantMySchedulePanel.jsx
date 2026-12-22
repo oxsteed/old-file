@@ -8,7 +8,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { acknowledgeMyShift, getMySchedule } from '../../api/restaurants';
-import { apiErrorMessage } from './foodShared';
+import { apiErrorMessage, formatMinorUnits } from './foodShared';
 import { formatPortalDay } from './RestaurantEmployeePortalShared';
 
 const ACK_LABEL_KEYS = {
@@ -44,7 +44,7 @@ export default function RestaurantMySchedulePanel({ restaurant }) {
     try {
       const ack = await acknowledgeMyShift(restaurantId, shiftId);
       setShifts((rows) => (rows || []).map((row) => (row.id === shiftId
-        ? { ...row, acknowledgement_state: ack.acknowledgement_state, acknowledged_at: ack.acknowledged_at }
+        ? { ...row, acknowledgement_state: ack.acknowledgement_state, acknowledged_at: ack.acknowledged_at, version_number: ack.version_number ?? row.version_number }
         : row)));
     } catch (err) {
       setAckError(apiErrorMessage(err, t('food.employeePortal.schedule.acknowledgeError')));
@@ -87,6 +87,17 @@ export default function RestaurantMySchedulePanel({ restaurant }) {
                   {' · '}
                   {t('food.employeePortal.schedule.expectedHours', { hours: hours(shift.expected_hours) })}
                 </span>
+                {shift.version_number != null && (
+                  <span className="ep-status">
+                    {t('food.employeePortal.schedule.version', { version: shift.version_number })}
+                    {shift.hourly_wage_cents != null
+                      ? ` · ${t('food.employeePortal.schedule.versionRate', { rate: formatMinorUnits(shift.hourly_wage_cents, shift.currency_code || restaurant?.currency_code || 'USD', i18n.language) })}`
+                      : ''}
+                    {shift.jurisdiction_code
+                      ? ` · ${t('food.employeePortal.schedule.versionRules', { code: shift.jurisdiction_code })}`
+                      : ''}
+                  </span>
+                )}
                 {shift.changed_after_publish && (
                   <span className="ep-status">{t('food.employeePortal.schedule.changedAfterPublish')}</span>
                 )}

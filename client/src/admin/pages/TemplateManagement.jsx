@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import api from '../../api/axios';
 import toast from 'react-hot-toast';
 import PageMeta from '../../components/PageMeta';
-import { TEMPLATE_REGISTRY } from '../../components/profileTemplates/index';
+import { TEMPLATE_REGISTRY, getTemplateBehavior } from '../../components/profileTemplates/index';
 import { TemplatePreviewThumb, TemplatePreviewPanel } from '../components/AdminTemplatePreview';
 import { SuggestDropdown } from '../../components/SuggestDropdown';
 import '../lib/suggestDropdownAdmin.css';
@@ -42,13 +42,13 @@ const TABS = ['pricing', 'grants', 'stats'];
 
 const Badge = ({ type, t }) => {
   const m = {
-    active:    'bg-emerald-500/15 text-emerald-400',
-    expired:   'bg-yellow-500/15 text-yellow-400',
-    revoked:   'bg-red-500/15 text-red-400',
-    permanent: 'bg-blue-500/15 text-blue-400',
-    timed:     'bg-purple-500/15 text-purple-400',
-    purchase_lifetime: 'bg-amber-500/15 text-amber-400',
-    admin_grant: 'bg-indigo-500/15 text-indigo-400',
+    active:    'bg-emerald-500/15 text-fg-emerald-muted',
+    expired:   'bg-yellow-500/15 text-fg-yellow-muted',
+    revoked:   'bg-red-500/15 text-fg-red-muted',
+    permanent: 'bg-blue-500/15 text-fg-blue-muted',
+    timed:     'bg-purple-500/15 text-fg-purple-muted',
+    purchase_lifetime: 'bg-amber-500/15 text-fg-amber-muted',
+    admin_grant: 'bg-indigo-500/15 text-fg-indigo-muted',
   };
   return (
     <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${m[type] || 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400'}`}>
@@ -76,8 +76,8 @@ function TemplatePreviewModal({ slug, name, category, onClose, t }) {
           <div>
             <p id="tm-preview-title" className="text-gray-900 dark:text-white font-bold text-lg">{name}</p>
             <p className="text-gray-500 text-xs font-mono mt-0.5">{slug}</p>
-            <p className="text-gray-600 dark:text-gray-400 text-xs capitalize mt-1">{category}</p>
-            <p className="text-amber-400/90 text-xs mt-2">{t('adminTemplates.previewDisclaimer')}</p>
+            <p className="text-gray-600 dark:text-gray-400 text-xs capitalize mt-1">{category} · {t(getTemplateBehavior(slug).labelKey)}</p>
+            <p className="text-fg-amber-muted/90 text-xs mt-2">{t('adminTemplates.previewDisclaimer')}</p>
           </div>
           <button type="button" onClick={onClose} className="p-2 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-800 transition" aria-label={t('adminTemplates.closePreview')}>
             <IcoX size={20} cls="text-gray-600 dark:text-gray-400" />
@@ -140,7 +140,7 @@ function EditPricingModal({ row, onClose, onSave, saving, t }) {
               </div>
             </div>
             {row.is_free ? (
-              <p className="text-emerald-400 text-sm font-medium">{t('adminTemplates.freeTemplateNoPricing')}</p>
+              <p className="text-fg-emerald-muted text-sm font-medium">{t('adminTemplates.freeTemplateNoPricing')}</p>
             ) : (
               <>
                 <div>
@@ -173,7 +173,7 @@ function EditPricingModal({ row, onClose, onSave, saving, t }) {
             )}
             <div className="flex flex-wrap gap-2 pt-2">
               {saveError && (
-                <p className="w-full text-sm text-red-400" role="alert">{saveError}</p>
+                <p className="w-full text-sm text-fg-red-muted" role="alert">{saveError}</p>
               )}
               <button
                 type="button"
@@ -220,7 +220,7 @@ const PricingRow = ({ row, onSave, saving, onPreview, onEdit, t }) => {
       </td>
       <td className="py-3 px-4">
         {row.is_free
-          ? <span className="text-emerald-400 text-xs font-semibold">{t('adminTemplates.free')}</span>
+          ? <span className="text-fg-emerald-muted text-xs font-semibold">{t('adminTemplates.free')}</span>
           : <span className="text-gray-900 dark:text-white text-sm">${dollars(row.monthly_price_cents || 999)}</span>
         }
       </td>
@@ -231,7 +231,7 @@ const PricingRow = ({ row, onSave, saving, onPreview, onEdit, t }) => {
         }
       </td>
       <td className="py-3 px-4">
-        <span className={`text-xs font-semibold ${row.is_active !== false ? 'text-emerald-400' : 'text-gray-500'}`}>
+        <span className={`text-xs font-semibold ${row.is_active !== false ? 'text-fg-emerald-muted' : 'text-gray-500'}`}>
           {row.is_active !== false ? t('adminTemplates.statusActive') : t('adminTemplates.statusInactive')}
         </span>
       </td>
@@ -250,10 +250,10 @@ const PricingRow = ({ row, onSave, saving, onPreview, onEdit, t }) => {
             href={previewPath}
             target="_blank"
             rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-gray-100/80 dark:bg-gray-800/80 hover:bg-gray-200 dark:hover:bg-gray-700 text-blue-300 text-xs transition"
+            className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-gray-100/80 dark:bg-gray-800/80 hover:bg-gray-200 dark:hover:bg-gray-700 text-fg-blue text-xs transition"
             title={t('adminTemplates.viewAsUserTooltip')}
           >
-            <IcoExternal size={13} cls="text-blue-400" />
+            <IcoExternal size={13} cls="text-fg-blue-muted" />
             {t('adminTemplates.viewAsUser')}
           </a>
           {!row.is_free && (
@@ -345,7 +345,7 @@ const GrantModal = ({ open, onClose, onGrant, granting }) => {
                 <label key={val} className={`flex-1 flex items-center gap-2 p-3 rounded-xl border cursor-pointer transition ${form.grant_type === val ? 'border-blue-500 bg-blue-500/10' : 'border-gray-300 dark:border-gray-700 hover:border-gray-300 dark:hover:border-gray-600'}`}>
                   <input type="radio" name="grant_type" value={val} checked={form.grant_type === val}
                     onChange={() => set('grant_type', val)} className="sr-only" />
-                  <Icon size={14} cls={form.grant_type === val ? 'text-blue-400' : 'text-gray-500'} />
+                  <Icon size={14} cls={form.grant_type === val ? 'text-fg-blue-muted' : 'text-gray-500'} />
                   <span className={`text-sm font-medium ${form.grant_type === val ? 'text-gray-900 dark:text-white' : 'text-gray-600 dark:text-gray-400'}`}>{label}</span>
                 </label>
               ))}
@@ -702,7 +702,7 @@ export default function TemplateManagement() {
                 ) : grants.map(g => (
                   <tr key={g.id} className="border-b border-gray-200 dark:border-gray-800 hover:bg-gray-100/30 dark:hover:bg-gray-800/30 transition">
                     <td className="py-3 px-4">
-                      <span className="font-mono text-blue-300 text-xs">{g.user_id?.slice(0, 12)}…</span>
+                      <span className="font-mono text-fg-blue text-xs">{g.user_id?.slice(0, 12)}…</span>
                     </td>
                     <td className="py-3 px-4">
                       <div className="text-gray-900 dark:text-white text-sm">{TEMPLATE_REGISTRY[g.template_slug]?.name || g.template_slug}</div>
@@ -713,7 +713,7 @@ export default function TemplateManagement() {
                     <td className="py-3 px-4 text-gray-600 dark:text-gray-400 text-xs">{formatDate(g.start_date || g.created_at)}</td>
                     <td className="py-3 px-4 text-gray-600 dark:text-gray-400 text-xs">
                       {g.grant_type === 'permanent' ? (
-                        <span className="text-blue-400">{t('adminTemplates.permanent')}</span>
+                        <span className="text-fg-blue-muted">{t('adminTemplates.permanent')}</span>
                       ) : formatDate(g.expiry_date)}
                     </td>
                     <td className="py-3 px-4">
@@ -725,9 +725,9 @@ export default function TemplateManagement() {
                       {g.status === 'active' && (
                         <button
                           onClick={() => setRevokeTarget(g)}
-                          className="flex items-center gap-1 ml-auto px-3 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-red-400 text-xs font-medium transition"
+                          className="flex items-center gap-1 ml-auto px-3 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 text-fg-red-muted text-xs font-medium transition"
                         >
-                          <IcoX size={12} cls="text-red-400" /> {t('adminTemplates.revoke')}
+                          <IcoX size={12} cls="text-fg-red-muted" /> {t('adminTemplates.revoke')}
                         </button>
                       )}
                     </td>
@@ -786,7 +786,7 @@ export default function TemplateManagement() {
                       <div className="text-gray-900 dark:text-white text-sm font-medium">{row.name}</div>
                       <div className="text-gray-600 text-xs font-mono">{row.slug}</div>
                     </td>
-                    <td className="py-3 px-4 text-gray-600 dark:text-gray-400 text-xs capitalize">{row.category}</td>
+                    <td className="py-3 px-4 text-gray-600 dark:text-gray-400 text-xs capitalize">{row.category} · {t(getTemplateBehavior(row.slug).labelKey)}</td>
                     <td className="py-3 px-4 text-right">
                       <span className="text-gray-900 dark:text-white font-semibold">{row.helper_count || 0}</span>
                     </td>
@@ -797,7 +797,7 @@ export default function TemplateManagement() {
                       <span className="text-gray-700 dark:text-gray-300">{row.total_access || 0}</span>
                     </td>
                     <td className="py-3 px-4 text-right">
-                      <span className={`font-semibold ${row.active_grants > 0 ? 'text-emerald-400' : 'text-gray-500'}`}>
+                      <span className={`font-semibold ${row.active_grants > 0 ? 'text-fg-emerald-muted' : 'text-gray-500'}`}>
                         {row.active_grants || 0}
                       </span>
                     </td>

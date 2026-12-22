@@ -22,6 +22,7 @@ import { navbarNavigation, navbarLinkActive } from '../utils/navbarNavigation';
 import { footerNavigation } from '../utils/footerNavigation';
 import useAccessProjection from '../hooks/useAccessProjection';
 import { useNavDisclosure } from '../hooks/useNavDisclosure';
+import { useIsMobile } from '../hooks/useIsMobile';
 import { useSupportWorkspaceAccess } from '../hooks/useSupportWorkspaceAccess';
 import { openCommandPalette } from './CommandPalette';
 import '../styles/BusinessSwitcher.css';
@@ -74,6 +75,13 @@ export default function Navbar() {
   const currentMode = navigation.mode;
   const authorizedOrganizations = accessProjection?.access?.organizations || [];
   const { open: mobileOpen, setOpen: setMobileOpen, containerRef: mobileRef, triggerRef: mobileTriggerRef, panelId: mobilePanelId } = useNavDisclosure(currentMode);
+  // One visibility projection (D-2483): desktop and mobile controls are
+  // alternatives, not duplicates. Rendering both mounted two bells, two
+  // message links and two account menus (two notification subscriptions,
+  // duplicate accessible names) and let CSS hide one. Render only the
+  // projection the viewport uses; the breakpoint is the shared token.
+  const isMobile = useIsMobile();
+  useEffect(() => { if (!isMobile && mobileOpen) setMobileOpen(false); }, [isMobile, mobileOpen, setMobileOpen]);
   const accountItems = navigation.account;
 
   const isActive = (path) => location.pathname === path;
@@ -82,11 +90,10 @@ export default function Navbar() {
   // The bar takes only the first three Explore links (D-1805): the footer
   // column grew to six, and all six plus the Resources links measure ~1750px
   // in French at a 1600px viewport, overflowing the desktop bar. The full
-  // six stay in the footer; the bar keeps Find Help, Order Food, Browse Jobs.
+  // six stay in the footer; the bar keeps Discover, Find Help, Order Food.
   const guestPrimaryLinks = (() => {
     const groups = footerNavigation(null);
-    // The footer-only Access entry stays out of the guest bar.
-    const explore = (groups.find((group) => group.id === 'explore')?.links || []).filter((item) => item.to !== '/access').slice(0, 3);
+    const explore = (groups.find((group) => group.id === 'explore')?.links || []).slice(0, 3);
     const resources = (groups.find((group) => group.id === 'resources')?.links || []).slice(0, 2);
     return filterNavItems([...explore, ...resources], featureAccess);
   })();
@@ -179,6 +186,7 @@ export default function Navbar() {
           </PrefetchLink>
 
           {/* Desktop nav links */}
+          {!isMobile && (
           <div className="ox-nav-desktop" style={{
             display: 'flex',
             alignItems: 'center',
@@ -251,11 +259,13 @@ export default function Navbar() {
               </>
             )}
           </div>
+          )}
 
           {/* Mobile: keep persistent controls intentionally small. Account and
               workspace selectors live in the expanded menu below. */}
+          {isMobile && (
           <div className="ox-nav-mobile-controls" style={{
-            display: 'none',
+            display: 'flex',
             alignItems: 'center',
             justifyContent: 'flex-end',
             gap: 'var(--space-2)',
@@ -305,10 +315,11 @@ export default function Navbar() {
               </svg>
             </button>
           </div>
+          )}
         </div>
 
         {/* Mobile menu */}
-        {mobileOpen && (
+        {isMobile && mobileOpen && (
           <div id={mobilePanelId} className="ox-nav-mobile-menu" role="dialog" aria-modal="true" aria-label={t('common.aria.mainNavigation')}>
             {/* Single home (D-2305): no Search row in the hamburger; the
                 navbar search button stays. Language and theme sit at the

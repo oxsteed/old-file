@@ -53,7 +53,7 @@ export default function RecentlyViewedStrip({ kind, className = '', excludeIds =
               {item.image ? (
                 <img src={item.image} alt="" className="w-full h-full object-cover" loading="lazy" />
               ) : (
-                <span className="text-xl font-semibold text-gray-400 dark:text-gray-500">
+                <span className="text-xl font-semibold text-fg-gray-muted dark:text-gray-500">
                   {(item.title || '?').trim().charAt(0).toUpperCase()}
                 </span>
               )}

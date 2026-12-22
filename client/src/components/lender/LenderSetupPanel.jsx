@@ -43,10 +43,10 @@ export default function LenderSetupPanel({ positions = [], onRefresh }) {
 
       <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
         <h2 className="text-base font-semibold text-white">{t('lender.setup.agreementTitle')}</h2>
-        <p className="mt-2 text-sm text-gray-400">{t('lender.setup.agreementIntro')}</p>
+        <p className="mt-2 text-sm text-fg-gray-muted">{t('lender.setup.agreementIntro')}</p>
         <button
           type="button"
-          className="mt-4 rounded-lg border border-orange-500/60 px-4 py-2 text-sm text-orange-200 hover:bg-orange-500/10 disabled:opacity-50"
+          className="mt-4 rounded-lg border border-orange-500/60 px-4 py-2 text-sm text-fg-orange-strong hover:bg-orange-500/10 disabled:opacity-50"
           disabled={busy === 'agreement'}
           onClick={() => run('agreement', async () => {
             const { agreement } = await getLenderAgreement();
@@ -59,8 +59,8 @@ export default function LenderSetupPanel({ positions = [], onRefresh }) {
 
       <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
         <h2 className="text-base font-semibold text-white">{t('lender.setup.bankTitle')}</h2>
-        <p className="mt-2 text-sm text-gray-400">{t('lender.setup.bankIntro')}</p>
-        <label className="mt-3 block text-sm text-gray-200">
+        <p className="mt-2 text-sm text-fg-gray-muted">{t('lender.setup.bankIntro')}</p>
+        <label className="mt-3 block text-sm text-fg-gray-strong">
           {t('lender.setup.bankLabel')}
           <input
             className="mt-1 w-full rounded-lg border border-gray-600 bg-gray-800 px-3 py-2 text-white"
@@ -68,7 +68,7 @@ export default function LenderSetupPanel({ positions = [], onRefresh }) {
             onChange={(e) => setBankLabel(e.target.value)}
           />
         </label>
-        <label className="mt-3 block text-sm text-gray-200">
+        <label className="mt-3 block text-sm text-fg-gray-strong">
           {t('lender.setup.bankLastFour')}
           <input
             className="mt-1 w-full max-w-[8rem] rounded-lg border border-gray-600 bg-gray-800 px-3 py-2 text-white"
@@ -82,7 +82,7 @@ export default function LenderSetupPanel({ positions = [], onRefresh }) {
         {import.meta.env?.VITE_STRIPE_PUBLISHABLE_KEY ? (
           <button
             type="button"
-            className="mt-4 rounded-lg border border-orange-500/60 px-4 py-2 text-sm text-orange-200 hover:bg-orange-500/10 disabled:opacity-50"
+            className="mt-4 rounded-lg border border-orange-500/60 px-4 py-2 text-sm text-fg-orange-strong hover:bg-orange-500/10 disabled:opacity-50"
             disabled={busy === 'bank'}
             onClick={() => run('bank', async () => {
               const { clientSecret, sessionId } = await startLenderBankSession();
@@ -97,7 +97,7 @@ export default function LenderSetupPanel({ positions = [], onRefresh }) {
         ) : (
           <button
             type="button"
-            className="mt-4 rounded-lg border border-orange-500/60 px-4 py-2 text-sm text-orange-200 hover:bg-orange-500/10 disabled:opacity-50"
+            className="mt-4 rounded-lg border border-orange-500/60 px-4 py-2 text-sm text-fg-orange-strong hover:bg-orange-500/10 disabled:opacity-50"
             disabled={busy === 'bank' || bankLastFour.length !== 4}
             onClick={() => run('bank', () => linkLenderBank({ label: bankLabel, lastFour: bankLastFour }))}
           >
@@ -108,9 +108,9 @@ export default function LenderSetupPanel({ positions = [], onRefresh }) {
 
       <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5 lg:col-span-2">
         <h2 className="text-base font-semibold text-white">{t('lender.setup.withdrawalTitle')}</h2>
-        <p className="mt-2 text-sm text-gray-400">{t('lender.setup.withdrawalIntro')}</p>
+        <p className="mt-2 text-sm text-fg-gray-muted">{t('lender.setup.withdrawalIntro')}</p>
         <div className="mt-4 grid gap-3 md:grid-cols-3">
-          <label className="block text-sm text-gray-200">
+          <label className="block text-sm text-fg-gray-strong">
             {t('lender.setup.withdrawalPosition')}
             <select
               className="mt-1 w-full rounded-lg border border-gray-600 bg-gray-800 px-3 py-2 text-white"
@@ -123,7 +123,7 @@ export default function LenderSetupPanel({ positions = [], onRefresh }) {
               ))}
             </select>
           </label>
-          <label className="block text-sm text-gray-200">
+          <label className="block text-sm text-fg-gray-strong">
             {t('lender.setup.withdrawalKind')}
             <select
               className="mt-1 w-full rounded-lg border border-gray-600 bg-gray-800 px-3 py-2 text-white"
@@ -134,7 +134,7 @@ export default function LenderSetupPanel({ positions = [], onRefresh }) {
               <option value="maturity">{t('lender.setup.withdrawalMaturity')}</option>
             </select>
           </label>
-          <label className="block text-sm text-gray-200">
+          <label className="block text-sm text-fg-gray-strong">
             {t('lender.setup.withdrawalAmount')}
             <input
               className="mt-1 w-full rounded-lg border border-gray-600 bg-gray-800 px-3 py-2 text-white"
@@ -147,7 +147,7 @@ export default function LenderSetupPanel({ positions = [], onRefresh }) {
         </div>
         <button
           type="button"
-          className="mt-4 rounded-lg border border-orange-500/60 px-4 py-2 text-sm text-orange-200 hover:bg-orange-500/10 disabled:opacity-50"
+          className="mt-4 rounded-lg border border-orange-500/60 px-4 py-2 text-sm text-fg-orange-strong hover:bg-orange-500/10 disabled:opacity-50"
           disabled={busy === 'withdraw' || !withdrawCommitment}
           onClick={() => run('withdraw', () => {
             const amountCents = Math.round(Number(withdrawAmount) * 100);

@@ -139,7 +139,7 @@ function FeeRow({ row, onSave }) {
         </div>
       </div>
       {row.updated_by_name && (
-        <p className="text-xs text-gray-300 mt-2">
+        <p className="text-xs text-fg-gray mt-2">
           {t('superFeeConfig.lastUpdated', { name: row.updated_by_name, date: new Date(row.updated_at).toLocaleDateString() })}
         </p>
       )}
@@ -229,7 +229,7 @@ function ChangeHistory({ history }) {
             {history.length}
           </span>
         </div>
-        <span className="text-gray-400">{expanded ? '▲' : '▼'}</span>
+        <span className="text-fg-gray-muted">{expanded ? '▲' : '▼'}</span>
       </button>
       <div className="px-5 pb-4" id="fee-config-history">
         <table className="w-full text-sm">
@@ -247,11 +247,11 @@ function ChangeHistory({ history }) {
             {visible.map(h => (
               <tr key={h.id} className="border-b border-gray-100">
                 <td className="py-2 font-medium">{h.config_key}</td>
-                <td className="py-2 text-red-500">{h.old_value}</td>
+                <td className="py-2 text-fg-red-muted">{h.old_value}</td>
                 <td className="py-2 text-green-600">{h.new_value}</td>
                 <td className="py-2">{h.changed_by_name || t('superAuditLog.systemActor')}</td>
-                <td className="py-2 text-gray-400">{h.reason || '-'}</td>
-                <td className="py-2 text-gray-400">
+                <td className="py-2 text-fg-gray-muted">{h.reason || '-'}</td>
+                <td className="py-2 text-fg-gray-muted">
                   {new Date(h.created_at).toLocaleDateString()}
                 </td>
               </tr>
@@ -300,7 +300,7 @@ function PendingFeeApprovals() {
         {pending.map((a) => (
           <li key={a.id} className="text-sm text-gray-700 flex items-center justify-between gap-3">
             <span>{a.resolvedSubject || a.referenceKey}</span>
-            <span className="text-xs text-gray-400 whitespace-nowrap">
+            <span className="text-xs text-fg-gray-muted whitespace-nowrap">
               {a.requestedAt ? new Date(a.requestedAt).toLocaleDateString() : ''}
             </span>
           </li>
@@ -398,7 +398,7 @@ export default function FeeConfig() {
           <h1 className="text-2xl font-bold text-gray-900">
             {t('superFeeConfig.title')}
           </h1>
-          <p className="text-sm text-gray-400 mt-1">
+          <p className="text-sm text-fg-gray-muted mt-1">
             {t('superFeeConfig.subtitle')}
           </p>
         </div>
@@ -430,7 +430,7 @@ export default function FeeConfig() {
               <p className="text-sm font-semibold text-red-700">
                 {t('superFeeConfig.resetTitle')}
               </p>
-              <p className="text-xs text-red-500 mt-0.5">
+              <p className="text-xs text-fg-red-muted mt-0.5">
                 {t('superFeeConfig.resetBody', { platform: 10, protection: 2, broker: 5, minimum: 5, pro: 29, brokerSub: 79 })}
               </p>
             </div>

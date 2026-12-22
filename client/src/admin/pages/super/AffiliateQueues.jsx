@@ -188,7 +188,7 @@ export default function AffiliateQueues() {
         <div className="flex items-start justify-between gap-4">
           <div>
             <p className="text-white font-semibold">{title}</p>
-            <p className="text-gray-400 text-sm">{detail}</p>
+            <p className="text-fg-gray-muted text-sm">{detail}</p>
             <p className="text-gray-500 text-xs mt-1">
               {queue === 'held' && row.decision
                 ? t(`affiliateQueues.status.${row.decision}`)
@@ -211,7 +211,7 @@ export default function AffiliateQueues() {
       <h1 className="text-white text-xl font-bold mb-1">
         {t('affiliateQueues.title')}
       </h1>
-      <p className="text-gray-400 text-sm mb-4">
+      <p className="text-fg-gray-muted text-sm mb-4">
         {t('affiliateQueues.subtitle')}
       </p>
 
@@ -220,7 +220,7 @@ export default function AffiliateQueues() {
           <button
             key={key}
             onClick={() => switchQueue(key)}
-            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${queue === key ? 'bg-orange-500 text-white' : 'bg-slate-800 text-gray-300 hover:bg-slate-700'}`}
+            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${queue === key ? 'bg-orange-500 text-white' : 'bg-slate-800 text-fg-gray hover:bg-slate-700'}`}
           >
             {t(`affiliateQueues.tab.${key}`)}
           </button>
@@ -228,7 +228,7 @@ export default function AffiliateQueues() {
         <select
           value={status}
           onChange={(e) => setStatus(e.target.value)}
-          className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 text-gray-300"
+          className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 text-fg-gray"
         >
           <option value="all">{t('affiliateQueues.filter.all')}</option>
           {queueDef.statuses.map((s) => (
@@ -237,17 +237,17 @@ export default function AffiliateQueues() {
         </select>
       </div>
 
-      {loading && <p className="text-gray-400">{t('common.loading')}</p>}
+      {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
       {loadError && !loading && (
         <AdminErrorState message={loadError?.message || t('affiliateQueues.loadFailed')} onRetry={reload} />
       )}
       {actionError && (
-        <div className="mb-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+        <div className="mb-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
           {actionError}
         </div>
       )}
       {notice && (
-        <div className="mb-4 rounded border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
+        <div className="mb-4 rounded border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-fg-amber">
           {notice}
         </div>
       )}

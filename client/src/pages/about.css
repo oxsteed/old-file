@@ -30,7 +30,6 @@
 .about-visual-card--main { position: relative; z-index: 2; display: grid; gap: .85rem; width: min(100%, 360px); min-height: 285px; padding: 1.35rem; border-radius: 1.35rem; transform: rotate(3deg); transition: transform .45s ease; }
 .about-visual-card--main:hover { transform: rotate(0) translateY(-5px); }
 .about-visual-card__top { display: flex; align-items: center; gap: .55rem; color: var(--about-muted); font-size: .8rem; font-weight: 800; }
-.about-visual-card__logo { width: 2rem; height: 2rem; border-radius: .6rem; flex: none; }
 .about-live-dot { width: .5rem; height: .5rem; margin-inline-start: auto; border-radius: 50%; background: #22c55e; box-shadow: 0 0 0 .25rem rgba(34, 197, 94, .14); }
 .about-visual-card--main strong { max-width: 285px; font-size: clamp(1.55rem, 4vw, 2.25rem); letter-spacing: -.055em; line-height: 1.05; }
 .about-visual-card--main > span:not(.about-visual-card__top) { color: var(--about-muted); line-height: 1.55; }

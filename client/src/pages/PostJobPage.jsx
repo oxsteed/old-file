@@ -20,6 +20,7 @@ import { SCHEMA_LIMITS, postJobFieldErrors } from '../utils/jobEditModel';
 import { notifyMoneyMoment } from '../utils/pwaInstall';
 import { notifyPushMoment } from '../utils/pushPrompt';
 import QuickPostFlow, { QuickPostChoice } from '../components/quick/QuickPostFlow';
+import WritingAssistant from '../components/writing/WritingAssistant';
 
 import { CATEGORIES, CAT_BY_ID } from '../constants/jobCategories';
 
@@ -1454,6 +1455,7 @@ export default function PostJobPage() {
                     value={form.description}
                     onChange={e => set({ description: e.target.value })}
                   />
+                  <WritingAssistant value={form.description} onChange={(description) => set({ description })} surface="jobs" />
                   <div className="pjw-char-count">{form.description.length}/{SCHEMA_LIMITS.descriptionMax}</div>
                   {errors.description && <div className="pjw-field-error">{errors.description}</div>}
                 </div>

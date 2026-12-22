@@ -75,7 +75,8 @@ test('D-2469: page matches mockup truth surfaces and deletes competing paths', (
   assert.match(src, /checkout\.refundNote/, 'refund truth sits beside Pay');
   assert.match(src, /legalLinksForSurface\('checkout'/, 'legal links come from the registry');
   assert.match(src, /<details className="ox-checkout__manual">/, 'manual proof is collapsed secondary');
-  assert.match(src, /disabled=\{!derived\.canRecordManual\}/, 'manual proof is gated by phase');
+  assert.match(src, /disabled=\{!derived\.canRecordManual \|\| manualBusy\}/, 'manual proof is gated by phase and quote flight');
+  assert.match(src, /onClick=\{openManualProof\}/, 'manual proof quotes the promo before recording (D-2581)');
   assert.match(src, /ox-checkout__mobile-bar/, 'mobile sticky pay bar exists');
   assert.match(app, /PageShell hideFooter><CheckoutPage/, 'marketing footer is deleted on checkout');
   assert.match(src, /ox-checkout__footer/, 'minimal legal footer replaces it');

@@ -16,9 +16,9 @@ export default function AdminErrorState({ title, message, onRetry }) {
   const { t } = useTranslation();
   return (
     <div className="rounded-lg border border-red-900/60 bg-red-950/30 p-6 text-center">
-      <AlertCircle size={28} className="mx-auto text-red-400" />
+      <AlertCircle size={28} className="mx-auto text-fg-red-muted" />
       {title && <h3 className="mt-2 text-base font-semibold text-white">{title}</h3>}
-      <p className="mt-1 text-sm text-gray-300">
+      <p className="mt-1 text-sm text-fg-gray">
         {message || t('common.failedToLoad')}
       </p>
       {onRetry && (

@@ -1,3 +1,4 @@
+import { SkeletonTable } from '../components/ui/Skeleton';
 import PwaRuntime from '../components/PwaRuntime';
 import { Suspense } from 'react';
 import { lazyWithRetry } from '../utils/lazyWithRetry';
@@ -139,9 +140,12 @@ const Moderation = lazyWithRetry(() => import('./pages/Moderation'));
 const SkillsManager = lazyWithRetry(() => import('./pages/SkillsManager'));
 const LicensesManager = lazyWithRetry(() => import('./pages/LicensesManager'));
 const CountryAccess = lazyWithRetry(() => import('./pages/CountryAccess'));
+const WritingAssistantAdmin = lazyWithRetry(() => import('./pages/WritingAssistantAdmin'));
+const PromoLifecycleAdmin = lazyWithRetry(() => import('./pages/PromoLifecycleAdmin'));
 const CreditCashbackStationsAdmin = lazyWithRetry(() => import('./pages/CreditCashbackStationsAdmin'));
 const OxsteedVerifyAdmin = lazyWithRetry(() => import('./pages/OxsteedVerifyAdmin'));
 const OxsteedLogisticsAdmin = lazyWithRetry(() => import('./pages/OxsteedLogisticsAdmin'));
+const LocalEconomyAdmin = lazyWithRetry(() => import('./pages/LocalEconomyAdmin'));
 const ContentRemovals = lazyWithRetry(() => import('./pages/ContentRemovals'));
 const SupportTickets = lazyWithRetry(() => import('./pages/SupportTickets'));
 const SupportCallbacks = lazyWithRetry(() => import('./pages/SupportCallbacks'));
@@ -229,8 +233,8 @@ function AdminGuard({ children, superOnly = false }) {
   const { t } = useTranslation();
 
   if (loading) return (
-    <div className="h-screen flex items-center justify-center">
-      <div className="animate-spin w-8 h-8 border-4 border-orange-500 border-t-transparent rounded-full" />
+    <div className="min-h-screen p-6">
+      <SkeletonTable rows={8} />
     </div>
   );
 
@@ -326,9 +330,12 @@ export default function AdminApp() {
           <Route path={adminRoute('skills').relative} element={<GrantGuard grant={adminRoute('skills').grant}><SkillsManager /></GrantGuard>} />
           <Route path={adminRoute('licenses').relative} element={<GrantGuard grant={adminRoute('licenses').grant}><LicensesManager /></GrantGuard>} />
           <Route path={adminRoute('countryAccess').relative} element={<GrantGuard grant={adminRoute('countryAccess').grant}><CountryAccess /></GrantGuard>} />
+          <Route path={adminRoute('writingAssistant').relative} element={<GrantGuard grant={adminRoute('writingAssistant').grant}><WritingAssistantAdmin /></GrantGuard>} />
+          <Route path={adminRoute('promoLifecycle').relative} element={<GrantGuard grant={adminRoute('promoLifecycle').grant}><PromoLifecycleAdmin /></GrantGuard>} />
           <Route path={adminRoute('creditCashbackStations').relative} element={<GrantGuard grant={adminRoute('creditCashbackStations').grant}><CreditCashbackStationsAdmin /></GrantGuard>} />
           <Route path={adminRoute('oxsteedVerify').relative} element={<GrantGuard grant={adminRoute('oxsteedVerify').grant}><OxsteedVerifyAdmin /></GrantGuard>} />
           <Route path={adminRoute('oxsteedLogistics').relative} element={<GrantGuard grant={adminRoute('oxsteedLogistics').grant}><OxsteedLogisticsAdmin /></GrantGuard>} />
+          <Route path={adminRoute('localEconomy').relative} element={<GrantGuard grant={adminRoute('localEconomy').grant}><LocalEconomyAdmin /></GrantGuard>} />
           <Route path={adminRoute('contentRemovals').relative} element={<GrantGuard grant={adminRoute('contentRemovals').grant}><ContentRemovals /></GrantGuard>} />
           <Route path={adminRoute('mediaFlags').relative} element={<GrantGuard grant={adminRoute('mediaFlags').grant}><MediaFlags /></GrantGuard>} />
           <Route path={adminRoute('accessRequests').relative} element={<GrantGuard grant={adminRoute('accessRequests').grant}><AccessRequestsQueue /></GrantGuard>} />

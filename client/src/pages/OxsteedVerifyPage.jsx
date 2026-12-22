@@ -4,6 +4,7 @@ import api from '../api/axios';
 import './OxsteedVerifyPage.css';
 import QRCodeStyling from 'qr-code-styling';
 import PinSettingsSection from '../components/pins/PinSettingsSection';
+import { Link } from 'react-router-dom';
 
 // OxSteed Verify identity center (approved spec 2026-12-15).
 // Tier, credential, consent receipts, revoke and delete, trusted
@@ -30,6 +31,14 @@ export default function OxsteedVerifyPage() {
   const [stationDecide, setStationDecide] = useState({
     stationId: '', note: '', currentPassword: '', totpCode: '',
   });
+  const [printStationId, setPrintStationId] = useState('');
+  const [printJobs, setPrintJobs] = useState([]);
+  const [printQueue, setPrintQueue] = useState({ stations: [], jobs: [] });
+  const [printCred, setPrintCred] = useState({ currentPassword: '', totpCode: '' });
+  const [paymentCollected, setPaymentCollected] = useState({});
+  const [assistedSettle, setAssistedSettle] = useState({
+    sessionId: '', referralCode: '', oxsteedId: '',
+  });
   const [tier3, setTier3] = useState({
     kind: 'business', evidenceRef: '', stationId: '',
     bondAttested: false, trainingAttested: false,
@@ -41,6 +50,12 @@ export default function OxsteedVerifyPage() {
       setData(res.data);
       const rec = await api.get('/verify/recovery').catch(() => null);
       setRecoveryRequests(rec?.data?.requests || []);
+      const jobs = await api.get('/verify/print-jobs').catch(() => null);
+      setPrintJobs(jobs?.data?.jobs || []);
+      const queue = await api.get('/verify/print-jobs/station-queue').catch(() => null);
+      if (queue?.data) setPrintQueue({
+        stations: queue.data.stations || [], jobs: queue.data.jobs || [],
+      });
       const station = await api.get('/verify/recovery/station-pending').catch(() => null);
       if (station?.data) {
         setStationQueue({ stations: station.data.stations || [], requests: [] });
@@ -83,6 +98,7 @@ export default function OxsteedVerifyPage() {
       <h1>{t('oxsteedVerify.title')}</h1>
       <p>{t('oxsteedVerify.subtitle')}</p>
       <p><strong>{t('oxsteedVerify.notGov')}</strong></p>
+      <p><Link to="/verify/products">{t('oxsteedVerify.viewProducts')}</Link></p>
       <label>
         <input type="checkbox" checked={assisted} onChange={(e) => setAssisted(e.target.checked)} />
         {' '}{t('oxsteedVerify.assistedMode')}
@@ -177,26 +193,65 @@ export default function OxsteedVerifyPage() {
             <h2>{t('oxsteedVerify.credentialsTitle')}</h2>
             <p>{capabilities.printedCardNextFree
               ? t('oxsteedVerify.printedFree')
-              : (capabilities.printedCardAvailable
-                ? t('oxsteedVerify.printedReissueFree')
-                : t('oxsteedVerify.printedReissueUnavailable'))}</p>
+              : ((capabilities.printedCardNextPriceMinor ?? capabilities.printedCardPriceMinor) > 0
+                ? t('oxsteedVerify.printedPaidStation', {
+                  price: ((capabilities.printedCardNextPriceMinor
+                    ?? capabilities.printedCardPriceMinor) / 100).toFixed(2),
+                  currency: capabilities.printedCardCurrency || 'USD',
+                })
+                : t('oxsteedVerify.printedReissueFree'))}</p>
+            {!capabilities.printedCardNextFree
+              && (capabilities.printedCardNextPriceMinor ?? 0) > 0 && (
+              <div className="verify-form">
+                <label>{t('oxsteedVerify.printedStationId')}
+                  <input value={printStationId} required
+                    onChange={(e) => setPrintStationId(e.target.value)} />
+                </label>
+              </div>
+            )}
             <div className="verify-actions">
               {[['qr', 'issueQr'],
+                ...(capabilities.walletAppleAvailable
+                  ? [['wallet_apple', 'issueWalletApple']] : []),
+                ...(capabilities.walletGoogleAvailable
+                  ? [['wallet_google', 'issueWalletGoogle']] : []),
                 ...(capabilities.printedCardAvailable
                   ? [['printed_card', 'issuePrinted']] : [])]
                 .map(([kind, label]) => (
                   <button key={kind} type="button" onClick={async () => {
                     const out = await run(async () => {
-                      const res = await api.post('/verify/credentials', { kind });
+                      const res = await api.post('/verify/credentials', {
+                        kind,
+                        stationId: kind === 'printed_card' && printStationId
+                          ? printStationId : null,
+                      });
                       return res.data;
                     }, identity.oxsteedId);
-                    if (out) setIssued(out);
+                    if (!out) return;
+                    if (out.walletPass?.passBase64) {
+                      const bytes = Uint8Array.from(
+                        atob(out.walletPass.passBase64), (c) => c.charCodeAt(0));
+                      const url = URL.createObjectURL(new Blob([bytes], {
+                        type: out.walletPass.contentType,
+                      }));
+                      const a = document.createElement('a');
+                      a.href = url; a.download = out.walletPass.fileName;
+                      a.click(); URL.revokeObjectURL(url);
+                      setNotice(t('oxsteedVerify.walletDownloaded'));
+                    } else if (out.walletPass?.saveUrl) {
+                      window.open(out.walletPass.saveUrl, '_blank', 'noopener');
+                      setNotice(t('oxsteedVerify.walletDownloaded'));
+                    } else if (out.printJob?.paymentStatus === 'due') {
+                      setNotice(t('oxsteedVerify.printedOrdered'));
+                    } else if (out.token) {
+                      setIssued(out);
+                    }
                   }}>
                     {t(`oxsteedVerify.${label}`)}
                   </button>
                 ))}
             </div>
-            {issued && (
+            {issued && issued.token && (
               <div>
                 <div ref={(el) => {
                   if (el && !el.firstChild) {
@@ -207,6 +262,35 @@ export default function OxsteedVerifyPage() {
                 <p>{t(`oxsteedVerify.tier${identity.tier}`)} · {t('oxsteedVerify.notGov')}</p>
                 <p className="verify-token">{issued.token}</p>
               </div>
+            )}
+            {printJobs.length > 0 && (
+              <>
+                <h3>{t('oxsteedVerify.printJobsTitle')}</h3>
+                <ul className="verify-list">
+                  {printJobs.map((job) => (
+                    <li key={job.id}>
+                      <span>
+                        {job.status === 'queued' && t('oxsteedVerify.printJobQueued')}
+                        {job.status === 'printed' && t('oxsteedVerify.printJobPrinted')}
+                        {job.status === 'cancelled' && t('oxsteedVerify.printJobCancelled')}
+                        {' · '}
+                        {job.paymentStatus === 'due' && t('oxsteedVerify.paymentDue')}
+                        {job.paymentStatus === 'paid_at_station' && t('oxsteedVerify.paymentPaid')}
+                        {(job.paymentStatus === 'free' || job.paymentStatus === 'waived')
+                          && t('oxsteedVerify.paymentFree')}
+                        {job.priceMinor > 0
+                          ? ` · ${(job.priceMinor / 100).toFixed(2)} ${job.currencyCode}` : ''}
+                      </span>
+                      {job.status === 'queued' && (
+                        <button type="button" onClick={() => run(
+                          () => api.post(`/verify/print-jobs/${job.id}/cancel`, {}))}>
+                          {t('oxsteedVerify.cancelPrintJob')}
+                        </button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </>
             )}
             <ul className="verify-list">
               {(data.credentials || []).map((c) => (
@@ -455,6 +539,98 @@ export default function OxsteedVerifyPage() {
               </ul>
             </>
           )}
+        </section>
+      )}
+
+      {printQueue.stations.length > 0 && (
+        <section className="verify-card">
+          <h2>{t('oxsteedVerify.stationPrintTitle')}</h2>
+          <p>{t('oxsteedVerify.stationPrintBody')}</p>
+          <div className="verify-form">
+            <label>{t('oxsteedVerify.currentPassword')}
+              <input type="password" required value={printCred.currentPassword}
+                onChange={(e) => setPrintCred({ ...printCred, currentPassword: e.target.value })} />
+            </label>
+            <label>{t('oxsteedVerify.totpCode')}
+              <input inputMode="numeric" value={printCred.totpCode}
+                onChange={(e) => setPrintCred({ ...printCred, totpCode: e.target.value })} />
+            </label>
+          </div>
+          <ul className="verify-list">
+            {printQueue.jobs.map((job) => (
+              <li key={job.id}>
+                <span>{job.oxsteedId} · {t(`oxsteedVerify.tier${job.tier}`)}
+                  {job.priceMinor > 0
+                    ? ` · ${(job.priceMinor / 100).toFixed(2)} ${job.currencyCode}` : ''}
+                  {' · '}{job.paymentStatus === 'due'
+                    ? t('oxsteedVerify.paymentDue') : t('oxsteedVerify.paymentFree')}</span>
+                <span className="verify-actions">
+                  {job.paymentStatus === 'due' && (
+                    <label>
+                      <input type="checkbox"
+                        checked={Boolean(paymentCollected[job.id])}
+                        onChange={(e) => setPaymentCollected({
+                          ...paymentCollected, [job.id]: e.target.checked,
+                        })} />
+                      {' '}{t('oxsteedVerify.paymentCollected')}
+                    </label>
+                  )}
+                  <button type="button" onClick={async () => {
+                    const out = await run(async () => {
+                      const res = await api.post(`/verify/print-jobs/${job.id}/printed`, {
+                        paymentCollected: Boolean(paymentCollected[job.id]),
+                        currentPassword: printCred.currentPassword,
+                        totpCode: printCred.totpCode,
+                      });
+                      return res.data;
+                    });
+                    if (out?.printedCard?.qrToken) {
+                      setIssued({ token: out.printedCard.qrToken });
+                    }
+                  }}>
+                    {t('oxsteedVerify.markPrinted')}
+                  </button>
+                </span>
+              </li>
+            ))}
+          </ul>
+          <h3>{t('oxsteedVerify.assistedSettleTitle')}</h3>
+          <form className="verify-form" onSubmit={(e) => e.preventDefault()}>
+            <label>{t('oxsteedVerify.stationId')}
+              <input value={assistedSettle.sessionId} required
+                onChange={(e) => setAssistedSettle({
+                  ...assistedSettle, sessionId: e.target.value,
+                })} />
+            </label>
+            <label>{t('oxsteedVerify.referralCode')}
+              <input value={assistedSettle.referralCode} required
+                onChange={(e) => setAssistedSettle({
+                  ...assistedSettle, referralCode: e.target.value,
+                })} />
+            </label>
+            <label>{t('oxsteedVerify.yourId')}
+              <input value={assistedSettle.oxsteedId}
+                onChange={(e) => setAssistedSettle({
+                  ...assistedSettle, oxsteedId: e.target.value,
+                })} />
+            </label>
+            <div className="verify-actions">
+              {[['pass', 'settlePass'], ['fail', 'settleFail'], ['review', 'settleReview']]
+                .map(([verdict, label]) => (
+                  <button key={verdict} type="button" onClick={() => run(
+                    () => api.post(
+                      `/verify/assisted-sessions/${assistedSettle.sessionId}/settle`, {
+                        referralCode: assistedSettle.referralCode,
+                        verdict,
+                        oxsteedId: assistedSettle.oxsteedId || null,
+                        currentPassword: printCred.currentPassword,
+                        totpCode: printCred.totpCode,
+                      }))}>
+                    {t(`oxsteedVerify.${label}`)}
+                  </button>
+                ))}
+            </div>
+          </form>
         </section>
       )}
 

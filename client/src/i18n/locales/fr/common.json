@@ -1707,9 +1707,14 @@
     "services": "Services",
     "help": "Aide",
     "compactTagline": "Aide locale, restauration et services aux entreprises.",
-    "teamAccess": "Accès à l’équipe (Vortex)",
+    "teamAccess": "Accès à l’équipe",
     "creditTerms": "Conditions d’OxSteed Credit",
     "yourAccess": "Votre OxSteed",
+    "verification": "Vérification",
+    "yourBusinessWorkspace": "Votre espace entreprise",
+    "needHand": "Besoin d'aide ?",
+    "needHandBody": "Discutez avec le support, ou joignez-nous à l'e-mail et au téléphone ci-dessus.",
+    "chatWithSupport": "Discuter avec le support",
     "systemStatus": "État du système"
   },
   "nav": {

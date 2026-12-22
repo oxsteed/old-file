@@ -45,7 +45,7 @@ const SectionCard: React.FC<SectionCardProps> = ({
               {title}
             </h2>
           )}
-          {subtitle && <p className="text-sm text-gray-400 mt-0.5">{subtitle}</p>}
+          {subtitle && <p className="text-sm text-fg-gray-muted mt-0.5">{subtitle}</p>}
         </div>
         {headerAction && <div className="flex-shrink-0">{headerAction}</div>}
       </div>

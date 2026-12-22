@@ -70,11 +70,11 @@ function TypeIcon({ type }: { type: string }) {
 
 function typeBg(type: string): string {
   switch (type) {
-    case 'helper':   return 'bg-emerald-500/15 text-emerald-400';
-    case 'job':      return 'bg-orange-500/15 text-orange-400';
-    case 'tool':     return 'bg-blue-500/15 text-blue-400';
-    case 'business': return 'bg-purple-500/15 text-purple-400';
-    default:         return 'bg-zinc-500/15 text-zinc-400';
+    case 'helper':   return 'bg-emerald-500/15 text-fg-emerald-muted';
+    case 'job':      return 'bg-orange-500/15 text-fg-orange-muted';
+    case 'tool':     return 'bg-blue-500/15 text-fg-blue-muted';
+    case 'business': return 'bg-purple-500/15 text-fg-purple-muted';
+    default:         return 'bg-zinc-500/15 text-fg-zinc-muted';
   }
 }
 
@@ -110,7 +110,7 @@ function ResultCard({ item }: { item: DiscoverItem }) {
         </div>
 
         {item.subtitle && (
-          <p className="text-xs text-zinc-400 mt-0.5 line-clamp-2">{item.subtitle}</p>
+          <p className="text-xs text-fg-zinc-muted mt-0.5 line-clamp-2">{item.subtitle}</p>
         )}
 
         <div className="flex items-center gap-3 mt-2 flex-wrap">
@@ -118,19 +118,19 @@ function ResultCard({ item }: { item: DiscoverItem }) {
             <span className="text-xs text-zinc-500">{item.meta}</span>
           )}
           {item.rating != null && item.rating > 0 && (
-            <span className="flex items-center gap-1 text-xs text-yellow-400">
+            <span className="flex items-center gap-1 text-xs text-fg-yellow-muted">
               <Star className="w-3 h-3 fill-yellow-400" />
               {item.rating.toFixed(1)}
               {item.reviewCount ? <span className="text-zinc-500">({item.reviewCount})</span> : null}
             </span>
           )}
           {item.verified && (
-            <span className="flex items-center gap-1 text-xs text-emerald-400">
+            <span className="flex items-center gap-1 text-xs text-fg-emerald-muted">
               <ShieldCheck className="w-3 h-3" /> {verifiedLabel}
             </span>
           )}
           {item.priceHint && (
-            <span className="text-xs font-semibold text-orange-400">{item.priceHint}</span>
+            <span className="text-xs font-semibold text-fg-orange-muted">{item.priceHint}</span>
           )}
           <span className={`text-xs px-2 py-0.5 rounded-full font-medium capitalize ${typeBg(item.type)}`}>
             {typeLabel}
@@ -139,7 +139,7 @@ function ResultCard({ item }: { item: DiscoverItem }) {
       </div>
 
       {/* CTA hint */}
-      <span className="flex-shrink-0 text-xs font-semibold text-orange-400 self-center">
+      <span className="flex-shrink-0 text-xs font-semibold text-fg-orange-muted self-center">
         {item.primaryAction ?? t('discoverPage.viewAction')} →
       </span>
     </Link>
@@ -259,7 +259,7 @@ export default function DiscoverPage() {
           <h1 className="text-3xl font-black tracking-tight mb-2">
             {t('discoverPage.title')}
           </h1>
-          <p className="text-zinc-400 text-sm">
+          <p className="text-fg-zinc-muted text-sm">
             {t('discoverPage.subtitle')}
           </p>
         </div>
@@ -277,7 +277,7 @@ export default function DiscoverPage() {
             ariaLabel={t('discoverPage.searchPlaceholder')}
           />
           {loading && (
-            <Loader2 className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-orange-400 animate-spin" />
+            <Loader2 className="absolute right-4 top-1/2 -translate-y-1/2 w-5 h-5 text-fg-orange-muted animate-spin" />
           )}
         </form>
 
@@ -294,7 +294,7 @@ export default function DiscoverPage() {
                   className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition
                     ${filter === value
                       ? 'bg-orange-500 border-orange-500 text-white'
-                      : 'border-white/[0.08] text-zinc-400 hover:border-orange-500/30 hover:text-white'
+                      : 'border-white/[0.08] text-fg-zinc-muted hover:border-orange-500/30 hover:text-white'
                     }`}
               >
                   {t(label)} {count > 0 && <span className="opacity-60 ml-1">{count}</span>}
@@ -306,7 +306,7 @@ export default function DiscoverPage() {
 
         {/* Error */}
         {error && (
-          <div className="flex items-center gap-2 text-sm text-red-400 bg-red-500/10 border border-red-500/20 rounded-xl px-4 py-3 mb-6">
+          <div className="flex items-center gap-2 text-sm text-fg-red-muted bg-red-500/10 border border-red-500/20 rounded-xl px-4 py-3 mb-6">
             <AlertCircle className="w-4 h-4 flex-shrink-0" />
             {error}
           </div>

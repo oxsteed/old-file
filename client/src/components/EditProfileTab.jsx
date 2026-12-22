@@ -16,6 +16,7 @@ import ProfileStudioShell from './profileStudio/ProfileStudioShell';
 import ProfileMediaSection from './profileStudio/ProfileMediaSection';
 import PriceGuidance from './PriceGuidance';
 import QuickProfileDrafter from './quick/QuickProfileDrafter';
+import WritingAssistant from './writing/WritingAssistant';
 import ProfilePreviewCard from './profileStudio/ProfilePreviewCard';
 import HelperAvailabilityEditor from './HelperAvailabilityEditor';
 import { LAUNCH_VISIBILITY } from '../utils/launchScope';
@@ -44,7 +45,7 @@ function PerItemSaveCallout({ section }) {
   const key = perItemSaveKeyForSection(section);
   if (!key) return null;
   return (
-    <div className="rounded-xl border border-orange-500/30 bg-orange-500/10 p-3 text-sm text-gray-300 mb-4" role="note">
+    <div className="rounded-xl border border-orange-500/30 bg-orange-500/10 p-3 text-sm text-fg-gray mb-4" role="note">
       <span className="font-bold text-white">{t('profileStudio.perItemSaveLabel')}</span>{' '}
       {t(key)}
     </div>
@@ -536,7 +537,7 @@ export default function EditProfileTab() {
         toast.error((toastObj) => (
           <span>
             {t('helperDashboard.listingRequiresIdentity')}{' '}
-            <Link to="/verify-identity" onClick={() => toast.dismiss(toastObj.id)} className="font-semibold text-orange-400 underline hover:text-orange-300">
+            <Link to="/verify-identity" onClick={() => toast.dismiss(toastObj.id)} className="font-semibold text-fg-orange-muted underline hover:text-fg-orange">
               {t('helperDashboard.verifyId')}
             </Link>
           </span>
@@ -676,7 +677,7 @@ export default function EditProfileTab() {
       href={publicHref}
       target="_blank"
       rel="noopener noreferrer"
-      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500/10 text-orange-400 hover:bg-orange-500/20 transition border border-orange-500/30 text-sm font-semibold whitespace-nowrap" data-track="ui.c78adb519b.1"
+      className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-orange-500/10 text-fg-orange-muted hover:bg-orange-500/20 transition border border-orange-500/30 text-sm font-semibold whitespace-nowrap" data-track="ui.c78adb519b.1"
     >
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
         <path d="M18 13v6a2 2 0 01-2 2H5a2 2 0 01-2-2V8a2 2 0 012-2h6"/><polyline points="15 3 21 3 21 9"/>
@@ -731,7 +732,7 @@ export default function EditProfileTab() {
             <button
               type="button"
               onClick={copyProfileLink}
-              className="mt-3 text-xs font-semibold px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 transition"
+              className="mt-3 text-xs font-semibold px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-fg-gray transition"
               data-track="ui.c78adb519b.16"
             >
               {t('profileStudio.copyLink')}
@@ -767,6 +768,7 @@ export default function EditProfileTab() {
         <Textarea label={t('helperDashboard.bio')} rows={5} value={core.bio_long}
           onChange={e => setCore({ ...core, bio_long: e.target.value })}
           placeholder={t('helperDashboard.bioPlaceholder')} maxLength={1500} />
+        <WritingAssistant value={core.bio_long} onChange={(bio_long) => setCore((c) => ({ ...c, bio_long }))} surface="profiles" />
         <p className="text-right text-xs text-gray-500 -mt-2">
           {t('profileStudio.charCount', { count: (core.bio_long || '').length, max: 1500 })}
         </p>
@@ -828,7 +830,7 @@ export default function EditProfileTab() {
           <input type="checkbox" id="avail-now" checked={!!core.is_available_now}
             onChange={e => setCore({ ...core, is_available_now: e.target.checked })}
             className="accent-orange-500" data-track="ui.c78adb519b.3" />
-          <label htmlFor="avail-now" className="text-sm text-gray-300">{t('helperDashboard.availableNow')}</label>
+          <label htmlFor="avail-now" className="text-sm text-fg-gray">{t('helperDashboard.availableNow')}</label>
         </div>
       </form>
     );
@@ -838,7 +840,7 @@ export default function EditProfileTab() {
     // Everything here saves through saveCore (PUT /helper-profile/core).
     const renderDetailList = (field, titleKey, emptyKey, addKey) => (
       <div>
-        <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2">{t(titleKey)}</p>
+        <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wider mb-2">{t(titleKey)}</p>
         {(core[field] || []).length === 0 && <p className="text-gray-600 text-sm mb-2">{t(emptyKey)}</p>}
         <div className="space-y-2 mb-3">
           {(core[field] || []).map((item, i) => (
@@ -875,13 +877,13 @@ export default function EditProfileTab() {
             <input type="checkbox" id="qual-licensed" checked={!!core.is_licensed}
               onChange={e => setCore({ ...core, is_licensed: e.target.checked })}
               className="accent-orange-500" data-track="ui.c78adb519b.9" />
-            <label htmlFor="qual-licensed" className="text-sm text-gray-300">{t('helperDashboard.licensedLabel')}</label>
+            <label htmlFor="qual-licensed" className="text-sm text-fg-gray">{t('helperDashboard.licensedLabel')}</label>
           </div>
           <div className="flex items-center gap-2">
             <input type="checkbox" id="qual-insured" checked={!!core.is_insured}
               onChange={e => setCore({ ...core, is_insured: e.target.checked })}
               className="accent-orange-500" data-track="ui.c78adb519b.10" />
-            <label htmlFor="qual-insured" className="text-sm text-gray-300">{t('helperDashboard.insuredLabel')}</label>
+            <label htmlFor="qual-insured" className="text-sm text-fg-gray">{t('helperDashboard.insuredLabel')}</label>
           </div>
         </div>
         {renderDetailList('license_details', 'helperDashboard.licensesTitle', 'helperDashboard.noLicenses', 'helperDashboard.addLicenseBtn')}
@@ -897,8 +899,8 @@ export default function EditProfileTab() {
             <div
               className={`rounded-xl border p-3 text-sm ${
                 verified
-                  ? 'border-emerald-700/50 bg-emerald-950/30 text-gray-300'
-                  : 'border-amber-700/50 bg-amber-950/30 text-gray-300'
+                  ? 'border-emerald-700/50 bg-emerald-950/30 text-fg-gray'
+                  : 'border-amber-700/50 bg-amber-950/30 text-fg-gray'
               }`}
               role="note"
             >
@@ -912,7 +914,7 @@ export default function EditProfileTab() {
               ) : (
                 <p>
                   {t('profileStudio.idNotVerifiedLine')}{' '}
-                  <Link to="/verify-identity" className="font-semibold text-orange-400 underline hover:text-orange-300">
+                  <Link to="/verify-identity" className="font-semibold text-fg-orange-muted underline hover:text-fg-orange">
                     {t('helperDashboard.verifyId')}
                   </Link>
                 </p>
@@ -944,7 +946,7 @@ export default function EditProfileTab() {
               {editingServiceId === s.id ? (
                 <form onSubmit={saveEditService} className="space-y-3" data-track="ui.c78adb519b.4">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-orange-400 uppercase tracking-wider">{t('helperDashboard.editServiceHeader')}</p>
+                    <p className="text-xs font-semibold text-fg-orange-muted uppercase tracking-wider">{t('helperDashboard.editServiceHeader')}</p>
                     <div className="flex gap-2">
                       <Btn type="button" variant="secondary" onClick={cancelEditService}>{t('common.cancel')}</Btn>
                       <Btn type="submit">{t('common.save')}</Btn>
@@ -975,7 +977,7 @@ export default function EditProfileTab() {
                     <div className="flex items-center gap-2 pt-5">
                       <input type="checkbox" id={`popular-edit-${s.id}`} checked={editSvc.popular}
                         onChange={e => setEditSvc({ ...editSvc, popular: e.target.checked })} className="accent-orange-500" data-track="ui.c78adb519b.5" />
-                      <label htmlFor={`popular-edit-${s.id}`} className="text-sm text-gray-300">{t('helperDashboard.markPopular')}</label>
+                      <label htmlFor={`popular-edit-${s.id}`} className="text-sm text-fg-gray">{t('helperDashboard.markPopular')}</label>
                     </div>
                   </div>
                 </form>
@@ -984,7 +986,7 @@ export default function EditProfileTab() {
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-white">{s.name}</p>
                     <p className="text-xs text-gray-500">{s.category} · ${s.price} / {s.price_unit}</p>
-                    {s.description && <p className="text-xs text-gray-400 mt-1">{s.description}</p>}
+                    {s.description && <p className="text-xs text-fg-gray-muted mt-1">{s.description}</p>}
                   </div>
                   <div className="flex flex-shrink-0 gap-2">
                     <Btn variant="secondary" type="button" onClick={() => beginEditService(s)}>{t('common.edit')}</Btn>
@@ -996,7 +998,7 @@ export default function EditProfileTab() {
           ))}
         </div>
         <form onSubmit={addService} className="space-y-3 border-t border-gray-800 pt-4" data-track="ui.c78adb519b.6">
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{t('helperDashboard.addServiceHeader')}</p>
+          <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wider">{t('helperDashboard.addServiceHeader')}</p>
           <Input label={t('helperDashboard.serviceName')} value={newSvc.name}
             onChange={e => setNewSvc({ ...newSvc, name: e.target.value })}
             placeholder={t('helperDashboard.serviceNamePlaceholder')} required />
@@ -1022,7 +1024,7 @@ export default function EditProfileTab() {
             <div className="flex items-center gap-2 pt-5">
               <input type="checkbox" id="popular" checked={newSvc.popular}
                 onChange={e => setNewSvc({ ...newSvc, popular: e.target.checked })} className="accent-orange-500" data-track="ui.c78adb519b.7" />
-              <label htmlFor="popular" className="text-sm text-gray-300">{t('helperDashboard.markPopular')}</label>
+              <label htmlFor="popular" className="text-sm text-fg-gray">{t('helperDashboard.markPopular')}</label>
             </div>
           </div>
           <Btn type="submit">{t('helperDashboard.addServiceBtn')}</Btn>
@@ -1043,7 +1045,7 @@ export default function EditProfileTab() {
           <p className="text-xs text-gray-500 mb-4">{t('profileStudio.endorsementsNote')}</p>
         )}
         <form onSubmit={addSkill} className="space-y-3 border-t border-gray-800 pt-4" data-track="ui.c78adb519b.11">
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{t('helperDashboard.addSkillHeader')}</p>
+          <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wider">{t('helperDashboard.addSkillHeader')}</p>
           <Select label={t('helperDashboard.skillCategory')} value={newSkill.category_id}
             onChange={e => setNewSkill({ ...newSkill, category_id: e.target.value })} required>
             <option value="">{t('helperDashboard.skillCategoryPlaceholder')}</option>
@@ -1071,7 +1073,7 @@ export default function EditProfileTab() {
               {editingFaqId === f.id ? (
                 <form onSubmit={saveEditFaq} className="space-y-3" data-track="ui.c78adb519b.8">
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-orange-400 uppercase tracking-wider">{t('helperDashboard.editFaqHeader')}</p>
+                    <p className="text-xs font-semibold text-fg-orange-muted uppercase tracking-wider">{t('helperDashboard.editFaqHeader')}</p>
                     <div className="flex gap-2">
                       <Btn type="button" variant="secondary" onClick={cancelEditFaq}>{t('common.cancel')}</Btn>
                       <Btn type="submit">{t('common.save')}</Btn>
@@ -1099,7 +1101,7 @@ export default function EditProfileTab() {
           ))}
         </div>
         <form onSubmit={addFaq} className="space-y-3 border-t border-gray-800 pt-4" data-track="ui.c78adb519b.9">
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{t('helperDashboard.addFaqHeader')}</p>
+          <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wider">{t('helperDashboard.addFaqHeader')}</p>
           <Input label={t('helperDashboard.questionLabel')} value={newFaq.question}
             onChange={e => setNewFaq({ ...newFaq, question: e.target.value })}
             placeholder={t('helperDashboard.questionPlaceholder')} required />
@@ -1120,7 +1122,7 @@ export default function EditProfileTab() {
               {editingPolicyId === p.id ? (
                 <form onSubmit={saveEditPolicy} className="space-y-3" data-track="ui.c78adb519b.10" data-track-private>
                   <div className="flex flex-wrap items-center justify-between gap-2">
-                    <p className="text-xs font-semibold text-orange-400 uppercase tracking-wider">{t('helperDashboard.editPolicyHeader')}</p>
+                    <p className="text-xs font-semibold text-fg-orange-muted uppercase tracking-wider">{t('helperDashboard.editPolicyHeader')}</p>
                     <div className="flex gap-2">
                       <Btn type="button" variant="secondary" onClick={cancelEditPolicy}>{t('common.cancel')}</Btn>
                       <Btn type="submit">{t('common.save')}</Btn>
@@ -1155,7 +1157,7 @@ export default function EditProfileTab() {
           ))}
         </div>
         <form onSubmit={addPolicy} className="space-y-3 border-t border-gray-800 pt-4" data-track="ui.c78adb519b.11" data-track-private>
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{t('helperDashboard.addPolicyHeader')}</p>
+          <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wider">{t('helperDashboard.addPolicyHeader')}</p>
           <Input label={t('helperDashboard.policyTitle')} value={newPol.title}
             onChange={e => setNewPol({ ...newPol, title: e.target.value })}
             placeholder={t('helperDashboard.policyTitlePlaceholder')} required />
@@ -1188,7 +1190,7 @@ export default function EditProfileTab() {
                 <img src={g.url} alt={g.caption || t('helperDashboard.workPhoto')} className="w-full h-full object-cover"
                   onError={() => setFailedImages(p => ({ ...p, [g.id]: true }))} />
               ) : (
-                <div className="absolute inset-0 flex items-center justify-center bg-gray-700 text-gray-400 text-xs text-center p-2">
+                <div className="absolute inset-0 flex items-center justify-center bg-gray-700 text-fg-gray-muted text-xs text-center p-2">
                   <span>{t('helperDashboard.imageLoadError') || 'Image failed to load'}</span>
                 </div>
               )}
@@ -1225,7 +1227,7 @@ export default function EditProfileTab() {
             }} />
         </div>
         <form onSubmit={addImage} className="space-y-3 border-t border-gray-800 pt-4" data-track="ui.c78adb519b.13">
-          <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider">{t('helperDashboard.addPhotoHeader')}</p>
+          <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wider">{t('helperDashboard.addPhotoHeader')}</p>
           <Input label={t('helperDashboard.imageUrl')} type="url" value={newImg.url}
             onChange={e => setNewImg({ ...newImg, url: e.target.value })}
             placeholder={t('helperDashboard.imageUrlPlaceholder')} required disabled={uploadingImage} />
@@ -1244,7 +1246,7 @@ export default function EditProfileTab() {
           <div className="flex items-center justify-between gap-3">
             <div>
               <p className="text-sm font-semibold text-white">{t('helperDashboard.listProfilePublicly')}</p>
-              <p className="text-xs text-gray-400 mt-0.5">
+              <p className="text-xs text-fg-gray-muted mt-0.5">
                 {isListed ? t('helperDashboard.listingStatePublished') : t('helperDashboard.listingStateDraft')}
               </p>
             </div>
@@ -1277,7 +1279,7 @@ export default function EditProfileTab() {
             { key: 'show_reviews', label: t('profileStudio.showReviews') },
           ].map(({ key, label }) => (
             <div key={key} className="flex items-center justify-between p-3 bg-gray-800/40 rounded-lg border border-gray-700/40">
-              <label className="text-sm font-medium text-gray-300">{label}</label>
+              <label className="text-sm font-medium text-fg-gray">{label}</label>
               <button
                 type="button"
                 onClick={() => toggleVisibility(key)}

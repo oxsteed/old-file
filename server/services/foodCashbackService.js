@@ -7,7 +7,7 @@
 // every outcome is a durable earn event from slice A.
 //
 // Commission honesty (D-2227): the only platform commission in food
-// today is the card application fee (FOOD_CARD_FEE_BPS, default 0),
+// today is the card application fee (pricing registry food rule, 0 by default),
 // stamped at order creation from the verified PaymentIntent's
 // application_fee_amount. Hosted pay_now, restaurant_credit and
 // oxsteed_credit charge no platform fee and stamp 0. Legacy orders
@@ -98,7 +98,7 @@ function refundedCounterSql(alias) {
 }
 
 function cardFeeBps() {
-  return Math.max(0, Math.min(10000, Number(process.env.FOOD_CARD_FEE_BPS ?? 0) || 0));
+  return Math.max(0, Math.min(10000, require('../pricing/pricingRegistry').currentRule('food', { currency: 'USD' }).rateBps || 0));
 }
 
 // Pure earn-input derivation, exported for unit tests. cashPaidCents
@@ -713,6 +713,21 @@ async function stampExternalFoodRefund(order, grossTargetCents, disputeId = null
       `UPDATE food_orders SET metadata = $2::jsonb, payment_status = $3, updated_at = NOW()
         WHERE id = $1`,
       [fresh.id, JSON.stringify(nextMeta), paymentStatus]);
+    // D-2580: an external partial refund pro-rates the
+    // restaurant-funded promo by the stamped gross fraction in the
+    // same transaction. A lost dispute stamps here too, but its
+    // promo leg runs through applyPromoDispute after this stamp so
+    // the hold/lost/won lifecycle stays in one place.
+    if (!disputeId && totalCents > 0 && cumulative > 0) {
+      await require('./promoRedemptionService').applyPromoValueReturn(client, {
+        surface: 'food', referenceId: fresh.id, kind: 'refund',
+        cumulativeValueCents: cumulative, originalValueCents: totalCents,
+        currencyCode: fresh.currency_code || null,
+        reason: 'order_refunded_external',
+        sourceReference: fresh.stripe_payment_intent_id || null,
+        idempotencyKey: `food-external-refund:${fresh.id}:${cumulative}:promo`,
+      });
+    }
     return cumulative;
   });
   if (stamped == null) return { skipped: 'order_not_found' };
@@ -1237,7 +1252,7 @@ async function sweepFoodCashback({ limit = 100, stripeClient = null } = {}) {
 
 /**
  * Quote-time preview from the real fee math: card mode estimates
- * commission from FOOD_CARD_FEE_BPS on the quoted total (the fee
+ * commission from the pricing registry food rule on the quoted total (the fee
  * actually charged is stamped from the verified intent at order
  * creation); every other mode previews zero platform bonus. A
  * merchant boost previews on any non-cash mode. Guests and related

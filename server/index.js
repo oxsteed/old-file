@@ -22,7 +22,7 @@ const { poolMonitor } = require('./db');
 const redis = require('./utils/redis');
 const { errorHandler } = require('./middleware/errorHandler');
 const logger = require('./utils/logger');
-const { reloadFeeConfig } = require('./services/feeService');
+const pricingService = require('./pricing/pricingService');
 const { getRelease } = require('./utils/release');
 
 // ── MIDDLEWARE ────────────────────────────────────────────────
@@ -32,7 +32,7 @@ const { otelRequestContext } = require('./middleware/otelRequestContext');
 const { attachCsrfToken, validateCsrfToken } = require('./middleware/csrf');
 const { parseAuthIdentity } = require('./middleware/auth');
 const sanitizeInputs = require('./middleware/sanitize');
-const { generalLimiter, authenticatedLimiter, deviceApiLimiter, strictLimiter, channelWebhookLimiter, creditExportLimiter } = require('./middleware/rateLimiter');
+const { generalLimiter, guestReadLimiter, authenticatedLimiter, authenticatedReadLimiter, deviceApiLimiter, strictLimiter, channelWebhookLimiter, creditExportLimiter } = require('./middleware/rateLimiter');
 const { webhookRateLimit } = require('./middleware/webhookAuth');
 const { authenticate, requireRole } = require('./middleware/auth');
 const { requireAdmin } = require('./middleware/adminAuth');
@@ -402,14 +402,17 @@ app.post('/api/delivery/webhooks/phone-relay', webhookRateLimit, express.urlenco
 // and must keep flowing during maintenance) and after CORS (so preflights
 // and the 503 JSON stay readable cross-origin).
 app.use(require('./middleware/maintenanceGate').createMaintenanceGate());
-// Unauthenticated requests: 200 req / 15 min / IP
-// Authenticated requests:   500 req / 15 min / user ID
-// Each limiter skips the other's traffic so they don't double-count.
+// Budgets split by method class (D-2481): guest reads 900 and guest
+// mutations 200 per 15 min per IP; signed-in reads 1800 and mutations
+// 500 per 15 min per user. Each limiter skips the other classes so
+// browsing never exhausts the write budget or the reverse.
+app.use('/api/', guestReadLimiter);
 app.use('/api/', generalLimiter);
 // Paired display credentials get a bounded per-device budget on every API
 // route. This must be global because display tokens are also used by public
 // food feeds and device-authorized order status routes.
 app.use('/api/', deviceApiLimiter);
+app.use('/api/', authenticatedReadLimiter);
 app.use('/api/', authenticatedLimiter);
 // Auth routes apply operation-specific limits once, after body parsing.
 // A shared mount here double-counted login attempts and let session traffic
@@ -631,6 +634,8 @@ app.use('/api/admin/operational-notices', require('./routes/adminOperationalNoti
 app.use('/api/admin/access-control', require('./routes/adminAccessControl'));
 app.use('/api/admin/country-access', require('./routes/adminCountryAccess'));
 app.use('/api/feature-access', require('./routes/featureAccess'));
+app.use('/api/writing-assistant', require('./routes/writingAssistant').router);
+app.use('/api/admin/writing-assistant', require('./routes/writingAssistant').adminRouter);
 app.use('/api/privacy', privacyRoutes);
 app.use('/api/config', configRoutes);
 app.use('/api/price-guidance', priceGuidanceRoutes);
@@ -971,6 +976,10 @@ app.use('/api/notifications/email', emailPreferencesRoutes);
 app.use('/api/notifications/sms', smsNotificationsRoutes);
 app.use('/api/templates', launchGate(), templateRoutes);
 app.use('/api/country-config', countryConfigRoutes);
+// Local Economy Backbone P1 (D-2496): invite-only feature gate applies to
+// /api/local-economy via the access catalog; admin registry is grant-gated.
+app.use('/api/local-economy', require('./routes/localEconomy'));
+app.use('/api/admin/local-economy', require('./routes/adminLocalEconomy'));
 
 // Enterprise monitoring - admin only
 app.use('/api/monitoring', monitoringRoutes);
@@ -1124,9 +1133,12 @@ async function listen() {
 async function startServer() {
   await runtime.prepare();
   try {
-    await reloadFeeConfig();
+    // Warm the pricing registry cache so synchronous charge paths
+    // (job/QR fee, food/invoice fee, verify, station band) quote the
+    // approved DB rules from the first request.
+    await pricingService.loadRules(require('./db'));
   } catch (err) {
-    logger.warn('FeeService initial load failed; using safe defaults', { message: err.message });
+    logger.warn('Pricing registry initial load failed; seed rates apply until first read', { message: err.message });
   }
   // Licence readiness: Credit limits are data (per currency / country).
   // Load them before serving; money paths fail closed (503) until loaded.

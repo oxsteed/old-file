@@ -6,9 +6,9 @@ import { formatCents } from '../../lib/format';
 
 const FREQUENCIES = ['weekly', 'biweekly', 'monthly', 'quarterly', 'annually'];
 const STATUS_COLORS = {
-  active: 'bg-green-700 text-green-100',
-  paused: 'bg-yellow-700 text-yellow-100',
-  cancelled: 'bg-red-700 text-red-100',
+  active: 'ox-badge-success',
+  paused: 'ox-badge-warning',
+  cancelled: 'ox-badge-error',
 };
 
 function fmtCents(cents, currency = 'USD') {
@@ -178,22 +178,22 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
 
       <div className="grid grid-cols-3 gap-3 mb-5">
         <div className="bg-gray-800 border border-gray-700 rounded-lg p-3">
-          <div className="text-xs text-gray-400 mb-1">{tRecurring('activeContracts')}</div>
+          <div className="text-xs text-fg-gray-muted mb-1">{tRecurring('activeContracts')}</div>
           <div className="text-2xl font-bold text-white">{activeContracts.length}</div>
         </div>
         <div className="bg-gray-800 border border-gray-700 rounded-lg p-3">
-          <div className="text-xs text-gray-400 mb-1">{tRecurring('monthlyRecurringRevenue')}</div>
-          <div className="text-lg font-bold text-orange-400">{fmtCents(mrr, currency)}</div>
+          <div className="text-xs text-fg-gray-muted mb-1">{tRecurring('monthlyRecurringRevenue')}</div>
+          <div className="text-lg font-bold text-fg-orange-muted">{fmtCents(mrr, currency)}</div>
         </div>
         <div className="bg-gray-800 border border-gray-700 rounded-lg p-3">
-          <div className="text-xs text-gray-400 mb-1">{tRecurring('dueThisMonth')}</div>
-          <div className="text-2xl font-bold text-yellow-400">{upcomingCount}</div>
+          <div className="text-xs text-fg-gray-muted mb-1">{tRecurring('dueThisMonth')}</div>
+          <div className="text-2xl font-bold text-fg-yellow-muted">{upcomingCount}</div>
         </div>
       </div>
 
       {upcoming.length > 0 && (
         <div className="mb-5">
-          <h3 className="text-sm font-semibold text-yellow-400 mb-2">{tRecurring('dueNext30Days')}</h3>
+          <h3 className="text-sm font-semibold text-fg-yellow-muted mb-2">{tRecurring('dueNext30Days')}</h3>
           <div className="space-y-2">
             {upcoming.map((contract) => (
               <div
@@ -202,11 +202,11 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
               >
                 <div>
                   <span className="font-medium text-white">{contract.client_name}</span>
-                  <span className="text-gray-400 text-sm ms-2">- {contract.description}</span>
+                  <span className="text-fg-gray-muted text-sm ms-2">- {contract.description}</span>
                 </div>
                 <div className="flex items-center gap-3">
-                  <span className="text-orange-400 font-bold">{fmtCents(contract.amount_cents, currency)}</span>
-                  <span className="text-gray-400 text-xs">{contract.next_billing_date?.split('T')[0]}</span>
+                  <span className="text-fg-orange-muted font-bold">{fmtCents(contract.amount_cents, currency)}</span>
+                  <span className="text-fg-gray-muted text-xs">{contract.next_billing_date?.split('T')[0]}</span>
                   <button
                     onClick={() => handleGenerate(contract)}
                     className="text-xs bg-orange-500 hover:bg-orange-600 text-white px-3 py-1 rounded"
@@ -226,7 +226,7 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
             key={status}
             onClick={() => setStatusFilter(status)}
             className={`px-3 py-1 rounded-full text-xs font-medium capitalize ${
-              statusFilter === status ? 'bg-orange-500 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'
+              statusFilter === status ? 'bg-orange-500 text-white' : 'bg-gray-800 text-fg-gray hover:bg-gray-700'
             }`}
           >
             {status === '' ? tRecurring('all') : statusLabel(status)}
@@ -236,7 +236,7 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
 
       {showForm && (
         <div className="bg-gray-800 border border-orange-500/30 rounded-xl p-4 mb-4">
-          <h3 className="font-semibold text-orange-400 mb-3">{editContract ? tRecurring('editRecurring') : tRecurring('createRecurring')}</h3>
+          <h3 className="font-semibold text-fg-orange-muted mb-3">{editContract ? tRecurring('editRecurring') : tRecurring('createRecurring')}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
             {[
               ['client_name', 'text', t('businessHub.fieldClientNameRequired')],
@@ -245,7 +245,7 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
               ['next_billing_date', 'date', tRecurring('nextDateLabel')],
             ].map(([key, type, label]) => (
               <div key={key}>
-                <label className="text-xs text-gray-400 block mb-1">{label}</label>
+                <label className="text-xs text-fg-gray-muted block mb-1">{label}</label>
                 <input
                   type={type}
                   value={form[key]}
@@ -255,7 +255,7 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
               </div>
             ))}
             <div>
-              <label className="text-xs text-gray-400 block mb-1">{tRecurring('frequency')}</label>
+              <label className="text-xs text-fg-gray-muted block mb-1">{tRecurring('frequency')}</label>
               <select
                 value={form.frequency}
                 onChange={(e) => setForm((f) => ({ ...f, frequency: e.target.value }))}
@@ -269,7 +269,7 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
               </select>
             </div>
             <div>
-              <label className="text-xs text-gray-400 block mb-1">{t('businessHub.businessRecurringBilling.description')}</label>
+              <label className="text-xs text-fg-gray-muted block mb-1">{t('businessHub.businessRecurringBilling.description')}</label>
               <input
                 type="text"
                 value={form.description}
@@ -280,7 +280,7 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
             </div>
           </div>
           <div className="mt-3">
-            <label className="text-xs text-gray-400 block mb-1">{t('businessHub.businessRecurringBilling.notes')}</label>
+            <label className="text-xs text-fg-gray-muted block mb-1">{t('businessHub.businessRecurringBilling.notes')}</label>
             <input
               value={form.notes}
               onChange={(e) => setForm((f) => ({ ...f, notes: e.target.value }))}
@@ -310,9 +310,9 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
       )}
 
       {loading ? (
-        <div className="text-center text-gray-400 py-8">{tRecurring('loading')}</div>
+        <div className="text-center text-fg-gray-muted py-8">{tRecurring('loading')}</div>
       ) : contracts.length === 0 ? (
-        <div className="text-center py-12 text-gray-400">
+        <div className="text-center py-12 text-fg-gray-muted">
           <div className="text-4xl mb-3">🔄</div>
           <p className="font-medium">{tRecurring('emptyState')}</p>
         </div>
@@ -320,7 +320,7 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b border-gray-700 text-gray-400 text-start">
+              <tr className="border-b border-gray-700 text-fg-gray-muted text-start">
                 <th className="pb-2 pe-4">{tRecurring('tableClient')}</th>
                 <th className="pb-2 pe-4">{tRecurring('tableDescription')}</th>
                 <th className="pb-2 pe-4">{tRecurring('amount')}</th>
@@ -334,10 +334,10 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
               {contracts.map((contract) => (
                 <tr key={contract.id} className="border-b border-gray-800 hover:bg-gray-800/40">
                   <td className="py-3 pe-4 font-medium text-white">{contract.client_name}</td>
-                  <td className="py-3 pe-4 text-gray-300 max-w-xs truncate">{contract.description}</td>
-                  <td className="py-3 pe-4 text-orange-400 font-medium">{fmtCents(contract.amount_cents, currency)}</td>
-                  <td className="py-3 pe-4 text-gray-300 capitalize">{frequencyLabel(contract.frequency)}</td>
-                  <td className="py-3 pe-4 text-gray-300">{contract.next_billing_date?.split('T')[0]}</td>
+                  <td className="py-3 pe-4 text-fg-gray max-w-xs truncate">{contract.description}</td>
+                  <td className="py-3 pe-4 text-fg-orange-muted font-medium">{fmtCents(contract.amount_cents, currency)}</td>
+                  <td className="py-3 pe-4 text-fg-gray capitalize">{frequencyLabel(contract.frequency)}</td>
+                  <td className="py-3 pe-4 text-fg-gray">{contract.next_billing_date?.split('T')[0]}</td>
                   <td className="py-3 pe-4">
                     <span className={`text-xs px-2 py-0.5 rounded-full capitalize ${STATUS_COLORS[contract.status]}`}>
                       {statusLabel(contract.status)}
@@ -346,18 +346,18 @@ export function RecurringBillingTab({ businessId, currency = 'USD' }) {
                   <td className="py-3 text-end">
                     <button
                       onClick={() => openEdit(contract)}
-                      className="text-blue-400 hover:text-blue-300 text-xs me-2"
+                      className="text-fg-blue-muted hover:text-fg-blue text-xs me-2"
                     >
                       {t('businessHub.btnEdit')}
                     </button>
                     <button
                       onClick={() => handleToggle(contract)}
-                      className="text-yellow-400 hover:text-yellow-300 text-xs me-2"
+                      className="text-fg-yellow-muted hover:text-fg-yellow text-xs me-2"
                     >
                       {contract.status === 'active' ? tRecurring('pause') : tRecurring('resume')}
                     </button>
                     {contract.status !== 'active' && (
-                      <button onClick={() => handleDelete(contract)} className="text-red-400 hover:text-red-300 text-xs">
+                      <button onClick={() => handleDelete(contract)} className="text-fg-red-muted hover:text-fg-red text-xs">
                         {t('businessHub.btnDelete')}
                       </button>
                     )}

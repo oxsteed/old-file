@@ -36,20 +36,20 @@ function StatusBadge({ status }) {
   const { t } = useTranslation();
   if (status === 'revoked') {
     return (
-      <span className="px-2 py-0.5 text-xs rounded-full bg-red-900 text-red-300 font-medium">
+      <span className="px-2 py-0.5 text-xs rounded-full bg-red-900 text-fg-red font-medium">
         {t('wsWorkforce.statusRevoked')}
       </span>
     );
   }
   if (status === 'expired') {
     return (
-      <span className="px-2 py-0.5 text-xs rounded-full bg-yellow-900 text-yellow-300 font-medium">
+      <span className="px-2 py-0.5 text-xs rounded-full bg-yellow-900 text-fg-yellow font-medium">
         {t('wsWorkforce.statusExpired')}
       </span>
     );
   }
   return (
-    <span className="px-2 py-0.5 text-xs rounded-full bg-green-900 text-green-300 font-medium">
+    <span className="px-2 py-0.5 text-xs rounded-full bg-green-900 text-fg-green font-medium">
       {t('wsWorkforce.statusActive')}
     </span>
   );
@@ -90,7 +90,7 @@ function StaffTab() {
 
       {loading ? (
         <div className="flex items-center justify-center py-16">
-          <Loader2 size={24} className="animate-spin text-purple-400" />
+          <Loader2 size={24} className="animate-spin text-fg-purple-muted" />
         </div>
       ) : error ? (
         <AdminErrorState onRetry={reload} />
@@ -121,15 +121,15 @@ function StaffTab() {
                     <td className="px-4 py-3">
                       <span className={`px-2 py-0.5 text-xs rounded-full font-medium ${
                         s.role === 'super_admin'
-                          ? 'bg-purple-900 text-purple-300'
-                          : 'bg-blue-900 text-blue-300'
+                          ? 'bg-purple-900 text-fg-purple'
+                          : 'bg-blue-900 text-fg-blue'
                       }`}>
                         {s.role === 'super_admin' ? t('wsWorkforce.roleSuperAdmin') : t('wsWorkforce.roleAdmin')}
                       </span>
                     </td>
                     <td className="px-4 py-3">
                       {s.is_active ? (
-                        <span className="px-2 py-0.5 text-xs rounded-full bg-green-900 text-green-300 font-medium">
+                        <span className="px-2 py-0.5 text-xs rounded-full bg-green-900 text-fg-green font-medium">
                           {t('wsWorkforce.activeYes')}
                         </span>
                       ) : (
@@ -140,11 +140,11 @@ function StaffTab() {
                     </td>
                     <td className="px-4 py-3">
                       {s.two_factor_status === 'totp' ? (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full bg-green-900 text-green-300 font-medium">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full bg-green-900 text-fg-green font-medium">
                           <ShieldCheck size={11} /> {t('wsWorkforce.totpOn')}
                         </span>
                       ) : (
-                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full bg-red-900 text-red-300 font-medium">
+                        <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs rounded-full bg-red-900 text-fg-red font-medium">
                           <ShieldAlert size={11} /> {t('wsWorkforce.totpOff')}
                         </span>
                       )}
@@ -161,7 +161,7 @@ function StaffTab() {
                       ) : (
                         <div className="flex flex-wrap gap-1">
                           {(s.grant_scopes || []).slice(0, 4).map((sc) => (
-                            <span key={sc} className="px-1.5 py-0.5 bg-purple-900/50 text-purple-300 text-xs rounded font-mono">
+                            <span key={sc} className="px-1.5 py-0.5 bg-purple-900/50 text-fg-purple text-xs rounded font-mono">
                               {sc}
                             </span>
                           ))}
@@ -231,7 +231,7 @@ function CreateDelegationForm({ staff, scopes, onCreated }) {
   return (
     <form onSubmit={handleSubmit} className="bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-xl p-5 mb-5">
       <h2 className="text-sm font-semibold text-gray-900 dark:text-white flex items-center gap-2 mb-4">
-        <Plus size={14} className="text-purple-400" />
+        <Plus size={14} className="text-fg-purple-muted" />
         {t('wsWorkforce.createTitle')}
       </h2>
 
@@ -310,7 +310,7 @@ function CreateDelegationForm({ staff, scopes, onCreated }) {
       </div>
 
       {error && (
-        <div className="flex items-start gap-2 p-3 mt-4 bg-red-950 border border-red-800 rounded-lg text-red-300 text-xs">
+        <div className="flex items-start gap-2 p-3 mt-4 bg-red-950 border border-red-800 rounded-lg text-fg-red text-xs">
           <AlertCircle size={13} className="shrink-0 mt-0.5" />
           {error}
         </div>
@@ -388,8 +388,8 @@ function DelegationsTab() {
       {flash && (
         <div className={`flex items-center gap-2 p-3 rounded-xl mb-4 text-sm border ${
           flash.type === 'success'
-            ? 'bg-green-950 border-green-800 text-green-300'
-            : 'bg-red-950 border-red-800 text-red-300'
+            ? 'bg-green-950 border-green-800 text-fg-green'
+            : 'bg-red-950 border-red-800 text-fg-red'
         }`}>
           {flash.type === 'success' ? <Check size={14} /> : <AlertCircle size={14} />}
           {flash.text}
@@ -430,7 +430,7 @@ function DelegationsTab() {
 
       {loading ? (
         <div className="flex items-center justify-center py-16">
-          <Loader2 size={24} className="animate-spin text-purple-400" />
+          <Loader2 size={24} className="animate-spin text-fg-purple-muted" />
         </div>
       ) : error ? (
         <AdminErrorState onRetry={reload} />
@@ -452,7 +452,7 @@ function DelegationsTab() {
                       </div>
                       <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
                         {(d.scopes || []).map((s) => (
-                          <span key={s} className="px-1.5 py-0.5 bg-purple-900/50 text-purple-300 text-xs rounded font-mono">
+                          <span key={s} className="px-1.5 py-0.5 bg-purple-900/50 text-fg-purple text-xs rounded font-mono">
                             {s}
                           </span>
                         ))}
@@ -480,7 +480,7 @@ function DelegationsTab() {
                       <button
                         onClick={() => handleRevoke(d.id)}
                         disabled={revoking === d.id}
-                        className="px-3 py-1.5 bg-red-900/50 hover:bg-red-900 text-red-400 hover:text-red-300 text-xs font-medium rounded-lg transition shrink-0 disabled:opacity-40 flex items-center gap-1.5"
+                        className="px-3 py-1.5 bg-red-900/50 hover:bg-red-900 text-fg-red-muted hover:text-fg-red text-xs font-medium rounded-lg transition shrink-0 disabled:opacity-40 flex items-center gap-1.5"
                       >
                         {revoking === d.id ? <Loader2 size={11} className="animate-spin" /> : <X size={11} />}
                         {t('wsWorkforce.revoke')}
@@ -530,7 +530,7 @@ function LifecycleTab() {
     <div>
       {loading ? (
         <div className="flex items-center justify-center py-16">
-          <Loader2 size={24} className="animate-spin text-purple-400" />
+          <Loader2 size={24} className="animate-spin text-fg-purple-muted" />
         </div>
       ) : error ? (
         <AdminErrorState onRetry={reload} />
@@ -555,7 +555,7 @@ function LifecycleTab() {
                     <tr key={ev.id} className="hover:bg-gray-100/40 dark:hover:bg-gray-800/40">
                       <td className="px-4 py-3">
                         <span className="inline-flex items-center gap-1.5 text-gray-900 dark:text-white text-sm">
-                          <Icon size={13} className="text-purple-400 shrink-0" />
+                          <Icon size={13} className="text-fg-purple-muted shrink-0" />
                           {actionLabel(ev.action)}
                         </span>
                         {ev.description && (
@@ -596,7 +596,7 @@ export default function WorkforcePage() {
     <div className="p-4 sm:p-8 max-w-5xl">
       <div className="mb-6">
         <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-          <Users size={20} className="text-purple-400" />
+          <Users size={20} className="text-fg-purple-muted" />
           {t('wsWorkforce.title')}
         </h1>
         <p className="text-gray-600 dark:text-gray-400 text-sm mt-1">

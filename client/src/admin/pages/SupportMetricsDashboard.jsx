@@ -75,7 +75,7 @@ export default function SupportMetricsDashboard() {
       <div className="flex items-start justify-between mb-8">
         <div>
           <h1 className="text-white font-bold text-3xl mb-2">{t('adminSupportMetrics.title')}</h1>
-          <p className="text-gray-400 text-sm">{t('adminSupportMetrics.subtitle')}</p>
+          <p className="text-fg-gray-muted text-sm">{t('adminSupportMetrics.subtitle')}</p>
         </div>
         <button
           type="button"
@@ -83,7 +83,7 @@ export default function SupportMetricsDashboard() {
           disabled={loading}
           aria-label={t('adminSupportMetrics.refresh')}
           title={t('adminSupportMetrics.refresh')}
-          className="p-2.5 bg-gray-700 border border-gray-600 text-gray-400 rounded-lg hover:text-white transition"
+          className="p-2.5 bg-gray-700 border border-gray-600 text-fg-gray-muted rounded-lg hover:text-white transition"
         >
           <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
         </button>
@@ -92,7 +92,7 @@ export default function SupportMetricsDashboard() {
       {/* KPI Cards */}
       <div className="grid grid-cols-1 md:grid-cols-4 gap-5 mb-8">
         <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
-          <p className="text-gray-400 text-sm mb-2 flex items-center gap-2">
+          <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <MessageSquare size={14} />
             {t('adminSupportMetrics.conversations')}
           </p>
@@ -101,7 +101,7 @@ export default function SupportMetricsDashboard() {
         </div>
 
         <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
-          <p className="text-gray-400 text-sm mb-2 flex items-center gap-2">
+          <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <CheckCircle size={14} />
             {t('adminSupportMetrics.resolved')}
           </p>
@@ -110,7 +110,7 @@ export default function SupportMetricsDashboard() {
         </div>
 
         <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
-          <p className="text-gray-400 text-sm mb-2 flex items-center gap-2">
+          <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <Clock size={14} />
             {t('adminSupportMetrics.avgResponseTime')}
           </p>
@@ -119,7 +119,7 @@ export default function SupportMetricsDashboard() {
         </div>
 
         <div className="bg-gray-800 border border-gray-700 rounded-xl p-6">
-          <p className="text-gray-400 text-sm mb-2 flex items-center gap-2">
+          <p className="text-fg-gray-muted text-sm mb-2 flex items-center gap-2">
             <TrendingUp size={14} />
             {t('adminSupportMetrics.activeAgents')}
           </p>
@@ -155,7 +155,7 @@ export default function SupportMetricsDashboard() {
               </LineChart>
             </ResponsiveContainer>
           ) : (
-            <p className="text-gray-400 text-sm text-center py-12">{t('adminSupportMetrics.noTrendData')}</p>
+            <p className="text-fg-gray-muted text-sm text-center py-12">{t('adminSupportMetrics.noTrendData')}</p>
           )}
         </div>
 
@@ -186,7 +186,7 @@ export default function SupportMetricsDashboard() {
               </PieChart>
             </ResponsiveContainer>
           ) : (
-            <p className="text-gray-400 text-sm text-center py-12">{t('adminSupportMetrics.noCategoryData')}</p>
+            <p className="text-fg-gray-muted text-sm text-center py-12">{t('adminSupportMetrics.noCategoryData')}</p>
           )}
         </div>
       </div>
@@ -210,7 +210,7 @@ export default function SupportMetricsDashboard() {
             </BarChart>
           </ResponsiveContainer>
         ) : (
-          <p className="text-gray-400 text-sm text-center py-12">{t('adminSupportMetrics.noDepartmentData')}</p>
+          <p className="text-fg-gray-muted text-sm text-center py-12">{t('adminSupportMetrics.noDepartmentData')}</p>
         )}
       </div>
 
@@ -228,14 +228,14 @@ export default function SupportMetricsDashboard() {
                     </div>
                     <div>
                       <p className="text-white font-medium">{agent.name}</p>
-                      <p className="text-gray-400 text-xs">{t('adminSupportMetrics.resolvedCount', { count: agent.resolved_conversations })}</p>
+                      <p className="text-fg-gray-muted text-xs">{t('adminSupportMetrics.resolvedCount', { count: agent.resolved_conversations })}</p>
                     </div>
                   </div>
                   <div className="text-right">
-                    <p className="text-orange-400 font-semibold">
+                    <p className="text-fg-orange-muted font-semibold">
                       {agent.rating == null ? t('adminSupportMetrics.noRating') : t('adminSupportMetrics.rating', { value: agent.rating })}
                     </p>
-                    <p className="text-gray-400 text-xs">
+                    <p className="text-fg-gray-muted text-xs">
                       {agent.avg_response_time_seconds == null ? t('adminSupportMetrics.noResponseData') : t('adminSupportMetrics.avgSeconds', { value: agent.avg_response_time_seconds })}
                     </p>
                   </div>
@@ -244,7 +244,7 @@ export default function SupportMetricsDashboard() {
             ))}
           </div>
         ) : (
-          <p className="text-gray-400 text-sm text-center py-12">{t('adminSupportMetrics.noAgentData')}</p>
+          <p className="text-fg-gray-muted text-sm text-center py-12">{t('adminSupportMetrics.noAgentData')}</p>
         )}
       </div>
     </div>

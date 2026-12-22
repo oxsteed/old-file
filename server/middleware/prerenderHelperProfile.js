@@ -20,6 +20,7 @@ const { createTtlCache } = require('../utils/processState');
 const { isPageHidden } = require('../services/pageVisibility');
 const { validateSlug, rootSlugPath, typedProfilePath } = require('../utils/profileSlug');
 const { resolveRootSlug, canonicalPathForProfile } = require('../services/profileSlugResolver');
+const { streamPrerenderHtml } = require('../utils/prerenderStream');
 
 // 301 to a canonical path, preserving the query string (tracked links).
 function redirectCanonical(req, res, canonicalPath) {
@@ -325,7 +326,8 @@ function sendSeoNotFound(template, res, url, title, description) {
   html = replaceRobots(html, 'noindex, nofollow');
   res.set('Content-Type', 'text/html');
   res.set('Cache-Control', 'public, max-age=60, s-maxage=60');
-  return res.status(404).send(html);
+  res.status(404);
+  return streamPrerenderHtml(res, html);
 }
 
 function injectJsonLd(html, data) {
@@ -805,7 +807,7 @@ function handleMarketingPage(pagePath, template, res, req) {
   res.set('Content-Type', 'text/html');
   res.set('Content-Language', language);
   res.set('Cache-Control', 'public, max-age=300, s-maxage=600');
-  return res.send(html);
+  return streamPrerenderHtml(res, html);
 }
 
 const base = () => getPublicSiteUrl();
@@ -895,7 +897,7 @@ async function handleHomepage(template, res, req) {
   res.set('Content-Type', 'text/html');
   res.set('Content-Language', language);
   res.set('Cache-Control', 'public, max-age=60, s-maxage=300');
-  return res.send(html);
+  return streamPrerenderHtml(res, html);
 }
 
 function handleStatusPage(template, res, req) {
@@ -928,7 +930,7 @@ function handleStatusPage(template, res, req) {
   res.set('Content-Language', language);
   res.set('X-Robots-Tag', 'noindex, nofollow');
   res.set('Cache-Control', 'public, max-age=60, s-maxage=60');
-  return res.send(html);
+  return streamPrerenderHtml(res, html);
 }
 
 async function handleHelpersDirectory(template, res, req) {
@@ -968,7 +970,7 @@ async function handleHelpersDirectory(template, res, req) {
   res.set('Content-Type', 'text/html');
   res.set('Content-Language', language);
   res.set('Cache-Control', 'public, max-age=300, s-maxage=600');
-  return res.send(html);
+  return streamPrerenderHtml(res, html);
 }
 
 function buildHelperJsonLd(helper, services, location, { profileUrl, language = 'en' } = {}) {
@@ -1261,7 +1263,7 @@ async function handleHelperProfile(idOrSlug, template, res, next, req, opts = {}
   res.set('Content-Type', 'text/html');
   res.set('Content-Language', language);
   res.set('Cache-Control', 'public, max-age=300, s-maxage=600');
-  return res.send(html);
+  return streamPrerenderHtml(res, html);
 }
 
 async function handleBusinessProfile(idOrSlug, template, res, next, req, opts = {}) {
@@ -1386,7 +1388,7 @@ async function handleBusinessProfile(idOrSlug, template, res, next, req, opts = 
   res.set('Content-Type', 'text/html');
   res.set('Content-Language', language);
   res.set('Cache-Control', 'public, max-age=300, s-maxage=600');
-  return res.send(html);
+  return streamPrerenderHtml(res, html);
 }
 
 const PUBLIC_HELPER_RE = /^\/helpers\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
@@ -1444,7 +1446,7 @@ async function handleMediaLanding(template, res, req) {
   res.set('Content-Type', 'text/html');
   res.set('Content-Language', language);
   res.set('Cache-Control', 'public, max-age=300, s-maxage=600');
-  return res.send(html);
+  return streamPrerenderHtml(res, html);
 }
 
 async function handleMediaPost(postId, template, res, next, req) {
@@ -1504,7 +1506,7 @@ async function handleMediaPost(postId, template, res, next, req) {
   res.set('Content-Type', 'text/html');
   res.set('Content-Language', language);
   res.set('Cache-Control', 'public, max-age=120, s-maxage=300');
-  return res.send(html);
+  return streamPrerenderHtml(res, html);
 }
 
 function isPublicSeoPath(pagePath) {
@@ -1603,7 +1605,7 @@ async function handlePublicJob(jobId, template, res, next, req) {
   res.set('Content-Type', 'text/html');
   res.set('Content-Language', language);
   res.set('Cache-Control', 'public, max-age=300, s-maxage=600');
-  return res.send(html);
+  return streamPrerenderHtml(res, html);
 }
 
 async function handleCareerOpening(openingId, template, res, next, req) {
@@ -1682,7 +1684,7 @@ async function handleCareerOpening(openingId, template, res, next, req) {
   res.set('Content-Type', 'text/html');
   res.set('Content-Language', language);
   res.set('Cache-Control', 'public, max-age=300, s-maxage=600');
-  return res.send(html);
+  return streamPrerenderHtml(res, html);
 }
 
 async function handleRestaurantProfile(restaurantId, template, res, next, req) {
@@ -1828,7 +1830,7 @@ async function handleRestaurantProfile(restaurantId, template, res, next, req) {
   res.set('Content-Type', 'text/html');
   res.set('Content-Language', language);
   res.set('Cache-Control', 'public, max-age=300, s-maxage=600');
-  return res.send(html);
+  return streamPrerenderHtml(res, html);
 }
 
 async function handleToolProfile(toolId, template, res, req) {
@@ -1906,7 +1908,7 @@ async function handleToolProfile(toolId, template, res, req) {
   res.set('Content-Type', 'text/html');
   res.set('Content-Language', language);
   res.set('Cache-Control', 'public, max-age=300, s-maxage=600');
-  return res.send(html);
+  return streamPrerenderHtml(res, html);
 }
 
 async function handleLogisticsCampaign(campaignId, template, res, req) {
@@ -1978,7 +1980,7 @@ async function handleLogisticsCampaign(campaignId, template, res, req) {
   res.set('Content-Type', 'text/html');
   res.set('Content-Language', language);
   res.set('Cache-Control', 'public, max-age=300, s-maxage=600');
-  return res.send(html);
+  return streamPrerenderHtml(res, html);
 }
 
 async function prerenderPublicPages(req, res, next) {

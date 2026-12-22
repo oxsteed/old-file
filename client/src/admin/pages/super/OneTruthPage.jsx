@@ -46,14 +46,14 @@ const TABS = [
 ];
 
 const SIGNAL_META = {
-  same_phone: { icon: Phone, color: 'text-red-400', bg: 'bg-red-400/10 border-red-400/30' },
-  same_ip: { icon: Hash, color: 'text-red-400', bg: 'bg-red-400/10 border-red-400/30' },
-  same_ip_hash: { icon: Hash, color: 'text-orange-400', bg: 'bg-orange-400/10 border-orange-400/30' },
-  same_name: { icon: Users, color: 'text-yellow-400', bg: 'bg-yellow-400/10 border-yellow-400/30' },
-  same_device_terms: { icon: Smartphone, color: 'text-orange-400', bg: 'bg-orange-400/10 border-orange-400/30' },
-  same_didit_hash: { icon: Fingerprint, color: 'text-red-500', bg: 'bg-red-500/10 border-red-500/30' },
-  same_referral: { icon: Shield, color: 'text-blue-400', bg: 'bg-blue-400/10 border-blue-400/30' },
-  close_created: { icon: RefreshCw, color: 'text-yellow-400', bg: 'bg-yellow-400/10 border-yellow-400/30' },
+  same_phone: { icon: Phone, color: 'text-fg-red-muted', bg: 'bg-red-400/10 border-red-400/30' },
+  same_ip: { icon: Hash, color: 'text-fg-red-muted', bg: 'bg-red-400/10 border-red-400/30' },
+  same_ip_hash: { icon: Hash, color: 'text-fg-orange-muted', bg: 'bg-orange-400/10 border-orange-400/30' },
+  same_name: { icon: Users, color: 'text-fg-yellow-muted', bg: 'bg-yellow-400/10 border-yellow-400/30' },
+  same_device_terms: { icon: Smartphone, color: 'text-fg-orange-muted', bg: 'bg-orange-400/10 border-orange-400/30' },
+  same_didit_hash: { icon: Fingerprint, color: 'text-fg-red-muted', bg: 'bg-red-500/10 border-red-500/30' },
+  same_referral: { icon: Shield, color: 'text-fg-blue-muted', bg: 'bg-blue-400/10 border-blue-400/30' },
+  close_created: { icon: RefreshCw, color: 'text-fg-yellow-muted', bg: 'bg-yellow-400/10 border-yellow-400/30' },
 };
 
 const SECTION_META = {
@@ -190,9 +190,9 @@ function renderMetricValue(value, format) {
 }
 
 function scoreColor(score) {
-  if (score >= 6) return 'text-red-400';
-  if (score >= 4) return 'text-orange-400';
-  return 'text-yellow-400';
+  if (score >= 6) return 'text-fg-red-muted';
+  if (score >= 4) return 'text-fg-orange-muted';
+  return 'text-fg-yellow-muted';
 }
 
 function scoreBg(score) {
@@ -278,10 +278,10 @@ function SignalBadge({ signal }) {
 function OperationChip({ label, value, tone = 'default' }) {
   const tones = {
     default: 'border-gray-300 dark:border-gray-700 bg-white/75 dark:bg-gray-900/75 text-gray-700 dark:text-gray-300',
-    warm: 'border-orange-500/30 bg-orange-500/10 text-orange-300',
-    cool: 'border-sky-500/30 bg-sky-500/10 text-sky-300',
-    good: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300',
-    violet: 'border-violet-500/30 bg-violet-500/10 text-violet-300',
+    warm: 'border-orange-500/30 bg-orange-500/10 text-fg-orange',
+    cool: 'border-sky-500/30 bg-sky-500/10 text-fg-sky',
+    good: 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald',
+    violet: 'border-violet-500/30 bg-violet-500/10 text-fg-violet',
   };
 
   return (
@@ -298,9 +298,9 @@ function UserMiniCard({ user, onClick }) {
   const bizCount = user.businesses?.length ?? user.business_count ?? 0;
   const status = user.is_banned ? 'banned' : (!user.is_active ? 'inactive' : 'active');
   const statusColors = {
-    active: 'text-emerald-400',
-    inactive: 'text-yellow-400',
-    banned: 'text-red-400',
+    active: 'text-fg-emerald-muted',
+    inactive: 'text-fg-yellow-muted',
+    banned: 'text-fg-red-muted',
   };
 
   return (
@@ -357,9 +357,9 @@ function SuspectPairCard({ pair, onViewUser, onCompare, onReviewSaved }) {
 
   const reviewBadge = reviewStatus && (
     <span className={`rounded-full px-2 py-0.5 text-xs font-medium ${
-      reviewStatus === 'confirmed' ? 'bg-red-500/15 text-red-300'
+      reviewStatus === 'confirmed' ? 'bg-red-500/15 text-fg-red'
         : reviewStatus === 'dismissed' ? 'bg-gray-200/60 dark:bg-gray-700/60 text-gray-600 dark:text-gray-400'
-          : 'bg-sky-500/15 text-sky-300'
+          : 'bg-sky-500/15 text-fg-sky'
     }`}>
       {reviewStatus === 'reviewed' ? t('adminOneTruthFilterReviewedStatus')
         : reviewStatus === 'confirmed' ? t('adminOneTruthFilterConfirmed')
@@ -368,7 +368,7 @@ function SuspectPairCard({ pair, onViewUser, onCompare, onReviewSaved }) {
   );
   // B7 (D-1014): one confirm vote leaves the pair pending, not confirmed.
   const pendingBadge = pair.review?.pendingConfirmation && (
-    <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-amber-300">
+    <span className="rounded-full bg-amber-500/15 px-2 py-0.5 text-xs font-medium text-fg-amber">
       {t('adminOneTruthPendingConfirmation')}
     </span>
   );
@@ -421,7 +421,7 @@ function SuspectPairCard({ pair, onViewUser, onCompare, onReviewSaved }) {
           <div className="flex flex-wrap gap-2">
             <button
               onClick={() => onCompare(pair)}
-              className="inline-flex items-center gap-1.5 rounded-xl border border-orange-500/30 bg-orange-500/10 px-3 py-2 text-xs font-semibold text-orange-300 transition hover:border-orange-500/50"
+              className="inline-flex items-center gap-1.5 rounded-xl border border-orange-500/30 bg-orange-500/10 px-3 py-2 text-xs font-semibold text-fg-orange transition hover:border-orange-500/50"
             >
               <GitCompareArrows className="h-3.5 w-3.5" />
               {t('adminOneTruthCompare')}
@@ -531,10 +531,10 @@ function UserCard({ user, onView }) {
           )}
         </div>
         <div className="flex flex-col items-end gap-1">
-          {isBanned && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-xs font-medium text-red-400">{t('adminOneTruthStatusBanned')}</span>}
-          {!isBanned && !isActive && <span className="rounded-full bg-yellow-500/15 px-2 py-0.5 text-xs font-medium text-yellow-400">{t('adminOneTruthStatusInactive')}</span>}
-          {!isBanned && isActive && <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-emerald-400">{t('adminOneTruthStatusActive')}</span>}
-          {(user.verified ?? user.identity_verified) && <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-medium text-sky-300">{t('adminOneTruthVerified')}</span>}
+          {isBanned && <span className="rounded-full bg-red-500/15 px-2 py-0.5 text-xs font-medium text-fg-red-muted">{t('adminOneTruthStatusBanned')}</span>}
+          {!isBanned && !isActive && <span className="rounded-full bg-yellow-500/15 px-2 py-0.5 text-xs font-medium text-fg-yellow-muted">{t('adminOneTruthStatusInactive')}</span>}
+          {!isBanned && isActive && <span className="rounded-full bg-emerald-500/15 px-2 py-0.5 text-xs font-medium text-fg-emerald-muted">{t('adminOneTruthStatusActive')}</span>}
+          {(user.verified ?? user.identity_verified) && <span className="rounded-full bg-sky-500/15 px-2 py-0.5 text-xs font-medium text-fg-sky">{t('adminOneTruthVerified')}</span>}
         </div>
       </div>
 
@@ -554,7 +554,7 @@ function UserCard({ user, onView }) {
               key={business.id}
               className={`max-w-[150px] truncate rounded-full border px-2 py-0.5 text-xs ${
                 business.is_active
-                  ? 'border-blue-500/30 bg-blue-500/10 text-blue-300'
+                  ? 'border-blue-500/30 bg-blue-500/10 text-fg-blue'
                   : 'border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-500 line-through'
               }`}
               title={business.business_name}
@@ -583,10 +583,10 @@ function CoverageCard({ coverage }) {
   const { t } = useTranslation();
   if (!coverage) return null;
   const cards = [
-    { labelKey: 'adminOneTruthCoverageEvaluated', value: coverage.evaluatedUsers, color: 'text-sky-300' },
-    { labelKey: 'adminOneTruthCoverageUnevaluated', value: coverage.unevaluatedUsers, color: 'text-yellow-300' },
-    { labelKey: 'adminOneTruthCoverageOpenPairs', value: coverage.openPairs, color: 'text-orange-300' },
-    { labelKey: 'adminOneTruthCoverageConfirmed', value: coverage.confirmedCases, color: 'text-emerald-300' },
+    { labelKey: 'adminOneTruthCoverageEvaluated', value: coverage.evaluatedUsers, color: 'text-fg-sky' },
+    { labelKey: 'adminOneTruthCoverageUnevaluated', value: coverage.unevaluatedUsers, color: 'text-fg-yellow' },
+    { labelKey: 'adminOneTruthCoverageOpenPairs', value: coverage.openPairs, color: 'text-fg-orange' },
+    { labelKey: 'adminOneTruthCoverageConfirmed', value: coverage.confirmedCases, color: 'text-fg-emerald' },
   ];
   const sourceLabel = (key) => key === 'duplicate_detection'
     ? t('adminOneTruthCoverageSourceDuplicates')
@@ -831,7 +831,7 @@ function EvidenceDrawer({ pair, onClose, onReviewSaved }) {
               <div key={row.labelKey} className={`grid grid-cols-[1fr_1fr_1fr] gap-px bg-gray-100 dark:bg-gray-800 text-sm ${row.match ? 'bg-emerald-500/5' : ''}`}>
                 <div className="bg-[#14171d] px-4 py-2.5 font-medium text-gray-600 dark:text-gray-400">
                   {t(row.labelKey)}
-                  <span className={`ml-2 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${row.match ? 'bg-emerald-500/15 text-emerald-300' : 'bg-gray-200/60 dark:bg-gray-700/60 text-gray-600 dark:text-gray-400'}`}>
+                  <span className={`ml-2 rounded-full px-1.5 py-0.5 text-[10px] font-semibold ${row.match ? 'bg-emerald-500/15 text-fg-emerald' : 'bg-gray-200/60 dark:bg-gray-700/60 text-gray-600 dark:text-gray-400'}`}>
                     {row.match ? t('adminOneTruthEvidenceMatch') : t('adminOneTruthEvidenceDiffers')}
                   </span>
                 </div>
@@ -850,7 +850,7 @@ function EvidenceDrawer({ pair, onClose, onReviewSaved }) {
                 <button
                   key={user.id || index}
                   onClick={() => navigate(`/admin/customers/${user.id}/360`)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-sky-300 transition hover:border-sky-500/50"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1.5 text-xs font-medium text-fg-sky transition hover:border-sky-500/50"
                 >
                   {t('adminOneTruthHandoffCustomer')} {index === 0 ? 'A' : 'B'}
                   <ExternalLink className="h-3 w-3" />
@@ -860,7 +860,7 @@ function EvidenceDrawer({ pair, onClose, onReviewSaved }) {
                 <button
                   key={`biz-${user.id || index}-${business.id}`}
                   onClick={() => navigate(`/admin/businesses/${business.id}/360`)}
-                  className="inline-flex items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-1.5 text-xs font-medium text-violet-300 transition hover:border-violet-500/50"
+                  className="inline-flex items-center gap-1.5 rounded-full border border-violet-500/30 bg-violet-500/10 px-3 py-1.5 text-xs font-medium text-fg-violet transition hover:border-violet-500/50"
                 >
                   {t('adminOneTruthHandoffBusiness')} {index === 0 ? 'A' : 'B'}{business.business_name ? ` · ${business.business_name}` : ''}
                   <ExternalLink className="h-3 w-3" />
@@ -881,10 +881,10 @@ function EvidenceDrawer({ pair, onClose, onReviewSaved }) {
         </div>
 
         <div className="border-t border-gray-200 dark:border-gray-800 p-5">
-          {saveError && <p role="alert" className="mb-3 text-sm text-red-400">{saveError}</p>}
-          {notice && <p className="mb-3 text-sm text-amber-300">{notice}</p>}
+          {saveError && <p role="alert" className="mb-3 text-sm text-fg-red-muted">{saveError}</p>}
+          {notice && <p className="mb-3 text-sm text-fg-amber">{notice}</p>}
           {pair.review?.pendingConfirmation && (
-            <p className="mb-3 text-sm text-amber-300">{t('adminOneTruthPendingConfirmation')}</p>
+            <p className="mb-3 text-sm text-fg-amber">{t('adminOneTruthPendingConfirmation')}</p>
           )}
           <label className="mb-3 block">
             <span className="mb-1 block text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('adminOneTruthReviewNotesLabel')}</span>
@@ -951,7 +951,7 @@ function AccessRequestPanel() {
   if (sent) {
     return (
       <div className="mx-auto max-w-xl rounded-3xl border border-emerald-500/25 bg-emerald-500/5 p-8 text-center">
-        <CheckCircle className="mx-auto mb-3 h-10 w-10 text-emerald-400" />
+        <CheckCircle className="mx-auto mb-3 h-10 w-10 text-fg-emerald-muted" />
         <p className="text-lg font-semibold text-gray-900 dark:text-white">{t('adminOneTruthAccessRequestTitle')}</p>
         <p className="mt-2 text-sm leading-6 text-gray-700 dark:text-gray-300">{t('adminOneTruthAccessPending')}</p>
       </div>
@@ -964,7 +964,7 @@ function AccessRequestPanel() {
     <div className="mx-auto max-w-xl rounded-3xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-6">
       <div className="mb-5 flex items-center gap-3">
         <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-orange-500/25 bg-orange-500/10">
-          <KeyRound className="h-5 w-5 text-orange-400" />
+          <KeyRound className="h-5 w-5 text-fg-orange-muted" />
         </div>
         <div>
           <p className="text-lg font-semibold text-gray-900 dark:text-white">{t('adminOneTruthAccessRequiredTitle')}</p>
@@ -999,7 +999,7 @@ function AccessRequestPanel() {
             </select>
           </label>
         </div>
-        {error && <p className="text-sm text-red-400">{error}</p>}
+        {error && <p className="text-sm text-fg-red-muted">{error}</p>}
         <button
           type="submit"
           disabled={sending}
@@ -1262,10 +1262,10 @@ export default function OneTruthPage() {
                 <div>
                   <div className="mb-3 flex items-center gap-3">
                     <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-orange-500/25 bg-orange-500/12">
-                      <Shield className="h-5 w-5 text-orange-400" />
+                      <Shield className="h-5 w-5 text-fg-orange-muted" />
                     </div>
                     <div>
-                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-orange-300/80">{t('adminOneTruthEyebrow')}</p>
+                      <p className="text-xs font-semibold uppercase tracking-[0.2em] text-fg-orange/80">{t('adminOneTruthEyebrow')}</p>
                       <h1 className="text-3xl font-semibold text-gray-900 dark:text-white">{t('adminOneTruthTitle')}</h1>
                     </div>
                   </div>
@@ -1296,35 +1296,35 @@ export default function OneTruthPage() {
                   label={t('adminOneTruthStatUsersInScope')}
                   value={statsLoading ? '…' : formatValue(stats?.totalUsers)}
                   hint={t('adminOneTruthStatUsersInScopeHint')}
-                  color="text-sky-300"
+                  color="text-fg-sky"
                 />
                 <StatCard
                   icon={Building2}
                   label={t('adminOneTruthStatBusinesses')}
                   value={statsLoading ? '…' : formatValue(stats?.totalBusinesses)}
                   hint={t('adminOneTruthStatBusinessesHint')}
-                  color="text-blue-300"
+                  color="text-fg-blue"
                 />
                 <StatCard
                   icon={UserCheck}
                   label={t('adminOneTruthStatVerified')}
                   value={statsLoading ? '…' : formatValue(peopleStats.verifiedUsers)}
                   hint={t('adminOneTruthStatVerifiedHint')}
-                  color="text-emerald-300"
+                  color="text-fg-emerald"
                 />
                 <StatCard
                   icon={AlertTriangle}
                   label={t('adminOneTruthStatFlagged')}
                   value={suspectLoading ? '…' : formatValue(stats?.flaggedPairs ?? suspectTotal)}
                   hint={t('adminOneTruthStatFlaggedHint')}
-                  color="text-orange-300"
+                  color="text-fg-orange"
                 />
               </div>
             </div>
 
             <div className="rounded-[26px] border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-5">
               <div className="mb-4 flex items-center gap-2">
-                <Filter className="h-4 w-4 text-orange-400" />
+                <Filter className="h-4 w-4 text-fg-orange-muted" />
                 <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('adminOneTruthScopeFilters')}</p>
               </div>
 
@@ -1364,12 +1364,12 @@ export default function OneTruthPage() {
                 </label>
 
                 {filtersError ? (
-                  <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-red-300">
+                  <div className="rounded-2xl border border-red-500/30 bg-red-500/10 p-3 text-sm text-fg-red">
                     <p>{filtersError}</p>
                     <button
                       type="button"
                       onClick={loadFilters}
-                      className="mt-2 font-medium underline underline-offset-2 hover:text-red-200"
+                      className="mt-2 font-medium underline underline-offset-2 hover:text-fg-red-strong"
                     >
                       {t('common.retry')}
                     </button>
@@ -1393,18 +1393,18 @@ export default function OneTruthPage() {
         </div>
 
         {statsError && (
-          <div className="rounded-2xl border border-red-400/20 bg-red-400/5 p-4 text-sm text-red-300">
+          <div className="rounded-2xl border border-red-400/20 bg-red-400/5 p-4 text-sm text-fg-red">
             {statsError}
           </div>
         )}
 
         {stats?.warnings?.length > 0 && (
-          <div className="rounded-2xl border border-yellow-500/25 bg-yellow-500/8 p-4 text-sm text-yellow-200">
+          <div className="rounded-2xl border border-yellow-500/25 bg-yellow-500/8 p-4 text-sm text-fg-yellow-strong">
             <div className="mb-2 flex items-center gap-2 font-semibold">
               <AlertTriangle className="h-4 w-4" />
               {t('adminOneTruthScopeNotes')}
             </div>
-            <div className="space-y-1 text-yellow-100/90">
+            <div className="space-y-1 text-fg-yellow-strong/90">
               {stats.warnings.map((warning) => (
                 <p key={warning}>{warning}</p>
               ))}
@@ -1428,7 +1428,7 @@ export default function OneTruthPage() {
         <div className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-5">
           <div className="mb-4 flex items-start gap-3">
             <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-orange-500/25 bg-orange-500/10">
-              <Zap className="h-4 w-4 text-orange-400" />
+              <Zap className="h-4 w-4 text-fg-orange-muted" />
             </div>
             <div>
               <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('adminOneTruthPolicyTitle')}</p>
@@ -1446,14 +1446,14 @@ export default function OneTruthPage() {
               onClick={() => setTab(item.id)}
               className={`flex items-center gap-2 border-b-2 px-5 py-3 text-sm font-medium transition ${
                 tab === item.id
-                  ? 'border-orange-500 text-orange-400'
+                  ? 'border-orange-500 text-fg-orange-muted'
                   : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
               }`}
             >
               <item.icon className="h-4 w-4" />
               {t(item.labelKey)}
               {item.id === 'suspects' && suspectTotal > 0 && (
-                <span className="rounded-full bg-orange-500/20 px-1.5 py-0.5 text-xs font-bold text-orange-400">
+                <span className="rounded-full bg-orange-500/20 px-1.5 py-0.5 text-xs font-bold text-fg-orange-muted">
                   {suspectTotal}
                 </span>
               )}
@@ -1489,15 +1489,15 @@ export default function OneTruthPage() {
             )}
 
             {!suspectLoading && suspectError && (
-              <div className="rounded-2xl border border-red-400/20 bg-red-400/5 py-8 text-center text-red-400">
+              <div className="rounded-2xl border border-red-400/20 bg-red-400/5 py-8 text-center text-fg-red-muted">
                 {suspectError}
               </div>
             )}
 
             {!suspectLoading && !suspectError && suspects.length === 0 && (
               <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/5 py-12 text-center">
-                <CheckCircle className="mx-auto mb-3 h-8 w-8 text-emerald-400" />
-                <p className="font-semibold text-emerald-400">{t('adminOneTruthNoSuspects')}</p>
+                <CheckCircle className="mx-auto mb-3 h-8 w-8 text-fg-emerald-muted" />
+                <p className="font-semibold text-fg-emerald-muted">{t('adminOneTruthNoSuspects')}</p>
                 <p className="mt-1 text-sm text-gray-500">{t('adminOneTruthNoSuspectsHint')}</p>
               </div>
             )}
@@ -1554,7 +1554,7 @@ export default function OneTruthPage() {
             )}
 
             {!usersLoading && usersError && (
-              <div className="rounded-2xl border border-red-400/20 bg-red-400/5 py-8 text-center text-red-400">
+              <div className="rounded-2xl border border-red-400/20 bg-red-400/5 py-8 text-center text-fg-red-muted">
                 {usersError}
               </div>
             )}

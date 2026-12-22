@@ -8,6 +8,9 @@ const { issueSessionCsrf } = require('../middleware/csrf');
 const { formatAuthUser } = require('./authController');
 const { sendOTPEmail } = require('../utils/email');
 const { encrypt, hashTIN, maskTIN, hashIP } = require('../utils/encryption');
+const { encryptSignature } = require('../security/phase2IdentityFields');
+const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
+const { blindIndex } = require('../utils/blindIndex');
 const { trialDefaults, hasProAccess } = require('../utils/trial');
 const { validate, rules } = require('../utils/validate');
 const { assertRegistrationsOpen } = require('../middleware/maintenanceGate'); // Review P3-7-F07
@@ -166,7 +169,7 @@ async function startRegistration(req, res) {
     const otp_expires = otpExpiry();
 
     // Generate a unique token for this registration
-    const token = crypto.randomBytes(32).toString('hex');
+    const { token, stored: storedToken } = issueBearerToken();
 
     const hasRole = await pendingRegistrationsHasRoleColumn();
 
@@ -203,11 +206,12 @@ async function startRegistration(req, res) {
           INSERT INTO pending_registrations
             (token, email, password_hash, first_name, last_name, phone, zip_code,
              address_line1, city, state, country,
-             role, otp_code, otp_expires_at, otp_attempts, otp_locked_until, otp_last_sent_at)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'helper',$12,$13,$14,$15,$16)
-          RETURNING token
+             role, otp_code, otp_expires_at, otp_attempts, otp_locked_until, otp_last_sent_at,
+             email_blind_index, phone_blind_index)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'helper',$12,$13,$14,$15,$16,$17,$18)
+          RETURNING id
         `, [
-          token,
+          storedToken,
           normalized.email,
           password_hash,
           normalized.firstName,
@@ -223,16 +227,19 @@ async function startRegistration(req, res) {
           prior.otp_attempts || 0,
           prior.otp_locked_until || null,
           prior.otp_last_sent_at || null,
+          blindIndex('contact-email', 'email', normalized.email),
+          blindIndex('contact-phone', 'phone', normalized.phone),
         ])
       : await pool.query(`
           INSERT INTO pending_registrations
             (token, email, password_hash, first_name, last_name, phone, zip_code,
              address_line1, city, state, country,
-             otp_code, otp_expires_at, otp_attempts, otp_locked_until, otp_last_sent_at)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)
-          RETURNING token
+             otp_code, otp_expires_at, otp_attempts, otp_locked_until, otp_last_sent_at,
+             email_blind_index, phone_blind_index)
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,$18)
+          RETURNING id
         `, [
-          token,
+          storedToken,
           normalized.email,
           password_hash,
           normalized.firstName,
@@ -248,14 +255,16 @@ async function startRegistration(req, res) {
           prior.otp_attempts || 0,
           prior.otp_locked_until || null,
           prior.otp_last_sent_at || null,
+          blindIndex('contact-email', 'email', normalized.email),
+          blindIndex('contact-phone', 'phone', normalized.phone),
         ]);
 
     await sendOTPEmail(normalized.email, otp, resolveRequestLanguage(req));
-    await pool.query('UPDATE pending_registrations SET otp_last_sent_at = NOW() WHERE token = $1', [token]);
+    await pool.query('UPDATE pending_registrations SET otp_last_sent_at = NOW() WHERE token = ANY($1::text[])', [bearerTokenCandidates(token)]);
 
     res.status(201).json({
       message: 'OTP sent to email',
-      token: result.rows[0].token,
+      token,
     });
   } catch (err) {
     if (err?.code === '22001') {
@@ -285,9 +294,9 @@ async function verifyOTP(req, res) {
               terms_accepted_at, terms_version, terms_acceptance_ip, terms_acceptance_ua,
               signup_device_fingerprint
        FROM pending_registrations
-       WHERE token = $1 AND role = 'helper'
+       WHERE token = ANY($1::text[]) AND role = 'helper'
        FOR UPDATE`,
-      [token]
+      [bearerTokenCandidates(token)]
     );
 
     if (!rows.length) {
@@ -320,10 +329,10 @@ async function verifyOTP(req, res) {
               WHEN COALESCE(otp_attempts, 0) + 1 >= 3 THEN NOW() + interval '1 hour'
               ELSE otp_locked_until
             END
-          WHERE token = $1
+          WHERE token = ANY($1::text[])
             AND (otp_locked_until IS NULL OR otp_locked_until <= NOW())
           RETURNING otp_attempts, otp_locked_until`,
-        [token],
+        [bearerTokenCandidates(token)],
       );
       await client.query('COMMIT');
       if (!bumped.length) {
@@ -488,7 +497,7 @@ async function resendOTP(req, res) {
     const otp_expires = otpExpiry();
 
     const lookup = token
-      ? { where: 'token = $3', value: token }
+      ? { where: 'token = ANY($3::text[])', value: bearerTokenCandidates(token) }
       : { where: 'email = $3', value: String(email).trim().toLowerCase() };
 
     const { rows } = await pool.query(
@@ -507,7 +516,7 @@ async function resendOTP(req, res) {
       // issuing a code either way (D-2427).
       const { rows: existing } = await pool.query(
         `SELECT otp_locked_until FROM pending_registrations
-          WHERE ${token ? 'token = $1' : 'email = $1'} AND role = 'helper' LIMIT 1`,
+          WHERE ${token ? 'token = ANY($1::text[])' : 'email = $1'} AND role = 'helper' LIMIT 1`,
         [lookup.value],
       );
       if (!existing.length) {
@@ -677,12 +686,12 @@ async function saveW9(req, res) {
       await client.query(
         `INSERT INTO w9_records
          (user_id, legal_name, business_name, tax_classification, ssn_last4, tin_encrypted,
-          address, signature_data, signed_at, ip_address, user_agent, year_applicable)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, NOW(), $9, $10, $11)`,
+          address, signature_data, signature_data_encrypted, signed_at, ip_address, user_agent, year_applicable)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, NULL, $8, NOW(), $9, $10, $11)`,
         [
           userId, legalName, businessName || null, taxClassification,
           maskTIN(sanitizedTIN).slice(-4), encrypt(sanitizedTIN, { purpose: 'tax', table: 'w9_records', column: 'tin_encrypted', rowId: userId }),
-          address, signatureData,
+          address, encryptSignature('w9', userId, signatureData),
           hashIP(req.ip || 'unknown'), req.headers['user-agent'] || '',
           new Date().getUTCFullYear()
         ]
@@ -757,9 +766,9 @@ async function acceptPendingTerms(req, res) {
            terms_acceptance_ip = $3,
            terms_acceptance_ua = $4,
            signup_device_fingerprint = $5
-       WHERE token = $1 AND role = 'helper' AND COALESCE(account_created, false) = false
+       WHERE token = ANY($1::text[]) AND role = 'helper' AND COALESCE(account_created, false) = false
        RETURNING id`,
-      [token, termsVersion,
+      [bearerTokenCandidates(token), termsVersion,
         hashIP(req.ip || 'unknown')?.slice(0, TERMS_IP_HASH_MAX_LEN) || null,
         String(req.headers['user-agent'] || '').slice(0, 500),
         readDeviceFingerprint(req)] // Review P2-6-F12

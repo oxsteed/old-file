@@ -54,9 +54,9 @@ const STATUS_I18N = { completed: 'statusCompleted', pending: 'statusPending', fa
 function StatusBadge({ status }) {
   const { t } = useTranslation();
   const styles = {
-    completed: 'bg-green-500/20 text-green-400',
-    pending: 'bg-yellow-500/20 text-yellow-400',
-    failed: 'bg-red-500/20 text-red-400',
+    completed: 'bg-green-500/20 text-fg-green-muted',
+    pending: 'bg-yellow-500/20 text-fg-yellow-muted',
+    failed: 'bg-red-500/20 text-fg-red-muted',
   };
   return (
     <span className={`inline-block px-2 py-1 rounded text-xs font-semibold ${styles[status] || styles.pending}`}>
@@ -83,8 +83,8 @@ function DetailsRow({ event, isExpanded, onToggle }) {
           </div>
           {event.error_message && (
             <div>
-              <h4 className="text-red-400 font-semibold text-sm mb-2">{t(`${NS}.errorMessage`)}</h4>
-              <p className="text-red-300 text-xs bg-red-500/10 border border-red-500/30 rounded p-2">{event.error_message}</p>
+              <h4 className="text-fg-red-muted font-semibold text-sm mb-2">{t(`${NS}.errorMessage`)}</h4>
+              <p className="text-fg-red text-xs bg-red-500/10 border border-red-500/30 rounded p-2">{event.error_message}</p>
             </div>
           )}
         </div>
@@ -215,7 +215,7 @@ export default function AdminLegalAuditLogPage() {
         <AdminErrorState onRetry={reload} />
       )}
       {exportError && (
-        <div className="bg-red-500/20 border border-red-500/50 text-red-300 px-4 py-3 rounded-lg text-sm flex items-start gap-2">
+        <div className="bg-red-500/20 border border-red-500/50 text-fg-red px-4 py-3 rounded-lg text-sm flex items-start gap-2">
           <AlertTriangle size={16} className="shrink-0 mt-0.5" />
           <span>{exportError}</span>
         </div>
@@ -236,7 +236,7 @@ export default function AdminLegalAuditLogPage() {
 
           <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-6">
             <p className="text-gray-600 dark:text-gray-400 text-sm mb-2">{t(`${NS}.statFailed`)}</p>
-            <p className="text-red-400 text-3xl font-bold">{stats.failed_actions}</p>
+            <p className="text-fg-red-muted text-3xl font-bold">{stats.failed_actions}</p>
           </div>
 
           <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-6">

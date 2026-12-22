@@ -24,8 +24,8 @@ import {
   Menu, X, Sun, Moon, HeadphonesIcon,
   Search, Key, ClipboardList, Building2, CreditCard, MessageSquare,
   HeartHandshake, Calendar, UserPlus, Map, MapPinned, ShoppingCart, Layers, Fingerprint,
-  AlertTriangle, Crown, Globe, Network, Package, Truck, ShieldAlert, BookOpen, Link2,
-  Settings2, Check, ChevronDown, Wallet, Activity, Eye, EyeOff, Sparkles, Scale, ShieldCheck, ListChecks, Phone,
+  AlertTriangle, Crown, Globe, Network, Package, Truck, ShieldAlert, BookOpen, Link2, PenLine,
+  Settings2, Check, ChevronDown, Wallet, Activity, Eye, EyeOff, Sparkles, Scale, ShieldCheck, ListChecks, Phone, Percent,
 } from 'lucide-react';
 
 const ADMIN_NAV_MODE_KEY = 'oxsteed:admin-nav-mode';
@@ -137,6 +137,7 @@ export const REGULAR_NAV = [
   { group: 'money', tabKey: 'foodOrders', to: routePath('foodOrders'), icon: ShoppingCart, labelKey: 'adminNav.foodOrders', grant: adminRoute('foodOrders').grant },
   { group: 'money', tabKey: 'templates', to: routePath('templates'),            icon: Layers,             labelKey: 'adminNav.templates'       , grant: adminRoute('templates').grant },
   { group: 'money', tabKey: 'consultingPayments', to: routePath('consultingPayments'),  icon: CreditCard,         labelKey: 'adminNav.consultingPay'  , grant: adminRoute('consultingPayments').grant },
+  { group: 'growth', tabKey: 'promoLifecycle', to: routePath('promoLifecycle'), icon: Percent, labelKey: 'adminNav.promoLifecycle', grant: adminRoute('promoLifecycle').grant },
   { group: 'growth', tabKey: 'growthOverview', to: routePath('growthOverview'), icon: TrendingUp, labelKey: 'growthInsights.title', grant: adminRoute('growthOverview').grant },
   { group: 'growth', tabKey: 'growthPartnerTools', to: routePath('growthPartnerTools'), icon: Link2, labelKey: 'growthInsights.partners', grant: adminRoute('growthPartnerTools').grant },
   { group: 'growth', tabKey: 'markets', to: routePath('markets'), icon: Map, labelKey: 'adminNav.markets', grant: adminRoute('markets').grant },
@@ -144,12 +145,14 @@ export const REGULAR_NAV = [
   { group: 'growth', tabKey: 'consultingAnalytics', to: routePath('consultingAnalytics'), icon: BarChart2, labelKey: 'adminNav.consultingAnalytics', grant: adminRoute('consultingAnalytics').grant },
   { group: 'operations', tabKey: 'licenses', to: routePath('licenses'), icon: FileText, labelKey: 'adminNav.licenses', grant: adminRoute('licenses').grant },
   { group: 'operations', tabKey: 'countryAccess', to: routePath('countryAccess'), icon: Globe, labelKey: 'adminNav.countryAccess', grant: adminRoute('countryAccess').grant },
+  { group: 'operations', tabKey: 'writingAssistant', to: routePath('writingAssistant'), icon: PenLine, labelKey: 'adminNav.writingAssistant', grant: adminRoute('writingAssistant').grant },
   { group: 'operations', tabKey: 'logistics', to: routePath('logistics'),            icon: Truck,              labelKey: 'adminNav.logisticsOps'   , grant: adminRoute('logistics').grant },
   // Verify and Logistics admin pages were routed and grant-guarded
   // (manage_operations) but in no nav, so they were URL-only. The nav
   // entry also feeds the admin command palette with the same grant.
   { group: 'operations', tabKey: 'oxsteedVerify', to: routePath('oxsteedVerify'), icon: Fingerprint, labelKey: 'adminNav.oxsteedVerify', grant: adminRoute('oxsteedVerify').grant },
   { group: 'operations', tabKey: 'oxsteedLogistics', to: routePath('oxsteedLogistics'), icon: Package, labelKey: 'adminNav.oxsteedLogistics', grant: adminRoute('oxsteedLogistics').grant },
+  { group: 'operations', tabKey: 'localEconomy', to: routePath('localEconomy'), icon: MapPinned, labelKey: 'adminNav.localEconomy', grant: adminRoute('localEconomy').grant },
   { group: 'learn', tabKey: 'learnSubmissions', to: routePath('learnSubmissions'),    icon: BookOpen,           labelKey: 'adminNav.learnSubmissions', grant: adminRoute('learnSubmissions').grant},
   { group: 'learn', tabKey: 'learnProductLinks', to: routePath('learnProductLinks'), icon: Link2,              labelKey: 'adminNav.learnProductLinks', grant: adminRoute('learnProductLinks').grant},
   { group: 'learn', tabKey: 'learnAiSuggestions', to: routePath('learnAiSuggestions'), icon: Sparkles,          labelKey: 'adminNav.learnAiSuggestions', grant: adminRoute('learnAiSuggestions').grant},

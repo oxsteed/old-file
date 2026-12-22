@@ -54,7 +54,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
 
       <div>
         <p className="text-white font-semibold text-lg">{t('helpersDir.noHelpersNearby')}</p>
-        <p className="text-gray-400 text-sm mt-1 max-w-sm leading-relaxed">
+        <p className="text-fg-gray-muted text-sm mt-1 max-w-sm leading-relaxed">
           {query
             ? t('helpersDir.noResultsQuery', { query })
             : selectedCategory
@@ -80,7 +80,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
         {hasFilters && (
           <button
             onClick={onReset}
-            className="w-full flex items-center justify-center gap-2 px-5 py-2.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 text-sm font-medium rounded-xl transition-colors" data-track="ui.9741c4aa10.2"
+            className="w-full flex items-center justify-center gap-2 px-5 py-2.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 text-fg-gray text-sm font-medium rounded-xl transition-colors" data-track="ui.9741c4aa10.2"
           >
             <RotateCcw className="w-4 h-4" aria-hidden="true" />
             {t('helpersDir.clearAllFilters')}
@@ -90,7 +90,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
         {/* Post a job CTA (Quick create Q13: signed-in users get Quick post seeded with the search text; guests keep /join) */}
         <Link
           to={signedIn ? `/post-job?flow=quick${query && query.trim() ? `&q=${encodeURIComponent(query.trim().slice(0, 300))}` : ''}` : '/join'}
-          className="w-full flex items-center justify-center gap-2 px-5 py-2.5 border border-gray-700 text-gray-400 hover:text-white hover:border-gray-500 text-sm font-medium rounded-xl transition-colors"
+          className="w-full flex items-center justify-center gap-2 px-5 py-2.5 border border-gray-700 text-fg-gray-muted hover:text-white hover:border-gray-500 text-sm font-medium rounded-xl transition-colors"
         >
           {t('helpersDir.postJobCta')}
           <ArrowRight className="w-4 h-4" aria-hidden="true" />
@@ -108,7 +108,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
               <Link
                 key={tile.id}
                 to={`/helpers?skill=${tile.id}`}
-                className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-full text-xs text-gray-300 hover:text-white transition-colors"
+                className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-full text-xs text-fg-gray hover:text-white transition-colors"
               >
                 <span aria-hidden="true">{tile.icon}</span>
                 {tile.label}
@@ -120,7 +120,7 @@ const EmptyState: React.FC<EmptyStateProps> = ({
 
       <p className="text-xs text-gray-600 max-w-xs">
         {t('helpersDir.dontSeeWhat')}{' '}
-        <Link to="/join" className="text-brand-500 hover:text-brand-400 transition-colors">
+        <Link to="/join" className="text-fg-brand-muted hover:text-fg-brand-muted transition-colors">
           {t('helpersDir.postForFree')}
         </Link>{' '}
         {t('helpersDir.postForFreeTrailing')}

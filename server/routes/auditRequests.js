@@ -51,6 +51,7 @@ const { createSignedUrl } = require('../services/statementArtifactService');
 const defaultStorage = require('../utils/statementStorage');
 const { notifySupportStaff } = require('../services/supportNotificationService');
 const { sendEmail } = require('../utils/email');
+const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { withTransaction } = require('../utils/transaction');
 const { notifyAuditReviewCompleted, notifyAuditShareGranted, notifyAuditMessageReceived, notifyAuditReceiptRecorded } = require('../services/auditReviewNotifications');
 // G14-A5 (D-845): the audit router reuses the archive's own standing
@@ -841,11 +842,17 @@ function createAuditRequestsRouter({ storage = defaultStorage, notifyStaff = not
       // must not be enough to accept. Mitigations: single-use, 7-day
       // default expiry (1h-30d range), hash-stored code, revocation on
       // delivery failure.
+      const inviteRendered = renderOxSteedEmail({
+        title: 'Your OxSteed audit invitation',
+        intro: 'You have been invited to review an OxSteed audit request.',
+        codeBlocks: [{ label: 'One-time code', code, note: `This invitation expires ${new Date(row.expires_at).toISOString()}.` }],
+        cta: { label: 'Open your invitation', url: link },
+      });
       const delivery = await sendEmail({
         to: email,
         subject: 'Your OxSteed audit invitation',
         text: `You have been invited to review an OxSteed audit request. Open ${link} and enter this one-time code: ${code}. This invitation expires ${new Date(row.expires_at).toISOString()}.`,
-        html: `<p>You have been invited to review an OxSteed audit request.</p><p><a href="${link}">Open your invitation</a></p><p>One-time code: <strong>${code}</strong></p><p>This invitation expires ${new Date(row.expires_at).toISOString()}.</p>`,
+        html: inviteRendered.html,
         idempotencyKey: `audit-accountant-invite:${row.id}`,
       });
       if (!delivery || delivery.success === false) {

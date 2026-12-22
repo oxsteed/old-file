@@ -185,7 +185,7 @@ export default function InvestEntityRaiseEditPage() {
     <PageShell>
       <div className="mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-bold text-white">{t('invest.entity.edit.title')}</h1>
-        <p className="mt-2 text-sm text-gray-400 leading-relaxed">{t('invest.entity.edit.intro')}</p>
+        <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{t('invest.entity.edit.intro')}</p>
 
         {!projection && loading ? <InvestLoading label={t('invest.common.loading')} /> : null}
         {projection && !access.investEnabled ? (
@@ -252,7 +252,7 @@ export default function InvestEntityRaiseEditPage() {
               </InvestField>
             </InvestSection>
 
-            {formError ? <p className="text-sm text-red-300" role="alert">{formError}</p> : null}
+            {formError ? <p className="text-sm text-fg-red" role="alert">{formError}</p> : null}
             <div className="flex flex-wrap gap-2">
               <button type="submit" disabled={busy} className={investButtonClassName}>
                 {busy ? t('invest.entity.edit.saving') : t('invest.entity.edit.save')}
@@ -268,7 +268,7 @@ export default function InvestEntityRaiseEditPage() {
           <div className="mt-6 flex flex-col gap-6">
             <InvestNotice tone="ok">{t('invest.entity.edit.saved.title')}</InvestNotice>
             <InvestSection title={opportunity.title} hint={t('invest.entity.edit.saved.copy')}>
-              <p className="text-sm text-gray-300">
+              <p className="text-sm text-fg-gray">
                 {opportunityStatusLabel(opportunity.status, t)}
                 {' - '}
                 {t('invest.entity.raise.created.target', { amount: formatInvestCents(opportunity.targetCents, 'USD') })}
@@ -287,7 +287,7 @@ export default function InvestEntityRaiseEditPage() {
                   </div>
                 </>
               )}
-              {formError ? <p className="text-sm text-red-300" role="alert">{formError}</p> : null}
+              {formError ? <p className="text-sm text-fg-red" role="alert">{formError}</p> : null}
               <div>
                 <Link to={`/invest/entity/raises/${opportunity.id}`} className={investSecondaryButtonClassName}>
                   {t('invest.entity.raise.manageLink')}
@@ -299,7 +299,7 @@ export default function InvestEntityRaiseEditPage() {
               <InvestSection title={t('invest.entity.raise.preview.title')} hint={t('invest.entity.raise.preview.hint')}>
                 <InvestAnswers answers={preview.answers || []} />
                 {preview.verification ? (
-                  <InvestVerificationNote verification={preview.verification} className="text-xs text-gray-400 leading-relaxed" />
+                  <InvestVerificationNote verification={preview.verification} className="text-xs text-fg-gray-muted leading-relaxed" />
                 ) : null}
               </InvestSection>
             ) : null}

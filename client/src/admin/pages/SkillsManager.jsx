@@ -155,7 +155,7 @@ export default function SkillsManager() {
           </p>
           <Link
             to={adminRoute('licenses').path}
-            className="mt-2 inline-block text-sm font-medium text-orange-300 hover:text-orange-200"
+            className="mt-2 inline-block text-sm font-medium text-fg-orange hover:text-fg-orange-strong"
           >
             {t('adminSkillsManager.licensesLink')}
           </Link>
@@ -222,7 +222,7 @@ export default function SkillsManager() {
                 <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{skill.category || <span className="text-gray-600 italic">{t('adminSkillsManager.none')}</span>}</td>
                 <td className="px-4 py-3">
                   <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${
-                    skill.is_active ? 'bg-green-500/10 text-green-400' : 'bg-gray-200 dark:bg-gray-700 text-gray-500'
+                    skill.is_active ? 'bg-green-500/10 text-fg-green-muted' : 'bg-gray-200 dark:bg-gray-700 text-gray-500'
                   }`}>
                     {skill.is_active ? t('adminSkillsManager.active') : t('adminSkillsManager.hiddenBadge')}
                   </span>
@@ -232,7 +232,7 @@ export default function SkillsManager() {
                     <button
                       onClick={() => handleToggle(skill)}
                       title={skill.is_active ? t('adminSkillsManager.hideTitle') : t('adminSkillsManager.restoreTitle')}
-                      className="p-1.5 text-gray-500 hover:text-orange-400 transition rounded hover:bg-gray-100 dark:hover:bg-gray-800"
+                      className="p-1.5 text-gray-500 hover:text-fg-orange-muted transition rounded hover:bg-gray-100 dark:hover:bg-gray-800"
                     >
                       {skill.is_active ? <ToggleRight size={16} /> : <ToggleLeft size={16} />}
                     </button>
@@ -246,7 +246,7 @@ export default function SkillsManager() {
                     <button
                       onClick={() => handleDelete(skill)}
                       title={t('adminSkillsManager.deleteTitle')}
-                      className="p-1.5 text-gray-500 hover:text-red-400 transition rounded hover:bg-gray-100 dark:hover:bg-gray-800"
+                      className="p-1.5 text-gray-500 hover:text-fg-red-muted transition rounded hover:bg-gray-100 dark:hover:bg-gray-800"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -292,7 +292,7 @@ export default function SkillsManager() {
             <form onSubmit={handleSave} className="space-y-4">
               <div>
                 <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500 mb-1.5">
-                  {t('adminSkillsManager.nameLabel')} <span className="text-orange-500">*</span>
+                  {t('adminSkillsManager.nameLabel')} <span className="text-fg-orange-muted">*</span>
                 </label>
                 <input
                   required

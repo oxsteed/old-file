@@ -716,14 +716,8 @@ html:not(.dark) .helper-dashboard-shell [class~='bg-orange-500'][class~='text-wh
   color: #fff !important;
 }
 
-html:not(.dark) .helper-dashboard-shell [class~='text-gray-200'],
-[data-theme='light'] .helper-dashboard-shell [class~='text-gray-200'] { color: #1f2937 !important; }
-html:not(.dark) .helper-dashboard-shell [class~='text-gray-300'],
-[data-theme='light'] .helper-dashboard-shell [class~='text-gray-300'] { color: #334155 !important; }
-html:not(.dark) .helper-dashboard-shell [class~='text-gray-400'],
-[data-theme='light'] .helper-dashboard-shell [class~='text-gray-400'] { color: #475569 !important; }
 html:not(.dark) .helper-dashboard-shell [class~='text-gray-500'],
-[data-theme='light'] .helper-dashboard-shell [class~='text-gray-500'] { color: #64748b !important; }
+[data-theme='light'] .helper-dashboard-shell [class~='text-gray-500'] { color: #475569 !important; }
 html:not(.dark) .helper-dashboard-shell [class~='text-gray-600'],
 [data-theme='light'] .helper-dashboard-shell [class~='text-gray-600'] { color: #64748b !important; }
 html:not(.dark) .helper-dashboard-shell [class~='text-gray-700'],
@@ -763,7 +757,7 @@ html:not(.dark) .helper-dashboard-shell [class~='border-gray-800'],
 
 html:not(.dark) .helper-dashboard-shell [class~='placeholder-gray-600']::placeholder,
 [data-theme='light'] .helper-dashboard-shell [class~='placeholder-gray-600']::placeholder {
-  color: #64748b !important;
+  color: #475569 !important;
   opacity: 1;
 }
 
@@ -780,10 +774,6 @@ html:not(.dark) .helper-dashboard-shell [class~='hover:bg-gray-800/30']:hover,
 html:not(.dark) .helper-dashboard-shell [class~='hover:bg-gray-800/60']:hover { background-color: #e2e8f0 !important; }
 html:not(.dark) .helper-dashboard-shell [class~='hover:text-white']:hover,
 [data-theme='light'] .helper-dashboard-shell [class~='hover:text-white']:hover { color: #0f172a !important; }
-html:not(.dark) .helper-dashboard-shell [class~='hover:text-gray-200']:hover,
-[data-theme='light'] .helper-dashboard-shell [class~='hover:text-gray-200']:hover { color: #1f2937 !important; }
-html:not(.dark) .helper-dashboard-shell [class~='hover:text-gray-300']:hover,
-[data-theme='light'] .helper-dashboard-shell [class~='hover:text-gray-300']:hover { color: #334155 !important; }
 html:not(.dark) .helper-dashboard-shell [class~='hover:border-gray-600']:hover,
 [data-theme='light'] .helper-dashboard-shell [class~='hover:border-gray-600']:hover { border-color: #94a3b8 !important; }
 html:not(.dark) .helper-dashboard-shell [class~='hover:border-gray-700']:hover,

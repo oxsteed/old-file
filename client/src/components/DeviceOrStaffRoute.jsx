@@ -1,5 +1,6 @@
 import { Navigate, useLocation, useParams } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
+import PageLoadingState from './PageLoadingState';
 
 // Kitchen route guard (Track B): a paired display needs no staff login.
 // Renders children when a staff user is signed in, OR when this restaurant
@@ -21,11 +22,7 @@ export default function DeviceOrStaffRoute({ children }) {
   const { restaurantId } = useParams();
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
-      </div>
-    );
+    return <PageLoadingState />;
   }
 
   if (user || hasDisplayToken(restaurantId)) {

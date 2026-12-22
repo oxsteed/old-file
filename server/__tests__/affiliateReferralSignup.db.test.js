@@ -26,6 +26,7 @@ const permitted = (() => {
 if (permitted) process.env.DATABASE_URL = databaseUrl;
 const dbDescribe = permitted ? describe : describe.skip;
 const crypto = require('crypto');
+const { bearerTokenCandidates } = require('../security/bearerTokens');
 
 jest.setTimeout(60000);
 
@@ -124,8 +125,8 @@ dbDescribe('referral-link signup carry against the real database', () => {
   async function armOtp(token) {
     await pool.query(
       `UPDATE pending_registrations SET terms_accepted_at = NOW(), terms_version = 'test', otp_code = $2,
-              otp_expires_at = NOW() + interval '10 minutes' WHERE token = $1`,
-      [token, hmac('123456')]
+              otp_expires_at = NOW() + interval '10 minutes' WHERE token = ANY($1::text[])`,
+      [bearerTokenCandidates(token), hmac('123456')]
     );
   }
 

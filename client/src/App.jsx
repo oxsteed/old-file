@@ -166,6 +166,7 @@ const RestaurantCreditPage = lazyWithRetry(() => import('./pages/food/Restaurant
 const OxsteedCreditPage = lazyWithRetry(() => import('./pages/food/OxsteedCreditPage'));
 const CreditCashbackStationsPage = lazyWithRetry(() => import('./pages/CreditCashbackStationsPage'));
 const OxsteedVerifyPage = lazyWithRetry(() => import('./pages/OxsteedVerifyPage'));
+const VerifyProductsPage = lazyWithRetry(() => import('./pages/VerifyProductsPage'));
 const OxsteedParcelsPage = lazyWithRetry(() => import('./pages/OxsteedParcelsPage'));
 const CreditStatementsPage = lazyWithRetry(() => import('./pages/food/CreditStatementsPage'));
 const StatementCenterPage = lazyWithRetry(() => import('./pages/food/StatementCenterPage'));
@@ -180,6 +181,8 @@ const OxsteedCreditCardsPage = lazyWithRetry(() => import('./pages/food/OxsteedC
 const OxsteedCreditTransactionPage = lazyWithRetry(() => import('./pages/food/OxsteedCreditTransactionPage'));
 // OxSteed Logistics branch
 const LogisticsHomePage = lazyWithRetry(routeLoaders.logistics, { name: 'logistics' });
+// Local Economy Backbone P1: invite-only unseen via FeatureAccessRouteGate.
+const LocalEconomyPage = lazyWithRetry(() => import('./pages/LocalEconomyPage'));
 const DeliveryPage = lazyWithRetry(() => import('./pages/DeliveryPage'));
 const DeliveryDetailPage = lazyWithRetry(() => import('./pages/DeliveryDetailPage'));
 const DriverPayoutHistoryPage = lazyWithRetry(() => import('./pages/DriverPayoutHistoryPage'));
@@ -397,11 +400,7 @@ function Guarded({ children }) {
 function DeliveryRoute() {
   const { user, loading } = useAuth();
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
-      </div>
-    );
+    return <PageShell><PageLoadingState /></PageShell>;
   }
   return user ? (
     <ProtectedRoute><RouteErrorBoundary><DeliveryPage /></RouteErrorBoundary></ProtectedRoute>
@@ -413,11 +412,7 @@ function DeliveryRoute() {
 function QrGeneratorRoute() {
   const { user, loading } = useAuth();
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
-      </div>
-    );
+    return <PageShell><PageLoadingState /></PageShell>;
   }
   return user ? (
     <ProtectedRoute><RouteErrorBoundary><QRCodeGeneratorPage /></RouteErrorBoundary></ProtectedRoute>
@@ -582,7 +577,13 @@ export default function App() {
     const isMessagesPage = /^\/(?:messages|helper\/messages)(?:\/|$)/.test(pathname)
       || /^\/business\/[^/]+\/workspace\/messages(?:\/|$)/.test(pathname);
     // Item 12: the full page is the chat; no floating panel over it.
-    if (isMediaPage || isMessagesPage || pathname === '/support/chat' || pathname === '/support/chat/') return null;
+    // Merchant operator surfaces carry their own support door and
+    // tenant identity; the consumer launcher overlapped merchant
+    // controls (host stand, orders) there.
+    const isMerchantOperatorPage = /^\/restaurants\/merchant(?:\/|$)/.test(pathname)
+      || /^\/restaurants\/(?:kitchen|queue|kiosk|runner|inventory|pos|screens|support)\//.test(pathname)
+      || /^\/restaurants\/[^/]+\/(?:portal|credit-reconciliation)(?:\/|$)/.test(pathname);
+    if (isMediaPage || isMessagesPage || isMerchantOperatorPage || pathname === '/support/chat' || pathname === '/support/chat/') return null;
     return <SupportWidget />;
   }
 
@@ -1008,6 +1009,7 @@ export default function App() {
                     <Route path="/statements/audit-requests/invite" element={<Guarded><AcceptAuditInvitationPage /></Guarded>} />
                     <Route path="/oxsteed-credit/transactions/:transactionId" element={<Guarded><ProtectedRoute><RouteErrorBoundary><OxsteedCreditTransactionPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/verify" element={<Guarded><ProtectedRoute><RouteErrorBoundary><OxsteedVerifyPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
+                    <Route path="/verify/products" element={<Guarded><RouteErrorBoundary><VerifyProductsPage /></RouteErrorBoundary></Guarded>} />
                     <Route path="/parcels" element={<Guarded><ProtectedRoute><RouteErrorBoundary><OxsteedParcelsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/oxsteed-credit/cashback-stations" element={<Guarded><ProtectedRoute><RouteErrorBoundary><CreditCashbackStationsPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/oxsteed-credit/station-confirm" element={<Guarded><RouteErrorBoundary><CreditCashbackStationsPage /></RouteErrorBoundary></Guarded>} />
@@ -1034,6 +1036,7 @@ export default function App() {
                     <Route path="/delivery/operations"          element={<Guarded><LogisticsOperatorGuard><RouteErrorBoundary><DeliveryDispatchPage /></RouteErrorBoundary></LogisticsOperatorGuard></Guarded>} />
                     <Route path="/delivery/operations/tracking/:id" element={<Guarded><LogisticsOperatorGuard><RouteErrorBoundary><DeliveryTrackingOpsPage /></RouteErrorBoundary></LogisticsOperatorGuard></Guarded>} />
                     <Route path="/logistics"                  element={<Guarded><RouteErrorBoundary><LogisticsHomePage /></RouteErrorBoundary></Guarded>} />
+                    <Route path="/local-economy"              element={<Guarded><ProtectedRoute><RouteErrorBoundary><LocalEconomyPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/logistics/login" element={<Guarded><LogisticsOperatorLoginPage /></Guarded>} />
                     <Route path="/logistics/internal/login" element={<Guarded><LegacyLogisticsLoginRedirect mode="operations" /></Guarded>} />
                     <Route path="/logistics/operations/login" element={<Guarded><LegacyLogisticsLoginRedirect mode="operations" /></Guarded>} />

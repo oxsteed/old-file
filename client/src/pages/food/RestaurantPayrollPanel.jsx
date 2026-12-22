@@ -24,6 +24,7 @@ import {
   updateTipPoolSettings,
   declareCashTip,
   listCashTipsForReview,
+  getScheduleAcknowledgementQueue,
   confirmCashTipDeclaration,
   rejectCashTipDeclaration,
   listPayRuns,
@@ -77,6 +78,9 @@ export function PayrollPanel({ t, restaurant, from, to }) {
   // tips. The employee panel shows a "pendingReview" note on these
   // rows, but until now no manager surface could ever review them.
   const [pendingTips, setPendingTips] = useState(null);
+  // D-2601: manager acknowledgement queue for published shifts.
+  const [ackQueue, setAckQueue] = useState(null);
+  const [ackQueueError, setAckQueueError] = useState(false);
   const [pendingTipsError, setPendingTipsError] = useState(false);
   const [reviewBusy, setReviewBusy] = useState(null);
   const [exporting, setExporting] = useState(false);
@@ -288,6 +292,15 @@ export function PayrollPanel({ t, restaurant, from, to }) {
       .catch(() => { setPendingTipsError(true); setPendingTips([]); });
   }, [restaurantId, from, to, canManageTips]);
   useEffect(() => { loadPendingTips(); }, [loadPendingTips]);
+
+  const loadAckQueue = useCallback(() => {
+    if (!canManageTips) { setAckQueue(null); return; }
+    setAckQueueError(false);
+    getScheduleAcknowledgementQueue(restaurantId)
+      .then((queue) => setAckQueue(queue))
+      .catch(() => { setAckQueueError(true); setAckQueue(null); });
+  }, [restaurantId, canManageTips]);
+  useEffect(() => { loadAckQueue(); }, [loadAckQueue]);
 
   const reviewCashTip = async (declaration, decision) => {
     setReviewBusy(declaration.id);
@@ -819,6 +832,48 @@ export function PayrollPanel({ t, restaurant, from, to }) {
                 <button type="button" className="fd-btn fd-btn-sm fd-btn-secondary" disabled={reviewBusy === d.id} onClick={() => reviewCashTip(d, 'rejected')} data-track="ui.aa258f5ea1.33">{t('restaurants.ops.reports.tipPool.reviewReject')}</button>
               </div>
             ))
+          )}
+        </div>
+      )}
+
+      {/* ── Shift confirmations (D-2601) ── */}
+      {canManageTips && (
+        <div className="fd-card">
+          <p className="fd-card-meta">{t('restaurants.ops.reports.ackQueue.title')}</p>
+          <p className="fd-card-meta">{t('restaurants.ops.reports.ackQueue.intro')}</p>
+          {ackQueueError ? (
+            <p role="alert">{t('restaurants.ops.reports.ackQueue.loadError')} <button type="button" className="fd-btn fd-btn-sm" onClick={loadAckQueue} data-track="ui.aa258f5ea1.34">{t('restaurants.ops.shared.retry')}</button></p>
+          ) : !ackQueue ? (
+            <div className="fd-empty">{t('food.common.loading')}</div>
+          ) : (ackQueue.shifts || []).length === 0 ? (
+            <EmptyState icon={Users} title={t('restaurants.ops.reports.ackQueue.empty')} />
+          ) : (
+            <>
+              <p className="fd-card-meta">
+                {t('restaurants.ops.reports.ackQueue.summary', {
+                  acknowledged: ackQueue.counts?.acknowledged || 0,
+                  needs: ackQueue.counts?.needs_acknowledgement || 0,
+                  changed: ackQueue.counts?.changed_since_acknowledgement || 0,
+                })}
+              </p>
+              {ackQueue.truncated && <p className="fd-card-meta">{t('restaurants.ops.reports.ackQueue.truncated')}</p>}
+              {(ackQueue.shifts || []).filter((shift) => shift.acknowledgement_state !== 'acknowledged').slice(0, 50).map((shift) => (
+                <div key={shift.id} className="fd-ops-inventory-row">
+                  <span>{shift.employee_name || ''}</span>
+                  <span className="fd-card-meta">
+                    {shift.shift_date} · <bdi dir="ltr">{shift.start_time}–{shift.end_time}</bdi>
+                    {shift.location_name ? ` · ${shift.location_name}` : ''}
+                    {shift.role_label ? ` · ${shift.role_label}` : ''}
+                    {shift.version_number != null ? ` · ${t('restaurants.ops.reports.ackQueue.version', { version: shift.version_number })}` : ''}
+                  </span>
+                  <span className="fd-card-meta">
+                    {t(shift.acknowledgement_state === 'changed_since_acknowledgement'
+                      ? 'food.employeePortal.schedule.changedSinceAcknowledgement'
+                      : 'food.employeePortal.schedule.needsAcknowledgement')}
+                  </span>
+                </div>
+              ))}
+            </>
           )}
         </div>
       )}

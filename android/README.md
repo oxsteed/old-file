@@ -37,6 +37,59 @@ Auth/API checkpoint (2026-12-21): sign-in shell against the existing API
 - API base defaults to `https://oxsteed.com/api`; override with
   `-PoxsteedApiBaseUrl=...` for staging.
 
-Next: customer core, assetlinks server leg once the signing fingerprint
-exists, push verification on a physical device.
-Money paths fail closed; offline state never fakes success.
+Customer core checkpoint (2026-12-22): real surfaces on the existing API,
+no placeholder tabs.
+
+- Persona home with server-truth summary cards (unread notifications,
+  active orders, Credit available balance for customers); a failed fetch
+  says so instead of rendering a fake zero. Tenant identity contract kept.
+- Discover: popular plus search against `/discover`, results only open
+  surfaces the app can prove exist.
+- Orders: food orders with item list and money breakdown (who pays, who
+  receives, OxSteed keeps and Bonus Credit only when the server stamped
+  them, payment state as timing), plus bookings.
+- Messages: conversation list and thread; sends carry a client
+  idempotency key, offline sends are saved encrypted on the phone,
+  labeled waiting, and replayed in order. Never shown as sent early.
+  The queue is owner-scoped and cleared on sign-out.
+- Wallet: OxSteed Credit balance/available/reserved and recent activity;
+  no wallet yet reads as no wallet, never a minted zero.
+- Notifications center with unread badge and mark-read that only applies
+  on server success. Deep links and push payloads route to the exact
+  surface; unknown destinations stay put.
+- Offline banner from real connectivity state; skeletons for known
+  layouts, honest empty and error states, five locales, light/dark.
+- FCM: token rotation while signed out is stored encrypted and registered
+  on the next session adopt. Still gated on the real
+  `app/google-services.json` (Emile domain, absent, never faked).
+
+Checkout/booking and earner checkpoint (2026-12-22, D-2560..D-2568,
+detail in `docs/android-checkout-earner.md`):
+
+- Food checkout: restaurant list/search, menu with modifier groups,
+  cart draft saved encrypted on the phone, pickup/delivery, tip,
+  promo, and the persisted server quote as the only total. Any edit
+  invalidates the quote; expired quotes cannot place. Only payment
+  modes this build can complete show (pay at restaurant, OxSteed
+  Credit and restaurant credit when the server supports them); card
+  and direct-payment proof hide until they can complete.
+- Place and booking attempts persist before sending with a client
+  idempotency key. Unknown outcomes stay waiting and retry with the
+  same key; definitive refusals fail closed; discard is phone-only
+  and says so. `POST /bookings` now honors the key server-side
+  (migration 806 index, replay 200, conflict 409).
+- Booking creation from Discover helper/business results, scheduled
+  or request-only, no charge taken by the request.
+- Earner core: helper Work tab (assigned jobs start/complete, open
+  jobs and bidding, my bids, incoming booking accept/decline,
+  earnings in the server currency scope) and restaurant operator
+  live-order queue with tenant identity first and server transitions
+  only. Credit and Messages stay the shared tabs.
+- FCM still gated on the real `app/google-services.json` (absent,
+  Emile domain, never faked); push reads unavailable without it.
+
+Next: card payment via Stripe SDK and direct-payment proof, loyalty
+and bonus tender controls, runner dispatch and employee portal,
+assetlinks once the signing fingerprint exists, push verification on
+a physical device. Money paths fail closed; offline never fakes
+success.

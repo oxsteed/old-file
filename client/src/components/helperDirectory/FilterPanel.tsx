@@ -52,7 +52,7 @@ const FilterSection: React.FC<{
         className="w-full flex items-center justify-between py-3.5 px-1 text-start group"
         aria-expanded={open} data-track="ui.1851426bba.1"
       >
-        <span className="flex items-center gap-2 text-sm font-semibold text-gray-200 group-hover:text-white transition-colors">
+        <span className="flex items-center gap-2 text-sm font-semibold text-fg-gray-strong group-hover:text-white transition-colors">
           <Icon className="w-4 h-4 text-gray-500" aria-hidden="true" />
           {title}
           {badge && badge > 0 ? (
@@ -84,12 +84,12 @@ const CheckboxRow: React.FC<{
       type="checkbox"
       checked={checked}
       onChange={(e) => onChange(e.target.checked)}
-      className="w-4 h-4 rounded border-gray-600 bg-gray-800 text-brand-500 focus:ring-brand-500 focus:ring-offset-gray-900 cursor-pointer"
+      className="w-4 h-4 rounded border-gray-600 bg-gray-800 text-fg-brand-muted focus:ring-brand-500 focus:ring-offset-gray-900 cursor-pointer"
       aria-label={label} data-track="ui.1851426bba.2"
     />
     <span
       className={`text-sm flex-1 leading-snug group-hover:text-white transition-colors ${
-        checked ? 'text-white' : 'text-gray-400'
+        checked ? 'text-white' : 'text-fg-gray-muted'
       }`}
     >
       {label}
@@ -113,7 +113,7 @@ const SkillGroup: React.FC<{
     <div>
       <button
         onClick={() => setOpen((p) => !p)}
-        className="flex items-center justify-between w-full py-1.5 text-xs text-gray-400 hover:text-gray-200 transition-colors"
+        className="flex items-center justify-between w-full py-1.5 text-xs text-fg-gray-muted hover:text-fg-gray-strong transition-colors"
         aria-expanded={open} data-track="ui.1851426bba.3"
       >
         <span className="flex items-center gap-1.5">
@@ -178,7 +178,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
         {activeCount > 0 && (
           <button
             onClick={onReset}
-            className="flex items-center gap-1 text-xs text-brand-400 hover:text-brand-300 transition-colors"
+            className="flex items-center gap-1 text-xs text-fg-brand-muted hover:text-fg-brand transition-colors"
             aria-label={t('helpersDir.resetAll')} data-track="ui.1851426bba.4"
           >
             <RotateCcw className="w-3 h-3" aria-hidden="true" />
@@ -193,7 +193,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
         <div className="py-3 border-b border-gray-800 space-y-2">
           <p className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-2">{t('helpersDir.quickFilters')}</p>
           <label className="flex items-center justify-between cursor-pointer">
-            <span className="text-sm text-gray-300 flex items-center gap-2">
+            <span className="text-sm text-fg-gray flex items-center gap-2">
               <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
               {t('helpersDir.availableToday')}
             </span>
@@ -213,8 +213,8 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
             </button>
           </label>
           <label className="flex items-center justify-between cursor-pointer">
-            <span className="text-sm text-gray-300 flex items-center gap-2">
-              <ShieldCheck className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+            <span className="text-sm text-fg-gray flex items-center gap-2">
+              <ShieldCheck className="w-3.5 h-3.5 text-fg-emerald-muted" aria-hidden="true" />
               {t('helpersDir.backgroundChecked')}
             </span>
             <button
@@ -233,8 +233,8 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
             </button>
           </label>
           <label className="flex items-center justify-between cursor-pointer">
-            <span className="text-sm text-gray-300 flex items-center gap-2">
-              <BadgeCheck className="w-3.5 h-3.5 text-sky-400" aria-hidden="true" />
+            <span className="text-sm text-fg-gray flex items-center gap-2">
+              <BadgeCheck className="w-3.5 h-3.5 text-fg-sky-muted" aria-hidden="true" />
               {t('helpersDir.oxsteedVerified')}
             </span>
             <button
@@ -284,7 +284,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                     className={`px-2.5 py-1 rounded-lg text-xs font-medium transition-colors ${
                       filters.maxDistance === d
                         ? 'bg-brand-500 text-white'
-                        : 'bg-gray-800 text-gray-400 hover:bg-gray-700 border border-gray-700'
+                        : 'bg-gray-800 text-fg-gray-muted hover:bg-gray-700 border border-gray-700'
                     }`} data-track="ui.1851426bba.8"
                   >
                     {t('helpersDir.milesAway', { miles: d })}
@@ -381,7 +381,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                 className={`flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-medium transition-colors ${
                   filters.minRating === opt.value
                     ? 'bg-brand-500 text-white'
-                    : 'bg-gray-800 text-gray-400 hover:bg-gray-700 border border-gray-700'
+                    : 'bg-gray-800 text-fg-gray-muted hover:bg-gray-700 border border-gray-700'
                 }`}
                 aria-pressed={filters.minRating === opt.value} data-track="ui.1851426bba.9"
               >
@@ -443,7 +443,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                 <button
                   key={key}
                   onClick={() => onChange({ priceRange: range })}
-                  className="px-2.5 py-1 rounded-lg text-xs bg-gray-800 text-gray-400 hover:bg-gray-700 border border-gray-700 transition-colors" data-track="ui.1851426bba.10"
+                  className="px-2.5 py-1 rounded-lg text-xs bg-gray-800 text-fg-gray-muted hover:bg-gray-700 border border-gray-700 transition-colors" data-track="ui.1851426bba.10"
                 >
                   {t(`helpersDir.${key}`)}
                 </button>

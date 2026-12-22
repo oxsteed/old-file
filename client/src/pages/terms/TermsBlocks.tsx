@@ -11,7 +11,7 @@ function renderSegments(segments: TextSeg[]): ReactNode[] {
         <a
           key={i}
           href={`mailto:${seg.mailto}`}
-          className="text-orange-500 underline" data-track="ui.3961b9bc8d.1"
+          className="text-fg-orange-muted underline" data-track="ui.3961b9bc8d.1"
         >
           {seg.mailto}
         </a>
@@ -22,7 +22,7 @@ function renderSegments(segments: TextSeg[]): ReactNode[] {
         <Link
           key={i}
           to={seg.routeLink.to}
-          className="text-orange-500 underline"
+          className="text-fg-orange-muted underline"
         >
           {seg.routeLink.label}
         </Link>
@@ -66,7 +66,7 @@ export function TermsBlocks({
                 className={
                   b.sub
                     ? 'mb-3'
-                    : 'text-lg font-bold text-orange-400 mb-3'
+                    : 'text-lg font-bold text-fg-orange-muted mb-3'
                 }
               >
                 {b.text}
@@ -76,7 +76,7 @@ export function TermsBlocks({
             return (
               <h3
                 key={i}
-                className="text-md font-semibold text-orange-300 mb-2"
+                className="text-md font-semibold text-fg-orange mb-2"
               >
                 {b.text}
               </h3>
@@ -101,8 +101,8 @@ export function TermsBlocks({
           case 'note': {
             const wrap =
               b.variant === 'red'
-                ? 'text-xs bg-red-900/30 border border-red-700/50 rounded-lg p-3 text-red-400'
-                : 'text-xs bg-yellow-900/30 border border-yellow-700/50 rounded-lg p-3 text-yellow-400';
+                ? 'text-xs bg-red-900/30 border border-red-700/50 rounded-lg p-3 text-fg-red-muted'
+                : 'text-xs bg-yellow-900/30 border border-yellow-700/50 rounded-lg p-3 text-fg-yellow-muted';
             const body = b.segments?.length ? (
               <>
                 {' '}
@@ -154,7 +154,7 @@ export function TermsBlocks({
                   {resolvedEmailLabel}{' '}
                   <a
                     href={`mailto:${b.email}`}
-                    className="text-orange-500 underline" data-track="ui.3961b9bc8d.2"
+                    className="text-fg-orange-muted underline" data-track="ui.3961b9bc8d.2"
                   >
                     {b.email}
                   </a>
@@ -165,7 +165,7 @@ export function TermsBlocks({
             return (
               <p
                 key={i}
-                className="text-xs bg-yellow-900/30 border border-yellow-700/50 rounded-lg p-3 text-yellow-400 mb-3"
+                className="text-xs bg-yellow-900/30 border border-yellow-700/50 rounded-lg p-3 text-fg-yellow-muted mb-3"
               >
                 <strong>{b.strong}</strong> {b.text}
               </p>
@@ -176,7 +176,7 @@ export function TermsBlocks({
                 {b.before}
                 <a
                   href={b.href}
-                  className="text-orange-500 underline"
+                  className="text-fg-orange-muted underline"
                   target="_blank"
                   rel="noopener noreferrer" data-track="ui.3961b9bc8d.3"
                 >

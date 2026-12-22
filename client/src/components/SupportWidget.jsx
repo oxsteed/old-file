@@ -3,6 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import api from '../api/axios';
 import { useTranslation } from 'react-i18next';
 import SpeechToTextInput from './SpeechToTextInput';
+import WritingAssistant from './writing/WritingAssistant';
 import SupportLauncher from './SupportLauncher';
 import { useCapabilities } from '../hooks/useCapabilities';
 import { useIsMobile } from '../hooks/useIsMobile';
@@ -93,7 +94,7 @@ function saveHistory(storageKey, msgs) {
 // the full address without the scheme ("oxsteed.com/post-job", or the staging
 // host) and route through the SPA navigator instead of a full reload. Link text
 // is bidi-isolated LTR so it reads correctly inside Arabic sentences.
-const LINK_CLASS = 'text-orange-400 underline underline-offset-2 hover:text-orange-300 break-all';
+const LINK_CLASS = 'text-fg-orange-muted underline underline-offset-2 hover:text-fg-orange break-all';
 
 function RouteText({ children }) {
   return <bdi dir="ltr">{children}</bdi>;
@@ -163,7 +164,7 @@ function renderInline(text, prefix = '', onInternalNav) {
       const key = `${prefix}-i${k++}`;
       parts.push(<em key={key}>{renderInline(m[3], `${key}-inline`, onInternalNav)}</em>);
     } else if (m[4] !== undefined) {
-      parts.push(<code key={`${prefix}-c${k++}`} className="px-1 py-0.5 bg-gray-700/80 rounded text-orange-300 text-xs font-mono">{m[4]}</code>);
+      parts.push(<code key={`${prefix}-c${k++}`} className="px-1 py-0.5 bg-gray-700/80 rounded text-fg-orange text-xs font-mono">{m[4]}</code>);
     }
     last = m.index + m[0].length;
   }
@@ -954,7 +955,7 @@ function markProactiveDismissed() {
                     type="button"
                     onClick={handleBackFromFullPage}
                     disabled={!canLeaveSupportSurface({ loading, escalating })}
-                    className="flex items-center gap-1.5 flex-shrink-0 px-3 py-1.5 rounded-full border border-orange-500/50 bg-orange-500/10 text-orange-400 text-xs font-semibold transition hover:bg-orange-500/20 active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
+                    className="flex items-center gap-1.5 flex-shrink-0 px-3 py-1.5 rounded-full border border-orange-500/50 bg-orange-500/10 text-fg-orange-muted text-xs font-semibold transition hover:bg-orange-500/20 active:scale-95 disabled:opacity-50 disabled:pointer-events-none"
                   >
                     <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round" className="rtl:-scale-x-100" aria-hidden="true">
                       <polyline points="15 18 9 12 15 6"/>
@@ -964,7 +965,7 @@ function markProactiveDismissed() {
                 )}
                 <div className={`relative flex-shrink-0 ${isPage ? 'hidden sm:block' : ''}`}>
                   <div className="w-8 h-8 bg-orange-500/20 rounded-full flex items-center justify-center">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-orange-400">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className="text-fg-orange-muted">
                       <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
                     </svg>
                   </div>
@@ -972,7 +973,7 @@ function markProactiveDismissed() {
                 </div>
                 <div>
                   <p id="support-widget-title" className="font-semibold text-white text-sm leading-none truncate">{t('supportWidget.assistantTitle')}</p>
-                  <p className="text-[10px] text-green-400 mt-0.5 truncate">{t('supportWidget.assistantStatus')}</p>
+                  <p className="text-[10px] text-fg-green-muted mt-0.5 truncate">{t('supportWidget.assistantStatus')}</p>
                 </div>
               </div>
 
@@ -986,7 +987,7 @@ function markProactiveDismissed() {
                       type="button"
                       onClick={() => handleChatEscalation()}
                       disabled={escalating}
-                      className="px-3 py-1.5 rounded-full border border-gray-700 text-xs font-semibold text-gray-300 transition hover:border-orange-500/50 hover:text-orange-400 active:scale-95 disabled:opacity-50"
+                      className="px-3 py-1.5 rounded-full border border-gray-700 text-xs font-semibold text-fg-gray transition hover:border-orange-500/50 hover:text-fg-orange-muted active:scale-95 disabled:opacity-50"
                     >
                       {escalating ? t('supportWidget.escalating') : t('supportWidget.escalateSpecialist')}
                     </button>
@@ -998,7 +999,7 @@ function markProactiveDismissed() {
                 <button
                   onClick={() => handleEscalate()}
                   title={t('supportWidget.contactHuman')}
-                  className="p-1.5 text-gray-500 hover:text-orange-400 transition rounded-lg hover:bg-gray-800"
+                  className="p-1.5 text-gray-500 hover:text-fg-orange-muted transition rounded-lg hover:bg-gray-800"
                   aria-label={t('supportWidget.contactHumanAria')}
                 >
                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1013,7 +1014,7 @@ function markProactiveDismissed() {
                   <button
                     onClick={() => exportTranscript(messages, i18n.language, transcriptLabels)}
                     title={t('supportWidget.exportTranscript')}
-                    className="p-1.5 text-gray-500 hover:text-gray-300 transition rounded-lg hover:bg-gray-800"
+                    className="p-1.5 text-gray-500 hover:text-fg-gray transition rounded-lg hover:bg-gray-800"
                     aria-label={t('supportWidget.exportTranscript')}
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1029,7 +1030,7 @@ function markProactiveDismissed() {
                   <button
                     onClick={handleClearChat}
                     title={t('supportWidget.clearConversation')}
-                    className="p-1.5 text-gray-500 hover:text-gray-300 transition rounded-lg hover:bg-gray-800"
+                    className="p-1.5 text-gray-500 hover:text-fg-gray transition rounded-lg hover:bg-gray-800"
                     aria-label={t('supportWidget.clearConversation')}
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1048,7 +1049,7 @@ function markProactiveDismissed() {
                     onClick={handleExpandToFullPage}
                     disabled={!canLeaveSupportSurface({ loading, escalating })}
                     title={t('supportWidget.openFullPage')}
-                    className="p-1.5 text-gray-500 hover:text-orange-400 transition rounded-lg hover:bg-gray-800 disabled:opacity-50 disabled:pointer-events-none"
+                    className="p-1.5 text-gray-500 hover:text-fg-orange-muted transition rounded-lg hover:bg-gray-800 disabled:opacity-50 disabled:pointer-events-none"
                     aria-label={t('supportWidget.openFullPage')}
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -1065,7 +1066,7 @@ function markProactiveDismissed() {
                   <button
                     onClick={() => setMinimized(m => !m)}
                     title={minimized ? t('supportWidget.expand') : t('supportWidget.minimize')}
-                    className="p-1.5 text-gray-500 hover:text-gray-300 transition rounded-lg hover:bg-gray-800"
+                    className="p-1.5 text-gray-500 hover:text-fg-gray transition rounded-lg hover:bg-gray-800"
                     aria-label={minimized ? t('supportWidget.expandChat') : t('supportWidget.minimizeChat')}
                   >
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
@@ -1111,7 +1112,7 @@ function markProactiveDismissed() {
                     <div key={i} className={`flex items-end gap-2 ${m.role === 'user' ? 'justify-end' : 'justify-start'}`}>
                       {m.role === 'assistant' && (
                         <div className="w-6 h-6 bg-orange-500/20 rounded-full flex-shrink-0 flex items-center justify-center mb-1">
-                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-orange-400">
+                          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-fg-orange-muted">
                             <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
                           </svg>
                         </div>
@@ -1121,8 +1122,8 @@ function markProactiveDismissed() {
                         {/* Handoff nudge: calm inline card, never auto-redirects. */}
                         {m.handoff ? (
                           <div className="px-3.5 py-3 rounded-2xl rounded-bl-sm text-sm bg-orange-500/10 border border-orange-500/40">
-                            <p className="font-semibold text-orange-300 mb-1">{t('supportWidget.handoffTitle')}</p>
-                            <p className="text-gray-300 leading-relaxed mb-2.5">{m.content}</p>
+                            <p className="font-semibold text-fg-orange mb-1">{t('supportWidget.handoffTitle')}</p>
+                            <p className="text-fg-gray leading-relaxed mb-2.5">{m.content}</p>
                             <div className="flex items-center gap-2 flex-wrap">
                               <button
                                 onClick={() => handleChatEscalation()}
@@ -1142,8 +1143,8 @@ function markProactiveDismissed() {
                           m.role === 'user'
                             ? 'bg-action text-on-action rounded-br-sm whitespace-pre-wrap leading-relaxed'
                             : m.isError
-                            ? 'bg-red-900/40 text-red-200 border border-red-800/50 rounded-bl-sm leading-relaxed'
-                            : 'bg-gray-800 text-gray-100 rounded-bl-sm'
+                            ? 'bg-red-900/40 text-fg-red-strong border border-red-800/50 rounded-bl-sm leading-relaxed'
+                            : 'bg-gray-800 text-fg-gray-strong rounded-bl-sm'
                         }`}>
                           {/* Gap #3: attached screenshot renders above the message text. */}
                           {m.role === 'user' && m.image && (
@@ -1174,7 +1175,7 @@ function markProactiveDismissed() {
                             <button
                               type="button"
                               onClick={() => handleDismissNudge(m.nudge.key)}
-                              className="px-3 py-1.5 rounded-full text-xs text-gray-300 border border-gray-600 hover:bg-gray-800 transition"
+                              className="px-3 py-1.5 rounded-full text-xs text-fg-gray border border-gray-600 hover:bg-gray-800 transition"
                             >
                               {t('supportWidget.nudgeDismiss')}
                             </button>
@@ -1192,14 +1193,14 @@ function markProactiveDismissed() {
                               aria-label={t('supportWidget.actionCardLabel')}
                               className="w-full px-3.5 py-3 rounded-2xl text-sm bg-gray-900 border border-orange-500/40"
                             >
-                              <p className="font-semibold text-orange-300 mb-1">{t('supportWidget.actionCardLabel')}</p>
-                              <p className="text-gray-200 leading-relaxed">{t(label.key, label.params)}</p>
+                              <p className="font-semibold text-fg-orange mb-1">{t('supportWidget.actionCardLabel')}</p>
+                              <p className="text-fg-gray-strong leading-relaxed">{t(label.key, label.params)}</p>
                               {m.action.type === 'navigate' && typeof m.action.display?.path === 'string' && (
                                 // Text only: the navigation itself is the confirmed action.
-                                <p className="mt-1 text-xs text-gray-400 break-all"><RouteText>{displayRoute(m.action.display.path, siteHost())}</RouteText></p>
+                                <p className="mt-1 text-xs text-fg-gray-muted break-all"><RouteText>{displayRoute(m.action.display.path, siteHost())}</RouteText></p>
                               )}
                               {m.action.type === 'reply_ticket' && m.action.params?.message && (
-                                <blockquote dir="auto" className="mt-1.5 border-s-2 border-orange-500/50 ps-2 text-gray-400 whitespace-pre-wrap">
+                                <blockquote dir="auto" className="mt-1.5 border-s-2 border-orange-500/50 ps-2 text-fg-gray-muted whitespace-pre-wrap">
                                   {m.action.params.message}
                                 </blockquote>
                               )}
@@ -1215,13 +1216,13 @@ function markProactiveDismissed() {
                                   <button
                                     type="button"
                                     onClick={() => handleDismissAction(m.action)}
-                                    className="px-3 py-1.5 rounded-full text-xs text-gray-300 border border-gray-600 hover:bg-gray-800 transition"
+                                    className="px-3 py-1.5 rounded-full text-xs text-fg-gray border border-gray-600 hover:bg-gray-800 transition"
                                   >
                                     {t('supportWidget.actionDismiss')}
                                   </button>
                                 </div>
                               ) : statusKey && (
-                                <p role="status" className="mt-2 text-xs text-gray-400">{t(statusKey)}</p>
+                                <p role="status" className="mt-2 text-xs text-fg-gray-muted">{t(statusKey)}</p>
                               )}
                             </div>
                           );
@@ -1235,7 +1236,7 @@ function markProactiveDismissed() {
                           {m.isError && m.retryable && i === messages.length - 1 && (
                             <button
                               onClick={() => send('', true)}
-                              className="text-[10px] text-orange-400 hover:text-orange-300 transition flex items-center gap-1"
+                              className="text-[10px] text-fg-orange-muted hover:text-fg-orange transition flex items-center gap-1"
                             >
                               <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5">
                                 <polyline points="1 4 1 10 7 10"/>
@@ -1250,7 +1251,7 @@ function markProactiveDismissed() {
                             <>
                               <button
                                 onClick={() => handleCopy(m.content, i)}
-                                className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 text-[10px] text-gray-500 hover:text-gray-300 transition flex items-center gap-1"
+                                className="opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 text-[10px] text-gray-500 hover:text-fg-gray transition flex items-center gap-1"
                                 title={t('supportWidget.copyResponse')}
                               >
                                 {copied === i
@@ -1265,7 +1266,7 @@ function markProactiveDismissed() {
                                 title={t('supportWidget.helpful')}
                                 aria-label={t('supportWidget.helpful')}
                                 aria-pressed={m.feedback === 'up'}
-                                className={`transition flex items-center ${m.feedback === 'up' ? 'text-green-400' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 text-gray-600 hover:text-green-400'}`}
+                                className={`transition flex items-center ${m.feedback === 'up' ? 'text-fg-green-muted' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 text-gray-600 hover:text-fg-green-muted'}`}
                               >
                                 <svg width="11" height="11" viewBox="0 0 24 24" fill={m.feedback === 'up' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
                                   <path d="M14 9V5a3 3 0 00-3-3l-4 9v11h11.28a2 2 0 002-1.7l1.38-9a2 2 0 00-2-2.3H14z"/>
@@ -1279,7 +1280,7 @@ function markProactiveDismissed() {
                                 title={t('supportWidget.notHelpful')}
                                 aria-label={t('supportWidget.notHelpful')}
                                 aria-pressed={m.feedback === 'down'}
-                                className={`transition flex items-center ${m.feedback === 'down' ? 'text-red-400' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 text-gray-600 hover:text-red-400'}`}
+                                className={`transition flex items-center ${m.feedback === 'down' ? 'text-fg-red-muted' : 'opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-100 text-gray-600 hover:text-fg-red-muted'}`}
                               >
                                 <svg width="11" height="11" viewBox="0 0 24 24" fill={m.feedback === 'down' ? 'currentColor' : 'none'} stroke="currentColor" strokeWidth="2">
                                   <path d="M10 15v4a3 3 0 003 3l4-9V2H5.72a2 2 0 00-2 1.7l-1.38 9a2 2 0 002 2.3H10z"/>
@@ -1300,7 +1301,7 @@ function markProactiveDismissed() {
                                 type="button"
                                 onClick={() => handleFeedbackReason(i, r)}
                                 aria-pressed={m.feedbackReason === r}
-                                className={`text-[10px] px-2 py-0.5 rounded-full border transition ${m.feedbackReason === r ? 'border-red-400 text-red-300' : 'border-gray-700 text-gray-400 hover:border-gray-500'}`}
+                                className={`text-[10px] px-2 py-0.5 rounded-full border transition ${m.feedbackReason === r ? 'border-red-400 text-fg-red' : 'border-gray-700 text-fg-gray-muted hover:border-gray-500'}`}
                               >
                                 {t(`supportWidget.feedbackReason_${r}`)}
                               </button>
@@ -1317,7 +1318,7 @@ function markProactiveDismissed() {
                   {loading && (
                     <div className="flex items-end gap-2" role="status" aria-label={t('supportWidget.typing')}>
                       <div className="w-6 h-6 bg-orange-500/20 rounded-full flex-shrink-0 flex items-center justify-center">
-                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-orange-400">
+                        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" className="text-fg-orange-muted">
                           <path d="M21 15a2 2 0 01-2 2H7l-4 4V5a2 2 0 012-2h14a2 2 0 012 2z"/>
                         </svg>
                       </div>
@@ -1340,7 +1341,7 @@ function markProactiveDismissed() {
                       <button
                         key={s}
                         onClick={() => send(s)}
-                        className="text-xs px-2.5 py-1.5 bg-gray-800 hover:bg-orange-500/10 text-gray-400 hover:text-orange-300 rounded-full border border-gray-700 hover:border-orange-500/40 transition"
+                        className="text-xs px-2.5 py-1.5 bg-gray-800 hover:bg-orange-500/10 text-fg-gray-muted hover:text-fg-orange rounded-full border border-gray-700 hover:border-orange-500/40 transition"
                       >
                         {s}
                       </button>
@@ -1366,7 +1367,7 @@ function markProactiveDismissed() {
                 )}
                 {imageError && (
                   <div className="px-4 pt-1 flex-shrink-0">
-                    <p className="text-[11px] text-red-400">{imageError}</p>
+                    <p className="text-[11px] text-fg-red-muted">{imageError}</p>
                   </div>
                 )}
 
@@ -1379,7 +1380,7 @@ function markProactiveDismissed() {
                       onError={(msg) => setVoiceError(msg)}
                     />
                     {voiceError && (
-                      <p role="status" className="mt-1 text-[11px] text-red-400">{voiceError}</p>
+                      <p role="status" className="mt-1 text-[11px] text-fg-red-muted">{voiceError}</p>
                     )}
                   </div>
                 )}
@@ -1389,9 +1390,9 @@ function markProactiveDismissed() {
                   <div className="px-4 pt-2 flex-shrink-0">
                     <form onSubmit={handleSubmitCallback} className="bg-gray-800 border border-gray-700 rounded-xl p-3 space-y-2">
                       <p className="text-xs font-semibold text-white">{t('supportWidget.callbackTitle')}</p>
-                      <p className="text-[11px] text-gray-400">{t('supportWidget.callbackBody')}</p>
+                      <p className="text-[11px] text-fg-gray-muted">{t('supportWidget.callbackBody')}</p>
                       {callbackDone ? (
-                        <p className="text-xs font-semibold text-green-400">{t('supportWidget.callbackDone')}</p>
+                        <p className="text-xs font-semibold text-fg-green-muted">{t('supportWidget.callbackDone')}</p>
                       ) : (
                         <>
                           <input
@@ -1410,7 +1411,7 @@ function markProactiveDismissed() {
                             maxLength={120}
                             className="w-full px-3 py-2 bg-gray-900 border border-gray-700 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:border-orange-500"
                           />
-                          <div className="flex gap-3 text-xs text-gray-300">
+                          <div className="flex gap-3 text-xs text-fg-gray">
                             <label className="flex items-center gap-1.5 cursor-pointer">
                               <input type="radio" name="callback-channel" value="in_app" checked={callbackChannel === 'in_app'} onChange={() => setCallbackChannel('in_app')} className="accent-orange-500" />
                               {t('supportWidget.callbackInApp')}
@@ -1421,7 +1422,7 @@ function markProactiveDismissed() {
                             </label>
                           </div>
                           {callbackError && (
-                            <p className="text-[11px] text-red-400">{callbackError}</p>
+                            <p className="text-[11px] text-fg-red-muted">{callbackError}</p>
                           )}
                           <button
                             type="submit"
@@ -1441,7 +1442,7 @@ function markProactiveDismissed() {
                 {messages.length > 1 && (
                   <div className="px-4 pt-2 flex-shrink-0">
                     <div className="flex items-center justify-between gap-3 px-3.5 py-3 rounded-xl bg-orange-500/10 border border-orange-500/40">
-                      <p className="text-xs text-gray-300 leading-relaxed">{t('supportWidget.escalateSpecialistHint')}</p>
+                      <p className="text-xs text-fg-gray leading-relaxed">{t('supportWidget.escalateSpecialistHint')}</p>
                       <button
                         type="button"
                         onClick={() => handleChatEscalation()}
@@ -1454,6 +1455,9 @@ function markProactiveDismissed() {
                   </div>
                 )}
 
+                <div className="px-4 flex-shrink-0">
+                  <WritingAssistant value={input} onChange={setInput} surface="support" disabled={loading} />
+                </div>
                 {/* Input composer */}
                 <form onSubmit={handleSubmit} className="flex items-end gap-2 px-4 py-3 border-t border-gray-800 flex-shrink-0">
                   <input
@@ -1471,7 +1475,7 @@ function markProactiveDismissed() {
                     disabled={loading}
                     aria-label={t('supportWidget.attachImage')}
                     title={t('supportWidget.attachImage')}
-                    className="flex-shrink-0 p-2.5 text-gray-500 hover:text-orange-400 rounded-xl transition disabled:opacity-40 active:scale-95"
+                    className="flex-shrink-0 p-2.5 text-gray-500 hover:text-fg-orange-muted rounded-xl transition disabled:opacity-40 active:scale-95"
                   >
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                       <path d="M21.44 11.05l-9.19 9.19a6 6 0 01-8.49-8.49l9.19-9.19a4 4 0 015.66 5.66l-9.2 9.19a2 2 0 01-2.83-2.83l8.49-8.48"/>
@@ -1485,7 +1489,7 @@ function markProactiveDismissed() {
                       aria-label={t('supportWidget.voiceInput')}
                       aria-pressed={voiceOpen}
                       title={t('supportWidget.voiceInput')}
-                      className={`flex-shrink-0 p-2.5 rounded-xl transition disabled:opacity-40 active:scale-95 ${voiceOpen ? 'text-orange-400' : 'text-gray-500 hover:text-orange-400'}`}
+                      className={`flex-shrink-0 p-2.5 rounded-xl transition disabled:opacity-40 active:scale-95 ${voiceOpen ? 'text-fg-orange-muted' : 'text-gray-500 hover:text-fg-orange-muted'}`}
                     >
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                         <rect x="9" y="2" width="6" height="12" rx="3"/>
@@ -1510,7 +1514,7 @@ function markProactiveDismissed() {
                       className="w-full bg-gray-800 border border-gray-700 rounded-xl px-3 py-2.5 text-white text-sm focus:outline-none focus:border-orange-500 disabled:opacity-50 placeholder-gray-500 transition"
                     />
                     {input.length > 400 && (
-                      <span className={`absolute bottom-1 end-2 text-[10px] ${input.length > 900 ? 'text-red-400' : 'text-gray-500'}`}>
+                      <span className={`absolute bottom-1 end-2 text-[10px] ${input.length > 900 ? 'text-fg-red-muted' : 'text-gray-500'}`}>
                         {input.length}/1000
                       </span>
                     )}
@@ -1534,19 +1538,19 @@ function markProactiveDismissed() {
                     {t('supportWidget.footerNotice')}{' '}
                     <button
                       onClick={() => handleEscalate()}
-                      className="text-orange-500/70 hover:text-orange-400 underline transition"
+                      className="text-fg-orange-muted/70 hover:text-fg-orange-muted underline transition"
                     >
                       {t('supportWidget.contactHuman')}
                     </button>
                     {' · '}
                     <button
                       onClick={() => { setCallbackOpen(v => !v); setCallbackDone(false); setCallbackError(null); }}
-                      className="text-orange-500/70 hover:text-orange-400 underline transition"
+                      className="text-fg-orange-muted/70 hover:text-fg-orange-muted underline transition"
                     >
                       {t('supportWidget.requestCallback')}
                     </button>
                     {' '}{t('supportWidget.emailSupport')}{' '}
-                    <a href="mailto:support@oxsteed.com" className="text-orange-500/70 hover:text-orange-500 underline transition">
+                    <a href="mailto:support@oxsteed.com" className="text-fg-orange-muted/70 hover:text-fg-orange-muted underline transition">
                       support@oxsteed.com
                     </a>
                   </p>
@@ -1586,7 +1590,7 @@ export default function SupportWidget({initialRequest, variant = 'panel'}) {
             <button
               type="button"
               onClick={() => navigate(supportChatBackTarget(location.state))}
-              className="px-3 py-1.5 rounded-full border border-orange-500/50 bg-orange-500/10 text-orange-400 text-xs font-semibold transition hover:bg-orange-500/20 active:scale-95"
+              className="px-3 py-1.5 rounded-full border border-orange-500/50 bg-orange-500/10 text-fg-orange-muted text-xs font-semibold transition hover:bg-orange-500/20 active:scale-95"
             >
               {t('supportWidget.backFromFullPage')}
             </button>

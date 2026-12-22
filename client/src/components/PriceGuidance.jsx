@@ -57,7 +57,7 @@ export default function PriceGuidance({ source, category, state, callout = false
   if (callout) {
     return (
       <div
-        className="rounded-xl border border-orange-500/30 bg-orange-500/10 p-3 text-sm text-gray-300"
+        className="rounded-xl border border-orange-500/30 bg-orange-500/10 p-3 text-sm text-fg-gray"
         role="note"
         aria-label={line}
       >

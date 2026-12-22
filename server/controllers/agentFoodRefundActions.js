@@ -480,6 +480,15 @@ async function executeAgentFoodRefund(client, { req, orderId, reason, requestIde
         [targetStatus, 'refunded', JSON.stringify(metadata), order.id]
       );
 
+      // D-2580: an agent refund ends the order, so the
+      // restaurant-funded promo reverses in full in this transaction
+      // (this path never released it before), topping up any prior
+      // partial pro-rating exactly once.
+      await require('../services/promoRedemptionService').reversePromo(client, {
+        surface: 'food', referenceId: order.id, reason: 'order_refunded_agent',
+        actorUserId: req.user?.id || null,
+      });
+
       // P3-9-F02: restore redeemed loyalty points and claw back earned points
       // in the same transaction, like the kitchen status-transition path.
       // Idempotent: the helper skips rows it already wrote.

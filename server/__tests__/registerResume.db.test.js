@@ -12,6 +12,7 @@ jest.unmock('pg');
 jest.unmock('../utils/transaction');
 
 const crypto = require('crypto');
+const { bearerTokenCandidates } = require('../security/bearerTokens');
 
 const RAW_URL = process.env.STATEMENT_TEST_DATABASE_URL || '';
 function isDisposableDb(value) {
@@ -68,8 +69,8 @@ ddescribe('resume pre-OTP registration on a second device (real database)', () =
     const token = start.body.token;
     await pool.query(
       `UPDATE pending_registrations SET terms_accepted_at = NOW(), terms_version = 'test', otp_code = $2,
-              otp_expires_at = NOW() + interval '10 minutes' WHERE token = $1`,
-      [token, hmac('123456')],
+              otp_expires_at = NOW() + interval '10 minutes' WHERE token = ANY($1::text[])`,
+      [bearerTokenCandidates(token), hmac('123456')],
     );
     return { email, token };
   }
@@ -135,8 +136,8 @@ ddescribe('resume pre-OTP registration on a second device (real database)', () =
   test('an expired code answers otp_expired', async () => {
     const { email, token } = await signup();
     await pool.query(
-      `UPDATE pending_registrations SET otp_expires_at = NOW() - interval '1 minute' WHERE token = $1`,
-      [token],
+      `UPDATE pending_registrations SET otp_expires_at = NOW() - interval '1 minute' WHERE token = ANY($1::text[])`,
+      [bearerTokenCandidates(token)],
     );
     const res = await resume(email, '123456');
     expect(res.statusCode).toBe(400);

@@ -8,7 +8,7 @@ import { redeemVortexToken } from '../api/businesses';
 import { previewVortexCode, redeemVortexCode } from '../api/vortex';
 import { useCookieConsentContext } from '../context/CookieConsentContext';
 import { useTranslation } from 'react-i18next';
-import { footerNavigation } from '../utils/footerNavigation';
+import { footerNavigation, footerYourOxSteed } from '../utils/footerNavigation';
 import { useFeatureAccess } from './featureAccess/FeatureAccessContext';
 import { filterNavItems } from '../utils/featureAccess';
 import { JOIN_TEAM_OPEN_EVENT, consumeJoinTeamAfterLogin } from '../utils/joinTeam';
@@ -79,9 +79,17 @@ export default function Footer() {
   const featureAccess = useFeatureAccess();
   // Footer links follow the same sector rules as the nav (off sectors and,
   // for new accounts, sectors outside the starter set are left out).
-  const groups = footerNavigation(user, { showSupportWorkspace, projection: accessProjection })
+  const groups = footerNavigation(user)
     .map((group) => ({ ...group, links: filterNavItems(group.links, featureAccess) }))
     .filter((group) => !Array.isArray(group.links) || group.links.length);
+  // Your OxSteed strip (approved mockup): signed-in only, a stable lane
+  // above the columns. The shell renders for every signed-in account from
+  // first paint with reserved height, so the projection resolving never
+  // shifts the columns; guests never see the strip.
+  const yourOxSteed = filterNavItems(
+    footerYourOxSteed(user, { showSupportWorkspace, projection: accessProjection }),
+    featureAccess,
+  );
 
   // Site links (D-1803): social profiles + store badges from
   // GET /api/site-links. Each icon/badge renders only when its URL is set.
@@ -169,6 +177,19 @@ export default function Footer() {
           </div>
         </div>
 
+        {user && (
+          <nav className="site-footer__your-oxsteed" aria-label={t('footer.yourAccess')}>
+            <span className="site-footer__your-oxsteed-label">{t('footer.yourAccess')}</span>
+            <span className="site-footer__your-oxsteed-links">
+              {yourOxSteed.map(item => (
+                <FooterLink key={`${item.to}::${item.labelKey}`} to={item.to}>
+                  {t(item.labelKey)}
+                </FooterLink>
+              ))}
+            </span>
+          </nav>
+        )}
+
         <div className="site-footer__link-grid">
           {groups.map(group => {
             const open = openGroup === group.id;
@@ -193,19 +214,43 @@ export default function Footer() {
                   </button>
                 </h2>
                 <div id={`${footerId}-${group.id}-links`} className="site-footer__group-links">
-                  {group.links.map(item => (
-                    <FooterLink
-                      key={`${item.to}::${item.labelKey}`}
-                      to={item.to}
-                      ariaLabel={group.id === 'your-access' ? `${t(item.labelKey)} — ${t(group.labelKey)}` : undefined}
+                  {group.links.map(item => (item.action === 'join-team' ? (
+                    <button
+                      key={`action::${item.labelKey}`}
+                      type="button"
+                      className="site-footer__link site-footer__join-button"
+                      onClick={() => setVortexOpen(true)}
+                      data-track="ui.footer.vortex_redeem"
                     >
                       {t(item.labelKey)}
+                    </button>
+                  ) : (
+                    <FooterLink key={`${item.to}::${item.labelKey}`} to={item.to}>
+                      {item.to === '/status' && (
+                        <span className="site-footer__status-dot" aria-hidden="true" />
+                      )}
+                      {t(item.labelKey)}
                     </FooterLink>
-                  ))}
+                  )))}
                 </div>
               </nav>
             );
           })}
+        </div>
+
+        <div className="site-footer__support-lane">
+          <div className="site-footer__support-copy">
+            <p className="site-footer__support-heading">{t('footer.needHand')}</p>
+            <p className="site-footer__support-body">{t('footer.needHandBody')}</p>
+          </div>
+          <button
+            type="button"
+            className="site-footer__support-button"
+            onClick={() => window.dispatchEvent(new CustomEvent('oxsteed:open-support'))}
+            data-track="ui.footer.chat_with_support"
+          >
+            {t('footer.chatWithSupport')}
+          </button>
         </div>
 
         <hr className="site-footer__divider" />
@@ -215,10 +260,7 @@ export default function Footer() {
             <p className="site-footer__copyright">&copy; {year} {t('footer.copyrightSuffix')}<br />{neighborsLine}</p>
             <nav className="site-footer__legal-links" aria-label={t('footer.legal')}>
               {legalLinksForSurface('footer', { isHidden: isPageHiddenCached }).map((link) => (
-                <span key={link.key} className="site-footer__legal-item">
-                  <FooterLink to={link.path}>{t(link.labelKey)}</FooterLink>
-                  <span className="site-footer__legal-sep" aria-hidden="true">·</span>
-                </span>
+                <FooterLink key={link.key} to={link.path}>{t(link.labelKey)}</FooterLink>
               ))}
               <button
                 type="button"
@@ -229,16 +271,6 @@ export default function Footer() {
                 {t('footer.manageCookies')}
               </button>
             </nav>
-            {user && (
-              <button
-                type="button"
-                className="site-footer__link"
-                onClick={() => setVortexOpen(true)}
-                data-track="ui.footer.vortex_redeem"
-              >
-                {t('footer.joinTeamWithCode')}
-              </button>
-            )}
           </div>
           <div className="site-footer__badges">
             {(siteLinks.appStore || siteLinks.googlePlay) && (
@@ -275,10 +307,6 @@ export default function Footer() {
                 )}
               </div>
             )}
-            <p className="site-footer__verified">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" aria-hidden="true"><path d="M20 6 9 17l-5-5" /></svg>
-              {t('footer.verifiedSafeLocal')}
-            </p>
           </div>
         </div>
       </div>

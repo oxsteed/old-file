@@ -22,7 +22,7 @@
 // has since been lost is hidden from shared views and flagged for
 // the owner; revoking a share or link closes the read immediately.
 
-const crypto = require('crypto');
+const { issueBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
 const pool = require('../db');
 const mentoring = require('./learnerMentoring');
 const training = require('./learnerTraining');
@@ -390,14 +390,18 @@ async function listSharedPortfoliosForViewer(client, viewerId) {
 // same 404 as a missing link.
 
 function newLinkToken() {
-  return crypto.randomBytes(32).toString('hex');
+  return issueBearerToken();
 }
 
-function serializeLink(row) {
+// D-2640: only the hash is stored, so the token serializes exactly
+// once, at creation, when the caller passes the plaintext. List and
+// revoke reads carry token: null plus tokenOnFile.
+function serializeLink(row, plaintextToken = null) {
   return {
     id: String(row.id),
     portfolioId: String(row.portfolio_id),
-    token: row.token,
+    token: plaintextToken,
+    tokenOnFile: true,
     items: selectionFromRow(row),
     expiresAt: row.expires_at,
     revokedAt: row.revoked_at || null,
@@ -407,8 +411,8 @@ function serializeLink(row) {
 
 async function loadLinkByToken(client, token) {
   const { rows } = await client.query(
-    `SELECT * FROM learner_portfolio_links WHERE token = $1`,
-    [token],
+    `SELECT * FROM learner_portfolio_links WHERE token = ANY($1::text[])`,
+    [bearerTokenCandidates(token)],
   );
   return rows[0] || null;
 }

@@ -115,7 +115,7 @@ export default function DoNotSell({ embedded = false }: { embedded?: boolean }) 
       embedded={embedded}
     >
       <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('doNotSellPage.doesNotSellYourDataTitle')}
         </h2>
         <p className="mb-3">
@@ -128,7 +128,7 @@ export default function DoNotSell({ embedded = false }: { embedded?: boolean }) 
       </section>
 
       <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('doNotSellPage.rightsTitle')}
         </h2>
         <p className="mb-3">
@@ -143,7 +143,7 @@ export default function DoNotSell({ embedded = false }: { embedded?: boolean }) 
       </section>
 
       <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('doNotSellPage.otherStateLawsTitle')}
         </h2>
         <p className="mb-3">
@@ -152,7 +152,7 @@ export default function DoNotSell({ embedded = false }: { embedded?: boolean }) 
       </section>
 
       <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('doNotSellPage.formTitle')}
         </h2>
         <p className="mb-3">
@@ -162,7 +162,7 @@ export default function DoNotSell({ embedded = false }: { embedded?: boolean }) 
       </section>
 
       <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('doNotSellPage.contactTitle')}
         </h2>
         <p className="mb-3">

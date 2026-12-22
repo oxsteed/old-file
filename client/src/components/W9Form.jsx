@@ -90,16 +90,16 @@ export default function W9Form() {
   }
 
   if (status === 'loading') {
-    return <p className="text-gray-400 text-sm">{t('common.loading')}</p>;
+    return <p className="text-fg-gray-muted text-sm">{t('common.loading')}</p>;
   }
 
   if (status === 'filed') {
     return (
       <div className="rounded-2xl border border-emerald-800 bg-emerald-950/40 p-5 flex items-start gap-3">
-        <ShieldCheck className="w-5 h-5 text-emerald-400 shrink-0 mt-0.5" />
+        <ShieldCheck className="w-5 h-5 text-fg-emerald-muted shrink-0 mt-0.5" />
         <div>
-          <p className="text-emerald-200 font-semibold text-sm">{t('w9.filedTitle')}</p>
-          <p className="text-emerald-200/70 text-sm mt-1">{t('w9.filedCopy')}</p>
+          <p className="text-fg-emerald-strong font-semibold text-sm">{t('w9.filedTitle')}</p>
+          <p className="text-fg-emerald-strong/70 text-sm mt-1">{t('w9.filedCopy')}</p>
         </div>
       </div>
     );
@@ -109,22 +109,22 @@ export default function W9Form() {
 
   return (
     <form onSubmit={handleSubmit} className="space-y-4 max-w-xl" data-track="ui.51b6279d52.1" data-track-private>
-      <p className="text-sm text-gray-400">{t('w9.intro')}</p>
+      <p className="text-sm text-fg-gray-muted">{t('w9.intro')}</p>
 
       <div>
-        <label className="block text-sm font-medium text-gray-300 mb-1">{t('w9.legalName')} *</label>
+        <label className="block text-sm font-medium text-fg-gray mb-1">{t('w9.legalName')} *</label>
         <input className={inputCls} value={form.legalName} onChange={set('legalName')} required maxLength={255}
           placeholder={t('w9.legalNamePlaceholder')} />
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-300 mb-1">{t('w9.businessName')}</label>
+        <label className="block text-sm font-medium text-fg-gray mb-1">{t('w9.businessName')}</label>
         <input className={inputCls} value={form.businessName} onChange={set('businessName')} maxLength={255}
           placeholder={t('w9.businessNamePlaceholder')} />
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-300 mb-1">{t('w9.taxClassification')} *</label>
+        <label className="block text-sm font-medium text-fg-gray mb-1">{t('w9.taxClassification')} *</label>
         <select className={inputCls} value={form.taxClassification} onChange={set('taxClassification')} required>
           {CLASSIFICATIONS.map((c) => (
             <option key={c} value={c}>{t(`w9.classification.${c}`)}</option>
@@ -133,7 +133,7 @@ export default function W9Form() {
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-300 mb-1">{t('w9.tin')} *</label>
+        <label className="block text-sm font-medium text-fg-gray mb-1">{t('w9.tin')} *</label>
         <input className={inputCls} type="password" inputMode="numeric" value={form.tin} onChange={set('tin')}
           required minLength={9} maxLength={11} autoComplete="off" placeholder={t('w9.tinPlaceholder')} />
         <p className="text-xs text-gray-500 mt-1">{t('w9.tinHelp')}</p>
@@ -141,33 +141,33 @@ export default function W9Form() {
 
       <div className="grid grid-cols-2 gap-3">
         <div className="col-span-2">
-          <label className="block text-sm font-medium text-gray-300 mb-1">{t('w9.street')} *</label>
+          <label className="block text-sm font-medium text-fg-gray mb-1">{t('w9.street')} *</label>
           <input className={inputCls} value={form.street} onChange={set('street')} required maxLength={255} />
         </div>
         <div>
-          <label className="block text-sm font-medium text-gray-300 mb-1">{t('w9.city')} *</label>
+          <label className="block text-sm font-medium text-fg-gray mb-1">{t('w9.city')} *</label>
           <input className={inputCls} value={form.city} onChange={set('city')} required maxLength={120} />
         </div>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">{t('w9.state')} *</label>
+            <label className="block text-sm font-medium text-fg-gray mb-1">{t('w9.state')} *</label>
             <input className={inputCls} value={form.state} onChange={set('state')} required maxLength={60} />
           </div>
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-1">{t('w9.zip')} *</label>
+            <label className="block text-sm font-medium text-fg-gray mb-1">{t('w9.zip')} *</label>
             <input className={inputCls} value={form.zip} onChange={set('zip')} required maxLength={20} />
           </div>
         </div>
       </div>
 
       <div>
-        <label className="block text-sm font-medium text-gray-300 mb-1">{t('w9.signature')} *</label>
+        <label className="block text-sm font-medium text-fg-gray mb-1">{t('w9.signature')} *</label>
         <div className="rounded-lg overflow-hidden border border-gray-700 bg-white">
           <SignaturePad onChange={setSignatureData} disabled={submitting} />
         </div>
       </div>
 
-      <label className="flex items-start gap-2 text-sm text-gray-300 cursor-pointer">
+      <label className="flex items-start gap-2 text-sm text-fg-gray cursor-pointer">
         <input type="checkbox" checked={certify} onChange={(e) => setCertify(e.target.checked)}
           className="mt-1 w-4 h-4 accent-orange-500" data-track="ui.51b6279d52.2" />
         <span>{t('w9.certify')}</span>

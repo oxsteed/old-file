@@ -158,7 +158,7 @@ async function refreshAttachmentUrls(attachments, conversationId) {
       return { ...item, url: null };
     }
     try {
-      const url = await getSignedDownloadUrl(normalized, 3600);
+      const url = await getSignedDownloadUrl(normalized, 900);
       return { ...item, url };
     } catch (err) {
       logger.warn('Failed to re-sign attachment URL', { err: err.message });
@@ -1316,7 +1316,9 @@ const sendMessage = async (req, res, next) => {
       if (conv.business_id) {
         const repsResult = await client.query(
           `SELECT member_id FROM business_members
-             WHERE business_id = $1 AND status = 'active'`,
+             WHERE business_id = $1 AND status = 'active'
+               AND (access_valid_until IS NULL OR access_valid_until > NOW())
+               AND (expires_at IS NULL OR expires_at > NOW())`,
           [conv.business_id]
         );
         repIds = repsResult.rows.map(row => row.member_id).filter(id => String(id) !== String(userId));
@@ -2836,7 +2838,7 @@ async function uploadAttachment(req, res) {
       });
     }
 
-    const url = await getSignedDownloadUrl(uploadedKey, 3600);
+    const url = await getSignedDownloadUrl(uploadedKey, 900);
     if (!url) throw new Error('Signed attachment URL unavailable');
 
     const key = uploadedKey;

@@ -38,20 +38,20 @@ function jobStatusLabel(status, t) {
 }
 
 const STATUS_COLOR = {
-  published:   'bg-blue-900 text-blue-300',
-  accepted:    'bg-orange-900 text-orange-300',
-  in_progress: 'bg-yellow-900 text-yellow-300',
-  completed:   'bg-green-900 text-green-300',
-  cancelled:   'bg-red-900 text-red-300',
-  disputed:    'bg-purple-900 text-purple-300',
+  published:   'bg-blue-900 text-fg-blue',
+  accepted:    'bg-orange-900 text-fg-orange',
+  in_progress: 'bg-yellow-900 text-fg-yellow',
+  completed:   'bg-green-900 text-fg-green',
+  cancelled:   'bg-red-900 text-fg-red',
+  disputed:    'bg-purple-900 text-fg-purple',
 };
 
 const BID_COLOR = {
-  pending:   'bg-blue-900 text-blue-300',
-  accepted:  'bg-green-900 text-green-300',
-  rejected:  'bg-red-900 text-red-300',
+  pending:   'bg-blue-900 text-fg-blue',
+  accepted:  'bg-green-900 text-fg-green',
+  rejected:  'bg-red-900 text-fg-red',
   withdrawn: 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400',
-  removed:   'bg-red-900 text-red-400',
+  removed:   'bg-red-900 text-fg-red-muted',
 };
 
 function Badge({ text, colorClass }) {
@@ -85,7 +85,7 @@ function ActionModal({ title, description, danger = false, confirmLabel, onConfi
         <h3 className="font-bold text-gray-900 dark:text-white text-base mb-1">{title}</h3>
         {description && <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">{description}</p>}
         {children}
-        {error && <p className="text-red-400 text-xs mt-2">{error}</p>}
+        {error && <p className="text-fg-red-muted text-xs mt-2">{error}</p>}
         <div className="flex gap-3 mt-4">
           <button onClick={onClose} disabled={loading}
             className="flex-1 px-4 py-2 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 rounded-lg text-sm font-medium hover:bg-gray-200 dark:hover:bg-gray-700 transition disabled:opacity-50">
@@ -209,7 +209,7 @@ export default function JobDetail() {
 
   if (loading) return (
     <div className="flex items-center justify-center h-64">
-      <Loader2 size={28} className="animate-spin text-orange-400" />
+      <Loader2 size={28} className="animate-spin text-fg-orange-muted" />
     </div>
   );
 
@@ -217,7 +217,7 @@ export default function JobDetail() {
     <div className="p-8">
       <AdminErrorState onRetry={reload} />
       <button onClick={() => navigate('/admin/jobs')}
-        className="text-sm text-orange-400 hover:text-orange-300">
+        className="text-sm text-fg-orange-muted hover:text-fg-orange">
         {t('adminJobDetail.backToJobs')}
       </button>
     </div>
@@ -237,7 +237,7 @@ export default function JobDetail() {
 
       {/* ADM-016: refund queued for second-admin approval */}
       {refundNotice && (
-        <div className="mb-6 rounded border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
+        <div className="mb-6 rounded border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-fg-amber">
           {refundNotice}
         </div>
       )}
@@ -251,8 +251,8 @@ export default function JobDetail() {
               text={jobStatusLabel(job.status, t)}
               colorClass={STATUS_COLOR[job.status] || 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300'}
             />
-            {isFlagged && <Badge text={t('adminJobDetail.flagged')} colorClass="bg-yellow-900 text-yellow-300" />}
-            {job.dispute_status === 'open' && <Badge text={t('adminJobDetail.disputed')} colorClass="bg-purple-900 text-purple-300" />}
+            {isFlagged && <Badge text={t('adminJobDetail.flagged')} colorClass="bg-yellow-900 text-fg-yellow" />}
+            {job.dispute_status === 'open' && <Badge text={t('adminJobDetail.disputed')} colorClass="bg-purple-900 text-fg-purple" />}
           </div>
           <p className="text-gray-500 text-xs mt-1 font-mono">{job.id}</p>
         </div>
@@ -263,20 +263,20 @@ export default function JobDetail() {
               button is hidden for them instead of failing on click. */}
           {canModerateJob && job.status !== 'cancelled' && job.status !== 'completed' && job.status !== 'disputed' && (
             <button onClick={() => openModal('cancel')}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-red-600 hover:text-red-400 rounded-lg text-xs font-medium transition">
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-red-600 hover:text-fg-red-muted rounded-lg text-xs font-medium transition">
               <AlertTriangle size={13} /> {t('adminJobDetail.cancelJob')}
             </button>
           )}
           {canModerateJob && (
           <button onClick={() => openModal(isFlagged ? 'unflag' : 'flag')}
-            className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-yellow-600 hover:text-yellow-400 rounded-lg text-xs font-medium transition">
+            className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-yellow-600 hover:text-fg-yellow-muted rounded-lg text-xs font-medium transition">
             {isFlagged ? <RotateCcw size={13} /> : <AlertTriangle size={13} />}
             {isFlagged ? t('adminJobDetail.unflag') : t('adminJobDetail.flag')}
           </button>
           )}
           {(isSuper || canRefund) && payment?.status === 'captured' && (
             <button onClick={() => openModal('refund')}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-orange-500 hover:text-orange-400 rounded-lg text-xs font-medium transition">
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-300 hover:border-orange-500 hover:text-fg-orange-muted rounded-lg text-xs font-medium transition">
               <DollarSign size={13} /> {t('adminJobDetail.refund')}
             </button>
           )}
@@ -284,7 +284,7 @@ export default function JobDetail() {
               hide the button for other statuses instead of 400ing on click. */}
           {(isSuper || canDelete) && ['published', 'cancelled', 'closed'].includes(job.status) && (
             <button onClick={() => openModal('delete')}
-              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-950 border border-red-900 text-red-400 hover:bg-red-900 rounded-lg text-xs font-medium transition">
+              className="flex items-center gap-1.5 px-3 py-1.5 bg-red-950 border border-red-900 text-fg-red-muted hover:bg-red-900 rounded-lg text-xs font-medium transition">
               <Trash2 size={13} /> {t('adminJobDetail.delete')}
             </button>
           )}
@@ -321,7 +321,7 @@ export default function JobDetail() {
                       <div className="flex-1 min-w-0">
                         <div className="flex items-center gap-2 flex-wrap">
                           <Link to={`/admin/users/${b.helper_id}`}
-                            className="text-sm font-medium text-gray-900 dark:text-white hover:text-orange-300 transition truncate">
+                            className="text-sm font-medium text-gray-900 dark:text-white hover:text-fg-orange transition truncate">
                             {b.helper_name}
                           </Link>
                           <span className="text-xs text-gray-500 truncate">{b.helper_email}</span>
@@ -407,7 +407,7 @@ export default function JobDetail() {
               </div>
               <div className="min-w-0">
                 <Link to={`/admin/users/${job.client_id}`}
-                  className="text-sm font-medium text-gray-900 dark:text-white hover:text-orange-300 transition block truncate">
+                  className="text-sm font-medium text-gray-900 dark:text-white hover:text-fg-orange transition block truncate">
                   {job.client_name}
                 </Link>
                 <p className="text-xs text-gray-600 dark:text-gray-400 truncate">{job.client_email}</p>
@@ -424,7 +424,7 @@ export default function JobDetail() {
                 </div>
                 <div className="min-w-0">
                   <Link to={`/admin/users/${job.helper_user_id}`}
-                    className="text-sm font-medium text-gray-900 dark:text-white hover:text-orange-300 transition block truncate">
+                    className="text-sm font-medium text-gray-900 dark:text-white hover:text-fg-orange transition block truncate">
                     {job.helper_name}
                   </Link>
                   <p className="text-xs text-gray-600 dark:text-gray-400 truncate">{job.helper_email}</p>

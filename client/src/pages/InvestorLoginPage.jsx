@@ -42,17 +42,17 @@ export default function InvestorLoginPage() {
       <div className="w-full max-w-md rounded-2xl border border-gray-800 bg-gray-900 p-6 shadow-2xl">
         <div className="flex items-center gap-3 mb-5">
           <div className="h-10 w-10 rounded-lg bg-emerald-500/20 border border-emerald-500/40 flex items-center justify-center">
-            <TrendingUp size={18} className="text-emerald-300" />
+            <TrendingUp size={18} className="text-fg-emerald" />
           </div>
           <div>
             <h1 className="text-xl font-bold">{t('investorLogin.title')}</h1>
-            <p className="text-xs text-gray-400">{t('investorLogin.subtitle')}</p>
+            <p className="text-xs text-fg-gray-muted">{t('investorLogin.subtitle')}</p>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div>
-            <label className="block text-xs text-gray-400 mb-1">{t('investorLogin.fields.email')}</label>
+            <label className="block text-xs text-fg-gray-muted mb-1">{t('investorLogin.fields.email')}</label>
             <input
               type="email"
               value={email}
@@ -62,7 +62,7 @@ export default function InvestorLoginPage() {
             />
           </div>
           <div>
-            <label className="block text-xs text-gray-400 mb-1">{t('investorLogin.fields.password')}</label>
+            <label className="block text-xs text-fg-gray-muted mb-1">{t('investorLogin.fields.password')}</label>
             <input
               type="password"
               value={password}
@@ -72,7 +72,7 @@ export default function InvestorLoginPage() {
             />
           </div>
           <div>
-            <label className="block text-xs text-gray-400 mb-1">{t('investorLogin.fields.signature')}</label>
+            <label className="block text-xs text-fg-gray-muted mb-1">{t('investorLogin.fields.signature')}</label>
             <input
               type="text"
               value={agreementName}
@@ -81,7 +81,7 @@ export default function InvestorLoginPage() {
               className="w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 text-sm"
             />
           </div>
-          <label className="flex items-start gap-2 text-xs text-gray-300">
+          <label className="flex items-start gap-2 text-xs text-fg-gray">
             <input type="checkbox" checked={termsAgreed} onChange={(e) => setTermsAgreed(e.target.checked)} className="mt-0.5" />
             <span>{t('investorLogin.fields.termsAgree')}</span>
           </label>
@@ -95,7 +95,7 @@ export default function InvestorLoginPage() {
           </button>
         </form>
 
-        <div className="mt-4 text-xs text-gray-400 flex justify-between">
+        <div className="mt-4 text-xs text-fg-gray-muted flex justify-between">
           <Link to="/join" className="hover:text-white">{t('investorLogin.actions.standardLogin')}</Link>
           <Link to="/login" className="hover:text-white">{t('investorLogin.actions.standardLogin')}</Link>
         </div>

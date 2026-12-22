@@ -183,7 +183,7 @@ describe('mode role policy', () => {
     expect(res.status).toHaveBeenCalledWith(409);
     expect(res.json).toHaveBeenCalledWith({
       error: 'credit_customer_mode_locked',
-      message: 'This account has OxSteed Credit activity and must remain in Customer mode.',
+      message: 'This account has OxSteed Credit activity and must keep a Credit wallet role.',
     });
   });
 });

@@ -15,6 +15,7 @@
  */
 
 const crypto = require('crypto');
+const { hashBearerToken, bearerTokenCandidates } = require('../security/bearerTokens');
 const { mockQuery, resetMocks } = require('./setup');
 
 function mockRes() {
@@ -217,7 +218,7 @@ describe('M1 userModel reset tokens', () => {
     const created = await userModel.setResetToken('a@b.c');
     expect(created.token).toHaveLength(64);
     const setCall = mockQuery.mock.calls[0];
-    expect(setCall[1][0]).toBe(crypto.createHash('sha256').update(created.token).digest('hex'));
+    expect(setCall[1][0]).toBe(hashBearerToken(created.token));
     expect(setCall[1][0]).not.toBe(created.token);
 
     mockQuery.mockReset();
@@ -225,6 +226,7 @@ describe('M1 userModel reset tokens', () => {
     await userModel.resetPassword(token, 'new-password-123').catch(() => {});
     const resetCall = mockQuery.mock.calls.find(([sql]) => sql.includes('WHERE reset_token'));
     expect(resetCall).toBeTruthy();
-    expect(resetCall[1][1]).toBe(expectedHash);
+    expect(resetCall[1][1]).toEqual(bearerTokenCandidates(token, { legacyPlaintext: false }));
+    expect(resetCall[1][1]).toContain(expectedHash); // legacy bare hash dual-read
   });
 });

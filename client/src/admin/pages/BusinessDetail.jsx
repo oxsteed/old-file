@@ -135,13 +135,13 @@ export default function BusinessDetail() {
             <div className="flex items-center gap-2 mt-3">
               <span className={`px-3 py-1 rounded-full text-xs font-semibold ${
                 business.is_active
-                  ? 'bg-green-500/20 text-green-400'
-                  : 'bg-red-500/20 text-red-400'
+                  ? 'bg-green-500/20 text-fg-green-muted'
+                  : 'bg-red-500/20 text-fg-red-muted'
               }`}>
                 {business.is_active ? t('adminBusinessDetail.statusActive') : t('adminBusinessDetail.statusInactive')}
               </span>
               {business.is_primary && (
-                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-orange-500/20 text-orange-400">
+                <span className="px-3 py-1 rounded-full text-xs font-semibold bg-orange-500/20 text-fg-orange-muted">
                   {t('adminBusinessDetail.primaryBadge')}
                 </span>
               )}
@@ -189,7 +189,7 @@ export default function BusinessDetail() {
                   <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.websiteLabel')}</p>
                   <p className="text-gray-700 dark:text-gray-200">
                     {business.website ? (
-                      <a href={business.website} target="_blank" rel="noopener noreferrer" className="text-blue-400 hover:underline">
+                      <a href={business.website} target="_blank" rel="noopener noreferrer" className="text-fg-blue-muted hover:underline">
                         {business.website}
                       </a>
                     ) : '-'}
@@ -242,7 +242,7 @@ export default function BusinessDetail() {
                     <a
                       href={`/admin/jobs/${job.id}`}
                       aria-label={t('businessDetail.viewJob')}
-                      className="text-blue-400 hover:text-blue-300 transition"
+                      className="text-fg-blue-muted hover:text-fg-blue transition"
                     >
                       <ExternalLink size={16} />
                     </a>
@@ -269,7 +269,7 @@ export default function BusinessDetail() {
               </div>
               <div>
                 <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.emailLabel')}</p>
-                <p className="text-blue-400 text-sm">
+                <p className="text-fg-blue-muted text-sm">
                   <a href={`mailto:${business.owner_email}`}>{business.owner_email}</a>
                 </p>
               </div>
@@ -279,7 +279,7 @@ export default function BusinessDetail() {
               </div>
               <Link
                 to={`/admin/users/${business.owner_id}`}
-                className="flex items-center gap-2 text-blue-400 hover:text-blue-300 transition mt-3"
+                className="flex items-center gap-2 text-fg-blue-muted hover:text-fg-blue transition mt-3"
               >
                 {t('adminBusinessDetail.viewOwnerProfile')} <ExternalLink size={14} />
               </Link>
@@ -296,7 +296,7 @@ export default function BusinessDetail() {
               </div>
               <div>
                 <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.earningsLabel')}</p>
-                <p className="text-2xl font-bold text-green-400">${(business.total_earnings_cents || 0) / 100}</p>
+                <p className="text-2xl font-bold text-fg-green-muted">${(business.total_earnings_cents || 0) / 100}</p>
               </div>
               <div>
                 <p className="text-gray-600 dark:text-gray-400 text-sm mb-1">{t('adminBusinessDetail.profileCompleteLabel')}</p>
@@ -367,7 +367,7 @@ export default function BusinessDetail() {
           {!editingNotes && (
             <button
               onClick={() => setEditingNotes(true)}
-              className="flex items-center gap-1 text-blue-400 hover:text-blue-300 transition text-sm"
+              className="flex items-center gap-1 text-fg-blue-muted hover:text-fg-blue transition text-sm"
             >
               <Edit2 size={14} /> {t('adminBusinessDetail.edit')}
             </button>
@@ -453,7 +453,7 @@ function ActionModal({ business, actionType, onConfirm, onClose, loading }) {
             placeholder={t('adminBusinessDetail.reasonPlaceholder', { verb: t(verbKeys[actionType]) })}
             className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white p-3 text-sm focus:border-orange-500 focus:outline-none resize-none"
           />
-          {error && <p className="text-red-400 text-xs mt-1">{error}</p>}
+          {error && <p className="text-fg-red-muted text-xs mt-1">{error}</p>}
         </div>
         <div className="flex gap-3">
           <button

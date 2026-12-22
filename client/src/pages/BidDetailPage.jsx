@@ -25,12 +25,12 @@ function normalizeBid(responseData) {
 
 function statusTone(status) {
   const map = {
-    pending: 'bg-yellow-500/15 text-yellow-300 border-yellow-500/20',
-    accepted: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/20',
-    rejected: 'bg-rose-500/15 text-rose-300 border-rose-500/20',
-    withdrawn: 'bg-slate-500/15 text-slate-300 border-slate-500/20',
+    pending: 'bg-yellow-500/15 text-fg-yellow border-yellow-500/20',
+    accepted: 'bg-emerald-500/15 text-fg-emerald border-emerald-500/20',
+    rejected: 'bg-rose-500/15 text-fg-rose border-rose-500/20',
+    withdrawn: 'bg-slate-500/15 text-fg-slate border-slate-500/20',
   };
-  return map[status] || 'bg-white/5 text-slate-300 border-white/10';
+  return map[status] || 'bg-white/5 text-fg-slate border-white/10';
 }
 
 function Section({ title, icon: Icon, children, className = '' }) {
@@ -198,7 +198,7 @@ export default function BidDetailPage() {
                 </div>
                 <div className="rounded-2xl border border-[var(--color-border)] bg-[var(--color-surface-2)] p-4">
                   <div className="mb-2 text-xs uppercase tracking-[0.18em] text-[var(--color-text-faint)]">{t('activity.eta', { defaultValue: 'ETA' })}</div>
-                  <div className="text-3xl font-semibold text-sky-300">{etaLabel}</div>
+                  <div className="text-3xl font-semibold text-fg-sky">{etaLabel}</div>
                 </div>
               </div>
 
