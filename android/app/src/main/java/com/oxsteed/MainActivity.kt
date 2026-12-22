@@ -29,6 +29,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.material.icons.filled.Place
 import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Work
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Button
@@ -67,7 +68,10 @@ import com.oxsteed.auth.AuthUser
 import com.oxsteed.auth.Persona
 import com.oxsteed.auth.SessionManager
 import com.oxsteed.auth.SessionState
+import com.oxsteed.core.CheckoutApi
+import com.oxsteed.core.CheckoutStore
 import com.oxsteed.core.CustomerApi
+import com.oxsteed.core.EarnerApi
 import com.oxsteed.core.LocalEconomyApi
 import com.oxsteed.core.LocalEconomyStore
 import com.oxsteed.core.DeepLinkRouter
@@ -77,6 +81,11 @@ import com.oxsteed.core.PendingMessageStore
 import com.oxsteed.core.connectivityFlow
 import com.oxsteed.push.PushRegistrars
 import com.oxsteed.ui.AuthScreen
+import com.oxsteed.ui.BookingScreen
+import com.oxsteed.ui.FoodScreen
+import com.oxsteed.ui.PendingAttemptsCard
+import com.oxsteed.ui.RestaurantScreen
+import com.oxsteed.ui.WorkScreen
 import com.oxsteed.ui.ConversationScreen
 import com.oxsteed.ui.ConversationsScreen
 import com.oxsteed.ui.DiscoverScreen
@@ -155,6 +164,9 @@ private fun SignedInShell(
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val api = remember(session) { CustomerApi(session) }
+    val checkoutApi = remember(api) { CheckoutApi(api) }
+    val earnerApi = remember(api) { EarnerApi(api) }
+    val checkoutStore = remember(context) { CheckoutStore(context.applicationContext) }
     val localEconomyApi = remember(api) { LocalEconomyApi(api) }
     val localEconomyStore = remember(context) {
         LocalEconomyStore(context.applicationContext)
@@ -175,6 +187,7 @@ private fun SignedInShell(
     val personaFailed = stringResource(R.string.persona_switch_failed)
     var selectedOrder by remember { mutableStateOf<FoodOrder?>(null) }
     var conversationTitle by remember { mutableStateOf("") }
+    var bookingTarget by remember { mutableStateOf<Triple<String, String, String>?>(null) }
     var unreadTick by remember { mutableIntStateOf(0) }
     val (unreadState, _) = rememberLoad(unreadTick) { api.notifications().unreadCount }
     val unreadCount = (unreadState as? LoadState.Content)?.data ?: 0
@@ -201,9 +214,15 @@ private fun SignedInShell(
         nav.navigate(route) { launchSingleTop = true }
     }
 
+    // Persona-adaptive tabs: earners get Work instead of Discover;
+    // customers keep Discover (food checkout lives behind it and Home).
     val tabs = buildList {
         add(Tab("home", R.string.home, Icons.Filled.Home))
-        add(Tab("discover", R.string.discover, Icons.Filled.Search))
+        if (user.persona == Persona.Helper || user.persona == Persona.Restaurant) {
+            add(Tab("work", R.string.work, Icons.Filled.Work))
+        } else {
+            add(Tab("discover", R.string.discover, Icons.Filled.Search))
+        }
         if (localEconomyAvailable) {
             add(Tab("local-economy", R.string.le_title, Icons.Filled.Place))
         }
@@ -275,6 +294,7 @@ private fun SignedInShell(
                 HomeScreen(
                     user = user,
                     api = api,
+                    earnerApi = earnerApi,
                     personaError = personaError,
                     pushAvailable = session.pushAvailable,
                     onPersona = { persona ->
@@ -291,12 +311,71 @@ private fun SignedInShell(
                 )
             }
             composable("discover") {
-                DiscoverScreen(api) { route -> nav.navigate(route) { launchSingleTop = true } }
+                DiscoverScreen(
+                    api = api,
+                    onRoute = { route -> nav.navigate(route) { launchSingleTop = true } },
+                    onBook = { kind, id, title ->
+                        bookingTarget = Triple(kind, id, title)
+                        nav.navigate("booking")
+                    },
+                )
+            }
+            composable("food") {
+                FoodScreen(checkoutApi, checkoutStore, user.id) { restaurantId ->
+                    nav.navigate("restaurant/$restaurantId")
+                }
+            }
+            composable("restaurant/{id}") { entry ->
+                val restaurantId = entry.arguments?.getString("id") ?: ""
+                RestaurantScreen(
+                    api = checkoutApi,
+                    store = checkoutStore,
+                    userId = user.id,
+                    restaurantId = restaurantId,
+                    online = online,
+                    onBack = { nav.popBackStack() },
+                    onPlaced = { nav.navigate("orders") { launchSingleTop = true } },
+                )
+            }
+            composable("booking") {
+                val target = bookingTarget
+                if (target == null) {
+                    DiscoverScreen(
+                        api = api,
+                        onRoute = { route -> nav.navigate(route) { launchSingleTop = true } },
+                        onBook = { kind, id, title ->
+                            bookingTarget = Triple(kind, id, title)
+                        },
+                    )
+                } else {
+                    BookingScreen(
+                        api = checkoutApi,
+                        store = checkoutStore,
+                        userId = user.id,
+                        providerKind = target.first,
+                        providerId = target.second,
+                        providerName = target.third,
+                        onBack = { nav.popBackStack() },
+                        onSent = { nav.navigate("orders") { launchSingleTop = true } },
+                    )
+                }
+            }
+            composable("work") {
+                WorkScreen(
+                    api = earnerApi,
+                    persona = user.persona,
+                    tenantName = user.businessName,
+                    onRoute = { route -> nav.navigate(route) { launchSingleTop = true } },
+                )
             }
             composable("orders") {
-                OrdersScreen(api) { order ->
-                    selectedOrder = order
-                    nav.navigate("order-detail")
+                Column(Modifier.fillMaxSize()) {
+                    PendingAttemptsCard(checkoutApi, checkoutStore, user.id, kind = "food_order")
+                    PendingAttemptsCard(checkoutApi, checkoutStore, user.id, kind = "booking")
+                    OrdersScreen(api) { order ->
+                        selectedOrder = order
+                        nav.navigate("order-detail")
+                    }
                 }
             }
             composable("order-detail") {
@@ -367,6 +446,7 @@ private fun SignedInShell(
                             // signing out discards them rather than leaking
                             // them to the next person on this phone.
                             pendingStore.clear(user.id)
+                            checkoutStore.clear(user.id)
                             localEconomyStore.clear(user.id)
                             onSignOut()
                         },
@@ -401,6 +481,7 @@ fun personaLabel(persona: Persona): String = stringResource(
 fun HomeScreen(
     user: AuthUser,
     api: CustomerApi,
+    earnerApi: EarnerApi,
     personaError: String?,
     pushAvailable: Boolean,
     onPersona: (Persona) -> Unit,
@@ -413,6 +494,16 @@ fun HomeScreen(
     val (ordersState, _) = rememberLoad(Unit) { api.foodOrders().activeCount }
     val (creditState, _) = rememberLoad(persona) {
         if (persona == Persona.Customer) api.creditAccount() else null
+    }
+    val (earningsState, _) = rememberLoad(persona) {
+        if (persona == Persona.Helper) earnerApi.earnings() else null
+    }
+    val (incomingState, _) = rememberLoad(persona) {
+        if (persona == Persona.Helper || persona == Persona.Restaurant) {
+            earnerApi.incomingBookings().count { it.isPending }
+        } else {
+            null
+        }
     }
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(20.dp),
@@ -474,6 +565,42 @@ fun HomeScreen(
                 },
                 actionRes = R.string.view_wallet,
                 onClick = { onRoute("wallet") },
+            )
+        }
+        if (persona == Persona.Customer) {
+            SummaryCard(
+                titleRes = R.string.restaurants,
+                value = stringResource(R.string.food),
+                actionRes = R.string.restaurants,
+                onClick = { onRoute("food") },
+            )
+        }
+        if (persona == Persona.Helper) {
+            SummaryCard(
+                titleRes = R.string.earnings_available,
+                value = when (val s = earningsState) {
+                    is LoadState.Content -> s.data?.let { earnings ->
+                        earnings.currencyCode?.let { currency ->
+                            Money.format(earnings.availableCents, currency)
+                        } ?: stringResource(R.string.no_earnings)
+                    } ?: stringResource(R.string.no_earnings)
+                    is LoadState.Failed -> stringResource(R.string.load_failed)
+                    LoadState.Loading -> "…"
+                },
+                actionRes = R.string.work,
+                onClick = { onRoute("work") },
+            )
+        }
+        if (persona == Persona.Helper || persona == Persona.Restaurant) {
+            SummaryCard(
+                titleRes = R.string.incoming_bookings,
+                value = when (val s = incomingState) {
+                    is LoadState.Content -> (s.data ?: 0).toString()
+                    is LoadState.Failed -> stringResource(R.string.load_failed)
+                    LoadState.Loading -> "…"
+                },
+                actionRes = R.string.work,
+                onClick = { onRoute("work") },
             )
         }
         Card(Modifier.fillMaxWidth()) {
