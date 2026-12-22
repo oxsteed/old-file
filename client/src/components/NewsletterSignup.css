@@ -77,6 +77,9 @@
 }
 
 .newsletter-signup__privacy-link {
+  display: inline-flex;
+  min-height: 44px;
+  align-items: center;
   color: var(--color-text-muted);
   text-decoration: underline;
   text-underline-offset: 2px;
