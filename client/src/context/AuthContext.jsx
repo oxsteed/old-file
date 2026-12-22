@@ -1,7 +1,7 @@
 import { setNavigationAccount } from '../utils/navigationMemory';
 import { setDraftAccount } from '../utils/jobDraftStore';
 import { createContext, useContext, useState, useEffect, useCallback, useMemo, useRef } from 'react';
-import { authAPI, clearStoredSession } from '../api/auth';
+import { authAPI, clearStoredSession, hasSessionHint, markSessionHint } from '../api/auth';
 import api from '../api/axios';
 import { useLanguage } from './LanguageContext';
 import { isTransientRefreshFailure } from '../api/authRefreshPolicy';
@@ -57,6 +57,7 @@ export function AuthProvider({ children }) {
       advanceAuthEpoch();
     }
     identity.current = nextId;
+    if (nextId) markSessionHint(nextId);
     setDraftAccount(nextId);
     setNavigationAccount(nextId);
     setUser(nextUser || null);
@@ -118,7 +119,11 @@ export function AuthProvider({ children }) {
       clearStoredSession({ reason: 'verification-failed' });
       clearAuthState();
     }
-    else if (identity.current === null) setSessionRecovering(true);
+    // D-2481: recovery blocks the app only when this browser has a
+    // session to recover. A pure guest whose probe hit a transient
+    // failure (for example a 429) stays a guest: public home, cart and
+    // browsing keep working instead of a full-screen recovery page.
+    else if (identity.current === null && hasSessionHint()) setSessionRecovering(true);
   }, [clearAuthState, isCurrentEpoch]);
 
   const handleExternalSession = useCallback(async (event) => {

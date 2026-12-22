@@ -12,6 +12,7 @@ import { readLocalStorage, writeLocalStorage, removeLocalStorage } from '../util
 const ACCESS_TOKEN_KEY = 'accessToken';
 const REFRESH_TOKEN_KEY = 'refreshToken';
 const USER_KEY = 'user';
+const SESSION_HINT_KEY = 'oxs:session-hint';
 
 function setStoredAccessToken(_token) {
   // The access token is set as an httpOnly cookie by the server on
@@ -37,12 +38,31 @@ function setStoredUser(user) {
   }
 }
 
+// One session truth (D-2481): a minimal, non-credential hint that this
+// browser established a session. It separates a pure guest (no hint: a
+// transient probe failure stays guest and public pages keep working) from
+// a signed-in browser whose verification is temporarily unavailable (hint:
+// show session recovery, never a false sign-out). The hint carries no
+// token and grants nothing; the httpOnly cookie stays authoritative.
+export function hasSessionHint() {
+  return Boolean(readLocalStorage(SESSION_HINT_KEY) || readLocalStorage(USER_KEY));
+}
+
+export function markSessionHint(userId) {
+  if (userId != null) writeLocalStorage(SESSION_HINT_KEY, String(userId));
+}
+
+export function clearSessionHint() {
+  removeLocalStorage(SESSION_HINT_KEY);
+}
+
 function clearStoredSession({ broadcast = true, reason = 'session-cleared' } = {}) {
   clearCsrfToken();
   advanceAuthEpoch();
   removeLocalStorage(ACCESS_TOKEN_KEY);
   removeLocalStorage(REFRESH_TOKEN_KEY);
   removeLocalStorage(USER_KEY);
+  clearSessionHint();
   // Support chat history can quote balances and payouts; never leave it for
   // the next person on a shared device.
   clearSupportChatStorage();
@@ -63,6 +83,7 @@ function persistSessionPayload(data = {}, { sessionTransition = true } = {}) {
 
   if (data.user) {
     setStoredUser(data.user);
+    markSessionHint(data.user.id);
   }
 }
 
@@ -171,6 +192,18 @@ api.interceptors.response.use(
       const waitMs = Number.isFinite(retryAfter) ? Math.min(Math.max(retryAfter * 1000, 250), 2000) : 750;
       await new Promise((resolve) => setTimeout(resolve, waitMs));
       return api(originalRequest);
+    }
+
+    // D-2481: a pure guest has no session to refresh. A no_token 401 with
+    // no session hint is the honest guest answer; refreshing would burn
+    // the auth-session budget on every public page load and, once rate
+    // limited, take guest home and cart down with it.
+    if (
+      error.response?.status === 401
+      && error.response?.data?.code === 'no_token'
+      && !hasSessionHint()
+    ) {
+      return Promise.reject(error);
     }
 
     if (

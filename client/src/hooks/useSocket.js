@@ -25,6 +25,18 @@ function loadSocketClient() {
 // Module-level singleton - one socket per browser tab regardless of how many
 // components call useSocket(). Re-created only on explicit disconnect/logout.
 let socketInstance = null;
+// The account the singleton socket authenticated as (D-2483). A socket
+// is never reused across identities: account switch or logout tears it
+// down so rooms, presence and badges cannot leak between people.
+let socketOwnerId = null;
+let hadPriorDisconnect = false;
+
+function teardownSocket() {
+  socketInstance?.disconnect();
+  socketInstance = null;
+  socketOwnerId = null;
+  hadPriorDisconnect = false;
+}
 
 // Listeners registered globally so multiple hook instances can all react to
 // connect/disconnect events without each needing its own listener.
@@ -55,30 +67,20 @@ function notifyReconnectListeners() {
   });
 }
 
-// Set on `disconnect`, cleared on the next `connect` that notifies listeners.
-let hadPriorDisconnect = false;
 
 export const useSocket = () => {
   const { user }    = useAuth();
   const [connected, setConnected] = useState(() => !!socketInstance?.connected);
   const [connectionState, setConnectionState] = useState(() => (
-    socketInstance?.connected ? 'connected' : socketInstance?.active ? 'reconnecting' : 'offline'
+    socketInstance?.connected ? 'connected' : socketInstance?.active ? 'reconnecting' : 'idle'
   ));
   const socketRef   = useRef(socketInstance);
-
-  console.log('[useSocket] Hook called, current state:', {
-    hasSocketInstance: !!socketInstance,
-    socketConnected: socketInstance?.connected,
-    connectedState: connected,
-    userId: user?.id,
-  });
 
   useAppResume(() => { if (socketInstance && !socketInstance.connected) socketInstance.connect(); }, Boolean(user));
 
   // Keep each instance's connected state in sync with the singleton.
   useEffect(() => {
     const handler = (c, state) => {
-      console.log('[useSocket] Connected state changed:', c, state);
       setConnected(c);
       setConnectionState(state || (c ? 'connected' : 'offline'));
     };
@@ -88,17 +90,24 @@ export const useSocket = () => {
 
   useEffect(() => {
     if (!user) {
-      console.log('[useSocket] No user, skipping socket setup');
+      // No signed-in session means realtime is idle, not offline. The
+      // old 'offline' label told guests their connection was down.
+      if (socketInstance) teardownSocket();
+      socketRef.current = null;
       setConnected(false);
-      setConnectionState('offline');
+      setConnectionState('idle');
+      notifyListeners(false, 'idle');
       return;
     }
 
-    console.log('[useSocket] Setting up socket connection for user:', user.id);
+    if (socketInstance && socketOwnerId !== String(user.id)) {
+      teardownSocket();
+      socketRef.current = null;
+    }
+
 
     // Reuse existing connected socket - update ref and reflect current state.
     if (socketInstance?.connected) {
-      console.log('[useSocket] Socket already connected, reusing instance');
       socketRef.current = socketInstance;
       setConnected(true);
       setConnectionState('connected');
@@ -107,7 +116,6 @@ export const useSocket = () => {
 
     // If an instance exists but is disconnected, reconnect it.
     if (socketInstance && !socketInstance.connected) {
-      console.log('[useSocket] Socket exists but disconnected, reconnecting...');
       socketInstance.connect();
       socketRef.current = socketInstance;
       setConnected(false);
@@ -122,13 +130,13 @@ export const useSocket = () => {
     // The client loads here (see loadSocketClient above) instead of at
     // module scope, so the first realtime connection waits one chunk load.
     let cancelled = false;
-    console.log('[useSocket] Creating new Socket.io connection');
     setConnected(false);
     setConnectionState('connecting');
     notifyListeners(false, 'connecting');
     loadSocketClient()
       .then((io) => {
         if (cancelled || socketInstance) return;
+        socketOwnerId = String(user.id);
         const impersonationToken = readSessionStorage('oxs:impersonation_token');
         socketInstance = io(
           realtimeNamespaceUrl('chat'),
@@ -151,7 +159,6 @@ export const useSocket = () => {
         );
 
         socketInstance.on('connect', () => {
-          console.log('[useSocket] Socket connected successfully');
           setConnected(true);
           setConnectionState('connected');
           notifyListeners(true, 'connected');
@@ -162,7 +169,6 @@ export const useSocket = () => {
         });
 
         socketInstance.on('disconnect', () => {
-          console.log('[useSocket] Socket disconnected');
           hadPriorDisconnect = true;
           const nextState = socketInstance?.active ? 'reconnecting' : 'offline';
           setConnected(false);
@@ -199,10 +205,10 @@ export const useSocket = () => {
           localStorage.removeItem('accessToken');
           localStorage.removeItem('refreshToken');
           localStorage.removeItem('user');
-          socketInstance?.disconnect();
-          socketInstance = null;
-          setConnectionState('offline');
-          notifyListeners(false, 'offline');
+          localStorage.removeItem('oxs:session-hint');
+          teardownSocket();
+          setConnectionState('idle');
+          notifyListeners(false, 'idle');
           window.location.replace('/login');
         });
 
@@ -222,15 +228,10 @@ export const useSocket = () => {
   }, [user]);
 
   const joinConversation = useCallback((conversationId) => {
-    console.log('[useSocket] Emitting conversation:join for:', conversationId, {
-      hasSocket: !!socketRef.current,
-      socketConnected: socketRef.current?.connected,
-    });
     socketRef.current?.emit('conversation:join', conversationId);
   }, []);
 
   const leaveConversation = useCallback((conversationId) => {
-    console.log('[useSocket] Emitting conversation:leave for:', conversationId);
     socketRef.current?.emit('conversation:leave', conversationId);
   }, []);
 
@@ -243,18 +244,20 @@ export const useSocket = () => {
   }, []);
 
   const disconnect = useCallback(() => {
-    socketInstance?.disconnect();
-    socketInstance = null;
+    teardownSocket();
     socketRef.current = null;
     setConnected(false);
-    setConnectionState('offline');
-    notifyListeners(false, 'offline');
+    setConnectionState('idle');
+    notifyListeners(false, 'idle');
   }, []);
 
   // Return the ref so callers always access the current socket instance, but
   // `connected` is proper React state so re-renders happen on connect/disconnect.
   return {
-    socket:            socketRef.current,
+    // Read the singleton directly: instances that mounted before the
+    // client chunk loaded never had their ref assigned, and returning
+    // the ref left them with a permanent null socket (false offline).
+    socket:            user && socketOwnerId === String(user.id) ? socketInstance : null,
     connected,
     connectionState,
     joinConversation,
