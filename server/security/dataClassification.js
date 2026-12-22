@@ -70,6 +70,19 @@ const OVERRIDES = {
   'public.businesses.ein': ['S2', 'plaintext-debt', 'phase2-identity-tax: legacy plaintext dual-read only; new writes use ein_encrypted + ein_blind_index + ein_last4 (D-2447), sweeper nulls this column, drop after zero-plaintext proof'],
   'public.businesses.ein_blind_index': ['S2', 'hashed', 'HMAC blind index (identity-tax purpose) for tax-id dedupe/lookup; plaintext never stored'],
   'public.businesses.ein_last4': ['S2', 'hashed', 'Display last-4 of the tax id only; full value is ein_encrypted'],
+  // Practice sandbox: the real account display name only crosses the
+  // one-time handoff and remains envelope-encrypted in the isolated world.
+  'public.practice_worlds.display_name': ['S3', 'encrypted', 'v2 identity envelope bound to the practice world UUID'],
+  // Captured practice notifications may contain user contact details or
+  // message content. Each field is encrypted with the message UUID as AAD.
+  'public.practice_inbox_messages.to_address': ['S2', 'encrypted', 'v2 contact envelope bound to the practice message UUID'],
+  'public.practice_inbox_messages.subject': ['S2', 'encrypted', 'v2 messaging envelope bound to the practice message UUID'],
+  'public.practice_inbox_messages.body': ['S2', 'encrypted', 'v2 messaging envelope bound to the practice message UUID'],
+  'public.practice_inbox_messages.context': ['S2', 'encrypted', 'Serialized context in a v2 messaging envelope bound to the practice message UUID'],
+  'public.practice_account_links.deletion_last_error': ['O1', 'plaintext-justified', 'Fixed internal failure code only; provider response text is never stored.'],
+  'public.practice_handoff_codes.practice_host': ['O1', 'plaintext-justified', 'Configured practice service host used for handoff audience binding; contains no user data.'],
+  'public.practice_world_personas.persona': ['O1', 'plaintext-justified', 'Closed practice persona enum, check-constrained; not user content.'],
+  'public.practice_inbox_messages.channel': ['O1', 'plaintext-justified', 'Closed notification channel enum (email/sms), check-constrained; not user content.'],
   // Phase 2 checkpoint 2A (spec 6.5): client secrets and the dead
   // api_webhook_secret are nulled by migration and CHECK-blocked from
   // ever being stored again; checkout resume re-fetches from Stripe.
