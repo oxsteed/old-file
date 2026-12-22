@@ -292,7 +292,9 @@ object Money {
         } catch (_: Exception) {
             null
         }
-        if (currency == null) {
+        // XXX (no currency) and friends report -1 fraction digits; treat
+        // them like an unknown code so the amount keeps its code and scale.
+        if (currency == null || currency.defaultFractionDigits < 0) {
             val major = minorUnits / 100.0
             return String.format(locale, "%.2f %s", major, currencyCode.uppercase(Locale.US))
         }
