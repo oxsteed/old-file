@@ -362,12 +362,14 @@ object DeepLinkRouter {
             }
             "wallet", "credit", "oxsteed-credit" -> "wallet"
             "work", "jobs", "helper", "earnings" -> "work"
-            "food" -> if (segments.getOrNull(1) == "restaurants" &&
-                segments.getOrNull(2)?.all { it.isDigit() } == true
-            ) {
-                "restaurant/${segments[2]}"
-            } else {
-                "food"
+            "food" -> when {
+                // /food/orders is the order history surface, not the
+                // restaurant list; keep its established destination.
+                segments.getOrNull(1) == "orders" -> "orders"
+                segments.getOrNull(1) == "restaurants" &&
+                    segments.getOrNull(2)?.all { it.isDigit() } == true ->
+                    "restaurant/${segments[2]}"
+                else -> "food"
             }
             "orders" -> "orders"
             "bookings" -> "orders"
