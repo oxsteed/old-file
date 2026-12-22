@@ -638,6 +638,11 @@ ddescribe('Track C preference toggles (DB)', () => {
         // Cashback wiring: notify() in creditBonusNotifications; the
         // four types are the only ones its callers pass.
         { file: 'services/creditBonusNotifications.js', name: 'type', expansions: ['credit_bonus_earned', 'credit_bonus_vested', 'credit_bonus_expiring', 'credit_bonus_clawed'] },
+        // Station consent/workspace: notifyStationParties fan-out in
+        // the station service; the three types are the only ones its
+        // callers pass (transaction completed, reversal requested,
+        // reversal completed). The fan-out passes an explicit title.
+        { file: 'services/creditStationsService.js', name: 'type', expansions: ['credit_station_transaction_completed', 'credit_station_reversal_requested', 'credit_station_reversal_completed'] },
         // Savings circle consent/money notices: send() in
         // creditCircleNotifications; the six types are the only ones
         // its callers pass.
