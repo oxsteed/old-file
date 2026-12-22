@@ -4545,15 +4545,6 @@ exports.createPosOrder = async (req, res, next) => {
     if (source !== 'kiosk' && !shiftId) {
       throw new AppError('Counter and tablet orders require an open POS shift', 409, 'open_pos_shift_required');
     }
-    // D-2700: explicit dish units physically returned with this refund.
-    // Money amount alone never restocks; restock is refund-only and rides
-    // the refund idempotency key.
-    const restockItems = normalizeRestockItems(req.body.restockItems ?? req.body.restock_items);
-    if (restockItems && paymentType !== 'refund') {
-      throw new AppError('Validation failed', 400, 'validation_failed', {
-        restockItems: 'Restock lines are only accepted with a refund',
-      });
-    }
     const paymentContract = normalizeRestaurantPaymentMode(
       req.body.paymentMode || req.body.payment_mode,
       'pay_at_restaurant'
@@ -6228,6 +6219,15 @@ exports.recordPosPayment = async (req, res, next) => {
         400,
         'idempotency_key_required'
       );
+    }
+    // D-2700: explicit dish units physically returned with this refund.
+    // Money amount alone never restocks; restock is refund-only and rides
+    // the refund idempotency key.
+    const restockItems = normalizeRestockItems(req.body.restockItems ?? req.body.restock_items);
+    if (restockItems && paymentType !== 'refund') {
+      throw new AppError('Validation failed', 400, 'validation_failed', {
+        restockItems: 'Restock lines are only accepted with a refund',
+      });
     }
     const paymentContract = normalizeRestaurantPaymentMode(
       req.body.paymentMode || req.body.payment_mode,

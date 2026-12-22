@@ -49,6 +49,7 @@ const STORE_TABLES = [
   'restaurant_inventory_order_reservations',
   'restaurant_inventory_purchase_requests',
   'restaurant_inventory_receipts',
+  'restaurant_inventory_refund_restores',
   'restaurant_inventory_supplier_issues',
   'restaurant_inventory_transfers',
   'restaurant_kitchen_events',
