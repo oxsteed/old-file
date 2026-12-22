@@ -976,6 +976,10 @@ app.use('/api/notifications/email', emailPreferencesRoutes);
 app.use('/api/notifications/sms', smsNotificationsRoutes);
 app.use('/api/templates', launchGate(), templateRoutes);
 app.use('/api/country-config', countryConfigRoutes);
+// Local Economy Backbone P1 (D-2496): invite-only feature gate applies to
+// /api/local-economy via the access catalog; admin registry is grant-gated.
+app.use('/api/local-economy', require('./routes/localEconomy'));
+app.use('/api/admin/local-economy', require('./routes/adminLocalEconomy'));
 
 // Enterprise monitoring - admin only
 app.use('/api/monitoring', monitoringRoutes);

@@ -151,6 +151,7 @@ export const REGULAR_NAV = [
   // entry also feeds the admin command palette with the same grant.
   { group: 'operations', tabKey: 'oxsteedVerify', to: routePath('oxsteedVerify'), icon: Fingerprint, labelKey: 'adminNav.oxsteedVerify', grant: adminRoute('oxsteedVerify').grant },
   { group: 'operations', tabKey: 'oxsteedLogistics', to: routePath('oxsteedLogistics'), icon: Package, labelKey: 'adminNav.oxsteedLogistics', grant: adminRoute('oxsteedLogistics').grant },
+  { group: 'operations', tabKey: 'localEconomy', to: routePath('localEconomy'), icon: MapPinned, labelKey: 'adminNav.localEconomy', grant: adminRoute('localEconomy').grant },
   { group: 'learn', tabKey: 'learnSubmissions', to: routePath('learnSubmissions'),    icon: BookOpen,           labelKey: 'adminNav.learnSubmissions', grant: adminRoute('learnSubmissions').grant},
   { group: 'learn', tabKey: 'learnProductLinks', to: routePath('learnProductLinks'), icon: Link2,              labelKey: 'adminNav.learnProductLinks', grant: adminRoute('learnProductLinks').grant},
   { group: 'learn', tabKey: 'learnAiSuggestions', to: routePath('learnAiSuggestions'), icon: Sparkles,          labelKey: 'adminNav.learnAiSuggestions', grant: adminRoute('learnAiSuggestions').grant},

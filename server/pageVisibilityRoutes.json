@@ -860,6 +860,11 @@
     "title": "Life Dashboard Home Tasks"
   },
   {
+    "path": "/local-economy",
+    "section": "local-economy",
+    "title": "Local Economy"
+  },
+  {
     "path": "/logistics",
     "section": "logistics",
     "title": "Logistics"

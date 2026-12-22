@@ -108,6 +108,7 @@ export const SECTION_NAMES = {
   legal: 'Legal',
   lender: 'Lender',
   'life-dashboard': 'Life Dashboard',
+  'local-economy': 'Local Economy',
   logistics: 'Logistics',
   marketplace: 'Marketplace',
   media: 'Media',
