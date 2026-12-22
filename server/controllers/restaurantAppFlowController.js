@@ -73,6 +73,7 @@ const runnerDispatch = require('../services/runnerDispatch');
 const runnerOptimization = require('../services/runnerOptimization');
 const runnerCashLedger = require('../services/runnerCashLedger');
 const runnerActor = require('../services/runnerActor');
+const runnerBond = require('../services/runnerBond');
 const runnerTaskFactory = require('../services/runnerTaskFactory');
 const { assertScopedLocation, assertScopedResource } = require('../services/restaurantStoreBoundary');
 const { attachScope, requireBrand, assertStaff } = require('../services/restaurantReviewScope');
@@ -10219,6 +10220,8 @@ exports.updateRunnerDispatch = async (req, res, next) => {
       if (!canManage && String(currentTask.assigned_to || '') !== String(req.user.id)) {
         throw new AppError('This runner task is assigned to another user', 403, 'runner_task_not_assigned');
       }
+      let assigneeTier = null;
+      let assigneeOffer = null;
       if (assignedTo) {
         // Completable assignment only (D-2437): one assignee truth for
         // both tiers. A member must hold a runner-work permission; an
@@ -10245,7 +10248,8 @@ exports.updateRunnerDispatch = async (req, res, next) => {
             };
           }
         }
-        await runnerActor.assertAssigneeCanWork(client, restaurant, assignedTo, { offer });
+        assigneeTier = await runnerActor.assertAssigneeCanWork(client, restaurant, assignedTo, { offer });
+        assigneeOffer = offer;
       }
       // Phase 1 (D-2318): custody guard. Assign/reassign/unassign only
       // before pickup; picked-up/en-route food is physically with the
@@ -10330,6 +10334,24 @@ exports.updateRunnerDispatch = async (req, res, next) => {
             currentTask.assigned_to, updated.assigned_to,
             normalizeString(req.body.reason, 1000)]
         );
+      }
+      if (updated && changesAssignment) {
+        // D-2681: cover follows custody. The old runner's reservation
+        // releases before the new runner's reserves, same transaction,
+        // so cover is never double-held or silently transferred.
+        await runnerBond.releaseBondForTask(client, {
+          taskId, actorUserId: req.user.id,
+          reason: updated.assigned_to ? 'reassigned' : 'unassigned',
+        });
+        if (updated.assigned_to && assigneeTier === 'independent'
+          && assigneeOffer?.cash_collection_required) {
+          await runnerBond.reserveBondForTask(client, {
+            restaurantId, locationId: updated.location_id, taskId,
+            runnerUserId: updated.assigned_to, actorUserId: req.user.id,
+            amountCents: assigneeOffer.total_cents,
+            currency: assigneeOffer.currency_code,
+          });
+        }
       }
       return updated;
     }, 'runner_dispatch_update');
@@ -10633,6 +10655,7 @@ exports.claimRunnerTask = async (req, res, next) => {
     const locationScope = await getLocationScope(restaurant, req.user.id);
     await assertRestaurantPermission(restaurant, req.user.id, ['runner.update', 'runner.manage', 'orders.manage']);
     const task = await withTransaction(pool, async (client) => {
+      let claimBond = null;
       const { rows: [claimPresence] } = await client.query(
         `SELECT is_online FROM restaurant_runner_presence
           WHERE restaurant_id = $1 AND runner_user_id = $2 FOR UPDATE`,
@@ -10692,6 +10715,13 @@ exports.claimRunnerTask = async (req, res, next) => {
             blockers: evaluation.blockers,
           });
         }
+        if (Boolean(claimTask.cash_collection_required)
+          || runnerActor.orderCashCollectionRequired(claimTask)) {
+          claimBond = {
+            amountCents: claimTask.total_cents,
+            currency: claimTask.currency_code || restaurant.currency_code || null,
+          };
+        }
       }
       const taskParams = [req.user.id, restaurantId, taskId];
       const taskLocationFilter = locationScope.mode === 'assigned'
@@ -10732,6 +10762,16 @@ exports.claimRunnerTask = async (req, res, next) => {
         );
         if (!existing) throw new AppError('Runner task not found', 404, 'runner_task_not_found');
         throw new AppError('This delivery offer is no longer available', 409, 'runner_offer_unavailable');
+      }
+      if (claimBond) {
+        // D-2681: claiming a cash job reserves exactly the cash due,
+        // in the claim transaction. Insufficient cover rolls the
+        // claim back; the offer stays open for an eligible runner.
+        await runnerBond.reserveBondForTask(client, {
+          restaurantId, locationId: claimed.location_id, taskId,
+          runnerUserId: req.user.id, actorUserId: req.user.id,
+          amountCents: claimBond.amountCents, currency: claimBond.currency,
+        });
       }
       return claimed;
     });
@@ -11314,6 +11354,11 @@ exports.upsertRunnerSettlement = async (req, res, next) => {
         }
       }
       await runnerCashLedger.appendLedgerEvents(client, ledgerEvents);
+      // D-2681: cover releases when cash is fully remitted or the
+      // settlement is voided, never on completion alone.
+      await runnerBond.releaseBondForSettlement(client, {
+        settlement: updated, actorUserId: req.user.id,
+      });
       return updated;
     }, 'restaurant_runner_settlement_upsert');
     res.status(201).json({ settlement });
