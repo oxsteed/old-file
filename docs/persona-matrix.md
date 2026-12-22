@@ -131,7 +131,7 @@ decision; this system only makes each run reproducible and harmless.
   seed-manifest ids; a missing id fails the scenario with the seed
   leg named, never a silent skip.
 
-- D-2537: migration `20261222203000_append_only_actor_fk_drop.sql`
+- D-2537: migration `20261222203100_append_only_actor_fk_drop.sql`
   drops the `actor_user_id` FK on the two append-only tables whose
   no-update rule swallowed the ON DELETE SET NULL update and blocked
   deleting any user (found by the first real cleanup run; same class
