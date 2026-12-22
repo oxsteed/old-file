@@ -1,4 +1,4 @@
--- Verify products build (D-2506..D-2511, spec 2026-12-15 section 16/17).
+-- Verify products build (D-2513..D-2518, spec 2026-12-15 section 16/17).
 -- Additive only.
 --
 --   * Provider sessions: external document/liveness checks run as

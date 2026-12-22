@@ -2606,7 +2606,7 @@ exports.diditWebhook = async (req, res, next) => {
     // Didit sends capitalized status: "Approved", "Declined"
     const normalizedStatus = (decision?.status || status || '').toLowerCase().replace(/[\s-]+/g, '_');
 
-    // OxSteed Verify tenant product sessions (D-2506) settle here,
+    // OxSteed Verify tenant product sessions (D-2513) settle here,
     // on the one signed provider webhook: only the status crosses
     // into Verify, the decision payload is never stored there, and
     // a tenant subject is never treated as an OxSteed user session.

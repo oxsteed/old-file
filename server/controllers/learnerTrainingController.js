@@ -507,7 +507,7 @@ async function getPracticeAttachment(req, res, next) {
     if (!row || !row.attachment_key) {
       return next(new AppError('Attachment not found', 404, 'practice_attachment_not_found'));
     }
-    const url = await storage.getSignedDownloadUrl(row.attachment_key, 3600);
+    const url = await storage.getSignedDownloadUrl(row.attachment_key, 900);
     return res.json({
       downloadUrl: url,
       name: row.attachment_name || null,
@@ -545,7 +545,7 @@ async function getPracticeAttachmentForMentor(req, res, next) {
     if (row.moderation_status !== 'approved') {
       return next(new AppError('Attachment not found', 404, 'practice_attachment_not_found'));
     }
-    const url = await storage.getSignedDownloadUrl(row.attachment_key, 3600);
+    const url = await storage.getSignedDownloadUrl(row.attachment_key, 900);
     return res.json({
       downloadUrl: url,
       name: row.attachment_name || null,
@@ -621,7 +621,7 @@ async function adminGetPracticeAttachment(req, res, next) {
     if (!row) {
       return next(new AppError('Attachment not found', 404, 'practice_attachment_not_found'));
     }
-    const url = await storage.getSignedDownloadUrl(row.attachment_key, 3600);
+    const url = await storage.getSignedDownloadUrl(row.attachment_key, 900);
     return res.json({
       downloadUrl: url,
       name: row.attachment_name || null,

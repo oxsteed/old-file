@@ -1,5 +1,5 @@
 'use strict';
-/** Verify products DB seams (D-2506..D-2511). */
+/** Verify products DB seams (D-2513..D-2518). */
 jest.unmock('pg');
 jest.unmock('../db');
 jest.unmock('../utils/transaction');

@@ -1,5 +1,5 @@
 'use strict';
-// OxSteed Verify wallet passes (spec section 16.2, D-2508).
+// OxSteed Verify wallet passes (spec section 16.2, D-2515).
 //
 // Real signed artifacts or nothing: an Apple .pkpass is a zip whose
 // manifest is PKCS#7-signed with the operator pass certificate; a

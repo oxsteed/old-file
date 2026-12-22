@@ -1,5 +1,5 @@
 'use strict';
-/** Verify products build (D-2506..D-2511): capability truth gate. */
+/** Verify products build (D-2513..D-2518): capability truth gate. */
 const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');

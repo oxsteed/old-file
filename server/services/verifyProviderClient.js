@@ -1,5 +1,5 @@
 'use strict';
-// OxSteed Verify provider bridge (D-2506, D-2507).
+// OxSteed Verify provider bridge (D-2513, D-2514).
 //
 // Didit is a bridge, never the permanent rail (spec section 17):
 // per-product workflows configured in the Didit console at the

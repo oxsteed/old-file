@@ -9942,7 +9942,7 @@ async function loadCrewProofTask(userId, restaurantId, taskId) {
 
 async function presentCrewProof(proof) {
   if (!proof?.storage_key) return proof;
-  const signedUrl = await getSignedDownloadUrl(proof.storage_key, 3600);
+  const signedUrl = await getSignedDownloadUrl(proof.storage_key, 900);
   return {
     ...proof,
     file_url: signedUrl,
