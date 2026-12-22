@@ -95,7 +95,7 @@ describe('refund and dispute wiring (D-2580, D-2582)', () => {
   });
 
   test('migration adds the ledger columns and append-only adjustments, no backfill', () => {
-    const mig = read('server/migrations/20261222210000_promo_lifecycle_remainder.sql');
+    const mig = read('server/migrations/20261222211500_promo_lifecycle_remainder.sql');
     expect(mig).toMatch(/final_reversed_cents/);
     expect(mig).toMatch(/held_reversed_cents/);
     expect(mig).toMatch(/CREATE TABLE IF NOT EXISTS promo_redemption_adjustments/);
