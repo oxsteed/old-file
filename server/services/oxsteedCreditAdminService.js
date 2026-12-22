@@ -916,7 +916,7 @@ async function getAdminCustomerCreditAccount({ customerId, currencyCode = 'USD',
             a.reserved_cents, a.status, a.ledger_version, a.last_posted_at, a.updated_at,
             u.email, u.first_name, u.last_name, u.is_active, u.is_banned
        FROM oxsteed_credit_accounts a
-       JOIN users u ON u.id = a.customer_id AND u.role = 'customer'
+       JOIN users u ON u.id = a.customer_id AND u.role IN ('customer','helper','helper_pro','broker')
       WHERE a.account_type = 'customer_wallet'
         AND a.customer_id = $1
         AND a.currency_code = $2
@@ -986,7 +986,7 @@ async function getAdminCustomerCreditAccount({ customerId, currencyCode = 'USD',
 
 async function listAdminCustomerCreditAccounts({ search, currencyCode, status, limit = 100, offset = 0 } = {}) {
   const params = [];
-  const filters = ["a.account_type = 'customer_wallet'", "u.role = 'customer'"];
+  const filters = ["a.account_type = 'customer_wallet'", "u.role IN ('customer','helper','helper_pro','broker')"];
   const normalizedSearch = normalizeString(search, 120);
   const normalizedCurrency = currencyCode ? assertSupportedCreditCurrency(currencyCode) : null;
   const normalizedStatus = normalizeString(status, 20);
@@ -1359,7 +1359,7 @@ async function listEntitlements({ search, customerId, agreementId, status, limit
             fr.display_name AS restaurant_name,
             COUNT(*) OVER()::int AS total_count
        FROM oxsteed_credit_customer_entitlements e
-       JOIN users u ON u.id = e.customer_id AND u.role = 'customer'
+       JOIN users u ON u.id = e.customer_id AND u.role IN ('customer','helper','helper_pro','broker')
        JOIN oxsteed_credit_partner_agreements a ON a.id = e.agreement_id
        JOIN oxsteed_credit_partners p ON p.id = a.partner_id
        JOIN food_restaurants fr ON fr.id = p.restaurant_id
@@ -2535,7 +2535,7 @@ async function upsertEntitlement({ agreementId, customerId, status = 'active', s
     );
     if (!agreementRows[0]) throw new AppError('Credit agreement not found', 404, 'credit_agreement_not_found');
     if (normalizedStatus === 'active') assertEntitlementAgreementCanBeActive(agreementRows[0]);
-    const { rows: userRows } = await client.query(`SELECT id FROM users WHERE id = $1 AND role = 'customer' AND is_active = TRUE AND deleted_at IS NULL`, [customerId]);
+    const { rows: userRows } = await client.query(`SELECT id FROM users WHERE id = $1 AND role IN ('customer','helper','helper_pro','broker') AND is_active = TRUE AND deleted_at IS NULL`, [customerId]);
     if (!userRows[0]) throw new AppError('Customer not found', 404, 'customer_not_found');
     requireAdministrativeActor(actorUserId, 'An identified administrator is required to manage customer Credit access', 'credit_entitlement_actor_required');
     const serializedMetadata = JSON.stringify(normalizedMetadata);
@@ -2752,7 +2752,7 @@ async function bulkUpsertEntitlements({ agreementIds, customerId, status = 'acti
       );
     }
     const { rows: userRows } = await client.query(
-      `SELECT id FROM users WHERE id = $1 AND role = 'customer' AND is_active = TRUE AND deleted_at IS NULL`,
+      `SELECT id FROM users WHERE id = $1 AND role IN ('customer','helper','helper_pro','broker') AND is_active = TRUE AND deleted_at IS NULL`,
       [customerId]
     );
     if (!userRows[0]) throw new AppError('Customer not found', 404, 'customer_not_found');

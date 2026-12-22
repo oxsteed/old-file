@@ -33,6 +33,7 @@ const { enqueueConversationMessageNotifications } = require('../services/message
 // D-1636: contact.verified reuses the same 2-year Didit freshness rule the
 // trust endpoint uses; never duplicate the window here.
 const { isDiditVerificationFresh } = require('../utils/diditGate');
+const { conversationParticipantSql, assertBusinessAccess } = require('../services/chatThreadAccess');
 
 function bad(res, status, error, code, extra = {}) {
   return res.status(status).json({ error, code: code || 'error', ...extra });
@@ -54,7 +55,7 @@ function toIsoDate(value) {
 
 const CHECKLIST_KINDS = new Set(['parts_ordered', 'arrival_time', 'completion_photo', 'note']);
 
-/** Participant check mirroring getConversationMeta (messageController). */
+/** D-2486: canonical conversation access (expiry + message permission scope). */
 async function loadConversationForUser(conversationId, userId) {
   const { rows } = await pool.query(
     `SELECT c.id, c.job_id, c.customer_id, c.helper_id, c.business_id, c.status,
@@ -76,18 +77,7 @@ async function loadConversationForUser(conversationId, userId) {
        LEFT JOIN users cu ON c.customer_id = cu.id
        LEFT JOIN businesses hb ON hb.user_id = c.helper_id AND hb.is_primary = TRUE AND hb.is_active = TRUE
        LEFT JOIN businesses cb ON cb.id = c.business_id AND cb.is_active = TRUE
-      WHERE c.id = $1 AND (
-        c.customer_id = $2
-        OR c.helper_id = $2
-        OR (c.business_id IS NOT NULL AND EXISTS(
-          SELECT 1 FROM business_members bm
-          WHERE bm.business_id = c.business_id AND bm.member_id = $2 AND bm.status = 'active'
-        ))
-        OR (c.business_id IS NOT NULL AND EXISTS(
-          SELECT 1 FROM businesses b
-          WHERE b.id = c.business_id AND b.user_id = $2 AND b.is_active = TRUE
-        ))
-      )`,
+      WHERE c.id = $1 AND ${conversationParticipantSql('$2')}`,
     [conversationId, userId],
   );
   return rows[0] || null;
@@ -663,13 +653,9 @@ async function getQuotePriceHistory(req, res, next) {
         return bad(res, 403, 'Not allowed to view this quote', 'forbidden');
       }
     } else if (quote.business_id) {
-      const { rows } = await pool.query(
-        `SELECT 1 FROM businesses b WHERE b.id = $1 AND (b.user_id = $2 OR EXISTS(
-           SELECT 1 FROM business_members bm
-           WHERE bm.business_id = b.id AND bm.member_id = $2 AND bm.status = 'active'))`,
-        [quote.business_id, userId],
-      );
-      if (!rows[0]) return bad(res, 403, 'Not allowed to view this quote', 'forbidden');
+      if (!(await assertBusinessAccess(userId, quote.business_id))) {
+        return bad(res, 403, 'Not allowed to view this quote', 'forbidden');
+      }
     }
 
     // Walk up to the original, then down to the latest revision.

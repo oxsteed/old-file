@@ -13,3 +13,15 @@
 .circle-detail { margin: 16px 0; }
 .circle-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
 .circle-roster { padding-inline-start: 24px; display: grid; gap: 4px; }
+.station-workspace, .station-consent {
+  background: var(--color-surface);
+  border: 1px solid var(--color-border);
+  border-radius: 12px;
+  color: var(--color-text);
+  padding: 12px 16px;
+  margin: 16px 0;
+  display: grid;
+  gap: 8px;
+}
+.station-workspace label, .station-consent label { display: grid; gap: 4px; }
+.station-consent [role="status"] { font-size: 1.1em; }

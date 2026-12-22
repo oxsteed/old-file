@@ -288,7 +288,7 @@ describeDb('credit stations follow-ups (slice E)', () => {
       amountMinor: 1000, currencyCode: 'CAD',
     });
     await expect(stations.confirmSession({
-      token: own.token, agentCode: own.agentCode, customerUserId: ownerId, pin: '1234',
+      token: own.token, consentToken: own.consentToken, agentCode: own.agentCode, customerUserId: ownerId, pin: '1234',
     })).rejects.toMatchObject({ code: 'station_self_transaction' });
     await expect(stations.reserve({
       stationId: station.id, customerUserId: ownerId, kind: 'cash_in',
@@ -306,7 +306,7 @@ describeDb('credit stations follow-ups (slice E)', () => {
       amountMinor: 10000, currencyCode: 'CAD',
     });
     await expect(stations.confirmSession({
-      token: wrong.token, agentCode: wrong.agentCode, customerUserId: customerId,
+      token: wrong.token, consentToken: wrong.consentToken, agentCode: wrong.agentCode, customerUserId: customerId,
       pin: '1234', reservationId: reservation.id,
     })).rejects.toMatchObject({ code: 'station_reservation_mismatch' });
     const custBefore = await walletBalance(customerId, 'CAD');
@@ -315,7 +315,7 @@ describeDb('credit stations follow-ups (slice E)', () => {
       amountMinor: 20000, currencyCode: 'CAD',
     });
     const done = await stations.confirmSession({
-      token: right.token, agentCode: right.agentCode, customerUserId: customerId,
+      token: right.token, consentToken: right.consentToken, agentCode: right.agentCode, customerUserId: customerId,
       pin: '1234', reservationId: reservation.id,
     });
     expect(done.transaction.kind).toBe('cash_in');
@@ -338,7 +338,7 @@ describeDb('credit stations follow-ups (slice E)', () => {
       amountMinor: 5000, currencyCode: 'CAD',
     });
     await expect(stations.confirmSession({
-      token: s.token, agentCode: s.agentCode, customerUserId: customerId, pin: '1234',
+      token: s.token, consentToken: s.consentToken, agentCode: s.agentCode, customerUserId: customerId, pin: '1234',
     })).rejects.toThrow(/daily limit/i);
 
     // Legacy self-transaction reverses on a single confirmation.
@@ -374,7 +374,7 @@ describeDb('credit stations follow-ups (slice E)', () => {
     });
     const results = await Promise.allSettled(Array.from({ length: 10 }, () =>
       stations.confirmSession({
-        token: session.token, agentCode: '000000', customerUserId: customerId, pin: '1234',
+        token: session.token, consentToken: session.consentToken, agentCode: '000000', customerUserId: customerId, pin: '1234',
       })));
     const codes = results.map((r) => r.reason && r.reason.code);
     expect(codes.filter((c) => c === 'station_agent_code_incorrect')).toHaveLength(3);
@@ -826,7 +826,7 @@ describeDb('credit stations follow-ups (slice E)', () => {
       amountMinor: 3000, currencyCode: 'JPY',
     });
     await expect(stations.confirmSession({
-      token: session.token, agentCode: session.agentCode,
+      token: session.token, consentToken: session.consentToken, agentCode: session.agentCode,
       customerUserId: customerId, pin: '1234',
     })).rejects.toMatchObject({ code: 'station_daily_limit' });
   });

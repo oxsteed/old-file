@@ -150,6 +150,54 @@ const T = {
       ar: 'افتح الاسترداد النقدي والمحطات لعرض حالة محطتك والاتصال بالدعم.',
     },
   },
+  credit_station_transaction_completed: {
+    title: {
+      en: 'Station transaction complete at {stationName}',
+      fr: 'Transaction de station terminée chez {stationName}',
+      es: 'Transacción de estación completada en {stationName}',
+      ht: 'Tranzaksyon estasyon fini nan {stationName}',
+      ar: 'اكتملت معاملة المحطة في {stationName}',
+    },
+    body: {
+      en: '{amount} completed. Open Cashback and Stations for the receipt.',
+      fr: '{amount} terminé. Ouvrez Cashback et Stations pour le reçu.',
+      es: '{amount} completado. Abre Cashback y Estaciones para el recibo.',
+      ht: '{amount} fini. Louvri Cashback ak Estasyon pou resi a.',
+      ar: 'اكتمل {amount}. افتح الاسترداد النقدي والمحطات للإيصال.',
+    },
+  },
+  credit_station_reversal_requested: {
+    title: {
+      en: 'Station reversal waiting at {stationName}',
+      fr: 'Annulation de station en attente chez {stationName}',
+      es: 'Reversión de estación en espera en {stationName}',
+      ht: 'Anilasyon estasyon ap tann nan {stationName}',
+      ar: 'إلغاء معاملة المحطة بانتظار التأكيد في {stationName}',
+    },
+    body: {
+      en: 'A same-day reversal of {amount} needs both parties to confirm.',
+      fr: 'Une annulation le même jour de {amount} doit être confirmée par les deux parties.',
+      es: 'Una reversión el mismo día de {amount} necesita la confirmación de ambas partes.',
+      ht: 'Yon anilasyon menm jou pou {amount} bezwen konfimasyon toulede pati yo.',
+      ar: 'يحتاج إلغاء {amount} في نفس اليوم إلى تأكيد الطرفين.',
+    },
+  },
+  credit_station_reversal_completed: {
+    title: {
+      en: 'Station reversal complete at {stationName}',
+      fr: 'Annulation de station terminée chez {stationName}',
+      es: 'Reversión de estación completada en {stationName}',
+      ht: 'Anilasyon estasyon fini nan {stationName}',
+      ar: 'اكتمل إلغاء معاملة المحطة في {stationName}',
+    },
+    body: {
+      en: '{amount} was reversed. Open Cashback and Stations for the receipt.',
+      fr: '{amount} a été annulé. Ouvrez Cashback et Stations pour le reçu.',
+      es: '{amount} fue revertido. Abre Cashback y Estaciones para el recibo.',
+      ht: 'Yo anile {amount}. Louvri Cashback ak Estasyon pou resi a.',
+      ar: 'تم إلغاء {amount}. افتح الاسترداد النقدي والمحطات للإيصال.',
+    },
+  },
   statement_report_updated: {
     title: {
       en: 'Your statement report was updated',
