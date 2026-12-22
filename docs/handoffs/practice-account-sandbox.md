@@ -3,7 +3,7 @@
 Branch: `codex/practice-account-sandbox`
 
 Base: `old-files-claude` at `86c676d48f469968c8a7349e97fd4840d2024faa`
-Pull request: not opened yet. Do not merge. Do not touch PR #809 or its branch.
+Pull request: [#1252](https://github.com/oxsteed/old-file/pull/1252), ready for review. Do not merge. Do not touch PR #809 or its branch.
 
 ## Objective
 
@@ -25,7 +25,7 @@ approved scope supplied for this task.
 | Practice UI and translations | implemented; client gates passed | `client/src/pages/Practice*.jsx`, `client/src/components/PracticeBanner.jsx`, `client/src/styles/practice.css`, `client/src/locales/{en,fr,es,ht,ar}.json`, checkout simulation | Review the PR and verify in the isolated practice deployment. |
 | Coolify instructions | implemented; deployment not run | `docker-compose.practice.yml`, `docs/deployment-practice-account-sandbox.md` | Emile reviews and deploys later; no production or practice deployment is included. |
 | Verification | requested gates run; full server suite has environment and unrelated failures | `server/__tests__/practiceSandbox.test.js`, `server/__tests__/practiceDirectoryCache.test.js`, `server/security/dataClassificationRegistry.json` | Review the PR and rerun the isolated acceptance checklist after deployment. |
-| PR | not opened | Branch `codex/practice-account-sandbox` | After the ordered gates, commit/push small batches, open one ready-for-review PR against `old-files-claude`, review Bugbot findings, and do not merge. |
+| PR | #1252 open, ready for review | [oxsteed/old-file#1252](https://github.com/oxsteed/old-file/pull/1252), base `old-files-claude` | Review Bugbot findings and remote CI; do not merge. |
 
 ## Fixed decisions
 
