@@ -318,7 +318,7 @@ exports.setResetToken = async (email) => {
 
 exports.resetPassword = async (token, newPassword) => {
   const hash = await hashPassword(newPassword);
-  const tokenCandidates = bearerTokenCandidates(String(token)); // D-2640 dual-read
+  const tokenCandidates = bearerTokenCandidates(String(token), { legacyPlaintext: false }); // D-2640 dual-read
 
   const { rows } = await db.query(
     `UPDATE users

@@ -42,6 +42,7 @@ describe('bearer token home (D-2640)', () => {
     expect(bearerTokenCandidates(token)).toEqual([stored, bare, token]);
     // A leaked stored hash can never be replayed as the token.
     expect(bearerTokenCandidates(stored)).toEqual([]);
+    expect(bearerTokenCandidates(token, { legacyPlaintext: false })).toEqual([stored, bare]);
     expect(bearerTokenCandidates('')).toEqual([]);
     expect(bearerTokenCandidates(null)).toEqual([]);
     expect(() => hashBearerToken('')).toThrow(/fail closed/);

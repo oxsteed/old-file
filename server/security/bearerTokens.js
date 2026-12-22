@@ -54,11 +54,15 @@ function issueBearerToken() {
  * yields no candidates (matches nothing) instead of throwing on a
  * public endpoint.
  */
-function bearerTokenCandidates(token) {
+function bearerTokenCandidates(token, { legacyPlaintext = true } = {}) {
   if (typeof token !== 'string' || token.length === 0 || token.length > 512) return [];
   if (isStoredBearerHash(token)) return [];
   const bare = crypto.createHash('sha256').update(token).digest('hex');
-  return [...new Set([hashBearerToken(token), bare, token])];
+  // Surfaces that already stored bare hashes (reset, email-change) pass
+  // legacyPlaintext:false so the plaintext never reaches the database,
+  // its query log, or a parameter dump.
+  const forms = legacyPlaintext ? [hashBearerToken(token), bare, token] : [hashBearerToken(token), bare];
+  return [...new Set(forms)];
 }
 
 function isStoredBearerHash(value) {

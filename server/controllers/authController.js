@@ -2234,8 +2234,9 @@ async function resetPassword(req, res) {
     }
 
     const passwordHash = await bcrypt.hash(password, SALT_ROUNDS);
-    // D-2640 dual-read: v1 hash, legacy bare SHA-256, legacy plaintext.
-    const presentedTokenCandidates = bearerTokenCandidates(token);
+    // D-2640 dual-read: v1 hash or legacy bare SHA-256; reset tokens
+    // were never plaintext, so plaintext stays out of the query.
+    const presentedTokenCandidates = bearerTokenCandidates(token, { legacyPlaintext: false });
     const { rows: resetUsers } = await pool.query(
       `SELECT id FROM users
        WHERE reset_token = ANY($1::text[])
@@ -2840,7 +2841,7 @@ async function confirmEmailChange(req, res, next) {
       const conditions = [];
       const params = [req.user.id];
       for (const side of sides) {
-        params.push(bearerTokenCandidates(presented[side]));
+        params.push(bearerTokenCandidates(presented[side], { legacyPlaintext: false }));
         conditions.push(`email_change_${side}_token = ANY($${params.length}::text[])`);
       }
       const { rows } = await client.query(
