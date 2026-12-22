@@ -136,7 +136,7 @@ describe('P2 housing/agriculture/safety/civic rules', () => {
   test('P2 narrative encrypted, migration composes P1 tables', () => {
     expect(classification.ENCRYPTED_COLUMNS.has('public.le_contract_milestones.detail_ciphertext')).toBe(true);
     expect(classification.ENCRYPTED_COLUMNS.has('public.le_emergency_alerts.detail_ciphertext')).toBe(true);
-    const migration = read('server/migrations/20261222180000_local_economy_p2.sql');
+    const migration = read('server/migrations/20261222194500_local_economy_p2.sql');
     for (const table of ['le_contract_milestones', 'le_emergency_alerts', 'le_market_prices']) {
       expect(migration).toContain(table);
     }

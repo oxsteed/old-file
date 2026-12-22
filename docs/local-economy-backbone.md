@@ -61,7 +61,7 @@ Decisions (flippable):
 Housing/construction, agriculture/food system, safety/emergency and
 social/civic compose the P1 primitives; three new shared primitives join
 them: ContractMilestone, EmergencyAlert and market prices (migration
-`20261222180000_local_economy_p2.sql`). Same invite-only unseen feature,
+`20261222194500_local_economy_p2.sql`). Same invite-only unseen feature,
 orderable-only projection, tenant identity, five locales and
 cash-attested settlement; nothing seeds a town, facility, price or alert.
 
