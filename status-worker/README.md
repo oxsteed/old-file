@@ -14,33 +14,59 @@ never green. Subscriber email is AES-GCM encrypted with HMAC blind index.
 ## Test
 
 ```sh
-cd status-worker && npm test
+cd status-worker && npm test && npm run validate:config
 ```
 
 Gate: tunnel-stopped drill test proves the Worker still serves honest
 status when the origin is down; stale test proves Unknown, never green.
+Config gate proves production bindings and Access identity are present,
+preview has no production storage or identity, and no placeholder or
+build-time substitution contract returns.
 
-## Deploy and cutover (Emile domain, DNS and Cloudflare account)
+## Configuration and Workers Builds
 
-1. `wrangler d1 create oxsteed-status`, `wrangler kv namespace create STATUS_KV`,
-   `wrangler r2 bucket create oxsteed-status-postmortems`. Paste IDs into
-   `wrangler.toml`.
-2. `wrangler d1 execute oxsteed-status --file=schema.sql`
-3. Secrets: `wrangler secret put STATUS_PII_KEY`, `STATUS_HEARTBEAT_SECRET`,
-   `RESEND_API_KEY`. Fill `STATUS_ADMIN_OWNERS` with Access emails.
-4. Cloudflare Access application covering `status.oxsteed.com/admin*` and
-   `/api/admin/*`, passkey or TOTP second factor. Break-glass recovery held
-   by Emile, tested before cutover.
-5. `wrangler deploy` to workers.dev preview. Run probes against production
-   for at least 7 days, building real history. No invented uptime.
-6. Attach `status.oxsteed.com` as Worker custom domain. This replaces the
-   Tunnel DNS record for status only. Root and www untouched. Zone SSL mode
-   unchanged in this work.
-7. Remove the status published-application route from `oxsteed-v2`.
-8. Verify page, API, badge, subscribe, admin, light, dark, mobile, RTL,
-   forced stale banner. Then redirect `oxsteed.com/status` here and update
-   footer and help links.
-9. Incident drill with a test component before announcing.
+`wrangler.toml` is the source of truth for non-secret configuration:
+production D1/KV/R2 bindings, the `status.oxsteed.com/*` route, cron,
+Access team/audience, and admin role allowlists. Production
+`workers.dev` is disabled; `preview_urls = true` keeps branch preview
+URLs available separately.
+
+Secrets stay in Cloudflare only. Set production secrets with
+`wrangler secret put STATUS_PII_KEY`, `STATUS_HEARTBEAT_SECRET`, and
+`RESEND_API_KEY`; set `TURNSTILE_SECRET` only when Turnstile is enabled.
+Never copy production secrets into the Previews Base configuration;
+delete any existing preview base secrets. Preview builds use
+`--ignore-base-config` so this file, not dashboard base state, is the
+preview source of truth.
+
+Worker Previews do not inherit production vars, bindings, or secrets.
+The committed `[previews]` block is intentionally fail-closed until
+isolated preview D1/KV/R2 resources exist: no storage bindings, no admin
+identity, no site/from identity, and code-level refusal of mutations,
+probes, scheduled work, and notifications. A preview therefore renders
+honest Unknown state from memory and cannot write production data or send
+real messages. Add preview storage only by pointing the same binding
+names at separate preview resources and updating the config gate in the
+same change.
+
+Workers Builds settings:
+
+- Root directory: `/status-worker`
+- Production branch: `old-files-claude`
+- Production deploy command: `npx wrangler deploy`
+- Preview deploy command: `npx wrangler preview --ignore-base-config`
+- Build watch include paths: `status-worker/**`
+- Build watch exclude paths: none needed once the include path is scoped
+- Build variables/secrets for config substitution: none; delete the old
+  substitution build secrets after the first successful production deploy
+  from the committed config proves they are unused
+
+Manual equivalents from this directory are `npx wrangler deploy` for
+production and `npx wrangler preview --ignore-base-config` for the
+current branch preview.
+Deploy and Cloudflare account changes remain Emile domain. After a
+production deploy, verify page, API, badge, subscribe, admin, light,
+dark, mobile, RTL, and forced stale banner before announcing changes.
 
 ## Rollback
 
@@ -58,7 +84,9 @@ independent of Cloudflare, alerting Emile if status itself goes dark.
 
 - Admin fails closed until `ACCESS_TEAM_DOMAIN` and `ACCESS_AUD` are set;
   the Worker validates the Cloudflare Access JWT signature and audience.
-  Header-only identity is never trusted in production. workers.dev is off.
+  Header-only identity is never trusted in production. Production
+  workers.dev is off; preview URLs are enabled separately and preview
+  admin identity is empty, so preview admin fails closed.
 - HTTP probes with defaults: web, API, support, plus the app's safe
   read-only probe signals at `/api/health/probes/{payments,credit,verify,
   search-maps,database}` (status-only payloads; unconfigured subsystems

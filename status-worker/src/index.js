@@ -4,6 +4,7 @@ import { COMPONENTS } from './components.js';
 import { makeStore } from './store.js';
 import { componentExtras, runProbes } from './probes.js';
 import { notifySubscribers, sendEmail } from './notify.js';
+import { isPreview } from './environment.js';
 
 const SECURITY_HEADERS = {
   'x-content-type-options': 'nosniff',
@@ -92,6 +93,9 @@ export async function handleRequest(request, env, store = makeStore(env), fetchF
   const path = url.pathname;
   const siteUrl = env?.STATUS_SITE_URL || 'https://status.oxsteed.com';
   if (request.method === 'OPTIONS') return new Response(null, { headers: { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET,POST,PATCH', ...SECURITY_HEADERS } });
+  if (isPreview(env) && !['GET', 'HEAD'].includes(request.method)) {
+    return err(403, 'Status preview is read-only');
+  }
 
   if (path.startsWith('/api/v2/') || path === '/badge.svg' || path === '/feed.rss') {
     const ip = request.headers.get('cf-connecting-ip') || 'local';
@@ -322,6 +326,7 @@ export async function handleRequest(request, env, store = makeStore(env), fetchF
 export default {
   fetch: (request, env) => handleRequest(request, env),
   async scheduled(_event, env, ctx) {
+    if (isPreview(env)) return;
     const store = makeStore(env);
     ctx.waitUntil((async () => {
       const components = await runProbes(env, store);
@@ -346,6 +351,7 @@ export default {
 
 // Maintenance notices at schedule (on create), 24h before, start, complete.
 export async function maintenanceNotifications(env, store, now = new Date(), fetchFn = fetch) {
+  if (isPreview(env)) return;
   for (const m of await store.listMaintenance()) {
     m.notified = m.notified || {};
     const phases = [
