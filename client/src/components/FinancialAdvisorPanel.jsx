@@ -67,7 +67,7 @@ export default function FinancialAdvisorPanel({ isOpen, onClose }) {
     <div className="fixed bottom-0 end-4 sm:end-6 z-50 w-full max-w-sm flex flex-col shadow-2xl rounded-t-2xl overflow-hidden bg-gray-900 border border-gray-700">
       {/* Header */}
       <div className="flex items-center gap-2 px-4 py-3 bg-emerald-900/60 border-b border-emerald-800/60 flex-shrink-0">
-        <DollarSign className="w-4 h-4 text-emerald-400 flex-shrink-0" aria-hidden="true" />
+        <DollarSign className="w-4 h-4 text-fg-emerald-muted flex-shrink-0" aria-hidden="true" />
         <span className="text-sm font-semibold text-white flex-1">
           {t('financialAdvisor.title')}
         </span>
@@ -75,7 +75,7 @@ export default function FinancialAdvisorPanel({ isOpen, onClose }) {
         <select
           value={window_}
           onChange={e => setWindow_(e.target.value)}
-          className="text-xs bg-gray-800 border border-gray-600 rounded px-1.5 py-1 text-gray-300 focus:outline-none"
+          className="text-xs bg-gray-800 border border-gray-600 rounded px-1.5 py-1 text-fg-gray focus:outline-none"
           aria-label={t('financialAdvisor.windowLabel')}
         >
           <option value="1m">{t('financialAdvisor.windows.oneMonth')}</option>
@@ -85,7 +85,7 @@ export default function FinancialAdvisorPanel({ isOpen, onClose }) {
         </select>
         <button
           onClick={onClose}
-          className="p-1 rounded text-gray-400 hover:text-white hover:bg-gray-700 transition"
+          className="p-1 rounded text-fg-gray-muted hover:text-white hover:bg-gray-700 transition"
           aria-label={t('common.close')} data-track="ui.b1654d4001.1"
         >
           <X className="w-4 h-4" />
@@ -99,16 +99,16 @@ export default function FinancialAdvisorPanel({ isOpen, onClose }) {
           className="w-full flex items-center gap-2 px-4 py-2 bg-amber-900/30 border-b border-amber-800/30 hover:bg-amber-900/40 transition text-start"
           aria-expanded={disclaimerOpen} data-track="ui.b1654d4001.2"
         >
-          <AlertTriangle className="w-3.5 h-3.5 text-amber-400 flex-shrink-0" aria-hidden="true" />
-          <span className="text-xs text-amber-300 font-medium flex-1">
+          <AlertTriangle className="w-3.5 h-3.5 text-fg-amber-muted flex-shrink-0" aria-hidden="true" />
+          <span className="text-xs text-fg-amber font-medium flex-1">
             {t('financialAdvisor.disclaimerTitle')}
           </span>
           {disclaimerOpen
-            ? <ChevronUp className="w-3.5 h-3.5 text-amber-400" />
-            : <ChevronDown className="w-3.5 h-3.5 text-amber-400" />}
+            ? <ChevronUp className="w-3.5 h-3.5 text-fg-amber-muted" />
+            : <ChevronDown className="w-3.5 h-3.5 text-fg-amber-muted" />}
         </button>
         {disclaimerOpen && (
-          <div className="px-4 py-3 bg-amber-950/20 border-b border-amber-800/20 text-xs text-amber-200/80 leading-relaxed">
+          <div className="px-4 py-3 bg-amber-950/20 border-b border-amber-800/20 text-xs text-fg-amber-strong/80 leading-relaxed">
             <p>
               {t('financialAdvisor.disclaimerBody')}
             </p>
@@ -126,7 +126,7 @@ export default function FinancialAdvisorPanel({ isOpen, onClose }) {
         {messages.map((msg, i) => (
           <div key={i} className={`flex ${msg.role === 'user' ? 'justify-end' : 'justify-start'}`}>
             {msg.role === 'error' ? (
-              <div className="max-w-[85%] px-3 py-2 rounded-2xl bg-red-900/40 border border-red-800/50 text-xs text-red-300 leading-relaxed">
+              <div className="max-w-[85%] px-3 py-2 rounded-2xl bg-red-900/40 border border-red-800/50 text-xs text-fg-red leading-relaxed">
                 {msg.content}
               </div>
             ) : msg.role === 'user' ? (
@@ -135,10 +135,10 @@ export default function FinancialAdvisorPanel({ isOpen, onClose }) {
               </div>
             ) : (
               <div className="max-w-[85%] flex flex-col gap-1">
-                <div className="px-3.5 py-2.5 rounded-2xl rounded-tl-sm bg-gray-800 border border-gray-700 text-sm text-gray-100 leading-relaxed whitespace-pre-wrap">
+                <div className="px-3.5 py-2.5 rounded-2xl rounded-tl-sm bg-gray-800 border border-gray-700 text-sm text-fg-gray-strong leading-relaxed whitespace-pre-wrap">
                   {msg.content}
                 </div>
-                <p className="text-[10px] text-amber-400/70 px-1">
+                <p className="text-[10px] text-fg-amber-muted/70 px-1">
                   {t('financialAdvisor.notAdviceTag')}
                 </p>
               </div>

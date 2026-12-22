@@ -317,27 +317,27 @@ export default function LogisticsOperatorLoginPage() {
     <div data-surface="inverse" className="min-h-screen bg-gray-950 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-orange-500">OxSteed Logistics</h1>
-          <p className="text-gray-400 mt-2">{t(copy.titleKey)}</p>
+          <h1 className="text-3xl font-bold text-fg-orange-muted">OxSteed Logistics</h1>
+          <p className="text-fg-gray-muted mt-2">{t(copy.titleKey)}</p>
         </div>
 
         <div className="bg-gray-900 border border-gray-800 rounded-2xl p-8">
           <h2 className="text-xl font-semibold text-white mb-2">
             {requires2FA ? t('logistics.operatorLogin.twoFaTitle') : t(copy.titleKey)}
           </h2>
-          <p className="text-sm text-gray-400 mb-6">{t(copy.subtitleKey)}</p>
+          <p className="text-sm text-fg-gray-muted mb-6">{t(copy.subtitleKey)}</p>
 
           {error && (
-            <div className="bg-red-900/30 border border-red-700 text-red-400 px-4 py-3 rounded-lg mb-4 text-sm">
+            <div className="bg-red-900/30 border border-red-700 text-fg-red-muted px-4 py-3 rounded-lg mb-4 text-sm">
               {error}
             </div>
           )}
 
           {requires2FA ? (
             <form onSubmit={handle2FASubmit} className="space-y-4">
-              <p className="text-sm text-gray-400 mb-2">{t('logistics.operatorLogin.twoFaPrompt')}</p>
+              <p className="text-sm text-fg-gray-muted mb-2">{t('logistics.operatorLogin.twoFaPrompt')}</p>
               <div>
-                <label className="block text-sm text-gray-400 mb-1">{t('logistics.operatorLogin.labels.twoFaCode')}</label>
+                <label className="block text-sm text-fg-gray-muted mb-1">{t('logistics.operatorLogin.labels.twoFaCode')}</label>
                 <input
                   type="text"
                   value={twoFACode}
@@ -364,7 +364,7 @@ export default function LogisticsOperatorLoginPage() {
                   setTwoFACode('');
                   setMfaToken(null);
                 }}
-                className="w-full text-gray-400 hover:text-white text-sm py-2 transition"
+                className="w-full text-fg-gray-muted hover:text-white text-sm py-2 transition"
               >
                 {t('common.back')}
               </button>
@@ -372,7 +372,7 @@ export default function LogisticsOperatorLoginPage() {
           ) : requiresInternalKey && !approvedIdentity ? (
             <form onSubmit={handleInternalAccessSubmit} className="space-y-4">
               <div>
-                <label className="block text-sm text-gray-400 mb-1">{t('logistics.operatorLogin.labels.internalName')}</label>
+                <label className="block text-sm text-fg-gray-muted mb-1">{t('logistics.operatorLogin.labels.internalName')}</label>
                 <input
                   type="text"
                   value={internalName}
@@ -385,7 +385,7 @@ export default function LogisticsOperatorLoginPage() {
                 />
               </div>
               <div>
-                <label className="block text-sm text-gray-400 mb-1">{t('logistics.operatorLogin.labels.securityKey')}</label>
+                <label className="block text-sm text-fg-gray-muted mb-1">{t('logistics.operatorLogin.labels.securityKey')}</label>
                 <input
                   type="password"
                   value={securityKey}
@@ -408,7 +408,7 @@ export default function LogisticsOperatorLoginPage() {
                 <button
                   type="button"
                   onClick={handleRequestRecovery}
-                  className="w-full mt-2 text-sm text-orange-400 hover:text-orange-300 underline"
+                  className="w-full mt-2 text-sm text-fg-orange-muted hover:text-fg-orange underline"
                 >
                   {t('logistics.operatorLogin.requestRecoveryEmail')}
                 </button>
@@ -420,7 +420,7 @@ export default function LogisticsOperatorLoginPage() {
                 <div className="bg-gray-800/60 border border-gray-700 rounded-lg px-4 py-3">
                   <div className="text-xs uppercase tracking-wide text-gray-500 mb-1">{t('logistics.operatorLogin.approvedAccountLabel')}</div>
                   <div className="text-white font-medium">{approvedIdentity?.email_masked || approvedIdentity?.email}</div>
-                  <div className="text-xs text-gray-400 mt-1">
+                  <div className="text-xs text-fg-gray-muted mt-1">
                     {t('logistics.operatorLogin.approvedAccountNote')}
                     {approvedIdentity?.internal_name ? (
                       <strong> {approvedIdentity.internal_name}</strong>
@@ -429,7 +429,7 @@ export default function LogisticsOperatorLoginPage() {
                 </div>
               ) : (
                 <div>
-                  <label className="block text-sm text-gray-400 mb-1">{t('logistics.operatorLogin.labels.email')}</label>
+                  <label className="block text-sm text-fg-gray-muted mb-1">{t('logistics.operatorLogin.labels.email')}</label>
                   <input
                     type="email"
                     value={email}
@@ -443,7 +443,7 @@ export default function LogisticsOperatorLoginPage() {
                 </div>
               )}
               <div>
-                <label className="block text-sm text-gray-400 mb-1">{t('logistics.operatorLogin.labels.password')}</label>
+                <label className="block text-sm text-fg-gray-muted mb-1">{t('logistics.operatorLogin.labels.password')}</label>
                 <input
                   type="password"
                   value={password}
@@ -468,7 +468,7 @@ export default function LogisticsOperatorLoginPage() {
                 <button
                   type="button"
                   onClick={resetToFirstStep}
-                  className="w-full text-gray-400 hover:text-white text-sm py-2 transition"
+                  className="w-full text-fg-gray-muted hover:text-white text-sm py-2 transition"
                 >
                   {t('logistics.operatorLogin.resetIdentity')}
                 </button>
@@ -483,7 +483,7 @@ export default function LogisticsOperatorLoginPage() {
               ? t('logistics.operatorLogin.footer.internalKeyRequired')
               : t('logistics.operatorLogin.footer.adminOnly')}
           </p>
-          <Link to="/login" className="text-orange-400 hover:text-orange-300 transition-colors">
+          <Link to="/login" className="text-fg-orange-muted hover:text-fg-orange transition-colors">
             {t('logistics.operatorLogin.footer.standardSignIn')}
           </Link>
         </div>

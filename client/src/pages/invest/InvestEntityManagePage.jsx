@@ -182,7 +182,7 @@ export default function InvestEntityManagePage() {
       <div className="mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-bold text-white">{t('invest.entity.manage.title')}</h1>
         {opportunity ? (
-          <p className="mt-2 text-sm text-gray-400 leading-relaxed">{opportunity.title}</p>
+          <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{opportunity.title}</p>
         ) : null}
 
         {!projection && loading ? <InvestLoading label={t('invest.common.loading')} /> : null}
@@ -196,7 +196,7 @@ export default function InvestEntityManagePage() {
         {!loading && !error && access.investEnabled && detail && opportunity ? (
           <div className="mt-6 flex flex-col gap-6">
             <InvestSection title={t('invest.entity.manage.status.title')}>
-              <p className="text-sm text-gray-300">
+              <p className="text-sm text-fg-gray">
                 {opportunityStatusLabel(opportunity.status, t)}
                 {' - '}
                 {t('invest.entity.manage.status.target', { amount: formatInvestCents(opportunity.targetCents, 'USD') })}
@@ -211,10 +211,10 @@ export default function InvestEntityManagePage() {
                 {t('invest.entity.manage.status.deadline', { date: formatInvestDate(opportunity.deadlineAt) || t('invest.common.notSet') })}
               </p>
               {opportunity.closingConditionsApprovedAt ? (
-                <p className="text-xs text-emerald-300">{t('invest.entity.manage.status.conditionsApproved')}</p>
+                <p className="text-xs text-fg-emerald">{t('invest.entity.manage.status.conditionsApproved')}</p>
               ) : null}
               {opportunity.closedAt ? (
-                <p className="text-xs text-gray-400">{t('invest.entity.manage.status.closedAt', { date: formatInvestDate(opportunity.closedAt) || '' })}</p>
+                <p className="text-xs text-fg-gray-muted">{t('invest.entity.manage.status.closedAt', { date: formatInvestDate(opportunity.closedAt) || '' })}</p>
               ) : null}
               {opportunity.status === 'draft' ? (
                 <>
@@ -245,7 +245,7 @@ export default function InvestEntityManagePage() {
               <InvestSection title={t('invest.entity.raise.preview.title')} hint={t('invest.entity.raise.preview.hint')}>
                 <InvestAnswers answers={preview.answers || []} />
                 {preview.verification ? (
-                  <InvestVerificationNote verification={preview.verification} className="text-xs text-gray-400 leading-relaxed" />
+                  <InvestVerificationNote verification={preview.verification} className="text-xs text-fg-gray-muted leading-relaxed" />
                 ) : null}
               </InvestSection>
             ) : null}
@@ -277,7 +277,7 @@ export default function InvestEntityManagePage() {
               {answeredQuestions.map((q) => (
                 <div key={q.id} className="rounded-xl border border-gray-800 bg-gray-800/50 px-4 py-3">
                   <p className="text-sm font-medium text-white">{q.question}</p>
-                  <p className="mt-1 text-sm text-gray-300 leading-relaxed">{q.answer}</p>
+                  <p className="mt-1 text-sm text-fg-gray leading-relaxed">{q.answer}</p>
                   <p className="mt-1 text-xs text-gray-500">{t('invest.entity.manage.questions.answeredLabel')}</p>
                 </div>
               ))}
@@ -307,11 +307,11 @@ export default function InvestEntityManagePage() {
                 <div key={u.id} className="rounded-xl border border-gray-800 bg-gray-800/50 px-4 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-medium text-white">{u.title}</p>
-                    <span className={`text-xs font-semibold ${u.status === 'overdue' ? 'text-amber-300' : 'text-gray-400'}`}>
+                    <span className={`text-xs font-semibold ${u.status === 'overdue' ? 'text-fg-amber' : 'text-fg-gray-muted'}`}>
                       {updateStatusLabel(u.status, t)}
                     </span>
                   </div>
-                  <p className="mt-1 text-sm text-gray-300 leading-relaxed">{u.body}</p>
+                  <p className="mt-1 text-sm text-fg-gray leading-relaxed">{u.body}</p>
                   <p className="mt-1 text-xs text-gray-500">
                     {u.status === 'overdue'
                       ? t('invest.entity.manage.updates.overdue', { date: formatInvestDate(u.dueAt) || '' })
@@ -354,10 +354,10 @@ export default function InvestEntityManagePage() {
                 <div key={a.id} className="rounded-xl border border-gray-800 bg-gray-800/50 px-4 py-3">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-sm font-medium text-white">{a.changes?.summary || t('invest.entity.manage.amendments.untitled')}</p>
-                    <span className="text-xs font-semibold text-gray-400">{amendmentStatusLabel(a.status, t)}</span>
+                    <span className="text-xs font-semibold text-fg-gray-muted">{amendmentStatusLabel(a.status, t)}</span>
                   </div>
                   {a.status === 'proposed' ? (
-                    <p className="mt-1 text-xs text-amber-200 leading-relaxed">
+                    <p className="mt-1 text-xs text-fg-amber-strong leading-relaxed">
                       {t('invest.entity.manage.amendments.proposedState', {
                         sent: formatInvestDate(a.noticeSentAt) || '',
                         deadline: formatInvestDate(a.reconfirmationDeadlineAt) || '',
@@ -365,12 +365,12 @@ export default function InvestEntityManagePage() {
                     </p>
                   ) : null}
                   {a.status === 'effective' ? (
-                    <p className="mt-1 text-xs text-emerald-200 leading-relaxed">
+                    <p className="mt-1 text-xs text-fg-emerald-strong leading-relaxed">
                       {t('invest.entity.manage.amendments.effectiveState')}
                     </p>
                   ) : null}
                   {a.status === 'rejected' ? (
-                    <p className="mt-1 text-xs text-red-300 leading-relaxed">
+                    <p className="mt-1 text-xs text-fg-red leading-relaxed">
                       {t('invest.entity.manage.amendments.rejectedState')}
                       {a.reviewNote ? ` ${a.reviewNote}` : ''}
                     </p>
@@ -402,9 +402,9 @@ export default function InvestEntityManagePage() {
                 <div key={v.id} className="rounded-xl border border-gray-800 bg-gray-800/50 px-4 py-3">
                   <p className="text-sm font-medium text-white">{t('invest.my.agreementVersion', { version: v.versionNumber })}</p>
                   {opportunity && opportunity.currentAgreementVersionId === v.id ? (
-                    <p className="mt-1 text-xs font-semibold text-emerald-300">{t('invest.entity.manage.agreements.current')}</p>
+                    <p className="mt-1 text-xs font-semibold text-fg-emerald">{t('invest.entity.manage.agreements.current')}</p>
                   ) : null}
-                  <p className="mt-1 break-all font-mono text-xs text-gray-400">{v.contentHash}</p>
+                  <p className="mt-1 break-all font-mono text-xs text-fg-gray-muted">{v.contentHash}</p>
                 </div>
               ))}
               <form onSubmit={submitAgreementVersion} className="flex flex-col gap-3">
@@ -421,7 +421,7 @@ export default function InvestEntityManagePage() {
 
             {opportunity.status === 'closed' ? (
               <InvestSection title={t('invest.entity.manage.obligations.title')} hint={t('invest.entity.manage.obligations.hint')}>
-                <ul className="flex flex-col gap-2 text-sm text-gray-300 leading-relaxed">
+                <ul className="flex flex-col gap-2 text-sm text-fg-gray leading-relaxed">
                   <li>{t('invest.entity.manage.obligations.item1')}</li>
                   <li>{t('invest.entity.manage.obligations.item2')}</li>
                   <li>{t('invest.entity.manage.obligations.item3')}</li>

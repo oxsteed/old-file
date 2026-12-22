@@ -70,7 +70,7 @@ function checkCompliance(link, t) {
 function LinkTypeBadge({ type }) {
   const { t } = useTranslation();
   const info = LINK_TYPE_MAP[type];
-  if (!info) return <span className="text-zinc-400 text-xs">{type}</span>;
+  if (!info) return <span className="text-fg-zinc-muted text-xs">{type}</span>;
   return (
     <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${info.color}`}>
       {t(`adminLearnProductLinks.linkType.${info.i18nKey}`)}
@@ -164,7 +164,7 @@ function ProductLinkModal({ initial, onSave, onClose }) {
       <div className="bg-white dark:bg-zinc-900 rounded-2xl shadow-2xl w-full max-w-lg max-h-[90vh] overflow-y-auto">
         <div className="flex items-center justify-between p-6 border-b border-zinc-200 dark:border-zinc-700">
           <h2 className="text-base font-bold">{t(editing ? 'adminLearnProductLinks.modal.editTitle' : 'adminLearnProductLinks.modal.addTitle')}</h2>
-          <button onClick={onClose} aria-label={t('adminLearnProductLinks.modal.close')} className="text-zinc-400 hover:text-zinc-600 dark:hover:text-zinc-200">
+          <button onClick={onClose} aria-label={t('adminLearnProductLinks.modal.close')} className="text-fg-zinc-muted hover:text-zinc-600 dark:hover:text-zinc-200">
             <X size={18} />
           </button>
         </div>
@@ -173,7 +173,7 @@ function ProductLinkModal({ initial, onSave, onClose }) {
           {/* Tool name */}
           <div>
             <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-1.5">
-              {t('adminLearnProductLinks.form.toolName')} <span className="text-red-500">*</span>
+              {t('adminLearnProductLinks.form.toolName')} <span className="text-fg-red-muted">*</span>
             </label>
             <input
               type="text"
@@ -182,7 +182,7 @@ function ProductLinkModal({ initial, onSave, onClose }) {
               placeholder={t('adminLearnProductLinks.form.toolNamePlaceholder')}
               className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-orange-400"
             />
-            <p className="text-xs text-zinc-400 mt-1">{t('adminLearnProductLinks.form.toolNameHelp')}</p>
+            <p className="text-xs text-fg-zinc-muted mt-1">{t('adminLearnProductLinks.form.toolNameHelp')}</p>
           </div>
 
           {/* Guide scope */}
@@ -197,7 +197,7 @@ function ProductLinkModal({ initial, onSave, onClose }) {
               placeholder={t('adminLearnProductLinks.form.guideScopePlaceholder')}
               className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-orange-400"
             />
-            <p className="text-xs text-zinc-400 mt-1">
+            <p className="text-xs text-fg-zinc-muted mt-1">
               {t('adminLearnProductLinks.form.guideScopeHelpPrefix')} <code className="bg-zinc-100 dark:bg-zinc-800 px-1 rounded">fix-leaky-faucet</code>{t('adminLearnProductLinks.form.guideScopeHelpSuffix')}
             </p>
           </div>
@@ -205,7 +205,7 @@ function ProductLinkModal({ initial, onSave, onClose }) {
           {/* Link type */}
           <div>
             <label className="block text-xs font-semibold text-zinc-500 dark:text-zinc-400 mb-1.5">
-              {t('adminLearnProductLinks.form.linkType')} <span className="text-red-500">*</span>
+              {t('adminLearnProductLinks.form.linkType')} <span className="text-fg-red-muted">*</span>
             </label>
             <select
               value={form.link_type}
@@ -237,7 +237,7 @@ function ProductLinkModal({ initial, onSave, onClose }) {
                   : 'border-zinc-200 dark:border-zinc-700 focus:border-orange-400'}`}
             />
             {isAmazon && (
-              <p className="text-xs text-zinc-400 mt-1">
+              <p className="text-xs text-fg-zinc-muted mt-1">
                 {t('adminLearnProductLinks.form.buyUrlHelp1')} <code className="bg-zinc-100 dark:bg-zinc-800 px-1 rounded">amazon.com</code> {t('adminLearnProductLinks.form.buyUrlHelp2')} <code className="bg-zinc-100 dark:bg-zinc-800 px-1 rounded">&tag={form.affiliate_tag || DEFAULT_TAG}</code>{t('adminLearnProductLinks.form.buyUrlHelp3')}
               </p>
             )}
@@ -253,7 +253,7 @@ function ProductLinkModal({ initial, onSave, onClose }) {
               placeholder="/tool-rentals?category=hand-tools"
               className="w-full rounded-lg border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800 px-3 py-2 text-sm focus:outline-none focus:border-orange-400"
             />
-            <p className="text-xs text-zinc-400 mt-1">{t('adminLearnProductLinks.form.rentUrlHelp')}</p>
+            <p className="text-xs text-fg-zinc-muted mt-1">{t('adminLearnProductLinks.form.rentUrlHelp')}</p>
           </div>
 
           {/* Affiliate tag — Amazon / partner only */}
@@ -393,7 +393,7 @@ export default function LearnProductLinksAdmin() {
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-xl font-bold flex items-center gap-2">
-            <Link2 size={20} className="text-orange-500" />
+            <Link2 size={20} className="text-fg-orange-muted" />
             {t('adminLearnProductLinks.title')}
           </h1>
           <p className="text-sm text-zinc-500 dark:text-zinc-400 mt-0.5">
@@ -428,11 +428,11 @@ export default function LearnProductLinksAdmin() {
           { key: 'active',        label: t('adminLearnProductLinks.stats.active'),        val: active,  color: 'text-green-600 dark:text-green-400' },
           { key: 'amazon',        label: t('adminLearnProductLinks.stats.amazon'),        val: amazon,  color: 'text-amber-600 dark:text-amber-400' },
           { key: 'ownInventory',  label: t('adminLearnProductLinks.stats.ownInventory'),  val: ownInv,  color: 'text-green-600 dark:text-green-400' },
-          { key: 'compliance',    label: t('adminLearnProductLinks.stats.compliance'),    val: nonComp, color: nonComp > 0 ? 'text-red-600 dark:text-red-400' : 'text-zinc-400' },
+          { key: 'compliance',    label: t('adminLearnProductLinks.stats.compliance'),    val: nonComp, color: nonComp > 0 ? 'text-red-600 dark:text-red-400' : 'text-fg-zinc-muted' },
         ].map(s => (
           <div key={s.key} className="rounded-xl border border-zinc-200 dark:border-zinc-700 bg-white dark:bg-zinc-800/50 p-3">
             <div className={`text-2xl font-black ${s.color}`}>{s.val}</div>
-            <div className="text-xs text-zinc-400 uppercase tracking-wide mt-0.5">{s.label}</div>
+            <div className="text-xs text-fg-zinc-muted uppercase tracking-wide mt-0.5">{s.label}</div>
           </div>
         ))}
       </div>
@@ -502,7 +502,7 @@ export default function LearnProductLinksAdmin() {
           <tbody className="divide-y divide-zinc-100 dark:divide-zinc-800">
             {loading && links.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-12 text-center text-zinc-400">
+                <td colSpan={7} className="px-4 py-12 text-center text-fg-zinc-muted">
                   <RefreshCw size={20} className="animate-spin mx-auto mb-2" />
                   {t('adminLearnProductLinks.table.loading')}
                 </td>
@@ -510,7 +510,7 @@ export default function LearnProductLinksAdmin() {
             )}
             {!loading && !error && links.length > 0 && filtered.length === 0 && (
               <tr>
-                <td colSpan={7} className="px-4 py-12 text-center text-zinc-400">
+                <td colSpan={7} className="px-4 py-12 text-center text-fg-zinc-muted">
                   <ShoppingBag size={32} className="mx-auto mb-2 opacity-30" />
                   {t('adminLearnProductLinks.table.empty')}
                 </td>
@@ -520,7 +520,7 @@ export default function LearnProductLinksAdmin() {
               <tr key={link.id} className={`hover:bg-zinc-50 dark:hover:bg-zinc-800/40 ${!link.is_active ? 'opacity-50' : ''}`}>
                 <td className="px-4 py-3">
                   <div className="font-semibold text-zinc-900 dark:text-zinc-100">{link.tool_name}</div>
-                  <div className="text-xs text-zinc-400 mt-0.5">
+                  <div className="text-xs text-fg-zinc-muted mt-0.5">
                     {link.guide_id ? t('adminLearnProductLinks.table.guideLabel', { guideId: link.guide_id }) : t('adminLearnProductLinks.table.globalGuides')}
                   </div>
                 </td>
@@ -530,15 +530,15 @@ export default function LearnProductLinksAdmin() {
                 <td className="px-4 py-3 max-w-xs">
                   {link.buy_url
                     ? <a href={link.buy_url} target="_blank" rel="noopener noreferrer"
-                         className="text-xs text-zinc-500 hover:text-orange-500 truncate block max-w-[220px]"
+                         className="text-xs text-zinc-500 hover:text-fg-orange-muted truncate block max-w-[220px]"
                          title={link.buy_url}>
                         {link.buy_url}
                       </a>
-                    : <span className="text-zinc-300 dark:text-zinc-600">—</span>
+                    : <span className="text-fg-zinc dark:text-zinc-600">—</span>
                   }
                 </td>
                 <td className="px-4 py-3 hidden lg:table-cell">
-                  <code className="text-xs text-zinc-400">{link.affiliate_tag || '—'}</code>
+                  <code className="text-xs text-fg-zinc-muted">{link.affiliate_tag || '—'}</code>
                 </td>
                 <td className="px-4 py-3">
                   <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${
@@ -557,7 +557,7 @@ export default function LearnProductLinksAdmin() {
                   <div className="flex items-center gap-2 justify-end">
                     <button
                       onClick={() => setModal({ initial: link })}
-                      className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 text-zinc-400 hover:text-zinc-700 dark:hover:text-zinc-200"
+                      className="p-1.5 rounded-lg hover:bg-zinc-100 dark:hover:bg-zinc-700 text-fg-zinc-muted hover:text-zinc-700 dark:hover:text-zinc-200"
                       title={t('adminLearnProductLinks.row.editTitle')}
                       aria-label={t('adminLearnProductLinks.row.editAria', { name: link.tool_name })}
                     >
@@ -565,7 +565,7 @@ export default function LearnProductLinksAdmin() {
                     </button>
                     <button
                       onClick={() => setDeactivating(link)}
-                      className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-zinc-400 hover:text-red-500"
+                      className="p-1.5 rounded-lg hover:bg-red-50 dark:hover:bg-red-900/20 text-fg-zinc-muted hover:text-fg-red-muted"
                       title={t('adminLearnProductLinks.row.deactivateTitle')}
                       aria-label={t('adminLearnProductLinks.row.deactivateAria', { name: link.tool_name })}
                     >
@@ -581,7 +581,7 @@ export default function LearnProductLinksAdmin() {
 
       {/* How it works */}
       <div className="rounded-xl border border-zinc-200 dark:border-zinc-700 bg-zinc-50 dark:bg-zinc-800/40 p-5 text-sm space-y-2">
-        <div className="font-semibold flex items-center gap-2"><Tag size={14} className="text-orange-500" /> {t('adminLearnProductLinks.how.title')}</div>
+        <div className="font-semibold flex items-center gap-2"><Tag size={14} className="text-fg-orange-muted" /> {t('adminLearnProductLinks.how.title')}</div>
         <ul className="text-zinc-500 dark:text-zinc-400 space-y-1 list-disc list-inside text-xs">
           <li>{t('adminLearnProductLinks.how.item1a')}<code className="bg-zinc-100 dark:bg-zinc-800 px-1 rounded">GET /api/learn/product-links</code>{t('adminLearnProductLinks.how.item1b')}</li>
           <li>{t('adminLearnProductLinks.how.item2')}</li>

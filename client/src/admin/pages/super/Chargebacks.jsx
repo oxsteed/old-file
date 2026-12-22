@@ -74,10 +74,10 @@ export default function Chargebacks() {
       <h1 className="text-white text-xl font-bold mb-1">
         {t('adminChargebacks.title')}
       </h1>
-      <p className="text-gray-400 text-sm mb-1">
+      <p className="text-fg-gray-muted text-sm mb-1">
         {t('adminChargebacks.subtitle')}
       </p>
-      <p className="text-gray-400 text-sm mb-4">
+      <p className="text-fg-gray-muted text-sm mb-4">
         {t('adminChargebacks.autoSubmitNote')}
       </p>
 
@@ -85,30 +85,30 @@ export default function Chargebacks() {
         <button
           type="button"
           onClick={() => { setShowAll(false); setOffset(0); setSelected(null); }}
-          className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${!showAll ? 'bg-orange-500 text-white' : 'bg-slate-800 text-gray-300 hover:bg-slate-700'}`}
+          className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${!showAll ? 'bg-orange-500 text-white' : 'bg-slate-800 text-fg-gray hover:bg-slate-700'}`}
         >
           {t('adminChargebacks.showOpen')}
         </button>
         <button
           type="button"
           onClick={() => { setShowAll(true); setOffset(0); setSelected(null); }}
-          className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${showAll ? 'bg-orange-500 text-white' : 'bg-slate-800 text-gray-300 hover:bg-slate-700'}`}
+          className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${showAll ? 'bg-orange-500 text-white' : 'bg-slate-800 text-fg-gray hover:bg-slate-700'}`}
         >
           {t('adminChargebacks.showAll')}
         </button>
       </div>
 
-      {loading && <p className="text-gray-400">{t('common.loading')}</p>}
+      {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
       {loadError && !loading && (
         <AdminErrorState message={serverErrorMessage(loadError, t('adminChargebacks.loadFailed'))} onRetry={reload} />
       )}
       {actionError && (
-        <div className="mb-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+        <div className="mb-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
           {actionError}
         </div>
       )}
       {notice && (
-        <div className="mb-4 rounded border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
+        <div className="mb-4 rounded border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-fg-amber">
           {notice}
         </div>
       )}
@@ -130,14 +130,14 @@ export default function Chargebacks() {
                       {' · '}
                       {chargeback.stripe_status}
                     </p>
-                    <p className="text-gray-400 text-sm mt-1">
+                    <p className="text-fg-gray-muted text-sm mt-1">
                       {t('adminChargebacks.amount', {
                         amount: adminMoney(Number(chargeback.amount_cents || 0) / 100, chargeback.currency_code || 'USD'),
                       })}
                       {chargeback.reason ? ` · ${t('adminChargebacks.reason', { reason: chargeback.reason })}` : ''}
                       {chargeback.stripe_charge_id ? ` · ${chargeback.stripe_charge_id}` : ''}
                     </p>
-                    <p className="text-gray-400 text-sm">
+                    <p className="text-fg-gray-muted text-sm">
                       {t('adminChargebacks.dueBy', { date: adminDateTime(chargeback.evidence_due_by) })}
                       {' · '}
                       {submitted
@@ -148,7 +148,7 @@ export default function Chargebacks() {
                       {chargeback.auto_submitted ? ` · ${t('adminChargebacks.autoSubmitted')}` : ''}
                     </p>
                     {chargeback.last_error && (
-                      <p className="text-red-400 text-sm mt-1">
+                      <p className="text-fg-red-muted text-sm mt-1">
                         {t('adminChargebacks.lastError', { error: chargeback.last_error })}
                       </p>
                     )}
@@ -167,7 +167,7 @@ export default function Chargebacks() {
                 {isSelected && !submitted && (
                   <div className="mt-4 border-t border-slate-700 pt-4 space-y-3">
                     <h2 className="text-white font-semibold text-sm">{t('adminChargebacks.submitTitle')}</h2>
-                    <label className="block text-sm text-gray-300">
+                    <label className="block text-sm text-fg-gray">
                       {t('adminChargebacks.noteLabel')}
                       <textarea
                         value={note}

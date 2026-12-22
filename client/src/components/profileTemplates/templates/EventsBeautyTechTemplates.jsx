@@ -40,7 +40,7 @@ export function EventsEntertainmentTemplate({ profileData }) {
             <div className="flex items-center gap-3 mt-2">
               <StarRating rating={helper.rating} color="#c4b5fd" size={13} />
               <span style={{ color: '#7c3aed' }} className="text-xs">{helper.reviewCount} events</span>
-              <LocationChip city={helper.city} state={helper.state} className="text-purple-400 text-xs" />
+              <LocationChip city={helper.city} state={helper.state} className="text-fg-purple-muted text-xs" />
             </div>
           </div>
         </div>
@@ -49,28 +49,28 @@ export function EventsEntertainmentTemplate({ profileData }) {
           <div className="lg:col-span-2 space-y-5">
             {/* Event types */}
             <section className="rounded-2xl p-5" style={{ background: '#1a1030', border: '1px solid #2d1a6e' }}>
-              <SectionHead className="text-purple-300">Events I Specialize In</SectionHead>
+              <SectionHead className="text-fg-purple">Events I Specialize In</SectionHead>
               <div className="flex flex-wrap gap-2">
                 {eventTypes.map(e => (
-                  <SpecialtyPill key={e} label={e} pillClass="text-purple-200 text-xs bg-purple-950 border border-purple-800" />
+                  <SpecialtyPill key={e} label={e} pillClass="text-fg-purple-strong text-xs bg-purple-950 border border-purple-800" />
                 ))}
               </div>
             </section>
 
             {helper.bio && (
               <section className="rounded-2xl p-5" style={{ background: '#1a1030', border: '1px solid #2d1a6e' }}>
-                <SectionHead className="text-purple-300">About Me</SectionHead>
+                <SectionHead className="text-fg-purple">About Me</SectionHead>
                 <p style={{ color: '#c4b5fd' }} className="leading-relaxed text-sm">{helper.bio}</p>
               </section>
             )}
 
             {services.length > 0 && (
               <section className="rounded-2xl p-5" style={{ background: '#1a1030', border: '1px solid #2d1a6e' }}>
-                <SectionHead className="text-purple-300">Services & Packages</SectionHead>
+                <SectionHead className="text-fg-purple">Services & Packages</SectionHead>
                 <div className="space-y-2">
                   {services.map(s => (
                     <HorizontalServiceBar key={s.id} service={s} accentColor="#7c3aed"
-                      bgClass="" textClass="text-white" priceClass="text-purple-300"
+                      bgClass="" textClass="text-white" priceClass="text-fg-purple"
                       style={{ background: '#231545' }} />
                   ))}
                 </div>
@@ -79,18 +79,18 @@ export function EventsEntertainmentTemplate({ profileData }) {
 
             {gallery.length > 1 && (
               <section className="rounded-2xl p-5" style={{ background: '#1a1030', border: '1px solid #2d1a6e' }}>
-                <SectionHead className="text-purple-300">Past Events</SectionHead>
+                <SectionHead className="text-fg-purple">Past Events</SectionHead>
                 <GalleryGrid gallery={gallery.slice(1)} cols={3} rounded="rounded-xl" />
               </section>
             )}
 
             {reviews.length > 0 && (
               <section className="rounded-2xl p-5" style={{ background: '#1a1030', border: '1px solid #2d1a6e' }}>
-                <SectionHead className="text-purple-300">Client Reviews</SectionHead>
+                <SectionHead className="text-fg-purple">Client Reviews</SectionHead>
                 <div className="space-y-4">
                   {reviews.slice(0, 3).map(r => (
                     <QuoteBlock key={r.id} text={r.content} author={r.authorName}
-                      accentColor="#7c3aed" textClass="text-purple-100" authorClass="text-purple-400" />
+                      accentColor="#7c3aed" textClass="text-fg-purple-strong" authorClass="text-fg-purple-muted" />
                   ))}
                 </div>
               </section>
@@ -107,24 +107,24 @@ export function EventsEntertainmentTemplate({ profileData }) {
                 ].map(s => (
                   <div key={s.l}>
                     <div className="text-xl font-black">{s.v}</div>
-                    <div className="text-xs text-purple-300">{s.l}</div>
+                    <div className="text-xs text-fg-purple">{s.l}</div>
                   </div>
                 ))}
               </div>
             </div>
             {helper.badges.length > 0 && (
               <div className="rounded-2xl p-5" style={{ background: '#1a1030', border: '1px solid #2d1a6e' }}>
-                <BadgeList badges={helper.badges} badgeClass="text-purple-300 bg-purple-950 border border-purple-800" />
+                <BadgeList badges={helper.badges} badgeClass="text-fg-purple bg-purple-950 border border-purple-800" />
               </div>
             )}
             <div className="rounded-2xl p-5" style={{ background: '#1a1030', border: '1px solid #2d1a6e' }}>
-              <ContactRow phone={phone} website={website} linkClass="text-purple-400 hover:text-purple-300 text-sm" />
+              <ContactRow phone={phone} website={website} linkClass="text-fg-purple-muted hover:text-fg-purple text-sm" />
             </div>
             {faqs.length > 0 && (
               <div className="rounded-2xl p-5" style={{ background: '#1a1030', border: '1px solid #2d1a6e' }}>
-                <SectionHead className="text-purple-300 text-sm">FAQ</SectionHead>
+                <SectionHead className="text-fg-purple text-sm">FAQ</SectionHead>
                 <FAQList faqs={faqs} itemClass="bg-purple-950 border border-purple-900"
-                  questionClass="text-white text-sm" answerClass="text-purple-300" />
+                  questionClass="text-white text-sm" answerClass="text-fg-purple" />
               </div>
             )}
           </div>
@@ -152,13 +152,13 @@ export function CateringFoodTemplate({ profileData }) {
               className="border-4 flex-shrink-0"
               style={{ borderColor: 'rgba(255,255,255,0.35)', background: '#431407', color: '#fcd34d' }} />
             <div className="flex-1">
-              <span className="text-xs font-bold uppercase tracking-[0.3em] text-amber-300 block mb-1">Catering & Food Services</span>
+              <span className="text-xs font-bold uppercase tracking-[0.3em] text-fg-amber block mb-1">Catering & Food Services</span>
               <h1 className="text-3xl font-black">{helper.businessName}</h1>
-              <p className="text-amber-100 text-sm mt-1">{helper.tagline}</p>
+              <p className="text-fg-amber-strong text-sm mt-1">{helper.tagline}</p>
               <div className="flex items-center gap-3 mt-2 justify-center sm:justify-start">
                 <StarRating rating={helper.rating} color="#fcd34d" size={13} />
-                <span className="text-amber-200 text-xs">{helper.reviewCount} events catered</span>
-                <LocationChip city={helper.city} state={helper.state} className="text-amber-200 text-xs" />
+                <span className="text-fg-amber-strong text-xs">{helper.reviewCount} events catered</span>
+                <LocationChip city={helper.city} state={helper.state} className="text-fg-amber-strong text-xs" />
               </div>
             </div>
           </div>
@@ -296,8 +296,8 @@ export function WeddingServicesTemplate({ profileData }) {
             <p className="font-bold text-pink-900">{helper.ownerName}</p>
             <div className="flex items-center gap-3 mt-1">
               <StarRating rating={helper.rating} color="#e11d48" size={13} />
-              <span className="text-pink-500 text-xs">{helper.reviewCount} weddings</span>
-              <LocationChip city={helper.city} state={helper.state} className="text-pink-400 text-xs" />
+              <span className="text-fg-pink-muted text-xs">{helper.reviewCount} weddings</span>
+              <LocationChip city={helper.city} state={helper.state} className="text-fg-pink-muted text-xs" />
             </div>
           </div>
           <ContactRow phone={phone} website={website} linkClass="text-pink-600 hover:text-pink-800 text-sm" />
@@ -320,14 +320,14 @@ export function WeddingServicesTemplate({ profileData }) {
                   style={i === 1
                     ? { background: '#e11d48', color: '#fff', border: '2px solid #e11d48' }
                     : { background: '#fff1f2', border: '1px solid #fecdd3', color: '#2d1515' }}>
-                  {i === 1 && <span className="text-xs font-bold text-pink-200 uppercase block mb-1">Most Popular</span>}
+                  {i === 1 && <span className="text-xs font-bold text-fg-pink-strong uppercase block mb-1">Most Popular</span>}
                   <p className={`font-bold text-lg ${i === 1 ? 'text-white' : 'text-pink-900'}`}>{s.name}</p>
                   {s.price > 0 && (
-                    <p className={`text-3xl font-black mt-1 ${i === 1 ? 'text-pink-200' : 'text-pink-600'}`}>
+                    <p className={`text-3xl font-black mt-1 ${i === 1 ? 'text-fg-pink-strong' : 'text-pink-600'}`}>
                       ${s.price.toFixed(0)}<span className="text-sm font-normal opacity-70">/{s.priceUnit}</span>
                     </p>
                   )}
-                  {s.description && <p className={`text-xs mt-2 ${i === 1 ? 'text-pink-100' : 'text-pink-700'}`}>{s.description}</p>}
+                  {s.description && <p className={`text-xs mt-2 ${i === 1 ? 'text-fg-pink-strong' : 'text-pink-700'}`}>{s.description}</p>}
                 </div>
               ))}
             </div>
@@ -362,7 +362,7 @@ export function WeddingServicesTemplate({ profileData }) {
             <div className="space-y-5">
               {reviews.slice(0, 3).map(r => (
                 <QuoteBlock key={r.id} text={r.content} author={r.authorName}
-                  accentColor="#e11d48" textClass="text-pink-900 italic" authorClass="text-pink-500" />
+                  accentColor="#e11d48" textClass="text-pink-900 italic" authorClass="text-fg-pink-muted" />
               ))}
             </div>
           </section>
@@ -426,7 +426,7 @@ export function BeautyStyleTemplate({ profileData }) {
             <span className="text-xs font-bold uppercase tracking-[0.3em] block mb-3" style={{ color: '#f9a8d4' }}>Specialties</span>
             <div className="flex flex-wrap gap-2">
               {specialties.map(s => (
-                <SpecialtyPill key={s} label={s} pillClass="text-pink-200 text-xs bg-pink-950 border border-pink-900" />
+                <SpecialtyPill key={s} label={s} pillClass="text-fg-pink-strong text-xs bg-pink-950 border border-pink-900" />
               ))}
             </div>
           </section>
@@ -441,7 +441,7 @@ export function BeautyStyleTemplate({ profileData }) {
                 {services.map(s => (
                   <div key={s.id} className="flex justify-between items-start px-5 py-3">
                     <div>
-                      {s.popular && <span className="text-xs font-bold text-pink-400 block">Popular</span>}
+                      {s.popular && <span className="text-xs font-bold text-fg-pink-muted block">Popular</span>}
                       <p className="font-semibold text-sm">{s.name}</p>
                       {s.description && <p className="text-xs text-gray-500 mt-0.5">{s.description}</p>}
                     </div>
@@ -476,7 +476,7 @@ export function BeautyStyleTemplate({ profileData }) {
               <span className="text-xs font-bold uppercase tracking-[0.3em] block mb-4" style={{ color: '#f9a8d4' }}>Client Reviews</span>
               <div className="grid sm:grid-cols-2 gap-3">
                 {reviews.slice(0, 4).map(r => (
-                  <ReviewCard key={r.id} review={r} cardClass="text-gray-300" style={{ background: '#1f1f1f' }} />
+                  <ReviewCard key={r.id} review={r} cardClass="text-fg-gray" style={{ background: '#1f1f1f' }} />
                 ))}
               </div>
             </section>
@@ -491,14 +491,14 @@ export function BeautyStyleTemplate({ profileData }) {
           </div>
           {helper.badges.length > 0 && (
             <div className="rounded-2xl p-5" style={{ background: '#111', border: '1px solid #1f1f1f' }}>
-              <BadgeList badges={helper.badges} badgeClass="text-pink-300 bg-pink-950 border border-pink-900" />
+              <BadgeList badges={helper.badges} badgeClass="text-fg-pink bg-pink-950 border border-pink-900" />
             </div>
           )}
           {faqs.length > 0 && (
             <div className="rounded-2xl p-5" style={{ background: '#111', border: '1px solid #1f1f1f' }}>
               <span className="text-xs font-bold uppercase tracking-wider block mb-3" style={{ color: '#f9a8d4' }}>FAQ</span>
               <FAQList faqs={faqs} itemClass="bg-gray-900 border border-gray-800"
-                questionClass="text-white text-sm" answerClass="text-gray-400" />
+                questionClass="text-white text-sm" answerClass="text-fg-gray-muted" />
             </div>
           )}
         </div>
@@ -522,20 +522,20 @@ export function BarbershopTemplate({ profileData }) {
             <Avatar src={helper.avatar} name={helper.ownerName} size={88}
               className="border-4 flex-shrink-0" style={{ borderColor: '#fff', background: '#7f1d1d', color: '#fca5a5' }} />
             <div className="flex-1">
-              <span className="text-xs font-black uppercase tracking-[0.4em] text-red-200">Professional Barbershop</span>
+              <span className="text-xs font-black uppercase tracking-[0.4em] text-fg-red-strong">Professional Barbershop</span>
               <h1 className="text-4xl font-black leading-tight">{helper.businessName}</h1>
-              <p className="text-red-100 text-sm mt-0.5">{helper.tagline}</p>
+              <p className="text-fg-red-strong text-sm mt-0.5">{helper.tagline}</p>
               <div className="flex items-center gap-3 mt-2">
                 <StarRating rating={helper.rating} color="#fff" size={13} />
-                <span className="text-red-200 text-xs">{helper.reviewCount} cuts</span>
-                <LocationChip city={helper.city} state={helper.state} className="text-red-100 text-xs" />
+                <span className="text-fg-red-strong text-xs">{helper.reviewCount} cuts</span>
+                <LocationChip city={helper.city} state={helper.state} className="text-fg-red-strong text-xs" />
               </div>
             </div>
             {/* Walk-in indicator */}
             <div className="rounded-xl p-4 text-center flex-shrink-0" style={{ background: 'rgba(0,0,0,0.3)', border: '2px solid #fff' }}>
               <div className="text-xs font-bold text-white uppercase tracking-wide">Walk-Ins</div>
-              <div className="text-2xl font-black text-green-400 mt-0.5">Open</div>
-              <div className="text-xs text-gray-300">No appointment needed</div>
+              <div className="text-2xl font-black text-fg-green-muted mt-0.5">Open</div>
+              <div className="text-xs text-fg-gray">No appointment needed</div>
             </div>
           </div>
         </div>
@@ -545,7 +545,7 @@ export function BarbershopTemplate({ profileData }) {
         <div className="lg:col-span-2 space-y-5">
           {/* Cut styles chips */}
           <section className="rounded-2xl p-5" style={{ background: '#1a1a1a', border: '1px solid #333' }}>
-            <span className="text-xs font-bold uppercase tracking-[0.3em] block mb-3 text-red-400">What We Do</span>
+            <span className="text-xs font-bold uppercase tracking-[0.3em] block mb-3 text-fg-red-muted">What We Do</span>
             <div className="flex flex-wrap gap-2">
               {cuts.map(c => (
                 <span key={c} className="px-3 py-1.5 rounded-lg text-xs font-bold uppercase"
@@ -563,7 +563,7 @@ export function BarbershopTemplate({ profileData }) {
                 {services.map(s => (
                   <div key={s.id} className="flex justify-between items-center px-5 py-3">
                     <span className="font-semibold text-sm">{s.name}</span>
-                    {s.price > 0 && <span className="font-black text-red-400">${s.price.toFixed(0)}</span>}
+                    {s.price > 0 && <span className="font-black text-fg-red-muted">${s.price.toFixed(0)}</span>}
                   </div>
                 ))}
               </div>
@@ -572,24 +572,24 @@ export function BarbershopTemplate({ profileData }) {
 
           {helper.bio && (
             <section className="rounded-2xl p-5" style={{ background: '#1a1a1a', border: '1px solid #333' }}>
-              <span className="text-xs font-bold uppercase tracking-[0.3em] block mb-3 text-red-400">The Barber</span>
-              <p className="text-gray-300 leading-relaxed text-sm">{helper.bio}</p>
+              <span className="text-xs font-bold uppercase tracking-[0.3em] block mb-3 text-fg-red-muted">The Barber</span>
+              <p className="text-fg-gray leading-relaxed text-sm">{helper.bio}</p>
             </section>
           )}
 
           {gallery.length > 0 && (
             <section className="rounded-2xl p-5" style={{ background: '#1a1a1a', border: '1px solid #333' }}>
-              <span className="text-xs font-bold uppercase tracking-[0.3em] block mb-4 text-red-400">The Cuts</span>
+              <span className="text-xs font-bold uppercase tracking-[0.3em] block mb-4 text-fg-red-muted">The Cuts</span>
               <GalleryGrid gallery={gallery} cols={4} rounded="rounded-lg" />
             </section>
           )}
 
           {reviews.length > 0 && (
             <section className="rounded-2xl p-5" style={{ background: '#1a1a1a', border: '1px solid #333' }}>
-              <span className="text-xs font-bold uppercase tracking-[0.3em] block mb-4 text-red-400">Client Reviews</span>
+              <span className="text-xs font-bold uppercase tracking-[0.3em] block mb-4 text-fg-red-muted">Client Reviews</span>
               <div className="grid sm:grid-cols-2 gap-3">
                 {reviews.slice(0, 4).map(r => (
-                  <ReviewCard key={r.id} review={r} cardClass="text-gray-300 bg-gray-900 border border-gray-800" />
+                  <ReviewCard key={r.id} review={r} cardClass="text-fg-gray bg-gray-900 border border-gray-800" />
                 ))}
               </div>
             </section>
@@ -599,26 +599,26 @@ export function BarbershopTemplate({ profileData }) {
         <div className="space-y-4">
           <div className="rounded-2xl p-5 text-center" style={{ background: '#dc2626' }}>
             <p className="font-black text-lg">Book Your Cut</p>
-            <ContactRow phone={phone} website={website} linkClass="text-white font-semibold hover:text-red-100 mt-2 block" />
+            <ContactRow phone={phone} website={website} linkClass="text-white font-semibold hover:text-fg-red-strong mt-2 block" />
           </div>
           <div className="rounded-2xl p-5" style={{ background: '#1a1a1a', border: '1px solid #333' }}>
-            <p className="text-xs font-bold text-red-400 uppercase tracking-wider mb-3">Hours</p>
+            <p className="text-xs font-bold text-fg-red-muted uppercase tracking-wider mb-3">Hours</p>
             {[['Mon-Fri', '9am-7pm'], ['Saturday', '8am-6pm'], ['Sunday', '10am-4pm']].map(([d, h]) => (
-              <div key={d} className="flex justify-between text-xs py-1 text-gray-300">
+              <div key={d} className="flex justify-between text-xs py-1 text-fg-gray">
                 <span>{d}</span><span className="font-semibold text-white">{h}</span>
               </div>
             ))}
           </div>
           {helper.badges.length > 0 && (
             <div className="rounded-2xl p-5" style={{ background: '#1a1a1a', border: '1px solid #333' }}>
-              <BadgeList badges={helper.badges} badgeClass="text-red-300 bg-red-950 border border-red-900" />
+              <BadgeList badges={helper.badges} badgeClass="text-fg-red bg-red-950 border border-red-900" />
             </div>
           )}
           {faqs.length > 0 && (
             <div className="rounded-2xl p-5" style={{ background: '#1a1a1a', border: '1px solid #333' }}>
-              <span className="text-xs font-bold uppercase tracking-wider block mb-3 text-red-400">FAQ</span>
+              <span className="text-xs font-bold uppercase tracking-wider block mb-3 text-fg-red-muted">FAQ</span>
               <FAQList faqs={faqs} itemClass="bg-gray-900 border border-gray-800"
-                questionClass="text-white text-sm" answerClass="text-gray-400" />
+                questionClass="text-white text-sm" answerClass="text-fg-gray-muted" />
             </div>
           )}
         </div>
@@ -641,15 +641,15 @@ export function SpaSkincareTemplate({ profileData }) {
         <div className="max-w-4xl mx-auto px-8 py-12 text-white text-center">
           <Avatar src={helper.avatar} name={helper.ownerName} size={80}
             className="mx-auto mb-4 border-2" style={{ borderColor: 'rgba(255,255,255,0.5)', background: '#7a5c3a', color: '#fdf6ee' }} />
-          <span className="text-xs font-bold uppercase tracking-[0.5em] text-stone-200 block mb-2">
+          <span className="text-xs font-bold uppercase tracking-[0.5em] text-fg-stone-strong block mb-2">
             Luxury Spa & Skincare
           </span>
           <h1 className="text-3xl font-light tracking-wide">{helper.businessName}</h1>
-          <p className="text-stone-200 text-sm mt-2 max-w-sm mx-auto italic">{helper.tagline}</p>
+          <p className="text-fg-stone-strong text-sm mt-2 max-w-sm mx-auto italic">{helper.tagline}</p>
           <div className="flex items-center justify-center gap-4 mt-4">
             <StarRating rating={helper.rating} color="#fdf6ee" size={13} />
-            <span className="text-stone-200 text-xs">{helper.reviewCount} clients</span>
-            <LocationChip city={helper.city} state={helper.state} className="text-stone-200 text-xs" />
+            <span className="text-fg-stone-strong text-xs">{helper.reviewCount} clients</span>
+            <LocationChip city={helper.city} state={helper.state} className="text-fg-stone-strong text-xs" />
           </div>
         </div>
       </div>
@@ -753,9 +753,9 @@ export function TechITTemplate({ profileData }) {
             <Avatar src={helper.avatar} name={helper.ownerName} size={80}
               className="border-2 flex-shrink-0" style={{ borderColor: '#238636', background: '#0a1a0a', color: '#58d68d' }} />
             <div className="flex-1">
-              <div className="text-xs text-green-500 mb-1">$ whoami</div>
+              <div className="text-xs text-fg-green-muted mb-1">$ whoami</div>
               <h1 className="text-2xl font-bold text-white">{helper.businessName}</h1>
-              <div className="text-xs text-green-400 mt-0.5"># {helper.tagline}</div>
+              <div className="text-xs text-fg-green-muted mt-0.5"># {helper.tagline}</div>
               <div className="flex items-center gap-4 mt-3">
                 <StarRating rating={helper.rating} color="#58d68d" size={13} />
                 <span className="text-green-600 text-xs font-mono">{helper.reviewCount} clients</span>
@@ -764,7 +764,7 @@ export function TechITTemplate({ profileData }) {
             </div>
             <div className="text-end font-mono">
               <div className="text-xs text-green-700">uptime</div>
-              <div className="text-2xl font-bold text-green-400">{helper.jobsCompleted}+</div>
+              <div className="text-2xl font-bold text-fg-green-muted">{helper.jobsCompleted}+</div>
               <div className="text-xs text-green-700">tickets resolved</div>
             </div>
           </div>
@@ -779,7 +779,7 @@ export function TechITTemplate({ profileData }) {
             <div className="space-y-3">
               {skills.map(s => (
                 <div key={s.name} className="flex items-center gap-3">
-                  <span className="text-xs font-mono text-green-300 w-24 flex-shrink-0">{s.name}</span>
+                  <span className="text-xs font-mono text-fg-green w-24 flex-shrink-0">{s.name}</span>
                   <div className="flex-1 h-1.5 rounded-full" style={{ background: '#21262d' }}>
                     <div className="h-full rounded-full" style={{ width: `${s.level}%`, background: '#238636' }} />
                   </div>
@@ -798,10 +798,10 @@ export function TechITTemplate({ profileData }) {
                 {services.map(s => (
                   <div key={s.id} className="flex justify-between items-center px-5 py-3">
                     <div>
-                      <p className="font-bold text-sm text-green-300">&gt; {s.name}</p>
+                      <p className="font-bold text-sm text-fg-green">&gt; {s.name}</p>
                       {s.description && <p className="text-xs text-green-700 mt-0.5 font-mono"># {s.description}</p>}
                     </div>
-                    {s.price > 0 && <span className="text-sm font-bold text-green-400 whitespace-nowrap font-mono">${s.price.toFixed(0)}/{s.priceUnit}</span>}
+                    {s.price > 0 && <span className="text-sm font-bold text-fg-green-muted whitespace-nowrap font-mono">${s.price.toFixed(0)}/{s.priceUnit}</span>}
                   </div>
                 ))}
               </div>
@@ -812,14 +812,14 @@ export function TechITTemplate({ profileData }) {
           <section className="rounded-xl p-5" style={{ background: '#111', border: '1px solid #21262d' }}>
             <div className="text-xs text-green-600 mb-3 font-mono">$ ./tools --installed</div>
             <div className="flex flex-wrap gap-2">
-              {techStack.map(t => <TechChip key={t} label={t} bgClass="bg-gray-900" textClass="text-green-300" />)}
+              {techStack.map(t => <TechChip key={t} label={t} bgClass="bg-gray-900" textClass="text-fg-green" />)}
             </div>
           </section>
 
           {helper.bio && (
             <section className="rounded-xl p-5" style={{ background: '#111', border: '1px solid #21262d' }}>
               <div className="text-xs text-green-600 mb-3 font-mono">$ cat README.md</div>
-              <p className="text-green-200 leading-relaxed text-sm">{helper.bio}</p>
+              <p className="text-fg-green-strong leading-relaxed text-sm">{helper.bio}</p>
             </section>
           )}
 
@@ -830,10 +830,10 @@ export function TechITTemplate({ profileData }) {
                 {reviews.slice(0, 3).map(r => (
                   <div key={r.id} className="rounded-lg p-3" style={{ background: '#0a1a0a', border: '1px solid #1a2a1a' }}>
                     <div className="flex justify-between items-start mb-1">
-                      <span className="font-mono text-xs text-green-400">{r.authorName}</span>
+                      <span className="font-mono text-xs text-fg-green-muted">{r.authorName}</span>
                       <StarRating rating={r.rating} size={11} color="#58d68d" />
                     </div>
-                    <p className="text-xs text-green-300 opacity-80 line-clamp-2">{r.content}</p>
+                    <p className="text-xs text-fg-green opacity-80 line-clamp-2">{r.content}</p>
                   </div>
                 ))}
               </div>
@@ -845,23 +845,23 @@ export function TechITTemplate({ profileData }) {
           {/* SLA box */}
           <div className="rounded-xl p-5" style={{ background: '#0a1a0a', border: '1px solid #238636' }}>
             <div className="text-xs text-green-600 font-mono mb-2">response.time</div>
-            <div className="text-2xl font-bold text-green-400 font-mono">&lt; 2hrs</div>
+            <div className="text-2xl font-bold text-fg-green-muted font-mono">&lt; 2hrs</div>
             <div className="text-xs text-green-700 font-mono mt-0.5">avg response time</div>
           </div>
           {helper.badges.length > 0 && (
             <div className="rounded-xl p-5" style={{ background: '#111', border: '1px solid #21262d' }}>
               <div className="text-xs text-green-600 font-mono mb-3">$ ./certs --list</div>
-              <BadgeList badges={helper.badges} badgeClass="text-green-300 bg-gray-900 border border-green-900 font-mono text-xs" />
+              <BadgeList badges={helper.badges} badgeClass="text-fg-green bg-gray-900 border border-green-900 font-mono text-xs" />
             </div>
           )}
           <div className="rounded-xl p-5" style={{ background: '#111', border: '1px solid #21262d' }}>
-            <ContactRow phone={phone} website={website} linkClass="text-green-400 hover:text-green-300 text-sm font-mono" />
+            <ContactRow phone={phone} website={website} linkClass="text-fg-green-muted hover:text-fg-green text-sm font-mono" />
           </div>
           {faqs.length > 0 && (
             <div className="rounded-xl p-5" style={{ background: '#111', border: '1px solid #21262d' }}>
               <div className="text-xs text-green-600 font-mono mb-3">$ cat FAQ.txt</div>
               <FAQList faqs={faqs} itemClass="bg-gray-900 border border-gray-800"
-                questionClass="text-green-300 text-sm font-mono" answerClass="text-green-600 font-mono" />
+                questionClass="text-fg-green text-sm font-mono" answerClass="text-green-600 font-mono" />
             </div>
           )}
         </div>
@@ -918,7 +918,7 @@ export function WebAppDevTemplate({ profileData }) {
             <span className="text-xs font-bold uppercase tracking-[0.3em] block mb-3" style={{ color: '#6366f1' }}>What I Build</span>
             <div className="flex flex-wrap gap-2">
               {devTypes.map(d => (
-                <SpecialtyPill key={d} label={d} pillClass="text-indigo-300 text-xs bg-indigo-950 border border-indigo-900" />
+                <SpecialtyPill key={d} label={d} pillClass="text-fg-indigo text-xs bg-indigo-950 border border-indigo-900" />
               ))}
             </div>
           </section>
@@ -937,7 +937,7 @@ export function WebAppDevTemplate({ profileData }) {
               <div className="space-y-2">
                 {services.map(s => (
                   <HorizontalServiceBar key={s.id} service={s} accentColor="#6366f1"
-                    bgClass="" textClass="text-white" priceClass="text-indigo-400"
+                    bgClass="" textClass="text-white" priceClass="text-fg-indigo-muted"
                     style={{ background: '#27272a' }} />
                 ))}
               </div>
@@ -956,7 +956,7 @@ export function WebAppDevTemplate({ profileData }) {
               <span className="text-xs font-bold uppercase tracking-[0.3em] block mb-4" style={{ color: '#6366f1' }}>Client Reviews</span>
               <div className="grid sm:grid-cols-2 gap-3">
                 {reviews.slice(0, 4).map(r => (
-                  <ReviewCard key={r.id} review={r} cardClass="text-zinc-300 bg-zinc-900 border border-zinc-800" />
+                  <ReviewCard key={r.id} review={r} cardClass="text-fg-zinc bg-zinc-900 border border-zinc-800" />
                 ))}
               </div>
             </section>
@@ -968,7 +968,7 @@ export function WebAppDevTemplate({ profileData }) {
           <div className="rounded-2xl p-5" style={{ background: '#18181b', border: '1px solid #3f3f46' }}>
             <span className="text-xs font-bold uppercase tracking-[0.3em] block mb-3" style={{ color: '#6366f1' }}>Tech Stack</span>
             <div className="flex flex-wrap gap-2">
-              {stack.map(t => <TechChip key={t} label={t} bgClass="bg-zinc-800" textClass="text-zinc-300" />)}
+              {stack.map(t => <TechChip key={t} label={t} bgClass="bg-zinc-800" textClass="text-fg-zinc" />)}
             </div>
           </div>
           <div className="rounded-2xl p-5" style={{ background: '#18181b', border: '1px solid #3f3f46' }}>
@@ -987,17 +987,17 @@ export function WebAppDevTemplate({ profileData }) {
           </div>
           {helper.badges.length > 0 && (
             <div className="rounded-2xl p-5" style={{ background: '#18181b', border: '1px solid #3f3f46' }}>
-              <BadgeList badges={helper.badges} badgeClass="text-indigo-300 bg-indigo-950 border border-indigo-900" />
+              <BadgeList badges={helper.badges} badgeClass="text-fg-indigo bg-indigo-950 border border-indigo-900" />
             </div>
           )}
           <div className="rounded-2xl p-5" style={{ background: '#18181b', border: '1px solid #3f3f46' }}>
-            <ContactRow phone={phone} website={website} linkClass="text-indigo-400 hover:text-indigo-300 text-sm" />
+            <ContactRow phone={phone} website={website} linkClass="text-fg-indigo-muted hover:text-fg-indigo text-sm" />
           </div>
           {faqs.length > 0 && (
             <div className="rounded-2xl p-5" style={{ background: '#18181b', border: '1px solid #3f3f46' }}>
               <span className="text-xs font-bold uppercase tracking-wider block mb-3" style={{ color: '#6366f1' }}>FAQ</span>
               <FAQList faqs={faqs} itemClass="bg-zinc-900 border border-zinc-800"
-                questionClass="text-white text-sm" answerClass="text-zinc-400" />
+                questionClass="text-white text-sm" answerClass="text-fg-zinc-muted" />
             </div>
           )}
         </div>
@@ -1145,7 +1145,7 @@ export function LegalAdminTemplate({ profileData }) {
               <p style={{ color: '#94a3b8' }} className="text-sm mt-1">{helper.tagline}</p>
               <div className="flex items-center gap-3 mt-2 justify-center sm:justify-start">
                 <StarRating rating={helper.rating} color="#d4a853" size={13} />
-                <span className="text-gray-400 text-xs">{helper.reviewCount} clients served</span>
+                <span className="text-fg-gray-muted text-xs">{helper.reviewCount} clients served</span>
                 <LocationChip city={helper.city} state={helper.state} className="text-gray-500 text-xs" />
               </div>
             </div>
@@ -1224,8 +1224,8 @@ export function LegalAdminTemplate({ profileData }) {
           {/* Consultation CTA */}
           <div className="rounded-2xl p-5 text-white" style={{ background: '#0a1628' }}>
             <p className="font-black text-lg">Schedule a Consultation</p>
-            <p className="text-gray-400 text-xs mb-3">Free initial 20-minute call</p>
-            <ContactRow phone={phone} website={website} linkClass="text-yellow-400 hover:text-yellow-300 font-semibold" />
+            <p className="text-fg-gray-muted text-xs mb-3">Free initial 20-minute call</p>
+            <ContactRow phone={phone} website={website} linkClass="text-fg-yellow-muted hover:text-fg-yellow font-semibold" />
           </div>
 
           {/* How it works */}

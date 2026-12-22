@@ -60,17 +60,17 @@ function shortId(value) {
 function statusTone(status) {
   switch (status) {
     case 'active':
-      return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
+      return 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald';
     case 'suspended':
-      return 'border-amber-500/30 bg-amber-500/10 text-amber-300';
+      return 'border-amber-500/30 bg-amber-500/10 text-fg-amber';
     case 'closed':
-      return 'border-red-500/30 bg-red-500/10 text-red-300';
+      return 'border-red-500/30 bg-red-500/10 text-fg-red';
     case 'pending':
-      return 'border-sky-500/30 bg-sky-500/10 text-sky-300';
+      return 'border-sky-500/30 bg-sky-500/10 text-fg-sky';
     case 'approved':
-      return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
+      return 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald';
     case 'revoked':
-      return 'border-red-500/30 bg-red-500/10 text-red-300';
+      return 'border-red-500/30 bg-red-500/10 text-fg-red';
     case 'cancelled':
     case 'expired':
       return 'border-gray-300 dark:border-gray-700 bg-gray-100/70 dark:bg-gray-800/70 text-gray-600 dark:text-gray-400';
@@ -132,7 +132,7 @@ function SectionHeader({ eyebrow, title, detail, action }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        {eyebrow && <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-orange-300">{eyebrow}</p>}
+        {eyebrow && <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-fg-orange">{eyebrow}</p>}
         <h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{title}</h2>
         {detail && <p className="mt-1 text-sm leading-6 text-gray-500">{detail}</p>}
       </div>
@@ -155,7 +155,7 @@ function ConfirmDialog({ modal, busy, error, onChange, onClose, onConfirm }) {
       <div className="w-full max-w-lg rounded-2xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] p-5 shadow-2xl sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-orange-300">{t('adminRestaurantCreditConfirmAction')}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-orange">{t('adminRestaurantCreditConfirmAction')}</p>
             <h2 id="restaurant-credit-dialog-title" className="mt-2 text-xl font-semibold text-gray-900 dark:text-white">{modal.title}</h2>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white" aria-label={t('adminRestaurantCreditCloseDialog')}>
@@ -192,7 +192,7 @@ function ConfirmDialog({ modal, busy, error, onChange, onClose, onConfirm }) {
           </label>
         ) : needsReason ? (
           <label className="mt-5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-            {t('adminRestaurantCreditReason')} {requiresReason ? <span className="text-orange-300">*</span> : <span className="font-normal text-gray-500">({t('adminRestaurantCreditOptional')})</span>}
+            {t('adminRestaurantCreditReason')} {requiresReason ? <span className="text-fg-orange">*</span> : <span className="font-normal text-gray-500">({t('adminRestaurantCreditOptional')})</span>}
             <textarea
               value={modal.reason || ''}
               onChange={(event) => onChange({ reason: event.target.value })}
@@ -204,7 +204,7 @@ function ConfirmDialog({ modal, busy, error, onChange, onClose, onConfirm }) {
           </label>
         ) : null}
 
-        {error && <p className="mt-4 rounded-xl border border-red-500/30 bg-red-950/30 px-3 py-2 text-sm text-red-300">{error}</p>}
+        {error && <p className="mt-4 rounded-xl border border-red-500/30 bg-red-950/30 px-3 py-2 text-sm text-fg-red">{error}</p>}
         <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
           <button type="button" onClick={onClose} disabled={busy} className="rounded-xl border border-gray-300 dark:border-gray-700 px-4 py-3 text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-50">{t('common.cancel')}</button>
           <button type="button" onClick={onConfirm} disabled={!canConfirm} className="inline-flex items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50">
@@ -286,15 +286,15 @@ function CreditApprovalPanel({ restaurantId, restaurantName }) {
       </div>
       <p className="mt-2 text-xs leading-5 text-gray-500">{t('adminCreditApprovalDetail')}</p>
       {loading ? (
-        <div className="flex items-center justify-center py-6 text-gray-500"><Loader2 className="h-5 w-5 animate-spin text-orange-400" /></div>
+        <div className="flex items-center justify-center py-6 text-gray-500"><Loader2 className="h-5 w-5 animate-spin text-fg-orange-muted" /></div>
       ) : loadError ? (
-        <p className="mt-3 text-sm text-red-300">{loadError}</p>
+        <p className="mt-3 text-sm text-fg-red">{loadError}</p>
       ) : approval && (
         <dl className="mt-3 grid grid-cols-1 gap-2 text-xs sm:grid-cols-2">
           <div><dt className="text-gray-500">{t('adminCreditApprovalStatusLabel')}</dt><dd className="mt-0.5 font-semibold text-gray-700 dark:text-gray-200">{approval.grandfathered ? t('adminCreditApprovalGrandfathered') : approval.status}</dd></div>
           {approval.revocationReason && <div className="sm:col-span-2"><dt className="text-gray-500">{t('adminRestaurantCreditReason')}</dt><dd className="mt-0.5 text-gray-700 dark:text-gray-200">{approval.revocationReason}</dd></div>}
           {approval.revokedAt && <div><dt className="text-gray-500">{t('adminCreditApprovalRevokedAt')}</dt><dd className="mt-0.5 text-gray-700 dark:text-gray-200">{dateTime(approval.revokedAt, t)}</dd></div>}
-          {approval.gracePeriodEndsAt && <div><dt className="text-gray-500">{t('adminCreditApprovalGraceEnds')}</dt><dd className="mt-0.5 font-semibold text-amber-300">{dateTime(approval.gracePeriodEndsAt, t)}</dd></div>}
+          {approval.gracePeriodEndsAt && <div><dt className="text-gray-500">{t('adminCreditApprovalGraceEnds')}</dt><dd className="mt-0.5 font-semibold text-fg-amber">{dateTime(approval.gracePeriodEndsAt, t)}</dd></div>}
           {approval.migratedAt && <div><dt className="text-gray-500">{t('adminCreditApprovalMigratedAt')}</dt><dd className="mt-0.5 text-gray-700 dark:text-gray-200">{dateTime(approval.migratedAt, t)}</dd></div>}
         </dl>
       )}
@@ -312,7 +312,7 @@ function CreditApprovalPanel({ restaurantId, restaurantName }) {
           </select>
         </label>
         <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">
-          {t('adminCreditApprovalReason')} {needsReason && <span className="text-orange-300">*</span>}
+          {t('adminCreditApprovalReason')} {needsReason && <span className="text-fg-orange">*</span>}
           <textarea
             value={reason}
             onChange={(event) => setReason(event.target.value)}
@@ -323,8 +323,8 @@ function CreditApprovalPanel({ restaurantId, restaurantName }) {
           />
         </label>
       </div>
-      {notice && <p className="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-950/30 px-3 py-2 text-sm text-emerald-300">{notice}</p>}
-      {error && <p className="mt-3 rounded-xl border border-red-500/30 bg-red-950/30 px-3 py-2 text-sm text-red-300">{error}</p>}
+      {notice && <p className="mt-3 rounded-xl border border-emerald-500/30 bg-emerald-950/30 px-3 py-2 text-sm text-fg-emerald">{notice}</p>}
+      {error && <p className="mt-3 rounded-xl border border-red-500/30 bg-red-950/30 px-3 py-2 text-sm text-fg-red">{error}</p>}
       <div className="mt-3 flex justify-end">
         <button type="button" onClick={submit} disabled={!canSubmit} className="inline-flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white hover:bg-orange-400 disabled:cursor-not-allowed disabled:opacity-50">
           {busy && <Loader2 className="h-4 w-4 animate-spin" />}
@@ -345,7 +345,7 @@ function WalletDetail({ detail, onStatus, onRelease }) {
     <div className="space-y-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="min-w-0">
-          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-orange-300">{t('adminRestaurantCreditWalletDetail')}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-orange">{t('adminRestaurantCreditWalletDetail')}</p>
           <h2 className="mt-1 truncate text-xl font-semibold text-gray-900 dark:text-white">{wallet.customerName || wallet.customerEmail || shortId(wallet.customerId)}</h2>
           <p className="mt-1 break-all text-xs text-gray-500">{wallet.customerEmail || wallet.customerId} · {wallet.restaurantName || shortId(wallet.restaurantId)}</p>
         </div>
@@ -361,8 +361,8 @@ function WalletDetail({ detail, onStatus, onRelease }) {
 
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/40 dark:bg-gray-950/40 p-3"><p className="text-xs text-gray-500">{t('adminRestaurantCreditLedgerBalance')}</p><p className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{money(wallet.balanceCents, wallet.currencyCode)}</p></div>
-        <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/40 dark:bg-gray-950/40 p-3"><p className="text-xs text-gray-500">{t('adminRestaurantCreditReserved')}</p><p className="mt-1 text-lg font-semibold text-amber-300">{money(wallet.reservedCents, wallet.currencyCode)}</p></div>
-        <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/40 dark:bg-gray-950/40 p-3"><p className="text-xs text-gray-500">{t('adminRestaurantCreditAvailable')}</p><p className="mt-1 text-lg font-semibold text-emerald-300">{money(wallet.availableBalanceCents, wallet.currencyCode)}</p></div>
+        <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/40 dark:bg-gray-950/40 p-3"><p className="text-xs text-gray-500">{t('adminRestaurantCreditReserved')}</p><p className="mt-1 text-lg font-semibold text-fg-amber">{money(wallet.reservedCents, wallet.currencyCode)}</p></div>
+        <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/40 dark:bg-gray-950/40 p-3"><p className="text-xs text-gray-500">{t('adminRestaurantCreditAvailable')}</p><p className="mt-1 text-lg font-semibold text-fg-emerald">{money(wallet.availableBalanceCents, wallet.currencyCode)}</p></div>
       </div>
 
       <div className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/30 dark:bg-gray-950/30 p-3 text-xs text-gray-500">
@@ -388,7 +388,7 @@ function WalletDetail({ detail, onStatus, onRelease }) {
             {detail.holds.slice(0, 8).map((hold) => (
               <div key={hold.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/35 dark:bg-gray-950/35 p-3">
                 <div><div className="flex flex-wrap items-center gap-2"><StatusBadge status={hold.status} /><span className="text-sm font-semibold text-gray-900 dark:text-white">{money(hold.amountCents, hold.currencyCode)}</span></div><p className="mt-1 text-xs text-gray-500">{hold.purpose || t('adminRestaurantCreditHoldPurpose')} · {dateTime(hold.createdAt, t)}</p></div>
-                {hold.status === 'active' && <button type="button" onClick={() => onRelease(hold)} className="rounded-lg border border-amber-500/40 px-3 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-500/10">{t('adminRestaurantCreditReleaseHoldBtn')}</button>}
+                {hold.status === 'active' && <button type="button" onClick={() => onRelease(hold)} className="rounded-lg border border-amber-500/40 px-3 py-2 text-xs font-semibold text-fg-amber hover:bg-amber-500/10">{t('adminRestaurantCreditReleaseHoldBtn')}</button>}
               </div>
             ))}
           </div>
@@ -400,7 +400,7 @@ function WalletDetail({ detail, onStatus, onRelease }) {
           <div className="space-y-2">
             {detail.transfers.slice(0, 12).map((transfer) => {
               const outgoing = String(transfer.senderAccountId) === String(wallet.accountId);
-              return <div key={transfer.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/35 dark:bg-gray-950/35 p-3"><div><div className="flex flex-wrap items-center gap-2"><StatusBadge status={transfer.status} /><span className={`text-sm font-semibold ${outgoing ? 'text-red-300' : 'text-emerald-300'}`}>{outgoing ? '-' : '+'}{money(transfer.amountCents, transfer.currencyCode)}</span></div><p className="mt-1 text-xs text-gray-500">{outgoing ? t('adminRestaurantCreditTo') : t('adminRestaurantCreditFrom')} {t('adminRestaurantCreditWalletWord')} {shortId(outgoing ? transfer.recipientAccountId : transfer.senderAccountId)}{transfer.memo ? ` · ${transfer.memo}` : ''}</p></div><span className="text-xs text-gray-600">{dateTime(transfer.createdAt, t)}</span></div>;
+              return <div key={transfer.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/35 dark:bg-gray-950/35 p-3"><div><div className="flex flex-wrap items-center gap-2"><StatusBadge status={transfer.status} /><span className={`text-sm font-semibold ${outgoing ? 'text-fg-red' : 'text-fg-emerald'}`}>{outgoing ? '-' : '+'}{money(transfer.amountCents, transfer.currencyCode)}</span></div><p className="mt-1 text-xs text-gray-500">{outgoing ? t('adminRestaurantCreditTo') : t('adminRestaurantCreditFrom')} {t('adminRestaurantCreditWalletWord')} {shortId(outgoing ? transfer.recipientAccountId : transfer.senderAccountId)}{transfer.memo ? ` · ${transfer.memo}` : ''}</p></div><span className="text-xs text-gray-600">{dateTime(transfer.createdAt, t)}</span></div>;
             })}
           </div>
         )}
@@ -514,11 +514,11 @@ function ConversionPolicySection({ restaurants }) {
           </button>
         }
       />
-      {notice && <p className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-950/30 px-3 py-2 text-sm text-emerald-300">{notice}</p>}
-      {error && <p className="mt-4 rounded-xl border border-red-500/30 bg-red-950/30 px-3 py-2 text-sm text-red-300">{error}</p>}
+      {notice && <p className="mt-4 rounded-xl border border-emerald-500/30 bg-emerald-950/30 px-3 py-2 text-sm text-fg-emerald">{notice}</p>}
+      {error && <p className="mt-4 rounded-xl border border-red-500/30 bg-red-950/30 px-3 py-2 text-sm text-fg-red">{error}</p>}
       <div className="mt-5">
         {loading ? (
-          <div className="flex items-center justify-center py-12 text-gray-500"><Loader2 className="h-6 w-6 animate-spin text-orange-400" /></div>
+          <div className="flex items-center justify-center py-12 text-gray-500"><Loader2 className="h-6 w-6 animate-spin text-fg-orange-muted" /></div>
         ) : !restaurants.length ? (
           <EmptyState title={t('adminConversionPolicyEmpty')} />
         ) : (
@@ -539,7 +539,7 @@ function ConversionPolicySection({ restaurants }) {
                     <tr key={restaurant.id} className="text-gray-700 dark:text-gray-300">
                       <td className="max-w-[260px] truncate px-3 py-3 font-semibold text-gray-900 dark:text-white">{restaurant.name || restaurant.id}</td>
                       <td className="px-3 py-3">
-                        <span className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] ${enabled ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border-gray-300 dark:border-gray-700 bg-gray-100/70 dark:bg-gray-800/70 text-gray-600 dark:text-gray-400'}`}>
+                        <span className={`inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] ${enabled ? 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald' : 'border-gray-300 dark:border-gray-700 bg-gray-100/70 dark:bg-gray-800/70 text-gray-600 dark:text-gray-400'}`}>
                           {enabled ? t('adminConversionPolicyEnabled') : t('adminConversionPolicyDisabled')}
                         </span>
                       </td>
@@ -548,7 +548,7 @@ function ConversionPolicySection({ restaurants }) {
                           type="button"
                           disabled={busyId === restaurant.id}
                           onClick={() => togglePolicy(restaurant, !enabled)}
-                          className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50 ${enabled ? 'border border-red-500/30 text-red-300 hover:bg-red-500/10' : 'bg-emerald-600 text-white hover:bg-emerald-500'}`}
+                          className={`inline-flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50 ${enabled ? 'border border-red-500/30 text-fg-red hover:bg-red-500/10' : 'bg-emerald-600 text-white hover:bg-emerald-500'}`}
                         >
                           {busyId === restaurant.id && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
                           {enabled ? t('adminConversionPolicyDisable') : t('adminConversionPolicyEnable')}
@@ -728,7 +728,7 @@ export default function RestaurantCreditAdmin() {
       <header className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-[#17131d] via-[#111318] to-[#101923] p-5 sm:p-7">
         <div className="flex flex-wrap items-start justify-between gap-5">
           <div className="max-w-3xl">
-            <div className="flex flex-wrap items-center gap-2"><span className="rounded-full border border-orange-500/30 bg-orange-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-orange-300">{t('adminOneTruthSuperAdmin')}</span><span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-emerald-300"><ShieldCheck className="h-3.5 w-3.5" /> {t('adminRestaurantCreditAuditProtected')}</span></div>
+            <div className="flex flex-wrap items-center gap-2"><span className="rounded-full border border-orange-500/30 bg-orange-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-orange">{t('adminOneTruthSuperAdmin')}</span><span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em] text-fg-emerald"><ShieldCheck className="h-3.5 w-3.5" /> {t('adminRestaurantCreditAuditProtected')}</span></div>
             <h1 className="mt-4 text-3xl font-semibold tracking-tight text-gray-900 dark:text-white sm:text-4xl">{t('adminRestaurantCreditTitle')}</h1>
             <p className="mt-3 text-sm leading-6 text-gray-600 dark:text-gray-400 sm:text-base">{t('adminRestaurantCreditSubtitle')}</p>
           </div>
@@ -736,14 +736,14 @@ export default function RestaurantCreditAdmin() {
         </div>
       </header>
 
-      {error && <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-red-300"><span className="inline-flex items-center gap-2"><AlertTriangle className="h-4 w-4" />{error}</span><button type="button" onClick={loadOverview} className="rounded-lg border border-red-500/40 px-3 py-2 font-semibold hover:bg-red-500/10">{t('common.retry')}</button></div>}
+      {error && <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/30 bg-red-950/30 px-4 py-3 text-sm text-fg-red"><span className="inline-flex items-center gap-2"><AlertTriangle className="h-4 w-4" />{error}</span><button type="button" onClick={loadOverview} className="rounded-lg border border-red-500/40 px-3 py-2 font-semibold hover:bg-red-500/10">{t('common.retry')}</button></div>}
 
       <section className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5">
         <MetricCard icon={Wallet} label={t('adminRestaurantCreditWallets')} value={summary.totalWallets ?? '...'} hint={t('adminRestaurantCreditRestaurantsInScope', { count: summary.totalRestaurants || 0 })} />
         <MetricCard icon={CreditCard} label={t('adminRestaurantCreditLedgerBalance')} value={summaryMoney(summary.totalBalanceCents)} hint={t('adminRestaurantCreditActiveWallets', { count: summary.activeWallets || 0 })} />
-        <MetricCard icon={CheckCircle2} label={t('adminRestaurantCreditAvailable')} value={summaryMoney(summary.totalAvailableCents)} hint={summaryCurrency === 'MULTI' ? t('adminRestaurantCreditMultipleCurrencies') : t('adminRestaurantCreditReservedAmount', { amount: summaryMoney(summary.totalReservedCents) })} tone="text-emerald-300" />
-        <MetricCard icon={Clock3} label={t('adminRestaurantCreditPendingLoads')} value={summary.pendingLoadRequests ?? '...'} hint={summaryMoney(summary.pendingLoadAmountCents)} tone="text-sky-300" />
-        <MetricCard icon={AlertTriangle} label={t('adminRestaurantCreditActiveHoldsLabel')} value={summary.activeHolds ?? '...'} hint={summaryMoney(summary.activeHoldAmountCents)} tone="text-amber-300" />
+        <MetricCard icon={CheckCircle2} label={t('adminRestaurantCreditAvailable')} value={summaryMoney(summary.totalAvailableCents)} hint={summaryCurrency === 'MULTI' ? t('adminRestaurantCreditMultipleCurrencies') : t('adminRestaurantCreditReservedAmount', { amount: summaryMoney(summary.totalReservedCents) })} tone="text-fg-emerald" />
+        <MetricCard icon={Clock3} label={t('adminRestaurantCreditPendingLoads')} value={summary.pendingLoadRequests ?? '...'} hint={summaryMoney(summary.pendingLoadAmountCents)} tone="text-fg-sky" />
+        <MetricCard icon={AlertTriangle} label={t('adminRestaurantCreditActiveHoldsLabel')} value={summary.activeHolds ?? '...'} hint={summaryMoney(summary.activeHoldAmountCents)} tone="text-fg-amber" />
       </section>
 
       <section className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5">
@@ -765,20 +765,20 @@ export default function RestaurantCreditAdmin() {
           <label className="w-full lg:max-w-[220px]"><span className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-500">{t('adminRestaurantCreditWalletStatus')}</span><select value={filters.status} onChange={(event) => { setPage(1); setFilters((current) => ({ ...current, status: event.target.value })); }} className="mt-2 w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-orange-400"><option value="">{t('adminFranchiseAllStatuses')}</option><option value="active">{t('adminRestaurantCreditStatusActive')}</option><option value="suspended">{t('adminRestaurantCreditStatusSuspended')}</option><option value="closed">{t('adminRestaurantCreditStatusClosed')}</option></select></label>
           <label className="w-full lg:max-w-[260px]"><span className="text-xs font-semibold uppercase tracking-[0.16em] text-gray-500">{t('adminRestaurantCreditRestaurant')}</span><select value={filters.restaurantId} onChange={(event) => { setPage(1); setFilters((current) => ({ ...current, restaurantId: event.target.value })); }} className="mt-2 w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white outline-none focus:border-orange-400"><option value="">{t('adminRestaurantCreditAllRestaurants')}</option>{(data?.restaurants || []).map((restaurant) => <option key={restaurant.id} value={restaurant.id}>{restaurant.name}</option>)}</select></label>
         </div>
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500"><span>{t('adminRestaurantCreditResultsNote', { count: pagination.total || 0 })}</span>{(filters.q || filters.status || filters.restaurantId) && <button type="button" onClick={() => { setSearchInput(''); setPage(1); setFilters({ q: '', status: '', restaurantId: '' }); }} className="font-semibold text-orange-300 hover:text-orange-200">{t('adminRestaurantCreditClearFilters')}</button>}</div>
+        <div className="mt-4 flex flex-wrap items-center justify-between gap-2 text-xs text-gray-500"><span>{t('adminRestaurantCreditResultsNote', { count: pagination.total || 0 })}</span>{(filters.q || filters.status || filters.restaurantId) && <button type="button" onClick={() => { setSearchInput(''); setPage(1); setFilters({ q: '', status: '', restaurantId: '' }); }} className="font-semibold text-fg-orange hover:text-fg-orange-strong">{t('adminRestaurantCreditClearFilters')}</button>}</div>
       </section>
 
       <div className="grid grid-cols-1 gap-6 2xl:grid-cols-[minmax(0,1.15fr)_minmax(420px,0.85fr)]">
         <section className="min-w-0 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5">
           <SectionHeader eyebrow={t('adminRestaurantCreditWalletDirectory')} title={t('adminRestaurantCreditWalletDirectoryTitle')} detail={t('adminRestaurantCreditWalletDirectoryText')} />
           <div className="mt-5">
-            {loading && !data ? <div className="flex items-center justify-center py-16 text-gray-500"><Loader2 className="h-6 w-6 animate-spin text-orange-400" /></div> : !wallets.length ? <EmptyState title={t('adminRestaurantCreditNoWallets')} detail={t('adminRestaurantCreditNoWalletsText')} /> : <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800"><table className="min-w-[720px] w-full text-left text-xs"><thead className="bg-gray-50/70 dark:bg-gray-950/70 text-gray-500"><tr><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColCustomer')}</th><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColRestaurant')}</th><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColBalance')}</th><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColAvailable')}</th><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColStatus')}</th><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColActivity')}</th></tr></thead><tbody className="divide-y divide-gray-200 dark:divide-gray-800">{wallets.map((wallet) => <tr key={wallet.accountId} onClick={() => selectWallet(wallet.accountId)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') selectWallet(wallet.accountId); }} tabIndex={0} className={`cursor-pointer text-gray-700 dark:text-gray-300 transition hover:bg-white/70 dark:hover:bg-gray-900/70 focus:bg-white/70 dark:focus:bg-gray-900/70 focus:outline-none ${String(selectedAccountId) === String(wallet.accountId) ? 'bg-orange-500/10' : ''}`}><td className="max-w-[220px] px-3 py-3"><p className="truncate font-semibold text-gray-900 dark:text-white">{wallet.customerName || wallet.customerEmail || shortId(wallet.customerId)}</p><p className="mt-1 truncate text-gray-600">{wallet.customerEmail || shortId(wallet.customerId)}</p></td><td className="max-w-[170px] truncate px-3 py-3 text-gray-600 dark:text-gray-400">{wallet.restaurantName || shortId(wallet.restaurantId)}</td><td className="whitespace-nowrap px-3 py-3 font-semibold text-gray-900 dark:text-white">{money(wallet.balanceCents, wallet.currencyCode)}</td><td className="whitespace-nowrap px-3 py-3 text-emerald-300">{money(wallet.availableBalanceCents, wallet.currencyCode)}</td><td className="px-3 py-3"><StatusBadge status={wallet.status} /></td><td className="whitespace-nowrap px-3 py-3 text-gray-500">{dateTime(wallet.lastActivityAt, t)}</td></tr>)}</tbody></table></div>}
+            {loading && !data ? <div className="flex items-center justify-center py-16 text-gray-500"><Loader2 className="h-6 w-6 animate-spin text-fg-orange-muted" /></div> : !wallets.length ? <EmptyState title={t('adminRestaurantCreditNoWallets')} detail={t('adminRestaurantCreditNoWalletsText')} /> : <div className="overflow-x-auto rounded-xl border border-gray-200 dark:border-gray-800"><table className="min-w-[720px] w-full text-left text-xs"><thead className="bg-gray-50/70 dark:bg-gray-950/70 text-gray-500"><tr><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColCustomer')}</th><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColRestaurant')}</th><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColBalance')}</th><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColAvailable')}</th><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColStatus')}</th><th className="px-3 py-3 font-medium">{t('adminRestaurantCreditColActivity')}</th></tr></thead><tbody className="divide-y divide-gray-200 dark:divide-gray-800">{wallets.map((wallet) => <tr key={wallet.accountId} onClick={() => selectWallet(wallet.accountId)} onKeyDown={(event) => { if (event.key === 'Enter' || event.key === ' ') selectWallet(wallet.accountId); }} tabIndex={0} className={`cursor-pointer text-gray-700 dark:text-gray-300 transition hover:bg-white/70 dark:hover:bg-gray-900/70 focus:bg-white/70 dark:focus:bg-gray-900/70 focus:outline-none ${String(selectedAccountId) === String(wallet.accountId) ? 'bg-orange-500/10' : ''}`}><td className="max-w-[220px] px-3 py-3"><p className="truncate font-semibold text-gray-900 dark:text-white">{wallet.customerName || wallet.customerEmail || shortId(wallet.customerId)}</p><p className="mt-1 truncate text-gray-600">{wallet.customerEmail || shortId(wallet.customerId)}</p></td><td className="max-w-[170px] truncate px-3 py-3 text-gray-600 dark:text-gray-400">{wallet.restaurantName || shortId(wallet.restaurantId)}</td><td className="whitespace-nowrap px-3 py-3 font-semibold text-gray-900 dark:text-white">{money(wallet.balanceCents, wallet.currencyCode)}</td><td className="whitespace-nowrap px-3 py-3 text-fg-emerald">{money(wallet.availableBalanceCents, wallet.currencyCode)}</td><td className="px-3 py-3"><StatusBadge status={wallet.status} /></td><td className="whitespace-nowrap px-3 py-3 text-gray-500">{dateTime(wallet.lastActivityAt, t)}</td></tr>)}</tbody></table></div>}
           </div>
           <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-gray-200 dark:border-gray-800 pt-4 text-xs text-gray-500"><span>{t('adminRestaurantCreditPage', { page: pagination.page || page, totalPages: pagination.totalPages || 1 })}</span><div className="flex gap-2"><button type="button" disabled={(pagination.page || page) <= 1 || loading} onClick={() => setPage((current) => Math.max(1, current - 1))} className="inline-flex items-center gap-1 rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-40"><ChevronLeft className="h-4 w-4" /> {t('common.previous')}</button><button type="button" disabled={(pagination.page || page) >= (pagination.totalPages || 1) || loading} onClick={() => setPage((current) => current + 1)} className="inline-flex items-center gap-1 rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800 disabled:opacity-40">{t('common.next')} <ChevronRight className="h-4 w-4" /></button></div></div>
         </section>
 
         <aside className="min-w-0 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5">
-          {detailLoading ? <div className="flex items-center justify-center py-24 text-gray-500"><Loader2 className="h-6 w-6 animate-spin text-orange-400" /></div> : detailError ? <div className="space-y-3 py-16 text-center"><AlertTriangle className="mx-auto h-8 w-8 text-red-400" /><p className="text-sm text-red-300">{detailError}</p><button type="button" onClick={() => loadDetail(selectedAccountId)} className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800">{t('common.retry')}</button></div> : detail ? <WalletDetail detail={detail} onStatus={(wallet) => openModal({ kind: 'status', title: wallet.status === 'active' ? t('adminRestaurantCreditSuspendWallet') : t('adminRestaurantCreditReactivateWallet'), wallet, status: wallet.status === 'active' ? 'suspended' : 'active', reason: '' })} onRelease={(hold) => openModal({ kind: 'release', title: t('adminRestaurantCreditReleaseHold'), hold, reason: '' })} /> : <div className="flex min-h-[360px] flex-col items-center justify-center text-center"><FileText className="h-9 w-9 text-gray-700" /><h2 className="mt-4 text-lg font-semibold text-gray-900 dark:text-white">{t('adminRestaurantCreditSelectWallet')}</h2><p className="mt-2 max-w-sm text-sm leading-6 text-gray-500">{t('adminRestaurantCreditSelectWalletText')}</p></div>}
+          {detailLoading ? <div className="flex items-center justify-center py-24 text-gray-500"><Loader2 className="h-6 w-6 animate-spin text-fg-orange-muted" /></div> : detailError ? <div className="space-y-3 py-16 text-center"><AlertTriangle className="mx-auto h-8 w-8 text-fg-red-muted" /><p className="text-sm text-fg-red">{detailError}</p><button type="button" onClick={() => loadDetail(selectedAccountId)} className="rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-2 text-sm font-semibold text-gray-700 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800">{t('common.retry')}</button></div> : detail ? <WalletDetail detail={detail} onStatus={(wallet) => openModal({ kind: 'status', title: wallet.status === 'active' ? t('adminRestaurantCreditSuspendWallet') : t('adminRestaurantCreditReactivateWallet'), wallet, status: wallet.status === 'active' ? 'suspended' : 'active', reason: '' })} onRelease={(hold) => openModal({ kind: 'release', title: t('adminRestaurantCreditReleaseHold'), hold, reason: '' })} /> : <div className="flex min-h-[360px] flex-col items-center justify-center text-center"><FileText className="h-9 w-9 text-gray-700" /><h2 className="mt-4 text-lg font-semibold text-gray-900 dark:text-white">{t('adminRestaurantCreditSelectWallet')}</h2><p className="mt-2 max-w-sm text-sm leading-6 text-gray-500">{t('adminRestaurantCreditSelectWalletText')}</p></div>}
         </aside>
       </div>
 
@@ -787,11 +787,11 @@ export default function RestaurantCreditAdmin() {
       <ConversionPolicySection restaurants={data?.restaurants || []} />
 
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
-        <section className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5"><SectionHeader eyebrow={t('adminRestaurantCreditMakerChecker')} title={t('adminRestaurantCreditPendingRequests')} detail={t('adminRestaurantCreditPendingRequestsText')} />{!pendingRequests.length ? <div className="mt-5"><EmptyState title={t('adminRestaurantCreditNoPendingRequests')} detail={t('adminRestaurantCreditNoPendingRequestsText')} /></div> : <div className="mt-5 space-y-3">{pendingRequests.slice(0, 8).map((request) => <div key={request.id} className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/35 dark:bg-gray-950/35 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex flex-wrap items-center gap-2"><StatusBadge status={request.status} /><span className="text-base font-semibold text-gray-900 dark:text-white">{money(request.amountCents, request.currencyCode)}</span></div><p className="mt-2 text-sm text-gray-700 dark:text-gray-300">{request.customerName || request.customerEmail || shortId(request.customerId)}</p><p className="mt-1 text-xs text-gray-500">{request.restaurantName || shortId(request.restaurantId)} · requested by {request.requestedByName || shortId(request.requestedByUserId)} · {dateTime(request.createdAt, t)}</p>{request.note && <p className="mt-2 text-xs leading-5 text-gray-500">{request.note}</p>}</div><div className="flex shrink-0 gap-2"><button type="button" onClick={() => openModal({ kind: 'decline', title: t('adminRestaurantCreditDeclineLoad'), request, reason: '' })} className="rounded-lg border border-red-500/30 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/10">{t('adminRestaurantCreditDecline')}</button><button type="button" onClick={() => openModal({ kind: 'approve', title: t('adminRestaurantCreditApproveLoad'), request, approvalNote: '' })} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">{t('common.approve')}</button></div></div></div>)}</div>}</section>
+        <section className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5"><SectionHeader eyebrow={t('adminRestaurantCreditMakerChecker')} title={t('adminRestaurantCreditPendingRequests')} detail={t('adminRestaurantCreditPendingRequestsText')} />{!pendingRequests.length ? <div className="mt-5"><EmptyState title={t('adminRestaurantCreditNoPendingRequests')} detail={t('adminRestaurantCreditNoPendingRequestsText')} /></div> : <div className="mt-5 space-y-3">{pendingRequests.slice(0, 8).map((request) => <div key={request.id} className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/35 dark:bg-gray-950/35 p-4"><div className="flex flex-wrap items-start justify-between gap-3"><div><div className="flex flex-wrap items-center gap-2"><StatusBadge status={request.status} /><span className="text-base font-semibold text-gray-900 dark:text-white">{money(request.amountCents, request.currencyCode)}</span></div><p className="mt-2 text-sm text-gray-700 dark:text-gray-300">{request.customerName || request.customerEmail || shortId(request.customerId)}</p><p className="mt-1 text-xs text-gray-500">{request.restaurantName || shortId(request.restaurantId)} · requested by {request.requestedByName || shortId(request.requestedByUserId)} · {dateTime(request.createdAt, t)}</p>{request.note && <p className="mt-2 text-xs leading-5 text-gray-500">{request.note}</p>}</div><div className="flex shrink-0 gap-2"><button type="button" onClick={() => openModal({ kind: 'decline', title: t('adminRestaurantCreditDeclineLoad'), request, reason: '' })} className="rounded-lg border border-red-500/30 px-3 py-2 text-xs font-semibold text-fg-red hover:bg-red-500/10">{t('adminRestaurantCreditDecline')}</button><button type="button" onClick={() => openModal({ kind: 'approve', title: t('adminRestaurantCreditApproveLoad'), request, approvalNote: '' })} className="rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500">{t('common.approve')}</button></div></div></div>)}</div>}</section>
         <section className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5"><SectionHeader eyebrow={t('adminRestaurantCreditAuditStream')} title={t('adminRestaurantCreditRecentActivity')} detail={t('adminRestaurantCreditRecentActivityText')} />{!data?.recentActivity?.length ? <div className="mt-5"><EmptyState title={t('adminRestaurantCreditNoActivityYet')} detail={t('adminRestaurantCreditNoActivityYetText')} /></div> : <div className="mt-5 space-y-2">{data.recentActivity.slice(0, 10).map((entry) => <div key={entry.id} className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/35 dark:bg-gray-950/35 p-3"><div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><span className="text-sm font-semibold text-gray-900 dark:text-white">{entry.entryType}</span><span className="text-xs text-gray-600">{entry.customerName || shortId(entry.customerId)} · {entry.restaurantName || shortId(entry.restaurantId)}</span></div><p className="mt-1 truncate text-xs text-gray-500">{entry.description || t('adminRestaurantCreditNoDescription')} · {dateTime(entry.createdAt, t)}</p></div><span className="whitespace-nowrap text-sm font-semibold text-gray-700 dark:text-gray-200">{money(entry.amountCents, entry.currencyCode)}</span></div>)}</div>}</section>
       </div>
 
-      <div className="flex items-start gap-3 rounded-2xl border border-sky-500/20 bg-sky-950/20 p-4 text-sm leading-6 text-sky-200"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-sky-300" /><p><span className="font-semibold">{t('adminRestaurantCreditControlBoundary')}:</span> {t('adminRestaurantCreditControlBoundaryText')}</p></div>
+      <div className="flex items-start gap-3 rounded-2xl border border-sky-500/20 bg-sky-950/20 p-4 text-sm leading-6 text-fg-sky-strong"><ShieldCheck className="mt-0.5 h-5 w-5 shrink-0 text-fg-sky" /><p><span className="font-semibold">{t('adminRestaurantCreditControlBoundary')}:</span> {t('adminRestaurantCreditControlBoundaryText')}</p></div>
 
       <ConfirmDialog modal={modal} busy={actionBusy} error={actionError} onClose={() => { if (!actionBusy) setModal(null); }} onChange={(changes) => setModal((current) => ({ ...current, ...changes }))} onConfirm={runAction} />
       <AdminActionDialog dialog={dialog} onResolve={resolveDialog} />

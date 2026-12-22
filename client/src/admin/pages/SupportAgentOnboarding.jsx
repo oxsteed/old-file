@@ -59,7 +59,7 @@ function StepPill({ stepNumber, title, active, complete, onClick }) {
         active
           ? 'border-orange-500/40 bg-orange-500/10 text-white'
           : complete
-            ? 'border-green-500/25 bg-green-500/10 text-green-200'
+            ? 'border-green-500/25 bg-green-500/10 text-fg-green-strong'
             : 'border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 text-gray-600 dark:text-gray-400'
       }`}
     >
@@ -206,21 +206,21 @@ export default function SupportAgentOnboarding() {
             label: t('adminSupportOnboarding.statAvailability'),
             value: t('adminSupportOnboarding.availabilityValue', { start: formData.availability_start, end: formData.availability_end }),
             detail: t('adminSupportOnboarding.statAvailabilityDetail'),
-            tone: 'text-blue-300',
+            tone: 'text-fg-blue',
           },
           {
             icon: Globe2,
             label: t('adminSupportOnboarding.statTimezone'),
             value: formData.timezone,
             detail: t('adminSupportOnboarding.statTimezoneDetail'),
-            tone: 'text-orange-300',
+            tone: 'text-fg-orange',
           },
           {
             icon: Languages,
             label: t('adminSupportOnboarding.statLanguages'),
             value: formData.languages.length,
             detail: t('adminSupportOnboarding.statLanguagesDetail'),
-            tone: 'text-green-300',
+            tone: 'text-fg-green',
           },
         ]}
       />
@@ -247,10 +247,10 @@ export default function SupportAgentOnboarding() {
       {error && (
         <div className="rounded-[24px] border border-red-700/50 bg-red-900/20 p-5">
           <div className="flex items-start gap-3">
-            <AlertCircle className="mt-0.5 text-red-400" size={20} />
+            <AlertCircle className="mt-0.5 text-fg-red-muted" size={20} />
             <div>
-              <div className="font-medium text-red-300">{t('adminSupportOnboarding.onboardingErrorTitle')}</div>
-              <div className="mt-1 text-sm leading-6 text-red-200">{error}</div>
+              <div className="font-medium text-fg-red">{t('adminSupportOnboarding.onboardingErrorTitle')}</div>
+              <div className="mt-1 text-sm leading-6 text-fg-red-strong">{error}</div>
             </div>
           </div>
         </div>
@@ -388,7 +388,7 @@ export default function SupportAgentOnboarding() {
                         onClick={() => handleSkillToggle(skill)}
                         className={`rounded-full border px-3 py-2 text-sm capitalize transition ${
                           formData.skills.includes(skill)
-                            ? 'border-orange-500/30 bg-orange-500/10 text-orange-300'
+                            ? 'border-orange-500/30 bg-orange-500/10 text-fg-orange'
                             : 'border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600'
                         }`}
                       >
@@ -406,7 +406,7 @@ export default function SupportAgentOnboarding() {
                         onClick={() => handleLanguageToggle(lang)}
                         className={`rounded-full border px-3 py-2 text-sm transition ${
                           formData.languages.includes(lang)
-                            ? 'border-blue-500/30 bg-blue-500/10 text-blue-300'
+                            ? 'border-blue-500/30 bg-blue-500/10 text-fg-blue'
                             : 'border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600'
                         }`}
                       >
@@ -505,7 +505,7 @@ export default function SupportAgentOnboarding() {
               </div>
               <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 p-4">
                 <div className="flex items-start gap-3">
-                  <CheckCircle size={18} className="mt-0.5 text-green-300" />
+                  <CheckCircle size={18} className="mt-0.5 text-fg-green" />
                   <div className="text-sm leading-6 text-gray-500">
                     {t('adminSupportOnboarding.snapshotTip')}
                   </div>

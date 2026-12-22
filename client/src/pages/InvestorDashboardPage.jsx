@@ -59,7 +59,7 @@ function DeltaBadge({ value }) {
   const up = value >= 0;
   return (
     <span className={`inline-flex items-center gap-0.5 text-xs font-medium px-1.5 py-0.5 rounded-full
-      ${up ? 'bg-emerald-500/15 text-emerald-400' : 'bg-red-500/15 text-red-400'}`}>
+      ${up ? 'bg-emerald-500/15 text-fg-emerald-muted' : 'bg-red-500/15 text-fg-red-muted'}`}>
       {up ? <ChevronUp size={11} /> : <ChevronDown size={11} />}
       {Math.abs(value)}%
     </span>
@@ -68,11 +68,11 @@ function DeltaBadge({ value }) {
 
 function KpiCard({ icon: Icon, label, value, sub, deltaPct, loading, accent = 'emerald' }) {
   const colors = {
-    emerald: 'text-emerald-400 bg-emerald-500/10 border-emerald-500/20',
-    orange: 'text-orange-400  bg-orange-500/10  border-orange-500/20',
-    blue: 'text-blue-400    bg-blue-500/10    border-blue-500/20',
-    purple: 'text-purple-400  bg-purple-500/10  border-purple-500/20',
-    rose: 'text-rose-400    bg-rose-500/10    border-rose-500/20',
+    emerald: 'text-fg-emerald-muted bg-emerald-500/10 border-emerald-500/20',
+    orange: 'text-fg-orange-muted  bg-orange-500/10  border-orange-500/20',
+    blue: 'text-fg-blue-muted    bg-blue-500/10    border-blue-500/20',
+    purple: 'text-fg-purple-muted  bg-purple-500/10  border-purple-500/20',
+    rose: 'text-fg-rose-muted    bg-rose-500/10    border-rose-500/20',
   };
   const c = colors[accent] ?? colors.emerald;
   return (
@@ -157,7 +157,7 @@ function AreaChart({ rows = [], height = 120, noDataLabel, series }) {
       </svg>
       <div className="flex gap-4 mt-1">
         {series.map(s => (
-          <span key={s.key} className="flex items-center gap-1 text-xs text-gray-400">
+          <span key={s.key} className="flex items-center gap-1 text-xs text-fg-gray-muted">
             <span className="inline-block w-2 h-2 rounded-full" style={{ background: s.color }} />
             {s.label}
           </span>
@@ -193,8 +193,8 @@ function PipelineRow({ status, count, total, labels }) {
 
   return (
     <div className="flex items-center gap-3">
-      <Icon size={14} className="text-gray-400 shrink-0" />
-      <p className="text-sm leading-tight text-gray-300 w-32 shrink-0">{label}</p>
+      <Icon size={14} className="text-fg-gray-muted shrink-0" />
+      <p className="text-sm leading-tight text-fg-gray w-32 shrink-0">{label}</p>
       <div className="flex-1 h-1.5 rounded-full bg-gray-800">
         <div className={`h-full rounded-full ${c.color}`} style={{ width: `${barW}%` }} />
       </div>
@@ -211,10 +211,10 @@ function DatasetRecoveryNote({ dataset }) {
   const { t } = useTranslation();
   return (
     <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-3">
-      <p className="text-xs text-gray-300 leading-relaxed">
+      <p className="text-xs text-fg-gray leading-relaxed">
         {t('investorDashboard.datasetRecovery.copy', { dataset: t(`investorDashboard.entityReporting.datasets.labels.${dataset}`) })}
       </p>
-      <Link to="/settings/applications" className="mt-1 inline-block text-xs font-semibold text-orange-400 hover:text-orange-300">
+      <Link to="/settings/applications" className="mt-1 inline-block text-xs font-semibold text-fg-orange-muted hover:text-fg-orange">
         {t('investorDashboard.datasetRecovery.action')}
       </Link>
     </div>
@@ -363,7 +363,7 @@ export default function InvestorDashboardPage() {
           {/* ── Header ─────────────────────────────────────────────── */}
           <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
             <div>
-              <p className="text-xs uppercase tracking-widest text-emerald-400">{t('investorDashboard.header.mode')}</p>
+              <p className="text-xs uppercase tracking-widest text-fg-emerald-muted">{t('investorDashboard.header.mode')}</p>
               <h1 className="text-2xl font-bold mt-0.5">{t('investorDashboard.header.title')}</h1>
             </div>
             <div className="flex items-center gap-2">
@@ -376,7 +376,7 @@ export default function InvestorDashboardPage() {
                     className={`px-3 py-1.5 transition-colors ${
                       period === p.key
                         ? 'bg-emerald-600 text-white font-semibold'
-                        : 'text-gray-400 hover:text-white'
+                        : 'text-fg-gray-muted hover:text-white'
                     }`} data-track="ui.183b878c73.1"
                   >
                     {p.label}
@@ -385,7 +385,7 @@ export default function InvestorDashboardPage() {
               </div>
               <button
                 onClick={() => load(period)}
-                className="p-2 rounded-xl bg-gray-900 border border-gray-800 text-gray-400 hover:text-white"
+                className="p-2 rounded-xl bg-gray-900 border border-gray-800 text-fg-gray-muted hover:text-white"
                 title={t('investorDashboard.actions.refresh')} data-track="ui.183b878c73.2"
               >
                 <RefreshCw size={15} className={loading ? 'animate-spin' : ''} />
@@ -399,17 +399,17 @@ export default function InvestorDashboardPage() {
           {error && (errorCode === 'investor_audience_required' || errorCode === 'access_required' || errorCode === 'investor_dataset_not_granted') ? (
             <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
               <p className="text-sm font-semibold text-white">{t('investorDashboard.scopeRecovery.title')}</p>
-              <p className="mt-1 text-sm text-gray-300 leading-relaxed">
+              <p className="mt-1 text-sm text-fg-gray leading-relaxed">
                 {errorDataset
                   ? t('investorDashboard.scopeRecovery.copyDataset', { dataset: t(`investorDashboard.entityReporting.datasets.labels.${errorDataset}`) })
                   : t('investorDashboard.scopeRecovery.copy')}
               </p>
-              <Link to="/settings/applications" className="mt-2 inline-block text-sm font-semibold text-orange-400 hover:text-orange-300">
+              <Link to="/settings/applications" className="mt-2 inline-block text-sm font-semibold text-fg-orange-muted hover:text-fg-orange">
                 {t('investorDashboard.scopeRecovery.action')}
               </Link>
             </div>
           ) : error ? (
-            <div className="rounded-xl bg-red-500/10 border border-red-500/20 text-red-400 text-sm p-3">
+            <div className="rounded-xl bg-red-500/10 border border-red-500/20 text-fg-red-muted text-sm p-3">
               {error}
             </div>
           ) : null}
@@ -418,8 +418,8 @@ export default function InvestorDashboardPage() {
           {reportingOnly && (
             <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
               <p className="text-sm font-semibold text-white">{t('investorDashboard.reportingOnly.title')}</p>
-              <p className="mt-1 text-sm text-gray-300 leading-relaxed">{t('investorDashboard.reportingOnly.copy')}</p>
-              <Link to="/invest" className="mt-2 inline-block text-sm font-semibold text-orange-400 hover:text-orange-300">
+              <p className="mt-1 text-sm text-fg-gray leading-relaxed">{t('investorDashboard.reportingOnly.copy')}</p>
+              <Link to="/invest" className="mt-2 inline-block text-sm font-semibold text-fg-orange-muted hover:text-fg-orange">
                 {t('investorDashboard.reportingOnly.action')}
               </Link>
             </div>
@@ -427,7 +427,7 @@ export default function InvestorDashboardPage() {
 
           {/* G-45: KPIs are platform totals, not position reporting. */}
           {!loading && kpiScope?.type === 'platform_wide' && (
-            <p className="text-xs text-gray-400">{t('investorDashboard.scope.platformWide')}</p>
+            <p className="text-xs text-fg-gray-muted">{t('investorDashboard.scope.platformWide')}</p>
           )}
 
           {/* G-45 (D-1320): position-scoped KPIs. Jobs, revenue, GMV,
@@ -436,8 +436,8 @@ export default function InvestorDashboardPage() {
               platform-wide and are labeled as such. */}
           {!loading && kpiScope?.type === 'position' && (
             <>
-              <p className="text-xs text-gray-400">{t('investorDashboard.scope.position', { count: kpiScope.entityIds?.length ?? 0 })}</p>
-              <p className="text-xs text-gray-400">{t('investorDashboard.scope.positionPlatformWide')}</p>
+              <p className="text-xs text-fg-gray-muted">{t('investorDashboard.scope.position', { count: kpiScope.entityIds?.length ?? 0 })}</p>
+              <p className="text-xs text-fg-gray-muted">{t('investorDashboard.scope.positionPlatformWide')}</p>
             </>
           )}
 
@@ -446,12 +446,12 @@ export default function InvestorDashboardPage() {
               partial read names the sources that could not be loaded, so
               a zero below is never mistaken for a real value. */}
           {!loading && kpiFreshness?.state === 'current' && kpiFreshness.computedAt && (
-            <p className="text-xs text-gray-400">{t('investorDashboard.freshness.current', { date: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(kpiFreshness.computedAt)) })}</p>
+            <p className="text-xs text-fg-gray-muted">{t('investorDashboard.freshness.current', { date: new Intl.DateTimeFormat(i18n.language, { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(kpiFreshness.computedAt)) })}</p>
           )}
           {!loading && kpiFreshness?.state === 'partial' && (
             <div className="rounded-2xl border border-amber-500/40 bg-amber-500/10 p-4">
               <p className="text-sm font-semibold text-white">{t('investorDashboard.freshness.partialTitle')}</p>
-              <p className="mt-1 text-sm text-gray-300 leading-relaxed">
+              <p className="mt-1 text-sm text-fg-gray leading-relaxed">
                 {t('investorDashboard.freshness.partialCopy', { sources: (kpiFreshness.unavailableSources ?? []).map((source) => t(`investorDashboard.freshness.sources.${source}`)).join(', ') })}
               </p>
             </div>
@@ -493,7 +493,7 @@ export default function InvestorDashboardPage() {
             {/* Revenue chart */}
             <div className="lg:col-span-2 rounded-2xl border border-gray-800 bg-gray-900 p-5">
               <div className="flex items-center justify-between mb-3">
-                <h2 className="font-semibold text-sm text-gray-200">{t('investorDashboard.charts.revenueBySource')}</h2>
+                <h2 className="font-semibold text-sm text-fg-gray-strong">{t('investorDashboard.charts.revenueBySource')}</h2>
                 <BarChart2 size={15} className="text-gray-500" />
               </div>
               {loading
@@ -514,17 +514,17 @@ export default function InvestorDashboardPage() {
             {/* Franchise pipeline */}
             <div className="rounded-2xl border border-gray-800 bg-gray-900 p-5">
               <div className="flex items-center justify-between mb-4">
-                <h2 className="font-semibold text-sm text-gray-200">{t('investorDashboard.pipeline.title')}</h2>
+                <h2 className="font-semibold text-sm text-fg-gray-strong">{t('investorDashboard.pipeline.title')}</h2>
                 <GitBranch size={15} className="text-gray-500" />
               </div>
               {/* G-45: franchise pipeline is scoped to the investor's positions. */}
               {!loading && franchise?.scope?.type === 'position' && (
-                <p className="text-xs text-gray-400 mb-3">
+                <p className="text-xs text-fg-gray-muted mb-3">
                   {t('investorDashboard.scope.position', { count: franchise.scope.entityIds?.length ?? 0 })}
                 </p>
               )}
               {!loading && franchise?.scope?.type === 'platform_wide' && (
-                <p className="text-xs text-gray-400 mb-3">{t('investorDashboard.scope.platformWide')}</p>
+                <p className="text-xs text-fg-gray-muted mb-3">{t('investorDashboard.scope.platformWide')}</p>
               )}
               {loading
                 ? <div className="space-y-3">{[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-4" />)}</div>
@@ -558,7 +558,7 @@ export default function InvestorDashboardPage() {
             {/* Weekly job trend */}
             <div className="rounded-2xl border border-gray-800 bg-gray-900 p-5">
               <div className="flex items-center justify-between mb-3">
-                <h2 className="font-semibold text-sm text-gray-200">{t('investorDashboard.trends.weekly')}</h2>
+                <h2 className="font-semibold text-sm text-fg-gray-strong">{t('investorDashboard.trends.weekly')}</h2>
                 <TrendingUp size={15} className="text-gray-500" />
               </div>
               {loading
@@ -578,7 +578,7 @@ export default function InvestorDashboardPage() {
             {/* Top categories */}
             <div className="lg:col-span-2 rounded-2xl border border-gray-800 bg-gray-900 p-5">
               <div className="flex items-center justify-between mb-3">
-                <h2 className="font-semibold text-sm text-gray-200">{t('investorDashboard.charts.topCategories')}</h2>
+                <h2 className="font-semibold text-sm text-fg-gray-strong">{t('investorDashboard.charts.topCategories')}</h2>
                 <Zap size={15} className="text-gray-500" />
               </div>
               {loading
@@ -599,10 +599,10 @@ export default function InvestorDashboardPage() {
                       <tbody>
                         {(supDem?.categories ?? []).slice(0, 8).map(cat => (
                           <tr key={cat.category} className="border-b border-gray-800/50">
-                            <td className="py-1.5 text-gray-200">{cat.category}</td>
-                            <td className="py-1.5 text-right text-gray-300">{fmt(cat.total)}</td>
-                            <td className="py-1.5 text-right text-emerald-400">{fmt(cat.completed)}</td>
-                            <td className="py-1.5 text-right text-gray-400">{cat.avg_bids ?? '—'}</td>
+                            <td className="py-1.5 text-fg-gray-strong">{cat.category}</td>
+                            <td className="py-1.5 text-right text-fg-gray">{fmt(cat.total)}</td>
+                            <td className="py-1.5 text-right text-fg-emerald-muted">{fmt(cat.completed)}</td>
+                            <td className="py-1.5 text-right text-fg-gray-muted">{cat.avg_bids ?? '—'}</td>
                           </tr>
                         ))}
                         {!(supDem?.categories?.length) && (
@@ -620,7 +620,7 @@ export default function InvestorDashboardPage() {
 
           {/* ── User health summary ─────────────────────────────────── */}
           <div className="rounded-2xl border border-gray-800 bg-gray-900 p-5">
-            <h2 className="font-semibold text-sm text-gray-200 mb-4">{t('investorDashboard.users.title')}</h2>
+            <h2 className="font-semibold text-sm text-fg-gray-strong mb-4">{t('investorDashboard.users.title')}</h2>
             {loading
               ? <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{[1, 2, 3, 4].map(i => <Skeleton key={i} className="h-12" />)}</div>
               : (

@@ -27,7 +27,7 @@ function FeatureItem({ icon, title, sub }) {
       </div>
       <div>
         <p className="text-on-solid font-semibold text-sm leading-snug">{title}</p>
-        <p className="text-orange-100/80 text-sm mt-0.5 leading-relaxed">{sub}</p>
+        <p className="text-fg-orange-strong/80 text-sm mt-0.5 leading-relaxed">{sub}</p>
       </div>
     </div>
   );
@@ -283,7 +283,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
                 <h1 className="text-on-solid font-black tracking-tight leading-none"
                   style={{ fontSize: '2.75rem' }}>OxSteed</h1>
                 <div className="w-10 h-0.5 my-2" style={{ background: 'rgba(255,255,255,0.35)' }} />
-                <p className="text-orange-100 text-sm font-medium">{t('login.brandTagline')}</p>
+                <p className="text-fg-orange-strong text-sm font-medium">{t('login.brandTagline')}</p>
               </div>
             </div>
 
@@ -307,7 +307,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
             </div>
 
             {/* Footer */}
-            <p className="text-orange-100 text-xs">
+            <p className="text-fg-orange-strong text-xs">
               {t('login.copyright', { year: new Date().getFullYear() })}
             </p>
           </div>
@@ -319,7 +319,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
 
             {/* Mobile wordmark */}
             <div className="hidden lg:block text-center">
-              <h1 className="text-3xl font-bold text-orange-500">OxSteed</h1>
+              <h1 className="text-3xl font-bold text-fg-orange-muted">OxSteed</h1>
               <p className="text-[var(--color-text-faint)] mt-1">{t('login.brandTagline')}</p>
             </div>
 
@@ -337,13 +337,13 @@ export default function Login({ embedded = false, returnTo } = {}) {
               {mfaToken ? (
                 <div className="space-y-4">
                   <div className="rounded-xl border border-orange-500/30 bg-orange-500/10 p-4 flex gap-3">
-                    <ShieldCheck className="mt-0.5 flex-shrink-0 text-orange-400" size={22} />
+                    <ShieldCheck className="mt-0.5 flex-shrink-0 text-fg-orange-muted" size={22} />
                     <p className="text-sm leading-relaxed text-[var(--color-text-muted)]">
                       {t('login.twoFactorHint')}
                     </p>
                   </div>
                   <div>
-                    <label htmlFor="two-factor-code" className="block text-sm font-medium text-gray-300 mb-1.5">
+                    <label htmlFor="two-factor-code" className="block text-sm font-medium text-fg-gray mb-1.5">
                       {t('login.twoFactorCodeLabel')}
                     </label>
                     <input
@@ -363,7 +363,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
                   <button
                     type="button"
                     onClick={resetTwoFactor}
-                    className="text-sm font-medium text-orange-400 hover:text-orange-300 transition" data-track-private
+                    className="text-sm font-medium text-fg-orange-muted hover:text-fg-orange transition" data-track-private
                   >
                     {t('login.twoFactorBack')}
                   </button>
@@ -373,7 +373,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
 
               {/* Email */}
               <div>
-                <label htmlFor="email" className="block text-sm font-medium text-gray-300 mb-1.5">
+                <label htmlFor="email" className="block text-sm font-medium text-fg-gray mb-1.5">
                   {t('auth.email')}
                 </label>
                 <input
@@ -391,10 +391,10 @@ export default function Login({ embedded = false, returnTo } = {}) {
               {/* Password */}
               <div>
                 <div className="flex items-center justify-between mb-1.5">
-                  <label htmlFor="password" className="block text-sm font-medium text-gray-300">
+                  <label htmlFor="password" className="block text-sm font-medium text-fg-gray">
                     {t('auth.password')}
                   </label>
-                  <Link to="/forgot-password" className="text-sm text-orange-500 hover:text-orange-400 transition">
+                  <Link to="/forgot-password" className="text-sm text-fg-orange-muted hover:text-fg-orange-muted transition">
                     {t('auth.forgotPassword')}
                   </Link>
                 </div>
@@ -412,7 +412,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
                   <button
                     type="button"
                     onClick={() => setShowPassword(!showPassword)}
-                    className="absolute right-0 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-800 hover:text-gray-300 transition"
+                    className="absolute right-0 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-lg text-gray-500 hover:bg-gray-800 hover:text-fg-gray transition"
                     aria-label={showPassword ? t('login.hidePassword') : t('login.showPassword')} data-track-private
                   >
                     {showPassword ? <EyeOff size={18} /> : <Eye size={18} />}
@@ -430,16 +430,16 @@ export default function Login({ embedded = false, returnTo } = {}) {
                     type="checkbox"
                     checked={termsAgreed}
                     onChange={(e) => setTermsAgreed(e.target.checked)}
-                    className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-gray-600 bg-gray-800 text-orange-500 focus:ring-orange-500 focus:ring-offset-gray-950 cursor-pointer"
+                    className="mt-0.5 h-4 w-4 flex-shrink-0 rounded border-gray-600 bg-gray-800 text-fg-orange-muted focus:ring-orange-500 focus:ring-offset-gray-950 cursor-pointer"
                     aria-required="true" data-track-private
                   />
-                  <label htmlFor="terms-agree" className="text-sm text-gray-300 leading-relaxed cursor-pointer select-none">
+                  <label htmlFor="terms-agree" className="text-sm text-fg-gray leading-relaxed cursor-pointer select-none">
                     {t('login.termsAgreeLabel')}{' '}
                     <Link
                       to="/terms"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-orange-400 hover:text-orange-300 underline underline-offset-2"
+                      className="text-fg-orange-muted hover:text-fg-orange underline underline-offset-2"
                       onClick={(e) => e.stopPropagation()}
                     >
                       {t('login.termsLink')}
@@ -449,7 +449,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
                       to="/privacy"
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="text-orange-400 hover:text-orange-300 underline underline-offset-2"
+                      className="text-fg-orange-muted hover:text-fg-orange underline underline-offset-2"
                       onClick={(e) => e.stopPropagation()}
                     >
                       {t('login.privacyLink')}
@@ -461,7 +461,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
                 <div>
                   <label
                     htmlFor="signature-name"
-                    className="block text-sm font-medium text-gray-300 mb-1.5"
+                    className="block text-sm font-medium text-fg-gray mb-1.5"
                   >
                     {t('login.signatureLabel')}
                   </label>
@@ -477,7 +477,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
                     aria-describedby="signature-hint"
                   />
                   {signatureName.trim().length > 0 && !isValidSignatureName(signatureName) ? (
-                    <p id="signature-hint" className="mt-1.5 text-xs text-orange-400 leading-relaxed" role="alert">
+                    <p id="signature-hint" className="mt-1.5 text-xs text-fg-orange-muted leading-relaxed" role="alert">
                       {t('login.signatureFullNameRequired')}
                     </p>
                   ) : (
@@ -488,12 +488,12 @@ export default function Login({ embedded = false, returnTo } = {}) {
                 </div>
               </div>
 
-              <label className="flex items-center gap-3 text-sm text-gray-300 cursor-pointer select-none">
+              <label className="flex items-center gap-3 text-sm text-fg-gray cursor-pointer select-none">
                 <input
                   type="checkbox"
                   checked={rememberMe}
                   onChange={(e) => setRememberMe(e.target.checked)}
-                  className="h-4 w-4 rounded border-gray-600 bg-gray-800 text-orange-500 focus:ring-orange-500 focus:ring-offset-gray-950" data-track-private
+                  className="h-4 w-4 rounded border-gray-600 bg-gray-800 text-fg-orange-muted focus:ring-orange-500 focus:ring-offset-gray-950" data-track-private
                 />
                 {t('login.rememberMe')}
               </label>
@@ -539,7 +539,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
               <div className="flex justify-center pt-1">
                 <Link
                   to={kitchenPairHref}
-                  className="text-sm text-orange-500 hover:text-orange-400 transition"
+                  className="text-sm text-fg-orange-muted hover:text-fg-orange-muted transition"
                 >
                   {t('login.pairKitchenDisplayInstead')}
                 </Link>
@@ -560,7 +560,7 @@ export default function Login({ embedded = false, returnTo } = {}) {
             <div className="hidden lg:flex justify-center">
               <Link
                 to="/join"
-                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 border border-orange-500 text-orange-500 hover:bg-orange-500 hover:text-white font-medium rounded-xl transition-all duration-200"
+                className="w-full flex items-center justify-center gap-2 py-2.5 px-4 border border-orange-500 text-fg-orange-muted hover:bg-orange-500 hover:text-white font-medium rounded-xl transition-all duration-200"
               >
                 {t('login.joinOxSteed', { defaultValue: 'Join OxSteed' })}
                 <ArrowRight size={16} />

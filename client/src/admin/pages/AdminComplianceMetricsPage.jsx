@@ -40,9 +40,9 @@ const normalizeAcceptanceRate = (rate, totalUsers = 0) => {
 function AcceptanceCard({ title, percentage, accepted, total, acceptedDate }) {
   const { t } = useTranslation();
   const getStatus = (pct) => {
-    if (pct >= 90) return { color: 'bg-green-500/20', textColor: 'text-green-400', icon: '✓' };
-    if (pct >= 80) return { color: 'bg-yellow-500/20', textColor: 'text-yellow-400', icon: '⚠' };
-    return { color: 'bg-red-500/20', textColor: 'text-red-400', icon: '!' };
+    if (pct >= 90) return { color: 'bg-green-500/20', textColor: 'text-fg-green-muted', icon: '✓' };
+    if (pct >= 80) return { color: 'bg-yellow-500/20', textColor: 'text-fg-yellow-muted', icon: '⚠' };
+    return { color: 'bg-red-500/20', textColor: 'text-fg-red-muted', icon: '!' };
   };
 
   const status = getStatus(percentage);
@@ -90,12 +90,12 @@ function DocumentStatusColumn({ title, count, docs, status }) {
   }[status] || 'bg-gray-700/20';
 
   const textColor = {
-    created: 'text-blue-400',
-    draft: 'text-blue-400',
-    in_review: 'text-yellow-400',
-    inReview: 'text-yellow-400',
-    approved: 'text-purple-400',
-    published: 'text-green-400',
+    created: 'text-fg-blue-muted',
+    draft: 'text-fg-blue-muted',
+    in_review: 'text-fg-yellow-muted',
+    inReview: 'text-fg-yellow-muted',
+    approved: 'text-fg-purple-muted',
+    published: 'text-fg-green-muted',
   }[status] || 'text-gray-600 dark:text-gray-400';
 
   return (
@@ -125,9 +125,9 @@ function DocumentStatusColumn({ title, count, docs, status }) {
 
 function AlertBox({ type, title, message, action }) {
   const styles = {
-    danger: 'bg-red-500/20 border-red-500/50 text-red-300',
-    warning: 'bg-yellow-500/20 border-yellow-500/50 text-yellow-300',
-    info: 'bg-blue-500/20 border-blue-500/50 text-blue-300',
+    danger: 'bg-red-500/20 border-red-500/50 text-fg-red',
+    warning: 'bg-yellow-500/20 border-yellow-500/50 text-fg-yellow',
+    info: 'bg-blue-500/20 border-blue-500/50 text-fg-blue',
   };
 
   const icons = {
@@ -319,7 +319,7 @@ export default function AdminComplianceMetricsPage() {
               </div>
               <div className="text-right">
                 <p className="text-gray-600 dark:text-gray-400 text-sm">Pending</p>
-                <p className="text-yellow-400 text-2xl font-bold">{ccpaPendingCount || 0}</p>
+                <p className="text-fg-yellow-muted text-2xl font-bold">{ccpaPendingCount || 0}</p>
               </div>
             </div>
             <div className="border-t border-gray-300 dark:border-gray-700 pt-3">

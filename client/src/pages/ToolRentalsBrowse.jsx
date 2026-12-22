@@ -113,7 +113,7 @@ const FilterDrawer = ({ open, onClose, children, activeCount }) => {
           </h2>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
+            className="p-1.5 rounded-lg text-fg-gray-muted hover:text-white hover:bg-gray-800 transition-colors"
             aria-label={t('common.close')} data-track="ui.654f39ee89.1"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -155,8 +155,8 @@ const ToolTileGrid = ({ tiles, selectedId, onSelect }) => {
                 title={tile.desc}
                 className={`flex flex-col items-center gap-1.5 px-2 py-3 rounded-xl border text-center transition-all ${
                   active
-                    ? 'bg-brand-500/20 border-brand-500 text-brand-300 shadow-sm shadow-brand-500/20'
-                    : 'bg-gray-800/60 border-gray-700 text-gray-400 hover:bg-gray-800 hover:border-gray-600 hover:text-gray-200'
+                    ? 'bg-brand-500/20 border-brand-500 text-fg-brand shadow-sm shadow-brand-500/20'
+                    : 'bg-gray-800/60 border-gray-700 text-fg-gray-muted hover:bg-gray-800 hover:border-gray-600 hover:text-fg-gray-strong'
                 }`} data-track="ui.654f39ee89.3"
               >
                 <span className="text-xl leading-none" aria-hidden="true">{tile.icon}</span>
@@ -178,7 +178,7 @@ const SubTypeStrip = ({ tile, selectedSubTypes, onToggleSubType, onClearTile }) 
   return (
     <div className="bg-gray-950 border-b border-gray-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center gap-3 flex-wrap">
-        <span className="text-xs font-semibold text-brand-400 whitespace-nowrap flex items-center gap-1.5">
+        <span className="text-xs font-semibold text-fg-brand-muted whitespace-nowrap flex items-center gap-1.5">
           <span aria-hidden="true">{tile.icon}</span>
           {tile.label}
         </span>
@@ -196,7 +196,7 @@ const SubTypeStrip = ({ tile, selectedSubTypes, onToggleSubType, onClearTile }) 
                 className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
                   active
                     ? 'bg-brand-500 border-brand-500 text-white'
-                    : 'bg-gray-800 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200'
+                    : 'bg-gray-800 border-gray-700 text-fg-gray-muted hover:border-gray-500 hover:text-fg-gray-strong'
                 }`} data-track="ui.654f39ee89.4"
               >
                 {displayLabel}
@@ -206,7 +206,7 @@ const SubTypeStrip = ({ tile, selectedSubTypes, onToggleSubType, onClearTile }) 
         </div>
         <button
           onClick={onClearTile}
-          className="ml-auto text-xs text-gray-600 hover:text-gray-400 flex items-center gap-1 transition-colors whitespace-nowrap"
+          className="ml-auto text-xs text-gray-600 hover:text-fg-gray-muted flex items-center gap-1 transition-colors whitespace-nowrap"
           aria-label={t('toolRentalsDir.clearFilter')} data-track="ui.654f39ee89.5"
         >
           <X className="w-3 h-3" aria-hidden="true" />
@@ -239,15 +239,15 @@ const DirectoryHero = ({ searchValue, onSearch, categoryChips, suggestTiles, fil
         <div className="flex flex-col lg:flex-row lg:items-start lg:justify-between gap-6">
           <div className="max-w-2xl">
             <div className="flex items-center gap-2 mb-3">
-              <Sparkles className="w-4 h-4 text-brand-400" aria-hidden="true" />
-              <span className="text-xs font-semibold text-brand-400 uppercase tracking-widest">
+              <Sparkles className="w-4 h-4 text-fg-brand-muted" aria-hidden="true" />
+              <span className="text-xs font-semibold text-fg-brand-muted uppercase tracking-widest">
                 {t('toolRentalsDir.heroEyebrow')}
               </span>
             </div>
             <h1 className="text-3xl sm:text-4xl font-bold text-white leading-tight">
               {t('toolRentalsDir.heroTitle')}
             </h1>
-            <p className="text-gray-400 mt-2 text-base leading-relaxed">
+            <p className="text-fg-gray-muted mt-2 text-base leading-relaxed">
               {t('toolRentalsDir.heroSubtitle')}
             </p>
 
@@ -276,7 +276,7 @@ const DirectoryHero = ({ searchValue, onSearch, categoryChips, suggestTiles, fil
                   key={key}
                   type="button"
                   onClick={() => onSearch(key)}
-                  className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-full text-xs text-gray-300 hover:text-white transition-colors" data-track="ui.654f39ee89.6"
+                  className="px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-full text-xs text-fg-gray hover:text-white transition-colors" data-track="ui.654f39ee89.6"
                 >
                   {label}
                 </button>
@@ -719,7 +719,7 @@ const ToolRentalsBrowse = () => {
       <div className="lg:hidden sticky top-0 z-20 bg-gray-950/95 backdrop-blur border-b border-gray-800 px-4 py-2.5 flex items-center gap-3">
         <button
           onClick={() => setDrawerOpen(true)}
-          className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gray-800 border border-gray-700 text-sm text-gray-200 hover:bg-gray-700 transition-colors"
+          className="flex items-center gap-2 px-4 py-2 rounded-xl bg-gray-800 border border-gray-700 text-sm text-fg-gray-strong hover:bg-gray-700 transition-colors"
           aria-label={
             activeFilterCount > 0
               ? t('toolRentalsDir.openFiltersAria', {
@@ -798,11 +798,11 @@ const ToolRentalsBrowse = () => {
             ) : loadState === 'error' ? (
               <div className="flex flex-col items-center justify-center gap-5 py-16 px-6 text-center">
                 <div className="w-16 h-16 rounded-full bg-rose-900/30 border border-rose-800/40 flex items-center justify-center">
-                  <Wrench className="w-7 h-7 text-rose-400" aria-hidden="true" />
+                  <Wrench className="w-7 h-7 text-fg-rose-muted" aria-hidden="true" />
                 </div>
                 <div>
                   <p className="text-lg font-semibold text-white mb-1">{t('errors.generic')}</p>
-                  <p className="text-sm text-gray-400 max-w-sm leading-relaxed">{t('toolRentalsDir.loadError')}</p>
+                  <p className="text-sm text-fg-gray-muted max-w-sm leading-relaxed">{t('toolRentalsDir.loadError')}</p>
                 </div>
                 <button
                   onClick={() => load(filters, sort, 0)}
@@ -812,7 +812,7 @@ const ToolRentalsBrowse = () => {
                 </button>
                 <Link
                   to="/profile/tool-rentals"
-                  className="text-xs text-brand-400 hover:text-brand-300 transition-colors"
+                  className="text-xs text-fg-brand-muted hover:text-fg-brand transition-colors"
                 >
                   {t('toolRentalsDir.listToolCta')}
                 </Link>
@@ -853,7 +853,7 @@ const ToolRentalsBrowse = () => {
                     <button
                       onClick={handleShowMore}
                       disabled={loadState === 'loading'}
-                      className="flex items-center gap-2 px-8 py-3 rounded-xl border border-gray-700 text-gray-300 hover:bg-gray-800 hover:text-white transition-colors text-sm font-medium disabled:opacity-50"
+                      className="flex items-center gap-2 px-8 py-3 rounded-xl border border-gray-700 text-fg-gray hover:bg-gray-800 hover:text-white transition-colors text-sm font-medium disabled:opacity-50"
                       aria-label={t('toolRentalsDir.loadMoreToolsAria')} data-track="ui.654f39ee89.9"
                     >
                       {loadState === 'loading' ? t('common.loading') : t('toolRentalsDir.showMore')}
@@ -892,7 +892,7 @@ const ToolRentalsBrowse = () => {
       {compareIds.length > 0 && (
         <div className="fixed bottom-4 inset-x-0 z-40 flex justify-center px-4 pointer-events-none">
           <div className="pointer-events-auto flex items-center gap-3 bg-gray-900 border border-gray-700 rounded-2xl shadow-2xl px-4 py-3">
-            <span className="text-sm text-gray-200">
+            <span className="text-sm text-fg-gray-strong">
               {t('toolRentalsDir.compareBar', { count: compareIds.length })}
             </span>
             <button
@@ -904,7 +904,7 @@ const ToolRentalsBrowse = () => {
             </button>
             <button
               onClick={() => setCompareIds([])}
-              className="px-3 py-2 rounded-xl border border-gray-700 text-gray-300 text-sm hover:bg-gray-800 transition-colors" data-track="ui.654f39ee89.11"
+              className="px-3 py-2 rounded-xl border border-gray-700 text-fg-gray text-sm hover:bg-gray-800 transition-colors" data-track="ui.654f39ee89.11"
             >
               {t('toolRentalsDir.compareClear')}
             </button>

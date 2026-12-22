@@ -183,7 +183,7 @@ const FilterDrawer = ({ open, onClose, children, activeCount }) => {
           </h2>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
+            className="p-1.5 rounded-lg text-fg-gray-muted hover:text-white hover:bg-gray-800 transition-colors"
             aria-label={t('common.close')} data-track="ui.0302836077.1"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -225,8 +225,8 @@ const SkillTileGrid = ({ tiles, selectedId, onSelect }) => {
                 title={tile.desc}
                 className={`flex flex-col items-center gap-1.5 px-2 py-3 rounded-xl border text-center transition-all ${
                   active
-                    ? 'bg-brand-500/20 border-brand-500 text-brand-300 shadow-sm shadow-brand-500/20'
-                    : 'bg-gray-800/60 border-gray-700 text-gray-400 hover:bg-gray-800 hover:border-gray-600 hover:text-gray-200'
+                    ? 'bg-brand-500/20 border-brand-500 text-fg-brand shadow-sm shadow-brand-500/20'
+                    : 'bg-gray-800/60 border-gray-700 text-fg-gray-muted hover:bg-gray-800 hover:border-gray-600 hover:text-fg-gray-strong'
                 }`} data-track="ui.0302836077.3"
               >
                 <span className="text-xl leading-none" aria-hidden="true">{tile.icon}</span>
@@ -248,7 +248,7 @@ const SubSkillStrip = ({ tile, selectedSkills, onToggleSkill, onClearTile }) => 
   return (
     <div className="bg-gray-950 border-b border-gray-800">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-3 flex items-center gap-3 flex-wrap">
-        <span className="text-xs font-semibold text-brand-400 whitespace-nowrap flex items-center gap-1.5">
+        <span className="text-xs font-semibold text-fg-brand-muted whitespace-nowrap flex items-center gap-1.5">
           <span aria-hidden="true">{tile.icon}</span>
           {tile.label}
         </span>
@@ -266,7 +266,7 @@ const SubSkillStrip = ({ tile, selectedSkills, onToggleSkill, onClearTile }) => 
                 className={`px-2.5 py-1 rounded-full text-xs font-medium border transition-colors ${
                   active
                     ? 'bg-brand-500 border-brand-500 text-white'
-                    : 'bg-gray-800 border-gray-700 text-gray-400 hover:border-gray-500 hover:text-gray-200'
+                    : 'bg-gray-800 border-gray-700 text-fg-gray-muted hover:border-gray-500 hover:text-fg-gray-strong'
                 }`} data-track="ui.0302836077.4"
               >
                 {displayLabel}
@@ -276,7 +276,7 @@ const SubSkillStrip = ({ tile, selectedSkills, onToggleSkill, onClearTile }) => 
         </div>
         <button
           onClick={onClearTile}
-          className="ml-auto text-xs text-gray-600 hover:text-gray-400 flex items-center gap-1 transition-colors whitespace-nowrap"
+          className="ml-auto text-xs text-gray-600 hover:text-fg-gray-muted flex items-center gap-1 transition-colors whitespace-nowrap"
           aria-label={t('jobsDir.clearFilter')} data-track="ui.0302836077.5"
         >
           <X className="w-3 h-3" aria-hidden="true" />
@@ -307,15 +307,15 @@ const DirectoryHero = ({ searchValue, onSearch, categoryLabels, suggestTiles, fi
       <div className="relative max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-10 sm:py-14">
         <div className="max-w-2xl">
           <div className="flex items-center gap-2 mb-3">
-            <Sparkles className="w-4 h-4 text-brand-400" aria-hidden="true" />
-            <span className="text-xs font-semibold text-brand-400 uppercase tracking-widest">
+            <Sparkles className="w-4 h-4 text-fg-brand-muted" aria-hidden="true" />
+            <span className="text-xs font-semibold text-fg-brand-muted uppercase tracking-widest">
               {t('jobsDir.heroEyebrow')}
             </span>
           </div>
           <h1 className="text-3xl sm:text-4xl font-bold text-white leading-tight">
             {t('jobsDir.heroTitle')}
           </h1>
-          <p className="text-gray-400 mt-2 text-base leading-relaxed">
+          <p className="text-fg-gray-muted mt-2 text-base leading-relaxed">
             {t('jobsDir.heroSubtitle')}
           </p>
 
@@ -344,7 +344,7 @@ const DirectoryHero = ({ searchValue, onSearch, categoryLabels, suggestTiles, fi
                 key={key}
                 type="button"
                 onClick={() => onSearch(key)}
-                className="min-h-[44px] px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-full text-xs text-gray-300 hover:text-white transition-colors" data-track="ui.0302836077.6"
+                className="min-h-[44px] px-3 py-1.5 bg-gray-800 hover:bg-gray-700 border border-gray-700 rounded-full text-xs text-fg-gray hover:text-white transition-colors" data-track="ui.0302836077.6"
               >
                 {label}
               </button>
@@ -638,13 +638,13 @@ export default function JobListPage() {
       {/* State indicator (carried over from old design) */}
       {filters.state && (
         <div className="bg-gray-900/60 border-b border-gray-800">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center gap-2 text-xs text-gray-400">
-            <Briefcase className="w-3.5 h-3.5 text-brand-500 flex-shrink-0" aria-hidden="true" />
+          <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-2.5 flex items-center gap-2 text-xs text-fg-gray-muted">
+            <Briefcase className="w-3.5 h-3.5 text-fg-brand-muted flex-shrink-0" aria-hidden="true" />
             {t('jobsDir.showingInState', { state: filters.state })}
             <button
               type="button"
               onClick={() => updateFilters({ state: '' })}
-              className="ml-auto text-brand-400 hover:text-brand-300" data-track="ui.0302836077.7"
+              className="ml-auto text-fg-brand-muted hover:text-fg-brand" data-track="ui.0302836077.7"
             >
               {t('jobsDir.showAllStates')}
             </button>
@@ -656,7 +656,7 @@ export default function JobListPage() {
       <div className="lg:hidden sticky top-[3.75rem] z-20 min-w-0 bg-gray-950/95 backdrop-blur border-b border-gray-800 px-4 py-2.5 flex items-center gap-3">
         <button
           onClick={() => setDrawerOpen(true)}
-          className="flex min-h-[44px] shrink-0 items-center gap-2 px-4 py-2 rounded-xl bg-gray-800 border border-gray-700 text-sm text-gray-200 hover:bg-gray-700 transition-colors"
+          className="flex min-h-[44px] shrink-0 items-center gap-2 px-4 py-2 rounded-xl bg-gray-800 border border-gray-700 text-sm text-fg-gray-strong hover:bg-gray-700 transition-colors"
           aria-label={`${t('jobsDir.filters')}${activeFilterCount > 0 ? ` (${activeFilterCount})` : ''}`} data-track="ui.0302836077.8"
         >
           <SlidersHorizontal className="w-4 h-4" aria-hidden="true" />
@@ -728,7 +728,7 @@ export default function JobListPage() {
                 ))}
               </div>
             ) : error ? (
-              <div className="text-center py-16 text-gray-400">
+              <div className="text-center py-16 text-fg-gray-muted">
                 <p className="text-lg font-medium text-white mb-2">{t('errors.generic')}</p>
                 <p className="text-sm mb-4">{t('jobsDir.loadError')}</p>
                 <button
@@ -771,7 +771,7 @@ export default function JobListPage() {
                     <button
                       onClick={handleShowMore}
                       disabled={loading}
-                      className="flex items-center gap-2 px-8 py-3 rounded-xl border border-gray-700 text-gray-300 hover:bg-gray-800 hover:text-white transition-colors text-sm font-medium disabled:opacity-50" data-track="ui.0302836077.10"
+                      className="flex items-center gap-2 px-8 py-3 rounded-xl border border-gray-700 text-fg-gray hover:bg-gray-800 hover:text-white transition-colors text-sm font-medium disabled:opacity-50" data-track="ui.0302836077.10"
                     >
                       {loading ? t('common.loading') : t('jobsDir.showMore')}
                       <ChevronDown className="w-4 h-4" aria-hidden="true" />

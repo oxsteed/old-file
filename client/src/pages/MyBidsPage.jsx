@@ -193,7 +193,7 @@ export default function MyBidsPage() {
         {error && (
           <div className="mb-4 p-3 bg-[var(--color-error-bg)] border border-[var(--color-error)] rounded-xl text-sm text-[var(--color-error)] flex items-center justify-between">
             <span>{t('myBids.loadError', { defaultValue: 'Failed to load bids.' })}</span>
-            <button onClick={fetchBids} className="text-orange-400 hover:text-[var(--color-primary)] font-medium" data-track="ui.e0c430728e.2">
+            <button onClick={fetchBids} className="text-fg-orange-muted hover:text-[var(--color-primary)] font-medium" data-track="ui.e0c430728e.2">
               {t('dashboard.pulse.retry')}
             </button>
           </div>
@@ -260,7 +260,7 @@ export default function MyBidsPage() {
                       {/* Job title */}
                       <Link
                         to={`/bids/${bid.id}`}
-                        className="inline-block text-[var(--color-text)] font-semibold text-base group-hover:text-orange-400 transition truncate"
+                        className="inline-block text-[var(--color-text)] font-semibold text-base group-hover:text-fg-orange-muted transition truncate"
                       >
                         {bid.job_title || t('myBids.untitledJob', { defaultValue: 'Untitled Job' })}
                       </Link>

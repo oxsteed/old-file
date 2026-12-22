@@ -27,18 +27,18 @@ export default function LenderProofUpload({ commitmentId, onSubmitted, onError }
 
   return (
     <form className="mt-4 space-y-3" onSubmit={submit}>
-      <label className="block text-sm text-gray-200">
+      <label className="block text-sm text-fg-gray-strong">
         {t('lender.proof.fileLabel')}
         <input
           type="file"
           accept="image/jpeg,image/png,image/webp,application/pdf"
-          className="mt-2 block w-full max-w-md text-sm text-gray-300"
+          className="mt-2 block w-full max-w-md text-sm text-fg-gray"
           onChange={(e) => setFile(e.target.files?.[0] || null)}
           required
         />
       </label>
       <p className="text-xs text-gray-500">{t('lender.proof.fileHint')}</p>
-      <label className="block text-sm text-gray-200">
+      <label className="block text-sm text-fg-gray-strong">
         {t('lender.proof.referenceLabel')}
         <input
           type="text"

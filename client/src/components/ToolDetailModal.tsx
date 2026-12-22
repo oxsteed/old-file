@@ -186,7 +186,7 @@ const ToolDetailModal: React.FC<ToolDetailModalProps> = ({
                     onMouseLeave={() => setShowConditionTooltip(false)}
                     aria-label={getConditionTooltip(tool.condition)}
                   >
-                    <HelpCircle className="w-3.5 h-3.5 text-gray-400" />
+                    <HelpCircle className="w-3.5 h-3.5 text-fg-gray-muted" />
                     {showConditionTooltip && (
                       <div className="tool-modal-condition-tooltip">
                         {getConditionTooltip(tool.condition)}
@@ -253,7 +253,7 @@ const ToolDetailModal: React.FC<ToolDetailModalProps> = ({
                     <p className="tool-modal-owner-name">{ownerName}</p>
                     {tool.owner_rating !== undefined && (
                       <div className="tool-modal-owner-rating">
-                        <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
+                        <Star className="w-4 h-4 fill-yellow-400 text-fg-yellow-muted" />
                         <span>{Number(tool.owner_rating).toFixed(1)}</span>
                       </div>
                     )}

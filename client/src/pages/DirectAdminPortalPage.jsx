@@ -162,18 +162,18 @@ function paymentLabel(status, t) {
 
 function statusTone(status) {
   const key = String(status || 'new').toLowerCase();
-  if (['completed', 'closed'].includes(key)) return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/20';
-  if (['scheduled', 'accepted'].includes(key)) return 'bg-orange-500/15 text-orange-300 border-orange-500/20';
-  if (['en_route', 'started'].includes(key)) return 'bg-sky-500/15 text-sky-300 border-sky-500/20';
-  if (['reviewing', 'waiting_customer'].includes(key)) return 'bg-violet-500/15 text-violet-300 border-violet-500/20';
-  if (key === 'cancelled') return 'bg-gray-500/15 text-gray-300 border-gray-500/20';
-  return 'bg-blue-500/15 text-blue-300 border-blue-500/20';
+  if (['completed', 'closed'].includes(key)) return 'bg-emerald-500/15 text-fg-emerald border-emerald-500/20';
+  if (['scheduled', 'accepted'].includes(key)) return 'bg-orange-500/15 text-fg-orange border-orange-500/20';
+  if (['en_route', 'started'].includes(key)) return 'bg-sky-500/15 text-fg-sky border-sky-500/20';
+  if (['reviewing', 'waiting_customer'].includes(key)) return 'bg-violet-500/15 text-fg-violet border-violet-500/20';
+  if (key === 'cancelled') return 'bg-gray-500/15 text-fg-gray border-gray-500/20';
+  return 'bg-blue-500/15 text-fg-blue border-blue-500/20';
 }
 
 function SectionCard({ title, eyebrow, children, className = '' }) {
   return (
     <section className={`rounded-[28px] border border-white/10 bg-slate-950/80 p-5 shadow-sm ${className}`}>
-      {eyebrow && <div className="text-[11px] font-semibold uppercase tracking-[0.24em] text-orange-300">{eyebrow}</div>}
+      {eyebrow && <div className="text-[11px] font-semibold uppercase tracking-[0.24em] text-fg-orange">{eyebrow}</div>}
       <h2 className="mt-2 text-2xl font-semibold text-white">{title}</h2>
       <div className="mt-4">{children}</div>
     </section>
@@ -183,7 +183,7 @@ function SectionCard({ title, eyebrow, children, className = '' }) {
 function Field({ label, children, hint, required = false }) {
   return (
     <label className="grid gap-2">
-      <span className="text-sm font-semibold text-slate-200">{label}{required ? ' *' : ''}</span>
+      <span className="text-sm font-semibold text-fg-slate-strong">{label}{required ? ' *' : ''}</span>
       {children}
       {hint && <span className="text-xs leading-5 text-slate-500">{hint}</span>}
     </label>
@@ -204,11 +204,11 @@ function Textarea(props) {
 
 function Chip({ children, tone = 'default' }) {
   const tones = {
-    default: 'bg-white/5 text-slate-200 border-white/10',
-    blue: 'bg-sky-500/10 text-sky-200 border-sky-500/20',
-    orange: 'bg-orange-500/10 text-orange-200 border-orange-500/20',
-    emerald: 'bg-emerald-500/10 text-emerald-200 border-emerald-500/20',
-    violet: 'bg-violet-500/10 text-violet-200 border-violet-500/20',
+    default: 'bg-white/5 text-fg-slate-strong border-white/10',
+    blue: 'bg-sky-500/10 text-fg-sky-strong border-sky-500/20',
+    orange: 'bg-orange-500/10 text-fg-orange-strong border-orange-500/20',
+    emerald: 'bg-emerald-500/10 text-fg-emerald-strong border-emerald-500/20',
+    violet: 'bg-violet-500/10 text-fg-violet-strong border-violet-500/20',
   };
   return <span className={`inline-flex items-center rounded-full border px-3 py-1.5 text-xs font-semibold ${tones[tone] || tones.default}`}>{children}</span>;
 }
@@ -223,11 +223,11 @@ function AdminShell({ title, subtitle, profile, children, right }) {
         <div className="overflow-hidden rounded-[36px] border border-white/10 bg-gradient-to-br from-slate-950 via-slate-950 to-slate-900 shadow-[0_28px_80px_rgba(15,23,42,0.45)]">
           <div className="grid gap-6 px-5 py-6 lg:grid-cols-[1.1fr_0.9fr] lg:px-8 lg:py-8">
             <div className="space-y-4">
-              <div className="inline-flex items-center gap-2 rounded-full border border-orange-500/25 bg-orange-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-orange-200">
+              <div className="inline-flex items-center gap-2 rounded-full border border-orange-500/25 bg-orange-500/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-fg-orange-strong">
                 {t('directAdminPortal.adminConsole', { defaultValue: 'Direct admin console' })}
               </div>
               <h1 className="max-w-4xl text-4xl font-semibold tracking-tight text-white sm:text-5xl">{title}</h1>
-              <p className="max-w-3xl text-base leading-7 text-slate-300 sm:text-lg">{subtitle}</p>
+              <p className="max-w-3xl text-base leading-7 text-fg-slate sm:text-lg">{subtitle}</p>
               <div className="flex flex-wrap gap-2">
                 <Chip tone="orange">{t('directAdminPortal.minimumChip', { amount: `$${Math.round(profile.minimumPriceCents / 100)}`, defaultValue: '{{amount}} minimum' })}</Chip>
                 <Chip tone="blue">{profile.availabilityText}</Chip>
@@ -248,10 +248,10 @@ function AdminShell({ title, subtitle, profile, children, right }) {
 function NoAccess() {
   const { t } = useTranslation();
   return (
-    <div className="rounded-[28px] border border-white/10 bg-slate-950/80 p-8 text-center text-slate-300">
-      <ShieldCheck className="mx-auto text-orange-300" size={32} />
+    <div className="rounded-[28px] border border-white/10 bg-slate-950/80 p-8 text-center text-fg-slate">
+      <ShieldCheck className="mx-auto text-fg-orange" size={32} />
       <h2 className="mt-4 text-2xl font-semibold text-white">{t('directAdminPortal.accessOnly', { defaultValue: 'Direct admin access only' })}</h2>
-      <p className="mt-2 text-sm leading-6 text-slate-400">{t('directAdminPortal.accessOnlyBody', { defaultValue: 'This section is reserved for OxSteed staff who can quote, dispatch, and confirm payments.' })}</p>
+      <p className="mt-2 text-sm leading-6 text-fg-slate-muted">{t('directAdminPortal.accessOnlyBody', { defaultValue: 'This section is reserved for OxSteed staff who can quote, dispatch, and confirm payments.' })}</p>
       <div className="mt-5 flex justify-center gap-3">
         <Link to="/dashboard" className="rounded-full bg-orange-500 px-4 py-2.5 text-sm font-semibold text-white">{t('directAdminPortal.goToDashboard', { defaultValue: 'Go to dashboard' })}</Link>
         <Link to="/direct" className="rounded-full border border-white/10 bg-white/5 px-4 py-2.5 text-sm font-semibold text-white">{t('directAdminPortal.viewDirectLanding', { defaultValue: 'View Direct landing' })}</Link>
@@ -263,10 +263,10 @@ function NoAccess() {
 function MiniStat({ label, value, icon: Icon, tone = 'default' }) {
   const tones = {
     default: 'bg-white/5 text-white',
-    orange: 'bg-orange-500/10 text-orange-200',
-    blue: 'bg-sky-500/10 text-sky-200',
-    emerald: 'bg-emerald-500/10 text-emerald-200',
-    violet: 'bg-violet-500/10 text-violet-200',
+    orange: 'bg-orange-500/10 text-fg-orange-strong',
+    blue: 'bg-sky-500/10 text-fg-sky-strong',
+    emerald: 'bg-emerald-500/10 text-fg-emerald-strong',
+    violet: 'bg-violet-500/10 text-fg-violet-strong',
   };
   return (
     <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
@@ -402,14 +402,14 @@ function DirectAdminDashboardView() {
       profile={profile}
       right={(
         <div className="space-y-4">
-          <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-4 text-sm leading-6 text-slate-300">
+          <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-4 text-sm leading-6 text-fg-slate">
             {t('directAdminPortal.dashboardRight', { defaultValue: 'Use this console to quote work, schedule visits, review payment proof, and keep the customer record current.' })}
           </div>
           <div className="grid gap-3 sm:grid-cols-2">
             <Link to="/direct/admin/inbox" className="rounded-2xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white text-center">{t('directAdminPortal.openInbox', { defaultValue: 'Open inbox' })}</Link>
             <Link to="/direct/admin/settings" className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-semibold text-white text-center">{t('directAdminPortal.settings', { defaultValue: 'Settings' })}</Link>
           </div>
-          <button type="button" onClick={() => setReloadKey((current) => current + 1)} disabled={loading} className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-semibold text-slate-200 transition hover:border-orange-500/40 disabled:opacity-50">
+          <button type="button" onClick={() => setReloadKey((current) => current + 1)} disabled={loading} className="inline-flex w-full items-center justify-center gap-2 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-sm font-semibold text-fg-slate-strong transition hover:border-orange-500/40 disabled:opacity-50">
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> {loading ? t('directAdminPortal.refreshing', { defaultValue: 'Refreshing…' }) : t('directAdminPortal.refreshDashboard', { defaultValue: 'Refresh dashboard' })}
           </button>
         </div>
@@ -417,13 +417,13 @@ function DirectAdminDashboardView() {
     >
       {loading ? (
         <SectionCard title={t('directAdminPortal.loading', { defaultValue: 'Loading…' })} eyebrow={t('directAdminPortal.dashboardEyebrow', { defaultValue: 'Dashboard' })}>
-          <div className="text-sm text-slate-400">{t('directAdminPortal.fetchingData', { defaultValue: 'Fetching Direct operations data…' })}</div>
+          <div className="text-sm text-fg-slate-muted">{t('directAdminPortal.fetchingData', { defaultValue: 'Fetching Direct operations data…' })}</div>
         </SectionCard>
       ) : error ? (
         <SectionCard title={t('directAdminPortal.dashboardErrorTitle', { defaultValue: 'Direct dashboard unavailable' })} eyebrow={t('directAdminPortal.dashboardErrorEyebrow', { defaultValue: 'Recovery' })}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-red-200">{error}</p>
-            <button type="button" onClick={() => setReloadKey((current) => current + 1)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs font-semibold text-red-100 hover:bg-red-500/10">{t('directAdminPortal.retry', { defaultValue: 'Try again' })}</button>
+            <p className="text-sm text-fg-red-strong">{error}</p>
+            <button type="button" onClick={() => setReloadKey((current) => current + 1)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs font-semibold text-fg-red-strong hover:bg-red-500/10">{t('directAdminPortal.retry', { defaultValue: 'Try again' })}</button>
           </div>
         </SectionCard>
       ) : (
@@ -448,7 +448,7 @@ function DirectAdminDashboardView() {
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <div className="font-semibold text-white">{item.first_name} {item.last_name}</div>
-                        <div className="mt-1 text-sm text-slate-400">{item.service_category} · {item.service_city || item.service_location || '—'}</div>
+                        <div className="mt-1 text-sm text-fg-slate-muted">{item.service_category} · {item.service_city || item.service_location || '—'}</div>
                       </div>
                       <Chip tone="blue">{formatDateTime(item.scheduled_start_at)}</Chip>
                     </div>
@@ -466,7 +466,7 @@ function DirectAdminDashboardView() {
                     <div className="flex items-center justify-between gap-3">
                       <div>
                         <div className="font-semibold text-white">{item.first_name} {item.last_name}</div>
-                        <div className="mt-1 text-sm text-slate-400">{item.service_category} · {item.service_location || '—'}</div>
+                        <div className="mt-1 text-sm text-fg-slate-muted">{item.service_category} · {item.service_location || '—'}</div>
                       </div>
                       <Chip tone={item.payment_status === 'proof_submitted' ? 'violet' : 'orange'}>{item.payment_status || 'unpaid'}</Chip>
                     </div>
@@ -587,7 +587,7 @@ function DirectAdminInboxView() {
       profile={profile}
       right={(
         <div className="space-y-3">
-          <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-4 text-sm text-slate-300">
+          <div className="rounded-2xl border border-white/10 bg-slate-950/70 p-4 text-sm text-fg-slate">
             {t('directAdminPortal.inboxRight', { defaultValue: 'Public intake should be short. This is where staff shape it into a real job record.' })}
           </div>
           <Link to="/direct/admin/calendar" className="inline-flex items-center gap-2 rounded-2xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white">
@@ -619,7 +619,7 @@ function DirectAdminInboxView() {
 
         <SectionCard title={t('directAdminPortal.requestQueue', { defaultValue: 'Request queue' })} eyebrow={t('directAdminPortal.directIntake', { defaultValue: 'Direct intake' })}>
           {list.loading ? (
-            <div className="text-sm text-slate-400">{t('directAdminPortal.loadingRequests', { defaultValue: 'Loading requests…' })}</div>
+            <div className="text-sm text-fg-slate-muted">{t('directAdminPortal.loadingRequests', { defaultValue: 'Loading requests…' })}</div>
           ) : list.requests.length === 0 ? (
             <div className="text-sm text-slate-500">{t('directAdminPortal.noRequestsFound', { defaultValue: 'No requests found.' })}</div>
           ) : (
@@ -654,7 +654,7 @@ function DirectAdminInboxView() {
 
       {selected && detailLoading && (
         <SectionCard title={t('directAdminPortal.loadingRequestDetails', { defaultValue: 'Loading request details…' })} eyebrow={t('directAdminPortal.requestNumber', { id: selected.id, defaultValue: 'Request #{{id}}' })}>
-          <div className="flex items-center gap-3 text-sm text-slate-400"><Loader2 size={16} className="animate-spin text-orange-300" />{t('directAdminPortal.loadingRequestDetails', { defaultValue: 'Loading request details…' })}</div>
+          <div className="flex items-center gap-3 text-sm text-fg-slate-muted"><Loader2 size={16} className="animate-spin text-fg-orange" />{t('directAdminPortal.loadingRequestDetails', { defaultValue: 'Loading request details…' })}</div>
         </SectionCard>
       )}
 
@@ -664,11 +664,11 @@ function DirectAdminInboxView() {
             <RequestSnapshot request={selected} />
             <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4">
               <div className="text-xs uppercase tracking-[0.18em] text-slate-500">{t('directAdminPortal.notes', { defaultValue: 'Notes' })}</div>
-              <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-300">{selected.details || t('directAdminPortal.noDetails', { defaultValue: 'No details provided.' })}</p>
+              <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-fg-slate">{selected.details || t('directAdminPortal.noDetails', { defaultValue: 'No details provided.' })}</p>
             </div>
             <div className="mt-4 flex flex-wrap gap-2">
               {selected.events?.slice?.(0, 6)?.map?.((event) => (
-                <span key={event.id} className="rounded-full border border-white/10 bg-slate-950/70 px-3 py-1.5 text-xs text-slate-300">{event.title}</span>
+                <span key={event.id} className="rounded-full border border-white/10 bg-slate-950/70 px-3 py-1.5 text-xs text-fg-slate">{event.title}</span>
               ))}
             </div>
             <div className="mt-4 flex flex-wrap gap-3">
@@ -783,7 +783,7 @@ function CalendarJobCard({ item, compact = false, conflict = false, onSelect }) 
           <div className={`truncate font-semibold text-white ${compact ? 'text-xs' : 'text-sm'}`}>
             {item.first_name} {item.last_name}
           </div>
-          <div className={`mt-1 truncate text-slate-400 ${compact ? 'text-[10px]' : 'text-xs'}`}>
+          <div className={`mt-1 truncate text-fg-slate-muted ${compact ? 'text-[10px]' : 'text-xs'}`}>
             {formatDateTime(item.scheduled_start_at)} · {item.service_city || item.service_location || t('directAdminPortal.noCity', { defaultValue: 'No city' })}
           </div>
         </div>
@@ -1080,7 +1080,7 @@ function DirectAdminCalendarView() {
       title={t('directAdminPortal.calendarTitle', { defaultValue: 'Dispatch calendar' })}
       subtitle={t('directAdminPortal.calendarSubtitle', { defaultValue: 'See upcoming work by date, city, and urgency so you can route travel days without opening every request.' })}
       profile={profile}
-      right={<div className="space-y-3 text-sm leading-6 text-slate-300"><div>{t('directAdminPortal.calendarRightNote', { defaultValue: 'Showing future, active scheduled work only.' })}</div><div className="flex flex-wrap gap-2"><button type="button" onClick={loadCalendar} disabled={loading} className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 font-semibold text-white disabled:opacity-50"><RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> {t('directAdminPortal.refresh', { defaultValue: 'Refresh' })}</button><button type="button" onClick={exportCalendar} disabled={exportSaving || loading} className="inline-flex items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-4 py-2 font-semibold text-orange-100 disabled:opacity-50"><Download size={15} /> {exportSaving ? t('directAdminPortal.exportingIcs', { defaultValue: 'Exporting…' }) : t('directAdminPortal.exportIcs', { defaultValue: 'Export ICS' })}</button></div></div>}
+      right={<div className="space-y-3 text-sm leading-6 text-fg-slate"><div>{t('directAdminPortal.calendarRightNote', { defaultValue: 'Showing future, active scheduled work only.' })}</div><div className="flex flex-wrap gap-2"><button type="button" onClick={loadCalendar} disabled={loading} className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-2 font-semibold text-white disabled:opacity-50"><RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> {t('directAdminPortal.refresh', { defaultValue: 'Refresh' })}</button><button type="button" onClick={exportCalendar} disabled={exportSaving || loading} className="inline-flex items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-4 py-2 font-semibold text-fg-orange-strong disabled:opacity-50"><Download size={15} /> {exportSaving ? t('directAdminPortal.exportingIcs', { defaultValue: 'Exporting…' }) : t('directAdminPortal.exportIcs', { defaultValue: 'Export ICS' })}</button></div></div>}
     >
       <SectionCard title={t('directAdminPortal.calendarScheduleTitle', { defaultValue: 'Schedule' })} eyebrow={t('directAdminPortal.calendarScheduleEyebrow', { defaultValue: 'Calendar' })}>
         <div className="flex flex-col gap-3 border-b border-white/10 pb-4 xl:flex-row xl:items-center xl:justify-between">
@@ -1088,11 +1088,11 @@ function DirectAdminCalendarView() {
             <button type="button" onClick={() => setCursorDate(new Date())} className="rounded-xl border border-white/10 bg-white/5 px-3 py-2 text-sm font-semibold text-white">{t('directAdminPortal.today', { defaultValue: 'Today' })}</button>
             <button type="button" onClick={() => moveCursor(-1)} aria-label={t('directAdminPortal.previousPeriod', { defaultValue: 'Previous period' })} className="rounded-xl border border-white/10 bg-white/5 p-2 text-white"><ChevronLeft size={17} /></button>
             <button type="button" onClick={() => moveCursor(1)} aria-label={t('directAdminPortal.nextPeriod', { defaultValue: 'Next period' })} className="rounded-xl border border-white/10 bg-white/5 p-2 text-white"><ChevronRight size={17} /></button>
-            <span className="ml-1 text-sm font-semibold text-slate-200">{rangeLabel}</span>
+            <span className="ml-1 text-sm font-semibold text-fg-slate-strong">{rangeLabel}</span>
           </div>
           <div className="flex flex-wrap gap-2" role="group" aria-label={t('directAdminPortal.calendarViewAria', { defaultValue: 'Calendar view' })}>
             {viewModes.map((mode) => (
-              <button key={mode.id} type="button" onClick={() => setViewMode(mode.id)} aria-pressed={viewMode === mode.id} className={`rounded-xl border px-3 py-2 text-xs font-semibold capitalize transition ${viewMode === mode.id ? 'border-orange-500/40 bg-orange-500/15 text-orange-200' : 'border-white/10 bg-white/5 text-slate-400 hover:text-white'}`}>{mode.label}</button>
+              <button key={mode.id} type="button" onClick={() => setViewMode(mode.id)} aria-pressed={viewMode === mode.id} className={`rounded-xl border px-3 py-2 text-xs font-semibold capitalize transition ${viewMode === mode.id ? 'border-orange-500/40 bg-orange-500/15 text-fg-orange-strong' : 'border-white/10 bg-white/5 text-fg-slate-muted hover:text-white'}`}>{mode.label}</button>
             ))}
           </div>
         </div>
@@ -1114,14 +1114,14 @@ function DirectAdminCalendarView() {
         </div>
 
         {error ? (
-          <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-200"><span>{error}</span><button type="button" onClick={loadCalendar} className="rounded-xl border border-red-400/30 px-3 py-2 font-semibold text-red-100">Retry</button></div>
+          <div role="alert" className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-fg-red-strong"><span>{error}</span><button type="button" onClick={loadCalendar} className="rounded-xl border border-red-400/30 px-3 py-2 font-semibold text-fg-red-strong">Retry</button></div>
         ) : loading ? (
-          <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-10 text-center text-sm text-slate-400"><Loader2 className="mx-auto mb-3 animate-spin text-orange-300" size={20} />{t('directAdminPortal.loadingScheduledWork', { defaultValue: 'Loading scheduled work…' })}</div>
+          <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-10 text-center text-sm text-fg-slate-muted"><Loader2 className="mx-auto mb-3 animate-spin text-fg-orange" size={20} />{t('directAdminPortal.loadingScheduledWork', { defaultValue: 'Loading scheduled work…' })}</div>
         ) : viewMode === 'agenda' ? (
           <div className="mt-4 space-y-4">
             {jobs.length === 0 ? <div className="rounded-2xl border border-dashed border-white/10 p-10 text-center text-sm text-slate-500">{t('directAdminPortal.noFutureJobs', { defaultValue: 'No future scheduled jobs match these filters.' })}</div> : Array.from(new Set(jobs.map((item) => calendarDateKey(item.scheduled_start_at))).values()).map((key) => (
               <div key={key}>
-                <div className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-orange-300">{new Date(`${key}T12:00:00`).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</div>
+                <div className="mb-2 text-xs font-semibold uppercase tracking-[0.2em] text-fg-orange">{new Date(`${key}T12:00:00`).toLocaleDateString([], { weekday: 'long', month: 'long', day: 'numeric' })}</div>
                 <div className="grid gap-2 lg:grid-cols-2">{(jobsByDay[key] || []).map((item) => <CalendarJobCard key={item.id} item={item} conflict={conflictIds.has(item.id)} onSelect={setSelectedJob} />)}</div>
               </div>
             ))}
@@ -1138,8 +1138,8 @@ function DirectAdminCalendarView() {
                 const outsideMonth = viewMode === 'month' && day.getMonth() !== cursorDate.getMonth();
                 return (
                   <div key={key} className={`min-h-[140px] bg-slate-950 p-2 ${outsideMonth ? 'opacity-40' : ''} ${viewMode === 'day' ? 'min-h-[320px]' : ''}`}>
-                    <div className="mb-2 flex items-center justify-between gap-2"><span className="text-xs font-semibold text-slate-300">{day.getDate()}</span>{dayJobs.length > 0 && <span className="rounded-full bg-orange-500/15 px-2 py-0.5 text-[10px] font-semibold text-orange-200">{dayJobs.length}</span>}</div>
-                    {(blocksByDay[key] || []).map((block) => <div key={block.id} className="mb-1 truncate rounded-lg border border-amber-500/20 bg-amber-500/10 px-2 py-1 text-[10px] font-semibold text-amber-200" title={`${block.title}${block.city ? ` · ${block.city}` : ''}`}>{block.blockType === 'availability' ? t('directAdminPortal.blockOpen', { defaultValue: 'Open' }) : t('directAdminPortal.blockBlocked', { defaultValue: 'Blocked' })} · {block.title}</div>)}
+                    <div className="mb-2 flex items-center justify-between gap-2"><span className="text-xs font-semibold text-fg-slate">{day.getDate()}</span>{dayJobs.length > 0 && <span className="rounded-full bg-orange-500/15 px-2 py-0.5 text-[10px] font-semibold text-fg-orange-strong">{dayJobs.length}</span>}</div>
+                    {(blocksByDay[key] || []).map((block) => <div key={block.id} className="mb-1 truncate rounded-lg border border-amber-500/20 bg-amber-500/10 px-2 py-1 text-[10px] font-semibold text-fg-amber-strong" title={`${block.title}${block.city ? ` · ${block.city}` : ''}`}>{block.blockType === 'availability' ? t('directAdminPortal.blockOpen', { defaultValue: 'Open' }) : t('directAdminPortal.blockBlocked', { defaultValue: 'Blocked' })} · {block.title}</div>)}
                     <div className="space-y-1.5">{dayJobs.slice(0, viewMode === 'day' ? 20 : 3).map((item) => <CalendarJobCard key={item.id} item={item} compact={viewMode !== 'day'} conflict={conflictIds.has(item.id)} onSelect={setSelectedJob} />)}</div>
                     {dayJobs.length > (viewMode === 'day' ? 20 : 3) && <div className="mt-2 text-center text-[10px] text-slate-500">{t('directAdminPortal.moreJobs', { count: dayJobs.length - (viewMode === 'day' ? 20 : 3), defaultValue_one: '+{{count}} more', defaultValue_other: '+{{count}} more' })}</div>}
                   </div>
@@ -1150,9 +1150,9 @@ function DirectAdminCalendarView() {
         )}
 
         {data?.pagination?.total > 0 && (
-          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-xs text-slate-400">
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 px-4 py-3 text-xs text-fg-slate-muted">
             <span>{t('directAdminPortal.showingJobs', { loaded: jobs.length, total: data.pagination.total, defaultValue: 'Showing {{loaded}} of {{total}} scheduled jobs' })}</span>
-            {data.pagination.hasNext && <button type="button" onClick={loadNextCalendarPage} disabled={loading} className="rounded-xl border border-orange-500/30 bg-orange-500/10 px-3 py-2 font-semibold text-orange-100 disabled:opacity-50">{loading ? t('directAdminPortal.loading', { defaultValue: 'Loading…' }) : t('directAdminPortal.loadMoreJobs', { defaultValue: 'Load more jobs' })}</button>}
+            {data.pagination.hasNext && <button type="button" onClick={loadNextCalendarPage} disabled={loading} className="rounded-xl border border-orange-500/30 bg-orange-500/10 px-3 py-2 font-semibold text-fg-orange-strong disabled:opacity-50">{loading ? t('directAdminPortal.loading', { defaultValue: 'Loading…' }) : t('directAdminPortal.loadMoreJobs', { defaultValue: 'Load more jobs' })}</button>}
           </div>
         )}
 
@@ -1160,13 +1160,13 @@ function DirectAdminCalendarView() {
           <div className="mt-4 rounded-2xl border border-orange-500/25 bg-orange-500/5 p-4">
             <div className="flex flex-wrap items-start justify-between gap-3">
               <div>
-                <div className="text-xs font-semibold uppercase tracking-[0.18em] text-orange-300">{t('directAdminPortal.selectedWorkOrder', { defaultValue: 'Selected work order' })}</div>
+                <div className="text-xs font-semibold uppercase tracking-[0.18em] text-fg-orange">{t('directAdminPortal.selectedWorkOrder', { defaultValue: 'Selected work order' })}</div>
                 <h3 className="mt-1 text-xl font-semibold text-white">{selectedJob.first_name} {selectedJob.last_name}</h3>
-                <p className="mt-1 text-sm text-slate-400">{selectedJob.service_category || t('directAdminPortal.directServiceFallback', { defaultValue: 'Direct service' })} · {selectedJob.service_city || selectedJob.service_location || t('directAdminPortal.noLocation', { defaultValue: 'No location' })}</p>
+                <p className="mt-1 text-sm text-fg-slate-muted">{selectedJob.service_category || t('directAdminPortal.directServiceFallback', { defaultValue: 'Direct service' })} · {selectedJob.service_city || selectedJob.service_location || t('directAdminPortal.noLocation', { defaultValue: 'No location' })}</p>
               </div>
-              <button type="button" onClick={() => setSelectedJob(null)} className="rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-slate-300 hover:text-white">{t('directAdminPortal.close', { defaultValue: 'Close' })}</button>
+              <button type="button" onClick={() => setSelectedJob(null)} className="rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-fg-slate hover:text-white">{t('directAdminPortal.close', { defaultValue: 'Close' })}</button>
             </div>
-            {actionError && <div role="alert" className="mt-3 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-200">{actionError}</div>}
+            {actionError && <div role="alert" className="mt-3 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-fg-red-strong">{actionError}</div>}
             <div className="mt-4 grid gap-3 md:grid-cols-5">
               <Field label={t('directAdminPortal.statusLabel', { defaultValue: 'Status' })}><Select value={selectedJob.status || 'scheduled'} onChange={(event) => setSelectedJob((current) => ({ ...current, status: event.target.value }))}>{STATUS_OPTIONS.map((item) => <option key={item} value={item}>{statusLabel(item, t)}</option>)}</Select></Field>
               <Field label={t('directAdminPortal.calendarStart', { defaultValue: 'Start' })}><Input type="datetime-local" value={calendarDateTimeInputValue(selectedJob.scheduled_start_at)} onChange={(event) => setSelectedJob((current) => event.target.value ? { ...current, scheduled_start_at: new Date(event.target.value).toISOString() } : current)} /></Field>
@@ -1174,50 +1174,50 @@ function DirectAdminCalendarView() {
               <Field label={t('directAdminPortal.assignedTo', { defaultValue: 'Assigned to' })}><Select value={selectedJob.assigned_to || ''} onChange={(event) => setSelectedJob((current) => ({ ...current, assigned_to: event.target.value || null }))}><option value="">{t('directAdminPortal.unassigned', { defaultValue: 'Unassigned' })}</option>{assignees.map((member) => <option key={member.id} value={member.id}>{member.name} · {member.role}</option>)}</Select></Field>
               <div className="flex items-end"><button type="button" onClick={() => updateSelectedJob()} disabled={actionSaving} className="w-full rounded-2xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{actionSaving ? t('directAdminPortal.saving', { defaultValue: 'Saving…' }) : t('directAdminPortal.saveSchedule', { defaultValue: 'Save schedule' })}</button></div>
             </div>
-            <div className="mt-3 flex flex-wrap gap-2 text-xs text-slate-400"><span>{selectedJob.service_location || t('directAdminPortal.addressNotProvided', { defaultValue: 'Address not provided' })}</span><span>·</span><span>{t('directAdminPortal.paymentWithStatus', { payment: t('directAdminPortal.paymentWord', { defaultValue: 'Payment' }), status: paymentLabel(selectedJob.payment_status, t), defaultValue: '{{payment}}: {{status}}' })}</span>{conflictIds.has(selectedJob.id) && <Chip tone="orange">{t('directAdminPortal.overlappingSchedule', { defaultValue: 'Overlapping schedule' })}</Chip>}</div>
+            <div className="mt-3 flex flex-wrap gap-2 text-xs text-fg-slate-muted"><span>{selectedJob.service_location || t('directAdminPortal.addressNotProvided', { defaultValue: 'Address not provided' })}</span><span>·</span><span>{t('directAdminPortal.paymentWithStatus', { payment: t('directAdminPortal.paymentWord', { defaultValue: 'Payment' }), status: paymentLabel(selectedJob.payment_status, t), defaultValue: '{{payment}}: {{status}}' })}</span>{conflictIds.has(selectedJob.id) && <Chip tone="orange">{t('directAdminPortal.overlappingSchedule', { defaultValue: 'Overlapping schedule' })}</Chip>}</div>
             <p className="mt-2 text-xs text-slate-500">{t('directAdminPortal.doubleBookingNote', { defaultValue: 'Double-booking protection allows one overlapping job per assigned dispatch member. Unassigned jobs share a provisional capacity slot.' })}</p>
             <div className="mt-4 grid gap-3 sm:grid-cols-2">
               <InfoRow label={t('directAdminPortal.customerEmail', { defaultValue: 'Customer email' })} value={selectedJob.email} />
               <InfoRow label={t('directAdminPortal.customerPhone', { defaultValue: 'Customer phone' })} value={selectedJob.phone || selectedJob.on_site_contact_phone} />
             </div>
-            {selectedJob.user_id && <div className="mt-3 flex flex-wrap items-center gap-3 text-sm"><Link to={`/direct/admin/customers/${selectedJob.user_id}`} className="font-semibold text-orange-300 hover:text-orange-200">{t('directAdminPortal.openCustomerHistory', { defaultValue: 'Open customer history' })} <ChevronRight size={15} className="inline" /></Link><span className="text-slate-500">{customerContext ? t('directAdminPortal.customerContextStats', { requests: customerContext.requests?.length || 0, locations: customerContext.locations?.length || 0, defaultValue: '{{requests}} prior Direct requests · {{locations}} saved locations' }) : t('directAdminPortal.loadingCustomerContext', { defaultValue: 'Loading customer context…' })}</span></div>}
+            {selectedJob.user_id && <div className="mt-3 flex flex-wrap items-center gap-3 text-sm"><Link to={`/direct/admin/customers/${selectedJob.user_id}`} className="font-semibold text-fg-orange hover:text-fg-orange-strong">{t('directAdminPortal.openCustomerHistory', { defaultValue: 'Open customer history' })} <ChevronRight size={15} className="inline" /></Link><span className="text-slate-500">{customerContext ? t('directAdminPortal.customerContextStats', { requests: customerContext.requests?.length || 0, locations: customerContext.locations?.length || 0, defaultValue: '{{requests}} prior Direct requests · {{locations}} saved locations' }) : t('directAdminPortal.loadingCustomerContext', { defaultValue: 'Loading customer context…' })}</span></div>}
             <div className="mt-3 flex flex-wrap items-center gap-3">
-              <button type="button" onClick={() => updateSelectedJob('completed')} disabled={actionSaving} className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-emerald-200 disabled:opacity-50">{t('directAdminPortal.markComplete', { defaultValue: 'Mark complete' })}</button>
-              <button type="button" onClick={() => { if (window.confirm(t('directAdminPortal.confirmCancelJob'))) updateSelectedJob('cancelled'); }} disabled={actionSaving} className="rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm font-semibold text-red-200 disabled:opacity-50">{t('directAdminPortal.cancelJob', { defaultValue: 'Cancel job' })}</button>
-              <Link to={`/direct/admin/jobs/${selectedJob.id}`} className="inline-flex items-center gap-2 text-sm font-semibold text-orange-300 hover:text-orange-200">{t('directAdminPortal.openFullWorkOrder', { defaultValue: 'Open full work order' })} <ChevronRight size={15} /></Link>
-              <a href={googleCalendarUrl(selectedJob, t)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm font-semibold text-orange-300 hover:text-orange-200">{t('directAdminPortal.openInGoogleCalendar', { defaultValue: 'Open in Google Calendar' })} <ChevronRight size={15} /></a>
+              <button type="button" onClick={() => updateSelectedJob('completed')} disabled={actionSaving} className="rounded-xl border border-emerald-500/25 bg-emerald-500/10 px-3 py-2 text-sm font-semibold text-fg-emerald-strong disabled:opacity-50">{t('directAdminPortal.markComplete', { defaultValue: 'Mark complete' })}</button>
+              <button type="button" onClick={() => { if (window.confirm(t('directAdminPortal.confirmCancelJob'))) updateSelectedJob('cancelled'); }} disabled={actionSaving} className="rounded-xl border border-red-500/25 bg-red-500/10 px-3 py-2 text-sm font-semibold text-fg-red-strong disabled:opacity-50">{t('directAdminPortal.cancelJob', { defaultValue: 'Cancel job' })}</button>
+              <Link to={`/direct/admin/jobs/${selectedJob.id}`} className="inline-flex items-center gap-2 text-sm font-semibold text-fg-orange hover:text-fg-orange-strong">{t('directAdminPortal.openFullWorkOrder', { defaultValue: 'Open full work order' })} <ChevronRight size={15} /></Link>
+              <a href={googleCalendarUrl(selectedJob, t)} target="_blank" rel="noreferrer" className="inline-flex items-center gap-2 text-sm font-semibold text-fg-orange hover:text-fg-orange-strong">{t('directAdminPortal.openInGoogleCalendar', { defaultValue: 'Open in Google Calendar' })} <ChevronRight size={15} /></a>
             </div>
           </div>
         )}
       </SectionCard>
 
       <SectionCard title={t('directAdminPortal.blocksTitle', { defaultValue: 'Availability & blackout blocks' })} eyebrow={t('directAdminPortal.dispatchRules', { defaultValue: 'Dispatch rules' })}>
-        <p className="text-sm leading-6 text-slate-400">{t('directAdminPortal.blocksIntro', { defaultValue: 'Reserve time for holidays, planned closures, staffing limits, or open availability. Unavailable blocks prevent overlapping schedules.' })}</p>
+        <p className="text-sm leading-6 text-fg-slate-muted">{t('directAdminPortal.blocksIntro', { defaultValue: 'Reserve time for holidays, planned closures, staffing limits, or open availability. Unavailable blocks prevent overlapping schedules.' })}</p>
         <form onSubmit={saveCalendarBlock} className="mt-4 grid gap-3 md:grid-cols-2 xl:grid-cols-6">
           <Field label={t('directAdminPortal.blockTypeLabel', { defaultValue: 'Block type' })}><Select value={blockForm.block_type} onChange={(event) => setBlockForm((current) => ({ ...current, block_type: event.target.value }))}><option value="unavailable">{t('directAdminPortal.blockTypeUnavailable', { defaultValue: 'Unavailable' })}</option><option value="holiday">{t('directAdminPortal.blockTypeHoliday', { defaultValue: 'Holiday' })}</option><option value="blackout">{t('directAdminPortal.blockTypeBlackout', { defaultValue: 'Blackout' })}</option><option value="availability">{t('directAdminPortal.blockTypeAvailability', { defaultValue: 'Availability' })}</option></Select></Field>
           <Field label={t('directAdminPortal.blockTitleLabel', { defaultValue: 'Title' })} required><Input required maxLength={200} value={blockForm.title} onChange={(event) => setBlockForm((current) => ({ ...current, title: event.target.value }))} placeholder={t('directAdminPortal.blockTitlePlaceholder', { defaultValue: 'Team day off' })} /></Field>
           <Field label={t('directAdminPortal.blockStartsLabel', { defaultValue: 'Starts' })} required><Input required type="datetime-local" value={blockForm.starts_at} onChange={(event) => setBlockForm((current) => ({ ...current, starts_at: event.target.value }))} /></Field>
           <Field label={t('directAdminPortal.blockEndsLabel', { defaultValue: 'Ends' })} required><Input required type="datetime-local" value={blockForm.ends_at} onChange={(event) => setBlockForm((current) => ({ ...current, ends_at: event.target.value }))} /></Field>
           <Field label={t('directAdminPortal.blockCityLabel', { defaultValue: 'City' })}><Input maxLength={120} value={blockForm.city} onChange={(event) => setBlockForm((current) => ({ ...current, city: event.target.value }))} placeholder={t('directAdminPortal.allCities', { defaultValue: 'All cities' })} /></Field>
-          <div className="flex items-end gap-2"><button type="submit" disabled={blockSaving} className="flex-1 rounded-2xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{blockSaving ? t('directAdminPortal.saving', { defaultValue: 'Saving…' }) : editingBlockId ? t('directAdminPortal.saveChanges', { defaultValue: 'Save changes' }) : t('directAdminPortal.addBlock', { defaultValue: 'Add block' })}</button>{editingBlockId && <button type="button" onClick={cancelCalendarBlockEdit} disabled={blockSaving} className="rounded-2xl border border-white/10 px-3 py-3 text-sm font-semibold text-slate-300 disabled:opacity-50">{t('directAdminPortal.cancel', { defaultValue: 'Cancel' })}</button>}</div>
+          <div className="flex items-end gap-2"><button type="submit" disabled={blockSaving} className="flex-1 rounded-2xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white disabled:opacity-50">{blockSaving ? t('directAdminPortal.saving', { defaultValue: 'Saving…' }) : editingBlockId ? t('directAdminPortal.saveChanges', { defaultValue: 'Save changes' }) : t('directAdminPortal.addBlock', { defaultValue: 'Add block' })}</button>{editingBlockId && <button type="button" onClick={cancelCalendarBlockEdit} disabled={blockSaving} className="rounded-2xl border border-white/10 px-3 py-3 text-sm font-semibold text-fg-slate disabled:opacity-50">{t('directAdminPortal.cancel', { defaultValue: 'Cancel' })}</button>}</div>
           <div className="md:col-span-2 xl:col-span-6"><Field label={t('directAdminPortal.blockNotesLabel', { defaultValue: 'Notes' })}><Textarea rows={2} maxLength={5000} value={blockForm.notes} onChange={(event) => setBlockForm((current) => ({ ...current, notes: event.target.value }))} placeholder={t('directAdminPortal.dispatchNotePlaceholder', { defaultValue: 'Optional dispatch note' })} /></Field></div>
         </form>
-        {blockError && <div role="alert" className="mt-3 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-red-200">{blockError}</div>}
+        {blockError && <div role="alert" className="mt-3 rounded-xl border border-red-500/20 bg-red-500/10 p-3 text-sm text-fg-red-strong">{blockError}</div>}
         <div className="mt-5 space-y-2">
           {safeBlocks.length === 0 ? <div className="rounded-2xl border border-dashed border-white/10 p-5 text-sm text-slate-500">{t('directAdminPortal.noBlocks', { defaultValue: 'No availability or blackout blocks overlap this calendar range.' })}</div> : safeBlocks.map((block) => (
             <div key={block.id} className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/5 p-3">
-              <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><Chip tone={block.blockType === 'availability' ? 'emerald' : 'orange'}>{block.blockType}</Chip><span className="font-semibold text-white">{block.title}</span>{block.city && <span className="text-xs text-slate-500">{block.city}</span>}</div><div className="mt-1 text-xs text-slate-400">{formatDateTime(block.startsAt)} – {formatDateTime(block.endsAt)}{block.notes ? ` · ${block.notes}` : ''}</div></div>
-              <div className="flex items-center gap-2"><button type="button" onClick={() => editCalendarBlock(block)} disabled={blockSaving} className="inline-flex items-center gap-1 rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-slate-300 disabled:opacity-50"><Pencil size={13} /> {t('directAdminPortal.edit', { defaultValue: 'Edit' })}</button><button type="button" onClick={() => removeCalendarBlock(block.id)} disabled={blockSaving} className="rounded-xl border border-red-500/20 px-3 py-2 text-xs font-semibold text-red-200 disabled:opacity-50">{t('directAdminPortal.remove', { defaultValue: 'Remove' })}</button></div>
+              <div className="min-w-0"><div className="flex flex-wrap items-center gap-2"><Chip tone={block.blockType === 'availability' ? 'emerald' : 'orange'}>{block.blockType}</Chip><span className="font-semibold text-white">{block.title}</span>{block.city && <span className="text-xs text-slate-500">{block.city}</span>}</div><div className="mt-1 text-xs text-fg-slate-muted">{formatDateTime(block.startsAt)} – {formatDateTime(block.endsAt)}{block.notes ? ` · ${block.notes}` : ''}</div></div>
+              <div className="flex items-center gap-2"><button type="button" onClick={() => editCalendarBlock(block)} disabled={blockSaving} className="inline-flex items-center gap-1 rounded-xl border border-white/10 px-3 py-2 text-xs font-semibold text-fg-slate disabled:opacity-50"><Pencil size={13} /> {t('directAdminPortal.edit', { defaultValue: 'Edit' })}</button><button type="button" onClick={() => removeCalendarBlock(block.id)} disabled={blockSaving} className="rounded-xl border border-red-500/20 px-3 py-2 text-xs font-semibold text-fg-red-strong disabled:opacity-50">{t('directAdminPortal.remove', { defaultValue: 'Remove' })}</button></div>
             </div>
           ))}
         </div>
-        {safeAuditEntries.length > 0 && <div className="mt-5 border-t border-white/10 pt-4"><div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{t('directAdminPortal.recentCalendarHistory', { defaultValue: 'Recent calendar history' })}</div><div className="mt-2 space-y-2">{safeAuditEntries.slice(0, 8).map((entry) => <div key={entry.id} className="rounded-xl border border-white/10 bg-slate-900/50 p-3 text-xs text-slate-400"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold text-slate-200">{String(entry.action || 'calendar_change').replaceAll('_', ' ')}</span><span>{formatDateTime(entry.createdAt)}</span></div><div className="mt-1">{entry.actor?.name || 'System'}{entry.request ? ` · ${entry.request.customerName || entry.request.serviceCategory}` : entry.blockTitle ? ` · ${entry.blockTitle}` : ''}</div></div>)}</div></div>}
+        {safeAuditEntries.length > 0 && <div className="mt-5 border-t border-white/10 pt-4"><div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{t('directAdminPortal.recentCalendarHistory', { defaultValue: 'Recent calendar history' })}</div><div className="mt-2 space-y-2">{safeAuditEntries.slice(0, 8).map((entry) => <div key={entry.id} className="rounded-xl border border-white/10 bg-slate-900/50 p-3 text-xs text-fg-slate-muted"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold text-fg-slate-strong">{String(entry.action || 'calendar_change').replaceAll('_', ' ')}</span><span>{formatDateTime(entry.createdAt)}</span></div><div className="mt-1">{entry.actor?.name || 'System'}{entry.request ? ` · ${entry.request.customerName || entry.request.serviceCategory}` : entry.blockTitle ? ` · ${entry.blockTitle}` : ''}</div></div>)}</div></div>}
       </SectionCard>
 
       <div className="mt-4 grid gap-4 xl:grid-cols-[1.2fr_0.8fr]">
         <SectionCard title={t('directAdminPortal.travelDensity', { defaultValue: 'Travel density' })} eyebrow={t('directAdminPortal.routePlanning', { defaultValue: 'Route planning' })}>
           {safeTravelDensity.length === 0 ? <div className="text-sm text-slate-500">{t('directAdminPortal.noRouteData', { defaultValue: 'No future route data for this range.' })}</div> : <div className="grid gap-2 sm:grid-cols-2">{safeTravelDensity.map((item) => <div key={item.city} className="rounded-2xl border border-white/10 bg-white/5 p-4"><div className="flex items-center justify-between gap-3"><span className="font-semibold text-white">{item.city}</span><Chip tone="emerald">{t('directAdminPortal.jobsCount', { count: item.job_count, defaultValue_one: '{{count}} job', defaultValue_other: '{{count}} jobs' })}</Chip></div><div className="mt-2 h-2 overflow-hidden rounded-full bg-slate-900"><div className="h-full rounded-full bg-orange-500" style={{ width: `${Math.min(100, (Number(item.job_count) / Math.max(1, jobs.length)) * 100)}%` }} /></div></div>)}</div>}
-          {safeRoutePlan.length > 0 && <div className="mt-5 space-y-2"><div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{t('directAdminPortal.suggestedRoute', { defaultValue: 'Suggested daily route' })}</div>{safeRoutePlan.map((plan) => <div key={plan.date} className="rounded-2xl border border-white/10 bg-slate-900/60 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold text-white">{new Date(`${plan.date}T12:00:00`).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</span><span className="text-xs text-slate-400">{t('directAdminPortal.routeEstimates', { miles: plan.estimatedMiles, minutes: plan.estimatedDriveMinutes, defaultValue: '{{miles}} mi · about {{minutes}} min' })}</span></div><div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-300"><span className="text-slate-500">{t('directAdminPortal.routeStart', { city: plan.baseCity || t('directAdminPortal.baseCityWord', { defaultValue: 'Base city' }), defaultValue: 'Start: {{city}}' })}</span>{(Array.isArray(plan.stops) ? plan.stops.filter(Boolean) : []).map((stop) => <Chip key={`${plan.date}-${stop.city}`} tone={stop.mapped ? 'blue' : 'orange'}>{stop.city} · {t('directAdminPortal.jobsCount', { count: stop.jobCount, defaultValue_one: '{{count}} job', defaultValue_other: '{{count}} jobs' })}</Chip>)}</div>{plan.hasUnmappedStops && <div className="mt-2 text-[11px] text-amber-200">{t('directAdminPortal.unmappedStops', { defaultValue: 'Some stops are not mapped to an active service-area coordinate.' })}</div>}</div>)}</div>}
+          {safeRoutePlan.length > 0 && <div className="mt-5 space-y-2"><div className="text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">{t('directAdminPortal.suggestedRoute', { defaultValue: 'Suggested daily route' })}</div>{safeRoutePlan.map((plan) => <div key={plan.date} className="rounded-2xl border border-white/10 bg-slate-900/60 p-3"><div className="flex flex-wrap items-center justify-between gap-2"><span className="font-semibold text-white">{new Date(`${plan.date}T12:00:00`).toLocaleDateString([], { weekday: 'short', month: 'short', day: 'numeric' })}</span><span className="text-xs text-fg-slate-muted">{t('directAdminPortal.routeEstimates', { miles: plan.estimatedMiles, minutes: plan.estimatedDriveMinutes, defaultValue: '{{miles}} mi · about {{minutes}} min' })}</span></div><div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-fg-slate"><span className="text-slate-500">{t('directAdminPortal.routeStart', { city: plan.baseCity || t('directAdminPortal.baseCityWord', { defaultValue: 'Base city' }), defaultValue: 'Start: {{city}}' })}</span>{(Array.isArray(plan.stops) ? plan.stops.filter(Boolean) : []).map((stop) => <Chip key={`${plan.date}-${stop.city}`} tone={stop.mapped ? 'blue' : 'orange'}>{stop.city} · {t('directAdminPortal.jobsCount', { count: stop.jobCount, defaultValue_one: '{{count}} job', defaultValue_other: '{{count}} jobs' })}</Chip>)}</div>{plan.hasUnmappedStops && <div className="mt-2 text-[11px] text-fg-amber-strong">{t('directAdminPortal.unmappedStops', { defaultValue: 'Some stops are not mapped to an active service-area coordinate.' })}</div>}</div>)}</div>}
         </SectionCard>
         <SectionCard title={t('directAdminPortal.dispatchSummary', { defaultValue: 'Dispatch summary' })} eyebrow={t('directAdminPortal.operationsWord', { defaultValue: 'Operations' })}>
           <div className="grid grid-cols-2 gap-3"><MiniStat label={t('directAdminPortal.jobsInRange', { defaultValue: 'Jobs in range' })} value={jobs.length} icon={CalendarDays} tone="blue" /><MiniStat label={t('directAdminPortal.citiesWord', { defaultValue: 'Cities' })} value={safeTravelDensity.length} icon={MapPin} tone="emerald" /></div>
@@ -1332,9 +1332,9 @@ function DirectAdminCaseView({ mode }) {
 
   if (loading) {
     return (
-      <AdminShell title={header.title} subtitle={header.subtitle} profile={profile} right={<div className="text-sm text-slate-300">{t('directAdminPortal.loading', { defaultValue: 'Loading…' })}</div>}>
+      <AdminShell title={header.title} subtitle={header.subtitle} profile={profile} right={<div className="text-sm text-fg-slate">{t('directAdminPortal.loading', { defaultValue: 'Loading…' })}</div>}>
         <SectionCard title={t('directAdminPortal.loading', { defaultValue: 'Loading…' })} eyebrow={t('directAdminPortal.directWord', { defaultValue: 'Direct' })}>
-          <div className="text-sm text-slate-400">{t('directAdminPortal.fetchingRecord', { defaultValue: 'Fetching the record…' })}</div>
+          <div className="text-sm text-fg-slate-muted">{t('directAdminPortal.fetchingRecord', { defaultValue: 'Fetching the record…' })}</div>
         </SectionCard>
       </AdminShell>
     );
@@ -1342,9 +1342,9 @@ function DirectAdminCaseView({ mode }) {
 
   if (!request) {
     return (
-      <AdminShell title={header.title} subtitle={header.subtitle} profile={profile} right={<div className="text-sm text-slate-300">{t('directAdminPortal.noRecordFound', { defaultValue: 'No record found.' })}</div>}>
+      <AdminShell title={header.title} subtitle={header.subtitle} profile={profile} right={<div className="text-sm text-fg-slate">{t('directAdminPortal.noRecordFound', { defaultValue: 'No record found.' })}</div>}>
         <SectionCard title={t('directAdminPortal.noRecordFound', { defaultValue: 'No record found.' })} eyebrow={t('directAdminPortal.directWord', { defaultValue: 'Direct' })}>
-          <div className="text-sm text-slate-400">{t('directAdminPortal.requestNotAvailable', { defaultValue: 'This request is not available.' })}</div>
+          <div className="text-sm text-fg-slate-muted">{t('directAdminPortal.requestNotAvailable', { defaultValue: 'This request is not available.' })}</div>
         </SectionCard>
       </AdminShell>
     );
@@ -1356,7 +1356,7 @@ function DirectAdminCaseView({ mode }) {
       subtitle={header.subtitle}
       profile={profile}
       right={(
-        <div className="space-y-3 text-sm leading-6 text-slate-300">
+        <div className="space-y-3 text-sm leading-6 text-fg-slate">
           <div><strong className="text-white">{t('directAdminPortal.customerWord', { defaultValue: 'Customer' })}:</strong> {request.firstName} {request.lastName}</div>
           <div><strong className="text-white">{t('directAdminPortal.statusWord', { defaultValue: 'Status' })}:</strong> {statusLabel(request.status, t)}</div>
           <div><strong className="text-white">{t('directAdminPortal.paymentWord', { defaultValue: 'Payment' })}:</strong> {paymentLabel(request.paymentStatus, t)}</div>
@@ -1372,17 +1372,17 @@ function DirectAdminCaseView({ mode }) {
           <RequestSnapshot request={request} />
           <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4">
             <div className="text-xs uppercase tracking-[0.18em] text-slate-500">{t('directAdminPortal.notes', { defaultValue: 'Notes' })}</div>
-            <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-slate-300">{request.details || t('directAdminPortal.noDetails', { defaultValue: 'No details provided.' })}</p>
+            <p className="mt-2 whitespace-pre-wrap text-sm leading-7 text-fg-slate">{request.details || t('directAdminPortal.noDetails', { defaultValue: 'No details provided.' })}</p>
           </div>
           {request.proofAttachment?.url && (
-            <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">
+            <div className="mt-4 rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-fg-slate">
               <div className="text-xs uppercase tracking-[0.18em] text-slate-500">{t('directAdminPortal.paymentProof', { defaultValue: 'Payment proof' })}</div>
-              <a href={request.proofAttachment.url} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-orange-300 underline">{t('directAdminPortal.openUploadedProof', { defaultValue: 'Open uploaded proof' })}</a>
+              <a href={request.proofAttachment.url} target="_blank" rel="noreferrer" className="mt-2 inline-flex text-fg-orange underline">{t('directAdminPortal.openUploadedProof', { defaultValue: 'Open uploaded proof' })}</a>
             </div>
           )}
           <div className="mt-4 flex flex-wrap gap-2">
             {(request.messages || []).slice(0, 5).map((message) => (
-              <span key={message.id} className="rounded-full border border-white/10 bg-slate-950/70 px-3 py-1.5 text-xs text-slate-300">
+              <span key={message.id} className="rounded-full border border-white/10 bg-slate-950/70 px-3 py-1.5 text-xs text-fg-slate">
                 {message.senderRole}: {message.message.slice(0, 30)}
               </span>
             ))}
@@ -1452,14 +1452,14 @@ function DirectAdminCustomerView() {
     return () => { active = false; };
   }, [userId, reloadKey, t]);
   return (
-    <AdminShell title={t('directAdminPortal.customerCrmTitle', { id: userId || '', defaultValue: 'Customer CRM #{{id}}' })} subtitle={t('directAdminPortal.customerCrmSubtitle', { defaultValue: 'See repeat work, preferences, and saved locations for a customer.' })} profile={profile} right={<div className="text-sm text-slate-300">{t('directAdminPortal.customerCrmRight', { defaultValue: 'Use this to understand repeat work and preferences.' })}</div>}>
+    <AdminShell title={t('directAdminPortal.customerCrmTitle', { id: userId || '', defaultValue: 'Customer CRM #{{id}}' })} subtitle={t('directAdminPortal.customerCrmSubtitle', { defaultValue: 'See repeat work, preferences, and saved locations for a customer.' })} profile={profile} right={<div className="text-sm text-fg-slate">{t('directAdminPortal.customerCrmRight', { defaultValue: 'Use this to understand repeat work and preferences.' })}</div>}>
       {loading ? (
-        <SectionCard title={t('directAdminPortal.loading', { defaultValue: 'Loading…' })} eyebrow={t('directAdminPortal.customerWord', { defaultValue: 'Customer' })}><div className="text-sm text-slate-400">{t('directAdminPortal.fetchingCustomer', { defaultValue: 'Fetching customer details…' })}</div></SectionCard>
+        <SectionCard title={t('directAdminPortal.loading', { defaultValue: 'Loading…' })} eyebrow={t('directAdminPortal.customerWord', { defaultValue: 'Customer' })}><div className="text-sm text-fg-slate-muted">{t('directAdminPortal.fetchingCustomer', { defaultValue: 'Fetching customer details…' })}</div></SectionCard>
       ) : error ? (
         <SectionCard title={t('directAdminPortal.customerErrorTitle', { defaultValue: 'Customer details unavailable' })} eyebrow={t('directAdminPortal.customerWord', { defaultValue: 'Customer' })}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-red-200">{error}</p>
-            <button type="button" onClick={() => setReloadKey((current) => current + 1)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs font-semibold text-red-100 hover:bg-red-500/10">{t('directAdminPortal.retry', { defaultValue: 'Try again' })}</button>
+            <p className="text-sm text-fg-red-strong">{error}</p>
+            <button type="button" onClick={() => setReloadKey((current) => current + 1)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs font-semibold text-fg-red-strong hover:bg-red-500/10">{t('directAdminPortal.retry', { defaultValue: 'Try again' })}</button>
           </div>
         </SectionCard>
       ) : data ? (
@@ -1471,7 +1471,7 @@ function DirectAdminCustomerView() {
                   <div className="flex items-center justify-between gap-3">
                     <div>
                       <div className="font-semibold text-white">{item.serviceCategory}</div>
-                      <div className="mt-1 text-sm text-slate-400">{item.serviceLocation || item.serviceCity || '—'}</div>
+                      <div className="mt-1 text-sm text-fg-slate-muted">{item.serviceLocation || item.serviceCity || '—'}</div>
                     </div>
                     <Chip tone="blue">{statusLabel(item.status, t)}</Chip>
                   </div>
@@ -1482,7 +1482,7 @@ function DirectAdminCustomerView() {
           <SectionCard title={t('directAdminPortal.locationsWord', { defaultValue: 'Locations' })} eyebrow={t('directAdminPortal.crmWord', { defaultValue: 'CRM' })}>
             <div className="space-y-2">
               {(data.locations || []).map((location) => (
-                <div key={location.id} className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-slate-300">
+                <div key={location.id} className="rounded-2xl border border-white/10 bg-white/5 p-4 text-sm text-fg-slate">
                   <div className="font-semibold text-white">{location.label}{location.isDefault ? t('directAdminPortal.defaultSuffix', { defaultValue: ' · default' }) : ''}</div>
                   <div className="mt-1">{location.addressLine1}{location.addressLine2 ? `, ${location.addressLine2}` : ''}</div>
                   <div>{location.city}{location.region ? `, ${location.region}` : ''} {location.postalCode}</div>
@@ -1493,7 +1493,7 @@ function DirectAdminCustomerView() {
         </div>
       ) : (
         <SectionCard title={t('directAdminPortal.noRecordFound', { defaultValue: 'No record found.' })} eyebrow={t('directAdminPortal.customerWord', { defaultValue: 'Customer' })}>
-          <div className="text-sm text-slate-400">{t('directAdminPortal.requestNotAvailable', { defaultValue: 'This request is not available.' })}</div>
+          <div className="text-sm text-fg-slate-muted">{t('directAdminPortal.requestNotAvailable', { defaultValue: 'This request is not available.' })}</div>
         </SectionCard>
       )}
     </AdminShell>
@@ -1529,7 +1529,7 @@ function DirectAdminSettingsView() {
   };
 
   return (
-    <AdminShell title={t('directAdminPortal.settingsTitle', { defaultValue: 'Direct settings' })} subtitle={t('directAdminPortal.settingsBody', { defaultValue: 'Update marketing copy, minimums, and support contacts. Tools and coverage are managed in Catalog and Service Areas.' })} profile={profile} right={<div className="text-sm text-slate-300">{t('directAdminPortal.settingsRight', { defaultValue: 'These settings drive the public Direct landing page.' })}</div>}>
+    <AdminShell title={t('directAdminPortal.settingsTitle', { defaultValue: 'Direct settings' })} subtitle={t('directAdminPortal.settingsBody', { defaultValue: 'Update marketing copy, minimums, and support contacts. Tools and coverage are managed in Catalog and Service Areas.' })} profile={profile} right={<div className="text-sm text-fg-slate">{t('directAdminPortal.settingsRight', { defaultValue: 'These settings drive the public Direct landing page.' })}</div>}>
       <div className="grid gap-4 xl:grid-cols-[1fr_0.9fr]">
         <SectionCard title={t('directAdminPortal.publicSettings', { defaultValue: 'Public settings' })} eyebrow={t('directAdminPortal.directWord', { defaultValue: 'Direct' })}>
           <div className="grid gap-4 sm:grid-cols-2">
@@ -1544,12 +1544,12 @@ function DirectAdminSettingsView() {
           <div className="mt-4">
             <Field label={t('directAdminPortal.publicNoteLabel', { defaultValue: 'Public note' })}><Textarea rows={4} value={profile.publicNote} onChange={update('publicNote')} /></Field>
           </div>
-          <div className="mt-4 rounded-2xl border border-orange-500/20 bg-orange-500/5 p-4 text-sm text-orange-100">
+          <div className="mt-4 rounded-2xl border border-orange-500/20 bg-orange-500/5 p-4 text-sm text-fg-orange-strong">
             <p className="font-semibold">{t('directAdminPortal.inventoryMovedBanner', { defaultValue: 'Tools and coverage moved' })}</p>
-            <p className="mt-1 text-xs leading-5 text-orange-100/80">{t('directAdminPortal.inventoryMovedBody', { defaultValue: 'Manage offer inventory in Catalog and Service Areas — Settings no longer edits tools or coverage lists.' })}</p>
+            <p className="mt-1 text-xs leading-5 text-fg-orange-strong/80">{t('directAdminPortal.inventoryMovedBody', { defaultValue: 'Manage offer inventory in Catalog and Service Areas — Settings no longer edits tools or coverage lists.' })}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Link to="/direct/admin/catalog" className="rounded-full border border-orange-500/30 px-3 py-1.5 text-xs font-semibold text-orange-100 hover:bg-orange-500/10">{t('directAdminPortal.openCatalog', { defaultValue: 'Open Catalog' })}</Link>
-              <Link to="/admin/direct-service-areas" className="rounded-full border border-orange-500/30 px-3 py-1.5 text-xs font-semibold text-orange-100 hover:bg-orange-500/10">{t('directAdminPortal.openServiceAreas', { defaultValue: 'Open Service Areas' })}</Link>
+              <Link to="/direct/admin/catalog" className="rounded-full border border-orange-500/30 px-3 py-1.5 text-xs font-semibold text-fg-orange-strong hover:bg-orange-500/10">{t('directAdminPortal.openCatalog', { defaultValue: 'Open Catalog' })}</Link>
+              <Link to="/admin/direct-service-areas" className="rounded-full border border-orange-500/30 px-3 py-1.5 text-xs font-semibold text-fg-orange-strong hover:bg-orange-500/10">{t('directAdminPortal.openServiceAreas', { defaultValue: 'Open Service Areas' })}</Link>
             </div>
           </div>
           <div className="mt-4 grid gap-4 sm:grid-cols-2">
@@ -1566,7 +1566,7 @@ function DirectAdminSettingsView() {
         </SectionCard>
 
         <SectionCard title={t('directAdminPortal.preview', { defaultValue: 'Preview' })} eyebrow={t('directAdminPortal.publicPageWord', { defaultValue: 'Public page' })}>
-          <div className="space-y-4 text-sm leading-6 text-slate-300">
+          <div className="space-y-4 text-sm leading-6 text-fg-slate">
             <div><strong className="text-white">{t('directAdminPortal.minimumPrice', { defaultValue: 'Minimum price' })}:</strong> {currencyLabel(profile.minimumPriceCents)}</div>
             <div><strong className="text-white">{t('directAdminPortal.travelDays', { defaultValue: 'Travel days' })}:</strong> {(profile.travelDays || []).join(', ')}</div>
             <div><strong className="text-white">{t('directAdminPortal.travelCities', { defaultValue: 'Travel cities' })}:</strong> {(profile.travelCities || []).join(', ')}</div>
@@ -1602,16 +1602,16 @@ function DirectAdminReportsView() {
     return () => { active = false; };
   }, [reloadKey, t]);
   return (
-    <AdminShell title={t('directAdminPortal.reporting', { defaultValue: 'Reporting' })} subtitle={t('directAdminPortal.reportingSubtitle', { defaultValue: 'Leads, conversion, completed work, and payment status at a glance.' })} profile={profile} right={<div className="text-sm text-slate-300">{t('directAdminPortal.weeklyReview', { defaultValue: 'Use this for weekly review.' })}</div>}>
+    <AdminShell title={t('directAdminPortal.reporting', { defaultValue: 'Reporting' })} subtitle={t('directAdminPortal.reportingSubtitle', { defaultValue: 'Leads, conversion, completed work, and payment status at a glance.' })} profile={profile} right={<div className="text-sm text-fg-slate">{t('directAdminPortal.weeklyReview', { defaultValue: 'Use this for weekly review.' })}</div>}>
       {loading ? (
         <SectionCard title={t('directAdminPortal.loading', { defaultValue: 'Loading…' })} eyebrow={t('directAdminPortal.reporting', { defaultValue: 'Reporting' })}>
-          <div className="text-sm text-slate-400">{t('directAdminPortal.fetchingData', { defaultValue: 'Fetching Direct operations data…' })}</div>
+          <div className="text-sm text-fg-slate-muted">{t('directAdminPortal.fetchingData', { defaultValue: 'Fetching Direct operations data…' })}</div>
         </SectionCard>
       ) : error ? (
         <SectionCard title={t('directAdminPortal.reportsErrorTitle', { defaultValue: 'Reports unavailable' })} eyebrow={t('directAdminPortal.reporting', { defaultValue: 'Reporting' })}>
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <p className="text-sm text-red-200">{error}</p>
-            <button type="button" onClick={() => setReloadKey((current) => current + 1)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs font-semibold text-red-100 hover:bg-red-500/10">{t('directAdminPortal.retry', { defaultValue: 'Try again' })}</button>
+            <p className="text-sm text-fg-red-strong">{error}</p>
+            <button type="button" onClick={() => setReloadKey((current) => current + 1)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs font-semibold text-fg-red-strong hover:bg-red-500/10">{t('directAdminPortal.retry', { defaultValue: 'Try again' })}</button>
           </div>
         </SectionCard>
       ) : (
@@ -1624,7 +1624,7 @@ function DirectAdminReportsView() {
       </div>
       <div className="mt-4">
         <SectionCard title={t('directAdminPortal.summary', { defaultValue: 'Summary' })} eyebrow={t('directAdminPortal.ops', { defaultValue: 'Ops' })}>
-          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 text-sm text-slate-300">
+          <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3 text-sm text-fg-slate">
             <InfoRow label={t('directAdminPortal.infoRequested', { defaultValue: 'Requested' })} value={report?.requested_requests || 0} />
             <InfoRow label={t('directAdminPortal.infoQuoted', { defaultValue: 'Quoted' })} value={report?.quoted_requests || 0} />
             <InfoRow label={t('directAdminPortal.infoScheduled', { defaultValue: 'Scheduled' })} value={report?.scheduled_requests || 0} />
@@ -1665,15 +1665,15 @@ function DirectAdminTeamView() {
     return () => { active = false; };
   }, [reloadKey, t]);
   return (
-    <AdminShell title={t('directAdminPortal.teamAccess', { defaultValue: 'Team access' })} subtitle={t('directAdminPortal.teamAccessSubtitle', { defaultValue: 'See which staff members can access the Direct ops flow.' })} profile={profile} right={<div className="text-sm text-slate-300">{t('directAdminPortal.grantAccess', { defaultValue: 'Grant access from your main admin user management later if needed.' })}</div>}>
+    <AdminShell title={t('directAdminPortal.teamAccess', { defaultValue: 'Team access' })} subtitle={t('directAdminPortal.teamAccessSubtitle', { defaultValue: 'See which staff members can access the Direct ops flow.' })} profile={profile} right={<div className="text-sm text-fg-slate">{t('directAdminPortal.grantAccess', { defaultValue: 'Grant access from your main admin user management later if needed.' })}</div>}>
       <SectionCard title={t('directAdminPortal.staff', { defaultValue: 'Staff' })} eyebrow={t('directAdminPortal.access', { defaultValue: 'Access' })}>
         <div className="space-y-2">
           {loading ? (
-            <div className="text-sm text-slate-400">{t('directAdminPortal.loading', { defaultValue: 'Loading…' })}</div>
+            <div className="text-sm text-fg-slate-muted">{t('directAdminPortal.loading', { defaultValue: 'Loading…' })}</div>
           ) : error ? (
-            <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-200">
+            <div role="alert" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-fg-red-strong">
               <span>{error}</span>
-              <button type="button" onClick={() => setReloadKey((current) => current + 1)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs font-semibold text-red-100 hover:bg-red-500/10">{t('directAdminPortal.retry', { defaultValue: 'Try again' })}</button>
+              <button type="button" onClick={() => setReloadKey((current) => current + 1)} className="rounded-xl border border-red-400/30 px-3 py-2 text-xs font-semibold text-fg-red-strong hover:bg-red-500/10">{t('directAdminPortal.retry', { defaultValue: 'Try again' })}</button>
             </div>
           ) : team.length === 0 ? (
             <div className="text-sm text-slate-500">{t('directAdminPortal.noTeamMembers', { defaultValue: 'No team members found.' })}</div>
@@ -1682,7 +1682,7 @@ function DirectAdminTeamView() {
               <div className="flex items-center justify-between gap-3">
                 <div>
                   <div className="font-semibold text-white">{member.firstName} {member.lastName}</div>
-                  <div className="mt-1 text-sm text-slate-400">{member.email}</div>
+                  <div className="mt-1 text-sm text-fg-slate-muted">{member.email}</div>
                 </div>
                 <Chip tone={member.role === 'super_admin' ? 'violet' : 'orange'}>{member.role}</Chip>
               </div>
@@ -1711,7 +1711,7 @@ function DirectAdminEmailTestView() {
   if (loading) {
     return (
       <PageShell>
-        <div className="mx-auto max-w-4xl px-4 py-10 text-slate-300">{t('directAdminPortal.loading', { defaultValue: 'Loading…' })}</div>
+        <div className="mx-auto max-w-4xl px-4 py-10 text-fg-slate">{t('directAdminPortal.loading', { defaultValue: 'Loading…' })}</div>
       </PageShell>
     );
   }
@@ -1750,7 +1750,7 @@ function DirectAdminEmailTestView() {
       subtitle={t('directAdminPortal.emailTestSubtitle', { defaultValue: 'Send a real email through the live Direct mail configuration and confirm delivery before using it in production flows.' })}
       profile={profile}
       right={(
-        <div className="space-y-3 text-sm leading-6 text-slate-300">
+        <div className="space-y-3 text-sm leading-6 text-fg-slate">
           <div>{t('directAdminPortal.emailTestRight1', { defaultValue: 'This page uses the same mail transport Direct requests rely on.' })}</div>
           <div>{t('directAdminPortal.emailTestRight2', { defaultValue: 'Default recipient: your signed-in admin email.' })}</div>
           <div>{t('directAdminPortal.emailTestRight3', { defaultValue: 'If it fails, check the provider keys and from-address settings in Coolify.' })}</div>
@@ -1813,7 +1813,7 @@ function DirectAdminEmailTestView() {
 
         <div className="space-y-6">
           <SectionCard title={t('directAdminPortal.whatThisChecks', { defaultValue: 'What this checks' })} eyebrow={t('directAdminPortal.verificationWord', { defaultValue: 'Verification' })}>
-            <div className="space-y-3 text-sm leading-6 text-slate-300">
+            <div className="space-y-3 text-sm leading-6 text-fg-slate">
               <p>{t('directAdminPortal.emailCheck1', { defaultValue: 'It sends a real transactional email using the live Direct mail configuration.' })}</p>
               <p>{t('directAdminPortal.emailCheck2', { defaultValue: 'It confirms the sender, recipient, subject, and HTML rendering all work together.' })}</p>
               <p>{t('directAdminPortal.emailCheck3', { defaultValue: 'Use it after changing API keys, from-address settings, or deployment env vars.' })}</p>
@@ -1823,8 +1823,8 @@ function DirectAdminEmailTestView() {
           <SectionCard title={t('directAdminPortal.latestResult', { defaultValue: 'Latest result' })} eyebrow={t('directAdminPortal.statusWord', { defaultValue: 'Status' })}>
             {result ? (
               result.status === 'success' ? (
-                <div className="space-y-3 text-sm leading-6 text-slate-300">
-                  <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-emerald-100">
+                <div className="space-y-3 text-sm leading-6 text-fg-slate">
+                  <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 p-4 text-fg-emerald-strong">
                     {t('directAdminPortal.emailSentSuccess', { defaultValue: 'Test email sent successfully.' })}
                   </div>
                   <InfoRow label={t('directAdminPortal.recipientEmail', { defaultValue: 'Recipient email' })} value={result.recipientEmail} />
@@ -1832,12 +1832,12 @@ function DirectAdminEmailTestView() {
                   <InfoRow label={t('directAdminPortal.providerMessageId', { defaultValue: 'Provider message ID' })} value={result.providerMessageId || '—'} />
                 </div>
               ) : (
-                <div className="rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-sm leading-6 text-red-100">
+                <div className="rounded-2xl border border-red-500/20 bg-red-500/10 p-4 text-sm leading-6 text-fg-red-strong">
                   {result.error || t('directAdminPortal.emailTestFailed', { defaultValue: 'The email test failed.' })}
                 </div>
               )
             ) : (
-              <div className="text-sm leading-6 text-slate-400">
+              <div className="text-sm leading-6 text-fg-slate-muted">
                 {t('directAdminPortal.noTestSentYet', { defaultValue: 'No test has been sent yet. Use the button above to confirm the mail stack.' })}
               </div>
             )}
@@ -1859,7 +1859,7 @@ function DirectAdminLanding() {
   if (loading) {
     return (
       <PageShell>
-        <div className="mx-auto max-w-4xl px-4 py-10 text-slate-300">{t('directAdminPortal.loading', { defaultValue: 'Loading…' })}</div>
+        <div className="mx-auto max-w-4xl px-4 py-10 text-fg-slate">{t('directAdminPortal.loading', { defaultValue: 'Loading…' })}</div>
       </PageShell>
     );
   }
@@ -1870,7 +1870,7 @@ function DirectAdminLanding() {
       subtitle={t('directAdminPortal.directAdminLandingSubtitle', { defaultValue: 'Internal operations for company-owned Direct service: quote, schedule, proof, and customer history.' })}
       profile={profile}
       right={(
-        <div className="space-y-3 text-sm text-slate-300">
+        <div className="space-y-3 text-sm text-fg-slate">
           <div>{t('directAdminPortal.landingBody', { defaultValue: 'Quote requests, dispatch, payment proof, and service records live here.' })}</div>
           <Link to="/direct/admin/inbox" className="inline-flex items-center gap-2 rounded-2xl bg-orange-500 px-4 py-3 font-semibold text-white">{t('directAdminPortal.openInbox', { defaultValue: 'Open inbox' })} <ChevronRight size={16} /></Link>
         </div>
@@ -1880,27 +1880,27 @@ function DirectAdminLanding() {
         <Link to="/direct/admin/dashboard" className="rounded-[24px] border border-white/10 bg-white/5 p-5">
           <div className="text-sm uppercase tracking-[0.2em] text-slate-500">{t('directAdminPortal.dashboardEyebrow', { defaultValue: 'Dashboard' })}</div>
           <div className="mt-2 text-xl font-semibold text-white">{t('directAdminPortal.landingCardPipeline', { defaultValue: 'Pipeline and urgent items' })}</div>
-          <p className="mt-2 text-sm leading-6 text-slate-400">{t('directAdminPortal.landingCardPipelineBody', { defaultValue: 'Open counts, upcoming jobs, and unpaid work.' })}</p>
+          <p className="mt-2 text-sm leading-6 text-fg-slate-muted">{t('directAdminPortal.landingCardPipelineBody', { defaultValue: 'Open counts, upcoming jobs, and unpaid work.' })}</p>
         </Link>
         <Link to="/direct/admin/inbox" className="rounded-[24px] border border-white/10 bg-white/5 p-5">
           <div className="text-sm uppercase tracking-[0.2em] text-slate-500">{t('directAdminPortal.inboxEyebrow', { defaultValue: 'Inbox' })}</div>
           <div className="mt-2 text-xl font-semibold text-white">{t('directAdminPortal.landingCardQueue', { defaultValue: 'Quote requests queue' })}</div>
-          <p className="mt-2 text-sm leading-6 text-slate-400">{t('directAdminPortal.landingCardQueueBody', { defaultValue: 'Review requests and turn them into estimates.' })}</p>
+          <p className="mt-2 text-sm leading-6 text-fg-slate-muted">{t('directAdminPortal.landingCardQueueBody', { defaultValue: 'Review requests and turn them into estimates.' })}</p>
         </Link>
         <Link to="/direct/admin/settings" className="rounded-[24px] border border-white/10 bg-white/5 p-5">
           <div className="text-sm uppercase tracking-[0.2em] text-slate-500">{t('directAdminPortal.settings', { defaultValue: 'Settings' })}</div>
           <div className="mt-2 text-xl font-semibold text-white">{t('directAdminPortal.landingCardServiceArea', { defaultValue: 'Service area and tools' })}</div>
-          <p className="mt-2 text-sm leading-6 text-slate-400">{t('directAdminPortal.landingCardServiceAreaBody', { defaultValue: 'Update minimums, marketing copy, travel days, and support contacts.' })}</p>
+          <p className="mt-2 text-sm leading-6 text-fg-slate-muted">{t('directAdminPortal.landingCardServiceAreaBody', { defaultValue: 'Update minimums, marketing copy, travel days, and support contacts.' })}</p>
         </Link>
         <a href="/admin/direct-service-areas" className="rounded-[24px] border border-orange-500/20 bg-orange-500/5 p-5">
-          <div className="text-sm uppercase tracking-[0.2em] text-orange-300">{t('directAdminPortal.coverageControls', { defaultValue: 'Coverage controls' })}</div>
+          <div className="text-sm uppercase tracking-[0.2em] text-fg-orange">{t('directAdminPortal.coverageControls', { defaultValue: 'Coverage controls' })}</div>
           <div className="mt-2 text-xl font-semibold text-white">{t('directAdminPortal.landingCardCoverage', { defaultValue: 'Manage service areas' })}</div>
-          <p className="mt-2 text-sm leading-6 text-slate-400">{t('directAdminPortal.landingCardCoverageBody', { defaultValue: 'Add or update live map coverage and distance radii.' })}</p>
+          <p className="mt-2 text-sm leading-6 text-fg-slate-muted">{t('directAdminPortal.landingCardCoverageBody', { defaultValue: 'Add or update live map coverage and distance radii.' })}</p>
         </a>
         <Link to="/direct/admin/email-test" className="rounded-[24px] border border-white/10 bg-white/5 p-5">
           <div className="text-sm uppercase tracking-[0.2em] text-slate-500">{t('directAdminPortal.emailWord', { defaultValue: 'Email' })}</div>
           <div className="mt-2 text-xl font-semibold text-white">{t('directAdminPortal.landingCardEmail', { defaultValue: 'Send a test message' })}</div>
-          <p className="mt-2 text-sm leading-6 text-slate-400">{t('directAdminPortal.landingCardEmailBody', { defaultValue: 'Confirm the live mail provider is sending customer emails correctly.' })}</p>
+          <p className="mt-2 text-sm leading-6 text-fg-slate-muted">{t('directAdminPortal.landingCardEmailBody', { defaultValue: 'Confirm the live mail provider is sending customer emails correctly.' })}</p>
         </Link>
       </div>
     </AdminShell>

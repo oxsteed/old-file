@@ -14,10 +14,10 @@ import '../lib/suggestDropdownAdmin.css';
 function AuditLogEntry({ entry }) {
   const { t } = useTranslation();
   const getActionColor = (action) => {
-    if (action.includes('create') || action.includes('add')) return 'text-green-400 bg-green-900/20';
-    if (action.includes('delete') || action.includes('remove')) return 'text-red-400 bg-red-900/20';
-    if (action.includes('update') || action.includes('modify')) return 'text-yellow-400 bg-yellow-900/20';
-    if (action.includes('login') || action.includes('access')) return 'text-blue-400 bg-blue-900/20';
+    if (action.includes('create') || action.includes('add')) return 'text-fg-green-muted bg-green-900/20';
+    if (action.includes('delete') || action.includes('remove')) return 'text-fg-red-muted bg-red-900/20';
+    if (action.includes('update') || action.includes('modify')) return 'text-fg-yellow-muted bg-yellow-900/20';
+    if (action.includes('login') || action.includes('access')) return 'text-fg-blue-muted bg-blue-900/20';
     return 'text-gray-600 dark:text-gray-400 bg-white/20 dark:bg-gray-900/20';
   };
 
@@ -215,7 +215,7 @@ export default function SupportAuditLog() {
       <div className="flex items-start justify-between mb-8">
         <div>
           <h1 className="text-gray-900 dark:text-white font-bold text-3xl mb-2 flex items-center gap-2">
-            <History size={28} className="text-orange-400" />
+            <History size={28} className="text-fg-orange-muted" />
             {t('adminSupportAuditLog.title')}
           </h1>
           <p className="text-gray-600 dark:text-gray-400 text-sm">{t('adminSupportAuditLog.subtitle')}</p>
@@ -279,7 +279,7 @@ export default function SupportAuditLog() {
       {/* Logs List */}
       <div>
         <h2 className="text-gray-900 dark:text-white font-bold text-xl mb-4 flex items-center gap-2">
-          <Calendar size={20} className="text-orange-400" />
+          <Calendar size={20} className="text-fg-orange-muted" />
           {t('adminSupportAuditLog.timelineTitle')}
         </h2>
 
@@ -303,7 +303,7 @@ export default function SupportAuditLog() {
 
       {/* Compliance Info */}
       <div className="bg-blue-900/20 border border-blue-700 rounded-xl p-6 mt-8">
-        <h3 className="text-blue-400 font-bold mb-2">{t('adminSupportAuditLog.complianceTitle')}</h3>
+        <h3 className="text-fg-blue-muted font-bold mb-2">{t('adminSupportAuditLog.complianceTitle')}</h3>
         <p className="text-gray-700 dark:text-gray-300 text-sm">
           {t('adminSupportAuditLog.complianceText')}
         </p>

@@ -69,7 +69,7 @@ export default function PostalCodeInput({
   return (
     <>
       {showLabel && (
-        <label htmlFor={id} className="text-[11px] font-semibold tracking-wide uppercase text-gray-400">
+        <label htmlFor={id} className="text-[11px] font-semibold tracking-wide uppercase text-fg-gray-muted">
           {label}
         </label>
       )}

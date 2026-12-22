@@ -11,10 +11,10 @@ const WITHDRAWAL_STATUSES = ['requested', 'approved', 'processing', 'paid', 'fai
 const PAGE_SIZE = 50;
 
 function statusClass(status) {
-  if (status === 'paid') return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
-  if (['approved', 'processing'].includes(status)) return 'border-sky-500/30 bg-sky-500/10 text-sky-300';
-  if (status === 'requested') return 'border-amber-500/30 bg-amber-500/10 text-amber-300';
-  if (['failed', 'rejected', 'requires_attention'].includes(status)) return 'border-red-500/30 bg-red-500/10 text-red-300';
+  if (status === 'paid') return 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald';
+  if (['approved', 'processing'].includes(status)) return 'border-sky-500/30 bg-sky-500/10 text-fg-sky';
+  if (status === 'requested') return 'border-amber-500/30 bg-amber-500/10 text-fg-amber';
+  if (['failed', 'rejected', 'requires_attention'].includes(status)) return 'border-red-500/30 bg-red-500/10 text-fg-red';
   return 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400';
 }
 
@@ -34,7 +34,7 @@ function SectionShell({ icon: Icon, eyebrow, title, detail, action, children }) 
   return <section className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5">
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-orange-400"><Icon className="h-3.5 w-3.5" />{eyebrow}</p>
+        <p className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[0.18em] text-fg-orange-muted"><Icon className="h-3.5 w-3.5" />{eyebrow}</p>
         <h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{title}</h2>
         {detail && <p className="mt-1 max-w-2xl text-xs leading-5 text-gray-500">{detail}</p>}
       </div>
@@ -46,7 +46,7 @@ function SectionShell({ icon: Icon, eyebrow, title, detail, action, children }) 
 
 function StepupPrompt({ t, pending, code, setCode, onConfirm, onCancel, busy, confirmLabel }) {
   return <div className="mt-3 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
-    <p className="text-xs text-amber-200">{t('moneyOut.stepupPrompt')}</p>
+    <p className="text-xs text-fg-amber-strong">{t('moneyOut.stepupPrompt')}</p>
     <p className="mt-1 font-mono text-[10px] text-gray-500">{t('moneyOut.challengeExpires', { defaultValue: 'Challenge expires' })}: {dateTime(pending.expiresAt, t)}</p>
     <div className="mt-2 flex flex-wrap items-center gap-2">
       <input value={code} onChange={(event) => setCode(event.target.value.replace(/\D/g, '').slice(0, 12))} inputMode="numeric" placeholder={t('moneyOut.stepupCodePlaceholder')} className="w-44 rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 font-mono text-sm text-gray-900 dark:text-white outline-none placeholder:text-gray-600 focus:border-amber-400" />
@@ -296,8 +296,8 @@ export default function OxsteedCreditMoneyOut({ busy = false }) {
   };
 
   return <div className="space-y-6">
-    {error && <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{error}</p>}
-    {notice && <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{notice}</p>}
+    {error && <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{error}</p>}
+    {notice && <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{notice}</p>}
 
     <SectionShell
       icon={ArrowDownToLine}
@@ -332,13 +332,13 @@ export default function OxsteedCreditMoneyOut({ busy = false }) {
                   <td className="px-3 py-3 text-gray-700 dark:text-gray-300">{w.customerEmail || <span className="font-mono text-[10px] text-gray-500">{String(w.customerId).slice(0, 8)}</span>}<p className="mt-1 font-mono text-[10px] text-gray-700">{w.id}</p></td>
                   <td className="px-3 py-3 font-semibold text-gray-900 dark:text-white">{money(w.amountCents, w.currencyCode)}</td>
                   <td className="px-3 py-3 text-gray-600 dark:text-gray-400">{money(w.feeCents, w.currencyCode)}</td>
-                  <td className="px-3 py-3 font-semibold text-emerald-300">{money(w.netAmountCents, w.currencyCode)}</td>
+                  <td className="px-3 py-3 font-semibold text-fg-emerald">{money(w.netAmountCents, w.currencyCode)}</td>
                   <td className="px-3 py-3"><Badge status={w.status} t={t} />{w.statusReasonCode && <p className="mt-1 font-mono text-[10px] text-gray-600">{w.statusReasonCode}</p>}</td>
                   <td className="px-3 py-3 text-gray-500">{dateTime(w.createdAt, t)}</td>
                   <td className="px-3 py-3">
                     {w.status === 'requested' && <div className="flex flex-wrap gap-2">
                       <button disabled={busy || saving} onClick={() => issueApprovalChallenge(w)} className="rounded-lg bg-emerald-600 px-2.5 py-2 font-semibold text-white hover:bg-emerald-500 disabled:opacity-50">{t('moneyOut.approve', { defaultValue: 'Approve' })}</button>
-                      <button disabled={busy || saving} onClick={() => { setRejectTarget(w); setRejectReason(''); setPendingReject(null); setStepupCode(''); }} className="rounded-lg border border-red-500/30 px-2.5 py-2 font-semibold text-red-300 hover:bg-red-500/10 disabled:opacity-50">{t('moneyOut.reject', { defaultValue: 'Reject' })}</button>
+                      <button disabled={busy || saving} onClick={() => { setRejectTarget(w); setRejectReason(''); setPendingReject(null); setStepupCode(''); }} className="rounded-lg border border-red-500/30 px-2.5 py-2 font-semibold text-fg-red hover:bg-red-500/10 disabled:opacity-50">{t('moneyOut.reject', { defaultValue: 'Reject' })}</button>
                     </div>}
                   </td>
                 </tr>)}
@@ -348,7 +348,7 @@ export default function OxsteedCreditMoneyOut({ busy = false }) {
       </div>
       {pendingApproval && <StepupPrompt t={t} pending={pendingApproval} code={stepupCode} setCode={setStepupCode} onConfirm={confirmApproval} onCancel={() => { setPendingApproval(null); setStepupCode(''); }} busy={busy || saving} />}
       {rejectTarget && <div className="mt-3 rounded-xl border border-red-500/30 bg-red-500/5 p-3">
-        <p className="text-xs text-red-200">{t('moneyOut.rejectPrompt', { defaultValue: 'Reject this withdrawal? The customer keeps their full balance; nothing moves.' })}</p>
+        <p className="text-xs text-fg-red-strong">{t('moneyOut.rejectPrompt', { defaultValue: 'Reject this withdrawal? The customer keeps their full balance; nothing moves.' })}</p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <input value={rejectReason} onChange={(event) => setRejectReason(event.target.value)} placeholder={t('moneyOut.rejectReasonPlaceholder', { defaultValue: 'Reason (shown in the audit log)' })} className="w-72 rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-2 text-sm text-gray-900 dark:text-white outline-none placeholder:text-gray-600 focus:border-red-400" />
           <button type="button" onClick={rejectWithdrawal} disabled={busy || saving} className="rounded-lg bg-red-600 px-3 py-2 text-xs font-semibold text-white hover:bg-red-500 disabled:opacity-50">{t('moneyOut.confirmReject', { defaultValue: 'Confirm rejection' })}</button>
@@ -384,7 +384,7 @@ export default function OxsteedCreditMoneyOut({ busy = false }) {
                 const setDraft = (field, value) => setFeeDrafts((prev) => ({ ...prev, [row.id]: { ...prev[row.id], [field]: value } }));
                 return <tr key={row.id}>
                   <td className="px-3 py-3 font-semibold text-gray-900 dark:text-white">{t(`moneyOut.operation.${row.operation_type}`, { defaultValue: row.operation_type })}</td>
-                  <td className="px-3 py-3 text-sky-300">{row.currency_code}</td>
+                  <td className="px-3 py-3 text-fg-sky">{row.currency_code}</td>
                   {[['fixedCents', draft.fixedCents], ['percentageBps', draft.percentageBps], ['minFeeCents', draft.minFeeCents], ['maxFeeCents', draft.maxFeeCents]].map(([field, value]) => (
                     <td key={field} className="px-3 py-3"><input value={value ?? ''} onChange={(event) => setDraft(field, event.target.value.replace(/[^0-9]/g, ''))} inputMode="numeric" className="w-24 rounded-lg border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-2 py-1.5 font-mono text-xs text-gray-900 dark:text-white outline-none focus:border-orange-400" /></td>
                   ))}
@@ -421,7 +421,7 @@ export default function OxsteedCreditMoneyOut({ busy = false }) {
               conversions.map((c) => <tr key={c.id}>
                 <td className="px-3 py-3 text-gray-700 dark:text-gray-300">{t(`moneyOut.direction.${c.direction}`, { defaultValue: c.direction.replace(/_/g, ' ') })}</td>
                 <td className="px-3 py-3 font-semibold text-gray-900 dark:text-white">{money(c.sourceAmountCents, c.currencyCode)}</td>
-                <td className="px-3 py-3 font-semibold text-emerald-300">{money(c.convertedAmountCents, c.currencyCode)}</td>
+                <td className="px-3 py-3 font-semibold text-fg-emerald">{money(c.convertedAmountCents, c.currencyCode)}</td>
                 <td className="px-3 py-3 text-gray-600 dark:text-gray-400">{money(c.feeCents, c.currencyCode)}</td>
                 <td className="px-3 py-3 font-mono text-gray-600 dark:text-gray-400">{c.rate}</td>
                 <td className="px-3 py-3 text-gray-500">{dateTime(c.createdAt, t)}</td>

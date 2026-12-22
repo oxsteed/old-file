@@ -132,7 +132,7 @@ const ToolCompareModal: React.FC<ToolCompareModalProps> = ({
           <h2 className="text-base font-semibold text-white">{t('toolRentalsDir.compareTitle')}</h2>
           <button
             onClick={onClose}
-            className="p-1.5 rounded-lg text-gray-400 hover:text-white hover:bg-gray-800 transition-colors"
+            className="p-1.5 rounded-lg text-fg-gray-muted hover:text-white hover:bg-gray-800 transition-colors"
             aria-label={t('common.close')} data-track="ui.9c3f1d2a55.1"
           >
             <X className="w-5 h-5" aria-hidden="true" />
@@ -140,9 +140,9 @@ const ToolCompareModal: React.FC<ToolCompareModalProps> = ({
         </div>
         <div className="overflow-auto flex-1 p-5">
           {loading ? (
-            <p className="text-sm text-gray-400">{t('common.loading')}</p>
+            <p className="text-sm text-fg-gray-muted">{t('common.loading')}</p>
           ) : tools.length < 2 ? (
-            <p className="text-sm text-gray-400">{t('toolRentalsDir.compareEmpty')}</p>
+            <p className="text-sm text-fg-gray-muted">{t('toolRentalsDir.compareEmpty')}</p>
           ) : (
             <>
             {new Set(tools.map((tool) => tool.currency || '')).size > 1 && (
@@ -163,7 +163,7 @@ const ToolCompareModal: React.FC<ToolCompareModalProps> = ({
                           )}
                           <button
                             onClick={() => onRemove(tool.id)}
-                            className="absolute top-1.5 end-1.5 w-6 h-6 rounded-full bg-gray-900/80 text-gray-300 hover:text-white flex items-center justify-center"
+                            className="absolute top-1.5 end-1.5 w-6 h-6 rounded-full bg-gray-900/80 text-fg-gray hover:text-white flex items-center justify-center"
                             aria-label={t('toolRentalsDir.compareRemove', { name: tool.name })} data-track="ui.9c3f1d2a55.2"
                           >
                             <X className="w-3.5 h-3.5" aria-hidden="true" />
@@ -172,7 +172,7 @@ const ToolCompareModal: React.FC<ToolCompareModalProps> = ({
                         <p className="font-semibold text-white leading-snug">{tool.name}</p>
                         <button
                           onClick={() => onViewDetails(tool)}
-                          className="self-start text-xs font-medium text-brand-400 hover:text-brand-300 transition-colors" data-track="ui.9c3f1d2a55.3"
+                          className="self-start text-xs font-medium text-fg-brand-muted hover:text-fg-brand transition-colors" data-track="ui.9c3f1d2a55.3"
                         >
                           {t('toolRentalsDir.compareViewDetails')}
                         </button>
@@ -188,7 +188,7 @@ const ToolCompareModal: React.FC<ToolCompareModalProps> = ({
                       {row.label}
                     </th>
                     {row.values.map((value, i) => (
-                      <td key={tools[i].id} className="p-2 text-gray-200 align-top">{value}</td>
+                      <td key={tools[i].id} className="p-2 text-fg-gray-strong align-top">{value}</td>
                     ))}
                   </tr>
                 ))}

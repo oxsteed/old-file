@@ -96,7 +96,7 @@ export default function PwaInstallPrompt() {
       <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white/95 p-4 shadow-2xl backdrop-blur dark:border-gray-700 dark:bg-gray-900/95">
         {visible.native ? (
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-orange-500">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-fg-orange-muted">
               <InstallGlyph />
             </div>
             <div className="min-w-0 flex-1">
@@ -122,7 +122,7 @@ export default function PwaInstallPrompt() {
           </div>
         ) : (
           <div className="flex items-start gap-3">
-            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-orange-500">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-fg-orange-muted">
               <ShareGlyph />
             </div>
             <div className="min-w-0 flex-1">
@@ -132,7 +132,7 @@ export default function PwaInstallPrompt() {
                 <li>2. {t('pwa.iosStep2')}</li>
                 <li>3. {t('pwa.iosStep3')}</li>
               </ol>
-              <p className="mt-1.5 text-[11px] text-gray-400 dark:text-gray-500">{t('pwa.iosNote')}</p>
+              <p className="mt-1.5 text-[11px] text-fg-gray-muted dark:text-gray-500">{t('pwa.iosNote')}</p>
               <div className="mt-3">
                 <button
                   type="button"

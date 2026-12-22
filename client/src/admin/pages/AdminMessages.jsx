@@ -428,7 +428,7 @@ export default function AdminMessages() {
             </div>
 
             {/* Notice */}
-            <div className="px-4 py-2 bg-yellow-900/20 border-b border-yellow-800/30 text-xs text-yellow-300/80">
+            <div className="px-4 py-2 bg-yellow-900/20 border-b border-yellow-800/30 text-xs text-fg-yellow/80">
               ⚠️ {t('adminMessages.auditNotice')}
             </div>
 
@@ -453,7 +453,7 @@ export default function AdminMessages() {
                     <div className={`max-w-[75%] px-3.5 py-2.5 rounded-2xl text-sm leading-relaxed ${
                       isMine
                         ? 'bg-orange-600 text-white rounded-br-sm'
-                        : 'bg-gray-200/80 dark:bg-gray-700/80 text-gray-100 rounded-bl-sm'
+                        : 'bg-gray-200/80 dark:bg-gray-700/80 text-fg-gray-strong rounded-bl-sm'
                     }`}>
                       {!isMine && (
                         <p className="text-[10px] font-medium text-gray-600 dark:text-gray-400 mb-1">
@@ -462,11 +462,11 @@ export default function AdminMessages() {
                       )}
                       <p className="whitespace-pre-wrap">{msg.content}</p>
                       {msg.send_error && (
-                        <p className="mt-1 text-[10px] text-red-200" role="status">
+                        <p className="mt-1 text-[10px] text-fg-red-strong" role="status">
                           {t('adminMessages.sendFailed', { defaultValue: 'Message failed to send. Please try again.' })}
                         </p>
                       )}
-                      <p className={`text-[10px] mt-1 ${isMine ? 'text-orange-200/70' : 'text-gray-500'}`}>
+                      <p className={`text-[10px] mt-1 ${isMine ? 'text-fg-orange-strong/70' : 'text-gray-500'}`}>
                         {formatTime(msg.created_at, i18n.resolvedLanguage || i18n.language, t)}
                         {isAdmin && (
                           <span className="ml-1.5">
@@ -539,7 +539,7 @@ export default function AdminMessages() {
                 </button>
               ))}
               {newUserSearchError ? (
-                <p className="text-xs text-red-500 text-center py-2" role="alert">{t('adminMessages.searchFailed')}</p>
+                <p className="text-xs text-fg-red-muted text-center py-2" role="alert">{t('adminMessages.searchFailed')}</p>
               ) : newUserSearch.length >= 2 && newUserResults.length === 0 && (
                 <p className="text-xs text-gray-500 text-center py-2">{t('adminMessages.noUsers')}</p>
               )}

@@ -53,22 +53,22 @@ export default function AccessGateRecoveryPage() {
   }, [params, t]);
 
   return (
-    <div className="min-h-screen bg-gray-950 text-gray-100 flex items-center justify-center px-4">
+    <div className="min-h-screen bg-gray-950 text-fg-gray-strong flex items-center justify-center px-4">
       <div className="max-w-md w-full bg-gray-900/80 border border-gray-800 rounded-xl p-6 shadow-xl">
         <h1 className="text-xl font-semibold mb-3">{t('accessGateRecovery.title')}</h1>
         <div
           className={`px-3 py-2 rounded mb-4 text-sm ${
             status === 'ok'
-              ? 'bg-emerald-900/40 border border-emerald-700 text-emerald-200'
+              ? 'bg-emerald-900/40 border border-emerald-700 text-fg-emerald-strong'
               : status === 'error'
-              ? 'bg-rose-900/40 border border-rose-700 text-rose-200'
-              : 'bg-gray-800/60 border border-gray-700 text-gray-200'
+              ? 'bg-rose-900/40 border border-rose-700 text-fg-rose-strong'
+              : 'bg-gray-800/60 border border-gray-700 text-fg-gray-strong'
           }`}
         >
           {message}
         </div>
         {status === 'ok' && liftedCount > 0 && (
-          <p className="text-xs text-gray-400 mb-4">
+          <p className="text-xs text-fg-gray-muted mb-4">
             {t('accessGateRecovery.postClearHelp')}
           </p>
         )}
@@ -83,7 +83,7 @@ export default function AccessGateRecoveryPage() {
           <button
             type="button"
             onClick={() => navigate('/logistics')}
-            className="flex-1 bg-gray-700 hover:bg-gray-600 text-gray-100 font-semibold py-2 rounded-lg" data-track="ui.7c1f1ce816.2"
+            className="flex-1 bg-gray-700 hover:bg-gray-600 text-fg-gray-strong font-semibold py-2 rounded-lg" data-track="ui.7c1f1ce816.2"
           >
             {t('accessGateRecovery.cta.logisticsHome')}
           </button>

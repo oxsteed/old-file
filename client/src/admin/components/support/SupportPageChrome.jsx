@@ -32,7 +32,7 @@ export function SupportHero({ icon: Icon, eyebrow, title, description, actions, 
     <section className="rounded-[28px] border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950 p-6 shadow-[0_0_0_1px_rgba(255,255,255,0.02)]">
       <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
         <div className="max-w-3xl">
-          <div className="flex items-center gap-2 text-sm font-medium text-orange-300">
+          <div className="flex items-center gap-2 text-sm font-medium text-fg-orange">
             {Icon && <Icon size={15} />}
             {eyebrow}
           </div>
@@ -126,7 +126,7 @@ export function SupportRouteCard({ icon: Icon, title, subtitle, onClick }) {
       className="group flex items-center justify-between rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 px-4 py-3 text-left transition hover:border-orange-500/40 hover:bg-white dark:hover:bg-gray-900"
     >
       <div className="flex items-center gap-3">
-        <div className="rounded-xl bg-gray-100 dark:bg-gray-800 p-2 text-gray-700 dark:text-gray-300 group-hover:text-orange-300">
+        <div className="rounded-xl bg-gray-100 dark:bg-gray-800 p-2 text-gray-700 dark:text-gray-300 group-hover:text-fg-orange">
           <Icon size={15} />
         </div>
         <div>
@@ -134,7 +134,7 @@ export function SupportRouteCard({ icon: Icon, title, subtitle, onClick }) {
           {subtitle ? <div className="mt-0.5 text-xs text-gray-500">{subtitle}</div> : null}
         </div>
       </div>
-      <ChevronRight size={14} className="text-gray-600 group-hover:text-orange-300" />
+      <ChevronRight size={14} className="text-gray-600 group-hover:text-fg-orange" />
     </button>
   );
 }
@@ -142,10 +142,10 @@ export function SupportRouteCard({ icon: Icon, title, subtitle, onClick }) {
 export function SupportTag({ children, tone = 'default' }) {
   const tones = {
     default: 'border-gray-300 dark:border-gray-700 bg-gray-100/70 dark:bg-gray-800/70 text-gray-700 dark:text-gray-300',
-    orange: 'border-orange-500/25 bg-orange-500/10 text-orange-300',
-    blue: 'border-blue-500/25 bg-blue-500/10 text-blue-300',
-    green: 'border-green-500/25 bg-green-500/10 text-green-300',
-    red: 'border-red-500/25 bg-red-500/10 text-red-300',
+    orange: 'border-orange-500/25 bg-orange-500/10 text-fg-orange',
+    blue: 'border-blue-500/25 bg-blue-500/10 text-fg-blue',
+    green: 'border-green-500/25 bg-green-500/10 text-fg-green',
+    red: 'border-red-500/25 bg-red-500/10 text-fg-red',
   };
   return (
     <span className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-xs font-medium ${tones[tone]}`}>

@@ -56,7 +56,7 @@ function Card({ label, value, hint }) {
     <div className="rounded-3xl border border-gray-800 bg-gray-950/70 p-4">
       <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{label}</p>
       <p className="mt-2 text-3xl font-semibold text-white">{value}</p>
-      {hint ? <p className="mt-1 text-sm text-gray-400">{hint}</p> : null}
+      {hint ? <p className="mt-1 text-sm text-fg-gray-muted">{hint}</p> : null}
     </div>
   );
 }
@@ -67,7 +67,7 @@ function Section({ title, subtitle, actions, children }) {
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <h3 className="text-lg font-semibold text-white">{title}</h3>
-          {subtitle ? <p className="mt-1 text-sm leading-6 text-gray-400">{subtitle}</p> : null}
+          {subtitle ? <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{subtitle}</p> : null}
         </div>
         {actions}
       </div>
@@ -79,7 +79,7 @@ function Section({ title, subtitle, actions, children }) {
 function Input({ label, children, wide = false }) {
   return (
     <label className={`${wide ? 'md:col-span-2' : ''} block`}>
-      <span className="mb-1.5 block text-sm font-medium text-gray-200">{label}</span>
+      <span className="mb-1.5 block text-sm font-medium text-fg-gray-strong">{label}</span>
       {children}
     </label>
   );
@@ -199,11 +199,11 @@ export default function TradesOperationsTab({ businessId, workspace, currency = 
       <section className="rounded-[32px] border border-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(59,130,246,0.14),_transparent_36%),linear-gradient(135deg,rgba(17,24,39,0.98),rgba(15,23,42,0.96))] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.24)] sm:p-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
-            <span className="inline-flex rounded-full border border-blue-400/25 bg-blue-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-blue-100">
+            <span className="inline-flex rounded-full border border-blue-400/25 bg-blue-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-blue-strong">
               {copy('label')}
             </span>
             <h2 className="mt-4 text-3xl font-semibold text-white">{copy('title')}</h2>
-            <p className="mt-3 text-sm leading-7 text-gray-300">
+            <p className="mt-3 text-sm leading-7 text-fg-gray">
               {copy('description')}
             </p>
           </div>
@@ -233,12 +233,12 @@ export default function TradesOperationsTab({ businessId, workspace, currency = 
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-gray-300">{item.template_slug}</span>
-                      <span className="rounded-full bg-blue-400/10 px-2.5 py-1 text-[11px] font-semibold text-blue-200">{item.workflow_stage}</span>
-                      <span className="rounded-full bg-rose-400/10 px-2.5 py-1 text-[11px] font-semibold text-rose-200">{item.urgency}</span>
+                      <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{item.template_slug}</span>
+                      <span className="rounded-full bg-blue-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-blue-strong">{item.workflow_stage}</span>
+                      <span className="rounded-full bg-rose-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-rose-strong">{item.urgency}</span>
                     </div>
                     <p className="mt-2 text-sm font-semibold text-white">{item.title}</p>
-                    <p className="mt-1 text-sm text-gray-400">{item.issue_type}{item.asset_label ? ` · ${item.asset_label}` : ''}{item.vin ? ` · VIN ${item.vin}` : ''}</p>
+                    <p className="mt-1 text-sm text-fg-gray-muted">{item.issue_type}{item.asset_label ? ` · ${item.asset_label}` : ''}{item.vin ? ` · VIN ${item.vin}` : ''}</p>
                   </div>
                   <div className="flex gap-2">
                     <button className="bh-btn sm" type="button" onClick={() => quickUpdateRequest(item.id, { status: 'quoted', workflow_stage: 'estimate' })} data-track="ui.05f1760a94.2">{copy('markQuoted')}</button>
@@ -258,15 +258,15 @@ export default function TradesOperationsTab({ businessId, workspace, currency = 
           <div className="space-y-4">
             <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{copy('urgent')}</p>
-              <p className="mt-2 text-sm text-gray-300">{copy('urgentHint', { count: groupedDiagnostics.urgent.length })}</p>
+              <p className="mt-2 text-sm text-fg-gray">{copy('urgentHint', { count: groupedDiagnostics.urgent.length })}</p>
             </div>
             <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{copy('estimateStage')}</p>
-              <p className="mt-2 text-sm text-gray-300">{copy('estimateStageHint', { count: groupedDiagnostics.estimate.length })}</p>
+              <p className="mt-2 text-sm text-fg-gray">{copy('estimateStageHint', { count: groupedDiagnostics.estimate.length })}</p>
             </div>
             <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{copy('repairApproved')}</p>
-              <p className="mt-2 text-sm text-gray-300">{copy('repairApprovedHint', { count: groupedDiagnostics.repair.length })}</p>
+              <p className="mt-2 text-sm text-fg-gray">{copy('repairApprovedHint', { count: groupedDiagnostics.repair.length })}</p>
             </div>
           </div>
         </Section>
@@ -314,10 +314,10 @@ export default function TradesOperationsTab({ businessId, workspace, currency = 
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-white">{item.title}</p>
-                      <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-gray-300">{item.recommendation_type}</span>
-                      <span className="rounded-full bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-amber-200">{item.priority}</span>
+                      <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{item.recommendation_type}</span>
+                      <span className="rounded-full bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-amber-strong">{item.priority}</span>
                     </div>
-                    <p className="mt-1 text-sm text-gray-400">{item.description || copy('noDescription')}</p>
+                    <p className="mt-1 text-sm text-fg-gray-muted">{item.description || copy('noDescription')}</p>
                     {item.estimated_cents != null ? <p className="mt-2 text-sm font-semibold text-white">{formatMoney((item.estimated_cents || 0) / 100, { currency })}</p> : null}
                   </div>
                   <div className="flex gap-2">
@@ -351,10 +351,10 @@ export default function TradesOperationsTab({ businessId, workspace, currency = 
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-white">{item.title}</p>
-                      <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-gray-300">{item.record_type}</span>
-                      <span className="rounded-full bg-blue-400/10 px-2.5 py-1 text-[11px] font-semibold text-blue-200">{copy(`trustStatuses.${item.status}`)}</span>
+                      <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{item.record_type}</span>
+                      <span className="rounded-full bg-blue-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-blue-strong">{copy(`trustStatuses.${item.status}`)}</span>
                     </div>
-                    <p className="mt-1 text-sm text-gray-400">{item.issuer || copy('noIssuer')}{item.expires_on ? ` · ${copy('expiresOnText', { date: new Date(item.expires_on).toLocaleDateString() })}` : ''}</p>
+                    <p className="mt-1 text-sm text-fg-gray-muted">{item.issuer || copy('noIssuer')}{item.expires_on ? ` · ${copy('expiresOnText', { date: new Date(item.expires_on).toLocaleDateString() })}` : ''}</p>
                   </div>
                   <div className="flex gap-2">
                     <button className="bh-btn sm" type="button" onClick={() => { setEditingTrustId(item.id); setTrustForm({ ...EMPTY_TRUST, ...item, expires_on: item.expires_on ? String(item.expires_on).slice(0, 10) : '' }); }} data-track="ui.05f1760a94.14">{copy('edit')}</button>

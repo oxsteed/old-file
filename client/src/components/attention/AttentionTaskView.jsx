@@ -21,7 +21,7 @@ function TaskErrorFallback({ task, onRetry, onRequestOpenFullPage }) {
   const { t } = useTranslation('attention');
   return (
     <div className="attention-state" role="alert">
-      <AlertTriangle size={32} className="text-red-500" aria-hidden="true" />
+      <AlertTriangle size={32} className="text-fg-red-muted" aria-hidden="true" />
       <p className="attention-state__title">{t('taskView.loadFailed')}</p>
       <p className="attention-state__text">{t('taskView.loadFailedBody')}</p>
       <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap', justifyContent: 'center' }}>
@@ -141,7 +141,7 @@ function ResolvedTaskState({ onBack }) {
   return (
     <div className="attention-task">
       <div className="attention-state" role="status">
-        <CheckCircle2 size={32} className="text-green-500" aria-hidden="true" />
+        <CheckCircle2 size={32} className="text-fg-green-muted" aria-hidden="true" />
         <p className="attention-state__title">{t('taskView.resolvedTitle')}</p>
         <p className="attention-state__text">{t('taskView.resolvedBody')}</p>
         <button type="button" className="attention-btn" onClick={onBack} data-track="ui.3a141f846f.3">

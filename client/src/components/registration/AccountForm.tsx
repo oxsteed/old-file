@@ -52,7 +52,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function FieldError({ id, msg }: { id?: string; msg?: string }) {
   if (!msg) return null;
   return (
-    <p id={id} className="text-[11px] text-red-400 flex items-center gap-1 mt-0.5" role="alert">
+    <p id={id} className="text-[11px] text-fg-red-muted flex items-center gap-1 mt-0.5" role="alert">
       <AlertCircle size={12} />
       {msg}
     </p>
@@ -302,7 +302,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
         >
           {t('register.createAccount')}
         </h1>
-        <p className="text-xs text-gray-400 mt-1 mb-6 leading-relaxed">
+        <p className="text-xs text-fg-gray-muted mt-1 mb-6 leading-relaxed">
           {t('register.tagline')}
         </p>
       </div>
@@ -310,7 +310,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
       <div className="px-6 pb-6">
         {/* General error */}
         {errors.general && (
-          <div className="mb-4 p-3 bg-red-900/30 border border-red-700/60 rounded-lg text-red-300 text-sm" role="alert">
+          <div className="mb-4 p-3 bg-red-900/30 border border-red-700/60 rounded-lg text-fg-red text-sm" role="alert">
             {errors.general}
           </div>
         )}
@@ -322,7 +322,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
           {/* ── Name row ─────────────────────────────── */}
           <div className="grid grid-cols-2 gap-3 max-[400px]:grid-cols-1">
             <div className="flex flex-col gap-1">
-              <label htmlFor="firstName" className="text-[11px] font-semibold tracking-wide uppercase text-gray-400">
+              <label htmlFor="firstName" className="text-[11px] font-semibold tracking-wide uppercase text-fg-gray-muted">
                 {t('register.firstName')}
               </label>
               <input
@@ -340,7 +340,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
               <FieldError id="err-firstName" msg={errors.firstName} />
             </div>
             <div className="flex flex-col gap-1">
-              <label htmlFor="lastName" className="text-[11px] font-semibold tracking-wide uppercase text-gray-400">
+              <label htmlFor="lastName" className="text-[11px] font-semibold tracking-wide uppercase text-fg-gray-muted">
                 {t('register.lastName')}
               </label>
               <input
@@ -361,7 +361,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
 
           {/* ── Business name (optional) ─────────────── */}
           <div className="flex flex-col gap-1">
-            <label htmlFor="bizName" className="text-[11px] font-semibold tracking-wide uppercase text-gray-400">
+            <label htmlFor="bizName" className="text-[11px] font-semibold tracking-wide uppercase text-fg-gray-muted">
               {t('register.businessName')} <span className="font-normal text-gray-500 normal-case tracking-normal ms-1">{t('register.optional')}</span>
             </label>
             <div className="relative">
@@ -382,7 +382,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
 
           {/* ── Email ────────────────────────────────── */}
           <div className="flex flex-col gap-1">
-            <label htmlFor="email" className="text-[11px] font-semibold tracking-wide uppercase text-gray-400">
+            <label htmlFor="email" className="text-[11px] font-semibold tracking-wide uppercase text-fg-gray-muted">
               {t('register.emailAddress')}
             </label>
             <div className="relative">
@@ -404,27 +404,27 @@ export default function AccountForm({ role, onSuccess }: Props) {
               />
             </div>
             {emailAvailable === true && !errors.email && (
-              <p className="text-[11px] text-green-500 mt-0.5">{t('register.emailAvailable')}</p>
+              <p className="text-[11px] text-fg-green-muted mt-0.5">{t('register.emailAvailable')}</p>
             )}
             <FieldError id="err-email" msg={errors.email} />
             {captcha.siteKey && (
               <div className="mt-1 flex flex-col gap-1">
-                <span className="text-[11px] text-gray-400">{t('register.captcha.label')}</span>
+                <span className="text-[11px] text-fg-gray-muted">{t('register.captcha.label')}</span>
                 <TurnstileWidget {...captcha.widgetProps} />
               </div>
             )}
-            {captchaHint && <p className="text-[11px] text-amber-400 mt-0.5" role="status">{captchaHint}</p>}
+            {captchaHint && <p className="text-[11px] text-fg-amber-muted mt-0.5" role="status">{captchaHint}</p>}
           </div>
 
           {/* ── Email verification ────────────────────── */}
           {otpSent && !otpVerified && (
             <div className="px-3 py-3 rounded-lg bg-gray-800/40 border border-gray-700/50 space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs text-green-400 font-medium flex items-center gap-1.5">
+                <span className="text-xs text-fg-green-muted font-medium flex items-center gap-1.5">
                   <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12" /></svg>
                   {t('register.codeSent')}
                 </span>
-                <button type="button" onClick={handleResendOtp} className="text-[11px] text-orange-500 hover:opacity-80 transition-opacity">
+                <button type="button" onClick={handleResendOtp} className="text-[11px] text-fg-orange-muted hover:opacity-80 transition-opacity">
                   {t('register.resend')}
                 </button>
               </div>
@@ -433,7 +433,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
           )}
 
           {otpVerified && (
-            <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-green-900/20 border border-green-700/30 text-xs text-green-400 font-medium">
+            <div className="flex items-center gap-1.5 px-3 py-2 rounded-lg bg-green-900/20 border border-green-700/30 text-xs text-fg-green-muted font-medium">
               <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><polyline points="20 6 9 17 4 12" /></svg>
               {t('register.emailVerified')}
             </div>
@@ -441,7 +441,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
 
           {/* ── Phone ───────────────────────────────── */}
           <div className="flex flex-col gap-1">
-            <label htmlFor="phone" className="text-[11px] font-semibold tracking-wide uppercase text-gray-400">
+            <label htmlFor="phone" className="text-[11px] font-semibold tracking-wide uppercase text-fg-gray-muted">
               {t('register.phone')}
             </label>
             <div className="relative">
@@ -466,12 +466,12 @@ export default function AccountForm({ role, onSuccess }: Props) {
 
           {/* ── Address (structured, country-aware) ───────────────── */}
           <div className="flex flex-col gap-3">
-            <span className="text-[11px] font-semibold tracking-wide uppercase text-gray-400">
+            <span className="text-[11px] font-semibold tracking-wide uppercase text-fg-gray-muted">
               {t('register.addressSection')}
             </span>
             {/* Country selector first so downstream region/postal can adapt */}
             <div className="flex flex-col gap-1">
-              <label htmlFor="country" className="text-[11px] font-semibold tracking-wide uppercase text-gray-400">
+              <label htmlFor="country" className="text-[11px] font-semibold tracking-wide uppercase text-fg-gray-muted">
                 {t('register.country', 'Country')}
               </label>
               <CountrySelect
@@ -488,7 +488,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
               <FieldError id="err-country" msg={errors.country} />
             </div>
             <div className="flex flex-col gap-1">
-              <label htmlFor="addressLine1" className="text-[11px] font-semibold tracking-wide uppercase text-gray-400">
+              <label htmlFor="addressLine1" className="text-[11px] font-semibold tracking-wide uppercase text-fg-gray-muted">
                 {t('register.streetAddress')}
               </label>
               <AddressAutocomplete
@@ -517,7 +517,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
             </div>
             <div className="grid grid-cols-2 gap-3 max-[400px]:grid-cols-1">
               <div className="flex flex-col gap-1">
-                <label htmlFor="city" className="text-[11px] font-semibold tracking-wide uppercase text-gray-400">
+                <label htmlFor="city" className="text-[11px] font-semibold tracking-wide uppercase text-fg-gray-muted">
                   {t('register.city')}
                 </label>
                 <input
@@ -535,7 +535,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
                 <FieldError id="err-city" msg={errors.city} />
               </div>
               <div className="flex flex-col gap-1">
-                <label htmlFor="state" className="text-[11px] font-semibold tracking-wide uppercase text-gray-400">
+                <label htmlFor="state" className="text-[11px] font-semibold tracking-wide uppercase text-fg-gray-muted">
                   {getRegionLabel(form.country)}
                 </label>
                 <RegionInput
@@ -553,7 +553,7 @@ export default function AccountForm({ role, onSuccess }: Props) {
             </div>
             {hasPostalCode(form.country) && (
               <div className="flex flex-col gap-1 max-w-[240px]">
-                <label htmlFor="zipCode" className="text-[11px] font-semibold tracking-wide uppercase text-gray-400">
+                <label htmlFor="zipCode" className="text-[11px] font-semibold tracking-wide uppercase text-fg-gray-muted">
                   {t('register.zipCode')}
                 </label>
                 <PostalCodeInput
@@ -597,11 +597,11 @@ export default function AccountForm({ role, onSuccess }: Props) {
                 </svg>
               )}
             </button>
-            <p className="text-xs text-gray-400 leading-relaxed">
+            <p className="text-xs text-fg-gray-muted leading-relaxed">
               {t('register.termsText')}{' '}
-              <Link to="/terms" target="_blank" className="text-orange-500 hover:underline">{t('register.termsLink')}</Link>
+              <Link to="/terms" target="_blank" className="text-fg-orange-muted hover:underline">{t('register.termsLink')}</Link>
               {' '}{t('common.and')}{' '}
-              <Link to="/privacy" target="_blank" className="text-orange-500 hover:underline">{t('register.privacyLink')}</Link>.
+              <Link to="/privacy" target="_blank" className="text-fg-orange-muted hover:underline">{t('register.privacyLink')}</Link>.
               {' '}{t('register.termsConsent')}
             </p>
           </div>

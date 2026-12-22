@@ -34,14 +34,14 @@ function PayoutDrawer({ payout, fmt, onClose }) {
       >
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-white font-semibold text-lg">{t('superPayouts.drawerTitle')}</h2>
-          <button onClick={onClose} aria-label={t('superPayouts.close')} className="text-gray-500 hover:text-gray-300">
+          <button onClick={onClose} aria-label={t('superPayouts.close')} className="text-gray-500 hover:text-fg-gray">
             <X size={18} />
           </button>
         </div>
         <div className="space-y-2">
           {rows.map(([label, value]) => (
             <div key={label} className="flex items-start justify-between gap-4 py-2 border-b border-slate-800 text-sm">
-              <span className="text-gray-400">{t(label)}</span>
+              <span className="text-fg-gray-muted">{t(label)}</span>
               <span className="text-white text-right break-words">{String(value)}</span>
             </div>
           ))}
@@ -104,12 +104,12 @@ export default function Payouts() {
       <div className="flex items-center justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-white">{t('superPayouts.title')}</h1>
-          <p className="text-gray-400 text-sm">{t('superPayouts.subtitle')}</p>
+          <p className="text-fg-gray-muted text-sm">{t('superPayouts.subtitle')}</p>
         </div>
       </div>
 
       {notice && (
-        <div className="flex items-center gap-2 mb-6 px-4 py-3 bg-yellow-900/40 border border-yellow-700/60 rounded-xl text-yellow-300 text-sm">
+        <div className="flex items-center gap-2 mb-6 px-4 py-3 bg-yellow-900/40 border border-yellow-700/60 rounded-xl text-fg-yellow text-sm">
           <AlertTriangle size={16} className="shrink-0" />
           {notice}
         </div>
@@ -121,33 +121,33 @@ export default function Payouts() {
 
       {statsByCurrency.map((group) => (
         <div key={group.currency || 'unknown'} className="mb-6">
-          <p className="text-gray-400 text-sm font-semibold mb-3">{group.currency || 'N/A'}</p>
+          <p className="text-fg-gray-muted text-sm font-semibold mb-3">{group.currency || 'N/A'}</p>
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
             <div className="bg-slate-800/50 border border-slate-700 rounded-xl p-4">
               <div className="flex items-center justify-between mb-1">
-                <span className="text-gray-400 text-sm">{t('superPayouts.statPending')}</span>
-                <Clock size={16} className="text-yellow-400" />
+                <span className="text-fg-gray-muted text-sm">{t('superPayouts.statPending')}</span>
+                <Clock size={16} className="text-fg-yellow-muted" />
               </div>
               <p className="text-xl font-bold text-white">{fmt(group.pending, group.currency)}</p>
             </div>
             <div className="bg-slate-800/50 border border-slate-700 rounded-xl p-4">
               <div className="flex items-center justify-between mb-1">
-                <span className="text-gray-400 text-sm">{t('superPayouts.statProcessing')}</span>
-                <DollarSign size={16} className="text-blue-400" />
+                <span className="text-fg-gray-muted text-sm">{t('superPayouts.statProcessing')}</span>
+                <DollarSign size={16} className="text-fg-blue-muted" />
               </div>
               <p className="text-xl font-bold text-white">{fmt(group.processing, group.currency)}</p>
             </div>
             <div className="bg-slate-800/50 border border-slate-700 rounded-xl p-4">
               <div className="flex items-center justify-between mb-1">
-                <span className="text-gray-400 text-sm">{t('superPayouts.statCompleted')}</span>
-                <CheckCircle size={16} className="text-green-400" />
+                <span className="text-fg-gray-muted text-sm">{t('superPayouts.statCompleted')}</span>
+                <CheckCircle size={16} className="text-fg-green-muted" />
               </div>
               <p className="text-xl font-bold text-white">{fmt(group.completed, group.currency)}</p>
             </div>
             <div className="bg-slate-800/50 border border-slate-700 rounded-xl p-4">
               <div className="flex items-center justify-between mb-1">
-                <span className="text-gray-400 text-sm">{t('superPayouts.statTotalPaid')}</span>
-                <DollarSign size={16} className="text-orange-400" />
+                <span className="text-fg-gray-muted text-sm">{t('superPayouts.statTotalPaid')}</span>
+                <DollarSign size={16} className="text-fg-orange-muted" />
               </div>
               <p className="text-xl font-bold text-white">{fmt(group.totalPaid, group.currency)}</p>
             </div>
@@ -161,7 +161,7 @@ export default function Payouts() {
             className={`px-4 py-2 rounded-full text-sm font-medium capitalize transition-colors ${
               activeTab === tab.key
                 ? 'bg-orange-500 text-white'
-                : 'bg-slate-800 text-gray-400 hover:text-white border border-slate-700'
+                : 'bg-slate-800 text-fg-gray-muted hover:text-white border border-slate-700'
             }`}>{t(tab.labelKey)}</button>
         ))}
       </div>
@@ -172,35 +172,35 @@ export default function Payouts() {
         <table className="w-full min-w-[720px] text-sm">
           <thead>
             <tr className="border-b border-slate-700">
-              <th className="text-left text-gray-400 font-medium px-4 py-3">{t('superPayouts.colHelper')}</th>
-              <th className="text-left text-gray-400 font-medium px-4 py-3">{t('superPayouts.colAmount')}</th>
-              <th className="text-left text-gray-400 font-medium px-4 py-3">{t('superPayouts.colMethod')}</th>
-              <th className="text-left text-gray-400 font-medium px-4 py-3">{t('superPayouts.colStatus')}</th>
-              <th className="text-left text-gray-400 font-medium px-4 py-3">{t('superPayouts.colRequested')}</th>
-              <th className="text-left text-gray-400 font-medium px-4 py-3"></th>
+              <th className="text-left text-fg-gray-muted font-medium px-4 py-3">{t('superPayouts.colHelper')}</th>
+              <th className="text-left text-fg-gray-muted font-medium px-4 py-3">{t('superPayouts.colAmount')}</th>
+              <th className="text-left text-fg-gray-muted font-medium px-4 py-3">{t('superPayouts.colMethod')}</th>
+              <th className="text-left text-fg-gray-muted font-medium px-4 py-3">{t('superPayouts.colStatus')}</th>
+              <th className="text-left text-fg-gray-muted font-medium px-4 py-3">{t('superPayouts.colRequested')}</th>
+              <th className="text-left text-fg-gray-muted font-medium px-4 py-3"></th>
             </tr>
           </thead>
           <tbody>
             {loading ? (
-              <tr><td colSpan={6} className="text-center text-gray-400 py-12">{t('superPayouts.loading')}</td></tr>
+              <tr><td colSpan={6} className="text-center text-fg-gray-muted py-12">{t('superPayouts.loading')}</td></tr>
             ) : payouts.length === 0 ? (
-              <tr><td colSpan={6} className="text-center text-gray-400 py-12">{t('superPayouts.empty', { status: t(TABS.find(x => x.key === activeTab)?.labelKey || 'superPayouts.tabPending') })}</td></tr>
+              <tr><td colSpan={6} className="text-center text-fg-gray-muted py-12">{t('superPayouts.empty', { status: t(TABS.find(x => x.key === activeTab)?.labelKey || 'superPayouts.tabPending') })}</td></tr>
             ) : payouts.map(p => {
               const pid = p.id || p._id;
               return (
               <tr key={pid} className="border-b border-slate-700/50 hover:bg-slate-700/30">
                 <td className="px-4 py-3 text-white">{p.helper_name || p.helper?.name || p.helperEmail || 'N/A'}</td>
                 <td className="px-4 py-3 text-white font-medium">{fmtWithCode(p.amount, p.currency)}</td>
-                <td className="px-4 py-3 text-gray-300 capitalize">{p.method || 'N/A'}</td>
+                <td className="px-4 py-3 text-fg-gray capitalize">{p.method || 'N/A'}</td>
                 <td className="px-4 py-3">
                   <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                    p.status === 'completed' ? 'bg-green-500/20 text-green-400' :
-                    p.status === 'pending'   ? 'bg-yellow-500/20 text-yellow-400' :
-                    p.status === 'processing'? 'bg-blue-500/20 text-blue-400' :
-                    'bg-red-500/20 text-red-400'
+                    p.status === 'completed' ? 'bg-green-500/20 text-fg-green-muted' :
+                    p.status === 'pending'   ? 'bg-yellow-500/20 text-fg-yellow-muted' :
+                    p.status === 'processing'? 'bg-blue-500/20 text-fg-blue-muted' :
+                    'bg-red-500/20 text-fg-red-muted'
                   }`}>{t(`superPayouts.status.${p.status}`, { defaultValue: String(p.status).replace(/_/g, ' ') })}</span>
                 </td>
-                <td className="px-4 py-3 text-gray-400">
+                <td className="px-4 py-3 text-fg-gray-muted">
                   {p.created_at || p.createdAt
                     ? new Date(p.created_at || p.createdAt).toLocaleDateString()
                     : 'N/A'}
@@ -209,7 +209,7 @@ export default function Payouts() {
                   <div className="flex items-center gap-2">
                     <button
                       onClick={() => setSelected(p)}
-                      className="text-xs text-blue-400 hover:text-blue-300 font-medium"
+                      className="text-xs text-fg-blue-muted hover:text-fg-blue font-medium"
                     >
                       {t('superPayouts.details')}
                     </button>

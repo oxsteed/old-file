@@ -21,7 +21,7 @@ export default function EmptyState({ icon: Icon, title, copy, actions, className
       }`}
     >
       <div className="w-16 h-16 rounded-full bg-gray-100 flex items-center justify-center">
-        {Icon ? <Icon className="w-7 h-7 text-gray-400" aria-hidden="true" /> : null}
+        {Icon ? <Icon className="w-7 h-7 text-fg-gray-muted" aria-hidden="true" /> : null}
       </div>
 
       <div>

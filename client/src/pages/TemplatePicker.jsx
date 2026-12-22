@@ -14,7 +14,7 @@ import { TEMPLATE_REGISTRY, ProfileTemplateRenderer } from '../components/profil
 import { getTemplateWorkflowSystem } from '../components/profileTemplates/templateWorkflowSystems.js';
 
 // ── Icons ──────────────────────────────────────────────────────────────────
-const Ico = ({ children, size = 18, cls = 'text-gray-400' }) => (
+const Ico = ({ children, size = 18, cls = 'text-fg-gray-muted' }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
     strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"
     className={`flex-shrink-0 ${cls}`}>{children}</svg>
@@ -29,20 +29,20 @@ const IcoRefresh  = p => <Ico {...p}><polyline points="23 4 23 10 17 10"/><polyl
 
 // ── Category labels & colors ────────────────────────────────────────────────
 const CATEGORY_META = {
-  general:  { label: 'All',              color: 'bg-gray-700/50 text-gray-300' },
-  home:     { label: 'Home & Property',  color: 'bg-amber-500/20 text-amber-400' },
-  property: { label: 'Property Management', color: 'bg-orange-500/20 text-orange-400' },
-  creative: { label: 'Creative & Media', color: 'bg-purple-500/20 text-purple-400' },
-  health:   { label: 'Health & Wellness',color: 'bg-emerald-500/20 text-emerald-400' },
-  care:     { label: 'Care & Education', color: 'bg-pink-500/20 text-pink-400' },
-  events:   { label: 'Events & Food',    color: 'bg-orange-500/20 text-orange-400' },
-  beauty:   { label: 'Beauty & Style',   color: 'bg-rose-500/20 text-rose-400' },
-  tech:     { label: 'Tech & Business',  color: 'bg-blue-500/20 text-blue-400' },
-  trades:   { label: 'Skilled Trades',   color: 'bg-yellow-500/20 text-yellow-400' },
-  food:     { label: 'Food & Hospitality', color: 'bg-amber-500/20 text-amber-400' },
-  professional: { label: 'Professional Services', color: 'bg-slate-500/20 text-slate-300' },
-  education: { label: 'Education',       color: 'bg-indigo-500/20 text-indigo-400' },
-  automotive: { label: 'Automotive',     color: 'bg-red-500/20 text-red-400' },
+  general:  { label: 'All',              color: 'bg-gray-700/50 text-fg-gray' },
+  home:     { label: 'Home & Property',  color: 'bg-amber-500/20 text-fg-amber-muted' },
+  property: { label: 'Property Management', color: 'bg-orange-500/20 text-fg-orange-muted' },
+  creative: { label: 'Creative & Media', color: 'bg-purple-500/20 text-fg-purple-muted' },
+  health:   { label: 'Health & Wellness',color: 'bg-emerald-500/20 text-fg-emerald-muted' },
+  care:     { label: 'Care & Education', color: 'bg-pink-500/20 text-fg-pink-muted' },
+  events:   { label: 'Events & Food',    color: 'bg-orange-500/20 text-fg-orange-muted' },
+  beauty:   { label: 'Beauty & Style',   color: 'bg-rose-500/20 text-fg-rose-muted' },
+  tech:     { label: 'Tech & Business',  color: 'bg-blue-500/20 text-fg-blue-muted' },
+  trades:   { label: 'Skilled Trades',   color: 'bg-yellow-500/20 text-fg-yellow-muted' },
+  food:     { label: 'Food & Hospitality', color: 'bg-amber-500/20 text-fg-amber-muted' },
+  professional: { label: 'Professional Services', color: 'bg-slate-500/20 text-fg-slate' },
+  education: { label: 'Education',       color: 'bg-indigo-500/20 text-fg-indigo-muted' },
+  automotive: { label: 'Automotive',     color: 'bg-red-500/20 text-fg-red-muted' },
 };
 
 // Template thumbnail – a mini color-coded preview card
@@ -173,7 +173,7 @@ const PreviewModal = ({ template, slug, isActive, onClose, onActivate, activatin
           <div className="flex items-start justify-between mb-4">
             <div>
               <h2 id="preview-modal-title" className="text-lg font-bold text-white leading-tight">{template.name}</h2>
-              <span className={`inline-block mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${CATEGORY_META[template.category]?.color || 'bg-gray-700 text-gray-300'}`}>
+              <span className={`inline-block mt-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold ${CATEGORY_META[template.category]?.color || 'bg-gray-700 text-fg-gray'}`}>
                 {CATEGORY_META[template.category]?.label}
               </span>
             </div>
@@ -189,26 +189,26 @@ const PreviewModal = ({ template, slug, isActive, onClose, onActivate, activatin
           {/* Active badge */}
           {isActive && (
             <div className="mb-4 px-3 py-2 rounded-lg bg-emerald-500/15 border border-emerald-500/30">
-              <p className="text-emerald-400 text-xs font-semibold flex items-center gap-1.5">
-                <IcoCheck size={12} cls="text-emerald-400" />
+              <p className="text-fg-emerald-muted text-xs font-semibold flex items-center gap-1.5">
+                <IcoCheck size={12} cls="text-fg-emerald-muted" />
                 {t('templatePicker.currentlyActive')}
               </p>
             </div>
           )}
 
-          <p className="text-emerald-400 font-semibold text-sm mb-4">{t('templatePicker.freeForever')}</p>
+          <p className="text-fg-emerald-muted font-semibold text-sm mb-4">{t('templatePicker.freeForever')}</p>
 
           <div className="rounded-xl border border-gray-700/50 bg-gray-950/70 p-4 mb-4">
             <div className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500 mb-2">
               Internal workflow unlocked
             </div>
             <p className="text-sm font-semibold text-white">{workflowSystem.operatingModel}</p>
-            <p className="text-xs text-gray-400 mt-2 leading-6">{workflowSystem.headline}</p>
+            <p className="text-xs text-fg-gray-muted mt-2 leading-6">{workflowSystem.headline}</p>
             <div className="mt-3 flex flex-wrap gap-2">
               {(workflowSystem.unlockedSystems || []).slice(0, 4).map((item) => (
                 <span
                   key={`${item.tab}-${item.label}`}
-                  className="rounded-full border border-gray-700 bg-gray-900 px-2.5 py-1 text-[11px] font-medium text-gray-300"
+                  className="rounded-full border border-gray-700 bg-gray-900 px-2.5 py-1 text-[11px] font-medium text-fg-gray"
                 >
                   {item.label}
                 </span>
@@ -221,9 +221,9 @@ const PreviewModal = ({ template, slug, isActive, onClose, onActivate, activatin
             {isActive ? (
               <button
                 disabled
-                className="w-full py-2.5 rounded-xl bg-emerald-500/20 text-emerald-400 font-semibold text-sm flex items-center justify-center gap-2 cursor-default" data-track="ui.e21e6e6828.2"
+                className="w-full py-2.5 rounded-xl bg-emerald-500/20 text-fg-emerald-muted font-semibold text-sm flex items-center justify-center gap-2 cursor-default" data-track="ui.e21e6e6828.2"
               >
-                <IcoCheck size={15} cls="text-emerald-400" />
+                <IcoCheck size={15} cls="text-fg-emerald-muted" />
                 {t('templatePicker.currentlyActive')}
               </button>
             ) : (
@@ -238,7 +238,7 @@ const PreviewModal = ({ template, slug, isActive, onClose, onActivate, activatin
             )}
             <button
               onClick={onClose}
-              className="w-full px-4 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-gray-300 text-sm transition" data-track="ui.e21e6e6828.5"
+              className="w-full px-4 py-2.5 rounded-xl bg-gray-800 hover:bg-gray-700 text-fg-gray text-sm transition" data-track="ui.e21e6e6828.5"
             >
               {t('common.close')}
             </button>
@@ -290,8 +290,8 @@ const TemplateCard = ({ slug, template, isActive, onPreview, onActivate, activat
         </div>
 
         <div className="text-xs">
-          <span className="text-emerald-400 flex items-center gap-1">
-            <IcoCheck size={11} cls="text-emerald-400" />
+          <span className="text-fg-emerald-muted flex items-center gap-1">
+            <IcoCheck size={11} cls="text-fg-emerald-muted" />
             {t('templatePicker.freeForever')}
           </span>
         </div>
@@ -301,17 +301,17 @@ const TemplateCard = ({ slug, template, isActive, onPreview, onActivate, activat
           <button
             onClick={() => onPreview(slug)}
             aria-label={t('templatePicker.previewAriaLabel', { name: template.name })}
-            className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 text-xs font-medium transition" data-track="ui.e21e6e6828.6"
+            className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-fg-gray text-xs font-medium transition" data-track="ui.e21e6e6828.6"
           >
-            <IcoEye size={13} cls="text-gray-400" />
+            <IcoEye size={13} cls="text-fg-gray-muted" />
             {t('templatePicker.preview')}
           </button>
           {isActive ? (
             <button
               disabled
-              className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-emerald-500/15 text-emerald-400 text-xs font-semibold cursor-default" data-track="ui.e21e6e6828.7"
+              className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-lg bg-emerald-500/15 text-fg-emerald-muted text-xs font-semibold cursor-default" data-track="ui.e21e6e6828.7"
             >
-              <IcoCheck size={13} cls="text-emerald-400" />
+              <IcoCheck size={13} cls="text-fg-emerald-muted" />
               {t('templatePicker.active')}
             </button>
           ) : (
@@ -426,22 +426,22 @@ export default function TemplatePicker() {
           <div className="mb-8">
             <Link
               to={backHref}
-              className="inline-flex items-center gap-1.5 text-gray-400 hover:text-white text-sm mb-4 transition"
+              className="inline-flex items-center gap-1.5 text-fg-gray-muted hover:text-white text-sm mb-4 transition"
             >
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round"><polyline points="15 18 9 12 15 6"/></svg>
               {backLabel}
             </Link>
             <h1 className="text-3xl font-bold text-white mb-2">{t('templatePicker.heading')}</h1>
-            <p className="text-gray-400 text-sm max-w-xl">{t('templatePicker.subheading')}</p>
+            <p className="text-fg-gray-muted text-sm max-w-xl">{t('templatePicker.subheading')}</p>
           </div>
 
           {/* Active template banner */}
           {!loading && (
             <div className="flex items-center gap-3 mb-6 p-4 bg-blue-500/10 border border-blue-500/30 rounded-xl">
-              <IcoZap size={18} cls="text-blue-400 flex-shrink-0" />
+              <IcoZap size={18} cls="text-fg-blue-muted flex-shrink-0" />
               <div>
                 <span className="text-white text-sm font-semibold">{t('templatePicker.currentTemplate')}: </span>
-                <span className="text-blue-300 text-sm font-bold">
+                <span className="text-fg-blue text-sm font-bold">
                   {TEMPLATE_REGISTRY[activeSlug]?.name || 'Default'}
                 </span>
               </div>
@@ -449,9 +449,9 @@ export default function TemplatePicker() {
                 <button
                   onClick={() => handleActivate('default')}
                   disabled={activating === 'default'}
-                  className="ml-auto text-xs text-gray-400 hover:text-white flex items-center gap-1 transition" data-track="ui.e21e6e6828.10"
+                  className="ml-auto text-xs text-fg-gray-muted hover:text-white flex items-center gap-1 transition" data-track="ui.e21e6e6828.10"
                 >
-                  <IcoRefresh size={13} cls="text-gray-400" />
+                  <IcoRefresh size={13} cls="text-fg-gray-muted" />
                   {t('templatePicker.revertDefault')}
                 </button>
               )}
@@ -501,9 +501,9 @@ export default function TemplatePicker() {
           ) : filtered.length === 0 ? (
             <div className="text-center py-20">
               <IcoPalette size={40} cls="text-gray-600 mx-auto mb-3" />
-              <p className="text-gray-400 text-sm">{t('templatePicker.noResults')}</p>
+              <p className="text-fg-gray-muted text-sm">{t('templatePicker.noResults')}</p>
               <button onClick={() => { setSearch(''); setFilterCat('all'); }}
-                className="mt-3 text-blue-400 text-sm hover:underline" data-track="ui.e21e6e6828.12">
+                className="mt-3 text-fg-blue-muted text-sm hover:underline" data-track="ui.e21e6e6828.12">
                 {t('templatePicker.clearFilters')}
               </button>
             </div>
@@ -526,7 +526,7 @@ export default function TemplatePicker() {
           {/* Category sections legend */}
           {!loading && filtered.length > 0 && (
             <div className="mt-10 pt-8 border-t border-gray-800">
-              <h2 className="text-gray-400 text-xs font-semibold uppercase tracking-wider mb-4">{t('templatePicker.categoriesLegend')}</h2>
+              <h2 className="text-fg-gray-muted text-xs font-semibold uppercase tracking-wider mb-4">{t('templatePicker.categoriesLegend')}</h2>
               <div className="flex flex-wrap gap-2">
                 {Object.entries(CATEGORY_META).filter(([k]) => k !== 'general').map(([key, meta]) => (
                   <button

@@ -95,7 +95,7 @@ function highlightText(text, terms) {
     const low = part.toLowerCase();
     if (terms.some((term) => term && low === term.toLowerCase())) {
       return (
-        <mark key={i} className="bg-orange-500/25 text-orange-100 rounded px-0.5">
+        <mark key={i} className="bg-orange-500/25 text-fg-orange-strong rounded px-0.5">
           {part}
         </mark>
       );
@@ -349,16 +349,16 @@ export default function DiscoverPage() {
   return (
     <PageShell>
       <PageMeta title={t('discover.metaTitle')} description={t('discover.metaDesc')} noIndex />
-      <div className="max-w-3xl mx-auto px-4 py-10 text-gray-100">
+      <div className="max-w-3xl mx-auto px-4 py-10 text-fg-gray-strong">
         <h1 className="text-2xl font-bold text-white mb-2 flex items-center gap-2">
-          <Search className="w-7 h-7 text-orange-400 shrink-0" aria-hidden />
+          <Search className="w-7 h-7 text-fg-orange-muted shrink-0" aria-hidden />
           {t('discover.title')}
         </h1>
-        <p className="text-sm text-gray-400 mb-6">{t('discover.subtitle')}</p>
+        <p className="text-sm text-fg-gray-muted mb-6">{t('discover.subtitle')}</p>
 
         {!q.trim() && (
           <div className="mb-8 space-y-6">
-            <p className="text-sm text-amber-200/90">{t('discover.emptyQuery')}</p>
+            <p className="text-sm text-fg-amber-strong/90">{t('discover.emptyQuery')}</p>
             {recent.length > 0 && (
               <div>
                 <h2 className="text-xs font-semibold uppercase tracking-wider text-gray-500 mb-2">
@@ -369,7 +369,7 @@ export default function DiscoverPage() {
                     <Link
                       key={term}
                       to={buildDiscoverHref(term)}
-                      className="px-3 py-1.5 rounded-full bg-gray-800 border border-gray-600 text-sm text-gray-200 hover:border-orange-500/50"
+                      className="px-3 py-1.5 rounded-full bg-gray-800 border border-gray-600 text-sm text-fg-gray-strong hover:border-orange-500/50"
                     >
                       {term}
                     </Link>
@@ -381,7 +381,7 @@ export default function DiscoverPage() {
             <RecentlyViewedStrip kind="helpers" />
             <div>
               <h2 className="text-sm font-semibold text-white mb-2 flex items-center gap-2">
-                <Sparkles className="w-4 h-4 text-violet-400" aria-hidden />
+                <Sparkles className="w-4 h-4 text-fg-violet-muted" aria-hidden />
                 {t('discover.popularNearYou')}
               </h2>
               {popularLoading && <p className="text-gray-500 text-sm">{t('common.loading')}</p>}
@@ -398,7 +398,7 @@ export default function DiscoverPage() {
                           to={r.url}
                           className="flex items-center gap-3 rounded-lg border border-gray-800 bg-gray-900/40 px-3 py-2 hover:border-orange-500/40"
                         >
-                          <Icon className="w-4 h-4 text-gray-400 shrink-0" aria-hidden />
+                          <Icon className="w-4 h-4 text-fg-gray-muted shrink-0" aria-hidden />
                           <div className="min-w-0 flex-1">
                             <div className="text-sm font-medium text-white truncate">{r.title}</div>
                             {r.subtitle ? (
@@ -417,10 +417,10 @@ export default function DiscoverPage() {
               <Link to={`/post-job?flow=quick${q.trim() ? `&q=${encodeURIComponent(q.trim().slice(0, 300))}` : ''}`} className="sp-btn inline-flex items-center justify-center px-4 py-2 rounded-lg bg-orange-500 text-white text-sm font-medium hover:bg-orange-600">
                 {t('discover.ctaPostJob')}
               </Link>
-              <Link to="/tool-rentals" className="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-gray-600 text-sm text-gray-200 hover:bg-gray-800">
+              <Link to="/tool-rentals" className="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-gray-600 text-sm text-fg-gray-strong hover:bg-gray-800">
                 {t('discover.ctaListTool')}
               </Link>
-              <Link to="/helpers" className="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-gray-600 text-sm text-gray-200 hover:bg-gray-800">
+              <Link to="/helpers" className="inline-flex items-center justify-center px-4 py-2 rounded-lg border border-gray-600 text-sm text-fg-gray-strong hover:bg-gray-800">
                 {t('discover.ctaBrowseHelpers')}
               </Link>
             </div>
@@ -428,7 +428,7 @@ export default function DiscoverPage() {
         )}
 
         {q.trim() ? (
-          <p className="text-sm text-gray-300 mb-4">
+          <p className="text-sm text-fg-gray mb-4">
             {t('discover.showingFor', { query: q, radius })}
             {hasSearchGeo ? ` · ${t('discover.nearCoords')}` : locationText ? ` · ${locationText}` : ''}
             {total > 0 ? (
@@ -443,7 +443,7 @@ export default function DiscoverPage() {
             {expandedTerms.map((term) => (
               <span
                 key={term}
-                className="text-xs px-2 py-0.5 rounded-full bg-gray-800 border border-gray-700 text-gray-300"
+                className="text-xs px-2 py-0.5 rounded-full bg-gray-800 border border-gray-700 text-fg-gray"
               >
                 {term}
               </span>
@@ -464,9 +464,9 @@ export default function DiscoverPage() {
         {user && q.trim() && (
           <div className="mb-8 p-4 rounded-xl border border-gray-700 bg-gray-900/60">
             <h2 className="text-sm font-semibold text-white mb-2">{t('discover.saveAlertTitle')}</h2>
-            <p className="text-xs text-gray-400 mb-3">{t('discover.saveAlertDesc')}</p>
+            <p className="text-xs text-fg-gray-muted mb-3">{t('discover.saveAlertDesc')}</p>
             <div className="flex flex-wrap items-center gap-3">
-              <label className="text-xs text-gray-400 flex items-center gap-2">
+              <label className="text-xs text-fg-gray-muted flex items-center gap-2">
                 {t('discover.alertRadius')}
                 <input
                   type="range"
@@ -477,7 +477,7 @@ export default function DiscoverPage() {
                   onChange={(e) => setAlertRadius(parseInt(e.target.value, 10))}
                   className="w-32"
                 />
-                <span className="text-gray-200 tabular-nums">{alertRadius} mi</span>
+                <span className="text-fg-gray-strong tabular-nums">{alertRadius} mi</span>
               </label>
               <button
                 type="button"
@@ -489,20 +489,20 @@ export default function DiscoverPage() {
               </button>
             </div>
             {alerts.length > 0 && (
-              <ul className="mt-4 space-y-2 text-xs text-gray-400">
+              <ul className="mt-4 space-y-2 text-xs text-fg-gray-muted">
                 {alerts.map((a) => (
                   <li key={a.id} className="flex justify-between gap-2 items-center border-t border-gray-800 pt-2 first:border-0 first:pt-0">
                     <span>
                       <Link
                         to={buildDiscoverHref(a.query, a.radius_miles)}
-                        className="text-orange-400 hover:underline"
+                        className="text-fg-orange-muted hover:underline"
                       >
                         {a.query}
                       </Link>
                       {' · '}
                       {a.radius_miles} mi
                     </span>
-                    <button type="button" onClick={() => removeAlert(a.id)} className="text-red-400 hover:underline shrink-0" data-track="ui.1fbc0342b4.2">
+                    <button type="button" onClick={() => removeAlert(a.id)} className="text-fg-red-muted hover:underline shrink-0" data-track="ui.1fbc0342b4.2">
                       {t('common.remove')}
                     </button>
                   </li>
@@ -512,8 +512,8 @@ export default function DiscoverPage() {
           </div>
         )}
 
-        {loading && <p className="text-gray-400">{t('common.loading')}</p>}
-        {error && <p className="text-red-400">{error}</p>}
+        {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
+        {error && <p className="text-fg-red-muted">{error}</p>}
 
         {!loading && !error && mapPlaces.length > 0 && (
           <div className="mb-6">
@@ -521,7 +521,7 @@ export default function DiscoverPage() {
               type="button"
               onClick={() => setShowMap((v) => !v)}
               aria-expanded={showMap}
-              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-600 text-sm text-gray-200 hover:bg-gray-800"
+              className="inline-flex items-center gap-2 px-4 py-2 rounded-lg border border-gray-600 text-sm text-fg-gray-strong hover:bg-gray-800"
               data-track="ui.1fbc0342b4.4"
             >
               <Map className="w-4 h-4" aria-hidden />
@@ -529,7 +529,7 @@ export default function DiscoverPage() {
             </button>
             {showMap && (
               <div className="mt-3">
-                <Suspense fallback={<p className="text-sm text-gray-400" role="status">{t('common.loading')}</p>}>
+                <Suspense fallback={<p className="text-sm text-fg-gray-muted" role="status">{t('common.loading')}</p>}>
                   <AwsLocationMap
                     center={mapCenter}
                     zoom={hasSearchGeo ? 12 : 5}
@@ -546,7 +546,7 @@ export default function DiscoverPage() {
 
         {!loading && !error && q.trim() && results.length === 0 && (
           <div className="rounded-xl border border-gray-700 bg-gray-900/40 p-6 space-y-4">
-            <p className="text-gray-300">{t('discover.noResults')}</p>
+            <p className="text-fg-gray">{t('discover.noResults')}</p>
             <p className="text-sm text-gray-500">{t('discover.noResultsHint')}</p>
             <div className="flex flex-wrap gap-2">
               <button
@@ -560,7 +560,7 @@ export default function DiscoverPage() {
               <Link to={`/post-job?flow=quick${q.trim() ? `&q=${encodeURIComponent(q.trim().slice(0, 300))}` : ''}`} className="px-4 py-2 rounded-lg bg-orange-500 text-sm text-white font-medium hover:bg-orange-600">
                 {t('discover.ctaPostJob')}
               </Link>
-              <Link to="/tool-rentals" className="px-4 py-2 rounded-lg border border-gray-600 text-sm text-gray-200 hover:bg-gray-800">
+              <Link to="/tool-rentals" className="px-4 py-2 rounded-lg border border-gray-600 text-sm text-fg-gray-strong hover:bg-gray-800">
                 {t('discover.ctaListTool')}
               </Link>
             </div>
@@ -581,26 +581,26 @@ export default function DiscoverPage() {
                       className="block rounded-xl border border-gray-700 bg-gray-900/50 p-4 hover:border-orange-500/50 hover:bg-gray-900 transition-colors"
                     >
                       <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-lg bg-gray-800 flex items-center justify-center shrink-0 text-orange-300">
+                        <div className="w-10 h-10 rounded-lg bg-gray-800 flex items-center justify-center shrink-0 text-fg-orange">
                           <Icon className="w-5 h-5" aria-hidden />
                         </div>
                         <div className="min-w-0 flex-1">
                           <div className="flex flex-wrap items-center gap-2 mb-1">
-                            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-gray-800 text-orange-300">
+                            <span className="text-[10px] font-bold uppercase tracking-wider px-2 py-0.5 rounded bg-gray-800 text-fg-orange">
                               {t(TYPE_KEYS[r.type] || 'discover.typeOther')}
                             </span>
                             {r.verified && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-green-900/40 text-green-300">
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-green-900/40 text-fg-green">
                                 {t('discover.badgeVerified')}
                               </span>
                             )}
                             {r.backgroundChecked && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-900/30 text-emerald-200">
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-emerald-900/30 text-fg-emerald-strong">
                                 {t('discover.badgeBg')}
                               </span>
                             )}
                             {r.availableToday && (
-                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-900/40 text-amber-200">
+                              <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-900/40 text-fg-amber-strong">
                                 {t('discover.badgeAvailable')}
                               </span>
                             )}
@@ -609,7 +609,7 @@ export default function DiscoverPage() {
                             {highlightTerms.length ? highlightText(r.title, highlightTerms) : r.title}
                           </h3>
                           {r.subtitle ? (
-                            <p className="text-sm text-gray-400 line-clamp-2 mt-1">
+                            <p className="text-sm text-fg-gray-muted line-clamp-2 mt-1">
                               {highlightTerms.length ? highlightText(r.subtitle, highlightTerms) : r.subtitle}
                             </p>
                           ) : null}
@@ -634,20 +634,20 @@ export default function DiscoverPage() {
                             {freshness && <span>{freshness}</span>}
                           </div>
                           <div className="mt-2">
-                            <span className="inline-flex items-center text-xs font-medium text-orange-400">
+                            <span className="inline-flex items-center text-xs font-medium text-fg-orange-muted">
                               {t(actionKey)} <ChevronRight className="w-3.5 h-3.5 ml-0.5" aria-hidden />
                             </span>
                           </div>
                           {Array.isArray(r.related) && r.related.length > 0 && (
                             <div className="mt-3 pt-3 border-t border-gray-800">
-                              <p className="text-[11px] font-medium text-violet-300 mb-1">{t('discover.relatedHelpers')}</p>
+                              <p className="text-[11px] font-medium text-fg-violet mb-1">{t('discover.relatedHelpers')}</p>
                               <div className="flex flex-wrap gap-2">
                                 {r.related.map((rel) => (
                                   <Link
                                     key={rel.url}
                                     to={rel.url}
                                     onClick={(e) => e.stopPropagation()}
-                                    className="text-xs text-violet-200 hover:underline"
+                                    className="text-xs text-fg-violet-strong hover:underline"
                                   >
                                     {rel.title}
                                   </Link>
@@ -666,7 +666,7 @@ export default function DiscoverPage() {
               <button
                 type="button"
                 onClick={() => load(offset + limit, true)}
-                className="mt-6 w-full py-3 rounded-xl border border-gray-600 text-sm text-gray-200 hover:bg-gray-800" data-track="ui.1fbc0342b4.4"
+                className="mt-6 w-full py-3 rounded-xl border border-gray-600 text-sm text-fg-gray-strong hover:bg-gray-800" data-track="ui.1fbc0342b4.4"
               >
                 {t('discover.loadMore')}
               </button>
@@ -675,7 +675,7 @@ export default function DiscoverPage() {
               <button
                 type="button"
                 onClick={widenRadius}
-                className="mt-3 w-full py-2 text-sm text-gray-400 hover:text-white" data-track="ui.1fbc0342b4.5"
+                className="mt-3 w-full py-2 text-sm text-fg-gray-muted hover:text-white" data-track="ui.1fbc0342b4.5"
               >
                 {t('discover.widenRadius', { next: Math.min(150, radius + 25) })}
               </button>
@@ -689,7 +689,7 @@ export default function DiscoverPage() {
             list. */}
         {!loading && !error && q.trim() && pageMatches.length > 0 && (
           <div className="mt-8">
-            <h2 className="text-sm font-semibold text-gray-300 mb-3">{t('discover.pagesActions')}</h2>
+            <h2 className="text-sm font-semibold text-fg-gray mb-3">{t('discover.pagesActions')}</h2>
             <ul className="space-y-3">
               {pageMatches.map((entry) => (
                 <li key={entry.id}>
@@ -698,12 +698,12 @@ export default function DiscoverPage() {
                     className="block rounded-xl border border-gray-700 bg-gray-900/50 p-4 hover:border-orange-500/50 hover:bg-gray-900 transition-colors"
                   >
                     <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-lg bg-gray-800 flex items-center justify-center shrink-0 text-orange-300">
+                      <div className="w-10 h-10 rounded-lg bg-gray-800 flex items-center justify-center shrink-0 text-fg-orange">
                         <Search className="w-5 h-5" aria-hidden />
                       </div>
                       <div className="min-w-0 flex-1">
                         <h3 className="text-base font-semibold text-white">{entry.label}</h3>
-                        <p className="text-sm text-gray-400 mt-1">{entry.path}</p>
+                        <p className="text-sm text-fg-gray-muted mt-1">{entry.path}</p>
                       </div>
                       <ChevronRight className="w-4 h-4 text-gray-500 shrink-0" aria-hidden />
                     </div>

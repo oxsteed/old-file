@@ -201,7 +201,7 @@ export default function LicensesManager() {
                 <td className="px-4 py-3 text-gray-600 dark:text-gray-400">{license.category || <span className="text-gray-600 italic">{t('adminLicenses.table.noneCategory')}</span>}</td>
                 <td className="px-4 py-3">
                   <span className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs font-semibold ${
-                    license.is_active ? 'bg-green-500/10 text-green-400' : 'bg-gray-200 dark:bg-gray-700 text-gray-500'
+                    license.is_active ? 'bg-green-500/10 text-fg-green-muted' : 'bg-gray-200 dark:bg-gray-700 text-gray-500'
                   }`}>
                     {license.is_active ? t('adminLicenses.status.active') : t('adminLicenses.status.hidden')}
                   </span>
@@ -212,7 +212,7 @@ export default function LicensesManager() {
                       onClick={() => handleToggle(license)}
                       title={license.is_active ? t('adminLicenses.actions.hideFromAutocomplete') : t('adminLicenses.actions.restore')}
                       aria-label={license.is_active ? t('adminLicenses.actions.hideFromAutocomplete') : t('adminLicenses.actions.restore')}
-                      className="p-1.5 text-gray-500 hover:text-orange-400 transition rounded hover:bg-gray-100 dark:hover:bg-gray-800"
+                      className="p-1.5 text-gray-500 hover:text-fg-orange-muted transition rounded hover:bg-gray-100 dark:hover:bg-gray-800"
                     >
                       {license.is_active ? <ToggleRight size={16} /> : <ToggleLeft size={16} />}
                     </button>
@@ -228,7 +228,7 @@ export default function LicensesManager() {
                       onClick={() => setDeleting(license)}
                       title={t('adminLicenses.actions.hardDelete')}
                       aria-label={t('adminLicenses.actions.hardDelete')}
-                      className="p-1.5 text-gray-500 hover:text-red-400 transition rounded hover:bg-gray-100 dark:hover:bg-gray-800"
+                      className="p-1.5 text-gray-500 hover:text-fg-red-muted transition rounded hover:bg-gray-100 dark:hover:bg-gray-800"
                     >
                       <Trash2 size={14} />
                     </button>
@@ -279,7 +279,7 @@ export default function LicensesManager() {
             <form onSubmit={handleSave} className="space-y-4">
               <div>
                 <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500 mb-1.5">
-                  {t('adminLicenses.form.name')} <span className="text-orange-500">*</span>
+                  {t('adminLicenses.form.name')} <span className="text-fg-orange-muted">*</span>
                 </label>
                 <input
                   required

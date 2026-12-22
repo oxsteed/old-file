@@ -109,7 +109,7 @@ export function InvestAnswers({ answers = [], boxed = false }) {
         const content = (
           <>
             <p className="text-sm font-semibold text-white">{answerQuestionKey(item.key, t)}</p>
-            <div className="mt-1 text-sm text-gray-300 leading-relaxed">{body}</div>
+            <div className="mt-1 text-sm text-fg-gray leading-relaxed">{body}</div>
             {boxed ? (
               <p className="mt-2 text-xs text-gray-500">{t(provenanceLabelKey(item.provenance))}</p>
             ) : null}
@@ -126,7 +126,7 @@ export function InvestAnswers({ answers = [], boxed = false }) {
 }
 
 /** INV-07: verification note from the server noteCode, localized. */
-export function InvestVerificationNote({ verification, className = 'mt-2 text-sm text-gray-300 leading-relaxed' }) {
+export function InvestVerificationNote({ verification, className = 'mt-2 text-sm text-fg-gray leading-relaxed' }) {
   const { t } = useTranslation();
   if (!verification) return null;
   return (
@@ -142,7 +142,7 @@ export function InvestLoading({ label }) {
   return (
     <div className="flex items-center justify-center py-16" role="status" aria-live="polite">
       <div className="animate-spin rounded-full h-8 w-8 border-b-2 border-orange-500" aria-hidden="true" />
-      <span className="ml-3 text-sm text-gray-300">{label}</span>
+      <span className="ml-3 text-sm text-fg-gray">{label}</span>
     </div>
   );
 }
@@ -150,7 +150,7 @@ export function InvestLoading({ label }) {
 export function InvestError({ message, retryLabel, onRetry }) {
   return (
     <div className="rounded-2xl border border-red-500/40 bg-red-500/10 p-5" role="alert">
-      <p className="text-sm font-semibold text-red-300">{message}</p>
+      <p className="text-sm font-semibold text-fg-red">{message}</p>
       {onRetry ? (
         <button
           type="button"
@@ -166,9 +166,9 @@ export function InvestError({ message, retryLabel, onRetry }) {
 
 export function InvestNotice({ tone = 'info', children }) {
   const styles = {
-    info: 'border-sky-500/40 bg-sky-500/10 text-sky-200',
-    warn: 'border-amber-500/40 bg-amber-500/10 text-amber-200',
-    ok: 'border-emerald-500/40 bg-emerald-500/10 text-emerald-200',
+    info: 'border-sky-500/40 bg-sky-500/10 text-fg-sky-strong',
+    warn: 'border-amber-500/40 bg-amber-500/10 text-fg-amber-strong',
+    ok: 'border-emerald-500/40 bg-emerald-500/10 text-fg-emerald-strong',
   };
   return (
     <div className={`rounded-2xl border p-4 text-sm leading-relaxed ${styles[tone] || styles.info}`} role="note">
@@ -181,7 +181,7 @@ export function InvestSection({ title, children, hint }) {
   return (
     <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
       <h2 className="text-base font-semibold text-white">{title}</h2>
-      {hint ? <p className="mt-1 text-sm text-gray-400 leading-relaxed">{hint}</p> : null}
+      {hint ? <p className="mt-1 text-sm text-fg-gray-muted leading-relaxed">{hint}</p> : null}
       <div className="mt-4 flex flex-col gap-3">{children}</div>
     </section>
   );
@@ -190,8 +190,8 @@ export function InvestSection({ title, children, hint }) {
 export function InvestField({ label, hint, children }) {
   return (
     <label className="block">
-      <span className="block text-sm font-medium text-gray-200">{label}</span>
-      {hint ? <span className="mt-1 block text-xs text-gray-400 leading-relaxed">{hint}</span> : null}
+      <span className="block text-sm font-medium text-fg-gray-strong">{label}</span>
+      {hint ? <span className="mt-1 block text-xs text-fg-gray-muted leading-relaxed">{hint}</span> : null}
       <span className="mt-2 block">{children}</span>
     </label>
   );
@@ -199,4 +199,4 @@ export function InvestField({ label, hint, children }) {
 
 export const investInputClassName = 'w-full rounded-lg border border-gray-600 bg-gray-800 px-3 py-2 text-sm text-white placeholder:text-gray-500 focus:border-orange-500 focus:outline-none';
 export const investButtonClassName = 'rounded-lg bg-orange-500 px-4 py-2 text-sm font-semibold text-white hover:bg-orange-600 disabled:opacity-50';
-export const investSecondaryButtonClassName = 'rounded-lg border border-gray-600 px-4 py-2 text-sm font-semibold text-gray-200 hover:bg-gray-800 disabled:opacity-50';
+export const investSecondaryButtonClassName = 'rounded-lg border border-gray-600 px-4 py-2 text-sm font-semibold text-fg-gray-strong hover:bg-gray-800 disabled:opacity-50';

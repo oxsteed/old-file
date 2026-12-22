@@ -37,13 +37,13 @@ function dateTime(value, t) {
 function statusTone(status) {
   switch (status) {
     case 'approved':
-      return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
+      return 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald';
     case 'requested':
-      return 'border-sky-500/30 bg-sky-500/10 text-sky-300';
+      return 'border-sky-500/30 bg-sky-500/10 text-fg-sky';
     case 'contacted':
-      return 'border-violet-500/30 bg-violet-500/10 text-violet-300';
+      return 'border-violet-500/30 bg-violet-500/10 text-fg-violet';
     case 'declined':
-      return 'border-red-500/30 bg-red-500/10 text-red-300';
+      return 'border-red-500/30 bg-red-500/10 text-fg-red';
     case 'closed':
       return 'border-gray-600/40 bg-gray-100/40 dark:bg-gray-800/40 text-gray-600 dark:text-gray-400';
     default:
@@ -71,7 +71,7 @@ function SectionHeader({ eyebrow, title, detail, action }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        {eyebrow && <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-orange-300">{eyebrow}</p>}
+        {eyebrow && <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-fg-orange">{eyebrow}</p>}
         <h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{title}</h2>
         {detail && <p className="mt-1 text-sm leading-6 text-gray-500">{detail}</p>}
       </div>
@@ -97,7 +97,7 @@ function DecisionDialog({ modal, busy, onChange, onClose, onConfirm }) {
       <div className="w-full max-w-lg rounded-2xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] p-5 shadow-2xl sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-orange-300">{t('featuredPlacements.admin.confirmAction')}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-orange">{t('featuredPlacements.admin.confirmAction')}</p>
             <h2 id="featured-decision-dialog-title" className="mt-2 text-xl font-semibold text-gray-900 dark:text-white">{modal.title}</h2>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white" aria-label={t('featuredPlacements.admin.closeDialog')}>
@@ -109,7 +109,7 @@ function DecisionDialog({ modal, busy, onChange, onClose, onConfirm }) {
         {needsPick && (
           <div className="mt-5 space-y-4">
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-              {t('featuredPlacements.admin.restaurantLabel')} <span className="text-orange-300">*</span>
+              {t('featuredPlacements.admin.restaurantLabel')} <span className="text-fg-orange">*</span>
               <div className="relative mt-2">
                 <select
                   value={modal.restaurantId || ''}
@@ -127,13 +127,13 @@ function DecisionDialog({ modal, busy, onChange, onClose, onConfirm }) {
               </div>
             </label>
             {modal.previousRestaurantId && modal.restaurantId && modal.previousRestaurantId !== String(modal.restaurantId) && (
-              <p role="note" className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-200">
+              <p role="note" className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-fg-amber-strong">
                 {t('featuredPlacements.admin.approveMovesPlacement')}
               </p>
             )}
             <div className="grid grid-cols-2 gap-4">
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                {t('featuredPlacements.admin.rankLabel')} <span className="text-orange-300">*</span>
+                {t('featuredPlacements.admin.rankLabel')} <span className="text-fg-orange">*</span>
                 <input
                   type="number"
                   min={0}
@@ -145,7 +145,7 @@ function DecisionDialog({ modal, busy, onChange, onClose, onConfirm }) {
                 />
               </label>
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                {t('featuredPlacements.admin.daysLabel')} <span className="text-orange-300">*</span>
+                {t('featuredPlacements.admin.daysLabel')} <span className="text-fg-orange">*</span>
                 <input
                   type="number"
                   min={1}
@@ -159,14 +159,14 @@ function DecisionDialog({ modal, busy, onChange, onClose, onConfirm }) {
             </div>
             <p className="text-xs leading-5 text-gray-500">{t('featuredPlacements.admin.rankDaysHint')}</p>
             {needsPick && (!rankOk || !daysOk) && (
-              <p className="text-xs text-red-300" role="alert">{t('featuredPlacements.admin.rankDaysInvalid')}</p>
+              <p className="text-xs text-fg-red" role="alert">{t('featuredPlacements.admin.rankDaysInvalid')}</p>
             )}
           </div>
         )}
 
         {needsReason && (
           <label className="mt-5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-            {t('featuredPlacements.admin.declineReasonLabel')} <span className="text-orange-300">*</span>
+            {t('featuredPlacements.admin.declineReasonLabel')} <span className="text-fg-orange">*</span>
             <textarea
               value={modal.reason || ''}
               onChange={(event) => onChange({ reason: event.target.value })}
@@ -350,9 +350,9 @@ export default function FeaturedPlacementReview() {
 
   const actionButtonClass = (kind) => {
     if (kind === 'approve' || kind === 'renew') return 'rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500';
-    if (kind === 'contact') return 'rounded-lg border border-violet-500/30 px-3 py-2 text-xs font-semibold text-violet-300 hover:bg-violet-500/10';
-    if (kind === 'decline') return 'rounded-lg border border-red-500/30 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/10';
-    return 'rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-500/10';
+    if (kind === 'contact') return 'rounded-lg border border-violet-500/30 px-3 py-2 text-xs font-semibold text-fg-violet hover:bg-violet-500/10';
+    if (kind === 'decline') return 'rounded-lg border border-red-500/30 px-3 py-2 text-xs font-semibold text-fg-red hover:bg-red-500/10';
+    return 'rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-semibold text-fg-amber hover:bg-amber-500/10';
   };
 
   const actionIcon = (kind) => {
@@ -392,13 +392,13 @@ export default function FeaturedPlacementReview() {
           />
 
           {error && (
-            <div className="mt-4 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-950/30 px-3 py-2 text-sm text-red-300" role="alert">
+            <div className="mt-4 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-950/30 px-3 py-2 text-sm text-fg-red" role="alert">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
           {notice && (
-            <div className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/30 px-3 py-2 text-sm text-emerald-300" role="status">
+            <div className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/30 px-3 py-2 text-sm text-fg-emerald" role="status">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{notice}</span>
             </div>
@@ -406,7 +406,7 @@ export default function FeaturedPlacementReview() {
 
           <div className="mt-6">
             <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-white">
-              <Star className="h-4 w-4 text-amber-300" />
+              <Star className="h-4 w-4 text-fg-amber" />
               {t('featuredPlacements.admin.featuredNowTitle')}
             </h3>
             {loading ? (
@@ -438,7 +438,7 @@ export default function FeaturedPlacementReview() {
                           type="button"
                           onClick={() => openRevoke(placement)}
                           disabled={!!busyId}
-                          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-500/10 disabled:opacity-50"
+                          className="inline-flex shrink-0 items-center gap-1.5 rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-semibold text-fg-amber hover:bg-amber-500/10 disabled:opacity-50"
                         >
                           {revoking ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Undo2 className="h-3.5 w-3.5" />}
                           {t('featuredPlacements.admin.revoke')}
@@ -466,7 +466,7 @@ export default function FeaturedPlacementReview() {
                 role="tab"
                 aria-selected={status === value}
                 onClick={() => changeStatus(value)}
-                className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${status === value ? 'border-orange-500/60 bg-orange-500/10 text-orange-200' : 'border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${status === value ? 'border-orange-500/60 bg-orange-500/10 text-fg-orange-strong' : 'border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
               >
                 {t(`featuredPlacements.admin.filter${value[0].toUpperCase()}${value.slice(1)}`)}
               </button>
@@ -526,7 +526,7 @@ export default function FeaturedPlacementReview() {
                             </p>
                           )}
                           {live.length > 0 && (
-                            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-amber-200">
+                            <p className="mt-2 inline-flex items-center gap-1.5 rounded-full border border-amber-500/30 bg-amber-500/10 px-2.5 py-1 text-[11px] font-semibold text-fg-amber-strong">
                               <Star className="h-3 w-3" />
                               {t('featuredPlacements.admin.currentlyFeatured', { names: live.map((r) => r.name || r.id).join(', ') })}
                             </p>

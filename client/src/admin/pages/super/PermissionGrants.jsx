@@ -38,20 +38,20 @@ function GrantStatusBadge({ grant }) {
   const { t } = useTranslation();
   if (grant.revoked_at) {
     return (
-      <span className="px-2 py-0.5 text-xs rounded-full bg-red-900 text-red-300 font-medium">
+      <span className="px-2 py-0.5 text-xs rounded-full bg-red-900 text-fg-red font-medium">
         {t('adminPermissionGrantsRevoked')}
       </span>
     );
   }
   if (isExpired(grant)) {
     return (
-      <span className="px-2 py-0.5 text-xs rounded-full bg-yellow-900 text-yellow-300 font-medium">
+      <span className="px-2 py-0.5 text-xs rounded-full bg-yellow-900 text-fg-yellow font-medium">
         {t('adminPermissionGrantsExpired')}
       </span>
     );
   }
   return (
-    <span className="px-2 py-0.5 text-xs rounded-full bg-green-900 text-green-300 font-medium">
+    <span className="px-2 py-0.5 text-xs rounded-full bg-green-900 text-fg-green font-medium">
       {t('adminPermissionGrantsActive')}
     </span>
   );
@@ -132,7 +132,7 @@ function CreateGrantModal({ scopes, templates = [], onClose, onCreated }) {
       <div className="w-full max-w-lg bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-2xl shadow-2xl max-h-[92vh] overflow-y-auto">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-800">
           <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-            <Shield size={16} className="text-purple-400" />
+            <Shield size={16} className="text-fg-purple-muted" />
             {t('adminPermissionGrantsModalTitle')}
           </h2>
           <button
@@ -205,7 +205,7 @@ function CreateGrantModal({ scopes, templates = [], onClose, onCreated }) {
                     key={s.key}
                     className={`flex items-start gap-2 p-2.5 rounded-lg border cursor-pointer transition text-xs ${
                       checked
-                        ? 'bg-purple-900/40 border-purple-700 text-purple-200'
+                        ? 'bg-purple-900/40 border-purple-700 text-fg-purple-strong'
                         : 'bg-gray-100/50 dark:bg-gray-800/50 border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600'
                     }`}
                   >
@@ -256,7 +256,7 @@ function CreateGrantModal({ scopes, templates = [], onClose, onCreated }) {
           </div>
 
           {error && (
-            <div className="flex items-start gap-2 p-3 bg-red-950 border border-red-800 rounded-lg text-red-300 text-xs">
+            <div className="flex items-start gap-2 p-3 bg-red-950 border border-red-800 rounded-lg text-fg-red text-xs">
               <AlertCircle size={13} className="shrink-0 mt-0.5" />
               {error}
             </div>
@@ -348,7 +348,7 @@ export default function PermissionGrants() {
       <div className="flex items-start justify-between mb-6 gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-            <Shield size={20} className="text-purple-400" />
+            <Shield size={20} className="text-fg-purple-muted" />
             {t('adminPermissionGrantsTitle')}
           </h1>
           <p className="text-gray-600 dark:text-gray-400 text-sm mt-1">
@@ -368,8 +368,8 @@ export default function PermissionGrants() {
       {flash && (
         <div className={`flex items-center gap-2 p-3 rounded-xl mb-4 text-sm border ${
           flash.type === 'success'
-            ? 'bg-green-950 border-green-800 text-green-300'
-            : 'bg-red-950 border-red-800 text-red-300'
+            ? 'bg-green-950 border-green-800 text-fg-green'
+            : 'bg-red-950 border-red-800 text-fg-red'
         }`}>
           {flash.type === 'success' ? <Check size={14} /> : <AlertCircle size={14} />}
           {flash.text}
@@ -391,7 +391,7 @@ export default function PermissionGrants() {
 
       {loading ? (
         <div className="flex items-center justify-center py-16">
-          <Loader2 size={24} className="animate-spin text-purple-400" />
+          <Loader2 size={24} className="animate-spin text-fg-purple-muted" />
         </div>
       ) : error ? (
         <AdminErrorState onRetry={reload} />
@@ -482,7 +482,7 @@ function GrantRow({ grant, onRevoke, revoking }) {
           <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
             {perms.slice(0, expanded ? perms.length : 3).map(p => (
               <span key={p}
-                className="px-1.5 py-0.5 bg-purple-900/50 text-purple-300 text-xs rounded font-mono">
+                className="px-1.5 py-0.5 bg-purple-900/50 text-fg-purple text-xs rounded font-mono">
                 {p}
               </span>
             ))}
@@ -516,7 +516,7 @@ function GrantRow({ grant, onRevoke, revoking }) {
           <button
             onClick={() => onRevoke(grant.id)}
             disabled={revoking}
-            className="px-3 py-1.5 bg-red-900/50 hover:bg-red-900 text-red-400 hover:text-red-300 text-xs font-medium rounded-lg transition shrink-0 disabled:opacity-40 flex items-center gap-1.5"
+            className="px-3 py-1.5 bg-red-900/50 hover:bg-red-900 text-fg-red-muted hover:text-fg-red text-xs font-medium rounded-lg transition shrink-0 disabled:opacity-40 flex items-center gap-1.5"
           >
             {revoking ? <Loader2 size={11} className="animate-spin" /> : <X size={11} />}
             {t('adminPermissionGrantsRevoke')}

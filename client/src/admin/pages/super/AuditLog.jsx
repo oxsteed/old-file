@@ -38,21 +38,21 @@ export default function AuditLog() {
   }, [page, filters, retry]);
 
   const ACTION_COLORS = {
-    user_banned:          'text-red-400',
-    user_unbanned:        'text-green-400',
-    user_verified:        'text-blue-400',
-    user_role_changed:    'text-purple-400',
-    job_cancel:           'text-red-400',
-    job_flag:             'text-yellow-400',
+    user_banned:          'text-fg-red-muted',
+    user_unbanned:        'text-fg-green-muted',
+    user_verified:        'text-fg-blue-muted',
+    user_role_changed:    'text-fg-purple-muted',
+    job_cancel:           'text-fg-red-muted',
+    job_flag:             'text-fg-yellow-muted',
     job_unflag:           'text-gray-600 dark:text-gray-400',
-    manual_refund_issued: 'text-orange-400',
-    setting_updated:      'text-cyan-400',
-    feature_flag_toggled: 'text-indigo-400',
-    data_exported:        'text-pink-400',
+    manual_refund_issued: 'text-fg-orange-muted',
+    setting_updated:      'text-fg-cyan-muted',
+    feature_flag_toggled: 'text-fg-indigo-muted',
+    data_exported:        'text-fg-pink-muted',
     report_dismiss:       'text-gray-600 dark:text-gray-400',
-    report_warn_user:     'text-yellow-400',
-    report_remove_content:'text-red-400',
-    report_escalate:      'text-orange-400',
+    report_warn_user:     'text-fg-yellow-muted',
+    report_remove_content:'text-fg-red-muted',
+    report_escalate:      'text-fg-orange-muted',
   };
 
   return (
@@ -61,7 +61,7 @@ export default function AuditLog() {
         <div>
           <div className="flex items-center gap-3">
             <div className="rounded-xl border border-orange-500/20 bg-orange-500/10 p-2">
-              <ScrollText size={19} className="text-orange-400" />
+              <ScrollText size={19} className="text-fg-orange-muted" />
             </div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('superAuditLog.title')}</h1>
           </div>
@@ -125,7 +125,7 @@ export default function AuditLog() {
       </div>
 
       {error && (
-        <div className="flex items-center justify-between gap-3 mb-6 px-4 py-3 bg-red-900/30 border border-red-700/60 rounded-xl text-red-300 text-sm">
+        <div className="flex items-center justify-between gap-3 mb-6 px-4 py-3 bg-red-900/30 border border-red-700/60 rounded-xl text-fg-red text-sm">
           <span>{error}</span>
           <button onClick={() => setRetry(value => value + 1)} className="px-3 py-1.5 rounded-lg bg-red-700/60 hover:bg-red-700 text-white text-xs font-semibold">
             {t('common.retry')}

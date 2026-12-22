@@ -22,10 +22,10 @@ function humanize(value) {
 
 function toneClass(tone) {
   switch (tone) {
-    case 'red':     return 'bg-red-500/15 text-red-400 ring-1 ring-red-500/30';
-    case 'amber':   return 'bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30';
-    case 'emerald': return 'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30';
-    case 'sky':     return 'bg-sky-500/15 text-sky-300 ring-1 ring-sky-500/30';
+    case 'red':     return 'bg-red-500/15 text-fg-red-muted ring-1 ring-red-500/30';
+    case 'amber':   return 'bg-amber-500/15 text-fg-amber ring-1 ring-amber-500/30';
+    case 'emerald': return 'bg-emerald-500/15 text-fg-emerald-muted ring-1 ring-emerald-500/30';
+    case 'sky':     return 'bg-sky-500/15 text-fg-sky ring-1 ring-sky-500/30';
     default:        return 'bg-gray-500/15 text-gray-600 dark:text-gray-400 ring-1 ring-gray-500/30';
   }
 }
@@ -48,12 +48,12 @@ function EmptyState({ message }) {
 
 function SectionError({ message, retryLabel, onRetry }) {
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/30 bg-red-950/20 px-3 py-3 text-xs text-red-300">
+    <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-red-500/30 bg-red-950/20 px-3 py-3 text-xs text-fg-red">
       <span>{message}</span>
       <button
         type="button"
         onClick={onRetry}
-        className="rounded-lg border border-red-400/30 px-3 py-1.5 text-red-200 hover:bg-red-500/10"
+        className="rounded-lg border border-red-400/30 px-3 py-1.5 text-fg-red-strong hover:bg-red-500/10"
       >
         {retryLabel}
       </button>
@@ -92,14 +92,14 @@ function TabButton({ active, onClick, icon: Icon, label, count }) {
       onClick={onClick}
       className={`flex shrink-0 items-center gap-2 rounded-xl border px-3.5 py-2 text-xs font-semibold transition ${
         active
-          ? 'border-orange-500/50 bg-orange-500/10 text-orange-200'
+          ? 'border-orange-500/50 bg-orange-500/10 text-fg-orange-strong'
           : 'border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-700 dark:hover:text-gray-200'
       }`}
     >
       <Icon size={13} />
       {label}
       {typeof count === 'number' && (
-        <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${active ? 'bg-orange-500/20 text-orange-200' : 'bg-gray-100 dark:bg-gray-800 text-gray-500'}`}>
+        <span className={`rounded-full px-1.5 py-0.5 text-[10px] font-bold ${active ? 'bg-orange-500/20 text-fg-orange-strong' : 'bg-gray-100 dark:bg-gray-800 text-gray-500'}`}>
           {count}
         </span>
       )}
@@ -387,12 +387,12 @@ export default function Business360() {
             {(business.business_name || 'B').slice(0, 2).toUpperCase()}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-sky-300">{t(`${NS}.title`)}</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-fg-sky">{t(`${NS}.title`)}</p>
             <h1 className="mt-1 text-2xl font-bold text-gray-900 dark:text-white leading-tight">{business.business_name}</h1>
             <p className="mt-1 max-w-3xl text-xs leading-5 text-gray-600 dark:text-gray-400">{t(`${NS}.subtitle`)}</p>
             <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 mt-3 text-xs text-gray-500">
               {business.owner_name && (
-                <Link to={`/admin/users/${ownerId}`} className="flex items-center gap-1.5 text-sky-400 hover:text-sky-300">
+                <Link to={`/admin/users/${ownerId}`} className="flex items-center gap-1.5 text-fg-sky-muted hover:text-fg-sky">
                   <UserIcon size={12} />{business.owner_name}
                 </Link>
               )}
@@ -522,13 +522,13 @@ export default function Business360() {
                       <div>
                         <p className="font-semibold text-gray-700 dark:text-gray-200">{t(`${NS}.restaurants.ordersHeading`)}</p>
                         {orderSection.error
-                          ? <p className="mt-1 text-red-300">{orderSection.error}</p>
+                          ? <p className="mt-1 text-fg-red">{orderSection.error}</p>
                           : (
                             <>
                               <p className="mt-1">{t(`${NS}.restaurants.ordersTotal`, { count: orderSection.total })}</p>
                               {orderSection.orders.slice(0, 5).map((order) => (
                                 <p key={order.id} className="mt-1 truncate">
-                                  <Link to={`/admin/food-orders/${order.id}`} className="text-sky-400 hover:text-sky-300 hover:underline">#{order.id}</Link>
+                                  <Link to={`/admin/food-orders/${order.id}`} className="text-fg-sky-muted hover:text-fg-sky hover:underline">#{order.id}</Link>
                                   {' · '}{humanize(order.status)}
                                   {' · '}{adminMoney(Number(order.total_cents || 0) / 100, order.currency_code || 'USD')}
                                 </p>
@@ -539,13 +539,13 @@ export default function Business360() {
                       <div>
                         <p className="font-semibold text-gray-700 dark:text-gray-200">{t(`${NS}.restaurants.supportHeading`)}</p>
                         {sectionError('restaurantSupport')
-                          ? <p className="mt-1 text-red-300">{sectionError('restaurantSupport')}</p>
+                          ? <p className="mt-1 text-fg-red">{sectionError('restaurantSupport')}</p>
                           : support
                             ? <p className="mt-1">{t(`${NS}.restaurants.supportCounts`, { cases: support.cases, open: support.open_cases, escalated: support.escalated_cases })}</p>
                             : <p className="mt-1">{t(`${NS}.restaurants.supportNone`)}</p>}
                         <p className="mt-1 font-semibold text-gray-700 dark:text-gray-200">{t(`${NS}.restaurants.walletsHeading`)}</p>
                         {sectionError('restaurantWallets')
-                          ? <p className="mt-1 text-red-300">{sectionError('restaurantWallets')}</p>
+                          ? <p className="mt-1 text-fg-red">{sectionError('restaurantWallets')}</p>
                           : wallets.length === 0
                             ? <p className="mt-1">{t(`${NS}.restaurants.walletsEmpty`)}</p>
                             : (
@@ -621,7 +621,7 @@ export default function Business360() {
                   </div>
                   <div className="flex items-center gap-2">
                     <ToneBadge tone="gray">{humanize(job.status)}</ToneBadge>
-                    <Link to={`/admin/jobs/${job.id}`} className="text-xs text-sky-400 hover:text-sky-300 hover:underline">
+                    <Link to={`/admin/jobs/${job.id}`} className="text-xs text-fg-sky-muted hover:text-fg-sky hover:underline">
                       {t(`${NS}.jobs.viewJob`)}
                     </Link>
                   </div>
@@ -683,7 +683,7 @@ export default function Business360() {
                   </div>
                   <div className="flex items-center gap-2">
                     <ToneBadge tone="gray">{humanize(payout.status)}</ToneBadge>
-                    <strong className="text-sm text-emerald-300">{adminMoney(Number(payout.helper_payout || 0))}</strong>
+                    <strong className="text-sm text-fg-emerald">{adminMoney(Number(payout.helper_payout || 0))}</strong>
                   </div>
                 </div>
               ))}
@@ -753,7 +753,7 @@ export default function Business360() {
                     </div>
                     <div className="flex items-center gap-2">
                       <ToneBadge tone="amber">{humanize(dispute.status)}</ToneBadge>
-                      <Link to={`/admin/disputes/${dispute.id}`} className="text-xs text-sky-400 hover:text-sky-300 hover:underline">
+                      <Link to={`/admin/disputes/${dispute.id}`} className="text-xs text-fg-sky-muted hover:text-fg-sky hover:underline">
                         {t(`${NS}.disputes.viewDispute`)}
                       </Link>
                     </div>
@@ -797,7 +797,7 @@ export default function Business360() {
               {adminAudit.map((entry) => (
                 <div key={entry.id} className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 px-3 py-2.5">
                   <div className="min-w-0">
-                    <p className="font-mono text-[11px] text-orange-300">{entry.action}</p>
+                    <p className="font-mono text-[11px] text-fg-orange">{entry.action}</p>
                     <p className="mt-0.5 text-[11px] text-gray-500">
                       {t(`${NS}.audit.actor`)}: {entry.admin_name || entry.admin_email || t(`${NS}.audit.system`)}
                       {entry.notes || entry.description ? ` · ${entry.notes || entry.description}` : ''}

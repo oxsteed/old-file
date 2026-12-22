@@ -45,30 +45,30 @@ function EntityContact({ entityId }) {
 
   return (
     <div className="mt-3">
-      <button type="button" onClick={toggle} className="text-xs text-emerald-300 hover:text-emerald-200" data-track="ui.064018e3ca.1">
+      <button type="button" onClick={toggle} className="text-xs text-fg-emerald hover:text-fg-emerald-strong" data-track="ui.064018e3ca.1">
         {open ? t('investorDashboard.entityReporting.contact.hide') : t('investorDashboard.entityReporting.contact.show')}
       </button>
       {open && contact.status === 'loading' && <p role="status" className="text-xs text-gray-500 mt-1">{t('investorDashboard.entityReporting.contact.loading')}</p>}
-      {open && contact.status === 'error' && <p role="alert" className="text-xs text-red-400 mt-1">{t('investorDashboard.entityReporting.contact.loadError')}</p>}
+      {open && contact.status === 'error' && <p role="alert" className="text-xs text-fg-red-muted mt-1">{t('investorDashboard.entityReporting.contact.loadError')}</p>}
       {open && contact.status === 'ready' && (
         <ul className="mt-2 space-y-1">
           {(contact.data?.contacts ?? []).map((c) => (
-            <li key={c.kind} className="text-xs text-gray-400">
-              {c.displayName && <span className="text-gray-200">{c.displayName}</span>}
+            <li key={c.kind} className="text-xs text-fg-gray-muted">
+              {c.displayName && <span className="text-fg-gray-strong">{c.displayName}</span>}
               {c.displayName && ' — '}
               {t(`investorDashboard.entityReporting.contact.${c.kind === 'business_owner' ? 'ownerRole' : 'adminRole'}`)}
               {/* G14-B11 (D-856): a legacy grant has no granting admin on
                   record — the server sends the contact with a null name
                   so the holder sees the fact instead of an omission. */}
               {!c.displayName && c.kind === 'reporting_admin' && (
-                <span className="text-gray-200"> — {t('investorDashboard.entityReporting.contact.noAdminOnRecord')}</span>
+                <span className="text-fg-gray-strong"> — {t('investorDashboard.entityReporting.contact.noAdminOnRecord')}</span>
               )}
             </li>
           ))}
         </ul>
       )}
       {open && contact.status === 'ready' && (
-        <Link to="/messages" className="text-xs text-emerald-300 hover:text-emerald-200 mt-2 inline-block">
+        <Link to="/messages" className="text-xs text-fg-emerald hover:text-fg-emerald-strong mt-2 inline-block">
           {t('investorDashboard.entityReporting.contact.openMessages')}
         </Link>
       )}
@@ -150,15 +150,15 @@ export default function EntityReportingSection() {
   return (
     <section className="rounded-2xl border border-gray-800 bg-gray-900 p-5" aria-labelledby="entity-reporting-title">
       <div className="flex items-center justify-between mb-2">
-        <h2 id="entity-reporting-title" className="font-semibold text-sm text-gray-200">{t('investorDashboard.entityReporting.title')}</h2>
+        <h2 id="entity-reporting-title" className="font-semibold text-sm text-fg-gray-strong">{t('investorDashboard.entityReporting.title')}</h2>
         <Building2 size={15} className="text-gray-500" aria-hidden="true" />
       </div>
       <p className="text-xs text-gray-500 mb-3">{t('investorDashboard.entityReporting.help')}</p>
       {platformWide && (
-        <p className="text-xs text-gray-400 mb-3">{t('investorDashboard.scope.platformWide')}</p>
+        <p className="text-xs text-fg-gray-muted mb-3">{t('investorDashboard.scope.platformWide')}</p>
       )}
       {audience && (
-        <p className="text-xs text-gray-400 mb-3">
+        <p className="text-xs text-fg-gray-muted mb-3">
           {t('investorDashboard.entityReporting.audienceKey', { key: audience.key || '—' })}
           {' · '}
           {audience.expiresAt
@@ -167,7 +167,7 @@ export default function EntityReportingSection() {
         </p>
       )}
       {state.status === 'loading' && <p role="status" className="text-xs text-gray-500">{t('investorDashboard.entityReporting.loading')}</p>}
-      {state.status === 'error' && <p role="alert" className="text-xs text-red-400">{t('investorDashboard.entityReporting.loadError')}</p>}
+      {state.status === 'error' && <p role="alert" className="text-xs text-fg-red-muted">{t('investorDashboard.entityReporting.loadError')}</p>}
       {state.status === 'ready' && entities.length === 0 && (
         <p className="text-xs text-gray-500">{t('investorDashboard.entityReporting.empty')}</p>
       )}
@@ -178,7 +178,7 @@ export default function EntityReportingSection() {
             <li key={entity.entityId} className="rounded-xl bg-gray-800/50 border border-gray-800 p-3">
               <div className="flex items-start justify-between gap-2">
                 <p className="text-sm font-semibold text-white">{entity.businessName}</p>
-                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${entity.isActive ? 'bg-emerald-500/15 text-emerald-300' : 'bg-gray-700 text-gray-400'}`}>
+                <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${entity.isActive ? 'bg-emerald-500/15 text-fg-emerald' : 'bg-gray-700 text-fg-gray-muted'}`}>
                   {entity.isActive ? t('investorDashboard.entityReporting.active') : t('investorDashboard.entityReporting.inactive')}
                 </span>
               </div>
@@ -187,13 +187,13 @@ export default function EntityReportingSection() {
                   ? t(`investorDashboard.entityReporting.types.${entity.businessType}`)
                   : t('investorDashboard.entityReporting.types.unknown')}
               </p>
-              <p className="text-xs text-gray-400 mt-2">
+              <p className="text-xs text-fg-gray-muted mt-2">
                 {t('investorDashboard.entityReporting.opportunities', {
                   live: count(entity.opportunities?.live),
                   total: count(entity.opportunities?.total),
                 })}
               </p>
-              <p className="text-xs text-gray-400 mt-1">
+              <p className="text-xs text-fg-gray-muted mt-1">
                 {t('investorDashboard.entityReporting.stakesPositions', { count: Number(entity.stakes?.positions ?? 0) })}
                 {' · '}
                 {t('investorDashboard.entityReporting.stakesCommitments', { count: Number(entity.stakes?.commitments ?? 0) })}
@@ -209,7 +209,7 @@ export default function EntityReportingSection() {
         {(data?.total ?? 0) > entities.length && (
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <p className="text-xs text-gray-500">{t('investorDashboard.entityReporting.showing', { shown: entities.length, total: data?.total ?? 0 })}</p>
-            <button type="button" onClick={() => setEntitiesLimit((current) => current + 50)} className="text-xs text-emerald-300 hover:text-emerald-200" data-track="ui.064018e3ca.3">
+            <button type="button" onClick={() => setEntitiesLimit((current) => current + 50)} className="text-xs text-fg-emerald hover:text-fg-emerald-strong" data-track="ui.064018e3ca.3">
               {t('investorDashboard.entityReporting.showMore')}
             </button>
           </div>
@@ -218,23 +218,23 @@ export default function EntityReportingSection() {
       )}
 
       {/* ── 727: authorized datasets ─────────────────────────────── */}
-      <h3 className="font-semibold text-sm text-gray-200 mt-5 mb-2">{t('investorDashboard.entityReporting.datasets.title')}</h3>
+      <h3 className="font-semibold text-sm text-fg-gray-strong mt-5 mb-2">{t('investorDashboard.entityReporting.datasets.title')}</h3>
       <p className="text-xs text-gray-500 mb-3">{t('investorDashboard.entityReporting.datasets.help')}</p>
       {datasetsState.status === 'loading' && <p role="status" className="text-xs text-gray-500">{t('investorDashboard.entityReporting.datasets.loading')}</p>}
-      {datasetsState.status === 'error' && <p role="alert" className="text-xs text-red-400">{t('investorDashboard.entityReporting.datasets.loadError')}</p>}
+      {datasetsState.status === 'error' && <p role="alert" className="text-xs text-fg-red-muted">{t('investorDashboard.entityReporting.datasets.loadError')}</p>}
       {datasetsState.status === 'ready' && (
         <ul className="space-y-2">
           {(datasetsState.data?.datasets ?? []).map((dataset) => (
             <li key={dataset.id} className="flex items-start justify-between gap-3 rounded-xl bg-gray-800/50 border border-gray-800 px-3 py-2">
               <div>
-                <p className="text-sm text-gray-200">{t(`investorDashboard.entityReporting.datasets.labels.${dataset.id}`)}</p>
+                <p className="text-sm text-fg-gray-strong">{t(`investorDashboard.entityReporting.datasets.labels.${dataset.id}`)}</p>
                 <p className="text-xs text-gray-500 mt-0.5">
                   {dataset.apiRoute
                     ? dataset.apiRoute
                     : t('investorDashboard.entityReporting.datasets.noRoute')}
                 </p>
               </div>
-              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${dataset.granted ? 'bg-emerald-500/15 text-emerald-300' : 'bg-gray-700 text-gray-400'}`}>
+              <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs ${dataset.granted ? 'bg-emerald-500/15 text-fg-emerald' : 'bg-gray-700 text-fg-gray-muted'}`}>
                 {dataset.granted
                   ? t('investorDashboard.entityReporting.datasets.granted')
                   : t('investorDashboard.entityReporting.datasets.withheld')}
@@ -245,10 +245,10 @@ export default function EntityReportingSection() {
       )}
 
       {/* ── 728: reporting document library ──────────────────────── */}
-      <h3 className="font-semibold text-sm text-gray-200 mt-5 mb-2">{t('investorDashboard.entityReporting.documents.title')}</h3>
+      <h3 className="font-semibold text-sm text-fg-gray-strong mt-5 mb-2">{t('investorDashboard.entityReporting.documents.title')}</h3>
       <p className="text-xs text-gray-500 mb-3">{t('investorDashboard.entityReporting.documents.help')}</p>
       {documentsState.status === 'loading' && <p role="status" className="text-xs text-gray-500">{t('investorDashboard.entityReporting.documents.loading')}</p>}
-      {documentsState.status === 'error' && <p role="alert" className="text-xs text-red-400">{t('investorDashboard.entityReporting.documents.loadError')}</p>}
+      {documentsState.status === 'error' && <p role="alert" className="text-xs text-fg-red-muted">{t('investorDashboard.entityReporting.documents.loadError')}</p>}
       {documentsState.status === 'ready' && (documentsState.data?.documents ?? []).length === 0 && (
         <p className="text-xs text-gray-500">{t('investorDashboard.entityReporting.documents.empty')}</p>
       )}
@@ -257,7 +257,7 @@ export default function EntityReportingSection() {
         <ul className="space-y-2">
           {(documentsState.data.documents).map((doc) => (
             <li key={`${doc.kind}:${doc.id}`} className="rounded-xl bg-gray-800/50 border border-gray-800 px-3 py-2">
-              <Link to={doc.url} className="text-sm text-emerald-300 hover:text-emerald-200">
+              <Link to={doc.url} className="text-sm text-fg-emerald hover:text-fg-emerald-strong">
                 {doc.kind === 'evidence_share'
                   ? doc.title
                   : doc.kind === 'opportunity_document'
@@ -282,7 +282,7 @@ export default function EntityReportingSection() {
               {/* G14-B3: a confidential opportunity document says so, as
                   on the opportunity detail page. */}
               {doc.kind === 'opportunity_document' && doc.confidential && (
-                <p className="text-xs text-amber-300 mt-0.5">
+                <p className="text-xs text-fg-amber mt-0.5">
                   {t('investorDashboard.entityReporting.documents.opportunityConfidential')}
                 </p>
               )}
@@ -301,7 +301,7 @@ export default function EntityReportingSection() {
         {(documentsState.data?.total ?? 0) > (documentsState.data?.documents ?? []).length && (
           <div className="mt-3 flex flex-wrap items-center gap-3">
             <p className="text-xs text-gray-500">{t('investorDashboard.entityReporting.documents.showing', { shown: (documentsState.data?.documents ?? []).length, total: documentsState.data?.total ?? 0 })}</p>
-            <button type="button" onClick={() => setDocumentsLimit((current) => current + 50)} className="text-xs text-emerald-300 hover:text-emerald-200" data-track="ui.064018e3ca.2">
+            <button type="button" onClick={() => setDocumentsLimit((current) => current + 50)} className="text-xs text-fg-emerald hover:text-fg-emerald-strong" data-track="ui.064018e3ca.2">
               {t('investorDashboard.entityReporting.documents.showMore')}
             </button>
           </div>
@@ -309,10 +309,10 @@ export default function EntityReportingSection() {
         </> 
       )}
       {/* ── 739: reporting access history ──────────────────────────── */}
-      <h3 className="font-semibold text-sm text-gray-200 mt-5 mb-2">{t('investorDashboard.entityReporting.accessHistory.title')}</h3>
+      <h3 className="font-semibold text-sm text-fg-gray-strong mt-5 mb-2">{t('investorDashboard.entityReporting.accessHistory.title')}</h3>
       <p className="text-xs text-gray-500 mb-3">{t('investorDashboard.entityReporting.accessHistory.help')}</p>
       {historyState.status === 'loading' && <p role="status" className="text-xs text-gray-500">{t('investorDashboard.entityReporting.accessHistory.loading')}</p>}
-      {historyState.status === 'error' && <p role="alert" className="text-xs text-red-400">{t('investorDashboard.entityReporting.accessHistory.loadError')}</p>}
+      {historyState.status === 'error' && <p role="alert" className="text-xs text-fg-red-muted">{t('investorDashboard.entityReporting.accessHistory.loadError')}</p>}
       {historyState.status === 'ready' && (() => {
         const audienceEvents = (historyState.data || []).filter((event) => event.kind === 'audience');
         return (
@@ -324,7 +324,7 @@ export default function EntityReportingSection() {
                   const datasetList = (event.datasets || []).map((id) => t(`investorDashboard.entityReporting.datasets.labels.${id}`)).join(', ');
                   return (
                     <li key={`${event.grantId}-${event.at}-${index}`} className="rounded-xl bg-gray-800/50 border border-gray-800 px-3 py-2">
-                      <p className="text-sm text-gray-200">{t(`investorDashboard.entityReporting.accessHistory.actions.${event.action}`)}</p>
+                      <p className="text-sm text-fg-gray-strong">{t(`investorDashboard.entityReporting.accessHistory.actions.${event.action}`)}</p>
                       <p className="text-xs text-gray-500 mt-0.5">
                         {date(event.at)}
                         {datasetList ? ` · ${t('investorDashboard.entityReporting.accessHistory.datasets', { list: datasetList })}` : ''}
@@ -335,7 +335,7 @@ export default function EntityReportingSection() {
                 })}
               </ul>
             )}
-            <Link to="/settings/applications" className="text-xs text-emerald-300 hover:text-emerald-200 mt-2 inline-block">
+            <Link to="/settings/applications" className="text-xs text-fg-emerald hover:text-fg-emerald-strong mt-2 inline-block">
               {t('investorDashboard.entityReporting.accessHistory.viewFull')}
             </Link>
           </>

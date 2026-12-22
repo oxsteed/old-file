@@ -93,7 +93,7 @@ export default function BackgroundCheckPage() {
     const parts = text.split(new RegExp(`(${normalizedQuery})`, 'gi'));
     return parts.map((part, i) =>
       part.toLowerCase() === normalizedQuery ? (
-        <mark key={i} className="bg-yellow-500/40 text-yellow-100 font-semibold">
+        <mark key={i} className="bg-yellow-500/40 text-fg-yellow-strong font-semibold">
           {part}
         </mark>
       ) : (
@@ -121,16 +121,16 @@ export default function BackgroundCheckPage() {
         description={t(pk('description'))}
       />
 
-      <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950 text-gray-300 flex flex-col">
+      <div className="min-h-screen bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950 text-fg-gray flex flex-col">
         {/* Hero Section */}
         <div className="bg-gradient-to-r from-blue-600/20 via-blue-500/10 to-transparent border-b border-gray-800">
           <div className="max-w-4xl mx-auto px-4 py-12 flex items-start gap-6">
             <div className="bg-blue-500/20 p-4 rounded-xl shrink-0">
-              <Shield className="w-10 h-10 text-blue-400" />
+              <Shield className="w-10 h-10 text-fg-blue-muted" />
             </div>
             <div>
               <h1 className="text-4xl font-bold text-white mb-2">{t(pk('title'))}</h1>
-              <p className="text-gray-400 text-lg mb-4">{t(pk('subtitle'))}</p>
+              <p className="text-fg-gray-muted text-lg mb-4">{t(pk('subtitle'))}</p>
               <p className="text-gray-500 text-sm">{t(pk('lastUpdated'))}</p>
             </div>
           </div>
@@ -144,25 +144,25 @@ export default function BackgroundCheckPage() {
                 {t(pk('onThisPage'))}
               </p>
               <nav className="flex flex-col gap-2 text-sm">
-                <a href="#what-we-check" className="text-gray-400 hover:text-blue-400 transition" data-track="ui.ae3dbb1007.1">
+                <a href="#what-we-check" className="text-fg-gray-muted hover:text-fg-blue-muted transition" data-track="ui.ae3dbb1007.1">
                   {t(pk('sections.whatWeCheck'))}
                 </a>
-                <a href="#disqualifying" className="text-gray-400 hover:text-blue-400 transition" data-track="ui.ae3dbb1007.2">
+                <a href="#disqualifying" className="text-fg-gray-muted hover:text-fg-blue-muted transition" data-track="ui.ae3dbb1007.2">
                   {t(pk('sections.disqualifying'))}
                 </a>
-                <a href="#our-process" className="text-gray-400 hover:text-blue-400 transition" data-track="ui.ae3dbb1007.3">
+                <a href="#our-process" className="text-fg-gray-muted hover:text-fg-blue-muted transition" data-track="ui.ae3dbb1007.3">
                   {t(pk('sections.ourProcess'))}
                 </a>
-                <a href="#if-denied" className="text-gray-400 hover:text-blue-400 transition" data-track="ui.ae3dbb1007.4">
+                <a href="#if-denied" className="text-fg-gray-muted hover:text-fg-blue-muted transition" data-track="ui.ae3dbb1007.4">
                   {t(pk('sections.ifDenied'))}
                 </a>
-                <a href="#appeal" className="text-gray-400 hover:text-blue-400 transition" data-track="ui.ae3dbb1007.5">
+                <a href="#appeal" className="text-fg-gray-muted hover:text-fg-blue-muted transition" data-track="ui.ae3dbb1007.5">
                   {t(pk('sections.appeal'))}
                 </a>
-                <a href="#timeline" className="text-gray-400 hover:text-blue-400 transition" data-track="ui.ae3dbb1007.6">
+                <a href="#timeline" className="text-fg-gray-muted hover:text-fg-blue-muted transition" data-track="ui.ae3dbb1007.6">
                   {t(pk('sections.timeline'))}
                 </a>
-                <a href="#faqs" className="text-gray-400 hover:text-blue-400 transition" data-track="ui.ae3dbb1007.7">
+                <a href="#faqs" className="text-fg-gray-muted hover:text-fg-blue-muted transition" data-track="ui.ae3dbb1007.7">
                   {t(pk('sections.faqs'))}
                 </a>
               </nav>
@@ -186,31 +186,31 @@ export default function BackgroundCheckPage() {
               {/* Section 1: What We Check */}
               <section id="what-we-check" className="mb-12">
                 <h2 className="text-3xl font-bold text-white mb-6 flex items-center gap-3">
-                  <CheckCircle className="w-8 h-8 text-blue-400" />
+                  <CheckCircle className="w-8 h-8 text-fg-blue-muted" />
                   {t(pk('sections.whatWeCheck'))}
                 </h2>
                 <div className="prose prose-invert max-w-none space-y-4">
-                  <p className="text-gray-300 leading-relaxed">
+                  <p className="text-fg-gray leading-relaxed">
                     {highlightText(t(pk('whatWeCheck.intro')))}
                   </p>
                   <ul className="space-y-3 pl-6">
-                    <li className="text-gray-300">
-                      <strong className="text-blue-300">{t(pk('whatWeCheck.item1'))}</strong>
+                    <li className="text-fg-gray">
+                      <strong className="text-fg-blue">{t(pk('whatWeCheck.item1'))}</strong>
                       {' - '}
                       {highlightText(t(pk('whatWeCheck.item1_desc')))}
                     </li>
-                    <li className="text-gray-300">
-                      <strong className="text-blue-300">{t(pk('whatWeCheck.item2'))}</strong>
+                    <li className="text-fg-gray">
+                      <strong className="text-fg-blue">{t(pk('whatWeCheck.item2'))}</strong>
                       {' - '}
                       {highlightText(t(pk('whatWeCheck.item2_desc')))}
                     </li>
-                    <li className="text-gray-300">
-                      <strong className="text-blue-300">{t(pk('whatWeCheck.item3'))}</strong>
+                    <li className="text-fg-gray">
+                      <strong className="text-fg-blue">{t(pk('whatWeCheck.item3'))}</strong>
                       {' - '}
                       {highlightText(t(pk('whatWeCheck.item3_desc')))}
                     </li>
-                    <li className="text-gray-300">
-                      <strong className="text-blue-300">{t(pk('whatWeCheck.item4'))}</strong>
+                    <li className="text-fg-gray">
+                      <strong className="text-fg-blue">{t(pk('whatWeCheck.item4'))}</strong>
                       {' - '}
                       {highlightText(t(pk('whatWeCheck.item4_desc')))}
                     </li>
@@ -221,11 +221,11 @@ export default function BackgroundCheckPage() {
               {/* Section 2: Disqualifying Factors */}
               <section id="disqualifying" className="mb-12">
                 <h2 className="text-3xl font-bold text-white mb-6 flex items-center gap-3">
-                  <AlertCircle className="w-8 h-8 text-red-400" />
+                  <AlertCircle className="w-8 h-8 text-fg-red-muted" />
                   {t(pk('sections.disqualifying'))}
                 </h2>
                 <div className="bg-red-500/5 border border-red-900/30 rounded-lg p-6 mb-8">
-                  <p className="text-gray-300 mb-6">
+                  <p className="text-fg-gray mb-6">
                     {highlightText(t(pk('disqualifying.intro')))}
                   </p>
                   <div className="space-y-4">
@@ -240,7 +240,7 @@ export default function BackgroundCheckPage() {
                             <h4 className="font-semibold text-white mb-1">
                               {highlightText(factor.crime)}
                             </h4>
-                            <p className="text-sm text-gray-400">
+                            <p className="text-sm text-fg-gray-muted">
                               {t(pk('disqualifying.examples'))}: {highlightText(factor.examples)}
                             </p>
                           </div>
@@ -250,7 +250,7 @@ export default function BackgroundCheckPage() {
                   </div>
                 </div>
                 <div className="bg-blue-500/5 border border-blue-900/30 rounded-lg p-4">
-                  <p className="text-sm text-gray-300">
+                  <p className="text-sm text-fg-gray">
                     <strong>{t(pk('disqualifying.note'))}:</strong> {highlightText(t(pk('disqualifying.noteDesc')))}
                   </p>
                 </div>
@@ -259,29 +259,29 @@ export default function BackgroundCheckPage() {
               {/* Section 3: Our Process */}
               <section id="our-process" className="mb-12">
                 <h2 className="text-3xl font-bold text-white mb-6 flex items-center gap-3">
-                  <Clock className="w-8 h-8 text-green-400" />
+                  <Clock className="w-8 h-8 text-fg-green-muted" />
                   {t(pk('sections.ourProcess'))}
                 </h2>
                 <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6 mb-6">
-                  <p className="text-gray-300 mb-4">{highlightText(t(pk('process.intro')))}</p>
+                  <p className="text-fg-gray mb-4">{highlightText(t(pk('process.intro')))}</p>
                   <ol className="space-y-4 pl-6 list-decimal">
-                    <li className="text-gray-300">
-                      <strong className="text-green-300">{t(pk('process.step1'))}</strong>
+                    <li className="text-fg-gray">
+                      <strong className="text-fg-green">{t(pk('process.step1'))}</strong>
                       {' - '}
                       {highlightText(t(pk('process.step1_desc')))}
                     </li>
-                    <li className="text-gray-300">
-                      <strong className="text-green-300">{t(pk('process.step2'))}</strong>
+                    <li className="text-fg-gray">
+                      <strong className="text-fg-green">{t(pk('process.step2'))}</strong>
                       {' - '}
                       {highlightText(t(pk('process.step2_desc')))}
                     </li>
-                    <li className="text-gray-300">
-                      <strong className="text-green-300">{t(pk('process.step3'))}</strong>
+                    <li className="text-fg-gray">
+                      <strong className="text-fg-green">{t(pk('process.step3'))}</strong>
                       {' - '}
                       {highlightText(t(pk('process.step3_desc')))}
                     </li>
-                    <li className="text-gray-300">
-                      <strong className="text-green-300">{t(pk('process.step4'))}</strong>
+                    <li className="text-fg-gray">
+                      <strong className="text-fg-green">{t(pk('process.step4'))}</strong>
                       {' - '}
                       {highlightText(t(pk('process.step4_desc')))}
                     </li>
@@ -296,17 +296,17 @@ export default function BackgroundCheckPage() {
                 </h2>
                 <div className="space-y-6">
                   <div className="bg-gray-900/50 border border-yellow-900/30 rounded-lg p-6">
-                    <h3 className="text-xl font-semibold text-yellow-300 mb-4">
+                    <h3 className="text-xl font-semibold text-fg-yellow mb-4">
                       {t(pk('ifDenied.adverseNotice'))}
                     </h3>
-                    <p className="text-gray-300 mb-4">
+                    <p className="text-fg-gray mb-4">
                       {highlightText(t(pk('ifDenied.adverseIntro')))}
                     </p>
                     <div className="bg-gray-800/50 rounded p-4 my-4 border-l-4 border-yellow-400">
-                      <p className="text-gray-300 italic mb-2">
+                      <p className="text-fg-gray italic mb-2">
                         {t(pk('ifDenied.adverseExample'))}
                       </p>
-                      <p className="text-gray-400 text-sm">
+                      <p className="text-fg-gray-muted text-sm">
                         {highlightText(t(pk('ifDenied.adverseNote')))}
                       </p>
                     </div>
@@ -316,7 +316,7 @@ export default function BackgroundCheckPage() {
                     <h3 className="text-lg font-semibold text-white mb-4">
                       {t(pk('ifDenied.disputeTitle'))}
                     </h3>
-                    <p className="text-gray-300 mb-4">
+                    <p className="text-fg-gray mb-4">
                       {highlightText(t(pk('ifDenied.disputeDesc')))}
                     </p>
                     <a
@@ -337,27 +337,27 @@ export default function BackgroundCheckPage() {
                   {t(pk('sections.appeal'))}
                 </h2>
                 <div className="bg-gray-900/50 border border-gray-700 rounded-lg p-6 mb-6">
-                  <p className="text-gray-300 mb-6">
+                  <p className="text-fg-gray mb-6">
                     {highlightText(t(pk('appeal.intro')))}
                   </p>
                   <ol className="space-y-4 pl-6 list-decimal mb-6">
-                    <li className="text-gray-300">
-                      <strong className="text-blue-300">{t(pk('appeal.step1'))}</strong>
+                    <li className="text-fg-gray">
+                      <strong className="text-fg-blue">{t(pk('appeal.step1'))}</strong>
                       {' - '}
                       {highlightText(t(pk('appeal.step1_desc')))}
                     </li>
-                    <li className="text-gray-300">
-                      <strong className="text-blue-300">{t(pk('appeal.step2'))}</strong>
+                    <li className="text-fg-gray">
+                      <strong className="text-fg-blue">{t(pk('appeal.step2'))}</strong>
                       {' - '}
                       {highlightText(t(pk('appeal.step2_desc')))}
                     </li>
-                    <li className="text-gray-300">
-                      <strong className="text-blue-300">{t(pk('appeal.step3'))}</strong>
+                    <li className="text-fg-gray">
+                      <strong className="text-fg-blue">{t(pk('appeal.step3'))}</strong>
                       {' - '}
                       {highlightText(t(pk('appeal.step3_desc')))}
                     </li>
-                    <li className="text-gray-300">
-                      <strong className="text-blue-300">{t(pk('appeal.step4'))}</strong>
+                    <li className="text-fg-gray">
+                      <strong className="text-fg-blue">{t(pk('appeal.step4'))}</strong>
                       {' - '}
                       {highlightText(t(pk('appeal.step4_desc')))}
                     </li>
@@ -375,7 +375,7 @@ export default function BackgroundCheckPage() {
                   {showAppealForm && (
                     <form onSubmit={handleAppealSubmit} className="mt-6 space-y-4 p-6 bg-gray-800/50 rounded-lg border border-gray-700" data-track="ui.ae3dbb1007.10">
                       <div>
-                        <label className="block text-sm font-medium text-gray-300 mb-2">
+                        <label className="block text-sm font-medium text-fg-gray mb-2">
                           {t(pk('appeal.form.email'))}
                         </label>
                         <input
@@ -383,31 +383,31 @@ export default function BackgroundCheckPage() {
                           required
                           value={appealForm.email}
                           onChange={(e) => setAppealForm({ ...appealForm, email: e.target.value })}
-                          className="w-full px-3 py-2 bg-gray-900 border border-gray-600 rounded text-gray-200 focus:outline-none focus:border-blue-400"
+                          className="w-full px-3 py-2 bg-gray-900 border border-gray-600 rounded text-fg-gray-strong focus:outline-none focus:border-blue-400"
                           placeholder="your@email.com"
                         />
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-300 mb-2">
+                        <label className="block text-sm font-medium text-fg-gray mb-2">
                           {t(pk('appeal.form.reason'))}
                         </label>
                         <textarea
                           required
                           value={appealForm.reason}
                           onChange={(e) => setAppealForm({ ...appealForm, reason: e.target.value })}
-                          className="w-full px-3 py-2 bg-gray-900 border border-gray-600 rounded text-gray-200 focus:outline-none focus:border-blue-400 resize-none"
+                          className="w-full px-3 py-2 bg-gray-900 border border-gray-600 rounded text-fg-gray-strong focus:outline-none focus:border-blue-400 resize-none"
                           rows="4"
                           placeholder={t(pk('appeal.form.reasonPlaceholder'))}
                         />
                       </div>
                       <div>
-                        <label className="block text-sm font-medium text-gray-300 mb-2">
+                        <label className="block text-sm font-medium text-fg-gray mb-2">
                           {t(pk('appeal.form.evidence'))} ({t('common.optional')})
                         </label>
                         <textarea
                           value={appealForm.evidence}
                           onChange={(e) => setAppealForm({ ...appealForm, evidence: e.target.value })}
-                          className="w-full px-3 py-2 bg-gray-900 border border-gray-600 rounded text-gray-200 focus:outline-none focus:border-blue-400 resize-none"
+                          className="w-full px-3 py-2 bg-gray-900 border border-gray-600 rounded text-fg-gray-strong focus:outline-none focus:border-blue-400 resize-none"
                           rows="4"
                           placeholder={t(pk('appeal.form.evidencePlaceholder'))}
                         />
@@ -432,10 +432,10 @@ export default function BackgroundCheckPage() {
 
                   {appealSubmitted && (
                     <div className="mt-6 p-4 bg-green-500/10 border border-green-600/30 rounded-lg">
-                      <p className="text-green-300 font-semibold">
+                      <p className="text-fg-green font-semibold">
                         {t(pk('appeal.successMsg'))}
                       </p>
-                      <p className="text-gray-400 text-sm mt-2">
+                      <p className="text-fg-gray-muted text-sm mt-2">
                         {highlightText(t(pk('appeal.successDesc')))}
                       </p>
                     </div>
@@ -462,7 +462,7 @@ export default function BackgroundCheckPage() {
                         </div>
                         <div className="pt-2">
                           <h3 className="text-lg font-semibold text-white mb-2">{item.label}</h3>
-                          <p className="text-gray-400">{item.description}</p>
+                          <p className="text-fg-gray-muted">{item.description}</p>
                         </div>
                       </div>
                     ))}
@@ -489,13 +489,13 @@ export default function BackgroundCheckPage() {
                           {highlightText(faq.q)}
                         </h4>
                         {expandedFAQ === index ? (
-                          <ChevronUp className="w-5 h-5 text-gray-400 shrink-0" />
+                          <ChevronUp className="w-5 h-5 text-fg-gray-muted shrink-0" />
                         ) : (
-                          <ChevronDown className="w-5 h-5 text-gray-400 shrink-0" />
+                          <ChevronDown className="w-5 h-5 text-fg-gray-muted shrink-0" />
                         )}
                       </button>
                       {expandedFAQ === index && (
-                        <div className="px-6 py-4 bg-gray-950/50 border-t border-gray-700 text-gray-300">
+                        <div className="px-6 py-4 bg-gray-950/50 border-t border-gray-700 text-fg-gray">
                           {highlightText(faq.a)}
                         </div>
                       )}
@@ -506,7 +506,7 @@ export default function BackgroundCheckPage() {
 
               {/* Contact Support */}
               <div className="bg-blue-500/5 border border-blue-900/30 rounded-lg p-6 mt-12">
-                <p className="text-gray-300 mb-4">
+                <p className="text-fg-gray mb-4">
                   {t(pk('contactSupport.intro'))}
                 </p>
                 <a

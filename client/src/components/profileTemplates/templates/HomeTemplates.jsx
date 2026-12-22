@@ -22,14 +22,14 @@ export function DefaultTemplate({ profileData }) {
         <div className={`${helper.coverImage ? 'absolute bottom-0 start-0 end-0' : ''} p-6`}>
           <div className="max-w-4xl mx-auto flex items-end gap-5">
             <Avatar src={helper.avatar} name={helper.ownerName} size={90}
-              className="border-4 border-gray-900 bg-gray-800 text-gray-300" />
+              className="border-4 border-gray-900 bg-gray-800 text-fg-gray" />
             <div className="pb-1">
               <h1 className="text-2xl font-bold">{helper.businessName}</h1>
-              <p className="text-gray-400 text-sm mt-0.5">{helper.tagline}</p>
+              <p className="text-fg-gray-muted text-sm mt-0.5">{helper.tagline}</p>
               <div className="flex items-center gap-3 mt-2">
                 <StarRating rating={helper.rating} />
-                <span className="text-sm text-gray-400">{helper.reviewCount} reviews</span>
-                <LocationChip city={helper.city} state={helper.state} className="text-gray-400" />
+                <span className="text-sm text-fg-gray-muted">{helper.reviewCount} reviews</span>
+                <LocationChip city={helper.city} state={helper.state} className="text-fg-gray-muted" />
               </div>
             </div>
           </div>
@@ -40,7 +40,7 @@ export function DefaultTemplate({ profileData }) {
           {helper.bio && (
             <section className="bg-gray-900 border border-gray-800 rounded-2xl p-5">
               <SectionHead className="text-white">About</SectionHead>
-              <p className="text-gray-400 text-sm leading-relaxed">{helper.bio}</p>
+              <p className="text-fg-gray-muted text-sm leading-relaxed">{helper.bio}</p>
             </section>
           )}
           {services.length > 0 && (
@@ -50,7 +50,7 @@ export function DefaultTemplate({ profileData }) {
                 {services.map(s => (
                   <ServiceCard key={s.id} service={s}
                     cardClass="bg-gray-800 border border-gray-700"
-                    priceClass="text-orange-400" />
+                    priceClass="text-fg-orange-muted" />
                 ))}
               </div>
             </section>
@@ -66,7 +66,7 @@ export function DefaultTemplate({ profileData }) {
               <SectionHead className="text-white">Reviews</SectionHead>
               <div className="space-y-3">
                 {reviews.slice(0, 4).map(r => (
-                  <ReviewCard key={r.id} review={r} cardClass="bg-gray-800 text-gray-200" />
+                  <ReviewCard key={r.id} review={r} cardClass="bg-gray-800 text-fg-gray-strong" />
                 ))}
               </div>
             </section>
@@ -75,7 +75,7 @@ export function DefaultTemplate({ profileData }) {
             <section className="bg-gray-900 border border-gray-800 rounded-2xl p-5">
               <SectionHead className="text-white">FAQ</SectionHead>
               <FAQList faqs={faqs} itemClass="bg-gray-800"
-                questionClass="text-gray-200" answerClass="text-gray-400" />
+                questionClass="text-fg-gray-strong" answerClass="text-fg-gray-muted" />
             </section>
           )}
         </div>
@@ -83,11 +83,11 @@ export function DefaultTemplate({ profileData }) {
           <div className="bg-gray-900 border border-gray-800 rounded-2xl p-5">
             <StatsRow rating={helper.rating} reviewCount={helper.reviewCount}
               jobsCompleted={helper.jobsCompleted}
-              statClass="text-orange-400" labelClass="text-gray-500 text-xs" />
+              statClass="text-fg-orange-muted" labelClass="text-gray-500 text-xs" />
           </div>
           <BadgeList badges={helper.badges}
-            badgeClass="bg-gray-800 text-green-400 border border-green-800" />
-          <ContactRow phone={phone} website={website} linkClass="text-orange-400 hover:text-orange-300" />
+            badgeClass="bg-gray-800 text-fg-green-muted border border-green-800" />
+          <ContactRow phone={phone} website={website} linkClass="text-fg-orange-muted hover:text-fg-orange" />
         </div>
       </div>
     </div>
@@ -121,7 +121,7 @@ export function TradesProTemplate({ profileData }) {
               <div className="flex flex-wrap items-center gap-4 mt-3">
                 <StarRating rating={helper.rating} color="#3b82f6" />
                 <span style={{ color: '#8b949e' }} className="text-sm">{helper.reviewCount} verified reviews</span>
-                <LocationChip city={helper.city} state={helper.state} className="text-gray-400" />
+                <LocationChip city={helper.city} state={helper.state} className="text-fg-gray-muted" />
               </div>
             </div>
             {/* Stats block */}
@@ -173,7 +173,7 @@ export function TradesProTemplate({ profileData }) {
               <div className="space-y-2">
                 {services.map(s => (
                   <HorizontalServiceBar key={s.id} service={s} accentColor="#3b82f6"
-                    bgClass="bg-gray-800" textClass="text-white" priceClass="text-blue-400" />
+                    bgClass="bg-gray-800" textClass="text-white" priceClass="text-fg-blue-muted" />
                 ))}
               </div>
             </section>
@@ -191,7 +191,7 @@ export function TradesProTemplate({ profileData }) {
               <SectionHead style={{ color: '#e6edf3' }} className="">Client Reviews</SectionHead>
               <div className="grid sm:grid-cols-2 gap-3">
                 {reviews.slice(0, 4).map(r => (
-                  <ReviewCard key={r.id} review={r} cardClass="text-gray-300" style={{ background: '#21262d' }} />
+                  <ReviewCard key={r.id} review={r} cardClass="text-fg-gray" style={{ background: '#21262d' }} />
                 ))}
               </div>
             </section>
@@ -201,13 +201,13 @@ export function TradesProTemplate({ profileData }) {
         <div className="space-y-4">
           <div style={{ background: '#1f6feb', borderRadius: 16 }} className="p-5">
             <p className="text-sm font-bold text-white mb-1">Get a Quote</p>
-            <ContactRow phone={phone} website={website} linkClass="text-blue-100 hover:text-white" />
+            <ContactRow phone={phone} website={website} linkClass="text-fg-blue-strong hover:text-white" />
           </div>
           {faqs.length > 0 && (
             <div style={{ background: '#161b22', border: '1px solid #30363d' }} className="rounded-2xl p-5">
               <SectionHead className="text-sm" style={{ color: '#58a6ff' }}>FAQ</SectionHead>
               <FAQList faqs={faqs} itemClass="" questionClass="text-white text-sm"
-                answerClass="text-gray-400" />
+                answerClass="text-fg-gray-muted" />
             </div>
           )}
         </div>
@@ -236,8 +236,8 @@ export function HandymanTemplate({ profileData }) {
               <p className="opacity-85 text-sm mt-1">{helper.tagline}</p>
               <div className="flex flex-wrap gap-3 mt-2 justify-center sm:justify-start">
                 <StarRating rating={helper.rating} color="#fde68a" size={14} />
-                <span className="text-amber-200 text-xs">{helper.reviewCount} happy clients</span>
-                <LocationChip city={helper.city} state={helper.state} className="text-amber-200 text-xs" />
+                <span className="text-fg-amber-strong text-xs">{helper.reviewCount} happy clients</span>
+                <LocationChip city={helper.city} state={helper.state} className="text-fg-amber-strong text-xs" />
               </div>
             </div>
           </div>
@@ -351,14 +351,14 @@ export function HomeGardenTemplate({ profileData }) {
               className="border-4 bg-green-800 text-white shadow-xl flex-shrink-0"
               style={{ borderColor: '#86efac' }} />
             <div className="text-white pb-1">
-              <span className="text-xs font-bold uppercase tracking-widest text-green-300">
+              <span className="text-xs font-bold uppercase tracking-widest text-fg-green">
                 Landscaping & Garden Care
               </span>
               <h1 className="text-2xl font-black drop-shadow">{helper.businessName}</h1>
               <div className="flex items-center gap-3 mt-1">
                 <StarRating rating={helper.rating} color="#86efac" size={13} />
-                <span className="text-green-200 text-xs">{helper.reviewCount} reviews</span>
-                <LocationChip city={helper.city} state={helper.state} className="text-green-200 text-xs" />
+                <span className="text-fg-green-strong text-xs">{helper.reviewCount} reviews</span>
+                <LocationChip city={helper.city} state={helper.state} className="text-fg-green-strong text-xs" />
               </div>
             </div>
           </div>
@@ -422,7 +422,7 @@ export function HomeGardenTemplate({ profileData }) {
         <div className="space-y-4">
           <div data-surface="inverse" className="rounded-2xl p-5 text-white" style={{ background: 'linear-gradient(135deg, #15803d, #166534)' }}>
             <StatsRow rating={helper.rating} reviewCount={helper.reviewCount} jobsCompleted={helper.jobsCompleted}
-              statClass="text-green-200 text-2xl" labelClass="text-green-400 text-xs" />
+              statClass="text-fg-green-strong text-2xl" labelClass="text-fg-green-muted text-xs" />
           </div>
           <div className="bg-white rounded-2xl p-5 border border-green-100 shadow-sm space-y-3">
             <BadgeList badges={helper.badges} badgeClass="bg-green-100 text-green-700 border border-green-200" />
@@ -451,15 +451,15 @@ export function CleaningServiceTemplate({ profileData }) {
               className="border-4 bg-teal-700 text-white" style={{ borderColor: 'rgba(255,255,255,0.4)' }} />
             <div className="text-center sm:text-start">
               <div className="flex items-center gap-1.5 mb-1 justify-center sm:justify-start">
-                <Sparkles size={13} className="text-teal-200" />
-                <span className="text-xs font-bold uppercase tracking-widest text-teal-200">Professional Cleaning</span>
+                <Sparkles size={13} className="text-fg-teal-strong" />
+                <span className="text-xs font-bold uppercase tracking-widest text-fg-teal-strong">Professional Cleaning</span>
               </div>
               <h1 className="text-3xl font-black">{helper.businessName}</h1>
-              <p className="text-teal-100 text-sm mt-1">{helper.tagline}</p>
+              <p className="text-fg-teal-strong text-sm mt-1">{helper.tagline}</p>
               <div className="flex items-center gap-3 mt-2 justify-center sm:justify-start">
                 <StarRating rating={helper.rating} color="#99f6e4" size={13} />
-                <span className="text-teal-200 text-xs">{helper.reviewCount} reviews</span>
-                <LocationChip city={helper.city} state={helper.state} className="text-teal-200 text-xs" />
+                <span className="text-fg-teal-strong text-xs">{helper.reviewCount} reviews</span>
+                <LocationChip city={helper.city} state={helper.state} className="text-fg-teal-strong text-xs" />
               </div>
             </div>
           </div>
@@ -489,14 +489,14 @@ export function CleaningServiceTemplate({ profileData }) {
                   style={i === 1
                     ? { background: '#0d9488', color: '#fff', border: '2px solid #0d9488' }
                     : { background: '#fff', border: '1px solid #ccfbf1', color: '#134e4a' }}>
-                  {i === 1 && <span className="text-xs font-bold uppercase tracking-widest text-teal-200 mb-2">Most Popular</span>}
+                  {i === 1 && <span className="text-xs font-bold uppercase tracking-widest text-fg-teal-strong mb-2">Most Popular</span>}
                   <p className={`font-black text-lg ${i === 1 ? 'text-white' : 'text-teal-800'}`}>{s.name}</p>
                   {s.price > 0 && (
-                    <p className={`text-3xl font-black mt-1 ${i === 1 ? 'text-teal-200' : 'text-teal-600'}`}>
+                    <p className={`text-3xl font-black mt-1 ${i === 1 ? 'text-fg-teal-strong' : 'text-teal-600'}`}>
                       ${s.price.toFixed(0)}<span className="text-sm font-normal opacity-70">/{s.priceUnit}</span>
                     </p>
                   )}
-                  {s.description && <p className={`text-xs mt-2 leading-relaxed ${i === 1 ? 'text-teal-100' : 'text-teal-700'}`}>{s.description}</p>}
+                  {s.description && <p className={`text-xs mt-2 leading-relaxed ${i === 1 ? 'text-fg-teal-strong' : 'text-teal-700'}`}>{s.description}</p>}
                 </div>
               ))}
             </div>
@@ -555,9 +555,9 @@ export function CleaningServiceTemplate({ profileData }) {
         <div className="flex flex-wrap gap-4 justify-between items-center bg-teal-600 rounded-2xl p-5 text-white">
           <div>
             <p className="font-black text-lg">Ready for a Spotless Home?</p>
-            <p className="text-teal-100 text-sm">Book your first clean today</p>
+            <p className="text-fg-teal-strong text-sm">Book your first clean today</p>
           </div>
-          <ContactRow phone={phone} website={website} linkClass="text-white font-semibold hover:text-teal-200" />
+          <ContactRow phone={phone} website={website} linkClass="text-white font-semibold hover:text-fg-teal-strong" />
         </div>
       </div>
     </div>
@@ -591,18 +591,18 @@ export function PestControlTemplate({ profileData }) {
               <div className="flex flex-wrap gap-3 mt-3 justify-center md:justify-start">
                 <StarRating rating={helper.rating} color="#fca5a5" size={14} />
                 <span style={{ color: '#fca5a5' }} className="text-sm">{helper.reviewCount} reviews</span>
-                <LocationChip city={helper.city} state={helper.state} className="text-red-300 text-sm" />
+                <LocationChip city={helper.city} state={helper.state} className="text-fg-red text-sm" />
               </div>
             </div>
             <div className="flex flex-col gap-2 items-center">
               <div className="rounded-xl p-4 text-center" style={{ background: 'rgba(239,68,68,0.15)', border: '1px solid #ef4444' }}>
-                <div className="text-3xl font-black text-red-300">{helper.jobsCompleted}+</div>
-                <div className="text-xs text-red-400">Homes Protected</div>
+                <div className="text-3xl font-black text-fg-red">{helper.jobsCompleted}+</div>
+                <div className="text-xs text-fg-red-muted">Homes Protected</div>
               </div>
               {/* Guarantee badge */}
               <div className="rounded-xl px-3 py-2 text-center" style={{ background: '#15803d22', border: '1px solid #16a34a' }}>
-                <Shield size={14} className="mx-auto text-green-400 mb-0.5" />
-                <p className="text-xs font-bold text-green-400">100% Guaranteed</p>
+                <Shield size={14} className="mx-auto text-fg-green-muted mb-0.5" />
+                <p className="text-xs font-bold text-fg-green-muted">100% Guaranteed</p>
               </div>
             </div>
           </div>
@@ -613,7 +613,7 @@ export function PestControlTemplate({ profileData }) {
         <div className="lg:col-span-2 space-y-5">
           {/* Pests we handle */}
           <section className="rounded-2xl p-5" style={{ background: '#1a1a1a', border: '1px solid #2a2a2a' }}>
-            <SectionHead className="text-red-400">Pests We Eliminate</SectionHead>
+            <SectionHead className="text-fg-red-muted">Pests We Eliminate</SectionHead>
             <div className="flex flex-wrap gap-2">
               {pestTypes.map(p => (
                 <span key={p} className="flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-semibold"
@@ -626,11 +626,11 @@ export function PestControlTemplate({ profileData }) {
 
           {services.length > 0 && (
             <section className="rounded-2xl p-5" style={{ background: '#1a1a1a', border: '1px solid #2a2a2a' }}>
-              <SectionHead className="text-red-400">Treatment Services</SectionHead>
+              <SectionHead className="text-fg-red-muted">Treatment Services</SectionHead>
               <div className="space-y-2">
                 {services.map(s => (
                   <HorizontalServiceBar key={s.id} service={s} accentColor="#ef4444"
-                    bgClass="" textClass="text-white" priceClass="text-red-300"
+                    bgClass="" textClass="text-white" priceClass="text-fg-red"
                     style={{ background: '#2a1a1a' }} />
                 ))}
               </div>
@@ -639,17 +639,17 @@ export function PestControlTemplate({ profileData }) {
 
           {helper.bio && (
             <section className="rounded-2xl p-5" style={{ background: '#1a1a1a', border: '1px solid #2a2a2a' }}>
-              <SectionHead className="text-red-400">About Our Specialists</SectionHead>
+              <SectionHead className="text-fg-red-muted">About Our Specialists</SectionHead>
               <p style={{ color: '#d4d4d4' }} className="leading-relaxed text-sm">{helper.bio}</p>
             </section>
           )}
 
           {reviews.length > 0 && (
             <section className="rounded-2xl p-5" style={{ background: '#1a1a1a', border: '1px solid #2a2a2a' }}>
-              <SectionHead className="text-red-400">Client Results</SectionHead>
+              <SectionHead className="text-fg-red-muted">Client Results</SectionHead>
               <div className="grid sm:grid-cols-2 gap-3">
                 {reviews.slice(0, 4).map(r => (
-                  <ReviewCard key={r.id} review={r} cardClass="text-gray-300" style={{ background: '#222' }} />
+                  <ReviewCard key={r.id} review={r} cardClass="text-fg-gray" style={{ background: '#222' }} />
                 ))}
               </div>
             </section>
@@ -661,7 +661,7 @@ export function PestControlTemplate({ profileData }) {
           <div className="rounded-2xl p-5 text-center" style={{ background: '#ef4444' }}>
             <AlertTriangle size={24} className="mx-auto mb-2 text-white" />
             <p className="font-black text-white text-lg">Pest Problem?</p>
-            <p className="text-red-100 text-xs mb-3">Call for same-day service</p>
+            <p className="text-fg-red-strong text-xs mb-3">Call for same-day service</p>
             {phone && (
               <a href={`tel:${phone}`} className="block w-full py-2 rounded-xl font-bold text-sm"
                 style={{ background: 'rgba(0,0,0,0.2)', color: '#fff' }} data-track="ui.f46f048710.3">
@@ -671,14 +671,14 @@ export function PestControlTemplate({ profileData }) {
           </div>
           {helper.badges.length > 0 && (
             <div className="rounded-2xl p-5" style={{ background: '#1a1a1a', border: '1px solid #2a2a2a' }}>
-              <p className="text-xs font-bold text-red-400 uppercase tracking-wider mb-2">Certifications</p>
+              <p className="text-xs font-bold text-fg-red-muted uppercase tracking-wider mb-2">Certifications</p>
               <BadgeList badges={helper.badges} badgeClass="text-white" style={{ background: '#7f1d1d33' }} />
             </div>
           )}
           {faqs.length > 0 && (
             <div className="rounded-2xl p-5" style={{ background: '#1a1a1a', border: '1px solid #2a2a2a' }}>
-              <SectionHead className="text-red-400 text-sm">FAQ</SectionHead>
-              <FAQList faqs={faqs} itemClass="" questionClass="text-white text-sm" answerClass="text-gray-400" />
+              <SectionHead className="text-fg-red-muted text-sm">FAQ</SectionHead>
+              <FAQList faqs={faqs} itemClass="" questionClass="text-white text-sm" answerClass="text-fg-gray-muted" />
             </div>
           )}
         </div>
@@ -712,13 +712,13 @@ export function MovingHaulingTemplate({ profileData }) {
                 style={{ background: '#facc15', color: '#1e3a5f' }} />
             </div>
             <div className="flex-1 text-center md:text-start">
-              <span className="text-xs font-bold uppercase tracking-widest text-yellow-300">Moving & Hauling</span>
+              <span className="text-xs font-bold uppercase tracking-widest text-fg-yellow">Moving & Hauling</span>
               <h1 className="text-3xl font-black mt-1">{helper.businessName}</h1>
-              <p className="text-blue-100 text-sm mt-1">{helper.tagline}</p>
+              <p className="text-fg-blue-strong text-sm mt-1">{helper.tagline}</p>
               <div className="flex flex-wrap gap-3 mt-3 justify-center md:justify-start">
                 <StarRating rating={helper.rating} color="#facc15" size={14} />
-                <span className="text-blue-200 text-sm">{helper.reviewCount} reviews</span>
-                <LocationChip city={helper.city} state={helper.state} className="text-blue-200 text-sm" />
+                <span className="text-fg-blue-strong text-sm">{helper.reviewCount} reviews</span>
+                <LocationChip city={helper.city} state={helper.state} className="text-fg-blue-strong text-sm" />
               </div>
             </div>
             <div className="rounded-2xl p-4 text-center font-black flex-shrink-0"
@@ -776,10 +776,10 @@ export function MovingHaulingTemplate({ profileData }) {
 
         <div className="space-y-4">
           <div className="rounded-2xl p-5 text-white" style={{ background: '#1e40af' }}>
-            <p className="font-bold text-sm mb-3 text-blue-100">What We Include</p>
+            <p className="font-bold text-sm mb-3 text-fg-blue-strong">What We Include</p>
             {['Fully insured & licensed', 'Blanket wrap protection', 'Furniture disassembly/reassembly',
               'No hidden fees'].map(item => (
-              <ChecklistRow key={item} iconColor="#facc15" textClass="text-blue-100">{item}</ChecklistRow>
+              <ChecklistRow key={item} iconColor="#facc15" textClass="text-fg-blue-strong">{item}</ChecklistRow>
             ))}
           </div>
           {helper.badges.length > 0 && (
@@ -817,7 +817,7 @@ export function InteriorDesignTemplate({ profileData }) {
           : <div className="w-full h-full" style={{ background: 'linear-gradient(135deg, #d4a853, #92620c)' }} />}
         <div className="absolute inset-0 bg-gradient-to-t from-black/75 via-black/20 to-transparent" />
         <div className="absolute bottom-0 start-0 end-0 px-8 py-6">
-          <span className="font-sans text-xs font-bold uppercase tracking-[0.3em] text-amber-300">Interior Design Studio</span>
+          <span className="font-sans text-xs font-bold uppercase tracking-[0.3em] text-fg-amber">Interior Design Studio</span>
           <h1 className="text-4xl font-serif font-bold text-white mt-1 drop-shadow-lg">{helper.businessName}</h1>
         </div>
       </div>
@@ -845,7 +845,7 @@ export function InteriorDesignTemplate({ profileData }) {
         {/* Design philosophy */}
         {helper.bio && (
           <section className="mb-10">
-            <span className="font-sans text-xs font-bold uppercase tracking-[0.3em] text-amber-500 block mb-3">Philosophy</span>
+            <span className="font-sans text-xs font-bold uppercase tracking-[0.3em] text-fg-amber-muted block mb-3">Philosophy</span>
             <p className="leading-relaxed text-base font-serif" style={{ color: '#2c1a00' }}>{helper.bio}</p>
           </section>
         )}
@@ -853,7 +853,7 @@ export function InteriorDesignTemplate({ profileData }) {
         {/* Services editorial */}
         {services.length > 0 && (
           <section className="mb-10">
-            <span className="font-sans text-xs font-bold uppercase tracking-[0.3em] text-amber-500 block mb-4">Services</span>
+            <span className="font-sans text-xs font-bold uppercase tracking-[0.3em] text-fg-amber-muted block mb-4">Services</span>
             <div className="grid sm:grid-cols-2 gap-4">
               {services.map(s => (
                 <div key={s.id} className="p-4 rounded-xl font-sans"
@@ -870,7 +870,7 @@ export function InteriorDesignTemplate({ profileData }) {
         {/* Portfolio grid (skip first image used as hero) */}
         {gallery.length > 1 && (
           <section className="mb-10">
-            <span className="font-sans text-xs font-bold uppercase tracking-[0.3em] text-amber-500 block mb-4">Portfolio</span>
+            <span className="font-sans text-xs font-bold uppercase tracking-[0.3em] text-fg-amber-muted block mb-4">Portfolio</span>
             <div className="grid grid-cols-3 gap-2">
               {gallery.slice(1, 7).map(img => (
                 <div key={img.id} className="aspect-square rounded-xl overflow-hidden">
@@ -884,7 +884,7 @@ export function InteriorDesignTemplate({ profileData }) {
         {/* Client testimonials as pull quotes */}
         {reviews.length > 0 && (
           <section className="mb-10">
-            <span className="font-sans text-xs font-bold uppercase tracking-[0.3em] text-amber-500 block mb-5">Client Words</span>
+            <span className="font-sans text-xs font-bold uppercase tracking-[0.3em] text-fg-amber-muted block mb-5">Client Words</span>
             <div className="space-y-5">
               {reviews.slice(0, 3).map(r => (
                 <QuoteBlock key={r.id} text={r.content} author={r.authorName}
@@ -916,7 +916,7 @@ export function InteriorDesignTemplate({ profileData }) {
 
         {faqs.length > 0 && (
           <section>
-            <span className="font-sans text-xs font-bold uppercase tracking-[0.3em] text-amber-500 block mb-4">FAQ</span>
+            <span className="font-sans text-xs font-bold uppercase tracking-[0.3em] text-fg-amber-muted block mb-4">FAQ</span>
             <FAQList faqs={faqs} itemClass="bg-amber-50 font-sans" questionClass="text-amber-900 font-sans text-sm"
               answerClass="text-amber-700 font-sans" />
           </section>

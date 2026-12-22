@@ -21,11 +21,11 @@ const CATEGORIES = ['incident', 'deployment', 'safety', 'vendor', 'compliance'];
 const WINDOW_OPTIONS = [7, 14, 30, 60, 90];
 
 const CATEGORY_TONES = {
-  incident: 'bg-red-900 text-red-300',
-  deployment: 'bg-blue-900 text-blue-300',
-  safety: 'bg-amber-900 text-amber-300',
-  vendor: 'bg-purple-900 text-purple-300',
-  compliance: 'bg-green-900 text-green-300',
+  incident: 'bg-red-900 text-fg-red',
+  deployment: 'bg-blue-900 text-fg-blue',
+  safety: 'bg-amber-900 text-fg-amber',
+  vendor: 'bg-purple-900 text-fg-purple',
+  compliance: 'bg-green-900 text-fg-green',
 };
 
 function ts(d) {
@@ -120,12 +120,12 @@ function CapacityTab({ t }) {
         <>
           <div className="grid grid-cols-3 gap-3">
             <Metric label={t('wsServiceOps.totalBookings', 'Total')} value={totals.bookings_total} />
-            <Metric label={t('wsServiceOps.activeBookings', 'Active')} value={totals.bookings_active} tone="text-green-400" />
-            <Metric label={t('wsServiceOps.completedBookings', 'Completed')} value={totals.bookings_completed} tone="text-blue-400" />
+            <Metric label={t('wsServiceOps.activeBookings', 'Active')} value={totals.bookings_active} tone="text-fg-green-muted" />
+            <Metric label={t('wsServiceOps.completedBookings', 'Completed')} value={totals.bookings_completed} tone="text-fg-blue-muted" />
           </div>
 
           {data?.attribution_note && (
-            <div className="flex gap-2 rounded-lg border border-amber-900/60 bg-amber-950/30 px-4 py-3 text-sm text-amber-200">
+            <div className="flex gap-2 rounded-lg border border-amber-900/60 bg-amber-950/30 px-4 py-3 text-sm text-fg-amber-strong">
               <AlertCircle size={16} className="mt-0.5 shrink-0" />
               <span>{data.attribution_note}</span>
             </div>
@@ -153,8 +153,8 @@ function CapacityTab({ t }) {
                       <tr key={r.region} className="border-t border-gray-200 dark:border-gray-800 text-gray-700 dark:text-gray-300">
                         <td className="py-1.5 pr-2 text-gray-900 dark:text-white">{r.region}</td>
                         <td className="py-1.5 pr-2 text-right">{r.bookings_total}</td>
-                        <td className="py-1.5 pr-2 text-right text-green-400">{r.bookings_active}</td>
-                        <td className="py-1.5 text-right text-blue-400">{r.bookings_completed}</td>
+                        <td className="py-1.5 pr-2 text-right text-fg-green-muted">{r.bookings_active}</td>
+                        <td className="py-1.5 text-right text-fg-blue-muted">{r.bookings_completed}</td>
                       </tr>
                     ))}
                   </tbody>
@@ -253,8 +253,8 @@ function SafetyTab({ t }) {
   if (forbidden) {
     return (
       <div className="rounded-lg border border-amber-900/60 bg-amber-950/30 p-6 text-center">
-        <ShieldAlert size={28} className="mx-auto text-amber-400" />
-        <p className="mt-2 text-sm text-amber-200">
+        <ShieldAlert size={28} className="mx-auto text-fg-amber-muted" />
+        <p className="mt-2 text-sm text-fg-amber-strong">
           {t('wsServiceOps.safetyGrantNote', 'The SOS list requires the support grant (manage_support). Your account does not have it, so this tab is unavailable.')}
         </p>
       </div>
@@ -266,7 +266,7 @@ function SafetyTab({ t }) {
   const total = data?.total ?? 0;
   return (
     <div className="space-y-4">
-      {ackError && <p role="alert" className="text-red-500">{ackError}</p>}
+      {ackError && <p role="alert" className="text-fg-red-muted">{ackError}</p>}
       <p className="text-sm text-gray-600 dark:text-gray-400">
         {t('wsServiceOps.safetySubtitle')}
       </p>
@@ -362,7 +362,7 @@ function RunbookFormModal({ t, initial, onClose, onSaved }) {
         </div>
 
         {error && (
-          <div className="mt-3 rounded-md border border-red-900/60 bg-red-950/30 px-3 py-2 text-sm text-red-300">
+          <div className="mt-3 rounded-md border border-red-900/60 bg-red-950/30 px-3 py-2 text-sm text-fg-red">
             {error}
           </div>
         )}
@@ -524,7 +524,7 @@ function RunbooksTab({ t }) {
                   <button
                     type="button"
                     onClick={() => handleDelete(rb)}
-                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-medium text-red-300 border border-red-900/60 hover:bg-red-950/40"
+                    className="inline-flex items-center gap-1 px-3 py-1.5 rounded-md text-xs font-medium text-fg-red border border-red-900/60 hover:bg-red-950/40"
                   >
                     <Trash2 size={13} />
                     {t('wsServiceOps.delete', 'Delete')}

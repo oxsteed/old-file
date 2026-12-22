@@ -37,19 +37,19 @@ import {
 } from 'lucide-react';
 
 const STATUS_META = {
-  open: { i18nKey: 'status.open', color: 'bg-blue-500/15 text-blue-300 border-blue-500/25' },
-  assigned: { i18nKey: 'status.assigned', color: 'bg-yellow-500/15 text-yellow-300 border-yellow-500/25' },
-  in_progress: { i18nKey: 'status.inProgress', color: 'bg-orange-500/15 text-orange-300 border-orange-500/25' },
-  waiting_user: { i18nKey: 'status.waitingUser', color: 'bg-purple-500/15 text-purple-300 border-purple-500/25' },
-  resolved: { i18nKey: 'status.resolved', color: 'bg-green-500/15 text-green-300 border-green-500/25' },
+  open: { i18nKey: 'status.open', color: 'bg-blue-500/15 text-fg-blue border-blue-500/25' },
+  assigned: { i18nKey: 'status.assigned', color: 'bg-yellow-500/15 text-fg-yellow border-yellow-500/25' },
+  in_progress: { i18nKey: 'status.inProgress', color: 'bg-orange-500/15 text-fg-orange border-orange-500/25' },
+  waiting_user: { i18nKey: 'status.waitingUser', color: 'bg-purple-500/15 text-fg-purple border-purple-500/25' },
+  resolved: { i18nKey: 'status.resolved', color: 'bg-green-500/15 text-fg-green border-green-500/25' },
   closed: { i18nKey: 'status.closed', color: 'bg-gray-500/15 text-gray-600 dark:text-gray-400 border-gray-500/20' },
 };
 
 const PRIORITY_META = {
-  urgent: { i18nKey: 'priority.urgent', color: 'bg-red-500/15 text-red-300 border-red-500/25' },
-  high: { i18nKey: 'priority.high', color: 'bg-orange-500/15 text-orange-300 border-orange-500/25' },
+  urgent: { i18nKey: 'priority.urgent', color: 'bg-red-500/15 text-fg-red border-red-500/25' },
+  high: { i18nKey: 'priority.high', color: 'bg-orange-500/15 text-fg-orange border-orange-500/25' },
   normal: { i18nKey: 'priority.normal', color: 'bg-gray-500/15 text-gray-700 dark:text-gray-300 border-gray-500/20' },
-  low: { i18nKey: 'priority.low', color: 'bg-slate-500/15 text-slate-400 border-slate-500/20' },
+  low: { i18nKey: 'priority.low', color: 'bg-slate-500/15 text-fg-slate-muted border-slate-500/20' },
 };
 
 const SUPPORT_TOOLS = [
@@ -162,7 +162,7 @@ function DetailPlaceholder({ total, unassigned, mine, onNavigate }) {
     <div className="flex min-h-0 flex-1 flex-col rounded-[28px] border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950 p-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="max-w-2xl">
-          <div className="flex items-center gap-2 text-sm font-medium text-orange-300">
+          <div className="flex items-center gap-2 text-sm font-medium text-fg-orange">
             <MessageSquare size={15} />
             {t('adminSupportTickets.placeholder.eyebrow')}
           </div>
@@ -174,8 +174,8 @@ function DetailPlaceholder({ total, unassigned, mine, onNavigate }) {
 
         <div className="grid min-w-[240px] grid-cols-3 gap-3">
           <MiniStat label={t('adminSupportTickets.placeholder.queue')} value={total} />
-          <MiniStat label={t('adminSupportTickets.stats.unassigned')} value={unassigned} tone="text-blue-300" />
-          <MiniStat label={t('adminSupportTickets.placeholder.mine')} value={mine} tone="text-orange-300" />
+          <MiniStat label={t('adminSupportTickets.stats.unassigned')} value={unassigned} tone="text-fg-blue" />
+          <MiniStat label={t('adminSupportTickets.placeholder.mine')} value={mine} tone="text-fg-orange" />
         </div>
       </div>
 
@@ -185,7 +185,7 @@ function DetailPlaceholder({ total, unassigned, mine, onNavigate }) {
           <div className="mt-4 space-y-3">
             {['placeholder.step1', 'placeholder.step2', 'placeholder.step3'].map((key, index) => (
               <div key={key} className="flex gap-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 p-4">
-                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-orange-500/15 text-sm font-semibold text-orange-300">
+                <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-orange-500/15 text-sm font-semibold text-fg-orange">
                   {index + 1}
                 </div>
                 <div className="text-sm leading-6 text-gray-600 dark:text-gray-400">{t(`adminSupportTickets.${key}`)}</div>
@@ -417,11 +417,11 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
             </div>
             <h2 className="mt-3 text-xl font-semibold text-gray-900 dark:text-white">{ticket.subject}</h2>
             <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
-              {detailHref ? <Link to={detailHref} className="text-orange-400 hover:text-orange-300">#{ticket.ticket_number}</Link> : <>#{ticket.ticket_number}</>} · {ticket.name} &lt;{ticket.email}&gt;
+              {detailHref ? <Link to={detailHref} className="text-fg-orange-muted hover:text-fg-orange">#{ticket.ticket_number}</Link> : <>#{ticket.ticket_number}</>} · {ticket.name} &lt;{ticket.email}&gt;
               {ticket.user_first && <> · {t('adminSupportTickets.detail.registeredAs', { first: ticket.user_first, last: ticket.user_last })}</>}
             </p>
             {ticket.metadata?.information_request?.requested_at && !ticket.metadata.information_request.cleared_at && (
-              <p className="mt-3 inline-block rounded-full border border-purple-500/30 bg-purple-500/10 px-2.5 py-1 text-xs text-purple-300" role="status">
+              <p className="mt-3 inline-block rounded-full border border-purple-500/30 bg-purple-500/10 px-2.5 py-1 text-xs text-fg-purple" role="status">
                 {t('adminSupportTickets.detail.informationRequested')}
               </p>
             )}
@@ -432,12 +432,12 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
             </div>
             {/* AI chat handoff: page + screenshot (the account summary is the internal note). */}
             {(ticket.metadata?.page || data.handoff_image_url) && (
-              <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-gray-400">
+              <div className="mt-3 flex flex-wrap items-center gap-3 text-xs text-fg-gray-muted">
                 {ticket.metadata?.page && (
                   <span dir="ltr">{t('adminSupportTickets.detail.handoffPage', { page: ticket.metadata.page })}</span>
                 )}
                 {data.handoff_image_url && (
-                  <a href={data.handoff_image_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-orange-300 hover:text-orange-200">
+                  <a href={data.handoff_image_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-2 text-fg-orange hover:text-fg-orange-strong">
                     <img
                       src={data.handoff_image_url}
                       alt={t('adminSupportTickets.detail.handoffImageAlt')}
@@ -500,7 +500,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
               <button
                 onClick={() => openCloseDialog('resolved')}
                 disabled={actionBusy}
-                className="flex items-center gap-1 rounded-xl bg-green-500/15 px-3 py-2 text-xs text-green-300 transition hover:bg-green-500/20 disabled:opacity-40"
+                className="flex items-center gap-1 rounded-xl bg-green-500/15 px-3 py-2 text-xs text-fg-green transition hover:bg-green-500/20 disabled:opacity-40"
               >
                 <CheckCircle size={11} /> {t('adminSupportTickets.detail.resolve')}
               </button>
@@ -518,7 +518,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
             <button
               onClick={() => handleStatus('open')}
               disabled={actionBusy}
-              className="rounded-xl bg-blue-500/15 px-3 py-2 text-xs text-blue-300 transition hover:bg-blue-500/20 disabled:opacity-40"
+              className="rounded-xl bg-blue-500/15 px-3 py-2 text-xs text-fg-blue transition hover:bg-blue-500/20 disabled:opacity-40"
             >
               {t('adminSupportTickets.detail.reopen')}
             </button>
@@ -552,7 +552,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
                 <div className="mb-1 flex flex-wrap items-center gap-2 text-xs text-gray-500">
                   <span>{msg.sender_name || t('adminSupportTickets.detail.unknownSender')}</span>
                   {msg.is_internal && (
-                    <span className="rounded-full border border-yellow-500/30 bg-yellow-500/10 px-2 py-0.5 text-yellow-300">
+                    <span className="rounded-full border border-yellow-500/30 bg-yellow-500/10 px-2 py-0.5 text-fg-yellow">
                       {t('adminSupportTickets.detail.internalNote')}
                     </span>
                   )}
@@ -562,7 +562,7 @@ export function TicketDetail({ ticketId, currentUserId, isSuper, onUpdated, deta
                 <div
                   className={`whitespace-pre-wrap rounded-3xl px-4 py-3 text-sm leading-7 ${
                     msg.is_internal
-                      ? 'border border-yellow-800/40 bg-yellow-900/20 text-yellow-100'
+                      ? 'border border-yellow-800/40 bg-yellow-900/20 text-fg-yellow-strong'
                       : msg.is_from_admin
                         ? 'rounded-tr-md bg-orange-600 text-white'
                         : 'rounded-tl-md border border-gray-200 dark:border-gray-800 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-200'
@@ -890,7 +890,7 @@ export default function SupportTickets() {
           <div className="rounded-[28px] border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-gray-950 via-gray-900 to-gray-950 p-6">
             <div className="flex flex-col gap-4 xl:flex-row xl:items-start xl:justify-between">
               <div className="max-w-3xl">
-                <div className="flex items-center gap-2 text-sm font-medium text-orange-300">
+                <div className="flex items-center gap-2 text-sm font-medium text-fg-orange">
                   <Inbox size={15} />
                   {t('adminSupportTickets.header.eyebrow')}
                 </div>
@@ -900,16 +900,16 @@ export default function SupportTickets() {
                 </p>
                 <div className="mt-4 flex flex-col gap-3 rounded-2xl border border-blue-500/25 bg-blue-500/5 p-3 sm:flex-row sm:items-center sm:justify-between">
                   <div className="flex items-start gap-3">
-                    <MessageSquare size={16} className="mt-0.5 shrink-0 text-blue-300" />
+                    <MessageSquare size={16} className="mt-0.5 shrink-0 text-fg-blue" />
                     <div>
-                      <div className="text-sm font-semibold text-blue-100">{t('adminSupportTickets.banner.title')}</div>
-                      <div className="mt-1 text-xs leading-5 text-blue-200/70">{t('adminSupportTickets.banner.body')}</div>
+                      <div className="text-sm font-semibold text-fg-blue-strong">{t('adminSupportTickets.banner.title')}</div>
+                      <div className="mt-1 text-xs leading-5 text-fg-blue-strong/70">{t('adminSupportTickets.banner.body')}</div>
                     </div>
                   </div>
                   <button
                     type="button"
                     onClick={() => navigate('/admin/support/chat')}
-                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-blue-400/30 bg-blue-500/10 px-3 py-2 text-xs font-semibold text-blue-100 transition hover:bg-blue-500/20"
+                    className="inline-flex shrink-0 items-center justify-center gap-2 rounded-xl border border-blue-400/30 bg-blue-500/10 px-3 py-2 text-xs font-semibold text-fg-blue-strong transition hover:bg-blue-500/20"
                   >
                     {t('adminSupportTickets.banner.open')}
                     <ChevronRight size={14} />
@@ -930,7 +930,7 @@ export default function SupportTickets() {
                 disabled={availabilityBusy || availability === null}
                 className={`flex items-center gap-2 rounded-xl border px-3 py-2 text-sm font-medium transition disabled:opacity-50 ${
                   availability
-                    ? 'border-green-600/40 bg-green-500/15 text-green-300 hover:bg-green-500/20'
+                    ? 'border-green-600/40 bg-green-500/15 text-fg-green hover:bg-green-500/20'
                     : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600 hover:text-gray-900 dark:hover:text-white'
                 }`}
               >
@@ -957,21 +957,21 @@ export default function SupportTickets() {
                 icon={User}
                 label={t('adminSupportTickets.stats.myTickets')}
                 value={stats?.my_open ?? '–'}
-                tone="text-orange-300"
+                tone="text-fg-orange"
                 detail={t('adminSupportTickets.stats.myTicketsDetail')}
               />
               <StatCard
                 icon={AlertTriangle}
                 label={t('adminSupportTickets.stats.unassigned')}
                 value={stats?.unassigned ?? '–'}
-                tone="text-blue-300"
+                tone="text-fg-blue"
                 detail={t('adminSupportTickets.stats.unassignedDetail')}
               />
               <StatCard
                 icon={CheckCircle}
                 label={t('adminSupportTickets.stats.resolvedToday')}
                 value={stats?.resolved_today ?? stats?.today_resolved ?? '–'}
-                tone="text-green-300"
+                tone="text-fg-green"
                 detail={t('adminSupportTickets.stats.resolvedTodayDetail')}
               />
             </div>
@@ -1063,7 +1063,7 @@ export default function SupportTickets() {
 
             <div className="min-h-0 flex-1 overflow-y-auto p-4">
               {loadError && (
-                <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+                <div className="mb-3 flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
                   <span>{loadError}</span>
                   <button type="button" onClick={loadTickets} disabled={loading} className="rounded-lg border border-red-400/30 px-3 py-1.5 text-xs font-semibold hover:bg-red-500/10 disabled:opacity-50">{t('adminSupportTickets.inbox.tryAgain')}</button>
                 </div>

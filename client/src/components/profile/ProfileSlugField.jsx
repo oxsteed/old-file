@@ -125,9 +125,9 @@ export default function ProfileSlugField({ type, businessId, initialSlug, slugUp
     : null;
 
   const statusColor =
-    status === 'available' ? 'text-emerald-500'
-    : status === 'taken' || status === 'invalid' ? 'text-red-500'
-    : 'text-gray-400';
+    status === 'available' ? 'text-fg-emerald-muted'
+    : status === 'taken' || status === 'invalid' ? 'text-fg-red-muted'
+    : 'text-fg-gray-muted';
 
   return (
     <div className="profile-slug-field">
@@ -228,7 +228,7 @@ export default function ProfileSlugField({ type, businessId, initialSlug, slugUp
         </p>
       )}
       {slugUpdatedAt && (
-        <p className="mt-1 text-[11px] text-gray-400">
+        <p className="mt-1 text-[11px] text-fg-gray-muted">
           {t('profileSlug.lastChanged', {
             defaultValue: 'Last changed {{date}}',
             date: new Date(slugUpdatedAt).toLocaleDateString(),

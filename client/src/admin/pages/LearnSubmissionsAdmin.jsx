@@ -514,7 +514,7 @@ export default function LearnSubmissionsAdmin() {
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-900 text-gray-900 dark:text-white flex items-center gap-2">
-            <BookOpen size={22} className="text-orange-500" />
+            <BookOpen size={22} className="text-fg-orange-muted" />
             {t('adminLearnSubmissions.title')}
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
@@ -565,12 +565,12 @@ export default function LearnSubmissionsAdmin() {
         {videosError ? (
           <div className="px-5 py-4"><AdminErrorState onRetry={reloadVideos} /></div>
         ) : videosLoading || !videosCurrent ? (
-          <div className="flex items-center justify-center py-8 text-gray-400">
+          <div className="flex items-center justify-center py-8 text-fg-gray-muted">
             <RefreshCw size={16} className="animate-spin mr-2" />
             {t('adminLearnSubmissions.loading')}
           </div>
         ) : videos.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-gray-400">
+          <p className="px-5 py-8 text-center text-sm text-fg-gray-muted">
             {t('adminLearnSubmissions.videoEmpty')}
           </p>
         ) : (
@@ -590,7 +590,7 @@ export default function LearnSubmissionsAdmin() {
                     <ExternalLink size={12} />
                     {v.video_url.length > 70 ? `${v.video_url.slice(0, 70)}…` : v.video_url}
                   </a>
-                  <p className="text-xs text-gray-400 mt-0.5">
+                  <p className="text-xs text-fg-gray-muted mt-0.5">
                     {v.submitted_by_email || t('adminLearnSubmissions.videoAnonymous')}
                     {' · '}
                     {v.created_at ? new Date(v.created_at).toLocaleString() : ''}
@@ -668,12 +668,12 @@ export default function LearnSubmissionsAdmin() {
         {flagsError ? (
           <div className="px-5 py-4"><AdminErrorState onRetry={reloadFlags} /></div>
         ) : flagsLoading || !flagsCurrent ? (
-          <div className="flex items-center justify-center py-8 text-gray-400">
+          <div className="flex items-center justify-center py-8 text-fg-gray-muted">
             <RefreshCw size={16} className="animate-spin mr-2" />
             {t('adminLearnSubmissions.loading')}
           </div>
         ) : flags.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-gray-400">
+          <p className="px-5 py-8 text-center text-sm text-fg-gray-muted">
             {t('adminLearnSubmissions.flagEmpty')}
           </p>
         ) : (
@@ -684,7 +684,7 @@ export default function LearnSubmissionsAdmin() {
                   <p className="text-sm font-700 text-gray-900 dark:text-white">
                     {t('adminLearnSubmissions.flagReasonLabel')}: {flagReasonLabels[f.reason] ?? f.reason}
                     {f.open_flags > 1 && (
-                      <span className="ml-2 text-xs font-600 text-gray-400">
+                      <span className="ml-2 text-xs font-600 text-fg-gray-muted">
                         {t('adminLearnSubmissions.flagCount', { count: f.open_flags })}
                       </span>
                     )}
@@ -706,7 +706,7 @@ export default function LearnSubmissionsAdmin() {
                       {f.note}
                     </p>
                   )}
-                  <p className="text-xs text-gray-400 mt-0.5">
+                  <p className="text-xs text-fg-gray-muted mt-0.5">
                     {f.flagged_by_email || t('adminLearnSubmissions.videoAnonymous')}
                     {' · '}
                     {f.created_at ? new Date(f.created_at).toLocaleString() : ''}
@@ -764,7 +764,7 @@ export default function LearnSubmissionsAdmin() {
 
       {/* Filter bar */}
       <div className="flex items-center gap-2 flex-wrap">
-        <Filter size={14} className="text-gray-400" />
+        <Filter size={14} className="text-fg-gray-muted" />
         {STATUS_OPTIONS.map((s) => (
           <button
             key={s}
@@ -780,7 +780,7 @@ export default function LearnSubmissionsAdmin() {
             )}
           </button>
         ))}
-        <span className="ml-auto text-xs text-gray-400">
+        <span className="ml-auto text-xs text-fg-gray-muted">
           {t('adminLearnSubmissions.totalCount', { count: total })}
         </span>
       </div>
@@ -794,12 +794,12 @@ export default function LearnSubmissionsAdmin() {
 
       {/* Submissions list */}
       {loading && submissions.length === 0 ? (
-        <div className="flex items-center justify-center py-12 text-gray-400">
+        <div className="flex items-center justify-center py-12 text-fg-gray-muted">
           <RefreshCw size={18} className="animate-spin mr-2" />
           {t('adminLearnSubmissions.loading')}
         </div>
       ) : !error && submissions.length === 0 ? (
-        <div className="text-center py-14 text-gray-400">
+        <div className="text-center py-14 text-fg-gray-muted">
           <BookOpen size={36} className="mx-auto mb-3 opacity-40" />
           <p className="font-600">{status === 'all' ? t('adminLearnSubmissions.emptyAll') : t('adminLearnSubmissions.emptyFiltered', { status: statusLabels[status] ?? status })}</p>
           <p className="text-sm mt-1">{t('adminLearnSubmissions.emptyHint')}</p>
@@ -852,7 +852,7 @@ export default function LearnSubmissionsAdmin() {
                   <StatusBadge status={sub.status} />
 
                   {/* Chevron */}
-                  <span className="text-gray-400">
+                  <span className="text-fg-gray-muted">
                     {isOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                   </span>
                 </button>
@@ -926,12 +926,12 @@ export default function LearnSubmissionsAdmin() {
         {attachmentsError ? (
           <div className="px-5 py-4"><AdminErrorState onRetry={reloadAttachments} /></div>
         ) : attachmentsLoading || !attachmentsCurrent ? (
-          <div className="flex items-center justify-center py-8 text-gray-400">
+          <div className="flex items-center justify-center py-8 text-fg-gray-muted">
             <RefreshCw size={16} className="animate-spin mr-2" />
             {t('adminLearnSubmissions.loading')}
           </div>
         ) : attachments.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-gray-400">
+          <p className="px-5 py-8 text-center text-sm text-fg-gray-muted">
             {t('adminLearnSubmissions.attachmentsEmpty')}
           </p>
         ) : (

@@ -152,12 +152,12 @@ export default function JobsList() {
       <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
         <div>
           <h1 className="text-2xl font-bold text-white">{t('adminJobs.title')}</h1>
-          <p className="text-gray-400 text-sm">{t('adminJobs.total', { count: total })}</p>
+          <p className="text-fg-gray-muted text-sm">{t('adminJobs.total', { count: total })}</p>
           {lastUpdated && <p className="mt-1 text-xs text-gray-600">{t('adminJobs.updated', { time: adminDate(lastUpdated, { hour: 'numeric', minute: '2-digit' }) })}</p>}
         </div>
         <div className="flex items-center gap-2">
           <button type="button" onClick={fetchJobs} disabled={loading}
-            className="flex items-center gap-2 bg-gray-800 border border-gray-700 hover:bg-gray-700 text-gray-200 px-3 py-2 rounded-lg text-sm transition-colors disabled:opacity-50">
+            className="flex items-center gap-2 bg-gray-800 border border-gray-700 hover:bg-gray-700 text-fg-gray-strong px-3 py-2 rounded-lg text-sm transition-colors disabled:opacity-50">
             <RefreshCw size={15} className={loading ? 'animate-spin' : ''} /> {t('adminJobs.refresh')}
           </button>
           {(isSuper || canExport) && <button type="button" onClick={exportCSV}
@@ -167,7 +167,7 @@ export default function JobsList() {
         </div>
       </div>
       {exportError && (
-        <div className="mb-6 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+        <div className="mb-6 flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
           <span>{exportError}</span>
           <button type="button" onClick={exportCSV} className="rounded-lg border border-red-400/30 px-3 py-1.5 text-xs font-semibold hover:bg-red-500/10">{t('adminJobs.tryAgain')}</button>
         </div>
@@ -204,33 +204,33 @@ export default function JobsList() {
         <table className="w-full text-sm">
           <thead>
             <tr className="border-b border-gray-700">
-              <th className="text-left text-gray-400 font-medium px-4 py-3">{t('adminJobs.columns.title')}</th>
-              <th className="text-left text-gray-400 font-medium px-4 py-3">{t('adminJobs.columns.client')}</th>
-              <th className="text-left text-gray-400 font-medium px-4 py-3">{t('adminJobs.columns.helper')}</th>
-              <th className="text-left text-gray-400 font-medium px-4 py-3">{t('adminJobs.columns.budget')}</th>
-              <th className="text-left text-gray-400 font-medium px-4 py-3">{t('adminJobs.columns.status')}</th>
-              <th className="text-left text-gray-400 font-medium px-4 py-3">{t('adminJobs.columns.created')}</th>
-              <th className="text-left text-gray-400 font-medium px-4 py-3">{t('adminJobs.columns.actions')}</th>
+              <th className="text-left text-fg-gray-muted font-medium px-4 py-3">{t('adminJobs.columns.title')}</th>
+              <th className="text-left text-fg-gray-muted font-medium px-4 py-3">{t('adminJobs.columns.client')}</th>
+              <th className="text-left text-fg-gray-muted font-medium px-4 py-3">{t('adminJobs.columns.helper')}</th>
+              <th className="text-left text-fg-gray-muted font-medium px-4 py-3">{t('adminJobs.columns.budget')}</th>
+              <th className="text-left text-fg-gray-muted font-medium px-4 py-3">{t('adminJobs.columns.status')}</th>
+              <th className="text-left text-fg-gray-muted font-medium px-4 py-3">{t('adminJobs.columns.created')}</th>
+              <th className="text-left text-fg-gray-muted font-medium px-4 py-3">{t('adminJobs.columns.actions')}</th>
             </tr>
           </thead>
           <tbody>
             {loading && jobs.length === 0 ? (
-              <tr><td colSpan={7} className="text-center text-gray-400 py-12">{t('adminJobs.loading')}</td></tr>
+              <tr><td colSpan={7} className="text-center text-fg-gray-muted py-12">{t('adminJobs.loading')}</td></tr>
             ) : jobs.length === 0 ? (
-              <tr><td colSpan={7} className="text-center text-gray-400 py-12">{t('adminJobs.empty')}</td></tr>
+              <tr><td colSpan={7} className="text-center text-fg-gray-muted py-12">{t('adminJobs.empty')}</td></tr>
             ) : jobs.map(job => (
               <tr key={job.id} className="border-b border-gray-700/50 hover:bg-gray-700/30 transition-colors">
                 <td className={`${col} text-white font-medium max-w-[200px]`}>
                   <Link to={`/admin/jobs/${job.id}`}
-                    className="block truncate hover:text-orange-300 transition-colors">
+                    className="block truncate hover:text-fg-orange transition-colors">
                     {job.title}
                   </Link>
                   <span className="text-gray-500 text-xs">{job.location_city}{job.location_state ? `, ${job.location_state}` : ''}</span>
                 </td>
-                <td className={`${col} text-gray-300`}>{job.client_name || t('common.notAvailable', { defaultValue: 'N/A' })}</td>
-                <td className={`${col} text-gray-300`}>{job.helper_name || <span className="text-gray-500 italic">{t('adminJobs.unassigned')}</span>}</td>
+                <td className={`${col} text-fg-gray`}>{job.client_name || t('common.notAvailable', { defaultValue: 'N/A' })}</td>
+                <td className={`${col} text-fg-gray`}>{job.helper_name || <span className="text-gray-500 italic">{t('adminJobs.unassigned')}</span>}</td>
                 <td className={`${col} text-white`}>
-                  {job.budget_type === 'open' ? <span className="text-gray-400 italic">{t('adminJobs.open')}</span>
+                  {job.budget_type === 'open' ? <span className="text-fg-gray-muted italic">{t('adminJobs.open')}</span>
                     : job.budget_min ? `$${Number(job.budget_min).toLocaleString()}`
                     : '-'}
                 </td>
@@ -239,19 +239,19 @@ export default function JobsList() {
                     {statusLabel(job.status || 'unknown', t)}
                   </span>
                 </td>
-                <td className={`${col} text-gray-400`}>
+                <td className={`${col} text-fg-gray-muted`}>
                   {job.created_at ? adminDate(job.created_at) : t('common.notAvailable', { defaultValue: 'N/A' })}
                 </td>
                 {(isSuper || canDelete) ? (
                   <td className={col}>
                     <div className="flex items-center gap-2">
                       <Link to={`/admin/jobs/${job.id}`}
-                        className="text-xs text-orange-400 hover:text-orange-300 font-medium transition">
+                        className="text-xs text-fg-orange-muted hover:text-fg-orange font-medium transition">
                         {t('common.view')} →
                       </Link>
                       <button
                         onClick={() => { setDeleting(job); setDeleteReason(''); setDeleteError(''); }}
-                        className="flex items-center gap-1 text-red-400 hover:text-red-300 hover:bg-red-500/10 px-2 py-1 rounded-lg text-xs font-medium transition-colors"
+                        className="flex items-center gap-1 text-fg-red-muted hover:text-fg-red hover:bg-red-500/10 px-2 py-1 rounded-lg text-xs font-medium transition-colors"
                         title={t('adminJobs.deleteTitle')}
                       >
                         <Trash2 size={13} /> {t('common.delete')}
@@ -261,7 +261,7 @@ export default function JobsList() {
                 ) : (
                   <td className={col}>
                     <Link to={`/admin/jobs/${job.id}`}
-                      className="text-xs text-orange-400 hover:text-orange-300 font-medium transition">
+                      className="text-xs text-fg-orange-muted hover:text-fg-orange font-medium transition">
                       {t('common.view')} →
                     </Link>
                   </td>
@@ -274,7 +274,7 @@ export default function JobsList() {
 
       {/* Pagination */}
       {total > 25 && (
-        <div className="flex items-center justify-between mt-4 text-sm text-gray-400">
+        <div className="flex items-center justify-between mt-4 text-sm text-fg-gray-muted">
           <span>{t('adminJobs.pageTotal', { page: filters.page, total })}</span>
           <div className="flex gap-2">
             <button onClick={() => setPage(Math.max(1, filters.page - 1))}
@@ -299,24 +299,24 @@ export default function JobsList() {
             onClick={e => e.stopPropagation()}>
             <div className="flex items-center gap-3 mb-4">
               <div className="w-10 h-10 rounded-full bg-red-500/15 flex items-center justify-center flex-shrink-0">
-                <Trash2 size={18} className="text-red-400" />
+                <Trash2 size={18} className="text-fg-red-muted" />
               </div>
               <div>
                 <h3 className="font-bold text-white text-base">{t('adminJobs.deleteTitle')}</h3>
-                <p className="text-gray-400 text-sm">{t('adminJobs.deleteIrreversible')}</p>
+                <p className="text-fg-gray-muted text-sm">{t('adminJobs.deleteIrreversible')}</p>
               </div>
             </div>
 
             <div className="bg-gray-800 border border-gray-700 rounded-lg p-3 mb-4">
               <p className="text-white text-sm font-medium truncate">{deleting.title}</p>
-              <p className="text-gray-400 text-xs mt-0.5">
+              <p className="text-fg-gray-muted text-xs mt-0.5">
                 {deleting.client_name} · {(deleting.status || '').replace(/_/g,' ')}
               </p>
             </div>
 
             <div className="mb-4">
-              <label className="block text-sm font-medium text-gray-300 mb-1.5">
-                {t('adminJobs.deleteReason')} <span className="text-red-400">*</span>
+              <label className="block text-sm font-medium text-fg-gray mb-1.5">
+                {t('adminJobs.deleteReason')} <span className="text-fg-red-muted">*</span>
               </label>
               <textarea
                 rows={3}
@@ -325,12 +325,12 @@ export default function JobsList() {
                 placeholder={t('adminJobs.deleteReasonPlaceholder')}
                 className="w-full bg-gray-800 border border-gray-700 rounded-lg text-white text-sm p-2.5 placeholder-gray-500 focus:border-red-500 focus:outline-none resize-none"
               />
-              {deleteError && <p className="text-red-400 text-xs mt-1">{deleteError}</p>}
+              {deleteError && <p className="text-fg-red-muted text-xs mt-1">{deleteError}</p>}
             </div>
 
             <div className="flex gap-3">
               <button onClick={() => setDeleting(null)} disabled={deleteLoading}
-                className="flex-1 px-4 py-2 bg-gray-800 border border-gray-700 text-gray-300 rounded-lg text-sm font-medium hover:bg-gray-700 transition-colors disabled:opacity-50">
+                className="flex-1 px-4 py-2 bg-gray-800 border border-gray-700 text-fg-gray rounded-lg text-sm font-medium hover:bg-gray-700 transition-colors disabled:opacity-50">
                 {t('common.cancel')}
               </button>
               <button onClick={handleDeleteConfirm} disabled={deleteLoading || !deleteReason.trim()}

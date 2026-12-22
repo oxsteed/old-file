@@ -45,7 +45,7 @@ function ReasonModal({ tool, onConfirm, onClose, loading }) {
 
         <div className="mb-4">
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
-            {t('adminToolRentalModeration.reasonLabel')} <span className="text-red-400">*</span>
+            {t('adminToolRentalModeration.reasonLabel')} <span className="text-fg-red-muted">*</span>
           </label>
           <textarea
             rows={3}
@@ -54,7 +54,7 @@ function ReasonModal({ tool, onConfirm, onClose, loading }) {
             placeholder={t('adminToolRentalModeration.reasonPlaceholder')}
             className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm p-2.5 placeholder-gray-500 focus:border-orange-500 focus:outline-none resize-none"
           />
-          {error && <p className="text-red-400 text-xs mt-1">{error}</p>}
+          {error && <p className="text-fg-red-muted text-xs mt-1">{error}</p>}
         </div>
 
         <div className="flex gap-3">
@@ -253,7 +253,7 @@ export default function ToolRentalModeration() {
     <div className="p-6 lg:p-8">
       {/* Header */}
       <div className="flex items-center gap-3 mb-6">
-        <Wrench size={22} className="text-orange-400" />
+        <Wrench size={22} className="text-fg-orange-muted" />
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('adminToolRentalModeration.title')}</h1>
           <p className="text-gray-600 dark:text-gray-400 text-sm mt-0.5">{t('adminToolRentalModeration.listingsCount', { count: total })}</p>
@@ -350,7 +350,7 @@ export default function ToolRentalModeration() {
                   <td className={col}>
                     <span className={`px-2 py-0.5 rounded-full text-xs font-semibold ${
                       t.is_available
-                        ? 'bg-green-500/20 text-green-400'
+                        ? 'bg-green-500/20 text-fg-green-muted'
                         : 'bg-gray-500/20 text-gray-600 dark:text-gray-400'
                     }`}>
                       {t.is_available ? 'Available' : 'Hidden'}
@@ -371,8 +371,8 @@ export default function ToolRentalModeration() {
                         onClick={() => setToggling(t)}
                         className={`flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-medium transition ${
                           t.is_available
-                            ? 'bg-red-500/10 text-red-400 hover:bg-red-500/20'
-                            : 'bg-green-500/10 text-green-400 hover:bg-green-500/20'
+                            ? 'bg-red-500/10 text-fg-red-muted hover:bg-red-500/20'
+                            : 'bg-green-500/10 text-fg-green-muted hover:bg-green-500/20'
                         }`}
                       >
                         {t.is_available

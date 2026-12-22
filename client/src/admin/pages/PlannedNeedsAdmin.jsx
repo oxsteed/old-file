@@ -15,10 +15,10 @@ const TERMINAL = ['cancelled', 'completed', 'regenerated'];
 
 function statusBadge(status) {
   switch (status) {
-    case 'activating_soon': return 'bg-orange-500/20 text-orange-400';
-    case 'published':       return 'bg-blue-500/20 text-blue-400';
-    case 'cancelled':       return 'bg-red-500/20 text-red-400';
-    case 'completed':       return 'bg-green-500/20 text-green-400';
+    case 'activating_soon': return 'bg-orange-500/20 text-fg-orange-muted';
+    case 'published':       return 'bg-blue-500/20 text-fg-blue-muted';
+    case 'cancelled':       return 'bg-red-500/20 text-fg-red-muted';
+    case 'completed':       return 'bg-green-500/20 text-fg-green-muted';
     default:                return 'bg-gray-500/20 text-gray-600 dark:text-gray-400';
   }
 }
@@ -75,7 +75,7 @@ function ActionModal({ item, actionType, onConfirm, onClose, loading }) {
 
         {isCancel && item.published_job_id && (
           <div className="mb-4 p-3 bg-yellow-900/30 border border-yellow-700/40 rounded-lg">
-            <p className="text-yellow-300 text-xs">
+            <p className="text-fg-yellow text-xs">
               {t('adminPlannedNeeds.publishedJobWarning', { id: item.published_job_id })}
             </p>
           </div>
@@ -83,7 +83,7 @@ function ActionModal({ item, actionType, onConfirm, onClose, loading }) {
 
         <div className="mb-4">
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
-            {t('adminPlannedNeeds.reasonLabel')} <span className="text-red-400">*</span>
+            {t('adminPlannedNeeds.reasonLabel')} <span className="text-fg-red-muted">*</span>
           </label>
           <textarea
             rows={3}
@@ -92,7 +92,7 @@ function ActionModal({ item, actionType, onConfirm, onClose, loading }) {
             placeholder={t('adminPlannedNeeds.reasonPlaceholder')}
             className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm p-2.5 placeholder-gray-500 focus:border-orange-500 focus:outline-none resize-none"
           />
-          {error && <p className="text-red-400 text-xs mt-1">{error}</p>}
+          {error && <p className="text-fg-red-muted text-xs mt-1">{error}</p>}
         </div>
 
         <div className="flex gap-3">
@@ -194,7 +194,7 @@ export default function PlannedNeedsAdmin() {
     <div className="p-6 lg:p-8">
       {/* Header */}
       <div className="flex items-center gap-3 mb-6">
-        <ClipboardList size={22} className="text-orange-400" />
+        <ClipboardList size={22} className="text-fg-orange-muted" />
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('adminPlannedNeeds.title')}</h1>
           <p className="text-gray-600 dark:text-gray-400 text-sm mt-0.5">{t('adminPlannedNeeds.recordsCount', { count: total })}</p>
@@ -283,7 +283,7 @@ export default function PlannedNeedsAdmin() {
                       {n.status === 'activating_soon' && (
                         <button
                           onClick={() => setModal({ item: n, actionType: 'cancel-autopublish' })}
-                          className="px-2.5 py-1.5 bg-yellow-900/40 text-yellow-400 hover:bg-yellow-900/70 text-xs font-medium rounded-lg transition whitespace-nowrap"
+                          className="px-2.5 py-1.5 bg-yellow-900/40 text-fg-yellow-muted hover:bg-yellow-900/70 text-xs font-medium rounded-lg transition whitespace-nowrap"
                         >
                           {t('adminPlannedNeeds.cancelAutopublish')}
                         </button>
@@ -291,7 +291,7 @@ export default function PlannedNeedsAdmin() {
                       {!TERMINAL.includes(n.status) && (
                         <button
                           onClick={() => setModal({ item: n, actionType: 'force-cancel' })}
-                          className="px-2.5 py-1.5 bg-red-500/10 text-red-400 hover:bg-red-500/20 text-xs font-medium rounded-lg transition whitespace-nowrap"
+                          className="px-2.5 py-1.5 bg-red-500/10 text-fg-red-muted hover:bg-red-500/20 text-xs font-medium rounded-lg transition whitespace-nowrap"
                         >
                           {t('adminPlannedNeeds.forceCancel')}
                         </button>

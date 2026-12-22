@@ -102,10 +102,10 @@ export default function AuditLogUserActions() {
       <div className="flex items-start justify-between mb-6">
         <div className="flex items-center gap-3">
           <div className="p-2 rounded-md bg-orange-900/40 border border-orange-800">
-            <ScrollText size={20} className="text-orange-400" />
+            <ScrollText size={20} className="text-fg-orange-muted" />
           </div>
           <div>
-            <h1 className="text-xl font-semibold text-gray-100">{t('adminUserActionsAuditTitle')}</h1>
+            <h1 className="text-xl font-semibold text-fg-gray-strong">{t('adminUserActionsAuditTitle')}</h1>
             <p className="text-sm text-gray-600 dark:text-gray-400">
               {t('adminUserActionsAuditSubtitle')}
             </p>
@@ -114,7 +114,7 @@ export default function AuditLogUserActions() {
         <button
           onClick={handleExport}
           disabled={exporting || logs.length === 0}
-          className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-gray-100 disabled:opacity-50"
+          className="inline-flex items-center gap-2 px-3 py-2 rounded-md text-sm font-medium bg-gray-100 dark:bg-gray-800 hover:bg-gray-200 dark:hover:bg-gray-700 text-fg-gray-strong disabled:opacity-50"
         >
           {exporting ? <Loader2 size={14} className="animate-spin" /> : <Download size={14} />}
           {t('adminLegal.audit.exportCsv')}
@@ -163,11 +163,11 @@ export default function AuditLogUserActions() {
                       {ts(l.created_at)}
                     </td>
                     <td className="px-4 py-3">
-                      <div className="text-gray-100">{l.admin_name || '-'}</div>
+                      <div className="text-fg-gray-strong">{l.admin_name || '-'}</div>
                       <div className="text-xs text-gray-500">{l.admin_email}</div>
                     </td>
                     <td className="px-4 py-3">
-                      <div className="text-gray-100">{l.target_name || '-'}</div>
+                      <div className="text-fg-gray-strong">{l.target_name || '-'}</div>
                       <div className="text-xs text-gray-500">{l.target_email}</div>
                     </td>
                     <td className="px-4 py-3">
@@ -179,10 +179,10 @@ export default function AuditLogUserActions() {
                       {l.field_name || '-'}
                     </td>
                     <td className="px-4 py-3 text-xs">
-                      <div className="text-red-300 line-through max-w-xs truncate">
+                      <div className="text-fg-red line-through max-w-xs truncate">
                         {l.old_value ?? '-'}
                       </div>
-                      <div className="text-green-300 max-w-xs truncate">
+                      <div className="text-fg-green max-w-xs truncate">
                         {l.new_value ?? '-'}
                       </div>
                     </td>
@@ -191,7 +191,7 @@ export default function AuditLogUserActions() {
                     </td>
                     <td className="px-4 py-3">
                       {l.user_notified ? (
-                        <span className="px-2 py-0.5 text-xs rounded-full bg-green-900 text-green-300">
+                        <span className="px-2 py-0.5 text-xs rounded-full bg-green-900 text-fg-green">
                           {t('common.yes')}
                         </span>
                       ) : (

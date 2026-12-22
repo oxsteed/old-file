@@ -287,7 +287,7 @@ function ModalContent({
             </div>
             <div className="attention-modal__body">
               <div className="attention-state" role="alert">
-                <ShieldAlert size={32} className="text-red-500" aria-hidden="true" />
+                <ShieldAlert size={32} className="text-fg-red-muted" aria-hidden="true" />
                 <p className="attention-state__title">{t('actions.accessRevoked')}</p>
                 <button type="button" className="attention-btn" onClick={() => attemptNav('close')} data-track="ui.eb29fcce7d.4">
                   {t('actions.close')}

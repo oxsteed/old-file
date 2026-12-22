@@ -1,16 +1,27 @@
-// Contrast Phase 0 gate (contrast-design-system-spec.md sections 4 and 9).
-// 1. Verifies the light remap in src/index.css covers every pale hue/level
-//    with a value >=4.5:1 on white and same-hue tints, and that declared
+// Contrast gate (contrast-design-system-spec.md sections 4, 7 and 9;
+// Phase 3 migration D-2620..D-2625).
+// 1. Verifies the legacy light remap in src/index.css still covers every
+//    pale hue/level (Phase 5 deletes it in slices; until then it protects
+//    text-white, background flips and dark: pairs), and that declared
 //    dark islands restore the original pale values.
-// 2. Ratchet: counts pale text occurrences in component code; the count may
-//    only fall from scripts/contrastBaseline.json. New occurrences fail.
-import { readFileSync, readdirSync, statSync } from 'node:fs';
+// 2. Foreground tokens: every --fg-{hue}[-strong|-muted] tier passes
+//    4.5:1 on its declared surfaces in light and dark, the island block
+//    resolves to the dark values, and tailwind.config.js exposes every
+//    tier as a text-fg-* utility.
+// 3. Zero ban (ratchet baseline deleted at zero in Phase 3): no pale
+//    text class (50-400 any hue, 500 chromatic), no legacy
+//    placeholder-{hue}-{50-400}, and no dynamically constructed pale
+//    class in component code. dark: variants are the correct pairing
+//    and stay allowed. Fix: text-fg-{hue}[-strong|-muted], a tone
+//    primitive (Chip/Badge/StatusPill/Alert), or data-surface="inverse"
+//    for a declared dark island.
+import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const css = readFileSync(join(root, 'src/index.css'), 'utf8');
-const baseline = JSON.parse(readFileSync(join(root, 'scripts/contrastBaseline.json'), 'utf8'));
+const tailwindConfig = readFileSync(join(root, 'tailwind.config.js'), 'utf8');
 
 const HUES = ['red','orange','amber','yellow','lime','green','emerald','teal','cyan','sky','blue','indigo','violet','purple','fuchsia','pink','rose','brand'];
 const failures = [];
@@ -57,9 +68,39 @@ if (!css.includes('.via-slate-900\\/50')) failures.push('missing via-slate alpha
 if (!css.includes('[data-surface="inverse"] .bg-brand-900')) failures.push('missing brand island restore');
 if (!css.includes(':disabled { opacity: 0.85')) failures.push('missing disabled legibility floor');
 
-// Ratchet scan: per-file pale text counts may only fall. Variant-aware
-// (hover/focus/placeholder/responsive), dark: variants excluded, CSS included.
-const pale = /(?<![\w-])(?:(?:hover|focus|focus-visible|group-hover|placeholder|disabled|sm|md|lg|xl):)*text-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|brand|slate|gray|zinc|neutral|stone)-(?:50|100|200|300|400)\b/g;
+// Foreground token verification (D-2620/D-2621). Declaration order in
+// index.css: dark :root, light html:not(.dark), island override.
+const FG_HUES = [...HUES, 'slate', 'gray', 'zinc', 'neutral', 'stone'];
+const LIGHT_SURFACES = [[255,255,255], [248,250,252], [241,245,249], [226,232,240]];
+const DARK_SURFACES = [[10,15,26], [17,24,39], [26,34,53], [35,45,66]];
+let fgChecked = 0;
+for (const hue of FG_HUES) {
+  for (const tier of ['-strong', '', '-muted']) {
+    const name = `--fg-${hue}${tier}`;
+    const values = [...css.matchAll(new RegExp(`${name}:(#[0-9a-f]{6})`, 'gi'))].map((m) => m[1].toLowerCase());
+    if (values.length !== 3) { failures.push(`${name} must be declared in dark, light and island blocks, found ${values.length}`); continue; }
+    const [dark, light, island] = values;
+    if (island !== dark) failures.push(`${name} island value ${island} must equal dark value ${dark}`);
+    for (const bg of LIGHT_SURFACES) {
+      const ratio = contrast(light, bg);
+      if (ratio < 4.5) failures.push(`${name} light ${light} is ${ratio.toFixed(2)}:1 on rgb(${bg}), below 4.5:1`);
+    }
+    for (const bg of DARK_SURFACES) {
+      const ratio = contrast(dark, bg);
+      if (ratio < 4.5) failures.push(`${name} dark ${dark} is ${ratio.toFixed(2)}:1 on rgb(${bg}), below 4.5:1`);
+    }
+    if (!tailwindConfig.includes(`'${hue}${tier}': 'var(${name})'`)) {
+      failures.push(`tailwind.config.js must expose text-fg-${hue}${tier} as var(${name})`);
+    }
+    fgChecked += 1;
+  }
+}
+if (existsSync(join(root, 'scripts/contrastBaseline.json'))) {
+  failures.push('contrastBaseline.json must stay deleted: Phase 3 reached zero, the ban is absolute');
+}
+
+// Zero ban scan: variant-aware, dark: variants excluded, CSS included.
+const pale = /(?<![\w:-])(?:(?:hover|focus|focus-visible|group-hover|placeholder|disabled|sm|md|lg|xl):)*text-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|brand|slate|gray|zinc|neutral|stone)-(?:50|100|200|300|400)\b|(?<![\w:-])(?:(?:hover|focus|focus-visible|group-hover|placeholder|disabled|sm|md|lg|xl):)*text-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|brand)-500\b|(?<![\w:-])placeholder-(?:red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose|brand|slate|gray|zinc|neutral|stone)-(?:50|100|200|300|400)\b|text-\$\{[^}]*\}-(?:50|100|200|300|400|500)\b/g;
 let count = 0; const perFile = {};
 function walk(dir) {
   for (const name of readdirSync(dir)) {
@@ -68,19 +109,16 @@ function walk(dir) {
     if (!/\.(jsx|tsx|js|ts|css)$/.test(name)) continue;
     const rel = path.slice(root.length);
     if (rel === 'src/index.css') continue; // remap definitions themselves
-    const text = readFileSync(path, 'utf8').replace(/dark:(?:[a-z-]+:)*text-[a-z]+-(?:50|100|200|300|400)\b/g, '');
-    const hits = text.match(pale)?.length || 0;
-    if (hits) { count += hits; perFile[rel] = hits; }
+    const text = readFileSync(path, 'utf8').replace(/dark:(?:[a-z-]+:)*text-[a-z]+-(?:50|100|200|300|400|500)\b/g, '');
+    const hits = text.match(pale) || [];
+    if (hits.length) { count += hits.length; perFile[rel] = hits; }
   }
 }
 walk(join(root, 'src'));
-const baselineTotal = Object.values(baseline.perFile).reduce((a, b) => a + b, 0);
 for (const [file, hits] of Object.entries(perFile)) {
-  const allowed = baseline.perFile[file] || 0;
-  if (hits > allowed) failures.push(`pale text ratchet: ${file} has ${hits}, baseline ${allowed}. Use a 700-level light value with a dark: variant, or declare a dark island with data-surface="inverse".`);
+  failures.push(`pale text ban: ${file} has ${hits.length} (${[...new Set(hits)].slice(0, 5).join(', ')}). Use text-fg-{hue}[-strong|-muted], a tone primitive, or declare a dark island with data-surface="inverse".`);
 }
 // Alpha saturated bases (blue family) escape the solid white-text restore.
-for (const [file, hits] of Object.entries(perFile)) { void file; void hits; }
 {
   const alphaSat = /bg-(?:blue|indigo|violet|purple)-(?:600|700)\/(?:80|85|90|95)\b[^"']*text-white/g;
   const walkAlpha = (dir) => {
@@ -94,7 +132,7 @@ for (const [file, hits] of Object.entries(perFile)) { void file; void hits; }
   };
   walkAlpha(join(root, 'src'));
 }
-console.log(`contrast gate: pale text occurrences ${count} (baseline ${baselineTotal}), hues checked ${HUES.length}`);
+console.log(`contrast gate: pale text occurrences ${count} (zero ban), fg tiers checked ${fgChecked}, hues checked ${HUES.length}`);
 if (failures.length) {
   console.error(failures.map((f) => `FAIL ${f}`).join('\n'));
   process.exit(1);

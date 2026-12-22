@@ -38,7 +38,7 @@ function StatePill({ value, t }) {
 function ErrorNote({ message }) {
   if (!message) return null;
   return (
-    <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+    <div className="mb-4 rounded-lg border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
       {message}
     </div>
   );
@@ -80,7 +80,7 @@ export default function StatementOperations() {
         <div>
           <div className="flex items-center gap-3">
             <div className="rounded-xl border border-orange-500/20 bg-orange-500/10 p-2">
-              <Layers size={19} className="text-orange-400" />
+              <Layers size={19} className="text-fg-orange-muted" />
             </div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('statementOps.title')}</h1>
           </div>
@@ -194,7 +194,7 @@ function RunsTab({ t, canOperate, onLoaded }) {
                   <tr className="border-t border-gray-200 dark:border-gray-800 hover:bg-white/50 dark:hover:bg-gray-900/50">
                     <td className="px-4 py-3">
                       <button type="button" onClick={() => setExpandedId(expandedId === run.runId ? null : run.runId)}
-                        className="font-mono text-orange-300 hover:text-orange-200" title={run.runId}>
+                        className="font-mono text-fg-orange hover:text-fg-orange-strong" title={run.runId}>
                         {shortId(run.runId)}
                       </button>
                     </td>
@@ -211,14 +211,14 @@ function RunsTab({ t, canOperate, onLoaded }) {
                       {canOperate && run.state === 'running' && (
                         <button type="button"
                           onClick={() => setConfirm({ runId: run.runId, verb: 'pause' })}
-                          className="inline-flex items-center gap-1 rounded-lg border border-amber-600/40 bg-amber-600/10 px-2.5 py-1 text-xs text-amber-300 hover:bg-amber-600/20">
+                          className="inline-flex items-center gap-1 rounded-lg border border-amber-600/40 bg-amber-600/10 px-2.5 py-1 text-xs text-fg-amber hover:bg-amber-600/20">
                           <Pause size={12} />{t('statementOps.pause')}
                         </button>
                       )}
                       {canOperate && run.state === 'paused' && (
                         <button type="button"
                           onClick={() => setConfirm({ runId: run.runId, verb: 'resume' })}
-                          className="inline-flex items-center gap-1 rounded-lg border border-green-600/40 bg-green-600/10 px-2.5 py-1 text-xs text-green-300 hover:bg-green-600/20">
+                          className="inline-flex items-center gap-1 rounded-lg border border-green-600/40 bg-green-600/10 px-2.5 py-1 text-xs text-fg-green hover:bg-green-600/20">
                           <Play size={12} />{t('statementOps.resume')}
                         </button>
                       )}
@@ -334,7 +334,7 @@ function RunDetail({ runId, t, canOperate, onChanged }) {
             <tbody>
               {detail.failures.map((f) => (
                 <tr key={f.jobId} className="border-t border-gray-200 dark:border-gray-800">
-                  <td className="px-3 py-2 font-mono text-orange-300" title={f.jobId}>{shortId(f.jobId)}</td>
+                  <td className="px-3 py-2 font-mono text-fg-orange" title={f.jobId}>{shortId(f.jobId)}</td>
                   <td className="px-3 py-2 text-gray-700 dark:text-gray-300">{f.leaseOwner || '-'}</td>
                   <td className="px-3 py-2 text-gray-700 dark:text-gray-300 max-w-xs truncate" title={f.lastError || ''}>{f.lastError || '-'}</td>
                   <td className="px-3 py-2 font-mono text-gray-600 dark:text-gray-400 max-w-xs truncate" title={f.correlationId || ''}>{f.correlationId || '-'}</td>
@@ -344,7 +344,7 @@ function RunDetail({ runId, t, canOperate, onChanged }) {
                   <td className="px-3 py-2 text-right">
                     {canOperate && (f.state === 'failed' || f.state === 'dead_letter') && (
                       <button type="button" onClick={() => setConfirmRetry(f.jobId)}
-                        className="inline-flex items-center gap-1 rounded-lg border border-blue-600/40 bg-blue-600/10 px-2.5 py-1 text-xs text-blue-300 hover:bg-blue-600/20">
+                        className="inline-flex items-center gap-1 rounded-lg border border-blue-600/40 bg-blue-600/10 px-2.5 py-1 text-xs text-fg-blue hover:bg-blue-600/20">
                         <RotateCcw size={12} />{t('statementOps.retry')}
                       </button>
                     )}
@@ -416,7 +416,7 @@ function FailureRow({ f, t, canOperate, onRetry }) {
   const retryable = canOperate && f.type === 'generation' && (f.state === 'failed' || f.state === 'dead_letter');
   return (
     <tr className="border-t border-gray-200 dark:border-gray-800 hover:bg-white/50 dark:hover:bg-gray-900/50">
-      <td className="px-4 py-3 font-mono text-orange-300" title={ref}>{shortId(ref)}</td>
+      <td className="px-4 py-3 font-mono text-fg-orange" title={ref}>{shortId(ref)}</td>
       <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{t(`statementOps.failureType_${f.type}`, { defaultValue: f.type })}</td>
       <td className="px-4 py-3 text-gray-700 dark:text-gray-300 max-w-xs truncate" title={detail || ''}>{detail || '-'}</td>
       <td className="px-4 py-3">{state ? <StatePill value={state} t={t} /> : <span className="text-gray-500">-</span>}</td>
@@ -425,7 +425,7 @@ function FailureRow({ f, t, canOperate, onRetry }) {
       <td className="px-4 py-3 text-right">
         {retryable && (
           <button type="button" onClick={() => onRetry(f.jobId)}
-            className="inline-flex items-center gap-1 rounded-lg border border-blue-600/40 bg-blue-600/10 px-2.5 py-1 text-xs text-blue-300 hover:bg-blue-600/20">
+            className="inline-flex items-center gap-1 rounded-lg border border-blue-600/40 bg-blue-600/10 px-2.5 py-1 text-xs text-fg-blue hover:bg-blue-600/20">
             <RotateCcw size={12} />{t('statementOps.retry')}
           </button>
         )}
@@ -586,7 +586,7 @@ function AmendmentsTab({ t, canDecide, onLoaded }) {
         {['proposed', 'approved', 'rejected', ''].map((s) => (
           <button key={s || 'all'} type="button"
             onClick={() => { setPage(1); setStatus(s); }}
-            className={`rounded-lg px-3 py-1.5 text-xs border ${status === s ? 'border-orange-500/50 bg-orange-500/10 text-orange-300' : 'border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'}`}>
+            className={`rounded-lg px-3 py-1.5 text-xs border ${status === s ? 'border-orange-500/50 bg-orange-500/10 text-fg-orange' : 'border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'}`}>
             {s === '' ? t('statementOps.all') : t(`statementOps.amendmentStatus_${s}`, { defaultValue: s })}
           </button>
         ))}
@@ -614,7 +614,7 @@ function AmendmentsTab({ t, canDecide, onLoaded }) {
             <tbody>
               {items.map((p) => (
                 <tr key={p.id} className="border-t border-gray-200 dark:border-gray-800 hover:bg-white/50 dark:hover:bg-gray-900/50">
-                  <td className="px-4 py-3 font-mono text-orange-300" title={p.id}>{shortId(p.id)}</td>
+                  <td className="px-4 py-3 font-mono text-fg-orange" title={p.id}>{shortId(p.id)}</td>
                   <td className="px-4 py-3 font-mono text-gray-600 dark:text-gray-400 max-w-xs truncate" title={p.issuanceKey}>{p.issuanceKey}</td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300 max-w-xs truncate" title={p.reason}>{p.reason}</td>
                   <td className="px-4 py-3 font-mono text-gray-600 dark:text-gray-400" title={p.proposedBy}>{shortId(p.proposedBy)}</td>
@@ -624,11 +624,11 @@ function AmendmentsTab({ t, canDecide, onLoaded }) {
                     {canDecide && p.status === 'proposed' && (
                       <>
                         <button type="button" onClick={() => setConfirm({ id: p.id, verb: 'approve' })}
-                          className="mr-2 inline-flex items-center gap-1 rounded-lg border border-green-600/40 bg-green-600/10 px-2.5 py-1 text-xs text-green-300 hover:bg-green-600/20">
+                          className="mr-2 inline-flex items-center gap-1 rounded-lg border border-green-600/40 bg-green-600/10 px-2.5 py-1 text-xs text-fg-green hover:bg-green-600/20">
                           <CheckCircle2 size={12} />{t('statementOps.approve')}
                         </button>
                         <button type="button" onClick={() => setConfirm({ id: p.id, verb: 'reject' })}
-                          className="inline-flex items-center gap-1 rounded-lg border border-red-600/40 bg-red-600/10 px-2.5 py-1 text-xs text-red-300 hover:bg-red-600/20">
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-600/40 bg-red-600/10 px-2.5 py-1 text-xs text-fg-red hover:bg-red-600/20">
                           <Ban size={12} />{t('statementOps.reject')}
                         </button>
                       </>
@@ -707,7 +707,7 @@ function SnapshotsTab({ t, canDecide, onLoaded }) {
         {['pending', 'approved', 'rejected', ''].map((s) => (
           <button key={s || 'all'} type="button"
             onClick={() => { setPage(1); setStatus(s); }}
-            className={`rounded-lg px-3 py-1.5 text-xs border ${status === s ? 'border-orange-500/50 bg-orange-500/10 text-orange-300' : 'border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'}`}>
+            className={`rounded-lg px-3 py-1.5 text-xs border ${status === s ? 'border-orange-500/50 bg-orange-500/10 text-fg-orange' : 'border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'}`}>
             {s === '' ? t('statementOps.all') : t(`statementOps.snapshotStatus_${s}`)}
           </button>
         ))}
@@ -737,7 +737,7 @@ function SnapshotsTab({ t, canDecide, onLoaded }) {
             <tbody>
               {items.map((s) => (
                 <tr key={s.id} className="border-t border-gray-200 dark:border-gray-800 hover:bg-white/50 dark:hover:bg-gray-900/50">
-                  <td className="px-4 py-3 font-mono text-orange-300" title={s.id}>{shortId(s.id)}</td>
+                  <td className="px-4 py-3 font-mono text-fg-orange" title={s.id}>{shortId(s.id)}</td>
                   <td className="px-4 py-3 font-mono text-gray-600 dark:text-gray-400 max-w-xs truncate" title={s.issuanceKey}>{s.issuanceKey}</td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300">{PRODUCT_LABEL_KEYS[s.product] ? t(PRODUCT_LABEL_KEYS[s.product]) : s.product}</td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300 whitespace-nowrap">{s.period?.from} – {s.period?.to}</td>
@@ -752,11 +752,11 @@ function SnapshotsTab({ t, canDecide, onLoaded }) {
                     {canDecide && s.approval?.status === 'pending' && !s.amendment?.pending && !s.amendment?.superseded && (
                       <>
                         <button type="button" onClick={() => setConfirm({ id: s.id, verb: 'approve' })}
-                          className="mr-2 inline-flex items-center gap-1 rounded-lg border border-green-600/40 bg-green-600/10 px-2.5 py-1 text-xs text-green-300 hover:bg-green-600/20">
+                          className="mr-2 inline-flex items-center gap-1 rounded-lg border border-green-600/40 bg-green-600/10 px-2.5 py-1 text-xs text-fg-green hover:bg-green-600/20">
                           <CheckCircle2 size={12} />{t('statementOps.approve')}
                         </button>
                         <button type="button" onClick={() => setConfirm({ id: s.id, verb: 'reject' })}
-                          className="inline-flex items-center gap-1 rounded-lg border border-red-600/40 bg-red-600/10 px-2.5 py-1 text-xs text-red-300 hover:bg-red-600/20">
+                          className="inline-flex items-center gap-1 rounded-lg border border-red-600/40 bg-red-600/10 px-2.5 py-1 text-xs text-fg-red hover:bg-red-600/20">
                           <Ban size={12} />{t('statementOps.reject')}
                         </button>
                       </>
@@ -860,7 +860,7 @@ function ReportsTab({ t, onLoaded }) {
           {['open', 'under_review', 'resolved', 'closed', ''].map((s) => (
             <button key={s || 'all'} type="button"
               onClick={() => { setPage(1); setStatus(s); }}
-              className={`rounded-lg px-3 py-1.5 text-xs border ${status === s ? 'border-orange-500/50 bg-orange-500/10 text-orange-300' : 'border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'}`}>
+              className={`rounded-lg px-3 py-1.5 text-xs border ${status === s ? 'border-orange-500/50 bg-orange-500/10 text-fg-orange' : 'border-gray-300 dark:border-gray-700 bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700'}`}>
               {s === '' ? t('statementOps.all') : t(REPORT_STATUS_LABEL_KEYS[s])}
               {s !== '' && statusCounts[s] != null ? ` (${statusCounts[s]})` : ''}
             </button>
@@ -901,7 +901,7 @@ function ReportsTab({ t, onLoaded }) {
             <tbody>
               {items.map((r) => (
                 <tr key={r.reportId} className="border-t border-gray-200 dark:border-gray-800 hover:bg-white/50 dark:hover:bg-gray-900/50">
-                  <td className="px-4 py-3 font-mono text-orange-300" title={r.reportId}>{shortId(r.reportId)}</td>
+                  <td className="px-4 py-3 font-mono text-fg-orange" title={r.reportId}>{shortId(r.reportId)}</td>
                   <td className="px-4 py-3 text-gray-700 dark:text-gray-300 max-w-xs truncate" title={r.reporterId || ''}>
                     {r.reporterName || (r.reporterId ? shortId(r.reporterId) : '-')}
                   </td>
@@ -1060,8 +1060,8 @@ function AlertsTab({ t, onLoaded }) {
         <p className="text-gray-600 dark:text-gray-400 text-sm">{t('statementOps.loading')}</p>
       ) : alerts.length === 0 ? (
         <div className="rounded-xl border border-green-600/30 bg-green-600/10 px-4 py-6 text-center">
-          <CheckCircle2 size={22} className="mx-auto mb-2 text-green-400" />
-          <p className="text-sm text-green-300">{t('statementOps.alertsEmpty')}</p>
+          <CheckCircle2 size={22} className="mx-auto mb-2 text-fg-green-muted" />
+          <p className="text-sm text-fg-green">{t('statementOps.alertsEmpty')}</p>
         </div>
       ) : (
         <div className="space-y-3">
@@ -1072,7 +1072,7 @@ function AlertsTab({ t, onLoaded }) {
                   {t(`statementOps.severity_${a.severity}`, { defaultValue: a.severity })}
                 </span>
                 <span className="font-mono text-xs text-gray-500">{a.code}</span>
-                <span className="text-sm font-semibold text-gray-100">{a.title}</span>
+                <span className="text-sm font-semibold text-fg-gray-strong">{a.title}</span>
               </div>
               <p className="text-sm text-gray-700 dark:text-gray-300">{a.detail}</p>
               {a.recommendedAction && (

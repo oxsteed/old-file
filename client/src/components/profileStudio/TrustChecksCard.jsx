@@ -21,26 +21,26 @@ export default function TrustChecksCard({ idVerified = false, bgChecked = false 
       <p className="text-sm font-semibold text-white mb-3">{t('profileStudio.trustTitle')}</p>
       <ul className="space-y-2 text-sm">
         <li className="flex items-center justify-between gap-3">
-          <span className="text-gray-300">
+          <span className="text-fg-gray">
             {checks.id === 'verified'
               ? t('profileStudio.trustIdVerified')
               : t('profileStudio.trustIdNotVerified')}
           </span>
           {checks.id === 'verified' ? (
-            <span className="font-semibold text-emerald-400" aria-label={t('profileStudio.trustIdVerified')}>✓</span>
+            <span className="font-semibold text-fg-emerald-muted" aria-label={t('profileStudio.trustIdVerified')}>✓</span>
           ) : (
-            <Link to="/verify-identity" data-track="ui.a2689a9b2f.1" className="font-semibold text-orange-400 underline hover:text-orange-300">
+            <Link to="/verify-identity" data-track="ui.a2689a9b2f.1" className="font-semibold text-fg-orange-muted underline hover:text-fg-orange">
               {t('helperDashboard.verifyId')}
             </Link>
           )}
         </li>
         <li className="flex items-center justify-between gap-3">
-          <span className="text-gray-300">
+          <span className="text-fg-gray">
             {checks.background === 'verified'
               ? t('profileStudio.trustBgChecked')
               : t('profileStudio.trustBgPending')}
           </span>
-          <span className={`font-semibold ${checks.background === 'verified' ? 'text-emerald-400' : 'text-amber-400'}`}>
+          <span className={`font-semibold ${checks.background === 'verified' ? 'text-fg-emerald-muted' : 'text-fg-amber-muted'}`}>
             {checks.background === 'verified' ? '✓' : '…'}
           </span>
         </li>

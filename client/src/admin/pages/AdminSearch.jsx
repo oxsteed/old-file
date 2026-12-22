@@ -52,15 +52,15 @@ function UserResults({ users }) {
             {(u.first_name?.[0] || '?').toUpperCase()}
           </div>
           <div className="flex-1 min-w-0">
-            <p className="text-sm font-medium text-gray-900 dark:text-white truncate group-hover:text-orange-300 transition">
+            <p className="text-sm font-medium text-gray-900 dark:text-white truncate group-hover:text-fg-orange transition">
               {u.first_name} {u.last_name}
             </p>
             <p className="text-xs text-gray-600 dark:text-gray-400 truncate">{u.email}</p>
           </div>
           <div className="flex items-center gap-2 shrink-0">
             <Badge text={u.role} colorClass="bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300" />
-            {u.is_banned  && <Badge text={t('adminSearch.badgeBanned')}   colorClass="bg-red-900 text-red-300" />}
-            {!u.is_active && <Badge text={t('adminSearch.badgeInactive')} colorClass="bg-yellow-900 text-yellow-300" />}
+            {u.is_banned  && <Badge text={t('adminSearch.badgeBanned')}   colorClass="bg-red-900 text-fg-red" />}
+            {!u.is_active && <Badge text={t('adminSearch.badgeInactive')} colorClass="bg-yellow-900 text-fg-yellow" />}
             <span className="text-xs text-gray-500">{ts(u.created_at)}</span>
           </div>
         </Link>
@@ -73,10 +73,10 @@ function JobResults({ jobs }) {
   const { t } = useTranslation();
   if (!jobs?.length) return <Empty />;
   const STATUS_COLOR = {
-    published:   'bg-green-900 text-green-300',
-    in_progress: 'bg-blue-900 text-blue-300',
+    published:   'bg-green-900 text-fg-green',
+    in_progress: 'bg-blue-900 text-fg-blue',
     completed:   'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300',
-    cancelled:   'bg-red-900 text-red-300',
+    cancelled:   'bg-red-900 text-fg-red',
   };
   return (
     <div className="divide-y divide-gray-200 dark:divide-gray-800">
@@ -88,7 +88,7 @@ function JobResults({ jobs }) {
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-gray-900 dark:text-white truncate group-hover:text-orange-300 transition">{j.title}</p>
+              <p className="text-sm font-medium text-gray-900 dark:text-white truncate group-hover:text-fg-orange transition">{j.title}</p>
               <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
                 {j.client_name} · {j.location_city}{j.location_state ? `, ${j.location_state}` : ''}
               </p>
@@ -132,11 +132,11 @@ function DisputeResults({ disputes }) {
   const { t } = useTranslation();
   if (!disputes?.length) return <Empty />;
   const STATUS_COLOR = {
-    open:         'bg-yellow-900 text-yellow-300',
-    under_review: 'bg-blue-900 text-blue-300',
-    escalated:    'bg-orange-900 text-orange-300',
-    resolved_poster: 'bg-green-900 text-green-300',
-    resolved_helper: 'bg-green-900 text-green-300',
+    open:         'bg-yellow-900 text-fg-yellow',
+    under_review: 'bg-blue-900 text-fg-blue',
+    escalated:    'bg-orange-900 text-fg-orange',
+    resolved_poster: 'bg-green-900 text-fg-green',
+    resolved_helper: 'bg-green-900 text-fg-green',
     closed:       'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400',
   };
   return (
@@ -149,7 +149,7 @@ function DisputeResults({ disputes }) {
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-gray-900 dark:text-white truncate group-hover:text-orange-300 transition">
+              <p className="text-sm font-medium text-gray-900 dark:text-white truncate group-hover:text-fg-orange transition">
                 {d.job_title}
               </p>
               <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
@@ -166,7 +166,7 @@ function DisputeResults({ disputes }) {
             {d.description}
           </p>
           {d.refund_amount && (
-            <p className="text-xs text-blue-400 mt-0.5">{t('adminSearch.refundLabel')} {money(d.refund_amount)}</p>
+            <p className="text-xs text-fg-blue-muted mt-0.5">{t('adminSearch.refundLabel')} {money(d.refund_amount)}</p>
           )}
         </Link>
       ))}
@@ -177,13 +177,13 @@ function DisputeResults({ disputes }) {
 function PaymentResults({ payments }) {
   if (!payments?.length) return <Empty />;
   const STATUS_COLOR = {
-    pending:    'bg-yellow-900 text-yellow-300',
-    authorized: 'bg-blue-900 text-blue-300',
-    captured:   'bg-green-900 text-green-300',
-    released:   'bg-green-900 text-green-300',
-    refunded:   'bg-orange-900 text-orange-300',
-    disputed:   'bg-red-900 text-red-300',
-    failed:     'bg-red-900 text-red-400',
+    pending:    'bg-yellow-900 text-fg-yellow',
+    authorized: 'bg-blue-900 text-fg-blue',
+    captured:   'bg-green-900 text-fg-green',
+    released:   'bg-green-900 text-fg-green',
+    refunded:   'bg-orange-900 text-fg-orange',
+    disputed:   'bg-red-900 text-fg-red',
+    failed:     'bg-red-900 text-fg-red-muted',
   };
   return (
     <div className="divide-y divide-gray-200 dark:divide-gray-800">
@@ -228,16 +228,16 @@ function SupportResults({ tickets }) {
   };
   const PRIORITY_COLOR = {
     low:    'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400',
-    normal: 'bg-blue-900 text-blue-300',
-    high:   'bg-orange-900 text-orange-300',
-    urgent: 'bg-red-900 text-red-300',
+    normal: 'bg-blue-900 text-fg-blue',
+    high:   'bg-orange-900 text-fg-orange',
+    urgent: 'bg-red-900 text-fg-red',
   };
   const STATUS_COLOR = {
-    open:         'bg-yellow-900 text-yellow-300',
-    assigned:     'bg-blue-900 text-blue-300',
-    in_progress:  'bg-blue-900 text-blue-300',
-    waiting_user: 'bg-purple-900 text-purple-300',
-    resolved:     'bg-green-900 text-green-300',
+    open:         'bg-yellow-900 text-fg-yellow',
+    assigned:     'bg-blue-900 text-fg-blue',
+    in_progress:  'bg-blue-900 text-fg-blue',
+    waiting_user: 'bg-purple-900 text-fg-purple',
+    resolved:     'bg-green-900 text-fg-green',
     closed:       'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400',
   };
   return (
@@ -250,7 +250,7 @@ function SupportResults({ tickets }) {
         >
           <div className="flex items-start justify-between gap-3">
             <div className="flex-1 min-w-0">
-              <p className="text-sm font-medium text-gray-900 dark:text-white truncate group-hover:text-orange-300 transition">
+              <p className="text-sm font-medium text-gray-900 dark:text-white truncate group-hover:text-fg-orange transition">
                 #{t.ticket_number} · {t.subject}
               </p>
               <p className="text-xs text-gray-600 dark:text-gray-400 mt-0.5">
@@ -285,7 +285,7 @@ function ReviewResults({ reviews }) {
               </p>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              <span className="text-yellow-400 text-xs font-semibold">{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</span>
+              <span className="text-fg-yellow-muted text-xs font-semibold">{'★'.repeat(r.rating)}{'☆'.repeat(5 - r.rating)}</span>
               {!r.is_public && <Badge text={t('adminSearch.badgeHidden')} colorClass="bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400" />}
               <span className="text-xs text-gray-500">{ts(r.created_at)}</span>
             </div>
@@ -302,9 +302,9 @@ function ReviewResults({ reviews }) {
 function BidResults({ bids }) {
   if (!bids?.length) return <Empty />;
   const STATUS_COLOR = {
-    pending:   'bg-yellow-900 text-yellow-300',
-    accepted:  'bg-green-900 text-green-300',
-    rejected:  'bg-red-900 text-red-300',
+    pending:   'bg-yellow-900 text-fg-yellow',
+    accepted:  'bg-green-900 text-fg-green',
+    rejected:  'bg-red-900 text-fg-red',
     withdrawn: 'bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-400',
     expired:   'bg-gray-200 dark:bg-gray-700 text-gray-500',
   };
@@ -387,14 +387,14 @@ const ENTITY_GRANT_REQUIREMENTS = {
 };
 
 const getTypeMeta = (t) => ({
-  users:           { icon: User,          label: t('adminSearch.typeUsers'),           color: 'text-blue-400'   },
-  jobs:            { icon: Briefcase,     label: t('adminSearch.typeJobs'),            color: 'text-green-400'  },
-  messages:        { icon: MessageSquare, label: t('adminSearch.typeMessages'),        color: 'text-purple-400' },
-  disputes:        { icon: AlertTriangle, label: t('adminSearch.typeDisputes'),        color: 'text-orange-400' },
-  payments:        { icon: CreditCard,    label: t('adminSearch.typePayments'),        color: 'text-emerald-400'},
-  support_tickets: { icon: LifeBuoy,      label: t('adminSearch.typeSupportTickets'),  color: 'text-sky-400'    },
-  reviews:         { icon: Star,          label: t('adminSearch.typeReviews'),         color: 'text-yellow-400' },
-  bids:            { icon: Gavel,         label: t('adminSearch.typeBids'),            color: 'text-rose-400'   },
+  users:           { icon: User,          label: t('adminSearch.typeUsers'),           color: 'text-fg-blue-muted'   },
+  jobs:            { icon: Briefcase,     label: t('adminSearch.typeJobs'),            color: 'text-fg-green-muted'  },
+  messages:        { icon: MessageSquare, label: t('adminSearch.typeMessages'),        color: 'text-fg-purple-muted' },
+  disputes:        { icon: AlertTriangle, label: t('adminSearch.typeDisputes'),        color: 'text-fg-orange-muted' },
+  payments:        { icon: CreditCard,    label: t('adminSearch.typePayments'),        color: 'text-fg-emerald-muted'},
+  support_tickets: { icon: LifeBuoy,      label: t('adminSearch.typeSupportTickets'),  color: 'text-fg-sky-muted'    },
+  reviews:         { icon: Star,          label: t('adminSearch.typeReviews'),         color: 'text-fg-yellow-muted' },
+  bids:            { icon: Gavel,         label: t('adminSearch.typeBids'),            color: 'text-fg-rose-muted'   },
 });
 
 const RESULT_COMPONENT = {
@@ -737,7 +737,7 @@ export default function AdminSearch() {
       {/* Loading */}
       {loading && (
         <div className="flex items-center justify-center py-12">
-          <Loader2 size={24} className="animate-spin text-orange-400" />
+          <Loader2 size={24} className="animate-spin text-fg-orange-muted" />
         </div>
       )}
 
@@ -756,7 +756,7 @@ export default function AdminSearch() {
             {t('adminSearch.resultsFor', { count: results.total, query: results.query })}
           </p>
           {unavailableSources.length > 0 && (
-            <p className="mb-4 rounded-lg border border-yellow-700/50 bg-yellow-900/20 px-3 py-2 text-xs text-yellow-200" role="alert">
+            <p className="mb-4 rounded-lg border border-yellow-700/50 bg-yellow-900/20 px-3 py-2 text-xs text-fg-yellow-strong" role="alert">
               {t('adminSearch.sourcesUnavailable', { sources: unavailableSources.join(', ') })}
             </p>
           )}

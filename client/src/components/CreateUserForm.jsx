@@ -157,28 +157,28 @@ export default function CreateUserForm({ onCreated, onCancel }) {
   };
 
   const fieldErr = (k) => errors[k]
-    ? <p className="text-xs text-red-400 mt-1">{errors[k]}</p>
+    ? <p className="text-xs text-fg-red-muted mt-1">{errors[k]}</p>
     : null;
 
   const inputCls =
     'w-full px-3 py-2 rounded-md bg-gray-900 border border-gray-700 ' +
-    'text-gray-100 placeholder-gray-500 focus:outline-none ' +
+    'text-fg-gray-strong placeholder-gray-500 focus:outline-none ' +
     'focus:border-orange-500 focus:ring-1 focus:ring-orange-500';
 
-  const labelCls = 'block text-xs font-medium text-gray-400 mb-1';
+  const labelCls = 'block text-xs font-medium text-fg-gray-muted mb-1';
   const isLogisticsEmployeeType = ['employee', 'operations_employee', 'compliance_employee'].includes(form.account_type);
 
   return (
     <form onSubmit={handleSubmit} className="space-y-6">
       {serverError && (
-        <div className="flex items-start gap-2 p-3 rounded-md bg-red-950 border border-red-800 text-red-300 text-sm">
+        <div className="flex items-start gap-2 p-3 rounded-md bg-red-950 border border-red-800 text-fg-red text-sm">
           <AlertCircle size={16} className="flex-shrink-0 mt-0.5" />
           <span>{serverError}</span>
         </div>
       )}
 
       {success && (
-        <div className="flex items-start gap-2 p-3 rounded-md bg-green-950 border border-green-800 text-green-300 text-sm">
+        <div className="flex items-start gap-2 p-3 rounded-md bg-green-950 border border-green-800 text-fg-green text-sm">
           <CheckCircle2 size={16} className="flex-shrink-0 mt-0.5" />
           <span>{success}</span>
         </div>
@@ -186,7 +186,7 @@ export default function CreateUserForm({ onCreated, onCancel }) {
 
       {/* Identity */}
       <section>
-        <h3 className="text-sm font-semibold text-gray-200 mb-3">{t('adminCreateUser.identity')}</h3>
+        <h3 className="text-sm font-semibold text-fg-gray-strong mb-3">{t('adminCreateUser.identity')}</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className={labelCls}>{t('adminCreateUser.firstNameRequired')}</label>
@@ -262,7 +262,7 @@ export default function CreateUserForm({ onCreated, onCancel }) {
 
       {/* Location */}
       <section>
-        <h3 className="text-sm font-semibold text-gray-200 mb-3">{t('adminCreateUser.location')}</h3>
+        <h3 className="text-sm font-semibold text-fg-gray-strong mb-3">{t('adminCreateUser.location')}</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mb-4">
           <div>
             <label className={labelCls}>{t('adminCreateUser.countryRequired')}</label>
@@ -318,7 +318,7 @@ export default function CreateUserForm({ onCreated, onCancel }) {
 
       {isLogisticsEmployeeType && (
         <section>
-          <h3 className="text-sm font-semibold text-gray-200 mb-3">{t('adminCreateUser.internalWorkspace')}</h3>
+          <h3 className="text-sm font-semibold text-fg-gray-strong mb-3">{t('adminCreateUser.internalWorkspace')}</h3>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
             <div>
               <label className={labelCls}>{t('adminCreateUser.logisticsRole')}</label>
@@ -344,7 +344,7 @@ export default function CreateUserForm({ onCreated, onCancel }) {
 
       {/* Account */}
       <section>
-        <h3 className="text-sm font-semibold text-gray-200 mb-3">{t('adminCreateUser.account')}</h3>
+        <h3 className="text-sm font-semibold text-fg-gray-strong mb-3">{t('adminCreateUser.account')}</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           <div>
             <label className={labelCls}>{t('adminCreateUser.accountTypeRequired')}</label>
@@ -393,14 +393,14 @@ export default function CreateUserForm({ onCreated, onCancel }) {
             attests here, with the ID shown; the record is saved with the
             admin, the time, and the note. */}
         <div className="mt-4">
-          <h4 className="text-sm font-medium text-gray-200 mb-1">{t('adminCreateUser.inPersonVerification')}</h4>
+          <h4 className="text-sm font-medium text-fg-gray-strong mb-1">{t('adminCreateUser.inPersonVerification')}</h4>
           <p className="text-xs text-gray-500 mb-3">{t('adminCreateUser.inPersonVerificationHint')}</p>
           <div className="space-y-3">
             {VERIFICATION_TYPES.map(({ key, labelKey }) => {
               const entry = form.in_person_verification[key];
               return (
                 <div key={key} className="rounded-md border border-gray-800 p-3">
-                  <label className="inline-flex items-center gap-2 text-sm text-gray-300">
+                  <label className="inline-flex items-center gap-2 text-sm text-fg-gray">
                     <input
                       type="checkbox"
                       checked={entry.verified}
@@ -465,7 +465,7 @@ export default function CreateUserForm({ onCreated, onCancel }) {
             type="button"
             onClick={onCancel}
             disabled={submitting}
-            className="px-4 py-2 rounded-md text-sm text-gray-300 hover:text-white"
+            className="px-4 py-2 rounded-md text-sm text-fg-gray hover:text-white"
           >
             {t('common.cancel')}
           </button>

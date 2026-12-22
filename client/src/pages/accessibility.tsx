@@ -20,7 +20,7 @@ export default function AccessibilityPage({ embedded = false }: { embedded?: boo
       embedded={embedded}
     >
       <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('accessibilityPage.sections.commitment')}
         </h2>
         <p className="mb-3">
@@ -29,7 +29,7 @@ export default function AccessibilityPage({ embedded = false }: { embedded?: boo
       </section>
 
       <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('accessibilityPage.sections.conformance')}
         </h2>
         <p className="mb-3">
@@ -38,7 +38,7 @@ export default function AccessibilityPage({ embedded = false }: { embedded?: boo
       </section>
 
       <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('accessibilityPage.sections.measures')}
         </h2>
         <ul className="list-disc ms-5 space-y-2 mb-3">
@@ -49,7 +49,7 @@ export default function AccessibilityPage({ embedded = false }: { embedded?: boo
       </section>
 
       <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('accessibilityPage.sections.feedback')}
         </h2>
         <p className="mb-3">
@@ -59,7 +59,7 @@ export default function AccessibilityPage({ embedded = false }: { embedded?: boo
           {t('accessibilityPage.emailLabel')}
           <a
             href="mailto:support@oxsteed.com"
-            className="text-orange-400 underline" data-track="ui.ce4ad80600.1"
+            className="text-fg-orange-muted underline" data-track="ui.ce4ad80600.1"
           >
             support@oxsteed.com
           </a>

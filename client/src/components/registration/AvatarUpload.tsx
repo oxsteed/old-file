@@ -34,7 +34,7 @@ export default function AvatarUpload({ onFileSelect }: Props) {
         {preview ? (
           <img src={preview} alt={t('register.profilePreviewAlt')} className="absolute inset-0 w-full h-full object-cover" />
         ) : (
-          <User size={28} className="text-gray-500 group-hover:text-gray-400 transition-colors" strokeWidth={1.5} />
+          <User size={28} className="text-gray-500 group-hover:text-fg-gray-muted transition-colors" strokeWidth={1.5} />
         )}
         <input
           ref={inputRef}
@@ -53,7 +53,7 @@ export default function AvatarUpload({ onFileSelect }: Props) {
         <button
           type="button"
           onClick={trigger}
-          className="inline-flex items-center gap-1 text-xs font-medium text-orange-500 hover:bg-orange-500/10 rounded px-1.5 py-0.5 mt-1 transition-colors w-fit"
+          className="inline-flex items-center gap-1 text-xs font-medium text-fg-orange-muted hover:bg-orange-500/10 rounded px-1.5 py-0.5 mt-1 transition-colors w-fit"
         >
           <Upload size={12} />
           {t('register.uploadPhoto')}
