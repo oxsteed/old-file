@@ -1,6 +1,7 @@
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { sendEmail, sendEmailBatch } = require('../utils/email');
+const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { purgeStaleDigestQueueRows, purgeUserDigestQueueRows, recordDigestDeliveryAttempt } = require('../services/digestDelivery');
 const { mapBounded } = require('../utils/boundedBatch');
 const crypto = require('crypto');
@@ -197,10 +198,12 @@ async function processSingleUserDigest(userId, digestType, { prepareOnly = false
     // pattern as broadcasts/reengagement. Best-effort: a token failure
     // sends the digest without the headers rather than dropping it.
     let unsubscribeHeaders = null;
+    let unsubscribeUrl = null;
     try {
       const token = await generateUnsubscribeToken(userId, 'bulk');
       if (token) {
         const oneClickUrl = absoluteUrl(`/api/notifications/email/unsubscribe-one-click?token=${token}`);
+        unsubscribeUrl = oneClickUrl;
         unsubscribeHeaders = {
           'List-Unsubscribe': `<${oneClickUrl}>`,
           'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click',
@@ -215,6 +218,8 @@ async function processSingleUserDigest(userId, digestType, { prepareOnly = false
       text: digestText,
       html: digestHtml,
       idempotencyKey: `email-digest:${digestType}:${userId}:${window}`,
+      language,
+      ...(unsubscribeUrl ? { unsubscribeUrl } : {}),
       ...(unsubscribeHeaders ? { headers: unsubscribeHeaders } : {}),
     };
     if (prepareOnly) {
@@ -260,55 +265,31 @@ function buildDigestEmailHtml(firstName, notifications, digestType, language = F
   const copy = DIGEST_COPY[lang] || DIGEST_COPY[FALLBACK_LANGUAGE];
   const frequencyText = digestType === 'daily' ? copy.daily : copy.weekly;
   const safeName = firstName || 'there';
-  const notificationCenterLink = `<a href="${absoluteUrl('/settings/notifications')}" style="color: #3b82f6;">${escapeHtml(copy.notificationCenter)}</a>`;
-  const direction = lang === 'ar' ? 'rtl' : 'ltr';
-  const textAlign = lang === 'ar' ? 'right' : 'left';
   const dateFormatter = new Intl.DateTimeFormat(lang, {
     dateStyle: 'medium',
     timeStyle: 'short',
   });
+  // D-2722: notification cards ride inside the shared branded layout
+  // (brand orange, dark-mode callout classes) instead of the digest's
+  // own blue document skin.
   const notificationsHtml = notifications.map(n => `
-    <div style="margin: 15px 0; padding: 15px; border-left: 4px solid #3b82f6; background-color: #f0f9ff;">
-      <p style="margin: 0; font-weight: bold; color: #333;">${escapeHtml(n.title)}</p>
-      <p style="margin: 5px 0 0; color: #666;">${escapeHtml(n.body || n.message || '')}</p>
-      <p style="margin: 5px 0 0; font-size: 12px; color: #999;">
-        ${dateFormatter.format(new Date(n.created_at))}
-      </p>
-    </div>
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" class="email-callout email-callout-neutral" style="margin:0 0 12px;border:1px solid #e2e8f0;border-inline-start:4px solid #f97316;border-radius:12px;background:#f8fafc;"><tr><td style="padding:14px 16px;">
+      <p class="email-callout-title" style="margin:0;font-size:15px;font-weight:700;color:#0f172a;">${escapeHtml(n.title)}</p>
+      <p class="email-callout-body" style="margin:5px 0 0;font-size:14px;line-height:1.55;color:#475569;">${escapeHtml(n.body || n.message || '')}</p>
+      <p class="email-muted" style="margin:5px 0 0;font-size:12px;color:#64748b;">${dateFormatter.format(new Date(n.created_at))}</p>
+    </td></tr></table>
   `).join('');
+  const manageSentence = interpolate(escapeHtml(copy.manageSentence), {
+    notificationCenterLink: `<a href="${absoluteUrl('/settings/notifications')}" style="color:#c2410c;">${escapeHtml(copy.notificationCenter)}</a>`,
+  });
 
-  return `
-    <!DOCTYPE html>
-    <html lang="${lang}" dir="${direction}">
-    <head>
-      <meta charset="UTF-8">
-      <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    </head>
-    <body style="font-family: Arial, sans-serif; color: #333; direction: ${direction}; text-align: ${textAlign};">
-      <div style="max-width: 600px; margin: 0 auto; padding: 20px;">
-        <div style="text-align: center; margin-bottom: 20px;">
-          <h1 style="margin: 0; color: #1f2937;">${escapeHtml(interpolate(copy.title, { frequency: frequencyText }))}</h1>
-        </div>
-
-        <p>${escapeHtml(interpolate(copy.greeting, { name: safeName }))}</p>
-
-        <p>${escapeHtml(interpolate(copy.intro, { frequency: frequencyText }))}</p>
-
-        <div style="margin: 20px 0;">
-          ${notificationsHtml}
-        </div>
-
-        <p>${interpolate(escapeHtml(copy.manageSentence), { notificationCenterLink })}</p>
-
-        <hr style="margin: 20px 0; border: none; border-top: 1px solid #e5e7eb;">
-
-        <p style="font-size: 12px; color: #999; text-align: center;">
-          © ${new Date().getFullYear()} OxSteed. <a href="${absoluteUrl('/settings/notifications')}" style="color: #3b82f6; text-decoration: none;">${escapeHtml(copy.managePreferences)}</a>
-        </p>
-      </div>
-    </body>
-    </html>
-  `;
+  return renderOxSteedEmail({
+    language: lang,
+    title: interpolate(copy.title, { frequency: frequencyText }),
+    intro: `${interpolate(copy.greeting, { name: safeName })}\n\n${interpolate(copy.intro, { frequency: frequencyText })}`,
+    bodyHtml: `${notificationsHtml}<p class="email-paragraph" style="margin:16px 0 0;font-size:15px;line-height:1.6;">${manageSentence}</p>`,
+    footerLinks: [{ label: copy.managePreferences, url: '/settings/notifications' }],
+  }).html;
 }
 
 function getDigestWindowKey(date, digestType) {

@@ -22,6 +22,7 @@ const crypto = require('crypto');
 const pool = require('../../db');
 const logger = require('../../utils/logger');
 const { formatMoney } = require('../../validation/money');
+const { renderOxSteedEmail } = require('../../utils/emailTemplate');
 
 const LANGS = Object.freeze(['en', 'es', 'fr', 'ht', 'ar']);
 const INTL_LOCALE = Object.freeze({ en: 'en-US', es: 'es', fr: 'fr', ht: 'fr-HT', ar: 'ar' });
@@ -153,10 +154,6 @@ function formatDate(value, lang) {
   return new Intl.DateTimeFormat(INTL_LOCALE[lang] || 'en-US', { year: 'numeric', month: 'long', day: 'numeric', timeZone: 'UTC' }).format(d);
 }
 
-function escapeHtml(text) {
-  return String(text).replace(/[&<>"']/g, (ch) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
-}
-
 /**
  * N11 (D-733): the in-app row used to hardcode action_url '/wallet' for
  * every notice key. Most keys genuinely live in the wallet — the payout
@@ -217,10 +214,14 @@ function renderNotice(key, language, params = {}, override = null) {
   const fill = (text) => text.replace(/\{(\w+)\}/g, (_, k) => (values[k] === undefined || values[k] === null ? '' : String(values[k])));
   const subject = fill(subjectTpl);
   const text = fill(bodyTpl);
-  const dir = lang === 'ar' ? 'rtl' : 'ltr';
-  const html = `<!doctype html><html lang="${lang}" dir="${dir}"><body style="font-family:Arial,sans-serif;line-height:1.5;text-align:start">`
-    + `<h2 style="margin:0 0 12px">${escapeHtml(subject)}</h2><p style="margin:0">${escapeHtml(text)}</p>`
-    + '<p style="margin-block-start:24px;color:#666;font-size:12px">OxSteed</p></body></html>';
+  // D-2722: branded layout; subject and plain text are unchanged, so
+  // legal wording and operator overrides render exactly as written.
+  const html = renderOxSteedEmail({
+    language: lang,
+    eyebrow: 'OXSTEED CREDIT',
+    title: subject,
+    intro: text,
+  }).html;
   return { subject, text, html, lang };
 }
 
@@ -293,7 +294,7 @@ async function sendUserNotice({ userId, key, params = {}, idempotencyKey, db = p
     }
     if (!user.email) return { sent: false, error: 'no_email', inApp, notificationId };
     const { sendEmail } = require('../../utils/email');
-    const result = await sendEmail({ to: user.email, subject: notice.subject, text: notice.text, html: notice.html, idempotencyKey });
+    const result = await sendEmail({ to: user.email, subject: notice.subject, text: notice.text, html: notice.html, idempotencyKey, language: lang });
     const sent = Boolean(result && result.success);
     if (notificationId) {
       try {

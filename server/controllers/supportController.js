@@ -13,10 +13,10 @@ const { maskEmail } = require('../utils/directQuote');
 const { AppError } = require('../middleware/errorHandler');
 const { resolveScope, userLocationScopeClause } = require('../utils/scopeFilter');
 const { userMatchesAnyRegion, resolvePermissionScope } = require('../middleware/regionAuth');
-const escapeHtml = require('../utils/escapeHtml');
 const { absoluteUrl } = require('../utils/publicSiteUrl');
 const { transitionTicket } = require('../services/supportTicketLifecycleService');
 const { ticketEmail } = require('../utils/supportTicketEmail');
+const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const { scheduleSupportMessageNotifications, SUPPORT_STAFF_ALERT_LIMIT } = require('../services/supportNotificationService');
 const { MAX_IMAGE_BASE64_CHARS } = require('../constants/supportChatLimits');
 const { hasGlobalGrant } = require('../middleware/adminAuth');
@@ -107,31 +107,29 @@ async function fetchTicketRow(ticketId) {
           supportAdmins.push(admin);
         }
       }
-      await Promise.all(supportAdmins.map((admin) =>
-        sendEmail({
+      // D-2722: branded layout with detail rows. ADM-033 still holds:
+      // guest-controlled name/subject/first_name go through the
+      // renderer's escaping, never raw interpolation.
+      await Promise.all(supportAdmins.map((admin) => {
+        const rendered = renderOxSteedEmail({
+          eyebrow: 'OXSTEED SUPPORT',
+          title: 'New Support Ticket',
+          intro: `Hi ${admin.first_name || 'there'},\n\nA new support ticket has been opened and needs review.`,
+          details: [
+            { label: 'Ticket number', value: `#${ticket.ticket_number}` },
+            { label: 'Subject', value: ticket.subject },
+            { label: 'Priority', value: ticket.priority },
+            { label: 'Requester', value: `${ticket.name} (${ticket.email})` },
+          ],
+          cta: { label: 'View in Admin Dashboard', url: absoluteUrl('/support/agent') },
+        });
+        return sendEmail({
           to: admin.email,
           subject: `[Ticket #${ticket.ticket_number}] New support ticket opened`,
-          // ADM-033: ticket.name / ticket.subject / admin.first_name are
-          // guest-controlled; escape before interpolating into HTML email.
-          html: `
-            <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;">
-              <h2 style="color:#ea580c;">New Support Ticket</h2>
-              <p>Hi ${escapeHtml(admin.first_name) || 'there'},</p>
-              <p>A new support ticket has been opened and needs review.</p>
-              <table style="border:1px solid #e5e7eb;border-radius:8px;padding:16px;width:100%;margin:16px 0;">
-                <tr><td style="color:#6b7280;width:140px;">Ticket number</td>
-                    <td style="font-weight:bold;">#${ticket.ticket_number}</td></tr>
-                <tr><td style="color:#6b7280;">Subject</td>
-                    <td>${escapeHtml(ticket.subject)}</td></tr>
-                <tr><td style="color:#6b7280;">Priority</td>
-                    <td style="text-transform:capitalize;">${escapeHtml(ticket.priority)}</td></tr>
-                <tr><td style="color:#6b7280;">Requester</td>
-                    <td>${escapeHtml(ticket.name)} (${escapeHtml(ticket.email)})</td></tr>
-              </table>
-              <p><a href="${absoluteUrl('/support/agent')}" style="color:#ea580c;">View in Admin Dashboard</a></p>
-            </div>`,
-        }).catch((err) => { logger.error('Failed to email admin about new ticket', { err, admin: maskEmail(admin.email) }); })
-      ));
+          html: rendered.html,
+          text: rendered.text,
+        }).catch((err) => { logger.error('Failed to email admin about new ticket', { err, admin: maskEmail(admin.email) }); });
+      }));
     } catch (err) {
       logger.error('Failed to notify admins by email about new ticket', { err });
     }
@@ -174,28 +172,30 @@ async function announceNewSupportTicket({ ticket, userId, name, email, messageId
     logger.warn('Failed to schedule new-ticket notifications', { err: err.message, ticketId: ticket.id });
   }
 
-  // Confirmation email to the user
-  // ADM-033: escape the guest-supplied name/subject before embedding in HTML.
+  // Confirmation email to the user. D-2722: branded layout; ADM-033
+  // escaping is the renderer's, and a text part now ships too.
+  const receivedRendered = renderOxSteedEmail({
+    language: ticket.preferred_language,
+    eyebrow: 'OXSTEED SUPPORT',
+    title: 'We received your support request',
+    intro: `Hi ${name},\n\nWe've received your support request and a member of our team will be in touch soon.`,
+    details: [
+      { label: 'Ticket number', value: `#${ticket.ticket_number}` },
+      { label: 'Subject', value: ticket.subject },
+      { label: 'Priority', value: ticket.priority },
+    ],
+    notice: {
+      title: 'Keep this email',
+      body: `Ticket #${ticket.ticket_number} is your reference if you need to follow up.`,
+      tone: 'neutral',
+    },
+  });
   sendEmail({
     to: email,
     subject: `[Ticket #${ticket.ticket_number}] We received your support request`,
-    html: `
-        <div style="font-family:Arial,sans-serif;max-width:560px;margin:0 auto;">
-          <h2 style="color:#ea580c;">OxSteed Support</h2>
-          <p>Hi ${escapeHtml(name)},</p>
-          <p>We've received your support request and a member of our team will be in touch soon.</p>
-          <table style="border:1px solid #e5e7eb;border-radius:8px;padding:16px;width:100%;margin:16px 0;">
-            <tr><td style="color:#6b7280;width:140px;">Ticket number</td>
-                <td style="font-weight:bold;">#${ticket.ticket_number}</td></tr>
-            <tr><td style="color:#6b7280;">Subject</td>
-                <td>${escapeHtml(ticket.subject)}</td></tr>
-            <tr><td style="color:#6b7280;">Priority</td>
-                <td style="text-transform:capitalize;">${escapeHtml(ticket.priority)}</td></tr>
-          </table>
-          <p style="color:#6b7280;font-size:13px;">
-            Keep this email - ticket #${ticket.ticket_number} is your reference if you need to follow up.
-          </p>
-        </div>`,
+    html: receivedRendered.html,
+    text: receivedRendered.text,
+    language: ticket.preferred_language,
   }).catch(() => { /* non-fatal */ });
 
   // Item 10: the all-admin socket broadcast is dropped. The in-app leg

@@ -3,7 +3,7 @@
 
 const escapeHtml = require('./escapeHtml');
 const logger = require('./logger');
-const { renderOxSteedEmail } = require('./emailTemplate');
+const { renderOxSteedEmail, ensureBrandedEmail } = require('./emailTemplate');
 const { sanitizeDisplayName } = require('./sanitizeDisplayName');
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
@@ -1091,7 +1091,7 @@ if (RESEND_API_KEY && RESEND_API_KEY.startsWith('re_')) {
 // Dec 2 audit batch (B7): the sanitizer lives in utils/sanitizeDisplayName
 // (a dependency-free module) because utils/email.js is globally mocked in
 // the test setup; see that file for why.
-async function sendEmail({ to, subject, text, html, from, fromName, replyTo, idempotencyKey, headers, attachments }) {
+async function sendEmail({ to, subject, text, html, from, fromName, replyTo, idempotencyKey, headers, attachments, language, unsubscribeUrl }) {
   if (!emailConfigured) {
     // Review P3-844: in production a missing provider is an outage, not noise.
     if (process.env.NODE_ENV === 'production') {
@@ -1118,6 +1118,18 @@ async function sendEmail({ to, subject, text, html, from, fromName, replyTo, ide
   // Optional custom message headers (e.g. List-Unsubscribe for marketing
   // mail). Passed straight through to the Resend API.
   const customHeaders = headers && typeof headers === 'object' ? headers : null;
+  // D-2720: branding is a transport invariant. Any unbranded fragment,
+  // full document, or text-only body is unified into the branded
+  // layout here; already-branded mail passes through untouched.
+  // Subject, provided text, idempotency, headers, attachments and
+  // reply-to are preserved exactly as the caller set them.
+  const branded = ensureBrandedEmail({
+    subject: safeSubject,
+    html,
+    text,
+    language,
+    unsubscribeUrl,
+  });
 
   try {
     const response = await fetch('https://api.resend.com/emails', {
@@ -1132,8 +1144,8 @@ async function sendEmail({ to, subject, text, html, from, fromName, replyTo, ide
         from: `${senderName} <${senderEmail}>`,
         to: [to],
         subject: safeSubject,
-        text: String(text || ''),
-        html: String(html || ''),
+        text: branded.text,
+        html: branded.html,
         ...(safeReplyTo ? { reply_to: safeReplyTo } : {}),
         ...(customHeaders ? { headers: customHeaders } : {}),
         // Careers interview invites attach an .ics file ({ filename, content: base64 }).
@@ -1447,10 +1459,36 @@ async function sendEmailOrThrow(options) {
 async function sendEmailBatch(messages,{idempotencyKey}={}) {
   if(!Array.isArray(messages)||!messages.length||messages.length>100||!idempotencyKey)throw new Error('invalid_email_batch');
   if(!emailConfigured)throw new Error('email_not_configured');
+  // D-2720: batch mail gets the same transport branding as single
+  // sends, and only provider fields reach Resend. Internal caller
+  // fields (language, unsubscribeUrl, per-message idempotencyKey)
+  // are consumed here, never forwarded.
+  const normalized = messages.map((m) => {
+    const safeSubject = String(m?.subject || 'OxSteed').replace(/[\r\n]+/g, ' ').trim().slice(0, 200);
+    const branded = ensureBrandedEmail({
+      subject: safeSubject,
+      html: m?.html,
+      text: m?.text,
+      language: m?.language,
+      unsubscribeUrl: m?.unsubscribeUrl,
+    });
+    return {
+      from: `${FROM_NAME} <${FROM_EMAIL}>`,
+      to: m?.to,
+      subject: safeSubject,
+      text: branded.text,
+      html: branded.html,
+      ...(m?.headers && typeof m.headers === 'object' ? { headers: m.headers } : {}),
+      ...(Array.isArray(m?.attachments) && m.attachments.length ? { attachments: m.attachments.slice(0, 5) } : {}),
+      ...(typeof m?.replyTo === 'string' && /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(m.replyTo.trim())
+        ? { reply_to: m.replyTo.trim() }
+        : {}),
+    };
+  });
   const response=await fetch('https://api.resend.com/emails/batch',{
     method:'POST',redirect:'error',signal:AbortSignal.timeout(10000),
     headers:{Authorization:`Bearer ${RESEND_API_KEY}`,'Content-Type':'application/json','Idempotency-Key':idempotencyKey},
-    body:JSON.stringify(messages.map(m=>({...m,from:`${FROM_NAME} <${FROM_EMAIL}>`}))),
+    body:JSON.stringify(normalized),
   });
   if(!response.ok)throw new Error('email_batch_unavailable');
   const result=await response.json();

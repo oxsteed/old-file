@@ -1,3 +1,4 @@
+import { SkeletonList } from '../components/ui/Skeleton';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
@@ -733,14 +734,11 @@ export default function ActivityPage() {
                   {t('activity.feedDescription')}
                 </p>
               </div>
-              {loading ? (
-                <div className="h-9 w-9 rounded-full border-2 border-orange-500/20 border-t-orange-500 animate-spin" />
-              ) : null}
             </div>
 
             {loading ? (
-              <div className="ox-activity-panel rounded-3xl border p-8 text-center ox-activity-muted">
-                {t('activity.loading')}
+              <div className="ox-activity-panel rounded-3xl border p-8">
+                <SkeletonList count={5} />
               </div>
             ) : events.length ? (
               <div className="space-y-6">

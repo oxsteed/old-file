@@ -883,33 +883,30 @@ export default function BusinessProfilePage() {
       handleBookNow();
       return;
     }
+    // D-2723: the mode declares its route kind; every kind is a
+    // completable flow today (intake routes, post-job inquiry with
+    // the business attached, tool rentals, or direct booking).
     const behavior = getTemplateBehavior(activeTemplate);
-    if (behavior.primaryIntent === 'maintenance_request') {
-      navigate(`/business/${profileData.bizId || id}/maintenance-request`);
+    const bizId = profileData.bizId || id;
+    const intakeRoutes = {
+      maintenance: `/business/${bizId}/maintenance-request`,
+      trades: `/business/${bizId}/trades-request`,
+      beauty: `/business/${bizId}/beauty-intake`,
+      creative: `/business/${bizId}/creative-intake`,
+      professional: `/business/${bizId}/professional-intake`,
+      continuity: `/business/${bizId}/continuity-intake`,
+      toolRentals: '/tool-rentals',
+    };
+    if (intakeRoutes[behavior.routeKind]) {
+      navigate(intakeRoutes[behavior.routeKind]);
       return;
     }
-    if (behavior.primaryIntent === 'trades_diagnostic') {
-      navigate(`/business/${profileData.bizId || id}/trades-request`);
-      return;
-    }
-    if (behavior.primaryIntent === 'beauty_intake') {
-      navigate(`/business/${profileData.bizId || id}/beauty-intake`);
-      return;
-    }
-    if (behavior.primaryIntent === 'creative_intake') {
-      navigate(`/business/${profileData.bizId || id}/creative-intake`);
-      return;
-    }
-    if (behavior.primaryIntent === 'professional_intake') {
-      navigate(`/business/${profileData.bizId || id}/professional-intake`);
-      return;
-    }
-    if (behavior.primaryIntent === 'continuity_intake') {
-      navigate(`/business/${profileData.bizId || id}/continuity-intake`);
-      return;
-    }
-    if (behavior.primaryIntent === 'tool_rental') {
-      navigate('/tool-rentals');
+    if (behavior.routeKind === 'postJob') {
+      const params = new URLSearchParams({
+        businessId: bizId,
+        businessName: profileData.helper.businessName,
+      });
+      navigate(`/post-job?${params.toString()}`);
       return;
     }
     handleBookNow();
@@ -1034,8 +1031,8 @@ export default function BusinessProfilePage() {
               className="flex-1 py-3 min-h-[44px] rounded-xl bg-green-600 hover:bg-green-700 text-white font-semibold text-sm transition-colors shadow-lg shadow-green-600/20 active:bg-green-800"
               aria-label={t('businessProfile.bookBusinessAria')} data-track="ui.333d88ed82.3"
             >
-              {activeTemplate !== 'default' && templateBehavior.primaryCta
-                ? templateBehavior.primaryCta
+              {activeTemplate !== 'default'
+                ? t(templateBehavior.primaryCtaKey)
                 : t('businessProfile.bookNow')}
             </button>
             <button
@@ -1353,7 +1350,7 @@ export default function BusinessProfilePage() {
                 onBookNow={handleTemplatePrimaryAction}
                 onMessageHelper={handleOpenChat}
                 hasServices={services.length > 0}
-                primaryLabel={templateBehavior.primaryCta}
+                primaryLabel={t(templateBehavior.primaryCtaKey)}
                 allowPrimaryWithoutServices={templateBehavior.allowPrimaryWithoutServices}
               />
               {user && (

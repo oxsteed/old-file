@@ -30,6 +30,7 @@ test('account and business pages do not inherit helper work eligibility', () => 
     if (name === '../context/AuthContext') return { useAuth: () => ({ user, loading: false, verificationUnavailable, isOnboardingComplete: complete, isHelperOnboardingComplete: complete }) };
     if (name === '../utils/diditGate') return { diditGateSatisfied };
     if (name === '../utils/protectedRouteGates') return { isHelperOnboardingRedirectRequired };
+    if (name === './PageLoadingState') return { __esModule: true, default: function PageLoadingState() {} };
     if (name === './SessionRecoveryBoundary') return { __esModule: true, default: function SessionRecoveryBoundary() {} };
     return require(name);
   } });

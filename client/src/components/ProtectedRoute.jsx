@@ -3,6 +3,7 @@ import { useAuth } from '../context/AuthContext';
 import { diditGateSatisfied } from '../utils/diditGate';
 import { isHelperOnboardingRedirectRequired } from '../utils/protectedRouteGates';
 import SessionRecoveryBoundary from './SessionRecoveryBoundary';
+import PageLoadingState from './PageLoadingState';
 
 // Paths that are themselves part of the identity-verification flow and must
 // NOT trigger the Didit redirect (would create an infinite loop). Media keeps
@@ -23,11 +24,7 @@ export default function ProtectedRoute({ children, requiredRole, requireOnboarde
   const location = useLocation();
 
   if (loading) {
-    return (
-      <div className="flex items-center justify-center min-h-screen">
-        <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600" />
-      </div>
-    );
+    return <PageLoadingState />;
   }
 
   if (!user) {

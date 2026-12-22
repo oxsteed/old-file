@@ -2,6 +2,7 @@ const emailService = require('./emailService');
 const logger = require('../utils/logger');
 const { tNotif } = require('../utils/i18n');
 const { absoluteUrl } = require('../utils/publicSiteUrl');
+const { renderOxSteedEmail } = require('../utils/emailTemplate');
 
 const ALLOWED_LANGS = new Set(['en', 'es', 'fr', 'ht', 'ar']);
 const DEFAULT_LANGUAGE = 'en';
@@ -70,6 +71,20 @@ const LABELS = {
     ht: 'mache nou an',
     ar: 'سوقنا',
   },
+  reference: {
+    en: 'Reference',
+    fr: 'Référence',
+    es: 'Referencia',
+    ht: 'Referans',
+    ar: 'المرجع',
+  },
+  amountRecorded: {
+    en: 'Amount recorded',
+    fr: 'Montant enregistré',
+    es: 'Monto registrado',
+    ht: 'Montan ki anrejistre',
+    ar: 'المبلغ المسجل',
+  },
   bestRegards: {
     en: 'Best regards',
     fr: 'Cordialement',
@@ -106,21 +121,9 @@ function resolveLanguage(input) {
   return DEFAULT_LANGUAGE;
 }
 
-// Dec 2 audit batch (C7): escape exactly ONCE, at the HTML boundary.
-// translateBody vars are passed RAW and the composed body is escaped where
-// it is embedded in the template (<p>${escape(body)}</p>). Pre-escaping the
-// vars AND the body double-escapes: `&` renders literally as `&amp;` in
-// the inbox. Subjects are plain text and are never escaped for the same
-// reason.
-function escape(value) {
-  if (value === null || value === undefined) return '';
-  return String(value)
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/\"/g, '&quot;')
-    .replace(/'/g, '&#39;');
-}
+// Dec 2 audit batch (C7) + D-2722: translateBody vars are passed RAW;
+// the branded renderer escapes exactly once at the HTML boundary.
+// Subjects are plain text and are never escaped.
 
 function interpolate(template, vars = {}) {
   return String(template || '').replace(/%\{([^}]+)\}/g, (_, token) => {
@@ -157,79 +160,87 @@ function translateBody(type, languageCode, vars = {}) {
   return interpolate(translation.body, vars);
 }
 
+// D-2722: every booking mail renders through the shared branded
+// layout with real detail rows and one CTA; subjects and localized
+// body copy are unchanged, and a plain-text part now ships too.
+async function sendBookingEmail({ to, subject, title, language, firstName, body, details, cta }) {
+  const rendered = renderOxSteedEmail({
+    language,
+    title,
+    intro: `${localizeLabel('hi', language)} ${firstName || ''},\n\n${body}`,
+    details,
+    cta,
+    footerText: `${localizeLabel('bestRegards', language)}, ${localizeLabel('oxTeam', language)}`,
+  });
+  return emailService.send({
+    to,
+    subject,
+    html: rendered.html,
+    text: rendered.text,
+    language,
+  });
+}
+
+function bookingDetails(language, tool, startDate, endDate, totalPrice, extra = []) {
+  return [
+    { label: localizeLabel('tool', language), value: tool.name },
+    { label: localizeLabel('fromDate', language), value: startDate },
+    { label: localizeLabel('toDate', language), value: endDate },
+    { label: localizeLabel('totalPrice', language), value: `$${totalPrice}` },
+    ...extra,
+  ];
+}
+
+function myBookingsCta(language) {
+  return { label: localizeLabel('myBookings', language), url: absoluteUrl('/my-bookings') };
+}
+
 async function sendBookingConfirmation(booking, tool, customer, owner) {
   try {
     const customerLanguage = normalizeLanguage(customer && customer.preferred_language);
     const ownerLanguage = normalizeLanguage(owner && owner.preferred_language);
-
-    const startDate = formatDate(booking.start_date, customerLanguage);
-    const endDate = formatDate(booking.end_date, customerLanguage);
-    const ownerStartDate = formatDate(booking.start_date, ownerLanguage);
-    const ownerEndDate = formatDate(booking.end_date, ownerLanguage);
     const totalPrice = `${formatMoney(booking.total_price)}`;
 
-    const customerSubject = `${translateTitle('booking_confirmation', customerLanguage)} - ${tool.name}`;
-    const ownerSubject = `${translateTitle('booking_request_new', ownerLanguage)} - ${tool.name}`;
-
-    const customerBody = translateBody('booking_confirmation', customerLanguage, {
-      firstName: customer.first_name,
-      toolName: tool.name,
-      startDate,
-      endDate,
-      totalPrice,
-    });
-
-    const ownerBody = translateBody('booking_request_new', ownerLanguage, {
-      customerName: `${customer.first_name} ${customer.last_name || ''}`.trim() || customer.first_name,
-      toolName: tool.name,
-      startDate: ownerStartDate,
-      endDate: ownerEndDate,
-      totalPrice,
-    });
-
-    await emailService.send({
+    await sendBookingEmail({
       to: customer.email,
-      subject: customerSubject,
-      html: `
-        <h2>${escape(translateTitle('booking_confirmation', customerLanguage, { toolName: tool.name }))}</h2>
-        <p>${escape(localizeLabel('hi', customerLanguage))} ${escape(customer.first_name)},</p>
-        <p>${escape(customerBody)}</p>
-
-        <h3>${escape(localizeLabel('details', customerLanguage))}</h3>
-        <ul>
-          <li><strong>${escape(localizeLabel('tool', customerLanguage))}:</strong> ${escape(tool.name)}</li>
-          <li><strong>${escape(localizeLabel('fromDate', customerLanguage))}:</strong> ${escape(startDate)}</li>
-          <li><strong>${escape(localizeLabel('toDate', customerLanguage))}:</strong> ${escape(endDate)}</li>
-          <li><strong>${escape(localizeLabel('totalPrice', customerLanguage))}:</strong> $${escape(totalPrice)}</li>
-        </ul>
-
-        <p><a href="${absoluteUrl('/my-bookings')}">${escape(localizeLabel('myBookings', customerLanguage))}</a></p>
-
-        <p>${escape(localizeLabel('bestRegards', customerLanguage))},<br>${escape(localizeLabel('oxTeam', customerLanguage))}</p>
-      `,
+      subject: `${translateTitle('booking_confirmation', customerLanguage)} - ${tool.name}`,
+      title: translateTitle('booking_confirmation', customerLanguage, { toolName: tool.name }),
+      language: customerLanguage,
+      firstName: customer.first_name,
+      body: translateBody('booking_confirmation', customerLanguage, {
+        firstName: customer.first_name,
+        toolName: tool.name,
+        startDate: formatDate(booking.start_date, customerLanguage),
+        endDate: formatDate(booking.end_date, customerLanguage),
+        totalPrice,
+      }),
+      details: bookingDetails(customerLanguage, tool,
+        formatDate(booking.start_date, customerLanguage),
+        formatDate(booking.end_date, customerLanguage), totalPrice),
+      cta: myBookingsCta(customerLanguage),
     });
 
-    await emailService.send({
+    await sendBookingEmail({
       to: owner.email,
-      subject: ownerSubject,
-      html: `
-        <h2>${escape(translateTitle('booking_request_new', ownerLanguage, { toolName: tool.name }))}</h2>
-        <p>${escape(localizeLabel('hi', ownerLanguage))} ${escape(owner.first_name)},</p>
-        <p>${escape(ownerBody)}</p>
-
-        <h3>${escape(localizeLabel('details', ownerLanguage))}</h3>
-        <ul>
-          <li><strong>${escape(localizeLabel('tool', ownerLanguage))}:</strong> ${escape(tool.name)}</li>
-          <li><strong>${escape(localizeLabel('renter', ownerLanguage))}:</strong> ${escape(customer.first_name)} ${escape(customer.last_name || '')}</li>
-          <li><strong>${escape(localizeLabel('fromDate', ownerLanguage))}:</strong> ${escape(ownerStartDate)}</li>
-          <li><strong>${escape(localizeLabel('toDate', ownerLanguage))}:</strong> ${escape(ownerEndDate)}</li>
-          <li><strong>${escape(localizeLabel('totalPrice', ownerLanguage))}:</strong> $${escape(totalPrice)}</li>
-        </ul>
-
-        <p><a href="${absoluteUrl('/my-bookings')}">${escape(localizeLabel('myBookings', ownerLanguage))}</a></p>
-
-        <p>${escape(localizeLabel('bestRegards', ownerLanguage))},<br>${escape(localizeLabel('oxTeam', ownerLanguage))}</p>
-      `,
+      subject: `${translateTitle('booking_request_new', ownerLanguage)} - ${tool.name}`,
+      title: translateTitle('booking_request_new', ownerLanguage, { toolName: tool.name }),
+      language: ownerLanguage,
+      firstName: owner.first_name,
+      body: translateBody('booking_request_new', ownerLanguage, {
+        customerName: `${customer.first_name} ${customer.last_name || ''}`.trim() || customer.first_name,
+        toolName: tool.name,
+        startDate: formatDate(booking.start_date, ownerLanguage),
+        endDate: formatDate(booking.end_date, ownerLanguage),
+        totalPrice,
+      }),
+      details: [
+        { label: localizeLabel('tool', ownerLanguage), value: tool.name },
+        { label: localizeLabel('renter', ownerLanguage), value: `${customer.first_name} ${customer.last_name || ''}`.trim() },
+        { label: localizeLabel('fromDate', ownerLanguage), value: formatDate(booking.start_date, ownerLanguage) },
+        { label: localizeLabel('toDate', ownerLanguage), value: formatDate(booking.end_date, ownerLanguage) },
+        { label: localizeLabel('totalPrice', ownerLanguage), value: `$${totalPrice}` },
+      ],
+      cta: myBookingsCta(ownerLanguage),
     });
 
     logger.info('Booking confirmation emails sent', {
@@ -247,7 +258,6 @@ async function sendBookingApproved(booking, tool, customer, ownerLanguage = DEFA
     const startDate = formatDate(booking.start_date, language);
     const endDate = formatDate(booking.end_date, language);
     const totalPrice = `${formatMoney(booking.total_price)}`;
-    const subject = `${translateTitle('booking_approved', language)} - ${tool.name}`;
     const body = translateBody('booking_approved', language, {
       toolName: tool.name,
       firstName: customer.first_name,
@@ -256,24 +266,15 @@ async function sendBookingApproved(booking, tool, customer, ownerLanguage = DEFA
       totalPrice,
     });
 
-    await emailService.send({
+    await sendBookingEmail({
       to: customer.email,
-      subject,
-      html: `
-        <h2>${escape(translateTitle('booking_approved', language, { toolName: tool.name }))}</h2>
-        <p>${escape(localizeLabel('hi', language))} ${escape(customer.first_name)},</p>
-        <p>${escape(body || `Great news! Your booking for ${tool.name} has been approved.`)}</p>
-
-        <h3>${escape(localizeLabel('details', language))}</h3>
-        <ul>
-          <li><strong>${escape(localizeLabel('tool', language))}:</strong> ${escape(tool.name)}</li>
-          <li><strong>${escape(localizeLabel('fromDate', language))}:</strong> ${escape(startDate)}</li>
-          <li><strong>${escape(localizeLabel('toDate', language))}:</strong> ${escape(endDate)}</li>
-          <li><strong>${escape(localizeLabel('totalPrice', language))}:</strong> $${escape(totalPrice)}</li>
-        </ul>
-
-        <p>${escape(localizeLabel('bestRegards', language))},<br>${escape(localizeLabel('oxTeam', language))}</p>
-      `,
+      subject: `${translateTitle('booking_approved', language)} - ${tool.name}`,
+      title: translateTitle('booking_approved', language, { toolName: tool.name }),
+      language,
+      firstName: customer.first_name,
+      body: body || `Great news! Your booking for ${tool.name} has been approved.`,
+      details: bookingDetails(language, tool, startDate, endDate, totalPrice),
+      cta: myBookingsCta(language),
     });
 
     logger.info('Booking approved email sent', { bookingId: booking.id });
@@ -285,24 +286,19 @@ async function sendBookingApproved(booking, tool, customer, ownerLanguage = DEFA
 async function sendBookingDeclined(booking, tool, customer, ownerLanguage = DEFAULT_LANGUAGE) {
   try {
     const language = normalizeLanguage(resolveLanguage(customer) || resolveLanguage(ownerLanguage));
-    const subject = `${translateTitle('booking_declined', language)} - ${tool.name}`;
     const body = translateBody('booking_declined', language, {
       toolName: tool.name,
       firstName: customer.first_name,
     }) || `Unfortunately, your booking request for ${tool.name} has been declined.`;
 
-    await emailService.send({
+    await sendBookingEmail({
       to: customer.email,
-      subject,
-      html: `
-        <h2>${escape(translateTitle('booking_declined', language, { toolName: tool.name }))}</h2>
-        <p>${escape(localizeLabel('hi', language))} ${escape(customer.first_name)},</p>
-        <p>${escape(body)}</p>
-
-        <p><a href="${absoluteUrl('/tool-rentals')}">${escape(localizeLabel('toolRentals', language))}</a></p>
-
-        <p>${escape(localizeLabel('bestRegards', language))},<br>${escape(localizeLabel('oxTeam', language))}</p>
-      `,
+      subject: `${translateTitle('booking_declined', language)} - ${tool.name}`,
+      title: translateTitle('booking_declined', language, { toolName: tool.name }),
+      language,
+      firstName: customer.first_name,
+      body,
+      cta: { label: localizeLabel('toolRentals', language), url: absoluteUrl('/tool-rentals') },
     });
 
     logger.info('Booking declined email sent', { bookingId: booking.id });
@@ -320,37 +316,25 @@ async function sendPaymentProofReceived(booking, tool, owner, proof) {
     const startDate = formatDate(booking.start_date, language);
     const endDate = formatDate(booking.end_date, language);
     const totalPrice = `${formatMoney(booking.total_price)}`;
-    const subject = `${translateTitle('tool_rental_payment_proof_submitted', language)} - ${tool.name}`;
-    const body = translateBody('tool_rental_payment_proof_submitted', language, {
-      toolName: tool.name,
-      firstName: owner.first_name,
-      startDate,
-      endDate,
-      totalPrice,
-    });
 
-    await emailService.send({
+    await sendBookingEmail({
       to: owner.email,
-      subject,
-      html: `
-        <h2>${escape(translateTitle('tool_rental_payment_proof_submitted', language, { toolName: tool.name }))}</h2>
-        <p>${escape(localizeLabel('hi', language))} ${escape(owner.first_name)},</p>
-        <p>${escape(body)}</p>
-
-        <h3>${escape(localizeLabel('details', language))}</h3>
-        <ul>
-          <li><strong>${escape(localizeLabel('tool', language))}:</strong> ${escape(tool.name)}</li>
-          <li><strong>${escape(localizeLabel('fromDate', language))}:</strong> ${escape(startDate)}</li>
-          <li><strong>${escape(localizeLabel('toDate', language))}:</strong> ${escape(endDate)}</li>
-          <li><strong>${escape(localizeLabel('totalPrice', language))}:</strong> $${escape(totalPrice)}</li>
-          <li><strong>Reference:</strong> ${escape(proof?.reference || '')}</li>
-          <li><strong>Amount recorded:</strong> $${escape(formatMoney(proof?.amount))}</li>
-        </ul>
-
-        <p><a href="${absoluteUrl('/my-bookings')}">${escape(localizeLabel('myBookings', language))}</a></p>
-
-        <p>${escape(localizeLabel('bestRegards', language))},<br>${escape(localizeLabel('oxTeam', language))}</p>
-      `,
+      subject: `${translateTitle('tool_rental_payment_proof_submitted', language)} - ${tool.name}`,
+      title: translateTitle('tool_rental_payment_proof_submitted', language, { toolName: tool.name }),
+      language,
+      firstName: owner.first_name,
+      body: translateBody('tool_rental_payment_proof_submitted', language, {
+        toolName: tool.name,
+        firstName: owner.first_name,
+        startDate,
+        endDate,
+        totalPrice,
+      }),
+      details: bookingDetails(language, tool, startDate, endDate, totalPrice, [
+        { label: localizeLabel('reference', language), value: proof?.reference || '' },
+        { label: localizeLabel('amountRecorded', language), value: `$${formatMoney(proof?.amount)}` },
+      ]),
+      cta: myBookingsCta(language),
     });
 
     logger.info('Rental payment proof email sent', { bookingId: booking.id });
@@ -367,35 +351,22 @@ async function sendPaymentConfirmed(booking, tool, customer) {
     const startDate = formatDate(booking.start_date, language);
     const endDate = formatDate(booking.end_date, language);
     const totalPrice = `${formatMoney(booking.total_price)}`;
-    const subject = `${translateTitle('tool_rental_payment_confirmed', language)} - ${tool.name}`;
-    const body = translateBody('tool_rental_payment_confirmed', language, {
-      toolName: tool.name,
-      firstName: customer.first_name,
-      startDate,
-      endDate,
-      totalPrice,
-    });
 
-    await emailService.send({
+    await sendBookingEmail({
       to: customer.email,
-      subject,
-      html: `
-        <h2>${escape(translateTitle('tool_rental_payment_confirmed', language, { toolName: tool.name }))}</h2>
-        <p>${escape(localizeLabel('hi', language))} ${escape(customer.first_name)},</p>
-        <p>${escape(body)}</p>
-
-        <h3>${escape(localizeLabel('details', language))}</h3>
-        <ul>
-          <li><strong>${escape(localizeLabel('tool', language))}:</strong> ${escape(tool.name)}</li>
-          <li><strong>${escape(localizeLabel('fromDate', language))}:</strong> ${escape(startDate)}</li>
-          <li><strong>${escape(localizeLabel('toDate', language))}:</strong> ${escape(endDate)}</li>
-          <li><strong>${escape(localizeLabel('totalPrice', language))}:</strong> $${escape(totalPrice)}</li>
-        </ul>
-
-        <p><a href="${absoluteUrl('/my-bookings')}">${escape(localizeLabel('myBookings', language))}</a></p>
-
-        <p>${escape(localizeLabel('bestRegards', language))},<br>${escape(localizeLabel('oxTeam', language))}</p>
-      `,
+      subject: `${translateTitle('tool_rental_payment_confirmed', language)} - ${tool.name}`,
+      title: translateTitle('tool_rental_payment_confirmed', language, { toolName: tool.name }),
+      language,
+      firstName: customer.first_name,
+      body: translateBody('tool_rental_payment_confirmed', language, {
+        toolName: tool.name,
+        firstName: customer.first_name,
+        startDate,
+        endDate,
+        totalPrice,
+      }),
+      details: bookingDetails(language, tool, startDate, endDate, totalPrice),
+      cta: myBookingsCta(language),
     });
 
     logger.info('Rental payment confirmed email sent', { bookingId: booking.id });
@@ -412,35 +383,22 @@ async function sendPaymentConfirmedToOwner(booking, tool, owner) {
     const startDate = formatDate(booking.start_date, language);
     const endDate = formatDate(booking.end_date, language);
     const totalPrice = `${formatMoney(booking.total_price)}`;
-    const subject = `${translateTitle('tool_rental_payment_confirmed_owner', language)} - ${tool.name}`;
-    const body = translateBody('tool_rental_payment_confirmed_owner', language, {
-      toolName: tool.name,
-      firstName: owner.first_name,
-      startDate,
-      endDate,
-      totalPrice,
-    });
 
-    await emailService.send({
+    await sendBookingEmail({
       to: owner.email,
-      subject,
-      html: `
-        <h2>${escape(translateTitle('tool_rental_payment_confirmed_owner', language, { toolName: tool.name }))}</h2>
-        <p>${escape(localizeLabel('hi', language))} ${escape(owner.first_name)},</p>
-        <p>${escape(body)}</p>
-
-        <h3>${escape(localizeLabel('details', language))}</h3>
-        <ul>
-          <li><strong>${escape(localizeLabel('tool', language))}:</strong> ${escape(tool.name)}</li>
-          <li><strong>${escape(localizeLabel('fromDate', language))}:</strong> ${escape(startDate)}</li>
-          <li><strong>${escape(localizeLabel('toDate', language))}:</strong> ${escape(endDate)}</li>
-          <li><strong>${escape(localizeLabel('totalPrice', language))}:</strong> $${escape(totalPrice)}</li>
-        </ul>
-
-        <p><a href="${absoluteUrl('/my-bookings')}">${escape(localizeLabel('myBookings', language))}</a></p>
-
-        <p>${escape(localizeLabel('bestRegards', language))},<br>${escape(localizeLabel('oxTeam', language))}</p>
-      `,
+      subject: `${translateTitle('tool_rental_payment_confirmed_owner', language)} - ${tool.name}`,
+      title: translateTitle('tool_rental_payment_confirmed_owner', language, { toolName: tool.name }),
+      language,
+      firstName: owner.first_name,
+      body: translateBody('tool_rental_payment_confirmed_owner', language, {
+        toolName: tool.name,
+        firstName: owner.first_name,
+        startDate,
+        endDate,
+        totalPrice,
+      }),
+      details: bookingDetails(language, tool, startDate, endDate, totalPrice),
+      cta: myBookingsCta(language),
     });
 
     logger.info('Rental payment confirmed email sent to owner', { bookingId: booking.id });
@@ -457,35 +415,22 @@ async function sendBookingCancelledToOwner(booking, tool, owner) {
     const startDate = formatDate(booking.start_date, language);
     const endDate = formatDate(booking.end_date, language);
     const totalPrice = `${formatMoney(booking.total_price)}`;
-    const subject = `${translateTitle('tool_rental_booking_cancelled', language)} - ${tool.name}`;
-    const body = translateBody('tool_rental_booking_cancelled', language, {
-      toolName: tool.name,
-      firstName: owner.first_name,
-      startDate,
-      endDate,
-      totalPrice,
-    });
 
-    await emailService.send({
+    await sendBookingEmail({
       to: owner.email,
-      subject,
-      html: `
-        <h2>${escape(translateTitle('tool_rental_booking_cancelled', language, { toolName: tool.name }))}</h2>
-        <p>${escape(localizeLabel('hi', language))} ${escape(owner.first_name)},</p>
-        <p>${escape(body)}</p>
-
-        <h3>${escape(localizeLabel('details', language))}</h3>
-        <ul>
-          <li><strong>${escape(localizeLabel('tool', language))}:</strong> ${escape(tool.name)}</li>
-          <li><strong>${escape(localizeLabel('fromDate', language))}:</strong> ${escape(startDate)}</li>
-          <li><strong>${escape(localizeLabel('toDate', language))}:</strong> ${escape(endDate)}</li>
-          <li><strong>${escape(localizeLabel('totalPrice', language))}:</strong> $${escape(totalPrice)}</li>
-        </ul>
-
-        <p><a href="${absoluteUrl('/my-bookings')}">${escape(localizeLabel('myBookings', language))}</a></p>
-
-        <p>${escape(localizeLabel('bestRegards', language))},<br>${escape(localizeLabel('oxTeam', language))}</p>
-      `,
+      subject: `${translateTitle('tool_rental_booking_cancelled', language)} - ${tool.name}`,
+      title: translateTitle('tool_rental_booking_cancelled', language, { toolName: tool.name }),
+      language,
+      firstName: owner.first_name,
+      body: translateBody('tool_rental_booking_cancelled', language, {
+        toolName: tool.name,
+        firstName: owner.first_name,
+        startDate,
+        endDate,
+        totalPrice,
+      }),
+      details: bookingDetails(language, tool, startDate, endDate, totalPrice),
+      cta: myBookingsCta(language),
     });
 
     logger.info('Rental booking cancelled email sent to owner', { bookingId: booking.id });

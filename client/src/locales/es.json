@@ -17858,8 +17858,60 @@
     "countryHint": "Etiquete esta región con un país para que solo aparezca en asignaciones de ese país. Déjelo en Global para ofrecerla en todas partes."
   },
   "templateBehavior": {
-    "bestSetup": "Mejor configuración para este modo",
-    "connectedFeatures": "Funciones de OxSteed conectadas"
+    "modes": {
+          "property_manager": {
+                "label": "Modo de administración de propiedades",
+                "primaryCta": "Reportar un problema de mantenimiento"
+          },
+          "trades_diagnostic": {
+                "label": "Modo de diagnóstico técnico",
+                "primaryCta": "Solicitar un diagnóstico"
+          },
+          "field_service": {
+                "label": "Modo de servicio a domicilio",
+                "primaryCta": "Solicitar una visita"
+          },
+          "appointment_business": {
+                "label": "Modo de citas",
+                "primaryCta": "Reservar una cita"
+          },
+          "beauty_intake": {
+                "label": "Modo de admisión de belleza",
+                "primaryCta": "Iniciar la admisión de belleza"
+          },
+          "continuity_intake": {
+                "label": "Modo de admisión continua",
+                "primaryCta": "Iniciar la admisión guiada"
+          },
+          "event": {
+                "label": "Modo de eventos",
+                "primaryCta": "Planifica tu evento"
+          },
+          "showroom": {
+                "label": "Modo de sala de exposición",
+                "primaryCta": "Reservar una prueba de manejo"
+          },
+          "creative_intake": {
+                "label": "Modo de proyecto creativo",
+                "primaryCta": "Iniciar la exploración creativa"
+          },
+          "professional_intake": {
+                "label": "Modo de encargo profesional",
+                "primaryCta": "Iniciar la admisión del encargo"
+          },
+          "portfolio_business": {
+                "label": "Modo de portafolio",
+                "primaryCta": "Solicitar una consulta"
+          },
+          "tool_rental": {
+                "label": "Modo de alquiler de herramientas",
+                "primaryCta": "Explorar herramientas en alquiler"
+          },
+          "service_business": {
+                "label": "Modo de negocio de servicios",
+                "primaryCta": "Reservar servicio"
+          }
+    }
   },
   "profileTemplates": {
     "popular": "Popular",

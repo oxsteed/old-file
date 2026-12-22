@@ -17858,8 +17858,60 @@
     "countryHint": "Tag this region with a country so it only appears for assignments in that country. Leave as Global to offer it everywhere."
   },
   "templateBehavior": {
-    "bestSetup": "Best setup for this mode",
-    "connectedFeatures": "Connected OxSteed features"
+    "modes": {
+          "property_manager": {
+                "label": "Property manager mode",
+                "primaryCta": "Report a maintenance issue"
+          },
+          "trades_diagnostic": {
+                "label": "Trades diagnostic mode",
+                "primaryCta": "Request a diagnostic"
+          },
+          "field_service": {
+                "label": "Field service mode",
+                "primaryCta": "Request a visit"
+          },
+          "appointment_business": {
+                "label": "Appointment mode",
+                "primaryCta": "Book an appointment"
+          },
+          "beauty_intake": {
+                "label": "Beauty intake mode",
+                "primaryCta": "Start beauty intake"
+          },
+          "continuity_intake": {
+                "label": "Continuity intake mode",
+                "primaryCta": "Start guided intake"
+          },
+          "event": {
+                "label": "Event mode",
+                "primaryCta": "Plan your event"
+          },
+          "showroom": {
+                "label": "Showroom mode",
+                "primaryCta": "Book a test drive"
+          },
+          "creative_intake": {
+                "label": "Creative project mode",
+                "primaryCta": "Start creative discovery"
+          },
+          "professional_intake": {
+                "label": "Professional engagement mode",
+                "primaryCta": "Start engagement intake"
+          },
+          "portfolio_business": {
+                "label": "Portfolio mode",
+                "primaryCta": "Request a consultation"
+          },
+          "tool_rental": {
+                "label": "Tool rental mode",
+                "primaryCta": "Browse rentable tools"
+          },
+          "service_business": {
+                "label": "Service business mode",
+                "primaryCta": "Book service"
+          }
+    }
   },
   "profileTemplates": {
     "popular": "Popular",
