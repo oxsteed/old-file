@@ -100,7 +100,10 @@ test('D-2469: server summary truth and promo fail-closed', () => {
   assert.match(server, /shippingIsEstimate/, 'session labels shipping estimate truth');
   assert.match(server, /promoApplied/, 'intent labels promo truth');
   assert.match(server, /fees: 0/, 'fees truth rides with amounts');
-  assert.match(server, /discountCode: discountValidation\.message/, 'invalid promo fails closed');
+  assert.match(server, /discountCode: promoErr\.message/, 'invalid promo fails closed (D-2478 engine)');
+  assert.match(server, /promoRedemption\.reservePromo/, 'promo reservation is ledgered');
+  const page = read('../src/pages/CheckoutPage.jsx');
+  assert.equal((page.match(/id="ox-checkout-promo"/g) || []).length, 1, 'exactly one promo entry (D-2479)');
   assert.match(server, /'cart_empty'/, 'empty cart is a distinct client state');
 });
 

@@ -228,7 +228,7 @@ function CheckoutPageContent() {
         bonusAmountMinor: bonus.useBonus && bonus.appliedMinor > 0 ? bonus.appliedMinor : undefined,
       });
       const created = response.data?.data;
-      if (created?.paidByBonus && created?.orderId) {
+      if ((created?.paidByBonus || created?.paidInFull) && created?.orderId) {
         setSession((current) => (current.snapshotHash === snapshotHash
           ? attachCheckoutIntent(current, created)
           : current));
@@ -617,6 +617,42 @@ function CheckoutPageContent() {
                           </li>
                         ))}
                       </ul>
+                      {!cardPaid && (
+                        <div className="ox-checkout__promo">
+                          <label className="ox-checkout__field" htmlFor="ox-checkout-promo">
+                            <span>{t('checkout.promo')}</span>
+                            <input
+                              id="ox-checkout-promo"
+                              value={inputs.promoCode}
+                              onChange={(e) => edit({ promoCode: e.target.value.toUpperCase().slice(0, 50) })}
+                              placeholder={t('checkout.promoPlaceholder')}
+                              autoComplete="off"
+                              autoCapitalize="characters"
+                              spellCheck={false}
+                              maxLength={50}
+                              disabled={cardPaying || cardConfirmed}
+                              aria-describedby="ox-checkout-promo-hint"
+                            />
+                          </label>
+                          <p id="ox-checkout-promo-hint" className="ox-checkout__promo-hint" role="status">
+                            {discountCents > 0 && intent
+                              ? t('checkout.promoApplied', { amount: money(discountCents) })
+                              : inputs.promoCode
+                                ? t('checkout.promoPending')
+                                : t('checkout.promoHint')}
+                          </p>
+                          {inputs.promoCode && (
+                            <button
+                              type="button"
+                              className="ox-checkout__ghost ox-checkout__promo-remove"
+                              onClick={() => edit({ promoCode: '' })}
+                              disabled={cardPaying || cardConfirmed} data-track="ui.137ad6cada.13"
+                            >
+                              {t('checkout.promoRemove')}
+                            </button>
+                          )}
+                        </div>
+                      )}
                       <div className="ox-checkout__rows">
                         <div className="ox-checkout__row">
                           <span className="k">{t('checkout.subtotal')} ({t('checkout.itemsCount', { count: items.reduce((sum, item) => sum + Number(item.quantity || 0), 0) })})</span>

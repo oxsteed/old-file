@@ -4,13 +4,18 @@
  * Platform promo code redemption (analytics decision 2).
  *
  * Codes live in discount_codes (created by platform admins). Funding follows
- * each surface's existing promo model (see migration 905): jobs and bookings
- * are platform-funded, food is restaurant-funded (the food checkout already
- * applied these codes as an order discount). Callers pass `fundableCents`:
- * jobs, the platform fee left for discounts (helper net unchanged); bookings,
- * the charge above the Stripe minimum (the platform collects booking
- * payments itself); food, the subtotal. A discount that cannot be funded is
- * refused (promo_not_fundable), never shifted onto another party.
+ * each surface's existing promo model (see migrations 905 and
+ * 20261222060000): jobs, bookings, and marketplace are platform-funded, food
+ * is restaurant-funded (the food checkout already applied these codes as an
+ * order discount). Marketplace codes are platform-admin created with no
+ * seller funding consent on record, so the platform funds them and the
+ * order keeps its gross subtotal/tax/shipping beside discount_cents for
+ * seller settlement. Callers pass `fundableCents`: jobs, the platform fee
+ * left for discounts (helper net unchanged); bookings, the charge above
+ * the Stripe minimum (the platform collects booking payments itself);
+ * food and marketplace, the merchandise subtotal (tax and shipping are
+ * never discounted). A discount that cannot be funded is refused
+ * (promo_not_fundable), never shifted onto another party.
  *
  * Money is integer minor units. Fixed codes have a currency (legacy rows
  * without one are USD); percentage codes apply in any currency unless one is
@@ -23,8 +28,8 @@
 
 const { AppError } = require('../middleware/errorHandler');
 
-const SURFACES = Object.freeze(['job', 'booking', 'food']);
-const FUNDED_BY = Object.freeze({ job: 'platform', booking: 'platform', food: 'restaurant' });
+const SURFACES = Object.freeze(['job', 'booking', 'food', 'marketplace']);
+const FUNDED_BY = Object.freeze({ job: 'platform', booking: 'platform', food: 'restaurant', marketplace: 'platform' });
 const CODE_RE = /^[A-Z0-9][A-Z0-9_-]{1,49}$/;
 
 function normalizeCode(code) {
@@ -54,7 +59,7 @@ function computeDiscount(promo, grossCents) {
  * code row is locked FOR UPDATE on `db`, which must be a transaction client).
  * Returns { promo, discountCents, computedCents } or throws a promo_* error.
  */
-async function evaluatePromo(db, { code, userId, surface, currency, grossCents, fundableCents, lock = false }) {
+async function evaluatePromo(db, { code, userId, surface, currency, grossCents, fundableCents, lock = false, eligibleCategories = null, eligibleProductIds = null, excludeReferenceId = null }) {
   const normalized = normalizeCode(code);
   if (!normalized) throw promoError('promo_invalid', 'This promo code is not valid', 404);
   if (!userId) throw promoError('promo_sign_in_required', 'Sign in to use a promo code', 401);
@@ -68,6 +73,7 @@ async function evaluatePromo(db, { code, userId, surface, currency, grossCents, 
             max_discount_cents::TEXT AS max_discount_cents, usage_limit, COALESCE(usage_count, 0) AS usage_count,
             min_order_cents::TEXT AS min_order_cents, max_order_cents::TEXT AS max_order_cents,
             status, start_date, end_date, per_user_limit, currency_code, applicable_surfaces,
+            applicable_categories, applicable_products,
             (start_date IS NULL OR start_date <= NOW()) AS started,
             (end_date IS NULL OR end_date >= NOW()) AS not_expired
        FROM discount_codes WHERE UPPER(code) = $1
@@ -78,6 +84,21 @@ async function evaluatePromo(db, { code, userId, surface, currency, grossCents, 
   if (!promo.not_expired) throw promoError('promo_expired', 'This promo code has expired');
   if (promo.applicable_surfaces && !promo.applicable_surfaces.includes(surface)) {
     throw promoError('promo_surface_not_supported', 'This promo code cannot be used for this checkout');
+  }
+  // D-2477: a category/product-restricted code fails closed on any
+  // checkout that cannot prove an eligible line; restrictions are
+  // never silently widened to the whole cart or another surface.
+  if (Array.isArray(promo.applicable_categories) && promo.applicable_categories.length) {
+    const cats = (eligibleCategories || []).map((c) => String(c || '').toLowerCase());
+    if (!promo.applicable_categories.some((c) => cats.includes(String(c).toLowerCase()))) {
+      throw promoError('promo_not_applicable', 'This promo code does not apply to these items');
+    }
+  }
+  if (Array.isArray(promo.applicable_products) && promo.applicable_products.length) {
+    const ids = new Set((eligibleProductIds || []).map(String));
+    if (!promo.applicable_products.some((id) => ids.has(String(id)))) {
+      throw promoError('promo_not_applicable', 'This promo code does not apply to these items');
+    }
   }
   const codeCurrency = promo.currency_code || (promo.discount_type === 'fixed_cents' ? 'USD' : null);
   if (codeCurrency && codeCurrency !== ccy) {
@@ -91,9 +112,15 @@ async function evaluatePromo(db, { code, userId, surface, currency, grossCents, 
     throw promoError('promo_max_order_exceeded', 'The order is above this promo code\'s maximum', 409,
       { maxOrderCents: Number(promo.max_order_cents), currency: ccy });
   }
+  // excludeReferenceId: the caller's own live reservation on the
+  // checkout being resumed/replaced (same cart) does not count
+  // against itself; it is either reused as-is or reversed when the
+  // stale order retires, before any new reservation is taken.
   const { rows: [counts] } = await db.query(
     `SELECT COUNT(*)::INT AS total, COUNT(*) FILTER (WHERE user_id = $2)::INT AS mine
-       FROM promo_redemptions WHERE discount_code_id = $1 AND status <> 'reversed'`, [promo.id, userId]);
+       FROM promo_redemptions WHERE discount_code_id = $1 AND status <> 'reversed'
+         AND NOT ($3::TEXT IS NOT NULL AND surface = $4 AND reference_id = $3)`,
+    [promo.id, userId, excludeReferenceId == null ? null : String(excludeReferenceId), surface]);
   if (promo.usage_limit != null && counts.total >= Number(promo.usage_limit)) {
     throw promoError('promo_usage_limit_reached', 'This promo code has been fully used');
   }

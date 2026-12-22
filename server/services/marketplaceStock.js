@@ -507,6 +507,9 @@ async function reconcileOrderPaymentBeforeCancel(pool, stripe, orderId) {
           [orderId, row.payment_intent_id]
         );
         if (updated.length) await commitStockForOrder(client, orderId);
+        // D-2478: a payment proven succeeded redeems the promo.
+        await require('./promoRedemptionService').markRedeemed(
+          client, { surface: 'marketplace', referenceId: orderId });
         return updated.length > 0;
       }, 'marketplace_paid_reconcile_before_cancel');
       logger.warn('Marketplace order was already paid at cancel time; transitioned to paid', {

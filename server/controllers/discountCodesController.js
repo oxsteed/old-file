@@ -2,7 +2,6 @@ const pool = require('../db');
 const { withTransaction } = require('../utils/transaction');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
-const discountService = require('../services/discountService');
 const promoRedemption = require('../services/promoRedemptionService');
 
 async function createDiscountCode(req, res, next) {
@@ -205,7 +204,24 @@ async function getDiscountCodes(req, res, next) {
 
 async function getDiscountStats(req, res, next) {
   try {
-    const stats = await discountService.getDiscountStats();
+    // D-2477: operator stats read the redemption ledger (redeemed
+    // only, split by who funded it) plus the legacy cart history;
+    // reserved/reversed rows are not discount given.
+    const { rows: [stats] } = await pool.query(`
+      SELECT
+        (SELECT COUNT(*)::INT FROM discount_codes) AS total_codes,
+        (SELECT COUNT(*)::INT FROM discount_codes WHERE status = 'active') AS active_codes,
+        (SELECT COALESCE(SUM(usage_count), 0)::BIGINT FROM discount_codes) AS total_uses,
+        (SELECT COALESCE(SUM(discount_applied_cents), 0)::BIGINT
+           FROM order_discount_history) AS legacy_discount_given_cents,
+        (SELECT COALESCE(SUM(discount_cents), 0)::BIGINT FROM promo_redemptions
+          WHERE status = 'redeemed') AS redeemed_discount_cents,
+        (SELECT COALESCE(SUM(discount_cents), 0)::BIGINT FROM promo_redemptions
+          WHERE status = 'redeemed' AND funded_by = 'platform') AS platform_funded_cents,
+        (SELECT COALESCE(SUM(discount_cents), 0)::BIGINT FROM promo_redemptions
+          WHERE status = 'redeemed' AND funded_by = 'restaurant') AS restaurant_funded_cents,
+        (SELECT COUNT(*)::INT FROM promo_redemptions WHERE status = 'reserved') AS reserved_redemptions
+    `);
 
     res.json({
       success: true,

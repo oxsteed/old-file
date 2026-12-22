@@ -39,6 +39,9 @@
 .ox-checkout__item-name { font-weight: 650; font-size: .9375rem; }
 .ox-checkout__item-qty { color: var(--color-text-muted); font-size: .8125rem; }
 .ox-checkout__item-price { margin-inline-start: auto; font-weight: 750; font-variant-numeric: tabular-nums; }
+.ox-checkout__promo { border-top: 1px solid var(--color-border); padding-top: .875rem; margin-bottom: .875rem; display: grid; gap: .5rem; }
+.ox-checkout__promo-hint { color: var(--color-text-muted); font-size: .8125rem; margin: 0; }
+.ox-checkout__promo-remove { justify-self: start; min-height: 44px; }
 .ox-checkout__rows { border-top: 1px solid var(--color-border); padding-top: .875rem; display: grid; gap: .5625rem; font-size: .9375rem; }
 .ox-checkout__row { display: flex; justify-content: space-between; gap: 1rem; }
 .ox-checkout__row .k { color: var(--color-text-muted); }
