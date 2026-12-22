@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Local Economy Backbone P1+P2 admin registry.
+ * Local Economy Backbone P1+P2+P3 admin registry.
  * Mounted at /api/admin/local-economy behind requireAdmin plus the
  * manage_operations grant. This is where towns, operators, facilities,
  * offerings, tariffs, subsidies and stock are created and opened; the
@@ -38,7 +38,8 @@ function handle(fn) {
 
 router.get('/overview', handle(async (req, res) => {
   const [towns, operators, facilities, offerings, tickets, charges,
-    alerts, marketPrices, milestoneCounts] = await Promise.all([
+    alerts, marketPrices, milestoneCounts, partnerGrants, carePlanCounts,
+    savingsCounts, disasterCounts] = await Promise.all([
     pool.query('SELECT * FROM le_towns ORDER BY created_at DESC LIMIT 200'),
     pool.query('SELECT * FROM le_operators ORDER BY created_at DESC LIMIT 200'),
     pool.query('SELECT * FROM le_facilities ORDER BY created_at DESC LIMIT 200'),
@@ -54,6 +55,26 @@ router.get('/overview', handle(async (req, res) => {
     pool.query(
       `SELECT status, COUNT(*)::int AS n
          FROM le_contract_milestones GROUP BY status`),
+    pool.query(
+      `SELECT g.*, t.name AS town_name, o.name AS operator_name
+         FROM le_partner_grants g
+         JOIN le_towns t ON t.id = g.town_id
+         LEFT JOIN le_operators o ON o.id = g.operator_id
+        ORDER BY g.created_at DESC LIMIT 200`),
+    pool.query(
+      'SELECT status, COUNT(*)::int AS n FROM le_care_plans GROUP BY status'),
+    pool.query(
+      `SELECT status, currency_code, COUNT(*)::int AS n,
+              COALESCE(SUM(saved_minor), 0)::bigint AS saved_minor,
+              COALESCE(SUM(target_minor), 0)::bigint AS target_minor
+         FROM le_savings_plans GROUP BY status, currency_code`),
+    pool.query(
+      `SELECT
+         (SELECT COUNT(*)::int FROM le_alert_acks) AS alert_acks,
+         (SELECT COUNT(*)::int FROM le_safety_checkins
+           WHERE status = 'needs_help') AS needs_help,
+         (SELECT COUNT(*)::int FROM le_offline_submissions
+           WHERE status = 'rejected') AS offline_rejected`),
   ]);
   res.json({
     towns: towns.rows,
@@ -67,6 +88,13 @@ router.get('/overview', handle(async (req, res) => {
       ...r, price_minor: Number(r.price_minor),
     })),
     milestoneCounts: milestoneCounts.rows,
+    partnerGrants: partnerGrants.rows,
+    carePlanCounts: carePlanCounts.rows,
+    savingsCounts: savingsCounts.rows.map((r) => ({
+      ...r, saved_minor: Number(r.saved_minor),
+      target_minor: Number(r.target_minor),
+    })),
+    disasterCounts: disasterCounts.rows[0],
   });
 }));
 
@@ -210,6 +238,7 @@ const STATUS_TABLES = Object.freeze({
   subsidies: ['le_subsidies', ['draft', 'active', 'paused', 'archived']],
   alerts: ['le_emergency_alerts', ['draft', 'active', 'resolved', 'archived']],
   'market-prices': ['le_market_prices', ['draft', 'active', 'paused', 'archived']],
+  'partner-grants': ['le_partner_grants', ['active', 'revoked']],
 });
 
 router.post('/:entity/:id/status', handle(async (req, res) => {
@@ -228,6 +257,25 @@ router.post('/:entity/:id/status', handle(async (req, res) => {
   }).catch(() => {});
   const { detail_ciphertext, ...item } = rows[0];
   return res.json({ item });
+}));
+
+router.post('/partner-grants', handle(async (req, res) => {
+  const b = req.body || {};
+  const { rows } = await pool.query(
+    `INSERT INTO le_partner_grants
+       (user_id, town_id, operator_id, scope, status, expires_at, created_by)
+     VALUES ($1, $2, $3, $4, $5, $6, $7) RETURNING *`,
+    [svc.requireUuid(b.userId, 'userId'), svc.requireUuid(b.townId, 'townId'),
+      b.operatorId ? svc.requireUuid(b.operatorId, 'operatorId') : null,
+      svc.requireEnum(b.scope, svc.PARTNER_SCOPES, 'scope'),
+      svc.requireEnum(b.status || 'active', ['active', 'revoked'], 'status'),
+      b.expiresAt || null, req.user.id],
+  );
+  await svc.audit(pool, {
+    actorUserId: req.user.id, entityKind: 'partner_grant',
+    entityId: rows[0].id, action: 'granted',
+  }).catch(() => {});
+  res.status(201).json({ partnerGrant: rows[0] });
 }));
 
 router.post('/alerts', handle(async (req, res) => {

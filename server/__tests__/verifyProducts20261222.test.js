@@ -9,7 +9,7 @@ const routes = read('server/routes/oxsteedVerify.js');
 const page = read('client/src/pages/OxsteedVerifyPage.jsx');
 const productsPage = read('client/src/pages/VerifyProductsPage.jsx');
 const admin = read('client/src/admin/pages/OxsteedVerifyAdmin.jsx');
-const migration = read('server/migrations/20261222201500_verify_products.sql');
+const migration = read('server/migrations/20261222204500_verify_products.sql');
 const webhook = read('server/controllers/webhookController.js');
 
 const WALLET_ENV = [
