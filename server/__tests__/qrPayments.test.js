@@ -295,13 +295,14 @@ describe('POST /api/qr-payments/pay/:code/checkout', () => {
     expect(params.line_items[0].price_data.unit_amount).toBe(2500);
     expect(params.payment_intent_data.metadata.qr_payment).toBe('true');
     expect(params.payment_intent_data.metadata.qr_code_id).toBe('qr-code-1');
-    expect(params.payment_intent_data.application_fee_amount).toBeGreaterThan(0);
+    // QR is 0% at launch (Emile 2026-12-22): no application fee is charged.
+    expect(params.payment_intent_data.application_fee_amount).toBeUndefined();
     expect(params.success_url).toContain('/pay/AbCdEfGhIjKl/success');
 
     const insertCall = mockQuery.mock.calls[3][0];
     expect(insertCall).toMatch(/INSERT INTO qr_payments/);
     expect(mockQuery.mock.calls[3][1]).toEqual(
-      expect.arrayContaining(['qr-code-1', 'cs_test_1', 2500, 500, 'payer@example.com'])
+      expect.arrayContaining(['qr-code-1', 'cs_test_1', 2500, 0, 'payer@example.com'])
     );
   });
 

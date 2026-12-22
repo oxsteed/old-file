@@ -13,9 +13,9 @@
  * not configured, no session is minted at all instead of silently
  * falling back to the base workflow without AML.
  *
- * Verification pricing (locked 2026-12-17): first required verification
- * is free; an optional verification is $1.00, or $0.90 paid in OxSteed
- * Credit. Bonus Credit may pay for an optional badge, never for a
+ * Verification pricing lives in the pricing registry (verify
+ * channels): first required verification is free, optional is priced
+ * lower in OxSteed Credit. Bonus Credit may pay for an optional badge, never for a
  * money-tier AML check. This module quotes the price; charging it rides
  * the payout/Credit rail and is deliberately not executed here.
  */
@@ -82,9 +82,10 @@ function pricingQuote(routing, { priorVerifiedCount = 0 } = {}) {
       firstRequiredFree: true, bonusCreditAllowed: false,
     };
   }
+  const verify = require('../pricing/pricingRegistry').verifyPrice({});
   return {
-    amountMinor: envMinor('DIDIT_VERIFICATION_PRICE_MINOR', 100),
-    creditAmountMinor: envMinor('DIDIT_VERIFICATION_CREDIT_PRICE_MINOR', 90),
+    amountMinor: verify.optionalMinorUsd,
+    creditAmountMinor: verify.optionalCreditMinorUsd,
     currency: 'USD',
     firstRequiredFree: false,
     // Bonus Credit buys an optional badge only, never money-tier AML.

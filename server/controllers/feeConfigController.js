@@ -1,8 +1,6 @@
 const db = require('../db');
 const crypto = require('crypto');
-const { invalidateCache, DEFAULTS } = require('../utils/feeCalculator');
 const { invalidateTrialCache, DEFAULT_TRIAL_DURATION_DAYS } = require('../utils/trial');
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 
@@ -172,6 +170,16 @@ exports.updateFeeConfig = async (req, res, next) => {
     if (!key || value === undefined || value === null) {
       throw new AppError('key and value are required', 400, 'validation_failed', { key: 'Required', value: 'Required' });
     }
+    // Pricing truth is the pricing registry (D-2487): fee_config fee
+    // keys were editable here while no charge path read them. Only the
+    // trial duration, which the trial service actually reads, remains.
+    if (key !== 'trial_duration_days') {
+      throw new AppError(
+        'Fee rates are managed in the pricing registry (/admin/super/pricing)',
+        410,
+        'pricing_registry_required',
+      );
+    }
 
     // Fetch current config row
     const { rows: existing } = await db.query(
@@ -220,92 +228,24 @@ exports.updateFeeConfig = async (req, res, next) => {
   }
 };
 
-// --- Sync subscription price to Stripe -----------------
-// Throws on provider or DB failure so the caller can surface it; never
-// swallows errors into a silent success. Returns 'synced' or 'skipped'
-// (no Stripe product configured for the plan).
-async function syncSubscriptionToStripe(key, newCents) {
-  const planSlug = key === 'tier2_subscription_cents' ? 'pro' : 'broker';
-
-  const { rows: plans } = await db.query(
-    'SELECT * FROM plans WHERE slug = $1',
-    [planSlug]
-  );
-
-  if (!plans.length || !plans[0].stripe_product_id) return 'skipped';
-  const plan = plans[0];
-
-  // Create new Stripe Price
-  const newPrice = await stripe.prices.create({
-    currency: 'usd',
-    unit_amount: newCents,
-    recurring: { interval: 'month' },
-    product: plan.stripe_product_id,
-    metadata: {
-      plan_slug: planSlug,
-      updated_by: 'oxsteed_admin',
-      updated_at: new Date().toISOString(),
-    },
-  });
-
-  // Archive old Stripe Price
-  if (plan.stripe_price_id) {
-    await stripe.prices.update(plan.stripe_price_id, {
-      active: false,
-    });
-  }
-
-  // Update plans table with new price ID and amount
-  await db.query(
-    `UPDATE plans
-     SET stripe_price_id = $1,
-         amount_cents    = $2,
-         updated_at      = now()
-     WHERE slug = $3`,
-    [newPrice.id, newCents, planSlug]
-  );
-
-  logger.info(`[FeeConfig] Stripe price updated for ${planSlug}:`, { newPrice: newPrice.id });
-  return 'synced';
-}
-
-// --- Preview fee calculation at new rates ---------------
+// --- Preview fee calculation at registry rates ---------------
+// One quote engine: the preview is the pricing registry job quote, so
+// it can never invent protection/broker percentages OxSteed does not
+// charge.
 exports.previewFees = async (req, res, next) => {
   try {
-    const {
-      jobValueDollars,
-      platformFeePct,
-      protectionFeePct,
-      brokerCutPct,
-      platformFeeMinCents,
-    } = req.body;
-
-    const jobCents = Math.round((jobValueDollars || 100) * 100);
-
-    // Zero is a valid rate: only undefined/null/'' (or non-numeric input)
-    // fall back to the defaults. The old `||` fallbacks silently replaced
-    // an explicit 0 with the default rate.
-    const rateOr = (value, fallback) => {
-      if (value === undefined || value === null || value === '') return fallback;
-      const n = Number(value);
-      return Number.isFinite(n) ? n : fallback;
-    };
-
-    let platformFee = Math.round(jobCents * rateOr(platformFeePct, 0.10));
-    platformFee = Math.max(platformFee, rateOr(platformFeeMinCents, 500));
-
-    const protectionFee = Math.round(jobCents * rateOr(protectionFeePct, 0.02));
-    const brokerCut = Math.round(jobCents * rateOr(brokerCutPct, 0.05));
-    const totalFees = platformFee + protectionFee + brokerCut;
-    const helperPayout = jobCents - totalFees;
-
+    const { jobValueDollars } = req.body || {};
+    const jobCents = Math.round((Number(jobValueDollars) || 100) * 100);
+    const quote = require('../pricing/pricingRegistry').quote({
+      channel: 'job', amountMinor: jobCents, currency: 'USD',
+    });
     res.json({
       jobValueDollars: jobCents / 100,
-      platformFeeDollars: (platformFee / 100).toFixed(2),
-      protectionFeeDollars: (protectionFee / 100).toFixed(2),
-      brokerCutDollars: (brokerCut / 100).toFixed(2),
-      totalFeeDollars: (totalFees / 100).toFixed(2),
-      helperPayoutDollars: (helperPayout / 100).toFixed(2),
+      platformFeeDollars: (quote.feeMinor / 100).toFixed(2),
+      protectionFeeDollars: '0.00',
+      brokerCutDollars: '0.00',
+      totalFeeDollars: (quote.feeMinor / 100).toFixed(2),
+      helperPayoutDollars: (quote.sellerReceivesMinor / 100).toFixed(2),
     });
   } catch (err) {
     next(err);
@@ -355,20 +295,6 @@ async function executeFeeConfigChange({ approval, payload, approverId, client })
     throw new AppError('Invalid fee approval payload', 500, 'fee_approval_invalid_payload');
   }
 
-  // Refresh the stored approval result after the provider sync, so the
-  // recorded result carries the final stripe_sync state, not the
-  // pre-sync snapshot written when the row flipped to executed.
-  const recordSyncResult = async (result) => {
-    try {
-      await db.query(
-        'UPDATE money_movement_approvals SET result = $2 WHERE id = $1',
-        [approval.id, JSON.stringify(result)]
-      );
-    } catch (err) {
-      logger.error('[FeeConfig] Failed to record fee Stripe sync result:', { approvalId: approval.id, err: err.message });
-    }
-  };
-
   if (payload.kind === 'single') {
     const { rows } = await client.query(
       'SELECT * FROM fee_config WHERE key = $1 FOR UPDATE',
@@ -376,6 +302,13 @@ async function executeFeeConfigChange({ approval, payload, approverId, client })
     );
     if (!rows.length) {
       throw new AppError(`Fee config key '${payload.key}' not found`, 404, 'not_found');
+    }
+    if (payload.key !== 'trial_duration_days') {
+      throw new AppError(
+        'Fee rates are managed in the pricing registry (/admin/super/pricing)',
+        410,
+        'pricing_registry_required',
+      );
     }
     const current = rows[0];
     const newValue = Number(payload.newValue);
@@ -393,77 +326,41 @@ async function executeFeeConfigChange({ approval, payload, approverId, client })
       ipHash: payload.ipHash || null,
     });
 
-    invalidateCache();
-    if (payload.key === 'trial_duration_days') {
-      invalidateTrialCache();
-    }
-
-    const result = {
+    invalidateTrialCache();
+    return {
       feeApplied: true,
       kind: 'single',
       key: payload.key,
       oldValue: current.value,
       newValue,
-      stripeSync: String(payload.key).includes('subscription') ? 'pending' : 'skipped',
+      stripeSync: 'skipped',
     };
-    if (result.stripeSync === 'pending') {
-      result.afterCommit = async () => {
-        try {
-          result.stripeSync = await syncSubscriptionToStripe(payload.key, newValue);
-        } catch (err) {
-          logger.error('[FeeConfig] Stripe sync failed on approved fee change:', { err: err.message, key: payload.key });
-          result.stripeSync = 'failed';
-        }
-        await recordSyncResult(result);
-      };
-    }
-    return result;
   }
 
-  const { rows: current } = await client.query('SELECT * FROM fee_config');
+  // Reset touches only the one live fee_config key; fee rates reset
+  // through pricing registry rollback drafts, never here.
+  const { rows: current } = await client.query(
+    "SELECT * FROM fee_config WHERE key = 'trial_duration_days' FOR UPDATE");
   const changed = current.filter(
-    (row) => DEFAULTS[row.key] !== undefined && parseFloat(row.value) !== DEFAULTS[row.key]
+    (row) => parseFloat(row.value) !== DEFAULT_TRIAL_DURATION_DAYS
   );
-
   for (const row of changed) {
     await applyFeeChangeTx(client, {
       key: row.key,
       oldValue: row.value,
-      newValue: DEFAULTS[row.key],
+      newValue: DEFAULT_TRIAL_DURATION_DAYS,
       adminId: approverId,
       reason: payload.reason || 'Reset to defaults',
       ipHash: null,
     });
   }
-
-  invalidateCache();
-  if (changed.some((row) => row.key === 'trial_duration_days')) {
-    invalidateTrialCache();
-  }
-
-  const subscriptionChanges = changed.filter((row) => row.key.includes('subscription'));
-  const result = {
+  if (changed.length) invalidateTrialCache();
+  return {
     feeApplied: true,
     kind: 'reset',
     changedKeys: changed.map((row) => row.key),
-    stripeSync: subscriptionChanges.length ? 'pending' : 'skipped',
+    stripeSync: 'skipped',
   };
-  if (result.stripeSync === 'pending') {
-    result.afterCommit = async () => {
-      let failed = false;
-      for (const row of subscriptionChanges) {
-        try {
-          await syncSubscriptionToStripe(row.key, DEFAULTS[row.key]);
-        } catch (err) {
-          logger.error('[FeeConfig] Stripe sync failed on approved fee reset:', { err: err.message, key: row.key });
-          failed = true;
-        }
-      }
-      result.stripeSync = failed ? 'failed' : 'synced';
-      await recordSyncResult(result);
-    };
-  }
-  return result;
 }
 
 exports.executeFeeConfigChange = executeFeeConfigChange;

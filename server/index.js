@@ -22,7 +22,7 @@ const { poolMonitor } = require('./db');
 const redis = require('./utils/redis');
 const { errorHandler } = require('./middleware/errorHandler');
 const logger = require('./utils/logger');
-const { reloadFeeConfig } = require('./services/feeService');
+const pricingService = require('./pricing/pricingService');
 const { getRelease } = require('./utils/release');
 
 // ── MIDDLEWARE ────────────────────────────────────────────────
@@ -1133,9 +1133,12 @@ async function listen() {
 async function startServer() {
   await runtime.prepare();
   try {
-    await reloadFeeConfig();
+    // Warm the pricing registry cache so synchronous charge paths
+    // (job/QR fee, food/invoice fee, verify, station band) quote the
+    // approved DB rules from the first request.
+    await pricingService.loadRules(require('./db'));
   } catch (err) {
-    logger.warn('FeeService initial load failed; using safe defaults', { message: err.message });
+    logger.warn('Pricing registry initial load failed; seed rates apply until first read', { message: err.message });
   }
   // Licence readiness: Credit limits are data (per currency / country).
   // Load them before serving; money paths fail closed (503) until loaded.

@@ -337,8 +337,15 @@ describeDb('food and retail cashback wiring', () => {
     const payer = await mkUser(); const owner = await mkUser();
     const businessId = await mkBusiness(owner);
     await mkBoost(businessId, owner);
-    const priorBps = process.env.FOOD_CARD_FEE_BPS;
-    process.env.FOOD_CARD_FEE_BPS = '1500';
+    // Agreed launch number (D-2487): food commission is 0 in the
+    // registry by default. Simulate an approved registry draft at
+    // 1500 bps to prove the preview reads the registry truth, not a
+    // deleted env var.
+    const registry = require('../pricing/pricingRegistry');
+    expect(registry.currentRule('food', { currency: 'USD' }).rateBps).toBe(0);
+    registry.setActiveRules(registry.SEED_RULES.map((r) => (
+      r.channel === 'food' ? { ...r, rateBps: 1500 } : r
+    )));
     try {
       const cardPreview = await foodCashback.previewForQuote({
         userId: payer, businessId, mode: 'card',
@@ -360,8 +367,7 @@ describeDb('food and retail cashback wiring', () => {
       });
       expect(guestPreview).toBeNull();
     } finally {
-      if (priorBps === undefined) delete process.env.FOOD_CARD_FEE_BPS;
-      else process.env.FOOD_CARD_FEE_BPS = priorBps;
+      registry.setActiveRules(registry.SEED_RULES);
     }
     const retailPreview = await retailCashback.previewForCheckout({
       userId: payer, sellerBusinessIds: [businessId],
