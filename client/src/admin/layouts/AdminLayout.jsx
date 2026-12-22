@@ -24,7 +24,7 @@ import {
   Menu, X, Sun, Moon, HeadphonesIcon,
   Search, Key, ClipboardList, Building2, CreditCard, MessageSquare,
   HeartHandshake, Calendar, UserPlus, Map, MapPinned, ShoppingCart, Layers, Fingerprint,
-  AlertTriangle, Crown, Globe, Network, Package, Truck, ShieldAlert, BookOpen, Link2,
+  AlertTriangle, Crown, Globe, Network, Package, Truck, ShieldAlert, BookOpen, Link2, PenLine,
   Settings2, Check, ChevronDown, Wallet, Activity, Eye, EyeOff, Sparkles, Scale, ShieldCheck, ListChecks, Phone,
 } from 'lucide-react';
 
@@ -144,6 +144,7 @@ export const REGULAR_NAV = [
   { group: 'growth', tabKey: 'consultingAnalytics', to: routePath('consultingAnalytics'), icon: BarChart2, labelKey: 'adminNav.consultingAnalytics', grant: adminRoute('consultingAnalytics').grant },
   { group: 'operations', tabKey: 'licenses', to: routePath('licenses'), icon: FileText, labelKey: 'adminNav.licenses', grant: adminRoute('licenses').grant },
   { group: 'operations', tabKey: 'countryAccess', to: routePath('countryAccess'), icon: Globe, labelKey: 'adminNav.countryAccess', grant: adminRoute('countryAccess').grant },
+  { group: 'operations', tabKey: 'writingAssistant', to: routePath('writingAssistant'), icon: PenLine, labelKey: 'adminNav.writingAssistant', grant: adminRoute('writingAssistant').grant },
   { group: 'operations', tabKey: 'logistics', to: routePath('logistics'),            icon: Truck,              labelKey: 'adminNav.logisticsOps'   , grant: adminRoute('logistics').grant },
   // Verify and Logistics admin pages were routed and grant-guarded
   // (manage_operations) but in no nav, so they were URL-only. The nav

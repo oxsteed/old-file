@@ -20,8 +20,9 @@ test('every sidebar entry carries a group, and the sidebar renders group headers
   // countryAccess (D-2104), plus 1 from G5 BO-B3/BO-A6:
   // businessReviews (D-2166), plus 2 from the 2026-12-16 cons/driver
   // batch: oxsteedVerify + oxsteedLogistics (D-2290), plus 1 from Local
-  // Economy P1: localEconomy (D-2496).
-  assert.equal(entries.length, 127);
+  // Economy P1: localEconomy (D-2496), plus 1 from the 2026-12-22
+  // Writing Assistant batch: writingAssistant.
+  assert.equal(entries.length, 128);
   const groups = new Set(entries.map((e) => e.match(/group: '([^']+)'/)[1]));
   assert.deepEqual([...groups].sort(), ['growth', 'learn', 'money', 'operations', 'overview', 'people', 'platform', 'support', 'trust', 'work']);
   assert.match(layout, /groupNavItems\(visibleRegularNav\)/);

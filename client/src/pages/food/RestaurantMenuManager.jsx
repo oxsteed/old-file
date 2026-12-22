@@ -19,6 +19,7 @@ import { listMenuFoodCosts } from '../../api/restaurants';
 import { apiErrorMessage } from './foodShared';
 import QuickMenuImport from '../../components/quick/QuickMenuImport';
 import { useTranslation } from 'react-i18next';
+import WritingAssistant from '../../components/writing/WritingAssistant';
 
 const blankItem = () => ({
   name: '',
@@ -754,7 +755,7 @@ function ItemEditor({ t, restaurant, categories, editor, working, onClose, onSav
               )}
             </div>
           </div>
-          <div className="fd-field"><label htmlFor="menu-item-description">{t('food.merchant.itemDescription', 'Description')}</label><textarea id="menu-item-description" value={form.description} onChange={set('description')} rows={3} maxLength={2000} /></div>
+          <div className="fd-field"><label htmlFor="menu-item-description">{t('food.merchant.itemDescription', 'Description')}</label><textarea id="menu-item-description" value={form.description} onChange={set('description')} rows={3} maxLength={2000} /><WritingAssistant value={form.description} onChange={(description) => setForm((current) => ({ ...current, description }))} surface="menus" /></div>
           <div className="fd-menu-editor-grid">
             <div className="fd-field"><label htmlFor="menu-item-category">{t('food.merchant.itemCategory', 'Category')}</label><select id="menu-item-category" value={form.categoryId} onChange={set('categoryId')}><option value="">{t('food.merchant.noCategory', 'No category')}</option>{categories.filter((category) => category.is_active !== false).map((category) => <option key={category.id} value={category.id}>{category.name}</option>)}</select></div>
             <div className="fd-field"><label htmlFor="menu-item-status">{t('food.menuManager.publishStatus', 'Publishing')}</label><select id="menu-item-status" value={form.publicationStatus} onChange={set('publicationStatus')}><option value="published">{t('food.menuManager.publishedNow', 'Published')}</option><option value="draft">{t('food.menuManager.draftNotVisible', 'Draft: not visible')}</option></select></div>
