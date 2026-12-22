@@ -28,8 +28,14 @@ if (require.main === module) {
     if (result?.appliedMigrations != null) console.log(JSON.stringify(result));
   }).catch(error => {
     // Do not echo database errors, connection strings or environment values.
+    // The classified category + hint are safe and name the operator action;
+    // without them a TLS refusal and a dead database look identical in logs
+    // (2026-12-21 outage took forensic diffing to identify).
+    const { classifyDatabaseError } = require('../utils/databaseConfig');
+    const classified = classifyDatabaseError(error);
     console.error(JSON.stringify({ error: 'Runtime schema preparation refused',
       code: error.code === 'WEB_SCHEMA_NOT_READY' ? error.code : 'SCHEMA_PREPARATION_FAILED',
+      category: classified.category, hint: classified.hint,
       ...(error.counts ? { counts: error.counts } : {}) }));
     process.exitCode = 1;
   });

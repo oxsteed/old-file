@@ -101,16 +101,16 @@ describe('supersede blockers: scanner precedence and 503 (D-2425/D-2420)', () =>
   });
 });
 
-describe('supersede blockers: DB TLS no silent plaintext (D-2430)', () => {
+describe('supersede blockers: DB TLS no silent plaintext (D-2430/D-2439)', () => {
   const saved = { ...process.env };
   afterEach(() => { process.env = { ...saved }; });
 
   test('sslmode=disable in production throws without the named opt-out', () => {
     delete process.env.DATABASE_SSL_ALLOW_PLAINTEXT;
-    expect(() => getDatabaseSslConfig('postgresql://u:p@h/db?sslmode=disable', 'production'))
+    expect(() => getDatabaseSslConfig('postgresql://u:p@db.example.com/db?sslmode=disable', 'production'))
       .toThrow(/DATABASE_SSL_ALLOW_PLAINTEXT/);
     process.env.DATABASE_SSL_ALLOW_PLAINTEXT = 'true';
-    expect(getDatabaseSslConfig('postgresql://u:p@h/db?sslmode=disable', 'production')).toBe(false);
+    expect(getDatabaseSslConfig('postgresql://u:p@db.example.com/db?sslmode=disable', 'production')).toBe(false);
   });
 
   test('skip-verify cannot downgrade sslmode=verify-full', () => {
