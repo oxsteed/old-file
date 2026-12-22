@@ -17,6 +17,7 @@ const pto = require('../services/ptoBalances');
 const { copyCandidates } = require('../services/scheduleCopy');
 const { computeScheduleForecast } = require('../services/scheduleForecast');
 const { getLaborPolicy } = require('../services/restaurantPayrollService');
+const { assertShiftVersionCurrent } = require('../services/restaurantPortalSchedulePay');
 // Phase 2 punch integrity (goal goal_a0fc7c0f0394): hours are computed
 // from epoch instants (DST-correct) in one shared module, and the
 // close-of-day sweep lives in restaurantPunchCloseout.js.
@@ -618,6 +619,10 @@ async function decideShiftSwap(req, res, next, status) {
           restaurantId: swap.restaurant_id ?? null,
         });
         if (validation.violations.length) return { validation };
+        // D-2602: a published shift moves only against its current
+        // immutable version; stale/missing version fails closed.
+        const versionCheck = await assertShiftVersionCurrent(client, swap.shift_id);
+        if (!versionCheck.ok) return { versionStale: versionCheck.code };
         // G5-R10 (D-1835): approving the swap moves the day's work with
         // the shift, in this transaction. A target who already holds an
         // overlapping appointment blocks approval with the clash list.
@@ -648,6 +653,7 @@ async function decideShiftSwap(req, res, next, status) {
     if (result.conflict) return res.status(409).json({ error: 'Shift swap request is no longer pending' });
     if (result.noTarget) return res.status(409).json({ error: 'A target staff member is required before approval' });
     if (result.shiftPassed) return res.status(409).json({ error: 'The shift has already passed', code: 'shift_passed' });
+    if (result.versionStale) return res.status(409).json({ error: 'The published shift version is stale; republish the shift before approving the swap', code: result.versionStale });
     if (result.validation) {
       return res.status(409).json({
         error: 'shift_conflicts', code: 'shift_conflicts',
@@ -730,6 +736,7 @@ exports.respondShiftSwapRequest = async (req, res, next) => {
     if (result.forbidden) return res.status(403).json({ error: 'Only the named target can respond to this swap request' });
     if (result.conflict) return res.status(409).json({ error: 'Shift swap request is no longer waiting for the target' });
     if (result.shiftPassed) return res.status(409).json({ error: 'The shift has already passed', code: 'shift_passed' });
+    if (result.versionStale) return res.status(409).json({ error: 'The published shift version is stale; republish the shift before approving the swap', code: result.versionStale });
     await logBusinessAction(req, {
       business_id: Number(businessId),
       action: `business.staff.shift_swap.target_${action === 'accept' ? 'accepted' : 'declined'}`,

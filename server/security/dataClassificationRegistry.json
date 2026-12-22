@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1659,
-   "columns": 20451,
-   "jsonbColumns": 548,
+   "tables": 1660,
+   "columns": 20472,
+   "jsonbColumns": 549,
    "byClass": {
-    "O1": 14560,
-    "S1": 310,
-    "S3": 4492,
-    "S2": 1089
+    "O1": 14578,
+    "S1": 311,
+    "S3": 4493,
+    "S2": 1090
    },
    "byProtection": {
-    "plaintext-justified": 14560,
+    "plaintext-justified": 14578,
     "encrypted": 38,
-    "plaintext-debt": 5628,
-    "hashed": 222,
+    "plaintext-debt": 5630,
+    "hashed": 223,
     "never-stored": 3
    }
   }
@@ -830,6 +830,8 @@
   "public.business_staff_schedule_changes.after_state",
   "public.business_staff_schedule_changes.before_state",
   "public.business_staff_schedule_changes.changed_by",
+  "public.business_staff_shift_versions.hourly_wage_cents",
+  "public.business_staff_shift_versions.role_label",
   "public.business_staff_shifts.notes",
   "public.business_staff_shifts.published_by",
   "public.business_staff_shifts.role_label",
@@ -21883,10 +21885,121 @@
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
+   "shift_version_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
    "user_id": [
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.business_staff_shift_versions": {
+   "business_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "cancelled_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "captured_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "end_time": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "hourly_wage_cents": [
+    "S2",
+    "plaintext-debt",
+    "phase2-payroll-payout: field-encrypt per spec section 6"
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "jurisdiction_code": [
+    "O1",
+    "plaintext-justified",
+    "Public-by-design published field (display name, slug, menu, listing) shown to other users by product design."
+   ],
+   "location_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "published_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "restaurant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "role_label": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "rule_snapshot": [
+    "O1",
+    "plaintext-justified",
+    "Trigger-written snapshot of jurisdiction and labor-policy numeric parameters only; no user content.",
+    {
+     "jsonb": true,
+     "keyPathStatus": "unclassified-pending-jsonb-phase"
+    }
+   ],
+   "shift_date": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "shift_fingerprint": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "shift_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "source": [
+    "O1",
+    "plaintext-justified",
+    "Closed source enum (published/edited/cancelled/reassigned/backfill) CHECK-constrained and set only by the capture trigger; not user content."
+   ],
+   "start_time": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "version_number": [
+    "O1",
+    "plaintext-justified",
+    "Schema/key/record version marker needed for migration and rotation."
    ]
   },
   "public.business_staff_shifts": {

@@ -34956,7 +34956,20 @@
           "excluded_premium_currency": "Une prime de changement d'horaire a été enregistrée dans une autre devise et n'est pas incluse dans ce total.",
           "other_currency_tips": "Certains pourboires ont été gagnés dans une autre devise et sont listés séparément, sans conversion."
         },
-        "statusPaid": "Payée"
+        "statusPaid": "Payée",
+        "tipPoolTitle": "Comment vos pourboires sont partagés",
+        "tipPoolOff": "La mise en commun des pourboires est désactivée. Vous gardez vos pourboires, hormis tout partage ci-dessous.",
+        "tipPoolRule": "{{percent}} % va à {{target}}, réparti selon {{basis}}.",
+        "tipPoolTargetPool": "le fonds commun",
+        "basisEqual": "parts égales",
+        "basisHours": "heures travaillées",
+        "basisGrossTips": "pourboires bruts",
+        "estimateFinalTitle": "Estimation comparée au paiement final",
+        "estimateFinalNote": "Votre estimation pour cette période à côté du paiement finalisé de la même période. Une différence est affichée, jamais cachée.",
+        "estimateLabel": "Estimation",
+        "finalLabel": "Final",
+        "differenceLabel": "Différence",
+        "noFinal": "Aucun paiement finalisé ne couvre encore exactement cette période, il n'y a donc rien d'honnête à comparer."
       },
       "schedule": {
         "title": "Mon horaire",
@@ -34969,7 +34982,10 @@
         "acknowledged": "Confirmé",
         "needsAcknowledgement": "Pas encore confirmé",
         "changedSinceAcknowledgement": "Modifié depuis votre confirmation",
-        "acknowledgeError": "Impossible de confirmer ce quart. Réessayez."
+        "acknowledgeError": "Impossible de confirmer ce quart. Réessayez.",
+        "version": "Version {{version}}",
+        "versionRate": "Taux figé dans cette version : {{rate}} par heure",
+        "versionRules": "Règles figées dans cette version : {{code}}"
       },
       "availability": {
         "title": "Mes disponibilités",
@@ -36374,6 +36390,15 @@
           "scopeLabel": "Portée du pot de pourboires",
           "scopeAll": "Tous les magasins (pot du restaurant)",
           "scopeHint": "Le pot propre d'un magasin remplace le pot du restaurant pour ce magasin. Les autres magasins gardent le pot du restaurant."
+        },
+        "ackQueue": {
+          "title": "Confirmations de quarts",
+          "intro": "Quarts publiés dans les 60 prochains jours et confirmation de la version actuelle par chaque membre.",
+          "empty": "Aucun quart publié dans les 60 prochains jours.",
+          "truncated": "Seuls les premiers quarts sont affichés. Réduisez la portée des magasins pour voir le reste.",
+          "loadError": "Impossible de charger les confirmations.",
+          "summary": "{{acknowledged}} confirmés, {{needs}} non confirmés, {{changed}} modifiés depuis la confirmation",
+          "version": "Version {{version}}"
         },
         "exceptions": {
           "title": "Exceptions par employé",

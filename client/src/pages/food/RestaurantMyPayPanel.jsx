@@ -153,6 +153,51 @@ export default function RestaurantMyPayPanel({ restaurant }) {
             <EpRow key={code} label={t('food.employeePortal.myPay.netTipsInCurrency', { currency: code })} value={money(bucket.net_tips_cents, code)} />
           ))}
           <EpRow label={t('food.employeePortal.myPay.totalPay')} value={money(employee.total_pay_cents)} strong />
+          {pay?.tip_pool_formula && (
+            <>
+              <h3>{t('food.employeePortal.myPay.tipPoolTitle')}</h3>
+              {!pay.tip_pool_formula.pooling_enabled && (
+                <p className="ep-note">{t('food.employeePortal.myPay.tipPoolOff')}</p>
+              )}
+              <ul className="ep-list">
+                {(pay.tip_pool_formula.rules || []).map((rule, index) => (
+                  <li key={`${rule.target_type}-${rule.target_key || index}`} className="ep-list-row">
+                    {t('food.employeePortal.myPay.tipPoolRule', {
+                      percent: hours(Number(rule.percent_bps) / 100),
+                      target: rule.target_type === 'pool'
+                        ? t('food.employeePortal.myPay.tipPoolTargetPool')
+                        : rule.target_key,
+                      basis: t(`food.employeePortal.myPay.basis${rule.weight_basis === 'hours' ? 'Hours' : rule.weight_basis === 'gross_tips' ? 'GrossTips' : 'Equal'}`),
+                    })}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+          {pay?.final_comparison && (
+            <>
+              <h3>{t('food.employeePortal.myPay.estimateFinalTitle')}</h3>
+              {pay.final_comparison.available ? (
+                <>
+                  <p className="ep-note">{t('food.employeePortal.myPay.estimateFinalNote')}</p>
+                  <ul className="ep-list">
+                    {(pay.final_comparison.lines || []).filter((line) => line.difference !== 0).map((line) => (
+                      <li key={line.key} className="ep-list-row">
+                        <span>{t(`food.employeePortal.myPay.${line.key.replace(/_cents$/, '').replace(/_([a-z])/g, (_, c) => c.toUpperCase())}`)}</span>
+                        <span>
+                          {t('food.employeePortal.myPay.estimateLabel')}: {line.kind === 'money' ? money(line.estimate) : hours(line.estimate)}
+                          {' · '}{t('food.employeePortal.myPay.finalLabel')}: {line.kind === 'money' ? money(line.final) : hours(line.final)}
+                          {' · '}{t('food.employeePortal.myPay.differenceLabel')}: {line.kind === 'money' ? money(line.difference) : hours(line.difference)}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : (
+                <p className="ep-note">{t('food.employeePortal.myPay.noFinal')}</p>
+              )}
+            </>
+          )}
           {(pay?.transparency?.unknowns || []).length > 0 && (
             <>
               <h3>{t('food.employeePortal.myPay.unknownTitle')}</h3>

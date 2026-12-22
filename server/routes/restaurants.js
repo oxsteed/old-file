@@ -469,6 +469,7 @@ router.get('/:restaurantId/pay/mine', requireRestaurantAccess(), payrollReports.
 // plus idempotent acknowledgement. Impersonated sessions cannot ack.
 router.get('/:restaurantId/schedule/mine', requireRestaurantAccess(), payrollReports.getMySchedule);
 router.post('/:restaurantId/schedule/mine/:shiftId/acknowledge', rejectImpersonated, requireRestaurantAccess(), payrollReports.acknowledgeMyShift);
+router.get('/:restaurantId/schedule/acknowledgements', requireRestaurantAccess(), payrollReports.getScheduleAcknowledgementQueue);
 router.get('/:restaurantId/pay/mine/stubs', requireRestaurantAccess(), payrollReports.listMyPayStubs);
 router.get('/:restaurantId/pay/mine/stubs/:payRunId', requireRestaurantAccess(), payrollReports.getMyPayStub);
 router.get('/:restaurantId/tips/cash-declarations/mine', requireRestaurantAccess(), payrollReports.listMyCashTips);
