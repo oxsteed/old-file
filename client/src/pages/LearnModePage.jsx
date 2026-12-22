@@ -5962,9 +5962,17 @@ export default function LearnModePage() {
     setLinkBusy(true);
     setRecordError('');
     try {
-      await api.post('/learn/learner/portfolio/links', {
+      const res = await api.post('/learn/learner/portfolio/links', {
         items: { workSampleIds: linkSamples, skillNames: linkSkills },
       });
+      // D-2640: the link token is shown once at creation (only its hash
+      // is stored), so copy it now; the list below cannot show it again.
+      const createdToken = res.data?.link?.token;
+      if (createdToken) {
+        const url = `${window.location.origin}/learn/portfolio/${createdToken}`;
+        await navigator.clipboard?.writeText(url).catch(() => {});
+        setCopiedLink(createdToken);
+      }
       setLinkSamples([]);
       setLinkSkills([]);
       loadRecordExperience();
@@ -9282,13 +9290,17 @@ export default function LearnModePage() {
                   </span>
                   {!link.revokedAt && new Date(link.expiresAt).getTime() > Date.now() && (
                     <>
-                      <button
-                        type="button"
-                        className="lrn-complete-btn"
-                        onClick={() => handleLinkCopy(link.token)} data-track="ui.97d473d449.101"
-                      >
-                        {copiedLink === link.token ? t('learn.recordExperience.linkCopied') : t('learn.recordExperience.linkCopy')}
-                      </button>
+                      {link.token ? (
+                        <button
+                          type="button"
+                          className="lrn-complete-btn"
+                          onClick={() => handleLinkCopy(link.token)} data-track="ui.97d473d449.101"
+                        >
+                          {copiedLink === link.token ? t('learn.recordExperience.linkCopied') : t('learn.recordExperience.linkCopy')}
+                        </button>
+                      ) : (
+                        <span className="lrn-learn-item-meta">{t('learn.recordExperience.linkShownOnce')}</span>
+                      )}
                       <button
                         type="button"
                         className="lrn-complete-btn"
@@ -10163,7 +10175,10 @@ export default function LearnModePage() {
                   {t('learn.transitionToWork.resultLinkCreate')}
                 </button>
                 {copiedResultLink && (
-                  <div className="lrn-learn-item-meta">{t('learn.transitionToWork.resultLinkCopied')}</div>
+                  <div className="lrn-learn-item-meta">
+                    {t('learn.transitionToWork.resultLinkCopied')}
+                    <div className="lrn-learn-item-url">{copiedResultLink}</div>
+                  </div>
                 )}
                 {/* G16-B8: the handoff's result links, each URL rendered
                     as text so a clipboard failure never hides the link. */}
@@ -10172,23 +10187,25 @@ export default function LearnModePage() {
                     <p className="lrn-learn-item-meta">{t('learn.transitionToWork.resultLinksTitle')}</p>
                     <ul className="lrn-learn-list">
                       {(resultLinks[h.applicationId] || []).map((link) => {
-                        const url = `${window.location.origin}/learn/application-result/${link.token}`;
+                        const url = link.token ? `${window.location.origin}/learn/application-result/${link.token}` : null;
                         return (
                           <li key={link.id} className="lrn-learn-item">
-                            <div className="lrn-learn-item-url">{url}</div>
+                            <div className="lrn-learn-item-url">{url || t('learn.transitionToWork.resultLinkShownOnce')}</div>
                             <span className="lrn-learn-item-meta">
                               {t('learn.transitionToWork.resultLinkExpires', { date: new Date(link.expiresAt).toLocaleDateString() })}
                               {link.revokedAt ? ` · ${t('learn.transitionToWork.resultLinkRevoked')}` : ''}
                             </span>
                             {!link.revokedAt && (
                               <>
-                                <button
-                                  type="button"
-                                  className="lrn-complete-btn"
-                                  onClick={() => handleResultLinkCopy(link.token)} data-track="ui.97d473d449.162"
-                                >
-                                  {t('learn.transitionToWork.resultLinkCopy')}
-                                </button>
+                                {link.token && (
+                                  <button
+                                    type="button"
+                                    className="lrn-complete-btn"
+                                    onClick={() => handleResultLinkCopy(link.token)} data-track="ui.97d473d449.162"
+                                  >
+                                    {t('learn.transitionToWork.resultLinkCopy')}
+                                  </button>
+                                )}
                                 <button
                                   type="button"
                                   className="lrn-complete-btn"

@@ -16,6 +16,7 @@ jest.mock('bcrypt', () => ({
 }));
 
 const crypto = require('crypto');
+const { bearerTokenCandidates } = require('../security/bearerTokens');
 const jwt = require('jsonwebtoken');
 const fs = require('fs');
 const path = require('path');
@@ -456,9 +457,11 @@ describe('M1 authController.resetPassword', () => {
       res
     );
     const selectCall = mockQuery.mock.calls.find(([sql]) => /SELECT id FROM users/i.test(sql));
-    expect(selectCall[1]).toEqual([sha256(rawToken)]);
+    expect(selectCall[1]).toEqual([bearerTokenCandidates(rawToken, { legacyPlaintext: false })]);
+    expect(selectCall[1][0]).toContain(sha256(rawToken)); // legacy bare hash still dual-read
     const updateCall = mockQuery.mock.calls.find(([sql]) => /^UPDATE users/i.test(sql));
-    expect(updateCall[1][1]).toBe(sha256(rawToken));
+    expect(updateCall[1][1]).toEqual(bearerTokenCandidates(rawToken, { legacyPlaintext: false }));
+    expect(updateCall[1][1]).toContain(sha256(rawToken));
     // the plaintext token never reaches the database
     for (const [, params] of mockQuery.mock.calls) {
       for (const p of params || []) {
