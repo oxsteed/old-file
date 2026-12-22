@@ -31,6 +31,11 @@ jobs:
               if keys!=base: print(loc,'missing',base-keys,'extra',keys-base); ok=False
           sys.exit(0 if ok else 1)
           PY
+      - name: No placeholder surfaces gate
+        run: |
+          if grep -rn "PlaceholderScreen\|coming_next" app/src/main; then
+            echo "Placeholder surface found; customer core must ship real surfaces"; exit 1
+          fi
       - run: ./gradlew lintDebug testDebugUnitTest assembleDebug bundleDebug --stacktrace
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with: { name: oxsteed-debug-aab, path: android/app/build/outputs/bundle/debug/*.aab }
