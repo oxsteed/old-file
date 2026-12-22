@@ -149,6 +149,15 @@ export default function RestaurantAnalytics() {
             })}
           </p>
           <p className="mt-1 text-sm text-fg-gray">
+            {t('adminRestaurantAnalytics.inventoryTransitCounts', {
+              count: selected.inventory?.in_transit_count ?? 0,
+              quantity: selected.inventory?.in_transit_quantity ?? 0,
+              overdue: selected.inventory?.in_transit_overdue_count ?? 0,
+              discrepancy: selected.inventory?.transfer_discrepancy_quantity ?? 0,
+              restocked: selected.inventory?.refund_restocked_dish_units ?? 0,
+            })}
+          </p>
+          <p className="mt-1 text-sm text-fg-gray">
             {t('adminRestaurantAnalytics.operationsCounts', {
               checklists: selected.operations?.checklists?.completed ?? 0,
               audits: selected.operations?.audits?.completed ?? 0,
