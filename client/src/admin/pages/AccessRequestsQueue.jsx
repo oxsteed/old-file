@@ -57,6 +57,24 @@ function PriorityBadge({ t, priority }) {
   );
 }
 
+// Reviewer 851-900 re-audit (2026-12-22): every date on this page renders
+// in the reviewer's chosen locale, never the browser default. The old
+// locale-less date calls disagreed with
+// the catalog language around them.
+function formatDate(value, locale) {
+  return value ? new Date(value).toLocaleDateString(locale || 'en') : '';
+}
+function formatDateTime(value, locale) {
+  return value ? new Date(value).toLocaleString(locale || 'en') : '';
+}
+// Appending a cursor page never duplicates a row already shown, so a
+// double-clicked Load more (or a retry of the same page) cannot render
+// the same case twice.
+function appendUnique(prev, next) {
+  const seen = new Set(prev.map((row) => String(row.id)));
+  return [...prev, ...(next || []).filter((row) => !seen.has(String(row.id)))];
+}
+
 function formatAnswer(value) {
   if (Array.isArray(value)) return value.join(', ');
   if (value && typeof value === 'object') return Object.values(value).filter(Boolean).join(', ');
@@ -88,11 +106,18 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
     if (onDraftChange) onDraftChange({ reasonCode, note, infoRequest, templateKey, dueDate });
   }, [reasonCode, note, infoRequest, templateKey, dueDate, onDraftChange]);
   const [templates, setTemplates] = useState([]);
+  const [templatesFailed, setTemplatesFailed] = useState(false);
   const [remindBusy, setRemindBusy] = useState(false);
-  useEffect(() => {
+  // A failed template load is not an empty picker: free text still works,
+  // and the reviewer can retry instead of silently losing the templates.
+  const loadTemplates = useCallback(() => {
     if (!(req.reviewerActions || []).includes('request_information')) return;
-    accessAPI.reviewQuestionTemplates(req.capability).then((d) => setTemplates(d.templates || [])).catch(() => setTemplates([]));
-  }, [req.id, req.capability]);
+    setTemplatesFailed(false);
+    accessAPI.reviewQuestionTemplates(req.capability)
+      .then((d) => setTemplates(d.templates || []))
+      .catch(() => { setTemplates([]); setTemplatesFailed(true); });
+  }, [req.id, req.capability, req.reviewerActions]);
+  useEffect(() => { loadTemplates(); }, [loadTemplates]);
   const dueMin = new Date(Date.now() + 86400000).toISOString().slice(0, 10);
   const dueMax = new Date(Date.now() + 90 * 86400000).toISOString().slice(0, 10);
   const pickTemplate = (key) => {
@@ -117,13 +142,19 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
   // D-1035 (Group 17 slice 2, 857): transfer picker state. The eligible
   // reviewers load only when this case can be transferred.
   const [reviewers, setReviewers] = useState([]);
+  const [reviewersFailed, setReviewersFailed] = useState(false);
   const [transferTo, setTransferTo] = useState('');
   const [transferNote, setTransferNote] = useState('');
   const [transferBusy, setTransferBusy] = useState(false);
-  useEffect(() => {
+  // A failed reviewer load must not look like "nobody is eligible".
+  const loadReviewers = useCallback(() => {
     if (!data.canTransfer) return;
-    accessAPI.reviewReviewers(req.id).then((d) => setReviewers(d.reviewers || [])).catch(() => setReviewers([]));
+    setReviewersFailed(false);
+    accessAPI.reviewReviewers(req.id)
+      .then((d) => setReviewers(d.reviewers || []))
+      .catch(() => { setReviewers([]); setReviewersFailed(true); });
   }, [req.id, data.canTransfer]);
+  useEffect(() => { loadReviewers(); }, [loadReviewers]);
   const keys = useRef({});
   const keyFor = (action) => {
     const k = `${action}:${req.version}`;
@@ -516,7 +547,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
             const status = e.toStatus || e.to_status;
             return (
               <li key={e.id || `${kind}-${at}-${index}`}>
-                {at ? `${new Date(at).toLocaleString()} · ` : ''}
+                {at ? `${formatDateTime(at, locale)} · ` : ''}
                 {kind === 'related_request' ? (
                   <span>
                     {t('progressiveAccess.admin.timeline.relatedRequest', { ns: NS })}
@@ -551,7 +582,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
               <dt className="text-gray-500">{t('progressiveAccess.admin.information.askedBy', { ns: NS })}</dt>
               <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">
                 {data.informationRound.askedByName || data.informationRound.askedBy || '—'}
-                {data.informationRound.askedAt ? ` · ${new Date(data.informationRound.askedAt).toLocaleDateString()}` : ''}
+                {data.informationRound.askedAt ? ` · ${formatDate(data.informationRound.askedAt, locale)}` : ''}
               </dd>
             </div>
             {data.informationRound.templateKey && (
@@ -564,7 +595,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
               <div className="grid grid-cols-1 gap-x-4 sm:grid-cols-3">
                 <dt className="text-gray-500">{t('progressiveAccess.admin.infoRequest.dueDate', { ns: NS })}</dt>
                 <dd className="text-gray-900 dark:text-gray-100 sm:col-span-2">
-                  {new Date(data.informationRound.dueAt).toLocaleDateString()}
+                  {formatDate(data.informationRound.dueAt, locale)}
                   {data.informationRound.overdue && (
                     <span className="ml-2 text-xs font-semibold text-red-700 dark:text-red-300">{t('progressiveAccess.admin.overdue', { ns: NS })}</span>
                   )}
@@ -575,7 +606,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
           {data.informationRound.status === 'answered' ? (
             <>
               <p className="mt-2 text-xs text-gray-600 dark:text-gray-300">
-                {t('progressiveAccess.admin.information.responded', { ns: NS, date: data.informationRound.respondedAt ? new Date(data.informationRound.respondedAt).toLocaleDateString() : '' })}
+                {t('progressiveAccess.admin.information.responded', { ns: NS, date: data.informationRound.respondedAt ? formatDate(data.informationRound.respondedAt, locale) : '' })}
               </p>
               {(data.informationRound.changedFields || []).length === 0 ? (
                 <p className="mt-1 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.information.noChanges', { ns: NS })}</p>
@@ -599,7 +630,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
                 <>
                   <p className="text-xs text-gray-600 dark:text-gray-300">
                     {t('progressiveAccess.admin.reminder.sent', { ns: NS, count: data.informationRound.reminderCount || 0 })}
-                    {data.informationRound.lastReminderAt ? ` · ${t('progressiveAccess.admin.reminder.lastSent', { ns: NS, date: new Date(data.informationRound.lastReminderAt).toLocaleString() })}` : ''}
+                    {data.informationRound.lastReminderAt ? ` · ${t('progressiveAccess.admin.reminder.lastSent', { ns: NS, date: formatDateTime(data.informationRound.lastReminderAt, locale) })}` : ''}
                   </p>
                   <button
                     type="button"
@@ -634,7 +665,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
                   )}
                   <span className="ml-2 text-xs text-gray-600 dark:text-gray-300">
                     {t('progressiveAccess.admin.attachments.sizeKb', { ns: NS, kb: Math.max(1, Math.round((a.sizeBytes || 0) / 1024)) })}
-                    {a.createdAt ? ` · ${new Date(a.createdAt).toLocaleDateString()}` : ''}
+                    {a.createdAt ? ` · ${formatDate(a.createdAt, locale)}` : ''}
                   </span>
                 </span>
                 <span className="flex gap-2">
@@ -837,7 +868,7 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
                   {' · '}
                   {t(`progressiveAccess.status.${d.status}`, { ns: NS, defaultValue: d.status })}
                   {d.sameApplicant ? ` · ${t('progressiveAccess.admin.duplicates.sameApplicant', { ns: NS })}` : ''}
-                  {d.submittedAt ? ` · ${new Date(d.submittedAt).toLocaleDateString()}` : ''}
+                  {d.submittedAt ? ` · ${formatDate(d.submittedAt, locale)}` : ''}
                 </span>
                 <span className="flex gap-2">
                   <button type="button" onClick={() => onOpen?.(d.id)} className="rounded-lg border border-gray-300 px-3 py-1 text-xs font-semibold text-gray-900 disabled:opacity-50 dark:border-gray-600 dark:text-gray-100" data-track="ui.admin.access_requests.duplicate_open">
@@ -886,6 +917,12 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
                   ))}
                 </select>
               </label>
+              {templatesFailed && (
+                <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+                  <p className="text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+                  <button type="button" onClick={loadTemplates} className="rounded-lg border border-gray-300 px-3 py-1.5 dark:border-gray-600" data-track="ui.admin.access_requests.templates_retry">{t('progressiveAccess.actions.retry', { ns: NS })}</button>
+                </div>
+              )}
               <label className="block text-sm text-gray-700 dark:text-gray-200">
                 {t('progressiveAccess.admin.informationRequest', { ns: NS })}
                 <textarea className={cls} rows={2} maxLength={1000} value={infoRequest} onChange={(e) => {
@@ -1066,6 +1103,12 @@ function DecisionPanel({ t, locale, data, onDecided, onReload, onOpen, draft, on
               {reviewers.map((rv) => <option key={rv.id} value={rv.id}>{rv.displayName || rv.email || rv.id}</option>)}
             </select>
           </label>
+          {reviewersFailed && (
+            <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+              <p className="text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+              <button type="button" onClick={loadReviewers} className="rounded-lg border border-gray-300 px-3 py-1.5 dark:border-gray-600" data-track="ui.admin.access_requests.reviewers_retry">{t('progressiveAccess.actions.retry', { ns: NS })}</button>
+            </div>
+          )}
           <label className="block text-sm text-gray-700 dark:text-gray-200">
             {t('progressiveAccess.admin.transfer.note', { ns: NS })}
             <input className={cls} maxLength={1000} value={transferNote} onChange={(e) => setTransferNote(e.target.value)} />
@@ -1100,6 +1143,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
   };
   const [reviewers, setReviewers] = useState([]);
   const [reviewersLoaded, setReviewersLoaded] = useState(false);
+  const [reviewersFailed, setReviewersFailed] = useState(false);
   const [showTransfer, setShowTransfer] = useState(false);
   const [transferTo, setTransferTo] = useState('');
   const [transferNote, setTransferNote] = useState('');
@@ -1397,8 +1441,16 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
   };
   const loadReviewers = async () => {
     if (reviewersLoaded) return;
-    try { const d = await adminListProvisioningReviewers(req.id); setReviewers(d.reviewers || []); } catch { setReviewers([]); }
-    setReviewersLoaded(true);
+    setReviewersFailed(false);
+    try {
+      const d = await adminListProvisioningReviewers(req.id);
+      setReviewers(d.reviewers || []);
+      setReviewersLoaded(true);
+    } catch {
+      // Not "nobody is eligible": surface the failure and allow a retry.
+      setReviewers([]);
+      setReviewersFailed(true);
+    }
   };
   const transfer = async () => {
     if (!transferTo) return;
@@ -1431,7 +1483,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
       <p className="text-xs text-gray-600 dark:text-gray-300">
         {req.applicantName || req.applicantEmail || req.userId}
         {req.applicantEmail && req.applicantName ? ` · ${req.applicantEmail}` : ''}
-        {req.createdAt ? ` · ${new Date(req.createdAt).toLocaleDateString()}` : ''}
+        {req.createdAt ? ` · ${formatDate(req.createdAt, locale)}` : ''}
       </p>
       <p className="text-xs text-gray-600 dark:text-gray-300">
         {req.assignedReviewerName
@@ -1610,6 +1662,12 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                       {reviewers.map((rv) => <option key={rv.id} value={rv.id}>{rv.displayName || rv.email || rv.id}</option>)}
                     </select>
                   </label>
+                  {reviewersFailed && (
+                    <div role="alert" className="flex flex-wrap items-center gap-2 text-sm">
+                      <p className="text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+                      <button type="button" onClick={loadReviewers} className="rounded-lg border border-gray-300 px-3 py-1.5 dark:border-gray-600" data-track="ui.admin.access_requests.provisioning_reviewers_retry">{t('progressiveAccess.actions.retry', { ns: NS })}</button>
+                    </div>
+                  )}
                   <label className="block text-sm text-gray-700 dark:text-gray-200">
                     {t('progressiveAccess.admin.transfer.note', { ns: NS })}
                     <input className={inputCls} maxLength={1000} value={transferNote} onChange={(e) => setTransferNote(e.target.value)} />
@@ -1681,7 +1739,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                   <ol className="mt-1 space-y-1 text-xs text-gray-600 dark:text-gray-300">
                     {(provDetail.timeline || []).map((e, index) => (
                       <li key={`${e.kind}-${e.at}-${index}`}>
-                        {e.at ? `${new Date(e.at).toLocaleString()} · ` : ''}
+                        {e.at ? `${formatDateTime(e.at, locale)} · ` : ''}
                         {t(`progressiveAccess.historyAction.${e.kind}`, { ns: NS, defaultValue: e.kind })}
                         {e.actorName ? ` · ${e.actorName}` : ''}
                         {e.note ? <span dir="auto"> · {e.note}</span> : null}
@@ -1759,7 +1817,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                         <li key={d.id} className="flex flex-wrap items-center justify-between gap-2">
                           <span className="text-gray-900 dark:text-gray-100">
                             {t(`progressiveAccess.status.${d.status}`, { ns: NS, defaultValue: d.status })}
-                            {d.createdAt ? ` · ${new Date(d.createdAt).toLocaleDateString()}` : ''}
+                            {d.createdAt ? ` · ${formatDate(d.createdAt, locale)}` : ''}
                             {d.decisionNote ? <span dir="auto"> · {d.decisionNote}</span> : null}
                           </span>
                           <button
@@ -2125,7 +2183,7 @@ function ProvisioningRow({ t, locale, req, provBusy, provNotes, setProvNotes, de
                                 {ex.status === 'open'
                                   ? t('progressiveAccess.admin.provisioning.exceptions.open', { ns: NS })
                                   : t('progressiveAccess.admin.provisioning.exceptions.resolvedLabel', { ns: NS })}
-                                {ex.reportedAt ? ` · ${new Date(ex.reportedAt).toLocaleDateString()}` : ''}
+                                {ex.reportedAt ? ` · ${formatDate(ex.reportedAt, locale)}` : ''}
                               </span>
                               {ex.status === 'open' && (
                                 <span className="flex flex-wrap items-center gap-2">
@@ -2347,13 +2405,13 @@ function GrantChangesSection({ t, locale }) {
                       <span className="block text-xs text-gray-600 dark:text-gray-300">
                         {t(`progressiveAccess.admin.grantChanges.actions.${item.change.action}`, { ns: NS, defaultValue: item.change.action })}
                         {item.change.reasonCode ? ` · ${item.change.reasonCode}` : ''}
-                        {item.change.createdAt ? ` · ${new Date(item.change.createdAt).toLocaleDateString()}` : ''}
+                        {item.change.createdAt ? ` · ${formatDate(item.change.createdAt, locale)}` : ''}
                         {item.change.note ? <span dir="auto">{` · ${item.change.note}`}</span> : ''}
                       </span>
                     )}
                     {item.grant.expiresAt && (
                       <span className="block text-xs text-gray-600 dark:text-gray-300">
-                        {t('progressiveAccess.admin.grantChanges.expires', { ns: NS, date: new Date(item.grant.expiresAt).toLocaleDateString() })}
+                        {t('progressiveAccess.admin.grantChanges.expires', { ns: NS, date: formatDate(item.grant.expiresAt, locale) })}
                       </span>
                     )}
                   </button>
@@ -2379,7 +2437,7 @@ function GrantChangesSection({ t, locale }) {
                 <p className="text-xs text-gray-600 dark:text-gray-300">
                   {t(`progressiveAccess.capabilities.${grant.capability}`, { ns: NS, defaultValue: grant.capability })}
                   {` · ${t(`progressiveAccess.admin.grantChanges.status.${grant.status}`, { ns: NS, defaultValue: grant.status })}`}
-                  {grant.expiresAt ? ` · ${t('progressiveAccess.admin.grantChanges.expires', { ns: NS, date: new Date(grant.expiresAt).toLocaleDateString() })}` : ''}
+                  {grant.expiresAt ? ` · ${t('progressiveAccess.admin.grantChanges.expires', { ns: NS, date: formatDate(grant.expiresAt, locale) })}` : ''}
                 </p>
               </div>
 
@@ -2395,7 +2453,7 @@ function GrantChangesSection({ t, locale }) {
                         {` · ${c.fromStatus} → ${c.toStatus}`}
                         {c.reasonCode ? ` · ${c.reasonCode}` : ''}
                         {c.note ? ` · ${c.note}` : ''}
-                        {c.createdAt ? ` · ${new Date(c.createdAt).toLocaleDateString()}` : ''}
+                        {c.createdAt ? ` · ${formatDate(c.createdAt, locale)}` : ''}
                         {c.followup ? ` · ${t(`progressiveAccess.admin.grantChanges.followup.${c.followup.status}`, { ns: NS, defaultValue: c.followup.status })}` : ''}
                       </li>
                     ))}
@@ -2672,7 +2730,7 @@ function PolicySection({ t, i18n }) {
       if (d.stale && d.plan) {
         toast.error(t('progressiveAccess.admin.policy.rollback.stalePlan', {
           ns: NS,
-          date: new Date(d.plan.plannedAt).toLocaleDateString(),
+          date: formatDate(d.plan.plannedAt, i18n.language),
           plannedVersion: d.plan.currentVersion,
           currentVersion: d.plan.liveCurrentVersion,
         }));
@@ -2864,7 +2922,7 @@ function PolicySection({ t, i18n }) {
                       {c.eligibleReviewers.map((r) => (
                         <li key={r.id} className="text-xs text-gray-700 dark:text-gray-200">
                           {`${r.displayName || r.id} · ${r.role} · ${r.grantSource} · ${t('progressiveAccess.admin.policy.eligibility.decisions', { ns: NS, count: r.decisions })}`}
-                          {r.lastDecisionAt ? ` · ${new Date(r.lastDecisionAt).toLocaleDateString()}` : ` · ${t('progressiveAccess.admin.policy.eligibility.never', { ns: NS })}`}
+                          {r.lastDecisionAt ? ` · ${formatDate(r.lastDecisionAt, i18n.language)}` : ` · ${t('progressiveAccess.admin.policy.eligibility.never', { ns: NS })}`}
                         </li>
                       ))}
                     </ul>
@@ -2913,7 +2971,7 @@ function PolicySection({ t, i18n }) {
                   <p className="font-semibold text-gray-900 dark:text-white">{v.version}{v.version === versions.currentVersion ? ' · ' : ''}{v.version === versions.currentVersion ? t('progressiveAccess.admin.policy.versions.current', { ns: NS }) : ''}</p>
                   <p className="text-xs text-gray-600 dark:text-gray-300">
                     {v.recordedByName || v.recordedBy || '—'}
-                    {v.recordedAt ? ` · ${new Date(v.recordedAt).toLocaleDateString()}` : ''}
+                    {v.recordedAt ? ` · ${formatDate(v.recordedAt, i18n.language)}` : ''}
                     {v.note ? ` · ${v.note}` : ''}
                   </p>
                   {v.diffVsPrevious && (
@@ -3054,12 +3112,12 @@ function PolicySection({ t, i18n }) {
               <ul className="mt-1 space-y-1 text-sm text-gray-700 dark:text-gray-200">
                 {rollbackPlans.map((p) => (
                   <li key={p.id}>
-                    {`${p.targetVersion} · ${p.currentVersion} · ${new Date(p.plannedAt).toLocaleDateString()}${p.note ? ` · ${p.note}` : ''}`}
+                    {`${p.targetVersion} · ${p.currentVersion} · ${formatDate(p.plannedAt, i18n.language)}${p.note ? ` · ${p.note}` : ''}`}
                     {p.stale && (
                       <span className="block text-xs font-medium text-amber-700 dark:text-amber-300">
                         {t('progressiveAccess.admin.policy.rollback.stalePlan', {
                           ns: NS,
-                          date: new Date(p.plannedAt).toLocaleDateString(),
+                          date: formatDate(p.plannedAt, i18n.language),
                           plannedVersion: p.currentVersion,
                           currentVersion: p.liveCurrentVersion,
                         })}
@@ -3548,6 +3606,7 @@ export default function AccessRequestsQueue() {
   const [provTotal, setProvTotal] = useState(null);
   const [provOutOfScope, setProvOutOfScope] = useState(false);
   const [provFailed, setProvFailed] = useState(false);
+  const [provLoading, setProvLoading] = useState(true);
   const [provBusy, setProvBusy] = useState(null);
   const [provNotes, setProvNotes] = useState({});
   // D-1051 (Group 17 slice 5, 873): the access decide draft, keyed by
@@ -3597,16 +3656,26 @@ export default function AccessRequestsQueue() {
     }
   }, [provTrackerCaseBusy, t]);
 
+  // Only the latest queue/detail request may write state: a slow earlier
+  // filter change or case click must never overwrite the newer one and
+  // show (or let the reviewer decide) the wrong case.
+  const loadSeq = useRef(0);
+  const provSeq = useRef(0);
+  const detailSeq = useRef(0);
   const loadProvisioning = useCallback(async (after = null) => {
+    const seq = ++provSeq.current;
+    setProvLoading(true);
     setProvFailed(false);
     setProvOutOfScope(false);
     try {
       const d = await adminListProvisioningRequests({ status: provStatus, kind: provKind || undefined, assigned: provOwner === 'all' ? undefined : provOwner, team: provTeam || undefined, after: after || undefined, limit: 25 });
-      setProvRequests((prev) => (after ? [...prev, ...(d.requests || [])] : d.requests || []));
+      if (seq !== provSeq.current) return;
+      setProvRequests((prev) => (after ? appendUnique(prev, d.requests) : d.requests || []));
       setProvCursor(d.nextCursor || null);
       setProvTotal(typeof d.total === 'number' ? d.total : null);
       loadProvTracker();
     } catch (err) {
+      if (seq !== provSeq.current) return;
       // D-1029: a reviewer with no provisioning scope gets 403. That is a
       // scope answer, not a load failure: show an empty list plus a note.
       if (err?.response?.status === 403) {
@@ -3617,6 +3686,8 @@ export default function AccessRequestsQueue() {
       } else {
         setProvFailed(true);
       }
+    } finally {
+      if (seq === provSeq.current) setProvLoading(false);
     }
   }, [provStatus, provKind, provOwner, provTeam, loadProvTracker]);
 
@@ -3652,27 +3723,37 @@ export default function AccessRequestsQueue() {
   };
 
   const load = useCallback(async (after = null) => {
+    const seq = ++loadSeq.current;
     setLoading(true);
     setFailed(false);
     try {
       const d = await accessAPI.reviewQueue({ status, program: program || undefined, assigned: owner === 'all' ? undefined : owner, priority: priority || undefined, sort: queueSort === 'priority' ? 'priority' : undefined, after: after || undefined, limit: 25 });
-      setItems((prev) => (after ? [...prev, ...(d.requests || [])] : d.requests || []));
+      if (seq !== loadSeq.current) return;
+      setItems((prev) => (after ? appendUnique(prev, d.requests) : d.requests || []));
       setCursor(d.nextCursor || null);
       setTotal(typeof d.total === 'number' ? d.total : null);
       setCaps(d.capabilities || []);
     } catch {
-      setFailed(true);
+      if (seq === loadSeq.current) setFailed(true);
     } finally {
-      setLoading(false);
+      if (seq === loadSeq.current) setLoading(false);
     }
   }, [status, program, owner, priority, queueSort]);
 
   useEffect(() => { load(); }, [load]);
 
   const openDetail = useCallback(async (id) => {
+    const seq = ++detailSeq.current;
     setSelected(id);
     setDetail(null);
-    try { setDetail(await accessAPI.reviewGet(id)); } catch { setSelected(null); toast.error(t('progressiveAccess.errors.generic', { ns: NS })); }
+    try {
+      const d = await accessAPI.reviewGet(id);
+      if (seq === detailSeq.current) setDetail(d);
+    } catch {
+      if (seq !== detailSeq.current) return;
+      setSelected(null);
+      toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
+    }
   }, [t]);
 
   // D-1051: the decide draft survives a conflict reload (same case
@@ -3769,7 +3850,7 @@ export default function AccessRequestsQueue() {
                     </span>
                     <span className="block text-xs text-gray-600 dark:text-gray-300">
                       {t(`progressiveAccess.capabilities.${r.capability}`, { ns: NS, defaultValue: r.capability })}
-                      {r.submittedAt ? ` · ${new Date(r.submittedAt).toLocaleDateString()}` : ''}
+                      {r.submittedAt ? ` · ${formatDate(r.submittedAt, i18n.language)}` : ''}
                     </span>
                     <span className="block text-xs text-gray-600 dark:text-gray-300">
                       {r.assignedReviewerName
@@ -3778,7 +3859,7 @@ export default function AccessRequestsQueue() {
                     </span>
                     {r.infoDueAt && (
                       <span className="block text-xs text-gray-600 dark:text-gray-300">
-                        {t('progressiveAccess.admin.due', { ns: NS, date: new Date(r.infoDueAt).toLocaleDateString() })}
+                        {t('progressiveAccess.admin.due', { ns: NS, date: formatDate(r.infoDueAt, i18n.language) })}
                         {r.infoOverdue && (
                           <span className="ml-1 font-semibold text-red-700 dark:text-red-300">{t('progressiveAccess.admin.overdue', { ns: NS })}</span>
                         )}
@@ -3900,7 +3981,7 @@ export default function AccessRequestsQueue() {
                             {` · ${t(`progressiveAccess.provisioning.kinds.${ex.kind}`, { ns: NS, defaultValue: ex.kind })}`}
                             {ex.issuanceStatus ? ` · ${t(`progressiveAccess.provisioning.issuance.${ex.issuanceStatus}`, { ns: NS, defaultValue: ex.issuanceStatus })}` : ''}
                             {ex.applicantName ? ` · ${ex.applicantName}` : ''}
-                            {ex.reportedAt ? ` · ${new Date(ex.reportedAt).toLocaleDateString()}` : ''}
+                            {ex.reportedAt ? ` · ${formatDate(ex.reportedAt, i18n.language)}` : ''}
                           </button>
                         </li>
                       ))}
@@ -3961,7 +4042,12 @@ export default function AccessRequestsQueue() {
           <p className="mb-3 text-xs text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.triage.total', { ns: NS, count: provTotal })}</p>
         )}
         {provFailed ? (
-          <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+          <div role="alert" className="space-y-2 text-sm">
+            <p className="text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            <button type="button" onClick={() => loadProvisioning()} className="rounded-lg border border-gray-300 px-3 py-1.5 dark:border-gray-600" data-track="ui.admin.access_requests.provisioning_retry">{t('progressiveAccess.actions.retry', { ns: NS })}</button>
+          </div>
+        ) : provRequests.length === 0 && provLoading ? (
+          <p className="text-sm text-gray-600 dark:text-gray-300" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
         ) : provRequests.length === 0 ? (
           <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.admin.provisioning.empty', { ns: NS })}</p>
         ) : (
@@ -3982,7 +4068,7 @@ export default function AccessRequestsQueue() {
           </ul>
         )}
         {provCursor && (
-          <button type="button" onClick={() => loadProvisioning(provCursor)} className="mt-3 rounded-lg border border-gray-300 px-3 py-1.5 text-sm" data-track="ui.admin.access_requests.provisioning_more">
+          <button type="button" disabled={provLoading} onClick={() => loadProvisioning(provCursor)} className="mt-3 rounded-lg border border-gray-300 px-3 py-1.5 text-sm disabled:opacity-50" data-track="ui.admin.access_requests.provisioning_more">
             {t('progressiveAccess.admin.loadMore', { ns: NS })}
           </button>
         )}
