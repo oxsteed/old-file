@@ -34,7 +34,7 @@ if (process.env.REDIS_URL) {
       .catch(err => logger.warn('Redis: connect pending after failure', { message: err.message }));
     client.on('error', err => logger.warn('Redis: error', { message: err.message }));
   } catch (err) {
-    // TLS posture refusals (D-2441) must be loud: silently disabling Redis
+    // TLS posture refusals (D-2451) must be loud: silently disabling Redis
     // would hide a plaintext/verification misconfiguration.
     logger.error('Redis: initialization failed - Redis features disabled', { message: err.message });
     client = null;

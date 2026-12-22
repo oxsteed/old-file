@@ -4,7 +4,7 @@ const fs = require('fs');
 const { isPrivateDatabaseHost, validateCaBundle } = require('./databaseConfig');
 
 /**
- * Redis TLS posture (D-2441), mirroring the database rules (D-2430/D-2439):
+ * Redis TLS posture (D-2451), mirroring the database rules (D-2430/D-2439):
  * - rediss:// always means TLS with certificate verification. The CA comes
  *   from REDIS_SSL_CA (inline PEM or old+new bundle) or REDIS_SSL_CA_PATH;
  *   a configured-but-unreadable/expired CA fails closed.

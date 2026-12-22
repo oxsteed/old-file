@@ -53,7 +53,7 @@ function isPrivateDatabaseHost(hostname) {
 }
 
 /**
- * Validate CA material (D-2441): one PEM, or a bundle of PEMs during CA
+ * Validate CA material (D-2451): one PEM, or a bundle of PEMs during CA
  * rotation (old + new CA, so either leaf verifies). Every block must be a
  * parseable X.509 certificate inside its validity window; anything else
  * fails closed at boot with the reason named, instead of surfacing later
@@ -102,7 +102,7 @@ function readConfiguredCa() {
 }
 
 /**
- * Database TLS posture (D-2430, topology refinement D-2439, D-2441):
+ * Database TLS posture (D-2430, topology refinement D-2439, D-2451):
  * - Production verifies certificates by default for public hosts.
  * - Private-network hosts (Compose service name, .internal/.local,
  *   loopback, RFC1918) without an explicit sslmode use plaintext on the
@@ -119,9 +119,9 @@ function readConfiguredCa() {
  *   mounting a file is awkward) or PGSSLROOTCERT / DATABASE_SSL_CA_PATH.
  *   A configured-but-unreadable CA fails closed instead of being ignored.
  *   A bundle (old + new CA) is accepted for rotation; every certificate
- *   must parse and be inside its validity window (D-2441).
+ *   must parse and be inside its validity window (D-2451).
  * - DATABASE_SSL_REQUIRE_TLS=true is the post-cutover kill switch for the
- *   D-2439 plaintext bridge (D-2441): once Postgres serves TLS with a
+ *   D-2439 plaintext bridge (D-2451): once Postgres serves TLS with a
  *   certificate for its service name (docs/postgres-redis-tls-runbook.md),
  *   the operator sets it and production then refuses plaintext on ANY
  *   host, private included, and refuses the skip-verify opt-out.
@@ -213,7 +213,7 @@ function describeDatabaseTlsPosture(databaseUrl = process.env.DATABASE_URL, node
 }
 
 /**
- * Connection config for pg Pool/Client (D-2441). pg-connection-string
+ * Connection config for pg Pool/Client (D-2451). pg-connection-string
  * turns an sslmode in the URL into its own ssl object and pg lets that
  * override an explicitly passed ssl option, silently dropping the
  * configured CA and servername (verified against pg 8.20: a

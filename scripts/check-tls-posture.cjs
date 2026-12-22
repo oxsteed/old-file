@@ -2,7 +2,7 @@
 'use strict';
 
 /**
- * TLS posture gate (D-2441). Reports the effective Postgres and Redis TLS
+ * TLS posture gate (D-2451). Reports the effective Postgres and Redis TLS
  * posture from the environment without printing any secret, and fails when:
  *  - the app config itself would refuse to boot (contradictory flags,
  *    plaintext to a public host, unreadable/expired CA, ...),

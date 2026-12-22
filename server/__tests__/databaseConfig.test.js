@@ -97,7 +97,7 @@ toH+ddZok0zPtrkdGMMh7AFB/Qrrrplfcx8r+kf1jCXCNBBkbk6oVM9VRI1TfRtJ
 2lGMyw+8OzxoAobCaHVxIiwJU9SwFf2Zsg==
 -----END CERTIFICATE-----`;
 
-describe('D-2441 REQUIRE_TLS kill switch and CA validation', () => {
+describe('D-2451 REQUIRE_TLS kill switch and CA validation', () => {
   const saved = { ...process.env };
   afterEach(() => { process.env = { ...saved }; });
   beforeEach(() => {
@@ -148,7 +148,7 @@ describe('D-2441 REQUIRE_TLS kill switch and CA validation', () => {
   });
 });
 
-test('buildDatabaseConnectionConfig strips sslmode so pg keeps the CA (D-2441)', () => {
+test('buildDatabaseConnectionConfig strips sslmode so pg keeps the CA (D-2451)', () => {
   const { buildDatabaseConnectionConfig } = require('../utils/databaseConfig');
   const saved = { ...process.env };
   try {

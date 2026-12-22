@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Provision / rotate the private CA and leaf certificates for internal
-# Postgres and Redis TLS (D-2441). Runbook: docs/postgres-redis-tls-runbook.md
+# Postgres and Redis TLS (D-2451). Runbook: docs/postgres-redis-tls-runbook.md
 #
 # Usage:
 #   scripts/provision-internal-tls.sh init   <out-dir> <postgres-host> <redis-host> [extra-san ...]

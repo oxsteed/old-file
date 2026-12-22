@@ -22,7 +22,7 @@ toH+ddZok0zPtrkdGMMh7AFB/Qrrrplfcx8r+kf1jCXCNBBkbk6oVM9VRI1TfRtJ
 2lGMyw+8OzxoAobCaHVxIiwJU9SwFf2Zsg==
 -----END CERTIFICATE-----`;
 
-describe('Redis TLS posture (D-2441)', () => {
+describe('Redis TLS posture (D-2451)', () => {
   const saved = { ...process.env };
   afterEach(() => { process.env = { ...saved }; });
   beforeEach(() => {
