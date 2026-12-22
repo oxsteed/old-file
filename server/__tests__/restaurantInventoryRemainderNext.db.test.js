@@ -3,7 +3,7 @@
 // Inventory remainder next gate (2026-12-22, D-2700..D-2707): POS partial
 // refund restock, in-transit store transfers with receiving confirmation,
 // and recipe theoretical-vs-actual depth, against real PostgreSQL temp
-// tables mirroring the migrated schema including 20261222223000. Money
+// tables mirroring the migrated schema including 20261222233000. Money
 // never infers stock, staged in-transit lots are usable nowhere, and a
 // replay or later full restore can never restore the same unit twice.
 
