@@ -93,7 +93,9 @@ test("gap fill 13: public Credit terms page is routed, linked, translated and fl
   assert.match(page, /api\.get\('\/payment-layers\/credit\/disclosures', \{ params: \{ lang, currency \}/);
   assert.doesNotMatch(page, /disclosures\/mine|disclosures\/accept/);
   assert.match(page, /noIndex=\{state\.status !== 'ready' \|\| pending\}/);
-  assert.match(read(client, "components/Footer.jsx"), /<FooterLink to="\/legal\/credit-terms">\{t\('footer\.creditTerms'\)\}<\/FooterLink>/);
+  // D-2472: footer legal links render from the single LEGAL_LINKS registry.
+  assert.match(read(client, "components/Footer.jsx"), /legalLinksForSurface\('footer'/);
+  assert.match(read(client, "shared/legalLinks.js"), /path: '\/legal\/credit-terms'[\s\S]*?labelKey: 'footer\.creditTerms'/);
   const routes = read(server, "routes/paymentLayers.js");
   assert.match(routes, /router\.get\('\/credit\/disclosures', generalLimiter, licence\.getDisclosures\)/, "the public endpoint stays unauthenticated");
   assert.equal(pendingLegalApproval([{ placeholder: false, approved_reference: "LEG-1" }]), false);

@@ -23,6 +23,7 @@ export default function CountrySelect({
   disabled = false,
   required = false,
   name = 'country',
+  options = null,
   ...rest
 }) {
   const { t } = useTranslation('common');
@@ -40,7 +41,7 @@ export default function CountrySelect({
       {...rest}
     >
       {includeBlank && <option value="">{resolvedPlaceholder}</option>}
-      {COUNTRY_CODES_SORTED.map(code => (
+      {(options || COUNTRY_CODES_SORTED).map(code => (
         <option key={code} value={code}>{ALL_COUNTRIES[code]}</option>
       ))}
     </select>

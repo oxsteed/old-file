@@ -445,6 +445,8 @@ function getInitialState(): { filters: DirectoryFilters; tileId: string | null }
 
   const zipParam = params.get('zip');
   if (zipParam) filters.zipCode = zipParam.trim().slice(0, 12);
+  const locationParam = params.get('location');
+  if (locationParam) filters.locationText = locationParam.trim().slice(0, 120);
 
   const latParam  = params.get('lat');
   const lngParam  = params.get('lng');
@@ -452,7 +454,7 @@ function getInitialState(): { filters: DirectoryFilters; tileId: string | null }
   if (latParam && lngParam) {
     const lat = parseFloat(latParam);
     const lng = parseFloat(lngParam);
-    if (!isNaN(lat) && !isNaN(lng)) {
+    if (!isNaN(lat) && !isNaN(lng) && !(lat === 0 && lng === 0)) {
       filters.lat = lat;
       filters.lng = lng;
     }
@@ -637,6 +639,7 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
     if (selectedTileId) next.set('skill', selectedTileId);
     else if (filters.categories.length > 0) next.set('categories', filters.categories.join(','));
     if (filters.zipCode) next.set('zip', filters.zipCode);
+    if (filters.locationText) next.set('location', filters.locationText);
     if (filters.lat != null && filters.lng != null) {
       next.set('lat', String(filters.lat));
       next.set('lng', String(filters.lng));
@@ -652,6 +655,7 @@ const HelpersDirectoryPage: React.FC<{ entryPoint?: 'helpers' | 'direct' }> = ({
     selectedTileId,
     filters.categories,
     filters.zipCode,
+    filters.locationText,
     filters.lat,
     filters.lng,
     filters.maxDistance,

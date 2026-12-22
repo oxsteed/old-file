@@ -5,19 +5,16 @@ import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
 import FmAccordion from '../components/FmAccordion';
 import { formatMoney } from '../lib/format';
+import { PRO_PLAN } from '../shared/pricingPlans.js';
 import './FooterMissingPages.css';
 
-// D-1792: Pro is described only from what UpgradePage.jsx and the plans
-// API actually say. Pro is $14.99/month or $79.99/year (UpgradePage.jsx
-// proMonthly/proYearly) with the proF1..proF10 feature list from the
-// upgrade.* locale keys. Checkout is NOT live: the /upgrade subscribe
-// button reads "(coming soon)" and billing actions are informational only
-// during launch, so this page says so and sends helpers to /upgrade to
-// compare plans. No perk is invented here.
+// D-1792/D-2472: Pro price comes from the shared pricing-plan registry
+// source used by Upgrade and the server pricing registry. Checkout is
+// not live and no perk is invented here.
 const PRO_FEATURES = ['proF1', 'proF2', 'proF3', 'proF4', 'proF5', 'proF6', 'proF7', 'proF8', 'proF9', 'proF10'];
 const SECTIONS = ['who', 'billing', 'cancel'];
-const PRO_MONTHLY = 14.99;
-const PRO_YEARLY = 79.99;
+const PRO_MONTHLY = PRO_PLAN.monthlyMinorUsd / 100;
+const PRO_YEARLY = PRO_PLAN.yearlyMinorUsd / 100;
 
 export default function ProPage() {
   const { t } = useTranslation();

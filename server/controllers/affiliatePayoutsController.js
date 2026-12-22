@@ -642,9 +642,9 @@ async function closeAffiliateProgram(req, res) {
 
 // ── Referral links (Group 15 Slice 6b, D-817..D-822) ────────────────────
 // Managed per-program links: one row per link, labelled by campaign
-// (757), archived rather than deleted (759). The legacy derived
-// /marketplace?ref= URL on the dashboard stays untouched; managed links
-// are the ones that attribute, via /join?ref=<owner code>&aff=<code>.
+// (757), archived rather than deleted (759). Managed links are the only
+// affiliate links that attribute, via /join?ref=<owner code>&aff=<code>;
+// the legacy derived marketplace link was deleted in D-2471.
 async function loadOwnedProgram(programId, userId) {
   const { rows } = await pool.query(
     'SELECT * FROM affiliate_programs WHERE id = $1 AND helper_id = $2',

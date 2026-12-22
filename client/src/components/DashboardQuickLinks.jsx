@@ -20,10 +20,9 @@ import {
 } from 'lucide-react';
 import '../styles/Dashboard.css';
 
-const link = (to, labelKey, defaultLabel, Icon, tone = '', activityKey = '', action = '', pro = false) => ({
+const link = (to, labelKey, Icon, tone = '', activityKey = '', action = '', pro = false) => ({
   to,
   labelKey,
-  defaultLabel,
   Icon,
   tone,
   activityKey,
@@ -31,79 +30,79 @@ const link = (to, labelKey, defaultLabel, Icon, tone = '', activityKey = '', act
   pro,
 });
 
-const QR_GENERATOR_LINK = link('/qr-generator', 'nav.qrGenerator', 'QR Generator', QrCode, '', '', '', true);
-const QR_PAY_LINK = link('/qr-payments', 'qrPay.quickLink', 'Get paid by QR', QrCode);
-const WALLET_LINK = link('/wallet', 'nav.wallet', 'Wallet', WalletCards);
+const QR_GENERATOR_LINK = link('/qr-generator', 'nav.qrGenerator', QrCode, '', '', '', true);
+const QR_PAY_LINK = link('/qr-payments', 'qrPay.quickLink', QrCode);
+const WALLET_LINK = link('/wallet', 'nav.wallet', WalletCards);
 
 export const DASHBOARD_QUICK_LINKS = {
   helper: [
-    link('/helper-earnings/statements', 'statementCenter.helperEarnings', 'Helper earnings statements', FileText),
-    link('/activity', 'helperDashboard.viewHistory', 'View history', Activity, 'history'),
-    link('/verify-identity', 'helperDashboard.verifyId', 'Verify ID', ShieldCheck, 'verify'),
-    link('/jobs', 'helperDashboard.browseJobs', 'Browse jobs', Briefcase),
-    link('/my-bids', 'helperDashboard.myBids', 'My bids', FileText, '', 'bids'),
-    link('/calendar', 'nav.calendar', 'Calendar', CalendarDays, '', 'calendar'),
-    link('/helper/clients', 'helperDashboard.client', 'Client', LayoutDashboard),
-    link('/helper/messages', 'nav.messages', 'Messages', MessageSquare, '', 'messages'),
-    link('/disputes', 'helperDashboard.disputes', 'Disputes', ShieldCheck, '', 'disputes'),
+    link('/helper-earnings/statements', 'statementCenter.helperEarnings', FileText),
+    link('/activity', 'helperDashboard.viewHistory', Activity, 'history'),
+    link('/verify-identity', 'helperDashboard.verifyId', ShieldCheck, 'verify'),
+    link('/jobs', 'helperDashboard.browseJobs', Briefcase),
+    link('/my-bids', 'helperDashboard.myBids', FileText, '', 'bids'),
+    link('/calendar', 'nav.calendar', CalendarDays, '', 'calendar'),
+    link('/helper/clients', 'helperDashboard.client', LayoutDashboard),
+    link('/helper/messages', 'nav.messages', MessageSquare, '', 'messages'),
+    link('/disputes', 'helperDashboard.disputes', ShieldCheck, '', 'disputes'),
     QR_GENERATOR_LINK,
     WALLET_LINK,
     QR_PAY_LINK,
-    link('/settings', 'nav.settings', 'Settings', Settings),
+    link('/settings', 'nav.settings', Settings),
   ],
   life: [
-    link('/activity', 'dashboard.recentActivity', 'Recent activity', Activity),
-    link('/calendar', 'nav.calendar', 'Calendar', CalendarDays),
+    link('/activity', 'dashboard.recentActivity', Activity),
+    link('/calendar', 'nav.calendar', CalendarDays),
     QR_GENERATOR_LINK,
     WALLET_LINK,
-    link('/settings', 'nav.settings', 'Account settings', Settings),
+    link('/settings', 'nav.settings', Settings),
   ],
   toolOwner: [
-    link('/tool-rentals', 'toolRentals.browsePage', 'Tool rentals', Wrench),
-    link('/tool-rentals/analytics', 'toolRentals.analytics', 'Rental analytics', Activity),
-    link('/calendar', 'nav.calendar', 'Calendar', CalendarDays),
+    link('/tool-rentals', 'toolRentals.browsePage', Wrench),
+    link('/tool-rentals/analytics', 'toolRentals.analytics', Activity),
+    link('/calendar', 'nav.calendar', CalendarDays),
     QR_GENERATOR_LINK,
     WALLET_LINK,
-    link('/settings', 'nav.settings', 'Settings', Settings),
+    link('/settings', 'nav.settings', Settings),
   ],
   franchise: [
-    link('/franchise/status', 'franchiseApplicantDashboard.title', 'Application status', FileText),
-    link('/franchise/territory', 'franchiseApplicantDashboard.territory', 'Territory', Store),
-    link('/franchise/my-locations', 'dashboards.franchise.myLocationsTitle', 'My locations', MapPin),
-    link('/support/escalation', 'nav.support', 'Support', ShieldCheck),
+    link('/franchise/status', 'franchiseApplicantDashboard.title', FileText),
+    link('/franchise/territory', 'franchiseApplicantDashboard.territory', Store),
+    link('/franchise/my-locations', 'dashboards.franchise.myLocationsTitle', MapPin),
+    link('/support/escalation', 'nav.support', ShieldCheck),
     QR_GENERATOR_LINK,
     WALLET_LINK,
-    link('/settings', 'nav.settings', 'Settings', Settings),
+    link('/settings', 'nav.settings', Settings),
   ],
   consultant: [
-    link('/consulting/contractor-dashboard', 'consultantContractorDashboard.page.title', 'Consultant dashboard', LayoutDashboard),
-    link('/consulting', 'nav.consulting', 'Consulting', Briefcase),
-    link('/messages', 'nav.messages', 'Messages', MessageSquare),
+    link('/consulting/contractor-dashboard', 'consultantContractorDashboard.page.title', LayoutDashboard),
+    link('/consulting', 'nav.consulting', Briefcase),
+    link('/messages', 'nav.messages', MessageSquare),
     QR_GENERATOR_LINK,
     WALLET_LINK,
-    link('/settings', 'nav.settings', 'Settings', Settings),
+    link('/settings', 'nav.settings', Settings),
   ],
   businessOwner: [
-    link('/business/statements', 'statementCenter.business', 'Business statements', FileText),
-    link('/restaurant-settlement/statements', 'statementCenter.restaurantSettlement', 'Restaurant settlement statements', FileText),
-    link('/jobs', 'nav.browseJobs', 'Browse Jobs', Search),
-    link('/restaurants', 'nav.localFoodDirectory', 'Local Food Directory', UtensilsCrossed),
-    link('/post-job', 'nav.postJob', 'Post a Job', FileText),
-    link('/business-hub', 'nav.business', 'Business hub', Store),
-    link('/messages', 'nav.messages', 'Messages', MessageSquare),
-    link('/calendar', 'nav.calendar', 'Calendar', CalendarDays),
+    link('/business/statements', 'statementCenter.business', FileText),
+    link('/restaurant-settlement/statements', 'statementCenter.restaurantSettlement', FileText),
+    link('/jobs', 'nav.browseJobs', Search),
+    link('/restaurants', 'nav.localFoodDirectory', UtensilsCrossed),
+    link('/post-job', 'nav.postJob', FileText),
+    link('/business-hub', 'nav.business', Store),
+    link('/messages', 'nav.messages', MessageSquare),
+    link('/calendar', 'nav.calendar', CalendarDays),
     QR_GENERATOR_LINK,
     WALLET_LINK,
     QR_PAY_LINK,
-    link('/settings', 'nav.settings', 'Settings', Settings),
+    link('/settings', 'nav.settings', Settings),
   ],
   businessRole: [
-    link('/messages', 'nav.messages', 'Messages', MessageSquare),
-    link('/calendar', 'nav.calendar', 'Calendar', CalendarDays),
-    link('/vortex', 'businessRoleDashboard.viewAllWorkspaces', 'Workspaces', Store),
+    link('/messages', 'nav.messages', MessageSquare),
+    link('/calendar', 'nav.calendar', CalendarDays),
+    link('/vortex', 'businessRoleDashboard.viewAllWorkspaces', Store),
     QR_GENERATOR_LINK,
     WALLET_LINK,
-    link('/settings', 'nav.settings', 'Settings', Settings),
+    link('/settings', 'nav.settings', Settings),
   ],
 };
 
@@ -121,12 +120,12 @@ export default function DashboardQuickLinks({ items, className = '', activity = 
   return (
     <nav
       className={`dashboard-quick-links ${className}`.trim()}
-      aria-label={t('dashboard.customer.quickLinks', { defaultValue: 'Quick links' })}
+      aria-label={t('dashboard.customer.quickLinks')}
     >
       <span className="dashboard-quick-links__label">
-        {t('dashboard.customer.quickLinks', { defaultValue: 'Quick links' })}
+        {t('dashboard.customer.quickLinks')}
       </span>
-      {visibleItems.map(({ to, labelKey, defaultLabel, Icon, tone, activityKey, action, pro }) => (
+      {visibleItems.map(({ to, labelKey, Icon, tone, activityKey, action, pro }) => (
         <Link
           key={to}
           to={to}
@@ -137,8 +136,8 @@ export default function DashboardQuickLinks({ items, className = '', activity = 
           className={`dashboard-quick-links__link${tone ? ` dashboard-quick-links__link--${tone}` : ''}`}
         >
           <Icon size={15} aria-hidden="true" />
-          <span>{t(labelKey, { defaultValue: defaultLabel })}</span>
-          {pro && <span className="dashboard-quick-links__badge" aria-label={t('dashboard.customer.quickLinksPro', { defaultValue: 'Pro' })}>{t('dashboard.customer.quickLinksPro', { defaultValue: 'Pro' })}</span>}
+          <span>{t(labelKey)}</span>
+          {pro && <span className="dashboard-quick-links__badge" aria-label={t('dashboard.customer.quickLinksPro')}>{t('dashboard.customer.quickLinksPro')}</span>}
           {activityKey && activity[activityKey] > 0 && (
             <span
               className="dashboard-quick-links__activity"

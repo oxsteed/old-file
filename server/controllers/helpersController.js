@@ -252,6 +252,7 @@ async function listHelpers(req, res, next) {
       lng,
       radius,
       include = '',
+      location = '',
     } = req.query;
 
     const pageNum  = Math.max(1, parseInt(page)  || 1);
@@ -292,6 +293,14 @@ async function listHelpers(req, res, next) {
         OR LOWER(COALESCE(hp.bio_short, '')) LIKE $${pIdx}
         OR LOWER(COALESCE(hp.profile_headline, '')) LIKE $${pIdx}
       )`);
+      pIdx++;
+    }
+
+    // D-2475: typed location text filters by service city/state.
+    const locationText = typeof location === 'string' ? location.trim().toLowerCase().slice(0, 120) : '';
+    if (locationText) {
+      params.push(`%${locationText.replace(/[%_\\]/g, '\\$&')}%`);
+      conditions.push(`(LOWER(COALESCE(hp.service_city, '')) LIKE $${pIdx} OR LOWER(COALESCE(hp.service_state, '')) LIKE $${pIdx} OR LOWER(COALESCE(hp.service_city, '') || ', ' || COALESCE(hp.service_state, '')) LIKE $${pIdx})`);
       pIdx++;
     }
 

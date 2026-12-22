@@ -36,10 +36,10 @@ const viewUrl = (id, role) => `/restaurants/screens/${id}/${role}`;
 function LegacyLaunchers({ id, f }) {
   return (
     <nav className="rs-launchers" aria-label={f("storeOperations")}>
-      {["pos", "kitchen", "kiosk", "queue"].map((role) => (
+      {[["pos", `/restaurants/pos/${id}`], ["kitchen", `/restaurants/kitchen/${id}`], ["kiosk", `/restaurants/kiosk/${id}`], ["queue", `/restaurants/queue/${id}`]].map(([role, href]) => (
         <Link
           key={role}
-          to={`/restaurants/${role}/${id}`}
+          to={href}
           target="_blank"
           rel="noreferrer"
         >

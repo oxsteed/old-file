@@ -1758,12 +1758,6 @@ export default function AffiliateDashboardPage() {
     }
   };
 
-  // ── Copy referral link ─────────────────────────────────────────────────
-  const copyLink = (programId, affiliateId) => {
-    const base = window.location.origin;
-    const link = `${base}/marketplace?ref=${affiliateId || programId}`;
-    navigator.clipboard.writeText(link).then(() => toast.success(t('affiliateDashboard.toasts.linkCopied')));
-  };
 
   // ── Managed referral links (Slice 6b, D-817..D-822) ───────────────────
   const copyText = (text) => {
@@ -2369,20 +2363,6 @@ export default function AffiliateDashboardPage() {
                         )}
                       </div>
                     )}
-                    {/* Legacy derived marketplace link, kept (D-817). */}
-                    <div className="flex items-center gap-3 bg-gray-800/40 rounded-xl px-4 py-3 mt-3">
-                      <div className="flex-1 min-w-0">
-                        <p className="text-[10px] text-gray-500 uppercase tracking-wide mb-0.5">{t('affiliateDashboard.referral.legacyLinkLabel')}</p>
-                        <p className="text-xs text-gray-500 truncate font-mono">{`${window.location.origin}/marketplace?ref=${selectedProgram.affiliate_id || selectedProgram.id}`}</p>
-                      </div>
-                      <button
-                        onClick={() => copyLink(selectedProgram.id, selectedProgram.affiliate_id)}
-                        className="p-2 text-gray-500 hover:text-orange-400 transition rounded-lg hover:bg-gray-700"
-                        title={t('affiliateDashboard.referral.copyLink')} data-track="ui.911eb77e84.4"
-                      >
-                        <IcoCopy size={14} />
-                      </button>
-                    </div>
                   </Card>
 
                   {/* ── Campaign performance + outcomes (Slice 6c, D-823..D-826) ── */}

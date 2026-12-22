@@ -356,14 +356,16 @@ export default function BookingFlow({ helperId, helperName, businessId, business
   return (
     <div className="booking-flow">
       <div className="booking-flow-header">
-        <button
-          type="button"
-          onClick={handleGoBack}
-          className="booking-flow-back-btn"
-          aria-label={t('common.back')} data-track="ui.47f0b637c3.1"
-        >
-          <ChevronLeft size={20} />
-        </button>
+        {(step !== 'calendar' || onClose) && (
+          <button
+            type="button"
+            onClick={handleGoBack}
+            className="booking-flow-back-btn"
+            aria-label={t('common.back')} data-track="ui.47f0b637c3.1"
+          >
+            <ChevronLeft size={20} />
+          </button>
+        )}
         <h2 className="booking-flow-title">
           {step === 'calendar' && t('booking.bookNow')}
           {step === 'confirmation' && t('booking.confirmBooking')}

@@ -3,6 +3,7 @@ import { useTranslation } from 'react-i18next';
 import toast from 'react-hot-toast';
 import { Calendar, Clock, MapPin, FileText, AlertCircle } from 'lucide-react';
 import { buildBookingIcs, downloadIcs } from '../../utils/calendarExport';
+import BookingMoneyBreakdown from './BookingMoneyBreakdown';
 import './BookingConfirmation.css';
 
 function formatTime(hhmm) {
@@ -180,6 +181,8 @@ export default function BookingConfirmation({
             <p>{bookingData.autoPostOnExpiry ? t('booking.autoPostSummary', { hours: effectiveConfirmationHours }) : t('booking.expireSummary', { hours: effectiveConfirmationHours })}</p>
           </div>
         )}
+
+        <BookingMoneyBreakdown servicePrice={bookingData.servicePrice || null} />
 
         {/* Important Info */}
         <div className="booking-info-box">

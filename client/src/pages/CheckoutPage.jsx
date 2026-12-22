@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useParams, useNavigate, Link, useSearchParams } from 'react-router-dom';
 import { loadStripe } from '@stripe/stripe-js';
 import { CardElement, Elements, useElements, useStripe } from '@stripe/react-stripe-js';
@@ -12,9 +12,26 @@ import { createSubmitGuard } from '../utils/submitGuard';
 import { formatMoney } from '../shared/money.js';
 import { resolveCheckoutCurrency } from '../utils/checkoutCurrency';
 import BonusTenderToggle from '../components/BonusTenderToggle.jsx';
+import {
+  attachCheckoutIntent,
+  cancelCheckoutIntent,
+  checkoutSnapshotHash,
+  createCheckoutSession,
+  deriveCheckoutState,
+  editCheckoutSession,
+} from '../utils/checkoutSession';
+import { legalLinksForSurface } from '../shared/legalLinks.js';
+import { isPageHiddenCached } from '../utils/pageVisibilityMatch.js';
+import './CheckoutPage.css';
 
-function CardPaymentForm({ cartId, intent, onPaid, onPayingChange, onCardConfirmed }) {
-  const { t } = useTranslation();
+// D-2468..D-2470: checkout after-fixes. One session state machine owns
+// phase truth; an intent is valid only for the snapshot hash of the inputs
+// that created it, so any fulfillment, address, pickup, promo, or Bonus
+// Credit edit clears it. The server session and PaymentIntent remain the
+// money authority and re-verify amount, currency, and ownership.
+
+function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onCardConfirmed }) {
+  const { t, i18n } = useTranslation();
   const stripe = useStripe();
   const elements = useElements();
   const [paying, setPaying] = useState(false);
@@ -29,7 +46,7 @@ function CardPaymentForm({ cartId, intent, onPaid, onPayingChange, onCardConfirm
 
   const pay = async (event) => {
     event.preventDefault();
-    if (!stripe || !elements) return;
+    if (!stripe || !elements || disabled) return;
     if (!submitGuardRef.current.tryAcquire()) return;
     setPaying(true);
     onPayingChange?.(true);
@@ -67,14 +84,24 @@ function CardPaymentForm({ cartId, intent, onPaid, onPayingChange, onCardConfirm
     }
   };
 
+  const amount = formatMoney(
+    intent.charge_total ?? intent.total,
+    resolveCheckoutCurrency({ intent }),
+    i18n.language,
+  );
   return (
-    <form onSubmit={pay} className="space-y-4" data-track="ui.137ad6cada.5">
-      <div className="border border-[var(--color-border)] rounded-xl px-4 py-3 bg-[var(--color-surface)]">
+    <form id="ox-checkout-card-form" onSubmit={pay} data-track="ui.137ad6cada.5">
+      <div className="ox-checkout__card-element">
         <CardElement options={{ hidePostalCode: false }} />
       </div>
-      {cardError && <p className="text-[var(--color-error)] text-sm" role="alert">{cardError}</p>}
-      <button type="submit" className="bg-primary text-white px-5 py-3 rounded-xl font-semibold hover:bg-primary-dark disabled:opacity-50" disabled={!stripe || paying} data-track="ui.137ad6cada.6">
-        {paying ? t('checkout.cardPayProcessing') : t('checkout.cardPayButton', { total: formatMoney(intent.charge_total ?? intent.total, resolveCheckoutCurrency({ intent })) })}
+      {cardError && <p className="ox-checkout__error" role="alert">{cardError}</p>}
+      <button
+        type="submit"
+        className="ox-checkout__pay-btn ox-checkout__mt-4"
+        disabled={!stripe || paying || disabled}
+        data-track="ui.137ad6cada.6"
+      >
+        {paying ? t('checkout.cardPayProcessing') : t('checkout.cardPayButton', { total: amount })}
       </button>
     </form>
   );
@@ -97,43 +124,89 @@ function CheckoutPageContent() {
   const [orderDetails, setOrderDetails] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [reloadKey, setReloadKey] = useState(0);
   const [paymentRecordOpen, setPaymentRecordOpen] = useState(false);
-  const [paymentRecorded, setPaymentRecorded] = useState(false);
-  const [intent, setIntent] = useState(null);
   const [intentLoading, setIntentLoading] = useState(false);
-  const [intentError, setIntentError] = useState('');
-  const [cardPaid, setCardPaid] = useState(null);
-  const [cardPaying, setCardPaying] = useState(false);
-  const [cardConfirmed, setCardConfirmed] = useState(false);
-  const [stripePromise, setStripePromise] = useState(null);
-  // MK-04: explicit fulfillment choice. Shipping collects the real
-  // address tax and shipping are computed from; pickup collects an
-  // optional window and charges no shipping.
-  const [fulfillmentMethod, setFulfillmentMethod] = useState('shipping');
-  const [address, setAddress] = useState({ street: '', city: '', state: '', zip: '', country: '' });
-  const [pickupWindow, setPickupWindow] = useState({ start: '', end: '' });
   const [fulfillmentError, setFulfillmentError] = useState('');
-  const [bonus, setBonus] = useState({ useBonus: true, appliedMinor: 0 });
+  const [editedAfterIntent, setEditedAfterIntent] = useState(false);
+  const [session, setSession] = useState(() => createCheckoutSession({ cartId }));
+
+  const { inputs } = session;
+  const { fulfillmentMethod, address, pickupWindow, bonus } = inputs;
+  const items = orderDetails?.items || [];
+  const derived = deriveCheckoutState(session, { items, loading, error, intentLoading });
+  const intent = derived.intentValid ? session.intent : null;
+  const cardPaid = session.cardPaid;
+  const cardPaying = session.cardPaying;
+  const cardConfirmed = session.cardConfirmed;
+
+  // The only edit path: every input change flows through the state
+  // machine, which invalidates a stale intent by snapshot hash.
+  const edit = useCallback((patch) => {
+    setSession((current) => {
+      const next = editCheckoutSession(current, patch);
+      if (current.intent && !next.intent) setEditedAfterIntent(true);
+      return next;
+    });
+  }, []);
+
+  const onBonusChange = useCallback((nextBonus) => {
+    setSession((current) => {
+      const candidate = { ...current.inputs, bonus: nextBonus };
+      if (checkoutSnapshotHash(candidate) === current.snapshotHash) return current;
+      const next = editCheckoutSession(current, { bonus: nextBonus });
+      if (current.intent && !next.intent) setEditedAfterIntent(true);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    async function loadSession() {
+      try {
+        setLoading(true);
+        setError(null);
+        const response = await api.get(`/carts/${cartId}/session`);
+        const data = response.data?.data;
+        if (!data || !Array.isArray(data.items)) {
+          throw new Error(t('checkout.sessionMissing'));
+        }
+        if (active) setOrderDetails(data);
+      } catch (err) {
+        if (!active) return;
+        if (err?.response?.data?.code === 'cart_empty') {
+          setOrderDetails({ cartId, items: [], subtotal: 0, tax: 0, shipping: 0, total: 0, currency: 'USD' });
+          setError(null);
+        } else {
+          setError(err.response?.data?.error || err.message || t('checkout.loadFailed'));
+        }
+      } finally {
+        if (active) setLoading(false);
+      }
+    }
+    if (cartId) loadSession();
+    return () => { active = false; };
+    // t is stable enough for the load error; reloading on language change
+    // would refetch the cart for no money reason.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [cartId, reloadKey]);
 
   const startCardPayment = async () => {
-    if (fulfillmentMethod === 'shipping'
-      && (!address.street.trim() || !address.city.trim() || !address.zip.trim()
-        || address.country.trim().length !== 2
-        || (address.country.trim().toUpperCase() === 'US' && !address.state.trim()))) {
-      setFulfillmentError(t('checkout.addressRequired'));
-      return;
-    }
-    if (fulfillmentMethod === 'pickup'
-      && ((pickupWindow.start && !pickupWindow.end)
-        || (!pickupWindow.start && pickupWindow.end)
-        || (pickupWindow.start && pickupWindow.end
-          && new Date(pickupWindow.end) <= new Date(pickupWindow.start)))) {
-      setFulfillmentError(t('checkout.pickupWindowInvalid'));
+    if (!derived.canPrepare) {
+      if (!derived.prerequisites.complete) {
+        setFulfillmentError(t(
+          derived.prerequisites.reason === 'pickupWindowInvalid'
+            ? 'checkout.pickupWindowInvalid'
+            : 'checkout.addressRequired',
+        ));
+      }
       return;
     }
     setFulfillmentError('');
+    setEditedAfterIntent(false);
     setIntentLoading(true);
-    setIntentError('');
+    setSession((current) => ({ ...current, intentError: '' }));
+    const snapshotHash = session.snapshotHash;
     try {
       const referralLinkCode = searchParams.get('aff') || undefined;
       const response = await api.post(`/carts/${cartId}/payment-intent`, {
@@ -148,6 +221,7 @@ function CheckoutPageContent() {
               pickupWindowEnd: new Date(pickupWindow.end).toISOString(),
             }
           : {}),
+        ...(inputs.promoCode ? { discountCode: inputs.promoCode } : {}),
         ...(referralLinkCode ? { referralLinkCode } : {}),
         ...(user?.email ? { email: user.email } : {}),
         useBonus: bonus.useBonus,
@@ -155,360 +229,515 @@ function CheckoutPageContent() {
       });
       const created = response.data?.data;
       if (created?.paidByBonus && created?.orderId) {
-        setIntent(created);
-        setCardPaid({ orderId: created.orderId, status: 'paid', paidByBonus: true });
+        setSession((current) => (current.snapshotHash === snapshotHash
+          ? attachCheckoutIntent(current, created)
+          : current));
         return;
       }
       if (!created?.clientSecret || !created?.orderId || !created?.paymentIntentId) {
         throw new Error(t('checkout.cardPayIntentFailed'));
       }
-      // The intent total is authoritative: shipping, discount, and dynamic
-      // pricing can move it away from the session total shown above.
-      setIntent(created);
-      setCardConfirmed(false);
       const publishableKey = created.publishableKey || import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
       if (!publishableKey) {
-        setIntentError(t('checkout.cardPayUnavailable'));
-        setIntent(null);
+        setSession((current) => ({ ...current, intentError: t('checkout.cardPayUnavailable') }));
         return;
       }
-      setStripePromise(loadStripe(publishableKey));
+      // Attach only if the inputs did not change while preparing; a stale
+      // intent for edited inputs is dropped, never offered for payment.
+      setSession((current) => (current.snapshotHash === snapshotHash
+        ? attachCheckoutIntent(current, created, loadStripe(publishableKey))
+        : current));
     } catch (err) {
-      // Server gates stay authoritative: email-unverified, terms, and
-      // checkout restrictions all surface here as 403s and block the card form.
-      setIntentError(err.response?.data?.message || err.response?.data?.error || err.message || t('checkout.cardPayIntentFailed'));
+      setSession((current) => ({
+        ...current,
+        intentError: err.response?.data?.fields?.discountCode
+          ? t('checkout.promoInvalid')
+          : err.response?.data?.message || err.response?.data?.error || err.message || t('checkout.cardPayIntentFailed'),
+      }));
     } finally {
       setIntentLoading(false);
     }
   };
 
-  useEffect(() => {
-    async function loadSession() {
-      try {
-        setLoading(true);
-        const response = await api.get(`/carts/${cartId}/session`);
-        const session = response.data?.data;
-        if (!session || !Array.isArray(session.items)) {
-          throw new Error(t('checkout.sessionMissing'));
-        }
-        setOrderDetails(session);
-      } catch (err) {
-        setError(err.response?.data?.error || err.message || t('checkout.loadFailed'));
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    if (cartId) {
-      loadSession();
-    }
-  }, [cartId]);
-
-  if (loading) {
-    return (
-      <div className="min-h-[70vh] flex items-center justify-center">
-        <div className="text-center space-y-3">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto" />
-          <p>{t('common.loading')}</p>
-        </div>
-      </div>
-    );
-  }
-
-  if (error) {
-    return (
-      <div className="min-h-[70vh] flex items-center justify-center px-4">
-        <div className="max-w-md w-full bg-[var(--color-error-bg)] border border-[var(--color-error)] rounded-2xl p-6">
-          <h1 className="text-lg font-semibold text-[var(--color-error)] mb-2">{t('common.error')}</h1>
-          <p className="text-[var(--color-text)] mb-4">{error}</p>
-          <button
-            onClick={() => navigate(cartId ? `/cart/${cartId}` : '/products')}
-            className="w-full bg-primary text-white py-2.5 rounded-xl hover:bg-primary-dark" data-track="ui.137ad6cada.1"
-          >
-            {t('common.backToCart')}
-          </button>
-        </div>
-      </div>
-    );
-  }
-
-  const items = orderDetails?.items || [];
   const subtotalCents = intent?.subtotal ?? orderDetails?.subtotal ?? 0;
   const taxCents = intent?.tax ?? orderDetails?.tax ?? 0;
   const shippingCents = intent?.shipping ?? orderDetails?.shipping ?? 0;
-  const discountCents = intent?.discount ?? 0;
+  const discountCents = intent?.discount ?? orderDetails?.discount ?? 0;
+  const feesCents = intent?.fees ?? orderDetails?.fees ?? 0;
   const totalCents = intent?.total ?? orderDetails?.total ?? 0;
-  // The intent total is authoritative, so its currency wins when an
-  // intent exists; otherwise the session currency, else USD (M19).
+  const bonusAppliedCents = intent?.bonus_paid_minor
+    ?? (bonus.useBonus ? Math.min(bonus.appliedMinor, totalCents) : 0);
+  const dueCents = intent
+    ? (intent.charge_total ?? Math.max(0, totalCents - bonusAppliedCents))
+    : Math.max(0, totalCents - bonusAppliedCents);
+  const taxIsEstimate = intent ? intent.taxIsEstimate === true : orderDetails?.taxIsEstimate !== false;
+  const shippingIsEstimate = intent
+    ? intent.shippingIsEstimate === true
+    : fulfillmentMethod === 'shipping' && orderDetails?.shippingIsEstimate !== false;
+  const cashbackPreview = intent?.cashback_preview || orderDetails?.cashback_preview || null;
   const checkoutCurrency = resolveCheckoutCurrency({ intent, session: orderDetails });
+  const money = (cents) => formatMoney(cents, checkoutCurrency, i18n.language);
+  const legalLinks = legalLinksForSurface('checkout', { isHidden: isPageHiddenCached });
+  const footerLinks = legalLinksForSurface('footer', { isHidden: isPageHiddenCached })
+    .filter((link) => ['terms', 'creditTerms', 'privacy'].includes(link.key));
+  const payWhy = error
+    ? t('checkout.payWhyError')
+    : items.length === 0 && !loading
+      ? t('checkout.payWhyEmpty')
+      : !derived.prerequisites.complete
+        ? t(fulfillmentMethod === 'pickup' ? 'checkout.payWhyPickup' : 'checkout.payWhyAddress')
+        : intent
+          ? t('checkout.intentReady')
+          : t('checkout.payWhyReady');
+  const primaryLabel = intentLoading
+    ? t('checkout.cardPayPreparing')
+    : t('checkout.cardPayStart', { total: money(dueCents) });
+
+  const onMobilePrimary = () => {
+    if (intent) {
+      document.getElementById('ox-checkout-card-form')?.requestSubmit();
+    } else {
+      startCardPayment();
+    }
+  };
 
   return (
     <>
       <PageMeta title={t('checkout.title')} description={t('checkout.pageDescription')} />
-      <div className="min-h-[70vh] bg-[var(--color-bg)] py-12 px-4 sm:px-6 lg:px-8">
-        <div className="max-w-2xl mx-auto space-y-6">
-          <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl shadow p-6 space-y-4">
-            <div className="flex items-start justify-between gap-4">
-              <div>
-                <h1 className="text-3xl font-bold">{t('checkout.title')}</h1>
-                <p className="text-sm text-[var(--color-text-muted)] mt-2">
-                  {t('checkout.subtitleClear')}
-                </p>
-              </div>
-              <button
-                onClick={() => navigate(cartId ? `/cart/${cartId}` : '/products')}
-                className="shrink-0 bg-[var(--color-surface-2)] text-[var(--color-text)] px-4 py-2 rounded-xl hover:bg-[var(--color-surface-3)]" data-track="ui.137ad6cada.2"
-              >
-                {t('common.back')}
-              </button>
+      <div className="ox-checkout" data-checkout-phase={derived.phase}>
+        <div className="ox-checkout__wrap">
+          <p className="ox-checkout__crumbs">
+            <span className="is-done">✓ {t('checkout.crumbCart')}</span>
+            <span aria-hidden="true">›</span>
+            <span className="is-current" aria-current="page">{t('checkout.title')}</span>
+            <span aria-hidden="true">›</span>
+            <span>{t('checkout.crumbConfirmation')}</span>
+          </p>
+          <div className="ox-checkout__title-row">
+            <div>
+              <h1>{t('checkout.title')}</h1>
+              <p className="ox-checkout__sub">{t('checkout.subtitleClear')}</p>
             </div>
-
-            {paymentRecorded && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900">
-                {t('checkout.paymentSaved')}
-              </div>
-            )}
-
-            {cardPaid && (
-              <div className="rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-emerald-900" role="status">
-                {t('checkout.cardPaySuccess', { order: cardPaid.orderId || cardPaid.order?.id || '' })}
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={() => navigate(cartId ? `/cart/${cartId}` : '/products')}
+              className="ox-checkout__ghost"
+              data-track="ui.137ad6cada.2"
+            >
+              {t('common.back')}
+            </button>
           </div>
 
-          <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl shadow p-6 space-y-4">
-            <h2 className="text-lg font-semibold">{t('checkout.orderSummary')}</h2>
-            {items.length === 0 ? (
-              <p className="text-[var(--color-text-muted)]">{t('checkout.emptyCart')}</p>
-            ) : (
-                <div className="space-y-3">
-                  {items.map(item => (
-                    <div key={item.id} className="flex items-center justify-between gap-4 border-b border-[var(--color-border)] pb-3">
-                    <div>
-                      <div className="font-medium text-[var(--color-text)]">{item.name} × {item.quantity}</div>
-                      {item.notes && <div className="text-sm text-[var(--color-text-muted)]">{item.notes}</div>}
+          {error && (
+            <div className="ox-checkout__banner" role="alert">
+              <span aria-hidden="true">⚠</span>
+              <div>
+                <h2>{t('checkout.errorTitle')}</h2>
+                <p>{t('checkout.errorBody')}</p>
+                <p className="ox-checkout__muted">{error}</p>
+                <div className="acts">
+                  <button
+                    type="button"
+                    className="ox-checkout__ghost"
+                    onClick={() => setReloadKey((key) => key + 1)}
+                    data-track="ui.137ad6cada.1"
+                  >
+                    {t('checkout.retry')}
+                  </button>
+                  <a className="ox-checkout__ghost" href="mailto:support@oxsteed.com" data-track="ui.137ad6cada.11">
+                    {t('checkout.contactSupport')}
+                  </a>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {session.paymentRecorded && (
+            <div className="ox-checkout__notice" role="status">{t('checkout.paymentSaved')}</div>
+          )}
+          {cardPaid && (
+            <div className="ox-checkout__notice" role="status">
+              {t('checkout.cardPaySuccess', { order: cardPaid.orderId || cardPaid.order?.id || '' })}{' '}
+              {(cardPaid.orderId || cardPaid.order?.id) && (
+                <Link to={`/marketplace/orders/${cardPaid.orderId || cardPaid.order?.id}`}>
+                  {t('checkout.viewOrder')}
+                </Link>
+              )}
+            </div>
+          )}
+          {editedAfterIntent && !intent && !cardPaid && (
+            <div className="ox-checkout__notice" role="status">{t('checkout.editInvalidates')}</div>
+          )}
+
+          {loading ? (
+            <div className="ox-checkout__skeleton" aria-busy="true">
+              <p role="status">{t('checkout.loadingCheckout')}</p>
+              <div className="ox-checkout__sk" />
+              <div className="ox-checkout__sk" />
+              <div className="ox-checkout__sk" />
+            </div>
+          ) : (
+            <div className="ox-checkout__grid">
+              <div className="ox-checkout__col">
+                <section className="ox-checkout__card" aria-labelledby="ox-checkout-fulfillment">
+                  <h2 id="ox-checkout-fulfillment">
+                    <span className="ox-checkout__step" aria-hidden="true">1</span>
+                    {t('checkout.fulfillmentTitle')}
+                  </h2>
+                  <p className="ox-checkout__hint">{t('checkout.shippingTaxNote')}</p>
+                  <div className="ox-checkout__body">
+                    <div className="ox-checkout__choices" role="radiogroup" aria-label={t('checkout.fulfillmentTitle')}>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={fulfillmentMethod === 'shipping'}
+                        onClick={() => edit({ fulfillmentMethod: 'shipping' })}
+                        className="ox-checkout__choice"
+                        data-track="ui.137ad6cada.9"
+                      >
+                        <span className="ox-checkout__choice-title">
+                          {t('checkout.fulfillmentShipping')}
+                          <span className="ox-checkout__radio" aria-hidden="true" />
+                        </span>
+                        <span className="ox-checkout__choice-desc">{t('checkout.shippingDesc')}</span>
+                      </button>
+                      <button
+                        type="button"
+                        role="radio"
+                        aria-checked={fulfillmentMethod === 'pickup'}
+                        onClick={() => edit({ fulfillmentMethod: 'pickup' })}
+                        className="ox-checkout__choice"
+                        data-track="ui.137ad6cada.10"
+                      >
+                        <span className="ox-checkout__choice-title">
+                          {t('checkout.fulfillmentPickup')}
+                          <span className="ox-checkout__radio" aria-hidden="true" />
+                        </span>
+                        <span className="ox-checkout__choice-desc">{t('checkout.pickupDesc')}</span>
+                      </button>
                     </div>
-                    <div className="font-semibold text-[var(--color-text)]">{formatMoney(item.totalPrice, checkoutCurrency, i18n.language)}</div>
-                  </div>
-                ))}
-                <div className="pt-3 space-y-2">
-                  <div className="flex justify-between text-[var(--color-text-muted)]">
-                    <span>{t('checkout.subtotal')}</span>
-                    <span>{formatMoney(subtotalCents, checkoutCurrency, i18n.language)}</span>
-                  </div>
-                  <div className="flex justify-between text-[var(--color-text-muted)]">
-                    <span>{t('checkout.tax')}{!intent && orderDetails?.taxIsEstimate ? ` (${t('checkout.taxEstimate')})` : ''}</span>
-                    <span>{formatMoney(taxCents, checkoutCurrency, i18n.language)}</span>
-                  </div>
-                  <div className="flex justify-between text-[var(--color-text-muted)]">
-                    <span>{t('checkout.shipping')}</span>
-                    <span>{fulfillmentMethod === 'pickup' && !intent
-                      ? t('checkout.pickupNoShipping')
-                      : formatMoney(shippingCents, checkoutCurrency, i18n.language)}</span>
-                  </div>
-                  {discountCents > 0 && (
-                    <div className="flex justify-between text-[var(--color-text-muted)]">
-                      <span>{t('checkout.discount')}</span>
-                      <span>-{formatMoney(discountCents, checkoutCurrency, i18n.language)}</span>
-                    </div>
-                  )}
-                  <div className="flex justify-between text-lg font-bold pt-2 border-t border-[var(--color-border)]">
-                    <span>{t('checkout.total')}</span>
-                    <span>{formatMoney(totalCents, checkoutCurrency, i18n.language)}</span>
-                  </div>
-                  {(intent?.bonus_paid_minor > 0) && (
-                    <>
-                      <div className="flex justify-between text-[var(--color-text-muted)]">
-                        <span>{t('bonusTender.summaryLine')}</span>
-                        <span>-{formatMoney(intent.bonus_paid_minor, checkoutCurrency, i18n.language)}</span>
+
+                    {fulfillmentMethod === 'shipping' ? (
+                      <div className="ox-checkout__panel">
+                        <div className="ox-checkout__fields">
+                          <label className="ox-checkout__field ox-checkout__field--full">
+                            <span>{t('checkout.addressStreet')} *</span>
+                            <input value={address.street} onChange={(e) => edit({ address: { ...address, street: e.target.value } })} autoComplete="street-address" required />
+                          </label>
+                          <label className="ox-checkout__field">
+                            <span>{t('checkout.addressCity')} *</span>
+                            <input value={address.city} onChange={(e) => edit({ address: { ...address, city: e.target.value } })} autoComplete="address-level2" required />
+                          </label>
+                          <label className="ox-checkout__field">
+                            <span>{t('checkout.addressState')}{address.country === 'US' ? ' *' : ` (${t('checkout.optional')})`}</span>
+                            <input value={address.state} onChange={(e) => edit({ address: { ...address, state: e.target.value } })} autoComplete="address-level1" />
+                          </label>
+                          <label className="ox-checkout__field">
+                            <span>{t('checkout.addressZip')} *</span>
+                            <input value={address.zip} onChange={(e) => edit({ address: { ...address, zip: e.target.value } })} autoComplete="postal-code" required />
+                          </label>
+                          <label className="ox-checkout__field">
+                            <span>{t('checkout.addressCountry')} *</span>
+                            <input value={address.country} onChange={(e) => edit({ address: { ...address, country: e.target.value.toUpperCase().slice(0, 2) } })} autoComplete="country" maxLength={2} placeholder={t('checkout.addressCountryPlaceholder')} required />
+                          </label>
+                        </div>
+                        <div className="ox-checkout__progress">
+                          <span role="status">
+                            {derived.prerequisites.complete
+                              ? t('checkout.addressComplete')
+                              : t('checkout.addressProgress', {
+                                done: derived.prerequisites.completedFields,
+                                total: derived.prerequisites.requiredFields,
+                              })}
+                          </span>
+                          <span className="ox-checkout__bar" aria-hidden="true">
+                            <i style={{ width: String((derived.prerequisites.completedFields / derived.prerequisites.requiredFields) * 100) + '%' }} />
+                          </span>
+                        </div>
                       </div>
-                      <div className="flex justify-between font-semibold">
-                        <span>{t('bonusTender.dueLabel')}</span>
-                        <span>{formatMoney(intent.charge_total ?? Math.max(0, totalCents - intent.bonus_paid_minor), checkoutCurrency, i18n.language)}</span>
+                    ) : (
+                      <div className="ox-checkout__panel">
+                        <p className="ox-checkout__muted">{t('checkout.pickupNote')}</p>
+                        <div className="ox-checkout__fields">
+                          <label className="ox-checkout__field">
+                            <span>{t('checkout.pickupWindowStart')}</span>
+                            <input type="datetime-local" value={pickupWindow.start} onChange={(e) => edit({ pickupWindow: { ...pickupWindow, start: e.target.value } })} />
+                          </label>
+                          <label className="ox-checkout__field">
+                            <span>{t('checkout.pickupWindowEnd')}</span>
+                            <input type="datetime-local" value={pickupWindow.end} onChange={(e) => edit({ pickupWindow: { ...pickupWindow, end: e.target.value } })} />
+                          </label>
+                        </div>
+                        {intent?.pickupCode && (
+                          <p><strong>{t('checkout.pickupCode', { code: intent.pickupCode })}</strong></p>
+                        )}
+                      </div>
+                    )}
+                    {fulfillmentError && <p className="ox-checkout__error" role="alert">{fulfillmentError}</p>}
+                  </div>
+                </section>
+
+                <section className="ox-checkout__card" aria-labelledby="ox-checkout-payment">
+                  <h2 id="ox-checkout-payment">
+                    <span className="ox-checkout__step" aria-hidden="true">2</span>
+                    {t('checkout.cardPayTitle')}
+                  </h2>
+                  <p className="ox-checkout__hint">{t('checkout.cardPrivacy')}</p>
+                  <div className="ox-checkout__body">
+                    <div className="ox-checkout__pay-total">
+                      <span className="k">{t('checkout.totalDueToday')}</span>
+                      <span className="v">{money(dueCents)}</span>
+                    </div>
+                    <p className="ox-checkout__secure">
+                      <span aria-hidden="true">🔒</span>
+                      {t('checkout.secureStripe')}
+                    </p>
+                    <ul className="ox-checkout__brands" aria-label={t('checkout.acceptedMethods')}>
+                      <li>VISA</li><li>MASTERCARD</li><li>AMEX</li><li>DISCOVER</li>
+                      <li>APPLE PAY</li><li>GOOGLE PAY</li>
+                    </ul>
+                    <p className="ox-checkout__muted">{t('checkout.cardPayBodyClear')}</p>
+                    {session.intentError && <p className="ox-checkout__error" role="alert">{session.intentError}</p>}
+
+                    {!intent && !cardPaid && (
+                      <button
+                        type="button"
+                        onClick={startCardPayment}
+                        className="ox-checkout__pay-btn"
+                        disabled={!derived.canPrepare}
+                        aria-describedby="ox-checkout-pay-why"
+                        data-track="ui.137ad6cada.7"
+                      >
+                        {primaryLabel}
+                      </button>
+                    )}
+                    {intent && session.stripePromise && !cardPaid && (
+                      <div>
+                        <p className="ox-checkout__muted">
+                          {t('checkout.cardPayIntentTotal', { total: money(dueCents) })}
+                        </p>
+                        <Elements stripe={session.stripePromise}>
+                          <CardPaymentForm
+                            cartId={cartId}
+                            intent={intent}
+                            disabled={!derived.canPay && !cardPaying}
+                            onPayingChange={(paying) => setSession((current) => ({ ...current, cardPaying: paying }))}
+                            onCardConfirmed={() => setSession((current) => ({ ...current, cardConfirmed: true }))}
+                            onPaid={(data) => {
+                              const paid = data?.data || data || {};
+                              setSession((current) => ({
+                                ...cancelCheckoutIntent({ ...current, cardConfirmed: false }),
+                                cardPaid: paid,
+                                phase: 'paid',
+                              }));
+                            }}
+                          />
+                        </Elements>
+                        {!cardConfirmed && (
+                          <button
+                            type="button"
+                            onClick={() => setSession((current) => cancelCheckoutIntent(current))}
+                            disabled={cardPaying}
+                            className="ox-checkout__ghost ox-checkout__mt-3"
+                            data-track="ui.137ad6cada.8"
+                          >
+                            {t('checkout.cardPayCancel')}
+                          </button>
+                        )}
+                      </div>
+                    )}
+                    <p id="ox-checkout-pay-why" className={`ox-checkout__pay-why${derived.canPrepare || derived.canPay ? ' is-ok' : ''}`} role="status">
+                      {cardPaid ? t('checkout.whatNextBodyClear') : payWhy}
+                    </p>
+                    <p className="ox-checkout__refund">{t('checkout.refundNote')}</p>
+                    <p className="ox-checkout__legal">
+                      {t('checkout.legalAgree')}{' '}
+                      {legalLinks.map((link, index) => (
+                        <span key={link.key}>
+                          {index > 0 && ` ${t('checkout.legalAnd')} `}
+                          <Link to={link.path}>{t(link.labelKey)}</Link>
+                        </span>
+                      ))}
+                      .
+                    </p>
+
+                    {!cardPaid && (
+                      <details className="ox-checkout__manual">
+                        <summary>{t('checkout.manualSummary')}</summary>
+                        <div className="warn">{t('checkout.manualWarning')}</div>
+                        <button
+                          type="button"
+                          className="ox-checkout__ghost"
+                          disabled={!derived.canRecordManual}
+                          onClick={() => setPaymentRecordOpen(true)}
+                          data-track="ui.137ad6cada.3"
+                        >
+                          {t('checkout.recordPaymentProofClear')}
+                        </button>
+                        {!derived.canRecordManual && (
+                          <p className="ox-checkout__muted" role="status">{t('checkout.manualDisabled')}</p>
+                        )}
+                      </details>
+                    )}
+                  </div>
+                </section>
+              </div>
+
+              <aside className="ox-checkout__summary" aria-labelledby="ox-checkout-summary">
+                <section className="ox-checkout__card">
+                  <h2 id="ox-checkout-summary">{t('checkout.orderSummary')}</h2>
+                  {items.length === 0 ? (
+                    <div>
+                      <h3>{t('checkout.emptyTitle')}</h3>
+                      <p className="ox-checkout__muted">{t('checkout.emptyBody')}</p>
+                      <button
+                        type="button"
+                        className="ox-checkout__ghost"
+                        onClick={() => navigate('/products')}
+                        data-track="ui.137ad6cada.4"
+                      >
+                        {t('checkout.returnToCart')}
+                      </button>
+                    </div>
+                  ) : (
+                    <>
+                      <ul className="ox-checkout__items">
+                        {items.map((item, index) => (
+                          <li key={item.id}>
+                            <span className="ox-checkout__thumb" aria-hidden="true">{index + 1}</span>
+                            <span>
+                              <span className="ox-checkout__item-name">{item.name}</span>
+                              <br />
+                              <span className="ox-checkout__item-qty">
+                                {t('checkout.quantity', { count: item.quantity })}
+                              </span>
+                              {item.notes && <><br /><span className="ox-checkout__item-qty">{item.notes}</span></>}
+                            </span>
+                            <span className="ox-checkout__item-price">{money(item.totalPrice)}</span>
+                          </li>
+                        ))}
+                      </ul>
+                      <div className="ox-checkout__rows">
+                        <div className="ox-checkout__row">
+                          <span className="k">{t('checkout.subtotal')} ({t('checkout.itemsCount', { count: items.reduce((sum, item) => sum + Number(item.quantity || 0), 0) })})</span>
+                          <span className="v">{money(subtotalCents)}</span>
+                        </div>
+                        <div className="ox-checkout__row">
+                          <span className="k">
+                            {fulfillmentMethod === 'pickup' ? t('checkout.fulfillmentPickup') : t('checkout.shipping')}
+                            <small>{fulfillmentMethod === 'pickup'
+                              ? t('checkout.pickupNote')
+                              : shippingIsEstimate
+                                ? t('checkout.shippingEstimateNote')
+                                : t('checkout.shippingFinalNote')}</small>
+                          </span>
+                          <span className="v">{fulfillmentMethod === 'pickup' && !intent
+                            ? t('checkout.pickupNoShipping')
+                            : shippingIsEstimate
+                              ? t('checkout.shippingEstimateNote')
+                              : money(shippingCents)}</span>
+                        </div>
+                        <div className="ox-checkout__row">
+                          <span className="k">
+                            {taxIsEstimate ? t('checkout.taxEstimate') : t('checkout.tax')}
+                            <small>{fulfillmentMethod === 'pickup' && !intent
+                              ? t('checkout.pickupTaxNote')
+                              : taxIsEstimate
+                                ? t('checkout.taxEstimateNote')
+                                : t('checkout.taxFinalNote')}</small>
+                          </span>
+                          <span className="v">{money(taxCents)}</span>
+                        </div>
+                        <div className="ox-checkout__row">
+                          <span className="k">{t('checkout.fees')}</span>
+                          <span className="v">{feesCents > 0 ? money(feesCents) : t('checkout.feesNone', { amount: money(0) })}</span>
+                        </div>
+                        <div className="ox-checkout__row">
+                          <span className="k">{t('checkout.promo')}</span>
+                          <span className="v">{discountCents > 0
+                            ? t('checkout.promoApplied', { amount: money(discountCents) })
+                            : t('checkout.promoNone')}</span>
+                        </div>
+                        <div className="ox-checkout__row">
+                          <span className="k">{t('bonusTender.summaryLine')}</span>
+                          <span className="v">{bonusAppliedCents > 0 ? `-${money(bonusAppliedCents)}` : t('checkout.bonusNone')}</span>
+                        </div>
+                      </div>
+                      <div className="ox-checkout__total">
+                        <span className="k">{t('checkout.total')}</span>
+                        <span className="v">{money(totalCents)}</span>
+                      </div>
+                      {bonusAppliedCents > 0 && (
+                        <div className="ox-checkout__row ox-checkout__mt-2">
+                          <span className="k">{t('bonusTender.dueLabel')}</span>
+                          <span className="v">{money(dueCents)}</span>
+                        </div>
+                      )}
+                      {!intent && !cardPaid && (
+                        <div className="ox-checkout__mt-4">
+                          <BonusTenderToggle
+                            currency={checkoutCurrency}
+                            totalMinor={totalCents}
+                            onChange={onBonusChange}
+                          />
+                        </div>
+                      )}
+                      <div className="ox-checkout__credit">
+                        <h3>{t('checkout.creditTitle')}</h3>
+                        <p>{bonusAppliedCents > 0
+                          ? t('bonusTender.summaryLine')
+                          : t('checkout.creditNone')}</p>
+                        <p className={cashbackPreview?.bonus_minor > 0 ? 'earn' : undefined}>
+                          {cashbackPreview?.bonus_minor > 0
+                            ? t('paymentRail.cashbackRetailPreview', {
+                              amount: formatMoney(
+                                cashbackPreview.bonus_minor,
+                                cashbackPreview.currency_code || checkoutCurrency,
+                                i18n.language,
+                              ),
+                            })
+                            : t('checkout.cashbackNone')}
+                        </p>
+                        <Link to="/legal/credit-terms">{t('footer.creditTerms')}</Link>
                       </div>
                     </>
                   )}
-                  {!intent && !cardPaid && (
-                    <BonusTenderToggle
-                      currency={checkoutCurrency}
-                      totalMinor={totalCents}
-                      onChange={setBonus}
-                    />
-                  )}
-                  {(intent?.cashback_preview?.bonus_minor > 0 || orderDetails?.cashback_preview?.bonus_minor > 0) && (
-                    <div className="text-sm text-green-700 dark:text-green-300">
-                      {t('paymentRail.cashbackRetailPreview', {
-                        amount: formatMoney(
-                          (intent?.cashback_preview || orderDetails.cashback_preview).bonus_minor,
-                          (intent?.cashback_preview || orderDetails.cashback_preview).currency_code || checkoutCurrency,
-                          i18n.language,
-                        ),
-                      })}
-                    </div>
-                  )}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl shadow p-6 space-y-4">
-            <h2 className="text-lg font-semibold">{t('checkout.fulfillmentTitle')}</h2>
-            <div className="flex gap-3" role="radiogroup" aria-label={t('checkout.fulfillmentTitle')}>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={fulfillmentMethod === 'shipping'}
-                onClick={() => { setFulfillmentMethod('shipping'); setIntent(null); }}
-                className={`flex-1 px-4 py-3 rounded-xl border font-semibold ${fulfillmentMethod === 'shipping' ? 'border-orange-500 text-orange-500' : 'border-[var(--color-border)] text-[var(--color-text-muted)]'}`} data-track="ui.137ad6cada.9"
-              >
-                {t('checkout.fulfillmentShipping')}
-              </button>
-              <button
-                type="button"
-                role="radio"
-                aria-checked={fulfillmentMethod === 'pickup'}
-                onClick={() => { setFulfillmentMethod('pickup'); setIntent(null); }}
-                className={`flex-1 px-4 py-3 rounded-xl border font-semibold ${fulfillmentMethod === 'pickup' ? 'border-orange-500 text-orange-500' : 'border-[var(--color-border)] text-[var(--color-text-muted)]'}`} data-track="ui.137ad6cada.10"
-              >
-                {t('checkout.fulfillmentPickup')}
-              </button>
+                </section>
+              </aside>
             </div>
-            {fulfillmentMethod === 'shipping' ? (
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label className="sm:col-span-2 text-sm">
-                  <span className="block mb-1 text-[var(--color-text-muted)]">{t('checkout.addressStreet')}</span>
-                  <input value={address.street} onChange={(e) => setAddress({ ...address, street: e.target.value })} autoComplete="street-address" className="w-full border border-[var(--color-border)] rounded-xl px-3 py-2 bg-[var(--color-surface)]" />
-                </label>
-                <label className="text-sm">
-                  <span className="block mb-1 text-[var(--color-text-muted)]">{t('checkout.addressCity')}</span>
-                  <input value={address.city} onChange={(e) => setAddress({ ...address, city: e.target.value })} autoComplete="address-level2" className="w-full border border-[var(--color-border)] rounded-xl px-3 py-2 bg-[var(--color-surface)]" />
-                </label>
-                <label className="text-sm">
-                  <span className="block mb-1 text-[var(--color-text-muted)]">{t('checkout.addressState')}</span>
-                  <input value={address.state} onChange={(e) => setAddress({ ...address, state: e.target.value })} autoComplete="address-level1" className="w-full border border-[var(--color-border)] rounded-xl px-3 py-2 bg-[var(--color-surface)]" />
-                </label>
-                <label className="text-sm">
-                  <span className="block mb-1 text-[var(--color-text-muted)]">{t('checkout.addressZip')}</span>
-                  <input value={address.zip} onChange={(e) => setAddress({ ...address, zip: e.target.value })} autoComplete="postal-code" className="w-full border border-[var(--color-border)] rounded-xl px-3 py-2 bg-[var(--color-surface)]" />
-                </label>
-                <label className="text-sm">
-                  <span className="block mb-1 text-[var(--color-text-muted)]">{t('checkout.addressCountry')}</span>
-                  <input value={address.country} onChange={(e) => setAddress({ ...address, country: e.target.value.toUpperCase().slice(0, 2) })} autoComplete="country" maxLength={2} placeholder={t('checkout.addressCountryPlaceholder')} className="w-full border border-[var(--color-border)] rounded-xl px-3 py-2 bg-[var(--color-surface)]" />
-                </label>
-                <p className="sm:col-span-2 text-sm text-[var(--color-text-muted)]">{t('checkout.shippingTaxNote')}</p>
-              </div>
-            ) : (
-              <div className="space-y-3">
-                <p className="text-sm text-[var(--color-text-muted)]">{t('checkout.pickupNote')}</p>
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <label className="text-sm">
-                    <span className="block mb-1 text-[var(--color-text-muted)]">{t('checkout.pickupWindowStart')}</span>
-                    <input type="datetime-local" value={pickupWindow.start} onChange={(e) => setPickupWindow({ ...pickupWindow, start: e.target.value })} className="w-full border border-[var(--color-border)] rounded-xl px-3 py-2 bg-[var(--color-surface)]" />
-                  </label>
-                  <label className="text-sm">
-                    <span className="block mb-1 text-[var(--color-text-muted)]">{t('checkout.pickupWindowEnd')}</span>
-                    <input type="datetime-local" value={pickupWindow.end} onChange={(e) => setPickupWindow({ ...pickupWindow, end: e.target.value })} className="w-full border border-[var(--color-border)] rounded-xl px-3 py-2 bg-[var(--color-surface)]" />
-                  </label>
-                </div>
-                {intent?.pickupCode && (
-                  <p className="text-sm font-semibold">{t('checkout.pickupCode', { code: intent.pickupCode })}</p>
-                )}
-              </div>
-            )}
-            {fulfillmentError && <p className="text-[var(--color-error)] text-sm" role="alert">{fulfillmentError}</p>}
-          </div>
-
-          <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl shadow p-6 space-y-4">
-            <h2 className="text-lg font-semibold">{t('checkout.cardPayTitle')}</h2>
-            <p className="text-[var(--color-text-muted)] leading-relaxed">
-              {t('checkout.cardPayBodyClear')}
-            </p>
-            {intentError && <p className="text-[var(--color-error)] text-sm" role="alert">{intentError}</p>}
-            {!intent && !cardPaid && (
-              <button
-                onClick={startCardPayment}
-                className="bg-primary text-white px-5 py-3 rounded-xl font-semibold hover:bg-primary-dark disabled:opacity-50"
-                disabled={intentLoading || items.length === 0} data-track="ui.137ad6cada.7"
-              >
-                {intentLoading ? t('checkout.cardPayPreparing') : t('checkout.cardPayStart')}
-              </button>
-            )}
-            {intent && stripePromise && !cardPaid && (
-              <div className="space-y-3">
-                <p className="text-sm text-[var(--color-text-muted)]">
-                  {t('checkout.cardPayIntentTotal', { total: formatMoney(intent.charge_total ?? intent.total, checkoutCurrency, i18n.language) })}
-                </p>
-                <Elements stripe={stripePromise}>
-                  <CardPaymentForm
-                    cartId={cartId}
-                    intent={intent}
-                    onPayingChange={setCardPaying}
-                    onCardConfirmed={() => setCardConfirmed(true)}
-                    onPaid={(data) => {
-                      setCardPaid(data?.data || data || {});
-                      setIntent(null);
-                    }}
-                  />
-                </Elements>
-                {!cardConfirmed && (
-                  <button
-                    onClick={() => setIntent(null)}
-                    disabled={cardPaying}
-                    className="text-sm text-[var(--color-text-muted)] underline disabled:opacity-50" data-track="ui.137ad6cada.8"
-                  >
-                    {t('checkout.cardPayCancel')}
-                  </button>
-                )}
-              </div>
-            )}
-            {!intent && !intentError && (
-              <p className="text-sm text-[var(--color-text-muted)]">
-                {t('checkout.cardPayFallbackNote')}
-              </p>
-            )}
-          </div>
-
-          <div className="bg-[var(--color-surface)] border border-[var(--color-border)] rounded-2xl shadow p-6 space-y-4">
-            <h2 className="text-lg font-semibold">{t('checkout.whatNextTitleClear')}</h2>
-            {/* UI gaps item 7: once the card is paid, stop offering a
-                second payment-proof record for the same cart. The server
-                does not reject a duplicate record for one cart, so this
-                UI guard is the protection; card processing itself is
-                untouched. The paid note now links to the buyer marketplace
-                order detail page (/marketplace/orders/:id), not to /orders,
-                which is food-order history. */}
-            {cardPaid ? (
-              <p className="text-[var(--color-text-muted)] leading-relaxed">
-                {t('checkout.cardPaidNext', { order: cardPaid.orderId || cardPaid.order?.id || '' })}{' '}
-                {(cardPaid.orderId || cardPaid.order?.id) && (
-                  <Link to={`/marketplace/orders/${cardPaid.orderId || cardPaid.order?.id}`} className="font-semibold text-orange-500 underline">
-                    {t('checkout.viewOrder')}
-                  </Link>
-                )}
-              </p>
-            ) : (
-              <p className="text-[var(--color-text-muted)] leading-relaxed">
-                {t('checkout.whatNextBodyClear')}
-              </p>
-            )}
-            <div className="flex flex-col sm:flex-row gap-3">
-              {!cardPaid && (
-                <button
-                  onClick={() => setPaymentRecordOpen(true)}
-                  className="bg-primary text-white px-5 py-3 rounded-xl font-semibold hover:bg-primary-dark" data-track="ui.137ad6cada.3"
-                >
-                  {t('checkout.recordPaymentProofClear')}
-                </button>
-              )}
-              <button
-                onClick={() => navigate(cartId ? `/cart/${cartId}` : '/products')}
-                className="bg-[var(--color-surface-2)] text-[var(--color-text)] px-5 py-3 rounded-xl font-semibold hover:bg-[var(--color-surface-3)]" data-track="ui.137ad6cada.4"
-              >
-                {t('checkout.returnToCart')}
-              </button>
-            </div>
-          </div>
+          )}
         </div>
+
+        <footer className="ox-checkout__footer">
+          <div className="ox-checkout__footer-in">
+            <span>© {new Date().getFullYear()} {t('footer.copyrightSuffix')}</span>
+            <nav aria-label={t('footer.legal')}>
+              {footerLinks.map((link) => (
+                <Link key={link.key} to={link.path}>{t(link.labelKey)}</Link>
+              ))}
+              <a href="mailto:support@oxsteed.com" data-track="ui.137ad6cada.12">support@oxsteed.com</a>
+            </nav>
+          </div>
+        </footer>
+
+        {!loading && !cardPaid && (
+          <div className="ox-checkout__mobile-bar">
+            <span className="mt">
+              <small>{t('checkout.totalDueToday')}</small>
+              <b>{money(dueCents)}</b>
+            </span>
+            <button
+              type="button"
+              disabled={derived.primaryDisabled}
+              onClick={onMobilePrimary}
+              data-track="ui.137ad6cada.7"
+            >
+              {intent
+                ? t('checkout.cardPayButton', { total: money(dueCents) })
+                : primaryLabel}
+            </button>
+          </div>
+        )}
       </div>
 
       <DirectPaymentRecordModal
@@ -526,7 +755,7 @@ function CheckoutPageContent() {
         onClose={() => setPaymentRecordOpen(false)}
         onSuccess={() => {
           setPaymentRecordOpen(false);
-          setPaymentRecorded(true);
+          setSession((current) => ({ ...current, paymentRecorded: true }));
         }}
       />
     </>

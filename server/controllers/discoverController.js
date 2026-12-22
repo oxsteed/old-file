@@ -93,10 +93,18 @@ const BUSINESS_LAT = 'COALESCE(b.service_lat, hp.service_lat)';
 const BUSINESS_LNG = 'COALESCE(b.service_lng, hp.service_lng)';
 
 function businessLocationFilter(query) {
-  const city = typeof query.city === 'string' ? query.city.trim().toLowerCase().slice(0, 120) : '';
-  const state = typeof query.state === 'string' ? query.state.trim().toLowerCase().slice(0, 120) : '';
+  let city = typeof query.city === 'string' ? query.city.trim().toLowerCase().slice(0, 120) : '';
+  let state = typeof query.state === 'string' ? query.state.trim().toLowerCase().slice(0, 120) : '';
+  // D-2475: typed location text is a real filter, never silently dropped.
+  // "City, ST" resolves to the city/state filter; bare text matches the
+  // result locality string.
+  const locationText = typeof query.location === 'string' ? query.location.trim().toLowerCase().slice(0, 120) : '';
+  if (!city && locationText.includes(',')) {
+    const [c, st] = locationText.split(',').map((x) => x.trim());
+    if (c && st) { city = c; state = st; }
+  }
   if (Boolean(city) !== Boolean(state)) throw Object.assign(new Error('Choose a city and state'), { status: 400 });
-  return { city, state };
+  return { city, state, locationText: city ? '' : locationText };
 }
 
 function daysSinceDate(d) {
@@ -384,7 +392,7 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
               COALESCE(j.category_name, '') AS category,
               j.location_city, j.location_state,
               j.location_approx_lat::float8 AS lat, j.location_approx_lng::float8 AS lng,
-              j.created_at AS freshness_ts,
+              j.location_city, j.location_state, j.created_at AS freshness_ts,
               (LOWER(j.title) LIKE ANY($1::text[])) AS matched_title,
               (LOWER(COALESCE(j.description, '')) LIKE ANY($1::text[])) AS matched_description,
               (LOWER(COALESCE(j.category_name, '')) LIKE ANY($1::text[])) AS matched_category
@@ -617,7 +625,8 @@ async function runDiscoverSearch({ query, lat, lng, radiusMiles = DEFAULT_RADIUS
 
   results.sort((a, b) => scoreRow(b) - scoreRow(a));
   const ranked = results.filter(result => (!resultType || result.type === resultType)
-    && (resultType !== 'business' || !locality.city || String(result.meta || '').toLowerCase() === `${locality.city}, ${locality.state}`)).slice(0, MAX_RESULTS);
+    && (!locality.city || String(result.meta || '').toLowerCase() === `${locality.city}, ${locality.state}`)
+    && (!locality.locationText || String(result.meta || '').toLowerCase().includes(locality.locationText))).slice(0, MAX_RESULTS);
   const contentSignature = fingerprintForResults(ranked.slice(0, 60));
 
   // Cross-links: for tool rows, suggest helpers with overlapping skill/category terms
@@ -752,7 +761,7 @@ exports.discoverPopular = async (req, res) => {
               pb.business_name AS primary_business_name,
               COALESCE(hp.profile_headline, '') AS subtitle,
               hp.service_lat::float8 AS lat, hp.service_lng::float8 AS lng,
-              hp.avg_rating, hp.total_reviews, hp.is_identity_verified, hp.is_background_checked
+              hp.avg_rating, hp.total_reviews, hp.is_identity_verified, hp.is_background_checked, hp.service_city, hp.service_state
        FROM users u
        JOIN helper_profiles hp ON hp.user_id = u.id
        LEFT JOIN businesses pb ON pb.user_id = u.id AND pb.is_primary = TRUE AND pb.is_active = TRUE
@@ -780,6 +789,7 @@ exports.discoverPopular = async (req, res) => {
         reviewCount: h.total_reviews || 0,
         verified: !!h.is_identity_verified,
         backgroundChecked: !!h.is_background_checked,
+        meta: [h.service_city, h.service_state].filter(Boolean).join(', ') || null,
         primaryAction: 'view',
       });
     }
@@ -825,6 +835,7 @@ exports.discoverPopular = async (req, res) => {
         lat: j.lat ?? null,
         lng: j.lng ?? null,
         freshnessDays: daysSinceDate(j.created_at),
+        meta: [j.location_city, j.location_state].filter(Boolean).join(', ') || null,
         primaryAction: 'bid',
       });
     }
@@ -867,7 +878,7 @@ exports.discoverPopular = async (req, res) => {
       : '';
     const bp = hasGeo ? [latN, lngN, radius] : [];
     let businessCityWhere = '';
-    if (req.query.type === 'business' && locality.city) {
+    if (locality.city) {
       bp.push(locality.city, locality.state);
       businessCityWhere = `AND LOWER(TRIM(${BUSINESS_CITY})) = $${bp.length - 1} AND LOWER(TRIM(${BUSINESS_STATE})) = $${bp.length}`;
     }
@@ -879,7 +890,8 @@ exports.discoverPopular = async (req, res) => {
              EXISTS (SELECT 1 FROM helper_profiles hx WHERE hx.profile_slug = b.profile_slug)
              OR EXISTS (SELECT 1 FROM profile_slug_history hx WHERE hx.slug = b.profile_slug AND hx.profile_type = 'helper')
            )) AS root_slug_ambiguous,
-              ${BUSINESS_LAT}::float8 AS lat, ${BUSINESS_LNG}::float8 AS lng
+              ${BUSINESS_LAT}::float8 AS lat, ${BUSINESS_LNG}::float8 AS lng,
+              ${BUSINESS_CITY} AS service_city, ${BUSINESS_STATE} AS service_state
        FROM businesses b
        JOIN users u ON u.id = b.user_id AND u.is_active AND u.deleted_at IS NULL
        LEFT JOIN helper_profiles hp ON hp.user_id = b.user_id
@@ -908,6 +920,7 @@ exports.discoverPopular = async (req, res) => {
         distanceMiles: d,
         lat: b.lat ?? null,
         lng: b.lng ?? null,
+        meta: [b.service_city, b.service_state].filter(Boolean).join(', ') || null,
         primaryAction: 'view',
       });
     }
@@ -920,7 +933,9 @@ exports.discoverPopular = async (req, res) => {
     });
 
     const resultType = ['helper', 'job', 'tool', 'business', 'product'].includes(req.query.type) ? req.query.type : null;
-    const visible = await filterHiddenPages(await filterBySectorAccess(out, req.user, previewAsOf(req)), req);
+    const located = out.filter((result) => (!locality.city || String(result.meta || '').toLowerCase() === `${locality.city}, ${locality.state}`)
+      && (!locality.locationText || String(result.meta || '').toLowerCase().includes(locality.locationText)));
+    const visible = await filterHiddenPages(await filterBySectorAccess(located, req.user, previewAsOf(req)), req);
     return res.json({ results: (resultType ? visible.filter(result => result.type === resultType) : visible).slice(0, 16), radiusMiles: radius });
   } catch (err) {
     if (err.status === 400) return res.status(400).json({ error: err.message });

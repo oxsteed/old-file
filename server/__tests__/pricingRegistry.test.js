@@ -61,10 +61,11 @@ describe('pricing registry contract', () => {
       .toThrow(/no registry price/);
   });
 
-  test('public registry publishes exact rates, hides invite-only price', () => {
+  test('public registry publishes exact rates, omits invite-only rules (D-2472)', () => {
     const pub = registry.publicRegistry();
     expect(pub.rules.find((r) => r.channel === 'job').rateBps).toBe(710);
-    expect(pub.rules.find((r) => r.channel === 'pro_subscription').flatMinorUsd).toBeNull();
+    expect(pub.rules.find((r) => r.channel === 'pro_subscription')).toBeUndefined();
+    expect(pub.rules.some((r) => r.inviteOnly)).toBe(false);
     expect(pub.verify.optionalMinorUsd).toBe(100);
     expect(pub.personas).toEqual(expect.arrayContaining(['customers', 'stations', 'verify']));
   });

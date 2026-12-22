@@ -13,7 +13,7 @@ import './PricingPage.css';
  */
 const PERSONA_CHANNELS = {
   customers: ['job', 'food', 'retail'],
-  helpers: ['job', 'pro_subscription'],
+  helpers: ['job'],
   businesses: ['consulting_starter', 'consulting_pro', 'consulting_elite', 'qr', 'logistics', 'featured_placement', 'templates'],
   restaurants: ['food'],
   retail: ['retail'],
