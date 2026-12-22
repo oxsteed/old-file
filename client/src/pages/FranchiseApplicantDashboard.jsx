@@ -67,10 +67,13 @@ function formatDate(value) {
 
 function formatMoney(cents, currencyCode) {
   if (cents == null || Number.isNaN(Number(cents))) return '—';
-  // G12-A9 (D-654): capital is formatted in the program/agreement
-  // currency, not hardcoded USD — a EUR/HTG-program applicant used to
-  // see their capital mislabeled as dollars.
-  const code = /^[A-Za-z]{3}$/.test(String(currencyCode || '')) ? String(currencyCode).toUpperCase() : 'USD';
+  // D-2443 (A3): capital formats in its own stamped currency. A legacy
+  // row with no stamp shows the plain amount, never a guessed symbol
+  // and never the agreement currency relabeled onto it.
+  if (!/^[A-Za-z]{3}$/.test(String(currencyCode || ''))) {
+    return new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(Number(cents) / 100);
+  }
+  const code = String(currencyCode).toUpperCase();
   return new Intl.NumberFormat(undefined, { style: 'currency', currency: code, maximumFractionDigits: 0 }).format(Number(cents) / 100);
 }
 
@@ -295,10 +298,10 @@ export default function FranchiseApplicantDashboard() {
                   {copy('capitalProfile')}
                 </div>
                 <div className="mt-3 text-sm" style={{ color: 'var(--color-text-muted)' }}>
-                  {copy('availableCapital')}: <strong style={{ color: 'var(--color-text)' }}>{formatMoney(primary.available_capital_cents, primary.currency)}</strong>
+                  {copy('availableCapital')}: <strong style={{ color: 'var(--color-text)' }}>{formatMoney(primary.available_capital_cents, primary.capital_currency)}</strong>
                 </div>
                 <div className="mt-2 text-sm" style={{ color: 'var(--color-text-muted)' }}>
-                  {copy('liquidCapital')}: <strong style={{ color: 'var(--color-text)' }}>{formatMoney(primary.liquid_capital_cents, primary.currency)}</strong>
+                  {copy('liquidCapital')}: <strong style={{ color: 'var(--color-text)' }}>{formatMoney(primary.liquid_capital_cents, primary.capital_currency)}</strong>
                 </div>
                 <div className="mt-2 text-sm" style={{ color: 'var(--color-text-muted)' }}>
                   {copy('storeGoal')}: <strong style={{ color: 'var(--color-text)' }}>{primary.preferred_store_count || 1}</strong>

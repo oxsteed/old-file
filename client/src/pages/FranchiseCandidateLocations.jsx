@@ -39,6 +39,7 @@ export default function FranchiseCandidateLocations({
   onPropose = null,
   onStatusChange = null,
   onRemove = null,
+  onPromote = null,
   busy = false,
 }) {
   const { t } = useTranslation();
@@ -77,6 +78,16 @@ export default function FranchiseCandidateLocations({
     }
   }
 
+  async function promote(candidate) {
+    if (!onPromote) return;
+    setFormError('');
+    try {
+      await onPromote(candidate.id);
+    } catch (err) {
+      setFormError(err?.response?.data?.error || copy('candidatePromoteFailed'));
+    }
+  }
+
   async function remove(candidate) {
     if (!onRemove) return;
     setFormError('');
@@ -106,6 +117,9 @@ export default function FranchiseCandidateLocations({
           {copy('candidateApproved', { count: byStatus.approved ?? 0 })}
           {' · '}
           {copy('candidateRejected', { count: byStatus.rejected ?? 0 })}
+          {candidates.total != null && list.length < candidates.total && (
+            <>{' · '}{copy('listShowing', { shown: list.length, total: candidates.total })}</>
+          )}
         </p>
       )}
 
@@ -164,6 +178,17 @@ export default function FranchiseCandidateLocations({
                         {copy('candidateReject')}
                       </button>
                     </>
+                  )}
+                  {canReview && onPromote && candidate.status === 'approved'
+                    && !candidate.promoted_location_id && (
+                    <button type="button" className="fr-btn-primary" disabled={busy} onClick={() => promote(candidate)} data-track="ui.b7dfb6110d.11">
+                      {copy('candidatePromote')}
+                    </button>
+                  )}
+                  {candidate.promoted_location_id && (
+                    <span className="fr-status-badge fr-status-accepted">
+                      {copy('candidatePromoted')}
+                    </span>
                   )}
                   {canReview && candidate.status === 'rejected' && (
                     <button type="button" className="fr-btn-ghost" disabled={busy} onClick={() => move(candidate, 'scouting')} data-track="ui.b7dfb6110d.7">

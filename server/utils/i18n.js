@@ -2549,6 +2549,38 @@ const T = {
       ar: 'تم {decision} موقع مرشح.',
     },
   },
+  franchise_location_added: {
+    title: {
+      en: 'A franchise location was added',
+      fr: 'Un emplacement de franchise a été ajouté',
+      es: 'Se agregó una ubicación de franquicia',
+      ht: 'Yo ajoute yon lokal franchiz',
+      ar: 'تمت إضافة موقع امتياز',
+    },
+    body: {
+      en: 'Headquarters added a planned location: {location}.',
+      fr: 'Le siège a ajouté un emplacement prévu : {location}.',
+      es: 'La sede agregó una ubicación planificada: {location}.',
+      ht: 'Katye jeneral ajoute yon lokal planifye: {location}.',
+      ar: 'أضاف المقر الرئيسي موقعًا مخططًا: {location}.',
+    },
+  },
+  franchise_candidate_promoted: {
+    title: {
+      en: 'A candidate location became a planned location',
+      fr: 'Un emplacement candidat est devenu un emplacement prévu',
+      es: 'Una ubicación candidata se convirtió en ubicación planificada',
+      ht: 'Yon lokal kandida vin tounen yon lokal planifye',
+      ar: 'أصبح موقع مرشح موقعًا مخططًا',
+    },
+    body: {
+      en: 'Headquarters promoted the approved candidate {location} to a planned location.',
+      fr: 'Le siège a promu le candidat approuvé {location} en emplacement prévu.',
+      es: 'La sede promovió el candidato aprobado {location} a ubicación planificada.',
+      ht: 'Katye jeneral pwomote kandida apwouve {location} an lokal planifye.',
+      ar: 'رقّى المقر الرئيسي المرشح المعتمد {location} إلى موقع مخطط.',
+    },
+  },
   franchise_agreement_updated: {
     title: {
       en: 'Your franchise agreement terms were updated',
@@ -4414,6 +4446,20 @@ const EMAIL_TEMPLATES = {
       ar: 'عرض الطلب',
     },
     franchise_candidate_decided: {
+      en: 'View Application',
+      fr: 'Voir la demande',
+      es: 'Ver solicitud',
+      ht: 'Gade aplikasyon an',
+      ar: 'عرض الطلب',
+    },
+    franchise_location_added: {
+      en: 'View Application',
+      fr: 'Voir la demande',
+      es: 'Ver solicitud',
+      ht: 'Gade aplikasyon an',
+      ar: 'عرض الطلب',
+    },
+    franchise_candidate_promoted: {
       en: 'View Application',
       fr: 'Voir la demande',
       es: 'Ver solicitud',
