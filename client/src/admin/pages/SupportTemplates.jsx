@@ -136,13 +136,13 @@ export default function SupportTemplates() {
       <div className="flex items-start justify-between mb-8">
         <div>
           <h1 className="text-white font-bold text-3xl mb-2">{t('adminSupportTemplates.title')}</h1>
-          <p className="text-gray-400 text-sm">{t('adminSupportTemplates.description')}</p>
+          <p className="text-fg-gray-muted text-sm">{t('adminSupportTemplates.description')}</p>
         </div>
         <div className="flex gap-3">
           <button
             onClick={loadTemplates}
             disabled={loading}
-            className="p-2.5 bg-gray-700 border border-gray-600 text-gray-400 rounded-lg hover:text-white transition"
+            className="p-2.5 bg-gray-700 border border-gray-600 text-fg-gray-muted rounded-lg hover:text-white transition"
           >
             <RefreshCw size={18} className={loading ? 'animate-spin' : ''} />
           </button>
@@ -178,7 +178,7 @@ export default function SupportTemplates() {
         {templates.length === 0 ? (
           <div className="text-center py-12 bg-gray-800 border border-gray-700 rounded-xl">
             <MessageSquare size={40} className="mx-auto mb-3 text-gray-600" />
-            <p className="text-gray-400">{t('adminSupportTemplates.emptyTemplates')}</p>
+            <p className="text-fg-gray-muted">{t('adminSupportTemplates.emptyTemplates')}</p>
           </div>
         ) : (
           templates.map(template => (
@@ -188,12 +188,12 @@ export default function SupportTemplates() {
                   <div className="flex items-center gap-3 mb-2">
                     <h3 className="text-white font-bold text-lg">{template.name}</h3>
                     {template.shortcut && (
-                      <span className="px-2 py-1 bg-blue-900/30 text-blue-300 rounded text-xs font-mono">
+                      <span className="px-2 py-1 bg-blue-900/30 text-fg-blue rounded text-xs font-mono">
                         {template.shortcut}
                       </span>
                     )}
                   </div>
-                  <span className="px-2 py-1 bg-gray-700 rounded text-xs text-gray-300 capitalize">
+                  <span className="px-2 py-1 bg-gray-700 rounded text-xs text-fg-gray capitalize">
                     {categories.find((cat) => cat.value === template.category)?.label || template.category}
                   </span>
                 </div>
@@ -207,7 +207,7 @@ export default function SupportTemplates() {
                     <Copy
                       size={16}
                       className={
-                        copiedId === template.id ? 'text-green-400' : 'text-gray-400'
+                        copiedId === template.id ? 'text-fg-green-muted' : 'text-fg-gray-muted'
                       }
                     />
                   </button>
@@ -217,7 +217,7 @@ export default function SupportTemplates() {
                     title={t('adminSupportTemplates.editTemplateAria', { defaultValue: 'Edit template: {{name}}', name: template.name })}
                     aria-label={t('adminSupportTemplates.editTemplateAria', { defaultValue: 'Edit template: {{name}}', name: template.name })}
                   >
-                    <Edit2 size={16} className="text-gray-400" />
+                    <Edit2 size={16} className="text-fg-gray-muted" />
                   </button>
                   <button
                     onClick={() => handleDelete(template.id)}
@@ -225,11 +225,11 @@ export default function SupportTemplates() {
                     title={t('adminSupportTemplates.deleteTemplateAria', { defaultValue: 'Delete template: {{name}}', name: template.name })}
                     aria-label={t('adminSupportTemplates.deleteTemplateAria', { defaultValue: 'Delete template: {{name}}', name: template.name })}
                   >
-                    <Trash2 size={16} className="text-red-400" />
+                    <Trash2 size={16} className="text-fg-red-muted" />
                   </button>
                 </div>
               </div>
-              <p className="text-gray-300 text-sm bg-gray-700/30 rounded p-3 line-clamp-3">
+              <p className="text-fg-gray text-sm bg-gray-700/30 rounded p-3 line-clamp-3">
                 {template.content}
               </p>
               {template.usage_count && (
@@ -259,7 +259,7 @@ export default function SupportTemplates() {
             </div>
             <div className="p-6 space-y-4">
               <div>
-                <label className="block text-gray-400 text-sm mb-2">{t('adminSupportTemplates.labelName')}</label>
+                <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportTemplates.labelName')}</label>
                 <input
                   type="text"
                   value={formData.name}
@@ -270,7 +270,7 @@ export default function SupportTemplates() {
               </div>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-gray-400 text-sm mb-2">{t('adminSupportTemplates.labelCategory')}</label>
+                  <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportTemplates.labelCategory')}</label>
                   <select
                     value={formData.category}
                     onChange={e => setFormData({ ...formData, category: e.target.value })}
@@ -284,7 +284,7 @@ export default function SupportTemplates() {
                   </select>
                 </div>
                 <div>
-                  <label className="block text-gray-400 text-sm mb-2">{t('adminSupportTemplates.labelShortcut')}</label>
+                  <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportTemplates.labelShortcut')}</label>
                   <input
                     type="text"
                     value={formData.shortcut}
@@ -295,7 +295,7 @@ export default function SupportTemplates() {
                 </div>
               </div>
               <div>
-                <label className="block text-gray-400 text-sm mb-2">{t('adminSupportTemplates.labelContent')}</label>
+                <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportTemplates.labelContent')}</label>
                 <textarea
                   value={formData.content}
                   onChange={e => setFormData({ ...formData, content: e.target.value })}

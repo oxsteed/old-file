@@ -229,12 +229,12 @@ export default function MarketplaceOrderPage() {
           <div>
             <h1 className="text-2xl font-bold">{t('lifePages.order.notFound')}</h1>
             <p className="text-sm mt-2" style={{ color: 'var(--color-text-muted, #9ca3af)' }}>{t('lifePages.order.notFoundBody')}</p>
-            <Link to="/products" className="text-sm text-orange-400 underline mt-4 inline-block">{t('lifePages.order.backToProducts')}</Link>
+            <Link to="/products" className="text-sm text-fg-orange-muted underline mt-4 inline-block">{t('lifePages.order.backToProducts')}</Link>
           </div>
         ) : failed ? (
           <div role="alert" className="rounded-xl p-4 flex items-center justify-between gap-3" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.25)' }}>
             <span className="text-sm" style={{ color: '#fca5a5' }}>{t('lifePages.loadFailed')}</span>
-            <button type="button" onClick={() => setAttempt((a) => a + 1)} className="shrink-0 text-sm font-semibold text-red-300 underline">{t('common.retry')}</button>
+            <button type="button" onClick={() => setAttempt((a) => a + 1)} className="shrink-0 text-sm font-semibold text-fg-red underline">{t('common.retry')}</button>
           </div>
         ) : order ? (
           <>
@@ -352,9 +352,9 @@ export default function MarketplaceOrderPage() {
               {order.status === 'processing' && (
                 <div className="mt-4 space-y-2">
                   {confirmError && (
-                    <p className="text-sm text-red-400">{confirmError}</p>
+                    <p className="text-sm text-fg-red-muted">{confirmError}</p>
                   )}
-                  <button onClick={confirmDelivery} disabled={confirming} className="text-sm font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600">
+                  <button onClick={confirmDelivery} disabled={confirming} className="text-sm font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600">
                     {t('lifePages.order.confirmDelivery')}
                   </button>
                 </div>
@@ -399,11 +399,11 @@ export default function MarketplaceOrderPage() {
                             {rr.supplier_note ? ` · ${rr.supplier_note}` : ''}
                           </span>
                           <span className="flex gap-2 shrink-0">
-                            <button type="button" onClick={() => loadReturnReceipt(rr.id)} className="text-sm text-orange-400 underline">
+                            <button type="button" onClick={() => loadReturnReceipt(rr.id)} className="text-sm text-fg-orange-muted underline">
                               {expanded ? t('lifePages.order.returnReceiptHide') : t('lifePages.order.returnReceiptToggle')}
                             </button>
                             {rr.status === 'requested' && (
-                              <button type="button" onClick={() => cancelReturn(rr.id)} className="text-sm text-orange-400 underline">
+                              <button type="button" onClick={() => cancelReturn(rr.id)} className="text-sm text-fg-orange-muted underline">
                                 {t('common.cancel')}
                               </button>
                             )}
@@ -475,7 +475,7 @@ export default function MarketplaceOrderPage() {
                                       placeholder={t('lifePages.order.returnShipBackTrackingPlaceholder')}
                                       className="rounded-lg border border-border p-2 text-sm bg-transparent"
                                     />
-                                    {shipBackError && <p role="alert" className="text-sm text-red-300">{shipBackError}</p>}
+                                    {shipBackError && <p role="alert" className="text-sm text-fg-red">{shipBackError}</p>}
                                     <div>
                                       <button
                                         type="button"
@@ -555,7 +555,7 @@ export default function MarketplaceOrderPage() {
                       <p className="text-xs text-muted">
                         {t('lifePages.order.returnNoRefundNote')}
                       </p>
-                      {returnError && <p role="alert" className="text-sm text-red-300">{returnError}</p>}
+                      {returnError && <p role="alert" className="text-sm text-fg-red">{returnError}</p>}
                       <div className="flex gap-2">
                         <button
                           type="button"

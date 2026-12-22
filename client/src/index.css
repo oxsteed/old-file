@@ -71,6 +71,34 @@
   /* Template accent pairs (profile templates): same verified-pair rule. */
   --accent-violet-fg:#ddd6fe; --accent-violet-bg:#2e1065; --accent-violet-border:#7c3aed;
   --accent-indigo-fg:#c7d2fe; --accent-indigo-bg:#1e1b4b; --accent-indigo-border:#6366f1;
+  /* Foreground tokens (contrast P3, D-2620): one verified fg per hue and
+     emphasis tier. Dark values are the original 200/300/400 pale levels;
+     light values are 900/remap/700-800 levels. Every tier passes 4.5:1
+     on the declared surfaces in both themes (scripts/contrastGate.mjs).
+     Components use text-fg-{hue}[-strong|-muted], never pale hue text. */
+  --fg-red-strong:#fecaca; --fg-red:#fca5a5; --fg-red-muted:#f87171;
+  --fg-orange-strong:#fed7aa; --fg-orange:#fdba74; --fg-orange-muted:#fb923c;
+  --fg-amber-strong:#fde68a; --fg-amber:#fcd34d; --fg-amber-muted:#fbbf24;
+  --fg-yellow-strong:#fef08a; --fg-yellow:#fde047; --fg-yellow-muted:#facc15;
+  --fg-lime-strong:#d9f99d; --fg-lime:#bef264; --fg-lime-muted:#a3e635;
+  --fg-green-strong:#bbf7d0; --fg-green:#86efac; --fg-green-muted:#4ade80;
+  --fg-emerald-strong:#a7f3d0; --fg-emerald:#6ee7b7; --fg-emerald-muted:#34d399;
+  --fg-teal-strong:#99f6e4; --fg-teal:#5eead4; --fg-teal-muted:#2dd4bf;
+  --fg-cyan-strong:#a5f3fc; --fg-cyan:#67e8f9; --fg-cyan-muted:#22d3ee;
+  --fg-sky-strong:#bae6fd; --fg-sky:#7dd3fc; --fg-sky-muted:#38bdf8;
+  --fg-blue-strong:#bfdbfe; --fg-blue:#93c5fd; --fg-blue-muted:#60a5fa;
+  --fg-indigo-strong:#c7d2fe; --fg-indigo:#a5b4fc; --fg-indigo-muted:#818cf8;
+  --fg-violet-strong:#ddd6fe; --fg-violet:#c4b5fd; --fg-violet-muted:#a78bfa;
+  --fg-purple-strong:#e9d5ff; --fg-purple:#d8b4fe; --fg-purple-muted:#c084fc;
+  --fg-fuchsia-strong:#f5d0fe; --fg-fuchsia:#f0abfc; --fg-fuchsia-muted:#e879f9;
+  --fg-pink-strong:#fbcfe8; --fg-pink:#f9a8d4; --fg-pink-muted:#f472b6;
+  --fg-rose-strong:#fecdd3; --fg-rose:#fda4af; --fg-rose-muted:#fb7185;
+  --fg-brand-strong:#fed7aa; --fg-brand:#fdba74; --fg-brand-muted:#fb923c;
+  --fg-slate-strong:#e2e8f0; --fg-slate:#cbd5e1; --fg-slate-muted:#94a3b8;
+  --fg-gray-strong:#e5e7eb; --fg-gray:#d1d5db; --fg-gray-muted:#9ca3af;
+  --fg-zinc-strong:#e4e4e7; --fg-zinc:#d4d4d8; --fg-zinc-muted:#a1a1aa;
+  --fg-neutral-strong:#e5e5e5; --fg-neutral:#d4d4d4; --fg-neutral-muted:#a3a3a3;
+  --fg-stone-strong:#e7e5e4; --fg-stone:#d6d3d1; --fg-stone-muted:#a8a29e;
 
   /* ── Navigation ── */
   --color-nav-bg:        rgba(10, 15, 26, 0.88);
@@ -208,6 +236,30 @@ html:not(.dark),
   --tone-info-fg:#1e40af;    --tone-info-bg:#eff6ff;    --tone-info-border:#93c5fd;
   --accent-violet-fg:#5b21b6; --accent-violet-bg:#f5f3ff; --accent-violet-border:#c4b5fd;
   --accent-indigo-fg:#3730a3; --accent-indigo-bg:#eef2ff; --accent-indigo-border:#a5b4fc;
+  /* Foreground tokens, light values (contrast P3, D-2620). */
+  --fg-red-strong:#7f1d1d; --fg-red:#991b1b; --fg-red-muted:#b91c1c;
+  --fg-orange-strong:#7c2d12; --fg-orange:#9a3412; --fg-orange-muted:#9a3412;
+  --fg-amber-strong:#78350f; --fg-amber:#92400e; --fg-amber-muted:#92400e;
+  --fg-yellow-strong:#713f12; --fg-yellow:#854d0e; --fg-yellow-muted:#854d0e;
+  --fg-lime-strong:#365314; --fg-lime:#3f6212; --fg-lime-muted:#3f6212;
+  --fg-green-strong:#14532d; --fg-green:#166534; --fg-green-muted:#166534;
+  --fg-emerald-strong:#064e3b; --fg-emerald:#065f46; --fg-emerald-muted:#065f46;
+  --fg-teal-strong:#134e4a; --fg-teal:#115e59; --fg-teal-muted:#115e59;
+  --fg-cyan-strong:#164e63; --fg-cyan:#155e75; --fg-cyan-muted:#155e75;
+  --fg-sky-strong:#0c4a6e; --fg-sky:#075985; --fg-sky-muted:#0369a1;
+  --fg-blue-strong:#1e3a8a; --fg-blue:#1d4ed8; --fg-blue-muted:#1d4ed8;
+  --fg-indigo-strong:#312e81; --fg-indigo:#4338ca; --fg-indigo-muted:#4338ca;
+  --fg-violet-strong:#4c1d95; --fg-violet:#6d28d9; --fg-violet-muted:#6d28d9;
+  --fg-purple-strong:#581c87; --fg-purple:#7e22ce; --fg-purple-muted:#7e22ce;
+  --fg-fuchsia-strong:#701a75; --fg-fuchsia:#86198f; --fg-fuchsia-muted:#a21caf;
+  --fg-pink-strong:#831843; --fg-pink:#9d174d; --fg-pink-muted:#be185d;
+  --fg-rose-strong:#881337; --fg-rose:#9f1239; --fg-rose-muted:#be123c;
+  --fg-brand-strong:#7c2d12; --fg-brand:#9a3412; --fg-brand-muted:#9a3412;
+  --fg-slate-strong:#0f172a; --fg-slate:#1e293b; --fg-slate-muted:#475569;
+  --fg-gray-strong:#111827; --fg-gray:#1f2937; --fg-gray-muted:#4b5563;
+  --fg-zinc-strong:#18181b; --fg-zinc:#27272a; --fg-zinc-muted:#52525b;
+  --fg-neutral-strong:#171717; --fg-neutral:#262626; --fg-neutral-muted:#525252;
+  --fg-stone-strong:#1c1917; --fg-stone:#292524; --fg-stone-muted:#57534e;
 
   --color-nav-bg:        rgba(255, 255, 255, 0.92);
   --color-nav-border:    rgba(203, 213, 225, 0.7);
@@ -505,6 +557,35 @@ html:not(.dark),
   letter-spacing: 0.03em;
   line-height: 1.4;
 }
+/* Declared dark islands (contrast P3, D-2621): foreground tokens resolve
+   to their dark values inside data-surface="inverse", so migrated text
+   stays pale on an always-dark surface in light mode too. */
+[data-surface="inverse"] {
+  --fg-red-strong:#fecaca; --fg-red:#fca5a5; --fg-red-muted:#f87171;
+  --fg-orange-strong:#fed7aa; --fg-orange:#fdba74; --fg-orange-muted:#fb923c;
+  --fg-amber-strong:#fde68a; --fg-amber:#fcd34d; --fg-amber-muted:#fbbf24;
+  --fg-yellow-strong:#fef08a; --fg-yellow:#fde047; --fg-yellow-muted:#facc15;
+  --fg-lime-strong:#d9f99d; --fg-lime:#bef264; --fg-lime-muted:#a3e635;
+  --fg-green-strong:#bbf7d0; --fg-green:#86efac; --fg-green-muted:#4ade80;
+  --fg-emerald-strong:#a7f3d0; --fg-emerald:#6ee7b7; --fg-emerald-muted:#34d399;
+  --fg-teal-strong:#99f6e4; --fg-teal:#5eead4; --fg-teal-muted:#2dd4bf;
+  --fg-cyan-strong:#a5f3fc; --fg-cyan:#67e8f9; --fg-cyan-muted:#22d3ee;
+  --fg-sky-strong:#bae6fd; --fg-sky:#7dd3fc; --fg-sky-muted:#38bdf8;
+  --fg-blue-strong:#bfdbfe; --fg-blue:#93c5fd; --fg-blue-muted:#60a5fa;
+  --fg-indigo-strong:#c7d2fe; --fg-indigo:#a5b4fc; --fg-indigo-muted:#818cf8;
+  --fg-violet-strong:#ddd6fe; --fg-violet:#c4b5fd; --fg-violet-muted:#a78bfa;
+  --fg-purple-strong:#e9d5ff; --fg-purple:#d8b4fe; --fg-purple-muted:#c084fc;
+  --fg-fuchsia-strong:#f5d0fe; --fg-fuchsia:#f0abfc; --fg-fuchsia-muted:#e879f9;
+  --fg-pink-strong:#fbcfe8; --fg-pink:#f9a8d4; --fg-pink-muted:#f472b6;
+  --fg-rose-strong:#fecdd3; --fg-rose:#fda4af; --fg-rose-muted:#fb7185;
+  --fg-brand-strong:#fed7aa; --fg-brand:#fdba74; --fg-brand-muted:#fb923c;
+  --fg-slate-strong:#e2e8f0; --fg-slate:#cbd5e1; --fg-slate-muted:#94a3b8;
+  --fg-gray-strong:#e5e7eb; --fg-gray:#d1d5db; --fg-gray-muted:#9ca3af;
+  --fg-zinc-strong:#e4e4e7; --fg-zinc:#d4d4d8; --fg-zinc-muted:#a1a1aa;
+  --fg-neutral-strong:#e5e5e5; --fg-neutral:#d4d4d4; --fg-neutral-muted:#a3a3a3;
+  --fg-stone-strong:#e7e5e4; --fg-stone:#d6d3d1; --fg-stone-muted:#a8a29e;
+}
+
 .ox-badge-default { background: var(--tone-neutral-bg); color: var(--tone-neutral-fg); border: 1px solid var(--tone-neutral-border); }
 .ox-badge-primary { background: var(--tone-primary-bg); color: var(--tone-primary-fg); border: 1px solid var(--tone-primary-border); }
 .ox-badge-success { background: var(--tone-success-bg); color: var(--tone-success-fg); border: 1px solid var(--tone-success-border); }

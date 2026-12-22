@@ -9,9 +9,9 @@ const PAGE_SIZE = 20;
 
 function statusTone(status) {
   const s = String(status || '').toLowerCase();
-  if (['completed', 'delivered'].includes(s)) return 'border-emerald-800/60 bg-emerald-950/40 text-emerald-300';
-  if (['cancelled', 'refunded', 'failed'].includes(s)) return 'border-red-800/60 bg-red-950/40 text-red-300';
-  if (['preparing', 'accepted'].includes(s)) return 'border-amber-800/60 bg-amber-950/40 text-amber-300';
+  if (['completed', 'delivered'].includes(s)) return 'border-emerald-800/60 bg-emerald-950/40 text-fg-emerald';
+  if (['cancelled', 'refunded', 'failed'].includes(s)) return 'border-red-800/60 bg-red-950/40 text-fg-red';
+  if (['preparing', 'accepted'].includes(s)) return 'border-amber-800/60 bg-amber-950/40 text-fg-amber';
   return 'border-gray-300 dark:border-gray-700 bg-white/60 dark:bg-gray-900/60 text-gray-700 dark:text-gray-300';
 }
 
@@ -51,7 +51,7 @@ export default function AdminFoodOrders() {
       <div className="flex items-start justify-between gap-3 mb-4">
         <div>
           <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-gray-500">{t('admin.foodOrders.kicker')}</p>
-          <h1 className="mt-1 text-xl font-semibold text-gray-100">{t('admin.foodOrders.title')}</h1>
+          <h1 className="mt-1 text-xl font-semibold text-fg-gray-strong">{t('admin.foodOrders.title')}</h1>
         </div>
         <span className="text-sm text-gray-600 dark:text-gray-400">{t('admin.foodOrders.count', '{{count}} orders', { count: total })}</span>
       </div>
@@ -104,7 +104,7 @@ export default function AdminFoodOrders() {
 
       {error && !loading && (
         <div className="rounded-xl border border-red-800/60 bg-red-950/40 p-4">
-          <p className="text-sm text-red-300">{error}</p>
+          <p className="text-sm text-fg-red">{error}</p>
           <button type="button" onClick={load} className="mt-2 rounded-lg border border-gray-300 dark:border-gray-700 px-3 py-1.5 text-sm text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800">
             {t('common.retry', 'Retry')}
           </button>
@@ -129,7 +129,7 @@ export default function AdminFoodOrders() {
                 {orders.map(o => (
                   <tr key={o.id} className="border-t border-gray-800/60 hover:bg-white/40 dark:hover:bg-gray-900/40">
                     <td className="py-2.5 pr-3">
-                      <Link to={`/admin/food-orders/${o.id}`} className="font-medium text-blue-400 hover:text-blue-300">#{o.id}</Link>
+                      <Link to={`/admin/food-orders/${o.id}`} className="font-medium text-fg-blue-muted hover:text-fg-blue">#{o.id}</Link>
                     </td>
                     <td className="py-2.5 pr-3 text-gray-700 dark:text-gray-200">{o.restaurant_name || '—'}</td>
                     <td className="py-2.5 pr-3">

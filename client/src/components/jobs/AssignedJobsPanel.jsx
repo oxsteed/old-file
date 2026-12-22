@@ -22,28 +22,28 @@ export default function AssignedJobsPanel({ onCount }) {
 
   useEffect(() => { load(); }, [load]);
 
-  if (state.status === 'loading') return <p role="status" className="text-gray-400">{t('myJobs.assignedLoading')}</p>;
+  if (state.status === 'loading') return <p role="status" className="text-fg-gray-muted">{t('myJobs.assignedLoading')}</p>;
   if (state.status === 'error') {
     return (
-      <div role="alert" className="text-gray-300">
+      <div role="alert" className="text-fg-gray">
         <p>{t('myJobs.assignedFailed')}</p>
-        <button type="button" onClick={load} className="mt-2 text-orange-400" data-track="ui.eb799ca7d4.1">{t('myJobs.assignedRetry')}</button>
+        <button type="button" onClick={load} className="mt-2 text-fg-orange-muted" data-track="ui.eb799ca7d4.1">{t('myJobs.assignedRetry')}</button>
       </div>
     );
   }
   return (
     <div className="space-y-3">
       <div className="flex justify-end">
-        <Link to="/helper/payouts" className="text-sm font-semibold text-orange-400">{t('myJobs.assignedPayouts')}</Link>
+        <Link to="/helper/payouts" className="text-sm font-semibold text-fg-orange-muted">{t('myJobs.assignedPayouts')}</Link>
       </div>
-      {state.jobs.length === 0 && <p className="text-gray-400">{t('myJobs.assignedEmpty')}</p>}
+      {state.jobs.length === 0 && <p className="text-fg-gray-muted">{t('myJobs.assignedEmpty')}</p>}
       <ul className="space-y-3">
         {state.jobs.map((job) => (
           <li key={job.id} className="rounded-2xl border border-gray-700/40 bg-gray-900/50 p-4">
-            <Link to={`/jobs/${job.id}`} className="font-semibold text-white hover:text-orange-400">
+            <Link to={`/jobs/${job.id}`} className="font-semibold text-white hover:text-fg-orange-muted">
               {job.title || t('myBids.untitledJob')}
             </Link>
-            <p className="mt-1 text-xs text-gray-400">
+            <p className="mt-1 text-xs text-fg-gray-muted">
               {t(`myJobs.assignedStatus.${job.status}`, { defaultValue: job.status })}
               {job.status === 'in_progress' && job.completion_requested_at ? ` · ${t('myJobs.assignedAwaitingConfirmation')}` : ''}
             </p>

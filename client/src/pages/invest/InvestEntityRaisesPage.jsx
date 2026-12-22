@@ -47,7 +47,7 @@ export default function InvestEntityRaisesPage() {
     <PageShell>
       <div className="mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-bold text-white">{t('invest.entity.raises.title')}</h1>
-        <p className="mt-2 text-sm text-gray-400 leading-relaxed">{t('invest.entity.raises.intro')}</p>
+        <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{t('invest.entity.raises.intro')}</p>
 
         {!projection && loading ? <InvestLoading label={t('invest.common.loading')} /> : null}
         {projection && !access.investEnabled ? (
@@ -67,12 +67,12 @@ export default function InvestEntityRaisesPage() {
               const progress = fundingProgress(opportunity.targetCents, opportunity.reservedCents, opportunity.completedCents);
               return (
                 <InvestSection key={opportunity.id} title={opportunity.title}>
-                  <p className="text-sm text-gray-300">
+                  <p className="text-sm text-fg-gray">
                     {opportunityStatusLabel(opportunity.status, t)}
                     {' - '}
                     {t('invest.entity.raises.card.target', { amount: formatInvestCents(opportunity.targetCents, 'USD') })}
                   </p>
-                  <p className="text-sm text-gray-300">
+                  <p className="text-sm text-fg-gray">
                     {t('invest.entity.raises.card.committed', { amount: formatInvestCents(progress.reservedCents, 'USD') })}
                     {' - '}
                     {t('invest.entity.raises.card.completed', { amount: formatInvestCents(progress.completedCents, 'USD') })}

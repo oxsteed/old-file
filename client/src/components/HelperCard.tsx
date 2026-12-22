@@ -63,13 +63,13 @@ export default function HelperCard({ helper }: HelperCardProps) {
           <div className="absolute bottom-2 start-2 flex gap-1">
             {helper.verified && (
               <CheckCircle2
-                className="w-5 h-5 text-teal-300 dark:text-emerald-300 drop-shadow-lg"
+                className="w-5 h-5 text-fg-teal dark:text-emerald-300 drop-shadow-lg"
                 aria-label={t('liveHelpers.badgeIdVerified', 'ID Verified')}
               />
             )}
             {helper.backgroundChecked && (
               <CheckCircle2
-                className="w-5 h-5 text-teal-300 dark:text-emerald-300 drop-shadow-lg"
+                className="w-5 h-5 text-fg-teal dark:text-emerald-300 drop-shadow-lg"
                 aria-label={t('liveHelpers.badgeBackgroundChecked', 'Background Checked')}
               />
             )}
@@ -99,8 +99,8 @@ export default function HelperCard({ helper }: HelperCardProps) {
                   key={i}
                   className={`w-4 h-4 ${
                     i < Math.round(helper.rating || 0)
-                      ? 'fill-yellow-400 dark:fill-amber-300 text-yellow-400 dark:text-amber-300'
-                      : 'text-gray-300 dark:text-gray-600'
+                      ? 'fill-yellow-400 dark:fill-amber-300 text-fg-yellow-muted dark:text-amber-300'
+                      : 'text-fg-gray dark:text-gray-600'
                   }`}
                   aria-hidden="true"
                 />

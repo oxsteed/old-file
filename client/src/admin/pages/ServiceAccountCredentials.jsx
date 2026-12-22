@@ -59,9 +59,9 @@ export default function ServiceAccountCredentials() {
   return (
     <div className="p-6">
       <h1 className="mb-1 text-xl font-bold text-white">{t('adminServiceAccountCredentials.title')}</h1>
-      <p className="mb-4 text-sm text-gray-400">{t('adminServiceAccountCredentials.subtitle')}</p>
-      {notice && <p className="mb-4 text-sm text-emerald-300" role="status">{notice}</p>}
-      {actionError && <p className="mb-4 text-sm text-red-300" role="alert">{actionError}</p>}
+      <p className="mb-4 text-sm text-fg-gray-muted">{t('adminServiceAccountCredentials.subtitle')}</p>
+      {notice && <p className="mb-4 text-sm text-fg-emerald" role="status">{notice}</p>}
+      {actionError && <p className="mb-4 text-sm text-fg-red" role="alert">{actionError}</p>}
 
       <div className="mb-4 flex flex-wrap gap-2">
         <select value={status} onChange={(event) => setStatus(event.target.value)} className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white" aria-label={t('adminServiceAccountCredentials.statusFilter')}>
@@ -78,15 +78,15 @@ export default function ServiceAccountCredentials() {
       </div>
 
       {loading ? (
-        <p className="text-sm text-gray-400">{t('adminServiceAccountCredentials.loading')}</p>
+        <p className="text-sm text-fg-gray-muted">{t('adminServiceAccountCredentials.loading')}</p>
       ) : loadError ? (
         <AdminErrorState error={loadError} onRetry={reload} />
       ) : credentials.length === 0 ? (
-        <p className="text-sm text-gray-400">{t('adminServiceAccountCredentials.empty')}</p>
+        <p className="text-sm text-fg-gray-muted">{t('adminServiceAccountCredentials.empty')}</p>
       ) : (
         <div className="overflow-x-auto rounded-lg border border-slate-700">
-          <table className="w-full text-left text-sm text-gray-200">
-            <thead className="bg-slate-800 text-xs uppercase tracking-wide text-gray-400">
+          <table className="w-full text-left text-sm text-fg-gray-strong">
+            <thead className="bg-slate-800 text-xs uppercase tracking-wide text-fg-gray-muted">
               <tr>
                 <th className="px-3 py-2">{t('adminServiceAccountCredentials.fingerprint')}</th>
                 <th className="px-3 py-2">{t('adminServiceAccountCredentials.type')}</th>
@@ -116,7 +116,7 @@ export default function ServiceAccountCredentials() {
                         type="button"
                         disabled={busyId === credential.id}
                         onClick={() => setConfirm(credential)}
-                        className="rounded-lg bg-red-900 px-3 py-1 text-xs font-semibold text-red-100 disabled:opacity-50"
+                        className="rounded-lg bg-red-900 px-3 py-1 text-xs font-semibold text-fg-red-strong disabled:opacity-50"
                       >
                         {t('adminServiceAccountCredentials.revoke')}
                       </button>

@@ -126,7 +126,7 @@ export default function BusinessSkillsSelector({
   if (loading) {
     return (
       <div className="text-center py-8">
-        <p className="text-gray-400">{t('common.loading')}</p>
+        <p className="text-fg-gray-muted">{t('common.loading')}</p>
       </div>
     );
   }
@@ -136,7 +136,7 @@ export default function BusinessSkillsSelector({
       {/* Skills List */}
       <div className="space-y-2">
         {skills.length === 0 ? (
-          <p className="text-sm text-gray-400">{t('businessSkills.noSkillsAdded') || 'No skills added yet'}</p>
+          <p className="text-sm text-fg-gray-muted">{t('businessSkills.noSkillsAdded') || 'No skills added yet'}</p>
         ) : (
           <div className="space-y-2">
             {skills.map((skill) => (
@@ -166,7 +166,7 @@ export default function BusinessSkillsSelector({
                       </button>
                       <button
                         onClick={() => setEditingSkillId(null)}
-                        className="px-2 py-1 bg-gray-700 hover:bg-gray-600 text-gray-300 text-xs rounded" data-track="ui.885dac7b2d.2"
+                        className="px-2 py-1 bg-gray-700 hover:bg-gray-600 text-fg-gray text-xs rounded" data-track="ui.885dac7b2d.2"
                       >
                         {t('common.cancel')}
                       </button>
@@ -174,7 +174,7 @@ export default function BusinessSkillsSelector({
                   ) : (
                     <div className="mt-1">
                       {skill.min_years_experience ? (
-                        <span className="text-xs text-gray-400">
+                        <span className="text-xs text-fg-gray-muted">
                           {skill.min_years_experience}+ {t('businessSkills.yearsExperience') || 'years experience'}
                         </span>
                       ) : (
@@ -183,7 +183,7 @@ export default function BusinessSkillsSelector({
                             setEditingSkillId(skill.skill_id);
                             setEditingMinExp(skill.min_years_experience || '');
                           }}
-                          className="text-xs text-gray-500 hover:text-gray-400" data-track="ui.885dac7b2d.3"
+                          className="text-xs text-gray-500 hover:text-fg-gray-muted" data-track="ui.885dac7b2d.3"
                         >
                           {t('businessSkills.addExperience') || 'Add experience requirement'}
                         </button>
@@ -194,7 +194,7 @@ export default function BusinessSkillsSelector({
                 {!readOnly && (
                   <button
                     onClick={() => handleRemoveSkill(skill.skill_id)}
-                    className="ms-2 p-1 text-gray-400 hover:text-red-400 transition-colors"
+                    className="ms-2 p-1 text-fg-gray-muted hover:text-fg-red-muted transition-colors"
                     aria-label={t('businessSkills.removeSkillAria', { defaultValue: 'Remove skill' })} data-track="ui.885dac7b2d.4"
                   >
                     <X className="w-4 h-4" />
@@ -210,7 +210,7 @@ export default function BusinessSkillsSelector({
       {!readOnly && skills.length < maxSkills && (
         <button
           onClick={() => setShowSearch(!showSearch)}
-          className="flex items-center gap-2 w-full px-4 py-3 bg-gray-800 border border-dashed border-gray-600 hover:border-brand-500 rounded-lg text-sm text-gray-400 hover:text-brand-400 transition-colors" data-track="ui.885dac7b2d.5"
+          className="flex items-center gap-2 w-full px-4 py-3 bg-gray-800 border border-dashed border-gray-600 hover:border-brand-500 rounded-lg text-sm text-fg-gray-muted hover:text-fg-brand-muted transition-colors" data-track="ui.885dac7b2d.5"
         >
           <Plus className="w-4 h-4" />
           {t('businessSkills.addSkill') || 'Add skill'}
@@ -235,7 +235,7 @@ export default function BusinessSkillsSelector({
 
           {/* Search Results */}
           {searching && (
-            <p className="text-sm text-gray-400">{t('common.loading')}</p>
+            <p className="text-sm text-fg-gray-muted">{t('common.loading')}</p>
           )}
 
           {!searching && searchQuery && searchResults.length === 0 && (

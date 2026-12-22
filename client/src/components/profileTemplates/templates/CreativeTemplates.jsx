@@ -50,7 +50,7 @@ export function CreativeStudioTemplate({ profileData }) {
             <div className="space-y-2">
               {services.map(s => (
                 <HorizontalServiceBar key={s.id} service={s} accentColor="#a855f7"
-                  bgClass="" textClass="text-white" priceClass="text-purple-400" />
+                  bgClass="" textClass="text-white" priceClass="text-fg-purple-muted" />
               ))}
             </div>
           </section>
@@ -60,13 +60,13 @@ export function CreativeStudioTemplate({ profileData }) {
           <span className="text-xs font-bold uppercase tracking-[0.3em] block mb-3" style={{ color: '#a855f7' }}>Industries We Work With</span>
           <div className="flex flex-wrap gap-2">
             {industries.map(i => (
-              <SpecialtyPill key={i} label={i} pillClass="text-purple-300" />
+              <SpecialtyPill key={i} label={i} pillClass="text-fg-purple" />
             ))}
           </div>
         </section>
 
         {helper.badges.length > 0 && (
-          <BadgeList badges={helper.badges} badgeClass="text-purple-300 border border-purple-900 bg-purple-950" />
+          <BadgeList badges={helper.badges} badgeClass="text-fg-purple border border-purple-900 bg-purple-950" />
         )}
 
         {reviews.length > 0 && (
@@ -75,7 +75,7 @@ export function CreativeStudioTemplate({ profileData }) {
             <div className="space-y-6">
               {reviews.slice(0, 3).map(r => (
                 <QuoteBlock key={r.id} text={r.content} author={r.authorName}
-                  accentColor="#a855f7" textClass="text-gray-300" authorClass="text-purple-400" />
+                  accentColor="#a855f7" textClass="text-fg-gray" authorClass="text-fg-purple-muted" />
               ))}
             </div>
           </section>
@@ -85,12 +85,12 @@ export function CreativeStudioTemplate({ profileData }) {
           <section>
             <span className="text-xs font-bold uppercase tracking-[0.3em] block mb-4" style={{ color: '#a855f7' }}>FAQ</span>
             <FAQList faqs={faqs} itemClass="bg-gray-900 border border-gray-800"
-              questionClass="text-white text-sm" answerClass="text-gray-400" />
+              questionClass="text-white text-sm" answerClass="text-fg-gray-muted" />
           </section>
         )}
 
         <div className="pt-4 flex gap-4 justify-center">
-          <ContactRow phone={phone} website={website} linkClass="text-purple-400 hover:text-purple-300 text-sm" />
+          <ContactRow phone={phone} website={website} linkClass="text-fg-purple-muted hover:text-fg-purple text-sm" />
         </div>
       </div>
     </div>
@@ -120,13 +120,13 @@ export function GraphicDesignTemplate({ profileData }) {
           <div className="absolute bottom-0 start-0 end-0 p-8">
             <span className="text-xs font-bold uppercase tracking-[0.3em]" style={{ color: '#e11d48' }}>Graphic Design</span>
             <h1 className="text-3xl font-black text-white mt-1">{helper.businessName}</h1>
-            <p className="text-gray-300 text-sm mt-1">{helper.tagline}</p>
+            <p className="text-fg-gray text-sm mt-1">{helper.tagline}</p>
             <div className="flex items-center gap-3 mt-3">
               <StarRating rating={helper.rating} color="#e11d48" size={13} />
-              <span className="text-gray-400 text-xs">{helper.reviewCount} clients</span>
+              <span className="text-fg-gray-muted text-xs">{helper.reviewCount} clients</span>
             </div>
             <div className="mt-4">
-              <ContactRow phone={phone} website={website} linkClass="text-red-400 hover:text-red-300 text-sm" />
+              <ContactRow phone={phone} website={website} linkClass="text-fg-red-muted hover:text-fg-red text-sm" />
             </div>
           </div>
           {gallery.length > 1 && (
@@ -259,7 +259,7 @@ export function MusicAudioTemplate({ profileData }) {
             </span>
             <div className="flex flex-wrap gap-2">
               {genres.map(g => (
-                <SpecialtyPill key={g} label={g} pillClass="text-fuchsia-300 text-xs font-semibold bg-purple-950 border border-purple-800" />
+                <SpecialtyPill key={g} label={g} pillClass="text-fg-fuchsia text-xs font-semibold bg-purple-950 border border-purple-800" />
               ))}
             </div>
           </section>
@@ -312,7 +312,7 @@ export function MusicAudioTemplate({ profileData }) {
               <div className="space-y-4">
                 {reviews.slice(0, 3).map(r => (
                   <QuoteBlock key={r.id} text={r.content} author={r.authorName}
-                    accentColor="#e879f9" textClass="text-gray-300" authorClass="text-fuchsia-400" />
+                    accentColor="#e879f9" textClass="text-fg-gray" authorClass="text-fg-fuchsia-muted" />
                 ))}
               </div>
             </section>
@@ -322,17 +322,17 @@ export function MusicAudioTemplate({ profileData }) {
         <div className="space-y-4">
           {helper.badges.length > 0 && (
             <div className="rounded-2xl p-5" style={{ background: '#1a0030', border: '1px solid #4c1d95' }}>
-              <BadgeList badges={helper.badges} badgeClass="text-fuchsia-300 bg-purple-950 border border-purple-800" />
+              <BadgeList badges={helper.badges} badgeClass="text-fg-fuchsia bg-purple-950 border border-purple-800" />
             </div>
           )}
           <div className="rounded-2xl p-5" style={{ background: '#111', border: '1px solid #222' }}>
-            <ContactRow phone={phone} website={website} linkClass="text-fuchsia-400 hover:text-fuchsia-300 text-sm" />
+            <ContactRow phone={phone} website={website} linkClass="text-fg-fuchsia-muted hover:text-fg-fuchsia text-sm" />
           </div>
           {faqs.length > 0 && (
             <div className="rounded-2xl p-5" style={{ background: '#111', border: '1px solid #222' }}>
               <span className="text-xs font-bold uppercase tracking-wider block mb-3" style={{ color: '#e879f9' }}>FAQ</span>
               <FAQList faqs={faqs} itemClass="bg-gray-900 border border-gray-800"
-                questionClass="text-white text-sm" answerClass="text-gray-400" />
+                questionClass="text-white text-sm" answerClass="text-fg-gray-muted" />
             </div>
           )}
         </div>
@@ -368,7 +368,7 @@ export function WritingCopyTemplate({ profileData }) {
               <p style={{ color: '#a3a3a3' }} className="text-sm mt-1">{helper.tagline}</p>
               <div className="flex items-center gap-3 mt-2">
                 <StarRating rating={helper.rating} color="#ca8a04" size={13} />
-                <span className="text-gray-400 text-xs">{helper.reviewCount} clients</span>
+                <span className="text-fg-gray-muted text-xs">{helper.reviewCount} clients</span>
                 <LocationChip city={helper.city} state={helper.state} className="text-gray-500 text-xs" />
               </div>
             </div>
@@ -381,7 +381,7 @@ export function WritingCopyTemplate({ profileData }) {
             ].map(s => (
               <div key={s.l} className="text-center">
                 <div className="text-2xl font-black" style={{ color: '#ca8a04' }}>{s.v}</div>
-                <div className="text-xs text-gray-400">{s.l}</div>
+                <div className="text-xs text-fg-gray-muted">{s.l}</div>
               </div>
             ))}
           </div>

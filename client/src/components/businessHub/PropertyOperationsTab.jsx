@@ -81,7 +81,7 @@ function MetricCard({ label, value, hint }) {
     <div className="rounded-3xl border border-gray-800 bg-gray-950/70 p-4">
       <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{label}</p>
       <p className="mt-2 text-3xl font-semibold text-white">{value}</p>
-      {hint ? <p className="mt-1 text-sm text-gray-400">{hint}</p> : null}
+      {hint ? <p className="mt-1 text-sm text-fg-gray-muted">{hint}</p> : null}
     </div>
   );
 }
@@ -92,7 +92,7 @@ function Section({ title, subtitle, actions, children }) {
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <h3 className="text-lg font-semibold text-white">{title}</h3>
-          {subtitle ? <p className="mt-1 text-sm leading-6 text-gray-400">{subtitle}</p> : null}
+          {subtitle ? <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{subtitle}</p> : null}
         </div>
         {actions}
       </div>
@@ -104,7 +104,7 @@ function Section({ title, subtitle, actions, children }) {
 function Input({ label, children, wide = false }) {
   return (
     <label className={`${wide ? 'md:col-span-2' : ''} block`}>
-      <span className="mb-1.5 block text-sm font-medium text-gray-200">{label}</span>
+      <span className="mb-1.5 block text-sm font-medium text-fg-gray-strong">{label}</span>
       {children}
     </label>
   );
@@ -275,11 +275,11 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
       <section className="rounded-[32px] border border-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(245,158,11,0.12),_transparent_36%),linear-gradient(135deg,rgba(17,24,39,0.98),rgba(15,23,42,0.96))] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.24)] sm:p-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
-            <span className="inline-flex rounded-full border border-amber-400/25 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-amber-100">
+            <span className="inline-flex rounded-full border border-amber-400/25 bg-amber-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-amber-strong">
               {t('businessHub.propertyOps.badge')}
             </span>
             <h2 className="mt-4 text-3xl font-semibold text-white">{t('businessHub.propertyOps.title')}</h2>
-            <p className="mt-3 text-sm leading-7 text-gray-300">{t('businessHub.propertyOps.description')}</p>
+            <p className="mt-3 text-sm leading-7 text-fg-gray">{t('businessHub.propertyOps.description')}</p>
           </div>
           <div className="grid gap-4 sm:grid-cols-2 lg:min-w-[360px]">
             <MetricCard label={t('businessHub.propertyOps.metrics.unitsTracked')} value={metrics.total_units || 0} hint={t('businessHub.propertyOps.metrics.unitsTrackedHint', { occupied: occupancySummary.occupied || 0, turnover: occupancySummary.turnover || 0 })} />
@@ -302,7 +302,7 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
           actions={<button type="button" className="bh-btn" onClick={() => onRefresh?.()} data-track="ui.4e4f008510.1">{t('businessHub.propertyOps.common.refresh')}</button>}
         >
           {followUps.length === 0 ? (
-            <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4 text-sm text-gray-400">
+            <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4 text-sm text-fg-gray-muted">
               {t('businessHub.propertyOps.followUpQueue.empty')}
             </div>
           ) : (
@@ -312,9 +312,9 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
                   <div className="flex items-start justify-between gap-3">
                     <div>
                       <p className="text-sm font-semibold text-white">{item.title}</p>
-                      <p className="mt-1 text-sm leading-6 text-gray-400">{item.detail}</p>
+                      <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{item.detail}</p>
                     </div>
-                    <span className="rounded-full bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-amber-200">
+                    <span className="rounded-full bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-amber-strong">
                       {item.due_at ? new Date(item.due_at).toLocaleDateString(locale) : t('businessHub.propertyOps.followUpQueue.dueNow')}
                     </span>
                   </div>
@@ -335,18 +335,18 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
         >
           <div className="space-y-3">
             {recentRequests.length === 0 ? (
-              <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4 text-sm text-gray-400">
+              <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4 text-sm text-fg-gray-muted">
                 {t('businessHub.propertyOps.recentWorkflow.empty')}
               </div>
             ) : recentRequests.map((request) => (
               <div key={request.id} className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3">
                 <div className="flex flex-wrap items-center gap-2">
-                  <span className="rounded-full bg-blue-400/10 px-2.5 py-1 text-[11px] font-semibold text-blue-200">{request.workflow_stage}</span>
-                  <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-gray-300">{request.status}</span>
-                  <span className="rounded-full bg-rose-400/10 px-2.5 py-1 text-[11px] font-semibold text-rose-200">{request.urgency}</span>
+                  <span className="rounded-full bg-blue-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-blue-strong">{request.workflow_stage}</span>
+                  <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{request.status}</span>
+                  <span className="rounded-full bg-rose-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-rose-strong">{request.urgency}</span>
                 </div>
                 <p className="mt-2 text-sm font-semibold text-white">{request.title}</p>
-                <p className="mt-1 text-sm text-gray-400">
+                <p className="mt-1 text-sm text-fg-gray-muted">
                   {(request.property_label || t('businessHub.propertyOps.recentWorkflow.propertyFallback'))}{request.unit_label ? ` · ${request.unit_label}` : ''}{request.vendor_name ? ` · ${request.vendor_name}` : ''}
                 </p>
               </div>
@@ -439,11 +439,11 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <p className="text-sm font-semibold text-white">{unit.property_name || unit.property_label}{unit.unit_label ? ` · ${unit.unit_label}` : ''}</p>
-                    <p className="mt-1 text-sm text-gray-400">{unit.property_type} · {unit.occupancy_status} · {unit.priority_tier}</p>
+                    <p className="mt-1 text-sm text-fg-gray-muted">{unit.property_type} · {unit.occupancy_status} · {unit.priority_tier}</p>
                     {[unit.contact_name, unit.contact_phone, unit.contact_email].filter(Boolean).length > 0 ? (
-                      <p className="mt-1 text-sm text-gray-400">{[unit.contact_name, unit.contact_phone, unit.contact_email].filter(Boolean).join(' · ')}</p>
+                      <p className="mt-1 text-sm text-fg-gray-muted">{[unit.contact_name, unit.contact_phone, unit.contact_email].filter(Boolean).join(' · ')}</p>
                     ) : null}
-                    {unit.access_summary ? <p className="mt-2 text-sm leading-6 text-gray-400">{unit.access_summary}</p> : null}
+                    {unit.access_summary ? <p className="mt-2 text-sm leading-6 text-fg-gray-muted">{unit.access_summary}</p> : null}
                   </div>
                   <div className="flex gap-2">
                     <button className="bh-btn sm" type="button" onClick={() => { setEditingUnitId(unit.id); setUnitForm({ ...EMPTY_UNIT, ...unit }); }} data-track="ui.4e4f008510.7">{t('businessHub.propertyOps.common.edit')}</button>
@@ -477,11 +477,11 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-white">{item.name}</p>
-                      <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-gray-300">{item.pricing_model}</span>
-                      <span className="rounded-full bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-amber-200">{item.bill_to_party}</span>
+                      <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{item.pricing_model}</span>
+                      <span className="rounded-full bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-amber-strong">{item.bill_to_party}</span>
                     </div>
-                    <p className="mt-1 text-sm text-gray-400">{formatMoney((item.base_price_cents || 0) / 100, { currency })} {t('businessHub.propertyOps.packages.baseSuffix')}{item.after_hours_surcharge_cents ? ` · ${formatMoney((item.after_hours_surcharge_cents || 0) / 100, { currency })} ${t('businessHub.propertyOps.packages.afterHoursSuffix')}` : ''}</p>
-                    {item.description ? <p className="mt-2 text-sm leading-6 text-gray-400">{item.description}</p> : null}
+                    <p className="mt-1 text-sm text-fg-gray-muted">{formatMoney((item.base_price_cents || 0) / 100, { currency })} {t('businessHub.propertyOps.packages.baseSuffix')}{item.after_hours_surcharge_cents ? ` · ${formatMoney((item.after_hours_surcharge_cents || 0) / 100, { currency })} ${t('businessHub.propertyOps.packages.afterHoursSuffix')}` : ''}</p>
+                    {item.description ? <p className="mt-2 text-sm leading-6 text-fg-gray-muted">{item.description}</p> : null}
                   </div>
                   <div className="flex gap-2">
                     <button className="bh-btn sm" type="button" onClick={() => { setEditingPackageId(item.id); setPackageForm({ ...EMPTY_PACKAGE, ...item, includes: (item.includes || []).join(', ') }); }} data-track="ui.4e4f008510.12">{t('businessHub.propertyOps.common.edit')}</button>
@@ -516,10 +516,10 @@ export default function PropertyOperationsTab({ businessId, workspace, currency 
                 <div>
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="text-sm font-semibold text-white">{record.title}</p>
-                    <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-gray-300">{record.record_type}</span>
-                    <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${record.status === 'overdue' ? 'bg-rose-400/10 text-rose-200' : record.status === 'complete' ? 'bg-emerald-400/10 text-emerald-200' : 'bg-amber-400/10 text-amber-200'}`}>{record.status}</span>
+                    <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{record.record_type}</span>
+                    <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${record.status === 'overdue' ? 'bg-rose-400/10 text-fg-rose-strong' : record.status === 'complete' ? 'bg-emerald-400/10 text-fg-emerald-strong' : 'bg-amber-400/10 text-fg-amber-strong'}`}>{record.status}</span>
                   </div>
-                  <p className="mt-1 text-sm text-gray-400">{record.unit_property_label || t('businessHub.propertyOps.compliance.generalRecord')}{record.due_date ? ` · ${t('businessHub.propertyOps.compliance.duePrefix')} ${new Date(record.due_date).toLocaleDateString(locale)}` : ''}</p>
+                  <p className="mt-1 text-sm text-fg-gray-muted">{record.unit_property_label || t('businessHub.propertyOps.compliance.generalRecord')}{record.due_date ? ` · ${t('businessHub.propertyOps.compliance.duePrefix')} ${new Date(record.due_date).toLocaleDateString(locale)}` : ''}</p>
                 </div>
                 <div className="flex gap-2">
                   <button className="bh-btn sm" type="button" onClick={() => { setEditingComplianceId(record.id); setComplianceForm({ ...EMPTY_COMPLIANCE, ...record, due_date: record.due_date ? String(record.due_date).slice(0, 10) : '' }); }} data-track="ui.4e4f008510.17">{t('businessHub.propertyOps.common.edit')}</button>

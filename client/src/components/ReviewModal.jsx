@@ -53,7 +53,7 @@ export default function ReviewModal({ businessId, leadId, onClose, onSuccess }) 
           <h3 className="text-lg font-bold text-white">{t('reviews.submitReview')}</h3>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-white text-2xl leading-none"
+            className="text-fg-gray-muted hover:text-white text-2xl leading-none"
           >
             ×
           </button>
@@ -62,7 +62,7 @@ export default function ReviewModal({ businessId, leadId, onClose, onSuccess }) 
         <form onSubmit={handleSubmit} className="p-6 space-y-4">
           {/* Rating */}
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-3">
+            <label className="block text-sm font-medium text-fg-gray mb-3">
               {t('reviews.rating')}
             </label>
             <div className="flex gap-2">
@@ -74,7 +74,7 @@ export default function ReviewModal({ businessId, leadId, onClose, onSuccess }) 
                   className={`w-10 h-10 rounded-lg font-bold transition-colors ${
                     rating >= star
                       ? 'bg-yellow-500 text-white'
-                      : 'bg-gray-800 text-gray-400 hover:bg-gray-700'
+                      : 'bg-gray-800 text-fg-gray-muted hover:bg-gray-700'
                   }`}
                 >
                   {star}
@@ -85,7 +85,7 @@ export default function ReviewModal({ businessId, leadId, onClose, onSuccess }) 
 
           {/* Testimonial */}
           <div>
-            <label className="block text-sm font-medium text-gray-300 mb-2">
+            <label className="block text-sm font-medium text-fg-gray mb-2">
               {t('reviews.testimonial')}
             </label>
             <textarea
@@ -96,14 +96,14 @@ export default function ReviewModal({ businessId, leadId, onClose, onSuccess }) 
               maxLength={500}
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-white placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-brand-500"
             />
-            <div className="text-xs text-gray-400 mt-1">
+            <div className="text-xs text-fg-gray-muted mt-1">
               {testimonial.length}/500 {t('reviews.characters')}
             </div>
           </div>
 
           {/* Error */}
           {error && (
-            <div className="p-3 bg-red-900/20 border border-red-800 rounded-lg text-sm text-red-400">
+            <div className="p-3 bg-red-900/20 border border-red-800 rounded-lg text-sm text-fg-red-muted">
               {error}
             </div>
           )}

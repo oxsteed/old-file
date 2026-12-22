@@ -45,10 +45,10 @@ function Status({ status, t }) {
   if (status === 'approved') {
     return (
       <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'rgba(16,185,129,0.1)', border: '1px solid rgba(16,185,129,0.3)' }}>
-        <CheckCircle2 size={20} className="text-green-400 mt-0.5 flex-shrink-0" />
+        <CheckCircle2 size={20} className="text-fg-green-muted mt-0.5 flex-shrink-0" />
         <div>
-          <div className="text-sm font-semibold text-green-300">{t('platformApproval.statusApproved', { defaultValue: "You're approved" })}</div>
-          <div className="text-xs mt-0.5 text-green-200/80">{t('platformApproval.statusApprovedHint', { defaultValue: 'You can take paying clients now.' })}</div>
+          <div className="text-sm font-semibold text-fg-green">{t('platformApproval.statusApproved', { defaultValue: "You're approved" })}</div>
+          <div className="text-xs mt-0.5 text-fg-green-strong/80">{t('platformApproval.statusApprovedHint', { defaultValue: 'You can take paying clients now.' })}</div>
         </div>
       </div>
     );
@@ -56,10 +56,10 @@ function Status({ status, t }) {
   if (status === 'requested') {
     return (
       <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'rgba(59,130,246,0.08)', border: '1px solid rgba(59,130,246,0.3)' }}>
-        <Clock size={20} className="text-blue-400 mt-0.5 flex-shrink-0" />
+        <Clock size={20} className="text-fg-blue-muted mt-0.5 flex-shrink-0" />
         <div>
-          <div className="text-sm font-semibold text-blue-300">{t('platformApproval.statusRequested', { defaultValue: 'Application under review' })}</div>
-          <div className="text-xs mt-0.5 text-blue-200/80">{t('platformApproval.statusRequestedHint', { defaultValue: "We'll email you when it's decided, usually 1-2 business days." })}</div>
+          <div className="text-sm font-semibold text-fg-blue">{t('platformApproval.statusRequested', { defaultValue: 'Application under review' })}</div>
+          <div className="text-xs mt-0.5 text-fg-blue-strong/80">{t('platformApproval.statusRequestedHint', { defaultValue: "We'll email you when it's decided, usually 1-2 business days." })}</div>
         </div>
       </div>
     );
@@ -67,10 +67,10 @@ function Status({ status, t }) {
   if (status === 'rejected') {
     return (
       <div className="flex items-start gap-3 p-4 rounded-lg" style={{ background: 'rgba(239,68,68,0.08)', border: '1px solid rgba(239,68,68,0.3)' }}>
-        <AlertCircle size={20} className="text-red-400 mt-0.5 flex-shrink-0" />
+        <AlertCircle size={20} className="text-fg-red-muted mt-0.5 flex-shrink-0" />
         <div>
-          <div className="text-sm font-semibold text-red-300">{t('platformApproval.statusRejected', { defaultValue: 'Previous application was not approved' })}</div>
-          <div className="text-xs mt-0.5 text-red-200/80">{t('platformApproval.statusRejectedHint', { defaultValue: 'You can update your answers below and try again.' })}</div>
+          <div className="text-sm font-semibold text-fg-red">{t('platformApproval.statusRejected', { defaultValue: 'Previous application was not approved' })}</div>
+          <div className="text-xs mt-0.5 text-fg-red-strong/80">{t('platformApproval.statusRejectedHint', { defaultValue: 'You can update your answers below and try again.' })}</div>
         </div>
       </div>
     );
@@ -177,7 +177,7 @@ export default function PlatformApprovalModal({
       >
         <header className="px-5 py-4 flex items-center gap-3" style={{ borderBottom: '1px solid var(--color-border)' }}>
           <div className="w-9 h-9 rounded-lg flex items-center justify-center" style={{ background: 'rgba(249,115,22,0.12)' }}>
-            <Shield size={18} className="text-orange-500" />
+            <Shield size={18} className="text-fg-orange-muted" />
           </div>
           <div className="flex-1 min-w-0">
             <h2 className="text-base font-semibold" style={{ color: 'var(--color-text, #f3f4f6)' }}>
@@ -192,7 +192,7 @@ export default function PlatformApprovalModal({
             </p>
           </div>
           <button type="button" onClick={onClose} aria-label={t('common.close', { defaultValue: 'Close' })} className="p-1 rounded-md hover:bg-white/5" data-track="ui.979b18d47a.1">
-            <X size={18} className="text-gray-400" />
+            <X size={18} className="text-fg-gray-muted" />
           </button>
         </header>
 
@@ -222,13 +222,13 @@ export default function PlatformApprovalModal({
                 <form onSubmit={handleSubmit} className="mt-4 flex flex-col gap-4" data-track="ui.979b18d47a.2">
                   {fields.map((f) => (
                     <div key={f.name} className="flex flex-col gap-1">
-                      <label htmlFor={`pa-${f.name}`} className="text-[11px] font-semibold tracking-wide uppercase text-gray-400">
-                        {f.label}{f.required && <span className="text-red-400 ms-0.5">*</span>}
+                      <label htmlFor={`pa-${f.name}`} className="text-[11px] font-semibold tracking-wide uppercase text-fg-gray-muted">
+                        {f.label}{f.required && <span className="text-fg-red-muted ms-0.5">*</span>}
                       </label>
                       <FieldInput field={f} value={formData[f.name]} onChange={handleChange} error={errors[f.name]} />
                       {f.hint && <span className="text-[11px] text-gray-500">{f.hint}</span>}
                       {errors[f.name] && (
-                        <span className="text-[11px] text-red-400">
+                        <span className="text-[11px] text-fg-red-muted">
                           {errors[f.name] === 'required' && t('platformApproval.fieldErrorRequired', { defaultValue: 'This field is required.' })}
                           {errors[f.name].startsWith('min_length:') && t('platformApproval.fieldErrorMinLength', { defaultValue: `Too short. Aim for at least ${errors[f.name].split(':')[1]} characters.` })}
                           {errors[f.name].startsWith('max_length:') && t('platformApproval.fieldErrorMaxLength', { defaultValue: 'Too long.' })}
@@ -249,7 +249,7 @@ export default function PlatformApprovalModal({
           <button
             type="button"
             onClick={onClose}
-            className="text-sm px-3 py-2 rounded-md text-gray-300 hover:bg-white/5" data-track="ui.979b18d47a.3"
+            className="text-sm px-3 py-2 rounded-md text-fg-gray hover:bg-white/5" data-track="ui.979b18d47a.3"
           >
             {status === 'approved' ? t('common.done', { defaultValue: 'Done' }) : t('common.close', { defaultValue: 'Close' })}
           </button>

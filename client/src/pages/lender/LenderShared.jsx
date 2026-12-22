@@ -5,8 +5,8 @@ export const lenderButtonClassName = 'rounded-lg bg-orange-500 px-4 py-2 text-sm
 
 export function LenderNotice({ tone = 'info', children }) {
   const styles = {
-    info: 'border-sky-500/40 bg-sky-500/10 text-sky-200',
-    warn: 'border-amber-500/40 bg-amber-500/10 text-amber-200',
+    info: 'border-sky-500/40 bg-sky-500/10 text-fg-sky-strong',
+    warn: 'border-amber-500/40 bg-amber-500/10 text-fg-amber-strong',
   };
   return (
     <div className={`rounded-2xl border p-4 text-sm leading-relaxed ${styles[tone] || styles.info}`} role="note">

@@ -93,12 +93,12 @@ export default function RestaurantSupportCases() {
       <PageMeta title={t('restaurantSupport.title')} />
       <div className="mx-auto max-w-4xl px-4 py-8">
         <h1 className="text-2xl font-bold">{t('restaurantSupport.title')}</h1>
-        <p className="mt-1 text-sm text-slate-400">{t('restaurantSupport.subtitle')}</p>
+        <p className="mt-1 text-sm text-fg-slate-muted">{t('restaurantSupport.subtitle')}</p>
 
         <section className="mt-6 rounded-3xl border border-white/10 bg-slate-950/75 p-5">
           <h2 className="text-lg font-semibold">{t('restaurantSupport.createTitle')}</h2>
-          {createError && <p role="alert" className="mt-3 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{createError}</p>}
-          {createdId && <p role="status" className="mt-3 rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{t('restaurantSupport.created')}</p>}
+          {createError && <p role="alert" className="mt-3 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{createError}</p>}
+          {createdId && <p role="status" className="mt-3 rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{t('restaurantSupport.created')}</p>}
           <form onSubmit={create} className="mt-4 space-y-3">
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="block text-sm">
@@ -134,30 +134,30 @@ export default function RestaurantSupportCases() {
 
         <section className="mt-6 rounded-3xl border border-white/10 bg-slate-950/75 p-5">
           <h2 className="text-lg font-semibold">{t('restaurantSupport.myCases')}</h2>
-          {loading && <p className="mt-3 text-sm text-slate-400">{t('common.loading')}</p>}
+          {loading && <p className="mt-3 text-sm text-fg-slate-muted">{t('common.loading')}</p>}
           {loadError && !loading && (
             <div className="mt-3">
-              <p role="alert" className="text-sm text-red-300">{loadError}</p>
+              <p role="alert" className="text-sm text-fg-red">{loadError}</p>
               <button type="button" onClick={() => load(offset)} className="mt-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold">{t('common.retry')}</button>
             </div>
           )}
-          {!loading && !loadError && cases.length === 0 && <p className="mt-3 text-sm text-slate-400">{t('restaurantSupport.empty')}</p>}
+          {!loading && !loadError && cases.length === 0 && <p className="mt-3 text-sm text-fg-slate-muted">{t('restaurantSupport.empty')}</p>}
           {!loading && !loadError && cases.length > 0 && (
             <div className="mt-3 space-y-3">
               {cases.map((supportCase) => (
                 <Link key={supportCase.id} to={`/restaurants/support/cases/${supportCase.id}`} className="block rounded-xl border border-white/10 bg-slate-900 p-4 hover:border-orange-500/50">
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <span className="font-semibold">{supportCase.public_case_number || `#${supportCase.id}`} · {supportCase.title || supportCase.issue_type}</span>
-                    <span className="text-xs text-slate-400">{supportCase.status}</span>
+                    <span className="text-xs text-fg-slate-muted">{supportCase.status}</span>
                   </div>
-                  <p className="mt-1 text-sm text-slate-400">{supportCase.restaurant_name || ''}</p>
+                  <p className="mt-1 text-sm text-fg-slate-muted">{supportCase.restaurant_name || ''}</p>
                 </Link>
               ))}
             </div>
           )}
           {!loading && !loadError && total > 0 && (
             <div className="mt-4 flex flex-wrap items-center gap-3">
-              <span className="text-sm text-slate-400">{t('restaurantSupport.showing', { from, to, total })}</span>
+              <span className="text-sm text-fg-slate-muted">{t('restaurantSupport.showing', { from, to, total })}</span>
               <button type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_LIMIT))} className="rounded-lg bg-slate-800 px-3 py-1.5 text-sm font-semibold disabled:opacity-40">{t('common.previous')}</button>
               <button type="button" disabled={offset + PAGE_LIMIT >= total} onClick={() => setOffset(offset + PAGE_LIMIT)} className="rounded-lg bg-slate-800 px-3 py-1.5 text-sm font-semibold disabled:opacity-40">{t('common.next')}</button>
             </div>

@@ -51,7 +51,7 @@ export default function LenderReturnCalculator({
 
       <div className="grid gap-4 md:grid-cols-2">
         <label className="block">
-          <span className="text-sm font-medium text-gray-200">{t('lender.calculator.amountLabel')}</span>
+          <span className="text-sm font-medium text-fg-gray-strong">{t('lender.calculator.amountLabel')}</span>
           <input
             className={`${lenderInputClassName} mt-2`}
             inputMode="decimal"
@@ -59,7 +59,7 @@ export default function LenderReturnCalculator({
             onChange={(e) => onAmountTextChange(e.target.value)}
             aria-describedby="lender-amount-hint"
           />
-          <span id="lender-amount-hint" className="mt-1 block text-xs text-gray-400">
+          <span id="lender-amount-hint" className="mt-1 block text-xs text-fg-gray-muted">
             {t('lender.calculator.amountHint', {
               remaining: formatUsdCents(remaining),
               minimum: raise?.minimum_slice_cents ? formatUsdCents(raise.minimum_slice_cents) : t('lender.calculator.noMinimum'),
@@ -67,7 +67,7 @@ export default function LenderReturnCalculator({
           </span>
         </label>
         <label className="block">
-          <span className="text-sm font-medium text-gray-200">{t('lender.calculator.intervalLabel')}</span>
+          <span className="text-sm font-medium text-fg-gray-strong">{t('lender.calculator.intervalLabel')}</span>
           <input
             className={`${lenderInputClassName} mt-2`}
             type="number"
@@ -78,7 +78,7 @@ export default function LenderReturnCalculator({
           />
         </label>
         <label className="block md:col-span-2">
-          <span className="text-sm font-medium text-gray-200">{t('lender.calculator.interestStartLabel')}</span>
+          <span className="text-sm font-medium text-fg-gray-strong">{t('lender.calculator.interestStartLabel')}</span>
           <input
             className={`${lenderInputClassName} mt-2`}
             type="date"
@@ -96,7 +96,7 @@ export default function LenderReturnCalculator({
         <div className="grid gap-4 lg:grid-cols-2">
           <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
             <h3 className="text-base font-semibold text-white">{t('lender.calculator.summaryTitle')}</h3>
-            <dl className="mt-3 space-y-2 text-sm text-gray-300">
+            <dl className="mt-3 space-y-2 text-sm text-fg-gray">
               <div className="flex justify-between gap-3"><dt>{t('lender.calculator.paymentPerPayout')}</dt><dd>{formatUsdCents(result.schedule.paymentPerFullPeriodCents)}</dd></div>
               <div className="flex justify-between gap-3"><dt>{t('lender.calculator.payoutCount')}</dt><dd>{result.schedule.interestPayoutCount}</dd></div>
               <div className="flex justify-between gap-3"><dt>{t('lender.calculator.totalInterest')}</dt><dd>{formatUsdCents(result.schedule.totalInterestCents)}</dd></div>
@@ -108,8 +108,8 @@ export default function LenderReturnCalculator({
           <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
             <h3 className="text-base font-semibold text-white">{t('lender.calculator.scheduleTitle')}</h3>
             <div className="mt-3 max-h-80 overflow-auto">
-              <table className="w-full text-left text-sm text-gray-300">
-                <thead className="sticky top-0 bg-gray-900 text-xs uppercase text-gray-400">
+              <table className="w-full text-left text-sm text-fg-gray">
+                <thead className="sticky top-0 bg-gray-900 text-xs uppercase text-fg-gray-muted">
                   <tr>
                     <th className="py-2 pr-2">{t('lender.calculator.table.date')}</th>
                     <th className="py-2 pr-2">{t('lender.calculator.table.kind')}</th>
@@ -144,7 +144,7 @@ function MotionBars({ payouts }) {
         return (
           <svg
             key={`bar-${p.sequence}-${p.kind}`}
-            className="flex-1 text-orange-500/70"
+            className="flex-1 text-fg-orange-muted/70"
             viewBox={`0 0 1 ${barHeight}`}
             preserveAspectRatio="none"
             role="img"

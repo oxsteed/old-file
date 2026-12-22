@@ -6,7 +6,7 @@ import api from '../api/axios';
 const GROUPS = [
   {
     groupKey: 'income',
-    color: 'text-emerald-400',
+    color: 'text-fg-emerald-muted',
     sources: [
       'include_manual_income',
       'include_recurring_income',
@@ -17,7 +17,7 @@ const GROUPS = [
   },
   {
     groupKey: 'expenses',
-    color: 'text-red-400',
+    color: 'text-fg-red-muted',
     sources: [
       'include_manual_expenses',
       'include_recurring_expenses',
@@ -29,7 +29,7 @@ const GROUPS = [
   },
   {
     groupKey: 'business',
-    color: 'text-blue-400',
+    color: 'text-fg-blue-muted',
     sources: [
       'include_business_pl',
       'include_pending_invoices',
@@ -38,7 +38,7 @@ const GROUPS = [
   },
   {
     groupKey: 'plans',
-    color: 'text-purple-400',
+    color: 'text-fg-purple-muted',
     sources: ['include_planned_needs'],
   },
 ];
@@ -136,7 +136,7 @@ export default function PulseScoreSettings({ onClose, onSaved }) {
             {settings && activeCount < totalCount && (
               <button
                 onClick={enableAll}
-                className="text-[11px] text-orange-400 hover:text-orange-300 font-medium" data-track="ui.ddf7d225f1.2"
+                className="text-[11px] text-fg-orange-muted hover:text-fg-orange font-medium" data-track="ui.ddf7d225f1.2"
               >
                 {t('pulseSettings.enableAll')}
               </button>
@@ -152,7 +152,7 @@ export default function PulseScoreSettings({ onClose, onSaved }) {
         {/* Body */}
         <div className="flex-1 overflow-y-auto px-6 py-4 space-y-6">
           {error && (
-            <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-xs text-red-400">
+            <div className="p-3 bg-red-500/10 border border-red-500/20 rounded-xl text-xs text-fg-red-muted">
               {error}
             </div>
           )}
@@ -181,7 +181,7 @@ export default function PulseScoreSettings({ onClose, onSaved }) {
                       }`}
                   >
                     <div className="min-w-0">
-                      <p className={`text-sm font-medium ${settings[srcKey] ? 'text-gray-200' : 'text-gray-500'}`}>
+                      <p className={`text-sm font-medium ${settings[srcKey] ? 'text-fg-gray-strong' : 'text-gray-500'}`}>
                         {t(`pulseSettings.sources.${srcKey}.label`)}
                       </p>
                       <p className="text-[11px] text-gray-600 mt-0.5 leading-tight">
@@ -201,7 +201,7 @@ export default function PulseScoreSettings({ onClose, onSaved }) {
           <div className="px-6 py-4 border-t border-gray-800 flex gap-3">
             <button
               onClick={onClose}
-              className="flex-1 py-2.5 rounded-xl border border-gray-700 text-sm text-gray-400
+              className="flex-1 py-2.5 rounded-xl border border-gray-700 text-sm text-fg-gray-muted
                          hover:text-white hover:border-gray-600 transition" data-track="ui.ddf7d225f1.4"
             >
               {t('pulseSettings.cancel')}

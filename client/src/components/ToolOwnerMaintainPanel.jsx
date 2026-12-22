@@ -244,7 +244,7 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
                 <ul>
                   {docs.map((doc) => (
                     <li key={doc.id} className="py-1 flex items-center justify-between gap-3">
-                      <a href={doc.file_url} target="_blank" rel="noreferrer" className="text-sm text-orange-400 hover:text-orange-300" data-track="ui.e3cded4fbe.5">{doc.title}</a>
+                      <a href={doc.file_url} target="_blank" rel="noreferrer" className="text-sm text-fg-orange-muted hover:text-fg-orange" data-track="ui.e3cded4fbe.5">{doc.title}</a>
                       <button type="button" onClick={() => handleDeleteDoc(doc.id)} className="text-xs px-2 py-1 rounded-md border" data-track="ui.e3cded4fbe.6">
                         {t('common.delete') || 'Delete'}
                       </button>

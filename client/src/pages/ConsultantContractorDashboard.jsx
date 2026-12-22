@@ -102,7 +102,7 @@ function DashboardCard({ icon: Icon, label, value, hint, tone = 'text-white' }) 
       <div className="mb-3 flex items-center justify-between gap-3">
         <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gray-500">{label}</span>
         <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-gray-800 bg-gray-900/80">
-          <Icon className="h-4.5 w-4.5 text-gray-300" />
+          <Icon className="h-4.5 w-4.5 text-fg-gray" />
         </div>
       </div>
       <div className={`text-3xl font-semibold ${tone}`}>{value}</div>
@@ -226,28 +226,28 @@ function PortfolioManager() {
 
   return (
     <div>
-      {error ? <p role="alert" className="mb-3 text-sm text-red-200">{error}</p> : null}
+      {error ? <p role="alert" className="mb-3 text-sm text-fg-red-strong">{error}</p> : null}
       {loading ? (
-        <p className="text-sm text-gray-400">{t('consultantContractorDashboard.portfolio.loading')}</p>
+        <p className="text-sm text-fg-gray-muted">{t('consultantContractorDashboard.portfolio.loading')}</p>
       ) : items.length ? (
         <ul className="space-y-3">
           {items.map((item) => (
             <li key={item.id} className="rounded-2xl border border-gray-800 bg-[#111318] px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-sm font-semibold text-white">{item.title}</p>
-                <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] ${item.visibility === 'public' ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300' : 'border-gray-700 bg-gray-900/70 text-gray-400'}`}>
+                <span className={`rounded-full border px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] ${item.visibility === 'public' ? 'border-emerald-500/25 bg-emerald-500/10 text-fg-emerald' : 'border-gray-700 bg-gray-900/70 text-fg-gray-muted'}`}>
                   {item.visibility === 'public' ? t('consultantContractorDashboard.portfolio.visiblePublic') : t('consultantContractorDashboard.portfolio.hidden')}
                 </span>
               </div>
-              {item.description ? <p className="mt-1 text-sm text-gray-400">{item.description}</p> : null}
+              {item.description ? <p className="mt-1 text-sm text-fg-gray-muted">{item.description}</p> : null}
               {item.link_url ? (
-                <a href={item.link_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-sm text-indigo-300 hover:text-indigo-200" data-track="ui.c62ffb2364.12">{item.link_url}</a>
+                <a href={item.link_url} target="_blank" rel="noopener noreferrer" className="mt-1 inline-block text-sm text-fg-indigo hover:text-fg-indigo-strong" data-track="ui.c62ffb2364.12">{item.link_url}</a>
               ) : null}
               <div className="mt-2 flex gap-3">
-                <button type="button" onClick={() => startEdit(item)} className="text-xs font-semibold text-orange-300 hover:text-orange-200" data-track="ui.c62ffb2364.7">
+                <button type="button" onClick={() => startEdit(item)} className="text-xs font-semibold text-fg-orange hover:text-fg-orange-strong" data-track="ui.c62ffb2364.7">
                   {t('consultantContractorDashboard.portfolio.edit')}
                 </button>
-                <button type="button" disabled={busy} onClick={() => remove(item)} className="text-xs font-semibold text-red-300 hover:text-red-200 disabled:opacity-50" data-track="ui.c62ffb2364.8">
+                <button type="button" disabled={busy} onClick={() => remove(item)} className="text-xs font-semibold text-fg-red hover:text-fg-red-strong disabled:opacity-50" data-track="ui.c62ffb2364.8">
                   {t('consultantContractorDashboard.portfolio.remove')}
                 </button>
               </div>
@@ -255,7 +255,7 @@ function PortfolioManager() {
           ))}
         </ul>
       ) : (
-        <p className="text-sm text-gray-400">{t('consultantContractorDashboard.portfolio.empty')}</p>
+        <p className="text-sm text-fg-gray-muted">{t('consultantContractorDashboard.portfolio.empty')}</p>
       )}
 
       <form onSubmit={save} className="mt-4 grid gap-3 rounded-2xl border border-gray-800 bg-[#111318] p-4" data-track="ui.c62ffb2364.13">
@@ -271,7 +271,7 @@ function PortfolioManager() {
               <option value="public">{t('consultantContractorDashboard.portfolio.visiblePublic')}</option>
               <option value="hidden">{t('consultantContractorDashboard.portfolio.hidden')}</option>
             </select>
-            <span className="mt-2 block text-xs normal-case tracking-normal text-gray-400">{t('consultantContractorDashboard.portfolio.hiddenByDefault')}</span>
+            <span className="mt-2 block text-xs normal-case tracking-normal text-fg-gray-muted">{t('consultantContractorDashboard.portfolio.hiddenByDefault')}</span>
           </label>
           <label className="block text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">
             {t('consultantContractorDashboard.portfolio.fields.order')}
@@ -283,7 +283,7 @@ function PortfolioManager() {
             {busy ? t('consultantContractorDashboard.actions.saving') : editingId ? t('consultantContractorDashboard.portfolio.saveChanges') : t('consultantContractorDashboard.portfolio.add')}
           </button>
           {editingId && (
-            <button type="button" onClick={resetForm} className="rounded-2xl border border-gray-700 bg-gray-900 px-4 py-2.5 text-sm font-semibold text-gray-200" data-track="ui.c62ffb2364.10">
+            <button type="button" onClick={resetForm} className="rounded-2xl border border-gray-700 bg-gray-900 px-4 py-2.5 text-sm font-semibold text-fg-gray-strong" data-track="ui.c62ffb2364.10">
               {t('common.cancel')}
             </button>
           )}
@@ -366,7 +366,7 @@ function ReferralAttachments({ referral, userId, tx }) {
             {tx('consultantContractorDashboard.attachments.visibilityHint', 'Shared files are visible to the applicant; adviser-only files stay in this consultant workspace.')}
           </p>
         </div>
-        <label className="inline-flex items-center gap-2 text-xs text-gray-400">
+        <label className="inline-flex items-center gap-2 text-xs text-fg-gray-muted">
           <span>{tx('consultantContractorDashboard.attachments.shareAs', 'Share as')}</span>
           <select value={visibility} onChange={(event) => setVisibility(event.target.value)} disabled={busy} className="rounded-xl border border-gray-700 bg-gray-900 px-2 py-1.5 text-xs text-white">
             <option value="consultant_only">{tx('consultantContractorDashboard.attachments.consultantOnly', 'Consultant only')}</option>
@@ -378,14 +378,14 @@ function ReferralAttachments({ referral, userId, tx }) {
       <div className="space-y-2">
         {attachments.map((attachment) => (
           <div key={attachment.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-gray-800 bg-[#111318] px-3 py-2 text-xs">
-            <span className="min-w-0 truncate text-gray-200">{attachment.originalName}</span>
+            <span className="min-w-0 truncate text-fg-gray-strong">{attachment.originalName}</span>
             <span className="flex shrink-0 items-center gap-2">
               <span className="text-gray-500">{attachment.visibility === 'shared' ? tx('consultantContractorDashboard.attachments.shared', 'Shared') : tx('consultantContractorDashboard.attachments.consultantOnly', 'Consultant only')}</span>
-              <button type="button" onClick={() => downloadAttachment(attachment)} className="font-semibold text-indigo-300 hover:text-indigo-200" data-track="ui.c62ffb2364.5">
+              <button type="button" onClick={() => downloadAttachment(attachment)} className="font-semibold text-fg-indigo hover:text-fg-indigo-strong" data-track="ui.c62ffb2364.5">
                 {t('businessLaunchAttachments.download')}
               </button>
               {String(attachment.uploadedBy) === String(userId) && (
-                <button type="button" disabled={busy} onClick={() => removeAttachment(attachment)} className="font-semibold text-orange-300 hover:text-orange-200 disabled:opacity-50" data-track="ui.c62ffb2364.6">
+                <button type="button" disabled={busy} onClick={() => removeAttachment(attachment)} className="font-semibold text-fg-orange hover:text-fg-orange-strong disabled:opacity-50" data-track="ui.c62ffb2364.6">
                   {t('businessLaunchAttachments.remove')}
                 </button>
               )}
@@ -393,10 +393,10 @@ function ReferralAttachments({ referral, userId, tx }) {
           </div>
         ))}
         {!attachments.length && !error ? <p className="text-xs text-gray-500">{tx('consultantContractorDashboard.attachments.empty', 'No case attachments yet.')}</p> : null}
-        {error ? <p role="alert" className="text-xs text-orange-200">{error}</p> : null}
+        {error ? <p role="alert" className="text-xs text-fg-orange-strong">{error}</p> : null}
       </div>
 
-      <label className="mt-3 inline-flex cursor-pointer items-center rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs font-semibold text-gray-200 transition hover:border-gray-500">
+      <label className="mt-3 inline-flex cursor-pointer items-center rounded-xl border border-gray-700 bg-gray-900 px-3 py-2 text-xs font-semibold text-fg-gray-strong transition hover:border-gray-500">
         {busy ? tx('consultantContractorDashboard.attachments.uploading', 'Uploading…') : tx('consultantContractorDashboard.attachments.add', 'Add attachment')}
         <input type="file" className="sr-only" onChange={uploadAttachment} disabled={busy} accept="image/*,application/pdf,.doc,.docx" />
       </label>
@@ -557,19 +557,19 @@ function ReferralScreening({ referralId, tx }) {
         aria-expanded={open} data-track="ui.c62ffb2364.14"
       >
         <span>{tx('consultantContractorDashboard.screening.title', 'Screen this inquiry')}</span>
-        <span className="text-xs font-normal text-gray-400">{open ? tx('consultantContractorDashboard.screening.hide', 'Hide') : tx('consultantContractorDashboard.screening.show', 'Show')}</span>
+        <span className="text-xs font-normal text-fg-gray-muted">{open ? tx('consultantContractorDashboard.screening.hide', 'Hide') : tx('consultantContractorDashboard.screening.show', 'Show')}</span>
       </button>
       {open && (
         <div className="mt-4 space-y-5">
-          {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
-          {savedNote && <p role="status" className="text-sm text-emerald-300">{savedNote}</p>}
+          {error && <p role="alert" className="text-sm text-fg-red">{error}</p>}
+          {savedNote && <p role="status" className="text-sm text-fg-emerald">{savedNote}</p>}
           {loading ? (
-            <p className="text-sm text-gray-400">{tx('consultantContractorDashboard.screening.loading', 'Loading…')}</p>
+            <p className="text-sm text-fg-gray-muted">{tx('consultantContractorDashboard.screening.loading', 'Loading…')}</p>
           ) : (
             <>
               <section>
                 <h4 className="mb-3 text-sm font-semibold text-white">{tx('consultantContractorDashboard.screening.fitTitle', 'Fit assessment')}</h4>
-                <p className="mb-3 text-xs leading-5 text-gray-400">{tx('consultantContractorDashboard.screening.fitHint', 'Advisory only. A fit assessment never blocks scheduling or accepting the referral.')}</p>
+                <p className="mb-3 text-xs leading-5 text-fg-gray-muted">{tx('consultantContractorDashboard.screening.fitHint', 'Advisory only. A fit assessment never blocks scheduling or accepting the referral.')}</p>
                 <div className="grid gap-3 sm:grid-cols-2">
                   {[['budget_fit', 'consultantContractorDashboard.screening.fitBudget', 'Budget fit'], ['scope_fit', 'consultantContractorDashboard.screening.fitScope', 'Scope fit'], ['timing_fit', 'consultantContractorDashboard.screening.fitTiming', 'Timing fit'], ['overall_fit', 'consultantContractorDashboard.screening.fitOverall', 'Overall fit']].map(([field, key, fallback]) => (
                     <div key={field}>
@@ -603,16 +603,16 @@ function ReferralScreening({ referralId, tx }) {
               <section>
                 <h4 className="mb-3 text-sm font-semibold text-white">{tx('consultantContractorDashboard.screening.conflictTitle', 'Conflict of interest')}</h4>
                 {conflict.has_conflict && (
-                  <p role="alert" className="mb-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-200">
+                  <p role="alert" className="mb-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-fg-amber-strong">
                     {tx('consultantContractorDashboard.screening.conflictBlocks', 'An open conflict blocks moving this referral forward until you clear it or decline the referral.')}
                   </p>
                 )}
                 {!savedConflict && (
-                  <p role="status" className="mb-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-amber-200">
+                  <p role="status" className="mb-3 rounded-xl border border-amber-500/40 bg-amber-500/10 px-3 py-2 text-xs leading-5 text-fg-amber-strong">
                     {tx('consultantContractorDashboard.screening.conflictRequired', 'A conflict declaration is required before you can accept or move this referral forward. Save one here first.')}
                   </p>
                 )}
-                <label className="flex items-start gap-2 text-sm text-gray-300">
+                <label className="flex items-start gap-2 text-sm text-fg-gray">
                   <input type="checkbox" checked={conflict.has_conflict} onChange={(event) => setConflict((prev) => ({ ...prev, has_conflict: event.target.checked }))} className="mt-1 h-4 w-4 accent-orange-500" data-track="ui.c62ffb2364.16" />
                   {tx('consultantContractorDashboard.screening.conflictHas', 'I have a conflict of interest with this inquiry')}
                 </label>
@@ -662,7 +662,7 @@ function ReferralScreening({ referralId, tx }) {
                       {messages.map((message) => (
                         <li key={message.id} className="rounded-xl border border-gray-800 bg-gray-900/70 px-3 py-2">
                           <p className="text-sm font-semibold text-white">{message.subject}</p>
-                          <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-gray-400">{message.message_plain}</p>
+                          <p className="mt-1 whitespace-pre-wrap text-sm leading-6 text-fg-gray-muted">{message.message_plain}</p>
                           <p className="mt-1 text-xs text-gray-500">
                             {message.author_role === 'consultant'
                               ? tx('consultantContractorDashboard.screening.messageFromConsultant', 'From you')
@@ -861,11 +861,11 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
 
   function statusBadge(status) {
     const colors = {
-      draft: 'border-gray-700 bg-gray-900/70 text-gray-300',
-      sent: 'border-sky-500/30 bg-sky-500/10 text-sky-200',
-      approved: 'border-emerald-500/30 bg-emerald-500/10 text-emerald-200',
-      rejected: 'border-red-500/30 bg-red-500/10 text-red-200',
-      withdrawn: 'border-gray-700 bg-gray-900/70 text-gray-400',
+      draft: 'border-gray-700 bg-gray-900/70 text-fg-gray',
+      sent: 'border-sky-500/30 bg-sky-500/10 text-fg-sky-strong',
+      approved: 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald-strong',
+      rejected: 'border-red-500/30 bg-red-500/10 text-fg-red-strong',
+      withdrawn: 'border-gray-700 bg-gray-900/70 text-fg-gray-muted',
       superseded: 'border-gray-700 bg-gray-900/70 text-gray-500',
     };
     return (
@@ -891,7 +891,7 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
         aria-expanded={open} data-track="ui.c62ffb2364.22"
       >
         <span>{tx('consultantProposal.title', 'Engagement proposal')}</span>
-        <span className="text-xs font-normal text-gray-400">
+        <span className="text-xs font-normal text-fg-gray-muted">
           {sent
             ? tx('consultantProposal.sentVersion', 'Version {{version}} sent', { version: sent.version })
             : draft
@@ -903,10 +903,10 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
       </button>
       {open && (
         <div className="mt-4 space-y-5">
-          {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
-          {savedNote && <p role="status" className="text-sm text-emerald-300">{savedNote}</p>}
+          {error && <p role="alert" className="text-sm text-fg-red">{error}</p>}
+          {savedNote && <p role="status" className="text-sm text-fg-emerald">{savedNote}</p>}
           {loading ? (
-            <p className="text-sm text-gray-400">{tx('consultantProposal.loading', 'Loading…')}</p>
+            <p className="text-sm text-fg-gray-muted">{tx('consultantProposal.loading', 'Loading…')}</p>
           ) : (
             <>
               {editingId !== null && (
@@ -916,7 +916,7 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
                       ? tx('consultantProposal.newTitle', 'New proposal version')
                       : tx('consultantProposal.editTitle', 'Edit draft')}
                   </h4>
-                  <p className="mb-3 text-xs leading-5 text-gray-400">
+                  <p className="mb-3 text-xs leading-5 text-fg-gray-muted">
                     {tx('consultantProposal.formHint', 'A sent proposal cannot be edited. Send a new version instead; it supersedes the one the client already has.')}
                   </p>
                   <div className="space-y-3">
@@ -942,7 +942,7 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
                         </select>
                       </div>
                     </div>
-                    <label className="flex items-center gap-2 text-sm text-gray-300">
+                    <label className="flex items-center gap-2 text-sm text-fg-gray">
                       <input type="checkbox" checked={form.is_free} onChange={(event) => setForm((prev) => ({ ...prev, is_free: event.target.checked }))} className="h-4 w-4 accent-orange-500" data-track="ui.c62ffb2364.37" />
                       {t('consultantProposal.freeLabel')}
                     </label>
@@ -962,31 +962,31 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
                             <input type="date" value={item.due_date} onChange={(event) => updateDeliverable(index, { due_date: event.target.value })} className={`${inputClass} mt-2`} aria-label={tx('consultantProposal.deliverableDue', 'Due date')} />
                             <textarea value={item.description} onChange={(event) => updateDeliverable(index, { description: event.target.value })} className="mt-2 min-h-[60px] w-full rounded-2xl border border-gray-700 bg-gray-900 px-3 py-2.5 text-sm text-white outline-none transition focus:border-orange-500" placeholder={tx('consultantProposal.deliverableDescriptionPlaceholder', 'What the client receives.')} aria-label={tx('consultantProposal.deliverableDescriptionPlaceholder', 'What the client receives.')} />
                             {form.deliverables.length > 1 && (
-                              <button type="button" onClick={() => setForm((prev) => ({ ...prev, deliverables: prev.deliverables.filter((_, i) => i !== index) }))} className="mt-2 text-xs font-semibold text-red-300 hover:text-red-200" data-track="ui.c62ffb2364.23">
+                              <button type="button" onClick={() => setForm((prev) => ({ ...prev, deliverables: prev.deliverables.filter((_, i) => i !== index) }))} className="mt-2 text-xs font-semibold text-fg-red hover:text-fg-red-strong" data-track="ui.c62ffb2364.23">
                                 {tx('consultantProposal.removeDeliverable', 'Remove deliverable')}
                               </button>
                             )}
                           </div>
                         ))}
                       </div>
-                      <button type="button" onClick={() => setForm((prev) => ({ ...prev, deliverables: [...prev.deliverables, emptyDeliverable()] }))} className="mt-2 inline-flex items-center gap-2 rounded-2xl border border-gray-700 px-3 py-2 text-sm font-semibold text-gray-200 transition hover:bg-gray-800" data-track="ui.c62ffb2364.24">
+                      <button type="button" onClick={() => setForm((prev) => ({ ...prev, deliverables: [...prev.deliverables, emptyDeliverable()] }))} className="mt-2 inline-flex items-center gap-2 rounded-2xl border border-gray-700 px-3 py-2 text-sm font-semibold text-fg-gray-strong transition hover:bg-gray-800" data-track="ui.c62ffb2364.24">
                         {tx('consultantProposal.addDeliverable', 'Add deliverable')}
                       </button>
                     </div>
                     <div>
                       <h5 className="mb-2 text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{tx('consultantProposal.exclusionsTitle', 'Scope exclusions')}</h5>
-                      <p className="mb-2 text-xs leading-5 text-gray-400">{tx('consultantProposal.exclusionsHint', 'Name what is not included, so the client never assumes it is.')}</p>
+                      <p className="mb-2 text-xs leading-5 text-fg-gray-muted">{tx('consultantProposal.exclusionsHint', 'Name what is not included, so the client never assumes it is.')}</p>
                       <div className="space-y-2">
                         {form.exclusions.map((text, index) => (
                           <div key={index} className="flex gap-2">
                             <input type="text" value={text} onChange={(event) => setForm((prev) => ({ ...prev, exclusions: prev.exclusions.map((entry, i) => (i === index ? event.target.value : entry)) }))} className={inputClass} placeholder={tx('consultantProposal.exclusionPlaceholder', 'Not included: …')} aria-label={tx('consultantProposal.exclusionPlaceholder', 'Not included: …')} />
                             {form.exclusions.length > 1 && (
-                              <button type="button" onClick={() => setForm((prev) => ({ ...prev, exclusions: prev.exclusions.filter((_, i) => i !== index) }))} className="shrink-0 rounded-2xl border border-gray-700 px-3 text-sm font-semibold text-gray-300 hover:bg-gray-800" aria-label={tx('consultantProposal.removeExclusion', 'Remove exclusion')} data-track="ui.c62ffb2364.25">×</button>
+                              <button type="button" onClick={() => setForm((prev) => ({ ...prev, exclusions: prev.exclusions.filter((_, i) => i !== index) }))} className="shrink-0 rounded-2xl border border-gray-700 px-3 text-sm font-semibold text-fg-gray hover:bg-gray-800" aria-label={tx('consultantProposal.removeExclusion', 'Remove exclusion')} data-track="ui.c62ffb2364.25">×</button>
                             )}
                           </div>
                         ))}
                       </div>
-                      <button type="button" onClick={() => setForm((prev) => ({ ...prev, exclusions: [...prev.exclusions, ''] }))} className="mt-2 inline-flex items-center gap-2 rounded-2xl border border-gray-700 px-3 py-2 text-sm font-semibold text-gray-200 transition hover:bg-gray-800" data-track="ui.c62ffb2364.26">
+                      <button type="button" onClick={() => setForm((prev) => ({ ...prev, exclusions: [...prev.exclusions, ''] }))} className="mt-2 inline-flex items-center gap-2 rounded-2xl border border-gray-700 px-3 py-2 text-sm font-semibold text-fg-gray-strong transition hover:bg-gray-800" data-track="ui.c62ffb2364.26">
                         {tx('consultantProposal.addExclusion', 'Add exclusion')}
                       </button>
                     </div>
@@ -995,7 +995,7 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
                         {saving ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                         {tx('consultantProposal.saveDraft', 'Save draft')}
                       </button>
-                      <button type="button" onClick={cancelEdit} className="inline-flex items-center gap-2 rounded-2xl border border-gray-700 px-4 py-2 text-sm font-semibold text-gray-300 transition hover:bg-gray-800" data-track="ui.c62ffb2364.28">
+                      <button type="button" onClick={cancelEdit} className="inline-flex items-center gap-2 rounded-2xl border border-gray-700 px-4 py-2 text-sm font-semibold text-fg-gray transition hover:bg-gray-800" data-track="ui.c62ffb2364.28">
                         {tx('consultantProposal.cancelEdit', 'Cancel')}
                       </button>
                     </div>
@@ -1030,17 +1030,17 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
                           {proposal.decided_at ? ` • ${tx('consultantProposal.decidedOn', 'decided {{date}}', { date: new Date(proposal.decided_at).toLocaleDateString() })}` : ''}
                         </p>
                         {proposal.decision_reason && (
-                          <p className="mt-1 text-xs leading-5 text-gray-400">{proposal.decision_reason}</p>
+                          <p className="mt-1 text-xs leading-5 text-fg-gray-muted">{proposal.decision_reason}</p>
                         )}
                         {expandedId === proposal.id && (
                           <div className="mt-3 space-y-3 border-t border-gray-800 pt-3">
                             {proposal.scope_summary && (
-                              <p className="whitespace-pre-wrap text-sm leading-6 text-gray-300">{proposal.scope_summary}</p>
+                              <p className="whitespace-pre-wrap text-sm leading-6 text-fg-gray">{proposal.scope_summary}</p>
                             )}
                             {(proposal.deliverables || []).length > 0 && (
                               <div>
                                 <h5 className="mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{tx('consultantProposal.deliverablesTitle', 'Deliverables')}</h5>
-                                <ul className="list-disc space-y-1 pl-5 text-sm text-gray-300">
+                                <ul className="list-disc space-y-1 pl-5 text-sm text-fg-gray">
                                   {(proposal.deliverables || []).map((item) => (
                                     <li key={item.id}>
                                       {item.title}
@@ -1054,7 +1054,7 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
                             {(proposal.exclusions || []).length > 0 && (
                               <div>
                                 <h5 className="mb-1 text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{tx('consultantProposal.exclusionsTitle', 'Scope exclusions')}</h5>
-                                <ul className="list-disc space-y-1 pl-5 text-sm text-gray-300">
+                                <ul className="list-disc space-y-1 pl-5 text-sm text-fg-gray">
                                   {(proposal.exclusions || []).map((item) => (
                                     <li key={item.id}>{item.exclusion_text}</li>
                                   ))}
@@ -1063,7 +1063,7 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
                             )}
                             {proposal.status === 'draft' && (
                               <div className="flex flex-wrap gap-2">
-                                <button type="button" onClick={() => startEdit(proposal)} className="inline-flex items-center gap-2 rounded-2xl border border-gray-700 px-3 py-2 text-sm font-semibold text-gray-200 transition hover:bg-gray-800" data-track="ui.c62ffb2364.30">
+                                <button type="button" onClick={() => startEdit(proposal)} className="inline-flex items-center gap-2 rounded-2xl border border-gray-700 px-3 py-2 text-sm font-semibold text-fg-gray-strong transition hover:bg-gray-800" data-track="ui.c62ffb2364.30">
                                   {tx('consultantProposal.editDraft', 'Edit draft')}
                                 </button>
                                 <button type="button" onClick={() => sendProposal(proposal.id)} disabled={sendingId === proposal.id} className="inline-flex items-center gap-2 rounded-2xl bg-emerald-500 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-600 disabled:opacity-50" data-track="ui.c62ffb2364.31">
@@ -1080,12 +1080,12 @@ function ReferralProposal({ referralId, tx, onProposalChanged }) {
                                       {withdrawingId === proposal.id ? <Loader2 className="h-4 w-4 animate-spin" /> : null}
                                       {tx('consultantProposal.confirmWithdraw', 'Withdraw this proposal')}
                                     </button>
-                                    <button type="button" onClick={() => setConfirmingWithdrawId(null)} className="inline-flex items-center gap-2 rounded-2xl border border-gray-700 px-3 py-2 text-sm font-semibold text-gray-300 transition hover:bg-gray-800" data-track="ui.c62ffb2364.33">
+                                    <button type="button" onClick={() => setConfirmingWithdrawId(null)} className="inline-flex items-center gap-2 rounded-2xl border border-gray-700 px-3 py-2 text-sm font-semibold text-fg-gray transition hover:bg-gray-800" data-track="ui.c62ffb2364.33">
                                       {tx('consultantProposal.keepProposal', 'Keep it sent')}
                                     </button>
                                   </>
                                 ) : (
-                                  <button type="button" onClick={() => setConfirmingWithdrawId(proposal.id)} className="inline-flex items-center gap-2 rounded-2xl border border-gray-700 px-3 py-2 text-sm font-semibold text-gray-300 transition hover:bg-gray-800" data-track="ui.c62ffb2364.34">
+                                  <button type="button" onClick={() => setConfirmingWithdrawId(proposal.id)} className="inline-flex items-center gap-2 rounded-2xl border border-gray-700 px-3 py-2 text-sm font-semibold text-fg-gray transition hover:bg-gray-800" data-track="ui.c62ffb2364.34">
                                     {tx('consultantProposal.withdraw', 'Withdraw')}
                                   </button>
                                 )}
@@ -1136,12 +1136,12 @@ function EngagementStart({ referral, tx, onProposalChanged }) {
   return (
     <div className="mt-5 rounded-2xl border border-gray-800 bg-[#111318] p-4">
       <h4 className="text-sm font-semibold text-white">{tx('consultantDeliverable.startTitle', 'Start the engagement')}</h4>
-      <p className="mt-1 text-xs leading-5 text-gray-400">
+      <p className="mt-1 text-xs leading-5 text-fg-gray-muted">
         {tx('consultantDeliverable.startDescription', 'Creates the working session and seeds the milestone board from the approved proposal.')}
       </p>
-      {error && <p role="alert" className="mt-2 text-xs text-red-300">{error}</p>}
+      {error && <p role="alert" className="mt-2 text-xs text-fg-red">{error}</p>}
       {started ? (
-        <p className="mt-3 text-sm font-semibold text-emerald-300">{tx('consultantDeliverable.started', 'Engagement started. The milestones are on your board below.')}</p>
+        <p className="mt-3 text-sm font-semibold text-fg-emerald">{tx('consultantDeliverable.started', 'Engagement started. The milestones are on your board below.')}</p>
       ) : (
         <button
           type="button"
@@ -1194,20 +1194,20 @@ function ReferralCard({ referral, onSave, savingId, payingAllowed, tx, userId, o
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div className="min-w-0">
           <div className="mb-2 flex flex-wrap items-center gap-2">
-            <span className="rounded-full border border-orange-500/30 bg-orange-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-orange-200">
+            <span className="rounded-full border border-orange-500/30 bg-orange-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-orange-strong">
               {referral.package_selected || 'launch'}
             </span>
-            <span className="rounded-full border border-gray-700 bg-gray-900/70 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-400">
+            <span className="rounded-full border border-gray-700 bg-gray-900/70 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-gray-muted">
               {referral.operating_country || '-'} / {referral.operating_state || '-'}
             </span>
-            <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-300">
+            <span className="rounded-full border border-emerald-500/25 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-emerald">
               {tx('consultantContractorDashboard.referral.yourShare', 'Your share')} {centsToCurrency(referral.estimated_consultant_share_cents)}
             </span>
           </div>
           <h3 className="text-xl font-semibold text-white">
             {referral.business_name || `${referral.first_name} ${referral.last_name}`}
           </h3>
-          <p className="mt-2 text-sm leading-6 text-gray-400">{referral.skill_description}</p>
+          <p className="mt-2 text-sm leading-6 text-fg-gray-muted">{referral.skill_description}</p>
           <p className="mt-2 text-sm text-gray-500">
             {referral.email} {referral.phone ? `• ${referral.phone}` : ''}
           </p>
@@ -1312,7 +1312,7 @@ function ReferralCard({ referral, onSave, savingId, payingAllowed, tx, userId, o
               }
             }}
             disabled={savingId === referral.id}
-            className="inline-flex items-center gap-2 rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-red-200 transition hover:bg-red-500/20 disabled:opacity-50" data-track="ui.c62ffb2364.20"
+            className="inline-flex items-center gap-2 rounded-2xl border border-red-500/40 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-fg-red-strong transition hover:bg-red-500/20 disabled:opacity-50" data-track="ui.c62ffb2364.20"
           >
             {confirmingDecline
               ? tx('consultantContractorDashboard.referral.confirmDeclineButton', 'Click again to decline')
@@ -1322,7 +1322,7 @@ function ReferralCard({ referral, onSave, savingId, payingAllowed, tx, userId, o
             <button
               type="button"
               onClick={() => setConfirmingDecline(false)}
-              className="inline-flex items-center gap-2 rounded-2xl border border-gray-700 px-4 py-2.5 text-sm font-semibold text-gray-300 transition hover:bg-gray-800" data-track="ui.c62ffb2364.21"
+              className="inline-flex items-center gap-2 rounded-2xl border border-gray-700 px-4 py-2.5 text-sm font-semibold text-fg-gray transition hover:bg-gray-800" data-track="ui.c62ffb2364.21"
             >
               {tx('consultantContractorDashboard.referral.cancelDeclineButton', 'Keep referral')}
             </button>
@@ -1494,7 +1494,7 @@ export default function ConsultantContractorDashboard() {
         url={`${window.location.origin}/consulting/contractor-dashboard`}
       />
 
-      <div className="min-h-screen bg-[#06080d] text-gray-100">
+      <div className="min-h-screen bg-[#06080d] text-fg-gray-strong">
         <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
           {dashboard && !payingReferralAccess && (
             <div className="mb-4">
@@ -1504,14 +1504,14 @@ export default function ConsultantContractorDashboard() {
           <section className="overflow-hidden rounded-[34px] border border-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(249,115,22,0.22),_transparent_28%),radial-gradient(circle_at_top_right,_rgba(56,189,248,0.14),_transparent_24%),#0d1016] p-6 lg:p-8">
             <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
               <div className="max-w-3xl">
-                <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-orange-500/25 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-orange-200">
+                <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-orange-500/25 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-fg-orange-strong">
                   <Sparkles className="h-3.5 w-3.5" />
                   {tx('consultantContractorDashboard.page.workspaceBadge', 'Consultant contractor workspace')}
                 </div>
                 <h1 className="text-3xl font-semibold tracking-tight text-white lg:text-4xl">
                   {tx('consultantContractorDashboard.page.heading', 'Local referrals, payout split, and market coverage in one place.')}
                 </h1>
-                <p className="mt-4 text-sm leading-7 text-gray-300 lg:text-base">
+                <p className="mt-4 text-sm leading-7 text-fg-gray lg:text-base">
                   {tx('consultantContractorDashboard.page.subheading', 'Use this dashboard to operate as an independent OxSteed consultant. You can define your market coverage, manage Dominican Republic or other country referrals, track the negotiated OxSteed cut, and move each lead from introduction to engagement.')}
                 </p>
               </div>
@@ -1519,13 +1519,13 @@ export default function ConsultantContractorDashboard() {
               <div className="rounded-[28px] border border-white/10 bg-black/20 px-5 py-4">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{tx('consultantContractorDashboard.page.signedInAs', 'Signed in as')}</p>
                 <p className="mt-2 text-lg font-semibold text-white">{user?.first_name} {user?.last_name}</p>
-                <p className="mt-1 text-sm text-gray-400">{user?.email}</p>
+                <p className="mt-1 text-sm text-fg-gray-muted">{user?.email}</p>
               </div>
             </div>
           </section>
 
           {error ? (
-            <div className="mt-5 rounded-[24px] border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+            <div className="mt-5 rounded-[24px] border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red-strong">
               {error}
             </div>
           ) : null}
@@ -1542,14 +1542,14 @@ export default function ConsultantContractorDashboard() {
               label={tx('consultantContractorDashboard.summary.pipelineValue', 'Your pipeline value')}
               value={loading ? '...' : centsToCurrency(summary.consultant_pipeline_cents)}
               hint={tx('consultantContractorDashboard.summary.pipelineValueHint', 'Estimated contractor-side value from assigned and open referrals.')}
-              tone="text-emerald-300"
+              tone="text-fg-emerald"
             />
             <DashboardCard
               icon={ArrowUpRight}
               label={tx('consultantContractorDashboard.summary.generated', 'OxSteed generated')}
               value={loading ? '...' : centsToCurrency(summary.oxsteed_generated_cents)}
               hint={tx('consultantContractorDashboard.summary.generatedHint', 'Estimated platform-side share being created from your referral activity.')}
-              tone="text-orange-300"
+              tone="text-fg-orange"
             />
             <DashboardCard
               icon={Globe2}
@@ -1568,17 +1568,17 @@ export default function ConsultantContractorDashboard() {
                   <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gray-500">{t('consultantContractorDashboard.readiness.label')}</p>
                   <h2 className="text-2xl font-semibold text-white">{t('consultantContractorDashboard.readiness.title')}</h2>
                 </div>
-                <span className={`rounded-full border px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] ${dashboard.readiness.ready ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300' : 'border-amber-500/25 bg-amber-500/10 text-amber-200'}`}>
+                <span className={`rounded-full border px-3 py-1.5 text-xs font-semibold uppercase tracking-[0.18em] ${dashboard.readiness.ready ? 'border-emerald-500/25 bg-emerald-500/10 text-fg-emerald' : 'border-amber-500/25 bg-amber-500/10 text-fg-amber-strong'}`}>
                   {dashboard.readiness.ready ? t('consultantContractorDashboard.readiness.ready') : t('consultantContractorDashboard.readiness.notReady')}
                 </span>
               </div>
               {profile.approval_status === 'pending' && (
-                <p role="status" className="mb-4 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+                <p role="status" className="mb-4 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-fg-amber-strong">
                   {t('consultantContractorDashboard.readiness.pendingApproval')}
                 </p>
               )}
               {profile.approval_status === 'declined' && (
-                <p role="status" className="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-200">
+                <p role="status" className="mb-4 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red-strong">
                   {t('consultantContractorDashboard.readiness.declined', { note: profile.approval_note || '' })}{' '}
                   {t('consultantContractorDashboard.readiness.declinedReapply')}
                 </p>
@@ -1587,8 +1587,8 @@ export default function ConsultantContractorDashboard() {
                 {dashboard.readiness.items.map((item) => (
                   <li key={item.key} className="flex items-center gap-3 rounded-2xl border border-gray-800 bg-[#111318] px-4 py-3 text-sm text-white">
                     {item.met
-                      ? <CheckCircle2 className="h-5 w-5 shrink-0 text-emerald-400" />
-                      : <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-gray-600 text-xs text-gray-400">•</span>}
+                      ? <CheckCircle2 className="h-5 w-5 shrink-0 text-fg-emerald-muted" />
+                      : <span className="flex h-5 w-5 shrink-0 items-center justify-center rounded-full border border-gray-600 text-xs text-fg-gray-muted">•</span>}
                     <span>{t(READINESS_LABELS[item.key] || 'consultantContractorDashboard.readiness.items.profileComplete')}</span>
                   </li>
                 ))}
@@ -1601,7 +1601,7 @@ export default function ConsultantContractorDashboard() {
             <section className="rounded-[30px] border border-gray-800 bg-[#0d1016] p-5 lg:p-6">
               <div className="mb-5 flex items-center gap-3">
                 <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gray-800 bg-gray-900/80">
-                  <MapPinned className="h-5 w-5 text-gray-300" />
+                  <MapPinned className="h-5 w-5 text-fg-gray" />
                 </div>
                 <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gray-500">{tx('consultantContractorDashboard.coverageProfile.label', 'Coverage Profile')}</p>
@@ -1610,7 +1610,7 @@ export default function ConsultantContractorDashboard() {
               </div>
 
               {!hasCoverage ? (
-                <div className="mb-4 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+                <div className="mb-4 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-fg-amber-strong">
                   {tx('consultantContractorDashboard.coverageProfile.noCoverage', 'Add your country and region coverage so OxSteed can route local business-launch referrals to you.')}
                 </div>
               ) : null}
@@ -1697,7 +1697,7 @@ export default function ConsultantContractorDashboard() {
                 </button>
                 <a
                   href="/consultant-availability"
-                  className="inline-flex items-center gap-2 rounded-2xl border border-gray-700 bg-gray-900 px-4 py-2.5 text-sm font-semibold text-gray-200 transition hover:border-gray-500 hover:text-white" data-track="ui.c62ffb2364.4"
+                  className="inline-flex items-center gap-2 rounded-2xl border border-gray-700 bg-gray-900 px-4 py-2.5 text-sm font-semibold text-fg-gray-strong transition hover:border-gray-500 hover:text-white" data-track="ui.c62ffb2364.4"
                 >
                   <CalendarClock className="h-4 w-4" />
                   {tx('consultantContractorDashboard.actions.manageAvailability', 'Manage availability')}
@@ -1708,36 +1708,36 @@ export default function ConsultantContractorDashboard() {
               {dashboard?.pricingSummary && (
                 <div className="mt-5 rounded-2xl border border-gray-800 bg-[#111318] p-4">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{t('consultantContractorDashboard.pricing.label')}</p>
-                  <p className="mt-2 text-sm text-gray-200">{t('consultantContractorDashboard.pricing.minimum', { amount: centsToFriendly(dashboard.pricingSummary.minimum_package_price_cents, dashboard.pricingSummary.currency) })}</p>
+                  <p className="mt-2 text-sm text-fg-gray-strong">{t('consultantContractorDashboard.pricing.minimum', { amount: centsToFriendly(dashboard.pricingSummary.minimum_package_price_cents, dashboard.pricingSummary.currency) })}</p>
                   {dashboard.pricingSummary.minimum_currency_notice && (
-                    <p role="status" className="mt-2 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-amber-200">
+                    <p role="status" className="mt-2 rounded-2xl border border-amber-500/25 bg-amber-500/10 px-4 py-3 text-sm text-fg-amber-strong">
                       {t('consultantContractorDashboard.pricing.currencyNotice')}
                     </p>
                   )}
                   {/* G10-8 residual (item 13, D-1417): the price floor and
                       referral cap the profile save clamps to. */}
                   {dashboard.pricingSummary.min_package_price_floor_cents != null && (
-                    <p className="mt-1 text-sm text-gray-400">{t('consultantContractorDashboard.pricing.minPackageFloor', { amount: centsToFriendly(dashboard.pricingSummary.min_package_price_floor_cents, dashboard.pricingSummary.min_package_price_floor_currency || 'USD') })}</p>
+                    <p className="mt-1 text-sm text-fg-gray-muted">{t('consultantContractorDashboard.pricing.minPackageFloor', { amount: centsToFriendly(dashboard.pricingSummary.min_package_price_floor_cents, dashboard.pricingSummary.min_package_price_floor_currency || 'USD') })}</p>
                   )}
-                  <p className="mt-1 text-sm text-gray-400">{t('consultantContractorDashboard.pricing.cut', { percent: ((dashboard.pricingSummary.default_oxsteed_cut_bps || 0) / 100).toFixed(2) })}</p>
+                  <p className="mt-1 text-sm text-fg-gray-muted">{t('consultantContractorDashboard.pricing.cut', { percent: ((dashboard.pricingSummary.default_oxsteed_cut_bps || 0) / 100).toFixed(2) })}</p>
                   {/* G10-8 (D-938, D-963): the cut floor, the effective cut
                       on new referrals, and any pending below-floor request. */}
                   {dashboard.pricingSummary.cut_floor_bps != null && (
-                    <p className="mt-1 text-sm text-gray-400">{t('consultantContractorDashboard.pricing.cutFloor', { percent: ((dashboard.pricingSummary.cut_floor_bps || 0) / 100).toFixed(2) })}</p>
+                    <p className="mt-1 text-sm text-fg-gray-muted">{t('consultantContractorDashboard.pricing.cutFloor', { percent: ((dashboard.pricingSummary.cut_floor_bps || 0) / 100).toFixed(2) })}</p>
                   )}
                   {dashboard.pricingSummary.effective_cut_bps != null
                     && Number(dashboard.pricingSummary.effective_cut_bps) !== Number(dashboard.pricingSummary.default_oxsteed_cut_bps || 0) && (
-                    <p className="mt-1 text-sm text-yellow-400">{t('consultantContractorDashboard.pricing.cutEffective', { percent: ((dashboard.pricingSummary.effective_cut_bps || 0) / 100).toFixed(2) })}</p>
+                    <p className="mt-1 text-sm text-fg-yellow-muted">{t('consultantContractorDashboard.pricing.cutEffective', { percent: ((dashboard.pricingSummary.effective_cut_bps || 0) / 100).toFixed(2) })}</p>
                   )}
                   {dashboard.pricingSummary.pending_cut_request && (
-                    <p className="mt-1 text-sm text-yellow-400">{t('consultantContractorDashboard.pricing.cutPending', { percent: ((dashboard.pricingSummary.pending_cut_request.requested_cut_bps || 0) / 100).toFixed(2), currentPercent: ((dashboard.pricingSummary.default_oxsteed_cut_bps || 0) / 100).toFixed(2) })}</p>
+                    <p className="mt-1 text-sm text-fg-yellow-muted">{t('consultantContractorDashboard.pricing.cutPending', { percent: ((dashboard.pricingSummary.pending_cut_request.requested_cut_bps || 0) / 100).toFixed(2), currentPercent: ((dashboard.pricingSummary.default_oxsteed_cut_bps || 0) / 100).toFixed(2) })}</p>
                   )}
-                  <p className="mt-1 text-sm text-gray-400">{t('consultantContractorDashboard.pricing.limit', { count: dashboard.pricingSummary.active_referral_limit })}</p>
+                  <p className="mt-1 text-sm text-fg-gray-muted">{t('consultantContractorDashboard.pricing.limit', { count: dashboard.pricingSummary.active_referral_limit })}</p>
                   {dashboard.pricingSummary.active_referral_limit_cap != null && (
-                    <p className="mt-1 text-sm text-gray-400">{t('consultantContractorDashboard.pricing.referralLimitCap', { count: dashboard.pricingSummary.active_referral_limit_cap })}</p>
+                    <p className="mt-1 text-sm text-fg-gray-muted">{t('consultantContractorDashboard.pricing.referralLimitCap', { count: dashboard.pricingSummary.active_referral_limit_cap })}</p>
                   )}
                   {profile.approval_status === 'approved' && user?.id && (
-                    <a href={`/consultants/${user.id}`} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-orange-300 hover:text-orange-200" data-track="ui.c62ffb2364.11">
+                    <a href={`/consultants/${user.id}`} className="mt-3 inline-flex items-center gap-2 text-sm font-semibold text-fg-orange hover:text-fg-orange-strong" data-track="ui.c62ffb2364.11">
                       {t('consultantContractorDashboard.pricing.viewPublic')}
                     </a>
                   )}
@@ -1758,7 +1758,7 @@ export default function ConsultantContractorDashboard() {
               </div>
 
               {payingReferralAccess?.allowed === false && (
-                <p role="status" className="mb-4 text-sm text-orange-200">
+                <p role="status" className="mb-4 text-sm text-fg-orange-strong">
                   {t(payingReferralAccess.unavailable ? 'progressiveAccess.unavailable' : 'progressiveAccess.accessRequired', { ns: 'common' })}
                   {payingReferralAccess.canApply && (
                     <> <Link to="/settings/applications" className="underline" data-track="ui.access.consultant.apply">
@@ -1768,7 +1768,7 @@ export default function ConsultantContractorDashboard() {
                 </p>
               )}
               {loading ? (
-                <div className="rounded-2xl border border-dashed border-gray-700 bg-[#111318] px-4 py-10 text-center text-sm text-gray-400">
+                <div className="rounded-2xl border border-dashed border-gray-700 bg-[#111318] px-4 py-10 text-center text-sm text-fg-gray-muted">
                   {tx('consultantContractorDashboard.pipeline.loading', 'Loading referrals…')}
                 </div>
               ) : referrals.length ? (
@@ -1790,10 +1790,10 @@ export default function ConsultantContractorDashboard() {
               ) : (
                 <div className="rounded-[26px] border border-dashed border-gray-700 bg-[#111318] px-5 py-10 text-center">
                   <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-3xl border border-gray-800 bg-gray-900/80">
-                    <CheckCircle2 className="h-6 w-6 text-gray-400" />
+                    <CheckCircle2 className="h-6 w-6 text-fg-gray-muted" />
                   </div>
                   <h3 className="text-lg font-semibold text-white">{tx('consultantContractorDashboard.pipeline.emptyTitle', 'No assigned referrals yet')}</h3>
-                  <p className="mt-2 text-sm leading-6 text-gray-400">
+                  <p className="mt-2 text-sm leading-6 text-fg-gray-muted">
                     {tx('consultantContractorDashboard.pipeline.emptyDescription', 'Once OxSteed routes a business-launch lead to you, it will appear here with payout split, market context, and next-step tracking.')}
                   </p>
                 </div>
@@ -1806,14 +1806,14 @@ export default function ConsultantContractorDashboard() {
           <section className="mt-5 rounded-[30px] border border-gray-800 bg-[#0d1016] p-5 lg:p-6">
             <div className="mb-5 flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gray-800 bg-gray-900/80">
-                <CalendarClock className="h-5 w-5 text-gray-300" />
+                <CalendarClock className="h-5 w-5 text-fg-gray" />
               </div>
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gray-500">{t('consultantContractorDashboard.sessions.label')}</p>
                 <h2 className="text-2xl font-semibold text-white">{t('consultantContractorDashboard.sessions.title')}</h2>
               </div>
             </div>
-            <p className="mb-4 text-sm leading-6 text-gray-400">{t('consultantContractorDashboard.sessions.description')}</p>
+            <p className="mb-4 text-sm leading-6 text-fg-gray-muted">{t('consultantContractorDashboard.sessions.description')}</p>
             <ConsultantSessionsSection />
           </section>
 
@@ -1823,14 +1823,14 @@ export default function ConsultantContractorDashboard() {
           <section className="mt-5 rounded-[30px] border border-gray-800 bg-[#0d1016] p-5 lg:p-6">
             <div className="mb-5 flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gray-800 bg-gray-900/80">
-                <ClipboardList className="h-5 w-5 text-gray-300" />
+                <ClipboardList className="h-5 w-5 text-fg-gray" />
               </div>
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gray-500">{t('consultantContractorDashboard.engagements.label')}</p>
                 <h2 className="text-2xl font-semibold text-white">{t('consultantContractorDashboard.engagements.title')}</h2>
               </div>
             </div>
-            <p className="mb-4 text-sm leading-6 text-gray-400">{t('consultantContractorDashboard.engagements.description')}</p>
+            <p className="mb-4 text-sm leading-6 text-fg-gray-muted">{t('consultantContractorDashboard.engagements.description')}</p>
             <ConsultantEngagementsSection />
           </section>
 
@@ -1841,14 +1841,14 @@ export default function ConsultantContractorDashboard() {
           <section className="mt-5 rounded-[30px] border border-gray-800 bg-[#0d1016] p-5 lg:p-6">
             <div className="mb-5 flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gray-800 bg-gray-900/80">
-                <TrendingUp className="h-5 w-5 text-gray-300" />
+                <TrendingUp className="h-5 w-5 text-fg-gray" />
               </div>
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gray-500">{t('consultantPractice.label')}</p>
                 <h2 className="text-2xl font-semibold text-white">{t('consultantPractice.title')}</h2>
               </div>
             </div>
-            <p className="mb-4 text-sm leading-6 text-gray-400">{t('consultantPractice.description')}</p>
+            <p className="mb-4 text-sm leading-6 text-fg-gray-muted">{t('consultantPractice.description')}</p>
             <ConsultantPracticeSection />
           </section>
 
@@ -1856,14 +1856,14 @@ export default function ConsultantContractorDashboard() {
           <section className="mt-5 rounded-[30px] border border-gray-800 bg-[#0d1016] p-5 lg:p-6">
             <div className="mb-5 flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gray-800 bg-gray-900/80">
-                <Briefcase className="h-5 w-5 text-gray-300" />
+                <Briefcase className="h-5 w-5 text-fg-gray" />
               </div>
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gray-500">{t('consultantContractorDashboard.portfolio.label')}</p>
                 <h2 className="text-2xl font-semibold text-white">{t('consultantContractorDashboard.portfolio.title')}</h2>
               </div>
             </div>
-            <p className="mb-4 text-sm leading-6 text-gray-400">{t('consultantContractorDashboard.portfolio.description')}</p>
+            <p className="mb-4 text-sm leading-6 text-fg-gray-muted">{t('consultantContractorDashboard.portfolio.description')}</p>
             <PortfolioManager />
           </section>
 
@@ -1876,7 +1876,7 @@ export default function ConsultantContractorDashboard() {
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gray-500">{tx('consultantContractorDashboard.payouts.label', 'Payouts')}</p>
                 <h2 className="text-2xl font-semibold text-white">{tx('consultantContractorDashboard.payouts.title', 'Consulting payouts in OxSteed Credit')}</h2>
-                <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-400">
+                <p className="mt-2 max-w-3xl text-sm leading-6 text-fg-gray-muted">
                   {tx('consultantContractorDashboard.payouts.description', 'When an engagement completes, your share is paid automatically in OxSteed Credit. A payout that cannot move yet stays visible here with its reason until it clears.')}
                 </p>
               </div>
@@ -1887,7 +1887,7 @@ export default function ConsultantContractorDashboard() {
             </div>
 
             {loading ? (
-              <div className="rounded-2xl border border-dashed border-gray-700 bg-[#111318] px-4 py-10 text-center text-sm text-gray-400">
+              <div className="rounded-2xl border border-dashed border-gray-700 bg-[#111318] px-4 py-10 text-center text-sm text-fg-gray-muted">
                 {tx('consultantContractorDashboard.payouts.loading', 'Loading payouts…')}
               </div>
             ) : payouts.length ? (
@@ -1899,7 +1899,7 @@ export default function ConsultantContractorDashboard() {
                         <p className="text-sm font-semibold text-white">
                           {payout.business_name || payout.client_name || tx('consultantContractorDashboard.payouts.unknownEngagement', 'Business-launch engagement')}
                         </p>
-                        <p className="mt-1 text-xs text-gray-400">
+                        <p className="mt-1 text-xs text-fg-gray-muted">
                           {payout.package_selected ? `${payout.package_selected} · ` : ''}
                           {payout.paid_at
                             ? new Date(payout.paid_at).toLocaleDateString()
@@ -1910,22 +1910,22 @@ export default function ConsultantContractorDashboard() {
                         <p className="text-base font-semibold text-white">{centsToCurrency(payout.amount_cents)}</p>
                         <span className={`mt-1 inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
                           payout.status === 'paid'
-                            ? 'border-green-500/30 bg-green-500/10 text-green-200'
+                            ? 'border-green-500/30 bg-green-500/10 text-fg-green-strong'
                             : payout.status === 'parked'
-                              ? 'border-amber-500/30 bg-amber-500/10 text-amber-200'
+                              ? 'border-amber-500/30 bg-amber-500/10 text-fg-amber-strong'
                               : payout.status === 'failed'
-                                ? 'border-red-500/30 bg-red-500/10 text-red-200'
-                                : 'border-gray-600 bg-gray-800/80 text-gray-300'
+                                ? 'border-red-500/30 bg-red-500/10 text-fg-red-strong'
+                                : 'border-gray-600 bg-gray-800/80 text-fg-gray'
                         }`}>
                           {tx(...(PAYOUT_STATUS_LABELS[payout.status] || PAYOUT_STATUS_LABELS.pending))}
                         </span>
                       </div>
                     </div>
                     {(payout.status === 'parked' || payout.status === 'failed') && payout.reason_detail && (
-                      <p className="mt-3 text-sm leading-6 text-amber-100/90">{payout.reason_detail}</p>
+                      <p className="mt-3 text-sm leading-6 text-fg-amber-strong/90">{payout.reason_detail}</p>
                     )}
                     {payout.status === 'pending' && (
-                      <p className="mt-3 text-sm leading-6 text-gray-400">
+                      <p className="mt-3 text-sm leading-6 text-fg-gray-muted">
                         {tx('consultantContractorDashboard.payouts.pendingNote', 'Payment is being processed.')}
                       </p>
                     )}
@@ -1935,10 +1935,10 @@ export default function ConsultantContractorDashboard() {
             ) : (
               <div className="rounded-[26px] border border-dashed border-gray-700 bg-[#111318] px-5 py-10 text-center">
                 <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-3xl border border-gray-800 bg-gray-900/80">
-                  <Wallet className="h-6 w-6 text-gray-400" />
+                  <Wallet className="h-6 w-6 text-fg-gray-muted" />
                 </div>
                 <h3 className="text-lg font-semibold text-white">{tx('consultantContractorDashboard.payouts.emptyTitle', 'No payouts yet')}</h3>
-                <p className="mt-2 text-sm leading-6 text-gray-400">
+                <p className="mt-2 text-sm leading-6 text-fg-gray-muted">
                   {tx('consultantContractorDashboard.payouts.emptyDescription', 'Completed engagements pay out here automatically in OxSteed Credit.')}
                 </p>
               </div>
@@ -1954,7 +1954,7 @@ export default function ConsultantContractorDashboard() {
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gray-500">{tx('consultantContractorDashboard.sessionPayouts.label', 'Session payouts')}</p>
                 <h2 className="text-2xl font-semibold text-white">{tx('consultantContractorDashboard.sessionPayouts.title', 'Session payouts, settled manually')}</h2>
-                <p className="mt-2 max-w-3xl text-sm leading-6 text-gray-400">
+                <p className="mt-2 max-w-3xl text-sm leading-6 text-fg-gray-muted">
                   {tx('consultantContractorDashboard.sessionPayouts.description', 'When a session completes, your share is recorded as a payable. An admin settles it manually after two admins approve it; nothing moves automatically. A pending share is computed, not settled.')}
                 </p>
               </div>
@@ -1965,7 +1965,7 @@ export default function ConsultantContractorDashboard() {
             </div>
 
             {loading ? (
-              <div className="rounded-2xl border border-dashed border-gray-700 bg-[#111318] px-4 py-10 text-center text-sm text-gray-400">
+              <div className="rounded-2xl border border-dashed border-gray-700 bg-[#111318] px-4 py-10 text-center text-sm text-fg-gray-muted">
                 {tx('consultantContractorDashboard.sessionPayouts.loading', 'Loading session payouts…')}
               </div>
             ) : sessionPayouts.length ? (
@@ -1977,7 +1977,7 @@ export default function ConsultantContractorDashboard() {
                         <p className="text-sm font-semibold text-white">
                           {payout.client_name || payout.session_service_tier || tx('consultantContractorDashboard.sessionPayouts.unknownSession', 'Consulting session')}
                         </p>
-                        <p className="mt-1 text-xs text-gray-400">
+                        <p className="mt-1 text-xs text-fg-gray-muted">
                           {payout.paid_at
                             ? new Date(payout.paid_at).toLocaleDateString()
                             : new Date(payout.created_at).toLocaleDateString()}
@@ -1989,15 +1989,15 @@ export default function ConsultantContractorDashboard() {
                         <p className="text-base font-semibold text-white">{payoutMoney(payout.consultant_share_cents, payout.currency_code)}</p>
                         <span className={`mt-1 inline-flex rounded-full border px-2.5 py-1 text-[11px] font-semibold ${
                           payout.status === 'paid'
-                            ? 'border-green-500/30 bg-green-500/10 text-green-200'
-                            : 'border-gray-600 bg-gray-800/80 text-gray-300'
+                            ? 'border-green-500/30 bg-green-500/10 text-fg-green-strong'
+                            : 'border-gray-600 bg-gray-800/80 text-fg-gray'
                         }`}>
                           {tx(`consultantContractorDashboard.sessionPayouts.status.${payout.status === 'paid' ? 'paid' : 'pending'}`, payout.status === 'paid' ? 'Settled' : 'Awaiting settlement')}
                         </span>
                       </div>
                     </div>
                     {payout.status === 'pending' && (
-                      <p className="mt-3 text-sm leading-6 text-gray-400">
+                      <p className="mt-3 text-sm leading-6 text-fg-gray-muted">
                         {tx('consultantContractorDashboard.sessionPayouts.pendingNote', 'Your share is recorded and waiting for an admin to settle it manually.')}
                       </p>
                     )}
@@ -2007,10 +2007,10 @@ export default function ConsultantContractorDashboard() {
             ) : (
               <div className="rounded-[26px] border border-dashed border-gray-700 bg-[#111318] px-5 py-10 text-center">
                 <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-3xl border border-gray-800 bg-gray-900/80">
-                  <Wallet className="h-6 w-6 text-gray-400" />
+                  <Wallet className="h-6 w-6 text-fg-gray-muted" />
                 </div>
                 <h3 className="text-lg font-semibold text-white">{tx('consultantContractorDashboard.sessionPayouts.emptyTitle', 'No session payouts yet')}</h3>
-                <p className="mt-2 text-sm leading-6 text-gray-400">
+                <p className="mt-2 text-sm leading-6 text-fg-gray-muted">
                   {tx('consultantContractorDashboard.sessionPayouts.emptyDescription', 'Completed sessions record your share here, and an admin settles it manually.')}
                 </p>
               </div>
@@ -2020,7 +2020,7 @@ export default function ConsultantContractorDashboard() {
           <section className="mt-5 rounded-[30px] border border-gray-800 bg-[#0d1016] p-5 lg:p-6">
             <div className="mb-5 flex items-center gap-3">
               <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gray-800 bg-gray-900/80">
-                <Building2 className="h-5 w-5 text-gray-300" />
+                <Building2 className="h-5 w-5 text-fg-gray" />
               </div>
               <div>
                 <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gray-500">{tx('consultantContractorDashboard.howItWorks.label', 'How this program works')}</p>
@@ -2031,19 +2031,19 @@ export default function ConsultantContractorDashboard() {
             <div className="grid gap-3 md:grid-cols-3">
               <div className="rounded-[24px] border border-gray-800 bg-[#111318] p-4">
                 <h3 className="text-sm font-semibold text-white">{tx('consultantContractorDashboard.howItWorks.step1Title', '1. Local match')}</h3>
-                <p className="mt-2 text-sm leading-6 text-gray-400">
+                <p className="mt-2 text-sm leading-6 text-fg-gray-muted">
                   {tx('consultantContractorDashboard.howItWorks.step1Body', 'Admins can match a helper or business-launch intake to consultants who cover that country, region, and language.')}
                 </p>
               </div>
               <div className="rounded-[24px] border border-gray-800 bg-[#111318] p-4">
                 <h3 className="text-sm font-semibold text-white">{tx('consultantContractorDashboard.howItWorks.step2Title', '2. Negotiated cut')}</h3>
-                <p className="mt-2 text-sm leading-6 text-gray-400">
+                <p className="mt-2 text-sm leading-6 text-fg-gray-muted">
                   {tx('consultantContractorDashboard.howItWorks.step2Body', 'The agreed OxSteed referral cut is copied onto the lead at assignment time, so your share and the platform share stay locked for that referral.')}
                 </p>
               </div>
               <div className="rounded-[24px] border border-gray-800 bg-[#111318] p-4">
                 <h3 className="text-sm font-semibold text-white">{tx('consultantContractorDashboard.howItWorks.step3Title', '3. Pipeline execution')}</h3>
-                <p className="mt-2 text-sm leading-6 text-gray-400">
+                <p className="mt-2 text-sm leading-6 text-fg-gray-muted">
                   {tx('consultantContractorDashboard.howItWorks.step3Body', 'Use your dashboard to move leads from intro to discovery, proposal, engagement, and completion while keeping OxSteed in the loop.')}
                 </p>
               </div>

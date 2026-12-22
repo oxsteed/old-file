@@ -30,7 +30,7 @@ export default function StepBar({ current, labels }: Props) {
 
       {/* Label row */}
       <div className="flex items-center justify-between mt-3">
-        <span className="text-[11px] font-medium tracking-widest uppercase text-gray-400">
+        <span className="text-[11px] font-medium tracking-widest uppercase text-fg-gray-muted">
           {resolvedLabels[current - 1]}
         </span>
         <span className="text-[11px] text-gray-500">

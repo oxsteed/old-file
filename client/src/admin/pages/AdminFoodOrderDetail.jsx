@@ -59,17 +59,17 @@ function statusTone(status) {
     case 'ready':
     case 'paid':
     case 'refunded':
-      return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
+      return 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald';
     case 'confirmed':
     case 'accepted':
     case 'preparing':
     case 'partially_refunded':
-      return 'border-amber-500/30 bg-amber-500/10 text-amber-300';
+      return 'border-amber-500/30 bg-amber-500/10 text-fg-amber';
     case 'cancelled':
     case 'failed':
-      return 'border-rose-500/30 bg-rose-500/10 text-rose-300';
+      return 'border-rose-500/30 bg-rose-500/10 text-fg-rose';
     default:
-      return 'border-sky-500/30 bg-sky-500/10 text-sky-300';
+      return 'border-sky-500/30 bg-sky-500/10 text-fg-sky';
   }
 }
 
@@ -115,12 +115,12 @@ function SectionCard({ eyebrow, title, detail, icon: Icon, children, className =
     <section className={`rounded-3xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-5 sm:p-6 ${className}`}>
       <div className="flex items-start gap-3">
         {Icon && (
-          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-orange-500/20 bg-orange-500/10 text-orange-300">
+          <span className="mt-0.5 flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-orange-500/20 bg-orange-500/10 text-fg-orange">
             <Icon className="h-4 w-4" />
           </span>
         )}
         <div className="min-w-0">
-          {eyebrow && <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-300">{eyebrow}</p>}
+          {eyebrow && <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-fg-orange">{eyebrow}</p>}
           <h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{title}</h2>
           {detail && <p className="mt-1 text-sm leading-6 text-gray-500">{detail}</p>}
         </div>
@@ -228,7 +228,7 @@ export default function AdminFoodOrderDetail() {
           <ArrowLeft className="h-4 w-4" /> Back to food orders
         </Link>
         <div role="alert" className="rounded-3xl border border-rose-500/30 bg-rose-950/20 p-8 text-center">
-          <XCircle className="mx-auto h-9 w-9 text-rose-400" />
+          <XCircle className="mx-auto h-9 w-9 text-fg-rose-muted" />
           <h1 className="mt-4 text-xl font-semibold text-gray-900 dark:text-white">{ta('notFound')}</h1>
           <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">{error || 'This order may have been removed or you may not have access to it.'}</p>
           <button type="button" onClick={load} className="mt-5 inline-flex items-center gap-2 rounded-xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white hover:bg-orange-400">
@@ -248,7 +248,7 @@ export default function AdminFoodOrderDetail() {
   const guestContact = [order.guest_name, order.guest_phone, order.guest_email].filter(Boolean).join(' · ');
 
   return (
-    <div className="min-h-full bg-gray-50 dark:bg-gray-950 text-gray-100">
+    <div className="min-h-full bg-gray-50 dark:bg-gray-950 text-fg-gray-strong">
       <div className="mx-auto w-full max-w-[1450px] space-y-6 p-4 pb-10 sm:p-6 lg:p-8">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <Link to="/admin/food-orders" className="inline-flex items-center gap-2 text-sm font-semibold text-gray-600 dark:text-gray-400 transition hover:text-gray-900 dark:hover:text-white">
@@ -262,9 +262,9 @@ export default function AdminFoodOrderDetail() {
         <header className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-[#17131d] via-[#111318] to-[#101923] p-5 sm:p-7">
           <div className="flex flex-wrap items-start justify-between gap-5">
             <div className="min-w-0">
-              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-orange-400">{ta('kicker')}</p>
+              <p className="text-[10px] font-bold uppercase tracking-[0.2em] text-fg-orange-muted">{ta('kicker')}</p>
               <h1 className="mt-2 text-2xl font-semibold tracking-tight text-gray-900 dark:text-white sm:text-3xl">Order #{order.id}</h1>
-              <p className="mt-2 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400"><Utensils className="h-4 w-4 text-orange-300" /> {order.restaurant_name || ta('restaurantFallback')}</p>
+              <p className="mt-2 flex items-center gap-2 text-sm text-gray-600 dark:text-gray-400"><Utensils className="h-4 w-4 text-fg-orange" /> {order.restaurant_name || ta('restaurantFallback')}</p>
             </div>
             <div className="flex flex-wrap gap-2">
               <StatusBadge status={order.status}>{humanize(order.status, ta('notProvided'))}</StatusBadge>
@@ -278,12 +278,12 @@ export default function AdminFoodOrderDetail() {
         </header>
 
         {error && (
-          <div role="alert" aria-live="assertive" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/30 bg-rose-950/25 px-4 py-3 text-sm text-rose-300">
+          <div role="alert" aria-live="assertive" className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-rose-500/30 bg-rose-950/25 px-4 py-3 text-sm text-fg-rose">
             <span className="inline-flex items-center gap-2"><AlertTriangle className="h-4 w-4 shrink-0" /> {error}</span>
-            <button type="button" onClick={load} disabled={loading} className="rounded-lg border border-rose-400/30 px-3 py-2 text-xs font-semibold text-rose-200 hover:bg-rose-500/10 disabled:opacity-50">{ta('retry')}</button>
+            <button type="button" onClick={load} disabled={loading} className="rounded-lg border border-rose-400/30 px-3 py-2 text-xs font-semibold text-fg-rose-strong hover:bg-rose-500/10 disabled:opacity-50">{ta('retry')}</button>
           </div>
         )}
-        {notice && <div role="status" aria-live="polite" className="flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-950/25 px-4 py-3 text-sm text-emerald-300"><CheckCircle2 className="h-4 w-4 shrink-0" /> {notice}</div>}
+        {notice && <div role="status" aria-live="polite" className="flex items-center gap-2 rounded-2xl border border-emerald-500/30 bg-emerald-950/25 px-4 py-3 text-sm text-fg-emerald"><CheckCircle2 className="h-4 w-4 shrink-0" /> {notice}</div>}
 
         <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
           <MetricCard icon={CircleDollarSign} label="Order total" value={formatMoney(order.total_cents, currency)} detail={currency} />
@@ -303,7 +303,7 @@ export default function AdminFoodOrderDetail() {
                   <div className="divide-y divide-gray-200 dark:divide-gray-800">
                     {items.map((item) => (
                       <div key={item.id} className="grid gap-2 px-4 py-4 sm:grid-cols-[minmax(0,1fr)_80px_130px] sm:items-center sm:gap-4">
-                        <div className="min-w-0"><p className="truncate text-sm font-semibold text-gray-100">{item.name || ta('unnamedItem')}</p>{item.description && <p className="mt-1 truncate text-xs text-gray-500">{item.description}</p>}</div>
+                        <div className="min-w-0"><p className="truncate text-sm font-semibold text-fg-gray-strong">{item.name || ta('unnamedItem')}</p>{item.description && <p className="mt-1 truncate text-xs text-gray-500">{item.description}</p>}</div>
                         <p className="text-xs text-gray-500"><span className="sm:hidden">Qty </span>{item.quantity || 0}</p>
                         <p className="text-sm font-semibold text-gray-700 dark:text-gray-200 sm:text-right">{formatMoney(item.price_cents, currency)}</p>
                       </div>
@@ -337,12 +337,12 @@ export default function AdminFoodOrderDetail() {
             {canRefund ? (
               <section className="rounded-3xl border border-amber-500/25 bg-gradient-to-br from-amber-950/25 to-[#111318] p-5 sm:p-6">
                 <div className="flex items-start gap-3">
-                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-500/25 bg-amber-500/10 text-amber-300"><RotateCcw className="h-4 w-4" /></span>
-                  <div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-amber-300">{ta('financialAction')}</p><h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{ta('refundTitle')}</h2><p className="mt-1 text-sm leading-6 text-gray-600 dark:text-gray-400">{ta('refundWarning')}</p></div>
+                  <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-amber-500/25 bg-amber-500/10 text-fg-amber"><RotateCcw className="h-4 w-4" /></span>
+                  <div><p className="text-[10px] font-bold uppercase tracking-[0.2em] text-fg-amber">{ta('financialAction')}</p><h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{ta('refundTitle')}</h2><p className="mt-1 text-sm leading-6 text-gray-600 dark:text-gray-400">{ta('refundWarning')}</p></div>
                 </div>
                 <div className="mt-5 space-y-4">
                   <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Partial refund amount <span className="font-normal text-gray-500">(cents, optional)</span><input type="number" min="1" max={order.total_cents} step="1" inputMode="numeric" value={refundAmount} onChange={(event) => setRefundAmount(event.target.value)} placeholder={`Leave blank for full refund (${order.total_cents} cents)`} className="mt-2 w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white placeholder:text-gray-600 outline-none focus:border-amber-400" /></label>
-                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Reason <span className="text-amber-300">*</span><textarea value={refundReason} onChange={(event) => setRefundReason(event.target.value)} rows={4} maxLength={500} placeholder="Explain why this refund is being issued" className="mt-2 w-full resize-y rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white placeholder:text-gray-600 outline-none focus:border-amber-400" /></label>
+                  <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Reason <span className="text-fg-amber">*</span><textarea value={refundReason} onChange={(event) => setRefundReason(event.target.value)} rows={4} maxLength={500} placeholder="Explain why this refund is being issued" className="mt-2 w-full resize-y rounded-xl border border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 px-3 py-3 text-sm text-gray-900 dark:text-white placeholder:text-gray-600 outline-none focus:border-amber-400" /></label>
                   <button type="button" onClick={handleRefund} disabled={refunding} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-3 text-sm font-semibold text-gray-950 transition hover:bg-amber-400 disabled:cursor-not-allowed disabled:opacity-50">{refunding ? <Loader2 className="h-4 w-4 animate-spin" /> : <RotateCcw className="h-4 w-4" />}{refunding ? ta('processingRefund') : ta('issueRefund')}</button>
                 </div>
               </section>

@@ -287,7 +287,7 @@ export default function LearnAiSuggestionsAdmin() {
       <div className="flex items-center justify-between gap-4 flex-wrap">
         <div>
           <h1 className="text-2xl font-900 text-gray-900 dark:text-white flex items-center gap-2">
-            <Sparkles size={22} className="text-orange-500" />
+            <Sparkles size={22} className="text-fg-orange-muted" />
             {t('adminLearnAi.title', { defaultValue: 'AI Suggestions' })}
           </h1>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
@@ -312,7 +312,7 @@ export default function LearnAiSuggestionsAdmin() {
       <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 p-5 space-y-4">
         <div>
           <h2 className="text-sm font-800 text-gray-900 dark:text-white flex items-center gap-1.5">
-            <Sparkles size={14} className="text-orange-500" />
+            <Sparkles size={14} className="text-fg-orange-muted" />
             {t('adminLearnAi.analyzeTitle', { defaultValue: 'Analyze a guide with AI' })}
           </h2>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
@@ -360,7 +360,7 @@ export default function LearnAiSuggestionsAdmin() {
 
       {/* Filter bar */}
       <div className="flex items-center gap-2 flex-wrap">
-        <Filter size={14} className="text-gray-400" />
+        <Filter size={14} className="text-fg-gray-muted" />
         {STATUS_OPTIONS.map((s) => (
           <button
             key={s}
@@ -385,7 +385,7 @@ export default function LearnAiSuggestionsAdmin() {
             <option key={g.id} value={g.id}>{g.title}</option>
           ))}
         </select>
-        <span className="ml-auto text-xs text-gray-400">
+        <span className="ml-auto text-xs text-fg-gray-muted">
           {t('adminLearnAi.totalCount', { defaultValue: '{{count}} suggestions', count: total })}
         </span>
       </div>
@@ -399,12 +399,12 @@ export default function LearnAiSuggestionsAdmin() {
 
       {/* Suggestions list */}
       {loading && suggestions.length === 0 ? (
-        <div className="flex items-center justify-center py-12 text-gray-400">
+        <div className="flex items-center justify-center py-12 text-fg-gray-muted">
           <RefreshCw size={18} className="animate-spin mr-2" />
           {t('adminLearnAi.loading', { defaultValue: 'Loading suggestions…' })}
         </div>
       ) : !error && suggestions.length === 0 ? (
-        <div className="text-center py-14 text-gray-400">
+        <div className="text-center py-14 text-fg-gray-muted">
           <Sparkles size={36} className="mx-auto mb-3 opacity-40" />
           <p className="font-600">
             {status === 'all'
@@ -465,7 +465,7 @@ export default function LearnAiSuggestionsAdmin() {
                   <StatusBadge status={sug.status} />
 
                   {/* Chevron */}
-                  <span className="text-gray-400">
+                  <span className="text-fg-gray-muted">
                     {isOpen ? <ChevronUp size={15} /> : <ChevronDown size={15} />}
                   </span>
                 </button>

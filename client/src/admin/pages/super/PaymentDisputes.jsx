@@ -131,7 +131,7 @@ export default function PaymentDisputes() {
       <h1 className="text-white text-xl font-bold mb-1">
         {t('adminMoneyDisputes.title')}
       </h1>
-      <p className="text-gray-400 text-sm mb-4">
+      <p className="text-fg-gray-muted text-sm mb-4">
         {t('adminMoneyDisputes.subtitle')}
       </p>
 
@@ -141,24 +141,24 @@ export default function PaymentDisputes() {
             key={key}
             type="button"
             onClick={() => { setStatus(key); setSelected(null); }}
-            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${status === key ? 'bg-orange-500 text-white' : 'bg-slate-800 text-gray-300 hover:bg-slate-700'}`}
+            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${status === key ? 'bg-orange-500 text-white' : 'bg-slate-800 text-fg-gray hover:bg-slate-700'}`}
           >
             {t(`adminMoneyDisputes.status.${key}`)}
           </button>
         ))}
       </div>
 
-      {loading && <p className="text-gray-400">{t('common.loading')}</p>}
+      {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
       {loadError && !loading && (
         <AdminErrorState message={serverErrorMessage(loadError, t('adminMoneyDisputes.loadFailed'))} onRetry={reload} />
       )}
       {actionError && (
-        <div className="mb-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+        <div className="mb-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
           {actionError}
         </div>
       )}
       {notice && (
-        <div className="mb-4 rounded border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
+        <div className="mb-4 rounded border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-fg-amber">
           {notice}
         </div>
       )}
@@ -182,7 +182,7 @@ export default function PaymentDisputes() {
                       {' · '}
                       {t(`adminMoneyDisputes.status.${dispute.status}`)}
                     </p>
-                    <p className="text-gray-400 text-sm mt-1">
+                    <p className="text-fg-gray-muted text-sm mt-1">
                       {dispute.user_name || dispute.user_email || t('adminMoneyDisputes.unknownFiler')}
                       {dispute.user_email && dispute.user_name ? ` (${dispute.user_email})` : ''}
                       {' · '}
@@ -190,7 +190,7 @@ export default function PaymentDisputes() {
                       {dispute.source_id ? ` ${dispute.source_id}` : ''}
                       {dispute.transaction_reference ? ` · ${dispute.transaction_reference}` : ''}
                     </p>
-                    <p className="text-gray-400 text-sm">
+                    <p className="text-fg-gray-muted text-sm">
                       {t('adminMoneyDisputes.reason', { reason: dispute.reason })}
                       {' · '}
                       {t('adminMoneyDisputes.requested', {
@@ -201,10 +201,10 @@ export default function PaymentDisputes() {
                       {dispute.support_ticket_number ? ` · ${t('adminMoneyDisputes.ticket', { ticket: dispute.support_ticket_number })}` : ''}
                     </p>
                     {dispute.details && (
-                      <p className="text-gray-300 text-sm mt-2">{dispute.details}</p>
+                      <p className="text-fg-gray text-sm mt-2">{dispute.details}</p>
                     )}
                     {lastDecision && (
-                      <p className="text-gray-400 text-sm mt-1">
+                      <p className="text-fg-gray-muted text-sm mt-1">
                         {t('adminMoneyDisputes.lastDecision', { note: lastDecision.note || '' })}
                         {lastDecision.noRefundReason ? ` · ${t('adminMoneyDisputes.noRefundReasonShown', { reason: lastDecision.noRefundReason })}` : ''}
                         {lastDecision.refundReference ? ` · ${t('adminMoneyDisputes.refundReferenceShown', { reference: lastDecision.refundReference })}` : ''}
@@ -225,7 +225,7 @@ export default function PaymentDisputes() {
                 {isSelected && (
                   <div className="mt-4 border-t border-slate-700 pt-4 space-y-3">
                     <h2 className="text-white font-semibold text-sm">{t('adminMoneyDisputes.decideTitle')}</h2>
-                    <label className="block text-sm text-gray-300">
+                    <label className="block text-sm text-fg-gray">
                       {t('adminMoneyDisputes.statusLabel')}
                       <select
                         value={decisionStatus}
@@ -237,7 +237,7 @@ export default function PaymentDisputes() {
                         ))}
                       </select>
                     </label>
-                    <label className="block text-sm text-gray-300">
+                    <label className="block text-sm text-fg-gray">
                       {t('adminMoneyDisputes.noteLabel')}
                       <textarea
                         value={note}
@@ -247,7 +247,7 @@ export default function PaymentDisputes() {
                         className="mt-1 block w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-white"
                       />
                     </label>
-                    <label className="block text-sm text-gray-300">
+                    <label className="block text-sm text-fg-gray">
                       {t('adminMoneyDisputes.refundReferenceLabel')}
                       <input
                         type="text"
@@ -257,7 +257,7 @@ export default function PaymentDisputes() {
                         className="mt-1 block w-full rounded-lg bg-slate-800 border border-slate-700 px-3 py-2 text-white"
                       />
                     </label>
-                    <label className="block text-sm text-gray-300">
+                    <label className="block text-sm text-fg-gray">
                       {t('adminMoneyDisputes.noRefundReasonLabel')}
                       <input
                         type="text"
@@ -268,7 +268,7 @@ export default function PaymentDisputes() {
                       />
                     </label>
                     {closingNeedsRefundOrReason && (
-                      <p className="text-sm text-amber-300">{t('adminMoneyDisputes.closureNeedsRefundOrReason')}</p>
+                      <p className="text-sm text-fg-amber">{t('adminMoneyDisputes.closureNeedsRefundOrReason')}</p>
                     )}
                     <button
                       type="button"
@@ -292,16 +292,16 @@ export default function PaymentDisputes() {
             type="button"
             onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
             disabled={offset === 0}
-            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 text-gray-300 disabled:opacity-50"
+            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 text-fg-gray disabled:opacity-50"
           >
             {t('adminMoneyDisputes.prev')}
           </button>
-          <span className="text-gray-400 text-sm">{t('adminMoneyDisputes.pageInfo', { count: disputes.length, total })}</span>
+          <span className="text-fg-gray-muted text-sm">{t('adminMoneyDisputes.pageInfo', { count: disputes.length, total })}</span>
           <button
             type="button"
             onClick={() => setOffset(offset + PAGE_SIZE)}
             disabled={!hasMore}
-            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 text-gray-300 disabled:opacity-50"
+            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 text-fg-gray disabled:opacity-50"
           >
             {t('adminMoneyDisputes.next')}
           </button>

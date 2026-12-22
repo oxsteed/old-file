@@ -52,7 +52,7 @@ const btnCls =
 const dangerBtnCls =
   'inline-flex items-center gap-2 rounded-lg bg-red-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-red-500 disabled:opacity-50';
 const ghostBtnCls =
-  'inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-1.5 text-xs font-medium text-gray-300 hover:bg-neutral-700 disabled:opacity-50';
+  'inline-flex items-center gap-2 rounded-lg border border-neutral-700 bg-neutral-800 px-3 py-1.5 text-xs font-medium text-fg-gray hover:bg-neutral-700 disabled:opacity-50';
 const tabCls = (active) =>
   `flex items-center gap-2 rounded-lg px-4 py-2 text-sm font-medium ${
     active ? 'bg-blue-600 text-white' : 'bg-neutral-800 text-gray-700 dark:text-gray-300 hover:bg-neutral-700'
@@ -77,11 +77,11 @@ function StatusBadge({ status }) {
   const statusLabel = useStatusLabel();
   const colors = {
     draft: 'bg-neutral-700 text-gray-700 dark:text-gray-300',
-    active: 'bg-green-900 text-green-300',
+    active: 'bg-green-900 text-fg-green',
     retired: 'bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300',
-    expired: 'bg-yellow-900 text-yellow-300',
-    terminated: 'bg-red-900 text-red-300',
-    pending: 'bg-yellow-900 text-yellow-300',
+    expired: 'bg-yellow-900 text-fg-yellow',
+    terminated: 'bg-red-900 text-fg-red',
+    pending: 'bg-yellow-900 text-fg-yellow',
   };
   return (
     <span className={`px-2 py-0.5 text-xs rounded-full font-medium ${colors[status] || colors.draft}`}>
@@ -96,7 +96,7 @@ function Modal({ title, icon: Icon, onClose, children }) {
       <div className="w-full max-w-lg bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-2xl shadow-2xl max-h-[92vh] overflow-y-auto">
         <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-800">
           <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-            {Icon && <Icon size={16} className="text-blue-400" />}
+            {Icon && <Icon size={16} className="text-fg-blue-muted" />}
             {title}
           </h2>
           <button type="button" onClick={onClose} className="text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-white" aria-label="Close">
@@ -179,7 +179,7 @@ function PoliciesTab() {
           <Field label={t(tKey('effectiveFrom'), 'Effective from (optional)')}>
             <input type="date" className={inputCls} value={form.effective_from} onChange={(e) => setForm({ ...form, effective_from: e.target.value })} />
           </Field>
-          {saveError && <p className="text-sm text-red-400">{saveError}</p>}
+          {saveError && <p className="text-sm text-fg-red-muted">{saveError}</p>}
           <button type="submit" className={btnCls} disabled={saving}>
             {saving ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
             {t(tKey('createPolicy'), 'Create policy')}
@@ -295,7 +295,7 @@ function PolicyEditModal({ policy, onClose, onSaved }) {
           </Field>
         </div>
         <p className="text-xs text-gray-500">{t(tKey('versionNote'), 'Saving creates a new version; the old text stays in the audit trail.')}</p>
-        {saveError && <p className="text-sm text-red-400">{saveError}</p>}
+        {saveError && <p className="text-sm text-fg-red-muted">{saveError}</p>}
         <div className="flex gap-2">
           <button type="submit" className={btnCls} disabled={saving}>
             {saving ? <Loader2 size={16} className="animate-spin" /> : null}
@@ -405,7 +405,7 @@ function ContractsTab() {
           <Field label={t(tKey('notes'), 'Notes (optional)')}>
             <textarea className={inputCls} rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
           </Field>
-          {saveError && <p className="text-sm text-red-400">{saveError}</p>}
+          {saveError && <p className="text-sm text-fg-red-muted">{saveError}</p>}
           <button type="submit" className={btnCls} disabled={saving}>
             {saving ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
             {t(tKey('createContract'), 'Record contract')}
@@ -556,7 +556,7 @@ function ContractEditModal({ contract, onClose, onSaved }) {
         <Field label={t(tKey('notes'), 'Notes (optional)')}>
           <textarea className={inputCls} rows={3} value={form.notes} onChange={(e) => setForm({ ...form, notes: e.target.value })} />
         </Field>
-        {saveError && <p className="text-sm text-red-400">{saveError}</p>}
+        {saveError && <p className="text-sm text-fg-red-muted">{saveError}</p>}
         <div className="flex gap-2">
           <button type="submit" className={btnCls} disabled={saving}>
             {saving ? <Loader2 size={16} className="animate-spin" /> : null}
@@ -577,7 +577,7 @@ function PrivacyTab() {
     <div className="grid gap-6 lg:grid-cols-2">
       <div className="rounded-xl border border-neutral-800 bg-neutral-900/60 p-5">
         <h2 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-          <ShieldCheck size={16} className="text-green-400" />
+          <ShieldCheck size={16} className="text-fg-green-muted" />
           {t(tKey('privacyTitle'), 'Privacy requests (CCPA / DSR)')}
         </h2>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
@@ -720,7 +720,7 @@ function AccessTab() {
             {' | '}{t(tKey('expiresCol'), 'Expires')}: {ts(g.expires_at)}
           </p>
           {g.status === 'revoked' && g.revoke_reason && (
-            <p className="mt-1 text-xs text-red-400/80">{t(tKey('revokeReasonLabel'), 'Revocation reason')}: {g.revoke_reason}</p>
+            <p className="mt-1 text-xs text-fg-red-muted/80">{t(tKey('revokeReasonLabel'), 'Revocation reason')}: {g.revoke_reason}</p>
           )}
         </div>
         <div className="flex gap-2 shrink-0">
@@ -760,7 +760,7 @@ function AccessTab() {
       <div className="grid gap-6 lg:grid-cols-5">
         <div className="lg:col-span-2 rounded-xl border border-neutral-800 bg-neutral-900/60 p-5 h-fit">
           <h2 className="text-base font-semibold text-gray-900 dark:text-white flex items-center gap-2">
-            <KeyRound size={16} className="text-amber-400" />
+            <KeyRound size={16} className="text-fg-amber-muted" />
             {t(tKey('requestAccess'), 'Request investigation access')}
           </h2>
           <p className="mt-1 text-xs text-gray-500">
@@ -791,7 +791,7 @@ function AccessTab() {
                 <input type="datetime-local" className={inputCls} value={form.expires_at} max={maxExpiry} onChange={(e) => setForm({ ...form, expires_at: e.target.value })} />
               </Field>
             </div>
-            {saveError && <p className="text-sm text-red-400">{saveError}</p>}
+            {saveError && <p className="text-sm text-fg-red-muted">{saveError}</p>}
             <button type="submit" className={btnCls} disabled={saving}>
               {saving ? <Loader2 size={16} className="animate-spin" /> : <Plus size={16} />}
               {t(tKey('requestSubmit'), 'Submit request')}
@@ -816,13 +816,13 @@ function AccessTab() {
             <div className="mt-4 space-y-4">
               {pending.length > 0 && (
                 <div>
-                  <h3 className="text-sm font-medium text-yellow-300">{t(tKey('pendingGrants'), 'Pending approval')}</h3>
+                  <h3 className="text-sm font-medium text-fg-yellow">{t(tKey('pendingGrants'), 'Pending approval')}</h3>
                   <div className="mt-2 space-y-3">{pending.map(grantCard)}</div>
                 </div>
               )}
               {active.length > 0 && (
                 <div>
-                  <h3 className="text-sm font-medium text-green-300">{t(tKey('activeGrants'), 'Active grants')}</h3>
+                  <h3 className="text-sm font-medium text-fg-green">{t(tKey('activeGrants'), 'Active grants')}</h3>
                   <div className="mt-2 space-y-3">{active.map(grantCard)}</div>
                 </div>
               )}

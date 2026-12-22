@@ -29,8 +29,8 @@ function SettingsTabs({ activeTab, setActiveTab }) {
             onClick={() => setActiveTab(tab.id)}
             className={`flex items-center gap-2 px-4 py-3 border-b-2 transition ${
               activeTab === tab.id
-                ? 'border-orange-500 text-orange-400'
-                : 'border-transparent text-gray-400 hover:text-gray-300'
+                ? 'border-orange-500 text-fg-orange-muted'
+                : 'border-transparent text-fg-gray-muted hover:text-fg-gray'
             }`}
           >
             <Icon size={18} />
@@ -60,7 +60,7 @@ function GeneralSettings({ settings, onUpdate }) {
   return (
     <div className="space-y-6">
       <div>
-        <label className="block text-gray-400 text-sm mb-2">{t('adminSupportSettings.companyName')}</label>
+        <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportSettings.companyName')}</label>
         <input
           type="text"
           value={formData.company_name}
@@ -72,7 +72,7 @@ function GeneralSettings({ settings, onUpdate }) {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label className="block text-gray-400 text-sm mb-2">{t('adminSupportSettings.supportEmail')}</label>
+          <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportSettings.supportEmail')}</label>
           <input
             type="email"
             value={formData.support_email}
@@ -83,7 +83,7 @@ function GeneralSettings({ settings, onUpdate }) {
         </div>
 
         <div>
-          <label className="block text-gray-400 text-sm mb-2">{t('adminSupportSettings.supportPhone')}</label>
+          <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportSettings.supportPhone')}</label>
           <input
             type="tel"
             value={formData.support_phone}
@@ -96,7 +96,7 @@ function GeneralSettings({ settings, onUpdate }) {
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div>
-          <label className="block text-gray-400 text-sm mb-2">{t('adminSupportSettings.timezone')}</label>
+          <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportSettings.timezone')}</label>
           <select
             value={formData.timezone}
             onChange={e => setFormData({ ...formData, timezone: e.target.value })}
@@ -112,7 +112,7 @@ function GeneralSettings({ settings, onUpdate }) {
         </div>
 
         <div>
-          <label className="block text-gray-400 text-sm mb-2">{t('adminSupportSettings.defaultLanguage')}</label>
+          <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportSettings.defaultLanguage')}</label>
           <select
             value={formData.language}
             onChange={e => setFormData({ ...formData, language: e.target.value })}
@@ -167,7 +167,7 @@ function NotificationSettings({ settings, onUpdate }) {
             onChange={e => setFormData({ ...formData, email_notifications: e.target.checked })}
             className="w-4 h-4 accent-orange-500"
           />
-          <span className="text-gray-300">{t('adminSupportSettings.emailNotifications')}</span>
+          <span className="text-fg-gray">{t('adminSupportSettings.emailNotifications')}</span>
         </label>
 
         <label className="flex items-center gap-3 cursor-pointer">
@@ -177,7 +177,7 @@ function NotificationSettings({ settings, onUpdate }) {
             onChange={e => setFormData({ ...formData, sms_notifications: e.target.checked })}
             className="w-4 h-4 accent-orange-500"
           />
-          <span className="text-gray-300">{t('adminSupportSettings.smsNotifications')}</span>
+          <span className="text-fg-gray">{t('adminSupportSettings.smsNotifications')}</span>
         </label>
 
         <label className="flex items-center gap-3 cursor-pointer">
@@ -187,7 +187,7 @@ function NotificationSettings({ settings, onUpdate }) {
             onChange={e => setFormData({ ...formData, in_app_notifications: e.target.checked })}
             className="w-4 h-4 accent-orange-500"
           />
-          <span className="text-gray-300">{t('adminSupportSettings.inAppNotifications')}</span>
+          <span className="text-fg-gray">{t('adminSupportSettings.inAppNotifications')}</span>
         </label>
       </div>
 
@@ -201,7 +201,7 @@ function NotificationSettings({ settings, onUpdate }) {
             onChange={e => setFormData({ ...formData, notify_on_escalation: e.target.checked })}
             className="w-4 h-4 accent-orange-500"
           />
-          <span className="text-gray-300">{t('adminSupportSettings.notifyOnEscalation')}</span>
+          <span className="text-fg-gray">{t('adminSupportSettings.notifyOnEscalation')}</span>
         </label>
 
         <label className="flex items-center gap-3 cursor-pointer">
@@ -211,7 +211,7 @@ function NotificationSettings({ settings, onUpdate }) {
             onChange={e => setFormData({ ...formData, notify_on_assignment: e.target.checked })}
             className="w-4 h-4 accent-orange-500"
           />
-          <span className="text-gray-300">{t('adminSupportSettings.notifyOnAssignment')}</span>
+          <span className="text-fg-gray">{t('adminSupportSettings.notifyOnAssignment')}</span>
         </label>
 
         <label className="flex items-center gap-3 cursor-pointer">
@@ -221,7 +221,7 @@ function NotificationSettings({ settings, onUpdate }) {
             onChange={e => setFormData({ ...formData, daily_digest: e.target.checked })}
             className="w-4 h-4 accent-orange-500"
           />
-          <span className="text-gray-300">{t('adminSupportSettings.dailyDigestEmail')}</span>
+          <span className="text-fg-gray">{t('adminSupportSettings.dailyDigestEmail')}</span>
         </label>
       </div>
 
@@ -255,7 +255,7 @@ function IntegrationSettings({ settings, onUpdate }) {
     <div className="space-y-6">
       <div className="bg-gray-700 rounded-lg p-4">
         <div className="flex items-center gap-2 mb-3">
-          <MessageSquare size={16} className="text-blue-400" />
+          <MessageSquare size={16} className="text-fg-blue-muted" />
           <h3 className="text-white font-semibold">{t('adminSupportSettings.slackIntegration')}</h3>
         </div>
         <input
@@ -266,12 +266,12 @@ function IntegrationSettings({ settings, onUpdate }) {
           className="w-full px-4 py-2 bg-gray-600 border border-gray-500 rounded-lg text-white
                      focus:outline-none focus:border-orange-500 text-sm"
         />
-        <p className="text-gray-400 text-xs mt-2">{t('adminSupportSettings.slackWebhookHint')}</p>
+        <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportSettings.slackWebhookHint')}</p>
       </div>
 
       <div className="bg-gray-700 rounded-lg p-4">
         <div className="flex items-center gap-2 mb-3">
-          <Link2 size={16} className="text-purple-400" />
+          <Link2 size={16} className="text-fg-purple-muted" />
           <h3 className="text-white font-semibold">{t('adminSupportSettings.zapierIntegration')}</h3>
         </div>
         <input
@@ -282,12 +282,12 @@ function IntegrationSettings({ settings, onUpdate }) {
           className="w-full px-4 py-2 bg-gray-600 border border-gray-500 rounded-lg text-white
                      focus:outline-none focus:border-orange-500 text-sm"
         />
-        <p className="text-gray-400 text-xs mt-2">{t('adminSupportSettings.zapierWebhookHint')}</p>
+        <p className="text-fg-gray-muted text-xs mt-2">{t('adminSupportSettings.zapierWebhookHint')}</p>
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
         <div className="bg-gray-700 rounded-lg p-4">
-          <label className="block text-gray-300 text-sm font-semibold mb-2">
+          <label className="block text-fg-gray text-sm font-semibold mb-2">
             <Mail size={14} className="inline mr-2" />
             {t('adminSupportSettings.emailProvider')}
           </label>
@@ -304,7 +304,7 @@ function IntegrationSettings({ settings, onUpdate }) {
         </div>
 
         <div className="bg-gray-700 rounded-lg p-4">
-          <label className="block text-gray-300 text-sm font-semibold mb-2">
+          <label className="block text-fg-gray text-sm font-semibold mb-2">
             <MessageSquare size={14} className="inline mr-2" />
             {t('adminSupportSettings.smsProvider')}
           </label>
@@ -357,12 +357,12 @@ function AutomationSettings({ settings, onUpdate }) {
             onChange={e => setFormData({ ...formData, auto_response_enabled: e.target.checked })}
             className="w-4 h-4 accent-orange-500"
           />
-          <span className="text-gray-300 font-semibold">{t('adminSupportSettings.enableAutoResponse')}</span>
+          <span className="text-fg-gray font-semibold">{t('adminSupportSettings.enableAutoResponse')}</span>
         </label>
 
         {formData.auto_response_enabled && (
           <div>
-            <label className="block text-gray-400 text-sm mb-2">{t('adminSupportSettings.autoResponseMessage')}</label>
+            <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportSettings.autoResponseMessage')}</label>
             <textarea
               value={formData.auto_response_message}
               onChange={e => setFormData({ ...formData, auto_response_message: e.target.value })}
@@ -382,7 +382,7 @@ function AutomationSettings({ settings, onUpdate }) {
             onChange={e => setFormData({ ...formData, auto_assign_enabled: e.target.checked })}
             className="w-4 h-4 accent-orange-500"
           />
-          <span className="text-gray-300">{t('adminSupportSettings.enableAutoAssignment')}</span>
+          <span className="text-fg-gray">{t('adminSupportSettings.enableAutoAssignment')}</span>
         </label>
 
         <label className="flex items-center gap-3 cursor-pointer">
@@ -392,12 +392,12 @@ function AutomationSettings({ settings, onUpdate }) {
             onChange={e => setFormData({ ...formData, skill_based_routing: e.target.checked })}
             className="w-4 h-4 accent-orange-500"
           />
-          <span className="text-gray-300">{t('adminSupportSettings.skillBasedRouting')}</span>
+          <span className="text-fg-gray">{t('adminSupportSettings.skillBasedRouting')}</span>
         </label>
       </div>
 
       <div className="bg-gray-700 rounded-lg p-4">
-        <label className="block text-gray-400 text-sm mb-2">{t('adminSupportSettings.autoCloseAfterDays')}</label>
+        <label className="block text-fg-gray-muted text-sm mb-2">{t('adminSupportSettings.autoCloseAfterDays')}</label>
         <input
           type="number"
           value={formData.auto_close_after_days}
@@ -485,7 +485,7 @@ function WorkingHoursSettings({ settings, onUpdate }) {
             <div key={day} className="bg-gray-700 rounded-lg p-4">
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-white font-semibold capitalize">{t(DAY_LABEL_KEYS[day])}</h3>
-                <label className="flex items-center gap-2 text-xs text-gray-400 cursor-pointer">
+                <label className="flex items-center gap-2 text-xs text-fg-gray-muted cursor-pointer">
                   <input
                     type="checkbox"
                     checked={isOpen}
@@ -505,7 +505,7 @@ function WorkingHoursSettings({ settings, onUpdate }) {
                                focus:outline-none focus:border-orange-500 disabled:opacity-40"
                     disabled={!isOpen}
                   />
-                  <span className="text-gray-400">{t('adminSupportSettings.dayTo')}</span>
+                  <span className="text-fg-gray-muted">{t('adminSupportSettings.dayTo')}</span>
                   <input
                     type="time"
                     value={end}
@@ -611,16 +611,16 @@ export default function SupportSettingsPage() {
       <div className="flex items-start justify-between mb-8">
         <div>
           <h1 className="text-white font-bold text-3xl mb-2 flex items-center gap-2">
-            <Settings size={28} className="text-orange-400" />
+            <Settings size={28} className="text-fg-orange-muted" />
             {t('adminSupportSettings.pageTitle')}
           </h1>
-          <p className="text-gray-400 text-sm">{t('adminSupportSettings.pageSubtitle')}</p>
+          <p className="text-fg-gray-muted text-sm">{t('adminSupportSettings.pageSubtitle')}</p>
         </div>
         {saveStatus && (
           <div className={`flex items-center gap-2 px-4 py-2 rounded-lg ${
             saveStatus === 'success'
-              ? 'bg-green-900/30 text-green-400'
-              : 'bg-red-900/30 text-red-400'
+              ? 'bg-green-900/30 text-fg-green-muted'
+              : 'bg-red-900/30 text-fg-red-muted'
           }`}>
             {saveStatus === 'success' ? <CheckCircle size={18} /> : <AlertCircle size={18} />}
             {saveStatus === 'success' ? t('adminSupportSettings.savedSuccessfully') : t('adminSupportSettings.saveError')}

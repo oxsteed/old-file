@@ -10,11 +10,11 @@ import { useAbortableFetch } from '../lib/useAbortableFetch';
 // Server: GET /api/provider-health (admin + manage_operations).
 
 const STATUS_TONE = {
-  ok: 'border-emerald-700/60 bg-emerald-950/40 text-emerald-300',
-  degraded: 'border-amber-700/60 bg-amber-950/40 text-amber-300',
-  down: 'border-red-700/60 bg-red-950/40 text-red-300',
+  ok: 'border-emerald-700/60 bg-emerald-950/40 text-fg-emerald',
+  degraded: 'border-amber-700/60 bg-amber-950/40 text-fg-amber',
+  down: 'border-red-700/60 bg-red-950/40 text-fg-red',
   not_configured: 'border-gray-300 dark:border-gray-700 bg-white/60 dark:bg-gray-900/60 text-gray-600 dark:text-gray-400',
-  unknown: 'border-sky-700/60 bg-sky-950/40 text-sky-300',
+  unknown: 'border-sky-700/60 bg-sky-950/40 text-fg-sky',
 };
 
 const STATUS_ICON = {
@@ -26,9 +26,9 @@ const STATUS_ICON = {
 };
 
 const CIRCUIT_TONE = {
-  closed: 'text-emerald-300',
-  open: 'text-red-300',
-  half_open: 'text-amber-300',
+  closed: 'text-fg-emerald',
+  open: 'text-fg-red',
+  half_open: 'text-fg-amber',
 };
 
 function StatusPill({ status, t }) {
@@ -103,7 +103,7 @@ function ProviderCard({ provider, t, onResetCircuit, resetting }) {
           {(provider.capabilities || []).map((cap) => (
             <li key={cap.id} className="px-4 py-3">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <span className="text-sm font-medium text-gray-100">{t(cap.labelKey, { defaultValue: cap.id })}</span>
+                <span className="text-sm font-medium text-fg-gray-strong">{t(cap.labelKey, { defaultValue: cap.id })}</span>
                 <span className="rounded-full border border-gray-300 dark:border-gray-700 px-2 py-0.5 font-mono text-[11px] text-gray-700 dark:text-gray-300">
                   {t(`adminProviderHealth.failureMode.${cap.failureMode}`, { defaultValue: cap.failureMode })}
                 </span>
@@ -227,11 +227,11 @@ export default function ProviderHealthPage() {
   }, [reload]);
 
   return (
-    <section className="min-h-full bg-white dark:bg-gray-900 p-5 text-gray-100 sm:p-6 lg:p-8" aria-labelledby="provider-health-title">
+    <section className="min-h-full bg-white dark:bg-gray-900 p-5 text-fg-gray-strong sm:p-6 lg:p-8" aria-labelledby="provider-health-title">
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-orange-300">
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-fg-orange">
               <Activity size={15} aria-hidden="true" />
               {t('adminProviderHealth.eyebrow')}
             </div>
@@ -268,7 +268,7 @@ export default function ProviderHealthPage() {
         )}
 
         {error && (
-          <div role="alert" className="mt-6 flex items-center justify-between gap-3 rounded-xl border border-red-700/50 bg-red-950/30 px-4 py-3 text-sm text-red-200">
+          <div role="alert" className="mt-6 flex items-center justify-between gap-3 rounded-xl border border-red-700/50 bg-red-950/30 px-4 py-3 text-sm text-fg-red-strong">
             <span>{error.message || t('adminProviderHealth.loadError')}</span>
             <button type="button" onClick={() => reload()} className="rounded px-2 py-1 font-medium underline focus:outline-none focus:ring-2 focus:ring-red-300">
               {t('adminProviderHealth.retryButton')}

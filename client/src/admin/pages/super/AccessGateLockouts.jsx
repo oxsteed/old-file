@@ -103,7 +103,7 @@ export default function AccessGateLockouts() {
               {lockouts.map((row) => (
                 <tr key={row.id} className="border-t border-gray-100 dark:border-gray-800">
                   <td className="px-4 py-2 font-mono text-xs">{row.ip}</td>
-                  <td className="px-4 py-2">{row.displayName} <span className="text-gray-400">({row.normalizedName})</span></td>
+                  <td className="px-4 py-2">{row.displayName} <span className="text-fg-gray-muted">({row.normalizedName})</span></td>
                   <td className="px-4 py-2">{row.failCount}</td>
                   <td className="px-4 py-2 text-gray-500">{new Date(row.firstFailAt).toLocaleString()}</td>
                   <td className="px-4 py-2 text-gray-500">{new Date(row.lockedUntil).toLocaleString()}</td>

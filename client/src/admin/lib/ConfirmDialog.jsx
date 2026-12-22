@@ -131,7 +131,7 @@ export default function ConfirmDialog({
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-start gap-3">
-          {danger && <AlertTriangle size={22} className="text-red-400 shrink-0 mt-0.5" />}
+          {danger && <AlertTriangle size={22} className="text-fg-red-muted shrink-0 mt-0.5" />}
           <div>
             <h2 id={titleId} className="text-lg font-semibold text-gray-900 dark:text-white">{title}</h2>
             {message && <div className="mt-2 text-sm text-gray-700 dark:text-gray-300">{message}</div>}
@@ -141,7 +141,7 @@ export default function ConfirmDialog({
         {requireReason && (
           <div className="mt-4">
             <label htmlFor={reasonId} className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-              {resolvedReasonLabel} <span className="text-red-400">*</span>
+              {resolvedReasonLabel} <span className="text-fg-red-muted">*</span>
             </label>
             <textarea
               id={reasonId}
@@ -155,7 +155,7 @@ export default function ConfirmDialog({
         )}
 
         {error && (
-          <div className="mt-3 text-sm text-red-400" role="alert">
+          <div className="mt-3 text-sm text-fg-red-muted" role="alert">
             {error}
           </div>
         )}

@@ -94,7 +94,7 @@ const ServicesSection: React.FC<ServicesSectionProps> = ({ services, onSelectSer
                         <span className="font-medium text-white text-sm">{service.name}</span>
                         {service.popular && (
                           <span
-                            className="inline-flex items-center gap-1 px-2 py-0.5 bg-orange-900/40 text-orange-400 border border-orange-800 rounded-full text-xs font-medium"
+                            className="inline-flex items-center gap-1 px-2 py-0.5 bg-orange-900/40 text-fg-orange-muted border border-orange-800 rounded-full text-xs font-medium"
                             aria-label={t('helperProfile.services.popularAria')}
                           >
                             <Flame className="w-3 h-3" aria-hidden="true" />
@@ -102,7 +102,7 @@ const ServicesSection: React.FC<ServicesSectionProps> = ({ services, onSelectSer
                           </span>
                         )}
                       </div>
-                      <p className="text-gray-400 text-xs mt-1 leading-relaxed">
+                      <p className="text-fg-gray-muted text-xs mt-1 leading-relaxed">
                         {service.description}
                       </p>
                       {service.duration && (
@@ -115,13 +115,13 @@ const ServicesSection: React.FC<ServicesSectionProps> = ({ services, onSelectSer
                     <div className="flex items-center gap-2 flex-shrink-0 pt-0.5">
                       <span
                         className={`text-sm font-semibold whitespace-nowrap ${
-                          service.priceUnit === 'quote' ? 'text-brand-400' : 'text-white'
+                          service.priceUnit === 'quote' ? 'text-fg-brand-muted' : 'text-white'
                         }`}
                       >
                         {formatPrice(service.price, service.priceUnit, t)}
                       </span>
                       <ChevronRight
-                        className="w-4 h-4 text-gray-600 group-hover:text-gray-400 transition-colors"
+                        className="w-4 h-4 text-gray-600 group-hover:text-fg-gray-muted transition-colors"
                         aria-hidden="true"
                       />
                     </div>

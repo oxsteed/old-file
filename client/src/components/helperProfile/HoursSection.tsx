@@ -38,8 +38,8 @@ const HoursSection: React.FC<HoursSectionProps> = ({ hours, bare = false }) => {
       <div
         className={`inline-flex items-center gap-2 px-3 py-1.5 rounded-full text-sm font-medium mb-4 ${
           todayOpen
-            ? 'bg-emerald-900/40 text-emerald-400 border border-emerald-800'
-            : 'bg-red-900/30 text-red-400 border border-red-900'
+            ? 'bg-emerald-900/40 text-fg-emerald-muted border border-emerald-800'
+            : 'bg-red-900/30 text-fg-red-muted border border-red-900'
         }`}
         aria-live="polite"
       >
@@ -59,14 +59,14 @@ const HoursSection: React.FC<HoursSectionProps> = ({ hours, bare = false }) => {
             <li
               key={entry.day}
               className={`flex items-center justify-between py-2 px-3 rounded-lg text-sm ${
-                isToday ? 'bg-gray-800 text-white' : 'text-gray-400'
+                isToday ? 'bg-gray-800 text-white' : 'text-fg-gray-muted'
               }`}
               aria-current={isToday ? 'date' : undefined}
             >
-              <span className={`font-medium w-28 ${isToday ? 'text-white' : 'text-gray-300'}`}>
+              <span className={`font-medium w-28 ${isToday ? 'text-white' : 'text-fg-gray'}`}>
                 {getDayDisplayName(entry.day)}
                 {isToday && (
-                  <span className="ms-2 text-xs text-brand-400 font-normal">{t('helperProfile.hours.today')}</span>
+                  <span className="ms-2 text-xs text-fg-brand-muted font-normal">{t('helperProfile.hours.today')}</span>
                 )}
               </span>
               {entry.closed ? (

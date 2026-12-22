@@ -43,7 +43,7 @@ export default function AdminRestaurants() {
   return (
     <div className="p-6">
       <h1 className="mb-1 text-xl font-bold text-white">{t('adminRestaurants.title')}</h1>
-      <p className="mb-4 text-sm text-gray-400">{t('adminRestaurants.subtitle')}</p>
+      <p className="mb-4 text-sm text-fg-gray-muted">{t('adminRestaurants.subtitle')}</p>
 
       <div className="mb-4 flex flex-wrap gap-2">
         <input
@@ -65,7 +65,7 @@ export default function AdminRestaurants() {
         </select>
       </div>
 
-      {loading && <p className="text-gray-400">{t('common.loading')}</p>}
+      {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
       {loadError && !loading && (
         <AdminErrorState message={serverErrorMessage(loadError, t('adminRestaurants.loadFailed'))} onRetry={reload} />
       )}
@@ -82,12 +82,12 @@ export default function AdminRestaurants() {
             >
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="font-semibold text-white">{restaurant.display_name}</span>
-                <span className="text-xs text-gray-400">
+                <span className="text-xs text-fg-gray-muted">
                   {restaurant.status}
                   {restaurant.is_verified ? ` · ${t('adminRestaurants.verified')}` : ` · ${t('adminRestaurants.unverified')}`}
                 </span>
               </div>
-              <p className="mt-1 text-sm text-gray-400">
+              <p className="mt-1 text-sm text-fg-gray-muted">
                 {restaurant.business_name}
                 {restaurant.address_city ? ` · ${restaurant.address_city}` : ''}
                 {` · ${t('adminRestaurants.openCases', { count: restaurant.open_support_cases ?? 0 })}`}

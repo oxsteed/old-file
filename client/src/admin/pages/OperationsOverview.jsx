@@ -69,7 +69,7 @@ function SectionCard({ section, title, description, t, canLink }) {
     <article className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 p-5 shadow-sm">
       <div className="flex items-start justify-between gap-3">
         <div className="flex items-start gap-3">
-          <span className="rounded-xl bg-orange-500/15 p-2 text-orange-300" aria-hidden="true">
+          <span className="rounded-xl bg-orange-500/15 p-2 text-fg-orange" aria-hidden="true">
             <Icon size={20} />
           </span>
           <div>
@@ -78,17 +78,17 @@ function SectionCard({ section, title, description, t, canLink }) {
           </div>
         </div>
         {section.available ? (
-          <CheckCircle2 size={18} className="text-emerald-400" aria-label={t('adminOperations.available')} />
+          <CheckCircle2 size={18} className="text-fg-emerald-muted" aria-label={t('adminOperations.available')} />
         ) : (
-          <AlertTriangle size={18} className="text-amber-300" aria-label={unavailableReason} />
+          <AlertTriangle size={18} className="text-fg-amber" aria-label={unavailableReason} />
         )}
       </div>
 
       {!section.available ? (
-        <div className="mt-5 rounded-xl border border-amber-700/40 bg-amber-900/15 px-4 py-3 text-sm text-amber-200">
+        <div className="mt-5 rounded-xl border border-amber-700/40 bg-amber-900/15 px-4 py-3 text-sm text-fg-amber-strong">
           {unavailableReason}
           {section.correlation_id && (
-            <div className="mt-2 text-xs text-amber-300/80">
+            <div className="mt-2 text-xs text-fg-amber/80">
               {t('adminOperations.correlationId', { id: section.correlation_id })}
             </div>
           )}
@@ -97,18 +97,18 @@ function SectionCard({ section, title, description, t, canLink }) {
         <>
           <div className="mt-5 grid grid-cols-2 gap-2">
             <Metric label={t('adminOperations.total')} value={total} />
-            {section.openIssues && <Metric label={t('adminOperations.openIssues')} value={count(section.openIssues)} tone="text-amber-300" />}
-            {section.pendingEvents && <Metric label={t('adminOperations.pendingEvents')} value={count(section.pendingEvents)} tone="text-amber-300" />}
+            {section.openIssues && <Metric label={t('adminOperations.openIssues')} value={count(section.openIssues)} tone="text-fg-amber" />}
+            {section.pendingEvents && <Metric label={t('adminOperations.pendingEvents')} value={count(section.pendingEvents)} tone="text-fg-amber" />}
             {section.eventsLast24h && <Metric label={t('adminOperations.eventsLast24h')} value={count(section.eventsLast24h)} />}
-            {section.connected && <Metric label={t('adminOperations.connected')} value={count(section.connected)} tone="text-emerald-300" />}
-            {section.pendingWebhooks && <Metric label={t('adminOperations.pendingWebhooks')} value={count(section.pendingWebhooks)} tone="text-amber-300" />}
-            {section.openBreaches && <Metric label={t('adminOperations.openBreaches')} value={count(section.openBreaches)} tone="text-red-300" />}
-            {section.openIncidents && <Metric label={t('adminOperations.openIncidents')} value={count(section.openIncidents)} tone="text-red-300" />}
-            {section.securityFailures24h && <Metric label={t('adminOperations.securityFailures24h')} value={count(section.securityFailures24h)} tone="text-red-300" />}
+            {section.connected && <Metric label={t('adminOperations.connected')} value={count(section.connected)} tone="text-fg-emerald" />}
+            {section.pendingWebhooks && <Metric label={t('adminOperations.pendingWebhooks')} value={count(section.pendingWebhooks)} tone="text-fg-amber" />}
+            {section.openBreaches && <Metric label={t('adminOperations.openBreaches')} value={count(section.openBreaches)} tone="text-fg-red" />}
+            {section.openIncidents && <Metric label={t('adminOperations.openIncidents')} value={count(section.openIncidents)} tone="text-fg-red" />}
+            {section.securityFailures24h && <Metric label={t('adminOperations.securityFailures24h')} value={count(section.securityFailures24h)} tone="text-fg-red" />}
             {section.changes24h && <Metric label={t('adminOperations.changes24h')} value={count(section.changes24h)} />}
-            {section.enabledFlags && <Metric label={t('adminOperations.enabledFlags')} value={count(section.enabledFlags)} tone="text-purple-300" />}
-            {section.failedDeliveryEvents && <Metric label={t('adminOperations.failedDeliveryEvents')} value={count(section.failedDeliveryEvents)} tone="text-red-300" />}
-            {section.failedWebhooks && <Metric label={t('adminOperations.failedWebhooks')} value={count(section.failedWebhooks)} tone="text-red-300" />}
+            {section.enabledFlags && <Metric label={t('adminOperations.enabledFlags')} value={count(section.enabledFlags)} tone="text-fg-purple" />}
+            {section.failedDeliveryEvents && <Metric label={t('adminOperations.failedDeliveryEvents')} value={count(section.failedDeliveryEvents)} tone="text-fg-red" />}
+            {section.failedWebhooks && <Metric label={t('adminOperations.failedWebhooks')} value={count(section.failedWebhooks)} tone="text-fg-red" />}
           </div>
           {statuses.length > 0 && (
             <div className="mt-4 flex flex-wrap gap-2" aria-label={t('adminOperations.statusBreakdown')}>
@@ -139,7 +139,7 @@ function SectionCard({ section, title, description, t, canLink }) {
             section.route.startsWith('/admin/') ? (
               <Link
                 to={section.route}
-                className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-orange-300 hover:text-orange-200 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
+                className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-fg-orange hover:text-fg-orange-strong focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
               >
                 {t('adminOperations.openModule')}
                 <ExternalLink size={14} aria-hidden="true" />
@@ -147,7 +147,7 @@ function SectionCard({ section, title, description, t, canLink }) {
             ) : (
               <a
                 href={section.route}
-                className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-orange-300 hover:text-orange-200 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
+                className="mt-5 inline-flex items-center gap-2 text-sm font-medium text-fg-orange hover:text-fg-orange-strong focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
               >
                 {t('adminOperations.openModule')}
                 <ExternalLink size={14} aria-hidden="true" />
@@ -157,7 +157,7 @@ function SectionCard({ section, title, description, t, canLink }) {
           {section.key === 'risk' && (
             <Link
               to={adminRoute('incidents').path}
-              className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-orange-300 hover:text-orange-200 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
+              className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-fg-orange hover:text-fg-orange-strong focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
             >
               {t('adminOperations.manageIncidents')}
               <ExternalLink size={14} aria-hidden="true" />
@@ -167,14 +167,14 @@ function SectionCard({ section, title, description, t, canLink }) {
             <>
               <Link
                 to={adminRoute('providerHealth').path}
-                className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-orange-300 hover:text-orange-200 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
+                className="mt-3 inline-flex items-center gap-2 text-sm font-medium text-fg-orange hover:text-fg-orange-strong focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
               >
                 {t('adminProviderHealth.title')}
                 <ExternalLink size={14} aria-hidden="true" />
               </Link>
               <Link
                 to={adminRoute('opsIntegrations').path}
-                className="mt-3 ml-4 inline-flex items-center gap-2 text-sm font-medium text-orange-300 hover:text-orange-200 focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
+                className="mt-3 ml-4 inline-flex items-center gap-2 text-sm font-medium text-fg-orange hover:text-fg-orange-strong focus:outline-none focus:ring-2 focus:ring-orange-400 focus:ring-offset-2 focus:ring-offset-gray-950 rounded"
               >
                 {t('adminOperations.viewOpsIntegrations')}
                 <ExternalLink size={14} aria-hidden="true" />
@@ -194,7 +194,7 @@ function FleetWorkerHeartbeatsCard({ heartbeats, t }) {
   return (
     <article className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 p-5 shadow-sm">
       <div className="flex items-start gap-3">
-        <span className="rounded-xl bg-orange-500/15 p-2 text-orange-300" aria-hidden="true">
+        <span className="rounded-xl bg-orange-500/15 p-2 text-fg-orange" aria-hidden="true">
           <Activity size={20} />
         </span>
         <div>
@@ -224,8 +224,8 @@ function FleetWorkerHeartbeatsCard({ heartbeats, t }) {
                   <td className="py-2 pr-3">{formatTime(heartbeat.lastRunAt)}</td>
                   <td className="py-2 pr-3">{formatTime(heartbeat.lastSuccessAt)}</td>
                   <td className="py-2 pr-3">{heartbeat.lastOutcome || '—'}</td>
-                  <td className={`py-2 pr-3 ${heartbeat.consecutiveSkips > 0 ? 'font-semibold text-amber-300' : ''}`}>{heartbeat.consecutiveSkips ?? 0}</td>
-                  <td className={`py-2 ${heartbeat.consecutiveFailures > 0 ? 'font-semibold text-red-300' : ''}`}>{heartbeat.consecutiveFailures ?? 0}</td>
+                  <td className={`py-2 pr-3 ${heartbeat.consecutiveSkips > 0 ? 'font-semibold text-fg-amber' : ''}`}>{heartbeat.consecutiveSkips ?? 0}</td>
+                  <td className={`py-2 ${heartbeat.consecutiveFailures > 0 ? 'font-semibold text-fg-red' : ''}`}>{heartbeat.consecutiveFailures ?? 0}</td>
                 </tr>
               ))}
             </tbody>
@@ -311,11 +311,11 @@ export default function OperationsOverview() {
   ];
 
   return (
-    <section className="min-h-full bg-white dark:bg-gray-900 p-5 text-gray-100 sm:p-6 lg:p-8" aria-labelledby="operations-title">
+    <section className="min-h-full bg-white dark:bg-gray-900 p-5 text-fg-gray-strong sm:p-6 lg:p-8" aria-labelledby="operations-title">
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-orange-300">
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-fg-orange">
               <Activity size={15} aria-hidden="true" />
               {t('adminOperations.eyebrow')}
             </div>
@@ -341,7 +341,7 @@ export default function OperationsOverview() {
         </div>
 
         {error && (
-          <div role="alert" className="mt-6 flex items-center justify-between gap-3 rounded-xl border border-red-700/50 bg-red-950/30 px-4 py-3 text-sm text-red-200">
+          <div role="alert" className="mt-6 flex items-center justify-between gap-3 rounded-xl border border-red-700/50 bg-red-950/30 px-4 py-3 text-sm text-fg-red-strong">
             <span>{error.message}</span>
             <button type="button" onClick={reload} className="rounded px-2 py-1 font-medium underline focus:outline-none focus:ring-2 focus:ring-red-300">
               {t('adminOperations.retry')}

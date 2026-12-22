@@ -14,7 +14,7 @@ export const Card = ({ children, className = '' }) => (
 export const CardHeader = ({ icon: Ic, title, right }) => (
   <div className="flex items-center justify-between mb-4">
     <div className="flex items-center gap-2.5">
-      {Ic && <Ic size={18} cls="text-orange-400" />}
+      {Ic && <Ic size={18} cls="text-fg-orange-muted" />}
       <h3 className="font-semibold text-white text-sm">{title}</h3>
     </div>
     {right}
@@ -24,8 +24,8 @@ export const CardHeader = ({ icon: Ic, title, right }) => (
 export const Btn = ({ children, onClick, variant = 'primary', className = '', ...r }) => {
   const v = {
     primary: 'bg-orange-500 hover:bg-orange-600 text-white',
-    secondary: 'bg-gray-800 hover:bg-gray-700 text-gray-300',
-    danger: 'bg-red-500/20 hover:bg-red-500/30 text-red-400',
+    secondary: 'bg-gray-800 hover:bg-gray-700 text-fg-gray',
+    danger: 'bg-red-500/20 hover:bg-red-500/30 text-fg-red-muted',
   };
   return (
     <button onClick={onClick} className={`text-xs font-semibold px-4 py-2 rounded-lg transition disabled:opacity-50 ${v[variant]} ${className}`} {...r} data-track="ui.fc437cd48c.1">

@@ -174,7 +174,7 @@ function StatCard({ label, value, onClick, hint }) {
     >
       <p className="text-xs text-gray-500 uppercase tracking-wider mb-2">{label}</p>
       <p className="font-bold text-gray-900 dark:text-white text-xl sm:text-2xl">{value}</p>
-      {clickable && hint && <p className="mt-1 text-[10px] text-gray-400">{hint}</p>}
+      {clickable && hint && <p className="mt-1 text-[10px] text-fg-gray-muted">{hint}</p>}
     </div>
   );
 }
@@ -851,7 +851,7 @@ export default function Customer360() {
               </button>
             )}
             {watchState?.watching && watchState?.watch?.created_at && (
-              <span className="text-gray-400">{t(`${NS}.watch.since`, { date: adminDate(watchState.watch.created_at, { dateStyle: 'medium' }) })}</span>
+              <span className="text-fg-gray-muted">{t(`${NS}.watch.since`, { date: adminDate(watchState.watch.created_at, { dateStyle: 'medium' }) })}</span>
             )}
           </div>
         )}
@@ -859,7 +859,7 @@ export default function Customer360() {
         {/* Quick actions */}
         {quickActions.length > 0 && (
           <div className="mt-5 pt-5 border-t border-gray-200 dark:border-gray-800">
-            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-gray-400 mb-2">{t(`${NS}.actions.title`)}</p>
+            <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-fg-gray-muted mb-2">{t(`${NS}.actions.title`)}</p>
             <div className="flex flex-wrap gap-2">
               {quickActions.map((action) => action.href ? (
                 <Link
@@ -1004,7 +1004,7 @@ export default function Customer360() {
                   <div key={s.label} className="rounded-xl border border-gray-200 dark:border-gray-800 bg-gray-50/55 dark:bg-gray-950/55 px-3 py-2.5">
                     <p className="text-lg font-bold text-gray-900 dark:text-white">{s.value}</p>
                     <p className="text-[10px] font-semibold text-gray-500">{s.label}</p>
-                    {s.sub && <p className="text-[10px] text-gray-400">{s.sub}</p>}
+                    {s.sub && <p className="text-[10px] text-fg-gray-muted">{s.sub}</p>}
                   </div>
                 ))}
               </div>
@@ -1333,7 +1333,7 @@ export default function Customer360() {
                 rows={3}
                 maxLength={4000}
                 placeholder={t(`${NS}.notes.placeholder`)}
-                className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 px-3 py-2 text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/50"
+                className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 px-3 py-2 text-xs text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-2 focus:ring-orange-500/50"
               />
               {noteError && <p className="mt-1 text-[11px] text-red-600 dark:text-red-300">{noteError}</p>}
               <div className="mt-2 flex justify-end">
@@ -1358,7 +1358,7 @@ export default function Customer360() {
                         type="button"
                         onClick={() => togglePin(note.id, !note.is_pinned)}
                         title={t(`${NS}.notes.pinToggle`)}
-                        className={`shrink-0 rounded-lg p-1.5 transition ${note.is_pinned ? 'text-amber-600 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/40' : 'text-gray-400 hover:text-gray-600 dark:hover:text-gray-200'}`}
+                        className={`shrink-0 rounded-lg p-1.5 transition ${note.is_pinned ? 'text-amber-600 dark:text-amber-300 bg-amber-100 dark:bg-amber-900/40' : 'text-fg-gray-muted hover:text-gray-600 dark:hover:text-gray-200'}`}
                       >
                         <Pin size={12} className={note.is_pinned ? 'fill-current' : ''} />
                       </button>
@@ -1480,7 +1480,7 @@ export default function Customer360() {
                       <p className="text-xs font-semibold text-gray-900 dark:text-white truncate">{d.first_name} {d.last_name}</p>
                       <p className="text-[10px] text-gray-500 truncate">{d.email} · {d.role}</p>
                     </div>
-                    <ChevronLeft size={14} className="rotate-180 text-gray-400 shrink-0" />
+                    <ChevronLeft size={14} className="rotate-180 text-fg-gray-muted shrink-0" />
                   </Link>
                 ))}
               </div>
@@ -1514,7 +1514,7 @@ export default function Customer360() {
                 onChange={(e) => setRelatedQuery(e.target.value)}
                 onKeyDown={(e) => { if (e.key === 'Enter') runRelatedSearch(); }}
                 placeholder={t(`${NS}.network.searchPlaceholder`)}
-                className="flex-1 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 px-3 py-2 text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/50"
+                className="flex-1 rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 px-3 py-2 text-xs text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-2 focus:ring-orange-500/50"
               />
               <button
                 type="button"
@@ -1584,7 +1584,7 @@ export default function Customer360() {
                   rows={3}
                   maxLength={500}
                   placeholder={t(`${NS}.investigation.purposePlaceholder`)}
-                  className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 px-3 py-2 text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/50"
+                  className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 px-3 py-2 text-xs text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-2 focus:ring-orange-500/50"
                 />
                 {grantError && <p className="mt-1 text-[11px] text-red-600 dark:text-red-300">{grantError}</p>}
                 <div className="mt-2 flex justify-end">
@@ -1709,7 +1709,7 @@ export default function Customer360() {
                   rows={4}
                   maxLength={2000}
                   placeholder={t(`${NS}.actions.messagePlaceholder`)}
-                  className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 px-3 py-2 text-xs text-gray-900 dark:text-white placeholder:text-gray-400 focus:outline-none focus:ring-2 focus:ring-orange-500/50"
+                  className="w-full rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-950/60 px-3 py-2 text-xs text-gray-900 dark:text-white placeholder:text-fg-gray-muted focus:outline-none focus:ring-2 focus:ring-orange-500/50"
                 />
                 {messageError && <p className="mt-1 text-[11px] text-red-600 dark:text-red-300">{messageError}</p>}
               </div>

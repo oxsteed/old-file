@@ -86,12 +86,12 @@ const JobCard: React.FC<JobCardProps> = ({ job, highlightCategory }) => {
     >
       {/* Top strip - category + urgency */}
       <div className="px-4 pt-4 pb-2 flex items-center justify-between gap-2">
-        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gray-800 border border-gray-700 text-xs font-medium text-gray-300">
-          <Briefcase className="w-3.5 h-3.5 text-brand-400" aria-hidden="true" />
+        <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-gray-800 border border-gray-700 text-xs font-medium text-fg-gray">
+          <Briefcase className="w-3.5 h-3.5 text-fg-brand-muted" aria-hidden="true" />
           {job.category ? translateJobCategory(t, job.category) : t('jobsDir.generalCategory')}
         </span>
         {job.isUrgent && (
-          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-900/40 border border-amber-700/40 text-amber-200 text-[10px] font-semibold uppercase tracking-wide">
+          <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-amber-900/40 border border-amber-700/40 text-fg-amber-strong text-[10px] font-semibold uppercase tracking-wide">
             <AlertTriangle className="w-3 h-3" aria-hidden="true" />
             {t('jobsDir.urgentBadge')}
           </span>
@@ -103,7 +103,7 @@ const JobCard: React.FC<JobCardProps> = ({ job, highlightCategory }) => {
         <h3 className="text-base font-semibold text-white leading-snug line-clamp-2">
           {job.title || t('jobsDir.untitledJob')}
         </h3>
-        <p className="text-sm text-gray-400 mt-1.5 line-clamp-3 leading-relaxed">
+        <p className="text-sm text-fg-gray-muted mt-1.5 line-clamp-3 leading-relaxed">
           {job.description || t('jobsDir.noDescription')}
         </p>
       </div>

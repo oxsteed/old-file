@@ -68,25 +68,25 @@ function StatusBadge({ value, label }) {
   const display = label || (i18nKey ? t(`adminUserDetail.${i18nKey}`) : humanize(value));
   const key = statusKey;
   const colorMap = {
-    active:       'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30',
-    suspended:    'bg-yellow-500/15 text-yellow-300 ring-1 ring-yellow-500/30',
-    restricted:   'bg-orange-500/15 text-orange-300 ring-1 ring-orange-500/30',
-    banned:       'bg-red-500/15 text-red-400 ring-1 ring-red-500/30',
-    passed:       'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30',
-    failed:       'bg-red-500/15 text-red-400 ring-1 ring-red-500/30',
+    active:       'bg-emerald-500/15 text-fg-emerald-muted ring-1 ring-emerald-500/30',
+    suspended:    'bg-yellow-500/15 text-fg-yellow ring-1 ring-yellow-500/30',
+    restricted:   'bg-orange-500/15 text-fg-orange ring-1 ring-orange-500/30',
+    banned:       'bg-red-500/15 text-fg-red-muted ring-1 ring-red-500/30',
+    passed:       'bg-emerald-500/15 text-fg-emerald-muted ring-1 ring-emerald-500/30',
+    failed:       'bg-red-500/15 text-fg-red-muted ring-1 ring-red-500/30',
     not_submitted:'bg-gray-500/15 text-gray-600 dark:text-gray-400 ring-1 ring-gray-500/30',
-    pending:      'bg-blue-500/15 text-blue-400 ring-1 ring-blue-500/30',
-    verified:     'bg-blue-500/15 text-blue-300 ring-1 ring-blue-500/30',
+    pending:      'bg-blue-500/15 text-fg-blue-muted ring-1 ring-blue-500/30',
+    verified:     'bg-blue-500/15 text-fg-blue ring-1 ring-blue-500/30',
     skipped:      'bg-gray-500/15 text-gray-600 dark:text-gray-400 ring-1 ring-gray-500/30',
     none:         'bg-gray-500/15 text-gray-500 ring-1 ring-gray-500/20',
-    open:         'bg-blue-500/15 text-blue-300 ring-1 ring-blue-500/30',
-    in_progress:  'bg-orange-500/15 text-orange-300 ring-1 ring-orange-500/30',
-    resolved:     'bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30',
+    open:         'bg-blue-500/15 text-fg-blue ring-1 ring-blue-500/30',
+    in_progress:  'bg-orange-500/15 text-fg-orange ring-1 ring-orange-500/30',
+    resolved:     'bg-emerald-500/15 text-fg-emerald-muted ring-1 ring-emerald-500/30',
     closed:       'bg-gray-500/15 text-gray-600 dark:text-gray-400 ring-1 ring-gray-500/30',
-    high:         'bg-red-500/15 text-red-400 ring-1 ring-red-500/30',
-    medium:       'bg-yellow-500/15 text-yellow-300 ring-1 ring-yellow-500/30',
+    high:         'bg-red-500/15 text-fg-red-muted ring-1 ring-red-500/30',
+    medium:       'bg-yellow-500/15 text-fg-yellow ring-1 ring-yellow-500/30',
     low:          'bg-gray-500/15 text-gray-600 dark:text-gray-400 ring-1 ring-gray-500/30',
-    critical:     'bg-red-600/20 text-red-300 ring-1 ring-red-600/40',
+    critical:     'bg-red-600/20 text-fg-red ring-1 ring-red-600/40',
   };
   const color = colorMap[key] || 'bg-gray-500/15 text-gray-600 dark:text-gray-400 ring-1 ring-gray-500/30';
   return (
@@ -100,10 +100,10 @@ function StatusBadge({ value, label }) {
 function StatusPill({ value }) { return <StatusBadge value={value} />; }
 
 const SOURCE_META = {
-  admin_action:  { i18nKey: 'source.adminEdit',    color: 'text-orange-400' },
-  audit_log:     { i18nKey: 'source.adminAction',  color: 'text-indigo-400' },
-  login:         { i18nKey: 'source.login',        color: 'text-emerald-400' },
-  impersonation: { i18nKey: 'source.impersonation', color: 'text-yellow-400' },
+  admin_action:  { i18nKey: 'source.adminEdit',    color: 'text-fg-orange-muted' },
+  audit_log:     { i18nKey: 'source.adminAction',  color: 'text-fg-indigo-muted' },
+  login:         { i18nKey: 'source.login',        color: 'text-fg-emerald-muted' },
+  impersonation: { i18nKey: 'source.impersonation', color: 'text-fg-yellow-muted' },
 };
 
 // Role color ring for avatar
@@ -201,7 +201,7 @@ function DropdownItem({ icon: Icon, label, onClick, danger = false, disabled = f
       disabled={disabled}
       className={`w-full flex items-center gap-2.5 px-3.5 py-2 text-xs font-medium transition disabled:opacity-40 disabled:cursor-not-allowed
         ${danger
-          ? 'text-red-400 hover:bg-red-500/10'
+          ? 'text-fg-red-muted hover:bg-red-500/10'
           : 'text-gray-700 dark:text-gray-300 hover:bg-white/5'
         }`}
     >
@@ -820,7 +820,7 @@ export default function UserDetail() {
               <br />
               {serverErr.activeJobs.map((j) => (
                 <span key={j.id} className="block">
-                  <Link to={`/admin/jobs/${j.id}`} className="text-orange-400 hover:underline">
+                  <Link to={`/admin/jobs/${j.id}`} className="text-fg-orange-muted hover:underline">
                     {j.title} ({j.status})
                   </Link>
                 </span>
@@ -877,11 +877,11 @@ export default function UserDetail() {
 
   if (error) return (
     <div className="p-6 sm:p-8">
-      <div className="flex items-start gap-3 bg-red-500/10 border border-red-500/30 rounded-xl p-4 text-red-300 max-w-lg">
+      <div className="flex items-start gap-3 bg-red-500/10 border border-red-500/30 rounded-xl p-4 text-fg-red max-w-lg">
         <AlertCircle size={18} className="shrink-0 mt-0.5" />
         <div>
           <p className="font-semibold text-sm">{t('adminUserDetail.load.failedTitle')}</p>
-          <p className="text-xs mt-1 text-red-400">{error?.response?.data?.error || error?.message || t('adminUserDetail.load.failed')}</p>
+          <p className="text-xs mt-1 text-fg-red-muted">{error?.response?.data?.error || error?.message || t('adminUserDetail.load.failed')}</p>
           <button onClick={fetchUser} className="mt-3 text-xs underline hover:no-underline">{t('adminUserDetail.load.retry')}</button>
         </div>
       </div>
@@ -1024,7 +1024,7 @@ export default function UserDetail() {
             <div className="mt-4 max-w-xs">
               <div className="flex items-center justify-between mb-1.5">
                 <span className="text-xs text-gray-500 flex items-center gap-1"><Eye size={11} />{t('adminUserDetail.profile.completion')}</span>
-                <span className={`text-xs font-semibold ${profilePct < 60 ? 'text-yellow-400' : 'text-emerald-400'}`}>{profilePct}%</span>
+                <span className={`text-xs font-semibold ${profilePct < 60 ? 'text-fg-yellow-muted' : 'text-fg-emerald-muted'}`}>{profilePct}%</span>
               </div>
               <div className="h-1.5 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
                 <div
@@ -1038,18 +1038,18 @@ export default function UserDetail() {
             <div className="flex flex-wrap items-center gap-2 mt-4">
               <StatusBadge value={user.role} />
               {user.plan_slug && (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-500/15 text-orange-300 ring-1 ring-orange-500/30 capitalize">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-500/15 text-fg-orange ring-1 ring-orange-500/30 capitalize">
                   {user.plan_slug}
                 </span>
               )}
               <StatusBadge value={accountStatus} />
               {user.id_verified && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-500/15 text-blue-300 ring-1 ring-blue-500/30">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-blue-500/15 text-fg-blue ring-1 ring-blue-500/30">
                   <CheckCircle size={10} />{t('adminUserDetail.badges.idVerified')}
                 </span>
               )}
               {user.background_check_status === 'passed' && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/15 text-emerald-400 ring-1 ring-emerald-500/30">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-emerald-500/15 text-fg-emerald-muted ring-1 ring-emerald-500/30">
                   <CheckCircle size={10} />{t('adminUserDetail.badges.backgroundCheck')}
                 </span>
               )}
@@ -1058,17 +1058,17 @@ export default function UserDetail() {
                 label={t('adminUserDetail.didit.label', { status: diditStatusLabel })}
               />
               {user.didit_enforcement_required && (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-amber-300 ring-1 ring-amber-500/30">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-amber-500/15 text-fg-amber ring-1 ring-amber-500/30">
                   {t('admin.diditEnforcementOn')}
                 </span>
               )}
               {user.is_restricted && (
-                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-500/15 text-orange-300 ring-1 ring-orange-500/30">
+                <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-xs font-medium bg-orange-500/15 text-fg-orange ring-1 ring-orange-500/30">
                   <AlertTriangle size={10} />{t('adminUserDetail.badges.restricted')}
                 </span>
               )}
               {(user.warning_count > 0) && (
-                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-500/15 text-yellow-300 ring-1 ring-yellow-500/30">
+                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-yellow-500/15 text-fg-yellow ring-1 ring-yellow-500/30">
                   {t('adminUserDetail.badges.warnings', { count: user.warning_count })}
                 </span>
               )}
@@ -1076,13 +1076,13 @@ export default function UserDetail() {
 
             {/* Suspension / restriction notices */}
             {user.is_suspended && (
-              <p className="text-xs text-yellow-400 mt-2 bg-yellow-500/10 border border-yellow-500/20 rounded-lg px-3 py-2 inline-block">
+              <p className="text-xs text-fg-yellow-muted mt-2 bg-yellow-500/10 border border-yellow-500/20 rounded-lg px-3 py-2 inline-block">
                 {t('adminUserDetail.suspension.until', { value: user.suspended_until ? formatDate(user.suspended_until) : t('adminUserDetail.suspension.indefinite') })}
                 {user.suspension_reason && ` - ${user.suspension_reason}`}
               </p>
             )}
             {user.is_restricted && user.restriction_reason && (
-              <p className="text-xs text-orange-400 mt-2 bg-orange-500/10 border border-orange-500/20 rounded-lg px-3 py-2 inline-block">
+              <p className="text-xs text-fg-orange-muted mt-2 bg-orange-500/10 border border-orange-500/20 rounded-lg px-3 py-2 inline-block">
                 {t('adminUserDetail.restriction.label', { reason: user.restriction_reason })}
               </p>
             )}
@@ -1118,7 +1118,7 @@ export default function UserDetail() {
             {/* Customer 360 view */}
             <Link
               to={`/admin/customers/${userId}/360`}
-              className="flex items-center gap-1.5 px-4 py-2 bg-transparent border border-sky-700/60 text-sky-300 hover:border-sky-500 hover:text-sky-200 rounded-lg text-xs font-semibold transition"
+              className="flex items-center gap-1.5 px-4 py-2 bg-transparent border border-sky-700/60 text-fg-sky hover:border-sky-500 hover:text-fg-sky-strong rounded-lg text-xs font-semibold transition"
             >
               <Eye size={13} />{t('adminCustomer360.open360')}
             </Link>
@@ -1127,7 +1127,7 @@ export default function UserDetail() {
               <button
                 onClick={triggerPhoneVerification}
                 disabled={phoneVerificationSaving || !user.phone || ['admin', 'super_admin'].includes(user.role)}
-                className="flex items-center gap-1.5 px-4 py-2 bg-transparent border border-emerald-700/60 text-emerald-300 hover:border-emerald-500 hover:text-emerald-200 rounded-lg text-xs font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed"
+                className="flex items-center gap-1.5 px-4 py-2 bg-transparent border border-emerald-700/60 text-fg-emerald hover:border-emerald-500 hover:text-fg-emerald-strong rounded-lg text-xs font-semibold transition disabled:opacity-40 disabled:cursor-not-allowed"
                 title={!user.phone ? t('adminUserDetail.phone.addFirstTitle') : t('adminUserDetail.phone.sendCodeTitle')}
               >
                 {phoneVerificationSaving ? <Loader2 size={13} className="animate-spin" /> : <Phone size={13} />}
@@ -1229,8 +1229,8 @@ export default function UserDetail() {
                 }`}>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2 mb-1">
-                      <AlertTriangle className={`w-4 h-4 shrink-0 ${expired ? 'text-red-400' : 'text-orange-400'}`} />
-                      <span className={`text-sm font-semibold ${expired ? 'text-red-300' : 'text-orange-300'}`}>
+                      <AlertTriangle className={`w-4 h-4 shrink-0 ${expired ? 'text-fg-red-muted' : 'text-fg-orange-muted'}`} />
+                      <span className={`text-sm font-semibold ${expired ? 'text-fg-red' : 'text-fg-orange'}`}>
                         {expired ? t('adminUserDetail.delete.overdue') : t('adminUserDetail.delete.scheduledFor', { count: daysLeft })}
                       </span>
                     </div>
@@ -1286,7 +1286,7 @@ export default function UserDetail() {
                 type="button"
                 disabled={diditSaving || user.didit_enforcement_required}
                 onClick={() => setDiditEnforcement(true)}
-                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 border border-amber-500/30 disabled:opacity-40 disabled:cursor-not-allowed transition"
+                className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-amber-500/10 text-fg-amber hover:bg-amber-500/20 border border-amber-500/30 disabled:opacity-40 disabled:cursor-not-allowed transition"
               >
                 {t('adminUserDetail.didit.makeRequired')}
               </button>
@@ -1307,8 +1307,8 @@ export default function UserDetail() {
       {message && (
         <div className={`rounded-xl px-4 py-3 text-sm ${
           message.type === 'success'
-            ? 'bg-emerald-500/10 border border-emerald-500/30 text-emerald-300'
-            : 'bg-red-500/10 border border-red-500/30 text-red-300'
+            ? 'bg-emerald-500/10 border border-emerald-500/30 text-fg-emerald'
+            : 'bg-red-500/10 border border-red-500/30 text-fg-red'
         }`}>
           <p className="font-semibold">{message.title || message.text}</p>
           {message.detail && (
@@ -1361,7 +1361,7 @@ export default function UserDetail() {
               <button
                 type="button"
                 onClick={() => { setShowPwReset(true); setNewPw(''); setConfirmPw(''); setPwReason(''); setMessage(null); }}
-                className="px-3 py-1.5 bg-amber-500/10 text-amber-300 hover:bg-amber-500/20 border border-amber-500/30 rounded-lg text-xs font-semibold transition"
+                className="px-3 py-1.5 bg-amber-500/10 text-fg-amber hover:bg-amber-500/20 border border-amber-500/30 rounded-lg text-xs font-semibold transition"
               >
                 {t('admin.setPasswordOpen')}
               </button>
@@ -1428,8 +1428,8 @@ export default function UserDetail() {
         <SectionCard icon={FileCheck} title={t('adminUserDetail.credentials.title')}>
           <div className="space-y-3">
             {[
-              { type: 'license',   label: t('adminUserDetail.credentials.license'), claimed: user.is_licensed, cls: 'text-sky-400'   },
-              { type: 'insurance', label: t('adminUserDetail.credentials.insurance'), claimed: user.is_insured,  cls: 'text-amber-400' },
+              { type: 'license',   label: t('adminUserDetail.credentials.license'), claimed: user.is_licensed, cls: 'text-fg-sky-muted'   },
+              { type: 'insurance', label: t('adminUserDetail.credentials.insurance'), claimed: user.is_insured,  cls: 'text-fg-amber-muted' },
             ].map(({ type, label, claimed, cls }) => (
               <div key={type} className="flex items-center justify-between p-3 bg-gray-200/20 dark:bg-gray-700/20 rounded-xl border border-gray-700/60">
                 <div className="flex items-center gap-3">
@@ -1443,7 +1443,7 @@ export default function UserDetail() {
                   <button
                     onClick={() => setCredentialModal({ type })}
                     disabled={credentialSaving}
-                    className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-500/10 text-red-400 hover:bg-red-500/20 border border-red-500/30 transition disabled:opacity-50 flex items-center gap-1.5"
+                    className="px-3 py-1.5 text-xs font-semibold rounded-lg bg-red-500/10 text-fg-red-muted hover:bg-red-500/20 border border-red-500/30 transition disabled:opacity-50 flex items-center gap-1.5"
                   >
                     <Trash2 size={12} />{t('adminUserDetail.credentials.remove')}
                   </button>
@@ -1518,7 +1518,7 @@ export default function UserDetail() {
               return (
                 <button
                   onClick={() => { setShowTickets(true); loadTickets(); }}
-                  className="text-xs text-indigo-400 hover:text-indigo-300 transition"
+                  className="text-xs text-fg-indigo-muted hover:text-fg-indigo transition"
                 >
                   {t('adminUserDetail.tickets.load')}
                 </button>
@@ -1541,7 +1541,7 @@ export default function UserDetail() {
                     <div className="flex items-center gap-2 shrink-0">
                       <StatusBadge value={ticket.status} />
                       <StatusBadge value={ticket.priority} />
-                      <Link to={`/admin/support?ticket=${encodeURIComponent(ticket.id)}`} className="text-xs text-indigo-400 hover:text-indigo-300 flex items-center gap-1 transition">
+                      <Link to={`/admin/support?ticket=${encodeURIComponent(ticket.id)}`} className="text-xs text-fg-indigo-muted hover:text-fg-indigo flex items-center gap-1 transition">
                         <ExternalLink size={12} />{t('adminUserDetail.tickets.view')}
                       </Link>
                     </div>
@@ -1578,7 +1578,7 @@ export default function UserDetail() {
               </div>
             </form>
             {!notesLoaded ? (
-              <button onClick={loadNotes} className="text-xs text-indigo-400 hover:text-indigo-300 transition">{t('adminUserDetail.notes.load')}</button>
+              <button onClick={loadNotes} className="text-xs text-fg-indigo-muted hover:text-fg-indigo transition">{t('adminUserDetail.notes.load')}</button>
             ) : notes.length === 0 ? (
               <p className="text-gray-500 text-sm">{t('adminUserDetail.notes.empty')}</p>
             ) : (
@@ -1608,7 +1608,7 @@ export default function UserDetail() {
                             {(isSuper || note.author_email === me?.email) && (
                               <>
                                 <button onClick={() => setEditNote({ id: note.id, text: note.note_text })} className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300 px-2 py-0.5 bg-gray-200/60 dark:bg-gray-700/60 rounded transition">{t('adminUserDetail.notes.edit')}</button>
-                                <button onClick={() => deleteNote(note.id)} className="text-xs text-red-500 hover:text-red-400 px-2 py-0.5 bg-gray-200/60 dark:bg-gray-700/60 rounded transition">{t('adminUserDetail.notes.delete')}</button>
+                                <button onClick={() => deleteNote(note.id)} className="text-xs text-fg-red-muted hover:text-fg-red-muted px-2 py-0.5 bg-gray-200/60 dark:bg-gray-700/60 rounded transition">{t('adminUserDetail.notes.delete')}</button>
                               </>
                             )}
                           </div>
@@ -1635,7 +1635,7 @@ export default function UserDetail() {
           {!activityLoaded ? (
             <button
               onClick={() => { setShowActivity(true); loadActivity(); }}
-              className="text-xs text-indigo-400 hover:text-indigo-300 transition"
+              className="text-xs text-fg-indigo-muted hover:text-fg-indigo transition"
             >
               {t('adminUserDetail.activity.load')}
             </button>
@@ -1644,7 +1644,7 @@ export default function UserDetail() {
           ) : (
             <div className="space-y-2 max-h-96 overflow-y-auto pr-1">
               {activity.map((evt, i) => {
-                const meta = SOURCE_META[evt.source] || { i18nKey: null, color: 'text-gray-400' };
+                const meta = SOURCE_META[evt.source] || { i18nKey: null, color: 'text-fg-gray-muted' };
                 return (
                   <div key={evt.id || i} className="flex items-start gap-3 p-3 bg-gray-200/20 dark:bg-gray-700/20 rounded-xl border border-gray-700/50">
                     <div className="flex-1 min-w-0">
@@ -1737,7 +1737,7 @@ export default function UserDetail() {
                     <p className="text-sm text-gray-900 dark:text-white truncate">{p.job_title}</p>
                     <p className="text-xs text-gray-500 mt-0.5">{p.completed_at ? formatDateShort(p.completed_at) : t('adminUserDetail.payouts.pending')}</p>
                   </div>
-                  <span className="text-sm font-bold text-emerald-400 shrink-0">+${(p.net_to_helper_cents / 100).toFixed(2)}</span>
+                  <span className="text-sm font-bold text-fg-emerald-muted shrink-0">+${(p.net_to_helper_cents / 100).toFixed(2)}</span>
                 </div>
               ))}
             </div>
@@ -1772,7 +1772,7 @@ export default function UserDetail() {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
           <div className="w-full max-w-md bg-[#1a1d24] border border-gray-300 dark:border-gray-700 rounded-2xl shadow-2xl overflow-hidden">
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-800">
-              <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2 text-sm"><MessageSquare size={15} className="text-indigo-400" />{t('adminUserDetail.message.title', { name: user.first_name })}</h2>
+              <h2 className="font-semibold text-gray-900 dark:text-white flex items-center gap-2 text-sm"><MessageSquare size={15} className="text-fg-indigo-muted" />{t('adminUserDetail.message.title', { name: user.first_name })}</h2>
               <button onClick={() => { setShowMsgModal(false); setMsgText(''); }} className="text-gray-500 hover:text-gray-900 dark:hover:text-white transition p-1 rounded"><X size={15} /></button>
             </div>
             <form onSubmit={async (e) => {
@@ -1811,11 +1811,11 @@ export default function UserDetail() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="bg-[#1a1d24] border border-gray-300 dark:border-gray-700 rounded-2xl p-6 w-full max-w-md shadow-2xl">
             <div className="flex items-center gap-3 mb-4">
-              <AlertTriangle className="text-red-400 shrink-0" size={20} />
+              <AlertTriangle className="text-fg-red-muted shrink-0" size={20} />
               <h2 className="text-gray-900 dark:text-white font-semibold text-base">{t('adminUserDetail.credentials.modalTitle', { type: t(credentialModal.type === 'license' ? 'adminUserDetail.credentials.license' : 'adminUserDetail.credentials.insurance') })}</h2>
             </div>
             <form onSubmit={removeCredential}>
-              <label className="block text-sm text-gray-600 dark:text-gray-400 mb-2">{t('adminUserDetail.credentials.reasonLabel')} <span className="text-red-400">*</span></label>
+              <label className="block text-sm text-gray-600 dark:text-gray-400 mb-2">{t('adminUserDetail.credentials.reasonLabel')} <span className="text-fg-red-muted">*</span></label>
               <select value={credentialReason} onChange={e => setCredentialReason(e.target.value)} required
                 className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 mb-4 text-sm focus:border-orange-500 focus:outline-none">
                 <option value="">{t('adminUserDetail.credentials.selectReason')}</option>
@@ -1849,7 +1849,7 @@ export default function UserDetail() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4">
           <div className="bg-[#1a1d24] border border-gray-300 dark:border-gray-700 rounded-2xl p-6 w-full max-w-md shadow-2xl">
             <div className="flex items-center gap-3 mb-3">
-              {{ suspend: <Clock className="text-yellow-400" size={20} />, restrict: <Lock className="text-orange-400" size={20} />, warn: <AlertTriangle className="text-amber-400" size={20} />, reactivate: <RotateCcw className="text-emerald-400" size={20} /> }[statusModal.action]}
+              {{ suspend: <Clock className="text-fg-yellow-muted" size={20} />, restrict: <Lock className="text-fg-orange-muted" size={20} />, warn: <AlertTriangle className="text-fg-amber-muted" size={20} />, reactivate: <RotateCcw className="text-fg-emerald-muted" size={20} /> }[statusModal.action]}
               <h2 className="text-gray-900 dark:text-white font-semibold text-base capitalize">{t('adminUserDetail.statusModal.title', { action: t(`adminUserDetail.statusAction.${statusModal.action}`) })}</h2>
             </div>
             <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
@@ -1871,7 +1871,7 @@ export default function UserDetail() {
                 </div>
               )}
               <label className="block text-sm text-gray-600 dark:text-gray-400 mb-2">
-                {statusModal.action === 'reactivate' ? t('adminUserDetail.statusModal.notesOptional') : <>{t('adminUserDetail.statusModal.reasonRequired')} <span className="text-red-400">*</span></>}
+                {statusModal.action === 'reactivate' ? t('adminUserDetail.statusModal.notesOptional') : <>{t('adminUserDetail.statusModal.reasonRequired')} <span className="text-fg-red-muted">*</span></>}
               </label>
               <textarea
                 value={statusReason}

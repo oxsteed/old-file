@@ -10,7 +10,7 @@ export default function InternalWorkspaceGuard({ children }) {
   if (loading) {
     return (
       <div className="min-h-screen bg-slate-950 text-white flex items-center justify-center px-6">
-        <div className="rounded-3xl border border-white/10 bg-white/5 px-6 py-5 text-sm text-slate-300">
+        <div className="rounded-3xl border border-white/10 bg-white/5 px-6 py-5 text-sm text-fg-slate">
           Loading internal workspace…
         </div>
       </div>

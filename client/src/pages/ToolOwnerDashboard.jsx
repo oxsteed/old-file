@@ -181,7 +181,7 @@ function ToolOwnerDashboardContent() {
 
         {stats.avgRating != null && (
           <div className="rounded-xl border p-4 flex items-center gap-3" style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}>
-            <Star size={20} className="text-orange-500" />
+            <Star size={20} className="text-fg-orange-muted" />
             <div className="flex-1">
               <div className="text-sm font-semibold">{stats.avgRating.toFixed(1)} / 5</div>
               <div className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
@@ -195,11 +195,11 @@ function ToolOwnerDashboardContent() {
           <section className="rounded-xl border" style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}>
             <header className="px-5 pt-4 pb-2 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                <AlertCircle size={16} className="text-orange-500" />
+                <AlertCircle size={16} className="text-fg-orange-muted" />
                 <h3 className="text-sm font-semibold">{t('dashboards.toolOwner.pendingRequests', { defaultValue: 'Pending requests' })}</h3>
               </div>
               {bookings.filter(b => b.status === 'pending').length > 0 && (
-                <Link to="/dashboard?tab=skills" className="text-xs text-orange-400 hover:text-orange-300">
+                <Link to="/dashboard?tab=skills" className="text-xs text-fg-orange-muted hover:text-fg-orange">
                   {t('common.viewAll', { defaultValue: 'View all' })}
                 </Link>
               )}
@@ -238,7 +238,7 @@ function ToolOwnerDashboardContent() {
 
           <section className="rounded-xl border" style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}>
             <header className="px-5 pt-4 pb-2 flex items-center gap-2">
-              <Clock size={16} className="text-orange-500" />
+              <Clock size={16} className="text-fg-orange-muted" />
               <h3 className="text-sm font-semibold">{t('dashboards.toolOwner.upcomingHandoffs', { defaultValue: 'Upcoming pickups & returns' })}</h3>
             </header>
             <div className="px-5 pb-5">
@@ -262,7 +262,7 @@ function ToolOwnerDashboardContent() {
                       <li key={b.id} className="py-3 flex items-center justify-between gap-3">
                         <div className="min-w-0 flex-1">
                           <div className="text-sm font-medium truncate">
-                            <span className={`text-[10px] uppercase tracking-wider mr-2 ${isReturn ? 'text-blue-400' : 'text-green-400'}`}>
+                            <span className={`text-[10px] uppercase tracking-wider mr-2 ${isReturn ? 'text-fg-blue-muted' : 'text-fg-green-muted'}`}>
                               {isReturn ? t('dashboards.toolOwner.return', { defaultValue: 'Return' }) : t('dashboards.toolOwner.pickup', { defaultValue: 'Pickup' })}
                             </span>
                             {b.tool_name || b.tool_title || `#${b.id}`}
@@ -295,10 +295,10 @@ function ToolOwnerDashboardContent() {
         <section className="rounded-xl border" style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}>
           <header className="px-5 pt-4 pb-2 flex items-center justify-between">
             <div className="flex items-center gap-2">
-              <Wrench size={16} className="text-orange-500" />
+              <Wrench size={16} className="text-fg-orange-muted" />
               <h3 className="text-sm font-semibold">{t('dashboards.toolOwner.yourListings', { defaultValue: 'Your listings' })}</h3>
             </div>
-            <Link to="/profile/tool-rentals" className="text-xs text-orange-400 hover:text-orange-300">
+            <Link to="/profile/tool-rentals" className="text-xs text-fg-orange-muted hover:text-fg-orange">
               {t('common.manage', { defaultValue: 'Manage' })}
             </Link>
           </header>
@@ -306,7 +306,7 @@ function ToolOwnerDashboardContent() {
             {listings.length === 0 ? (
               <div className="text-xs flex items-center gap-3 py-4" style={{ color: 'var(--color-text-muted)' }}>
                 <span>{loaded ? t('dashboards.toolOwner.noListings', { defaultValue: "You haven't listed any tools yet." }) : t('common.loading', { defaultValue: 'Loading...' })}</span>
-                <Link to="/dashboard?tab=skills" className="text-orange-400 hover:text-orange-300 inline-flex items-center gap-1">
+                <Link to="/dashboard?tab=skills" className="text-fg-orange-muted hover:text-fg-orange inline-flex items-center gap-1">
                   {t('dashboards.toolOwner.listFirst', { defaultValue: 'List your first tool' })} <ArrowRight size={12} />
                 </Link>
               </div>
@@ -334,7 +334,7 @@ function ToolOwnerDashboardContent() {
                     {l.owner_payment_configured === false && (
                       <p className="mt-1 text-[11px]">
                         {t('toolRentals.paymentMethodSetupPrompt')}{' '}
-                        <Link to="/settings?tab=toolRentals" className="text-orange-400 hover:text-orange-300">
+                        <Link to="/settings?tab=toolRentals" className="text-fg-orange-muted hover:text-fg-orange">
                           {t('toolRentals.paymentMethodSetupLink')}
                         </Link>
                       </p>
@@ -345,16 +345,16 @@ function ToolOwnerDashboardContent() {
                         <p className="text-[11px] font-semibold">{t('toolRentals.readinessTitle')}</p>
                         <p className="mt-0.5 flex items-center gap-1.5 text-[11px]">
                           {l.readiness.ready
-                            ? <><CheckCircle2 size={12} className="text-green-500" aria-hidden="true" /> {t('toolRentals.readinessReady')}</>
-                            : <><AlertCircle size={12} className="text-amber-500" aria-hidden="true" /> {t('toolRentals.readinessNotReady')}</>}
+                            ? <><CheckCircle2 size={12} className="text-fg-green-muted" aria-hidden="true" /> {t('toolRentals.readinessReady')}</>
+                            : <><AlertCircle size={12} className="text-fg-amber-muted" aria-hidden="true" /> {t('toolRentals.readinessNotReady')}</>}
                         </p>
                         {!l.readiness.ready && (
                           <ul className="mt-1 space-y-0.5 text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
                             {Object.keys(READINESS_CHECK_LABELS).map((key) => (
                               <li key={key} className="flex items-center gap-1.5">
                                 {l.readiness.checks?.[key]
-                                  ? <CheckCircle2 size={11} className="shrink-0 text-green-500" aria-hidden="true" />
-                                  : <AlertCircle size={11} className="shrink-0 text-amber-500" aria-hidden="true" />}
+                                  ? <CheckCircle2 size={11} className="shrink-0 text-fg-green-muted" aria-hidden="true" />
+                                  : <AlertCircle size={11} className="shrink-0 text-fg-amber-muted" aria-hidden="true" />}
                                 <span>{t(READINESS_CHECK_LABELS[key])}</span>
                               </li>
                             ))}
@@ -370,12 +370,12 @@ function ToolOwnerDashboardContent() {
                       {l.daily_rate != null && <span>{fmtCurrency(Math.round(Number(l.daily_rate) * 100), l.currency)} / day</span>}
                       {l.avg_rating != null && l.review_count > 0 && (
                         <span className="flex items-center gap-0.5">
-                          <Star size={11} className="text-orange-400" />
+                          <Star size={11} className="text-fg-orange-muted" />
                           {Number(l.avg_rating).toFixed(1)}
                         </span>
                       )}
                     </div>
-                    <Link to={"/dashboard?tab=skills"} className="text-[11px] text-orange-400 hover:text-orange-300 inline-flex items-center gap-1 mt-2">
+                    <Link to={"/dashboard?tab=skills"} className="text-[11px] text-fg-orange-muted hover:text-fg-orange inline-flex items-center gap-1 mt-2">
                       {t('common.edit', { defaultValue: 'Edit' })} <ArrowRight size={11} />
                     </Link>
                   </li>

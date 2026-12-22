@@ -95,7 +95,7 @@ export default function SearchLogs() {
       <div className="flex items-start justify-between mb-6">
         <div>
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white flex items-center gap-2">
-            <Search size={20} className="text-orange-400" />
+            <Search size={20} className="text-fg-orange-muted" />
             {t('adminSearchLogsTitle')}
           </h1>
           <p className="text-gray-600 dark:text-gray-400 text-sm mt-1">
@@ -112,7 +112,7 @@ export default function SearchLogs() {
       </div>
 
       {statsError && !logsError && (
-        <div className="flex items-center justify-between gap-3 mb-6 px-4 py-3 bg-red-900/30 border border-red-700/60 rounded-xl text-red-300 text-sm">
+        <div className="flex items-center justify-between gap-3 mb-6 px-4 py-3 bg-red-900/30 border border-red-700/60 rounded-xl text-fg-red text-sm">
           <span>{statsError.response?.data?.error || t('adminSearchLogsStatsFailed')}</span>
           <button onClick={retryAll} className="px-3 py-1.5 rounded-lg bg-red-700/60 hover:bg-red-700 text-white text-xs font-semibold">
             {t('common.retry')}
@@ -137,7 +137,7 @@ export default function SearchLogs() {
                 onClick={() => setTopTab(tab)}
                 className={`px-4 py-2.5 text-xs font-semibold capitalize transition ${
                   topTab === tab
-                    ? 'text-orange-400 border-b-2 border-orange-400'
+                    ? 'text-fg-orange-muted border-b-2 border-orange-400'
                     : 'text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
                 }`}
               >
@@ -157,7 +157,7 @@ export default function SearchLogs() {
                     <p className="text-sm text-gray-900 dark:text-white font-mono truncate">{q.query}</p>
                   </div>
                   <div className="flex items-center gap-3 shrink-0 ml-3">
-                    <span className="text-xs text-orange-400 font-semibold">
+                    <span className="text-xs text-fg-orange-muted font-semibold">
                       ×{q.search_count}
                     </span>
                     <span className="text-xs text-gray-500 hidden sm:block">
@@ -186,7 +186,7 @@ export default function SearchLogs() {
                     </div>
                   </div>
                   <div className="flex items-center gap-3 shrink-0 ml-3">
-                    <span className="text-xs text-orange-400 font-semibold">
+                    <span className="text-xs text-fg-orange-muted font-semibold">
                       {t('adminSearchLogsSearches', { count: a.search_count })}
                     </span>
                     <span className="text-xs text-gray-500 hidden sm:block">
@@ -239,7 +239,7 @@ export default function SearchLogs() {
               {loading ? (
                 <tr>
                   <td colSpan={5} className="py-10 text-center">
-                    <Loader2 size={20} className="animate-spin text-orange-400 mx-auto" />
+                    <Loader2 size={20} className="animate-spin text-fg-orange-muted mx-auto" />
                   </td>
                 </tr>
               ) : logs.length === 0 ? (
@@ -256,7 +256,7 @@ export default function SearchLogs() {
                       <p className="text-gray-500 text-xs">{log.admin_email}</p>
                     </td>
                     <td className="px-4 py-3">
-                      <span className="font-mono text-orange-300 text-xs">{log.query}</span>
+                      <span className="font-mono text-fg-orange text-xs">{log.query}</span>
                     </td>
                     <td className="px-4 py-3">
                       <div className="flex gap-1 flex-wrap">

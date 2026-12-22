@@ -84,7 +84,7 @@ const ReviewReportModal: React.FC<ReviewReportModalProps> = ({
         {/* Header */}
         <div className="sticky top-0 px-6 py-4 border-b border-gray-800 flex items-center justify-between bg-gray-900/95">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-            <Flag className="w-5 h-5 text-red-500" />
+            <Flag className="w-5 h-5 text-fg-red-muted" />
             {t('reviewReport.title')}
           </h2>
           <button
@@ -92,7 +92,7 @@ const ReviewReportModal: React.FC<ReviewReportModalProps> = ({
             className="p-1 hover:bg-gray-800 rounded-lg transition-colors"
             aria-label={t('common.close')} data-track="ui.0a07536313.1"
           >
-            <X className="w-5 h-5 text-gray-400" />
+            <X className="w-5 h-5 text-fg-gray-muted" />
           </button>
         </div>
 
@@ -100,7 +100,7 @@ const ReviewReportModal: React.FC<ReviewReportModalProps> = ({
         <form onSubmit={handleSubmit} className="p-6 space-y-6" data-track="ui.0a07536313.2">
           {/* Info box */}
           <div className="bg-blue-900/20 border border-blue-800/50 rounded-lg p-4">
-            <p className="text-sm text-blue-200">
+            <p className="text-sm text-fg-blue-strong">
               {t('reviewReport.info')}
             </p>
           </div>
@@ -109,7 +109,7 @@ const ReviewReportModal: React.FC<ReviewReportModalProps> = ({
           <div>
             <label className="block text-sm font-semibold text-white mb-3">
               {t('reviewReport.reasonLabel')}
-              <span className="text-red-500 ms-1">*</span>
+              <span className="text-fg-red-muted ms-1">*</span>
             </label>
             <div className="space-y-2">
               {REPORT_REASONS.map((reason) => (
@@ -123,9 +123,9 @@ const ReviewReportModal: React.FC<ReviewReportModalProps> = ({
                     value={reason}
                     checked={selectedReason === reason}
                     onChange={(e) => setSelectedReason(e.target.value)}
-                    className="w-4 h-4 text-red-500" data-track="ui.0a07536313.3"
+                    className="w-4 h-4 text-fg-red-muted" data-track="ui.0a07536313.3"
                   />
-                  <span className="text-sm text-gray-300">
+                  <span className="text-sm text-fg-gray">
                     {t(`reviewReport.reason.${reason}`)}
                   </span>
                 </label>
@@ -137,7 +137,7 @@ const ReviewReportModal: React.FC<ReviewReportModalProps> = ({
           <div>
             <label className="block text-sm font-semibold text-white mb-2">
               {t('reviewReport.descriptionLabel')}
-              <span className="text-red-500 ms-1">*</span>
+              <span className="text-fg-red-muted ms-1">*</span>
             </label>
             <textarea
               value={description}
@@ -155,14 +155,14 @@ const ReviewReportModal: React.FC<ReviewReportModalProps> = ({
           {/* Error message */}
           {error && (
             <div className="p-4 bg-red-900/30 border border-red-700 rounded-lg flex items-start gap-3">
-              <AlertTriangle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
-              <p className="text-sm text-red-200">{error}</p>
+              <AlertTriangle className="w-5 h-5 text-fg-red-muted flex-shrink-0 mt-0.5" />
+              <p className="text-sm text-fg-red-strong">{error}</p>
             </div>
           )}
 
           {/* Warning */}
           <div className="bg-amber-900/20 border border-amber-800/50 rounded-lg p-4">
-            <p className="text-xs text-amber-200">
+            <p className="text-xs text-fg-amber-strong">
               {t('reviewReport.warning')}
             </p>
           </div>
@@ -173,7 +173,7 @@ const ReviewReportModal: React.FC<ReviewReportModalProps> = ({
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-lg border border-gray-700 text-gray-300 hover:bg-gray-800 transition-colors disabled:opacity-50" data-track="ui.0a07536313.4"
+              className="px-4 py-2 rounded-lg border border-gray-700 text-fg-gray hover:bg-gray-800 transition-colors disabled:opacity-50" data-track="ui.0a07536313.4"
             >
               {t('common.cancel')}
             </button>

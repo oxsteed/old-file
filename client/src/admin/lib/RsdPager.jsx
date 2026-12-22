@@ -11,12 +11,12 @@ export default function RsdPager({ offset, limit, total, onPage }) {
   if (total === 0) return null;
   return (
     <div className="mt-4 flex flex-wrap items-center gap-3">
-      <span className="text-sm text-gray-400">{t('adminRsd.showing', { from, to, total })}</span>
+      <span className="text-sm text-fg-gray-muted">{t('adminRsd.showing', { from, to, total })}</span>
       <button
         type="button"
         disabled={!canPrev}
         onClick={() => onPage(Math.max(0, offset - limit))}
-        className="rounded-lg bg-slate-800 px-3 py-1.5 text-sm font-semibold text-gray-200 disabled:opacity-40"
+        className="rounded-lg bg-slate-800 px-3 py-1.5 text-sm font-semibold text-fg-gray-strong disabled:opacity-40"
       >
         {t('common.previous')}
       </button>
@@ -24,7 +24,7 @@ export default function RsdPager({ offset, limit, total, onPage }) {
         type="button"
         disabled={!canNext}
         onClick={() => onPage(offset + limit)}
-        className="rounded-lg bg-slate-800 px-3 py-1.5 text-sm font-semibold text-gray-200 disabled:opacity-40"
+        className="rounded-lg bg-slate-800 px-3 py-1.5 text-sm font-semibold text-fg-gray-strong disabled:opacity-40"
       >
         {t('common.next')}
       </button>

@@ -72,15 +72,15 @@ const STATUS_OPTIONS = [
 ];
 
 const SEVERITY_STYLES = {
-  info: 'bg-gray-500/20 text-gray-300',
-  warning: 'bg-orange-500/20 text-orange-400',
-  critical: 'bg-red-500/20 text-red-400',
+  info: 'bg-gray-500/20 text-fg-gray',
+  warning: 'bg-orange-500/20 text-fg-orange-muted',
+  critical: 'bg-red-500/20 text-fg-red-muted',
 };
 
 const STATUS_STYLES = {
-  open: 'bg-red-500/20 text-red-400',
-  acknowledged: 'bg-yellow-500/20 text-yellow-400',
-  resolved: 'bg-green-500/20 text-green-400',
+  open: 'bg-red-500/20 text-fg-red-muted',
+  acknowledged: 'bg-yellow-500/20 text-fg-yellow-muted',
+  resolved: 'bg-green-500/20 text-fg-green-muted',
 };
 
 const KNOWN_STATUSES = Object.keys(STATUS_STYLES);
@@ -116,7 +116,7 @@ function SeverityBadge({ severity }) {
 
 function StatusBadge({ status }) {
   const { t } = useTranslation();
-  const style = STATUS_STYLES[status] || 'bg-gray-500/20 text-gray-400';
+  const style = STATUS_STYLES[status] || 'bg-gray-500/20 text-fg-gray-muted';
   const label = KNOWN_STATUSES.includes(status)
     ? t(`adminReconciliation.status.${status}`)
     : String(status ?? '').replace(/_/g, ' ');
@@ -325,21 +325,21 @@ export default function ReconciliationExceptions() {
       label: t('adminReconciliation.stats.stuckRefundAttempts'),
       value: counts.stuck_refund_attempts,
       icon: AlertTriangle,
-      color: 'text-red-400',
+      color: 'text-fg-red-muted',
     },
     {
       key: 'failed',
       label: t('adminReconciliation.stats.failedCreditRuns'),
       value: counts.failed_credit_runs_7d,
       icon: XCircle,
-      color: 'text-orange-400',
+      color: 'text-fg-orange-muted',
     },
     {
       key: 'unsettled',
       label: t('adminReconciliation.stats.unsettledPayouts'),
       value: counts.unsettled_payouts_48h,
       icon: Clock,
-      color: 'text-yellow-400',
+      color: 'text-fg-yellow-muted',
     },
   ];
 
@@ -481,7 +481,7 @@ export default function ReconciliationExceptions() {
                           <Link
                             to={drillDown}
                             title={t('adminReconciliation.actions.drillDown', { domain: domainLabel(exception.domain) })}
-                            className="inline-flex items-center gap-1 text-orange-400 hover:text-orange-300 font-medium"
+                            className="inline-flex items-center gap-1 text-fg-orange-muted hover:text-fg-orange font-medium"
                           >
                             {domainLabel(exception.domain)}
                             <ExternalLink size={13} />

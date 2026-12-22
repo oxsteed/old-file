@@ -19,10 +19,10 @@ export default function CreateUser() {
 
       <div className="flex items-center gap-3 mb-6">
         <div className="p-2 rounded-md bg-orange-900/40 border border-orange-800">
-          <UserPlus size={20} className="text-orange-400" />
+          <UserPlus size={20} className="text-fg-orange-muted" />
         </div>
         <div>
-          <h1 className="text-xl font-semibold text-gray-100">{t('adminCreateUserTitle')}</h1>
+          <h1 className="text-xl font-semibold text-fg-gray-strong">{t('adminCreateUserTitle')}</h1>
           <p className="text-sm text-gray-600 dark:text-gray-400">
             {t('adminCreateUserDescription')}
           </p>
