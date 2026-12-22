@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import adminApi from '../../../lib/adminApi';
 import ConfirmDialog from '../../lib/ConfirmDialog';
+import { requestStepUpCode } from '../../../components/stepup/stepUpPrompt';
 
 function formatPreviewAmount(preview, unknown) {
   if (preview?.amountCents == null) return unknown;
@@ -130,7 +131,7 @@ export default function SubscriptionsAdminPage() {
       const challengeResponse = await adminApi.post('/admin/super/subscriptions/stepup-challenges', { subscriptionId: id });
       const challengeId = challengeResponse?.data?.challenge?.id;
       if (!challengeId) throw new Error(t('adminSubscriptions.stepupFailed'));
-      const code = window.prompt(t('adminSubscriptions.stepupPrompt'));
+      const code = await requestStepUpCode({ body: t('adminSubscriptions.stepupPrompt') });
       if (!code?.trim()) throw new Error(t('adminSubscriptions.stepupRequired'));
       const { data: body } = await adminApi.post(
         `/admin/super/subscriptions/${encodeURIComponent(id)}/cancel`,

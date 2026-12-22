@@ -8,6 +8,7 @@ import Footer from '../../components/Footer';
 import PageMeta from '../../components/PageMeta';
 import HelperPayoutTimeline from '../../components/HelperPayoutTimeline';
 import { formatMoney } from '../../lib/format';
+import { requestStepUpCode } from '../../components/stepup/stepUpPrompt';
 
 const cents = (n) => formatMoney((Number(n) || 0) / 100, { currency: 'USD' });
 
@@ -387,22 +388,49 @@ export default function HelperPayoutsPage() {
 
   async function requestInstant() {
     const amount = state.data?.instant_payout_amount_cents || 0;
-    if (!window.confirm(t('helperPayouts.confirm', { amount: cents(amount) }))) return;
+    if (!(amount > 0)) return;
     setPaying(true);
     try {
-      const { data } = await api.post('/payments/payout/instant');
+      // The server requires a fresh step-up challenge for every instant
+      // payout (finding 27); posting without one always failed, which
+      // made this control dead. Issue the challenge, collect the code
+      // in the shared in-app step-up modal (the modal body carries the
+      // amount confirmation), then post with the challenge proof.
+      // Cancelling aborts before any money request is sent.
+      const challengeResponse = await api.post('/payments/payout/instant/stepup-challenges', { amountCents: amount });
+      const challengeId = challengeResponse.data?.challenge?.id;
+      if (!challengeId) throw new Error(t('helperPayouts.stepupFailed'));
+      const code = await requestStepUpCode({
+        body: challengeResponse.data?.delivery === 'totp'
+          ? t('helperPayouts.stepupTotpBody', { amount: cents(amount) })
+          : t('helperPayouts.stepupEmailBody', { amount: cents(amount) }),
+        submitLabel: t('helperPayouts.stepupSubmit', { amount: cents(amount) }),
+      });
+      if (!code) return;
+      const { data } = await api.post('/payments/payout/instant', {
+        stepupChallengeId: challengeId,
+        stepupCode: code,
+      });
       if (data?.status === 'no_available_balance') toast(t('helperPayouts.noBalance'));
       else toast.success(t('helperPayouts.requested', { amount: cents(data?.amount_cents) }));
       load();
     } catch (err) {
       const code = err.response?.data?.code;
+      if (!err.response && err.message === t('helperPayouts.stepupFailed')) {
+        toast.error(err.message);
+        return;
+      }
       // Review P2-2-F08: point helpers at the in-app W-9 form instead of a
       // generic failure when the tax-identity gate blocks the payout.
       if (code === 'tax_identity_required') {
         setTaxBlocked(true);
         toast.error(t('helperPayouts.taxIdentityRequired'));
       } else {
-        toast.error(code === 'payouts_not_enabled' ? t('helperPayouts.notEnabled') : t('helperPayouts.failed'));
+        toast.error(code === 'payouts_not_enabled'
+          ? t('helperPayouts.notEnabled')
+          : (typeof code === 'string' && code.startsWith('credit_stepup_')
+            ? t('helperPayouts.stepupFailed')
+            : t('helperPayouts.failed')));
       }
     } finally {
       setPaying(false);
