@@ -1,6 +1,7 @@
 'use strict';
 
 const AppError = require('../utils/appError');
+const { currentRule } = require('../pricing/pricingRegistry');
 
 // Launch pricing for simple point-to-point delivery. Keep this model small and
 // transparent until OxSteed has enough completed trips to calibrate by market.
@@ -11,6 +12,8 @@ const PRICING_VERSION = 'local-delivery-v1';const DEFAULTS = Object.freeze({
   baseFareCents: 900,
   includedMiles: 5,
   extraMileCents: 175,
+  // Platform fee lives in the pricing registry (delivery channel);
+  // these mirrors are only the seed fallback shape.
   platformFeeRate: 0.12,
   platformFeeMinimumCents: 299,
   driverShareRate: 0.8,
@@ -88,9 +91,10 @@ function calculateLocalDeliveryPrice({
   const serviceAdjustedCents = Math.ceil(distanceSubtotalCents * serviceRule.multiplier);
   const demandAdjustedCents = Math.ceil(serviceAdjustedCents * resolveDemandMultiplier(demandMultiplier));
   const deliverySubtotalCents = Math.max(cents(config.minimumFareCents ?? DEFAULTS.minimumFareCents), demandAdjustedCents);
+  const deliveryRule = currentRule('delivery', { currency: 'USD' });
   const platformFeeCents = Math.max(
-    cents(config.platformFeeMinimumCents ?? DEFAULTS.platformFeeMinimumCents),
-    Math.ceil(deliverySubtotalCents * finiteNumber(config.platformFeeRate, DEFAULTS.platformFeeRate)),
+    deliveryRule.minMinorUsd || 0,
+    Math.ceil(deliverySubtotalCents * ((deliveryRule.rateBps || 0) / 10000)),
   );
   const passThroughCents = cents(tollsCents) + cents(parkingCents);
   const customerTotalCents = deliverySubtotalCents + platformFeeCents + passThroughCents;

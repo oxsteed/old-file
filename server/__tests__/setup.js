@@ -93,7 +93,6 @@ jest.mock('../services/socketService', () => ({
   broadcastGuestSessionUpdate: jest.fn(),
   broadcastGuestChatMessage: jest.fn(),
 }));
-jest.mock('../services/feeService',    () => ({ reloadFeeConfig: jest.fn().mockResolvedValue(true), getFeeConfig: jest.fn().mockReturnValue({ platform_fee_pct: 10 }) }));
 jest.mock('../services/tokenRevocationService', () => ({
   isRevoked: jest.fn().mockResolvedValue(false),
   revokeAccessToken: jest.fn().mockResolvedValue(undefined),
