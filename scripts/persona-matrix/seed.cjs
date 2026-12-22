@@ -10,7 +10,10 @@
  * or silently seeding nothing.
  *
  * Harmless by construction:
- *  - restaurant seeded as status 'draft' (never orderable),
+ *  - restaurant seeded status 'active' so tenant workspaces resolve,
+ *    but discovery_status 'internal_only' and is_accepting_orders_now
+ *    false, with no menu: never publicly listed, never orderable
+ *    (D-2530; the earlier 'draft' shape hid it from its own tenant),
  *  - station seeded 'pending_training' with zero bond and no inventory
  *    rows (no money exists to move),
  *  - one marked notification per authenticated persona so right-person
@@ -38,6 +41,7 @@ function buildSeedPlan(runId) {
     first_name: p.firstName,
     last_name: p.lastName,
     role: p.role,
+    locale: p.locale,
   }));
   const byPersona = Object.fromEntries(users.map((u) => [u.personaId, u]));
   return {
@@ -55,7 +59,9 @@ function buildSeedPlan(runId) {
       owner_user_id: byPersona['restaurant-owner'].id,
       slug: `persona-matrix-${runId}`,
       display_name: `${m} Restaurant`,
-      status: 'draft',
+      status: 'active',
+      discovery_status: 'internal_only',
+      is_accepting_orders_now: false,
       address_country: 'US',
       timezone: 'UTC',
       currency_code: 'USD',
@@ -70,6 +76,20 @@ function buildSeedPlan(runId) {
       bond_minor: 0,
       bond_currency: 'USD',
     },
+    // D-2531: tenant linkage through business_members, the same table
+    // runner workspaces and listMyRestaurants authorize from. Manager
+    // gets the manager role; employee/runner are representatives.
+    // invite_email carries the marker domain so cleanup is marked-only.
+    linkage: [
+      { personaId: 'manager', member_id: byPersona.manager.id, role: 'manager' },
+      { personaId: 'employee', member_id: byPersona.employee.id, role: 'representative' },
+      { personaId: 'runner', member_id: byPersona.runner.id, role: 'representative' },
+    ].map((l) => ({
+      ...l,
+      owner_id: byPersona['restaurant-owner'].id,
+      invite_email: personaEmail(runId, l.personaId),
+      status: 'active',
+    })),
     notifications: users.map((u) => ({
       personaId: u.personaId,
       user_id: u.id,
@@ -93,8 +113,10 @@ const USER_COLUMNS = [
 const BUSINESS_COLUMNS = ['user_id', 'business_name', 'business_type', 'is_primary', 'is_active'];
 const RESTAURANT_COLUMNS = [
   'business_id', 'owner_user_id', 'slug', 'display_name', 'status',
+  'discovery_status', 'is_accepting_orders_now',
   'address_country', 'timezone', 'currency_code',
 ];
+const LINKAGE_COLUMNS = ['business_id', 'owner_id', 'member_id', 'role', 'invite_email', 'status'];
 const STATION_COLUMNS = [
   'owner_user_id', 'name', 'country_code', 'tier', 'status', 'bond_minor', 'bond_currency',
 ];
@@ -138,13 +160,15 @@ async function applySeed({ runId, passwordHash, query }) {
   const userCols = await existingColumns(query, 'users');
   if (userCols.size === 0) throw new Error('users table not found; is the database migrated?');
   for (const user of plan.users) {
+    // D-2535: re-seeding rotates password_hash, so the manifest the
+    // operator holds always matches the stored credential.
     const result = await insertRow(query, 'users', USER_COLUMNS, userCols, {
       ...user,
       password_hash: passwordHash,
       email_verified: true,
       is_active: true,
       totp_enabled: false,
-      preferred_language: 'en',
+      preferred_language: user.locale || 'en',
       terms_accepted: true,
       onboarding_status: 'onboarding_complete',
       onboarding_completed: true,
@@ -152,7 +176,7 @@ async function applySeed({ runId, passwordHash, query }) {
       profile_completed: true,
       tier_selected: true,
       w9_completed: true,
-    }, 'ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, role = EXCLUDED.role, is_active = TRUE');
+    }, 'ON CONFLICT (id) DO UPDATE SET email = EXCLUDED.email, role = EXCLUDED.role, is_active = TRUE, password_hash = EXCLUDED.password_hash, preferred_language = EXCLUDED.preferred_language');
     legs.push({ leg: `user:${user.personaId}`, status: result.skipped ? 'skipped' : 'seeded', reason: result.skipped || null });
   }
 
@@ -178,6 +202,7 @@ async function applySeed({ runId, passwordHash, query }) {
     legs.push({ leg: `business:${business.personaId}`, status: result.skipped ? 'skipped' : 'seeded', reason: result.skipped || null });
   }
 
+  let restaurantId = null;
   const restaurantCols = await existingColumns(query, 'food_restaurants');
   if (restaurantCols.size === 0 || !businessIds['restaurant-owner']) {
     legs.push({
@@ -187,15 +212,18 @@ async function applySeed({ runId, passwordHash, query }) {
   } else {
     const found = await query('SELECT id FROM food_restaurants WHERE slug = $1 LIMIT 1', [plan.restaurant.slug]);
     if (found.rows[0]) {
+      restaurantId = found.rows[0].id;
       legs.push({ leg: 'restaurant', status: 'seeded', reason: 'already existed' });
     } else {
       const result = await insertRow(query, 'food_restaurants', RESTAURANT_COLUMNS, restaurantCols, {
         ...plan.restaurant, business_id: businessIds['restaurant-owner'],
       });
+      restaurantId = result.row ? result.row.id : null;
       legs.push({ leg: 'restaurant', status: result.skipped ? 'skipped' : 'seeded', reason: result.skipped || null });
     }
   }
 
+  let stationId = null;
   const stationCols = await existingColumns(query, 'credit_stations');
   if (stationCols.size === 0) {
     legs.push({ leg: 'station', status: 'skipped', reason: 'credit_stations table not found' });
@@ -205,13 +233,16 @@ async function applySeed({ runId, passwordHash, query }) {
       [plan.station.owner_user_id, plan.station.name],
     );
     if (found.rows[0]) {
+      stationId = found.rows[0].id;
       legs.push({ leg: 'station', status: 'seeded', reason: 'already existed' });
     } else {
       const result = await insertRow(query, 'credit_stations', STATION_COLUMNS, stationCols, plan.station);
+      stationId = result.row ? result.row.id : null;
       legs.push({ leg: 'station', status: result.skipped ? 'skipped' : 'seeded', reason: result.skipped || null });
     }
   }
 
+  const notificationIds = {};
   const notificationCols = await existingColumns(query, 'notifications');
   for (const notification of plan.notifications) {
     if (notificationCols.size === 0) {
@@ -223,28 +254,51 @@ async function applySeed({ runId, passwordHash, query }) {
       [notification.user_id, notification.title],
     );
     if (found.rows[0]) {
+      notificationIds[notification.personaId] = found.rows[0].id;
       legs.push({ leg: `notification:${notification.personaId}`, status: 'seeded', reason: 'already existed' });
       continue;
     }
     const result = await insertRow(query, 'notifications', NOTIFICATION_COLUMNS, notificationCols, {
       ...notification, data: JSON.stringify(notification.data),
     });
+    if (result.row) notificationIds[notification.personaId] = result.row.id;
     legs.push({ leg: `notification:${notification.personaId}`, status: result.skipped ? 'skipped' : 'seeded', reason: result.skipped || null });
   }
 
-  // Tenant linkage for manager/employee/runner lives in domain tables
-  // whose shape changes per program; the matrix records the leg as
-  // explicitly unseeded rather than guessing an insert. Scenarios for
-  // those personas assert identity, inbox isolation, and denial of
-  // owner/admin money surfaces, which hold with or without linkage.
-  for (const personaId of ['manager', 'employee', 'runner']) {
+  const linkageCols = await existingColumns(query, 'business_members');
+  for (const link of plan.linkage) {
+    if (linkageCols.size === 0 || !businessIds['restaurant-owner']) {
+      legs.push({
+        leg: `linkage:${link.personaId}`, status: 'skipped',
+        reason: linkageCols.size === 0
+          ? 'business_members table not found'
+          : 'restaurant business leg did not seed',
+      });
+      continue;
+    }
+    const found = await query(
+      'SELECT id FROM business_members WHERE business_id = $1 AND member_id = $2 LIMIT 1',
+      [businessIds['restaurant-owner'], link.member_id],
+    );
+    if (found.rows[0]) {
+      legs.push({ leg: `linkage:${link.personaId}`, status: 'seeded', reason: 'already existed' });
+      continue;
+    }
+    const result = await insertRow(query, 'business_members', LINKAGE_COLUMNS, linkageCols, {
+      ...link, business_id: businessIds['restaurant-owner'],
+    });
     legs.push({
-      leg: `linkage:${personaId}`, status: 'skipped',
-      reason: 'tenant linkage table not seeded by the matrix; grant via the domain invite flow in the test tenant',
+      leg: `linkage:${link.personaId}`,
+      status: result.skipped ? 'skipped' : 'seeded',
+      reason: result.skipped || null,
     });
   }
 
-  return { plan, legs };
+  return {
+    plan,
+    legs,
+    ids: { businessIds, restaurantId, stationId, notificationIds },
+  };
 }
 
 /**
@@ -258,6 +312,7 @@ async function cleanupSeed({ runId, query }) {
   const emailPattern = `${runId}.%@${MARKER_DOMAIN}`;
   const statements = [
     ['notifications', 'DELETE FROM notifications WHERE title LIKE $1', [`${m}%`]],
+    ['business_members', 'DELETE FROM business_members WHERE invite_email LIKE $1', [emailPattern]],
     ['credit_stations', 'DELETE FROM credit_stations WHERE name LIKE $1', [`${m}%`]],
     ['food_restaurants', 'DELETE FROM food_restaurants WHERE display_name LIKE $1', [`${m}%`]],
     ['businesses', 'DELETE FROM businesses WHERE business_name LIKE $1', [`${m}%`]],
@@ -270,10 +325,37 @@ async function cleanupSeed({ runId, query }) {
       results.push({ table, status: 'skipped', reason: 'table not found', deleted: 0 });
       continue;
     }
-    const { rowCount } = await query(sql, params);
-    results.push({ table, status: 'cleaned', deleted: rowCount ?? 0 });
+    try {
+      const { rowCount } = await query(sql, params);
+      results.push({ table, status: 'cleaned', deleted: rowCount ?? 0 });
+    } catch (err) {
+      // One blocked table must not hide the rest of the cleanup
+      // receipt; the CLI exits nonzero when any leg failed.
+      results.push({ table, status: 'failed', deleted: 0, reason: err.message });
+    }
   }
   return results;
+}
+
+// D-2535: the manifest holds the seed password. Refuse a path inside
+// this repository (a committed manifest is a committed credential) and
+// refuse symlinks; permissions are forced to 0600 on every write.
+function assertManifestPath(manifestPath) {
+  const fs = require('fs');
+  const path = require('path');
+  const resolved = path.resolve(manifestPath);
+  const repoRoot = path.resolve(__dirname, '..', '..');
+  if (resolved === repoRoot || resolved.startsWith(`${repoRoot}${path.sep}`)) {
+    throw new Error(`persona-matrix manifest must live outside the repository: ${resolved}`);
+  }
+  try {
+    if (fs.lstatSync(resolved).isSymbolicLink()) {
+      throw new Error(`persona-matrix manifest path is a symlink: ${resolved}`);
+    }
+  } catch (err) {
+    if (err.code !== 'ENOENT') throw err;
+  }
+  return resolved;
 }
 
 function loadServerDependency(name) {
@@ -306,23 +388,27 @@ async function cli(argv) {
         const bcrypt = loadServerDependency('bcrypt');
         passwordHash = await bcrypt.hash(password, 10);
       }
-      const { plan, legs } = await applySeed({ runId, passwordHash, query });
-      const manifestPath = arg('--manifest') || `/tmp/persona-matrix-${runId}.json`;
+      const { plan, legs, ids } = await applySeed({ runId, passwordHash, query });
+      const manifestPath = assertManifestPath(arg('--manifest') || `/tmp/persona-matrix-${runId}.json`);
       const manifest = {
         runId,
         marker: plan.marker,
         password: process.env.PERSONA_MATRIX_PASSWORD_HASH ? null : password,
         personas: plan.users.map((u) => ({
-          personaId: u.personaId, userId: u.id, email: u.email, role: u.role,
+          personaId: u.personaId, userId: u.id, email: u.email, role: u.role, locale: u.locale,
         })),
+        ids,
         legs,
       };
-      require('fs').writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
+      const fs = require('fs');
+      fs.writeFileSync(manifestPath, `${JSON.stringify(manifest, null, 2)}\n`, { mode: 0o600 });
+      fs.chmodSync(manifestPath, 0o600);
       console.log(JSON.stringify({ command, target, runId, manifestPath, legs }, null, 2));
       console.error('Manifest contains the seed password. Keep it out of git; delete after cleanup.');
     } else if (command === 'cleanup') {
       const results = await cleanupSeed({ runId, query });
       console.log(JSON.stringify({ command, target, runId, results }, null, 2));
+      if (results.some((r) => r.status === 'failed')) process.exitCode = 1;
     } else {
       throw new Error('Usage: node scripts/persona-matrix/seed.cjs seed|cleanup --run-id <id> [--manifest <path>]');
     }
@@ -338,4 +424,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { buildSeedPlan, applySeed, cleanupSeed };
+module.exports = { buildSeedPlan, applySeed, cleanupSeed, assertManifestPath };
