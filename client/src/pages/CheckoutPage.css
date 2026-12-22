@@ -107,3 +107,6 @@
   .ox-checkout__card { padding: 1.125rem; }
 }
 @media (prefers-reduced-motion: reduce) { .ox-checkout__bar i { transition: none; } }
+.ox-checkout__mt-2 { margin-top: 0.5rem; }
+.ox-checkout__mt-3 { margin-top: 0.75rem; }
+.ox-checkout__mt-4 { margin-top: 1rem; }

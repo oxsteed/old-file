@@ -97,10 +97,9 @@ function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onC
       {cardError && <p className="ox-checkout__error" role="alert">{cardError}</p>}
       <button
         type="submit"
-        className="ox-checkout__pay-btn"
+        className="ox-checkout__pay-btn ox-checkout__mt-4"
         disabled={!stripe || paying || disabled}
         data-track="ui.137ad6cada.6"
-        style={{ marginTop: '1rem' }}
       >
         {paying ? t('checkout.cardPayProcessing') : t('checkout.cardPayButton', { total: amount })}
       </button>
@@ -539,9 +538,8 @@ function CheckoutPageContent() {
                             type="button"
                             onClick={() => setSession((current) => cancelCheckoutIntent(current))}
                             disabled={cardPaying}
-                            className="ox-checkout__ghost"
+                            className="ox-checkout__ghost ox-checkout__mt-3"
                             data-track="ui.137ad6cada.8"
-                            style={{ marginTop: '0.75rem' }}
                           >
                             {t('checkout.cardPayCancel')}
                           </button>
@@ -670,13 +668,13 @@ function CheckoutPageContent() {
                         <span className="v">{money(totalCents)}</span>
                       </div>
                       {bonusAppliedCents > 0 && (
-                        <div className="ox-checkout__row" style={{ marginTop: '0.5rem' }}>
+                        <div className="ox-checkout__row ox-checkout__mt-2">
                           <span className="k">{t('bonusTender.dueLabel')}</span>
                           <span className="v">{money(dueCents)}</span>
                         </div>
                       )}
                       {!intent && !cardPaid && (
-                        <div style={{ marginTop: '1rem' }}>
+                        <div className="ox-checkout__mt-4">
                           <BonusTenderToggle
                             currency={checkoutCurrency}
                             totalMinor={totalCents}
