@@ -69,7 +69,12 @@ export default function ToolOwnerMaintainPanel({ tools = [] }) {
       toast.success(t('toolRentals.maintenanceCreated') || 'Maintenance scheduled');
       loadTool(selected);
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('toolRentals.maintenanceFailed') || 'Could not schedule maintenance');
+      // G11S-B2: maintenance over a live booking is refused by name.
+      if (err?.response?.data?.code === 'maintenance_booking_conflict') {
+        toast.error(t('toolRentals.maintenanceBookingConflict'));
+      } else {
+        toast.error(err?.response?.data?.error || t('toolRentals.maintenanceFailed') || 'Could not schedule maintenance');
+      }
     }
   };
 

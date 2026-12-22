@@ -1005,12 +1005,40 @@ const createMaintenanceEvent = async (req, res) => {
     if (!date) return fail(res, 400, 'validation_failed', 'scheduled_date must be a valid date');
     const notes = cleanText(req.body?.notes, MAX_TEXT);
     if (notes === undefined) return fail(res, 400, 'validation_failed', 'Notes are too long');
-    const { rows } = await db.query(
-      `INSERT INTO tool_rental_maintenance_events (tool_id, owner_id, title, scheduled_date, notes)
-       VALUES ($1, $2, $3, $4, $5) RETURNING *`,
-      [tool.id, req.user.id, title, req.body.scheduled_date, notes || null],
-    );
-    return res.status(201).json({ event: rows[0] });
+    // G11S-B2 (D-2453): maintenance cannot be scheduled over a live
+    // booking. Booking creation already refuses maintenance days; the
+    // reverse direction silently promised the tool to a renter and to
+    // the shop on the same day. Same per-tool lock as booking creation
+    // so the two checks cannot race past each other.
+    const client = await db.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('SELECT pg_advisory_xact_lock(hashtext($1))', [`tool-rental:${tool.id}`]);
+      const { rows: conflicts } = await client.query(
+        `SELECT id FROM tool_rentals_bookings
+          WHERE tool_id = $1
+            AND status IN ('pending', 'invoice_sent', 'payment_confirmed')
+            AND start_date <= $2::date AND end_date >= $2::date
+          LIMIT 1`,
+        [tool.id, req.body.scheduled_date],
+      );
+      if (conflicts.length) {
+        await client.query('ROLLBACK');
+        return fail(res, 409, 'maintenance_booking_conflict', 'A live booking covers that date, so maintenance cannot be scheduled then');
+      }
+      const { rows } = await client.query(
+        `INSERT INTO tool_rental_maintenance_events (tool_id, owner_id, title, scheduled_date, notes)
+         VALUES ($1, $2, $3, $4, $5) RETURNING *`,
+        [tool.id, req.user.id, title, req.body.scheduled_date, notes || null],
+      );
+      await client.query('COMMIT');
+      return res.status(201).json({ event: rows[0] });
+    } catch (err) {
+      await client.query('ROLLBACK').catch(() => {});
+      throw err;
+    } finally {
+      client.release();
+    }
   } catch (err) {
     logger.error('createMaintenanceEvent error', { err });
     return res.status(500).json({ error: 'Failed to create maintenance event' });
@@ -1275,10 +1303,15 @@ const adminListSafetyDocuments = async (req, res) => {
 // Server-side return-to-availability checklist. A tool with no prior rental
 // passes the condition-report check vacuously (nothing to report on yet).
 async function computeAvailabilityChecklist(toolId, cleaningConfirmed) {
+  // G11S-B3 (D-2454): the last booking is the last handoff that
+  // actually ended (returned or completed), newest return first. The
+  // old end_date ordering let a future payment-confirmed booking pose
+  // as the last rental and demand a return report for a rental that
+  // had not happened, while masking the real last return.
   const { rows: lastBookings } = await db.query(
     `SELECT id FROM tool_rentals_bookings
-      WHERE tool_id = $1 AND status IN ('payment_confirmed', 'returned', 'completed')
-      ORDER BY end_date DESC, id DESC LIMIT 1`,
+      WHERE tool_id = $1 AND status IN ('returned', 'completed')
+      ORDER BY COALESCE(returned_at, completed_at) DESC NULLS LAST, end_date DESC, id DESC LIMIT 1`,
     [toolId],
   );
   let conditionReportFiled = true;
