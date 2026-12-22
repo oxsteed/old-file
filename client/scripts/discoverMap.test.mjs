@@ -21,7 +21,7 @@ test('Discover lazy-loads the map instead of bundling MapLibre into the page', (
 });
 
 test('map pins come only from rows with coordinates and link to the list destination', () => {
-  assert.match(src, /filter\(\(r\) => r\.lat != null && r\.lng != null\)/);
+  assert.match(src, /filter\(\(r\) => r\.lat != null && r\.lng != null && !\(Number\(r\.lat\) === 0 && Number\(r\.lng\) === 0\)\)/); // D-2475: 0,0 rows are not pins
   assert.match(src, /map\(\(r\) => \(\{\s*lat: r\.lat,\s*lng: r\.lng,\s*display_name: r\.title,\s*href: r\.url\s*\}\)\)/);
 });
 
