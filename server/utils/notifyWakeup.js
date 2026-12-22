@@ -15,7 +15,7 @@
 // hangs Jest under CI's `--detectOpenHandles` (no `--forceExit`) and
 // leaks a connection on graceful API shutdown.
 const { Client } = require('pg');
-const { getDatabaseSslConfig } = require('./databaseConfig');
+const { buildDatabaseConnectionConfig } = require('./databaseConfig');
 const logger = require('./logger');
 
 const listeners = new Map(); // channel -> Set<callback>
@@ -78,10 +78,7 @@ async function connect() {
   const url = process.env.DATABASE_URL;
   if (!url) return null;
   connecting = (async () => {
-    const c = new Client({
-      connectionString: url,
-      ssl: getDatabaseSslConfig(url, process.env.NODE_ENV),
-    });
+    const c = new Client(buildDatabaseConnectionConfig(url, process.env.NODE_ENV));
     c.on('notification', (msg) => {
       const set = listeners.get(msg.channel);
       if (set) {

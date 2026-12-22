@@ -28,3 +28,6 @@ coverage/
 # Local-storage uploads written by tests and local dev (utils/storage.js default LOCAL_UPLOAD_DIR)
 server/runtime/
 client/node_modules
+# Internal TLS private keys / CA material (D-2451): never commit
+internal-tls/
+*.key

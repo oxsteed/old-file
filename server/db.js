@@ -3,7 +3,7 @@
 
 const { Pool } = require('pg');
 const { createPoolMonitor, createTrackingPoolWrapper, resolvePoolMax } = require('./utils/poolMonitor');
-const { getDatabaseSslConfig } = require('./utils/databaseConfig');
+const { buildDatabaseConnectionConfig } = require('./utils/databaseConfig');
 
 // Determine SSL config from DATABASE_URL.
 // Local Docker PostgreSQL (sslmode=disable) needs ssl: false.
@@ -15,8 +15,7 @@ const connectionTimeoutMillis = Number.isFinite(configuredConnectionTimeout)
   : 5000;
 
 const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: getDatabaseSslConfig(dbUrl, process.env.NODE_ENV),
+  ...buildDatabaseConnectionConfig(dbUrl, process.env.NODE_ENV),
   // resolvePoolMax: DB_POOL_MAX=-5 previously passed through as max:-5
   // (truthy), silently handing pg a nonsense ceiling.
   max: resolvePoolMax(process.env.DB_POOL_MAX),

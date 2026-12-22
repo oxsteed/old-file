@@ -322,11 +322,8 @@ async function main() {
     return;
   }
 
-  const { getDatabaseSslConfig } = require('../utils/databaseConfig');
-  const pool = new Pool({
-    connectionString,
-    ssl: getDatabaseSslConfig(connectionString),
-  });
+  const { buildDatabaseConnectionConfig } = require('../utils/databaseConfig');
+  const pool = new Pool(buildDatabaseConnectionConfig(connectionString));
 
   try {
     const checks = {};
