@@ -842,6 +842,7 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
                 {help && (
                   <PrefetchLink to={help.to} className="ox-acct-row" aria-current={navbarLinkActive(help, location.pathname, mode) ? 'page' : undefined} onClick={close}>{t(help.labelKey)}</PrefetchLink>
                 )}
+                <PrefetchLink to="/settings/practice" className="ox-acct-row" aria-current={location.pathname === '/settings/practice' ? 'page' : undefined} onClick={close}>{t('practiceAccount.title')}</PrefetchLink>
               </div>
               {!mobile && <button type="button" className="ox-nav-signout" onClick={() => { logout(); close(); }} data-track="ui.0b9e115b87.11">{t('nav.signOut')}</button>}
             </div>

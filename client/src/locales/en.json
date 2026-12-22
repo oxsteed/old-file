@@ -20291,6 +20291,9 @@
     "cardPayConfirmFailed": "We could not confirm the card payment. If your card was charged, contact support with the order ID.",
     "cardPayIntentFailed": "We could not start a card payment for this cart. Please try again or record a payment proof.",
     "cardPayUnavailable": "Card payments are not available right now. Please record a payment proof instead.",
+    "practicePaymentNotice": "This order stays in your private practice world. No real payment is made.",
+    "simulatePracticePayment": "Simulate practice payment",
+    "simulatingPracticePayment": "Completing practice payment…",
     "cardPaidNext": "Your card payment is complete. Order {{order}} is paid. You do not need to record another payment for this order.",
     "viewOrder": "View order",
     "subtitleClear": "Choose delivery or pickup, review your total, then pay.",
@@ -57745,5 +57748,48 @@
     "unstarConversation": "Unstar conversation",
     "starredToast": "Conversation starred",
     "unstarredToast": "Conversation unstarred"
+  }
+,
+  "practiceAccount": {
+    "title": "Practice account",
+    "description": "Explore OxSteed with sample customers, helpers and workflows in a private practice world.",
+    "privacy": "Your practice world is separate. Only your display name, language and country are used to set it up.",
+    "start": "Start practice",
+    "working": "Please wait…",
+    "notAvailable": "Practice accounts are temporarily unavailable.",
+    "openPractice": "Open practice",
+    "entering": "Opening your private practice world",
+    "handoffInvalid": "This practice link is invalid or cannot be used.",
+    "handoffExpired": "This practice link has expired or has already been used. Return to OxSteed and start again.",
+    "banner": "Practice mode",
+    "actions": "Practice tools",
+    "switchPersona": "Choose persona",
+    "choosePersona": "Choose a practice identity",
+    "sampleIdentity": "Use this sample identity to explore the practice experience.",
+    "personas": {
+      "customer": "Customer",
+      "helper": "Helper",
+      "business_owner": "Business owner",
+      "restaurant_owner": "Restaurant owner",
+      "restaurant_manager": "Restaurant manager",
+      "restaurant_staff": "Restaurant staff",
+      "consultant": "Consultant",
+      "tool_owner": "Tool owner",
+      "logistics": "Delivery driver",
+      "restaurant_runner": "Restaurant runner",
+      "investor": "Investor",
+      "lender": "Lender view"
+    },
+    "inbox": "Practice inbox",
+    "reset": "Reset practice",
+    "resetConfirm": "Reset your practice world? Your current sample data will be replaced.",
+    "inboxEmpty": "No captured messages yet.",
+    "markRead": "Mark as read",
+    "channels": {
+      "email": "Email",
+      "sms": "Text message"
+    },
+    "backToOxsteed": "Back to OxSteed",
+    "actionFailed": "We could not complete that action. Please try again."
   }
 }

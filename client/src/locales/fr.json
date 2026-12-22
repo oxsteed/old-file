@@ -20210,6 +20210,9 @@
     "cardPayConfirmFailed": "Nous n'avons pas pu confirmer le paiement par carte. Si votre carte a été débitée, contactez l'assistance avec l'identifiant de la commande.",
     "cardPayIntentFailed": "Nous n'avons pas pu lancer un paiement par carte pour ce panier. Réessayez ou enregistrez une preuve de paiement.",
     "cardPayUnavailable": "Les paiements par carte ne sont pas disponibles pour le moment. Veuillez plutôt enregistrer une preuve de paiement.",
+    "practicePaymentNotice": "Cette commande reste dans votre espace de pratique privé. Aucun paiement réel n'est effectué.",
+    "simulatePracticePayment": "Simuler le paiement de pratique",
+    "simulatingPracticePayment": "Finalisation du paiement de pratique…",
     "cardPaidNext": "Votre paiement par carte est terminé. La commande {{order}} est payée. Vous n’avez pas besoin d’enregistrer un autre paiement pour cette commande.",
     "viewOrder": "Voir la commande",
     "subtitleClear": "Choisissez la livraison ou le retrait, vérifiez votre total, puis payez.",
@@ -57745,5 +57748,48 @@
     "unstarConversation": "Retirer le favori de la conversation",
     "starredToast": "Conversation marquée",
     "unstarredToast": "Favori retiré"
+  }
+,
+  "practiceAccount": {
+    "title": "Compte de pratique",
+    "description": "Explorez OxSteed avec des clients, des prestataires et des parcours exemples dans un espace privé.",
+    "privacy": "Votre espace de pratique est séparé. Seuls votre nom affiché, votre langue et votre pays servent à le configurer.",
+    "start": "Commencer la pratique",
+    "working": "Veuillez patienter…",
+    "notAvailable": "Les comptes de pratique sont temporairement indisponibles.",
+    "openPractice": "Ouvrir la pratique",
+    "entering": "Ouverture de votre espace privé",
+    "handoffInvalid": "Ce lien de pratique est invalide ou ne peut pas être utilisé.",
+    "handoffExpired": "Ce lien a expiré ou a déjà été utilisé. Retournez sur OxSteed pour recommencer.",
+    "banner": "Mode pratique",
+    "actions": "Outils de pratique",
+    "switchPersona": "Choisir un profil",
+    "choosePersona": "Choisissez un profil de pratique",
+    "sampleIdentity": "Utilisez cette identité exemple pour découvrir les parcours de pratique.",
+    "personas": {
+      "customer": "Client",
+      "helper": "Prestataire",
+      "business_owner": "Propriétaire d’entreprise",
+      "restaurant_owner": "Propriétaire de restaurant",
+      "restaurant_manager": "Gestionnaire de restaurant",
+      "restaurant_staff": "Personnel de restaurant",
+      "consultant": "Consultant",
+      "tool_owner": "Propriétaire d’outils",
+      "logistics": "Livreur",
+      "restaurant_runner": "Coursier de restaurant",
+      "investor": "Investisseur",
+      "lender": "Vue prêteur"
+    },
+    "inbox": "Boîte de pratique",
+    "reset": "Réinitialiser",
+    "resetConfirm": "Réinitialiser votre espace de pratique ? Les données exemples actuelles seront remplacées.",
+    "inboxEmpty": "Aucun message capturé pour le moment.",
+    "markRead": "Marquer comme lu",
+    "channels": {
+      "email": "E-mail",
+      "sms": "SMS"
+    },
+    "backToOxsteed": "Retour à OxSteed",
+    "actionFailed": "Cette action n’a pas abouti. Veuillez réessayer."
   }
 }
