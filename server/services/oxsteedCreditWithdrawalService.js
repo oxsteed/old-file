@@ -88,7 +88,7 @@ function defaultGetStripe() {
   if (!process.env.STRIPE_SECRET_KEY) {
     throw new AppError('Stripe is not configured for credit withdrawals', 503, 'credit_stripe_unavailable');
   }
-  return require('stripe')(process.env.STRIPE_SECRET_KEY);
+  return require('../practice/stripeClient.js').getStripeClient();
 }
 
 async function resolveCustomerDestination(client, customerId) {

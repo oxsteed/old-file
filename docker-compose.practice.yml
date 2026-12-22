@@ -1,0 +1,220 @@
+# Separate practice stack. Coolify should build/deploy this as a different
+# project with its own domain, private network, credentials and volumes.
+services:
+  practice-db:
+    image: postgis/postgis:16-3.4
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${PRACTICE_DATABASE_NAME:?Set a dedicated practice database name}
+      POSTGRES_USER: ${PRACTICE_MIGRATOR_USER:?Set the practice migration owner}
+      POSTGRES_PASSWORD: ${PRACTICE_MIGRATOR_PASSWORD:?Set the practice migration password}
+      POSTGRES_INITDB_ARGS: --encoding=UTF8 --locale=C
+    volumes:
+      - oxsteed-practice-postgres:/var/lib/postgresql/data
+    expose:
+      - "5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U '$$POSTGRES_USER' -d '$$POSTGRES_DB'"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 30s
+    cpus: 1.50
+    mem_limit: 3g
+
+  practice-redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--maxmemory", "384mb", "--maxmemory-policy", "noeviction"]
+    volumes:
+      - oxsteed-practice-redis:/data
+    expose:
+      - "6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+    cpus: 0.25
+    mem_limit: 512m
+
+  practice-clamav:
+    image: clamav/clamav:1.5-debian13-slim
+    restart: unless-stopped
+    environment:
+      CLAMD_STARTUP_TIMEOUT: 1800
+      CLAMAV_NO_MILTERD: "true"
+    volumes:
+      - oxsteed-practice-clamav:/var/lib/clamav
+    expose:
+      - "3310"
+    cpus: 0.75
+    mem_limit: 1536m
+
+  practice-db-bootstrap:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["node", "scripts/bootstrap-practice-db-role.js"]
+    restart: "no"
+    environment:
+      MIGRATION_DATABASE_URL: ${PRACTICE_MIGRATION_DATABASE_URL:?Set the practice migration URL}
+      PRACTICE_DATABASE_NAME: ${PRACTICE_DATABASE_NAME:?Set a dedicated practice database name}
+      PRACTICE_APP_DB_ROLE: ${PRACTICE_APP_DB_ROLE:?Set a non-owner practice application role}
+      PRACTICE_APP_DB_PASSWORD: ${PRACTICE_APP_DB_PASSWORD:?Set the practice application password}
+      NODE_ENV: production
+    depends_on:
+      practice-db:
+        condition: service_healthy
+    cpus: 0.25
+    mem_limit: 256m
+
+  practice-migrate:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["node", "scripts/prepare-runtime-schema.cjs"]
+    restart: "no"
+    environment:
+      OXSTEED_APP_MODE: practice
+      PRACTICE_DEPLOYMENT: "true"
+      OXSTEED_RUNTIME_ROLE: combined
+      NODE_ENV: production
+      PRACTICE_DATABASE_NAME: ${PRACTICE_DATABASE_NAME:?Set a dedicated practice database name}
+      PRACTICE_APP_DB_ROLE: ${PRACTICE_APP_DB_ROLE:?Set a non-owner practice application role}
+      PRACTICE_MIGRATIONS_MANAGED: "false"
+      MIGRATION_DATABASE_URL: ${PRACTICE_MIGRATION_DATABASE_URL:?Set the practice migration URL}
+    depends_on:
+      practice-db-bootstrap:
+        condition: service_completed_successfully
+    cpus: 0.75
+    mem_limit: 2g
+
+  practice-app:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        VITE_SENTRY_DSN: ${PRACTICE_VITE_SENTRY_DSN:-}
+        VITE_SENTRY_SEND_DEFAULT_PII: "false"
+        SENTRY_RELEASE: ${SENTRY_RELEASE:-practice}
+        COMMIT_SHA: ${COMMIT_SHA:-}
+        SOURCE_COMMIT: ${SOURCE_COMMIT:-}
+        GIT_SHA: ${GIT_SHA:-}
+        VITE_APP_VERSION: ${VITE_APP_VERSION:-practice}
+        VITE_AWS_LOCATION_API_KEY: ${PRACTICE_VITE_AWS_LOCATION_API_KEY:-}
+        VITE_AWS_LOCATION_REGION: ${AWS_REGION:-us-east-1}
+    restart: unless-stopped
+    init: true
+    environment:
+      OXSTEED_APP_MODE: practice
+      PRACTICE_DEPLOYMENT: "true"
+      OXSTEED_RUNTIME_ROLE: combined
+      OXSTEED_MANAGED_WORKER: "false"
+      NODE_ENV: production
+      PORT: 5000
+      NODE_OPTIONS: --max-old-space-size=2048
+      APP_URL: ${PRACTICE_APP_URL:?Set the practice HTTPS origin}
+      CLIENT_URL: ${PRACTICE_APP_URL:?Set the practice HTTPS origin}
+      CORS_ORIGINS: ${PRACTICE_APP_URL:?Set the practice HTTPS origin}
+      PRACTICE_APP_URL: ${PRACTICE_APP_URL:?Set the practice HTTPS origin}
+      PRACTICE_PRODUCTION_API_URL: ${PRACTICE_PRODUCTION_API_URL:?Set the production HTTPS API origin}
+      PRACTICE_HANDOFF_SECRET: ${PRACTICE_HANDOFF_SECRET:?Use the same dedicated handoff secret in production and practice}
+      PRACTICE_DATABASE_NAME: ${PRACTICE_DATABASE_NAME:?Set a dedicated practice database name}
+      PRACTICE_APP_DB_ROLE: ${PRACTICE_APP_DB_ROLE:?Set a non-owner practice application role}
+      PRACTICE_MIGRATIONS_MANAGED: "true"
+      DATABASE_URL: ${PRACTICE_DATABASE_URL:?Set the practice application database URL}
+      REDIS_URL: redis://practice-redis:6379
+      DATABASE_SSL_ALLOW_PLAINTEXT: "true"
+      DATABASE_SSL_REQUIRE_TLS: "false"
+      REDIS_ALLOW_PLAINTEXT: "true"
+      REDIS_SSL_REQUIRE_TLS: "false"
+      JWT_SECRET: ${PRACTICE_JWT_SECRET:?Use a practice-only JWT secret}
+      ENCRYPTION_KEY: ${PRACTICE_ENCRYPTION_KEY:?Use a practice-only encryption key}
+      SIGNED_URL_SECRET: ${PRACTICE_SIGNED_URL_SECRET:?Use a practice-only signed URL secret}
+      CAREERS_IP_PEPPER: ${PRACTICE_CAREERS_IP_PEPPER:?Use a practice-only careers pepper}
+      OXSTEED_CREDIT_LEDGER_HMAC_SECRET: ${PRACTICE_CREDIT_LEDGER_HMAC_SECRET:?Use a practice-only Credit ledger HMAC secret}
+      STRIPE_SECRET_KEY: ${PRACTICE_STRIPE_SECRET_KEY:-}
+      STRIPE_PUBLISHABLE_KEY: ${PRACTICE_STRIPE_PUBLISHABLE_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ""
+      AWS_ACCESS_KEY_ID: ${PRACTICE_AWS_ACCESS_KEY_ID:?Use practice-bucket-scoped credentials}
+      AWS_SECRET_ACCESS_KEY: ${PRACTICE_AWS_SECRET_ACCESS_KEY:?Use practice-bucket-scoped credentials}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_S3_BUCKET: ${PRACTICE_AWS_S3_BUCKET:?Use a dedicated practice upload bucket}
+      AWS_S3_ENDPOINT: ${PRACTICE_AWS_S3_ENDPOINT:-}
+      S3_FORCE_PATH_STYLE: ${PRACTICE_S3_FORCE_PATH_STYLE:-false}
+      CLAMAV_HOST: practice-clamav
+      CLAMAV_PORT: 3310
+      FILE_SCAN_REQUIRE_MALWARE: "true"
+      FILE_SCAN_ALLOW_SKIP: "false"
+      MEDIA_CSAM_MODE: "vendor"
+      MEDIA_CSAM_CERTIFIED: "true"
+      MEDIA_CLOUDFLARE_HOST: ${PRACTICE_MEDIA_CLOUDFLARE_HOST:?Set a dedicated Cloudflare media hostname for practice}
+      MEDIA_CLOUDFLARE_PUBLIC_BASE_URL: https://${PRACTICE_MEDIA_CLOUDFLARE_HOST:?Set a dedicated Cloudflare media hostname for practice}
+      CSAM_VENDOR: ${PRACTICE_CSAM_VENDOR:?Set a dedicated hash-screening vendor for practice uploads}
+      CSAM_THORN_API_KEY: ${PRACTICE_CSAM_THORN_API_KEY:-}
+      PHOTODNA_SUBSCRIPTION_KEY: ${PRACTICE_PHOTODNA_SUBSCRIPTION_KEY:-}
+      GOOGLE_CSAI_CREDENTIALS_JSON: ${PRACTICE_GOOGLE_CSAI_CREDENTIALS_JSON:-}
+      CSAM_GOOGLE_CSAI_ENDPOINT: ${PRACTICE_CSAM_GOOGLE_CSAI_ENDPOINT:-}
+      GROWTH_TRACKING_HARD_OFF: "true"
+      ORIGIN_SHARED_SECRET: ${PRACTICE_ORIGIN_SHARED_SECRET:?Set a practice-only Cloudflare origin secret}
+      TRUST_PROXY_HOPS: ${TRUST_PROXY_HOPS:-2}
+      SENTRY_DSN: ${PRACTICE_SENTRY_DSN:-}
+      SENTRY_ENVIRONMENT: practice
+      SENTRY_ENABLED: ${PRACTICE_SENTRY_ENABLED:-false}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+    depends_on:
+      practice-migrate:
+        condition: service_completed_successfully
+      practice-redis:
+        condition: service_healthy
+      practice-clamav:
+        condition: service_started
+    expose:
+      - "5000"
+    volumes:
+      - oxsteed-practice-uploads:/app/server/runtime/uploads
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/ready"]
+      interval: 30s
+      timeout: 10s
+      start_period: 120s
+      retries: 5
+    cpus: 2.00
+    mem_limit: 3g
+
+  practice-world-cleanup:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    command: ["node", "scripts/practice-world-cleanup.js"]
+    profiles: ["maintenance"]
+    restart: "no"
+    environment:
+      OXSTEED_APP_MODE: practice
+      NODE_ENV: production
+      PRACTICE_DATABASE_NAME: ${PRACTICE_DATABASE_NAME:?Set a dedicated practice database name}
+      PRACTICE_APP_DB_ROLE: ${PRACTICE_APP_DB_ROLE:?Set a non-owner practice application role}
+      MIGRATION_DATABASE_URL: ${PRACTICE_MIGRATION_DATABASE_URL:?Set the practice migration URL}
+      AWS_ACCESS_KEY_ID: ${PRACTICE_AWS_ACCESS_KEY_ID:?Use practice-bucket-scoped credentials}
+      AWS_SECRET_ACCESS_KEY: ${PRACTICE_AWS_SECRET_ACCESS_KEY:?Use practice-bucket-scoped credentials}
+      AWS_REGION: ${AWS_REGION:-us-east-1}
+      AWS_S3_BUCKET: ${PRACTICE_AWS_S3_BUCKET:?Use a dedicated practice upload bucket}
+      AWS_S3_ENDPOINT: ${PRACTICE_AWS_S3_ENDPOINT:-}
+    depends_on:
+      practice-db:
+        condition: service_healthy
+    cpus: 0.75
+    mem_limit: 2g
+    volumes:
+      - oxsteed-practice-uploads:/app/server/runtime/uploads
+
+volumes:
+  oxsteed-practice-postgres:
+    name: oxsteed-practice-postgres
+  oxsteed-practice-redis:
+    name: oxsteed-practice-redis
+  oxsteed-practice-uploads:
+    name: oxsteed-practice-uploads
+  oxsteed-practice-clamav:
+    name: oxsteed-practice-clamav

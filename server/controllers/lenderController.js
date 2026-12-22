@@ -101,7 +101,7 @@ async function fundRaise(req, res, next) {
         && ['reserved', 'pending_payment', 'failed'].includes(commitment.status)
         && process.env.STRIPE_SECRET_KEY
       ) {
-        const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+        const stripe = require('../practice/stripeClient.js').getStripeClient();
         const existingPi = await stripe.paymentIntents.retrieve(commitment.stripe_payment_intent_id);
         payment = {
           clientSecret: existingPi.client_secret,

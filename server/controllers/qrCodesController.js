@@ -42,7 +42,7 @@ function getStripeClient() {
     error.statusCode = 503;
     throw error;
   }
-  if (!stripeClient) stripeClient = require('stripe')(process.env.STRIPE_SECRET_KEY);
+  if (!stripeClient) stripeClient = require('../practice/stripeClient.js').getStripeClient();
   return stripeClient;
 }
 

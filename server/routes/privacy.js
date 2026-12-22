@@ -730,6 +730,15 @@ router.delete('/delete-account', strictLimiter, authenticate, requireSensitiveRe
       await require('../services/customer360Privacy').erase(conn,userId);
       await require('../services/access/privacy').revokeForDeletion(conn,userId);
       if(process.env.GROWTH_SUBJECT_PEPPER)await require('../growth/rights').erase(conn,userId);
+      await conn.query(
+        `UPDATE practice_account_links
+            SET status = 'pending_deletion',
+                deleted_at = COALESCE(deleted_at, NOW()),
+                deletion_requested_at = COALESCE(deletion_requested_at, NOW()),
+                deletion_sent_at = NULL
+          WHERE user_id = $1 AND status <> 'deleted'`,
+        [String(userId)],
+      );
       await conn.query(`UPDATE users SET ${baseSets.join(', ')} WHERE ${userIdEq('id')}`,params);
     },'privacy_delete_growth');
 

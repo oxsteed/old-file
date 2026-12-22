@@ -12,9 +12,7 @@ const {
   isInvoicePayer,
 } = require('../utils/businessInvoiceHelpers');
 
-const stripe = process.env.STRIPE_SECRET_KEY
-  ? require('stripe')(process.env.STRIPE_SECRET_KEY)
-  : null;
+const stripe = require('../practice/stripeClient.js').getStripeClient();
 
 function normalizeAccountId(value) {
   if (value === null || value === undefined) return null;

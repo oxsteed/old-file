@@ -72,7 +72,7 @@ async function logBookingAudit(bookingId, action, actorId, actorType, oldStatus,
 }
 
 function stripeClient() {
-  return require('stripe')(process.env.STRIPE_SECRET_KEY);
+  return require('../practice/stripeClient.js').getStripeClient();
 }
 
 function requireStripe(res) {

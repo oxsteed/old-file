@@ -7942,5 +7942,47 @@
     "cleared": "Fin eliminado",
     "expired": "Membresía vencida",
     "ongoing": "Acceso continuo"
+  },
+  "practiceAccount": {
+    "title": "Cuenta de práctica",
+    "description": "Explora OxSteed con clientes, ayudantes y flujos de ejemplo en un espacio privado.",
+    "privacy": "Tu espacio de práctica es independiente. Solo se usan tu nombre visible, idioma y país para configurarlo.",
+    "start": "Iniciar práctica",
+    "working": "Un momento…",
+    "notAvailable": "Las cuentas de práctica no están disponibles temporalmente.",
+    "openPractice": "Abrir práctica",
+    "entering": "Abriendo tu espacio privado de práctica",
+    "handoffInvalid": "Este enlace de práctica no es válido o no se puede usar.",
+    "handoffExpired": "Este enlace venció o ya se usó. Vuelve a OxSteed e inicia otra vez.",
+    "banner": "Modo de práctica",
+    "actions": "Herramientas de práctica",
+    "switchPersona": "Elegir perfil",
+    "choosePersona": "Elige un perfil de práctica",
+    "sampleIdentity": "Usa esta identidad de ejemplo para explorar OxSteed en práctica.",
+    "personas": {
+      "customer": "Cliente",
+      "helper": "Ayudante",
+      "business_owner": "Propietario de empresa",
+      "restaurant_owner": "Propietario de restaurante",
+      "restaurant_manager": "Gerente de restaurante",
+      "restaurant_staff": "Personal del restaurante",
+      "consultant": "Consultor",
+      "tool_owner": "Propietario de herramientas",
+      "logistics": "Repartidor",
+      "restaurant_runner": "Repartidor del restaurante",
+      "investor": "Inversionista",
+      "lender": "Vista de prestamista"
+    },
+    "inbox": "Bandeja de práctica",
+    "reset": "Restablecer práctica",
+    "resetConfirm": "¿Restablecer tu espacio de práctica? Se reemplazarán los datos de ejemplo actuales.",
+    "inboxEmpty": "Todavía no hay mensajes capturados.",
+    "markRead": "Marcar como leído",
+    "channels": {
+      "email": "Correo electrónico",
+      "sms": "Mensaje de texto"
+    },
+    "backToOxsteed": "Volver a OxSteed",
+    "actionFailed": "No se pudo completar esa acción. Inténtalo de nuevo."
   }
 }

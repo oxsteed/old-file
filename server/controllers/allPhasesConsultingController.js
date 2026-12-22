@@ -271,7 +271,7 @@ exports.purchasePackage = async (req, res) => {
        ORDER BY created_at DESC LIMIT 1`,
       [req.user.id, packageId]
     );
-    const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+    const stripe = require('../practice/stripeClient.js').getStripeClient();
     if (pending[0]) {
       const pi = await stripe.paymentIntents.retrieve(pending[0].payment_intent_id);
       if (['requires_payment_method', 'requires_confirmation', 'requires_action'].includes(pi.status)) {

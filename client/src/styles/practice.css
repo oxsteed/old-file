@@ -1,0 +1,53 @@
+.practice-banner {
+  position: sticky;
+  inset-block-start: 0;
+  z-index: 55;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .75rem 1.5rem;
+  flex-wrap: wrap;
+  padding: .55rem clamp(.8rem, 3vw, 1.5rem);
+  color: #fff;
+  background: #3730a3;
+  box-shadow: 0 2px 10px rgb(15 23 42 / 18%);
+  font-size: .875rem;
+}
+
+.practice-banner__label,
+.practice-banner__actions,
+.practice-banner__actions a,
+.practice-banner__actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: .45rem;
+}
+
+.practice-banner__actions {
+  gap: .55rem 1rem;
+  flex-wrap: wrap;
+}
+
+.practice-banner__actions a,
+.practice-banner__actions button {
+  border: 0;
+  padding: .25rem .1rem;
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.practice-banner__actions button:disabled {
+  cursor: wait;
+  opacity: .7;
+}
+
+@media (max-width: 640px) {
+  .practice-banner__actions {
+    width: 100%;
+    justify-content: space-between;
+    font-size: .8rem;
+  }
+}

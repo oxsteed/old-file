@@ -1,10 +1,12 @@
 'use strict';
 const crypto=require('crypto');
 const db=require('../db');
+const {isPracticeMode}=require('../practice/runtime');
 const provider=require('./restaurantAccountingProvider');
 const {withTransaction}=require('../utils/transaction');
 
 async function processExports({ limit = 5, fence = null } = {}) {
+  if (isPracticeMode()) return { disabled: true, practice: true, posted: 0 };
   if (process.env.RESTAURANT_ACCOUNTING_DELIVERY_ENABLED !== 'true') return { disabled: true };
   // Background-jobs audit #39: the fleet runner hands us the fence;
   // every claim, document, and export write goes through fence.db,

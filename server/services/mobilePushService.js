@@ -5,6 +5,7 @@ const https = require('https');
 const db = require('../db');
 const logger = require('../utils/logger');
 const { resolvePushToken } = require('../security/usableSecrets');
+const { isPracticeMode } = require('../practice/runtime');
 
 const APNS_ENV = (process.env.APNS_ENV || 'production').toLowerCase();
 const APNS_BUNDLE_ID = process.env.APNS_BUNDLE_ID || process.env.IOS_BUNDLE_ID || 'com.oxsteed.app';
@@ -330,6 +331,7 @@ function shouldDisableFcm(statusCode, json) {
 }
 
 exports.sendToUser = async (userId, { title, body, data = {}, action_url = null, notifId = null }) => {
+  if (isPracticeMode()) return { sent: 0, failed: 0, skipped: 1, practiceSuppressed: true };
   const { rows: storedRows } = await db.query(
     `SELECT id, token, token_encrypted, user_id, provider
      FROM mobile_push_tokens

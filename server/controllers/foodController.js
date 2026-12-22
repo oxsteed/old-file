@@ -167,9 +167,7 @@ const {
 const { isItemAvailableAt } = require('../utils/menuDayparts');
 const { logBusinessAction } = require('../services/businessAuditLog');
 
-const stripe = process.env.STRIPE_SECRET_KEY
-  ? require('stripe')(process.env.STRIPE_SECRET_KEY)
-  : null;
+const stripe = require('../practice/stripeClient.js').getStripeClient();
 
 function usableFoodPaymentIntent(intent) {
   const id = typeof intent?.id === 'string' ? intent.id.trim() : '';

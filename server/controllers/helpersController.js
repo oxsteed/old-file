@@ -18,6 +18,7 @@ const accessFlags = require('../services/access/flags');
 const { rootSlugPath, typedProfilePath } = require('../utils/profileSlug');
 const { canonicalPathForProfile } = require('../services/profileSlugResolver');
 const { isAiAvailableNow } = require('../services/aiAvailability');
+const { isPracticeMode } = require('../practice/runtime');
 
 // Saved-search fan-out for newly listed helpers (routes/savedSearches also
 // exposes the jobs/tools matchers). Defensive require: alerts must never
@@ -34,7 +35,11 @@ const directoryCache = new Map();
 
 function directoryCacheKey(req) {
   const params = Object.fromEntries(Object.entries(req.query || {}).sort(([a], [b]) => a.localeCompare(b)));
-  const input = JSON.stringify({ params, language: req.headers['accept-language'] || 'en' });
+  const input = JSON.stringify({
+    params,
+    language: req.headers['accept-language'] || 'en',
+    practiceWorldId: req.practiceWorldId || null,
+  });
   return crypto.createHash('sha256').update(input).digest('hex');
 }
 
@@ -81,7 +86,9 @@ function sendDirectoryResponse(res, payload) {
   // Public directory data can be briefly reused by browsers and a reverse
   // proxy. Private/authenticated data is not routed through this controller.
   res.vary('Accept-Language');
-  res.set('Cache-Control', 'public, max-age=15, stale-while-revalidate=60');
+  res.set('Cache-Control', isPracticeMode()
+    ? 'private, no-store'
+    : 'public, max-age=15, stale-while-revalidate=60');
   return res.json(payload);
 }
 
@@ -1684,5 +1691,5 @@ async function removeCredential(req, res, next) {
 
 module.exports = { listHelpers, getHelperProfile, getAdminProfilePreview, getHelperStatus, searchSkills, searchLicenses, getHelperAvailability,
   getHelperAvailabilitySummary, getHelperPricing, getHelperSlots, toggleListing, getMyListingStatus, getMyAvailability, toggleAvailability, removeCredential,
-  fetchOpenRestaurantsNear, publicHelperRolePredicate, publicHelperStandingPredicate,
+  fetchOpenRestaurantsNear, publicHelperRolePredicate, publicHelperStandingPredicate, directoryCacheKey, sendDirectoryResponse,
 };

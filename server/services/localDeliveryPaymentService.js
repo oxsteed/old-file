@@ -48,7 +48,7 @@ function checkoutUrlForSession(session, payment) {
  */
 function createService({ db = pool, getStripe = () => {
   if (!process.env.STRIPE_SECRET_KEY) fail('Payment processing is unavailable', 'stripe_not_configured', 503);
-  return require('stripe')(process.env.STRIPE_SECRET_KEY);
+  return require('../practice/stripeClient.js').getStripeClient();
 }, issueRefund = (...args) => require('./stripeService').issueRefund(...args),
 now = () => Date.now(), appUrl = () => process.env.APP_URL || process.env.CLIENT_URL,
 paymentsEnabled = () => /^(true|1)$/i.test(process.env.FEATURE_PAYMENTS_ENABLED || '') } = {}) {

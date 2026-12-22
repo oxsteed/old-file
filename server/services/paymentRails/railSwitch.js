@@ -369,7 +369,7 @@ async function respondToSwitch({ jobId, requestId, user, accept, offlineAck = fa
   // the release and then restores.
   let moneyLegsRetired = true;
   if (released.length) {
-    const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+    const stripe = require('../../practice/stripeClient.js').getStripeClient();
     for (const payment of released) {
       try {
         const ok = await chargeModel.releaseIntent(stripe, {

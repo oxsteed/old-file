@@ -5,6 +5,7 @@ const escapeHtml = require('./escapeHtml');
 const logger = require('./logger');
 const { renderOxSteedEmail } = require('./emailTemplate');
 const { sanitizeDisplayName } = require('./sanitizeDisplayName');
+const { isPracticeMode } = require('../practice/runtime');
 
 const RESEND_API_KEY = process.env.RESEND_API_KEY;
 const FROM_EMAIL = process.env.SMTP_FROM || 'noreply@oxsteed.com';
@@ -1092,6 +1093,16 @@ if (RESEND_API_KEY && RESEND_API_KEY.startsWith('re_')) {
 // (a dependency-free module) because utils/email.js is globally mocked in
 // the test setup; see that file for why.
 async function sendEmail({ to, subject, text, html, from, fromName, replyTo, idempotencyKey, headers, attachments }) {
+  if (isPracticeMode()) {
+    const { captureOutboundMessage } = require('../services/practiceInboxService');
+    const captured = await captureOutboundMessage({
+      channel: 'email', to, subject, body: text || html || '',
+      context: { source: 'platform_email' },
+    });
+    return captured.captured
+      ? { success: true, id: captured.id, provider: 'practice_inbox' }
+      : { success: false, error: 'Practice inbox is unavailable', code: 'practice_inbox_unavailable' };
+  }
   if (!emailConfigured) {
     // Review P3-844: in production a missing provider is an outage, not noise.
     if (process.env.NODE_ENV === 'production') {

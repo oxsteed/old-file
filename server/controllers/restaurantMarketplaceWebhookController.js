@@ -1,6 +1,7 @@
 'use strict';
 const crypto=require('crypto');
 const pool=require('../db');
+const { isPracticeMode } = require('../practice/runtime');
 const {encrypt}=require('../utils/encryption');
 const AppError=require('../utils/appError');
 const secrets=require('../services/restaurantProviderSecrets');
@@ -19,6 +20,7 @@ function verify(provider,body,headers,secret){
   return false;
 }
 exports.receive=async(req,res,next)=>{try{
+  if(isPracticeMode())throw new AppError('External delivery marketplace webhooks are disabled in practice mode.',403,'practice_external_integration_disabled');
   if(process.env.RESTAURANT_MARKETPLACE_WEBHOOKS_ENABLED!=='true')throw new AppError('Marketplace ingress is disabled',503,'delivery_ingress_disabled');
   if(!/^[1-9]\d{0,14}$/.test(req.params.integrationId)||!Buffer.isBuffer(req.body))throw new AppError('Invalid webhook',400,'delivery_webhook_invalid');
   const {rows:[integration]}=await pool.query("SELECT * FROM restaurant_delivery_marketplace_integrations WHERE id=$1 AND status='enabled'",[req.params.integrationId]);

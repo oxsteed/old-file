@@ -15,6 +15,7 @@ import { AuthProvider, useAuth } from './context/AuthContext';
 import api from './api/axios';
 import { CookieConsentProvider } from './context/CookieConsentContext';
 import './i18n'; // initialise i18next before any component renders
+import './styles/practice.css';
 import ProtectedRoute from './components/ProtectedRoute';
 import DeviceOrStaffRoute from './components/DeviceOrStaffRoute';
 import LogisticsOperatorGuard from './components/LogisticsOperatorGuard';
@@ -35,6 +36,7 @@ import PolicyNotice from './growth/PolicyNotice';
 const GrowthPrivacy = lazyWithRetry(() => import('./growth/PrivacyControls'));
 const GrowthOffer = lazyWithRetry(() => import('./growth/OfferPage'));
 import ImpersonationBanner from './components/ImpersonationBanner';
+import PracticeBanner from './components/PracticeBanner';
 import { lazyWithRetry } from './utils/lazyWithRetry';
 import { settingsAccessRedirectTarget } from './utils/settingsAccessRedirect';
 import { subscribeSocketReconnect } from './hooks/useSocket';
@@ -128,6 +130,10 @@ const SavedLocations = lazyWithRetry(() => import('./pages/Settings/SavedLocatio
 const HouseholdPage = lazyWithRetry(() => import('./pages/HouseholdPage'));
 const CountrySettings = lazyWithRetry(() => import('./pages/Settings/Country'));
 const SettingsPage = lazyWithRetry(() => import('./pages/SettingsPage'));
+const PracticeAccountPage = lazyWithRetry(() => import('./pages/PracticeAccountPage'));
+const PracticeEnterPage = lazyWithRetry(() => import('./pages/PracticeEnterPage'));
+const PracticeHomePage = lazyWithRetry(() => import('./pages/PracticeHomePage'));
+const PracticeInboxPage = lazyWithRetry(() => import('./pages/PracticeInboxPage'));
 const HelperCancellationSettings = lazyWithRetry(() => import('./pages/HelperCancellationSettings'));
 const PublicProfile = lazyWithRetry(() => import('./pages/PublicProfile'));
 const BookHelperPage = lazyWithRetry(() => import('./pages/BookHelperPage'));
@@ -615,6 +621,7 @@ export default function App() {
                 <RouteMeta />
                 <PageviewBeacon />
                 <ImpersonationBanner />
+                <PracticeBanner />
                 <Suspense fallback={null}>
                   <HiddenPageBanner />
                 </Suspense>
@@ -631,6 +638,10 @@ export default function App() {
                   <LaunchScopeRouteGate>
                   <Suspense fallback={<RouteLoadingFallback />}>
                   <Routes>
+                    <Route path="/practice/enter" element={<Guarded><PracticeEnterPage /></Guarded>} />
+                    <Route path="/practice/home" element={<Guarded><ProtectedRoute><PracticeHomePage /></ProtectedRoute></Guarded>} />
+                    <Route path="/practice/inbox" element={<Guarded><ProtectedRoute><PracticeInboxPage /></ProtectedRoute></Guarded>} />
+                    <Route path="/settings/practice" element={<Guarded><ProtectedRoute><PracticeAccountPage /></ProtectedRoute></Guarded>} />
                     {/* ── Impersonation landing (super-admin only, new tab) ── */}
                     <Route path="/impersonate"             element={<ImpersonatePage />} />
                     {/* ── Access control center: early access / private invite ── */}

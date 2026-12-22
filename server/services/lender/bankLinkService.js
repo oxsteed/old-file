@@ -8,7 +8,7 @@ async function ensureStripe() {
   if (!process.env.STRIPE_SECRET_KEY) {
     throw new AppError('Bank linking is not configured.', 503, 'lender_stripe_unavailable');
   }
-  return require('stripe')(process.env.STRIPE_SECRET_KEY);
+  return require('../../practice/stripeClient.js').getStripeClient();
 }
 
 async function ensureStripeCustomer(client, userId) {

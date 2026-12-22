@@ -31,7 +31,7 @@ const MAX_BATCHES = 20;
 
 async function runMarketplacePendingOrderExpiry({ stripe = null } = {}) {
   const stripeClient = stripe
-    || (process.env.STRIPE_SECRET_KEY ? require('stripe')(process.env.STRIPE_SECRET_KEY) : null);
+    || (require('../practice/stripeClient.js').getStripeClient());
   let expired = 0;
   let paid = 0;
   let skipped = 0;

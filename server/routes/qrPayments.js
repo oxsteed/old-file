@@ -77,7 +77,7 @@ const qrCheckoutLimiter = rateLimit({
   },
 });
 
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const stripe = require('../practice/stripeClient.js').getStripeClient();
 
 const MIN_AMOUNT_CENTS = 600;        // $6.00 (must exceed the $5.00 minimum platform fee)
 const MAX_AMOUNT_CENTS = 10_000_000; // $100,000.00

@@ -11,9 +11,7 @@
 // point fails closed with a typed error instead of minting value on the
 // platform account.
 
-const stripe = process.env.STRIPE_SECRET_KEY
-  ? require('stripe')(process.env.STRIPE_SECRET_KEY)
-  : null;
+const stripe = require('../practice/stripeClient.js').getStripeClient();
 
 const pool = require('../db');
 

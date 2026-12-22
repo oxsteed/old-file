@@ -1,9 +1,10 @@
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
-if (!process.env.STRIPE_SECRET_KEY) {
+const { isPracticeMode } = require('../practice/runtime');
+if (!process.env.STRIPE_SECRET_KEY && !isPracticeMode()) {
   logger.error('[FATAL] STRIPE_SECRET_KEY is not set - subscription features will fail.');
 }
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const stripe = require('../practice/stripeClient.js').getStripeClient();
 const db = require('../db');
 const { withTransaction } = require('../utils/transaction');
 const pricingService = require('../services/pricingService');

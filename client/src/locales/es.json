@@ -20210,6 +20210,9 @@
     "cardPayConfirmFailed": "No pudimos confirmar el pago con tarjeta. Si se hizo un cargo en tu tarjeta, contacta a soporte con el ID del pedido.",
     "cardPayIntentFailed": "No pudimos iniciar un pago con tarjeta para este carrito. Inténtalo de nuevo o registra una prueba de pago.",
     "cardPayUnavailable": "Los pagos con tarjeta no están disponibles ahora. Registra una prueba de pago en su lugar.",
+    "practicePaymentNotice": "Este pedido permanece en tu espacio privado de práctica. No se realiza ningún pago real.",
+    "simulatePracticePayment": "Simular pago de práctica",
+    "simulatingPracticePayment": "Completando el pago de práctica…",
     "cardPaidNext": "Tu pago con tarjeta está completo. El pedido {{order}} está pagado. No necesitas registrar otro pago para este pedido.",
     "viewOrder": "Ver pedido",
     "subtitleClear": "Elige entrega o recogida, revisa tu total y paga.",
@@ -57761,5 +57764,48 @@
     "unstarConversation": "Quitar destacado de la conversación",
     "starredToast": "Conversación destacada",
     "unstarredToast": "Destacado quitado"
+  }
+,
+  "practiceAccount": {
+    "title": "Cuenta de práctica",
+    "description": "Explora OxSteed con clientes, ayudantes y flujos de ejemplo en un espacio privado.",
+    "privacy": "Tu espacio de práctica es independiente. Solo se usan tu nombre visible, idioma y país para configurarlo.",
+    "start": "Iniciar práctica",
+    "working": "Un momento…",
+    "notAvailable": "Las cuentas de práctica no están disponibles temporalmente.",
+    "openPractice": "Abrir práctica",
+    "entering": "Abriendo tu espacio privado de práctica",
+    "handoffInvalid": "Este enlace de práctica no es válido o no se puede usar.",
+    "handoffExpired": "Este enlace venció o ya se usó. Vuelve a OxSteed e inicia otra vez.",
+    "banner": "Modo de práctica",
+    "actions": "Herramientas de práctica",
+    "switchPersona": "Elegir perfil",
+    "choosePersona": "Elige un perfil de práctica",
+    "sampleIdentity": "Usa esta identidad de ejemplo para explorar OxSteed en práctica.",
+    "personas": {
+      "customer": "Cliente",
+      "helper": "Ayudante",
+      "business_owner": "Propietario de empresa",
+      "restaurant_owner": "Propietario de restaurante",
+      "restaurant_manager": "Gerente de restaurante",
+      "restaurant_staff": "Personal del restaurante",
+      "consultant": "Consultor",
+      "tool_owner": "Propietario de herramientas",
+      "logistics": "Repartidor",
+      "restaurant_runner": "Repartidor del restaurante",
+      "investor": "Inversionista",
+      "lender": "Vista de prestamista"
+    },
+    "inbox": "Bandeja de práctica",
+    "reset": "Restablecer práctica",
+    "resetConfirm": "¿Restablecer tu espacio de práctica? Se reemplazarán los datos de ejemplo actuales.",
+    "inboxEmpty": "Todavía no hay mensajes capturados.",
+    "markRead": "Marcar como leído",
+    "channels": {
+      "email": "Correo electrónico",
+      "sms": "Mensaje de texto"
+    },
+    "backToOxsteed": "Volver a OxSteed",
+    "actionFailed": "No se pudo completar esa acción. Inténtalo de nuevo."
   }
 }

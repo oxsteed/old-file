@@ -20,6 +20,9 @@ const http = require('http');
 const pool = require('./db');
 const { poolMonitor } = require('./db');
 const redis = require('./utils/redis');
+const { isPracticeMode } = require('./practice/runtime');
+const { currentPracticeContext, withPracticeSystemContext } = require('./practice/worldContext');
+const { verifyPracticeWorldIsolation } = require('./practice/worldIsolation');
 const { errorHandler } = require('./middleware/errorHandler');
 const logger = require('./utils/logger');
 const { reloadFeeConfig } = require('./services/feeService');
@@ -226,8 +229,21 @@ const modePlatformApprovalRoutes = require('./routes/modePlatformApprovals');
 // creation, and no fresh JWT issuance, causing inconsistent auth state.
 
 const app = express();
+
+if (isPracticeMode()) {
+  app.use((_req, res, next) => {
+    res.setHeader('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    return next();
+  });
+}
 // Per-request method context for deep access checks (decision 5).
 app.use(require('./utils/requestContext').requestContextMiddleware);
+if (isPracticeMode()) {
+  app.use((req, res, next) => {
+    res.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+    next();
+  });
+}
 const httpServer = http.createServer(app);
 // SECURITY: number of trusted proxy hops for req.ip resolution.
 // Production path is Cloudflare -> Coolify/Traefik -> app, i.e. 2 hops, so
@@ -416,6 +432,8 @@ app.use('/api/', authenticatedLimiter);
 // exhaust the sign-in budget.
 app.use('/api/privacy/delete-account', strictLimiter);
 app.use('/api/privacy/export', strictLimiter);
+app.use('/api/practice/start', strictLimiter);
+app.use('/api/practice/reset', strictLimiter);
 
 // ── BODY PARSING ─────────────────────────────────────────────
 // The AI support chat carries one base64 image (≤2 MB file) in its JSON body,
@@ -455,6 +473,23 @@ app.use(addAdditionalSecurityHeaders);
 // - Cached in-memory with 24-hour expiry
 // - Sent as X-CSRF-Token header (cannot be forged via form submissions)
 //
+const practiceWorldContext = require('./practice/worldContext');
+app.use(practiceWorldContext.createPracticeRequestContext());
+// Practice responses can contain world-private records. Keep the proxy and
+// browser caches from reusing them across independent practice sessions.
+app.use((req, res, next) => {
+  if (!req.practiceWorldId) return next();
+  const originalSetHeader = res.setHeader.bind(res);
+  res.setHeader = (name, value) => {
+    if (String(name).toLowerCase() === 'cache-control') {
+      return originalSetHeader(name, 'private, no-store');
+    }
+    return originalSetHeader(name, value);
+  };
+  res.setHeader('Cache-Control', 'private, no-store');
+  next();
+});
+app.use(practiceWorldContext.createPracticeWorldGuard({ pool }));
 app.use(parseAuthIdentity);
 app.use(attachCsrfToken);
 app.use(validateCsrfToken);
@@ -600,6 +635,7 @@ app.get(['/.well-known/apple-app-site-association', '/apple-app-site-association
 
 // ── API ROUTES ───────────────────────────────────────────────
 app.use('/api/auth', authRoutes);
+app.use('/api/practice', require('./routes/practice'));
 app.use('/api/runner', runnerWorkspaceRoutes);
 app.use('/api/users', usersRoutes);
 app.use('/api/subscription', subscriptionRoutes);
@@ -1094,6 +1130,9 @@ let statementExportStarted = false;
 let auxiliaryWorkersStarted = false;
 async function startWorkerOwnerExtras() {
   if (!runsBackgroundWorkers() || !runtime.workers.status().owner) return;
+  if (isPracticeMode() && !currentPracticeContext()?.system) {
+    return withPracticeSystemContext(() => startWorkerOwnerExtras());
+  }
   // These resources belong to the same database-backed owner as the cron and
   // timer registry. A standby replacement must not start them while the old
   // process still owns the advisory lock.
@@ -1122,6 +1161,12 @@ async function listen() {
 }
 
 async function startServer() {
+  if (isPracticeMode()) {
+    const isolation = await verifyPracticeWorldIsolation(pool);
+    logger.info('Practice database isolation verified before traffic', {
+      protectedTables: isolation.tableCount,
+    });
+  }
   await runtime.prepare();
   try {
     await reloadFeeConfig();

@@ -38,7 +38,7 @@ const chargeModel = require('./stripeChargeModel');
 const railPolicy = require('./paymentRailPolicy');
 const { currencyExponent } = require('../validation/money');
 
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const stripe = require('../practice/stripeClient.js').getStripeClient();
 
 const CARD_FLAGS = new Set(['reauthorization_required', 'intent_reprice_required']);
 // jobs.metadata.paymentHoldRenewalRequired: the card authorization lapses

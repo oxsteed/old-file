@@ -29,7 +29,7 @@ function defaultGetStripe() {
     throw new AppError('Payments are not configured', 503, 'stripe_not_configured');
   }
   // eslint-disable-next-line global-require
-  return require('stripe')(process.env.STRIPE_SECRET_KEY);
+  return require('../practice/stripeClient.js').getStripeClient();
 }
 
 async function ensureStripeCustomer(userId, { getStripe = defaultGetStripe, client = pool } = {}) {

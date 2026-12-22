@@ -20210,6 +20210,9 @@
     "cardPayConfirmFailed": "Nou pa t kapab konfime peman ak kat la. Si kat ou a te debite, kontakte sipò ak ID kòmand lan.",
     "cardPayIntentFailed": "Nou pa t kapab kòmanse yon peman ak kat pou panye sa a. Eseye ankò oswa anrejistre yon prèv peman.",
     "cardPayUnavailable": "Peman ak kat pa disponib kounye a. Anrejistre yon prèv peman pito.",
+    "practicePaymentNotice": "Kòmand sa a rete nan espas pratik prive ou. Pa gen okenn peman reyèl ki fèt.",
+    "simulatePracticePayment": "Simile peman pratik la",
+    "simulatingPracticePayment": "Ap fini peman pratik la…",
     "cardPaidNext": "Peman kat ou a fini. Lòd {{order}} peye. Ou pa bezwen anrejistre yon lòt peman pou lòd sa a.",
     "viewOrder": "Wè kòmand lan",
     "subtitleClear": "Chwazi livrezon oswa ranmasaj, revize total ou, apre peye.",
@@ -57761,5 +57764,48 @@
     "unstarConversation": "Retire mak konvèsasyon an",
     "starredToast": "Konvèsasyon an make",
     "unstarredToast": "Mak la retire"
+  }
+,
+  "practiceAccount": {
+    "title": "Kont pratik",
+    "description": "Dekouvri OxSteed ak kliyan, asistan ak egzanp pwosesis nan yon espas pratik prive.",
+    "privacy": "Espas pratik ou separe. Se sèlman non ou vle montre, lang ou ak peyi ou ki sèvi pou mete l kanpe.",
+    "start": "Kòmanse pratik",
+    "working": "Tanpri tann…",
+    "notAvailable": "Kont pratik yo pa disponib pou kounye a.",
+    "openPractice": "Louvri pratik",
+    "entering": "N ap louvri espas pratik prive ou",
+    "handoffInvalid": "Lyen pratik sa a pa valab oswa li pa ka sèvi.",
+    "handoffExpired": "Lyen pratik sa a ekspire oswa yo deja sèvi avè l. Retounen sou OxSteed pou rekòmanse.",
+    "banner": "Mòd pratik",
+    "actions": "Zouti pratik",
+    "switchPersona": "Chwazi pwofil",
+    "choosePersona": "Chwazi yon pwofil pratik",
+    "sampleIdentity": "Sèvi ak idantite egzanp sa a pou eksplore eksperyans pratik la.",
+    "personas": {
+      "customer": "Kliyan",
+      "helper": "Asistan",
+      "business_owner": "Pwopriyetè biznis",
+      "restaurant_owner": "Pwopriyetè restoran",
+      "restaurant_manager": "Manadjè restoran",
+      "restaurant_staff": "Anplwaye restoran",
+      "consultant": "Konseye",
+      "tool_owner": "Pwopriyetè zouti",
+      "logistics": "Chofè livrezon",
+      "restaurant_runner": "Moun k ap fè livrezon restoran",
+      "investor": "Envestisè",
+      "lender": "Vizyon pretè"
+    },
+    "inbox": "Bwat mesaj pratik",
+    "reset": "Rekòmanse pratik",
+    "resetConfirm": "Rekòmanse espas pratik ou a? Sa ap ranplase done egzanp ou genyen kounye a.",
+    "inboxEmpty": "Pa gen mesaj ki anrejistre ankò.",
+    "markRead": "Make kòm li",
+    "channels": {
+      "email": "Imèl",
+      "sms": "Mesaj tèks"
+    },
+    "backToOxsteed": "Retounen sou OxSteed",
+    "actionFailed": "Nou pa t ka fini aksyon sa a. Eseye ankò."
   }
 }

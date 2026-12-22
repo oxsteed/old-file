@@ -23,6 +23,7 @@ const geofenceService = require('../services/deliveryGeofenceService');
 const etaService = require('../services/deliveryEtaService');
 const telematicsService = require('../services/telematicsConnectionService');
 const trackingEventBus = require('../services/deliveryTrackingEventBus');
+const { isPracticeMode } = require('../practice/runtime');
 
 const REVIEWABLE_POINT_STATES = ['pending', 'suspicious'];
 const REVIEW_QUEUE_STATES = ['suspicious', 'rejected'];
@@ -349,6 +350,10 @@ async function reviewPoint(req, res) {
  * Only references are stored; secrets live in the secure configuration store.
  */
 async function createTelematicsConnection(req, res) {
+  if (isPracticeMode()) return res.status(403).json({
+    error: 'External telematics integrations are disabled in practice mode.',
+    code: 'practice_external_integration_disabled',
+  });
   try {
     const { provider, vehicleId = null, credentialRef = null, webhookSecretRef = null } = req.body || {};
     if (!provider) {

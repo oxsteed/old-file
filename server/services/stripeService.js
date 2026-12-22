@@ -1,4 +1,4 @@
-const stripe = require('stripe')(process.env.STRIPE_SECRET_KEY);
+const stripe = require('../practice/stripeClient.js').getStripeClient();
 const logger = require('../utils/logger');
 
 /**
@@ -13,6 +13,11 @@ const logger = require('../utils/logger');
  * source_transaction.
  */
 exports.issueRefund = async (paymentIntentId, amount = null, idempotencyKey = null) => {
+  if (!stripe) {
+    const error = new Error('Stripe is not configured in this practice deployment');
+    error.code = 'practice_payment_simulation_required';
+    throw error;
+  }
   try {
     const refundData = { payment_intent: paymentIntentId };
     if (amount) refundData.amount = amount;

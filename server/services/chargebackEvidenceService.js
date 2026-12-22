@@ -25,7 +25,7 @@ const MAX_TEXT = 19000; // Stripe text evidence fields cap at 20,000 chars.
 
 function stripeClient() {
   // eslint-disable-next-line global-require
-  return require('stripe')(process.env.STRIPE_SECRET_KEY);
+  return require('../practice/stripeClient.js').getStripeClient();
 }
 
 function idOf(value) {

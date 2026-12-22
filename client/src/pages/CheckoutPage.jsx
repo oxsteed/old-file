@@ -107,6 +107,37 @@ function CardPaymentForm({ cartId, intent, disabled, onPaid, onPayingChange, onC
   );
 }
 
+function PracticeSimulationButton({ cartId, intent, disabled, onPaid }) {
+  const { t } = useTranslation();
+  const [paying, setPaying] = useState(false);
+  const [error, setError] = useState('');
+  const simulate = async () => {
+    if (disabled || paying) return;
+    setPaying(true);
+    setError('');
+    try {
+      const response = await api.post(`/carts/${cartId}/confirm`, {
+        paymentIntentId: intent.paymentIntentId,
+        orderId: intent.orderId,
+      });
+      onPaid(response.data);
+    } catch (requestError) {
+      setError(requestError?.response?.data?.message || requestError?.response?.data?.error || t('checkout.cardPayConfirmFailed'));
+    } finally {
+      setPaying(false);
+    }
+  };
+  return (
+    <div className="ox-checkout__card-element">
+      <p className="ox-checkout__muted">{t('checkout.practicePaymentNotice')}</p>
+      <button type="button" className="ox-checkout__pay-btn" disabled={disabled || paying} onClick={simulate} data-track="ui.137ad6cada.13">
+        {paying ? t('checkout.simulatingPracticePayment') : t('checkout.simulatePracticePayment')}
+      </button>
+      {error && <p className="ox-checkout__error" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 export default function CheckoutPage() {
   return (
     <OrderErrorBoundary componentNameKey="orderErrorBoundary.componentNames.checkout">
@@ -236,6 +267,12 @@ function CheckoutPageContent() {
       }
       if (!created?.clientSecret || !created?.orderId || !created?.paymentIntentId) {
         throw new Error(t('checkout.cardPayIntentFailed'));
+      }
+      if (created.practiceSimulation) {
+        setSession((current) => (current.snapshotHash === snapshotHash
+          ? attachCheckoutIntent(current, created, null)
+          : current));
+        return;
       }
       const publishableKey = created.publishableKey || import.meta.env.VITE_STRIPE_PUBLISHABLE_KEY;
       if (!publishableKey) {
@@ -488,14 +525,18 @@ function CheckoutPageContent() {
                       <span className="k">{t('checkout.totalDueToday')}</span>
                       <span className="v">{money(dueCents)}</span>
                     </div>
-                    <p className="ox-checkout__secure">
-                      <span aria-hidden="true">🔒</span>
-                      {t('checkout.secureStripe')}
-                    </p>
-                    <ul className="ox-checkout__brands" aria-label={t('checkout.acceptedMethods')}>
-                      <li>VISA</li><li>MASTERCARD</li><li>AMEX</li><li>DISCOVER</li>
-                      <li>APPLE PAY</li><li>GOOGLE PAY</li>
-                    </ul>
+                    {!intent?.practiceSimulation && (
+                      <>
+                        <p className="ox-checkout__secure">
+                          <span aria-hidden="true">🔒</span>
+                          {t('checkout.secureStripe')}
+                        </p>
+                        <ul className="ox-checkout__brands" aria-label={t('checkout.acceptedMethods')}>
+                          <li>VISA</li><li>MASTERCARD</li><li>AMEX</li><li>DISCOVER</li>
+                          <li>APPLE PAY</li><li>GOOGLE PAY</li>
+                        </ul>
+                      </>
+                    )}
                     <p className="ox-checkout__muted">{t('checkout.cardPayBodyClear')}</p>
                     {session.intentError && <p className="ox-checkout__error" role="alert">{session.intentError}</p>}
 
@@ -511,18 +552,16 @@ function CheckoutPageContent() {
                         {primaryLabel}
                       </button>
                     )}
-                    {intent && session.stripePromise && !cardPaid && (
+                    {intent && (intent.practiceSimulation || session.stripePromise) && !cardPaid && (
                       <div>
                         <p className="ox-checkout__muted">
                           {t('checkout.cardPayIntentTotal', { total: money(dueCents) })}
                         </p>
-                        <Elements stripe={session.stripePromise}>
-                          <CardPaymentForm
+                        {intent.practiceSimulation ? (
+                          <PracticeSimulationButton
                             cartId={cartId}
                             intent={intent}
-                            disabled={!derived.canPay && !cardPaying}
-                            onPayingChange={(paying) => setSession((current) => ({ ...current, cardPaying: paying }))}
-                            onCardConfirmed={() => setSession((current) => ({ ...current, cardConfirmed: true }))}
+                            disabled={!derived.canPay}
                             onPaid={(data) => {
                               const paid = data?.data || data || {};
                               setSession((current) => ({
@@ -532,8 +571,27 @@ function CheckoutPageContent() {
                               }));
                             }}
                           />
-                        </Elements>
+                        ) : (
+                          <Elements stripe={session.stripePromise}>
+                            <CardPaymentForm
+                              cartId={cartId}
+                              intent={intent}
+                              disabled={!derived.canPay && !cardPaying}
+                              onPayingChange={(paying) => setSession((current) => ({ ...current, cardPaying: paying }))}
+                              onCardConfirmed={() => setSession((current) => ({ ...current, cardConfirmed: true }))}
+                              onPaid={(data) => {
+                                const paid = data?.data || data || {};
+                                setSession((current) => ({
+                                  ...cancelCheckoutIntent({ ...current, cardConfirmed: false }),
+                                  cardPaid: paid,
+                                  phase: 'paid',
+                                }));
+                              }}
+                            />
+                          </Elements>
+                        )}
                         {!cardConfirmed && (
+                          !intent.practiceSimulation && (
                           <button
                             type="button"
                             onClick={() => setSession((current) => cancelCheckoutIntent(current))}
@@ -543,6 +601,7 @@ function CheckoutPageContent() {
                           >
                             {t('checkout.cardPayCancel')}
                           </button>
+                          )
                         )}
                       </div>
                     )}
