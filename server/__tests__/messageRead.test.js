@@ -137,7 +137,7 @@ describe('getMessages attachment re-signing', () => {
     const res = await request(buildApp()).get('/api/messages/conversations/conv-1');
 
     expect(res.status).toBe(200);
-    expect(storage.getSignedDownloadUrl).toHaveBeenCalledWith('chat-attachments/photo.jpg', 3600);
+    expect(storage.getSignedDownloadUrl).toHaveBeenCalledWith('chat-attachments/photo.jpg', 900);
     const attachment = res.body[0].attachments[0];
     expect(attachment.url).toBe('https://signed.example/fresh?sig=abc');
     // Backward-compatible shape: type/filename still present
