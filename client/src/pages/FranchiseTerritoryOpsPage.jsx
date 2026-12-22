@@ -113,6 +113,19 @@ const STATUS_COLOR = {
   rejected:  'bg-red-500/15 text-red-400',
 };
 
+// D-2446 (B8): localized status labels, never raw enums.
+const APPLICATION_STATUS_LABEL_KEYS = {
+  inquiry: 'statusInquiry',
+  screening: 'statusScreening',
+  application_review: 'statusApplicationReview',
+  diligence: 'statusDiligence',
+  agreement_pending: 'statusAgreementPending',
+  approved: 'statusApproved',
+  rejected: 'statusRejected',
+  archived: 'statusArchived',
+  launched: 'statusLaunched',
+};
+
 const TRAINING_LABEL_KEYS = {
   not_started: 'trainingLabels.notStarted',
   scheduled:   'trainingLabels.scheduled',
@@ -1045,11 +1058,13 @@ export default function FranchiseTerritoryOpsPage() {
           {/* ── Status strip ───────────────────────────────────────── */}
           {!loading && app.status && (
             <div className="rounded-2xl border border-gray-800 bg-gray-900 p-4 flex flex-wrap items-center gap-3">
-              <span className={`text-xs font-bold px-2.5 py-1 rounded-full capitalize ${STATUS_COLOR[app.status] ?? 'bg-gray-700 text-gray-300'}`}>
-                {app.status}
+              <span className={`text-xs font-bold px-2.5 py-1 rounded-full ${STATUS_COLOR[app.status] ?? 'bg-gray-700 text-gray-300'}`}>
+                {APPLICATION_STATUS_LABEL_KEYS[app.status]
+                  ? t(`dashboards.franchise.${APPLICATION_STATUS_LABEL_KEYS[app.status]}`)
+                  : app.status}
               </span>
               <span className="text-xs text-gray-500 ml-auto">
-                {t('franchiseTerritoryPage.status.agreementLabel')}: <span className="text-gray-300 capitalize">{app.agreement_status ?? '—'}</span>
+                {t('franchiseTerritoryPage.status.agreementLabel')}: <span className="text-gray-300">{app.agreement_status ? t(`franchiseTerritoryPage.status.agreementValues.${app.agreement_status}`) : '—'}</span>
                 {'  ·  '}
                 {t('franchiseTerritoryPage.status.trainingLabel')}: <span className="text-gray-300">{trainingLabel}</span>
               </span>
