@@ -32861,6 +32861,8 @@
       "guestContactRequired": "Proporciona un teléfono o correo electrónico para recibir actualizaciones del pedido.",
       "guestPaymentUnavailable": "Este método de pago requiere iniciar sesión. Elige pagar en el restaurante o Crédito de invitado, o inicia sesión.",
       "quoteLoading": "Todavía estamos calculando tu total…",
+      "quoteExpired": "Esta cotización venció. Revisa tu pedido para obtener un total nuevo.",
+      "paidOrderRecovery": "Tu pago con tarjeta se realizó pero el pedido no terminó de colocarse. Toca colocar pedido otra vez para terminar con el mismo pago. No se te cobrará de nuevo.",
       "trackOrder": "Rastrear pedido",
       "reviewAfterCompleted": "Cuando tu pedido esté completado, podrás dejar una reseña desde la página de rastreo.",
       "reviewsLoadError": "No se pudieron cargar las reseñas.",
@@ -33080,6 +33082,7 @@
       "openRunner": "Runner",
       "openEmployeePortal": "Portal del empleado",
       "orderCenter": {
+        "unavailable": "Pedidos no disponibles",
         "eyebrow": "Operaciones del restaurante",
         "title": "Pedidos",
         "subtitle": "Gestiona el servicio en vivo y consulta todos los pedidos completados, cancelados o reembolsados.",
@@ -34392,6 +34395,14 @@
           "archivedAggregateNote": "Los totales incluyen {{count}} tienda(s) archivada(s), mostradas como referencia. Las tiendas archivadas no pueden recibir pedidos nuevos."
         },
         "truth": {
+          "acceptingSetupIncomplete": "Aceptando pedidos, configuración incompleta",
+          "channelAcceptingSetup": "Aceptando, configuración incompleta",
+          "utcDayWarning": "El día comercial usa UTC. Ajusta la zona horaria de la tienda en Configuración si no es tu día local.",
+          "blockers": {
+            "menu_not_published": "Aún no hay artículos publicados en el menú",
+            "payments_not_connected": "Pagos con tarjeta no conectados",
+            "marketplace_not_connected": "Marketplace no conectado"
+          },
           "title": "Abierto y aceptando",
           "accepting": "Aceptando pedidos",
           "notAccepting": "No acepta pedidos",
@@ -34417,6 +34428,8 @@
           "resume": "Reanudar",
           "manageInSettings": "Gestionar en Configuración",
           "source": {
+            "menu_not_published": "Publica al menos un artículo del menú antes de que este canal pueda recibir pedidos.",
+            "marketplace_not_connected": "Conecta un marketplace de entregas antes de que este canal pueda recibir pedidos.",
             "channel_disabled": "Este canal está desactivado en la configuración.",
             "legacy_pause": "Los pedidos se pausaron desde el control de pausa anterior.",
             "temporarily_closed": "El restaurante está cerrado temporalmente.",
@@ -35135,6 +35148,13 @@
       "title": "Operaciones",
       "subtitle": "Opera tu restaurante con sistemas de nivel franquicia.",
       "hosting": {
+        "loading": "Cargando recepción…",
+        "noStore": "Aún no hay una tienda disponible para recepción. Agrega o asigna una tienda primero.",
+        "loadFailed": "No se pudo cargar recepción. Mesas, reservas y lista de espera son desconocidas, no vacías.",
+        "timezoneMissing": "Falta la zona horaria de la tienda, así que las fechas de reserva no se pueden mostrar con honestidad. Ajústala en Configuración.",
+        "emptyTables": "Aún no hay mesas. Agrega la primera mesa arriba.",
+        "emptyReservations": "No hay reservas en este rango.",
+        "emptyWaitlist": "Nadie está en la lista de espera.",
         "title": "Recepción",
         "subtitle": "Gestiona mesas, reservas y clientes sin cita.",
         "tablesTitle": "Mesas",
@@ -35701,6 +35721,8 @@
       "opAuditsDesc": "Califica inspecciones, registra hallazgos y da seguimiento a las acciones correctivas hasta su cierre.",
       "opReportsDesc": "Ventas, inventario y rendimiento operativo de un vistazo.",
       "shared": {
+        "noStores": "Sin tiendas",
+        "noStoresHint": "Aún no hay una tienda disponible. Agrega o asigna una tienda primero.",
         "store": "Local",
         "loadError": "No se pudieron cargar los datos",
         "saveError": "No se pudieron guardar los cambios",

@@ -32861,6 +32861,8 @@
       "guestContactRequired": "Tanpri bay yon nimewo telefòn oswa yon imèl pou mizajou kòmann lan.",
       "guestPaymentUnavailable": "Mòd peman sa a mande koneksyon. Chwazi peye nan restoran an oswa Kredi Envite, oswa konekte.",
       "quoteLoading": "N ap kalkile total ou a toujou…",
+      "quoteExpired": "Devi sa a ekspire. Revize kòmand ou pou w jwenn yon nouvo total.",
+      "paidOrderRecovery": "Peman kat ou a pase men kòmand la pa t fini pase. Touche pase kòmand ankò pou w fini ak menm peman an. Yo pap chaje w ankò.",
       "trackOrder": "Swiv kòmann lan",
       "reviewAfterCompleted": "Lè kòmann ou an fini, ou ka kite yon revizyon nan paj swivi a.",
       "reviewsLoadError": "Pa t ka chaje revizyon yo.",
@@ -33080,6 +33082,7 @@
       "openRunner": "Runner",
       "openEmployeePortal": "Pòtay anplwaye",
       "orderCenter": {
+        "unavailable": "Kòmand pa disponib",
         "eyebrow": "Operasyon restoran",
         "title": "Kòmand",
         "subtitle": "Jere sèvis an dirèk epi jwenn tout kòmand ki fini, anile oswa ranbouse.",
@@ -34392,6 +34395,14 @@
           "archivedAggregateNote": "Total yo gen ladan yo {{count}} magazen ki achive, yo montre yo kòm referans. Magazen ki achive yo pa ka resevwa nouvo kòmand."
         },
         "truth": {
+          "acceptingSetupIncomplete": "Ap aksepte kòmand, konfigirasyon pa fini",
+          "channelAcceptingSetup": "Ap aksepte, konfigirasyon pa fini",
+          "utcDayWarning": "Jou biznis la itilize UTC. Mete zòn lè magazen an nan Paramèt si se pa jou lokal ou.",
+          "blockers": {
+            "menu_not_published": "Pa gen atik meni pibliye ankò",
+            "payments_not_connected": "Peman kat pa konekte",
+            "marketplace_not_connected": "Marketplace pa konekte"
+          },
           "title": "Louvri epi l ap pran kòmand",
           "accepting": "L ap pran kòmand",
           "notAccepting": "Li pa pran kòmand",
@@ -34417,6 +34428,8 @@
           "resume": "Reprann",
           "manageInSettings": "Jere nan Paramèt",
           "source": {
+            "menu_not_published": "Pibliye omwen yon atik meni anvan kanal sa a ka pran kòmand.",
+            "marketplace_not_connected": "Konekte yon marketplace livrezon anvan kanal sa a ka pran kòmand.",
             "channel_disabled": "Kanal sa a fèmen nan paramèt yo.",
             "legacy_pause": "Yo te mete kòmand yo an poz ak ansyen kontwòl poz la.",
             "temporarily_closed": "Restoran an fèmen pou yon ti tan.",
@@ -35135,6 +35148,13 @@
       "title": "Operasyon",
       "subtitle": "Jere restoran ou ak sistèm nivo franchiz.",
       "hosting": {
+        "loading": "Ap chaje resepsyon…",
+        "noStore": "Pa gen magazen disponib pou resepsyon ankò. Ajoute oswa bay yon magazen anvan.",
+        "loadFailed": "Resepsyon pa t ka chaje. Tab, rezèvasyon ak lis atant yo enkoni, yo pa vid.",
+        "timezoneMissing": "Zòn lè magazen an manke, kidonk dat rezèvasyon yo pa ka parèt onètman. Mete l nan Paramèt.",
+        "emptyTables": "Pa gen tab ankò. Ajoute premye tab la anwo a.",
+        "emptyReservations": "Pa gen rezèvasyon nan entèval sa a.",
+        "emptyWaitlist": "Pa gen moun sou lis atant la.",
         "title": "Resepsyon",
         "subtitle": "Jere tab, rezèvasyon ak moun ki vini san rezèvasyon.",
         "tablesTitle": "Tab",
@@ -35701,6 +35721,8 @@
       "opAuditsDesc": "Bay odit yo nòt, anrejistre konsta yo, epi swiv aksyon korektif yo jous yo fèmen.",
       "opReportsDesc": "Vant, envantè ak pèfòmans operasyon yo nan yon kout je.",
       "shared": {
+        "noStores": "Pa gen magazen",
+        "noStoresHint": "Pa gen magazen disponib ankò. Ajoute oswa bay yon magazen anvan.",
         "store": "Lokal",
         "loadError": "Nou pa ka chaje done yo",
         "saveError": "Nou pa ka sove chanjman yo",

@@ -314,6 +314,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
   const [quoteError, setQuoteError] = useState(null);
   const [addressError, setAddressError] = useState('');
   const quoteRequestRef = useRef(0);
+  const paidQuoteRef = useRef(null);
   const paymentFlipNoticeRef = useRef(null);
   const menuSectionRef = useRef(null);
   // Payment mode matches the backend restaurant payment contract:
@@ -1212,6 +1213,9 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
         if (promoCode.trim()) {
           payload.discountCode = promoCode.trim();
         }
+        if (deliverySlot === 'later' && scheduledFor) {
+          payload.scheduledFor = scheduledFor;
+        }
         // P3-9-F01: loyalty redemption is validated server-side; the quote
         // must reflect it so the displayed total matches the placed order.
         if (loyaltyPointsToRedeem > 0) {
@@ -1263,7 +1267,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
       }
     }, 450);
     return () => clearTimeout(timer);
-  }, [cartOpen, cartItems.length, restaurantId, cartStep, deliveryMode, addressLine1, addressLine2, addressCity, addressState, addressZip, addressInstructions, addressLat, addressLng, apiPaymentMode, tipCents, promoCode, loyaltyPointsToRedeem, excludedAllergens, orderItemsPayload, restaurant, data?.location?.id, storeId]);
+  }, [cartOpen, cartItems.length, restaurantId, cartStep, deliveryMode, addressLine1, addressLine2, addressCity, addressState, addressZip, addressInstructions, addressLat, addressLng, apiPaymentMode, tipCents, promoCode, loyaltyPointsToRedeem, deliverySlot, scheduledFor, excludedAllergens, orderItemsPayload, restaurant, data?.location?.id, storeId]);
 
   // P3-9-F01: fetch the signed-in customer's loyalty balance for this
   // restaurant when the checkout opens so points can be viewed and redeemed.
@@ -1395,6 +1399,7 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
           fulfillmentType,
           // Canonical restaurant payment contract mode (card checkout is pay_now).
           paymentMode,
+          quoteId: quote?.quoteId || undefined,
           allergenExclusions: excludedAllergens,
           // CC4: promo codes are validated server-side for every payment mode.
           discountCode: promoCode.trim() ? promoCode.trim() : undefined,
@@ -1505,11 +1510,22 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
   // Mint a Stripe PaymentIntent for the current card total. Shared by the
   // CardElement flow and the Express Checkout flow.
   const createCardIntent = async () => {
-    const intentIdempotencyKey = globalThis.crypto?.randomUUID?.()
-      || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    if (!quote?.quoteId) {
+      throw new Error(t('food.restaurant.quoteExpired'));
+    }
+    if (quote.expiresAt && Date.parse(quote.expiresAt) <= Date.now()
+      && paidQuoteRef.current !== quote.quoteId) {
+      throw new Error(t('food.restaurant.quoteExpired'));
+    }
+    // One quote, one card leg: the idempotency key is stable per
+    // quote so a retry after a paid-but-unplaced order reuses the
+    // same PaymentIntent instead of charging again. The server
+    // derives the amount from the persisted quote.
+    const intentIdempotencyKey = `food-quote-${quote.quoteId}`;
     const intent = await createFoodCardPaymentIntent({
       restaurantId,
-      amountCents: displayTotalCents,
+      quoteId: quote.quoteId,
+      amountCents: quote.totalCents ?? displayTotalCents,
       currency,
       idempotencyKey: intentIdempotencyKey,
       useBonus: bonus.useBonus,
@@ -1586,6 +1602,12 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
           );
           return;
         }
+        if (intent.status === 'succeeded') {
+          // Paid-quote recovery: this quote already paid; never
+          // confirm (charge) again, just place the order.
+          paidQuoteRef.current = quote?.quoteId || null;
+          stripePaymentIntentId = intent.paymentIntentId;
+        } else {
         const { error, paymentIntent } = await cardFormRef.current.confirmCardPayment(intent.clientSecret);
         if (error) {
           setCardError(error.message || t('food.restaurant.cardPaymentFailed'));
@@ -1599,11 +1621,18 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
           return;
         }
         stripePaymentIntentId = paymentIntent.id;
+        paidQuoteRef.current = quote?.quoteId || null;
+        }
       }
       await placeOrderAfterPayment(stripePaymentIntentId, { fulfillmentType, paymentMode, externalPaymentSubmission });
+      paidQuoteRef.current = null;
     } catch (err) {
-      const message = err?.response?.data?.error?.message || err?.response?.data?.message;
-      toast.error(typeof message === 'string' ? message : t('food.order.placeError'));
+      if (paidQuoteRef.current) {
+        toast.error(t('food.restaurant.paidOrderRecovery'));
+      } else {
+        const message = err?.response?.data?.error?.message || err?.response?.data?.message;
+        toast.error(typeof message === 'string' ? message : t('food.order.placeError'));
+      }
     } finally {
       setPlacing(false);
     }
@@ -1628,6 +1657,16 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
     setCardError('');
     try {
       const intent = await createCardIntent();
+      if (intent.status === 'succeeded') {
+        paidQuoteRef.current = quote?.quoteId || null;
+        await placeOrderAfterPayment(intent.paymentIntentId, {
+          fulfillmentType: deliveryMode === 'delivery' ? 'delivery' : 'pickup',
+          paymentMode: apiPaymentMode,
+          externalPaymentSubmission: null,
+        });
+        paidQuoteRef.current = null;
+        return;
+      }
       const { error, paymentIntent } = await instances.stripe.confirmPayment({
         elements: instances.elements,
         clientSecret: intent.clientSecret,
@@ -1642,12 +1681,18 @@ export default function FoodRestaurantPage({ customerSnapshot = null, snapshotTa
         setCardError(t('food.restaurant.cardPaymentFailed'));
         return;
       }
+      paidQuoteRef.current = quote?.quoteId || null;
       await placeOrderAfterPayment(paymentIntent.id, {
         fulfillmentType: deliveryMode === 'delivery' ? 'delivery' : 'pickup',
         paymentMode: apiPaymentMode,
         externalPaymentSubmission: null,
       });
+      paidQuoteRef.current = null;
     } catch (err) {
+      if (paidQuoteRef.current) {
+        setCardError(t('food.restaurant.paidOrderRecovery'));
+        return;
+      }
       setCardError(
         err?.response?.data?.error?.message
         || err?.response?.data?.message

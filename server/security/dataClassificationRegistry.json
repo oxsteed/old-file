@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1648,
-   "columns": 20317,
-   "jsonbColumns": 547,
+   "tables": 1649,
+   "columns": 20336,
+   "jsonbColumns": 548,
    "byClass": {
-    "O1": 14319,
-    "S1": 329,
+    "O1": 14337,
+    "S1": 330,
     "S3": 4500,
     "S2": 1169
    },
    "byProtection": {
-    "plaintext-justified": 14319,
+    "plaintext-justified": 14337,
     "encrypted": 27,
     "plaintext-debt": 5749,
-    "hashed": 219,
+    "hashed": 220,
     "never-stored": 3
    }
   }
@@ -46863,6 +46863,11 @@
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
    ],
+   "quote_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
    "restaurant_id": [
     "O1",
     "plaintext-justified",
@@ -48179,6 +48184,102 @@
     "Aggregate counter needed for limits and reporting; not user content."
    ],
    "unit_price_cents": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.food_order_quotes": {
+   "consumed_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "consumed_order_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "customer_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "expires_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "fulfillment_type": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "location_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "order_source": [
+    "O1",
+    "plaintext-justified",
+    "Closed order-source enum (mobile/web/kiosk/counter/tablet) validated before persisting; not user content."
+   ],
+   "payment_intent_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "payment_mode": [
+    "O1",
+    "plaintext-justified",
+    "Closed canonical payment-mode enum validated by normalizeFoodPaymentMode before persisting; not user content."
+   ],
+   "request_fingerprint": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "restaurant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "snapshot": [
+    "O1",
+    "plaintext-justified",
+    "Server-priced quote snapshot written by one call site: cent amounts, menu item ids, and quantities only; no user content.",
+    {
+     "jsonb": true,
+     "keyPathStatus": "unclassified-pending-jsonb-phase"
+    }
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "total_cents": [
     "O1",
     "plaintext-justified",
     "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
