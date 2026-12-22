@@ -21,6 +21,8 @@ export default function OxsteedVerifyAdmin() {
   const [note, setNote] = useState('');
   const [stationId, setStationId] = useState('');
   const [identityStatus, setIdentityStatus] = useState({});
+  const [webhookUrls, setWebhookUrls] = useState({});
+  const [webhookSecret, setWebhookSecret] = useState('');
   const { confirmDestructive, dialog } = useDestructiveConfirm();
 
   const load = useCallback(async () => {
@@ -82,7 +84,10 @@ export default function OxsteedVerifyAdmin() {
               {[['enrollment_enabled', 'adminKillEnrollment'],
                 ['dedup_enabled', 'adminKillDedup'],
                 ['external_api_enabled', 'adminKillExternal'],
-                ['credential_issuance_enabled', 'adminKillCredential']]
+                ['credential_issuance_enabled', 'adminKillCredential'],
+                ['wallet_pass_enabled', 'adminKillWallet'],
+                ['provider_sessions_enabled', 'adminKillProviderSessions'],
+                ['tenant_webhooks_enabled', 'adminKillWebhooks']]
                 .map(([key, label]) => (
                   <label key={key}>
                     <input type="checkbox" checked={Boolean(cfg[key])}
@@ -172,6 +177,43 @@ export default function OxsteedVerifyAdmin() {
           </section>
 
           <section className="verify-card">
+            <h2>{t('oxsteedVerify.adminProviderSessions')}</h2>
+            <ul className="verify-list">
+              {(overview.providerSessions30d || []).map((row) => (
+                <li key={`${row.product}-${row.status}`}>
+                  <span>{row.product} · {row.status}</span><strong>{row.n}</strong>
+                </li>
+              ))}
+            </ul>
+            <h2>{t('oxsteedVerify.adminPrintJobs')}</h2>
+            <ul className="verify-list">
+              {(overview.printJobs30d || []).map((row) => (
+                <li key={`${row.status}-${row.payment_status}`}>
+                  <span>{row.status} · {row.payment_status}</span><strong>{row.n}</strong>
+                </li>
+              ))}
+            </ul>
+            <h2>{t('oxsteedVerify.adminWebhookDeliveries')}</h2>
+            <ul className="verify-list">
+              {(overview.webhookDeliveries30d || []).map((row) => (
+                <li key={row.status}>
+                  <span>{row.status}</span><strong>{row.n}</strong>
+                </li>
+              ))}
+            </ul>
+            <div className="verify-actions">
+              <button type="button" onClick={() => run(
+                () => api.post('/verify/admin/webhook-deliveries/retry-due', {}))}>
+                {t('oxsteedVerify.adminRetryDeliveries')}
+              </button>
+            </div>
+            {webhookSecret && (
+              <p>{t('oxsteedVerify.adminWebhookSecretOnce')}{' '}
+                <span className="verify-token">{webhookSecret}</span></p>
+            )}
+          </section>
+
+          <section className="verify-card">
             <h2>{t('oxsteedVerify.adminProducts')}</h2>
             <ul className="verify-list">
               {(overview.products?.products || []).map((product) => (
@@ -233,6 +275,24 @@ export default function OxsteedVerifyAdmin() {
                   })}>
                     {t('oxsteedVerify.adminIssueKey')}
                   </button>
+                  <span className="verify-actions">
+                    <label>{t('oxsteedVerify.adminWebhookUrl')}
+                      <input value={webhookUrls[tenant.id] ?? tenant.webhook_url ?? ''}
+                        onChange={(e) => setWebhookUrls({
+                          ...webhookUrls, [tenant.id]: e.target.value,
+                        })} />
+                    </label>
+                    <button type="button" onClick={() => run(async () => {
+                      const res = await api.put(
+                        `/verify/admin/tenants/${tenant.id}/webhook`, {
+                          webhookUrl: webhookUrls[tenant.id]
+                            ?? tenant.webhook_url ?? null,
+                        });
+                      setWebhookSecret(res.data.webhookSecret || '');
+                    })}>
+                      {t('oxsteedVerify.adminSetWebhook')}
+                    </button>
+                  </span>
                 </li>
               ))}
             </ul>
