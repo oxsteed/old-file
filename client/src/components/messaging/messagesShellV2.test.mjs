@@ -98,8 +98,11 @@ test('visible doors: row overflow, thread More safety, details sheet', () => {
 
 test('footer and help: collapsed legal bar, legal links, simple support modal', () => {
   const footer = read('MessagesListFooter.jsx');
+  // D-2472: legal links come from the single LEGAL_LINKS registry.
+  assert.match(footer, /legalLinksForSurface\('messages'/);
+  const registry = readFileSync(join(here, '../../shared/legalLinks.js'), 'utf8');
   for (const path of ['/terms', '/legal/credit-terms', '/privacy', '/security', '/cookie-policy', '/do-not-sell', '/accessibility']) {
-    assert.ok(footer.includes(`'${path}'`), `legal link ${path}`);
+    assert.ok(registry.includes(`path: '${path}'`), `legal link ${path}`);
   }
   assert.match(footer, /openSettings/);
   assert.match(footer, /chat-escalation/);
