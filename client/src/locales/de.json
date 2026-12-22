@@ -15104,7 +15104,7 @@
     "heroSubtitle": "Ein Konto. Wählen Sie, wie Sie auftreten möchten.",
     "heroNote": "Sie können Ihren Modus jederzeit über den Umschalter in der App ändern.",
     "modeLabel": "Ich trete bei als",
-    "termsLabel": "Ich stimme den <a href='/terms' target='_blank' class='text-orange-400 underline'>Nutzungsbedingungen</a> und der <a href='/privacy' target='_blank' class='text-orange-400 underline'>Datenschutzerklärung</a> zu.",
+    "termsLabel": "Ich stimme den <a href='/terms' target='_blank' class='text-fg-orange-muted underline'>Nutzungsbedingungen</a> und der <a href='/privacy' target='_blank' class='text-fg-orange-muted underline'>Datenschutzerklärung</a> zu.",
     "submit": "Weiter",
     "submitting": "Bestätigungscode wird gesendet …",
     "otpTitle": "Prüfen Sie Ihre E-Mail",

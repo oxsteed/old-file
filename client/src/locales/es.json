@@ -21622,7 +21622,7 @@
     "heroSubtitle": "Una cuenta. Elige cómo quieres aparecer.",
     "heroNote": "Puedes cambiar tu modo en cualquier momento desde el selector.",
     "modeLabel": "Me uno como",
-    "termsLabel": "Acepto los <a href='/terms' target='_blank' class='text-orange-400 underline'>Términos de Servicio</a> y la <a href='/privacy' target='_blank' class='text-orange-400 underline'>Política de Privacidad</a>.",
+    "termsLabel": "Acepto los <a href='/terms' target='_blank' class='text-fg-orange-muted underline'>Términos de Servicio</a> y la <a href='/privacy' target='_blank' class='text-fg-orange-muted underline'>Política de Privacidad</a>.",
     "submit": "Continuar",
     "submitting": "Enviando código de verificación...",
     "otpTitle": "Revisa tu correo",

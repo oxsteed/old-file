@@ -15104,7 +15104,7 @@
     "heroSubtitle": "Un conto. Scegli come vuoi presentarti.",
     "heroNote": "Puoi cambiare la modalità in qualsiasi momento dal commutatore in-app.",
     "modeLabel": "Mi unisco come",
-    "termsLabel": "Accetto i <a href='/terms' target='_blank' class='text-orange-400 underline'>Termini di servizio</a> e l'<a href='/privacy' target='_blank' class='text-orange-400 underline'>Informativa sulla privacy</a>.",
+    "termsLabel": "Accetto i <a href='/terms' target='_blank' class='text-fg-orange-muted underline'>Termini di servizio</a> e l'<a href='/privacy' target='_blank' class='text-fg-orange-muted underline'>Informativa sulla privacy</a>.",
     "submit": "Continuare",
     "submitting": "Invio del codice di verifica...",
     "otpTitle": "Controlla la tua email",

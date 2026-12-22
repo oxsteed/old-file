@@ -15104,7 +15104,7 @@
     "heroSubtitle": "एक खाता। आप कैसे दिखना चाहते हैं, चुनें।",
     "heroNote": "आप इन-ऐप स्विचर से कभी भी अपना मोड बदल सकते हैं।",
     "modeLabel": "मैं इस रूप में शामिल हो रहा हूँ",
-    "termsLabel": "मैं <a href='/terms' target='_blank' class='text-orange-400 underline'>सेवा की शर्तों</a> और <a href='/privacy' target='_blank' class='text-orange-400 underline'>गोपनीयता नीति</a> से सहमत हूँ।",
+    "termsLabel": "मैं <a href='/terms' target='_blank' class='text-fg-orange-muted underline'>सेवा की शर्तों</a> और <a href='/privacy' target='_blank' class='text-fg-orange-muted underline'>गोपनीयता नीति</a> से सहमत हूँ।",
     "submit": "जारी रखें",
     "submitting": "सत्यापन कोड भेजा जा रहा है...",
     "otpTitle": "अपना ईमेल जांचें",

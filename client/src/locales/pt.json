@@ -15104,7 +15104,7 @@
     "heroSubtitle": "Uma conta. Escolha como você quer se apresentar.",
     "heroNote": "Você pode alterar seu modo a qualquer momento no seletor dentro do aplicativo.",
     "modeLabel": "Estou me cadastrando como",
-    "termsLabel": "Concordo com os <a href='/terms' target='_blank' class='text-orange-400 underline'>Termos de Serviço</a> e a <a href='/privacy' target='_blank' class='text-orange-400 underline'>Política de Privacidade</a>.",
+    "termsLabel": "Concordo com os <a href='/terms' target='_blank' class='text-fg-orange-muted underline'>Termos de Serviço</a> e a <a href='/privacy' target='_blank' class='text-fg-orange-muted underline'>Política de Privacidade</a>.",
     "submit": "Continuar",
     "submitting": "Enviando código de verificação...",
     "otpTitle": "Verifique seu e-mail",
