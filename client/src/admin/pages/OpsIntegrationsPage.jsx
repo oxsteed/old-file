@@ -15,8 +15,8 @@ import { useAbortableFetch } from '../lib/useAbortableFetch';
 // A test that cannot run reports untestable, never a pass.
 
 const STATUS_TONE = {
-  connected: 'border-emerald-700/60 bg-emerald-950/40 text-emerald-300',
-  pending: 'border-amber-700/60 bg-amber-950/40 text-amber-300',
+  connected: 'border-emerald-700/60 bg-emerald-950/40 text-fg-emerald',
+  pending: 'border-amber-700/60 bg-amber-950/40 text-fg-amber',
   disabled: 'border-gray-300 dark:border-gray-700 bg-white/60 dark:bg-gray-900/60 text-gray-600 dark:text-gray-400',
 };
 
@@ -27,9 +27,9 @@ const STATUS_ICON = {
 };
 
 const TEST_TONE = {
-  passed: 'border-emerald-700/60 bg-emerald-950/40 text-emerald-300',
-  failed: 'border-red-700/60 bg-red-950/40 text-red-300',
-  untestable: 'border-amber-700/60 bg-amber-950/40 text-amber-300',
+  passed: 'border-emerald-700/60 bg-emerald-950/40 text-fg-emerald',
+  failed: 'border-red-700/60 bg-red-950/40 text-fg-red',
+  untestable: 'border-amber-700/60 bg-amber-950/40 text-fg-amber',
 };
 
 const TEST_ICON = {
@@ -69,8 +69,8 @@ function EnvironmentBadge({ environment, t }) {
   return (
     <span className={`inline-flex rounded-full border px-2 py-0.5 text-[11px] font-medium ${
       environment === 'test'
-        ? 'border-sky-700/60 bg-sky-950/40 text-sky-300'
-        : 'border-emerald-700/60 bg-emerald-950/40 text-emerald-300'
+        ? 'border-sky-700/60 bg-sky-950/40 text-fg-sky'
+        : 'border-emerald-700/60 bg-emerald-950/40 text-fg-emerald'
     }`}>
       {t(`adminOpsIntegrations.environment.${environment}`)}
     </span>
@@ -101,7 +101,7 @@ function TestRunsPanel({ integrationId, t }) {
             {run.created_at ? new Date(run.created_at).toLocaleString() : ''}
           </span>
           {run.detail?.error && (
-            <span className="font-mono text-red-300">{String(run.detail.error).slice(0, 200)}</span>
+            <span className="font-mono text-fg-red">{String(run.detail.error).slice(0, 200)}</span>
           )}
           {run.detail?.reason && (
             <span className="text-gray-600 dark:text-gray-400">{String(run.detail.reason)}</span>
@@ -196,11 +196,11 @@ export default function OpsIntegrationsPage() {
   }, [confirmingReconnectId, reload, t]);
 
   return (
-    <section className="min-h-full bg-white dark:bg-gray-900 p-5 text-gray-100 sm:p-6 lg:p-8" aria-labelledby="ops-integrations-title">
+    <section className="min-h-full bg-white dark:bg-gray-900 p-5 text-fg-gray-strong sm:p-6 lg:p-8" aria-labelledby="ops-integrations-title">
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-orange-300">
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-fg-orange">
               <Activity size={15} aria-hidden="true" />
               {t('adminOpsIntegrations.eyebrow')}
             </div>
@@ -276,7 +276,7 @@ export default function OpsIntegrationsPage() {
         </div>
 
         {error && (
-          <div role="alert" className="mt-6 flex items-center justify-between gap-3 rounded-xl border border-red-700/50 bg-red-950/30 px-4 py-3 text-sm text-red-200">
+          <div role="alert" className="mt-6 flex items-center justify-between gap-3 rounded-xl border border-red-700/50 bg-red-950/30 px-4 py-3 text-sm text-fg-red-strong">
             <span>{error.message || t('adminOpsIntegrations.loadError')}</span>
             <button type="button" onClick={() => reload()} className="rounded px-2 py-1 font-medium underline focus:outline-none focus:ring-2 focus:ring-red-300">
               {t('adminOpsIntegrations.retryButton')}
@@ -332,7 +332,7 @@ export default function OpsIntegrationsPage() {
                           <span className="text-gray-500">{t('adminOpsIntegrations.ownerNotSet')}</span>
                         )}
                       </td>
-                      <td className={`px-4 py-3 ${integration.failed_deliveries_24h > 0 ? 'font-semibold text-red-300' : ''}`}>
+                      <td className={`px-4 py-3 ${integration.failed_deliveries_24h > 0 ? 'font-semibold text-fg-red' : ''}`}>
                         {integration.failed_deliveries_24h}
                       </td>
                       <td className="px-4 py-3">
@@ -343,13 +343,13 @@ export default function OpsIntegrationsPage() {
                         {result && (
                           <div className="mt-2 max-w-xs text-xs">
                             {result.status === 'passed' && (
-                              <span className="text-emerald-300">{t('adminOpsIntegrations.testPassed')}</span>
+                              <span className="text-fg-emerald">{t('adminOpsIntegrations.testPassed')}</span>
                             )}
                             {result.status === 'failed' && (
-                              <span className="text-red-300">{t('adminOpsIntegrations.testFailed')}{result.error ? `: ${String(result.error).slice(0, 160)}` : ''}</span>
+                              <span className="text-fg-red">{t('adminOpsIntegrations.testFailed')}{result.error ? `: ${String(result.error).slice(0, 160)}` : ''}</span>
                             )}
                             {result.status === 'untestable' && (
-                              <span className="text-amber-300">{t('adminOpsIntegrations.testUntestable')}{result.reason ? `: ${result.reason}` : ''}</span>
+                              <span className="text-fg-amber">{t('adminOpsIntegrations.testUntestable')}{result.reason ? `: ${result.reason}` : ''}</span>
                             )}
                           </div>
                         )}

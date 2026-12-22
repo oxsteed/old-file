@@ -66,7 +66,7 @@ export default function RestaurantPayRuns() {
   return (
     <div className="p-6">
       <h1 className="text-white text-xl font-bold mb-1">{t('restaurantPayRuns.title')}</h1>
-      <p className="text-gray-400 text-sm mb-4">{t('restaurantPayRuns.subtitle')}</p>
+      <p className="text-fg-gray-muted text-sm mb-4">{t('restaurantPayRuns.subtitle')}</p>
 
       <div className="flex gap-2 mb-4 flex-wrap">
         {STATUSES.map((key) => (
@@ -74,7 +74,7 @@ export default function RestaurantPayRuns() {
             key={key}
             type="button"
             onClick={() => { setStatus(key); setDetail(null); setDetailRunId(null); setDetailError(''); }}
-            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${status === key ? 'bg-orange-500 text-white' : 'bg-slate-800 text-gray-300 hover:bg-slate-700'}`}
+            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${status === key ? 'bg-orange-500 text-white' : 'bg-slate-800 text-fg-gray hover:bg-slate-700'}`}
           >
             {t(`restaurantPayRuns.status.${key}`)}
           </button>
@@ -88,7 +88,7 @@ export default function RestaurantPayRuns() {
         />
       </div>
 
-      {loading && <p className="text-gray-400">{t('common.loading')}</p>}
+      {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
       {loadError && !loading && (
         <AdminErrorState message={loadError?.message || t('restaurantPayRuns.loadFailed')} onRetry={reload} />
       )}
@@ -110,13 +110,13 @@ export default function RestaurantPayRuns() {
                       {run.restaurant_name || t('restaurantPayRuns.unknownRestaurant')} · {t('restaurantPayRuns.run', { id: run.id })}
                       {' · '}{t(`restaurantPayRuns.status.${run.status}`)}
                     </p>
-                    <p className="text-gray-400 text-sm mt-1">
+                    <p className="text-fg-gray-muted text-sm mt-1">
                       {t('restaurantPayRuns.period', { from: String(run.period_from || '').slice(0, 10), to: String(run.period_to || '').slice(0, 10) })}
                       {' · '}{t('restaurantPayRuns.totalPay', { amount: formatMoney(totalPay, run.totals?.currency || 'USD') })}
                       {' · '}{t('restaurantPayRuns.linked', { amount: formatMoney(linked, run.totals?.currency || 'USD'), count: run.payout_link_count || 0 })}
                     </p>
                     {run.status === 'finalized' && linked < totalPay && (
-                      <p className="text-amber-300 text-sm mt-1">{t('restaurantPayRuns.finalizedUnpaid')}</p>
+                      <p className="text-fg-amber text-sm mt-1">{t('restaurantPayRuns.finalizedUnpaid')}</p>
                     )}
                   </div>
                   <button
@@ -129,7 +129,7 @@ export default function RestaurantPayRuns() {
                 </div>
                 {detailRunId === run.id && detailError && (
                   <div role="alert" className="mt-4 border-t border-slate-700 pt-4">
-                    <p className="text-red-400 text-sm">{detailError}</p>
+                    <p className="text-fg-red-muted text-sm">{detailError}</p>
                     <button type="button" onClick={() => loadDetail(run.id)} className="mt-2 px-3 py-1.5 rounded-lg bg-slate-700 text-white text-sm font-semibold hover:bg-slate-600">
                       {t('common.retry')}
                     </button>
@@ -138,10 +138,10 @@ export default function RestaurantPayRuns() {
                 {detail?.id === run.id && (
                   <div className="mt-4 border-t border-slate-700 pt-4 space-y-2">
                     {(detail.payoutLinks || []).length === 0 && (
-                      <p className="text-gray-400 text-sm">{t('restaurantPayRuns.noLinks')}</p>
+                      <p className="text-fg-gray-muted text-sm">{t('restaurantPayRuns.noLinks')}</p>
                     )}
                     {(detail.payoutLinks || []).map((link) => (
-                      <p key={link.id} className="text-gray-300 text-sm">
+                      <p key={link.id} className="text-fg-gray text-sm">
                         {t('restaurantPayRuns.linkLine', {
                           payout: link.restaurant_payout_id,
                           amount: formatMoney(link.amount_cents, link.currency_code),
@@ -150,7 +150,7 @@ export default function RestaurantPayRuns() {
                       </p>
                     ))}
                     {(detail.lines || []).length > 0 && (
-                      <p className="text-gray-400 text-sm">{t('restaurantPayRuns.employees', { count: detail.lines.length })}</p>
+                      <p className="text-fg-gray-muted text-sm">{t('restaurantPayRuns.employees', { count: detail.lines.length })}</p>
                     )}
                   </div>
                 )}

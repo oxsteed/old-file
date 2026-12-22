@@ -698,15 +698,15 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
                 <div className="space-y-5">
                   {helper.skillBadges && helper.skillBadges.length > 0 && (
                     <div>
-                      <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                        <GraduationCap size={14} className="text-orange-500" />
+                      <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <GraduationCap size={14} className="text-fg-orange-muted" />
                         {t('helperProfile.skillBadges')}
                       </p>
                       <div className="flex flex-wrap gap-2">
                         {helper.skillBadges.map((b: { id: string; label: string; category: string }) => (
                           <span
                             key={b.id}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-orange-500/10 text-orange-400 border border-orange-500/25"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-orange-500/10 text-fg-orange-muted border border-orange-500/25"
                           >
                             <GraduationCap size={12} />
                             {b.label}
@@ -717,19 +717,19 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
                   )}
                   {helper.skills && helper.skills.length > 0 && (
                     <div>
-                      <p className="text-xs font-semibold text-gray-400 uppercase tracking-wider mb-2 flex items-center gap-1.5">
-                        <Wrench size={14} className="text-orange-500" />
+                      <p className="text-xs font-semibold text-fg-gray-muted uppercase tracking-wider mb-2 flex items-center gap-1.5">
+                        <Wrench size={14} className="text-fg-orange-muted" />
                         {t('helperProfile.skillsTitle')}
                       </p>
                       <div className="flex flex-wrap gap-2">
                         {helper.skills.map((s: string) => (
                           <span
                             key={s}
-                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-gray-800 text-gray-200 border border-gray-700"
+                            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-xs font-semibold bg-gray-800 text-fg-gray-strong border border-gray-700"
                           >
                             {s}
                             {(helper.skillEndorsements?.[s] ?? 0) > 0 && (
-                              <span className="text-gray-400 font-normal">
+                              <span className="text-fg-gray-muted font-normal">
                                 {t('helperG4.endorsements.publicCount', { count: helper.skillEndorsements?.[s] ?? 0 })}
                               </span>
                             )}
@@ -944,7 +944,7 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
             <h2 id="guest-signin-title" className="text-lg font-semibold text-white mb-2">
               {t('helperProfile.guestSignInTitle', { name: helper.businessName })}
             </h2>
-            <p className="text-sm text-gray-400 mb-6">
+            <p className="text-sm text-fg-gray-muted mb-6">
               {t('helperProfile.guestSignInBody')}
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
@@ -956,7 +956,7 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
               </Link>
               <Link
                 to="/join"
-                className="flex-1 text-center py-2.5 rounded-xl border border-gray-600 text-gray-200 font-semibold text-sm hover:bg-gray-800 transition-colors"
+                className="flex-1 text-center py-2.5 rounded-xl border border-gray-600 text-fg-gray-strong font-semibold text-sm hover:bg-gray-800 transition-colors"
               >
                 {t('nav.register')}
               </Link>
@@ -964,7 +964,7 @@ const HelperBusinessProfilePage: React.FC<{ customerSnapshot?: HelperProfileData
             <button
               type="button"
               onClick={() => setGuestSignInModalOpen(false)}
-              className="mt-4 w-full text-sm text-gray-500 hover:text-gray-300" data-track="ui.62d44cb5c8.2"
+              className="mt-4 w-full text-sm text-gray-500 hover:text-fg-gray" data-track="ui.62d44cb5c8.2"
             >
               {t('common.cancel')}
             </button>

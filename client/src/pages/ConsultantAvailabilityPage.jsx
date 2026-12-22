@@ -41,7 +41,7 @@ function SummaryCard({ icon: Icon, label, value, hint, accent = 'text-white' }) 
       <div className="mb-3 flex items-center justify-between gap-3">
         <span className="text-[11px] font-semibold uppercase tracking-[0.2em] text-gray-500">{label}</span>
         <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-gray-800 bg-gray-900/80">
-          <Icon className="h-4.5 w-4.5 text-gray-300" />
+          <Icon className="h-4.5 w-4.5 text-fg-gray" />
         </div>
       </div>
       <div className={`text-3xl font-semibold ${accent}`}>{value}</div>
@@ -56,7 +56,7 @@ function SectionPanel({ icon: Icon, eyebrow, title, children, aside = null }) {
       <div className="mb-5 flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
         <div className="flex items-center gap-3">
           <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-gray-800 bg-gray-900/80">
-            <Icon className="h-5 w-5 text-gray-300" />
+            <Icon className="h-5 w-5 text-fg-gray" />
           </div>
           <div>
             <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-gray-500">{eyebrow}</p>
@@ -205,19 +205,19 @@ export default function ConsultantAvailabilityPage() {
         url={`${window.location.origin}/consultant-availability`}
       />
 
-      <div className="min-h-screen bg-[#06080d] text-gray-100">
+      <div className="min-h-screen bg-[#06080d] text-fg-gray-strong">
         <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
           <section className="overflow-hidden rounded-[34px] border border-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(249,115,22,0.2),_transparent_28%),radial-gradient(circle_at_top_right,_rgba(14,165,233,0.12),_transparent_26%),#0d1016] p-6 lg:p-8">
             <div className="flex flex-col gap-5 xl:flex-row xl:items-end xl:justify-between">
               <div className="max-w-3xl">
-                <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-orange-500/25 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-orange-200">
+                <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-orange-500/25 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-fg-orange-strong">
                   <CalendarClock className="h-3.5 w-3.5" />
                   {t('consultantAvailabilityPage.badge')}
                 </div>
                 <h1 className="text-3xl font-semibold tracking-tight text-white lg:text-4xl">
                   {t('consultantAvailabilityPage.heading')}
                 </h1>
-                <p className="mt-4 text-sm leading-7 text-gray-300 lg:text-base">
+                <p className="mt-4 text-sm leading-7 text-fg-gray lg:text-base">
                   {t('consultantAvailabilityPage.intro')}
                 </p>
               </div>
@@ -225,7 +225,7 @@ export default function ConsultantAvailabilityPage() {
               <div className="flex flex-wrap gap-3">
                 <Link
                   to="/consulting/contractor-dashboard"
-                  className="inline-flex items-center gap-2 rounded-2xl border border-gray-700 bg-gray-900 px-4 py-2.5 text-sm font-semibold text-gray-200 transition hover:border-gray-500 hover:text-white"
+                  className="inline-flex items-center gap-2 rounded-2xl border border-gray-700 bg-gray-900 px-4 py-2.5 text-sm font-semibold text-fg-gray-strong transition hover:border-gray-500 hover:text-white"
                 >
                   <ArrowLeft className="h-4 w-4" />
                   {t('consultantAvailabilityPage.backToDashboard')}
@@ -267,7 +267,7 @@ export default function ConsultantAvailabilityPage() {
                     : t('consultantAvailabilityPage.none')
               }
               hint={t('consultantAvailabilityPage.summaryNextTimeOffHint')}
-              accent="text-orange-300"
+              accent="text-fg-orange"
             />
           </section>
 
@@ -279,13 +279,13 @@ export default function ConsultantAvailabilityPage() {
               aside={
                 <div className="rounded-2xl border border-gray-800 bg-gray-900/75 px-4 py-3">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{t('consultantAvailabilityPage.controlsHeading')}</p>
-                  <p className="mt-1 max-w-xs text-sm leading-6 text-gray-400">
+                  <p className="mt-1 max-w-xs text-sm leading-6 text-fg-gray-muted">
                     {t('consultantAvailabilityPage.controlsBody')}
                   </p>
                 </div>
               }
             >
-              <p className="mb-5 text-sm leading-6 text-gray-400">
+              <p className="mb-5 text-sm leading-6 text-fg-gray-muted">
                 {t('scheduling.recurringDesc')}
               </p>
 
@@ -374,7 +374,7 @@ export default function ConsultantAvailabilityPage() {
                       <article key={day.value} className="rounded-[24px] border border-gray-800 bg-[#111318] p-4">
                         <div className="mb-3 flex items-center justify-between gap-3">
                             <h3 className="text-lg font-semibold text-white">{t(day.labelKey)}</h3>
-                          <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] ${hasActive ? 'border border-emerald-500/30 bg-emerald-500/10 text-emerald-300' : 'border border-gray-700 bg-gray-900/70 text-gray-400'}`}>
+                          <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] ${hasActive ? 'border border-emerald-500/30 bg-emerald-500/10 text-fg-emerald' : 'border border-gray-700 bg-gray-900/70 text-fg-gray-muted'}`}>
                           {hasActive ? t('scheduling.active') : t('scheduling.inactive')}
                           </span>
                         </div>
@@ -406,10 +406,10 @@ export default function ConsultantAvailabilityPage() {
               ) : (
                 <div className="rounded-[26px] border border-dashed border-gray-700 bg-[#111318] px-5 py-10 text-center">
                   <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-3xl border border-gray-800 bg-gray-900/80">
-                    <CalendarClock className="h-6 w-6 text-gray-400" />
+                    <CalendarClock className="h-6 w-6 text-fg-gray-muted" />
                   </div>
                   <h3 className="text-lg font-semibold text-white">{t('consultantAvailabilityPage.noScheduleSaved')}</h3>
-                  <p className="mt-2 text-sm leading-6 text-gray-400">
+                  <p className="mt-2 text-sm leading-6 text-fg-gray-muted">
                     {t('consultantAvailabilityPage.noScheduleSavedBody')}
                   </p>
                 </div>
@@ -425,13 +425,13 @@ export default function ConsultantAvailabilityPage() {
               aside={
                 <div className="rounded-2xl border border-gray-800 bg-gray-900/75 px-4 py-3">
                   <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{t('consultantAvailabilityPage.useFor')}</p>
-                  <p className="mt-1 max-w-xs text-sm leading-6 text-gray-400">
+                  <p className="mt-1 max-w-xs text-sm leading-6 text-fg-gray-muted">
                     {t('consultantAvailabilityPage.useForBody')}
                   </p>
                 </div>
               }
             >
-              <p className="mb-5 text-sm leading-6 text-gray-400">
+              <p className="mb-5 text-sm leading-6 text-fg-gray-muted">
                 {t('scheduling.blockedDatesDesc')}
               </p>
 
@@ -500,12 +500,12 @@ export default function ConsultantAvailabilityPage() {
                               year: 'numeric',
                             })}
                           </div>
-                          <div className="mt-1 text-sm text-gray-400">{blocked.reason || t('consultantAvailabilityPage.noReasonAdded')}</div>
+                          <div className="mt-1 text-sm text-fg-gray-muted">{blocked.reason || t('consultantAvailabilityPage.noReasonAdded')}</div>
                         </div>
                         <button
                           onClick={() => handleRemoveBlockedDate(blocked.id)}
                           disabled={loading}
-                          className="inline-flex items-center justify-center gap-2 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-red-200 transition hover:bg-red-500/20 disabled:opacity-50" data-track="ui.b5abfc3c26.4"
+                          className="inline-flex items-center justify-center gap-2 rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-2.5 text-sm font-semibold text-fg-red-strong transition hover:bg-red-500/20 disabled:opacity-50" data-track="ui.b5abfc3c26.4"
                         >
                           {loading ? <Loader2 className="h-4 w-4 animate-spin" /> : <Trash2 className="h-4 w-4" />}
                           {t('common.remove')}
@@ -516,10 +516,10 @@ export default function ConsultantAvailabilityPage() {
               ) : (
                 <div className="rounded-[26px] border border-dashed border-gray-700 bg-[#111318] px-5 py-10 text-center">
                   <div className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-3xl border border-gray-800 bg-gray-900/80">
-                    <ShieldCheck className="h-6 w-6 text-gray-400" />
+                    <ShieldCheck className="h-6 w-6 text-fg-gray-muted" />
                   </div>
                   <h3 className="text-lg font-semibold text-white">{t('consultantAvailabilityPage.noBlockedDates')}</h3>
-                  <p className="mt-2 text-sm leading-6 text-gray-400">
+                  <p className="mt-2 text-sm leading-6 text-fg-gray-muted">
                     {t('consultantAvailabilityPage.noBlockedDatesBody')}
                   </p>
                 </div>

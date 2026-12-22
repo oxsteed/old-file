@@ -207,7 +207,7 @@ const BusinessHeader: React.FC<BusinessHeaderProps> = ({
           {helper.reviewCount > 0 ? (
             <p className="text-xl font-bold text-gray-900 dark:text-white">{helper.rating.toFixed(1)}</p>
           ) : (
-            <p className="text-xl font-bold text-gray-400 dark:text-gray-500">-</p>
+            <p className="text-xl font-bold text-fg-gray-muted dark:text-gray-500">-</p>
           )}
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{t('helperProfile.header.rating')}</p>
         </div>
@@ -219,7 +219,7 @@ const BusinessHeader: React.FC<BusinessHeaderProps> = ({
           {helper.jobsCompleted > 0 ? (
             <p className="text-xl font-bold text-gray-900 dark:text-white">{helper.responseRate}%</p>
           ) : (
-            <p className="text-xl font-bold text-gray-400 dark:text-gray-500">{t('helperProfile.header.newHelper')}</p>
+            <p className="text-xl font-bold text-fg-gray-muted dark:text-gray-500">{t('helperProfile.header.newHelper')}</p>
           )}
           <p className="text-xs text-gray-500 dark:text-gray-400 mt-0.5">{t('helperProfile.header.response')}</p>
         </div>

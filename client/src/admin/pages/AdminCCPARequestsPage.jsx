@@ -54,12 +54,12 @@ const STATUS_I18N_KEYS = {
 function StatusBadge({ status }) {
   const { t } = useTranslation();
   const styles = {
-    pending: 'bg-yellow-500/20 text-yellow-400',
-    processing: 'bg-blue-500/20 text-blue-400',
-    awaiting_user: 'bg-purple-500/20 text-purple-400',
-    completed: 'bg-green-500/20 text-green-400',
+    pending: 'bg-yellow-500/20 text-fg-yellow-muted',
+    processing: 'bg-blue-500/20 text-fg-blue-muted',
+    awaiting_user: 'bg-purple-500/20 text-fg-purple-muted',
+    completed: 'bg-green-500/20 text-fg-green-muted',
     expired: 'bg-gray-500/20 text-gray-600 dark:text-gray-400',
-    denied: 'bg-red-500/20 text-red-400',
+    denied: 'bg-red-500/20 text-fg-red-muted',
   };
 
   const i18nKey = STATUS_I18N_KEYS[status];
@@ -134,7 +134,7 @@ function RequestDetailModal({ request, onClose, onStatusChange }) {
               </div>
               <div>
                 <p className="text-gray-500 mb-1">{t('adminCcpaRequests.modal.fieldDueDate')}</p>
-                <p className={`${isOverdue ? 'text-red-400' : isUrgent ? 'text-yellow-400' : 'text-gray-700 dark:text-gray-300'}`}>
+                <p className={`${isOverdue ? 'text-fg-red-muted' : isUrgent ? 'text-fg-yellow-muted' : 'text-gray-700 dark:text-gray-300'}`}>
                   {new Date(request.dueDate).toLocaleDateString()}
                 </p>
               </div>
@@ -184,7 +184,7 @@ function RequestDetailModal({ request, onClose, onStatusChange }) {
                     <input
                       type="checkbox"
                       defaultChecked={true}
-                      className="w-4 h-4 rounded bg-gray-200 dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-orange-500 focus:ring-orange-500"
+                      className="w-4 h-4 rounded bg-gray-200 dark:bg-gray-700 border-gray-300 dark:border-gray-600 text-fg-orange-muted focus:ring-orange-500"
                     />
                     <span className="text-gray-700 dark:text-gray-300 text-sm capitalize">{t(`adminCcpaRequests.${CATEGORY_I18N_KEYS[cat]}`)}</span>
                   </label>
@@ -391,12 +391,12 @@ export default function AdminCCPARequestsPage() {
 
           <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-6">
             <p className="text-gray-600 dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.status.pending')}</p>
-            <p className="text-yellow-400 text-3xl font-bold">{stats.pendingRequests}</p>
+            <p className="text-fg-yellow-muted text-3xl font-bold">{stats.pendingRequests}</p>
           </div>
 
           <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-6">
             <p className="text-gray-600 dark:text-gray-400 text-sm mb-2">{t('adminCcpaRequests.stats.thisMonth')}</p>
-            <p className="text-green-400 text-3xl font-bold">{stats.completedThisMonth}</p>
+            <p className="text-fg-green-muted text-3xl font-bold">{stats.completedThisMonth}</p>
           </div>
 
           <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-6">
@@ -411,18 +411,18 @@ export default function AdminCCPARequestsPage() {
       {stats && (
         <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
           <div className="bg-green-500/20 border border-green-500/50 rounded-xl p-4">
-            <p className="text-green-400 font-semibold text-sm mb-1">{t('adminCcpaRequests.sla.onTrack')}</p>
-            <p className="text-green-300 text-2xl font-bold">{stats.onTrack}</p>
+            <p className="text-fg-green-muted font-semibold text-sm mb-1">{t('adminCcpaRequests.sla.onTrack')}</p>
+            <p className="text-fg-green text-2xl font-bold">{stats.onTrack}</p>
           </div>
 
           <div className="bg-yellow-500/20 border border-yellow-500/50 rounded-xl p-4">
-            <p className="text-yellow-400 font-semibold text-sm mb-1">{t('adminCcpaRequests.sla.dueSoon')}</p>
-            <p className="text-yellow-300 text-2xl font-bold">{stats.dueWithinFiveDays}</p>
+            <p className="text-fg-yellow-muted font-semibold text-sm mb-1">{t('adminCcpaRequests.sla.dueSoon')}</p>
+            <p className="text-fg-yellow text-2xl font-bold">{stats.dueWithinFiveDays}</p>
           </div>
 
           <div className="bg-red-500/20 border border-red-500/50 rounded-xl p-4">
-            <p className="text-red-400 font-semibold text-sm mb-1">{t('adminCcpaRequests.sla.overdue')}</p>
-            <p className="text-red-300 text-2xl font-bold">{stats.overdue}</p>
+            <p className="text-fg-red-muted font-semibold text-sm mb-1">{t('adminCcpaRequests.sla.overdue')}</p>
+            <p className="text-fg-red text-2xl font-bold">{stats.overdue}</p>
           </div>
         </div>
       )}
@@ -564,8 +564,8 @@ export default function AdminCCPARequestsPage() {
                         <div className="text-xs">
                           <p className="text-gray-700 dark:text-gray-300">{new Date(request.dueDate).toLocaleDateString()}</p>
                           <p className={`text-xs ${
-                            daysRemaining < 0 ? 'text-red-400' :
-                            daysRemaining < 5 ? 'text-yellow-400' :
+                            daysRemaining < 0 ? 'text-fg-red-muted' :
+                            daysRemaining < 5 ? 'text-fg-yellow-muted' :
                             'text-gray-500'
                           }`}>
                             {daysRemaining < 0 ? t('adminCcpaRequests.daysOverdue', { count: Math.abs(daysRemaining) }) : t('adminCcpaRequests.daysLeft', { count: daysRemaining })}

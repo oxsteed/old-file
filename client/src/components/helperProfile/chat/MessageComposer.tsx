@@ -148,14 +148,14 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
       data-compact={compact ? 'true' : 'false'}
     >
       {hint && (
-        <div className="mb-2 text-xs text-gray-400 px-0.5" role="status">
+        <div className="mb-2 text-xs text-fg-gray-muted px-0.5" role="status">
           {hint}
         </div>
       )}
 
       {/* Pending attachment preview */}
       {pendingAttachment && (
-        <div className="flex items-center gap-2 mb-2 px-1 py-1.5 bg-gray-800 border border-gray-700 rounded-lg text-xs text-gray-300">
+        <div className="flex items-center gap-2 mb-2 px-1 py-1.5 bg-gray-800 border border-gray-700 rounded-lg text-xs text-fg-gray">
           {pendingAttachment.mimeType.startsWith('image/') ? (
             <img
               src={pendingAttachment.url}
@@ -163,12 +163,12 @@ const MessageComposer: React.FC<MessageComposerProps> = ({
               className="w-10 h-10 rounded object-cover flex-shrink-0"
             />
           ) : (
-            <Paperclip className="w-4 h-4 flex-shrink-0 text-gray-400" />
+            <Paperclip className="w-4 h-4 flex-shrink-0 text-fg-gray-muted" />
           )}
           <span className="flex-1 truncate">{pendingAttachment.name}</span>
           <button
             onClick={() => setPendingAttachment(null)}
-            className="p-0.5 rounded text-gray-500 hover:text-red-400 transition-colors"
+            className="p-0.5 rounded text-gray-500 hover:text-fg-red-muted transition-colors"
             aria-label={t('common.remove') || 'Remove'} data-track-private
           >
             <X className="w-3.5 h-3.5" />

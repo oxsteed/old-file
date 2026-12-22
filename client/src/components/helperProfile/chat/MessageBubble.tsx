@@ -72,42 +72,42 @@ const AUTHOR_CONFIG: Record<MessageAuthorType, AuthorConfig> = {
   user: {
     icon: User,
     bubble: 'bg-brand-500 text-white',
-    labelColor: 'text-brand-400',
+    labelColor: 'text-fg-brand-muted',
     align: 'right',
     iconBg: 'bg-brand-600',
     iconColor: 'text-white',
   },
   oxsteed_ai: {
     icon: Bot,
-    bubble: 'bg-gray-800 text-gray-100 border border-gray-700',
-    labelColor: 'text-sky-400',
+    bubble: 'bg-gray-800 text-fg-gray-strong border border-gray-700',
+    labelColor: 'text-fg-sky-muted',
     align: 'left',
     iconBg: 'bg-sky-900/60',
-    iconColor: 'text-sky-400',
+    iconColor: 'text-fg-sky-muted',
   },
   oxsteed_human: {
     icon: Building2,
-    bubble: 'bg-gray-800 text-gray-100 border border-gray-700',
-    labelColor: 'text-violet-400',
+    bubble: 'bg-gray-800 text-fg-gray-strong border border-gray-700',
+    labelColor: 'text-fg-violet-muted',
     align: 'left',
     iconBg: 'bg-violet-900/60',
-    iconColor: 'text-violet-400',
+    iconColor: 'text-fg-violet-muted',
   },
   helper_ai: {
     icon: Bot,
-    bubble: 'bg-gray-800 text-gray-100 border border-gray-700',
-    labelColor: 'text-emerald-400',
+    bubble: 'bg-gray-800 text-fg-gray-strong border border-gray-700',
+    labelColor: 'text-fg-emerald-muted',
     align: 'left',
     iconBg: 'bg-emerald-900/60',
-    iconColor: 'text-emerald-400',
+    iconColor: 'text-fg-emerald-muted',
   },
   helper_human: {
     icon: UserCheck,
-    bubble: 'bg-gray-800 text-gray-100 border border-brand-800/50',
-    labelColor: 'text-brand-400',
+    bubble: 'bg-gray-800 text-fg-gray-strong border border-brand-800/50',
+    labelColor: 'text-fg-brand-muted',
     align: 'left',
     iconBg: 'bg-brand-900/60',
-    iconColor: 'text-brand-400',
+    iconColor: 'text-fg-brand-muted',
   },
 };
 
@@ -370,7 +370,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
                 <button
                   type="button"
                   onClick={() => onRetry(message.id)}
-                  className="font-medium text-brand-400 underline underline-offset-2 hover:text-brand-300" data-track-private
+                  className="font-medium text-fg-brand-muted underline underline-offset-2 hover:text-fg-brand" data-track-private
                 >
                   {t('chatLiveStatus.retry', { ns: 'common' })}
                 </button>
@@ -396,7 +396,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
                 onClick={() => handleFeedback('up')}
                 className={`p-1 rounded-md transition-colors ${
                   feedback === 'up'
-                    ? 'text-emerald-500 bg-emerald-100 dark:bg-emerald-900/30'
+                    ? 'text-fg-emerald-muted bg-emerald-100 dark:bg-emerald-900/30'
                     : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 dark:hover:text-gray-300'
                 }`}
                 title={t('helperProfile.chat.helpful')}
@@ -409,7 +409,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
                 onClick={() => handleFeedback('down')}
                 className={`p-1 rounded-md transition-colors ${
                   feedback === 'down'
-                    ? 'text-red-500 bg-red-100 dark:bg-red-900/30'
+                    ? 'text-fg-red-muted bg-red-100 dark:bg-red-900/30'
                     : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 dark:hover:text-gray-300'
                 }`}
                 title={t('helperProfile.chat.notHelpful')}
@@ -422,7 +422,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
                 onClick={() => setShowQuickRepliesMenu(!showQuickRepliesMenu)}
                 className={`p-1 rounded-md transition-colors ${
                   showQuickRepliesMenu
-                    ? 'text-blue-500 bg-blue-100 dark:bg-blue-900/30'
+                    ? 'text-fg-blue-muted bg-blue-100 dark:bg-blue-900/30'
                     : 'text-gray-500 hover:text-gray-700 hover:bg-gray-200 dark:hover:bg-gray-700 dark:hover:text-gray-300'
                 }`}
                 title={t('helperProfile.chat.quickReplies')}
@@ -469,7 +469,7 @@ const MessageBubble: React.FC<MessageBubbleProps> = ({
   const eventPill = (
     <div className="flex items-center gap-2 justify-center" role="status" aria-label={statusEvent.eventText}>
       <div className="flex-1 h-px bg-gray-800" aria-hidden="true" />
-      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-medium bg-gray-800/60 text-gray-400 border-gray-700 max-w-[80%] text-center">
+      <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full border text-xs font-medium bg-gray-800/60 text-fg-gray-muted border-gray-700 max-w-[80%] text-center">
         <span>{statusEvent.eventText}</span>
         <time dateTime={message.timestamp} className="text-xs opacity-60 ms-1">
           {formatTimestamp(message.timestamp)}

@@ -186,7 +186,7 @@ export default function DisputeDetail() {
   if (loading) return (
     <div className="min-h-screen bg-gray-950 flex flex-col">
       <Navbar />
-      <div className="flex-1 flex items-center justify-center text-gray-400">
+      <div className="flex-1 flex items-center justify-center text-fg-gray-muted">
         {t('disputes.detail.loading')}
       </div>
       <Footer />
@@ -197,7 +197,7 @@ export default function DisputeDetail() {
     <div className="min-h-screen bg-gray-950 flex flex-col">
       <Navbar />
       <div className="flex-1 flex items-center justify-center">
-        <p className="text-red-500">{error}</p>
+        <p className="text-fg-red-muted">{error}</p>
       </div>
       <Footer />
     </div>
@@ -222,7 +222,7 @@ export default function DisputeDetail() {
           <div className="flex items-start justify-between gap-4 flex-wrap">
             <div>
               <div className="flex items-center gap-2 mb-2">
-                <AlertTriangle size={18} className="text-orange-500" />
+                <AlertTriangle size={18} className="text-fg-orange-muted" />
                 <span className="text-xs font-semibold text-orange-600 uppercase tracking-wide">
                   {t('disputes.detail.disputeNumber', { number: disputeId.split('-')[0] })}
                 </span>
@@ -272,7 +272,7 @@ export default function DisputeDetail() {
                   className="w-9 h-9 rounded-full object-cover border border-gray-200"
                 />
                 <div>
-                  <p className="text-xs text-gray-400">{label}</p>
+                  <p className="text-xs text-fg-gray-muted">{label}</p>
                   <p className="text-sm font-semibold text-gray-800">{name}</p>
                   <p className="text-xs text-gray-500 capitalize">{role}</p>
                 </div>
@@ -333,7 +333,7 @@ export default function DisputeDetail() {
                     className="w-full px-3 py-2.5 border border-amber-200 rounded-lg text-sm focus:ring-2 focus:ring-amber-400 focus:outline-none resize-none mb-2"
                   />
                   {appealError && (
-                    <p className="text-xs text-red-500 mb-2">{appealError}</p>
+                    <p className="text-xs text-fg-red-muted mb-2">{appealError}</p>
                   )}
                   <button
                     type="submit"
@@ -365,7 +365,7 @@ export default function DisputeDetail() {
             </h2>
 
             {evidence.length === 0 ? (
-              <div className="bg-gray-50 rounded-xl p-6 text-center text-gray-400 text-sm">
+              <div className="bg-gray-50 rounded-xl p-6 text-center text-fg-gray-muted text-sm">
                 {t('disputes.detail.noEvidence')}
               </div>
             ) : (
@@ -455,7 +455,7 @@ export default function DisputeDetail() {
                       </a>
                     )}
 
-                    <p className="text-xs text-gray-400 mt-2">
+                    <p className="text-xs text-fg-gray-muted mt-2">
                       {new Date(item.created_at).toLocaleString()}
                     </p>
                   </div>
@@ -481,7 +481,7 @@ export default function DisputeDetail() {
                 />
 
                 {/* File upload */}
-                <label className="flex items-center gap-2 text-sm text-gray-500 cursor-pointer mb-3 hover:text-orange-500 transition">
+                <label className="flex items-center gap-2 text-sm text-gray-500 cursor-pointer mb-3 hover:text-fg-orange-muted transition">
                   <Upload size={15} />
                   {t('disputes.detail.attachFiles')}
                   <input
@@ -505,7 +505,7 @@ export default function DisputeDetail() {
                 )}
 
                 {error && (
-                  <p className="text-xs text-red-500 mb-3">{error}</p>
+                  <p className="text-xs text-fg-red-muted mb-3">{error}</p>
                 )}
 
                 {/* Slice C item 28: share this evidence with the other party, or keep it admin-only. */}
@@ -546,7 +546,7 @@ export default function DisputeDetail() {
                  style={{ minHeight: '400px' }}>
               <div className="flex-1 overflow-y-auto p-4 space-y-3">
                 {messages.length === 0 ? (
-                  <p className="text-center text-gray-400 text-sm py-8">
+                  <p className="text-center text-fg-gray-muted text-sm py-8">
                     {t('disputes.detail.noMessages')}
                   </p>
                 ) : messages.map(msg => {
@@ -561,7 +561,7 @@ export default function DisputeDetail() {
                       />
                       <div className={`max-w-xs ${isMe ? 'items-end' : ''} flex flex-col`}>
                         <div className="flex items-center gap-1.5 mb-1">
-                          <p className="text-xs text-gray-400">{msg.sender_name}</p>
+                          <p className="text-xs text-fg-gray-muted">{msg.sender_name}</p>
                           {msg.sender_role === 'admin' && (
                             <span className="text-xs px-1.5 py-0.5 bg-purple-100 text-purple-600 rounded-full font-medium">
                               Support
@@ -577,7 +577,7 @@ export default function DisputeDetail() {
                         }`}>
                           {msg.message}
                         </div>
-                        <p className="text-xs text-gray-400 mt-1 px-1">
+                        <p className="text-xs text-fg-gray-muted mt-1 px-1">
                           {new Date(msg.created_at).toLocaleTimeString(
                             'en-US', { hour: '2-digit', minute: '2-digit' }
                           )}
@@ -611,7 +611,7 @@ export default function DisputeDetail() {
                     <Send size={16} />
                   </button>
                   {messageSendError && (
-                    <div className="flex items-center gap-2 text-xs text-red-500" role="alert">
+                    <div className="flex items-center gap-2 text-xs text-fg-red-muted" role="alert">
                       <span>{messageSendError}</span>
                       <button type="submit" disabled={sending} className="font-semibold underline">
                         {t('messages.retry')}

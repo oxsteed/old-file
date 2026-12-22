@@ -88,7 +88,7 @@ export default function PushSoftAsk() {
     >
       <div className="w-full max-w-md rounded-2xl border border-gray-200 bg-white/95 p-4 shadow-2xl backdrop-blur dark:border-gray-700 dark:bg-gray-900/95">
         <div className="flex items-start gap-3">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-orange-500">
+          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-orange-500/10 text-fg-orange-muted">
             <BellGlyph />
           </div>
           <div className="min-w-0 flex-1">

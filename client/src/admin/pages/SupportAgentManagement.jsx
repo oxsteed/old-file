@@ -109,21 +109,21 @@ export default function SupportAgentManagement() {
             label: t('adminSupportAgents.active'),
             value: activeCount,
             detail: t('adminSupportAgents.activeDetail'),
-            tone: 'text-green-300',
+            tone: 'text-fg-green',
           },
           {
             icon: Star,
             label: t('adminSupportAgents.skillAreas'),
             value: skillCount,
             detail: t('adminSupportAgents.skillAreasDetail'),
-            tone: 'text-blue-300',
+            tone: 'text-fg-blue',
           },
           {
             icon: Search,
             label: t('adminSupportAgents.searchMode'),
             value: search ? t('adminSupportAgents.filtered') : t('adminSupportAgents.all'),
             detail: search ? t('adminSupportAgents.currentQuery', { query: search }) : t('adminSupportAgents.browsingAll'),
-            tone: 'text-orange-300',
+            tone: 'text-fg-orange',
           },
         ]}
       />
@@ -200,7 +200,7 @@ export default function SupportAgentManagement() {
                       className="rounded-xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 p-2 text-gray-600 dark:text-gray-400 transition hover:text-gray-900 dark:hover:text-white"
                     >
                       {agent.is_active ? (
-                        <ToggleRight size={16} className="text-green-400" />
+                        <ToggleRight size={16} className="text-fg-green-muted" />
                       ) : (
                         <ToggleLeft size={16} className="text-gray-500" />
                       )}
@@ -209,7 +209,7 @@ export default function SupportAgentManagement() {
                       onClick={() => handleDelete(agent.id)}
                       aria-label={t('adminSupportAgents.deleteAgent', { name: agent.name })}
                       title={t('adminSupportAgents.deleteAgent', { name: agent.name })}
-                      className="rounded-xl border border-red-900/40 bg-red-950/30 p-2 text-red-400 transition hover:bg-red-900/30"
+                      className="rounded-xl border border-red-900/40 bg-red-950/30 p-2 text-fg-red-muted transition hover:bg-red-900/30"
                     >
                       <Trash2 size={15} />
                     </button>

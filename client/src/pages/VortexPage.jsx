@@ -251,7 +251,7 @@ export default function VortexPage() {
                         ) : null}
                       </div>
                     </div>
-                    <span aria-hidden className="text-orange-500 opacity-0 group-hover:opacity-100 transition-opacity">→</span>
+                    <span aria-hidden className="text-fg-orange-muted opacity-0 group-hover:opacity-100 transition-opacity">→</span>
                   </div>
                 </button>
               ))}

@@ -163,7 +163,7 @@ export default function InvestEntityRaisePage() {
     <PageShell>
       <div className="mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-bold text-white">{t('invest.entity.raise.title')}</h1>
-        <p className="mt-2 text-sm text-gray-400 leading-relaxed">{t('invest.entity.raise.intro')}</p>
+        <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{t('invest.entity.raise.intro')}</p>
 
         {!projection && loading ? <InvestLoading label={t('invest.common.loading')} /> : null}
         {projection && !access.investEnabled ? (
@@ -189,11 +189,11 @@ export default function InvestEntityRaisePage() {
                   ))}
                 </select>
               </InvestField>
-              <label className="flex items-start gap-2 text-sm text-gray-200">
+              <label className="flex items-start gap-2 text-sm text-fg-gray-strong">
                 <input type="checkbox" checked={authority} onChange={(e) => setAuthority(e.target.checked)} className="mt-0.5" />
                 <span>{t('invest.entity.raise.authority.label')}</span>
               </label>
-              <p className="text-xs text-gray-400 leading-relaxed">{t('invest.entity.raise.authority.hint')}</p>
+              <p className="text-xs text-fg-gray-muted leading-relaxed">{t('invest.entity.raise.authority.hint')}</p>
             </InvestSection>
 
             <InvestSection title={t('invest.entity.raise.sections.raise.title')} hint={t('invest.entity.raise.sections.raise.hint')}>
@@ -247,7 +247,7 @@ export default function InvestEntityRaisePage() {
               </InvestField>
             </InvestSection>
 
-            {formError ? <p className="text-sm text-red-300" role="alert">{formError}</p> : null}
+            {formError ? <p className="text-sm text-fg-red" role="alert">{formError}</p> : null}
             <div>
               <button type="submit" disabled={busy} className={investButtonClassName}>
                 {busy ? t('invest.entity.raise.creating') : t('invest.entity.raise.submit')}
@@ -260,7 +260,7 @@ export default function InvestEntityRaisePage() {
           <div className="mt-6 flex flex-col gap-6">
             <InvestNotice tone="ok">{t('invest.entity.raise.created.title')}</InvestNotice>
             <InvestSection title={created.title} hint={t('invest.entity.raise.created.copy')}>
-              <p className="text-sm text-gray-300">
+              <p className="text-sm text-fg-gray">
                 {opportunityStatusLabel(created.status, t)}
                 {' - '}
                 {t('invest.entity.raise.created.target', { amount: formatInvestCents(created.targetCents, 'USD') })}
@@ -279,7 +279,7 @@ export default function InvestEntityRaisePage() {
                   </div>
                 </>
               )}
-              {formError ? <p className="text-sm text-red-300" role="alert">{formError}</p> : null}
+              {formError ? <p className="text-sm text-fg-red" role="alert">{formError}</p> : null}
               <div>
                 <Link to={`/invest/entity/raises/${created.id}`} className={investSecondaryButtonClassName}>
                   {t('invest.entity.raise.manageLink')}
@@ -291,7 +291,7 @@ export default function InvestEntityRaisePage() {
               <InvestSection title={t('invest.entity.raise.preview.title')} hint={t('invest.entity.raise.preview.hint')}>
                 <InvestAnswers answers={preview.answers || []} />
                 {preview.verification ? (
-                  <InvestVerificationNote verification={preview.verification} className="text-xs text-gray-400 leading-relaxed" />
+                  <InvestVerificationNote verification={preview.verification} className="text-xs text-fg-gray-muted leading-relaxed" />
                 ) : null}
               </InvestSection>
             ) : null}

@@ -31,37 +31,37 @@ interface EventStyle {
 const EVENT_STYLES: Record<string, EventStyle> = {
   booking_event: {
     icon: CalendarCheck,
-    iconColor: 'text-emerald-400',
+    iconColor: 'text-fg-emerald-muted',
     pillBg: 'bg-emerald-900/30',
-    pillText: 'text-emerald-300',
+    pillText: 'text-fg-emerald',
     pillBorder: 'border-emerald-800',
   },
   order_event: {
     icon: Package,
-    iconColor: 'text-sky-400',
+    iconColor: 'text-fg-sky-muted',
     pillBg: 'bg-sky-900/30',
-    pillText: 'text-sky-300',
+    pillText: 'text-fg-sky',
     pillBorder: 'border-sky-800',
   },
   job_status: {
     icon: Briefcase,
-    iconColor: 'text-violet-400',
+    iconColor: 'text-fg-violet-muted',
     pillBg: 'bg-violet-900/30',
-    pillText: 'text-violet-300',
+    pillText: 'text-fg-violet',
     pillBorder: 'border-violet-800',
   },
   handoff: {
     icon: AlertCircle,
-    iconColor: 'text-amber-400',
+    iconColor: 'text-fg-amber-muted',
     pillBg: 'bg-amber-900/30',
-    pillText: 'text-amber-300',
+    pillText: 'text-fg-amber',
     pillBorder: 'border-amber-800',
   },
   system: {
     icon: Info,
     iconColor: 'text-gray-500',
     pillBg: 'bg-gray-800/60',
-    pillText: 'text-gray-400',
+    pillText: 'text-fg-gray-muted',
     pillBorder: 'border-gray-700',
   },
 };
@@ -85,9 +85,9 @@ const TimelineEventItem: React.FC<TimelineEventItemProps> = ({ event }) => {
   const style = guestOk
     ? {
         icon: CheckCircle2,
-        iconColor: 'text-emerald-400',
+        iconColor: 'text-fg-emerald-muted',
         pillBg: 'bg-emerald-950/40',
-        pillText: 'text-emerald-200',
+        pillText: 'text-fg-emerald-strong',
         pillBorder: 'border-emerald-700/80',
       }
     : baseStyle;

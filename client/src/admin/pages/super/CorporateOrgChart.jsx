@@ -27,7 +27,7 @@ function Avatar({ row, size = 36 }) {
   return (
     <div
       style={{ width: size, height: size, fontSize: Math.floor(size * 0.4) }}
-      className="rounded-full bg-gray-700 flex items-center justify-center text-gray-200 font-semibold"
+      className="rounded-full bg-gray-700 flex items-center justify-center text-fg-gray-strong font-semibold"
     >
       {initials}
     </div>
@@ -87,14 +87,14 @@ function DepartmentPositionSection({ department, titles }) {
                     ) : (
                       <div
                         style={{ width: 42, height: 42 }}
-                        className="rounded-full bg-gray-200 dark:bg-gray-800 flex items-center justify-center text-gray-400 flex-shrink-0"
+                        className="rounded-full bg-gray-200 dark:bg-gray-800 flex items-center justify-center text-fg-gray-muted flex-shrink-0"
                       >
                         <UserX size={18} />
                       </div>
                     )}
                     <div className="min-w-0 flex-1">
                       <div className="flex items-center gap-2 mb-0.5">
-                        {x.is_csuite && <Crown size={12} className="text-yellow-400 flex-shrink-0" />}
+                        {x.is_csuite && <Crown size={12} className="text-fg-yellow-muted flex-shrink-0" />}
                         <div className="text-gray-900 dark:text-white text-sm font-medium truncate">
                           {x.name}
                         </div>
@@ -112,7 +112,7 @@ function DepartmentPositionSection({ department, titles }) {
                           {t('adminOrgChart.vacant')}
                           <Link
                             to="/admin/corporate/assignments"
-                            className="inline-flex items-center gap-0.5 text-orange-600 dark:text-orange-400 hover:text-orange-500 font-medium"
+                            className="inline-flex items-center gap-0.5 text-orange-600 dark:text-orange-400 hover:text-fg-orange-muted font-medium"
                           >
                             <UserPlus size={11} /> {t('adminOrgChart.assign')}
                           </Link>
@@ -184,7 +184,7 @@ export default function CorporateOrgChart() {
             <UsersIcon size={22} />
             {t('adminOrgChart.title')}
           </h1>
-          <p className="text-gray-400 text-sm mt-1">
+          <p className="text-fg-gray-muted text-sm mt-1">
             {t('adminOrgChart.subtitle')}
           </p>
         </div>
@@ -203,7 +203,7 @@ export default function CorporateOrgChart() {
                 className={`px-3 py-1.5 text-sm rounded-md ${
                   view === v
                     ? 'bg-gray-700 text-white font-medium'
-                    : 'text-gray-400 hover:text-gray-200'
+                    : 'text-fg-gray-muted hover:text-fg-gray-strong'
                 }`}
               >
                 {t(`adminOrgChart.${v}View`)}
@@ -222,13 +222,13 @@ export default function CorporateOrgChart() {
       </div>
 
       {error && (
-        <div className="bg-red-900/30 border border-red-900 rounded-lg px-4 py-3 mb-4 text-red-300 text-sm">
+        <div className="bg-red-900/30 border border-red-900 rounded-lg px-4 py-3 mb-4 text-fg-red text-sm">
           {error}
         </div>
       )}
 
       {loading ? (
-        <div className="p-10 text-center text-gray-400">
+        <div className="p-10 text-center text-fg-gray-muted">
           <Loader2 className="inline animate-spin mr-2" size={18} /> {t('adminOrgChart.loading')}
         </div>
       ) : view === 'tree' ? (
@@ -237,7 +237,7 @@ export default function CorporateOrgChart() {
         ) : (
           <div className="bg-gray-900 border border-gray-800 rounded-xl p-10 text-center">
             <UsersIcon size={32} className="text-gray-600 mx-auto mb-3" />
-            <p className="text-gray-300 font-medium mb-1">{t('adminOrgChart.emptyTitle')}</p>
+            <p className="text-fg-gray font-medium mb-1">{t('adminOrgChart.emptyTitle')}</p>
             <p className="text-gray-500 text-sm">
               {t('adminOrgChart.emptyBody')}
             </p>
@@ -246,7 +246,7 @@ export default function CorporateOrgChart() {
       ) : !deptGroups.length ? (
         <div className="bg-gray-900 border border-gray-800 rounded-xl p-10 text-center">
           <UsersIcon size={32} className="text-gray-600 mx-auto mb-3" />
-          <p className="text-gray-300 font-medium mb-1">{t('adminOrgChart.emptyTitle')}</p>
+          <p className="text-fg-gray font-medium mb-1">{t('adminOrgChart.emptyTitle')}</p>
           <p className="text-gray-500 text-sm">
             {t('adminOrgChart.emptyBody')}
           </p>

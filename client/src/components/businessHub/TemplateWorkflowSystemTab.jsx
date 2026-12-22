@@ -25,9 +25,9 @@ function MetricCard({ label, value, hint, icon: Icon }) {
         <div>
           <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{label}</p>
           <p className="mt-2 text-3xl font-semibold text-white">{value}</p>
-          {hint && <p className="mt-1 text-sm text-gray-400">{hint}</p>}
+          {hint && <p className="mt-1 text-sm text-fg-gray-muted">{hint}</p>}
         </div>
-        <div className="rounded-2xl border border-gray-800 bg-gray-900 p-3 text-gray-300">
+        <div className="rounded-2xl border border-gray-800 bg-gray-900 p-3 text-fg-gray">
           <Icon size={18} />
         </div>
       </div>
@@ -39,12 +39,12 @@ function SectionCard({ title, subtitle, icon: Icon, children }) {
   return (
     <section className="rounded-[28px] border border-gray-800 bg-gray-900/95 p-5 shadow-[0_16px_40px_rgba(0,0,0,0.18)] sm:p-6">
       <div className="mb-5 flex items-start gap-4">
-        <div className="rounded-2xl border border-gray-800 bg-gray-950 p-3 text-gray-300">
+        <div className="rounded-2xl border border-gray-800 bg-gray-950 p-3 text-fg-gray">
           <Icon size={18} />
         </div>
         <div>
           <h3 className="text-lg font-semibold text-white">{title}</h3>
-          {subtitle && <p className="mt-1 text-sm leading-6 text-gray-400">{subtitle}</p>}
+          {subtitle && <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{subtitle}</p>}
         </div>
       </div>
       {children}
@@ -58,7 +58,7 @@ function ChipList({ items = [] }) {
       {items.map((item) => (
         <span
           key={item}
-          className="rounded-full border border-gray-800 bg-gray-950 px-3 py-1.5 text-xs font-medium text-gray-300"
+          className="rounded-full border border-gray-800 bg-gray-950 px-3 py-1.5 text-xs font-medium text-fg-gray"
         >
           {item}
         </span>
@@ -239,16 +239,16 @@ export default function TemplateWorkflowSystemTab({
       <section className="rounded-[32px] border border-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(251,146,60,0.14),_transparent_36%),linear-gradient(135deg,rgba(17,24,39,0.98),rgba(15,23,42,0.96))] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.24)] sm:p-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
-            <span className="inline-flex items-center rounded-full border border-orange-400/20 bg-orange-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-orange-200">
+            <span className="inline-flex items-center rounded-full border border-orange-400/20 bg-orange-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-orange-strong">
               {t('businessHub.templateWorkflow.badge')}
             </span>
             <h2 className="mt-4 text-3xl font-semibold text-white">
               {t('businessHub.templateWorkflow.internalWorkflow', { name: registryEntry.name })}
             </h2>
-            <p className="mt-3 text-sm leading-7 text-gray-300">
+            <p className="mt-3 text-sm leading-7 text-fg-gray">
               {workflow.headline}
             </p>
-            <p className="mt-3 text-sm leading-7 text-gray-400">
+            <p className="mt-3 text-sm leading-7 text-fg-gray-muted">
               {workflow.operatorBrief}
             </p>
           </div>
@@ -286,7 +286,7 @@ export default function TemplateWorkflowSystemTab({
           <div className="mb-5 flex items-center justify-between gap-4 rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3">
             <div>
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessHub.templateWorkflow.checklistCompletion')}</p>
-              <p className="mt-1 text-sm text-gray-300">
+              <p className="mt-1 text-sm text-fg-gray">
                 {t('businessHub.templateWorkflow.checklistProgress', { completed: completedChecklist, total: checklist.length })}
               </p>
             </div>
@@ -301,17 +301,17 @@ export default function TemplateWorkflowSystemTab({
                 className="w-full rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3 text-start transition hover:border-orange-400/25 hover:bg-gray-900" data-track="ui.1001e0a577.1"
               >
                 <div className="flex items-start gap-3">
-                  <div className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${item.done ? 'bg-emerald-400/15 text-emerald-300' : 'bg-orange-400/15 text-orange-300'}`}>
+                  <div className={`mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-full ${item.done ? 'bg-emerald-400/15 text-fg-emerald' : 'bg-orange-400/15 text-fg-orange'}`}>
                     <CheckCircle2 size={15} />
                   </div>
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center justify-between gap-3">
                       <p className="text-sm font-semibold text-white">{item.title}</p>
-                      <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${item.done ? 'bg-emerald-400/10 text-emerald-300' : 'bg-orange-400/10 text-orange-300'}`}>
+                      <span className={`rounded-full px-2.5 py-1 text-[11px] font-semibold ${item.done ? 'bg-emerald-400/10 text-fg-emerald' : 'bg-orange-400/10 text-fg-orange'}`}>
                         {item.done ? t('businessHub.templateWorkflow.ready') : t('businessHub.templateWorkflow.needsWork')}
                       </span>
                     </div>
-                    <p className="mt-1 text-sm leading-6 text-gray-400">{item.help}</p>
+                    <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{item.help}</p>
                   </div>
                 </div>
               </button>
@@ -338,7 +338,7 @@ export default function TemplateWorkflowSystemTab({
                   </div>
                   <div className="min-w-0 flex-1">
                     <p className="text-sm font-semibold text-white">{item.title}</p>
-                    <p className="mt-1 text-sm leading-6 text-gray-400">{item.detail}</p>
+                    <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{item.detail}</p>
                   </div>
                   <ArrowRight size={16} className="mt-1 shrink-0 text-gray-500" />
                 </div>
@@ -360,8 +360,8 @@ export default function TemplateWorkflowSystemTab({
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessHub.templateWorkflow.intakeRequirements')}</p>
               <ul className="mt-3 space-y-2">
                 {workflow.intakeRequirements.map((item) => (
-                  <li key={item} className="flex items-start gap-2 text-sm text-gray-300">
-                    <ArrowRight size={14} className="mt-1 shrink-0 text-orange-300" />
+                  <li key={item} className="flex items-start gap-2 text-sm text-fg-gray">
+                    <ArrowRight size={14} className="mt-1 shrink-0 text-fg-orange" />
                     <span>{item}</span>
                   </li>
                 ))}
@@ -371,8 +371,8 @@ export default function TemplateWorkflowSystemTab({
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('businessHub.templateWorkflow.qualityControls')}</p>
               <ul className="mt-3 space-y-2">
                 {workflow.qualityControls.map((item) => (
-                  <li key={item} className="flex items-start gap-2 text-sm text-gray-300">
-                    <ShieldCheck size={14} className="mt-1 shrink-0 text-emerald-300" />
+                  <li key={item} className="flex items-start gap-2 text-sm text-fg-gray">
+                    <ShieldCheck size={14} className="mt-1 shrink-0 text-fg-emerald" />
                     <span>{item}</span>
                   </li>
                 ))}
@@ -397,7 +397,7 @@ export default function TemplateWorkflowSystemTab({
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-sm font-semibold text-white">{item.label}</p>
-                    <p className="mt-1 text-sm leading-6 text-gray-400">{item.reason}</p>
+                    <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{item.reason}</p>
                   </div>
                   <ArrowRight size={16} className="mt-1 shrink-0 text-gray-500" />
                 </div>
@@ -419,7 +419,7 @@ export default function TemplateWorkflowSystemTab({
                 <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-orange-400 text-sm font-semibold text-gray-950">
                   {index + 1}
                 </div>
-                <p className="pt-1 text-sm leading-6 text-gray-300">{stage}</p>
+                <p className="pt-1 text-sm leading-6 text-fg-gray">{stage}</p>
               </div>
             ))}
           </div>
@@ -434,7 +434,7 @@ export default function TemplateWorkflowSystemTab({
             {workflow.records.map((record) => (
               <div
                 key={record}
-                className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3 text-sm text-gray-300"
+                className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3 text-sm text-fg-gray"
               >
                 {record}
               </div>
@@ -451,8 +451,8 @@ export default function TemplateWorkflowSystemTab({
         >
           <ul className="space-y-2">
             {workflow.dailyCadence.map((item) => (
-              <li key={item} className="flex items-start gap-2 text-sm text-gray-300">
-                <CheckCircle2 size={14} className="mt-1 shrink-0 text-orange-300" />
+              <li key={item} className="flex items-start gap-2 text-sm text-fg-gray">
+                <CheckCircle2 size={14} className="mt-1 shrink-0 text-fg-orange" />
                 <span>{item}</span>
               </li>
             ))}
@@ -466,8 +466,8 @@ export default function TemplateWorkflowSystemTab({
         >
           <ul className="space-y-2">
             {workflow.weeklyCadence.map((item) => (
-              <li key={item} className="flex items-start gap-2 text-sm text-gray-300">
-                <CheckCircle2 size={14} className="mt-1 shrink-0 text-orange-300" />
+              <li key={item} className="flex items-start gap-2 text-sm text-fg-gray">
+                <CheckCircle2 size={14} className="mt-1 shrink-0 text-fg-orange" />
                 <span>{item}</span>
               </li>
             ))}
@@ -481,8 +481,8 @@ export default function TemplateWorkflowSystemTab({
         >
           <ul className="space-y-2">
             {workflow.monthlyCadence.map((item) => (
-              <li key={item} className="flex items-start gap-2 text-sm text-gray-300">
-                <CheckCircle2 size={14} className="mt-1 shrink-0 text-orange-300" />
+              <li key={item} className="flex items-start gap-2 text-sm text-fg-gray">
+                <CheckCircle2 size={14} className="mt-1 shrink-0 text-fg-orange" />
                 <span>{item}</span>
               </li>
             ))}
@@ -500,7 +500,7 @@ export default function TemplateWorkflowSystemTab({
             {workflow.monetization.map((item) => (
               <div
                 key={item}
-                className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3 text-sm text-gray-300"
+                className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3 text-sm text-fg-gray"
               >
                 {item}
               </div>
@@ -513,7 +513,7 @@ export default function TemplateWorkflowSystemTab({
           subtitle={t('businessHub.templateWorkflow.sections.promise.subtitle')}
           icon={MessageSquare}
         >
-          <p className="text-sm leading-7 text-gray-300">
+          <p className="text-sm leading-7 text-fg-gray">
             {t('businessHub.templateWorkflow.promiseBody', { name: registryEntry.name })}
           </p>
         </SectionCard>

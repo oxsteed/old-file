@@ -51,7 +51,7 @@ export default function ReviewsList({ businessId, maxReviews = 10 }) {
       {[1, 2, 3, 4, 5].map(star => (
         <span
           key={star}
-          className={`text-sm ${rating >= star ? 'text-yellow-500' : 'text-gray-600'}`}
+          className={`text-sm ${rating >= star ? 'text-fg-yellow-muted' : 'text-gray-600'}`}
         >
           ★
         </span>
@@ -68,14 +68,14 @@ export default function ReviewsList({ businessId, maxReviews = 10 }) {
           const percent = Math.round((count / total) * 100);
           return (
             <div key={stars} className="flex items-center gap-2">
-              <span className="text-xs text-gray-400 w-8">{stars}★</span>
+              <span className="text-xs text-fg-gray-muted w-8">{stars}★</span>
               <div className="flex-1 h-1 bg-gray-800 rounded-full overflow-hidden">
                 <div
                   className="h-full bg-yellow-500"
                   style={{ width: `${percent}%` }}
                 />
               </div>
-              <span className="text-xs text-gray-400 w-6 text-end">{count}</span>
+              <span className="text-xs text-fg-gray-muted w-6 text-end">{count}</span>
             </div>
           );
         })}
@@ -84,7 +84,7 @@ export default function ReviewsList({ businessId, maxReviews = 10 }) {
   };
 
   if (loading && reviews.length === 0) {
-    return <p className="text-gray-400 text-center py-8">{t('common.loading')}</p>;
+    return <p className="text-fg-gray-muted text-center py-8">{t('common.loading')}</p>;
   }
 
   if (reviews.length === 0) {
@@ -92,11 +92,11 @@ export default function ReviewsList({ businessId, maxReviews = 10 }) {
       <div className="bg-gray-900/50 border border-gray-800 rounded-lg p-8 text-center">
         <div className="flex justify-center mb-4">
           <div className="w-14 h-14 rounded-full bg-yellow-500/10 flex items-center justify-center">
-            <Star size={26} className="text-yellow-500" aria-hidden="true" />
+            <Star size={26} className="text-fg-yellow-muted" aria-hidden="true" />
           </div>
         </div>
         <h3 className="text-lg font-semibold text-white mb-2">{t('reviews.emptyTitle')}</h3>
-        <p className="text-gray-400 mb-6">{t('reviews.emptyCopy')}</p>
+        <p className="text-fg-gray-muted mb-6">{t('reviews.emptyCopy')}</p>
         <Link
           to={`/book/business/${businessId}`}
           className="inline-block px-5 py-2.5 bg-brand-600 hover:bg-brand-500 text-white rounded-lg text-sm font-medium transition-colors"
@@ -114,14 +114,14 @@ export default function ReviewsList({ businessId, maxReviews = 10 }) {
         <div className="bg-gray-900 border border-gray-800 rounded-lg p-6">
           <div className="grid grid-cols-2 gap-4 mb-4">
             <div>
-              <div className="text-sm text-gray-400">{t('reviews.averageRating')}</div>
+              <div className="text-sm text-fg-gray-muted">{t('reviews.averageRating')}</div>
               <div className="flex items-center gap-2">
                 <span className="text-3xl font-bold text-white">{stats.avg_rating}</span>
                 <div className="flex gap-0.5">
                   {[1, 2, 3, 4, 5].map(star => (
                     <span
                       key={star}
-                      className={`text-lg ${stats.avg_rating >= star ? 'text-yellow-500' : 'text-gray-600'}`}
+                      className={`text-lg ${stats.avg_rating >= star ? 'text-fg-yellow-muted' : 'text-gray-600'}`}
                     >
                       ★
                     </span>
@@ -130,7 +130,7 @@ export default function ReviewsList({ businessId, maxReviews = 10 }) {
               </div>
             </div>
             <div>
-              <div className="text-sm text-gray-400">{t('reviews.totalReviews')}</div>
+              <div className="text-sm text-fg-gray-muted">{t('reviews.totalReviews')}</div>
               <div className="text-3xl font-bold text-white">{stats.total_reviews}</div>
             </div>
           </div>
@@ -174,13 +174,13 @@ export default function ReviewsList({ businessId, maxReviews = 10 }) {
             </div>
 
             {/* Testimonial */}
-            <p className="text-gray-300 text-sm mb-3">{review.testimonial}</p>
+            <p className="text-fg-gray text-sm mb-3">{review.testimonial}</p>
 
             {/* Response */}
             {review.response && (
               <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-3 mb-3">
-                <div className="text-xs font-medium text-brand-400 mb-1">{t('reviews.businessResponse')}</div>
-                <p className="text-sm text-gray-300">{review.response}</p>
+                <div className="text-xs font-medium text-fg-brand-muted mb-1">{t('reviews.businessResponse')}</div>
+                <p className="text-sm text-fg-gray">{review.response}</p>
               </div>
             )}
 
@@ -189,7 +189,7 @@ export default function ReviewsList({ businessId, maxReviews = 10 }) {
               <button
                 type="button"
                 onClick={() => setReportReviewId(review.id)}
-                className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-red-400 transition-colors"
+                className="inline-flex items-center gap-1 text-xs text-gray-500 hover:text-fg-red-muted transition-colors"
               >
                 <Flag size={12} />
                 {t('reviewReport.report')}
@@ -212,17 +212,17 @@ export default function ReviewsList({ businessId, maxReviews = 10 }) {
           <button
             onClick={() => setPage(Math.max(1, page - 1))}
             disabled={page === 1}
-            className="px-3 py-1 bg-gray-800 hover:bg-gray-700 disabled:bg-gray-900 disabled:text-gray-600 text-gray-300 rounded text-sm transition-colors"
+            className="px-3 py-1 bg-gray-800 hover:bg-gray-700 disabled:bg-gray-900 disabled:text-gray-600 text-fg-gray rounded text-sm transition-colors"
           >
             {t('common.previous')}
           </button>
-          <span className="text-sm text-gray-400">
+          <span className="text-sm text-fg-gray-muted">
             {page} / {Math.ceil(pagination.total / pagination.limit)}
           </span>
           <button
             onClick={() => setPage(page + 1)}
             disabled={page >= Math.ceil(pagination.total / pagination.limit)}
-            className="px-3 py-1 bg-gray-800 hover:bg-gray-700 disabled:bg-gray-900 disabled:text-gray-600 text-gray-300 rounded text-sm transition-colors"
+            className="px-3 py-1 bg-gray-800 hover:bg-gray-700 disabled:bg-gray-900 disabled:text-gray-600 text-fg-gray rounded text-sm transition-colors"
           >
             {t('common.next')}
           </button>

@@ -93,8 +93,8 @@ function MessageBanner({ message }) {
   return (
     <div role={success ? 'status' : 'alert'} className={`rounded-2xl border px-4 py-3 text-sm ${
       success
-        ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-        : 'border-red-500/30 bg-red-500/10 text-red-300'
+        ? 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald'
+        : 'border-red-500/30 bg-red-500/10 text-fg-red'
     }`}>
       {message.text ? message.text : t(message.textKey, message.textParams)}
     </div>
@@ -166,7 +166,7 @@ function SettingsSection({ sectionKey, config, settings, editing, setEditing, on
                       {t(valueTypeLabelKey(setting))}
                     </span>
                     {dirty && (
-                      <span className="rounded-full border border-orange-500/30 bg-orange-500/12 px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.14em] text-orange-300">
+                      <span className="rounded-full border border-orange-500/30 bg-orange-500/12 px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.14em] text-fg-orange">
                         {t('superPlatformSettings.unsavedBadge')}
                       </span>
                     )}
@@ -228,7 +228,7 @@ function SettingsSection({ sectionKey, config, settings, editing, setEditing, on
                     onClick={() => onPropose(setting)}
                     disabled={saving !== null}
                     title={t('adminSettingsChanges.propose.title')}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 transition hover:border-sky-500/50 hover:text-sky-200 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 transition hover:border-sky-500/50 hover:text-fg-sky-strong disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <FilePlus2 className="h-4 w-4" />
                     {t('adminSettingsChanges.proposeButton')}
@@ -239,7 +239,7 @@ function SettingsSection({ sectionKey, config, settings, editing, setEditing, on
                     disabled={saving !== null || rollbacking === ('setting:' + setting.key) || dirty}
                     title={t('superPlatformSettings.rollbackTitle')}
                     aria-label={t('superPlatformSettings.rollbackLabel', { name: prettifyKey(setting.key) })}
-                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 transition hover:border-orange-500/50 hover:text-orange-200 disabled:cursor-not-allowed disabled:opacity-40"
+                    className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 px-3 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 transition hover:border-orange-500/50 hover:text-fg-orange-strong disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <RotateCcw className={`h-4 w-4 ${rollbacking === ('setting:' + setting.key) ? 'animate-spin' : ''}`} />
                     {t('superPlatformSettings.rollback')}
@@ -264,7 +264,7 @@ function FeatureFlagRow({ flag, onToggle, onRollback, onPropose, updating, rollb
             <p className="text-sm font-semibold text-gray-900 dark:text-white">{prettifyKey(flag.key)}</p>
             <span className={`rounded-full border px-2 py-0.5 text-[11px] font-medium uppercase tracking-[0.14em] ${
               flag.enabled
-                ? 'border-emerald-500/30 bg-emerald-500/12 text-emerald-300'
+                ? 'border-emerald-500/30 bg-emerald-500/12 text-fg-emerald'
                 : 'border-gray-300 dark:border-gray-700 bg-white/70 dark:bg-gray-900/70 text-gray-600 dark:text-gray-400'
             }`}>
               {flag.enabled ? t('superPlatformSettings.flagLive') : t('superPlatformSettings.flagOff')}
@@ -281,7 +281,7 @@ function FeatureFlagRow({ flag, onToggle, onRollback, onPropose, updating, rollb
           disabled={updating}
           title={t('adminSettingsChanges.propose.title')}
           aria-label={t('adminSettingsChanges.propose.title')}
-          className="inline-flex items-center gap-2 rounded-2xl border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 transition hover:border-sky-500/50 hover:text-sky-200 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex items-center gap-2 rounded-2xl border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 transition hover:border-sky-500/50 hover:text-fg-sky-strong disabled:cursor-not-allowed disabled:opacity-40"
         >
           <FilePlus2 className="h-5 w-5" />
           {t('adminSettingsChanges.proposeButton')}
@@ -294,11 +294,11 @@ function FeatureFlagRow({ flag, onToggle, onRollback, onPropose, updating, rollb
           aria-label={t(flag.enabled ? 'superPlatformSettings.disableFlag' : 'superPlatformSettings.enableFlag', { flag: prettifyKey(flag.key) })}
           className={`inline-flex items-center gap-3 rounded-2xl border px-4 py-2 text-sm font-medium transition ${
             flag.enabled
-              ? 'border-orange-500/30 bg-orange-500/12 text-orange-200 hover:bg-orange-500/18'
+              ? 'border-orange-500/30 bg-orange-500/12 text-fg-orange-strong hover:bg-orange-500/18'
               : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-700 dark:text-gray-300 hover:border-gray-500 hover:text-gray-900 dark:hover:text-white'
           }`}
         >
-          {updating ? <Loader2 className="h-5 w-5 animate-spin text-orange-300" /> : <ToggleLeft className={`h-5 w-5 transition ${flag.enabled ? 'rotate-180 text-orange-300' : 'text-gray-500'}`} />}
+          {updating ? <Loader2 className="h-5 w-5 animate-spin text-fg-orange" /> : <ToggleLeft className={`h-5 w-5 transition ${flag.enabled ? 'rotate-180 text-fg-orange' : 'text-gray-500'}`} />}
           {updating ? t('superPlatformSettings.updating') : flag.enabled ? t('superPlatformSettings.disableFlagShort') : t('superPlatformSettings.enableFlagShort')}
           <ChevronRight className="h-4 w-4 opacity-60" />
         </button>
@@ -307,7 +307,7 @@ function FeatureFlagRow({ flag, onToggle, onRollback, onPropose, updating, rollb
           onClick={onRollback}
           disabled={updating || rollbacking}
           aria-label={t('superPlatformSettings.rollbackFlagLabel', { flag: prettifyKey(flag.key) })}
-          className="inline-flex items-center gap-2 rounded-2xl border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 transition hover:border-orange-500/50 hover:text-orange-200 disabled:cursor-not-allowed disabled:opacity-40"
+          className="inline-flex items-center gap-2 rounded-2xl border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 transition hover:border-orange-500/50 hover:text-fg-orange-strong disabled:cursor-not-allowed disabled:opacity-40"
         >
           <RotateCcw className={`h-5 w-5 ${rollbacking ? 'animate-spin' : ''}`} />
           {t('superPlatformSettings.rollback')}
@@ -343,11 +343,11 @@ function formatEffectiveAt(value) {
 }
 
 const STATUS_TONES = {
-  proposed: 'border-amber-500/30 bg-amber-500/12 text-amber-300',
-  scheduled: 'border-sky-500/30 bg-sky-500/12 text-sky-300',
-  approved: 'border-emerald-500/30 bg-emerald-500/12 text-emerald-300',
-  applied: 'border-violet-500/30 bg-violet-500/12 text-violet-300',
-  rejected: 'border-red-500/30 bg-red-500/12 text-red-300',
+  proposed: 'border-amber-500/30 bg-amber-500/12 text-fg-amber',
+  scheduled: 'border-sky-500/30 bg-sky-500/12 text-fg-sky',
+  approved: 'border-emerald-500/30 bg-emerald-500/12 text-fg-emerald',
+  applied: 'border-violet-500/30 bg-violet-500/12 text-fg-violet',
+  rejected: 'border-red-500/30 bg-red-500/12 text-fg-red',
   cancelled: 'border-gray-300 dark:border-gray-700 bg-white/70 dark:bg-gray-900/70 text-gray-600 dark:text-gray-400',
 };
 
@@ -389,7 +389,7 @@ function ChangeRequestCard({ request, canApprove, onPreview, onReject, onSchedul
           </div>
           <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
             <FieldRow label={t('adminSettingsChanges.fieldProposedValue')}>
-              <code className="break-all rounded bg-white dark:bg-gray-900 px-1.5 py-0.5 text-[13px] text-sky-300">
+              <code className="break-all rounded bg-white dark:bg-gray-900 px-1.5 py-0.5 text-[13px] text-fg-sky">
                 {changeValueText(request.proposed_value)}
               </code>
             </FieldRow>
@@ -432,7 +432,7 @@ function ChangeRequestCard({ request, canApprove, onPreview, onReject, onSchedul
                 type="button"
                 onClick={onReject}
                 {...approveGuarded({})}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-500/30 px-4 py-2 text-sm font-medium text-red-300 transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-red-500/30 px-4 py-2 text-sm font-medium text-fg-red transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Ban className="h-4 w-4" />
                 {t('adminSettingsChanges.buttons.reject')}
@@ -441,7 +441,7 @@ function ChangeRequestCard({ request, canApprove, onPreview, onReject, onSchedul
                 type="button"
                 onClick={onSchedule}
                 {...approveGuarded({})}
-                className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 transition hover:border-sky-500/50 hover:text-sky-200 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex items-center justify-center gap-2 rounded-xl border border-gray-300 dark:border-gray-700 px-4 py-2 text-sm font-medium text-gray-700 dark:text-gray-300 transition hover:border-sky-500/50 hover:text-fg-sky-strong disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <CalendarClock className="h-4 w-4" />
                 {t('adminSettingsChanges.buttons.schedule')}
@@ -481,7 +481,7 @@ function ChangeRequestList({ requests, loading, error, emptyKey, canApprove, onR
   if (loading) {
     return (
       <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] px-4 py-10 text-center text-sm text-gray-600 dark:text-gray-400">
-        <Loader2 className="mx-auto mb-3 h-5 w-5 animate-spin text-orange-400" />
+        <Loader2 className="mx-auto mb-3 h-5 w-5 animate-spin text-fg-orange-muted" />
         {t('adminSettingsChanges.preview.loading')}
       </div>
     );
@@ -490,7 +490,7 @@ function ChangeRequestList({ requests, loading, error, emptyKey, canApprove, onR
   if (error) {
     return (
       <div className="rounded-2xl border border-red-500/30 bg-red-500/10 px-4 py-10 text-center">
-        <p className="mb-4 text-sm text-red-200">{error}</p>
+        <p className="mb-4 text-sm text-fg-red-strong">{error}</p>
         <button
           type="button"
           onClick={onRetry}
@@ -600,7 +600,7 @@ function ProposeChangeModal({ target, onClose, onSubmitted }) {
             </div>
             <div>
               <label htmlFor="propose-value" className={modalLabelClass}>
-                {t('adminSettingsChanges.propose.proposedValue')} <span className="text-red-400">*</span>
+                {t('adminSettingsChanges.propose.proposedValue')} <span className="text-fg-red-muted">*</span>
               </label>
               {isBoolean ? (
                 <select
@@ -627,7 +627,7 @@ function ProposeChangeModal({ target, onClose, onSubmitted }) {
 
           <div>
             <label htmlFor="propose-reason" className={modalLabelClass}>
-              {t('adminSettingsChanges.propose.reason')} <span className="text-red-400">*</span>
+              {t('adminSettingsChanges.propose.reason')} <span className="text-fg-red-muted">*</span>
             </label>
             <textarea
               id="propose-reason"
@@ -638,7 +638,7 @@ function ProposeChangeModal({ target, onClose, onSubmitted }) {
               className={modalInputClass}
             />
             {!reasonOk && reason.length > 0 && (
-              <p className="mt-1 text-xs text-red-400">{t('adminSettingsChanges.propose.reasonRequired')}</p>
+              <p className="mt-1 text-xs text-fg-red-muted">{t('adminSettingsChanges.propose.reasonRequired')}</p>
             )}
           </div>
 
@@ -659,7 +659,7 @@ function ProposeChangeModal({ target, onClose, onSubmitted }) {
           </div>
 
           {error && (
-            <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300" role="alert">
+            <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-fg-red" role="alert">
               {error}
             </div>
           )}
@@ -750,7 +750,7 @@ function ImpactPreviewModal({ request, canApprove, onClose, onApproved, onReques
 
         {loading ? (
           <div className="flex items-center justify-center gap-2 py-10 text-sm text-gray-600 dark:text-gray-400">
-            <Loader2 className="h-5 w-5 animate-spin text-orange-400" />
+            <Loader2 className="h-5 w-5 animate-spin text-fg-orange-muted" />
             {t('adminSettingsChanges.preview.loading')}
           </div>
         ) : (
@@ -765,10 +765,10 @@ function ImpactPreviewModal({ request, canApprove, onClose, onApproved, onReques
                 </code>
               </div>
               <div className="rounded-2xl border border-sky-500/25 bg-sky-500/8 p-4">
-                <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-sky-300/80">
+                <p className="mb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-fg-sky/80">
                   {t('adminSettingsChanges.preview.proposed')}
                 </p>
-                <code className="break-all text-sm text-sky-200">
+                <code className="break-all text-sm text-fg-sky-strong">
                   {changeValueText(preview?.proposed_value ?? request.proposed_value)}
                 </code>
               </div>
@@ -792,7 +792,7 @@ function ImpactPreviewModal({ request, canApprove, onClose, onApproved, onReques
             </div>
 
             {error && (
-              <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300" role="alert">
+              <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-fg-red" role="alert">
                 {error}
               </div>
             )}
@@ -803,7 +803,7 @@ function ImpactPreviewModal({ request, canApprove, onClose, onApproved, onReques
                 onClick={onRequestReject}
                 disabled={busy || !canApprove}
                 title={canApprove ? undefined : t('adminSettingsChanges.noApproveRights')}
-                className="inline-flex items-center gap-2 rounded-xl border border-red-500/30 px-4 py-2 text-sm font-medium text-red-300 transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex items-center gap-2 rounded-xl border border-red-500/30 px-4 py-2 text-sm font-medium text-fg-red transition hover:bg-red-500/10 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 <Ban className="h-4 w-4" />
                 {t('adminSettingsChanges.buttons.reject')}
@@ -875,7 +875,7 @@ function ScheduleChangeModal({ request, onClose, onScheduled }) {
         <form onSubmit={submit} className="space-y-4">
           <div>
             <label htmlFor="schedule-effective" className={modalLabelClass}>
-              {t('adminSettingsChanges.schedule.effectiveAt')} <span className="text-red-400">*</span>
+              {t('adminSettingsChanges.schedule.effectiveAt')} <span className="text-fg-red-muted">*</span>
             </label>
             <input
               id="schedule-effective"
@@ -885,12 +885,12 @@ function ScheduleChangeModal({ request, onClose, onScheduled }) {
               className={modalInputClass}
             />
             {effectiveAt && !effectiveOk && (
-              <p className="mt-1 text-xs text-red-400">{t('adminSettingsChanges.schedule.effectiveAtRequired')}</p>
+              <p className="mt-1 text-xs text-fg-red-muted">{t('adminSettingsChanges.schedule.effectiveAtRequired')}</p>
             )}
           </div>
 
           {error && (
-            <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300" role="alert">
+            <div className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-fg-red" role="alert">
               {error}
             </div>
           )}
@@ -1259,7 +1259,7 @@ export default function PlatformSettings() {
     return (
       <div className="flex min-h-screen items-center justify-center px-6 py-12">
         <div className="rounded-3xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] px-6 py-5 text-center text-gray-600 dark:text-gray-400">
-          <Loader2 className="mx-auto mb-3 h-5 w-5 animate-spin text-orange-400" />
+          <Loader2 className="mx-auto mb-3 h-5 w-5 animate-spin text-fg-orange-muted" />
           {t('superPlatformSettings.loading')}
         </div>
       </div>
@@ -1270,8 +1270,8 @@ export default function PlatformSettings() {
     return (
       <div className="flex min-h-screen items-center justify-center px-6 py-12">
         <div className="max-w-md rounded-3xl border border-red-500/30 bg-red-500/10 px-6 py-6 text-center">
-          <AlertTriangle className="mx-auto mb-3 h-6 w-6 text-red-300" />
-          <p className="text-sm text-red-100">{loadError}</p>
+          <AlertTriangle className="mx-auto mb-3 h-6 w-6 text-fg-red" />
+          <p className="text-sm text-fg-red-strong">{loadError}</p>
           <button
             type="button"
             onClick={retryLoad}
@@ -1293,10 +1293,10 @@ export default function PlatformSettings() {
             <div className="space-y-5">
               <div className="flex items-start gap-4">
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl border border-orange-500/25 bg-orange-500/12">
-                  <Wrench className="h-5 w-5 text-orange-400" />
+                  <Wrench className="h-5 w-5 text-fg-orange-muted" />
                 </div>
                 <div>
-                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-orange-300/80">{t('superPlatformSettings.eyebrow')}</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.2em] text-fg-orange/80">{t('superPlatformSettings.eyebrow')}</p>
                   <h1 className="mt-1 text-3xl font-semibold text-gray-900 dark:text-white">{t('superPlatformSettings.title')}</h1>
                   <p className="mt-3 max-w-2xl text-sm leading-7 text-gray-700 dark:text-gray-300">
                     {t('superPlatformSettings.intro')}
@@ -1310,35 +1310,35 @@ export default function PlatformSettings() {
                   label={t('superPlatformSettings.cardSettings')}
                   value={settings.length}
                   hint={t('superPlatformSettings.cardSettingsHint')}
-                  color="text-sky-300"
+                  color="text-fg-sky"
                 />
                 <OverviewCard
                   icon={Sparkles}
                   label={t('superPlatformSettings.cardFlags')}
                   value={flags.length}
                   hint={t('superPlatformSettings.cardFlagsHint')}
-                  color="text-violet-300"
+                  color="text-fg-violet"
                 />
                 <OverviewCard
                   icon={AlertTriangle}
                   label={t('superPlatformSettings.cardUnsaved')}
                   value={changedCount}
                   hint={t('superPlatformSettings.cardUnsavedHint')}
-                  color={changedCount > 0 ? 'text-orange-300' : 'text-emerald-300'}
+                  color={changedCount > 0 ? 'text-fg-orange' : 'text-fg-emerald'}
                 />
                 <OverviewCard
                   icon={ToggleLeft}
                   label={t('superPlatformSettings.cardFlagsOn')}
                   value={enabledFlagsCount}
                   hint={t('superPlatformSettings.cardFlagsOnHint')}
-                  color="text-emerald-300"
+                  color="text-fg-emerald"
                 />
               </div>
             </div>
 
             <div className="rounded-[26px] border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-5">
               <div className="mb-4 flex items-center gap-2">
-                <Building2 className="h-4 w-4 text-orange-400" />
+                <Building2 className="h-4 w-4 text-fg-orange-muted" />
                 <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('superPlatformSettings.notesTitle')}</p>
               </div>
               <div className="space-y-3 text-sm leading-6 text-gray-700 dark:text-gray-300">
@@ -1348,7 +1348,7 @@ export default function PlatformSettings() {
                 <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/70 dark:bg-gray-900/70 p-4">
                   {t('superPlatformSettings.note2')}
                 </div>
-                <div className="rounded-2xl border border-orange-500/20 bg-orange-500/8 p-4 text-orange-100">
+                <div className="rounded-2xl border border-orange-500/20 bg-orange-500/8 p-4 text-fg-orange-strong">
                   {t('superPlatformSettings.note3')}
                 </div>
               </div>
@@ -1376,14 +1376,14 @@ export default function PlatformSettings() {
                   onClick={() => setActiveTab(tab.id)}
                   className={`inline-flex items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold transition focus:outline-none focus:ring-2 focus:ring-orange-500 ${
                     selected
-                      ? 'border-orange-500/50 bg-orange-500/12 text-orange-200'
+                      ? 'border-orange-500/50 bg-orange-500/12 text-fg-orange-strong'
                       : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 hover:border-gray-500 hover:text-gray-900 dark:hover:text-white'
                   }`}
                 >
                   <Icon className="h-4 w-4" />
                   {t(tab.labelKey)}
                   {tab.count !== null && (
-                    <span className={`ml-1 rounded-full px-2 py-0.5 text-[11px] ${selected ? 'bg-orange-500/20 text-orange-200' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'}`}>
+                    <span className={`ml-1 rounded-full px-2 py-0.5 text-[11px] ${selected ? 'bg-orange-500/20 text-fg-orange-strong' : 'bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-400'}`}>
                       {tab.count}
                     </span>
                   )}
@@ -1432,7 +1432,7 @@ export default function PlatformSettings() {
                   type="button"
                   onClick={() => setFilterMode(filter.value)}
                   aria-pressed={filterMode === filter.value}
-                  className={`rounded-xl border px-3 py-2 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-orange-500 ${filterMode === filter.value ? 'border-orange-500/50 bg-orange-500/12 text-orange-200' : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 hover:border-gray-500 hover:text-gray-900 dark:hover:text-white'}`}
+                  className={`rounded-xl border px-3 py-2 text-xs font-semibold transition focus:outline-none focus:ring-2 focus:ring-orange-500 ${filterMode === filter.value ? 'border-orange-500/50 bg-orange-500/12 text-fg-orange-strong' : 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400 hover:border-gray-500 hover:text-gray-900 dark:hover:text-white'}`}
                 >
                   {t(filter.labelKey)} <span className="ml-1 text-[10px] opacity-70">{filter.count}</span>
                 </button>
@@ -1499,7 +1499,7 @@ export default function PlatformSettings() {
             <div>
               <div className="mb-3 flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-indigo-500/20 bg-indigo-500/10">
-                  <ToggleLeft className="h-5 w-5 text-indigo-300" />
+                  <ToggleLeft className="h-5 w-5 text-fg-indigo" />
                 </div>
                 <div>
                   <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{t('superPlatformSettings.rolloutsEyebrow')}</p>
@@ -1546,8 +1546,8 @@ export default function PlatformSettings() {
                 <div className="mb-3 flex items-center gap-3">
                   <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-sky-500/20 bg-sky-500/10">
                     {activeTab === 'proposed'
-                      ? <ClipboardList className="h-5 w-5 text-sky-300" />
-                      : <History className="h-5 w-5 text-sky-300" />}
+                      ? <ClipboardList className="h-5 w-5 text-fg-sky" />
+                      : <History className="h-5 w-5 text-fg-sky" />}
                   </div>
                   <div>
                     <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">

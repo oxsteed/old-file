@@ -121,7 +121,7 @@ export default function RestaurantMerchantSupport() {
       <PageMeta title={t('restaurantSupport.merchantTitle')} />
       <div className="mx-auto max-w-4xl px-4 py-8">
         <h1 className="text-2xl font-bold">{t('restaurantSupport.merchantTitle')}</h1>
-        <p className="mt-1 text-sm text-slate-400">{t('restaurantSupport.merchantSubtitle')}</p>
+        <p className="mt-1 text-sm text-fg-slate-muted">{t('restaurantSupport.merchantSubtitle')}</p>
 
         <div className="mt-4 flex flex-wrap gap-2">
           <select value={restaurantId} onChange={(event) => { setRestaurantId(event.target.value); setOffset(0); }} className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white">
@@ -139,20 +139,20 @@ export default function RestaurantMerchantSupport() {
 
         {caseId ? (
           <div className="mt-6 space-y-6">
-            <Link to={`/restaurants/merchant/support?restaurantId=${restaurantId}`} className="text-sm text-orange-400 hover:underline">
+            <Link to={`/restaurants/merchant/support?restaurantId=${restaurantId}`} className="text-sm text-fg-orange-muted hover:underline">
               {t('restaurantSupport.backToQueue')}
             </Link>
-            {detailError && <p role="alert" className="text-sm text-red-300">{detailError}</p>}
-            {!detailError && !supportCase && <p className="text-sm text-slate-400">{t('common.loading')}</p>}
+            {detailError && <p role="alert" className="text-sm text-fg-red">{detailError}</p>}
+            {!detailError && !supportCase && <p className="text-sm text-fg-slate-muted">{t('common.loading')}</p>}
             {supportCase && (
               <>
                 <div>
                   <h2 className="text-xl font-bold">{supportCase.public_case_number || `#${supportCase.id}`} · {supportCase.title || supportCase.issue_type}</h2>
-                  <p className="mt-1 text-sm text-slate-400">{supportCase.status} · {supportCase.owner_type}</p>
-                  <p className="mt-2 text-sm text-slate-300">{supportCase.description}</p>
+                  <p className="mt-1 text-sm text-fg-slate-muted">{supportCase.status} · {supportCase.owner_type}</p>
+                  <p className="mt-2 text-sm text-fg-slate">{supportCase.description}</p>
                 </div>
-                {actionError && <p role="alert" className="rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{actionError}</p>}
-                {notice && <p role="status" className="rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{notice}</p>}
+                {actionError && <p role="alert" className="rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{actionError}</p>}
+                {notice && <p role="status" className="rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{notice}</p>}
                 <section className="rounded-3xl border border-white/10 bg-slate-950/75 p-5">
                   <h3 className="font-semibold">{t('restaurantSupport.respondTitle')}</h3>
                   <textarea value={reply} onChange={(event) => setReply(event.target.value)} rows={4} className="mt-2 w-full rounded-lg bg-slate-800 px-3 py-2 text-white" />
@@ -187,12 +187,12 @@ export default function RestaurantMerchantSupport() {
                 </section>
                 <section className="rounded-3xl border border-white/10 bg-slate-950/75 p-5">
                   <h3 className="font-semibold">{t('restaurantSupport.messagesTitle')}</h3>
-                  {messages.length === 0 && <p className="mt-2 text-sm text-slate-400">{t('restaurantSupport.noMessages')}</p>}
+                  {messages.length === 0 && <p className="mt-2 text-sm text-fg-slate-muted">{t('restaurantSupport.noMessages')}</p>}
                   <div className="mt-2 space-y-3">
                     {messages.map((message) => (
                       <div key={message.id} className="rounded-xl bg-slate-900 p-3">
-                        <p className="text-xs text-slate-400">{message.sender_type}{message.internal_note ? ` · ${t('restaurantSupport.internalNote')}` : ''}</p>
-                        <p className="mt-1 text-sm text-slate-200">{message.message}</p>
+                        <p className="text-xs text-fg-slate-muted">{message.sender_type}{message.internal_note ? ` · ${t('restaurantSupport.internalNote')}` : ''}</p>
+                        <p className="mt-1 text-sm text-fg-slate-strong">{message.message}</p>
                       </div>
                     ))}
                   </div>
@@ -202,30 +202,30 @@ export default function RestaurantMerchantSupport() {
           </div>
         ) : (
           <section className="mt-6 rounded-3xl border border-white/10 bg-slate-950/75 p-5">
-            {loading && <p className="text-sm text-slate-400">{t('common.loading')}</p>}
+            {loading && <p className="text-sm text-fg-slate-muted">{t('common.loading')}</p>}
             {loadError && !loading && (
               <div>
-                <p role="alert" className="text-sm text-red-300">{loadError}</p>
+                <p role="alert" className="text-sm text-fg-red">{loadError}</p>
                 <button type="button" onClick={() => loadList(offset)} className="mt-2 rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold">{t('common.retry')}</button>
               </div>
             )}
-            {!loading && !loadError && cases.length === 0 && <p className="text-sm text-slate-400">{t('restaurantSupport.empty')}</p>}
+            {!loading && !loadError && cases.length === 0 && <p className="text-sm text-fg-slate-muted">{t('restaurantSupport.empty')}</p>}
             {!loading && !loadError && cases.length > 0 && (
               <div className="space-y-3">
                 {cases.map((supportCase) => (
                   <Link key={supportCase.id} to={`/restaurants/merchant/support/cases/${supportCase.id}?restaurantId=${restaurantId}`} className="block rounded-xl border border-white/10 bg-slate-900 p-4 hover:border-orange-500/50">
                     <div className="flex flex-wrap items-baseline justify-between gap-2">
                       <span className="font-semibold">{supportCase.public_case_number || `#${supportCase.id}`} · {supportCase.title || supportCase.issue_type}</span>
-                      <span className="text-xs text-slate-400">{supportCase.status}</span>
+                      <span className="text-xs text-fg-slate-muted">{supportCase.status}</span>
                     </div>
-                    <p className="mt-1 text-sm text-slate-400">{supportCase.customer_email || ''}</p>
+                    <p className="mt-1 text-sm text-fg-slate-muted">{supportCase.customer_email || ''}</p>
                   </Link>
                 ))}
               </div>
             )}
             {!loading && !loadError && total > 0 && (
               <div className="mt-4 flex flex-wrap items-center gap-3">
-                <span className="text-sm text-slate-400">{t('restaurantSupport.showing', { from, to, total })}</span>
+                <span className="text-sm text-fg-slate-muted">{t('restaurantSupport.showing', { from, to, total })}</span>
                 <button type="button" disabled={offset === 0} onClick={() => setOffset(Math.max(0, offset - PAGE_LIMIT))} className="rounded-lg bg-slate-800 px-3 py-1.5 text-sm font-semibold disabled:opacity-40">{t('common.previous')}</button>
                 <button type="button" disabled={offset + PAGE_LIMIT >= total} onClick={() => setOffset(offset + PAGE_LIMIT)} className="rounded-lg bg-slate-800 px-3 py-1.5 text-sm font-semibold disabled:opacity-40">{t('common.next')}</button>
               </div>

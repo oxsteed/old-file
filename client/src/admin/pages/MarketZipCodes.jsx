@@ -59,7 +59,7 @@ export default function MarketZipCodes() {
   if (loading) {
     return (
       <div className="flex items-center justify-center h-64">
-        <Loader2 className="w-8 h-8 animate-spin text-orange-500" />
+        <Loader2 className="w-8 h-8 animate-spin text-fg-orange-muted" />
       </div>
     );
   }
@@ -68,7 +68,7 @@ export default function MarketZipCodes() {
     return (
       <div className="space-y-6">
         <div className="flex items-center gap-3">
-          <MapPin className="w-6 h-6 text-orange-500" />
+          <MapPin className="w-6 h-6 text-fg-orange-muted" />
           <h1 className="text-2xl font-bold text-white">{t('adminMarketZipCodes.title')}</h1>
         </div>
         <AdminErrorState onRetry={reload} />
@@ -79,7 +79,7 @@ export default function MarketZipCodes() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <MapPin className="w-6 h-6 text-orange-500" />
+        <MapPin className="w-6 h-6 text-fg-orange-muted" />
         <h1 className="text-2xl font-bold text-white">{t('adminMarketZipCodes.title')}</h1>
       </div>
 
@@ -90,7 +90,7 @@ export default function MarketZipCodes() {
               <h2 className="text-lg font-semibold text-white">
                 {market.name}, {market.state}
               </h2>
-              <p className="text-sm text-zinc-400">
+              <p className="text-sm text-fg-zinc-muted">
                 {market.is_active ? t('adminMarketZipCodes.statusActive') : t('adminMarketZipCodes.statusInactive')} &middot; {t('adminMarketZipCodes.zipCount', { count: market.zip_codes?.length || 0 })}
               </p>
             </div>
@@ -100,11 +100,11 @@ export default function MarketZipCodes() {
           <div className="flex flex-wrap gap-2 mb-4">
             {(market.zip_codes || []).sort().map(zip => (
               <span key={zip} className="inline-flex items-center gap-1 px-3 py-1
-                bg-zinc-800 text-zinc-200 rounded-full text-sm border border-zinc-700">
+                bg-zinc-800 text-fg-zinc-strong rounded-full text-sm border border-zinc-700">
                 {zip}
                 <button
                   onClick={() => setRemoving({ marketId: market.id, zip })}
-                  className="ml-1 text-zinc-500 hover:text-red-400 transition-colors"
+                  className="ml-1 text-zinc-500 hover:text-fg-red-muted transition-colors"
                   title={t('adminMarketZipCodes.removeZipTitle', { zip })}
                   aria-label={t('adminMarketZipCodes.removeZipAria', { zip })}
                 >

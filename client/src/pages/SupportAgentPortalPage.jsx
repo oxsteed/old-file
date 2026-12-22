@@ -56,15 +56,15 @@ function formatDate(value) {
 function statusBadge(status) {
   const normalized = String(status || '').toLowerCase();
   if (normalized === 'hired' || normalized === 'approved' || normalized === 'active') {
-    return 'border-emerald-500/30 bg-emerald-500/15 text-emerald-200';
+    return 'border-emerald-500/30 bg-emerald-500/15 text-fg-emerald-strong';
   }
   if (normalized === 'rejected' || normalized === 'inactive') {
-    return 'border-red-500/30 bg-red-500/15 text-red-200';
+    return 'border-red-500/30 bg-red-500/15 text-fg-red-strong';
   }
   if (normalized === 'paused' || normalized === 'training') {
-    return 'border-amber-500/30 bg-amber-500/15 text-amber-200';
+    return 'border-amber-500/30 bg-amber-500/15 text-fg-amber-strong';
   }
-  return 'border-sky-500/30 bg-sky-500/15 text-sky-200';
+  return 'border-sky-500/30 bg-sky-500/15 text-fg-sky-strong';
 }
 
 function supportSignalLabel(signal, t) {
@@ -117,13 +117,13 @@ function OpportunityCard({ item, onApply, t }) {
           <div className="flex flex-wrap items-center gap-2">
             <h3 className="text-lg font-semibold text-white">{item.business_name}</h3>
             {item.is_business_verified && (
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-emerald-200">
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-fg-emerald-strong">
                 <ShieldCheck size={12} />
                 {t('supportAgentPortal.verified', { defaultValue: 'Verified' })}
               </span>
             )}
           </div>
-          <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-slate-300">
+          <div className="mt-2 flex flex-wrap items-center gap-3 text-sm text-fg-slate">
             {item.business_type && (
               <span className="inline-flex items-center gap-2">
                 <Building2 size={14} />
@@ -136,14 +136,14 @@ function OpportunityCard({ item, onApply, t }) {
                 {location}
               </span>
             )}
-            <span className="inline-flex items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-orange-100">
+            <span className="inline-flex items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-2.5 py-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-fg-orange-strong">
               {supportSignalLabel(item.support_signal, t)}
             </span>
           </div>
         </div>
         <div className="text-right">
           {isAlreadyAgent ? (
-            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-emerald-200">
+            <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/30 bg-emerald-500/10 px-3 py-1 text-xs font-semibold text-fg-emerald-strong">
               <CheckCircle2 size={14} />
               {t('supportAgentPortal.activeRole', { defaultValue: 'Active role' })}
             </span>
@@ -153,7 +153,7 @@ function OpportunityCard({ item, onApply, t }) {
               {titleCase(item.my_application_status)}
             </span>
           ) : (
-            <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 text-xs font-semibold text-sky-100">
+            <span className="inline-flex items-center gap-1 rounded-full border border-sky-500/30 bg-sky-500/10 px-3 py-1 text-xs font-semibold text-fg-sky-strong">
               <BadgeCheck size={14} />
               {t('supportAgentPortal.acceptingApplicants', { defaultValue: 'Accepting applicants' })}
             </span>
@@ -161,11 +161,11 @@ function OpportunityCard({ item, onApply, t }) {
         </div>
       </div>
 
-      <p className="mt-4 line-clamp-3 text-sm leading-6 text-slate-300">
+      <p className="mt-4 line-clamp-3 text-sm leading-6 text-fg-slate">
         {item.hiring_description || item.description || t('supportAgentPortal.openingDescription', { defaultValue: 'This business has published a support-agent opening on OxSteed and is actively reviewing applications.' })}
       </p>
 
-      <div className="mt-4 flex flex-wrap gap-2 text-xs text-slate-200">
+      <div className="mt-4 flex flex-wrap gap-2 text-xs text-fg-slate-strong">
         {item.hiring_title && (
           <span className="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1.5">
             {t('supportAgentPortal.roleLabel', { defaultValue: 'Role:' })} {item.hiring_title}
@@ -185,19 +185,19 @@ function OpportunityCard({ item, onApply, t }) {
 
       <div className="mt-4 grid gap-3 sm:grid-cols-2">
         <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-3">
-          <p className="text-[11px] uppercase tracking-[0.18em] text-slate-400">{t('supportAgentPortal.supportVolume', { defaultValue: '30-day support volume' })}</p>
+          <p className="text-[11px] uppercase tracking-[0.18em] text-fg-slate-muted">{t('supportAgentPortal.supportVolume', { defaultValue: '30-day support volume' })}</p>
           <p className="mt-2 text-2xl font-semibold text-white">{item.conversation_count_30d || 0}</p>
-          <p className="mt-1 text-xs text-slate-400">{t('supportAgentPortal.supportVolumeBody', { defaultValue: 'Support conversations handled in the last 30 days' })}</p>
+          <p className="mt-1 text-xs text-fg-slate-muted">{t('supportAgentPortal.supportVolumeBody', { defaultValue: 'Support conversations handled in the last 30 days' })}</p>
         </div>
         <div className="rounded-2xl border border-white/10 bg-slate-950/40 p-3">
-          <p className="text-[11px] uppercase tracking-[0.18em] text-slate-400">{t('supportAgentPortal.currentTeam', { defaultValue: 'Current support team' })}</p>
+          <p className="text-[11px] uppercase tracking-[0.18em] text-fg-slate-muted">{t('supportAgentPortal.currentTeam', { defaultValue: 'Current support team' })}</p>
           <p className="mt-2 text-2xl font-semibold text-white">{item.active_agents_count || 0}</p>
-          <p className="mt-1 text-xs text-slate-400">{t('supportAgentPortal.currentTeamBody', { defaultValue: 'Active agents already staffing this business' })}</p>
+          <p className="mt-1 text-xs text-fg-slate-muted">{t('supportAgentPortal.currentTeamBody', { defaultValue: 'Active agents already staffing this business' })}</p>
         </div>
       </div>
 
       {(item.desired_shift_coverage || item.compensation_summary || item.response_time_expectation) && (
-        <div className="mt-4 rounded-2xl border border-white/10 bg-slate-950/40 p-4 text-sm text-slate-300">
+        <div className="mt-4 rounded-2xl border border-white/10 bg-slate-950/40 p-4 text-sm text-fg-slate">
           {item.desired_shift_coverage && (
             <p className="leading-6">
               <span className="font-medium text-white">{t('supportAgentPortal.shiftCoverage', { defaultValue: 'Shift coverage:' })}</span> {item.desired_shift_coverage}
@@ -216,7 +216,7 @@ function OpportunityCard({ item, onApply, t }) {
         </div>
       )}
 
-      <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-slate-300">
+      <div className="mt-4 flex flex-wrap items-center gap-3 text-sm text-fg-slate">
         {item.website && (
           <a
             href={item.website}
@@ -241,7 +241,7 @@ function OpportunityCard({ item, onApply, t }) {
       </div>
 
       <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
-        <div className="text-xs text-slate-400">
+        <div className="text-xs text-fg-slate-muted">
           {hasPending
             ? `${t('supportAgentPortal.applied', { defaultValue: 'Applied' })} ${formatDate(item.my_application_created_at) || t('supportAgentPortal.recently', { defaultValue: 'recently' })}`
             : isApplied
@@ -252,7 +252,7 @@ function OpportunityCard({ item, onApply, t }) {
           type="button"
           disabled={isAlreadyAgent || hasPending || item.my_application_status === 'hired'}
           onClick={() => onApply(item)}
-          className="inline-flex items-center gap-2 rounded-full bg-orange-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
+          className="inline-flex items-center gap-2 rounded-full bg-orange-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-fg-slate-muted"
         >
           <SendHorizonal size={15} />
           {isAlreadyAgent ? t('supportAgentPortal.alreadyOnTeam', { defaultValue: 'Already on team' }) : hasPending ? t('supportAgentPortal.applicationPending', { defaultValue: 'Application pending' }) : t('supportAgentPortal.applyNow', { defaultValue: 'Apply now' })}
@@ -454,14 +454,14 @@ export default function SupportAgentPortalPage() {
           <div className="rounded-[2rem] border border-white/10 bg-slate-950/45 p-6 shadow-[0_30px_80px_rgba(0,0,0,0.35)] backdrop-blur xl:p-8">
             <div className="grid gap-8 xl:grid-cols-[1.3fr_0.7fr]">
               <div>
-                <div className="inline-flex items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-orange-100">
+                <div className="inline-flex items-center gap-2 rounded-full border border-orange-500/30 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-fg-orange-strong">
                   <Headphones size={14} />
                   {t('supportAgentPortal.badge', { defaultValue: 'Support Agent Network' })}
                 </div>
                 <h1 className="mt-4 text-4xl font-semibold tracking-tight text-white sm:text-5xl">
                   {t('supportAgentPortal.title')}
                 </h1>
-                <p className="mt-4 max-w-3xl text-base leading-7 text-slate-300 sm:text-lg">
+                <p className="mt-4 max-w-3xl text-base leading-7 text-fg-slate sm:text-lg">
                   {t('supportAgentPortal.subtitle', { defaultValue: 'Find OxSteed businesses already running support, apply directly from one workspace, and keep your active support roles and availability in sync.' })}
                 </p>
 
@@ -470,7 +470,7 @@ export default function SupportAgentPortalPage() {
                     type="button"
                     disabled={savingAvailability || anyOnline}
                     onClick={() => setGlobalAvailability(true)}
-                    className="rounded-full bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
+                    className="rounded-full bg-emerald-500 px-5 py-2.5 text-sm font-semibold text-slate-950 transition hover:bg-emerald-400 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-fg-slate-muted"
                   >
                     {savingAvailability ? t('supportAgentPortal.saving') : t('supportAgentPortal.goOnline')}
                   </button>
@@ -503,26 +503,26 @@ export default function SupportAgentPortalPage() {
 
               <div className="grid gap-4 sm:grid-cols-3 xl:grid-cols-1">
                 <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
-                  <p className="text-[11px] uppercase tracking-[0.2em] text-slate-400">{t('supportAgentPortal.activeRoles', { defaultValue: 'Active roles' })}</p>
+                  <p className="text-[11px] uppercase tracking-[0.2em] text-fg-slate-muted">{t('supportAgentPortal.activeRoles', { defaultValue: 'Active roles' })}</p>
                   <p className="mt-3 text-4xl font-semibold text-white">{activeRolesCount}</p>
-                  <p className="mt-2 text-sm text-slate-400">{t('supportAgentPortal.activeRolesBody', { defaultValue: 'Businesses or organizations you currently support.' })}</p>
+                  <p className="mt-2 text-sm text-fg-slate-muted">{t('supportAgentPortal.activeRolesBody', { defaultValue: 'Businesses or organizations you currently support.' })}</p>
                 </div>
                 <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
-                  <p className="text-[11px] uppercase tracking-[0.2em] text-slate-400">{t('supportAgentPortal.pendingApplications', { defaultValue: 'Pending applications' })}</p>
+                  <p className="text-[11px] uppercase tracking-[0.2em] text-fg-slate-muted">{t('supportAgentPortal.pendingApplications', { defaultValue: 'Pending applications' })}</p>
                   <p className="mt-3 text-4xl font-semibold text-white">{pendingApplicationsCount}</p>
-                  <p className="mt-2 text-sm text-slate-400">{t('supportAgentPortal.pendingApplicationsBody', { defaultValue: 'Applications waiting for a business review.' })}</p>
+                  <p className="mt-2 text-sm text-fg-slate-muted">{t('supportAgentPortal.pendingApplicationsBody', { defaultValue: 'Applications waiting for a business review.' })}</p>
                 </div>
                 <div className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
-                  <p className="text-[11px] uppercase tracking-[0.2em] text-slate-400">{t('supportAgentPortal.openOpportunities', { defaultValue: 'Open opportunities' })}</p>
+                  <p className="text-[11px] uppercase tracking-[0.2em] text-fg-slate-muted">{t('supportAgentPortal.openOpportunities', { defaultValue: 'Open opportunities' })}</p>
                   <p className="mt-3 text-4xl font-semibold text-white">{openOpportunitiesCount}</p>
-                  <p className="mt-2 text-sm text-slate-400">{t('supportAgentPortal.openOpportunitiesBody', { defaultValue: 'Businesses already showing support signals on OxSteed.' })}</p>
+                  <p className="mt-2 text-sm text-fg-slate-muted">{t('supportAgentPortal.openOpportunitiesBody', { defaultValue: 'Businesses already showing support signals on OxSteed.' })}</p>
                 </div>
               </div>
             </div>
           </div>
 
           {error && (
-            <div className="mt-6 rounded-2xl border border-red-500/30 bg-red-950/30 p-4 text-sm text-red-100">
+            <div className="mt-6 rounded-2xl border border-red-500/30 bg-red-950/30 p-4 text-sm text-fg-red-strong">
               {error}
             </div>
           )}
@@ -544,7 +544,7 @@ export default function SupportAgentPortalPage() {
             ].map((step) => (
               <div key={step.title} className="rounded-3xl border border-white/10 bg-white/[0.04] p-5">
                 <p className="text-sm font-semibold text-white">{step.title}</p>
-                <p className="mt-2 text-sm leading-6 text-slate-300">{step.body}</p>
+                <p className="mt-2 text-sm leading-6 text-fg-slate">{step.body}</p>
               </div>
             ))}
           </div>
@@ -555,20 +555,20 @@ export default function SupportAgentPortalPage() {
                 <div className="flex items-center justify-between gap-4">
                   <div>
                     <p className="text-sm font-semibold text-white">{t('supportAgentPortal.activeSupportRoles', { defaultValue: 'Active support roles' })}</p>
-                    <p className="mt-1 text-sm text-slate-400">{t('supportAgentPortal.activeSupportRolesBody', { defaultValue: 'The businesses and organizations where you already operate as a support agent.' })}</p>
+                    <p className="mt-1 text-sm text-fg-slate-muted">{t('supportAgentPortal.activeSupportRolesBody', { defaultValue: 'The businesses and organizations where you already operate as a support agent.' })}</p>
                   </div>
-                  <span className="inline-flex items-center gap-2 rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">
+                  <span className="inline-flex items-center gap-2 rounded-full border border-white/10 px-3 py-1 text-xs text-fg-slate">
                     <Users size={14} />
                     {activeRolesCount} {t('supportAgentPortal.roles', { defaultValue: 'roles' })}
                   </span>
                 </div>
 
                 {loading ? (
-                  <p className="mt-6 text-sm text-slate-400">{t('supportAgentPortal.loading')}</p>
+                  <p className="mt-6 text-sm text-fg-slate-muted">{t('supportAgentPortal.loading')}</p>
                 ) : employments.length === 0 ? (
                   <div className="mt-6 rounded-3xl border border-dashed border-white/10 bg-white/[0.03] p-6">
                     <p className="text-base font-medium text-white">{t('supportAgentPortal.emptyTitle')}</p>
-                    <p className="mt-2 text-sm leading-6 text-slate-400">
+                    <p className="mt-2 text-sm leading-6 text-fg-slate-muted">
                       {t('supportAgentPortal.emptyBody')} {t('supportAgentPortal.emptyBodyMore', { defaultValue: 'This page now also lets you browse businesses that are already showing support demand and submit applications directly.' })}
                     </p>
                   </div>
@@ -581,12 +581,12 @@ export default function SupportAgentPortalPage() {
                       >
                         <div className="flex flex-wrap items-start justify-between gap-3">
                           <div>
-                            <p className="text-[11px] uppercase tracking-[0.18em] text-slate-400">
+                            <p className="text-[11px] uppercase tracking-[0.18em] text-fg-slate-muted">
                               {t('supportAgentPortal.employer')} · {kindLabel(row.employer_kind, t)}
                             </p>
                             <p className="mt-2 text-lg font-semibold text-white">{row.employer_label}</p>
                             {row.service_business_name && (
-                              <p className="mt-2 text-sm text-slate-400">
+                              <p className="mt-2 text-sm text-fg-slate-muted">
                                 {t('supportAgentPortal.serviceContext')}: {row.service_business_name}
                               </p>
                             )}
@@ -595,12 +595,12 @@ export default function SupportAgentPortalPage() {
                             <span className={`inline-flex rounded-full border px-3 py-1 text-xs font-semibold ${statusBadge(row.status)}`}>
                               {titleCase(row.status)}
                             </span>
-                            <p className={`mt-3 text-sm font-medium ${row.is_available ? 'text-emerald-300' : 'text-slate-400'}`}>
+                            <p className={`mt-3 text-sm font-medium ${row.is_available ? 'text-fg-emerald' : 'text-fg-slate-muted'}`}>
                               {row.is_available ? t('common.available') : t('common.unavailable')}
                             </p>
                           </div>
                         </div>
-                        <div className="mt-4 flex flex-wrap gap-4 text-sm text-slate-400">
+                        <div className="mt-4 flex flex-wrap gap-4 text-sm text-fg-slate-muted">
                           <span>{t('supportAgentPortal.role', { defaultValue: 'Role:' })} {titleCase(row.role)}</span>
                           <span>{t('supportAgentPortal.hired', { defaultValue: 'Hired:' })} {formatDate(row.hire_date) || '-'}</span>
                           <span>{t('supportAgentPortal.maxChats', { defaultValue: 'Max chats:' })} {row.max_concurrent_chats ?? '-'}</span>
@@ -624,20 +624,20 @@ export default function SupportAgentPortalPage() {
                 <div className="flex items-center justify-between gap-4">
                   <div>
                     <p className="text-sm font-semibold text-white">{t('supportAgentPortal.myApplications', { defaultValue: 'My applications' })}</p>
-                    <p className="mt-1 text-sm text-slate-400">{t('supportAgentPortal.myApplicationsBody', { defaultValue: 'Track which businesses are reviewing your support profile and where follow-up may be needed.' })}</p>
+                    <p className="mt-1 text-sm text-fg-slate-muted">{t('supportAgentPortal.myApplicationsBody', { defaultValue: 'Track which businesses are reviewing your support profile and where follow-up may be needed.' })}</p>
                   </div>
-                    <span className="inline-flex items-center gap-2 rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">
+                    <span className="inline-flex items-center gap-2 rounded-full border border-white/10 px-3 py-1 text-xs text-fg-slate">
                     <Briefcase size={14} />
                     {applications.length} {t('supportAgentPortal.total', { defaultValue: 'total' })}
                   </span>
                 </div>
 
                 {loading ? (
-                  <p className="mt-6 text-sm text-slate-400">{t('supportAgentPortal.loadingApplications', { defaultValue: 'Loading applications…' })}</p>
+                  <p className="mt-6 text-sm text-fg-slate-muted">{t('supportAgentPortal.loadingApplications', { defaultValue: 'Loading applications…' })}</p>
                 ) : applications.length === 0 ? (
                   <div className="mt-6 rounded-3xl border border-dashed border-white/10 bg-white/[0.03] p-6">
                     <p className="text-base font-medium text-white">{t('supportAgentPortal.noApplicationsYet', { defaultValue: 'No applications yet' })}</p>
-                    <p className="mt-2 text-sm leading-6 text-slate-400">{t('supportAgentPortal.noApplicationsYetBody', { defaultValue: 'Once you apply to a business, the status will show up here so you can see who is pending, hired, or asking for a stronger fit.' })}</p>
+                    <p className="mt-2 text-sm leading-6 text-fg-slate-muted">{t('supportAgentPortal.noApplicationsYetBody', { defaultValue: 'Once you apply to a business, the status will show up here so you can see who is pending, hired, or asking for a stronger fit.' })}</p>
                   </div>
               ) : (
                 <div className="mt-6 space-y-4">
@@ -646,7 +646,7 @@ export default function SupportAgentPortalPage() {
                         <div className="flex flex-wrap items-start justify-between gap-4">
                           <div>
                             <p className="text-lg font-semibold text-white">{item.business_name}</p>
-                            <p className="mt-1 text-sm text-slate-400">
+                            <p className="mt-1 text-sm text-fg-slate-muted">
                               {item.job_title} · {titleCase(item.experience_level)}
                             </p>
                           </div>
@@ -654,7 +654,7 @@ export default function SupportAgentPortalPage() {
                             {titleCase(item.status)}
                           </span>
                         </div>
-                        <div className="mt-3 flex flex-wrap gap-4 text-sm text-slate-400">
+                        <div className="mt-3 flex flex-wrap gap-4 text-sm text-fg-slate-muted">
                           {item.business_type && <span>{item.business_type}</span>}
                           {formatLocation(item.address_city, item.address_state) && (
                             <span>{formatLocation(item.address_city, item.address_state)}</span>
@@ -662,12 +662,12 @@ export default function SupportAgentPortalPage() {
                           <span>{t('supportAgentPortal.appliedOn', { defaultValue: 'Applied' })} {formatDate(item.created_at) || '-'}</span>
                         </div>
                         {item.availability && (
-                          <p className="mt-4 text-sm leading-6 text-slate-300">
+                          <p className="mt-4 text-sm leading-6 text-fg-slate">
                             {t('supportAgentPortal.availability', { defaultValue: 'Availability:' })} {item.availability}
                           </p>
                         )}
                         {item.review_notes && (
-                          <div className="mt-4 rounded-2xl border border-white/10 bg-slate-950/40 p-4 text-sm text-slate-300">
+                          <div className="mt-4 rounded-2xl border border-white/10 bg-slate-950/40 p-4 text-sm text-fg-slate">
                             <p className="font-medium text-white">{t('supportAgentPortal.reviewNote', { defaultValue: 'Review note' })}</p>
                             <p className="mt-2 leading-6">{item.review_notes}</p>
                           </div>
@@ -683,7 +683,7 @@ export default function SupportAgentPortalPage() {
               <div className="flex flex-wrap items-end justify-between gap-4">
                 <div>
                   <p className="text-sm font-semibold text-white">{t('supportAgentPortal.hiringBoard', { defaultValue: 'Businesses hiring through support signals' })}</p>
-                  <p className="mt-1 max-w-2xl text-sm leading-6 text-slate-400">{t('supportAgentPortal.hiringBoardBody', { defaultValue: 'This board now shows only businesses that explicitly published a support-agent hiring profile. It is no longer inference-based, which means every card here represents a real employer-controlled opening.' })}</p>
+                  <p className="mt-1 max-w-2xl text-sm leading-6 text-fg-slate-muted">{t('supportAgentPortal.hiringBoardBody', { defaultValue: 'This board now shows only businesses that explicitly published a support-agent hiring profile. It is no longer inference-based, which means every card here represents a real employer-controlled opening.' })}</p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   {[
@@ -699,7 +699,7 @@ export default function SupportAgentPortalPage() {
                       className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${
                         filter === value
                           ? 'bg-orange-500 text-white'
-                          : 'border border-white/10 text-slate-300 hover:border-orange-400/40'
+                          : 'border border-white/10 text-fg-slate hover:border-orange-400/40'
                       }`}
                     >
                       {label}
@@ -721,11 +721,11 @@ export default function SupportAgentPortalPage() {
               />
 
               {loading ? (
-                <p className="mt-6 text-sm text-slate-400">{t('supportAgentPortal.loadingBusinesses', { defaultValue: 'Loading businesses…' })}</p>
+                <p className="mt-6 text-sm text-fg-slate-muted">{t('supportAgentPortal.loadingBusinesses', { defaultValue: 'Loading businesses…' })}</p>
               ) : visibleOpportunities.length === 0 ? (
                 <div className="mt-6 rounded-3xl border border-dashed border-white/10 bg-white/[0.03] p-6">
                   <p className="text-base font-medium text-white">{t('supportAgentPortal.noBusinessesMatch', { defaultValue: 'No businesses match this view' })}</p>
-                  <p className="mt-2 text-sm leading-6 text-slate-400">{t('supportAgentPortal.noBusinessesMatchBody', { defaultValue: 'Try a broader search or switch filters. This board only shows businesses that explicitly turned on support-agent hiring, so it stays focused on real openings rather than a generic directory.' })}</p>
+                  <p className="mt-2 text-sm leading-6 text-fg-slate-muted">{t('supportAgentPortal.noBusinessesMatchBody', { defaultValue: 'Try a broader search or switch filters. This board only shows businesses that explicitly turned on support-agent hiring, so it stays focused on real openings rather than a generic directory.' })}</p>
                 </div>
               ) : (
                 <div className="mt-6 space-y-4">
@@ -742,9 +742,9 @@ export default function SupportAgentPortalPage() {
               <div className="flex flex-wrap items-start justify-between gap-4">
                 <div>
                   <p className="text-sm font-semibold text-white">{t('supportAgentPortal.publishHiring', { defaultValue: 'Publish business hiring profiles' })}</p>
-                  <p className="mt-1 max-w-3xl text-sm leading-6 text-slate-400">{t('supportAgentPortal.publishHiringBody', { defaultValue: 'If you manage a business on OxSteed, this is where you explicitly opt in to support-agent applications. When you turn hiring on here, your business can appear in the public agent board above.' })}</p>
+                  <p className="mt-1 max-w-3xl text-sm leading-6 text-fg-slate-muted">{t('supportAgentPortal.publishHiringBody', { defaultValue: 'If you manage a business on OxSteed, this is where you explicitly opt in to support-agent applications. When you turn hiring on here, your business can appear in the public agent board above.' })}</p>
                 </div>
-                <span className="inline-flex items-center gap-2 rounded-full border border-white/10 px-3 py-1 text-xs text-slate-300">
+                <span className="inline-flex items-center gap-2 rounded-full border border-white/10 px-3 py-1 text-xs text-fg-slate">
                   <Building2 size={14} />
                   {managedBusinesses.length} {t('supportAgentPortal.manageableBusinesses', { defaultValue: 'manageable businesses' })}
                 </span>
@@ -756,7 +756,7 @@ export default function SupportAgentPortalPage() {
                     <div className="flex flex-wrap items-start justify-between gap-4">
                       <div>
                         <h3 className="text-lg font-semibold text-white">{business.business_name}</h3>
-                        <p className="mt-1 text-sm text-slate-400">
+                        <p className="mt-1 text-sm text-fg-slate-muted">
                           {[business.business_type, formatLocation(business.address_city, business.address_state)].filter(Boolean).join(' · ') || t('supportAgentPortal.businessWorkspace', { defaultValue: 'Business workspace' })}
                         </p>
                       </div>
@@ -845,14 +845,14 @@ export default function SupportAgentPortalPage() {
                     </div>
 
                     <div className="mt-5 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
-                      <p className="text-xs text-slate-400">
+                      <p className="text-xs text-fg-slate-muted">
                         {business.updated_at ? `${t('supportAgentPortal.lastUpdated', { defaultValue: 'Last updated' })} ${formatDate(business.updated_at)}` : t('supportAgentPortal.noHiringProfile', { defaultValue: 'No hiring profile saved yet.' })}
                       </p>
                       <button
                         type="button"
                         onClick={() => saveHiringProfile(business)}
                         disabled={savingBusinessId === business.business_id}
-                        className="inline-flex items-center gap-2 rounded-full bg-orange-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
+                        className="inline-flex items-center gap-2 rounded-full bg-orange-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-fg-slate-muted"
                       >
                         <SendHorizonal size={15} />
                         {savingBusinessId === business.business_id ? t('supportAgentPortal.savingProfile', { defaultValue: 'Saving…' }) : t('supportAgentPortal.saveHiringProfile', { defaultValue: 'Save hiring profile' })}
@@ -871,16 +871,16 @@ export default function SupportAgentPortalPage() {
           <div className="max-h-[92vh] w-full max-w-2xl overflow-y-auto rounded-[2rem] border border-white/10 bg-[#07111e] p-6 shadow-[0_30px_90px_rgba(0,0,0,0.45)]">
             <div className="flex items-start justify-between gap-4">
               <div>
-                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-orange-200">{t('supportAgentPortal.applyToBusiness', { defaultValue: 'Apply to business' })}</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.22em] text-fg-orange-strong">{t('supportAgentPortal.applyToBusiness', { defaultValue: 'Apply to business' })}</p>
                 <h2 className="mt-3 text-2xl font-semibold text-white">{applyTarget.business_name}</h2>
-                <p className="mt-2 text-sm leading-6 text-slate-300">
+                <p className="mt-2 text-sm leading-6 text-fg-slate">
                   {t('supportAgentPortal.applyBody', { defaultValue: 'Submit a focused support-agent application. This should explain what kinds of queues, customers, and communication workflows you can confidently handle.' })}
                 </p>
               </div>
               <button
                 type="button"
                 onClick={closeApply}
-                className="rounded-full border border-white/10 px-3 py-1.5 text-sm text-slate-300 hover:border-orange-400/40 hover:text-white"
+                className="rounded-full border border-white/10 px-3 py-1.5 text-sm text-fg-slate hover:border-orange-400/40 hover:text-white"
               >
                 {t('supportAgentPortal.close', { defaultValue: 'Close' })}
               </button>
@@ -953,7 +953,7 @@ export default function SupportAgentPortalPage() {
                 />
               </label>
 
-              <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm text-slate-300">
+              <div className="rounded-2xl border border-white/10 bg-white/[0.04] p-4 text-sm text-fg-slate">
                 <p className="font-medium text-white">{t('supportAgentPortal.recommendedProcess', { defaultValue: 'Recommended process' })}</p>
                 <p className="mt-2 leading-6">
                   {t('supportAgentPortal.recommendedProcessBody', { defaultValue: 'Businesses should review for queue-handling fit, communication quality, language coverage, and schedule overlap. Once approved, the agent should move straight into the active support roster and see the role in this portal.' })}
@@ -964,14 +964,14 @@ export default function SupportAgentPortalPage() {
                 <button
                   type="button"
                   onClick={closeApply}
-                  className="rounded-full border border-white/10 px-5 py-2.5 text-sm font-semibold text-slate-300 hover:border-orange-400/40 hover:text-white"
+                  className="rounded-full border border-white/10 px-5 py-2.5 text-sm font-semibold text-fg-slate hover:border-orange-400/40 hover:text-white"
                 >
                   {t('supportAgentPortal.cancel', { defaultValue: 'Cancel' })}
                 </button>
                 <button
                   type="submit"
                   disabled={submittingApplication || !form.jobTitle.trim()}
-                  className="inline-flex items-center gap-2 rounded-full bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-slate-400"
+                  className="inline-flex items-center gap-2 rounded-full bg-orange-500 px-5 py-2.5 text-sm font-semibold text-white transition hover:bg-orange-400 disabled:cursor-not-allowed disabled:bg-slate-700 disabled:text-fg-slate-muted"
                 >
                   <SendHorizonal size={15} />
                   {submittingApplication ? t('supportAgentPortal.sending', { defaultValue: 'Sending…' }) : t('supportAgentPortal.submitApplication', { defaultValue: 'Submit application' })}

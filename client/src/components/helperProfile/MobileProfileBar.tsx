@@ -44,7 +44,7 @@ const MobileProfileBar: React.FC<MobileProfileBarProps> = ({
       <div className="px-4 pt-2.5 flex items-center justify-between gap-3 text-sm">
         <span className="font-semibold text-gray-900 dark:text-white truncate">{priceMain}</span>
         <span className="flex items-center gap-1 text-gray-500 dark:text-gray-400 whitespace-nowrap">
-          <Star className="h-3.5 w-3.5 fill-amber-400 text-amber-400" aria-hidden />
+          <Star className="h-3.5 w-3.5 fill-amber-400 text-fg-amber-muted" aria-hidden />
           {ratingText}
         </span>
       </div>

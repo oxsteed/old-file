@@ -84,7 +84,7 @@ export default function RestaurantAnalytics() {
   return (
     <div className="p-6">
       <h1 className="mb-1 text-xl font-bold text-white">{t('adminRestaurantAnalytics.title')}</h1>
-      <p className="mb-4 text-sm text-gray-400">{t('adminRestaurantAnalytics.subtitle')}</p>
+      <p className="mb-4 text-sm text-fg-gray-muted">{t('adminRestaurantAnalytics.subtitle')}</p>
 
       <form onSubmit={load} className="mb-4 flex flex-wrap gap-2">
         <input value={idsInput} onChange={(event) => setIdsInput(event.target.value)} placeholder={t('adminRestaurantAnalytics.idsPlaceholder')} className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white" />
@@ -95,13 +95,13 @@ export default function RestaurantAnalytics() {
         </button>
       </form>
 
-      {loading && <p className="text-gray-400">{t('common.loading')}</p>}
+      {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
       {loadError && !loading && <AdminErrorState message={loadError} onRetry={load} />}
-      {capNotice && !loading && <p role="status" className="mb-4 text-sm text-amber-300">{capNotice}</p>}
+      {capNotice && !loading && <p role="status" className="mb-4 text-sm text-fg-amber">{capNotice}</p>}
       {!loading && rows.length > 0 && (
         <div className="overflow-x-auto rounded-xl border border-slate-800">
           <table className="min-w-[720px] w-full text-left text-sm">
-            <thead className="bg-slate-900 text-gray-400">
+            <thead className="bg-slate-900 text-fg-gray-muted">
               <tr>
                 <th className="px-3 py-2">{t('adminRestaurantAnalytics.restaurant')}</th>
                 <th className="px-3 py-2">{t('adminRestaurantAnalytics.orders')}</th>
@@ -111,7 +111,7 @@ export default function RestaurantAnalytics() {
                 <th className="px-3 py-2">{t('adminRestaurantAnalytics.detail')}</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-800 text-gray-200">
+            <tbody className="divide-y divide-slate-800 text-fg-gray-strong">
               {rows.map((row) => (
                 <tr key={row.id}>
                   <td className="px-3 py-2">{row.id}</td>
@@ -122,13 +122,13 @@ export default function RestaurantAnalytics() {
                       <td className="px-3 py-2">{adminMoney(Number(row.sales?.totals?.refunds_cents || 0), row.sales?.currency || 'USD')}</td>
                       <td className="px-3 py-2">{adminMoney(Number(row.sales?.totals?.avg_ticket_cents || 0), row.sales?.currency || 'USD')}</td>
                       <td className="px-3 py-2">
-                        <button type="button" onClick={() => loadDetail(row.id)} className="text-orange-400 hover:underline">
+                        <button type="button" onClick={() => loadDetail(row.id)} className="text-fg-orange-muted hover:underline">
                           {t('adminRestaurantAnalytics.viewDetail')}
                         </button>
                       </td>
                     </>
                   ) : (
-                    <td colSpan="5" className="px-3 py-2 text-sm text-red-300">{row.error}</td>
+                    <td colSpan="5" className="px-3 py-2 text-sm text-fg-red">{row.error}</td>
                   )}
                 </tr>
               ))}
@@ -137,18 +137,18 @@ export default function RestaurantAnalytics() {
         </div>
       )}
       {detailError && (
-        <div className="mt-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{detailError}</div>
+        <div className="mt-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{detailError}</div>
       )}
       {selected && (
         <section className="mt-6 rounded-xl border border-slate-800 bg-slate-900 p-4">
           <h2 className="mb-3 font-semibold text-white">{t('adminRestaurantAnalytics.detailTitle', { id: selected.id })}</h2>
-          <p className="text-sm text-gray-300">
+          <p className="text-sm text-fg-gray">
             {t('adminRestaurantAnalytics.inventoryCounts', {
               low: selected.inventory?.low_stock_count ?? 0,
               out: selected.inventory?.out_of_stock_count ?? 0,
             })}
           </p>
-          <p className="mt-1 text-sm text-gray-300">
+          <p className="mt-1 text-sm text-fg-gray">
             {t('adminRestaurantAnalytics.operationsCounts', {
               checklists: selected.operations?.checklists?.completed ?? 0,
               audits: selected.operations?.audits?.completed ?? 0,
@@ -156,7 +156,7 @@ export default function RestaurantAnalytics() {
             })}
           </p>
           {selected.loyalty && (
-            <pre className="mt-3 overflow-x-auto rounded bg-slate-800 p-2 text-xs text-gray-300">
+            <pre className="mt-3 overflow-x-auto rounded bg-slate-800 p-2 text-xs text-fg-gray">
               {JSON.stringify(selected.loyalty, null, 2)}
             </pre>
           )}

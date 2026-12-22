@@ -55,7 +55,7 @@ const ToolReviewsList: React.FC<ToolReviewsListProps> = ({ toolId, avgRating = 0
         {avgRating > 0 && (
           <div className="tool-reviews-summary">
             <div className="tool-reviews-rating">
-              <Star className="w-4 h-4 fill-yellow-400 text-yellow-400" />
+              <Star className="w-4 h-4 fill-yellow-400 text-fg-yellow-muted" />
               <span>{avgRating.toFixed(1)}</span>
               <span className="text-muted">({reviewCount})</span>
             </div>
@@ -103,7 +103,7 @@ const ToolReviewsList: React.FC<ToolReviewsListProps> = ({ toolId, avgRating = 0
                   {Array.from({ length: 5 }).map((_, i) => (
                     <Star
                       key={i}
-                      className={`w-4 h-4 ${i < review.rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`}
+                      className={`w-4 h-4 ${i < review.rating ? 'fill-yellow-400 text-fg-yellow-muted' : 'text-fg-gray'}`}
                     />
                   ))}
                 </div>

@@ -88,7 +88,7 @@ export default function CreditFundingSubmissionsSection() {
     <section className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-orange-300">{t('adminCreditFundingEyebrow')}</p>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-orange">{t('adminCreditFundingEyebrow')}</p>
           <h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{t('adminCreditFundingTitle')}</h2>
           <p className="mt-1 text-sm text-gray-500">{t('adminCreditFundingDetail')}</p>
         </div>
@@ -96,9 +96,9 @@ export default function CreditFundingSubmissionsSection() {
           {t('common.refresh')}
         </button>
       </div>
-      {error && <p className="mt-3 text-sm text-red-400" role="alert">{error}</p>}
+      {error && <p className="mt-3 text-sm text-fg-red-muted" role="alert">{error}</p>}
       {loading ? (
-        <div className="flex justify-center py-12 text-gray-500"><Loader2 className="h-6 w-6 animate-spin text-orange-400" /></div>
+        <div className="flex justify-center py-12 text-gray-500"><Loader2 className="h-6 w-6 animate-spin text-fg-orange-muted" /></div>
       ) : !items.length ? (
         <p className="mt-5 text-sm text-gray-500">{t('adminCreditFundingEmpty')}</p>
       ) : (
@@ -123,7 +123,7 @@ export default function CreditFundingSubmissionsSection() {
                     type="button"
                     disabled={busyId === submission.id}
                     onClick={() => rejectSubmission(submission)}
-                    className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/10 disabled:opacity-40"
+                    className="inline-flex items-center gap-1 rounded-lg border border-red-500/30 px-3 py-2 text-xs font-semibold text-fg-red hover:bg-red-500/10 disabled:opacity-40"
                   >
                     <XCircle size={14} /> {t('adminCreditFundingReject')}
                   </button>

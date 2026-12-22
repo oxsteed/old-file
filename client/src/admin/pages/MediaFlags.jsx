@@ -482,7 +482,7 @@ export default function MediaFlagsPage() {
             </p>
             <div className="mt-4">
               <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                {t('media.admin.flags.restoreReasonLabel')} <span className="text-red-400">*</span>
+                {t('media.admin.flags.restoreReasonLabel')} <span className="text-fg-red-muted">*</span>
               </label>
               <textarea
                 value={restoreReason}
@@ -495,7 +495,7 @@ export default function MediaFlagsPage() {
             {restoreDialog.flag.status === 'dmca' && (
               <div className="mt-4">
                 <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                  {t('media.admin.flags.restoreCounterNoticeLabel')} <span className="text-red-400">*</span>
+                  {t('media.admin.flags.restoreCounterNoticeLabel')} <span className="text-fg-red-muted">*</span>
                 </label>
                 {restoreNoticesLoading ? (
                   <p className="text-sm text-gray-600 dark:text-gray-400">{t('media.admin.flags.restoreNoticesLoading')}</p>
@@ -546,7 +546,7 @@ export default function MediaFlagsPage() {
               </div>
             )}
             {restoreError && (
-              <div className="mt-3 text-sm text-red-400" role="alert">{restoreError}</div>
+              <div className="mt-3 text-sm text-fg-red-muted" role="alert">{restoreError}</div>
             )}
             <div className="mt-6 flex justify-end gap-3">
               <button

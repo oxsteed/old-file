@@ -60,7 +60,7 @@ export default function InternalDepartmentWorkspacePage() {
   if (state.loading) {
     return (
       <div data-surface="inverse" className="min-h-screen bg-slate-950 text-white flex items-center justify-center px-6">
-        <div className="flex items-center gap-3 rounded-3xl border border-white/10 bg-white/5 px-6 py-4 text-slate-300">
+        <div className="flex items-center gap-3 rounded-3xl border border-white/10 bg-white/5 px-6 py-4 text-fg-slate">
           <Loader2 className="h-4 w-4 animate-spin" />
           Loading {meta.label} workspace…
         </div>
@@ -73,7 +73,7 @@ export default function InternalDepartmentWorkspacePage() {
       <div data-surface="inverse" className="min-h-screen bg-slate-950 px-6 py-16 text-white">
         <div className="mx-auto max-w-3xl rounded-[2rem] border border-red-500/20 bg-red-500/10 p-8">
           <h1 className="text-2xl font-semibold">{meta.label} workspace unavailable</h1>
-          <p className="mt-4 text-sm leading-7 text-red-100/90">{state.error}</p>
+          <p className="mt-4 text-sm leading-7 text-fg-red-strong/90">{state.error}</p>
         </div>
       </div>
     );
@@ -93,15 +93,15 @@ export default function InternalDepartmentWorkspacePage() {
             <div className="bg-slate-950/95 px-8 py-10 lg:px-10">
               <div className="flex flex-wrap items-start justify-between gap-6">
                 <div className="max-w-3xl">
-                  <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1 text-xs uppercase tracking-[0.28em] text-slate-300">
+                  <div className="inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/5 px-4 py-1 text-xs uppercase tracking-[0.28em] text-fg-slate">
                     <IconForWorkspace icon={meta.icon} />
                     Internal workspace
                   </div>
                   <h1 className="mt-5 text-4xl font-semibold tracking-tight">{data?.department?.name || meta.label}</h1>
-                  <p className="mt-4 max-w-2xl text-base leading-7 text-slate-300">
+                  <p className="mt-4 max-w-2xl text-base leading-7 text-fg-slate">
                     {data?.department?.description || meta.mission}
                   </p>
-                  <p className="mt-4 max-w-2xl text-sm leading-7 text-slate-400">
+                  <p className="mt-4 max-w-2xl text-sm leading-7 text-fg-slate-muted">
                     {meta.launchObjective}
                   </p>
                 </div>
@@ -109,12 +109,12 @@ export default function InternalDepartmentWorkspacePage() {
                   <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
                     <div className="text-xs uppercase tracking-[0.22em] text-slate-500">Your assignments</div>
                     <div className="mt-4 text-4xl font-semibold">{assignments.length}</div>
-                    <div className="mt-2 text-sm text-slate-400">Active titles in this department.</div>
+                    <div className="mt-2 text-sm text-fg-slate-muted">Active titles in this department.</div>
                   </div>
                   <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
                     <div className="text-xs uppercase tracking-[0.22em] text-slate-500">Effective permissions</div>
                     <div className="mt-4 text-4xl font-semibold">{permissions.length}</div>
-                    <div className="mt-2 text-sm text-slate-400">Corporate capabilities currently resolved for your account.</div>
+                    <div className="mt-2 text-sm text-fg-slate-muted">Corporate capabilities currently resolved for your account.</div>
                   </div>
                 </div>
               </div>
@@ -128,7 +128,7 @@ export default function InternalDepartmentWorkspacePage() {
               <div className="text-xs uppercase tracking-[0.22em] text-slate-500">Department scope</div>
               <div className="mt-5 grid gap-4 md:grid-cols-3">
                 {meta.owns.map((item) => (
-                  <div key={item} className="rounded-3xl border border-white/10 bg-slate-950/70 p-5 text-sm leading-7 text-slate-300">
+                  <div key={item} className="rounded-3xl border border-white/10 bg-slate-950/70 p-5 text-sm leading-7 text-fg-slate">
                     {item}
                   </div>
                 ))}
@@ -141,7 +141,7 @@ export default function InternalDepartmentWorkspacePage() {
                   <div className="text-xs uppercase tracking-[0.22em] text-slate-500">Your current titles</div>
                   <h2 className="mt-3 text-2xl font-semibold text-white">Assigned leadership and focus</h2>
                 </div>
-                <div className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs uppercase tracking-[0.22em] text-slate-400">
+                <div className="rounded-full border border-white/10 bg-white/5 px-4 py-2 text-xs uppercase tracking-[0.22em] text-fg-slate-muted">
                   {formatWorkspaceLabel(meta.code)}
                 </div>
               </div>
@@ -151,20 +151,20 @@ export default function InternalDepartmentWorkspacePage() {
                     <div className="flex flex-wrap items-center justify-between gap-3">
                       <div>
                         <div className="text-lg font-semibold text-white">{assignment.title_name}</div>
-                        <div className="mt-1 text-sm text-slate-400">
+                        <div className="mt-1 text-sm text-fg-slate-muted">
                           {assignment.country_code ? `Country scope: ${assignment.country_code}` : 'Global scope'}
                         </div>
                       </div>
-                      <div className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs uppercase tracking-[0.2em] text-slate-300">
+                      <div className="rounded-full border border-white/10 bg-white/5 px-3 py-1 text-xs uppercase tracking-[0.2em] text-fg-slate">
                         Since {formatDate(assignment.started_at)}
                       </div>
                     </div>
-                    <p className="mt-4 text-sm leading-7 text-slate-300">
+                    <p className="mt-4 text-sm leading-7 text-fg-slate">
                       {INTERNAL_ROLE_FOCUS[assignment.title_code] || 'This title contributes to the department operating plan and launch readiness.'}
                     </p>
                   </div>
                 )) : (
-                  <div className="rounded-3xl border border-dashed border-white/10 bg-slate-950/40 p-5 text-sm text-slate-400">
+                  <div className="rounded-3xl border border-dashed border-white/10 bg-slate-950/40 p-5 text-sm text-fg-slate-muted">
                     No active title is assigned in this department yet.
                   </div>
                 )}
@@ -179,13 +179,13 @@ export default function InternalDepartmentWorkspacePage() {
                     <div className="text-base font-semibold text-white">
                       {[person.first_name, person.last_name].filter(Boolean).join(' ') || person.email}
                     </div>
-                    <div className="mt-1 text-sm text-slate-400">{person.title_name}</div>
+                    <div className="mt-1 text-sm text-fg-slate-muted">{person.title_name}</div>
                     <div className="mt-3 text-xs uppercase tracking-[0.18em] text-slate-500">
                       {person.country_code ? person.country_code : 'Global'} · {person.role}
                     </div>
                   </div>
                 )) : (
-                  <div className="rounded-3xl border border-dashed border-white/10 bg-slate-950/40 p-5 text-sm text-slate-400">
+                  <div className="rounded-3xl border border-dashed border-white/10 bg-slate-950/40 p-5 text-sm text-fg-slate-muted">
                     No active roster records yet for this department.
                   </div>
                 )}
@@ -199,11 +199,11 @@ export default function InternalDepartmentWorkspacePage() {
               <h2 className="mt-3 text-2xl font-semibold text-white">Department defaults in play</h2>
               <div className="mt-5 flex flex-wrap gap-2">
                 {(data?.department_default_permissions || []).length ? data.department_default_permissions.map((permission) => (
-                  <span key={permission} className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs text-emerald-200">
+                  <span key={permission} className="rounded-full border border-emerald-500/20 bg-emerald-500/10 px-3 py-1 text-xs text-fg-emerald-strong">
                     {permission}
                   </span>
                 )) : (
-                  <div className="rounded-3xl border border-dashed border-white/10 bg-slate-950/40 px-4 py-3 text-sm text-slate-400">
+                  <div className="rounded-3xl border border-dashed border-white/10 bg-slate-950/40 px-4 py-3 text-sm text-fg-slate-muted">
                     No default department permissions are configured yet.
                   </div>
                 )}
@@ -221,12 +221,12 @@ export default function InternalDepartmentWorkspacePage() {
                         L{title.seniority_level}{title.is_csuite ? ' · C-suite' : ''}
                       </div>
                     </div>
-                    <div className="mt-2 text-sm text-slate-400">
+                    <div className="mt-2 text-sm text-fg-slate-muted">
                       {INTERNAL_ROLE_FOCUS[title.code] || title.description || 'Department title available for assignment.'}
                     </div>
                   </div>
                 )) : (
-                  <div className="rounded-3xl border border-dashed border-white/10 bg-slate-950/40 p-5 text-sm text-slate-400">
+                  <div className="rounded-3xl border border-dashed border-white/10 bg-slate-950/40 p-5 text-sm text-fg-slate-muted">
                     No titles are configured for this department yet.
                   </div>
                 )}

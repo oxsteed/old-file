@@ -66,8 +66,8 @@ export default function PublicProfile() {
     setTimeout(() => setCopied(false), 2000);
   };
 
-  if (loading) return <div className="min-h-screen bg-gray-950 flex items-center justify-center"><p className="text-gray-400">{t('publicProfile.loading')}</p></div>;
-  if (!profile) return <div className="min-h-screen bg-gray-950 flex items-center justify-center"><p className="text-gray-400">{t('publicProfile.notFound')}</p></div>;
+  if (loading) return <div className="min-h-screen bg-gray-950 flex items-center justify-center"><p className="text-fg-gray-muted">{t('publicProfile.loading')}</p></div>;
+  if (!profile) return <div className="min-h-screen bg-gray-950 flex items-center justify-center"><p className="text-fg-gray-muted">{t('publicProfile.notFound')}</p></div>;
 
   const avgRating = reviews.length
     ? (reviews.reduce((sum, r) => sum + r.rating, 0) / reviews.length).toFixed(1)
@@ -86,10 +86,10 @@ export default function PublicProfile() {
             <div className="flex-1">
               <h1 className="text-2xl font-bold">{profile.first_name} {profile.last_name?.[0]}.</h1>
               {/* Review P1-212: this legacy page links to the canonical profile (booking, chat, pricing). */}
-              <Link to={`/helpers/${profile.id || id}`} className="inline-block mt-2 text-sm font-semibold text-orange-400 hover:text-orange-300 underline underline-offset-2">
+              <Link to={`/helpers/${profile.id || id}`} className="inline-block mt-2 text-sm font-semibold text-fg-orange-muted hover:text-fg-orange underline underline-offset-2">
                 {t('publicProfile.viewFullProfile')}
               </Link>
-              <p className="text-gray-400 mt-1">
+              <p className="text-fg-gray-muted mt-1">
                 {(profile.city && profile.state)
                   ? `${profile.city}, ${profile.state}`
                   : (profile.zip_code || profile.zipcode || t('publicProfile.locationUnavailable'))}
@@ -97,13 +97,13 @@ export default function PublicProfile() {
               </p>
               <div className="flex gap-2 mt-3 flex-wrap">
                 {badges.map((b, i) => (
-                  <span key={i} className="px-3 py-1 bg-orange-900/30 text-orange-400 rounded-full text-sm border border-orange-800">
+                  <span key={i} className="px-3 py-1 bg-orange-900/30 text-fg-orange-muted rounded-full text-sm border border-orange-800">
                     {b.label}
                   </span>
                 ))}
               </div>
               <div className="mt-4 flex items-center gap-4">
-                <span className="text-yellow-400 text-lg">{avgRating} ★</span>
+                <span className="text-fg-yellow-muted text-lg">{avgRating} ★</span>
                 <span className="text-gray-500">
                   {t('publicProfile.reviewCount', { count: reviews.length })}
                 </span>
@@ -116,15 +116,15 @@ export default function PublicProfile() {
               {isOwnProfile && oxsteedId && (
                 <div className="mt-4 flex items-center gap-3 flex-wrap">
                   <span className="text-gray-500 text-sm">{t('publicProfile.oxsteedId', 'OxSteed ID')}</span>
-                  <code className="px-2 py-1 bg-gray-800 rounded text-sm text-gray-200 font-mono">{oxsteedId}</code>
+                  <code className="px-2 py-1 bg-gray-800 rounded text-sm text-fg-gray-strong font-mono">{oxsteedId}</code>
                   {identityVerified ? (
-                    <span className="px-3 py-1 text-sm rounded-full bg-emerald-900 text-emerald-200 border border-emerald-700">
+                    <span className="px-3 py-1 text-sm rounded-full bg-emerald-900 text-fg-emerald-strong border border-emerald-700">
                       {t('publicProfile.identityVerified', 'Identity verified')}
                     </span>
                   ) : (
                     <Link
                       to="/verify-identity"
-                      className="px-3 py-1 text-sm rounded-full border border-gray-700 text-gray-300 hover:border-gray-500"
+                      className="px-3 py-1 text-sm rounded-full border border-gray-700 text-fg-gray hover:border-gray-500"
                     >
                       {t('publicProfile.verifyIdentity', 'Verify identity')}
                     </Link>
@@ -132,7 +132,7 @@ export default function PublicProfile() {
                   <button
                     type="button"
                     onClick={copyId}
-                    className="px-3 py-1 text-sm rounded-full border border-gray-700 text-gray-300 hover:border-gray-500"
+                    className="px-3 py-1 text-sm rounded-full border border-gray-700 text-fg-gray hover:border-gray-500"
                     title={t('publicProfile.oxsteedIdHint', 'Your permanent account ID. Share it with support if you ever need help.')} data-track="ui.74fed0f7c4.1"
                   >
                     {copied ? t('publicProfile.copied', 'Copied') : t('publicProfile.copy', 'Copy')}
@@ -141,11 +141,11 @@ export default function PublicProfile() {
               )}
             </div>
           </div>
-          {profile.bio && <p className="mt-6 text-gray-300">{profile.bio}</p>}
+          {profile.bio && <p className="mt-6 text-fg-gray">{profile.bio}</p>}
           {profile.skills?.length > 0 && (
             <div className="mt-4 flex gap-2 flex-wrap">
               {profile.skills.map((s, i) => (
-                <span key={i} className="px-3 py-1 bg-gray-800 rounded-full text-sm text-gray-300">{s}</span>
+                <span key={i} className="px-3 py-1 bg-gray-800 rounded-full text-sm text-fg-gray">{s}</span>
               ))}
             </div>
           )}
@@ -162,11 +162,11 @@ export default function PublicProfile() {
                 <div key={r.id} className="bg-gray-900 rounded-lg p-5 border border-gray-800">
                   <div className="flex justify-between items-start">
                     <div>
-                      <span className="text-yellow-400">{r.rating} ★</span>
+                      <span className="text-fg-yellow-muted">{r.rating} ★</span>
                       <span className="text-gray-500 ml-2 text-sm">{new Date(r.created_at).toLocaleDateString()}</span>
                     </div>
                   </div>
-                  {r.comment && <p className="mt-2 text-gray-300">{r.comment}</p>}
+                  {r.comment && <p className="mt-2 text-fg-gray">{r.comment}</p>}
                 </div>
               ))}
             </div>

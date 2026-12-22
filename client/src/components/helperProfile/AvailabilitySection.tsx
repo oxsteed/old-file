@@ -41,22 +41,22 @@ const DAY_TONE: Record<HelperAvailabilitySummaryDay['status'], DayTone> = {
 const TONE_STYLES: Record<DayTone, { dot: string; chip: string; card: string }> = {
   open: {
     dot: 'bg-emerald-400',
-    chip: 'bg-emerald-500/15 text-emerald-300 border-emerald-700/60',
+    chip: 'bg-emerald-500/15 text-fg-emerald border-emerald-700/60',
     card: 'border-emerald-800/60 bg-emerald-950/20',
   },
   limited: {
     dot: 'bg-amber-400',
-    chip: 'bg-amber-500/15 text-amber-300 border-amber-700/60',
+    chip: 'bg-amber-500/15 text-fg-amber border-amber-700/60',
     card: 'border-amber-800/60 bg-amber-950/20',
   },
   booked: {
     dot: 'bg-sky-400',
-    chip: 'bg-sky-500/15 text-sky-300 border-sky-700/60',
+    chip: 'bg-sky-500/15 text-fg-sky border-sky-700/60',
     card: 'border-gray-800 bg-gray-900/60',
   },
   off: {
     dot: 'bg-rose-400',
-    chip: 'bg-rose-500/15 text-rose-300 border-rose-700/60',
+    chip: 'bg-rose-500/15 text-fg-rose border-rose-700/60',
     card: 'border-gray-800 bg-gray-900/40',
   },
   closed: {
@@ -178,10 +178,10 @@ const AvailabilitySection: React.FC<AvailabilitySectionProps> = ({ helperId, bar
   }
 
   const headlineStyles: Record<typeof headlineTone, string> = {
-    open: 'bg-emerald-900/40 text-emerald-300 border-emerald-800',
-    limited: 'bg-amber-900/40 text-amber-300 border-amber-800',
-    off: 'bg-rose-900/40 text-rose-300 border-rose-900',
-    closed: 'bg-gray-800/60 text-gray-400 border-gray-700',
+    open: 'bg-emerald-900/40 text-fg-emerald border-emerald-800',
+    limited: 'bg-amber-900/40 text-fg-amber border-amber-800',
+    off: 'bg-rose-900/40 text-fg-rose border-rose-900',
+    closed: 'bg-gray-800/60 text-fg-gray-muted border-gray-700',
   };
 
   return (
@@ -203,7 +203,7 @@ const AvailabilitySection: React.FC<AvailabilitySectionProps> = ({ helperId, bar
             className={`w-2.5 h-2.5 rounded-full ${data.isOnline ? 'bg-emerald-400 animate-pulse' : 'bg-gray-600'}`}
             aria-hidden="true"
           />
-          <span className="text-gray-300">
+          <span className="text-fg-gray">
             {data.isOnline
               ? t('helperProfile.chat.onlineNow')
               : t('helperProfile.chat.offline')}
@@ -242,7 +242,7 @@ const AvailabilitySection: React.FC<AvailabilitySectionProps> = ({ helperId, bar
                 }`}
               >
                 <div className="flex items-center justify-between mb-1">
-                  <span className="text-xs font-semibold text-gray-300">
+                  <span className="text-xs font-semibold text-fg-gray">
                     {isToday
                       ? t('helperProfile.availability.today')
                       : dateObj.toLocaleDateString(locale, { weekday: 'short' })}
@@ -260,7 +260,7 @@ const AvailabilitySection: React.FC<AvailabilitySectionProps> = ({ helperId, bar
                 {showWindows && (
                   <ul className="space-y-0.5">
                     {day.windows.slice(0, 3).map((w, i) => (
-                      <li key={i} className="text-[11px] text-gray-400 tabular-nums">
+                      <li key={i} className="text-[11px] text-fg-gray-muted tabular-nums">
                         {formatWindow({ start: w.startMin, end: w.endMin }, locale)}
                       </li>
                     ))}

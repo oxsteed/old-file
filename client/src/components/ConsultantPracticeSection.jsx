@@ -44,7 +44,7 @@ function Block({ icon: Icon, label, title, children }) {
     <div className="rounded-[24px] border border-gray-800 bg-[#111318] p-4">
       <div className="mb-3 flex items-center gap-3">
         <div className="flex h-10 w-10 items-center justify-center rounded-2xl border border-gray-800 bg-gray-900/80">
-          <Icon className="h-5 w-5 text-gray-300" />
+          <Icon className="h-5 w-5 text-fg-gray" />
         </div>
         <div>
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{label}</p>
@@ -58,7 +58,7 @@ function Block({ icon: Icon, label, title, children }) {
 
 function Empty({ children }) {
   return (
-    <p className="rounded-2xl border border-dashed border-gray-700 bg-[#0d1016] px-4 py-6 text-center text-sm text-gray-400">
+    <p className="rounded-2xl border border-dashed border-gray-700 bg-[#0d1016] px-4 py-6 text-center text-sm text-fg-gray-muted">
       {children}
     </p>
   );
@@ -134,7 +134,7 @@ export default function ConsultantPracticeSection() {
 
   if (loading) {
     return (
-      <div className="flex items-center justify-center py-10 text-sm text-gray-400">
+      <div className="flex items-center justify-center py-10 text-sm text-fg-gray-muted">
         <Loader2 className="mr-2 h-4 w-4 animate-spin" />
         {tx('consultantPractice.loading', 'Loading practice reports…')}
       </div>
@@ -152,7 +152,7 @@ export default function ConsultantPracticeSection() {
           <>
             <div className="mb-3 flex flex-wrap gap-2">
               {openStages.map((stage) => (
-                <span key={stage.stage} className="rounded-full border border-gray-700 bg-gray-900 px-3 py-1.5 text-xs font-semibold text-gray-200">
+                <span key={stage.stage} className="rounded-full border border-gray-700 bg-gray-900 px-3 py-1.5 text-xs font-semibold text-fg-gray-strong">
                   {tx(STAGE_LABELS[stage.stage] || 'consultantPractice.pipeline.stages.assigned', stage.stage)}
                   {' · '}
                   {stage.count}
@@ -161,7 +161,7 @@ export default function ConsultantPracticeSection() {
                 </span>
               ))}
             </div>
-            <p className="text-sm text-gray-400">
+            <p className="text-sm text-fg-gray-muted">
               {tx('consultantPractice.pipeline.total', 'Open pipeline value (your share)')}
               {': '}
               <span className="font-semibold text-white">
@@ -184,7 +184,7 @@ export default function ConsultantPracticeSection() {
       >
         {utilization ? (
           <>
-            <p className="text-sm text-gray-300">
+            <p className="text-sm text-fg-gray">
               {utilization.utilizationPercent == null
                 ? tx('consultantPractice.utilization.noAvailability', 'Set your recurring availability to measure utilization.')
                 : (
@@ -215,7 +215,7 @@ export default function ConsultantPracticeSection() {
                       style={{ width: `${day.availableMinutes > 0 ? Math.min(100, (day.bookedMinutes / day.availableMinutes) * 100) : 0}%` }}
                     />
                   </div>
-                  <span className="w-16 shrink-0 text-right text-gray-400">{hours(day.bookedMinutes)}</span>
+                  <span className="w-16 shrink-0 text-right text-fg-gray-muted">{hours(day.bookedMinutes)}</span>
                 </div>
               ))}
             </div>
@@ -240,7 +240,7 @@ export default function ConsultantPracticeSection() {
                       <span className="block font-semibold text-white">{item.name}</span>
                       <span className="block text-xs text-gray-500">{item.sessionBusinessName || ''}</span>
                     </span>
-                    <span className={`shrink-0 rounded-full border px-2 py-1 text-[11px] font-semibold ${item.daysOverdue != null ? 'border-red-500/30 bg-red-500/10 text-red-200' : 'border-gray-700 bg-gray-900 text-gray-300'}`}>
+                    <span className={`shrink-0 rounded-full border px-2 py-1 text-[11px] font-semibold ${item.daysOverdue != null ? 'border-red-500/30 bg-red-500/10 text-fg-red-strong' : 'border-gray-700 bg-gray-900 text-fg-gray'}`}>
                       {item.daysOverdue != null
                         ? tx('consultantPractice.deliverables.overdueBy', '{{count}}d overdue', { count: item.daysOverdue })
                         : (item.dueDate || tx('consultantPractice.deliverables.noDueDate', 'No due date'))}
@@ -250,7 +250,7 @@ export default function ConsultantPracticeSection() {
               </ul>
             )}
             {deliverables.awaitingAcceptance.length > 0 && (
-              <p className="mt-3 text-sm text-gray-400">
+              <p className="mt-3 text-sm text-fg-gray-muted">
                 {tx('consultantPractice.deliverables.awaitingAcceptance', 'Awaiting client acceptance: {{count}}', { count: deliverables.awaitingAcceptance.length })}
               </p>
             )}
@@ -270,7 +270,7 @@ export default function ConsultantPracticeSection() {
             {(earnings.totals.byCurrency || []).map((row) => (
               <div key={row.currency} className="mb-3">
                 {(earnings.totals.byCurrency || []).length > 1 && (
-                  <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-gray-400">{row.currency}</p>
+                  <p className="mb-2 text-xs font-semibold uppercase tracking-[0.16em] text-fg-gray-muted">{row.currency}</p>
                 )}
                 {row.completedPayments > 0 && (
                 <div className="grid grid-cols-3 gap-3 text-center">
@@ -280,11 +280,11 @@ export default function ConsultantPracticeSection() {
                   </div>
                   <div className="rounded-2xl border border-gray-800 bg-[#0d1016] p-3">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-500">{tx('consultantPractice.earnings.yourShare', 'Your share')}</p>
-                    <p className="mt-1 text-lg font-semibold text-emerald-300">{money(row.consultantShareCents, row.currency)}</p>
+                    <p className="mt-1 text-lg font-semibold text-fg-emerald">{money(row.consultantShareCents, row.currency)}</p>
                   </div>
                   <div className="rounded-2xl border border-gray-800 bg-[#0d1016] p-3">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.16em] text-gray-500">{tx('consultantPractice.earnings.oxsteedShare', 'OxSteed share')}</p>
-                    <p className="mt-1 text-lg font-semibold text-gray-300">{money(row.oxsteedShareCents, row.currency)}</p>
+                    <p className="mt-1 text-lg font-semibold text-fg-gray">{money(row.oxsteedShareCents, row.currency)}</p>
                   </div>
                 </div>
                 )}
@@ -302,8 +302,8 @@ export default function ConsultantPracticeSection() {
               <ul className="mt-3 space-y-1.5">
                 {earnings.monthly.slice(0, 12).map((row) => (
                   <li key={`${row.month}-${row.currency}`} className="flex items-center justify-between gap-3 text-sm">
-                    <span className="text-gray-400">{row.month} · {row.currency}</span>
-                    <span className="text-gray-200">{money(row.consultantShareCents, row.currency)}</span>
+                    <span className="text-fg-gray-muted">{row.month} · {row.currency}</span>
+                    <span className="text-fg-gray-strong">{money(row.consultantShareCents, row.currency)}</span>
                   </li>
                 ))}
               </ul>
@@ -381,7 +381,7 @@ export default function ConsultantPracticeSection() {
                 </button>
                 <button
                   onClick={() => setShowForm(false)}
-                  className="inline-flex items-center gap-2 rounded-2xl border border-gray-700 bg-gray-900 px-4 py-2.5 text-sm font-semibold text-gray-200 transition hover:border-gray-500 hover:text-white" data-track="ui.8559a716c0.3"
+                  className="inline-flex items-center gap-2 rounded-2xl border border-gray-700 bg-gray-900 px-4 py-2.5 text-sm font-semibold text-fg-gray-strong transition hover:border-gray-500 hover:text-white" data-track="ui.8559a716c0.3"
                 >
                   {tx('consultantPractice.support.cancel', 'Cancel')}
                 </button>
@@ -396,7 +396,7 @@ export default function ConsultantPracticeSection() {
                     <span className="block font-semibold text-white">#{ticket.ticketNumber} {ticket.subject}</span>
                     <span className="block text-xs text-gray-500">{ticket.createdAt ? String(ticket.createdAt).slice(0, 10) : ''}</span>
                   </span>
-                  <span className="shrink-0 rounded-full border border-gray-700 bg-gray-900 px-2 py-1 text-[11px] font-semibold text-gray-300">
+                  <span className="shrink-0 rounded-full border border-gray-700 bg-gray-900 px-2 py-1 text-[11px] font-semibold text-fg-gray">
                     {ticket.status}
                   </span>
                 </li>

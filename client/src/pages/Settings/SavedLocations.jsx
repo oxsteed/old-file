@@ -99,9 +99,9 @@ export default function SavedLocations() {
       <Navbar />
       <main className="flex-1 max-w-3xl w-full mx-auto px-4 py-8 flex flex-col gap-6">
         <div>
-          <Link to="/settings" className="text-sm text-orange-400 underline">{t('settings.savedLocations.backToSettings')}</Link>
+          <Link to="/settings" className="text-sm text-fg-orange-muted underline">{t('settings.savedLocations.backToSettings')}</Link>
           {' · '}
-          <Link to="/household" className="text-sm text-orange-400 underline">{t('settings.savedLocations.householdLink')}</Link>
+          <Link to="/household" className="text-sm text-fg-orange-muted underline">{t('settings.savedLocations.householdLink')}</Link>
           <h1 className="text-3xl font-bold tracking-tight mt-2">{t('settings.savedLocations.title')}</h1>
           <p className="text-sm mt-1 text-muted">{t('settings.savedLocations.subtitle')}</p>
         </div>
@@ -110,8 +110,8 @@ export default function SavedLocations() {
           <p className="text-sm text-muted">{t('lifePages.loading')}</p>
         ) : failed ? (
           <div role="alert" className="rounded-xl p-4 flex items-center justify-between gap-3 sl-alert">
-            <span className="text-sm text-red-300">{t('lifePages.loadFailed')}</span>
-            <button type="button" onClick={load} className="shrink-0 text-sm font-semibold text-red-300 underline">{t('common.retry')}</button>
+            <span className="text-sm text-fg-red">{t('lifePages.loadFailed')}</span>
+            <button type="button" onClick={load} className="shrink-0 text-sm font-semibold text-fg-red underline">{t('common.retry')}</button>
           </div>
         ) : (
           <>
@@ -133,7 +133,7 @@ export default function SavedLocations() {
                       <div>
                         <span className="text-sm font-semibold">{loc.label}</span>
                         {loc.is_default && (
-                          <span className="ms-2 text-xs px-2 py-0.5 rounded-full bg-orange-500/20 text-orange-300">
+                          <span className="ms-2 text-xs px-2 py-0.5 rounded-full bg-orange-500/20 text-fg-orange">
                             {t('settings.savedLocations.defaultBadge')}
                           </span>
                         )}
@@ -159,19 +159,19 @@ export default function SavedLocations() {
                         )}
                       </div>
                       <div className="flex gap-2 shrink-0">
-                        <button type="button" onClick={() => startEdit(loc)} className="text-sm text-orange-400 underline">
+                        <button type="button" onClick={() => startEdit(loc)} className="text-sm text-fg-orange-muted underline">
                           {t('common.edit')}
                         </button>
                         {loc.is_archived ? (
-                          <button type="button" onClick={() => setArchived(loc.id, false)} className="text-sm text-orange-400 underline">
+                          <button type="button" onClick={() => setArchived(loc.id, false)} className="text-sm text-fg-orange-muted underline">
                             {t('settings.savedLocations.unarchiveButton')}
                           </button>
                         ) : (
-                          <button type="button" onClick={() => setArchived(loc.id, true)} className="text-sm text-orange-400 underline">
+                          <button type="button" onClick={() => setArchived(loc.id, true)} className="text-sm text-fg-orange-muted underline">
                             {t('settings.savedLocations.archiveButton')}
                           </button>
                         )}
-                        <button type="button" onClick={() => remove(loc.id)} className="text-sm text-red-400 underline">
+                        <button type="button" onClick={() => remove(loc.id)} className="text-sm text-fg-red-muted underline">
                           {t('common.delete')}
                         </button>
                       </div>
@@ -258,7 +258,7 @@ export default function SavedLocations() {
                   />
                   {t('settings.savedLocations.defaultLabel')}
                 </label>
-                {error && <p role="alert" className="text-sm text-red-300">{error}</p>}
+                {error && <p role="alert" className="text-sm text-fg-red">{error}</p>}
                 <div className="flex gap-2">
                   <button
                     type="button"

@@ -82,7 +82,7 @@ export default function SaveSearchButton({ searchType, query, filters, dark = fa
         type="button"
         onClick={handleOpen}
         className={dark
-          ? 'inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-full border border-gray-600 bg-gray-800/80 hover:bg-gray-700 text-sm font-medium text-gray-200 hover:text-white transition-colors'
+          ? 'inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-full border border-gray-600 bg-gray-800/80 hover:bg-gray-700 text-sm font-medium text-fg-gray-strong hover:text-white transition-colors'
           : 'inline-flex items-center gap-2 min-h-[44px] px-4 py-2 rounded-full border border-gray-300 bg-white hover:bg-gray-50 text-sm font-medium text-gray-700 transition-colors'}
         aria-haspopup="dialog" data-track="ui.6c76f46255.1"
       >

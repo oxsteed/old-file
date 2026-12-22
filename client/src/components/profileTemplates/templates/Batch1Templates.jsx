@@ -61,9 +61,9 @@ export function ElectricianTemplate({ profileData }) {
             <div className="flex-1 min-w-0">
               <h1 className="text-3xl font-black text-white leading-none">{helper.businessName}</h1>
               <p className="text-sm mt-1" style={{ color: YELLOW }}>{helper.ownerName}</p>
-              <p className="text-sm text-slate-400 mt-1">{helper.tagline}</p>
+              <p className="text-sm text-fg-slate-muted mt-1">{helper.tagline}</p>
               <div className="flex flex-wrap items-center gap-4 mt-3">
-                <LocationChip city={helper.city} state={helper.state} className="text-slate-400" />
+                <LocationChip city={helper.city} state={helper.state} className="text-fg-slate-muted" />
                 {phone && (
                   <a href={`tel:${phone}`} className="flex items-center gap-1 text-sm font-bold" style={{ color: YELLOW }} data-track="ui.783d14a6bc.1">
                     <Phone size={13} /> {phone}
@@ -155,7 +155,7 @@ export function ElectricianTemplate({ profileData }) {
         <div className="rounded-2xl p-6 text-center" style={{ background: NAVY }}>
           <Zap size={28} className="mx-auto mb-2" style={{ color: YELLOW }} />
           <p className="font-black text-white text-lg">Electrical Emergency?</p>
-          <p className="text-slate-400 text-sm mb-4">Available for urgent calls</p>
+          <p className="text-fg-slate-muted text-sm mb-4">Available for urgent calls</p>
           {phone && (
             <a href={`tel:${phone}`}
               className="inline-block px-6 py-3 rounded-xl font-black text-sm"
@@ -277,7 +277,7 @@ export function PhotographerTemplate({ profileData }) {
           </div>
           {reviews.slice(0, 3).map(r => (
             <QuoteBlock key={r.id} text={r.content} author={r.authorName}
-              accentColor="#737373" textClass="text-slate-300" authorClass="text-slate-500" />
+              accentColor="#737373" textClass="text-fg-slate" authorClass="text-slate-500" />
           ))}
         </div>
       )}
@@ -285,7 +285,7 @@ export function PhotographerTemplate({ profileData }) {
       {/* Contact footer */}
       <div className="border-t py-8 text-center" style={{ borderColor: '#1F1F1F' }}>
         <LocationChip city={helper.city} state={helper.state} className="justify-center text-slate-500 mb-3" />
-        <ContactRow phone={phone} website={website} linkClass="text-slate-400 justify-center" />
+        <ContactRow phone={phone} website={website} linkClass="text-fg-slate-muted justify-center" />
       </div>
     </div>
   );
@@ -464,7 +464,7 @@ export function AutoMechanicTemplate({ profileData }) {
             <div className="flex-1">
               <h1 className="text-2xl font-black text-white">{helper.businessName}</h1>
               <p className="text-sm mt-0.5" style={{ color: ORANGE }}>{helper.ownerName}</p>
-              <p className="text-sm mt-1 text-gray-400">{helper.tagline}</p>
+              <p className="text-sm mt-1 text-fg-gray-muted">{helper.tagline}</p>
 
               {/* Cert badges */}
               <div className="flex flex-wrap gap-2 mt-3">
@@ -570,8 +570,8 @@ export function AutoMechanicTemplate({ profileData }) {
         <div className="space-y-4">
           <div className="rounded-2xl p-5 shadow-sm" style={{ background: GUNMETAL }}>
             <p className="text-xs font-black uppercase tracking-widest mb-3" style={{ color: ORANGE }}>Contact</p>
-            <ContactRow phone={phone} website={website} linkClass="text-gray-300" />
-            <LocationChip city={helper.city} state={helper.state} className="text-gray-400 mt-2" />
+            <ContactRow phone={phone} website={website} linkClass="text-fg-gray" />
+            <LocationChip city={helper.city} state={helper.state} className="text-fg-gray-muted mt-2" />
           </div>
 
           <div className="rounded-2xl p-5 bg-white shadow-sm">
@@ -637,12 +637,12 @@ export function DogWalkerTemplate({ profileData }) {
             <div className="flex-1">
               <div className="flex items-center gap-2 mb-1">
                 <Dog size={18} className="text-white" />
-                <span className="text-xs font-black uppercase tracking-widest text-green-200">Dog Walker</span>
+                <span className="text-xs font-black uppercase tracking-widest text-fg-green-strong">Dog Walker</span>
               </div>
               <h1 className="text-2xl font-black text-white">{helper.businessName}</h1>
-              <p className="text-sm text-green-200">{helper.ownerName}</p>
-              <p className="text-sm italic text-green-100 mt-1">{helper.tagline}</p>
-              <LocationChip city={helper.city} state={helper.state} className="text-green-200 mt-2" />
+              <p className="text-sm text-fg-green-strong">{helper.ownerName}</p>
+              <p className="text-sm italic text-fg-green-strong mt-1">{helper.tagline}</p>
+              <LocationChip city={helper.city} state={helper.state} className="text-fg-green-strong mt-2" />
             </div>
             <div className="hidden md:flex gap-5 text-center">
               {[
@@ -652,7 +652,7 @@ export function DogWalkerTemplate({ profileData }) {
               ].map(s => (
                 <div key={s.l}>
                   <div className="text-2xl font-black text-white">{s.v}</div>
-                  <div className="text-xs text-green-200">{s.l}</div>
+                  <div className="text-xs text-fg-green-strong">{s.l}</div>
                 </div>
               ))}
             </div>
@@ -954,7 +954,7 @@ export function HairStylistTemplate({ profileData }) {
             <div className="flex-1">
               <h1 className="text-2xl font-black text-white">{helper.businessName}</h1>
               <p className="text-sm mt-0.5" style={{ color: ROSE }}>{helper.ownerName} · Hair Stylist</p>
-              <p className="text-sm mt-1 text-gray-400 italic">{helper.tagline}</p>
+              <p className="text-sm mt-1 text-fg-gray-muted italic">{helper.tagline}</p>
             </div>
             <div className="hidden md:flex items-center gap-4">
               {phone && (
@@ -1016,7 +1016,7 @@ export function HairStylistTemplate({ profileData }) {
               )
             ))}
             {services.length === 0 && (
-              <p className="text-sm text-gray-400 italic">Contact for pricing</p>
+              <p className="text-sm text-fg-gray-muted italic">Contact for pricing</p>
             )}
           </div>
 
@@ -1040,7 +1040,7 @@ export function HairStylistTemplate({ profileData }) {
             <p className="font-black text-white text-sm">{helper.ownerName}</p>
             <div className="flex items-center gap-1 mt-1">
               <StarRating rating={helper.rating} size={12} color={ROSE} />
-              <span className="text-xs text-gray-400 ms-1">{helper.reviewCount} reviews</span>
+              <span className="text-xs text-fg-gray-muted ms-1">{helper.reviewCount} reviews</span>
             </div>
             <p className="text-xs text-gray-500 mt-1">{helper.jobsCompleted} clients served</p>
             <LocationChip city={helper.city} state={helper.state} className="text-gray-500 mt-2 text-xs" />
@@ -1114,9 +1114,9 @@ export function AccountantTemplate({ profileData }) {
             <div className="flex-1">
               <h1 className="text-2xl font-black text-white">{helper.businessName}</h1>
               <p className="text-sm mt-0.5" style={{ color: GOLD }}>{helper.ownerName}, CPA</p>
-              <p className="text-sm mt-1 text-blue-300">{helper.tagline}</p>
+              <p className="text-sm mt-1 text-fg-blue">{helper.tagline}</p>
               <div className="flex flex-wrap gap-3 mt-3">
-                <LocationChip city={helper.city} state={helper.state} className="text-blue-300" />
+                <LocationChip city={helper.city} state={helper.state} className="text-fg-blue" />
                 {phone && <a href={`tel:${phone}`} className="text-sm font-bold flex items-center gap-1" style={{ color: GOLD }} data-track="ui.783d14a6bc.9"><Phone size={13}/> {phone}</a>}
               </div>
             </div>
@@ -1128,7 +1128,7 @@ export function AccountantTemplate({ profileData }) {
               ].map(s => (
                 <div key={s.l}>
                   <div className="text-2xl font-black" style={{ color: GOLD }}>{s.v}</div>
-                  <div className="text-xs text-blue-300">{s.l}</div>
+                  <div className="text-xs text-fg-blue">{s.l}</div>
                 </div>
               ))}
             </div>
@@ -1209,9 +1209,9 @@ export function AccountantTemplate({ profileData }) {
         <div className="space-y-4">
           <div className="rounded-2xl p-5 shadow-sm" style={{ background: NAVY }}>
             <p className="text-xs font-black uppercase tracking-widest mb-3" style={{ color: GOLD }}>Contact</p>
-            <ContactRow phone={phone} website={website} linkClass="text-blue-300" />
-            <LocationChip city={helper.city} state={helper.state} className="text-blue-300 mt-2" />
-            <p className="text-xs text-blue-400 mt-3">Free 30-min consultation available</p>
+            <ContactRow phone={phone} website={website} linkClass="text-fg-blue" />
+            <LocationChip city={helper.city} state={helper.state} className="text-fg-blue mt-2" />
+            <p className="text-xs text-fg-blue-muted mt-3">Free 30-min consultation available</p>
           </div>
 
           {helper.badges?.length > 0 && (
@@ -1375,7 +1375,7 @@ export function MathTutorTemplate({ profileData }) {
         <div className="rounded-2xl p-6 text-center shadow-sm"
           data-surface="inverse" style={{ background: `linear-gradient(135deg, ${INDIGO} 0%, #6366F1 100%)` }}>
           <p className="font-black text-white mb-1">Ready to improve your grades?</p>
-          <p className="text-sm text-indigo-200 mb-4">First session free for new students</p>
+          <p className="text-sm text-fg-indigo-strong mb-4">First session free for new students</p>
           {phone && (
             <a href={`tel:${phone}`}
               className="inline-block px-6 py-3 rounded-xl font-black text-sm"
@@ -1569,9 +1569,9 @@ export function PartyEntertainerTemplate({ profileData }) {
 
         {/* Book CTA */}
         <div className="rounded-2xl p-8 text-center shadow-sm" style={{ background: PURPLE }}>
-          <PartyPopper size={28} className="mx-auto mb-3 text-yellow-300" />
+          <PartyPopper size={28} className="mx-auto mb-3 text-fg-yellow" />
           <p className="text-xl font-black text-white mb-1">Make It Unforgettable! 🎈</p>
-          <p className="text-sm text-purple-200 mb-5">Book early, weekends fill up fast</p>
+          <p className="text-sm text-fg-purple-strong mb-5">Book early, weekends fill up fast</p>
           {phone && (
             <a href={`tel:${phone}`}
               className="inline-block px-8 py-4 rounded-2xl font-black text-sm"
@@ -1798,7 +1798,7 @@ export function CarDealershipTemplate({ profileData }) {
                     'Terms from 24 to 84 months available',
                     'Trade-in value applied directly to your down payment',
                   ].map(t => (
-                    <ChecklistRow key={t} iconColor={RED} textClass="text-slate-300">{t}</ChecklistRow>
+                    <ChecklistRow key={t} iconColor={RED} textClass="text-fg-slate">{t}</ChecklistRow>
                   ))}
                 </div>
               </div>
@@ -1855,8 +1855,8 @@ export function CarDealershipTemplate({ profileData }) {
                 <Phone size={14} /> {phone}
               </a>
             )}
-            <ContactRow phone={undefined} website={website} linkClass="text-slate-400" />
-            <LocationChip city={helper.city} state={helper.state} className="text-slate-400 mt-2" />
+            <ContactRow phone={undefined} website={website} linkClass="text-fg-slate-muted" />
+            <LocationChip city={helper.city} state={helper.state} className="text-fg-slate-muted mt-2" />
           </div>
 
           {/* Hours */}
@@ -1880,7 +1880,7 @@ export function CarDealershipTemplate({ profileData }) {
             <div className="rounded-2xl p-5 text-center shadow-sm" style={{ background: RED }}>
               <Key size={22} className="mx-auto mb-2 text-white" />
               <p className="font-black text-white text-sm mb-1">Schedule a Test Drive</p>
-              <p className="text-xs text-red-200 mb-3">No commitment, just come in</p>
+              <p className="text-xs text-fg-red-strong mb-3">No commitment, just come in</p>
               <a href={`tel:${phone}`}
                 className="block py-2.5 px-4 rounded-xl text-xs font-black"
                 style={{ background: '#fff', color: RED }} data-track="ui.783d14a6bc.16">

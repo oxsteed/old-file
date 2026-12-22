@@ -120,14 +120,14 @@ const TrustSignals: React.FC<TrustSignalsProps> = ({ helper }) => {
   });
 
   const iconColorMap = {
-    verified: 'text-emerald-400',
-    license: 'text-sky-400',
-    insurance: 'text-amber-400',
-    years: 'text-purple-400',
-    availability: 'text-pink-400',
-    response: 'text-cyan-400',
-    jobs: 'text-orange-400',
-    completion: 'text-green-400',
+    verified: 'text-fg-emerald-muted',
+    license: 'text-fg-sky-muted',
+    insurance: 'text-fg-amber-muted',
+    years: 'text-fg-purple-muted',
+    availability: 'text-fg-pink-muted',
+    response: 'text-fg-cyan-muted',
+    jobs: 'text-fg-orange-muted',
+    completion: 'text-fg-green-muted',
   };
 
   return (
@@ -142,7 +142,7 @@ const TrustSignals: React.FC<TrustSignalsProps> = ({ helper }) => {
             <p className="text-xs text-gray-500 font-medium mb-0.5">
               {signal.label}
             </p>
-            <p className="text-sm text-gray-300 truncate">
+            <p className="text-sm text-fg-gray truncate">
               {signal.value}
             </p>
           </div>

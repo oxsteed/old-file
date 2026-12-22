@@ -15,7 +15,7 @@ const SortControls: React.FC<SortControlsProps> = ({ value, onChange, resultCoun
 
   return (
     <div className="flex items-center justify-between gap-3">
-      <p className="text-sm text-gray-400 flex-shrink-0">
+      <p className="text-sm text-fg-gray-muted flex-shrink-0">
         <span className="font-semibold text-white">{resultCount}</span>{' '}
         {t('toolRentalsDir.toolsLabel', { count: resultCount })}
       </p>

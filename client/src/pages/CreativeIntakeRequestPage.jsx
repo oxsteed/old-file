@@ -233,7 +233,7 @@ export default function CreativeIntakeRequestPage() {
                 <option value="message">{t('creativeIntakePage.form.contactChannel.options.message')}</option>
               </select>
             </div>
-            <div className="mt-4 rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-4 text-sm text-gray-300">
+            <div className="mt-4 rounded-2xl border border-gray-800 bg-gray-950/70 px-4 py-4 text-sm text-fg-gray">
               <p><strong>{t('creativeIntakePage.form.labels.revisionPolicy')}</strong> {workspace?.settings?.revision_policy || configuredFallback}</p>
               <p className="mt-3"><strong>{t('creativeIntakePage.form.labels.approvalPolicy')}</strong> {workspace?.settings?.approval_policy || configuredFallback}</p>
             </div>

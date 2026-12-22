@@ -60,15 +60,15 @@ const EVENT_FILTER_BY_SOURCE = {
 };
 
 const PAYMENT_STATUS_STYLES = {
-  requested: 'bg-yellow-500/15 text-yellow-400',
-  viewed: 'bg-blue-500/15 text-blue-400',
-  processor_pending: 'bg-blue-500/15 text-blue-400',
-  authorized: 'bg-blue-500/15 text-blue-400',
-  confirmed: 'bg-emerald-500/15 text-emerald-400',
-  settled: 'bg-emerald-500/15 text-emerald-400',
-  cancelled: 'bg-gray-500/15 text-gray-400',
-  expired: 'bg-gray-500/15 text-gray-400',
-  failed: 'bg-red-500/15 text-red-400',
+  requested: 'bg-yellow-500/15 text-fg-yellow-muted',
+  viewed: 'bg-blue-500/15 text-fg-blue-muted',
+  processor_pending: 'bg-blue-500/15 text-fg-blue-muted',
+  authorized: 'bg-blue-500/15 text-fg-blue-muted',
+  confirmed: 'bg-emerald-500/15 text-fg-emerald-muted',
+  settled: 'bg-emerald-500/15 text-fg-emerald-muted',
+  cancelled: 'bg-gray-500/15 text-fg-gray-muted',
+  expired: 'bg-gray-500/15 text-fg-gray-muted',
+  failed: 'bg-red-500/15 text-fg-red-muted',
 };
 
 // Exponent-correct money (D-2197): minor units are scaled by the
@@ -95,7 +95,7 @@ function eventFilterKey(event) {
 function ActivityIcon({ event }) {
   const Icon = EVENT_ICONS[event.source] || EVENT_ICONS[event.type] || Activity;
   return (
-    <div className="w-11 h-11 rounded-2xl bg-orange-500/10 text-orange-400 flex items-center justify-center shrink-0">
+    <div className="w-11 h-11 rounded-2xl bg-orange-500/10 text-fg-orange-muted flex items-center justify-center shrink-0">
       <Icon size={18} />
     </div>
   );
@@ -110,7 +110,7 @@ function StatCard({ label, value, hint, icon: Icon }) {
           <div className="mt-2 text-2xl font-semibold ox-activity-strong">{value}</div>
         </div>
         {Icon && (
-          <div className="w-10 h-10 rounded-2xl bg-orange-500/10 text-orange-400 flex items-center justify-center">
+          <div className="w-10 h-10 rounded-2xl bg-orange-500/10 text-fg-orange-muted flex items-center justify-center">
             <Icon size={18} />
           </div>
         )}
@@ -322,7 +322,7 @@ function PaymentRequestCard({ request, onConfirm, currentUserId }) {
   return (
     <article className="rounded-2xl border ox-activity-border ox-activity-panelbg p-4 shadow-sm">
       <div className="flex gap-3">
-        <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 text-emerald-400 flex items-center justify-center shrink-0">
+        <div className="w-11 h-11 rounded-2xl bg-emerald-500/10 text-fg-emerald-muted flex items-center justify-center shrink-0">
           <Wallet size={18} />
         </div>
         <div className="min-w-0 flex-1">
@@ -346,7 +346,7 @@ function PaymentRequestCard({ request, onConfirm, currentUserId }) {
               </span>
             )}
             {confirmed && (
-              <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-300">
+              <span className="inline-flex items-center rounded-full bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-fg-emerald">
                 {t('activity.confirmedInApp')}
               </span>
             )}
@@ -411,7 +411,7 @@ function PaymentRequestCard({ request, onConfirm, currentUserId }) {
                 <p className="text-sm ox-activity-faint">{t('activity.historyLoading')}</p>
               )}
               {auditError && !auditLoading && (
-                <p className="text-sm text-red-400">{auditError}</p>
+                <p className="text-sm text-fg-red-muted">{auditError}</p>
               )}
               {!auditLoading && !auditError && (
                 <AuditTimeline events={auditEvents} request={request} t={t} i18n={i18n} />
@@ -687,7 +687,7 @@ export default function ActivityPage() {
         <section className="ox-activity-panel mb-6 rounded-2xl border p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
             <div className="ox-activity-body flex items-center gap-2 text-sm font-semibold">
-              <Filter size={15} className="text-orange-400" />
+              <Filter size={15} className="text-fg-orange-muted" />
               {t('activity.filterActivity')}
             </div>
             <label className="ox-activity-search flex min-h-[44px] w-full items-center gap-2 rounded-full border px-4 sm:w-80">
@@ -787,7 +787,7 @@ export default function ActivityPage() {
                     {t('activity.paymentDescription')}
                   </p>
                 </div>
-                <Wallet size={18} className="text-orange-400" />
+                <Wallet size={18} className="text-fg-orange-muted" />
               </div>
 
               <div className="mt-4 space-y-3">
@@ -810,20 +810,20 @@ export default function ActivityPage() {
 
             <div className="ox-activity-panel rounded-3xl border p-5">
               <div className="ox-activity-strong flex items-center gap-2 text-sm font-semibold">
-                <Clock3 size={16} className="text-orange-400" />
+                <Clock3 size={16} className="text-fg-orange-muted" />
                 {t('activity.coverageTitle')}
               </div>
               <ul className="ox-activity-muted mt-4 space-y-3 text-sm">
                 <li className="flex gap-2">
-                  <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-400" />
+                  <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-fg-emerald-muted" />
                   {t('activity.coverageFeed')}
                 </li>
                 <li className="flex gap-2">
-                  <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-400" />
+                  <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-fg-emerald-muted" />
                   {t('activity.coverageConfirmations')}
                 </li>
                 <li className="flex gap-2">
-                  <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-emerald-400" />
+                  <CheckCircle2 size={15} className="mt-0.5 shrink-0 text-fg-emerald-muted" />
                   {t('activity.coverageProof')}
                 </li>
               </ul>

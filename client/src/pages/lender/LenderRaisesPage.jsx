@@ -33,8 +33,8 @@ export default function LenderRaisesPage() {
           {raises.map((r) => (
             <li key={r.id} className="rounded-xl border border-gray-700 bg-gray-900 p-4">
               <h2 className="text-lg font-semibold text-white">{r.title}</h2>
-              <p className="text-sm text-gray-400">{formatUsdCents(r.funded_cents)} / {formatUsdCents(r.goal_cents)}</p>
-              <Link className="mt-2 inline-block text-orange-300" to={`/lender/raises/${r.id}`}>{t('lender.dashboard.openRaise')}</Link>
+              <p className="text-sm text-fg-gray-muted">{formatUsdCents(r.funded_cents)} / {formatUsdCents(r.goal_cents)}</p>
+              <Link className="mt-2 inline-block text-fg-orange" to={`/lender/raises/${r.id}`}>{t('lender.dashboard.openRaise')}</Link>
             </li>
           ))}
         </ul>

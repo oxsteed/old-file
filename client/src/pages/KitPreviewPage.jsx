@@ -98,27 +98,27 @@ export default function KitPreviewPage() {
         ) : notFound || !preview ? (
           <div className="bg-gray-900 rounded-2xl p-6 space-y-3">
             <h1 className="text-xl font-bold text-white">{t('kitPreview.notFoundTitle')}</h1>
-            <p className="text-sm text-gray-400">{t('kitPreview.notFoundBody')}</p>
-            <Link to="/products" className="inline-block text-sm font-semibold text-orange-400 hover:text-orange-300">
+            <p className="text-sm text-fg-gray-muted">{t('kitPreview.notFoundBody')}</p>
+            <Link to="/products" className="inline-block text-sm font-semibold text-fg-orange-muted hover:text-fg-orange">
               {t('kitPreview.browseProducts')}
             </Link>
           </div>
         ) : (
           <div className="bg-gray-900 rounded-2xl p-6 space-y-5">
             {loadError && (
-              <p className="text-sm text-red-400">{loadError}</p>
+              <p className="text-sm text-fg-red-muted">{loadError}</p>
             )}
             <div>
               <h1 className="text-2xl font-bold text-white">{preview.name}</h1>
               {preview.skillName && (
-                <p className="text-xs text-gray-400 mt-1">{preview.skillName}</p>
+                <p className="text-xs text-fg-gray-muted mt-1">{preview.skillName}</p>
               )}
               {preview.description && (
-                <p className="text-sm text-gray-300 mt-2">{preview.description}</p>
+                <p className="text-sm text-fg-gray mt-2">{preview.description}</p>
               )}
             </div>
             <div className="flex flex-wrap items-center gap-3 text-sm">
-              <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${preview.paused ? 'bg-yellow-500/15 text-yellow-400' : preview.availability === 'full' ? 'bg-emerald-500/15 text-emerald-400' : preview.availability === 'partial' ? 'bg-yellow-500/15 text-yellow-400' : 'bg-red-500/15 text-red-400'}`}>
+              <span className={`inline-block px-2 py-0.5 rounded-full text-[11px] font-semibold ${preview.paused ? 'bg-yellow-500/15 text-fg-yellow-muted' : preview.availability === 'full' ? 'bg-emerald-500/15 text-fg-emerald-muted' : preview.availability === 'partial' ? 'bg-yellow-500/15 text-fg-yellow-muted' : 'bg-red-500/15 text-fg-red-muted'}`}>
                 {availabilityLabel}
               </span>
               <span className="font-semibold text-white">
@@ -126,7 +126,7 @@ export default function KitPreviewPage() {
               </span>
             </div>
             {preview.paused && (
-              <p className="text-sm text-yellow-400 bg-yellow-500/10 rounded-lg px-3 py-2">
+              <p className="text-sm text-fg-yellow-muted bg-yellow-500/10 rounded-lg px-3 py-2">
                 {preview.pauseReason
                   ? t('kitPreview.pausedWithReason', { reason: preview.pauseReason })
                   : t('kitPreview.pausedBanner')}
@@ -149,7 +149,7 @@ export default function KitPreviewPage() {
                   <tbody className="divide-y divide-gray-800">
                     {preview.items.map((line) => (
                       <tr key={line.productId}>
-                        <td className="py-2.5 pr-4 text-gray-200">
+                        <td className="py-2.5 pr-4 text-fg-gray-strong">
                           {line.name || t('kitPreview.unknownProduct')}
                           {line.substitution && (
                             <span className="block text-xs text-gray-500 mt-0.5">
@@ -166,14 +166,14 @@ export default function KitPreviewPage() {
                             </span>
                           )}
                         </td>
-                        <td className="py-2.5 pr-4 text-gray-300">{line.quantity}</td>
-                        <td className="py-2.5 pr-4 text-gray-300">
+                        <td className="py-2.5 pr-4 text-fg-gray">{line.quantity}</td>
+                        <td className="py-2.5 pr-4 text-fg-gray">
                           {line.effectiveUnitPriceCents == null ? '—' : formatCents(line.effectiveUnitPriceCents, { currency: line.effectiveCurrency || line.currency })}
                         </td>
                         <td className="py-2.5 pr-4 font-semibold text-white">
                           {line.effectiveLineTotalCents == null ? '—' : formatCents(line.effectiveLineTotalCents, { currency: line.effectiveCurrency || line.currency })}
                         </td>
-                        <td className="py-2.5 text-gray-300">
+                        <td className="py-2.5 text-fg-gray">
                           {/* Slice 7a (D-876): a paused line reads as paused, never silently unavailable. */}
                           {line.paused
                             ? t('kitPreview.paused')
@@ -188,7 +188,7 @@ export default function KitPreviewPage() {
               </div>
             )}
             {preview.availability !== 'full' && preview.fallbackLabel && (
-              <p className="text-sm text-yellow-400 bg-yellow-500/10 rounded-lg px-3 py-2">
+              <p className="text-sm text-fg-yellow-muted bg-yellow-500/10 rounded-lg px-3 py-2">
                 {preview.fallbackProgramType
                   ? t('kitPreview.fallbackWithProgram', { label: preview.fallbackLabel, programType: preview.fallbackProgramType })
                   : preview.fallbackLabel}
@@ -196,7 +196,7 @@ export default function KitPreviewPage() {
             )}
             <div className="flex flex-wrap items-center gap-3">
               {buyError && (
-                <p className="w-full text-sm text-red-400">{buyError}</p>
+                <p className="w-full text-sm text-fg-red-muted">{buyError}</p>
               )}
               {user ? (
                 <button
@@ -215,7 +215,7 @@ export default function KitPreviewPage() {
                   {t('kitPreview.signInToBuy')}
                 </Link>
               )}
-              <Link to="/products" className="inline-block text-sm font-semibold text-orange-400 hover:text-orange-300">
+              <Link to="/products" className="inline-block text-sm font-semibold text-fg-orange-muted hover:text-fg-orange">
                 {t('kitPreview.browseProducts')}
               </Link>
             </div>

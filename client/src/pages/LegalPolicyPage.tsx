@@ -215,15 +215,15 @@ export default function LegalPolicyPage({
         { name: 'Home', url: `${getPublicSiteUrl()}/` },
         { name: t(pk('title')), url: `${getPublicSiteUrl()}${typeof window !== 'undefined' ? window.location.pathname : ''}` },
       ])} />}
-      <div className="min-h-screen bg-gray-950 text-gray-300 flex flex-col">
+      <div className="min-h-screen bg-gray-950 text-fg-gray flex flex-col">
         <div className="bg-gradient-to-r from-orange-600/20 via-orange-500/10 to-transparent border-b border-gray-800">
           <div className="max-w-4xl mx-auto px-4 py-10 flex items-center gap-4">
             <div className="bg-orange-500/20 p-3 rounded-xl">
-              <HeroIcon className="w-8 h-8 text-orange-400" />
+              <HeroIcon className="w-8 h-8 text-fg-orange-muted" />
             </div>
             <div>
               <h1 className="text-3xl font-bold text-white">{t(pk('title'))}</h1>
-              <p className="text-gray-400 text-sm mt-1">{updatedLabel || t(pk('lastUpdated'))}</p>
+              <p className="text-fg-gray-muted text-sm mt-1">{updatedLabel || t(pk('lastUpdated'))}</p>
               {i18n.language !== 'en' && (
                 <p className="text-gray-500 text-xs mt-2 max-w-xl">
                   {t(pk('translationDisclaimer'))}
@@ -248,7 +248,7 @@ export default function LegalPolicyPage({
                     key={id}
                     href={`#${sectionAnchorPrefix}-${id}`}
                     onClick={(event) => handleTocClick(event, id)}
-                    className="text-gray-400 hover:text-orange-400" data-track="ui.c56180cb05.1"
+                    className="text-fg-gray-muted hover:text-fg-orange-muted" data-track="ui.c56180cb05.1"
                   >
                     {label}
                   </a>

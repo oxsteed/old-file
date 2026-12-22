@@ -104,7 +104,7 @@ function ReviewCard({ review, onSaved }) {
           type="button"
           onClick={toggleTranscript}
           aria-expanded={transcriptOpen}
-          className="text-sm font-medium text-orange-400 underline-offset-2 hover:underline focus:outline-none focus:ring-2 focus:ring-orange-400"
+          className="text-sm font-medium text-fg-orange-muted underline-offset-2 hover:underline focus:outline-none focus:ring-2 focus:ring-orange-400"
         >
           {transcriptOpen ? t('adminSupportQA.hideConversation') : t('adminSupportQA.viewConversation')}
         </button>
@@ -259,7 +259,7 @@ export default function SupportQAReviews() {
       <div className="flex flex-col gap-6">
         <div className="flex flex-col justify-between gap-4 md:flex-row md:items-end">
           <div>
-            <div className="flex items-center gap-2 text-sm font-medium text-orange-300"><ClipboardCheck size={16} /> {t('adminSupportQA.eyebrow')}</div>
+            <div className="flex items-center gap-2 text-sm font-medium text-fg-orange"><ClipboardCheck size={16} /> {t('adminSupportQA.eyebrow')}</div>
             <h1 className="mt-2 text-3xl font-semibold text-gray-900 dark:text-white">{t('adminSupportQA.title')}</h1>
             <p className="mt-2 max-w-2xl text-sm leading-6 text-gray-600 dark:text-gray-400">{t('adminSupportQA.description')}</p>
           </div>
@@ -288,7 +288,7 @@ export default function SupportQAReviews() {
             />
           </div>
           {loading ? (
-            <div className="flex min-h-48 items-center justify-center"><RefreshCw className="animate-spin text-orange-400" /></div>
+            <div className="flex min-h-48 items-center justify-center"><RefreshCw className="animate-spin text-fg-orange-muted" /></div>
           ) : reviews.length === 0 ? (
             <SupportEmptyState icon={ClipboardCheck} title={status === 'pending' ? t('adminSupportQA.emptyPending') : t('adminSupportQA.emptyOther')} body={t('adminSupportQA.emptyBody')} />
           ) : (

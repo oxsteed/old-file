@@ -131,7 +131,7 @@ const GallerySection: React.FC<GallerySectionProps> = ({ images, bare = false })
               className="max-h-[72vh] max-w-full rounded-xl object-contain shadow-2xl"
             />
             {images[lightboxIndex].caption && (
-              <p className="text-gray-400 text-sm text-center">
+              <p className="text-fg-gray-muted text-sm text-center">
                 {images[lightboxIndex].caption}
               </p>
             )}

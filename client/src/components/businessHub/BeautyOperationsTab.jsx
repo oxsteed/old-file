@@ -61,7 +61,7 @@ function Card({ label, value, hint }) {
     <div className="rounded-3xl border border-gray-800 bg-gray-950/70 p-4">
       <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{label}</p>
       <p className="mt-2 text-3xl font-semibold text-white">{value}</p>
-      {hint ? <p className="mt-1 text-sm text-gray-400">{hint}</p> : null}
+      {hint ? <p className="mt-1 text-sm text-fg-gray-muted">{hint}</p> : null}
     </div>
   );
 }
@@ -72,7 +72,7 @@ function Section({ title, subtitle, actions, children }) {
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <h3 className="text-lg font-semibold text-white">{title}</h3>
-          {subtitle ? <p className="mt-1 text-sm leading-6 text-gray-400">{subtitle}</p> : null}
+          {subtitle ? <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{subtitle}</p> : null}
         </div>
         {actions}
       </div>
@@ -84,7 +84,7 @@ function Section({ title, subtitle, actions, children }) {
 function Input({ label, children, wide = false }) {
   return (
     <label className={`${wide ? 'md:col-span-2' : ''} block`}>
-      <span className="mb-1.5 block text-sm font-medium text-gray-200">{label}</span>
+      <span className="mb-1.5 block text-sm font-medium text-fg-gray-strong">{label}</span>
       {children}
     </label>
   );
@@ -205,11 +205,11 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
       <section className="rounded-[32px] border border-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(244,114,182,0.16),_transparent_36%),linear-gradient(135deg,rgba(24,24,27,0.98),rgba(39,39,42,0.96))] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.24)] sm:p-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
-            <span className="inline-flex rounded-full border border-pink-400/25 bg-pink-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-pink-100">
+            <span className="inline-flex rounded-full border border-pink-400/25 bg-pink-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-pink-strong">
               {copy('label')}
             </span>
             <h2 className="mt-4 text-3xl font-semibold text-white">{copy('title')}</h2>
-            <p className="mt-3 text-sm leading-7 text-gray-300">
+            <p className="mt-3 text-sm leading-7 text-fg-gray">
               {copy('description')}
             </p>
           </div>
@@ -239,12 +239,12 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-gray-300">{item.template_slug}</span>
-                      <span className="rounded-full bg-pink-400/10 px-2.5 py-1 text-[11px] font-semibold text-pink-200">{item.workflow_stage}</span>
-                      <span className="rounded-full bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-amber-200">{item.client_segment}</span>
+                      <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{item.template_slug}</span>
+                      <span className="rounded-full bg-pink-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-pink-strong">{item.workflow_stage}</span>
+                      <span className="rounded-full bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-amber-strong">{item.client_segment}</span>
                     </div>
                     <p className="mt-2 text-sm font-semibold text-white">{item.desired_service}</p>
-                    <p className="mt-1 text-sm text-gray-400">
+                    <p className="mt-1 text-sm text-fg-gray-muted">
                       {item.desired_look || copy('noLookNotes')}{item.preferred_staff ? ` · ${copy('prefers')} ${item.preferred_staff}` : ''}{item.contact_name ? ` · ${item.contact_name}` : ''}
                     </p>
                   </div>
@@ -255,7 +255,7 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
                 </div>
               </div>
             ))}
-            {intakeRequests.length === 0 ? <p className="text-sm text-gray-400">{copy('noIntakes')}</p> : null}
+            {intakeRequests.length === 0 ? <p className="text-sm text-fg-gray-muted">{copy('noIntakes')}</p> : null}
           </div>
         </Section>
 
@@ -267,15 +267,15 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
           <div className="space-y-4">
             <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{copy('consultationQueue')}</p>
-              <p className="mt-2 text-sm text-gray-300">{copy('consultationQueueHint', { count: groupedIntakes.consult.length })}</p>
+              <p className="mt-2 text-sm text-fg-gray">{copy('consultationQueueHint', { count: groupedIntakes.consult.length })}</p>
             </div>
             <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{copy('prepAndVisit')}</p>
-              <p className="mt-2 text-sm text-gray-300">{copy('prepAndVisitHint', { count: groupedIntakes.prep.length })}</p>
+              <p className="mt-2 text-sm text-fg-gray">{copy('prepAndVisitHint', { count: groupedIntakes.prep.length })}</p>
             </div>
             <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{copy('followUpAndRebook')}</p>
-              <p className="mt-2 text-sm text-gray-300">{copy('followUpAndRebookHint', { count: groupedIntakes.followUp.length })}</p>
+              <p className="mt-2 text-sm text-fg-gray">{copy('followUpAndRebookHint', { count: groupedIntakes.followUp.length })}</p>
             </div>
           </div>
         </Section>
@@ -327,9 +327,9 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-white">{item.package_name}</p>
-                      <span className="rounded-full bg-pink-400/10 px-2.5 py-1 text-[11px] font-semibold text-pink-200">{item.package_type}</span>
+                      <span className="rounded-full bg-pink-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-pink-strong">{item.package_type}</span>
                     </div>
-                    {item.description ? <p className="mt-1 text-sm text-gray-400">{item.description}</p> : null}
+                    {item.description ? <p className="mt-1 text-sm text-fg-gray-muted">{item.description}</p> : null}
                     <p className="mt-2 text-sm font-semibold text-white">{formatMoney((item.price_cents || 0) / 100, { currency })}</p>
                   </div>
                   <div className="flex gap-2">
@@ -375,10 +375,10 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-white">{item.title}</p>
-                      <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-gray-300">{item.record_type}</span>
-                      <span className="rounded-full bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-amber-200">{item.status}</span>
+                      <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{item.record_type}</span>
+                      <span className="rounded-full bg-amber-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-amber-strong">{item.status}</span>
                     </div>
-                    {item.notes ? <p className="mt-1 text-sm text-gray-400">{item.notes}</p> : null}
+                    {item.notes ? <p className="mt-1 text-sm text-fg-gray-muted">{item.notes}</p> : null}
                   </div>
                   <div className="flex gap-2">
                     <button className="bh-btn sm" type="button" onClick={() => {
@@ -409,15 +409,15 @@ export default function BeautyOperationsTab({ businessId, workspace, currency = 
       >
         <div className="space-y-3">
           {upcomingAppointments.length === 0 ? (
-            <p className="text-sm text-gray-400">{copy('noUpcoming')}</p>
+            <p className="text-sm text-fg-gray-muted">{copy('noUpcoming')}</p>
           ) : upcomingAppointments.map((item) => (
             <div key={item.id} className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-3">
               <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
                 <div>
                   <p className="text-sm font-semibold text-white">{item.service_name || copy('appointment')}</p>
-                  <p className="text-sm text-gray-400">{item.customer_name || copy('guestClient')} · {new Date(item.start_time).toLocaleString()}</p>
+                  <p className="text-sm text-fg-gray-muted">{item.customer_name || copy('guestClient')} · {new Date(item.start_time).toLocaleString()}</p>
                 </div>
-                <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-gray-300">{item.status}</span>
+                <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{item.status}</span>
               </div>
             </div>
           ))}

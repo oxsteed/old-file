@@ -98,11 +98,11 @@ export default function SiteLinksPage() {
       <div className="flex items-start justify-between mb-8">
         <div>
           <h1 className="text-white font-bold text-3xl mb-2 flex items-center gap-2">
-            <Link2 size={28} className="text-orange-400" />
+            <Link2 size={28} className="text-fg-orange-muted" />
             {t('siteLinks.pageTitle')}
           </h1>
-          <p className="text-gray-400 text-sm">{t('siteLinks.pageSubtitle')}</p>
-          <p className="text-gray-400 text-sm mt-1">{t('siteLinks.clearHint')}</p>
+          <p className="text-fg-gray-muted text-sm">{t('siteLinks.pageSubtitle')}</p>
+          <p className="text-fg-gray-muted text-sm mt-1">{t('siteLinks.clearHint')}</p>
         </div>
       </div>
 
@@ -111,7 +111,7 @@ export default function SiteLinksPage() {
           const status = fieldStatus[field.key] || 'idle';
           return (
             <div key={field.key}>
-              <label className="block text-gray-400 text-sm mb-2">{t(`siteLinks.${field.labelKey}`)}</label>
+              <label className="block text-fg-gray-muted text-sm mb-2">{t(`siteLinks.${field.labelKey}`)}</label>
               <div className="flex items-center gap-2">
                 <input
                   type="url"
@@ -132,13 +132,13 @@ export default function SiteLinksPage() {
                 </button>
               </div>
               {status === 'saved' && (
-                <p className="text-green-400 text-xs mt-2 flex items-center gap-1">
+                <p className="text-fg-green-muted text-xs mt-2 flex items-center gap-1">
                   <CheckCircle size={14} />
                   {t('siteLinks.savedSuccessfully')}
                 </p>
               )}
               {status === 'error' && (
-                <p className="text-red-400 text-xs mt-2 flex items-center gap-1">
+                <p className="text-fg-red-muted text-xs mt-2 flex items-center gap-1">
                   <AlertCircle size={14} />
                   {fieldErrors[field.key] || t('siteLinks.saveError')}
                 </p>

@@ -41,7 +41,7 @@ function RemoveModal({ item, type, onConfirm, onClose }) {
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60">
       <div className="bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-xl p-6 w-full max-w-md shadow-2xl">
         <div className="flex items-center gap-3 mb-4">
-          <AlertCircle className="text-red-400 shrink-0" size={20} />
+          <AlertCircle className="text-fg-red-muted shrink-0" size={20} />
           <h2 className="text-gray-900 dark:text-white font-semibold text-lg">{title}</h2>
         </div>
 
@@ -64,7 +64,7 @@ function RemoveModal({ item, type, onConfirm, onClose }) {
 
         <form onSubmit={handleSubmit}>
           <label className="block text-sm text-gray-600 dark:text-gray-400 mb-1">
-            {t('adminContentRemovals.reasonLabel')} <span className="text-red-400">*</span>
+            {t('adminContentRemovals.reasonLabel')} <span className="text-fg-red-muted">*</span>
             <span className="text-gray-500 font-normal"> {t('adminContentRemovals.reasonAuditNote')}</span>
           </label>
           <textarea
@@ -75,7 +75,7 @@ function RemoveModal({ item, type, onConfirm, onClose }) {
             placeholder={t('adminContentRemovals.reasonPlaceholder')}
             autoFocus
           />
-          {err && <p className="text-red-400 text-sm mt-1">{err}</p>}
+          {err && <p className="text-fg-red-muted text-sm mt-1">{err}</p>}
           <div className="flex gap-3 mt-4">
             <button type="submit" disabled={saving}
               className="flex-1 bg-red-600 hover:bg-red-700 disabled:opacity-50 text-white py-2 rounded-lg text-sm font-medium">
@@ -284,9 +284,9 @@ export default function ContentRemovals() {
                   <td className="px-4 py-3 text-gray-900 dark:text-white">${Number(item.amount).toFixed(2)}</td>
                   <td className="px-4 py-3">
                     <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
-                      item.status === 'removed'  ? 'bg-red-500/20 text-red-400' :
-                      item.status === 'accepted' ? 'bg-green-500/20 text-green-400' :
-                      item.status === 'pending'  ? 'bg-yellow-500/20 text-yellow-400' :
+                      item.status === 'removed'  ? 'bg-red-500/20 text-fg-red-muted' :
+                      item.status === 'accepted' ? 'bg-green-500/20 text-fg-green-muted' :
+                      item.status === 'pending'  ? 'bg-yellow-500/20 text-fg-yellow-muted' :
                       'bg-gray-500/20 text-gray-600 dark:text-gray-400'
                     }`}>
                       {t(`adminContentRemovals.status${String(item.status).charAt(0).toUpperCase()}${String(item.status).slice(1)}`, { defaultValue: item.status })}
@@ -301,13 +301,13 @@ export default function ContentRemovals() {
                         the button is hidden here so the UI cannot offer it. */}
                     {item.status !== 'removed' && item.status !== 'accepted' && (
                       <button onClick={() => setModal({ item, type: 'bids' })}
-                        className="flex items-center gap-1 text-red-400 hover:text-red-300 text-xs font-medium">
+                        className="flex items-center gap-1 text-fg-red-muted hover:text-fg-red text-xs font-medium">
                         <Trash2 size={13} /> {t('adminContentRemovals.remove')}
                       </button>
                     )}
                     {item.status === 'accepted' && (
                       <span
-                        className="text-amber-500/80 text-xs italic"
+                        className="text-fg-amber-muted/80 text-xs italic"
                         title={t('adminContentRemovals.acceptedBidHint', { defaultValue: 'Accepted bids cannot be removed. Cancel the job through the cancellation flow instead.' })}
                       >
                         {t('adminContentRemovals.acceptedBidProtected', { defaultValue: 'Protected — cancel the job instead' })}
@@ -347,7 +347,7 @@ export default function ContentRemovals() {
                     <p className="text-gray-700 dark:text-gray-300">{item.reviewer_name}</p>
                     <p className="text-gray-500 text-xs">→ {item.reviewee_name}</p>
                   </td>
-                  <td className="px-4 py-3 text-yellow-400 text-sm">
+                  <td className="px-4 py-3 text-fg-yellow-muted text-sm">
                     {'★'.repeat(item.rating)}{'☆'.repeat(5 - item.rating)}
                   </td>
                   <td className="px-4 py-3 text-gray-600 dark:text-gray-400 max-w-[200px] truncate text-xs italic">
@@ -355,18 +355,18 @@ export default function ContentRemovals() {
                   </td>
                   <td className="px-4 py-3">
                     <span className={`px-2 py-0.5 rounded-full text-xs ${
-                      item.is_public ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
+                      item.is_public ? 'bg-green-500/20 text-fg-green-muted' : 'bg-red-500/20 text-fg-red-muted'
                     }`}>{item.is_public ? t('adminContentRemovals.visibleBadge') : t('adminContentRemovals.hiddenBadge')}</span>
                   </td>
                   <td className="px-4 py-3">
                     {item.is_public ? (
                       <button onClick={() => setModal({ item, type: 'reviews' })}
-                        className="flex items-center gap-1 text-red-400 hover:text-red-300 text-xs font-medium">
+                        className="flex items-center gap-1 text-fg-red-muted hover:text-fg-red text-xs font-medium">
                         <Trash2 size={13} /> {t('adminContentRemovals.hide')}
                       </button>
                     ) : (
                       <button onClick={() => handleRestoreReview(item.id)}
-                        className="flex items-center gap-1 text-blue-400 hover:text-blue-300 text-xs font-medium">
+                        className="flex items-center gap-1 text-fg-blue-muted hover:text-fg-blue text-xs font-medium">
                         <RotateCcw size={13} /> {t('adminContentRemovals.restore')}
                       </button>
                     )}

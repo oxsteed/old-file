@@ -151,10 +151,10 @@ export default function DisputeResolve() {
       <h1 className="text-2xl font-bold text-white mb-2">
         {t('adminDisputeResolve.title')}
       </h1>
-      <p className="text-gray-400 text-sm mb-8">
+      <p className="text-fg-gray-muted text-sm mb-8">
         {t('adminDisputeResolve.job')}: <span className="text-white">{dispute.job_title}</span>
         {' '}· {t('adminDisputeResolve.amountAtStake')}:{' '}
-        <span className="text-orange-400 font-bold">
+        <span className="text-fg-orange-muted font-bold">
           ${parseFloat(dispute.job_amount || 0).toFixed(2)}
         </span>
       </p>
@@ -185,14 +185,14 @@ export default function DisputeResolve() {
                     <span className={`text-xs font-semibold capitalize
                                       px-2 py-0.5 rounded-full ${
                       item.submitter_role === 'client'
-                        ? 'bg-blue-900 text-blue-300'
+                        ? 'bg-blue-900 text-fg-blue'
                         : item.submitter_role === 'admin'
-                        ? 'bg-purple-900 text-purple-300'
-                        : 'bg-green-900 text-green-300'
+                        ? 'bg-purple-900 text-fg-purple'
+                        : 'bg-green-900 text-fg-green'
                     }`}>
                       {item.submitter_role}
                     </span>
-                    <span className="text-xs text-gray-400">
+                    <span className="text-xs text-fg-gray-muted">
                       {item.submitted_by_name}
                     </span>
                     <span className="text-xs text-gray-600 ml-auto">
@@ -201,8 +201,8 @@ export default function DisputeResolve() {
                     {/* Slice C item 28: per-evidence visibility. */}
                     <span className={`text-xs px-1.5 py-0.5 rounded-full ${
                       item.visibility === 'shared'
-                        ? 'bg-teal-900 text-teal-300'
-                        : 'bg-gray-700 text-gray-300'
+                        ? 'bg-teal-900 text-fg-teal'
+                        : 'bg-gray-700 text-fg-gray'
                     }`}>
                       {item.visibility === 'shared'
                         ? t('adminDisputeResolve.evidenceShared')
@@ -212,7 +212,7 @@ export default function DisputeResolve() {
                       type="button"
                       onClick={() => handleToggleVisibility(item)}
                       disabled={togglingVisibility === item.id}
-                      className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:opacity-50"
+                      className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:opacity-50"
                     >
                       {togglingVisibility === item.id
                         ? '...'
@@ -223,7 +223,7 @@ export default function DisputeResolve() {
                   </div>
 
                   {item.type === 'text' && (
-                    <p className="text-gray-200 leading-relaxed">
+                    <p className="text-fg-gray-strong leading-relaxed">
                       {item.content}
                     </p>
                   )}
@@ -233,7 +233,7 @@ export default function DisputeResolve() {
                        target="_blank"
                        rel="noopener noreferrer"
                        className="flex items-center gap-2 text-xs
-                                  text-orange-400 hover:text-orange-300
+                                  text-fg-orange-muted hover:text-fg-orange
                                   transition mt-1">
                       {item.type === 'image' ? '🖼' :
                        item.type === 'video' ? '🎥' : '📄'}{' '}
@@ -251,10 +251,10 @@ export default function DisputeResolve() {
           {/* Slice C item 27: reopen a resolved dispute with a reason. */}
           {dispute.status === 'resolved' && (
             <div className="bg-amber-950 border border-amber-800 rounded-2xl p-5 mb-4">
-              <h2 className="font-semibold text-amber-300 mb-2">
+              <h2 className="font-semibold text-fg-amber mb-2">
                 {t('adminDisputeResolve.reopenTitle')}
               </h2>
-              <p className="text-xs text-amber-200/70 mb-3">
+              <p className="text-xs text-fg-amber-strong/70 mb-3">
                 {t('adminDisputeResolve.reopenBody')}
               </p>
               <textarea
@@ -266,7 +266,7 @@ export default function DisputeResolve() {
                 className="w-full px-3 py-2.5 bg-gray-700 border border-gray-600 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:border-amber-500 resize-none mb-2"
               />
               {reopenError && (
-                <p className="text-xs text-red-400 mb-2">{reopenError}</p>
+                <p className="text-xs text-fg-red-muted mb-2">{reopenError}</p>
               )}
               <button
                 type="button"
@@ -302,7 +302,7 @@ export default function DisputeResolve() {
                 <p className="font-semibold text-white text-sm">
                   {t(`adminDisputeResolve.${opt.labelKey}`)}
                 </p>
-                <p className="text-xs text-gray-400 mt-0.5">
+                <p className="text-xs text-fg-gray-muted mt-0.5">
                   {t(`adminDisputeResolve.${opt.descriptionKey}`)}
                 </p>
               </label>
@@ -312,12 +312,12 @@ export default function DisputeResolve() {
             {resolution === 'split_resolution' && (
               <div>
                 <label className="block text-sm font-medium
-                                  text-gray-300 mb-1">
+                                  text-fg-gray mb-1">
                   {t('adminDisputeResolve.refundAmount')}
                 </label>
                 <div className="relative">
                   <span className="absolute left-3 top-1/2
-                                   -translate-y-1/2 text-gray-400">
+                                   -translate-y-1/2 text-fg-gray-muted">
                     $
                   </span>
                   <input
@@ -343,9 +343,9 @@ export default function DisputeResolve() {
             {/* Resolution notes */}
             <div>
               <label className="block text-sm font-medium
-                                text-gray-300 mb-1">
+                                text-fg-gray mb-1">
                 {t('adminDisputeResolve.notes')}
-                <span className="text-red-400 ml-1">*</span>
+                <span className="text-fg-red-muted ml-1">*</span>
               </label>
               <textarea
                 value={notes}
@@ -367,9 +367,9 @@ export default function DisputeResolve() {
                 read this; the notes above stay private to admins. */}
             <div>
               <label className="block text-sm font-medium
-                                text-gray-300 mb-1">
+                                text-fg-gray mb-1">
                 {t('adminDisputeResolve.summary')}
-                <span className="text-red-400 ml-1">*</span>
+                <span className="text-fg-red-muted ml-1">*</span>
               </label>
               <textarea
                 value={summary}
@@ -392,7 +392,7 @@ export default function DisputeResolve() {
 
             {formError && (
               <div className="bg-red-900 border border-red-700
-                              text-red-300 text-sm rounded-xl px-4 py-3">
+                              text-fg-red text-sm rounded-xl px-4 py-3">
                 {formError}
               </div>
             )}

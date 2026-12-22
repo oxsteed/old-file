@@ -43,12 +43,12 @@ export default function StatCard({
       </span>
     );
     if (delta > 0) return (
-      <span className="flex items-center gap-0.5 text-xs text-emerald-400">
+      <span className="flex items-center gap-0.5 text-xs text-fg-emerald-muted">
         <TrendingUp size={11} />+{format === 'currency' ? `$${(abs / 100).toFixed(2)}` : abs} {resolvedDeltaLabel}
       </span>
     );
     return (
-      <span className="flex items-center gap-0.5 text-xs text-red-400">
+      <span className="flex items-center gap-0.5 text-xs text-fg-red-muted">
         <TrendingDown size={11} />{format === 'currency' ? `-$${(abs / 100).toFixed(2)}` : `-${abs}`} {resolvedDeltaLabel}
       </span>
     );
@@ -62,17 +62,17 @@ export default function StatCard({
     } ${href ? 'hover:border-gray-300 dark:hover:border-gray-600 transition-colors cursor-pointer' : ''}`}>
       <div className="flex items-center justify-between">
         <p className={`text-xs font-medium uppercase tracking-wider ${
-          highlight ? 'text-orange-100' : 'text-gray-500 dark:text-gray-400'
+          highlight ? 'text-fg-orange-strong' : 'text-gray-500 dark:text-gray-400'
         }`}>
           {label}
         </p>
-        {Icon && <Icon size={14} className={highlight ? 'text-orange-200' : color} />}
+        {Icon && <Icon size={14} className={highlight ? 'text-fg-orange-strong' : color} />}
       </div>
       <p className={`text-2xl font-bold leading-tight ${highlight ? 'text-white' : 'text-gray-900 dark:text-white'}`}>
         {formatted}
       </p>
       {subtitle && (
-        <p className={`text-xs ${highlight ? 'text-orange-100' : 'text-gray-500'}`}>{subtitle}</p>
+        <p className={`text-xs ${highlight ? 'text-fg-orange-strong' : 'text-gray-500'}`}>{subtitle}</p>
       )}
       {deltaEl}
     </div>

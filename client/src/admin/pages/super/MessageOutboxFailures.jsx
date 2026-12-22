@@ -42,12 +42,12 @@ export default function MessageOutboxFailures() {
     <div className="mt-3 rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm" role="status">
       <div className="flex items-center justify-between gap-2">
         <button type="button" onClick={() => setOpen((v) => !v)} aria-expanded={open}
-          className="flex items-center gap-2 text-amber-300 font-medium text-start">
+          className="flex items-center gap-2 text-fg-amber font-medium text-start">
           <AlertTriangle size={16} aria-hidden="true" />
           {t('superConversations.outboxFailedCount', { count: data.total })}
         </button>
         <button type="button" disabled={busy} onClick={() => retry({ all: true })}
-          className="flex items-center gap-1 rounded-md bg-amber-500/20 px-2 py-1 text-amber-200 disabled:opacity-50">
+          className="flex items-center gap-1 rounded-md bg-amber-500/20 px-2 py-1 text-fg-amber-strong disabled:opacity-50">
           <RefreshCw size={14} aria-hidden="true" />
           {t('superConversations.outboxRetryAll')}
         </button>
@@ -55,12 +55,12 @@ export default function MessageOutboxFailures() {
       {open && (
         <ul className="mt-2 space-y-1 max-h-48 overflow-y-auto">
           {data.items.map((row) => (
-            <li key={row.id} className="flex items-center justify-between gap-2 text-gray-300">
+            <li key={row.id} className="flex items-center justify-between gap-2 text-fg-gray">
               <span className="truncate" title={row.last_error || ''}>
                 {t('superConversations.outboxRowLabel', { attempts: row.attempts, error: row.last_error || '-' })}
               </span>
               <button type="button" disabled={busy} onClick={() => retry({ ids: [row.id] })}
-                className="shrink-0 text-amber-300 underline disabled:opacity-50">
+                className="shrink-0 text-fg-amber underline disabled:opacity-50">
                 {t('superConversations.outboxRetryOne')}
               </button>
             </li>

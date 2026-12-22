@@ -203,21 +203,21 @@ export default function SupportShiftsManager() {
             label: t('adminSupportShifts.statCapacity'),
             value: totalCapacity,
             detail: t('adminSupportShifts.statCapacityDetail'),
-            tone: 'text-orange-300',
+            tone: 'text-fg-orange',
           },
           {
             icon: Clock,
             label: t('adminSupportShifts.statCoverage'),
             value: shifts.length ? t('adminSupportShifts.coverageScheduled') : t('adminSupportShifts.coverageUnset'),
             detail: shifts.length ? t('adminSupportShifts.coverageScheduledDetail') : t('adminSupportShifts.coverageUnsetDetail'),
-            tone: 'text-blue-300',
+            tone: 'text-fg-blue',
           },
           {
             icon: Calendar,
             label: t('adminSupportShifts.statWorkweek'),
             value: t('adminSupportShifts.workweekValue'),
             detail: t('adminSupportShifts.workweekDetail'),
-            tone: 'text-green-300',
+            tone: 'text-fg-green',
           },
         ]}
       />
@@ -268,7 +268,7 @@ export default function SupportShiftsManager() {
                     <button
                       onClick={() => handleDelete(shift.id)}
                       aria-label={t('adminSupportShifts.deleteShiftAria', { name: shift.name })}
-                      className="rounded-xl border border-red-900/40 bg-red-950/30 p-2 text-red-400 transition hover:bg-red-900/30"
+                      className="rounded-xl border border-red-900/40 bg-red-950/30 p-2 text-fg-red-muted transition hover:bg-red-900/30"
                     >
                       <Trash2 size={15} />
                     </button>
@@ -349,7 +349,7 @@ export default function SupportShiftsManager() {
                         })}
                         className={`rounded-full border px-3 py-2 text-sm capitalize transition ${
                           selected
-                            ? 'border-orange-500/30 bg-orange-500/10 text-orange-300'
+                            ? 'border-orange-500/30 bg-orange-500/10 text-fg-orange'
                             : 'border-gray-300 dark:border-gray-700 bg-gray-50 dark:bg-gray-950 text-gray-600 dark:text-gray-400 hover:border-gray-300 dark:hover:border-gray-600'
                         }`}
                       >

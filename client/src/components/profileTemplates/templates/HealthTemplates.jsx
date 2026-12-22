@@ -68,7 +68,7 @@ export function FitnessProTemplate({ profileData }) {
           <div className="flex flex-wrap gap-2">
             {specialties.map(s => (
               <SpecialtyPill key={s} label={s}
-                pillClass="text-red-300 font-semibold text-xs bg-red-950 border border-red-900" />
+                pillClass="text-fg-red font-semibold text-xs bg-red-950 border border-red-900" />
             ))}
           </div>
         </section>
@@ -87,7 +87,7 @@ export function FitnessProTemplate({ profileData }) {
               {services.map(s => (
                 <div key={s.id} className="rounded-xl p-4"
                   style={{ background: '#1a1a1a', border: '1px solid #222' }}>
-                  {s.popular && <span className="text-xs font-bold text-red-400 uppercase block mb-1">Most Popular</span>}
+                  {s.popular && <span className="text-xs font-bold text-fg-red-muted uppercase block mb-1">Most Popular</span>}
                   <p className="font-bold">{s.name}</p>
                   {s.description && <p className="text-xs text-gray-500 mt-1">{s.description}</p>}
                   {s.price > 0 && <p className="text-sm font-black mt-2" style={{ color: '#ef4444' }}>${s.price.toFixed(0)}/{s.priceUnit}</p>}
@@ -122,16 +122,16 @@ export function FitnessProTemplate({ profileData }) {
         )}
 
         {helper.badges.length > 0 && (
-          <BadgeList badges={helper.badges} badgeClass="bg-red-950 text-red-300 border border-red-900" />
+          <BadgeList badges={helper.badges} badgeClass="bg-red-950 text-fg-red border border-red-900" />
         )}
 
         <div className="rounded-2xl p-5 flex flex-wrap gap-4 items-center justify-between"
           style={{ background: '#ef4444' }}>
           <div>
             <p className="font-black text-lg">Ready to Transform?</p>
-            <p className="text-red-100 text-sm">Book your first session today</p>
+            <p className="text-fg-red-strong text-sm">Book your first session today</p>
           </div>
-          <ContactRow phone={phone} website={website} linkClass="text-white font-semibold hover:text-red-100" />
+          <ContactRow phone={phone} website={website} linkClass="text-white font-semibold hover:text-fg-red-strong" />
         </div>
       </div>
     </div>
@@ -157,13 +157,13 @@ export function WellnessTherapyTemplate({ profileData }) {
         <div className="max-w-3xl mx-auto px-6 py-12 text-white text-center">
           <Avatar src={helper.avatar} name={helper.ownerName} size={88}
             className="mx-auto mb-4 border-4" style={{ borderColor: 'rgba(255,255,255,0.4)', background: '#1e4433', color: '#a7f3d0' }} />
-          <span className="text-xs font-bold uppercase tracking-[0.4em] text-green-200 block mb-2">Wellness & Holistic Therapy</span>
+          <span className="text-xs font-bold uppercase tracking-[0.4em] text-fg-green-strong block mb-2">Wellness & Holistic Therapy</span>
           <h1 className="text-3xl font-bold">{helper.businessName}</h1>
-          <p className="text-green-100 mt-2 text-sm max-w-md mx-auto">{helper.tagline}</p>
+          <p className="text-fg-green-strong mt-2 text-sm max-w-md mx-auto">{helper.tagline}</p>
           <div className="flex items-center justify-center gap-4 mt-4">
             <StarRating rating={helper.rating} color="#a7f3d0" size={14} />
-            <span className="text-green-200 text-xs">{helper.reviewCount} clients</span>
-            <LocationChip city={helper.city} state={helper.state} className="text-green-200 text-xs" />
+            <span className="text-fg-green-strong text-xs">{helper.reviewCount} clients</span>
+            <LocationChip city={helper.city} state={helper.state} className="text-fg-green-strong text-xs" />
           </div>
         </div>
       </div>
@@ -276,15 +276,15 @@ export function NutritionDietTemplate({ profileData }) {
             <Avatar src={helper.avatar} name={helper.ownerName} size={88}
               className="border-4 flex-shrink-0" style={{ borderColor: 'rgba(255,255,255,0.4)', background: '#9a3412', color: '#fed7aa' }} />
             <div className="text-center sm:text-start">
-              <span className="text-xs font-bold uppercase tracking-[0.3em] text-orange-200 block mb-1">
+              <span className="text-xs font-bold uppercase tracking-[0.3em] text-fg-orange-strong block mb-1">
                 Registered Nutritionist & Diet Coach
               </span>
               <h1 className="text-3xl font-black">{helper.businessName}</h1>
-              <p className="text-orange-100 text-sm mt-1">{helper.tagline}</p>
+              <p className="text-fg-orange-strong text-sm mt-1">{helper.tagline}</p>
               <div className="flex items-center gap-3 mt-2 justify-center sm:justify-start">
                 <StarRating rating={helper.rating} color="#fed7aa" size={13} />
-                <span className="text-orange-200 text-xs">{helper.reviewCount} clients</span>
-                <LocationChip city={helper.city} state={helper.state} className="text-orange-200 text-xs" />
+                <span className="text-fg-orange-strong text-xs">{helper.reviewCount} clients</span>
+                <LocationChip city={helper.city} state={helper.state} className="text-fg-orange-strong text-xs" />
               </div>
             </div>
           </div>
@@ -318,7 +318,7 @@ export function NutritionDietTemplate({ profileData }) {
                 {services.map(s => (
                   <div key={s.id} className="rounded-xl p-4"
                     style={{ background: '#fff7ed', border: '1px solid #fed7aa' }}>
-                    {s.popular && <span className="text-xs font-bold text-orange-500 uppercase block mb-1">Most Popular</span>}
+                    {s.popular && <span className="text-xs font-bold text-fg-orange-muted uppercase block mb-1">Most Popular</span>}
                     <p className="font-bold text-sm text-orange-900">{s.name}</p>
                     {s.description && <p className="text-xs mt-1 text-orange-700">{s.description}</p>}
                     {s.price > 0 && <p className="text-sm font-black mt-2 text-orange-600">${s.price.toFixed(0)}/{s.priceUnit}</p>}
@@ -358,7 +358,7 @@ export function NutritionDietTemplate({ profileData }) {
               ].map(s => (
                 <div key={s.l}>
                   <div className="text-xl font-black">{s.v}</div>
-                  <div className="text-xs text-orange-200">{s.l}</div>
+                  <div className="text-xs text-fg-orange-strong">{s.l}</div>
                 </div>
               ))}
             </div>
@@ -396,15 +396,15 @@ export function MentalHealthTemplate({ profileData }) {
         <div className="max-w-3xl mx-auto px-6 py-10 text-white text-center">
           <Avatar src={helper.avatar} name={helper.ownerName} size={88}
             className="mx-auto mb-4 border-4" style={{ borderColor: 'rgba(255,255,255,0.3)', background: '#134e4a', color: '#99f6e4' }} />
-          <span className="text-xs font-bold uppercase tracking-[0.3em] text-teal-200 block mb-2">
+          <span className="text-xs font-bold uppercase tracking-[0.3em] text-fg-teal-strong block mb-2">
             Licensed Mental Health Professional
           </span>
           <h1 className="text-2xl font-bold">{helper.businessName}</h1>
-          <p className="text-teal-100 text-sm mt-2 max-w-md mx-auto">{helper.tagline}</p>
+          <p className="text-fg-teal-strong text-sm mt-2 max-w-md mx-auto">{helper.tagline}</p>
           <div className="flex items-center justify-center gap-4 mt-3">
             <StarRating rating={helper.rating} color="#99f6e4" size={13} />
-            <span className="text-teal-200 text-xs">{helper.reviewCount} clients</span>
-            <LocationChip city={helper.city} state={helper.state} className="text-teal-200 text-xs" />
+            <span className="text-fg-teal-strong text-xs">{helper.reviewCount} clients</span>
+            <LocationChip city={helper.city} state={helper.state} className="text-fg-teal-strong text-xs" />
           </div>
         </div>
       </div>
@@ -428,7 +428,7 @@ export function MentalHealthTemplate({ profileData }) {
           <div className="space-y-2">
             {approaches.map(a => (
               <div key={a} className="flex items-center gap-2 py-1">
-                <CheckCircle size={14} className="flex-shrink-0 text-teal-500" />
+                <CheckCircle size={14} className="flex-shrink-0 text-fg-teal-muted" />
                 <span className="text-sm text-teal-900">{a}</span>
               </div>
             ))}
@@ -470,7 +470,7 @@ export function MentalHealthTemplate({ profileData }) {
         {reviews.length > 0 && (
           <section className="bg-white rounded-2xl p-6 shadow-sm border border-teal-100">
             <SectionHead className="text-teal-700">Client Experiences</SectionHead>
-            <p className="text-xs text-teal-500 mb-4 italic">Reviews shared with client permission. Names may be changed for privacy.</p>
+            <p className="text-xs text-fg-teal-muted mb-4 italic">Reviews shared with client permission. Names may be changed for privacy.</p>
             <div className="space-y-4">
               {reviews.slice(0, 3).map(r => (
                 <QuoteBlock key={r.id} text={r.content} author={r.authorName}

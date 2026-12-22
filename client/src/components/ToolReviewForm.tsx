@@ -43,7 +43,7 @@ const ToolReviewForm: React.FC<ToolReviewFormProps> = ({ toolId, onSubmitted }) 
               onClick={() => setRating(i + 1)}
               className="tool-review-star-btn" data-track="ui.2f0fd9fb63.2"
             >
-              <Star className={`w-6 h-6 ${i < rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300'}`} />
+              <Star className={`w-6 h-6 ${i < rating ? 'fill-yellow-400 text-fg-yellow-muted' : 'text-fg-gray'}`} />
             </button>
           ))}
         </div>

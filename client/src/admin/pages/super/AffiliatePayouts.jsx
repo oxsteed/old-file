@@ -98,7 +98,7 @@ export default function AffiliatePayouts() {
       <h1 className="text-white text-xl font-bold mb-1">
         {t('affiliatePayouts.title')}
       </h1>
-      <p className="text-gray-400 text-sm mb-4">
+      <p className="text-fg-gray-muted text-sm mb-4">
         {t('affiliatePayouts.subtitle')}
       </p>
 
@@ -107,24 +107,24 @@ export default function AffiliatePayouts() {
           <button
             key={key}
             onClick={() => switchTab(key)}
-            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${tab === key ? 'bg-orange-500 text-white' : 'bg-slate-800 text-gray-300 hover:bg-slate-700'}`}
+            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${tab === key ? 'bg-orange-500 text-white' : 'bg-slate-800 text-fg-gray hover:bg-slate-700'}`}
           >
             {t(`affiliatePayouts.tab.${key}`)}
           </button>
         ))}
       </div>
 
-      {loading && <p className="text-gray-400">{t('common.loading')}</p>}
+      {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
       {loadError && !loading && (
         <AdminErrorState message={loadError?.message || t('affiliatePayouts.loadFailed')} onRetry={reload} />
       )}
       {actionError && (
-        <div className="mb-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">
+        <div className="mb-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">
           {actionError}
         </div>
       )}
       {notice && (
-        <div className="mb-4 rounded border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
+        <div className="mb-4 rounded border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-fg-amber">
           {notice}
         </div>
       )}
@@ -141,7 +141,7 @@ export default function AffiliatePayouts() {
               <div key={p.id} className="bg-slate-900 border border-slate-700 rounded-xl p-4 flex items-center justify-between gap-4">
                 <div>
                   <p className="text-white font-semibold">{affiliateName}</p>
-                  <p className="text-gray-400 text-sm">
+                  <p className="text-fg-gray-muted text-sm">
                     {formatMoney(p.payable_cents)}
                     {' · '}
                     {t(`affiliatePayouts.status.${p.status}`)}
@@ -150,7 +150,7 @@ export default function AffiliatePayouts() {
                     {' – '}
                     {formatDate(p.period_end)}
                     {p.created_at ? ` · ${new Date(p.created_at).toLocaleString()}` : ''}
-                    {p.failed_reason && <span className="text-red-400"> · {p.failed_reason}</span>}
+                    {p.failed_reason && <span className="text-fg-red-muted"> · {p.failed_reason}</span>}
                   </p>
                 </div>
                 {p.status === 'pending' && (
@@ -173,15 +173,15 @@ export default function AffiliatePayouts() {
           <button
             onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
             disabled={offset === 0}
-            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 text-gray-300 disabled:opacity-50"
+            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 text-fg-gray disabled:opacity-50"
           >
             {t('affiliatePayouts.prev')}
           </button>
-          <span className="text-gray-400 text-sm">{t('affiliatePayouts.total', { total })}</span>
+          <span className="text-fg-gray-muted text-sm">{t('affiliatePayouts.total', { total })}</span>
           <button
             onClick={() => setOffset(offset + PAGE_SIZE)}
             disabled={offset + payouts.length >= total}
-            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 text-gray-300 disabled:opacity-50"
+            className="px-3 py-1.5 rounded-lg text-sm font-semibold bg-slate-800 text-fg-gray disabled:opacity-50"
           >
             {t('affiliatePayouts.next')}
           </button>

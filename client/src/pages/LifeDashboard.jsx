@@ -115,7 +115,7 @@ function buildCrossSells({ vehicles, homes, goals, expenses, summary, t }) {
   if (vehicles.length > 0) {
     suggestions.push({
       id: 'car_maintenance',
-      icon: <Car size={16} className="text-yellow-400" />,
+      icon: <Car size={16} className="text-fg-yellow-muted" />,
       title: t('dashboards.life.crossSell.scheduleCarMaintenance'),
       subtitle: t('dashboards.life.crossSell.carSubtitle', { count: vehicles.length }),
       href: '/helpers?categories=Automotive',
@@ -128,7 +128,7 @@ function buildCrossSells({ vehicles, homes, goals, expenses, summary, t }) {
   if (homes.length > 0) {
     suggestions.push({
       id: 'home_repair',
-      icon: <Home size={16} className="text-blue-400" />,
+      icon: <Home size={16} className="text-fg-blue-muted" />,
       title: t('dashboards.life.crossSell.homeMaintenance'),
       subtitle: t('dashboards.life.crossSell.homeSubtitle', { count: homes.length }),
       href: '/helpers?categories=Home+Repair',
@@ -146,7 +146,7 @@ function buildCrossSells({ vehicles, homes, goals, expenses, summary, t }) {
   if (shortfallGoal) {
     suggestions.push({
       id: 'tool_rental',
-      icon: <Hammer size={16} className="text-orange-400" />,
+      icon: <Hammer size={16} className="text-fg-orange-muted" />,
       title: t('dashboards.life.crossSell.earnSideIncome'),
       subtitle: t('dashboards.life.crossSell.toolSubtitle', { goal: shortfallGoal.title }),
       href: '/tool-rentals/list',
@@ -160,7 +160,7 @@ function buildCrossSells({ vehicles, homes, goals, expenses, summary, t }) {
   if (net !== null && net < 0) {
     suggestions.push({
       id: 'become_helper',
-      icon: <Wrench size={16} className="text-green-400" />,
+      icon: <Wrench size={16} className="text-fg-green-muted" />,
       title: t('dashboards.life.crossSell.turnSkills'),
       subtitle: t('dashboards.life.crossSell.helperSubtitle'),
       href: '/join?mode=helper',
@@ -193,7 +193,7 @@ function CrossSellPanel({ vehicles, homes, goals, expenses, summary, loaded, t }
   );
   if (!loaded || suggestions.length === 0) return null;
   return (
-    <Card title={t('dashboards.life.crossSell.title')} icon={<Sparkles size={16} className="text-orange-500" />}>
+    <Card title={t('dashboards.life.crossSell.title')} icon={<Sparkles size={16} className="text-fg-orange-muted" />}>
       <div className="grid sm:grid-cols-2 gap-3 pt-1">
         {suggestions.map((s) => {
           const c = COLOR_MAP[s.color] || COLOR_MAP.orange;
@@ -337,7 +337,7 @@ export default function LifeDashboard() {
             <button
               type="button"
               onClick={() => { setLoaded(false); setFailedSections({}); setLoadAttempt((a) => a + 1); }}
-              className="shrink-0 text-sm font-semibold text-red-300 underline" data-track="ui.3a64f0eab7.2"
+              className="shrink-0 text-sm font-semibold text-fg-red underline" data-track="ui.3a64f0eab7.2"
             >
               {t('common.retry')}
             </button>
@@ -347,7 +347,7 @@ export default function LifeDashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
           <Card
             title={t('dashboards.life.pulse', { defaultValue: 'Life Pulse' })}
-            icon={<HeartPulse size={16} className="text-orange-500" />}
+            icon={<HeartPulse size={16} className="text-fg-orange-muted" />}
           >
             <div className="flex items-center gap-4">
               <PulseRing score={pulse?.score?.overall} />
@@ -379,7 +379,7 @@ export default function LifeDashboard() {
 
           <Card
             title={t('dashboards.life.thisMonth', { defaultValue: 'This month' })}
-            icon={<Wallet size={16} className="text-orange-500" />}
+            icon={<Wallet size={16} className="text-fg-orange-muted" />}
           >
             <StatRow label={t('dashboards.life.income', { defaultValue: 'Income' })} value={formatLifeDollars(summary?.total_income, moneyOpts)} />
             <StatRow label={t('dashboards.life.expenses', { defaultValue: 'Expenses' })} value={formatLifeDollars(summary?.total_expenses, moneyOpts)} />
@@ -392,7 +392,7 @@ export default function LifeDashboard() {
 
           <Card
             title={t('dashboards.life.next30', { defaultValue: 'Next 90 days' })}
-            icon={<CalendarClock size={16} className="text-orange-500" />}
+            icon={<CalendarClock size={16} className="text-fg-orange-muted" />}
           >
             <StatRow
               label={t('dashboards.life.expectedSpend', { defaultValue: 'Expected spend' })}
@@ -418,8 +418,8 @@ export default function LifeDashboard() {
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           <Card
             title={t('dashboards.life.recentExpenses', { defaultValue: 'Recent activity' })}
-            icon={<Wallet size={16} className="text-orange-500" />}
-            action={<Link to="/life-dashboard/expenses" className="text-xs font-semibold text-orange-400 underline">{t('lifePages.viewAll')}</Link>}
+            icon={<Wallet size={16} className="text-fg-orange-muted" />}
+            action={<Link to="/life-dashboard/expenses" className="text-xs font-semibold text-fg-orange-muted underline">{t('lifePages.viewAll')}</Link>}
           >
             {expenses.length === 0 ? (
               <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
@@ -435,7 +435,7 @@ export default function LifeDashboard() {
                         {new Date(e.occurred_at).toLocaleDateString()} · {e.category}
                       </div>
                     </div>
-                    <div className={`text-sm font-semibold ${e.type === 'income' ? 'text-green-400' : 'text-red-400'}`}>
+                    <div className={`text-sm font-semibold ${e.type === 'income' ? 'text-fg-green-muted' : 'text-fg-red-muted'}`}>
                       {e.type === 'income' ? '+' : '-'}{formatLifeCents(Math.round(parseFloat(e.amount || 0) * 100), moneyOpts)}
                     </div>
                   </li>
@@ -446,8 +446,8 @@ export default function LifeDashboard() {
 
           <Card
             title={t('dashboards.life.goals', { defaultValue: 'Goals' })}
-            icon={<Target size={16} className="text-orange-500" />}
-            action={<Link to="/life-dashboard/goals" className="text-xs font-semibold text-orange-400 underline">{t('lifePages.viewAll')}</Link>}
+            icon={<Target size={16} className="text-fg-orange-muted" />}
+            action={<Link to="/life-dashboard/goals" className="text-xs font-semibold text-fg-orange-muted underline">{t('lifePages.viewAll')}</Link>}
           >
             {goals.length === 0 ? (
               <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
@@ -475,8 +475,8 @@ export default function LifeDashboard() {
 
           <Card
             title={t('dashboards.life.homeTasks', { defaultValue: 'Home tasks' })}
-            icon={<ListChecks size={16} className="text-orange-500" />}
-            action={<Link to="/life-dashboard/home-tasks" className="text-xs font-semibold text-orange-400 underline">{t('lifePages.viewAll')}</Link>}
+            icon={<ListChecks size={16} className="text-fg-orange-muted" />}
+            action={<Link to="/life-dashboard/home-tasks" className="text-xs font-semibold text-fg-orange-muted underline">{t('lifePages.viewAll')}</Link>}
           >
             {homeTasks.length === 0 ? (
               <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
@@ -500,7 +500,7 @@ export default function LifeDashboard() {
 
           <Card
             title={t('dashboards.life.suggestions', { defaultValue: 'Suggestions for you' })}
-            icon={<Lightbulb size={16} className="text-orange-500" />}
+            icon={<Lightbulb size={16} className="text-fg-orange-muted" />}
           >
             {suggestions.length === 0 ? (
               <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
@@ -510,7 +510,7 @@ export default function LifeDashboard() {
               <ul className="flex flex-col gap-2">
                 {suggestions.slice(0, 5).map((s, i) => (
                   <li key={i} className="text-sm flex items-start gap-2">
-                    <ArrowRight size={14} className="mt-0.5 text-orange-400 flex-shrink-0" />
+                    <ArrowRight size={14} className="mt-0.5 text-fg-orange-muted flex-shrink-0" />
                     <span>{s.title || s.message || s}</span>
                   </li>
                 ))}
@@ -533,30 +533,30 @@ export default function LifeDashboard() {
           {/* Detail pages now exist, so these tiles link again (they were
               de-linked while the destinations did not exist). */}
           <Link to="/vehicles" className="rounded-lg border p-4 flex items-center gap-3 hover:bg-orange-500/5 transition" style={{ borderColor: 'var(--color-border)' }}>
-            <Car size={20} className="text-orange-500" />
+            <Car size={20} className="text-fg-orange-muted" />
             <div>
               <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{t('dashboards.life.garage', { defaultValue: 'Garage' })}</div>
               <div className="text-lg font-semibold">{vehicles.length}</div>
             </div>
           </Link>
           <Link to="/house" className="rounded-lg border p-4 flex items-center gap-3 hover:bg-orange-500/5 transition" style={{ borderColor: 'var(--color-border)' }}>
-            <Home size={20} className="text-orange-500" />
+            <Home size={20} className="text-fg-orange-muted" />
             <div>
               <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{t('dashboards.life.properties', { defaultValue: 'Properties' })}</div>
               <div className="text-lg font-semibold">{homes.length}</div>
             </div>
           </Link>
           <div className="rounded-lg border p-4 flex items-center gap-3" style={{ borderColor: 'var(--color-border)' }}>
-            <CalendarClock size={20} className="text-orange-500" />
+            <CalendarClock size={20} className="text-fg-orange-muted" />
             <div>
               <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>{t('dashboards.life.plannedNeeds', { defaultValue: 'Planned needs' })}</div>
               <div className="text-lg font-semibold">{needs.length}</div>
             </div>
           </div>
           <Link to="/post-job" className="rounded-lg border p-4 hover:bg-orange-500/5 transition flex items-center gap-3 bg-orange-500/10" style={{ borderColor: 'rgba(249,115,22,0.4)' }}>
-            <ArrowRight size={20} className="text-orange-500" />
+            <ArrowRight size={20} className="text-fg-orange-muted" />
             <div>
-              <div className="text-xs text-orange-300">{t('dashboards.life.needHelp', { defaultValue: 'Need help today?' })}</div>
+              <div className="text-xs text-fg-orange">{t('dashboards.life.needHelp', { defaultValue: 'Need help today?' })}</div>
               <div className="text-sm font-semibold">{t('dashboards.life.postJob', { defaultValue: 'Post a job' })}</div>
             </div>
           </Link>

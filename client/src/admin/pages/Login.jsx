@@ -320,7 +320,7 @@ export default function AdminLogin() {
     <div className="min-h-screen bg-gray-50 dark:bg-gray-950 flex items-center justify-center p-4">
       <div className="w-full max-w-md">
         <div className="text-center mb-8">
-          <h1 className="text-3xl font-bold text-orange-500">OxSteed</h1>
+          <h1 className="text-3xl font-bold text-fg-orange-muted">OxSteed</h1>
           <p className="text-gray-600 dark:text-gray-400 mt-2">{t('adminLogin.portalTitle')}</p>
         </div>
 
@@ -333,7 +333,7 @@ export default function AdminLogin() {
           </p>
 
           {error && (
-            <div className="bg-red-900/30 border border-red-700 text-red-400 px-4 py-3 rounded-lg mb-4 text-sm">
+            <div className="bg-red-900/30 border border-red-700 text-fg-red-muted px-4 py-3 rounded-lg mb-4 text-sm">
               {error}
             </div>
           )}
@@ -369,7 +369,7 @@ export default function AdminLogin() {
                   type="button"
                   onClick={handlePasskeySubmit}
                   disabled={loading || passkeyBusy}
-                  className="w-full border border-orange-500/60 text-orange-400 hover:bg-orange-500/10 disabled:opacity-50 font-semibold py-3 rounded-lg transition"
+                  className="w-full border border-orange-500/60 text-fg-orange-muted hover:bg-orange-500/10 disabled:opacity-50 font-semibold py-3 rounded-lg transition"
                 >
                   {passkeyBusy ? t('adminLogin.checkingPasskey') : t('adminLogin.usePasskey')}
                 </button>
@@ -421,7 +421,7 @@ export default function AdminLogin() {
                 <button
                   type="button"
                   onClick={handleRequestRecovery}
-                  className="w-full mt-2 text-sm text-orange-400 hover:text-orange-300 underline"
+                  className="w-full mt-2 text-sm text-fg-orange-muted hover:text-fg-orange underline"
                 >
                   {t('adminLogin.requestRecovery')}
                 </button>

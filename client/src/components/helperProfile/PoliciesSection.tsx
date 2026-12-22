@@ -38,11 +38,11 @@ const PoliciesSection: React.FC<PoliciesSectionProps> = ({ policies, bare = fals
             className="flex gap-3 p-4 rounded-xl bg-gray-800/50 border border-gray-700/50"
           >
             <div className="flex-shrink-0 w-8 h-8 rounded-lg bg-gray-700/80 flex items-center justify-center mt-0.5">
-              <Icon className="w-4 h-4 text-brand-400" aria-hidden="true" />
+              <Icon className="w-4 h-4 text-fg-brand-muted" aria-hidden="true" />
             </div>
             <div>
               <dt className="text-sm font-semibold text-white">{policy.title}</dt>
-              <dd className="text-sm text-gray-400 mt-1 leading-relaxed">{policy.content}</dd>
+              <dd className="text-sm text-fg-gray-muted mt-1 leading-relaxed">{policy.content}</dd>
             </div>
           </div>
         );

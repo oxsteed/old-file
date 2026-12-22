@@ -133,10 +133,6 @@ html:not(.dark) .support-escalation-page :where(.bg-slate-950\/30, .bg-slate-950
   background: var(--color-surface-2) !important;
 }
 
-html:not(.dark) .support-escalation-page .text-slate-100 {
-  color: var(--color-text) !important;
-}
-
 html:not(.dark) .support-escalation-page :where(.text-white\/70, .text-white\/75) {
   color: var(--color-text-muted) !important;
 }
@@ -147,22 +143,6 @@ html:not(.dark) .support-escalation-page :where(.bg-orange-500, .bg-orange-600) 
 
 html:not(.dark) .support-escalation-page .bg-slate-950\/85 .text-white {
   color: #ffffff !important;
-}
-
-html:not(.dark) .support-escalation-page :where(
-  .text-violet-200,
-  .text-violet-300,
-  .text-violet-300\/90
-) {
-  color: #6d28d9 !important;
-}
-
-html:not(.dark) .support-escalation-page :where(.text-sky-300, .text-sky-400) {
-  color: #0369a1 !important;
-}
-
-html:not(.dark) .support-escalation-page :where(.text-orange-200, .text-amber-100, .text-emerald-200) {
-  color: #9a3412 !important;
 }
 
 html:not(.dark) .support-escalation-page .bg-violet-500\/10 {

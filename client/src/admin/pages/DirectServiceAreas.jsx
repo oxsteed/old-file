@@ -161,11 +161,11 @@ export default function DirectServiceAreas() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-start gap-3">
-          <div className="rounded-xl bg-orange-500/10 p-2 text-orange-400"><MapPinned size={22} /></div>
+          <div className="rounded-xl bg-orange-500/10 p-2 text-fg-orange-muted"><MapPinned size={22} /></div>
           <div>
             <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('directCatalogAdmin.serviceAreasTitle', { defaultValue: 'Direct service areas' })}</h1>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-gray-600 dark:text-gray-400">{t('directCatalogAdmin.serviceAreasSubtitle', { defaultValue: 'Manage the active locations and radius used by the public Direct coverage checker and quote intake.' })}</p>
-            <Link to={adminRoute('markets').path} className="mt-2 inline-block text-sm font-medium text-orange-300 hover:text-orange-200">{t('directCatalogAdmin.marketsLink', { defaultValue: 'Manage market ZIP codes' })}</Link>
+            <Link to={adminRoute('markets').path} className="mt-2 inline-block text-sm font-medium text-fg-orange hover:text-fg-orange-strong">{t('directCatalogAdmin.marketsLink', { defaultValue: 'Manage market ZIP codes' })}</Link>
           </div>
         </div>
         <div className="flex gap-2">
@@ -242,7 +242,7 @@ export default function DirectServiceAreas() {
             </select>
           </div>
           {loading && areas.length === 0 ? (
-            <div className="flex h-48 items-center justify-center text-orange-400"><Loader2 className="animate-spin" /></div>
+            <div className="flex h-48 items-center justify-center text-fg-orange-muted"><Loader2 className="animate-spin" /></div>
           ) : error ? (
             <AdminErrorState onRetry={reload} />
           ) : areas.length === 0 ? (

@@ -73,12 +73,12 @@ const CTASection: React.FC<CTASectionProps> = ({
       >
         <div className="flex items-baseline gap-1 text-start">
           <span className="text-2xl font-bold text-white">{priceLabel}</span>
-          {priceUnitLabel && <span className="text-gray-400 text-sm">{priceUnitLabel}</span>}
+          {priceUnitLabel && <span className="text-fg-gray-muted text-sm">{priceUnitLabel}</span>}
         </div>
         {isExpanded ? (
-          <ChevronUp className="w-5 h-5 text-gray-400 flex-shrink-0" aria-hidden="true" />
+          <ChevronUp className="w-5 h-5 text-fg-gray-muted flex-shrink-0" aria-hidden="true" />
         ) : (
-          <ChevronDown className="w-5 h-5 text-gray-400 flex-shrink-0" aria-hidden="true" />
+          <ChevronDown className="w-5 h-5 text-fg-gray-muted flex-shrink-0" aria-hidden="true" />
         )}
       </button>
 
@@ -91,7 +91,7 @@ const CTASection: React.FC<CTASectionProps> = ({
             </p>
             <div className="flex items-baseline gap-1">
               <span className="text-3xl font-bold text-white">{priceLabel}</span>
-              {priceUnitLabel && <span className="text-gray-400 text-sm">{priceUnitLabel}</span>}
+              {priceUnitLabel && <span className="text-fg-gray-muted text-sm">{priceUnitLabel}</span>}
             </div>
             {startingService?.name && (
               <p className="mt-1 text-xs text-gray-500">{startingService.name}</p>

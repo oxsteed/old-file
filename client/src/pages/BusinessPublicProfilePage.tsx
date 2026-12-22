@@ -465,7 +465,7 @@ export default function BusinessPublicProfilePage({ customerSnapshot = null } = 
             <h2 id="biz-guest-signin-title" className="text-lg font-semibold text-white mb-2">
               {t('helperProfile.guestSignInTitle', { name: business.name || business.business_name })}
             </h2>
-            <p className="text-sm text-gray-400 mb-6">
+            <p className="text-sm text-fg-gray-muted mb-6">
               {t('helperProfile.guestSignInBody')}
             </p>
             <div className="flex flex-col sm:flex-row gap-3">
@@ -477,7 +477,7 @@ export default function BusinessPublicProfilePage({ customerSnapshot = null } = 
               </Link>
               <Link
                 to="/join"
-                className="flex-1 text-center py-2.5 rounded-xl border border-gray-600 text-gray-200 font-semibold text-sm hover:bg-gray-800 transition-colors"
+                className="flex-1 text-center py-2.5 rounded-xl border border-gray-600 text-fg-gray-strong font-semibold text-sm hover:bg-gray-800 transition-colors"
               >
                 {t('nav.register')}
               </Link>
@@ -485,7 +485,7 @@ export default function BusinessPublicProfilePage({ customerSnapshot = null } = 
             <button
               type="button"
               onClick={() => setGuestSignInModalOpen(false)}
-              className="mt-4 w-full text-sm text-gray-500 hover:text-gray-300"
+              className="mt-4 w-full text-sm text-gray-500 hover:text-fg-gray"
             >
               {t('common.cancel')}
             </button>

@@ -154,28 +154,34 @@ test('light: role dashboard accent text meets 4.5:1 on light surfaces (LB-9)', (
   assert.match(base, /accentForTheme|isDark \? config\.accent : config\.accentLight/);
 });
 
-test('light: admin settlement figures meet 4.5:1 (LB-10)', () => {
-  // Net payable is text-emerald-300 and the approver is text-sky-300 on
-  // bg-gray-50/40 (effectively #f9fafb over white). The light-mode
-  // overrides must darken both to at least 4.5:1, matching the existing
-  // text-orange-300 override pattern in index.css.
-  const lightOverride = (utility) => {
-    let color = null;
-    css.walkRules((rule) => {
-      if (!rule.selector.startsWith('html:not(.dark)') || !rule.selector.includes(utility)) return;
-      if (rule.selector.includes('data-surface')) return; // island restore, not the light override
-      rule.walkDecls('color', (decl) => { color = decl.value.replace(/ !important$/, ''); });
-    });
-    return color;
-  };
-  for (const [utility, bg] of [['.text-emerald-300', [249, 250, 251]], ['.text-sky-300', [249, 250, 251]]]) {
-    const color = lightOverride(utility);
-    assert.ok(color, `no light-mode override for ${utility}`);
-    readable(color, bg, `${utility} light override on gray-50`);
-    readable(color, [255, 255, 255], `${utility} light override on white`);
-  }
-  // The settlement page still uses the 300-weight classes in dark mode.
+test('admin settlement figures use fg tokens readable in both themes (LB-10, P3)', () => {
+  // Net payable and approver were text-emerald-300 / text-sky-300 relying
+  // on the light remap. Phase 3 (D-2620) migrated them to foreground
+  // tokens; the token values themselves must pass on the settlement
+  // surfaces in both themes, and the page must not regress to pale text.
   const settlements = read('src/admin/pages/super/oxsteedCredit/SettlementsPage.jsx');
-  assert.match(settlements, /text-emerald-300/);
-  assert.match(settlements, /text-sky-300/);
+  assert.match(settlements, /text-fg-emerald/);
+  assert.match(settlements, /text-fg-sky/);
+  assert.doesNotMatch(settlements, /(?<![\w:-])text-(?:emerald|sky)-(?:50|100|200|300|400)\b/);
+  const indexCss = read('src/index.css');
+  for (const name of ['--fg-emerald', '--fg-sky']) {
+    const values = [...indexCss.matchAll(new RegExp(`${name}:(#[0-9a-f]{6})`, 'gi'))].map((m) => m[1]);
+    assert.equal(values.length, 3, `${name} dark/light/island declarations`);
+    const [dark, light, island] = values;
+    assert.equal(island, dark, `${name} island resolves to dark value`);
+    readable(light, [249, 250, 251], `${name} light on gray-50`);
+    readable(light, [255, 255, 255], `${name} light on white`);
+    readable(dark, [17, 24, 39], `${name} dark on surface`);
+  }
+});
+
+test('fg token utilities are generated for every tier and variant (P3)', async () => {
+  const output = await postcss([tailwind({})])
+    .process('@config "../tailwind.config.js"; @import "tailwindcss"; @source inline("text-fg-red text-fg-red-strong text-fg-gray-muted hover:text-fg-orange-muted placeholder:text-fg-slate-muted group-hover:text-fg-emerald disabled:text-fg-sky-muted");', {
+      from: fileURLToPath(new URL('../src/index.css', import.meta.url)),
+    });
+  for (const name of ['.text-fg-red', '.text-fg-red-strong', '.text-fg-gray-muted', '.hover\\:text-fg-orange-muted:hover', '.placeholder\\:text-fg-slate-muted::placeholder', '.group-hover\\:text-fg-emerald', '.disabled\\:text-fg-sky-muted:disabled']) {
+    assert.ok(output.css.includes(name), `${name} must be generated`);
+  }
+  assert.match(output.css, /color: var\(--fg-red\)/);
 });

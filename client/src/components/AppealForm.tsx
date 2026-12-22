@@ -86,7 +86,7 @@ const AppealForm: React.FC<AppealFormProps> = ({
         {/* Header */}
         <div className="sticky top-0 px-6 py-4 border-b border-gray-800 flex items-center justify-between bg-gray-900/95">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-            <FileText className="w-5 h-5 text-brand-500" />
+            <FileText className="w-5 h-5 text-fg-brand-muted" />
             {t('appeal.title')}
           </h2>
           <button
@@ -94,7 +94,7 @@ const AppealForm: React.FC<AppealFormProps> = ({
             className="p-1 hover:bg-gray-800 rounded-lg transition-colors"
             aria-label={t('common.close')} data-track="ui.381ab219f9.1"
           >
-            <X className="w-5 h-5 text-gray-400" />
+            <X className="w-5 h-5 text-fg-gray-muted" />
           </button>
         </div>
 
@@ -102,7 +102,7 @@ const AppealForm: React.FC<AppealFormProps> = ({
         <form onSubmit={handleSubmit} className="p-6 space-y-6" data-track="ui.381ab219f9.2">
           {/* Info box */}
           <div className="bg-blue-900/20 border border-blue-800/50 rounded-lg p-4">
-            <p className="text-sm text-blue-200">
+            <p className="text-sm text-fg-blue-strong">
               {t('appeal.info')}
             </p>
           </div>
@@ -111,7 +111,7 @@ const AppealForm: React.FC<AppealFormProps> = ({
           <div>
             <label className="block text-sm font-semibold text-white mb-2">
               {t('appeal.textLabel')}
-              <span className="text-red-500 ms-1">*</span>
+              <span className="text-fg-red-muted ms-1">*</span>
             </label>
             <textarea
               value={appealText}
@@ -137,11 +137,11 @@ const AppealForm: React.FC<AppealFormProps> = ({
                   key={idx}
                   className="bg-gray-800/50 border border-gray-700 rounded-lg p-3 flex items-start justify-between"
                 >
-                  <p className="text-sm text-gray-300 flex-1 break-words">{item.content}</p>
+                  <p className="text-sm text-fg-gray flex-1 break-words">{item.content}</p>
                   <button
                     type="button"
                     onClick={() => handleRemoveEvidence(idx)}
-                    className="ms-2 p-1 hover:bg-gray-700 rounded transition-colors text-gray-400" data-track="ui.381ab219f9.3"
+                    className="ms-2 p-1 hover:bg-gray-700 rounded transition-colors text-fg-gray-muted" data-track="ui.381ab219f9.3"
                   >
                     <X className="w-4 h-4" />
                   </button>
@@ -171,8 +171,8 @@ const AppealForm: React.FC<AppealFormProps> = ({
           {/* Error message */}
           {error && (
             <div className="p-4 bg-red-900/30 border border-red-700 rounded-lg flex items-start gap-3">
-              <AlertTriangle className="w-5 h-5 text-red-500 flex-shrink-0 mt-0.5" />
-              <p className="text-sm text-red-200">{error}</p>
+              <AlertTriangle className="w-5 h-5 text-fg-red-muted flex-shrink-0 mt-0.5" />
+              <p className="text-sm text-fg-red-strong">{error}</p>
             </div>
           )}
 
@@ -182,7 +182,7 @@ const AppealForm: React.FC<AppealFormProps> = ({
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-lg border border-gray-700 text-gray-300 hover:bg-gray-800 transition-colors disabled:opacity-50" data-track="ui.381ab219f9.5"
+              className="px-4 py-2 rounded-lg border border-gray-700 text-fg-gray hover:bg-gray-800 transition-colors disabled:opacity-50" data-track="ui.381ab219f9.5"
             >
               {t('common.cancel')}
             </button>

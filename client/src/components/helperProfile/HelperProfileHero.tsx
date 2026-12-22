@@ -205,7 +205,7 @@ const HelperProfileHero: React.FC<HelperProfileHeroProps> = ({
             aria-pressed={isSaved}
             className="inline-flex items-center gap-1.5 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800" data-track="ui.7efcbc921b.3"
           >
-            <Heart className={`h-4 w-4 ${isSaved ? 'fill-red-500 text-red-500' : ''}`} aria-hidden />
+            <Heart className={`h-4 w-4 ${isSaved ? 'fill-red-500 text-fg-red-muted' : ''}`} aria-hidden />
             {isSaved ? t('helperProfile.header.savedHelper') : t('helperProfile.header.saveHelper')}
           </button>
         </div>
@@ -220,7 +220,7 @@ const HelperProfileHero: React.FC<HelperProfileHeroProps> = ({
               <dd className="text-[11px] font-medium uppercase tracking-wide text-gray-500 sm:text-xs dark:text-gray-400">
                 {stat.label}
               </dd>
-              <dd className="mt-0.5 min-h-4 truncate text-[11px] text-gray-400 dark:text-gray-500">
+              <dd className="mt-0.5 min-h-4 truncate text-[11px] text-fg-gray-muted dark:text-gray-500">
                 {stat.sub || ' '}
               </dd>
             </div>

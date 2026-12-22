@@ -236,7 +236,7 @@ export default function NotificationSettings() {
           {/* Page header */}
           <div className="flex items-center gap-3 mb-8">
             <div className="w-10 h-10 rounded-xl bg-orange-500/10 flex items-center justify-center shrink-0">
-              <Bell size={20} className="text-orange-400" />
+              <Bell size={20} className="text-fg-orange-muted" />
             </div>
             <div>
               <h1 className="notification-settings__page-title text-2xl font-bold">{t('notifications.title')}</h1>

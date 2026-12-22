@@ -42,9 +42,9 @@ export default function ReferralPanel() {
     <div className="space-y-4">
       {/* Share link */}
       <div className="bg-gray-800 border border-gray-700 rounded-xl p-5">
-        <p className="text-sm text-gray-400 mb-1">{t('referral.yourLink')}</p>
+        <p className="text-sm text-fg-gray-muted mb-1">{t('referral.yourLink')}</p>
         <div className="flex items-center gap-2">
-          <code className="flex-1 bg-gray-900 text-orange-400 text-sm px-3 py-2 rounded-lg truncate select-all border border-gray-700">
+          <code className="flex-1 bg-gray-900 text-fg-orange-muted text-sm px-3 py-2 rounded-lg truncate select-all border border-gray-700">
             {share_url}
           </code>
           <button
@@ -63,21 +63,21 @@ export default function ReferralPanel() {
       <div className="grid grid-cols-2 gap-3">
         <div className="bg-gray-800 border border-gray-700 rounded-xl p-4 text-center">
           <p className="text-2xl font-bold text-white">{referrals_count}</p>
-          <p className="text-xs text-gray-400 mt-1">{t('referral.peopleReferred')}</p>
+          <p className="text-xs text-fg-gray-muted mt-1">{t('referral.peopleReferred')}</p>
         </div>
         <div className="bg-gray-800 border border-gray-700 rounded-xl p-4 text-center">
-          <p className="text-2xl font-bold text-orange-400">{referral_conversions_count}</p>
-          <p className="text-xs text-gray-400 mt-1">{t('referral.converted')}</p>
+          <p className="text-2xl font-bold text-fg-orange-muted">{referral_conversions_count}</p>
+          <p className="text-xs text-fg-gray-muted mt-1">{t('referral.converted')}</p>
         </div>
       </div>
 
       {/* Reward info */}
       {reward_type && reward_type !== 'none' && (
         <div className="bg-orange-500/10 border border-orange-500/30 rounded-xl p-4">
-          <p className="text-sm text-orange-300 font-medium">
+          <p className="text-sm text-fg-orange font-medium">
             🎁 {t('referral.reward')}: {reward_type}
           </p>
-          <p className="text-xs text-gray-400 mt-1">
+          <p className="text-xs text-fg-gray-muted mt-1">
             {t('referral.rewardDesc')}
           </p>
         </div>
@@ -86,13 +86,13 @@ export default function ReferralPanel() {
       {/* Referred users list */}
       {referred_users?.length > 0 && (
         <div className="bg-gray-800 border border-gray-700 rounded-xl p-4">
-          <p className="text-sm font-semibold text-gray-300 mb-3">
+          <p className="text-sm font-semibold text-fg-gray mb-3">
             {t('referral.referredPeople')}
           </p>
           <ul className="space-y-2">
             {referred_users.map(u => (
               <li key={u.id} className="flex items-center justify-between text-sm">
-                <span className="text-gray-200">{u.first_name}</span>
+                <span className="text-fg-gray-strong">{u.first_name}</span>
                 <span className="text-xs text-gray-500">
                   {new Date(u.joined_at).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })}
                 </span>

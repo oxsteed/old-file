@@ -152,7 +152,7 @@ export default function InvestCommitPage() {
     <PageShell>
       <div className="mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-bold text-white">{t('invest.commit.title')}</h1>
-        <p className="mt-2 text-sm text-gray-400 leading-relaxed">{t('invest.commit.intro')}</p>
+        <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{t('invest.commit.intro')}</p>
 
         {loading ? <InvestLoading label={t('invest.common.loading')} /> : null}
         {error ? <div className="mt-6"><InvestError message={error} retryLabel={t('invest.common.retry')} onRetry={load} /></div> : null}
@@ -160,10 +160,10 @@ export default function InvestCommitPage() {
         {!loading && !error && opportunity ? (
           <div className="mt-6 flex flex-col gap-6">
             <div>
-              <Link to={`/invest/opportunities/${opportunity.id}`} className="text-sm text-orange-400 hover:text-orange-300">
+              <Link to={`/invest/opportunities/${opportunity.id}`} className="text-sm text-fg-orange-muted hover:text-fg-orange">
                 {opportunity.title}
               </Link>
-              <p className="mt-2 text-sm text-gray-300">
+              <p className="mt-2 text-sm text-fg-gray">
                 {t('invest.commit.eligibleBalance', { amount: eligibleCreditCents === null ? t('invest.common.notSet') : formatInvestCents(eligibleCreditCents, 'USD') })}
               </p>
             </div>
@@ -176,21 +176,21 @@ export default function InvestCommitPage() {
               <InvestSection title={t('invest.commit.receipt.title')} hint={t('invest.commit.receipt.hint')}>
                 <dl className="grid grid-cols-1 gap-3 text-sm sm:grid-cols-2">
                   <div>
-                    <dt className="text-gray-400">{t('invest.commit.review.amount')}</dt>
+                    <dt className="text-fg-gray-muted">{t('invest.commit.review.amount')}</dt>
                     <dd className="mt-1 font-semibold text-white">{formatInvestCents(receipt.commitment.amountCents, receipt.commitment.currencyCode || 'USD')}</dd>
                   </div>
                   <div>
-                    <dt className="text-gray-400">{t('invest.commit.review.status')}</dt>
+                    <dt className="text-fg-gray-muted">{t('invest.commit.review.status')}</dt>
                     <dd className="mt-1 font-semibold text-white">{t('invest.commit.review.statusPending')}</dd>
                   </div>
                   <div>
-                    <dt className="text-gray-400">{t('invest.commit.review.referenceValue')}</dt>
+                    <dt className="text-fg-gray-muted">{t('invest.commit.review.referenceValue')}</dt>
                     <dd className="mt-1 font-semibold text-white">
                       {referenceCents === null ? t('invest.common.notSet') : formatInvestCents(referenceCents, receipt.commitment.currencyCode || 'USD')}
                     </dd>
                   </div>
                   <div>
-                    <dt className="text-gray-400">{t('invest.commit.review.agreementVersion')}</dt>
+                    <dt className="text-fg-gray-muted">{t('invest.commit.review.agreementVersion')}</dt>
                     <dd className="mt-1 font-semibold text-white">
                       {t('invest.commit.review.agreementVersionValue', {
                         version: receipt.commitment.agreementVersionNumber,
@@ -199,9 +199,9 @@ export default function InvestCommitPage() {
                     </dd>
                   </div>
                 </dl>
-                <p className="text-sm text-gray-300 leading-relaxed">{receipt.review?.statusNote}</p>
-                <p className="text-sm text-gray-300 leading-relaxed">{receipt.review?.cancellationTerms}</p>
-                {receipt.replayed ? <p className="text-sm text-gray-400">{t('invest.commit.receipt.replayed')}</p> : null}
+                <p className="text-sm text-fg-gray leading-relaxed">{receipt.review?.statusNote}</p>
+                <p className="text-sm text-fg-gray leading-relaxed">{receipt.review?.cancellationTerms}</p>
+                {receipt.replayed ? <p className="text-sm text-fg-gray-muted">{t('invest.commit.receipt.replayed')}</p> : null}
                 <div>
                   <Link to="/invest/my-investments" className={investButtonClassName}>{t('invest.directory.myInvestments')}</Link>
                 </div>
@@ -231,8 +231,8 @@ export default function InvestCommitPage() {
                       className={investInputClassName}
                     />
                   </InvestField>
-                  {amountError ? <p className="text-sm text-red-300" role="alert">{amountError}</p> : null}
-                  <label htmlFor="invest-commit-risk" className="flex items-start gap-2 text-sm text-gray-200">
+                  {amountError ? <p className="text-sm text-fg-red" role="alert">{amountError}</p> : null}
+                  <label htmlFor="invest-commit-risk" className="flex items-start gap-2 text-sm text-fg-gray-strong">
                     <input
                       id="invest-commit-risk"
                       type="checkbox"
@@ -255,43 +255,43 @@ export default function InvestCommitPage() {
               <InvestSection title={t('invest.commit.review.title')} hint={t('invest.commit.review.hint')}>
                 <dl className="flex flex-col gap-4 text-sm">
                   <div>
-                    <dt className="text-gray-400">{t('invest.commit.review.amount')}</dt>
+                    <dt className="text-fg-gray-muted">{t('invest.commit.review.amount')}</dt>
                     <dd className="mt-1 font-semibold text-white">{formatInvestCents(reviewRows.amountCents, 'USD')}</dd>
                   </div>
                   <div>
-                    <dt className="text-gray-400">{t('invest.commit.review.valuationRule')}</dt>
-                    <dd className="mt-1 text-gray-200 leading-relaxed">{reviewRows.valuationRule || t('invest.commit.review.valuationRuleFallback')}</dd>
+                    <dt className="text-fg-gray-muted">{t('invest.commit.review.valuationRule')}</dt>
+                    <dd className="mt-1 text-fg-gray-strong leading-relaxed">{reviewRows.valuationRule || t('invest.commit.review.valuationRuleFallback')}</dd>
                   </div>
                   <div>
-                    <dt className="text-gray-400">{t('invest.commit.review.referenceValue')}</dt>
-                    <dd className="mt-1 text-gray-200 leading-relaxed">{t('invest.commit.review.referenceValueNote')}</dd>
+                    <dt className="text-fg-gray-muted">{t('invest.commit.review.referenceValue')}</dt>
+                    <dd className="mt-1 text-fg-gray-strong leading-relaxed">{t('invest.commit.review.referenceValueNote')}</dd>
                   </div>
                   <div>
-                    <dt className="text-gray-400">{t('invest.commit.review.fees')}</dt>
-                    <dd className="mt-1 text-gray-200 leading-relaxed">
+                    <dt className="text-fg-gray-muted">{t('invest.commit.review.fees')}</dt>
+                    <dd className="mt-1 text-fg-gray-strong leading-relaxed">
                       {reviewRows.fees.length === 0 ? t('invest.commit.review.noFees') : reviewRows.fees.map((fee) => `${fee.label}: ${formatInvestCents(fee.amountCents, 'USD')}`).join(', ')}
                     </dd>
-                    <dd className="mt-1 text-gray-400 leading-relaxed">{reviewRows.feesNote}</dd>
+                    <dd className="mt-1 text-fg-gray-muted leading-relaxed">{reviewRows.feesNote}</dd>
                   </div>
                   <div>
-                    <dt className="text-gray-400">{t('invest.commit.review.rights')}</dt>
-                    <dd className="mt-1 text-gray-200 leading-relaxed">{reviewRows.rightsSummary}</dd>
+                    <dt className="text-fg-gray-muted">{t('invest.commit.review.rights')}</dt>
+                    <dd className="mt-1 text-fg-gray-strong leading-relaxed">{reviewRows.rightsSummary}</dd>
                   </div>
                   <div>
-                    <dt className="text-gray-400">{t('invest.commit.review.status')}</dt>
+                    <dt className="text-fg-gray-muted">{t('invest.commit.review.status')}</dt>
                     <dd className="mt-1 font-semibold text-white">{t('invest.commit.review.statusPending')}</dd>
-                    <dd className="mt-1 text-gray-400 leading-relaxed">{reviewRows.statusNote}</dd>
+                    <dd className="mt-1 text-fg-gray-muted leading-relaxed">{reviewRows.statusNote}</dd>
                   </div>
                   <div>
-                    <dt className="text-gray-400">{t('invest.commit.review.cancellation')}</dt>
-                    <dd className="mt-1 text-gray-200 leading-relaxed">{reviewRows.cancellationTerms}</dd>
+                    <dt className="text-fg-gray-muted">{t('invest.commit.review.cancellation')}</dt>
+                    <dd className="mt-1 text-fg-gray-strong leading-relaxed">{reviewRows.cancellationTerms}</dd>
                   </div>
                   <div>
-                    <dt className="text-gray-400">{t('invest.commit.review.risk')}</dt>
-                    <dd className="mt-1 text-gray-200 leading-relaxed">{reviewRows.riskNote}</dd>
+                    <dt className="text-fg-gray-muted">{t('invest.commit.review.risk')}</dt>
+                    <dd className="mt-1 text-fg-gray-strong leading-relaxed">{reviewRows.riskNote}</dd>
                   </div>
                   <div>
-                    <dt className="text-gray-400">{t('invest.commit.review.agreementVersion')}</dt>
+                    <dt className="text-fg-gray-muted">{t('invest.commit.review.agreementVersion')}</dt>
                     <dd className="mt-1 font-semibold text-white">
                       {reviewRows.agreementVersion
                         ? t('invest.commit.review.agreementVersionValue', { version: reviewRows.agreementVersion.versionNumber, hash: reviewRows.agreementVersion.contentHash.slice(0, 16) })
