@@ -5,8 +5,8 @@ import { useTranslation } from 'react-i18next';
 // route/auth waits use the animated logo (PageLoadingState) instead.
 // Token colors via .ox-skeleton in index.css (light/dark + reduced
 // motion), logical properties only so RTL mirrors correctly.
-export function SkeletonBlock({ className = '', style }) {
-  return <div className={`ox-skeleton ${className}`} style={style} aria-hidden="true" />;
+export function SkeletonBlock({ className = '' }) {
+  return <div className={`ox-skeleton ${className}`} aria-hidden="true" />;
 }
 
 export function SkeletonText({ lines = 3, className = '' }) {
@@ -15,11 +15,7 @@ export function SkeletonText({ lines = 3, className = '' }) {
       {Array.from({ length: Math.max(lines, 1) }, (_, index) => (
         <SkeletonBlock
           key={index}
-          className="h-4"
-          style={{
-            marginBlockEnd: index === lines - 1 ? 0 : 10,
-            inlineSize: index === lines - 1 ? '62%' : '100%',
-          }}
+          className={index === lines - 1 ? 'ox-skeleton-line ox-skeleton-line--last' : 'ox-skeleton-line'}
         />
       ))}
     </div>
@@ -41,10 +37,10 @@ export function SkeletonList({ count = 5, className = '' }) {
     <div className={className} role="status" aria-busy="true" aria-label={t('actions.loading')}>
       {Array.from({ length: Math.max(count, 1) }, (_, index) => (
         <div key={index} className="flex items-center gap-3 py-3" aria-hidden="true">
-          <SkeletonBlock className="h-11 w-11 shrink-0" style={{ borderRadius: '9999px' }} />
+          <SkeletonBlock className="ox-skeleton-avatar" />
           <div className="min-w-0 flex-1">
-            <SkeletonBlock className="h-4" style={{ inlineSize: '46%' }} />
-            <SkeletonBlock className="mt-2 h-3" style={{ inlineSize: '78%' }} />
+            <SkeletonBlock className="ox-skeleton-line ox-skeleton-line--name" />
+            <SkeletonBlock className="ox-skeleton-line ox-skeleton-line--preview" />
           </div>
         </div>
       ))}
