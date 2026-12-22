@@ -56156,6 +56156,7 @@
         "subtitle": "Demande, segments, campagnes, marchés et rapports.",
         "openSection": "Ouvrir la section",
         "sections": {
+          "promoLifecycle": "Cycle de vie des promotions",
           "growth": "Croissance",
           "campaigns": "Campagnes",
           "markets": "Marchés",
