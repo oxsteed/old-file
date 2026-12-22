@@ -106,9 +106,47 @@ async function runMarketplacePendingOrderExpiry({ stripe = null } = {}) {
   return { expired, paid, skipped };
 }
 
+// D-2581: a manual-proof promo reserve expires with its payment
+// record. Bounded batch, same transaction per record: the record
+// expires, the promo releases its slot, and the audit event lands
+// together, so a held code can never strand past its TTL.
+async function runManualProofPromoExpiry() {
+  const { rows } = await pool.query(
+    `SELECT id FROM main_app_payment_requests
+      WHERE status IN ('requested', 'viewed')
+        AND expires_at IS NOT NULL AND expires_at < NOW()
+        AND metadata->>'promoCode' IS NOT NULL
+      ORDER BY expires_at ASC LIMIT $1`, [BATCH_SIZE]);
+  let expired = 0;
+  for (const row of rows) {
+    const moved = await withTransaction(pool, async (client) => {
+      const { rows: updated } = await client.query(
+        `UPDATE main_app_payment_requests
+            SET status = 'expired', updated_at = NOW()
+          WHERE id = $1 AND status IN ('requested', 'viewed')
+            AND expires_at IS NOT NULL AND expires_at < NOW()
+          RETURNING *`, [row.id]);
+      if (!updated.length) return false;
+      await require('../services/manualProofPromoService').releaseManualProofPromo(client, {
+        paymentRequest: updated[0], actorUserId: null });
+      await client.query(
+        `INSERT INTO main_app_payment_request_events
+           (payment_request_id, actor_user_id, event_type, details)
+         VALUES ($1, NULL, 'expired', $2::jsonb)`,
+        [row.id, JSON.stringify({ promoReleased: true })]);
+      return true;
+    });
+    if (moved) expired += 1;
+  }
+  if (expired) logger.info('Expired manual-proof promo reserves', { expired });
+  return { expired };
+}
+
 function startMarketplacePendingOrderExpiryJob() {
   const task = cron.schedule('*/15 * * * *', () => {
-    runMarketplacePendingOrderExpiry().catch((err) => {
+    runMarketplacePendingOrderExpiry()
+      .then(() => runManualProofPromoExpiry())
+      .catch((err) => {
       logger.error('Marketplace pending order expiry failed', { error: err.message });
     });
   }, { timezone: 'UTC' });
@@ -121,5 +159,6 @@ module.exports = {
   BATCH_SIZE,
   MAX_BATCHES,
   runMarketplacePendingOrderExpiry,
+  runManualProofPromoExpiry,
   startMarketplacePendingOrderExpiryJob,
 };

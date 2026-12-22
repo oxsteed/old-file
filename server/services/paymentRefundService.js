@@ -233,10 +233,19 @@ async function settlePaymentRefund(reservation, providerRefund) {
       after: { amount_cents: Number(attempt.amount_cents), cumulative_refunded_amount_cents: nextRefundedCents,
         refund_id: providerRefund.id, reason: attempt.reason, reverse_application_fee: attempt.reverse_application_fee },
     });
-    // Decision 2: a full refund reverses the job's platform-funded promo.
-    if (fullyRefunded && payment.stripe_payment_intent_id) {
-      await require('./promoRedemptionService').reversePromo(client, {
-        surface: 'job', providerReference: payment.stripe_payment_intent_id, reason: 'payment_refunded' });
+    // D-2580: every settled refund pro-rates the job's
+    // platform-funded promo by the cumulative refunded fraction; a
+    // full refund reverses it in full and releases the usage slot.
+    if (payment.stripe_payment_intent_id) {
+      await require('./promoRedemptionService').applyPromoValueReturn(client, {
+        surface: 'job', providerReference: payment.stripe_payment_intent_id,
+        kind: 'refund', cumulativeValueCents: nextRefundedCents,
+        originalValueCents: originalCents,
+        currencyCode: payment.currency || null,
+        reason: fullyRefunded ? 'payment_refunded' : 'payment_partially_refunded',
+        sourceReference: providerRefund.id,
+        actorUserId: attempt.actor_user_id || null,
+        idempotencyKey: `payment-refund:${attempt.id}:promo` });
     }
     await client.query(
       `INSERT INTO platform_ledger (user_id, source_type, amount_cents, description, metadata)

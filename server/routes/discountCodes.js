@@ -8,6 +8,7 @@ const discountCodesController = require('../controllers/discountCodesController'
 router.post('/', requireAuth, requireAdmin, requirePermission('manage_marketing'), discountCodesController.createDiscountCode);
 router.get('/', requireAuth, requireAdmin, requirePermission('manage_marketing'), discountCodesController.getDiscountCodes);
 router.get('/stats', requireAuth, requireAdmin, requirePermission('manage_marketing'), discountCodesController.getDiscountStats);
+router.get('/adjustments', requireAuth, requireAdmin, requirePermission('manage_marketing'), discountCodesController.getPromoAdjustments);
 router.put('/:codeId', requireAuth, requireAdmin, requirePermission('manage_marketing'), discountCodesController.updateDiscountCode);
 router.get('/:codeId/usage', requireAuth, requireAdmin, requirePermission('manage_marketing'), discountCodesController.getDiscountCodeUsage);
 

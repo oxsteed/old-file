@@ -77,6 +77,7 @@ const ADMIN_SPA_ROUTES = Object.freeze([
   '/admin/licenses',
   '/admin/country-access',
   '/admin/writing-assistant',
+  '/admin/promo-lifecycle',
   '/admin/credit-cashback-stations',
   '/admin/oxsteed-verify',
   '/admin/oxsteed-logistics',
