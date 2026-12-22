@@ -9,19 +9,19 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1664,
-   "columns": 20545,
+   "tables": 1666,
+   "columns": 20573,
    "jsonbColumns": 549,
    "byClass": {
-    "O1": 14642,
+    "O1": 14664,
     "S1": 317,
-    "S3": 4496,
+    "S3": 4502,
     "S2": 1090
    },
    "byProtection": {
-    "plaintext-justified": 14642,
+    "plaintext-justified": 14664,
     "encrypted": 40,
-    "plaintext-debt": 5633,
+    "plaintext-debt": 5639,
     "hashed": 227,
     "never-stored": 3
    }
@@ -4696,6 +4696,12 @@
   "public.restaurant_retention_policies.record_class",
   "public.restaurant_retention_policies.source",
   "public.restaurant_retention_policies.updated_by",
+  "public.restaurant_runner_bond_reservations.release_reason",
+  "public.restaurant_runner_bond_slash_requests.decided_by",
+  "public.restaurant_runner_bond_slash_requests.decision_reason",
+  "public.restaurant_runner_bond_slash_requests.idempotency_key",
+  "public.restaurant_runner_bond_slash_requests.reason",
+  "public.restaurant_runner_bond_slash_requests.requested_by",
   "public.restaurant_runner_cash_ledger_events.metadata",
   "public.restaurant_runner_cash_ledger_events.reason",
   "public.restaurant_runner_cash_ledger_events.reference",
@@ -95484,6 +95490,150 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: default-deny classification; encrypt or justify in overrides"
+   ]
+  },
+  "public.restaurant_runner_bond_reservations": {
+   "amount_cents": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "location_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "release_reason": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "released_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "reserved_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "restaurant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "runner_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "slashed_cents": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "task_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.restaurant_runner_bond_slash_requests": {
+   "amount_cents": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "decided_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "decided_by": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: default-deny classification; encrypt or justify in overrides"
+   ],
+   "decision_reason": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "idempotency_key": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "reason": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
+   ],
+   "requested_by": [
+    "S3",
+    "plaintext-debt",
+    "phase2-personal: default-deny classification; encrypt or justify in overrides"
+   ],
+   "reservation_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "restaurant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "runner_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
    ]
   },
   "public.restaurant_runner_cash_ledger_events": {
