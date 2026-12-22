@@ -3,6 +3,7 @@
 const pool = require('../db');
 const logger = require('../utils/logger');
 const { payoutDerivationJoinSql } = require('../services/jobPayoutState');
+const { withTransaction } = require('../utils/transaction');
 
 const PAYOUT_MINIMUM_CENTS = 1000;
 
@@ -93,6 +94,10 @@ function serializePaymentRequest(row) {
     proofSubmittedAt: toIso(metadata.proofSubmittedAt),
     proofSubmittedByUserId: metadata.proofSubmittedByUserId ? String(metadata.proofSubmittedByUserId) : null,
     confirmationNote: metadata.confirmationNote || metadata.note || clientMetadata.confirmationNote || clientMetadata.note || null,
+    promoCode: metadata.promoCode || null,
+    promoDiscountCents: Number.isSafeInteger(Number(metadata.promoDiscountCents))
+      ? Number(metadata.promoDiscountCents) : null,
+    promoStatus: metadata.promoStatus || null,
     confirmedAt: toIso(metadata.confirmedAt),
     confirmedByUserId: metadata.confirmedByUserId ? String(metadata.confirmedByUserId) : null,
   };
@@ -350,13 +355,19 @@ async function createPaymentRequest({
   externalProvider,
   idempotencyKey,
   metadata,
+  onCreate = null,
+  expiresAt = null,
 }) {
-  const { rows } = await pool.query(
+  // D-2581: a caller composing money state with the record (the
+  // manual-proof promo reserve) runs inside this transaction, so the
+  // payment request and the reservation commit or roll back together.
+  const run = async (runner) => {
+  const { rows } = await runner.query(
     `INSERT INTO main_app_payment_requests
        (requester_id, payer_id, payee_id, business_id, source_type, source_id,
         amount_cents, currency_code, status, settlement_mode, external_provider,
-        description, idempotency_key, metadata)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'requested', $9, $10, $11, $12, $13::jsonb)
+        description, idempotency_key, metadata, expires_at)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 'requested', $9, $10, $11, $12, $13::jsonb, $14)
      ON CONFLICT (requester_id, idempotency_key)
      WHERE idempotency_key IS NOT NULL
      DO UPDATE SET updated_at = main_app_payment_requests.updated_at
@@ -378,9 +389,11 @@ async function createPaymentRequest({
       description || null,
       idempotencyKey || null,
       JSON.stringify(metadata || {}),
+      expiresAt || null,
     ]
   );
   const row = rows[0];
+  if (row && onCreate) await onCreate(runner, row);
   // Only log 'created' for genuine inserts, not idempotent replays.
   if (row && row.was_inserted !== false) {
     await auditPaymentRequestEvent({
@@ -393,9 +406,11 @@ async function createPaymentRequest({
         settlement_mode: row.settlement_mode,
         external_provider: row.external_provider || null,
       },
-    });
+    }, onCreate ? runner : null);
   }
   return row;
+  };
+  return onCreate ? withTransaction(pool, run, 'payment_request_create_composed') : run(pool);
 }
 
 async function listPaymentRequests(userId, limit) {
@@ -422,6 +437,7 @@ async function confirmPaymentRequest({
   proofLink,
   proofAttachment,
   note,
+  onConfirm = null,
 }) {
   const confirmationMetadata = {
     confirmedAt: new Date().toISOString(),
@@ -432,7 +448,8 @@ async function confirmPaymentRequest({
     ...(note ? { confirmationNote: note } : {}),
   };
 
-  const { rows } = await pool.query(
+  const run = async (runner) => {
+  const { rows } = await runner.query(
     `UPDATE main_app_payment_requests
         SET status = 'confirmed',
             metadata = COALESCE(metadata, '{}'::jsonb) || $3::jsonb,
@@ -448,16 +465,54 @@ async function confirmPaymentRequest({
   );
 
   const row = rows[0] || null;
+  if (row && onConfirm) await onConfirm(runner, row);
   if (row) {
     await auditPaymentRequestEvent({
       paymentRequestId: row.id,
       actorUserId: userId,
       eventType: 'confirmed',
       details: {},
-    });
+    }, onConfirm ? runner : null);
   }
 
   return row;
+  };
+  return onConfirm ? withTransaction(pool, run, 'payment_request_confirm_composed') : run(pool);
+}
+
+// D-2581: cancelling a pending manual proof releases whatever the
+// caller composed with it (the promo reserve) in the same
+// transaction. Either participant may cancel while it is pending;
+// a confirmed record can never be cancelled back.
+async function cancelPaymentRequest({ requestId, userId, onCancel = null }) {
+  const run = async (runner) => {
+    const { rows } = await runner.query(
+      `UPDATE main_app_payment_requests
+          SET status = 'cancelled',
+              metadata = COALESCE(metadata, '{}'::jsonb) || $3::jsonb,
+              updated_at = NOW()
+        WHERE id = $1
+          AND (payer_id = $2 OR payee_id = $2 OR requester_id = $2)
+          AND status IN ('requested', 'viewed')
+        RETURNING id, source_type, source_id, payer_id, payee_id, business_id,
+                  amount_cents, currency_code, status, settlement_mode, external_provider,
+                  processor_payment_id, description, idempotency_key, expires_at, metadata,
+                  created_at, updated_at`,
+      [requestId, userId, JSON.stringify({
+        cancelledAt: new Date().toISOString(), cancelledByUserId: String(userId),
+      })]
+    );
+    const row = rows[0] || null;
+    if (row && onCancel) await onCancel(runner, row);
+    if (row) {
+      await auditPaymentRequestEvent({
+        paymentRequestId: row.id, actorUserId: userId,
+        eventType: 'cancelled', details: {},
+      }, onCancel ? runner : null);
+    }
+    return row;
+  };
+  return onCancel ? withTransaction(pool, run, 'payment_request_cancel_composed') : run(pool);
 }
 
 async function submitPaymentProof({
@@ -550,9 +605,9 @@ async function listPublicServicePackages({ businessId, serviceId, limit }) {
  * Audit logging must never break a payment operation: if the event write
  * fails (e.g. the audit table is not yet migrated), warn and continue.
  */
-async function auditPaymentRequestEvent(args) {
+async function auditPaymentRequestEvent(args, runner = null) {
   try {
-    await logPaymentRequestEvent(args);
+    await logPaymentRequestEvent(args, runner);
   } catch (err) {
     logger.warn('Failed to write payment request audit event', {
       paymentRequestId: args && args.paymentRequestId,
@@ -566,11 +621,11 @@ async function auditPaymentRequestEvent(args) {
  * Append an immutable audit event to a payment request's history.
  * The events table is protected by DB rules against UPDATE/DELETE.
  */
-async function logPaymentRequestEvent({ paymentRequestId, actorUserId, eventType, details }) {
+async function logPaymentRequestEvent({ paymentRequestId, actorUserId, eventType, details }, runner = null) {
   if (!PAYMENT_REQUEST_EVENT_TYPES.has(eventType)) {
     throw new Error(`Unsupported payment request event type: ${eventType}`);
   }
-  const { rows } = await pool.query(
+  const { rows } = await (runner || pool).query(
     `INSERT INTO main_app_payment_request_events
        (payment_request_id, actor_user_id, event_type, details)
      VALUES ($1, $2, $3, $4::jsonb)
@@ -616,6 +671,7 @@ module.exports = {
   serializePaymentRequest,
   submitPaymentProof,
   confirmPaymentRequest,
+  cancelPaymentRequest,
   serializeServicePackage,
   getPayoutBalances,
   getPayoutBalancesByCurrency,

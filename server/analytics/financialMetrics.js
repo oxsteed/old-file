@@ -59,12 +59,13 @@ function financialMetricSql(metric, { interval = '30 days', trunc = null } = {})
         FROM payments WHERE escrow_status IN ('held','disputed') AND status IN ('authorized','captured')
         GROUP BY 1 ORDER BY 1`, params: [], columns: ['currency_code', 'escrow_held_cents'] };
     case 'promo_discount_cents':
-      // Decision 2: redeemed checkout promo discounts, by redemption time.
-      // Funding follows the surface (jobs/bookings/marketplace platform, food restaurant).
+      // Decision 2 / D-2580: redeemed checkout promo discounts net of
+      // pro-rated reversals, by redemption time. Funding follows the
+      // surface (jobs/bookings/marketplace platform, food restaurant).
       return { text: `SELECT UPPER(currency_code) AS currency_code,
-          COALESCE(SUM(discount_cents),0)::BIGINT AS promo_discount_cents,
+          COALESCE(SUM(discount_cents - reversed_cents),0)::BIGINT AS promo_discount_cents,
           COUNT(*)::INT AS redemptions,
-          COALESCE(SUM(discount_cents) FILTER (WHERE funded_by='platform'),0)::BIGINT AS platform_funded_cents,
+          COALESCE(SUM(discount_cents - reversed_cents) FILTER (WHERE funded_by='platform'),0)::BIGINT AS platform_funded_cents,
           COALESCE(SUM(gross_cents),0)::BIGINT AS gross_cents
         FROM promo_redemptions WHERE status='redeemed'
           AND redeemed_at >= NOW() - $1::interval AND redeemed_at < NOW()
@@ -87,7 +88,7 @@ function financialMetricSql(metric, { interval = '30 days', trunc = null } = {})
       // Campaign codes only (discount_codes.offer_campaign_id set); the
       // all-codes total remains promo_discount_cents.
       return { text: `SELECT UPPER(pr.currency_code) AS currency_code,
-          COALESCE(SUM(pr.discount_cents),0)::BIGINT AS growth_promo_redeemed_cents,
+          COALESCE(SUM(pr.discount_cents - pr.reversed_cents),0)::BIGINT AS growth_promo_redeemed_cents,
           COUNT(*)::INT AS redemptions
         FROM promo_redemptions pr JOIN discount_codes dc ON dc.id = pr.discount_code_id
         WHERE pr.status='redeemed' AND dc.offer_campaign_id IS NOT NULL

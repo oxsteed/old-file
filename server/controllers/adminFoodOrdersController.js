@@ -519,6 +519,21 @@ async function executeFoodOrderRefund(client, { req, orderId, requestedAmount, r
               updated_at = NOW() WHERE id = $3`,
       [newStatus, JSON.stringify(nextMetadata), orderId]
     );
+    // D-2580: the restaurant-funded promo pro-rates by the same
+    // cumulative gross fraction as the refund counter, in this
+    // transaction; full releases the usage slot. This path never
+    // reversed the promo before, partial or full.
+    if (totalCents > 0) {
+      await require('../services/promoRedemptionService').applyPromoValueReturn(client, {
+        surface: 'food', referenceId: orderId, kind: 'refund',
+        cumulativeValueCents: Math.min(totalCents, cumulativeRefundedCents),
+        originalValueCents: totalCents, currencyCode: order.currency_code || null,
+        reason: newStatus === 'refunded' ? 'order_refunded' : 'order_partially_refunded',
+        sourceReference: refundResult.refund_id || idempotencyKey,
+        actorUserId: req.user.id,
+        idempotencyKey: `${idempotencyKey}:promo`,
+      });
+    }
 
     // P3-9-F02: a full admin refund must restore redeemed loyalty points and
     // claw back earned points, like the kitchen status-transition path does.

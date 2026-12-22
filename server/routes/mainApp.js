@@ -30,6 +30,7 @@ router.post(
 );
 router.post('/payment-requests/:requestId/proof', authenticate, ctrl.submitPaymentProof);
 router.post('/payment-requests/:requestId/confirm', authenticate, ctrl.confirmPaymentRequest);
+router.post('/payment-requests/:requestId/cancel', authenticate, ctrl.cancelPaymentRequest);
 router.get('/referrals', authenticate, ctrl.getReferralDashboard);
 router.get('/promos', authenticate, ctrl.getPromoWallet);
 router.post('/promos/redeem', authenticate, ctrl.redeemPromoCode);

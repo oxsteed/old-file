@@ -5,7 +5,8 @@ const logger = require('../utils/logger');
 const { sendError, sendValidationError, AppError } = require('../utils/apiError');
 const { calculateTax } = require('../services/taxService');
 const promoRedemption = require('../services/promoRedemptionService');
-const { calculateShipping, isValidShippingAddress } = require('../services/shippingService');
+const { calculateShipping } = require('../services/shippingService');
+const { parseFulfillment } = require('../services/checkoutFulfillment');
 const { sendOrderConfirmationEmail, sendPaymentReceivedEmail } = require('../services/orderNotificationService');
 const { logAdminAction } = require('../services/auditService');
 const crypto = require('crypto');
@@ -16,51 +17,6 @@ const {
   releaseStockForOrder,
 } = require('../services/marketplaceStock');
 const { resolveCheckoutAttribution } = require('../services/affiliateAttribution');
-
-// MK-04: the buyer chooses how the order reaches them. Shipping
-// needs a real address (tax and shipping are computed from it);
-// pickup needs no address and charges no shipping. Anything else
-// fails closed with a validation error instead of silently
-// defaulting to an address-less shipment.
-function parseFulfillment(body) {
-  const method = body?.fulfillmentMethod;
-  if (method !== 'shipping' && method !== 'pickup') {
-    return { error: { fulfillmentMethod: 'Choose shipping or pickup' } };
-  }
-  if (method === 'shipping') {
-    const address = body.shippingAddress;
-    if (!address || !isValidShippingAddress(address)) {
-      return {
-        error: {
-          shippingAddress: 'A complete shipping address is required for shipping',
-        },
-      };
-    }
-    const clean = {
-      street: String(address.street).trim().slice(0, 200),
-      city: String(address.city).trim().slice(0, 100),
-      state: String(address.state || '').trim().slice(0, 50),
-      zip: String(address.zip).trim().slice(0, 20),
-      country: String(address.country).trim().toUpperCase().slice(0, 2),
-    };
-    if (clean.country.length !== 2) {
-      return { error: { shippingAddress: 'Country must be a two-letter code' } };
-    }
-    return { method, shippingAddress: clean, pickupWindowStart: null, pickupWindowEnd: null };
-  }
-  let pickupWindowStart = null;
-  let pickupWindowEnd = null;
-  if (body.pickupWindowStart || body.pickupWindowEnd) {
-    pickupWindowStart = new Date(body.pickupWindowStart);
-    pickupWindowEnd = new Date(body.pickupWindowEnd);
-    if (Number.isNaN(pickupWindowStart.getTime())
-      || Number.isNaN(pickupWindowEnd.getTime())
-      || pickupWindowEnd <= pickupWindowStart) {
-      return { error: { pickupWindow: 'Pickup window end must be after its start' } };
-    }
-  }
-  return { method, shippingAddress: null, pickupWindowStart, pickupWindowEnd };
-}
 
 // Validate Stripe is configured
 const validateStripe = () => {
@@ -245,6 +201,54 @@ async function getCheckoutSession(req, res) {
   } catch (error) {
     logger.error('Error getting checkout session', { error });
     sendError(res, 500, 'Failed to get checkout session');
+  }
+}
+
+// D-2581: read-only promo quote for the manual-proof path. The
+// manual record must carry the discounted total, but the discount is
+// only known server-side; quoting here prices the buyer's own cart
+// with the same terms card checkout uses and reserves nothing. The
+// reserve at record time re-evaluates under the code row lock and
+// must match, so a quote can never mint a discount by itself.
+async function quotePromo(req, res) {
+  try {
+    const userId = req.user?.id;
+    if (!userId) return sendError(res, 401, 'Unauthorized');
+    const cartId = req.params?.cartId || req.body?.cartId;
+    const code = typeof req.body?.discountCode === 'string' && req.body.discountCode.trim()
+      ? req.body.discountCode.trim() : null;
+    if (!cartId || !code) {
+      return sendValidationError(res, { discountCode: 'Promo code could not be applied' });
+    }
+    const manual = require('../services/manualProofPromoService');
+    const priced = await manual.priceManualProofCart(pool, { userId, cartId, body: req.body });
+    const evaluation = await promoRedemption.evaluatePromo(pool, {
+      code, userId, surface: 'marketplace', currency: 'USD',
+      grossCents: priced.subtotalCents, fundableCents: priced.subtotalCents,
+      eligibleCategories: priced.eligibleCategories,
+      eligibleProductIds: priced.eligibleProductIds,
+    });
+    return res.json({
+      success: true,
+      data: {
+        promoCode: evaluation.code,
+        promoFundedBy: evaluation.fundedBy,
+        promoLimited: evaluation.limited === true,
+        subtotal: priced.subtotalCents,
+        tax: priced.taxCents,
+        shipping: priced.shippingCents,
+        discount: evaluation.discountCents,
+        total: priced.totalCents,
+        discountedTotal: priced.totalCents - evaluation.discountCents,
+        currency: 'USD',
+      },
+    });
+  } catch (error) {
+    if (error && typeof error.code === 'string' && error.code.startsWith('promo_')) {
+      return sendValidationError(res, { discountCode: error.message || 'Promo code could not be applied' });
+    }
+    logger.error('Error quoting promo', { error });
+    return sendError(res, 500, 'Failed to quote promo code');
   }
 }
 
@@ -1288,6 +1292,7 @@ async function getMarketplaceOrder(req, res) {
 
 module.exports = {
   getCheckoutSession,
+  quotePromo,
   createPaymentIntent,
   confirmPayment,
   getMarketplaceOrder,

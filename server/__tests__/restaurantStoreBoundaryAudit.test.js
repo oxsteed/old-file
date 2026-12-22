@@ -134,6 +134,7 @@ const REVIEWED = {
   'controllers/restaurantMediaController.js': AGGREGATE_ONLY,
   'controllers/supportConversationsController.js': PLATFORM_ADMIN,
   'controllers/webhookController.js': SYSTEM_JOB,
+  'services/promoRedemptionService.js': 'platform promo ledger (D-2582): dispute basis reads one food_orders row by order id or Stripe payment intent from a provider webhook, never a staff store listing',
   'routes/privacy.js': CUSTOMER_OR_SELF,
   'routes/statementInvestigation.js': PLATFORM_ADMIN,
   'services/abandonedRecoveryWorker.js': SYSTEM_JOB,

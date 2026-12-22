@@ -2327,6 +2327,43 @@ exports.createPaymentRequest = async (req, res, next) => {
     if (Object.keys(errors).length) {
       return res.status(400).json({ error: { code: 'validation_failed', fields: errors } });
     }
+    // D-2581: promo fields are server-owned. A client copy in
+    // metadata must never forge a reserved/redeemed promo state.
+    for (const key of ['promoCode', 'promoDiscountCents', 'promoStatus', 'promoFundedBy']) {
+      delete clientMetadata[key];
+    }
+    const promoCode = typeof req.body.promoCode === 'string' && req.body.promoCode.trim()
+      ? req.body.promoCode.trim() : null;
+    let manualPromo = null;
+    if (promoCode) {
+      const idempotencyKey = req.get?.('Idempotency-Key') || req.body.idempotencyKey || req.body.idempotency_key || null;
+      const currencyCode = String(req.body.currencyCode || req.body.currency_code || 'USD').toUpperCase();
+      if (sourceType !== 'other' || settlementMode !== 'manual_direct'
+        || currencyCode !== 'USD' || !idempotencyKey
+        || (payerId && String(payerId) !== requesterId)
+        || String(payeeId) !== requesterId
+        || !(req.body.sourceId || req.body.source_id)) {
+        return res.status(400).json({ error: { code: 'promo_manual_invalid',
+          message: 'A promo code on a manual payment record requires your own marketplace cart, manual settlement, USD, and an idempotency key.',
+          fields: { promoCode: 'Promo code cannot be applied to this payment record.' } } });
+      }
+      try {
+        manualPromo = await require('../services/manualProofPromoService')
+          .evaluateManualProofPromo(pool, {
+            userId: req.user.id,
+            cartId: req.body.sourceId || req.body.source_id,
+            body: req.body, code: promoCode, amountCents,
+          });
+      } catch (promoErr) {
+        if (promoErr && typeof promoErr.code === 'string'
+          && (promoErr.code.startsWith('promo_'))) {
+          return res.status(promoErr.status || promoErr.statusCode || 409).json({
+            error: { code: promoErr.code, message: promoErr.message,
+              fields: { promoCode: promoErr.message } } });
+        }
+        throw promoErr;
+      }
+    }
     // Decision 9: the client-sent business id must match the server-derived one.
     const businessCheck = await verifyPaymentRequestBusiness(req.body.businessId ?? req.body.business_id, {
       sourceType, sourceId: req.body.sourceId || req.body.source_id || null, payeeId,
@@ -2353,8 +2390,25 @@ exports.createPaymentRequest = async (req, res, next) => {
         noChargeCreated: true,
         ...clientMetadata,
         ...(directProofLink ? { proofLink: directProofLink } : {}),
+        ...(manualPromo ? {
+          promoCode: manualPromo.evaluation.code,
+          promoDiscountCents: manualPromo.evaluation.discountCents,
+          promoFundedBy: manualPromo.evaluation.fundedBy,
+          promoStatus: 'reserved',
+          promoSubtotalCents: manualPromo.priced.subtotalCents,
+          promoTotalBeforeDiscountCents: manualPromo.priced.totalCents,
+        } : {}),
         clientMetadata,
       },
+      ...(manualPromo ? {
+        expiresAt: new Date(Date.now()
+          + require('../services/manualProofPromoService').MANUAL_PROOF_PROMO_TTL_DAYS * 86400000),
+        onCreate: (client, row) => require('../services/manualProofPromoService')
+          .reserveManualProofPromo(client, {
+            userId: req.user.id, paymentRequest: row, code: promoCode,
+            priced: manualPromo.priced, evaluation: manualPromo.evaluation,
+          }),
+      } : {}),
     });
 
     return res.status(202).json({
@@ -2494,6 +2548,10 @@ exports.confirmPaymentRequest = async (req, res, next) => {
       proofLink: directProofAttachment ? null : (proofLink || null),
       proofAttachment: directProofAttachment,
       note: note || null,
+      // D-2581: a held manual-proof promo redeems in the same
+      // transaction as the confirmation; no promo is a no-op.
+      onConfirm: (client, row) => require('../services/manualProofPromoService')
+        .redeemManualProofPromo(client, { paymentRequest: row, actorUserId: req.user.id }),
     });
 
     if (!request) {
@@ -2515,6 +2573,46 @@ exports.confirmPaymentRequest = async (req, res, next) => {
       },
       paymentRequest: await presentPaymentRequest(request),
       message: 'Payment receipt confirmed in the app.',
+    });
+  } catch (err) {
+    next(err);
+  }
+};
+
+exports.cancelPaymentRequest = async (req, res, next) => {
+  try {
+    const requestId = Number.parseInt(String(req.params.requestId), 10);
+    if (!Number.isFinite(requestId) || requestId <= 0) {
+      return res.status(400).json({
+        error: { code: 'validation_failed', fields: { requestId: 'Valid request ID is required.' } },
+      });
+    }
+    const request = await mainAppContracts.cancelPaymentRequest({
+      requestId,
+      userId: req.user.id,
+      // D-2581: cancelling releases a held manual-proof promo in the
+      // same transaction; no promo is a no-op.
+      onCancel: (client, row) => require('../services/manualProofPromoService')
+        .releaseManualProofPromo(client, { paymentRequest: row, actorUserId: req.user.id }),
+    });
+    if (!request) {
+      return res.status(404).json({
+        error: {
+          code: 'payment_request_not_cancellable',
+          message: 'Payment request was not found, already settled, or you are not a participant.',
+        },
+      });
+    }
+    return res.json({
+      contract: {
+        version: 'main-payment-request-v1',
+        generatedAt: new Date().toISOString(),
+        moneyMoved: false,
+        processorPaymentCreated: false,
+        cancelled: true,
+      },
+      paymentRequest: await presentPaymentRequest(request),
+      message: 'Payment record cancelled. Any held promo code was released.',
     });
   } catch (err) {
     next(err);
