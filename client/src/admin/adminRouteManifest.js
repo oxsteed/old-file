@@ -158,6 +158,7 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   creditCashbackStations: defineRoute('/admin/credit-cashback-stations', { grant: 'manage_operations' }),
   oxsteedVerify: defineRoute('/admin/oxsteed-verify', { grant: 'manage_operations' }),
   oxsteedLogistics: defineRoute('/admin/oxsteed-logistics', { grant: 'manage_operations' }),
+  localEconomy: defineRoute('/admin/local-economy', { grant: 'manage_operations' }),
   businessDetail: defineRoute('/admin/businesses/:id', { grant: 'manage_users' }),
   business360: defineRoute('/admin/businesses/:businessId/360', { grant: 'manage_users' }),
   consultingAnalytics: defineRoute('/admin/consulting/analytics', { grant: 'view_growth_insights' }),

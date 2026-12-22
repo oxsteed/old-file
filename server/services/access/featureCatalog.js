@@ -297,6 +297,19 @@ const LICENSED_FEATURES = [
     defaultLevel: 'invite_only',
     scope: 'platform',
   },
+  {
+    // Local Economy Backbone P1 (D-2485): utility accounts/tickets, health
+    // appointments/pharmacy and education fees are sensitive and regulated
+    // per town, so the whole surface ships default ON in code but
+    // invite-only unseen until control-state graduation per market. The
+    // admin registry (/api/admin/local-economy) is grant-gated separately
+    // so operators can be verified before any resident is invited.
+    key: 'localEconomy',
+    sector: 'platform',
+    defaultLevel: 'invite_only',
+    apiPrefixes: ['/api/local-economy'],
+    clientRoutes: ['/local-economy'],
+  },
 ].map((f) => ({
   requiresLicense: true,
   envVar: null,
