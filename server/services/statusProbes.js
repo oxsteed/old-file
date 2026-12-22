@@ -14,6 +14,8 @@
 // session creation, no internals (no hostnames, versions, queue names,
 // error strings). Unknown is never reported as ok.
 
+const { evaluateStripeKeyReadiness } = require('./stripeKeyReadiness');
+
 const PROBE_COMPONENTS = Object.freeze([
   'payments', 'credit', 'verify', 'search-maps', 'database',
 ]);
@@ -26,10 +28,37 @@ function configured(env, name) {
   return typeof env?.[name] === 'string' && env[name].trim().length > 0;
 }
 
+// A hung dependency must degrade inside the Worker probe timeout (8s),
+// never hang the public endpoint or pile up pool waiters.
+const PROBE_TIMEOUT_MS = 2500;
+
+function withTimeout(promise, ms = PROBE_TIMEOUT_MS) {
+  let timer;
+  return Promise.race([
+    promise,
+    new Promise((resolve) => { timer = setTimeout(() => resolve(false), ms); }),
+  ]).finally(() => clearTimeout(timer));
+}
+
 async function dbOk(pool, sql) {
   try {
-    await pool.query(sql);
-    return true;
+    return await withTimeout(Promise.resolve(pool.query(sql)).then(() => true, () => false));
+  } catch {
+    return false;
+  }
+}
+
+async function cacheOk(env, redisClient) {
+  // Cache is only claimed when configured; unconfigured Redis is an
+  // in-memory fallback, not a database-component failure.
+  if (!configured(env, 'REDIS_URL')) return true;
+  let client = redisClient;
+  if (client === undefined) {
+    try { client = require('../utils/redis'); } catch { client = null; }
+  }
+  if (!client?.ping) return false;
+  try {
+    return await withTimeout(Promise.resolve(client.ping()).then((r) => r === 'PONG', () => false));
   } catch {
     return false;
   }
@@ -37,10 +66,15 @@ async function dbOk(pool, sql) {
 
 // Returns 'ok' | 'degraded' | 'unknown'. Unconfigured means unknown, not
 // degraded and never ok: the Worker headline scope then stays honest.
-async function probeComponentStatus(componentId, { pool, env = process.env } = {}) {
+async function probeComponentStatus(componentId, { pool, env = process.env, redisClient } = {}) {
   switch (componentId) {
     case 'payments': {
-      if (!configured(env, 'STRIPE_SECRET_KEY')) return 'unknown';
+      // Key shape is part of the claim: a publishable key in the secret
+      // slot, a test/live mismatch, or a missing webhook secret means
+      // checkout or settlement is broken even with the DB up.
+      const readiness = evaluateStripeKeyReadiness(env);
+      if (readiness.verdict === 'unconfigured') return 'unknown';
+      if (readiness.verdict === 'blocked' || readiness.issues.length > 0) return 'degraded';
       return (await dbOk(pool, 'SELECT 1')) ? 'ok' : 'degraded';
     }
     case 'credit': {
@@ -50,18 +84,26 @@ async function probeComponentStatus(componentId, { pool, env = process.env } = {
         ? 'ok' : 'degraded';
     }
     case 'verify': {
-      if (!configured(env, 'DIDIT_API_KEY') || !configured(env, 'DIDIT_WORKFLOW_ID')) {
-        return 'unknown';
-      }
+      // Base tier has a default workflow id (diditWorkflowRouting), so
+      // only the API key gates Unknown. Money tier fails closed without
+      // DIDIT_MONEY_WORKFLOW_ID: that partial state is degraded, not ok.
+      if (!configured(env, 'DIDIT_API_KEY')) return 'unknown';
+      if (!configured(env, 'DIDIT_MONEY_WORKFLOW_ID')) return 'degraded';
       return (await dbOk(pool, 'SELECT 1')) ? 'ok' : 'degraded';
     }
     case 'search-maps': {
       if (!(await dbOk(pool, 'SELECT 1 FROM businesses LIMIT 1'))) return 'degraded';
-      // Search proves itself; maps without a key is a partial signal.
-      return configured(env, 'GOOGLE_MAPS_API_KEY') ? 'ok' : 'degraded';
+      // Maps runs on AWS Location (geoProviderService) with Google as
+      // the other configured provider; either proves the maps leg.
+      const maps = configured(env, 'GOOGLE_MAPS_API_KEY')
+        || (configured(env, 'AWS_LOCATION_ACCESS_KEY_ID')
+          && configured(env, 'AWS_LOCATION_SECRET_ACCESS_KEY'));
+      return maps ? 'ok' : 'degraded';
     }
     case 'database': {
-      return (await dbOk(pool, 'SELECT 1')) ? 'ok' : 'degraded';
+      // Component is "Database and cache": claim both or degrade.
+      if (!(await dbOk(pool, 'SELECT 1'))) return 'degraded';
+      return (await cacheOk(env, redisClient)) ? 'ok' : 'degraded';
     }
     default:
       return null;

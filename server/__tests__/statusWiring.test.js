@@ -19,7 +19,10 @@ const { EXEMPT_PATHS: originExempt } = require('../middleware/originLock');
 const okPool = { query: jest.fn(async () => ({ rows: [] })) };
 const downPool = { query: jest.fn(async () => { throw new Error('db down at secret-host'); }) };
 const fullEnv = {
-  STRIPE_SECRET_KEY: 'sk_test_x',
+  STRIPE_SECRET_KEY: 'rk_test_x',
+  STRIPE_PUBLISHABLE_KEY: 'pk_test_x',
+  DIDIT_MONEY_WORKFLOW_ID: 'wf-money',
+  STRIPE_WEBHOOK_SECRET: 'whsec_test_x',
   OXSTEED_CREDIT_LEDGER_HMAC_SECRET: 'x'.repeat(40),
   DIDIT_API_KEY: 'k', DIDIT_WORKFLOW_ID: 'w', GOOGLE_MAPS_API_KEY: 'g',
 };
@@ -42,6 +45,38 @@ describe('status probe signals', () => {
     const env = { ...fullEnv };
     delete env.GOOGLE_MAPS_API_KEY;
     await expect(probeComponentStatus('search-maps', { pool: okPool, env })).resolves.toBe('degraded');
+  });
+
+
+  test('payments degrades on broken key shape, not just missing key', async () => {
+    const mismatch = { ...fullEnv, STRIPE_PUBLISHABLE_KEY: 'pk_live_x' };
+    await expect(probeComponentStatus('payments', { pool: okPool, env: mismatch })).resolves.toBe('degraded');
+    const pkInSecret = { ...fullEnv, STRIPE_SECRET_KEY: 'pk_test_x' };
+    await expect(probeComponentStatus('payments', { pool: okPool, env: pkInSecret })).resolves.toBe('degraded');
+    const noWebhook = { ...fullEnv };
+    delete noWebhook.STRIPE_WEBHOOK_SECRET;
+    await expect(probeComponentStatus('payments', { pool: okPool, env: noWebhook })).resolves.toBe('degraded');
+  });
+
+  test('verify: default base workflow, money tier partial is degraded', async () => {
+    const baseOnly = { ...fullEnv };
+    delete baseOnly.DIDIT_WORKFLOW_ID;
+    delete baseOnly.DIDIT_MONEY_WORKFLOW_ID;
+    await expect(probeComponentStatus('verify', { pool: okPool, env: baseOnly })).resolves.toBe('degraded');
+    await expect(probeComponentStatus('verify', { pool: okPool, env: { ...baseOnly, DIDIT_MONEY_WORKFLOW_ID: 'm' } })).resolves.toBe('ok');
+  });
+
+  test('search-maps ok on AWS Location without Google key', async () => {
+    const env = { ...fullEnv, AWS_LOCATION_ACCESS_KEY_ID: 'a', AWS_LOCATION_SECRET_ACCESS_KEY: 'b' };
+    delete env.GOOGLE_MAPS_API_KEY;
+    await expect(probeComponentStatus('search-maps', { pool: okPool, env })).resolves.toBe('ok');
+  });
+
+  test('database claims cache only when Redis is configured and answering', async () => {
+    const env = { ...fullEnv, REDIS_URL: 'redis://cache:6379' };
+    await expect(probeComponentStatus('database', { pool: okPool, env, redisClient: { ping: async () => 'PONG' } })).resolves.toBe('ok');
+    await expect(probeComponentStatus('database', { pool: okPool, env, redisClient: { ping: async () => { throw new Error('down'); } } })).resolves.toBe('degraded');
+    await expect(probeComponentStatus('database', { pool: okPool, env, redisClient: null })).resolves.toBe('degraded');
   });
 
   test('handler payload is status only, no internals', async () => {

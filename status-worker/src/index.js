@@ -237,7 +237,10 @@ async function handleRequestInner(request, env, store = makeStore(env), fetchFn 
   const heartbeatMatch = path.match(/^\/api\/heartbeat\/([\w-]+)$/);
   if (heartbeatMatch && request.method === 'POST') {
     if (!env?.STATUS_HEARTBEAT_SECRET) return err(503, 'Heartbeats are not configured');
-    if (!COMPONENTS.some((c) => c.id === heartbeatMatch[1])) return err(404, 'Unknown component');
+    // Least privilege: a heartbeat can only prove heartbeat components.
+    // Web/API/payments truth comes from edge probes, never the app
+    // asserting its own health.
+    if (!COMPONENTS.some((c) => c.id === heartbeatMatch[1] && c.probe === 'heartbeat')) return err(404, 'Unknown component');
     const ts = Number(request.headers.get('x-oxsteed-timestamp') || 0);
     if (Math.abs(Date.now() / 1000 - ts) > 300) return err(401, 'Heartbeat timestamp stale');
     const given = request.headers.get('x-oxsteed-heartbeat') || '';
