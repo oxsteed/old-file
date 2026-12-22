@@ -165,18 +165,22 @@ test('registry: buildPaletteIndex gates pages by the projection; actions are cap
   // The gating assembly lives in the pure paletteIndex.js (palette item 7,
   // D-727); buildClientItems delegates to it.
   const source = await paletteIndexSource();
-  assert.match(source, /export function buildPaletteIndex\(t, projection, \{ isAdmin = false \} = \{\}\)/);
+  assert.match(source, /export function buildPaletteIndex\(t, projection, \{ isAdmin = false, featureAccess = null \} = \{\}\)/);
   assert.match(source, /paletteAllowedDestinations\(projection, \{ isAdmin \}\)/);
   assert.match(source, /isPalettePageVisible\(entry, allowed\)/);
   // ADMIN-A8: actions go through the same hidden-destination filter as
   // pages, with the admin exemption threaded through.
-  assert.match(source, /actions: filterVisiblePageLinks\(actions, \{ isAdmin \}\)/);
+  // Invite-only destinations are dropped from pages and actions alike
+  // (navLinkVisible, the same predicate nav/footer use) before the
+  // hidden-page filter.
+  assert.match(source, /pages: filterVisiblePageLinks\(pages\.filter\(inviteVisible\), \{ isAdmin \}\)/);
+  assert.match(source, /actions: filterVisiblePageLinks\(actions\.filter\(inviteVisible\), \{ isAdmin \}\)/);
 });
 
 test('palette: the client dialog passes the access projection into the items', async () => {
   const source = await paletteSource();
   assert.match(source, /useAccessProjection\(user\)/);
-  assert.match(source, /buildClientItems\(t, projection, \{ isAdmin: isAdminRole\(user\?\.role\) \}\)/);
+  assert.match(source, /buildClientItems\(t, projection, \{ isAdmin: isAdminRole\(user\?\.role\), featureAccess \}\)/);
 });
 
 test('SWEEP-1: hidden palette pages are dropped for the public but kept for admins', () => {

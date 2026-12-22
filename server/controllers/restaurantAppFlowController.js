@@ -73,6 +73,7 @@ const runnerDispatch = require('../services/runnerDispatch');
 const runnerOptimization = require('../services/runnerOptimization');
 const runnerCashLedger = require('../services/runnerCashLedger');
 const runnerActor = require('../services/runnerActor');
+const runnerTaskFactory = require('../services/runnerTaskFactory');
 const { assertScopedLocation, assertScopedResource } = require('../services/restaurantStoreBoundary');
 const { attachScope, requireBrand, assertStaff } = require('../services/restaurantReviewScope');
 const storeMenu = require('../services/restaurantStoreMenuService');
@@ -1222,40 +1223,8 @@ function broadcastRestaurant(restaurant, event, payload) {
 }
 
 async function createPosDeliveryRunnerTask(client, order, deliveryAddress, createdBy) {
-  if (order.fulfillment_type !== 'delivery') return null;
-  await client.query(
-    `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
-    [`runner-task:${order.restaurant_id}:${order.id}`]
-  );
-  const { rows: [existing] } = await client.query(
-    `SELECT * FROM restaurant_runner_tasks
-      WHERE restaurant_id = $1 AND food_order_id = $2 AND task_type = 'Delivery'
-      ORDER BY created_at DESC LIMIT 1`,
-    [order.restaurant_id, order.id]
-  );
-  if (existing) return existing;
-  const stopName = [deliveryAddress.line1, deliveryAddress.city].filter(Boolean).join(', ')
-    || order.guest_name
-    || 'Delivery stop';
-  const { rows: [task] } = await client.query(
-    `INSERT INTO restaurant_runner_tasks
-       (restaurant_id, food_order_id, order_reference, stop_name, task_type, status,
-        route_window, customer_contact_rule, requires_proof, cash_collection_required, created_by)
-     VALUES ($1,$2,$3,$4,'Delivery','Queued','ASAP',$5,TRUE,$6,$7)
-     RETURNING *`,
-    [
-      order.restaurant_id,
-      order.id,
-      `#${order.queue_number}`,
-      stopName.slice(0, 200),
-      deliveryAddress.instructions || 'Deliver to customer address on file.',
-      order.payment_status === 'unpaid',
-      createdBy,
-    ]
-  );
-  return task;
+  return runnerTaskFactory.ensureDeliveryTaskForOrder(client, { order, deliveryAddress, createdBy });
 }
-
 async function recalcOrderTotals(client, orderId) {
   const { rows: [totals] } = await client.query(
     `SELECT COALESCE(SUM(line_total_cents), 0)::int AS subtotal_cents

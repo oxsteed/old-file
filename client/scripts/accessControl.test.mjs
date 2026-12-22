@@ -41,16 +41,19 @@ test('route matching: most specific wins, allow lists pass, segments are exact',
   assert.equal(matchFeatureRoute('/jobs', routes), null);
 });
 
-test('gating: invite-only shows early access, pro upgrades, off goes home, allowed renders', () => {
-  assert.deepEqual(decideRoute('/lender/raises', access({ lender: { allowed: false, reason: 'invite_only' } })), { action: 'early_access', featureKey: 'lender', sectorKey: null });
+test('gating: invite-only is unseen (home), pro upgrades, off goes home, allowed renders', () => {
+  // Invite-only is unseen unless invited: no early-access teaser on the
+  // direct route. Only an invitee stopped by the identity gate sees it.
+  assert.deepEqual(decideRoute('/lender/raises', access({ lender: { allowed: false, reason: 'invite_only' } })), { action: 'home', featureKey: 'lender', sectorKey: null });
+  assert.deepEqual(decideRoute('/lender/raises', access({ lender: { allowed: false, reason: 'identity_verification_required' } })), { action: 'early_access', featureKey: 'lender', sectorKey: null });
   assert.deepEqual(decideRoute('/lender/raises', access({ lender: { allowed: false, reason: 'pro_required' } })), { action: 'upgrade', featureKey: 'lender', sectorKey: null });
   assert.deepEqual(decideRoute('/lender/raises', access({ lender: { allowed: false, reason: 'off' } })), { action: 'home', featureKey: 'lender', sectorKey: null });
   assert.deepEqual(decideRoute('/lender/raises', access({ lender: { allowed: true, reason: 'ok' } })), { action: 'render', featureKey: 'lender', sectorKey: null });
   assert.equal(decideRoute('/jobs', access({})).action, 'render');
 });
 
-test('gating fails closed: unknown answer on a gated path shows early access; loading waits', () => {
-  assert.equal(decideRoute('/lender', access({})).action, 'early_access');
+test('gating fails closed: unknown answer on a gated path goes home unseen; loading waits', () => {
+  assert.equal(decideRoute('/lender', access({})).action, 'home');
   assert.equal(decideRoute('/lender', { loading: true, routes, features: null }).action, 'loading');
   assert.equal(decideRoute('/early-access/lender', access({})).action, 'render');
 });
@@ -157,10 +160,10 @@ const sAccess = (features, sectors) => ({ loading: false, routes, features, sect
 
 test('sector gating: the stricter of feature and sector wins', () => {
   assert.equal(matchSectorRoute('/restaurants/5', sectorRoutes), 'food');
-  // Feature open, sector invite-only -> sector early access.
+  // Feature open, sector invite-only -> home unseen, attributed to sector.
   assert.deepEqual(
     decideRoute('/invest/opportunities/1', sAccess({ invest: { allowed: true, reason: 'ok' } }, { investor: { allowed: false, reason: 'invite_only' } })),
-    { action: 'early_access', featureKey: null, sectorKey: 'investor' },
+    { action: 'home', featureKey: null, sectorKey: 'investor' },
   );
   // Sector open, feature off -> home, attributed to the feature.
   assert.deepEqual(
@@ -172,7 +175,7 @@ test('sector gating: the stricter of feature and sector wins', () => {
   // Both open -> render.
   assert.equal(decideRoute('/invest', sAccess({ invest: { allowed: true, reason: 'ok' } }, { investor: { allowed: true, reason: 'ok' } })).action, 'render');
   // Sector-only path with no answer fails closed.
-  assert.equal(decideRoute('/careers', sAccess({}, {})).action, 'early_access');
+  assert.equal(decideRoute('/careers', sAccess({}, {})).action, 'home');
   assert.equal(decideRoute('/food', sAccess({}, { food: { allowed: true, reason: 'ok' } })).action, 'render');
 });
 

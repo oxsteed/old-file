@@ -4,6 +4,7 @@ import { AlertTriangle, CheckCircle2, RefreshCw, ShieldCheck, XCircle } from 'lu
 import AuditQueuePager from '../../lib/AuditQueuePager';
 import adminApi from '../../../lib/adminApi';
 import { useAuth } from '../../../hooks/useAuth';
+import { requestStepUpCode } from '../../../components/stepup/stepUpPrompt';
 
 /**
  * MoneyApprovals — dual-approval (maker-checker) queue for money movements.
@@ -111,7 +112,7 @@ export default function MoneyApprovals() {
         throw new Error(t('adminMoneyApprovals.stepupFailed'));
       }
       if (!challengeId) throw new Error(t('adminMoneyApprovals.stepupFailed'));
-      const code = window.prompt(t('adminMoneyApprovals.stepupPrompt'));
+      const code = await requestStepUpCode({ body: t('adminMoneyApprovals.stepupPrompt') });
       if (!code || !code.trim()) throw new Error(t('adminMoneyApprovals.stepupRequired'));
       await adminApi.post(`/admin/money-approvals/${approval.id}/approve`, {
         stepupChallengeId: challengeId,

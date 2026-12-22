@@ -6,7 +6,6 @@
   "src/admin/components/StatCard.jsx": 5,
   "src/admin/components/SupportSubNav.jsx": 1,
   "src/admin/components/support/SupportPageChrome.jsx": 7,
-  "src/admin/layouts/AdminLayout.jsx": 7,
   "src/admin/lib/AdminErrorState.jsx": 2,
   "src/admin/lib/ConfirmDialog.jsx": 3,
   "src/admin/lib/RsdPager.jsx": 3,

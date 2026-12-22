@@ -751,14 +751,34 @@ async function resolveSectors(user, opts = {}) {
     // eslint-disable-next-line no-await-in-loop
     const r = await resolveSectorAccess(def.key, user, opts);
     const inStarter = starter.sectorKeys.includes(def.key) || extra.has(def.key);
+    const projected = projectDecision(r);
     sectors[def.key] = {
-      level: r.level,
-      allowed: r.allowed,
-      reason: r.reason,
+      level: projected.level,
+      allowed: projected.allowed,
+      reason: projected.reason,
       visible: r.allowed && (!starter.active || inStarter),
     };
   }
   return { sectors, starter: { active: starter.active, sectorKeys: starter.sectorKeys } };
+}
+
+/**
+ * Person-facing projection of one decision. Invite-only means unseen unless
+ * invited: a person denied for invite_only gets exactly the "off" shape, so
+ * nav, search, palette and the direct-route gate all treat the feature as
+ * absent instead of rendering a teaser or an early-access page. Pro may
+ * show locked as an upsell, and an invited person stopped by the identity
+ * gate keeps the real reason so they can re-verify. The invite redemption
+ * door (/early-access/:key, sent to invitees) is unlinked and unaffected.
+ */
+function projectDecision(decision) {
+  const { level, allowed, reason } = decision;
+  if (!allowed && reason === 'invite_only') {
+    return { level: 'off', allowed: false, reason: 'off', visible: false };
+  }
+  const invitedIdentityGate = reason === 'identity_verification_required'
+    || reason === 'identity_verification_stale';
+  return { level, allowed, reason, visible: allowed || level === 'pro' || invitedIdentityGate };
 }
 
 /** Resolved map for every feature (used by /api/feature-access). */
@@ -768,7 +788,7 @@ async function resolveAll(user, opts = {}) {
     // Bridges that need a path resource (restaurant id) resolve per request.
     // eslint-disable-next-line no-await-in-loop
     const r = await resolveAccess(def.key, user, opts);
-    out[def.key] = { level: r.level, allowed: r.allowed, reason: r.reason };
+    out[def.key] = projectDecision(r);
   }
   return out;
 }
@@ -816,6 +836,7 @@ module.exports = {
   resolveAccess,
   resolveLevelAccess,
   resolveAll,
+  projectDecision,
   verifiedCountry,
   getCountryRulesSync,
   parentChain,

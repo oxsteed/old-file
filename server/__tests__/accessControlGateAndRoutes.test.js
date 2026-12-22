@@ -198,7 +198,9 @@ describe('routes and permissions', () => {
     dbState();
     const all = await request(app()).get('/api/feature-access');
     expect(all.status).toBe(200);
-    expect(all.body.features.lender).toEqual({ level: 'invite_only', allowed: false, reason: 'invite_only' });
+    // Invite-only is unseen unless invited: the person projection presents
+    // it exactly as off, with no teaser for nav, search or direct routes.
+    expect(all.body.features.lender).toEqual({ level: 'off', allowed: false, reason: 'off', visible: false });
     const one = await request(app()).get('/api/feature-access/lender');
     expect(one.body).toMatchObject({ key: 'lender', allowed: false, signedIn: false });
     for (const body of [all.body, one.body]) expect(JSON.stringify(body)).not.toMatch(/licen|regulat|requiresLicense/i);

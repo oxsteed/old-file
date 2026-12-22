@@ -6,6 +6,19 @@
   --ros-muted: var(--color-text-faint, var(--muted-text, #475569));
   --ros-surface: var(--color-surface, var(--card-bg, #ffffff));
   --ros-line: var(--color-border-strong, var(--border-color, #cbd5e1));
+  /* Operator rail baseline: the dark identity rail is theme-invariant,
+     so its palette is declared once here and gated for contrast
+     (scripts/shellControls.test.mjs) instead of scattered hex values. */
+  --ros-rail-bg-top: #0d1522;
+  --ros-rail-bg-bottom: #16233a;
+  --ros-rail-ink: #eef2f8;
+  --ros-rail-text: #dbe5f2;
+  --ros-rail-muted: #c3d2e6;
+  --ros-rail-faint: #aebfd6;
+  --ros-rail-line: #2a3a50;
+  --ros-rail-field: #111c2e;
+  --ros-rail-accent: #f97316;
+  --ros-rail-focus: #6ea8ff;
   display: grid;
   grid-template-columns: 248px minmax(0, 1fr);
   min-height: 100vh;
@@ -22,8 +35,8 @@
   flex-direction: column;
   gap: 1rem;
   padding: 1.25rem 1rem;
-  background: linear-gradient(180deg, #0d1522, #16233a);
-  color: #dbe5f2;
+  background: linear-gradient(180deg, var(--ros-rail-bg-top), var(--ros-rail-bg-bottom));
+  color: var(--ros-rail-text);
 }
 
 .ros-identity {
@@ -37,22 +50,22 @@
 .ros-place {
   margin: 0.15rem 0 0;
   font-size: 0.85rem;
-  color: #aebfd6;
+  color: var(--ros-rail-faint);
 }
 
 .ros-powered-by {
   justify-content: flex-start;
   padding: 0;
-  color: #aebfd6;
+  color: var(--ros-rail-faint);
 }
 
 .ros-scope select {
   width: 100%;
   min-height: 44px;
   border-radius: 10px;
-  border: 1px solid #2a3a50;
-  background: #111c2e;
-  color: #eef2f8;
+  border: 1px solid var(--ros-rail-line);
+  background: var(--ros-rail-field);
+  color: var(--ros-rail-ink);
   padding-inline: 0.6rem;
   font: inherit;
 }
@@ -72,7 +85,7 @@
   border: 0;
   border-radius: 10px;
   background: transparent;
-  color: #c3d2e6;
+  color: var(--ros-rail-muted);
   font: inherit;
   font-weight: 600;
   text-align: start;
@@ -87,18 +100,16 @@
 .ros-tab--active {
   background: rgba(249, 115, 22, 0.18);
   color: #ffffff;
-  box-shadow: inset 3px 0 0 #f97316;
-}
-
-[dir='rtl'] .ros-tab--active {
-  box-shadow: inset -3px 0 0 #f97316;
+  border-inline-start: 3px solid var(--ros-rail-accent);
+  padding-inline-start: calc(0.75rem - 3px);
 }
 
 .ros-tab:focus-visible,
 .ros-scope select:focus-visible,
 .ros-actions button:focus-visible,
-.ros-actions a:focus-visible {
-  outline: 2px solid #6ea8ff;
+.ros-actions a:focus-visible,
+.ros-preference-controls button:focus-visible {
+  outline: 2px solid var(--ros-rail-focus);
   outline-offset: 2px;
 }
 
@@ -115,10 +126,10 @@
   gap: 0.4rem;
   min-height: 32px;
   padding: 0.25rem 0.6rem;
-  border: 1px solid #2a3a50;
+  border: 1px solid var(--ros-rail-line);
   border-radius: 999px;
   font-size: 0.8rem;
-  color: #c3d2e6;
+  color: var(--ros-rail-muted);
 }
 
 .ros-dot {
@@ -180,8 +191,8 @@
 
 .ros-actions .fd-btn {
   background: rgba(255, 255, 255, 0.08);
-  border: 1px solid #2a3a50;
-  color: #eef2f8;
+  border: 1px solid var(--ros-rail-line);
+  color: var(--ros-rail-ink);
 }
 
 .ros-actions .fd-btn:hover {
@@ -201,9 +212,9 @@
   align-items: center;
   min-height: 44px;
   padding: 0.4rem 0.7rem;
-  border: 1px solid #2a3a50;
+  border: 1px solid var(--ros-rail-line);
   border-radius: 10px;
-  color: #eef2f8;
+  color: var(--ros-rail-ink);
   font-weight: 650;
   text-decoration: none;
 }
@@ -213,7 +224,7 @@
 }
 
 .ros-exit:focus-visible {
-  outline: 2px solid #6ea8ff;
+  outline: 2px solid var(--ros-rail-focus);
   outline-offset: 2px;
 }
 
@@ -228,8 +239,8 @@
    light mode its near-white card never inherits rail text color. */
 .ros-preference-controls > button,
 .ros-preference-controls > div > button[aria-haspopup='listbox'] {
-  --color-text: #eef2f8;
-  --color-border: #2a3a50;
+  --color-text: var(--ros-rail-ink);
+  --color-border: var(--ros-rail-line);
 }
 
 .ros-preference-controls button {
@@ -269,8 +280,8 @@
     overflow-x: auto;
     gap: 0.15rem;
     padding: 0.35rem 0.5rem calc(0.35rem + env(safe-area-inset-bottom, 0px));
-    background: #0d1522;
-    border-top: 1px solid #2a3a50;
+    background: var(--ros-rail-bg-top);
+    border-top: 1px solid var(--ros-rail-line);
   }
 
   .ros-tab {
