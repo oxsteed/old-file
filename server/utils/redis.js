@@ -11,6 +11,7 @@
  */
 
 const logger = require('./logger');
+const { getRedisTlsOptions } = require('./redisConfig');
 
 let client = null;
 
@@ -18,6 +19,7 @@ if (process.env.REDIS_URL) {
   try {
     const Redis = require('ioredis');
     client = new Redis(process.env.REDIS_URL, {
+      ...getRedisTlsOptions(process.env.REDIS_URL, process.env.NODE_ENV),
       maxRetriesPerRequest: 3,
       enableOfflineQueue: true,
       lazyConnect: true,
@@ -32,7 +34,9 @@ if (process.env.REDIS_URL) {
       .catch(err => logger.warn('Redis: connect pending after failure', { message: err.message }));
     client.on('error', err => logger.warn('Redis: error', { message: err.message }));
   } catch (err) {
-    logger.warn('Redis: initialization failed - Redis features disabled', { message: err.message });
+    // TLS posture refusals (D-2451) must be loud: silently disabling Redis
+    // would hide a plaintext/verification misconfiguration.
+    logger.error('Redis: initialization failed - Redis features disabled', { message: err.message });
     client = null;
   }
 } else {

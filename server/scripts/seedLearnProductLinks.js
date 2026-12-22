@@ -20,11 +20,8 @@ const { Pool } = require('pg');
 const path = require('path');
 const fs = require('fs');
 
-const { getDatabaseSslConfig } = require('../utils/databaseConfig');
-const pool = new Pool({
-  connectionString: process.env.DATABASE_URL,
-  ssl: getDatabaseSslConfig(process.env.DATABASE_URL),
-});
+const { buildDatabaseConnectionConfig } = require('../utils/databaseConfig');
+const pool = new Pool(buildDatabaseConnectionConfig(process.env.DATABASE_URL));
 
 async function run() {
   const guidesPath = path.join(__dirname, '../data/learnGuides.json');

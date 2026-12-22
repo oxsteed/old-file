@@ -42,7 +42,9 @@ function attachSharedAdapter(io, { supportService, log }) {
     return null;
   }
   const Redis = require('ioredis');
+  const { getRedisTlsOptions } = require('../utils/redisConfig');
   const clientOptions = {
+    ...getRedisTlsOptions(process.env.REDIS_URL, process.env.NODE_ENV),
     maxRetriesPerRequest: 3,
     retryStrategy(times) {
       return Math.min(Math.max(times * 200, 200), 5000);

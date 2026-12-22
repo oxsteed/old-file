@@ -2,7 +2,7 @@
 'use strict';
 
 const { Pool } = require('pg');
-const { getDatabaseSslConfig } = require('../utils/databaseConfig');
+const { buildDatabaseConnectionConfig } = require('../utils/databaseConfig');
 
 const REQUIRED_LOCALES = ['en', 'es', 'fr', 'ht', 'ar'];
 const EXPECTED_SERVICE_COUNT = 1000;
@@ -51,8 +51,7 @@ async function verifyLiveCatalog() {
   }
 
   const pool = new Pool({
-    connectionString: databaseUrl,
-    ssl: getDatabaseSslConfig(databaseUrl, process.env.NODE_ENV),
+    ...buildDatabaseConnectionConfig(databaseUrl, process.env.NODE_ENV),
     max: 2,
   });
   try {

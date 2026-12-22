@@ -82,6 +82,18 @@ services:
       PGSSLROOTCERT: ${PGSSLROOTCERT:-}
       DATABASE_SSL_INSECURE_SKIP_VERIFY: ${DATABASE_SSL_INSECURE_SKIP_VERIFY:-false}
       DATABASE_SSL_ALLOW_PLAINTEXT: ${DATABASE_SSL_ALLOW_PLAINTEXT:-false}
+      # D-2451 post-cutover kill switch: set true only after Postgres serves
+      # TLS for its service name (docs/postgres-redis-tls-runbook.md). Then
+      # plaintext is refused on any host, private included. Default false
+      # preserves the D-2439 private-network bridge until certs are live.
+      DATABASE_SSL_REQUIRE_TLS: ${DATABASE_SSL_REQUIRE_TLS:-false}
+      # Redis TLS (D-2451): rediss:// + CA verifies; REDIS_SSL_REQUIRE_TLS
+      # closes the private-network plaintext bridge after Redis serves TLS.
+      REDIS_SSL_CA: ${REDIS_SSL_CA:-}
+      REDIS_SSL_CA_PATH: ${REDIS_SSL_CA_PATH:-}
+      REDIS_SSL_INSECURE_SKIP_VERIFY: ${REDIS_SSL_INSECURE_SKIP_VERIFY:-false}
+      REDIS_ALLOW_PLAINTEXT: ${REDIS_ALLOW_PLAINTEXT:-false}
+      REDIS_SSL_REQUIRE_TLS: ${REDIS_SSL_REQUIRE_TLS:-false}
       DIDIT_API_KEY: ${DIDIT_API_KEY}
       DIDIT_WORKFLOW_ID: ${DIDIT_WORKFLOW_ID:-3d74f89a-8a9a-4a0a-a401-1501baaf2b7d}
       DIDIT_CALLBACK_URL: ${DIDIT_CALLBACK_URL:-https://oxsteed.com/verify-identity}
