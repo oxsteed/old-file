@@ -59,6 +59,7 @@ describe('plaintext sweeper (zero-plaintext proof)', () => {
       ],
       push: [{ id: 'p1', user_id: 'user-1', token: 'push-plain', token_encrypted: null, token_hash: null }],
       integrations: [{ id: 'i1', business_id: 9, auth_token: 'oauth-plain', auth_refresh_token: null }],
+      businesses: [{ id: 42, ein: '12-3456789', ein_encrypted: null, ein_blind_index: null, ein_last4: null }],
       webhooks: [
         { id: 'w1', webhook_secret: 'whsec_legacy', webhook_secret_encrypted: null },
         { id: 'w2', webhook_secret: 'whsec_redundant', webhook_secret_encrypted: 'v2.existing' },
@@ -72,7 +73,7 @@ describe('plaintext sweeper (zero-plaintext proof)', () => {
         return { rows: [], rowCount: before - state.ccpa.length };
       }
       if (text.includes('FROM ccpa_data_exports') && text.includes('content NOT LIKE')) {
-        if (text.includes('COUNT')) return { rows: [{ ccpa: 0, push: 0, integrations: 0, webhooks: 0 }] };
+        if (text.includes('COUNT')) return { rows: [{ ccpa: 0, push: 0, integrations: 0, webhooks: 0, business_ein: 0 }] };
         return { rows: state.ccpa.filter((r) => !r.content.startsWith('v2.')) };
       }
       if (text.startsWith('UPDATE ccpa_data_exports')) {
@@ -116,6 +117,16 @@ describe('plaintext sweeper (zero-plaintext proof)', () => {
         row.webhook_secret = null;
         return { rows: [], rowCount: 1 };
       }
+      if (text.includes('FROM businesses')) {
+        return { rows: state.businesses.filter((r) => r.ein) };
+      }
+      if (text.startsWith('UPDATE businesses')) {
+        const row = state.businesses.find((r) => r.id === params[3] && r.ein === params[4]);
+        if (!row) return { rows: [], rowCount: 0 };
+        [row.ein_encrypted, row.ein_blind_index, row.ein_last4] = [params[0], params[1], params[2]];
+        row.ein = null;
+        return { rows: [], rowCount: 1 };
+      }
       throw new Error(`unexpected query: ${text.slice(0, 80)}`);
     });
     return { state, query };
@@ -132,6 +143,11 @@ describe('plaintext sweeper (zero-plaintext proof)', () => {
     expect(report.surfaces.pushTokens.converted).toBe(1);
     expect(report.surfaces.integrationTokens.converted).toBe(1);
     expect(report.surfaces.webhookSecrets.converted).toBe(2);
+    expect(report.surfaces.businessEin.converted).toBe(1);
+    expect(db.state.businesses[0].ein).toBeNull();
+    expect(db.state.businesses[0].ein_encrypted).toMatch(/^v2\.tax-/);
+    expect(db.state.businesses[0].ein_blind_index).toMatch(/^[a-f0-9]{64}$/);
+    expect(db.state.businesses[0].ein_last4).toBe('6789');
 
     expect(db.state.ccpa).toHaveLength(1);
     expect(db.state.ccpa[0].content).toMatch(/^v2\.exports-/);
@@ -154,12 +170,13 @@ describe('plaintext sweeper (zero-plaintext proof)', () => {
         return { rows: text.includes('auth_refresh_token" AS value') ? [] : [{ id: 'i1' }] };
       }
       if (text.includes('FROM business_webhooks')) return { rows: db.state.webhooks };
+      if (text.includes('FROM businesses')) return { rows: db.state.businesses };
       throw new Error(`unexpected query: ${text.slice(0, 80)}`);
     });
     const report = await sweeper._internals.sweepPlaintextSecrets(db, {
       batchSize: 10, maxBatches: 5, delayMs: 0, dryRun: true,
     });
-    expect(report.converted).toBe(5);
+    expect(report.converted).toBe(6);
     expect(report.surfaces.ccpaExports.deletedExpired).toBe(1);
     expect(db.state.push[0].token).toBe('push-plain');
   });

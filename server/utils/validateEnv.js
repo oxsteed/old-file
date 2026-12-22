@@ -123,8 +123,21 @@ function getProductionConfigurationErrors(env = process.env) {
       errors.push(`OXSTEED_DEK_KEYRING is invalid: ${keyringErr.message}`);
     }
   }
-  if (String(env.STRIPE_SECRET_KEY || '').toLowerCase().startsWith('sk_test_')) {
+  // Restricted keys (rk_live_) are the target shape; a test key of any
+  // kind, a publishable key in the secret slot, or a test/live mismatch
+  // with the publishable key can never take production payments.
+  const { classifyStripeKey } = require('../services/stripeKeyReadiness');
+  const appKey = classifyStripeKey(env.STRIPE_SECRET_KEY);
+  if (appKey.mode === 'test') {
     errors.push('STRIPE_SECRET_KEY must use a live Stripe key in production');
+  }
+  if (appKey.kind === 'publishable') {
+    errors.push('STRIPE_SECRET_KEY holds a publishable key; use a secret or restricted key');
+  }
+  const publishableKey = classifyStripeKey(env.STRIPE_PUBLISHABLE_KEY);
+  if (publishableKey.kind === 'publishable' && appKey.mode !== 'unknown'
+    && publishableKey.mode !== appKey.mode) {
+    errors.push('STRIPE_PUBLISHABLE_KEY mode must match STRIPE_SECRET_KEY mode');
   }
   if (String(env.STRIPE_WEBHOOK_SECRET || '').toLowerCase().startsWith('whsec_test_')) {
     errors.push('STRIPE_WEBHOOK_SECRET must use a live Stripe signing secret in production');

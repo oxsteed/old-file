@@ -211,3 +211,23 @@ test('probe payload unknown stays unknown, degraded stays degraded', async () =>
   assert.equal((await probeHttp('https://x', { fetchFn: reply(200, { status: 'ok' }) })).rawState, 'operational');
   assert.equal((await probeHttp('https://x', { fetchFn: reply(503, {}) })).rawState, 'major_outage');
 });
+
+test('heartbeat proves heartbeat components only, never web or payments', async () => {
+  const { hmacHex } = await import('../src/crypto.js');
+  const store = new MemoryStore();
+  const env = { STATUS_HEARTBEAT_SECRET: 'hb-test-secret' };
+  const beat = async (id) => {
+    const ts = Math.floor(Date.now() / 1000);
+    return handleRequest(new Request(`https://status.oxsteed.com/api/heartbeat/${id}`, {
+      method: 'POST',
+      headers: {
+        'x-oxsteed-timestamp': String(ts),
+        'x-oxsteed-heartbeat': await hmacHex(env.STATUS_HEARTBEAT_SECRET, `${id}.${ts}`),
+      },
+    }), env, store);
+  };
+  assert.equal((await beat('jobs')).status, 200);
+  assert.equal((await beat('web')).status, 404);
+  assert.equal((await beat('payments')).status, 404);
+  assert.equal((await beat('api')).status, 404);
+});
