@@ -245,12 +245,62 @@ function nextDateForPreferredDay(day) {
   return next.toISOString().slice(0, 10);
 }
 
+
+/**
+ * D-2563: POST /bookings honors a client idempotency key, wiring the
+ * (customer_id, client_request_id) unique index from migration 806
+ * that the chat booking path already uses. The main booking route
+ * previously ignored the key, so an offline retry or a lost response
+ * created a second booking request and a second provider
+ * notification. A replay returns the original booking (200,
+ * idempotent:true) with no new audit, notification, or attribution;
+ * the same key with a different request is a 409, never a silent
+ * second booking.
+ */
+function getBookingClientRequestId(req) {
+  const header = req.get ? req.get('Idempotency-Key') : null;
+  const body = req.body?.clientRequestId || req.body?.client_request_id || null;
+  if (header && body && String(header).trim() !== String(body).trim()) return false;
+  const value = header || body;
+  if (!value) return null;
+  const id = String(value).trim();
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(id)
+    ? id
+    : false;
+}
+
+function bookingReplayConflicts(existing, expected) {
+  const dateOf = (value) => (value ? String(value).slice(0, 10) : null);
+  const timeOf = (value) => (value ? String(value).slice(0, 5) : null);
+  return String(existing.helper_id || '') !== String(expected.helperId || '')
+    || String(existing.business_id || '') !== String(expected.businessId || '')
+    || String(existing.service_name || '').trim() !== String(expected.serviceName || '').trim()
+    || dateOf(existing.requested_date) !== dateOf(expected.requestedDate)
+    || timeOf(existing.requested_start_time) !== timeOf(expected.requestedStartTime)
+    || timeOf(existing.requested_end_time) !== timeOf(expected.requestedEndTime)
+    || String(existing.availability_mode || 'scheduled') !== String(expected.availabilityMode || 'scheduled');
+}
+
+async function findBookingReplay(customerId, clientRequestId) {
+  const { rows } = await pool.query(
+    'SELECT * FROM booking_requests WHERE customer_id = $1 AND client_request_id = $2',
+    [customerId, clientRequestId]
+  );
+  return rows[0] || null;
+}
+
 /**
  * Create a new booking request
  * POST /api/bookings
  */
 exports.createBookingRequest = async (req, res) => {
   try {
+    const clientRequestId = getBookingClientRequestId(req);
+    if (clientRequestId === false) {
+      return sendValidationError(res, {
+        clientRequestId: 'clientRequestId must be a valid UUID and match the Idempotency-Key header',
+      });
+    }
     // Group 2, item 51 (delegate leg): a delegate with 'book' scope books
     // on the owner's behalf. The booking's customer stays the owner (the
     // deposit payer); booked_by records the delegate, so the ownership
@@ -326,8 +376,32 @@ exports.createBookingRequest = async (req, res) => {
       if (!helperId) helperId = business.user_id;
     }
 
+    const normalizedAvailabilityModeEarly = String(availabilityMode || 'scheduled').trim().toLowerCase();
+    if (clientRequestId) {
+      const existing = await findBookingReplay(customerId, clientRequestId);
+      if (existing) {
+        const expected = {
+          helperId,
+          businessId: businessId || null,
+          serviceName,
+          requestedDate,
+          requestedStartTime: normalizedAvailabilityModeEarly === 'request_only' ? null : requestedStartTime,
+          requestedEndTime: normalizedAvailabilityModeEarly === 'request_only' ? null : requestedEndTime,
+          availabilityMode: normalizedAvailabilityModeEarly,
+        };
+        if (bookingReplayConflicts(existing, expected)) {
+          return sendError(res, 409, 'Idempotency-Key was already used for a different booking request', 'booking_idempotency_conflict');
+        }
+        return res.status(200).json({
+          success: true,
+          idempotent: true,
+          data: { ...transformBooking(existing), recipientToken: existing.recipient_token || null },
+        });
+      }
+    }
+
     const errors = {};
-    const normalizedAvailabilityMode = String(availabilityMode || 'scheduled').trim().toLowerCase();
+    const normalizedAvailabilityMode = normalizedAvailabilityModeEarly;
     const requestOnly = normalizedAvailabilityMode === 'request_only';
     if (!['scheduled', 'request_only'].includes(normalizedAvailabilityMode)) {
       errors.availabilityMode = 'Invalid availability mode';
@@ -546,9 +620,12 @@ const bookingId = uuidv4();
           conversation_id, guest_session_id, source, service_id, timezone,
           booked_by_user_id, recipient_user_id, recipient_name, recipient_phone,
           site_contact_name, site_contact_phone, site_contact_user_id, status_token,
-          recipient_token, status_token_expires_at
+          recipient_token, status_token_expires_at, client_request_id
         ) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19,
-                  $20, $21, $22, $23, $24, $25, $26, $27, $28, $29)
+                  $20, $21, $22, $23, $24, $25, $26, $27, $28, $29, $30)
+         ON CONFLICT (customer_id, client_request_id)
+           WHERE customer_id IS NOT NULL AND client_request_id IS NOT NULL
+           DO NOTHING
          RETURNING *`,
         [
           bookingId,
@@ -580,8 +657,18 @@ const bookingId = uuidv4();
           statusToken,
           recipientToken,
           statusTokenExpiresAt,
+          clientRequestId,
         ]
       );
+      if (!inserted.rows.length) {
+        // A concurrent retry won the insert. Replay its row; do not
+        // consume a spending approval or emit a second domain event.
+        const { rows } = await client.query(
+          'SELECT * FROM booking_requests WHERE customer_id = $1 AND client_request_id = $2',
+          [customerId, clientRequestId]
+        );
+        return { rows, replayed: true };
+      }
       if (spendingApprovalToConsume) {
         // One approval, one booking: consumption inside this
         // transaction, so a replay rolls the booking back.
@@ -589,10 +676,29 @@ const bookingId = uuidv4();
           .consumeSpendingApproval(client, spendingApprovalToConsume, bookingId);
       }
       await emitDomainEvent(client, 'booking.requested', serviceEventProps({ service_id: serviceId }), { userId: customerId, req });
-      return inserted;
+      return { rows: inserted.rows, replayed: false };
     }, 'booking_requested_growth');
 
     const booking = result.rows[0];
+    if (result.replayed) {
+      const expected = {
+        helperId,
+        businessId: businessId || null,
+        serviceName,
+        requestedDate,
+        requestedStartTime: requestOnly ? null : requestedStartTime,
+        requestedEndTime: requestOnly ? null : requestedEndTime,
+        availabilityMode: normalizedAvailabilityMode,
+      };
+      if (!booking || bookingReplayConflicts(booking, expected)) {
+        return sendError(res, 409, 'Idempotency-Key was already used for a different booking request', 'booking_idempotency_conflict');
+      }
+      return res.status(200).json({
+        success: true,
+        idempotent: true,
+        data: { ...transformBooking(booking), recipientToken: booking.recipient_token || null },
+      });
+    }
 
     await logBookingAudit(bookingId, 'created', bookedByUserId,
       bookedByUserId === customerId ? 'customer' : 'delegate', 'pending', 'pending');
@@ -611,6 +717,7 @@ const bookingId = uuidv4();
 
     res.status(201).json({
       success: true,
+      idempotent: false,
       // The booker alone sees the recipient invite token (to share with a
       // named recipient); reads never carry it.
       data: { ...transformBooking(booking), recipientToken: booking.recipient_token || null },

@@ -63,6 +63,33 @@ no placeholder tabs.
   on the next session adopt. Still gated on the real
   `app/google-services.json` (Emile domain, absent, never faked).
 
-Next: checkout/booking creation and earner core, assetlinks server leg
-once the signing fingerprint exists, push verification on a physical
-device. Money paths fail closed; offline state never fakes success.
+Checkout/booking and earner checkpoint (2026-12-22, D-2560..D-2568,
+detail in `docs/android-checkout-earner.md`):
+
+- Food checkout: restaurant list/search, menu with modifier groups,
+  cart draft saved encrypted on the phone, pickup/delivery, tip,
+  promo, and the persisted server quote as the only total. Any edit
+  invalidates the quote; expired quotes cannot place. Only payment
+  modes this build can complete show (pay at restaurant, OxSteed
+  Credit and restaurant credit when the server supports them); card
+  and direct-payment proof hide until they can complete.
+- Place and booking attempts persist before sending with a client
+  idempotency key. Unknown outcomes stay waiting and retry with the
+  same key; definitive refusals fail closed; discard is phone-only
+  and says so. `POST /bookings` now honors the key server-side
+  (migration 806 index, replay 200, conflict 409).
+- Booking creation from Discover helper/business results, scheduled
+  or request-only, no charge taken by the request.
+- Earner core: helper Work tab (assigned jobs start/complete, open
+  jobs and bidding, my bids, incoming booking accept/decline,
+  earnings in the server currency scope) and restaurant operator
+  live-order queue with tenant identity first and server transitions
+  only. Credit and Messages stay the shared tabs.
+- FCM still gated on the real `app/google-services.json` (absent,
+  Emile domain, never faked); push reads unavailable without it.
+
+Next: card payment via Stripe SDK and direct-payment proof, loyalty
+and bonus tender controls, runner dispatch and employee portal,
+assetlinks once the signing fingerprint exists, push verification on
+a physical device. Money paths fail closed; offline never fakes
+success.
