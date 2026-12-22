@@ -29,9 +29,11 @@ a world context are refused. Shared reference rows are read-only.
 Production creates a cryptographically random handoff code, stores only its
 SHA-256 hash, and binds it to the signed-in user and configured practice host.
 The code expires after 60 seconds and can be redeemed once by the practice
-server using a separate shared secret. The exchange returns only an opaque link
-ID, display name, language, and country. Passwords, email, phone, payment
-methods, documents, and verification results do not cross the boundary.
+server using a separate shared secret. It travels in the URL fragment, not the
+document request query, so it is not sent to the edge with the initial page
+request. The exchange returns only an opaque link ID, display name, language,
+and country. Passwords, email, phone, payment methods, documents, and
+verification results do not cross the boundary.
 
 **Status:** accepted from Emile's scope.
 

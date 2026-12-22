@@ -15,6 +15,13 @@ function practiceHostFromUrl(value) {
   return normalizePracticeUrl(value, 'PRACTICE_APP_URL').host.toLowerCase();
 }
 
+function practiceEntryUrl(practiceUrl, code) {
+  const origin = normalizePracticeUrl(practiceUrl, 'PRACTICE_APP_URL').origin;
+  const target = new URL('/practice/enter', origin);
+  target.hash = new URLSearchParams({ code: String(code || '') }).toString();
+  return target.toString();
+}
+
 function createHandoffSignature({ secret, code, host, timestamp }) {
   const payload = `${timestamp}\n${String(host).toLowerCase()}\n${code}`;
   return crypto.createHmac('sha256', secret).update(payload).digest('hex');
@@ -146,6 +153,7 @@ module.exports = {
   CODE_PATTERN,
   sha256,
   practiceHostFromUrl,
+  practiceEntryUrl,
   createHandoffSignature,
   createWorldDeletionSignature,
   verifyHandoffSignature,

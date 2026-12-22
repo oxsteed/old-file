@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useNavigate } from 'react-router-dom';
 import { FlaskConical } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../context/AuthContext';
@@ -7,7 +7,6 @@ import api from '../api/axios';
 
 export default function PracticeEnterPage() {
   const { t } = useTranslation('common');
-  const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { refreshUser } = useAuth();
   const started = useRef(false);
@@ -16,7 +15,7 @@ export default function PracticeEnterPage() {
   useEffect(() => {
     if (started.current) return undefined;
     started.current = true;
-    const code = searchParams.get('code') || '';
+    const code = new URLSearchParams(window.location.hash.slice(1)).get('code') || '';
     window.history.replaceState({}, '', '/practice/enter');
     if (!code) {
       setMessage(t('practiceAccount.handoffInvalid'));
@@ -35,7 +34,7 @@ export default function PracticeEnterPage() {
         : t('practiceAccount.handoffInvalid'));
     });
     return () => { live = false; };
-  }, [navigate, refreshUser, searchParams, t]);
+  }, [navigate, refreshUser, t]);
 
   return (
     <main className="min-h-[60vh] grid place-items-center px-4 py-12">

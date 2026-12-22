@@ -5,6 +5,7 @@ const { appMode, isPracticeMode, normalizePracticeUrl } = require('../practice/r
 const {
   createHandoffSignature,
   verifyHandoffSignature,
+  practiceEntryUrl,
   HANDOFF_TTL_MS,
 } = require('../services/practiceHandoffService');
 const {
@@ -103,6 +104,14 @@ describe('practice runtime and handoff security', () => {
       secret: HANDOFF_SECRET, code: `${code}x`, host: 'practice.oxsteed.test',
       expectedHost: 'practice.oxsteed.test', timestamp, signature, now: timestamp,
     })).toBe(false);
+  });
+
+  test('puts the single-use code in a fragment that never reaches the document request URL', () => {
+    const code = 'A'.repeat(43);
+    const target = new URL(practiceEntryUrl('https://practice.oxsteed.test', code));
+    expect(target.pathname).toBe('/practice/enter');
+    expect(target.search).toBe('');
+    expect(new URLSearchParams(target.hash.slice(1)).get('code')).toBe(code);
   });
 });
 

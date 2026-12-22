@@ -48,6 +48,8 @@ Checks run on the branch:
 - `cd client && NODE_OPTIONS=--max-old-space-size=4096 npm run build:ci` —
   passed after merging the latest default. The build emitted 1,440 assets;
   Vite reported the existing large chunk advisory.
+- `cd client && npm run build` — passed after moving the one-use handoff code
+  into the URL fragment; Vite reported the existing large chunk advisory.
 - `node scripts/growthInstrumentation.mjs --write` — passed; confirmed the
   merged branch already had complete coverage, with no files to annotate.
 - `node scripts/growthInstrumentation.mjs --check` — passed; coverage 1.0.
@@ -76,6 +78,8 @@ Checks run on the branch:
   __tests__/practiceDirectoryCache.test.js
   __tests__/dataClassificationRegistry.test.js --runInBand --forceExit` —
   passed: 3 suites and 21 tests.
+- `cd server && npm test -- --runInBand __tests__/practiceSandbox.test.js` —
+  passed after the URL fragment change: 1 suite and 13 tests.
 - `git diff --check`, `node server/scripts/verifyDataClassificationRegistry.js`,
   and `node scripts/check-migration-history.cjs
   86c676d48f469968c8a7349e97fd4840d2024faa` — passed.

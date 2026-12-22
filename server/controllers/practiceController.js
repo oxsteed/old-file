@@ -57,11 +57,10 @@ async function startPractice(req, res) {
       userId: req.user.id,
       practiceHost: practiceUrl.host,
     });
-    const target = new URL('/practice/enter', practiceUrl.origin);
-    target.searchParams.set('code', handoff.code);
     return res.json({
       success: true,
-      practiceUrl: target.toString(),
+      // Keep the one-use code out of the document request URL and access logs.
+      practiceUrl: handoffService.practiceEntryUrl(practiceUrl.toString(), handoff.code),
       expiresAt: handoff.expiresAt.toISOString(),
     });
   } catch (error) {
