@@ -219,7 +219,7 @@ describe('writing assistant route and migration contracts', () => {
   });
 
   test('migration has no text column', () => {
-    const sql = read('migrations/20261222170500_writing_assistant.sql');
+    const sql = read('migrations/20261222191000_writing_assistant.sql');
     expect(sql).toContain('writing_assistant_preferences');
     expect(sql).toContain('writing_style_guides');
     expect(sql).toContain('writing_assistant_usage');
