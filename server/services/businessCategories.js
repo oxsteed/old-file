@@ -186,8 +186,12 @@ function deriveBusinessCapabilities(business = {}) {
 
 function withBusinessCapabilities(business) {
   if (!business) return business;
+  // D-2441: the tax id never rides a serializer in any storage form
+  // (legacy plaintext, ciphertext, or blind index); last-4/on-file only.
+  // This is the single serializer home, so SELECT * rows are safe here.
+  const { stripEinFields } = require('../security/businessEin');
   return {
-    ...business,
+    ...stripEinFields(business),
     business_kind: business.business_kind
       || businessKindForLegacyMode(business.business_mode)
       || (business.industry_category === 'food' ? 'restaurant' : 'service'),

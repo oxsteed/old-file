@@ -5810,6 +5810,8 @@
         "name": "Business Name",
         "type": "Business Type",
         "ein": "EIN / Tax ID",
+        "einOnFile": "Tax ID on file ending in {{last4}}",
+        "einKeepHint": "Leave blank to keep the tax ID on file. A new value replaces it and is stored encrypted.",
         "address": "Address",
         "street": "Street Address",
         "city": "City",

@@ -37,6 +37,8 @@ const ENCRYPTED_COLUMNS = Object.freeze([
   { table: 'public.mobile_push_tokens', column: 'token_encrypted', purpose: 'tokens', pkColumns: ['id'], bindingColumn: 'user_id' },
   { table: 'public.business_integrations', column: 'auth_token', purpose: 'tokens', pkColumns: ['id'], bindingColumn: 'business_id' },
   { table: 'public.business_integrations', column: 'auth_refresh_token', purpose: 'tokens', pkColumns: ['id'], bindingColumn: 'business_id' },
+  // Phase 2 identity-tax slice (D-2441): AAD bound to the business id.
+  { table: 'public.businesses', column: 'ein_encrypted', purpose: 'tax', pkColumns: ['id'], bindingColumn: 'id' },
 ]);
 
 function contextFor(entry, row) {

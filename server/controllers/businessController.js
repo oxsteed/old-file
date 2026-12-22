@@ -23,6 +23,9 @@ const {
 const { enrichBusinessesWithRestaurantFields } = require('../utils/businessListRestaurantEnrichment');
 const { typedProfilePath } = require('../utils/profileSlug');
 const { canonicalPathForProfile } = require('../services/profileSlugResolver');
+const {
+  normalizeEinInput, einValidationError, encryptEin, stripEinFields,
+} = require('../security/businessEin');
 
 // ── IRS quarterly tax due dates (fixed schedule) ─────────────────────────────
 const TAX_DUE_DATES = {
@@ -152,7 +155,8 @@ async function listBusinesses(req, res, next) {
               business_kind, setup_status, timezone, currency_code, published_at, profile_version,
               description, website, phone,
               address_city, address_state, address_country, is_primary, is_active,
-              is_listed, tax_rate, logo_url, created_at,
+              is_listed, tax_rate, logo_url, created_at, ein_last4,
+              ((ein IS NOT NULL AND ein <> '') OR ein_encrypted IS NOT NULL) AS ein_on_file,
               COALESCE(businesses.active_template, 'default') AS active_template
        FROM businesses
        WHERE user_id = $1 AND deleted_at IS NULL
@@ -198,6 +202,8 @@ async function addBusiness(req, res, next) {
 
     const fields = {};
     if (!business_name?.trim()) fields.business_name = 'Business name is required';
+    const einError = einValidationError(ein);
+    if (einError) fields.ein = einError;
     if (Object.keys(fields).length) {
       throw new AppError('Validation failed', 400, 'validation_failed', fields);
     }
@@ -257,15 +263,15 @@ async function addBusiness(req, res, next) {
 
       const { rows: [createdBusiness] } = await client.query(
         `INSERT INTO businesses
-           (user_id, business_name, business_type, ein, description, website, phone,
+           (user_id, business_name, business_type, description, website, phone,
             address_street, address_city, address_state, address_zip, address_country,
             is_primary, tax_rate, industry_category, business_mode,
             business_kind, setup_status, timezone, currency_code,
             creation_idempotency_key, is_active, is_listed)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,$17,'in_progress',$18,$19,$20,TRUE,FALSE)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16,'in_progress',$17,$18,$19,TRUE,FALSE)
          RETURNING *`,
         [
-          req.user.id, business_name.trim(), category.businessType, ein || null,
+          req.user.id, business_name.trim(), category.businessType,
           description || null, website || null, phone || null,
           address_street || null, address_city || null, normalizedState,
           address_zip || null, country, isPrimary,
@@ -278,6 +284,20 @@ async function addBusiness(req, res, next) {
           idempotencyKey,
         ]
       );
+      // D-2441: tax id stored only encrypted + blind-indexed + last-4.
+      // Encrypted after insert because the AAD binds to the business id.
+      // Fail closed: if the keyring is unavailable this throws and the
+      // whole creation rolls back rather than storing plaintext.
+      if (normalizeEinInput(ein)) {
+        const einCols = encryptEin(createdBusiness.id, ein);
+        const { rows: [withEin] } = await client.query(
+          `UPDATE businesses
+              SET ein_encrypted = $1, ein_blind_index = $2, ein_last4 = $3, ein = NULL
+            WHERE id = $4 RETURNING *`,
+          [einCols.ein_encrypted, einCols.ein_blind_index, einCols.ein_last4, createdBusiness.id]
+        );
+        Object.assign(createdBusiness, withEin);
+      }
       await ensureDraftFoodRestaurantForBusiness(client, createdBusiness, req.user.id);
       // Mint universal entity IDs (migration 670) inside the same transaction:
       // the business, its draft restaurant (if any), and the ownership links.
@@ -313,7 +333,7 @@ async function addBusiness(req, res, next) {
           createdBusiness.id,
           req.user.id,
           String(createdBusiness.id),
-          JSON.stringify(createdBusiness),
+          JSON.stringify(stripEinFields(createdBusiness)),
           JSON.stringify({ source: 'business_setup_v2', idempotencyKey }),
           // Audit fix, finding 35: stamp impersonated_by (NULL direct).
           req.impersonatedBy || null,
@@ -471,7 +491,13 @@ async function updateBusiness(req, res, next) {
     const validLogoUrl = validateMediaUrl(logo_url, 'logo_url');
     const validCoverUrl = validateMediaUrl(cover_photo_url, 'cover_photo_url');
     // Managers may edit marketing/contact/address only - not tax identity or lifecycle flags.
-    const sensitiveEin = isOwner ? ein : undefined;
+    const einError = isOwner ? einValidationError(ein) : null;
+    if (einError) throw new AppError('Validation failed', 400, 'validation_failed', { ein: einError });
+    // D-2441: blank/absent tax id keeps the stored value (the settings
+    // form always sends ein:'', which previously wiped it); a provided
+    // value replaces it encrypted. Managers never touch tax identity.
+    const sensitiveEin = isOwner ? normalizeEinInput(ein) : null;
+    const einCols = sensitiveEin ? encryptEin(id, sensitiveEin) : null;
     const sensitiveTax = isOwner ? tax_rate : undefined;
     const sensitiveActive = isOwner && is_active != null ? is_active : null;
     const listingVisibility = isOwner && typeof is_listed === 'boolean' ? is_listed : null;
@@ -493,42 +519,44 @@ async function updateBusiness(req, res, next) {
       `UPDATE businesses
        SET business_name   = COALESCE($1,  business_name),
            business_type   = COALESCE($2,  business_type),
-           ein             = CASE WHEN $16::boolean THEN COALESCE($3, ein) ELSE ein END,
-           description     = COALESCE($4,  description),
-           website         = COALESCE($5,  website),
-           phone           = COALESCE($6,  phone),
-           address_street  = COALESCE($7,  address_street),
-           address_city    = COALESCE($8,  address_city),
-           address_state   = COALESCE($9,  address_state),
-           address_zip     = COALESCE($10, address_zip),
-           address_country = COALESCE($19, address_country),
-           is_active       = CASE WHEN $16::boolean THEN COALESCE($11, is_active) ELSE is_active END,
-           tax_rate        = CASE WHEN $16::boolean THEN COALESCE($12, tax_rate) ELSE tax_rate END,
-           logo_url        = CASE WHEN $17::boolean THEN NULL ELSE COALESCE($13, logo_url) END,
-           cover_photo_url = CASE WHEN $18::boolean THEN NULL ELSE COALESCE($14, cover_photo_url) END,
-           industry_category = COALESCE($20, industry_category),
-           business_mode     = COALESCE($21, business_mode),
-           is_listed         = COALESCE($22, is_listed),
-           business_kind     = COALESCE($23, business_kind),
-           timezone          = COALESCE($24, timezone),
-           currency_code     = COALESCE($25, currency_code),
+           ein             = CASE WHEN $25::boolean THEN NULL ELSE ein END,
+           ein_encrypted   = CASE WHEN $25::boolean THEN $26 ELSE ein_encrypted END,
+           ein_blind_index = CASE WHEN $25::boolean THEN $27 ELSE ein_blind_index END,
+           ein_last4       = CASE WHEN $25::boolean THEN $28 ELSE ein_last4 END,
+           description     = COALESCE($3,  description),
+           website         = COALESCE($4,  website),
+           phone           = COALESCE($5,  phone),
+           address_street  = COALESCE($6,  address_street),
+           address_city    = COALESCE($7,  address_city),
+           address_state   = COALESCE($8,  address_state),
+           address_zip     = COALESCE($9, address_zip),
+           address_country = COALESCE($18, address_country),
+           is_active       = CASE WHEN $15::boolean THEN COALESCE($10, is_active) ELSE is_active END,
+           tax_rate        = CASE WHEN $15::boolean THEN COALESCE($11, tax_rate) ELSE tax_rate END,
+           logo_url        = CASE WHEN $16::boolean THEN NULL ELSE COALESCE($12, logo_url) END,
+           cover_photo_url = CASE WHEN $17::boolean THEN NULL ELSE COALESCE($13, cover_photo_url) END,
+           industry_category = COALESCE($19, industry_category),
+           business_mode     = COALESCE($20, business_mode),
+           is_listed         = COALESCE($21, is_listed),
+           business_kind     = COALESCE($22, business_kind),
+           timezone          = COALESCE($23, timezone),
+           currency_code     = COALESCE($24, currency_code),
            setup_status      = CASE
-                                 WHEN $11::boolean = FALSE THEN 'paused'
-                                 WHEN $11::boolean = TRUE AND COALESCE($22, is_listed) = TRUE THEN 'active'
+                                 WHEN $10::boolean = FALSE THEN 'paused'
+                                 WHEN $10::boolean = TRUE AND COALESCE($21, is_listed) = TRUE THEN 'active'
                                  ELSE setup_status
                                END,
            published_at      = CASE
-                                 WHEN $11::boolean = TRUE AND COALESCE($22, is_listed) = TRUE
+                                 WHEN $10::boolean = TRUE AND COALESCE($21, is_listed) = TRUE
                                    THEN COALESCE(published_at, NOW())
                                  ELSE published_at
                                END,
            profile_version   = profile_version + 1,
            updated_at      = NOW()
-       WHERE id = $15
+       WHERE id = $14
        RETURNING *`,
       [
         business_name, category.businessType,
-        sensitiveEin !== undefined ? sensitiveEin : null,
         description, website, phone,
         address_street, address_city,
         normalizedState !== undefined ? normalizedState : null,
@@ -541,7 +569,7 @@ async function updateBusiness(req, res, next) {
         isOwner,
         logoExplicitNull,
         coverExplicitNull,
-        // $19 - only update country when the client sent a normalized value
+        // $18 - only update country when the client sent a normalized value
         countriesUtil.normalizeCountry(address_country) || null,
         category.industryCategory,
         category.businessMode,
@@ -549,6 +577,10 @@ async function updateBusiness(req, res, next) {
         category.businessKind,
         timezone !== undefined ? normalizeTimezone(timezone) : null,
         currency_code !== undefined ? normalizeCurrency(currency_code, effectiveCountry) : null,
+        Boolean(einCols),
+        einCols ? einCols.ein_encrypted : null,
+        einCols ? einCols.ein_blind_index : null,
+        einCols ? einCols.ein_last4 : null,
       ]
     );
 
@@ -862,7 +894,7 @@ async function completeBusinessOnboarding(req, res, next) {
         `INSERT INTO business_audit_log
            (business_id, actor_user_id, actor_role, action, target_type, target_id, after_state, impersonated_by)
          VALUES ($1,$2,'owner','business.published','business',$3,$4::jsonb,$5)`,
-        [access.id, req.user.id, String(access.id), JSON.stringify(published), req.impersonatedBy || null]
+        [access.id, req.user.id, String(access.id), JSON.stringify(stripEinFields(published)), req.impersonatedBy || null]
       );
       return { business: published, readiness };
     }, 'business_publish');
@@ -1099,7 +1131,7 @@ async function setPrimary(req, res, next) {
     }, 'business_set_primary');
 
     if (!biz) throw new AppError('Business not found', 404, 'not_found');
-    return res.json({ business: biz });
+    return res.json({ business: withBusinessCapabilities(biz) });
   } catch (err) {
     next(err);
   }
@@ -1646,7 +1678,9 @@ async function loadBusinessEditorRow(id) {
        COALESCE(b.profile_headline, hp.profile_headline) AS profile_headline,
        b.service_radius_miles,
        hp.bio_short,
-       b.ai_knowledge
+       b.ai_knowledge,
+       b.ein_last4,
+       ((b.ein IS NOT NULL AND b.ein <> '') OR b.ein_encrypted IS NOT NULL) AS ein_on_file
      FROM businesses b
      LEFT JOIN LATERAL (
        SELECT profile_headline, bio_short

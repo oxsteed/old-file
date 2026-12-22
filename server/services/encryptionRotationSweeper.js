@@ -26,6 +26,7 @@ const {
   encryptCcpaContent, hashPushToken, encryptPushToken, encryptIntegrationToken,
 } = require('../security/usableSecrets');
 const { hashWebhookSecret } = require('./businessWebhookSecrets');
+const { encryptEin } = require('../security/businessEin');
 
 const V1_SQL_PATTERN = '^[0-9a-fA-F]{32}:[0-9a-fA-F]{32}:';
 
@@ -180,6 +181,7 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
     pushTokens: { converted: 0, errors: 0, remainingPlaintext: 0 },
     integrationTokens: { converted: 0, errors: 0, remainingPlaintext: 0 },
     webhookSecrets: { converted: 0, errors: 0, remainingPlaintext: 0 },
+    businessEin: { converted: 0, errors: 0, remainingPlaintext: 0 },
   };
   const limit = batchSize * maxBatches;
 
@@ -341,6 +343,51 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
     }
   }
 
+  // Business tax ids (D-2441): legacy plaintext ein -> ein_encrypted +
+  // ein_blind_index + ein_last4, plaintext nulled in the same guarded
+  // update. A row whose ciphertext already exists only nulls the
+  // redundant plaintext. Blank legacy values null out with no ciphertext.
+  {
+    const { rows } = await db.query(
+      `SELECT id, ein, ein_encrypted FROM businesses
+        WHERE ein IS NOT NULL AND ein <> '' LIMIT $1`,
+      [dryRun ? limit : batchSize]);
+    if (dryRun) {
+      surfaces.businessEin.converted = rows.length;
+    } else {
+      let remaining = rows;
+      for (let batch = 0; batch < maxBatches && remaining.length; batch += 1) {
+        let progressed = 0;
+        for (const row of remaining) {
+          try {
+            // Always derive all three forms from the guarded plaintext
+            // so a partial earlier write cannot leave index/last4 null.
+            const cols = encryptEin(row.id, row.ein);
+            const { rowCount } = await db.query(
+              `UPDATE businesses
+                  SET ein_encrypted = $1,
+                      ein_blind_index = $2, ein_last4 = $3,
+                      ein = NULL, updated_at = NOW()
+                WHERE id = $4 AND ein = $5`,
+              [cols.ein_encrypted, cols.ein_blind_index, cols.ein_last4, row.id, row.ein]);
+            if (rowCount === 1) { surfaces.businessEin.converted += 1; progressed += 1; }
+          } catch (err) {
+            surfaces.businessEin.errors += 1;
+            logger.error('Plaintext sweep: business tax id left untouched', {
+              businessId: row.id, error: err.message,
+            });
+          }
+        }
+        if (!progressed) break;
+        if (delayMs > 0) await new Promise((resolve) => setTimeout(resolve, delayMs));
+        ({ rows: remaining } = await db.query(
+          `SELECT id, ein, ein_encrypted FROM businesses
+            WHERE ein IS NOT NULL AND ein <> '' LIMIT $1`,
+          [batchSize]));
+      }
+    }
+  }
+
   if (!dryRun) {
     const counts = await db.query(
       `SELECT
@@ -352,16 +399,20 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
               OR (auth_refresh_token IS NOT NULL AND auth_refresh_token <> ''
                   AND auth_refresh_token NOT LIKE 'v2.%' AND auth_refresh_token !~ $1)) AS integrations,
          (SELECT COUNT(*)::int FROM business_webhooks
-           WHERE webhook_secret IS NOT NULL AND webhook_secret <> '') AS webhooks`,
+           WHERE webhook_secret IS NOT NULL AND webhook_secret <> '') AS webhooks,
+         (SELECT COUNT(*)::int FROM businesses
+           WHERE ein IS NOT NULL AND ein <> '') AS business_ein`,
       [V1_SQL_PATTERN]);
     surfaces.ccpaExports.remainingPlaintext = counts.rows[0].ccpa;
     surfaces.pushTokens.remainingPlaintext = counts.rows[0].push;
     surfaces.integrationTokens.remainingPlaintext = counts.rows[0].integrations;
     surfaces.webhookSecrets.remainingPlaintext = counts.rows[0].webhooks;
+    surfaces.businessEin.remainingPlaintext = counts.rows[0].business_ein;
   } else {
     surfaces.pushTokens.remainingPlaintext = surfaces.pushTokens.converted;
     surfaces.integrationTokens.remainingPlaintext = surfaces.integrationTokens.converted;
     surfaces.webhookSecrets.remainingPlaintext = surfaces.webhookSecrets.converted;
+    surfaces.businessEin.remainingPlaintext = surfaces.businessEin.converted;
   }
 
   const converted = Object.values(surfaces).reduce((n, x) => n + x.converted, 0);

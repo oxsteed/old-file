@@ -95,9 +95,50 @@ function blindIndex(purpose, kind, value, env = process.env) {
     .digest('hex');
 }
 
+/**
+ * Message word blind index (spec 7 full-text + 9.1, D-2443): tokenized
+ * HMAC word index so message search survives content encryption and the
+ * plaintext content_tsv can be deleted at cutover. Tokens are casefolded,
+ * diacritic-stripped, stopwords dropped, deduplicated, and scoped: the
+ * caller passes a scope string (thread id or user id) that is mixed into
+ * every token HMAC, so the same word in two scopes produces unrelated
+ * indexes and the index alone reveals neither the word nor cross-thread
+ * frequency. Query side tokenizes the search text with the same scope.
+ * Leakage accepted and named: token count per message and within-scope
+ * word equality (needed for search); ranking quality loss vs tsvector
+ * is measured before cutover per spec 7, not assumed.
+ */
+const WORD_STOPWORDS = new Set([
+  'the', 'a', 'an', 'and', 'or', 'of', 'to', 'in', 'is', 'it', 'for',
+  'on', 'at', 'by', 'with', 'as', 'be', 'this', 'that', 'i', 'you',
+  'we', 'they', 'he', 'she', 'my', 'your', 'our', 'me', 'do', 'are',
+]);
+
+function messageWordTokens(text) {
+  const folded = String(text || '')
+    .normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
+  const tokens = folded.match(/[a-z0-9]+(?:['-][a-z0-9]+)*/g) || [];
+  return [...new Set(tokens.filter((t) => t.length >= 2 && !WORD_STOPWORDS.has(t)))];
+}
+
+function messageWordBlindIndexes(text, scope, env = process.env) {
+  if (scope === null || scope === undefined || String(scope) === '') {
+    throw new Error('message word blind index requires a scope (thread or user id); unscoped word indexes leak cross-thread frequency');
+  }
+  const key = purposeKey('messaging', env);
+  return messageWordTokens(text).map((token) => crypto
+    .createHmac('sha256', key)
+    .update(`messaging:word:${String(scope)}:${token}`)
+    .digest('hex'));
+}
+
 function blindIndexKeySource(env = process.env) {
   const root = rootKey(env);
   return root ? root.source : 'unavailable';
 }
 
-module.exports = { blindIndex, blindIndexKeySource, PURPOSES, NORMALIZERS };
+module.exports = {
+  blindIndex, blindIndexKeySource, PURPOSES, NORMALIZERS,
+  messageWordTokens, messageWordBlindIndexes,
+};

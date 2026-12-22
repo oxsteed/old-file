@@ -105,7 +105,7 @@ async function loadBusinessReadiness(db, businessId) {
     { id: 'service_area', label: 'Service area', complete: !!((row.service_city && row.service_state) || Number(row.service_radius_miles) > 0), required: false },
     { id: 'logo', label: 'Logo', complete: !!row.logo_url, required: false },
     { id: 'cover_photo', label: 'Cover photo', complete: !!(row.cover_photo_url || row.cover_image_url), required: false },
-    { id: 'tax_id', label: 'Tax ID (EIN)', complete: !!row.ein, required: false },
+    { id: 'tax_id', label: 'Tax ID (EIN)', complete: require('../security/businessEin').einOnFile(row), required: false },
     { id: 'verified_badge', label: 'Verified business badge', complete: !!row.is_business_verified, required: false },
   );
 
