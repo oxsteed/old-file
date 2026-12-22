@@ -168,7 +168,8 @@ data class FoodOrder(
             if (arr != null) {
                 for (i in 0 until arr.length()) {
                     val item = arr.optJSONObject(i) ?: continue
-                    val name = item.optString("itemName").ifBlank { continue }
+                    val name = item.optString("itemName")
+                    if (name.isBlank()) continue
                     items += FoodOrderItem(
                         name = name,
                         quantity = item.optInt("quantity", 1),
