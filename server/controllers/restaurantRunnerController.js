@@ -14,6 +14,7 @@ const runnerOffline = require('../services/runnerOffline');
 const runnerOptimization = require('../services/runnerOptimization');
 const runnerCashLedger = require('../services/runnerCashLedger');
 const runnerActor = require('../services/runnerActor');
+const runnerTaskFactory = require('../services/runnerTaskFactory');
 
 // P2-8-F08: the per-type order_shipped SMS had zero callers. A runner picking
 // up a delivery food order is the food-order analog of "shipped".
@@ -314,6 +315,7 @@ exports.createTask = async (req, res, next) => {
     const requestedLocationId = resolveTaskLocation(locationScope, req.body.locationId);
     let taskLocationId = requestedLocationId;
     let orderCash = null;
+    let orderPaymentStatus = null;
     if (foodOrderId) {
       const { rows: [order] } = await pool.query(
         `SELECT id, fulfillment_type, location_id, total_cents, currency_code,
@@ -322,6 +324,7 @@ exports.createTask = async (req, res, next) => {
         [foodOrderId, restaurantId]
       );
       if (order) {
+        orderPaymentStatus = order.payment_status;
         orderCash = {
           cash_collection_required: runnerActor.orderCashCollectionRequired(order)
             || asBool(req.body.cashCollectionRequired),
@@ -369,34 +372,34 @@ exports.createTask = async (req, res, next) => {
         status: 'A new runner task must start as Queued, Assigned, or Ready',
       });
     }
-    let status = TASK_INITIAL_STATUSES.has(req.body.status) ? req.body.status : (assignedTo ? 'Assigned' : 'Queued');
-    if (status === 'Assigned' && !assignedTo) status = 'Queued';
-    if (status === 'Queued' && assignedTo) status = 'Assigned';
-
-    const { rows: [task] } = await pool.query(
-      `INSERT INTO restaurant_runner_tasks
-         (restaurant_id, location_id, food_order_id, order_reference, stop_name, task_type, status,
-          route_window, customer_contact_rule, requires_proof, cash_collection_required,
-          notes, assigned_to, created_by)
-       VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14)
-       RETURNING ${runnerContract.TASK_SUMMARY_RETURNING}`,
-      [
+    // Single creation path (runnerTaskFactory): status coherence, delivery
+    // proof, order cash truth and one-Delivery-task-per-order dedupe live
+    // there. The transaction holds the factory advisory lock to commit.
+    let task;
+    try {
+      task = await withTransaction(pool, (client) => runnerTaskFactory.createRunnerTask(client, {
         restaurantId,
-        taskLocationId,
+        locationId: taskLocationId,
         foodOrderId,
         orderReference,
         stopName,
         taskType,
-        status,
-        normalizeString(req.body.routeWindow, 80),
-        normalizeString(req.body.customerContactRule, 2000),
-        taskType === 'Delivery' ? true : asBool(req.body.requiresProof),
-        asBool(req.body.cashCollectionRequired),
-        normalizeString(req.body.notes, 2000),
+        status: req.body.status,
+        routeWindow: req.body.routeWindow,
+        customerContactRule: req.body.customerContactRule,
+        requiresProof: asBool(req.body.requiresProof),
+        cashCollectionRequired: asBool(req.body.cashCollectionRequired),
+        orderPaymentStatus,
+        notes: req.body.notes,
         assignedTo,
-        req.user.id,
-      ]
-    );
+        createdBy: req.user.id,
+      }, { returning: runnerContract.TASK_SUMMARY_RETURNING }), 'runnerTaskCreate');
+    } catch (err) {
+      if (err && err.code === 'runner_task_exists') {
+        throw new AppError('A delivery runner task already exists for this order', 409, 'runner_task_exists');
+      }
+      throw err;
+    }
     res.status(201).json({ task: runnerContract.projectRunnerTaskSummary(task, { canManage: true, userId: req.user.id }) });
   } catch (err) {
     next(err);

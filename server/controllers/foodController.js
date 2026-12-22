@@ -1,5 +1,6 @@
 'use strict';
 const { getLocationScope } = require('../services/restaurantLocationAccessService');
+const runnerTaskFactory = require('../services/runnerTaskFactory');
 const { assertScopedLocation } = require('../services/restaurantStoreBoundary');
 const { attributePromotionConversion } = require('../analytics/promotionAttribution');
 
@@ -1173,54 +1174,13 @@ async function resolveFoodPromotionDiscount(client, restaurantId, code, subtotal
 }
 
 async function maybeCreateDeliveryRunnerTask(client, { order, deliveryAddress, createdBy }) {
-  if (order.fulfillment_type !== 'delivery') return null;
   try {
-    await client.query(
-      `SELECT pg_advisory_xact_lock(hashtextextended($1, 0))`,
-      [`runner-task:${order.restaurant_id}:${order.id}`]
-    );
-    const { rows: existingTasks } = await client.query(
-      `SELECT *
-         FROM restaurant_runner_tasks
-        WHERE restaurant_id = $1
-          AND food_order_id = $2
-          AND task_type = 'Delivery'
-        ORDER BY created_at DESC
-        LIMIT 1`,
-      [order.restaurant_id, order.id]
-    );
-    if (existingTasks[0]) return existingTasks[0];
-
-    const stopParts = [
-      deliveryAddress?.line1,
-      deliveryAddress?.city,
-    ].filter(Boolean);
-    const stopName = stopParts.join(', ') || order.guest_name || 'Delivery stop';
-    const { rows: [task] } = await client.query(
-      `INSERT INTO restaurant_runner_tasks
-         (restaurant_id, food_order_id, order_reference, stop_name, task_type, status,
-          route_window, customer_contact_rule, requires_proof, cash_collection_required, created_by)
-       VALUES ($1,$2,$3,$4,'Delivery','Queued',$5,$6,$7,$8,$9)
-       RETURNING *`,
-      [
-        order.restaurant_id,
-        order.id,
-        `#${order.queue_number}`,
-        stopName.slice(0, 200),
-        'ASAP',
-        deliveryAddress?.instructions || 'Deliver to customer address on file.',
-        true,
-        order.payment_status === 'unpaid',
-        createdBy,
-      ]
-    );
-    return task;
+    return await runnerTaskFactory.ensureDeliveryTaskForOrder(client, { order, deliveryAddress, createdBy });
   } catch (err) {
     if (isMissingRelationError(err)) return null;
     throw err;
   }
 }
-
 function runnerStatusForOrderStatus(status) {
   if (status === 'ready') return 'Ready';
   if (status === 'completed') return 'Completed';

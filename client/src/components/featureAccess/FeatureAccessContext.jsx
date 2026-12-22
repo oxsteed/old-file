@@ -31,7 +31,7 @@ export function FeatureAccessProvider({ children }) {
         error: null,
       });
     } catch (error) {
-      // Fail closed: gated paths show the early-access page.
+      // Fail closed: gated paths stay unseen (home), never a teaser.
       setState((prev) => ({
         loading: false,
         features: prev.features || {},
@@ -72,12 +72,12 @@ export function useFeatureAccess() {
 export function useSector(key) {
   const ctx = useFeatureAccess();
   if (!ctx || ctx.loading) return null;
-  return ctx.sectors?.[key] || { allowed: false, level: 'invite_only', reason: 'invite_only', visible: false };
+  return ctx.sectors?.[key] || { allowed: false, level: 'off', reason: 'off', visible: false };
 }
 
-/** { allowed, level, reason } for one feature, or null while loading. */
+/** { allowed, level, reason, visible } for one feature, or null while loading. */
 export function useFeature(key) {
   const ctx = useFeatureAccess();
   if (!ctx || ctx.loading) return null;
-  return ctx.features?.[key] || { allowed: false, level: 'invite_only', reason: 'invite_only' };
+  return ctx.features?.[key] || { allowed: false, level: 'off', reason: 'off', visible: false };
 }

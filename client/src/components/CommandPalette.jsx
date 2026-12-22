@@ -10,6 +10,7 @@ import { useLocation, useNavigate } from 'react-router-dom';
 import { useTranslation } from 'react-i18next';
 import { useAuth } from '../hooks/useAuth';
 import useAccessProjection from '../hooks/useAccessProjection';
+import { useFeatureAccess } from './featureAccess/FeatureAccessContext';
 import { isAdminRole } from '../utils/pageVisibilityMatch';
 import './CommandPalette.css';
 
@@ -237,6 +238,7 @@ function ClientCommandPalette({initialOpen = false}) {
   // projection the navbar renders from. While it loads, the index fails
   // closed to the customer baseline.
   const projection = useAccessProjection(user);
+  const featureAccess = useFeatureAccess();
   const [open, setOpen] = useState(initialOpen);
   const [dynamicItems, setDynamicItems] = useState([]);
   const [dynamicLoading, setDynamicLoading] = useState(false);
@@ -251,9 +253,9 @@ function ClientCommandPalette({initialOpen = false}) {
   const staticItems = useMemo(() => {
     if (!itemsModule) return [];
     // SWEEP-1: signed-in admins see hidden pages as normal in the palette.
-    const { pages, actions } = itemsModule.buildClientItems(t, projection, { isAdmin: isAdminRole(user?.role) });
+    const { pages, actions } = itemsModule.buildClientItems(t, projection, { isAdmin: isAdminRole(user?.role), featureAccess });
     return [...pages, ...actions];
-  }, [itemsModule, t, projection, user?.role]);
+  }, [itemsModule, t, projection, user?.role, featureAccess]);
 
   // Palette item 3 (D-723): live items are fetched fresh on every open,
   // not once per mount, so an order placed or a booking accepted since
