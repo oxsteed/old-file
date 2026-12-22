@@ -2605,6 +2605,25 @@ exports.diditWebhook = async (req, res, next) => {
 
     // Didit sends capitalized status: "Approved", "Declined"
     const normalizedStatus = (decision?.status || status || '').toLowerCase().replace(/[\s-]+/g, '_');
+
+    // OxSteed Verify tenant product sessions (D-2513) settle here,
+    // on the one signed provider webhook: only the status crosses
+    // into Verify, the decision payload is never stored there, and
+    // a tenant subject is never treated as an OxSteed user session.
+    const verifySettlement = await require('../services/oxsteedVerifyService')
+      .settleProviderWebhook({
+        providerSessionId: session_id,
+        rawStatus: normalizedStatus,
+        vendorData: body.vendor_data ?? decision?.vendor_data ?? null,
+      });
+    if (verifySettlement.matched) {
+      await markWebhookEventProcessed(receiptId);
+      // Best-effort immediate tenant webhook delivery; the outbox
+      // retry sweep owns anything that fails here.
+      require('../services/oxsteedVerifyService')
+        .retryDueWebhookDeliveries({ limit: 10 }).catch(() => {});
+      return res.json({ received: true, verify: verifySettlement.status || 'pending' });
+    }
     const idVerification = decision?.id_verifications?.[0] || {};
     const livenessCheck = decision?.liveness_checks?.[0] || {};
     const faceMatch = decision?.face_matches?.[0] || {};
