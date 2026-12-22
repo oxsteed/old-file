@@ -70,10 +70,10 @@ export default function RestaurantSupportCase() {
 
   return (
     <div className="p-6">
-      <Link to="/admin/restaurants/support" className="text-sm text-orange-400 hover:underline">
+      <Link to="/admin/restaurants/support" className="text-sm text-fg-orange-muted hover:underline">
         {t('adminRestaurantSupportCase.backToQueue')}
       </Link>
-      {loading && <p className="mt-4 text-gray-400">{t('common.loading')}</p>}
+      {loading && <p className="mt-4 text-fg-gray-muted">{t('common.loading')}</p>}
       {loadError && !loading && (
         <div className="mt-4">
           <AdminErrorState message={serverErrorMessage(loadError, t('adminRestaurantSupportCase.loadFailed'))} onRetry={reload} />
@@ -88,28 +88,28 @@ export default function RestaurantSupportCase() {
             <h1 className="text-xl font-bold text-white">
               {supportCase.public_case_number || `#${supportCase.id}`} · {supportCase.title || supportCase.issue_type}
             </h1>
-            <p className="mt-1 text-sm text-gray-400">
+            <p className="mt-1 text-sm text-fg-gray-muted">
               {supportCase.status} · {supportCase.owner_type} · {t('adminRestaurantSupportCase.restaurant', { id: supportCase.restaurant_id })}
               {supportCase.order_id ? ` · ${t('adminRestaurantSupportCase.order', { id: supportCase.order_id })}` : ''}
             </p>
-            <p className="mt-2 text-sm text-gray-300">{supportCase.description}</p>
+            <p className="mt-2 text-sm text-fg-gray">{supportCase.description}</p>
             {supportCase.final_resolution && (
-              <p className="mt-2 text-sm text-amber-300">
+              <p className="mt-2 text-sm text-fg-amber">
                 {t('adminRestaurantSupportCase.offeredResolution', { resolution: supportCase.final_resolution, amount: supportCase.resolution_amount_cents ?? '' })}
               </p>
             )}
           </div>
 
           {actionError && (
-            <div className="rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{actionError}</div>
+            <div className="rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{actionError}</div>
           )}
           {notice && (
-            <div className="rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{notice}</div>
+            <div className="rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{notice}</div>
           )}
 
           <section className="rounded-xl border border-slate-800 bg-slate-900 p-4">
             <h2 className="mb-3 font-semibold text-white">{t('adminRestaurantSupportCase.replyTitle')}</h2>
-            <p className="mb-2 text-xs text-gray-400">{t('adminRestaurantSupportCase.replyNote')}</p>
+            <p className="mb-2 text-xs text-fg-gray-muted">{t('adminRestaurantSupportCase.replyNote')}</p>
             <textarea
               value={reply}
               onChange={(event) => setReply(event.target.value)}
@@ -135,19 +135,19 @@ export default function RestaurantSupportCase() {
                 placeholder={t('adminRestaurantSupportCase.assignPlaceholder')}
                 className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white"
               />
-              <button type="button" disabled={busy} onClick={() => runAction('/assign', { assignedToUserId: assignTo || null }, 'adminRestaurantSupportCase.assigned')} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-gray-200">
+              <button type="button" disabled={busy} onClick={() => runAction('/assign', { assignedToUserId: assignTo || null }, 'adminRestaurantSupportCase.assigned')} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
                 {t('adminRestaurantSupportCase.assign')}
               </button>
-              <button type="button" disabled={busy} onClick={() => setConfirm({ action: 'escalate', title: t('adminRestaurantSupportCase.escalate'), body: { ownerType: 'oxsteed' } })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-gray-200">
+              <button type="button" disabled={busy} onClick={() => setConfirm({ action: 'escalate', title: t('adminRestaurantSupportCase.escalate'), body: { ownerType: 'oxsteed' } })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
                 {t('adminRestaurantSupportCase.escalate')}
               </button>
-              <button type="button" disabled={busy} onClick={() => setConfirm({ action: 'deescalate', title: t('adminRestaurantSupportCase.deescalate'), body: {} })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-gray-200">
+              <button type="button" disabled={busy} onClick={() => setConfirm({ action: 'deescalate', title: t('adminRestaurantSupportCase.deescalate'), body: {} })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
                 {t('adminRestaurantSupportCase.deescalate')}
               </button>
-              <button type="button" disabled={busy} onClick={() => setConfirm({ action: 'close', title: t('adminRestaurantSupportCase.close'), body: {} })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-gray-200">
+              <button type="button" disabled={busy} onClick={() => setConfirm({ action: 'close', title: t('adminRestaurantSupportCase.close'), body: {} })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
                 {t('adminRestaurantSupportCase.close')}
               </button>
-              <button type="button" disabled={busy} onClick={() => runAction('/reopen', {}, 'adminRestaurantSupportCase.reopened')} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-gray-200">
+              <button type="button" disabled={busy} onClick={() => runAction('/reopen', {}, 'adminRestaurantSupportCase.reopened')} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
                 {t('adminRestaurantSupportCase.reopen')}
               </button>
             </div>
@@ -169,7 +169,7 @@ export default function RestaurantSupportCase() {
                 type="button"
                 disabled={busy || !approveResolution}
                 onClick={() => setConfirm({ action: 'approve', title: t('adminRestaurantSupportCase.approve'), body: { resolution: approveResolution, amountCents: approveAmount ? Number(approveAmount) : null } })}
-                className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-gray-200"
+                className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong"
               >
                 {t('adminRestaurantSupportCase.approve')}
               </button>
@@ -183,11 +183,11 @@ export default function RestaurantSupportCase() {
             <div className="space-y-3">
               {messages.map((message) => (
                 <div key={message.id} className="rounded-lg bg-slate-800 p-3">
-                  <p className="text-xs text-gray-400">
+                  <p className="text-xs text-fg-gray-muted">
                     {message.sender_type} · {adminDateTime(message.created_at)}
                     {message.internal_note ? ` · ${t('adminRestaurantSupportCase.internalNote')}` : ''}
                   </p>
-                  <p className="mt-1 text-sm text-gray-200">{message.message}</p>
+                  <p className="mt-1 text-sm text-fg-gray-strong">{message.message}</p>
                 </div>
               ))}
             </div>
@@ -198,7 +198,7 @@ export default function RestaurantSupportCase() {
               <h2 className="mb-3 font-semibold text-white">{t('adminRestaurantSupportCase.eventsTitle')}</h2>
               <div className="space-y-2">
                 {events.map((event) => (
-                  <p key={event.id} className="text-xs text-gray-400">
+                  <p key={event.id} className="text-xs text-fg-gray-muted">
                     {adminDateTime(event.created_at)} · {event.actor_type} · {event.event_type}
                   </p>
                 ))}

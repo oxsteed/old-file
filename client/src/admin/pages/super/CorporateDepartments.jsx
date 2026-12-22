@@ -154,7 +154,7 @@ function DepartmentModal({ initial, onClose, onSaved }) {
           </label>
 
           {error && (
-            <div className="flex items-center gap-2 rounded-lg border border-red-900 bg-red-900/30 px-3 py-2 text-sm text-red-300">
+            <div className="flex items-center gap-2 rounded-lg border border-red-900 bg-red-900/30 px-3 py-2 text-sm text-fg-red">
               <AlertTriangle size={16} /> {error}
             </div>
           )}
@@ -313,7 +313,7 @@ function TitleModal({ initial, departments, onClose, onSaved }) {
           </div>
 
           {error && (
-            <div className="flex items-center gap-2 rounded-lg border border-red-900 bg-red-900/30 px-3 py-2 text-sm text-red-300">
+            <div className="flex items-center gap-2 rounded-lg border border-red-900 bg-red-900/30 px-3 py-2 text-sm text-fg-red">
               <AlertTriangle size={16} /> {error}
             </div>
           )}
@@ -393,7 +393,7 @@ function PermissionsEditor({ department, catalog, onSaved }) {
                     className="mt-1"
                   />
                   <div className="min-w-0 flex-1">
-                    <code className="text-xs text-orange-300">{permission.code}</code>
+                    <code className="text-xs text-fg-orange">{permission.code}</code>
                     {permission.description && (
                       <div className="text-xs text-gray-500">{permission.description}</div>
                     )}
@@ -404,7 +404,7 @@ function PermissionsEditor({ department, catalog, onSaved }) {
           </div>
         ))}
       </div>
-      {error && <div className="mt-3 text-sm text-red-300">{error}</div>}
+      {error && <div className="mt-3 text-sm text-fg-red">{error}</div>}
       <div className="mt-3 flex justify-end">
         <button
           onClick={save}
@@ -435,10 +435,10 @@ function MetricCard({ icon: Icon, label, value, hint }) {
 function CoveragePill({ status }) {
   const { t } = useTranslation();
   const styles = {
-    assigned: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-    country: 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30',
-    global: 'bg-blue-500/15 text-blue-300 border-blue-500/30',
-    open: 'bg-amber-500/15 text-amber-300 border-amber-500/30',
+    assigned: 'bg-emerald-500/15 text-fg-emerald border-emerald-500/30',
+    country: 'bg-emerald-500/15 text-fg-emerald border-emerald-500/30',
+    global: 'bg-blue-500/15 text-fg-blue border-blue-500/30',
+    open: 'bg-amber-500/15 text-fg-amber border-amber-500/30',
   };
   const labels = {
     assigned: t('adminCorporateDeptsStatusAssigned'),
@@ -461,7 +461,7 @@ function PriorityRoleCard({ item, selectedCountry, onEdit }) {
       <div className="mb-3 flex items-start justify-between gap-3">
         <div>
           <div className="flex items-center gap-2">
-            {item.title?.is_csuite && <Crown size={13} className="text-yellow-400" />}
+            {item.title?.is_csuite && <Crown size={13} className="text-fg-yellow-muted" />}
             <div className="font-medium text-gray-900 dark:text-white">{item.title?.name || formatCodeLabel(item.code)}</div>
           </div>
           <div className="mt-1 text-xs text-gray-500">
@@ -643,7 +643,7 @@ export default function CorporateDepartments() {
   }
 
   if (error) {
-    return <div className="p-6 text-red-400">{error}</div>;
+    return <div className="p-6 text-fg-red-muted">{error}</div>;
   }
 
   return (
@@ -712,7 +712,7 @@ export default function CorporateDepartments() {
         <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gradient-to-br from-gray-950 via-gray-900 to-gray-900 p-5">
           <div className="mb-4 flex items-start justify-between gap-4">
             <div>
-              <div className="flex items-center gap-2 text-sm font-medium text-orange-300">
+              <div className="flex items-center gap-2 text-sm font-medium text-fg-orange">
                 <Sparkles size={15} />
                 {t('adminCorporateDeptsLaunchConsole')}
               </div>
@@ -724,7 +724,7 @@ export default function CorporateDepartments() {
               </p>
             </div>
             {selectedCountry && (
-              <div className="rounded-full border border-orange-500/30 bg-orange-500/10 px-3 py-1 text-xs font-medium text-orange-300">
+              <div className="rounded-full border border-orange-500/30 bg-orange-500/10 px-3 py-1 text-xs font-medium text-fg-orange">
                 {t('adminCorporateDeptsFocusMarket', { country: selectedCountry })}
               </div>
             )}
@@ -777,11 +777,11 @@ export default function CorporateDepartments() {
             </div>
           ) : (
             <div className="rounded-xl border border-emerald-500/20 bg-emerald-500/10 p-4">
-              <div className="flex items-center gap-2 text-sm font-medium text-emerald-300">
+              <div className="flex items-center gap-2 text-sm font-medium text-fg-emerald">
                 <CheckCircle2 size={16} />
                 {t('adminCorporateDeptsNoOpenRoles')}
               </div>
-              <p className="mt-2 text-sm leading-6 text-emerald-100/80">
+              <p className="mt-2 text-sm leading-6 text-fg-emerald-strong/80">
                 {t('adminCorporateDeptsNoOpenRolesText')}
               </p>
             </div>
@@ -924,7 +924,7 @@ export default function CorporateDepartments() {
                     </div>
                     <button
                       onClick={() => setTitleModal({ department_id: department.id })}
-                      className="flex items-center gap-1 px-3 py-1 text-xs text-orange-300 hover:text-orange-200"
+                      className="flex items-center gap-1 px-3 py-1 text-xs text-fg-orange hover:text-fg-orange-strong"
                     >
                       <Plus size={12} /> {t('corporateOrg.departments.addTitle')}
                     </button>
@@ -961,7 +961,7 @@ export default function CorporateDepartments() {
                             <div className="mb-3 flex items-start justify-between gap-3">
                               <div className="min-w-0 flex-1">
                                 <div className="flex items-center gap-2">
-                                  {title.is_csuite && <Crown size={13} className="text-yellow-400" />}
+                                  {title.is_csuite && <Crown size={13} className="text-fg-yellow-muted" />}
                                   <div className="truncate text-sm font-medium text-gray-900 dark:text-white">{title.name}</div>
                                 </div>
                                 <div className="mt-1 text-xs text-gray-500">
@@ -989,7 +989,7 @@ export default function CorporateDepartments() {
                                 </span>
                               )}
                               {title.is_csuite && (
-                                <span className="rounded-full border border-yellow-500/30 bg-yellow-500/10 px-2.5 py-1 text-xs text-yellow-300">
+                                <span className="rounded-full border border-yellow-500/30 bg-yellow-500/10 px-2.5 py-1 text-xs text-fg-yellow">
                                   {t('adminCorporateDeptsCSuite')}
                                 </span>
                               )}

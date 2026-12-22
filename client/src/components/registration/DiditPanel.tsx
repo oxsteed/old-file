@@ -165,10 +165,10 @@ export default function DiditPanel({ onVerified, onBack }: Props) {
       {status === 'duplicate' && (
         <div className="flex flex-col items-center gap-4 py-4">
           <div className="w-16 h-16 rounded-full bg-amber-500/10 flex items-center justify-center">
-            <AlertTriangle size={32} className="text-amber-500" />
+            <AlertTriangle size={32} className="text-fg-amber-muted" />
           </div>
           <h2 className="text-xl font-bold text-white">{t('didit.duplicateTitle')}</h2>
-          <p className="text-sm text-gray-400 max-w-[32ch] leading-relaxed">
+          <p className="text-sm text-fg-gray-muted max-w-[32ch] leading-relaxed">
             {t('didit.duplicateSubtitle')}
             {duplicateHint && <> (<span className="text-white font-medium">{duplicateHint}</span>)</>}.
           </p>
@@ -181,7 +181,7 @@ export default function DiditPanel({ onVerified, onBack }: Props) {
           >
             {t('didit.signIn')}
           </Link>
-          <button type="button" onClick={handleRetry} className="text-xs text-gray-400 hover:text-white transition-colors underline">
+          <button type="button" onClick={handleRetry} className="text-xs text-fg-gray-muted hover:text-white transition-colors underline">
             {t('didit.differentId')}
           </button>
         </div>
@@ -190,16 +190,16 @@ export default function DiditPanel({ onVerified, onBack }: Props) {
       {status === 'expired' && (
         <div className="flex flex-col items-center gap-4 py-4">
           <div className="w-16 h-16 rounded-full bg-amber-500/10 flex items-center justify-center">
-            <AlertTriangle size={32} className="text-amber-500" />
+            <AlertTriangle size={32} className="text-fg-amber-muted" />
           </div>
           <h2 className="text-xl font-bold text-white">{t('didit.expiredTitle')}</h2>
-          <p className="text-sm text-gray-400 max-w-[32ch] leading-relaxed">
+          <p className="text-sm text-fg-gray-muted max-w-[32ch] leading-relaxed">
             {t('didit.expiredSubtitle')}
           </p>
           <button type="button" onClick={handleStart} className="w-full py-3 bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-lg transition-colors">
             {t('didit.startFreshButton')}
           </button>
-          <button type="button" onClick={handleRetry} className="text-xs text-gray-400 hover:text-white transition-colors underline">
+          <button type="button" onClick={handleRetry} className="text-xs text-fg-gray-muted hover:text-white transition-colors underline">
             {t('didit.tryAgain')}
           </button>
         </div>
@@ -208,10 +208,10 @@ export default function DiditPanel({ onVerified, onBack }: Props) {
       {status === 'failed' && (
         <div className="flex flex-col items-center gap-4 py-4">
           <div className="w-16 h-16 rounded-full bg-red-500/10 flex items-center justify-center">
-            <AlertTriangle size={32} className="text-red-500" />
+            <AlertTriangle size={32} className="text-fg-red-muted" />
           </div>
           <h2 className="text-xl font-bold text-white">{t('didit.failedTitle')}</h2>
-          <p className="text-sm text-gray-400 max-w-[32ch] leading-relaxed">
+          <p className="text-sm text-fg-gray-muted max-w-[32ch] leading-relaxed">
             {t('didit.failedSubtitle')}
           </p>
           <button type="button" onClick={handleRetry} className="w-full py-3 bg-orange-500 hover:bg-orange-600 text-white font-semibold rounded-lg transition-colors">
@@ -223,22 +223,22 @@ export default function DiditPanel({ onVerified, onBack }: Props) {
       {status === 'verified' && (
         <div className="flex flex-col items-center gap-4 py-8">
           <div className="w-16 h-16 rounded-full bg-green-500/10 flex items-center justify-center">
-            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-green-500">
+            <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-fg-green-muted">
               <polyline points="20 6 9 17 4 12" />
             </svg>
           </div>
           <h2 className="text-xl font-bold text-white">{t('didit.verifiedTitle')}</h2>
-          <p className="text-sm text-gray-400">{t('didit.verifiedSubtitle')}</p>
+          <p className="text-sm text-fg-gray-muted">{t('didit.verifiedSubtitle')}</p>
         </div>
       )}
 
       {status === 'unavailable' && (
         <div className="flex flex-col items-center gap-4 py-4">
           <div className="w-16 h-16 rounded-full bg-gray-700/40 flex items-center justify-center">
-            <Shield size={32} className="text-gray-400" />
+            <Shield size={32} className="text-fg-gray-muted" />
           </div>
           <h2 className="text-xl font-bold text-white">{t('didit.unavailableTitle')}</h2>
-          <p className="text-sm text-gray-400 max-w-[34ch] leading-relaxed">
+          <p className="text-sm text-fg-gray-muted max-w-[34ch] leading-relaxed">
             {t('didit.unavailableSubtitle')}
           </p>
           <p className="text-xs text-gray-500 max-w-[36ch] leading-relaxed">
@@ -252,7 +252,7 @@ export default function DiditPanel({ onVerified, onBack }: Props) {
           >
             {skipping ? t('didit.continuing') : t('didit.continueButton')}
           </button>
-          <button type="button" onClick={onBack} className="text-xs text-gray-400 hover:text-white transition-colors underline">
+          <button type="button" onClick={onBack} className="text-xs text-fg-gray-muted hover:text-white transition-colors underline">
             {t('didit.goBack')}
           </button>
         </div>
@@ -261,12 +261,12 @@ export default function DiditPanel({ onVerified, onBack }: Props) {
       {status === 'pending' && (
         <div className="flex flex-col items-center gap-4 py-8">
           <div className="w-16 h-16 rounded-full bg-orange-500/10 flex items-center justify-center">
-            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-orange-500 animate-spin">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-fg-orange-muted animate-spin">
               <polyline points="23 4 23 10 17 10" /><path d="M20.49 15a9 9 0 1 1-.08-8.93" />
             </svg>
           </div>
           <h2 className="text-xl font-bold text-white">{t('didit.pendingTitle')}</h2>
-          <p className="text-sm text-gray-400 max-w-[30ch]">
+          <p className="text-sm text-fg-gray-muted max-w-[30ch]">
             {pollTimedOut ? t('didit.waitingSubtitle') : t('didit.pendingSubtitle')}
           </p>
           {pollTimedOut && (
@@ -281,14 +281,14 @@ export default function DiditPanel({ onVerified, onBack }: Props) {
         <>
           <div className="relative">
             <div className="w-20 h-20 rounded-full bg-orange-500/10 flex items-center justify-center">
-              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-orange-500">
+              <svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" className="text-fg-orange-muted">
                 <path d="M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2z" />
                 <path d="M12 6v6l4 2" />
                 <path d="M8 12a4 4 0 1 0 8 0" />
               </svg>
             </div>
             <div className="absolute -bottom-1 -end-1 w-[26px] h-[26px] rounded-full bg-gray-900 border-2 border-gray-900 flex items-center justify-center">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-orange-500">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" className="text-fg-orange-muted">
                 <polyline points="20 6 9 17 4 12" />
               </svg>
             </div>
@@ -298,7 +298,7 @@ export default function DiditPanel({ onVerified, onBack }: Props) {
             <h2 className="text-2xl md:text-3xl font-bold text-white" style={{ fontFamily: "'Instrument Serif', Georgia, serif" }}>
               {t('didit.title')}
             </h2>
-            <p className="text-xs text-gray-400 mt-2 max-w-[34ch] mx-auto leading-relaxed">
+            <p className="text-xs text-fg-gray-muted mt-2 max-w-[34ch] mx-auto leading-relaxed">
               {t('didit.subtitle')}
             </p>
           </div>
@@ -310,13 +310,13 @@ export default function DiditPanel({ onVerified, onBack }: Props) {
                 </span>
                 <div className="flex flex-col gap-px">
                   <span className="text-xs font-semibold text-white">{s.title}</span>
-                  <span className="text-xs text-gray-400">{s.hint}</span>
+                  <span className="text-xs text-fg-gray-muted">{s.hint}</span>
                 </div>
               </div>
             ))}
           </div>
           <div className="flex items-start gap-2 text-xs text-gray-500 text-start max-w-[36ch]">
-            <Shield size={14} className="text-orange-500 shrink-0 mt-0.5" />
+            <Shield size={14} className="text-fg-orange-muted shrink-0 mt-0.5" />
             <span>{t('didit.notice')}</span>
           </div>
           {quote?.pricing && (
@@ -355,14 +355,14 @@ export default function DiditPanel({ onVerified, onBack }: Props) {
               type="button"
               onClick={handleSkip}
               disabled={skipping}
-              className="w-full py-2.5 text-sm font-medium text-gray-300 hover:text-white border border-gray-600 rounded-lg hover:bg-gray-800/60 transition-colors disabled:opacity-50"
+              className="w-full py-2.5 text-sm font-medium text-fg-gray hover:text-white border border-gray-600 rounded-lg hover:bg-gray-800/60 transition-colors disabled:opacity-50"
             >
               {skipping ? t('didit.continuing') : t('didit.verifyLater')}
             </button>
             <button
               type="button"
               onClick={onBack}
-              className="flex items-center gap-1 text-xs font-medium text-gray-400 hover:text-white hover:bg-gray-800 rounded px-3 py-2 transition-colors mx-auto"
+              className="flex items-center gap-1 text-xs font-medium text-fg-gray-muted hover:text-white hover:bg-gray-800 rounded px-3 py-2 transition-colors mx-auto"
             >
               <ChevronLeft size={14} />
               {t('didit.backToProfile')}

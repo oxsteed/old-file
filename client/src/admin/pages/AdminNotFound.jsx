@@ -8,7 +8,7 @@ export default function AdminNotFound() {
   const { t } = useTranslation();
   return (
     <div className="flex flex-col items-center justify-center px-8 py-24 text-center">
-      <p className="text-6xl font-bold text-gray-300 dark:text-gray-700">404</p>
+      <p className="text-6xl font-bold text-fg-gray dark:text-gray-700">404</p>
       <h1 className="mt-4 text-2xl font-bold text-gray-900 dark:text-white">{t('adminNotFound.title')}</h1>
       <p className="mt-2 max-w-md text-sm text-gray-600 dark:text-gray-400">{t('adminNotFound.message')}</p>
       <Link

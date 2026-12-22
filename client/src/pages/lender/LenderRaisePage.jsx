@@ -67,7 +67,7 @@ export default function LenderRaisePage() {
   if (!raise) {
     return (
       <PageShell>
-        <p className="px-4 py-16 text-sm text-gray-400">{t('lender.common.loading')}</p>
+        <p className="px-4 py-16 text-sm text-fg-gray-muted">{t('lender.common.loading')}</p>
       </PageShell>
     );
   }
@@ -76,7 +76,7 @@ export default function LenderRaisePage() {
     <PageShell>
       <div className="mx-auto max-w-6xl px-4 py-8">
         <h1 className="text-2xl font-bold text-white">{raise.title}</h1>
-        <p className="mt-2 text-sm text-gray-400">
+        <p className="mt-2 text-sm text-fg-gray-muted">
           {t('lender.raise.terms', {
             rate: (Number(raise.annual_rate_bps) / 100).toFixed(2),
             term: raise.term_months,
@@ -99,7 +99,7 @@ export default function LenderRaisePage() {
         <section className="mt-8 rounded-2xl border border-gray-700 bg-gray-900 p-5">
           <h2 className="text-base font-semibold text-white">{t('lender.raise.fundTitle')}</h2>
           <LenderNotice tone="info">{t('lender.raise.fundNotice')}</LenderNotice>
-          <label className="mt-4 block text-sm text-gray-200">
+          <label className="mt-4 block text-sm text-fg-gray-strong">
             {t('lender.raise.paymentMethod')}
             <select className="mt-2 w-full max-w-xs rounded-lg border border-gray-600 bg-gray-800 px-3 py-2 text-white" value={paymentMethod} onChange={(e) => setPaymentMethod(e.target.value)}>
               <option value="card">{t('lender.raise.methods.card')}</option>
@@ -112,7 +112,7 @@ export default function LenderRaisePage() {
               {busy ? t('lender.common.loading') : t('lender.raise.reserveSlice')}
             </button>
           ) : null}
-          {message ? <p className="mt-3 text-sm text-gray-300" role="status">{message}</p> : null}
+          {message ? <p className="mt-3 text-sm text-fg-gray" role="status">{message}</p> : null}
           {pendingPayment?.clientSecret ? (
             <LenderStripePayment
               clientSecret={pendingPayment.clientSecret}

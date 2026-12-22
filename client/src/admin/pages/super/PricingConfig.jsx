@@ -103,7 +103,7 @@ export default function PricingConfig() {
       <div className="max-w-4xl mx-auto">
         <h1 className="text-2xl font-bold mb-2">{t('pricingPage.admin.title')}</h1>
         <p className="text-gray-600 dark:text-gray-400 text-sm mb-8">{t('pricingPage.admin.subtitle')}</p>
-        {error && <p role="alert" className="text-red-500 mb-4">{error}</p>}
+        {error && <p role="alert" className="text-fg-red-muted mb-4">{error}</p>}
         {message && <p className="text-green-600 mb-4">{message}</p>}
 
         <h2 className="font-semibold mb-3">{t('pricingPage.admin.activeRules')}</h2>

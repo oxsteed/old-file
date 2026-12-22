@@ -103,7 +103,7 @@ export default function SessionAllowlistManager({ targetId }) {
                 {entry.label && <p className="text-xs text-gray-500 truncate">{entry.label}</p>}
               </div>
               <button type="button" onClick={() => remove(entry.id)} aria-label={t('adminSessionAllowlist.removeAriaLabel')}
-                className="text-red-500 hover:text-red-400 shrink-0">
+                className="text-fg-red-muted hover:text-fg-red-muted shrink-0">
                 <Trash2 size={15} />
               </button>
             </li>

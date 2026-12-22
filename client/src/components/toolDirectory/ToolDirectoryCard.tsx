@@ -43,11 +43,11 @@ function normalizeCondition(c: string | undefined | null): ToolCondition | null 
 
 function conditionAccent(cond: ToolCondition | null): string {
   switch (cond) {
-    case 'excellent': return 'bg-emerald-900/40 text-emerald-300 border-emerald-800/60';
-    case 'good':      return 'bg-sky-900/40 text-sky-300 border-sky-800/60';
-    case 'fair':      return 'bg-amber-900/40 text-amber-300 border-amber-800/60';
-    case 'poor':      return 'bg-rose-900/40 text-rose-300 border-rose-800/60';
-    default:          return 'bg-gray-800 text-gray-400 border-gray-700';
+    case 'excellent': return 'bg-emerald-900/40 text-fg-emerald border-emerald-800/60';
+    case 'good':      return 'bg-sky-900/40 text-fg-sky border-sky-800/60';
+    case 'fair':      return 'bg-amber-900/40 text-fg-amber border-amber-800/60';
+    case 'poor':      return 'bg-rose-900/40 text-fg-rose border-rose-800/60';
+    default:          return 'bg-gray-800 text-fg-gray-muted border-gray-700';
   }
 }
 
@@ -96,20 +96,20 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
 
         {/* Available now badge */}
         {tool.is_available && (
-          <span className="absolute top-2.5 start-3 inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-900/70 text-emerald-300 border border-emerald-800 rounded-full text-xs font-medium backdrop-blur-sm">
+          <span className="absolute top-2.5 start-3 inline-flex items-center gap-1 px-2 py-0.5 bg-emerald-900/70 text-fg-emerald border border-emerald-800 rounded-full text-xs font-medium backdrop-blur-sm">
             <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" aria-hidden="true" />
             {t('toolRentalsDir.availableNowBadge')}
           </span>
         )}
         {!tool.is_available && (
-          <span className="absolute top-2.5 start-3 inline-flex items-center gap-1 px-2 py-0.5 bg-gray-900/80 text-gray-300 border border-gray-700 rounded-full text-xs font-medium backdrop-blur-sm">
+          <span className="absolute top-2.5 start-3 inline-flex items-center gap-1 px-2 py-0.5 bg-gray-900/80 text-fg-gray border border-gray-700 rounded-full text-xs font-medium backdrop-blur-sm">
             {t('toolRentalsDir.unavailableBadge')}
           </span>
         )}
 
         {/* Exact match badge */}
         {tool.is_available && isExactMatch && (
-          <span className="absolute bottom-2.5 start-3 inline-flex items-center gap-1 px-2 py-0.5 bg-brand-900/70 text-brand-300 border border-brand-700 rounded-full text-xs font-medium backdrop-blur-sm">
+          <span className="absolute bottom-2.5 start-3 inline-flex items-center gap-1 px-2 py-0.5 bg-brand-900/70 text-fg-brand border border-brand-700 rounded-full text-xs font-medium backdrop-blur-sm">
             {t('toolRentalsDir.exactMatch')}
           </span>
         )}
@@ -117,7 +117,7 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
         {/* 559: gallery size badge — the card shows the cover; the detail
             modal renders the full gallery. */}
         {Array.isArray(tool.image_gallery) && tool.image_gallery.length > 1 && (
-          <span className="absolute bottom-2.5 end-3 inline-flex items-center gap-1 px-2 py-0.5 bg-gray-900/80 text-gray-200 border border-gray-700 rounded-full text-xs font-medium backdrop-blur-sm">
+          <span className="absolute bottom-2.5 end-3 inline-flex items-center gap-1 px-2 py-0.5 bg-gray-900/80 text-fg-gray-strong border border-gray-700 rounded-full text-xs font-medium backdrop-blur-sm">
             {t('toolRentalsDir.galleryPhotoCount', { count: tool.image_gallery.length })}
           </span>
         )}
@@ -136,7 +136,7 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
           <div className="min-w-0">
             <button
               onClick={() => onViewDetails(tool)}
-              className="text-start font-semibold text-white text-base hover:text-brand-400 transition-colors line-clamp-1" data-track="ui.8326ed7c64.1"
+              className="text-start font-semibold text-white text-base hover:text-fg-brand-muted transition-colors line-clamp-1" data-track="ui.8326ed7c64.1"
             >
               {tool.name}
             </button>
@@ -149,7 +149,7 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
             <p className="text-xs text-gray-500 leading-none">{t('toolRentalsDir.startingFrom')}</p>
             <p className="text-lg font-bold text-white leading-tight">
               {formatRentalMoney(tool.daily_rate || 0, tool.currency, { fractionDigits: 0 })}
-              <span className="text-xs font-normal text-gray-400">{t('toolRentalsDir.perDay')}</span>
+              <span className="text-xs font-normal text-fg-gray-muted">{t('toolRentalsDir.perDay')}</span>
             </p>
           </div>
         </div>
@@ -166,19 +166,19 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
             </span>
           )}
           {tool.delivery_available && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border bg-sky-900/30 text-sky-300 border-sky-800/60">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border bg-sky-900/30 text-fg-sky border-sky-800/60">
               <Truck className="w-2.5 h-2.5" aria-hidden="true" />
               {t('toolRentalsDir.deliveryShort')}
             </span>
           )}
           {tool.requires_deposit && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border bg-violet-900/30 text-violet-300 border-violet-800/60">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border bg-violet-900/30 text-fg-violet border-violet-800/60">
               <Wallet className="w-2.5 h-2.5" aria-hidden="true" />
               {t('toolRentalsDir.depositShort')}
             </span>
           )}
           {!tool.requires_deposit && (
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border bg-gray-800 text-gray-400 border-gray-700">
+            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-xs border bg-gray-800 text-fg-gray-muted border-gray-700">
               {t('toolRentalsDir.noDeposit')}
             </span>
           )}
@@ -186,12 +186,12 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
 
         {/* Description */}
         {tool.description && (
-          <p className="text-xs text-gray-400 leading-relaxed line-clamp-2">{tool.description}</p>
+          <p className="text-xs text-fg-gray-muted leading-relaxed line-clamp-2">{tool.description}</p>
         )}
 
         {/* Capacity / size specs (563) */}
         {(tool.capacity_value != null || tool.weight_kg != null || tool.size_length_cm != null) && (
-          <p className="text-xs text-gray-400 leading-relaxed">
+          <p className="text-xs text-fg-gray-muted leading-relaxed">
             {[
               tool.capacity_value != null && tool.capacity_unit
                 ? t('toolRentalsDir.capacityLabel', { value: Number(tool.capacity_value), unit: tool.capacity_unit })
@@ -216,13 +216,13 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
           <ul className="space-y-1" aria-label={t('toolRentalsDir.rateBreakdownAria')}>
             {tool.weekly_rate && tool.weekly_rate > 0 ? (
               <li className="flex items-center justify-between text-xs">
-                <span className="text-gray-400">{t('toolRentalsDir.weeklyRate')}</span>
+                <span className="text-fg-gray-muted">{t('toolRentalsDir.weeklyRate')}</span>
                 <span className="font-medium text-white">{formatRentalMoney(tool.weekly_rate, tool.currency, { fractionDigits: 0 })}</span>
               </li>
             ) : null}
             {tool.monthly_rate && tool.monthly_rate > 0 ? (
               <li className="flex items-center justify-between text-xs">
-                <span className="text-gray-400">{t('toolRentalsDir.monthlyRate')}</span>
+                <span className="text-fg-gray-muted">{t('toolRentalsDir.monthlyRate')}</span>
                 <span className="font-medium text-white">{formatRentalMoney(tool.monthly_rate, tool.currency, { fractionDigits: 0 })}</span>
               </li>
             ) : null}
@@ -232,7 +232,7 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
         {/* Trust row */}
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-gray-500">
           {tool.requires_deposit ? (
-            <span className="flex items-center gap-1 text-violet-400">
+            <span className="flex items-center gap-1 text-fg-violet-muted">
               <ShieldCheck className="w-3 h-3" aria-hidden="true" />
               {tool.deposit_amount && tool.deposit_amount > 0
                 ? t('toolRentalsDir.depositAmount', { amount: formatRentalMoney(tool.deposit_amount, tool.currency, { fractionDigits: 0 }) })
@@ -240,7 +240,7 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
             </span>
           ) : null}
           {tool.delivery_available ? (
-            <span className="flex items-center gap-1 text-sky-400">
+            <span className="flex items-center gap-1 text-fg-sky-muted">
               <Truck className="w-3 h-3" aria-hidden="true" />
               {t('toolRentalsDir.deliveryAvailable')}
             </span>
@@ -255,7 +255,7 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
             {tool.location_state ? `, ${tool.location_state}` : ''}
           </span>
           {tool.distance_miles != null && (
-            <span className="flex items-center gap-1 text-emerald-400">
+            <span className="flex items-center gap-1 text-fg-emerald-muted">
               <Navigation className="w-3 h-3" aria-hidden="true" />
               {t('toolRentalsDir.distanceLabel', { distance: Number(tool.distance_miles).toFixed(1) })}
             </span>
@@ -275,7 +275,7 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
               {tool.avatar_url ? (
                 <img src={tool.avatar_url} alt={ownerName} className="w-full h-full object-cover" loading="lazy" />
               ) : (
-                <div className="w-full h-full flex items-center justify-center text-xs font-semibold text-gray-300">
+                <div className="w-full h-full flex items-center justify-center text-xs font-semibold text-fg-gray">
                   {(tool.first_name?.[0] || '').toUpperCase()}
                   {(tool.last_name?.[0] || '').toUpperCase()}
                 </div>
@@ -287,7 +287,7 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
             <div className="flex items-center gap-2 text-xs text-gray-500">
               {typeof tool.owner_rating === 'number' && (
                 <span className="flex items-center gap-1">
-                  <Star className="w-3 h-3 fill-yellow-400 text-yellow-400" aria-hidden="true" />
+                  <Star className="w-3 h-3 fill-yellow-400 text-fg-yellow-muted" aria-hidden="true" />
                   {tool.owner_rating.toFixed(1)}
                 </span>
               )}
@@ -306,10 +306,10 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
               checked={compareSelected}
               disabled={compareDisabled}
               onChange={() => onToggleCompare(tool)}
-              className="w-4 h-4 rounded border-gray-600 bg-gray-800 text-brand-500 focus:ring-brand-500 focus:ring-offset-gray-900 cursor-pointer disabled:opacity-50"
+              className="w-4 h-4 rounded border-gray-600 bg-gray-800 text-fg-brand-muted focus:ring-brand-500 focus:ring-offset-gray-900 cursor-pointer disabled:opacity-50"
               aria-label={t('toolRentalsDir.compareAdd')} data-track="ui.8326ed7c64.4"
             />
-            <span className={`text-xs transition-colors ${compareSelected ? 'text-white' : 'text-gray-400 group-hover:text-gray-200'}`}>
+            <span className={`text-xs transition-colors ${compareSelected ? 'text-white' : 'text-fg-gray-muted group-hover:text-fg-gray-strong'}`}>
               {t('toolRentalsDir.compareAdd')}
             </span>
           </label>
@@ -320,7 +320,7 @@ const ToolDirectoryCard: React.FC<ToolDirectoryCardProps> = ({
           <button
             onClick={() => tool.owner_id && onMessage?.(tool.owner_id)}
             disabled={!tool.owner_id}
-            className="flex items-center justify-center gap-1.5 flex-1 py-2 rounded-xl border border-gray-700 text-gray-300 text-xs font-medium hover:bg-gray-800 hover:text-white transition-colors disabled:opacity-50"
+            className="flex items-center justify-center gap-1.5 flex-1 py-2 rounded-xl border border-gray-700 text-fg-gray text-xs font-medium hover:bg-gray-800 hover:text-white transition-colors disabled:opacity-50"
             aria-label={t('toolRentalsDir.messageOwnerAria', { name: ownerName })} data-track="ui.8326ed7c64.2"
           >
             <MessageCircle className="w-3.5 h-3.5" aria-hidden="true" />

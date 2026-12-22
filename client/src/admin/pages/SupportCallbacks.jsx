@@ -47,10 +47,10 @@ export default function SupportCallbacks() {
   return (
     <div className="p-8">
       <div className="flex items-center gap-3 mb-6">
-        <Phone size={22} className="text-orange-400" />
+        <Phone size={22} className="text-fg-orange-muted" />
         <div>
           <h1 className="text-2xl font-bold text-white">{t('adminSupportCallbacks.title')}</h1>
-          <p className="text-gray-400 text-sm mt-0.5">{t('adminSupportCallbacks.subtitle')}</p>
+          <p className="text-fg-gray-muted text-sm mt-0.5">{t('adminSupportCallbacks.subtitle')}</p>
         </div>
       </div>
 
@@ -62,7 +62,7 @@ export default function SupportCallbacks() {
             className={`px-4 py-1.5 rounded-full text-xs font-semibold capitalize transition ${
               tab === statusKey
                 ? 'bg-orange-500 text-white'
-                : 'bg-gray-800 text-gray-400 hover:text-white'
+                : 'bg-gray-800 text-fg-gray-muted hover:text-white'
             }`}
           >
             {t(`adminSupportCallbacks.status.${statusKey}`, { defaultValue: statusKey })}
@@ -71,7 +71,7 @@ export default function SupportCallbacks() {
       </div>
 
       {truncated && (
-        <p role="status" className="mb-4 text-sm text-amber-300">
+        <p role="status" className="mb-4 text-sm text-fg-amber">
           {t('adminSupportCallbacks.truncated', { shown: callbacks.length, total })}
         </p>
       )}
@@ -82,7 +82,7 @@ export default function SupportCallbacks() {
         <div className="text-center py-16 text-gray-500">{t('common.loading')}</div>
       ) : callbacks.length === 0 ? (
         <div className="text-center py-16">
-          <p className="text-gray-400 font-medium">{t('adminSupportCallbacks.empty')}</p>
+          <p className="text-fg-gray-muted font-medium">{t('adminSupportCallbacks.empty')}</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -92,14 +92,14 @@ export default function SupportCallbacks() {
                 <div className="flex-1">
                   <div className="flex items-center gap-2 flex-wrap mb-2">
                     <span className={`text-xs font-medium px-2 py-0.5 rounded-full capitalize ${
-                      cb.status === 'pending' ? 'bg-yellow-900 text-yellow-400'
-                        : cb.status === 'contacted' ? 'bg-blue-900 text-blue-400'
-                        : cb.status === 'completed' ? 'bg-green-900 text-green-400'
-                        : 'bg-gray-700 text-gray-400'
+                      cb.status === 'pending' ? 'bg-yellow-900 text-fg-yellow-muted'
+                        : cb.status === 'contacted' ? 'bg-blue-900 text-fg-blue-muted'
+                        : cb.status === 'completed' ? 'bg-green-900 text-fg-green-muted'
+                        : 'bg-gray-700 text-fg-gray-muted'
                     }`}>
                       {t(`adminSupportCallbacks.status.${cb.status}`, { defaultValue: cb.status })}
                     </span>
-                    <span className="text-xs px-2 py-0.5 bg-gray-700 text-gray-400 rounded-full">
+                    <span className="text-xs px-2 py-0.5 bg-gray-700 text-fg-gray-muted rounded-full">
                       {cb.channel === 'phone'
                         ? t('adminSupportCallbacks.channelPhone')
                         : t('adminSupportCallbacks.channelInApp')}
@@ -108,13 +108,13 @@ export default function SupportCallbacks() {
                   <p className="font-semibold text-white">
                     {cb.requester_name || cb.requester_email || t('adminSupportCallbacks.unknownRequester')}
                   </p>
-                  <div className="flex items-center gap-4 mt-2 text-xs text-gray-400 flex-wrap">
+                  <div className="flex items-center gap-4 mt-2 text-xs text-fg-gray-muted flex-wrap">
                     <span>{cb.phone}</span>
-                    <span>{t('adminSupportCallbacks.window')}: <span className="text-gray-300">{cb.requested_window}</span></span>
+                    <span>{t('adminSupportCallbacks.window')}: <span className="text-fg-gray">{cb.requested_window}</span></span>
                     <span>{cb.timezone}</span>
                     <span>{adminDate(cb.created_at)}</span>
                     {cb.agent_name && (
-                      <span>{t('adminSupportCallbacks.agent')}: <span className="text-gray-300">{cb.agent_name}</span></span>
+                      <span>{t('adminSupportCallbacks.agent')}: <span className="text-fg-gray">{cb.agent_name}</span></span>
                     )}
                   </div>
                 </div>
@@ -123,7 +123,7 @@ export default function SupportCallbacks() {
                     <button
                       onClick={() => handleUpdate(cb.id, 'contacted')}
                       disabled={acting === cb.id}
-                      className="px-3 py-1.5 bg-blue-900 text-blue-300 text-xs font-semibold rounded-lg hover:bg-blue-800 disabled:opacity-50 transition"
+                      className="px-3 py-1.5 bg-blue-900 text-fg-blue text-xs font-semibold rounded-lg hover:bg-blue-800 disabled:opacity-50 transition"
                     >
                       {t('adminSupportCallbacks.markContacted')}
                     </button>
@@ -132,7 +132,7 @@ export default function SupportCallbacks() {
                     <button
                       onClick={() => handleUpdate(cb.id, 'completed')}
                       disabled={acting === cb.id}
-                      className="px-3 py-1.5 bg-green-900 text-green-300 text-xs font-semibold rounded-lg hover:bg-green-800 disabled:opacity-50 transition"
+                      className="px-3 py-1.5 bg-green-900 text-fg-green text-xs font-semibold rounded-lg hover:bg-green-800 disabled:opacity-50 transition"
                     >
                       {t('adminSupportCallbacks.markCompleted')}
                     </button>
@@ -141,7 +141,7 @@ export default function SupportCallbacks() {
                     <button
                       onClick={() => handleUpdate(cb.id, 'cancelled')}
                       disabled={acting === cb.id}
-                      className="px-3 py-1.5 bg-gray-700 text-gray-300 text-xs font-semibold rounded-lg hover:bg-gray-600 disabled:opacity-50 transition"
+                      className="px-3 py-1.5 bg-gray-700 text-fg-gray text-xs font-semibold rounded-lg hover:bg-gray-600 disabled:opacity-50 transition"
                     >
                       {t('adminSupportCallbacks.cancel')}
                     </button>

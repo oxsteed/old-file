@@ -56,10 +56,10 @@ function CreateAdminModal({ onCreated, onClose, promptStepUp }) {
 
         {pendingRequest ? (
           <div className="text-center py-4">
-            <div className="flex justify-center mb-3"><CheckCircle2 size={40} className="text-green-400" /></div>
+            <div className="flex justify-center mb-3"><CheckCircle2 size={40} className="text-fg-green-muted" /></div>
             <p className="text-gray-900 dark:text-white font-medium mb-1">{t('adminAdminAccounts.requestPendingTitle')}</p>
             <p className="text-gray-600 dark:text-gray-400 text-sm mb-4">{t('adminAdminAccounts.requestPendingBody')}</p>
-            <p className="text-yellow-400 text-xs bg-yellow-500/10 border border-yellow-500/30 rounded-lg px-3 py-2">
+            <p className="text-fg-yellow-muted text-xs bg-yellow-500/10 border border-yellow-500/30 rounded-lg px-3 py-2">
               {t('adminAdminAccounts.tempPasswordWarning')}
             </p>
             <button onClick={onClose}
@@ -104,7 +104,7 @@ function CreateAdminModal({ onCreated, onClose, promptStepUp }) {
                 onChange={e => setF('temporary_password', e.target.value)} required minLength={12}
                 className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 text-sm focus:border-orange-500 focus:outline-none" />
             </div>
-            {err && <p className="text-red-400 text-sm">{err}</p>}
+            {err && <p className="text-fg-red-muted text-sm">{err}</p>}
             <div className="flex gap-3 pt-1">
               <button type="submit" disabled={saving}
                 className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white py-2 rounded-lg text-sm font-medium">
@@ -133,19 +133,19 @@ function ActivityDrawer({ admin, onClose }) {
   const total = data?.total || 0;
 
   const ACTION_COLOR = {
-    bid_removed:             'text-red-400',
-    review_removed:          'text-red-400',
-    review_restored:         'text-blue-400',
-    job_remove:              'text-red-400',
-    job_cancel:              'text-orange-400',
-    job_flag:                'text-yellow-400',
-    user_banned:             'text-red-400',
-    user_unbanned:           'text-green-400',
-    user_name_changed:       'text-blue-400',
-    admin_account_created:   'text-purple-400',
-    admin_account_disabled:  'text-red-400',
-    admin_account_enabled:   'text-green-400',
-    force_logout:            'text-orange-400',
+    bid_removed:             'text-fg-red-muted',
+    review_removed:          'text-fg-red-muted',
+    review_restored:         'text-fg-blue-muted',
+    job_remove:              'text-fg-red-muted',
+    job_cancel:              'text-fg-orange-muted',
+    job_flag:                'text-fg-yellow-muted',
+    user_banned:             'text-fg-red-muted',
+    user_unbanned:           'text-fg-green-muted',
+    user_name_changed:       'text-fg-blue-muted',
+    admin_account_created:   'text-fg-purple-muted',
+    admin_account_disabled:  'text-fg-red-muted',
+    admin_account_enabled:   'text-fg-green-muted',
+    force_logout:            'text-fg-orange-muted',
   };
 
   return (
@@ -226,7 +226,7 @@ function StepUpDialog({ open, verifying, error, onSubmit, onCancel }) {
               onChange={e => setCode(e.target.value.replace(/\D/g, '').slice(0, 6))}
               className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white rounded-lg px-3 py-2 text-sm tracking-widest focus:border-orange-500 focus:outline-none" />
           </div>
-          {error && <p className="text-red-400 text-sm">{error}</p>}
+          {error && <p className="text-fg-red-muted text-sm">{error}</p>}
           <div className="flex gap-3 pt-1">
             <button type="submit" disabled={verifying || code.length !== 6}
               className="flex-1 bg-orange-500 hover:bg-orange-600 disabled:opacity-50 text-white py-2 rounded-lg text-sm font-medium">
@@ -447,22 +447,22 @@ export default function AdminAccounts() {
                       <Link to={`/admin/users/${admin.id}`} className="hover:underline">
                         {admin.first_name} {admin.last_name}
                       </Link>
-                      {isMe && <span className="ml-2 text-xs text-orange-400">{t('adminAdminAccounts.youLabel')}</span>}
+                      {isMe && <span className="ml-2 text-xs text-fg-orange-muted">{t('adminAdminAccounts.youLabel')}</span>}
                     </p>
                     <p className="text-gray-500 text-xs">{admin.email}</p>
                   </td>
                   <td className="px-4 py-3">
                     <span className={`px-2 py-0.5 rounded-full text-xs font-medium ${
                       admin.role === 'super_admin'
-                        ? 'bg-purple-500/20 text-purple-400'
-                        : 'bg-blue-500/20 text-blue-400'
+                        ? 'bg-purple-500/20 text-fg-purple-muted'
+                        : 'bg-blue-500/20 text-fg-blue-muted'
                     }`}>
                       {admin.role === 'super_admin' ? t('adminAdminAccounts.roleSuperAdmin') : t('adminAdminAccounts.roleAdmin')}
                     </span>
                   </td>
                   <td className="px-4 py-3">
                     <span className={`px-2 py-0.5 rounded-full text-xs ${
-                      admin.is_active ? 'bg-green-500/20 text-green-400' : 'bg-red-500/20 text-red-400'
+                      admin.is_active ? 'bg-green-500/20 text-fg-green-muted' : 'bg-red-500/20 text-fg-red-muted'
                     }`}>
                       {admin.is_active ? t('adminAdminAccounts.statusActive') : t('adminAdminAccounts.statusDisabled')}
                     </span>
@@ -474,12 +474,12 @@ export default function AdminAccounts() {
                   <td className="px-4 py-3">
                     <div className="flex items-center gap-2">
                       <button onClick={() => setActivity(admin)}
-                        className="flex items-center gap-1 text-blue-400 hover:text-blue-300 text-xs font-medium">
+                        className="flex items-center gap-1 text-fg-blue-muted hover:text-fg-blue text-xs font-medium">
                         <Activity size={13} /> {t('adminAdminAccounts.activityButton')}
                       </button>
                       <span className="text-gray-700">|</span>
                       <button onClick={() => setAllowlistAdmin(admin)}
-                        className="flex items-center gap-1 text-teal-400 hover:text-teal-300 text-xs font-medium">
+                        className="flex items-center gap-1 text-fg-teal-muted hover:text-fg-teal text-xs font-medium">
                         <ShieldCheck size={13} /> {t('adminAdminAccounts.allowlistButton')}
                       </button>
                       {!isMe && (
@@ -488,8 +488,8 @@ export default function AdminAccounts() {
                           <button onClick={() => toggleStatus(admin)}
                             className={`flex items-center gap-1 text-xs font-medium ${
                               admin.is_active
-                                ? 'text-red-400 hover:text-red-300'
-                                : 'text-green-400 hover:text-green-300'
+                                ? 'text-fg-red-muted hover:text-fg-red'
+                                : 'text-fg-green-muted hover:text-fg-green'
                             }`}>
                             {admin.is_active
                               ? <><PowerOff size={13} /> {t('adminAdminAccounts.disableButton')}</>
@@ -500,7 +500,7 @@ export default function AdminAccounts() {
                             <>
                               <span className="text-gray-700">|</span>
                               <button onClick={() => forceLogout(admin)}
-                                className="text-yellow-400 hover:text-yellow-300 text-xs font-medium">
+                                className="text-fg-yellow-muted hover:text-fg-yellow text-xs font-medium">
                                 {t('adminAdminAccounts.forceLogoutButton')}
                               </button>
                             </>
@@ -521,7 +521,7 @@ export default function AdminAccounts() {
         <div className="mt-6 bg-gray-100/50 dark:bg-gray-800/50 border border-gray-300 dark:border-gray-700 rounded-xl p-5">
           <h2 className="text-gray-900 dark:text-white font-semibold">{t('adminAdminAccounts.pendingRequestsTitle')}</h2>
           {requestsData?.active_super_admin_count === 1 && (
-            <p className="text-yellow-400 text-xs mt-1">{t('adminAdminAccounts.loneSuperAdminHint')}</p>
+            <p className="text-fg-yellow-muted text-xs mt-1">{t('adminAdminAccounts.loneSuperAdminHint')}</p>
           )}
           {requestsLoading ? (
             <p className="text-gray-600 dark:text-gray-400 text-sm mt-3">{t('adminAdminAccounts.loadingText')}</p>
@@ -543,19 +543,19 @@ export default function AdminAccounts() {
                     <div className="flex items-center gap-2">
                       {(request.requested_by !== me?.id || requestsData?.active_super_admin_count === 1) && (
                         <button onClick={() => approveRequest(request)}
-                          className="text-green-400 hover:text-green-300 text-xs font-medium">
+                          className="text-fg-green-muted hover:text-fg-green text-xs font-medium">
                           {t('adminAdminAccounts.approveButton')}
                         </button>
                       )}
                       {request.requested_by !== me?.id && (
                         <button onClick={() => rejectRequest(request)}
-                          className="text-red-400 hover:text-red-300 text-xs font-medium">
+                          className="text-fg-red-muted hover:text-fg-red text-xs font-medium">
                           {t('adminAdminAccounts.rejectButton')}
                         </button>
                       )}
                       {request.requested_by === me?.id && (
                         <button onClick={() => cancelRequest(request)}
-                          className="text-gray-600 dark:text-gray-400 hover:text-gray-300 text-xs font-medium">
+                          className="text-gray-600 dark:text-gray-400 hover:text-fg-gray text-xs font-medium">
                           {t('adminAdminAccounts.cancelButton')}
                         </button>
                       )}

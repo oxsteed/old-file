@@ -49,7 +49,7 @@ const FilterSection: React.FC<{
         className="w-full flex items-center justify-between py-3.5 px-1 text-start group"
         aria-expanded={open} data-track="ui.4bcfa45cea.1"
       >
-        <span className="flex items-center gap-2 text-sm font-semibold text-gray-200 group-hover:text-white transition-colors">
+        <span className="flex items-center gap-2 text-sm font-semibold text-fg-gray-strong group-hover:text-white transition-colors">
           <Icon className="w-4 h-4 text-gray-500" aria-hidden="true" />
           {title}
           {badge && badge > 0 ? (
@@ -82,11 +82,11 @@ const RadioRow: React.FC<{
       name={name}
       checked={checked}
       onChange={onChange}
-      className="w-4 h-4 border-gray-600 bg-gray-800 text-brand-500 focus:ring-brand-500 focus:ring-offset-gray-900 cursor-pointer" data-track="ui.4bcfa45cea.2"
+      className="w-4 h-4 border-gray-600 bg-gray-800 text-fg-brand-muted focus:ring-brand-500 focus:ring-offset-gray-900 cursor-pointer" data-track="ui.4bcfa45cea.2"
     />
     <span
       className={`text-sm flex-1 leading-snug group-hover:text-white transition-colors ${
-        checked ? 'text-white' : 'text-gray-400'
+        checked ? 'text-white' : 'text-fg-gray-muted'
       }`}
     >
       {label}
@@ -151,7 +151,7 @@ const LocationSection: React.FC<{
             type="button"
             onClick={handleUseMyLocation}
             disabled={geoStatus === 'locating'}
-            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-brand-600 bg-brand-500/10 text-brand-400 hover:bg-brand-500/20 transition-colors text-sm font-medium disabled:opacity-60 disabled:cursor-wait" data-track="ui.4bcfa45cea.3"
+            className="w-full flex items-center justify-center gap-2 px-3 py-2 rounded-xl border border-brand-600 bg-brand-500/10 text-fg-brand-muted hover:bg-brand-500/20 transition-colors text-sm font-medium disabled:opacity-60 disabled:cursor-wait" data-track="ui.4bcfa45cea.3"
           >
             {geoStatus === 'locating' ? (
               <>
@@ -168,14 +168,14 @@ const LocationSection: React.FC<{
         ) : (
           /* Active geolocation indicator + clear button */
           <div className="flex items-center justify-between bg-brand-500/10 border border-brand-700/60 rounded-xl px-3 py-2">
-            <span className="text-xs text-brand-300 flex items-center gap-1.5">
+            <span className="text-xs text-fg-brand flex items-center gap-1.5">
               <Navigation className="w-3.5 h-3.5" aria-hidden="true" />
               {t('jobsDir.nearMeGranted', { miles: filters.radiusMiles })}
             </span>
             <button
               type="button"
               onClick={handleClearLocation}
-              className="text-gray-500 hover:text-gray-300 transition-colors"
+              className="text-gray-500 hover:text-fg-gray transition-colors"
               aria-label={t('jobsDir.clearLocation')} data-track="ui.4bcfa45cea.4"
             >
               <XCircle className="w-4 h-4" aria-hidden="true" />
@@ -197,7 +197,7 @@ const LocationSection: React.FC<{
                   className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-colors ${
                     filters.radiusMiles === mi
                       ? 'bg-brand-500 text-white'
-                      : 'bg-gray-800 text-gray-400 hover:bg-gray-700 border border-gray-700'
+                      : 'bg-gray-800 text-fg-gray-muted hover:bg-gray-700 border border-gray-700'
                   }`} data-track="ui.4bcfa45cea.5"
                 >
                   {t(`jobsDir.radius.${mi}`)}
@@ -209,7 +209,7 @@ const LocationSection: React.FC<{
 
         {/* ── Denied message ── */}
         {geoStatus === 'denied' && (
-          <p className="text-xs text-amber-400 flex items-center gap-1.5">
+          <p className="text-xs text-fg-amber-muted flex items-center gap-1.5">
             <AlertTriangle className="w-3.5 h-3.5 flex-shrink-0" aria-hidden="true" />
             {t('jobsDir.locationDenied')}
           </p>
@@ -284,7 +284,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
         {activeCount > 0 && (
           <button
             onClick={onReset}
-            className="flex items-center gap-1 text-xs text-brand-400 hover:text-brand-300 transition-colors"
+            className="flex items-center gap-1 text-xs text-fg-brand-muted hover:text-fg-brand transition-colors"
             aria-label={t('jobsDir.resetAll')} data-track="ui.4bcfa45cea.6"
           >
             <RotateCcw className="w-3 h-3" aria-hidden="true" />
@@ -302,8 +302,8 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
           </p>
 
           <label className="flex items-center justify-between cursor-pointer">
-            <span className="text-sm text-gray-300 flex items-center gap-2">
-              <AlertTriangle className="w-3.5 h-3.5 text-amber-400" aria-hidden="true" />
+            <span className="text-sm text-fg-gray flex items-center gap-2">
+              <AlertTriangle className="w-3.5 h-3.5 text-fg-amber-muted" aria-hidden="true" />
               {t('jobsDir.urgentOnly')}
             </span>
             <button
@@ -323,8 +323,8 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
           </label>
 
           <label className="flex items-center justify-between cursor-pointer">
-            <span className="text-sm text-gray-300 flex items-center gap-2">
-              <Users className="w-3.5 h-3.5 text-violet-400" aria-hidden="true" />
+            <span className="text-sm text-fg-gray flex items-center gap-2">
+              <Users className="w-3.5 h-3.5 text-fg-violet-muted" aria-hidden="true" />
               {t('jobsDir.noBidsYet')}
             </span>
             <button
@@ -347,8 +347,8 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
           </label>
 
           <label className="flex items-center justify-between cursor-pointer">
-            <span className="text-sm text-gray-300 flex items-center gap-2">
-              <Users className="w-3.5 h-3.5 text-emerald-400" aria-hidden="true" />
+            <span className="text-sm text-fg-gray flex items-center gap-2">
+              <Users className="w-3.5 h-3.5 text-fg-emerald-muted" aria-hidden="true" />
               {t('jobsDir.hasBids')}
             </span>
             <button
@@ -415,7 +415,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                 className={`px-3 py-1.5 rounded-xl text-xs font-medium transition-colors ${
                   filters.postedWithin === opt
                     ? 'bg-brand-500 text-white'
-                    : 'bg-gray-800 text-gray-400 hover:bg-gray-700 border border-gray-700'
+                    : 'bg-gray-800 text-fg-gray-muted hover:bg-gray-700 border border-gray-700'
                 }`} data-track="ui.4bcfa45cea.10"
               >
                 {t(`jobsDir.posted.${opt}`)}
@@ -470,7 +470,7 @@ const FilterPanel: React.FC<FilterPanelProps> = ({ filters, onChange, onReset })
                 <button
                   key={key}
                   onClick={() => onChange({ budgetRange: range })}
-                  className="px-2.5 py-1 rounded-lg text-xs bg-gray-800 text-gray-400 hover:bg-gray-700 border border-gray-700 transition-colors" data-track="ui.4bcfa45cea.11"
+                  className="px-2.5 py-1 rounded-lg text-xs bg-gray-800 text-fg-gray-muted hover:bg-gray-700 border border-gray-700 transition-colors" data-track="ui.4bcfa45cea.11"
                 >
                   {t(`jobsDir.${key}`)}
                 </button>

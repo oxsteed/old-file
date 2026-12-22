@@ -142,10 +142,10 @@ export default function QueueOversight() {
   return (
     <div className="p-8">
       <div className="flex items-center gap-3 mb-6">
-        <ListChecks size={22} className="text-orange-400" />
+        <ListChecks size={22} className="text-fg-orange-muted" />
         <div>
           <h1 className="text-2xl font-bold text-white">{t('adminQueueOversight.title')}</h1>
-          <p className="text-gray-400 text-sm mt-0.5">{t('adminQueueOversight.subtitle')}</p>
+          <p className="text-fg-gray-muted text-sm mt-0.5">{t('adminQueueOversight.subtitle')}</p>
         </div>
       </div>
 
@@ -157,13 +157,13 @@ export default function QueueOversight() {
             className={`px-4 py-1.5 rounded-full text-xs font-semibold capitalize transition ${
               queue === queueKey
                 ? 'bg-orange-500 text-white'
-                : 'bg-gray-800 text-gray-400 hover:text-white'
+                : 'bg-gray-800 text-fg-gray-muted hover:text-white'
             }`}
           >
             {t(`adminQueueOversight.queue.${queueKey}`)}
           </button>
         ))}
-        <label className="flex items-center gap-2 text-xs text-gray-400 ml-2 cursor-pointer">
+        <label className="flex items-center gap-2 text-xs text-fg-gray-muted ml-2 cursor-pointer">
           <input
             type="checkbox"
             checked={overdueOnly}
@@ -182,7 +182,7 @@ export default function QueueOversight() {
         <div className="text-center py-16 text-gray-500">{t('common.loading')}</div>
       ) : items.length === 0 ? (
         <div className="text-center py-16">
-          <p className="text-gray-400 font-medium">{t('adminQueueOversight.empty')}</p>
+          <p className="text-fg-gray-muted font-medium">{t('adminQueueOversight.empty')}</p>
         </div>
       ) : (
         <div className="space-y-4">
@@ -192,38 +192,38 @@ export default function QueueOversight() {
                 <div className="flex-1 min-w-0">
                   <div className="flex items-center gap-2 flex-wrap mb-2">
                     <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${
-                      item.overdue ? 'bg-red-900 text-red-300' : 'bg-gray-700 text-gray-300'
+                      item.overdue ? 'bg-red-900 text-fg-red' : 'bg-gray-700 text-fg-gray'
                     }`}>
                       {t(`adminQueueOversight.${BAND_LABELS[item.band] || 'band1'}`)}
                     </span>
-                    <span className="text-xs px-2 py-0.5 bg-gray-700 text-gray-400 rounded-full capitalize">
+                    <span className="text-xs px-2 py-0.5 bg-gray-700 text-fg-gray-muted rounded-full capitalize">
                       {item.status}
                     </span>
                     {item.moneyInvolved && (
-                      <span className="text-xs px-2 py-0.5 bg-amber-900 text-amber-300 rounded-full">
+                      <span className="text-xs px-2 py-0.5 bg-amber-900 text-fg-amber rounded-full">
                         {t('adminQueueOversight.moneyInvolved')}
                       </span>
                     )}
-                    <span className="text-xs px-2 py-0.5 bg-gray-700 text-gray-400 rounded-full">
+                    <span className="text-xs px-2 py-0.5 bg-gray-700 text-fg-gray-muted rounded-full">
                       {t('adminQueueOversight.checklist', { met: item.checklist.met, total: item.checklist.total })}
                     </span>
                   </div>
                   <p className="font-semibold text-white break-words">{item.title}</p>
-                  <div className="flex items-center gap-4 mt-2 text-xs text-gray-400 flex-wrap">
+                  <div className="flex items-center gap-4 mt-2 text-xs text-fg-gray-muted flex-wrap">
                     <span>
-                      {t('adminQueueOversight.owner')}: <span className="text-gray-300">{item.owner.name}</span>
+                      {t('adminQueueOversight.owner')}: <span className="text-fg-gray">{item.owner.name}</span>
                       {item.owner.unassigned && (
-                        <span className="text-amber-400"> {t('adminQueueOversight.unassigned')}</span>
+                        <span className="text-fg-amber-muted"> {t('adminQueueOversight.unassigned')}</span>
                       )}
                     </span>
-                    <span>{t('adminQueueOversight.age')}: <span className="text-gray-300">{formatAge(item.ageMs)}</span></span>
-                    <span>{t('adminQueueOversight.sinceAction')}: <span className="text-gray-300">{formatAge(item.sinceLastOwnerActionMs)}</span></span>
+                    <span>{t('adminQueueOversight.age')}: <span className="text-fg-gray">{formatAge(item.ageMs)}</span></span>
+                    <span>{t('adminQueueOversight.sinceAction')}: <span className="text-fg-gray">{formatAge(item.sinceLastOwnerActionMs)}</span></span>
                     <span>{adminDate(item.openedAt)}</span>
                   </div>
                 </div>
                 <button
                   onClick={() => toggleExpand(item)}
-                  className="px-3 py-1.5 bg-gray-700 text-gray-300 text-xs font-semibold rounded-lg hover:bg-gray-600 transition shrink-0"
+                  className="px-3 py-1.5 bg-gray-700 text-fg-gray text-xs font-semibold rounded-lg hover:bg-gray-600 transition shrink-0"
                 >
                   {expandedId === String(item.id) ? t('common.hide') : t('adminQueueOversight.manage')}
                 </button>
@@ -235,19 +235,19 @@ export default function QueueOversight() {
                     <p className="text-xs text-gray-500">{t('common.loading')}</p>
                   ) : checklist ? (
                     <div className="mb-4">
-                      <p className="text-xs font-semibold text-gray-300 mb-2">{t('adminQueueOversight.closureChecklist')}</p>
+                      <p className="text-xs font-semibold text-fg-gray mb-2">{t('adminQueueOversight.closureChecklist')}</p>
                       <ul className="space-y-1">
                         {checklist.conditions.map(condition => (
                           <li key={condition.key} className="text-xs flex gap-2">
-                            <span className={condition.met ? 'text-green-400' : 'text-red-400'}>
+                            <span className={condition.met ? 'text-fg-green-muted' : 'text-fg-red-muted'}>
                               {condition.met ? '✓' : '✗'}
                             </span>
-                            <span className="text-gray-400">{condition.detail}</span>
+                            <span className="text-fg-gray-muted">{condition.detail}</span>
                           </li>
                         ))}
                       </ul>
                       {checklist.secondPersonRequired && (
-                        <p className="text-xs text-amber-400 mt-2">{t('adminQueueOversight.secondPersonRequired')}</p>
+                        <p className="text-xs text-fg-amber-muted mt-2">{t('adminQueueOversight.secondPersonRequired')}</p>
                       )}
                     </div>
                   ) : null}
@@ -260,7 +260,7 @@ export default function QueueOversight() {
                         className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
                           action === actionKey
                             ? 'bg-orange-500 text-white'
-                            : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                            : 'bg-gray-700 text-fg-gray hover:bg-gray-600'
                         }`}
                       >
                         {t(`adminQueueOversight.action.${actionKey}`)}
@@ -272,7 +272,7 @@ export default function QueueOversight() {
                         className={`px-3 py-1.5 text-xs font-semibold rounded-lg transition ${
                           action === 'verify'
                             ? 'bg-orange-500 text-white'
-                            : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                            : 'bg-gray-700 text-fg-gray hover:bg-gray-600'
                         }`}
                       >
                         {t('adminQueueOversight.action.verify')}
@@ -367,7 +367,7 @@ export default function QueueOversight() {
                         placeholder={t('adminQueueOversight.rootCausePh')}
                         className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:border-orange-500"
                       />
-                      <label className="flex items-center gap-2 text-xs text-gray-300 cursor-pointer">
+                      <label className="flex items-center gap-2 text-xs text-fg-gray cursor-pointer">
                         <input
                           type="checkbox"
                           checked={moneyAccountedFor}
@@ -382,7 +382,7 @@ export default function QueueOversight() {
                   {action && (
                     <div className="mt-3">
                       {actionError && (
-                        <p className="text-xs text-red-400 mb-2">{actionError}</p>
+                        <p className="text-xs text-fg-red-muted mb-2">{actionError}</p>
                       )}
                       <button
                         onClick={() => runAction(item)}

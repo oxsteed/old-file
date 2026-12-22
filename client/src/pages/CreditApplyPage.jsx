@@ -91,9 +91,9 @@ const CHECKLIST_STATE_ICON = {
   blocked: XCircle,
 };
 const CHECKLIST_STATE_CLASS = {
-  done: 'text-emerald-400',
-  pending: 'text-amber-400',
-  blocked: 'text-red-400',
+  done: 'text-fg-emerald-muted',
+  pending: 'text-fg-amber-muted',
+  blocked: 'text-fg-red-muted',
 };
 const EMPTY_CHECKLIST = [
   { id: 'application', state: 'pending', detail: 'not_submitted' },
@@ -132,11 +132,11 @@ function ActivationChecklist({ participant }) {
   return (
     <div>
       <p className="text-sm font-semibold text-white">{t('creditApplyChecklistTitle')}</p>
-      <p className="mt-1 text-sm text-gray-400">{t('creditApplyChecklistIntro')}</p>
+      <p className="mt-1 text-sm text-fg-gray-muted">{t('creditApplyChecklistIntro')}</p>
       <ol className="mt-3 space-y-2">
         {steps.map((step) => {
           const Icon = CHECKLIST_STATE_ICON[step.state] || Clock;
-          const stateClass = CHECKLIST_STATE_CLASS[step.state] || 'text-gray-400';
+          const stateClass = CHECKLIST_STATE_CLASS[step.state] || 'text-fg-gray-muted';
           return (
             <li key={step.id} className="flex items-start gap-3 rounded-xl border border-gray-800 bg-gray-950/40 px-3 py-3">
               <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${stateClass}`} />
@@ -146,9 +146,9 @@ function ActivationChecklist({ participant }) {
                   {' · '}
                   <span className={stateClass}>{t(CHECKLIST_STATE_KEY[step.state] || 'creditApplyChecklistPending')}</span>
                 </p>
-                <p className="mt-0.5 text-sm text-gray-400">{t(CHECKLIST_DETAIL_KEY[step.detail] || 'creditApplyChecklistDetailAwaitingReview')}</p>
+                <p className="mt-0.5 text-sm text-fg-gray-muted">{t(CHECKLIST_DETAIL_KEY[step.detail] || 'creditApplyChecklistDetailAwaitingReview')}</p>
                 {step.id === 'identity' && step.state !== 'done' && (
-                  <Link to="/verify-identity" className="mt-2 inline-block text-sm font-semibold text-orange-400 hover:text-orange-300">
+                  <Link to="/verify-identity" className="mt-2 inline-block text-sm font-semibold text-fg-orange-muted hover:text-fg-orange">
                     {t('creditApplyVerifyIdentityLink')}
                   </Link>
                 )}
@@ -256,13 +256,13 @@ export default function CreditApplyPage() {
       <PageMeta title={t('creditApplyTitle')} description={t('creditApplyDescription')} />
       <div className="mx-auto w-full max-w-2xl space-y-6 px-4 py-10">
       <header>
-        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-orange-400">{t('creditApplyEyebrow')}</p>
+        <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-fg-orange-muted">{t('creditApplyEyebrow')}</p>
         <h1 className="mt-2 text-2xl font-semibold tracking-tight text-white sm:text-3xl">{t('creditApplyTitle')}</h1>
-        <p className="mt-2 text-sm leading-6 text-gray-400">{t('creditApplyDescription')}</p>
-        <p className="mt-2 text-sm leading-6 text-gray-400">{t('creditApplyCustomerNote')}</p>
+        <p className="mt-2 text-sm leading-6 text-fg-gray-muted">{t('creditApplyDescription')}</p>
+        <p className="mt-2 text-sm leading-6 text-fg-gray-muted">{t('creditApplyCustomerNote')}</p>
       </header>
       {participantsError && (
-        <p role="alert" className="rounded-xl border border-red-500/30 bg-red-950/25 px-4 py-3 text-sm text-red-300">
+        <p role="alert" className="rounded-xl border border-red-500/30 bg-red-950/25 px-4 py-3 text-sm text-fg-red">
           {participantsError}
         </p>
       )}
@@ -271,7 +271,7 @@ export default function CreditApplyPage() {
           <p className="text-sm font-semibold text-white">{t('creditApplyMyStatus')}</p>
           <ul className="space-y-1">
             {participants.map((participant) => (
-              <li key={participant.participantId} className="text-sm text-gray-300">
+              <li key={participant.participantId} className="text-sm text-fg-gray">
                 {t(PARTICIPANT_TYPE_KEY[participant.participantType] || 'adminParticipantTypeBusiness')}
                 {' · '}
                 {t(STATUS_KEY[participant.status] || 'creditApplyStatusPending')}
@@ -316,21 +316,21 @@ export default function CreditApplyPage() {
         </div>
       )}
       {done ? (
-        <div className="flex items-start gap-3 rounded-xl border border-emerald-500/30 bg-emerald-950/25 px-4 py-4 text-sm text-emerald-300">
+        <div className="flex items-start gap-3 rounded-xl border border-emerald-500/30 bg-emerald-950/25 px-4 py-4 text-sm text-fg-emerald">
           <CheckCircle2 className="h-5 w-5 shrink-0" />
           <div>
             <p className="font-semibold">{t('creditApplySubmitted')}</p>
-            <p className="mt-1 text-emerald-400/80">{t('creditApplySubmittedDetail')}</p>
+            <p className="mt-1 text-fg-emerald-muted/80">{t('creditApplySubmittedDetail')}</p>
           </div>
         </div>
       ) : hasOpenApplication ? null : (
         <form onSubmit={submit} className="space-y-5 rounded-2xl border border-gray-800 bg-gray-950/40 p-5">
-          {error && <div role="alert" className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-950/25 px-4 py-3 text-sm text-red-300"><AlertTriangle className="h-4 w-4 shrink-0" />{error}</div>}
+          {error && <div role="alert" className="flex items-center gap-2 rounded-xl border border-red-500/30 bg-red-950/25 px-4 py-3 text-sm text-fg-red"><AlertTriangle className="h-4 w-4 shrink-0" />{error}</div>}
           <div>
-            <span className="mb-2 block text-xs font-semibold text-gray-400">{t('creditApplyType')}</span>
+            <span className="mb-2 block text-xs font-semibold text-fg-gray-muted">{t('creditApplyType')}</span>
             <div className="flex gap-3">
               {['business', 'helper'].map((type) => (
-                <label key={type} className="flex items-center gap-2 rounded-xl border border-gray-700 px-4 py-3 text-sm text-gray-200 cursor-pointer hover:border-orange-400">
+                <label key={type} className="flex items-center gap-2 rounded-xl border border-gray-700 px-4 py-3 text-sm text-fg-gray-strong cursor-pointer hover:border-orange-400">
                   <input type="radio" name="participantType" value={type} checked={participantType === type} onChange={() => setParticipantType(type)} className="accent-orange-500" />
                   {t(type === 'business' ? 'adminParticipantTypeBusiness' : 'adminParticipantTypeHelper')}
                 </label>
@@ -339,7 +339,7 @@ export default function CreditApplyPage() {
           </div>
           {participantType === 'business' && (
             <div>
-              <span className="mb-1 block text-xs font-semibold text-gray-400">{t('creditApplyBusinessId')}</span>
+              <span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('creditApplyBusinessId')}</span>
               {ownedBusinesses.length > 0 ? (
                 <select
                   required
@@ -355,21 +355,21 @@ export default function CreditApplyPage() {
               ) : (
                 <input required value={businessId} onChange={(event) => setBusinessId(event.target.value)} inputMode="numeric" placeholder={t('adminBusinessIdPlaceholder')} className="w-full rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-orange-400" />
               )}
-              {businessesError && <p className="mt-1 text-xs text-amber-300">{businessesError}</p>}
+              {businessesError && <p className="mt-1 text-xs text-fg-amber">{businessesError}</p>}
             </div>
           )}
           <div>
-            <span className="mb-2 block text-xs font-semibold text-gray-400">{t('creditApplySurfaces')}</span>
+            <span className="mb-2 block text-xs font-semibold text-fg-gray-muted">{t('creditApplySurfaces')}</span>
             <div className="flex flex-wrap gap-2">
               {SURFACE_OPTIONS.map((surface) => (
-                <button key={surface} type="button" onClick={() => toggleSurface(surface)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${surfaces.includes(surface) ? 'border-orange-400 bg-orange-500/15 text-orange-300' : 'border-gray-700 text-gray-400 hover:border-gray-500'}`}>
+                <button key={surface} type="button" onClick={() => toggleSurface(surface)} className={`rounded-lg border px-3 py-2 text-xs font-semibold ${surfaces.includes(surface) ? 'border-orange-400 bg-orange-500/15 text-fg-orange' : 'border-gray-700 text-fg-gray-muted hover:border-gray-500'}`}>
                   {surfaceLabel(surface)}
                 </button>
               ))}
             </div>
           </div>
           <label>
-            <span className="mb-1 block text-xs font-semibold text-gray-400">{t('creditApplyNotes')}</span>
+            <span className="mb-1 block text-xs font-semibold text-fg-gray-muted">{t('creditApplyNotes')}</span>
             <textarea value={notes} onChange={(event) => setNotes(event.target.value)} rows={3} placeholder={t('creditApplyNotesPlaceholder')} className="w-full resize-y rounded-xl border border-gray-700 bg-gray-950 px-3 py-3 text-sm text-white outline-none placeholder:text-gray-600 focus:border-orange-400" />
           </label>
           <button disabled={busy} className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-orange-500 px-4 py-3 text-sm font-semibold text-white hover:bg-orange-400 disabled:opacity-50">

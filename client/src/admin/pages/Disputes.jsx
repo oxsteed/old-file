@@ -107,10 +107,10 @@ export default function AdminDisputes() {
   return (
     <div className="p-8">
       <div className="flex items-center gap-3 mb-6">
-        <AlertTriangle size={22} className="text-orange-400" />
+        <AlertTriangle size={22} className="text-fg-orange-muted" />
         <div>
           <h1 className="text-2xl font-bold text-white">{t('adminDisputes.title')}</h1>
-          <p className="text-gray-400 text-sm mt-0.5">
+          <p className="text-fg-gray-muted text-sm mt-0.5">
             {tab === 'appeals'
               ? t('adminDisputes.appealsCount', { count: appeals.length })
               : t('adminDisputes.count', { count: total, status: t(`disputes.center.status.${tab === 'under_review' ? 'underReview' : tab}`, { defaultValue: tab }) })}
@@ -128,7 +128,7 @@ export default function AdminDisputes() {
                         capitalize transition ${
               tab === statusKey
                 ? 'bg-orange-500 text-white'
-                : 'bg-gray-800 text-gray-400 hover:text-white'
+                : 'bg-gray-800 text-fg-gray-muted hover:text-white'
             }`}
           >
             {statusKey === 'appeals'
@@ -148,7 +148,7 @@ export default function AdminDisputes() {
           <AdminErrorState onRetry={loadAppeals} />
         ) : appeals.length === 0 ? (
           <div className="text-center py-16">
-            <p className="text-gray-400 font-medium">{t('adminDisputes.noAppeals')}</p>
+            <p className="text-fg-gray-muted font-medium">{t('adminDisputes.noAppeals')}</p>
           </div>
         ) : (
           <div className="space-y-4">
@@ -157,14 +157,14 @@ export default function AdminDisputes() {
                 <div className="flex items-start justify-between gap-4 flex-wrap">
                   <div className="flex-1">
                     <p className="font-semibold text-white">{appeal.job_title || `#${appeal.dispute_id}`}</p>
-                    <p className="text-xs text-gray-400 mt-1">
+                    <p className="text-xs text-fg-gray-muted mt-1">
                       {t('adminDisputes.appealBy', { name: appeal.appellant_name })}
                       {' · '}
                       {t('adminDisputes.appealDecidedBy', { name: appeal.resolved_by_name || '-' })}
                       {' · '}
                       {adminDate(appeal.created_at)}
                     </p>
-                    <p className="text-sm text-gray-300 mt-2 leading-relaxed">{appeal.reason}</p>
+                    <p className="text-sm text-fg-gray mt-2 leading-relaxed">{appeal.reason}</p>
                     {appeal.resolution && (
                       <p className="text-xs text-gray-500 mt-2 capitalize">
                         {t('adminDisputes.appealOriginalResolution', { resolution: appeal.resolution.replace(/_/g, ' ') })}
@@ -185,14 +185,14 @@ export default function AdminDisputes() {
                   <button
                     onClick={() => handleDecideAppeal(appeal.id, 'approved')}
                     disabled={acting === appeal.id}
-                    className="px-3 py-2 bg-green-900 text-green-300 text-xs font-semibold rounded-lg hover:bg-green-800 disabled:opacity-50 transition"
+                    className="px-3 py-2 bg-green-900 text-fg-green text-xs font-semibold rounded-lg hover:bg-green-800 disabled:opacity-50 transition"
                   >
                     {t('adminDisputes.appealApprove')}
                   </button>
                   <button
                     onClick={() => handleDecideAppeal(appeal.id, 'denied')}
                     disabled={acting === appeal.id}
-                    className="px-3 py-2 bg-red-900 text-red-300 text-xs font-semibold rounded-lg hover:bg-red-800 disabled:opacity-50 transition"
+                    className="px-3 py-2 bg-red-900 text-fg-red text-xs font-semibold rounded-lg hover:bg-red-800 disabled:opacity-50 transition"
                   >
                     {t('adminDisputes.appealDeny')}
                   </button>
@@ -211,7 +211,7 @@ export default function AdminDisputes() {
       ) : disputes.length === 0 ? (
         <div className="text-center py-16">
           <p className="text-4xl mb-3">✓</p>
-          <p className="text-gray-400 font-medium">
+          <p className="text-fg-gray-muted font-medium">
             {t('adminDisputes.empty', { status: t(`disputes.center.status.${tab === 'under_review' ? 'underReview' : tab}`, { defaultValue: tab }) })}
           </p>
         </div>
@@ -229,15 +229,15 @@ export default function AdminDisputes() {
                     <span className={`text-xs font-medium px-2 py-0.5
                                       rounded-full capitalize ${
                       dispute.status === 'open'
-                        ? 'bg-yellow-900 text-yellow-400'
+                        ? 'bg-yellow-900 text-fg-yellow-muted'
                         : dispute.status === 'under_review'
-                        ? 'bg-blue-900 text-blue-400'
-                        : 'bg-green-900 text-green-400'
+                        ? 'bg-blue-900 text-fg-blue-muted'
+                        : 'bg-green-900 text-fg-green-muted'
                     }`}>
                       {t(`disputes.center.status.${dispute.status === 'under_review' ? 'underReview' : dispute.status}`, { defaultValue: dispute.status })}
                     </span>
                     <span className="text-xs px-2 py-0.5 bg-gray-700
-                                     text-gray-400 rounded-full capitalize">
+                                     text-fg-gray-muted rounded-full capitalize">
                       {dispute.reason.replace(/_/g,' ')}
                     </span>
                   </div>
@@ -247,15 +247,15 @@ export default function AdminDisputes() {
                   </p>
 
                   <div className="flex items-center gap-4 mt-2
-                                  text-xs text-gray-400 flex-wrap">
+                                  text-xs text-fg-gray-muted flex-wrap">
                     <span>
-                      {t('adminDisputes.by')} <span className="text-gray-300">
+                      {t('adminDisputes.by')} <span className="text-fg-gray">
                         {dispute.opened_by_name}
                       </span>
                       {' '}({dispute.opened_by_role})
                     </span>
                     <span>
-                      {t('adminDisputes.against')} <span className="text-gray-300">
+                      {t('adminDisputes.against')} <span className="text-fg-gray">
                         {dispute.against_user_name}
                       </span>
                     </span>
@@ -288,7 +288,7 @@ export default function AdminDisputes() {
                       <button
                         onClick={() => handleStartReview(dispute.id)}
                         disabled={acting === dispute.id}
-                        className="px-3 py-1.5 bg-blue-900 text-blue-300
+                        className="px-3 py-1.5 bg-blue-900 text-fg-blue
                                    text-xs font-semibold rounded-lg
                                    hover:bg-blue-800 disabled:opacity-50
                                    transition"
@@ -302,7 +302,7 @@ export default function AdminDisputes() {
                     {dispute.status === 'resolved' && reopenFor !== dispute.id && (
                       <button
                         onClick={() => { setReopenFor(dispute.id); setReopenReason(''); setReopenError(null); }}
-                        className="px-3 py-1.5 bg-amber-900 text-amber-300
+                        className="px-3 py-1.5 bg-amber-900 text-fg-amber
                                    text-xs font-semibold rounded-lg
                                    hover:bg-amber-800 transition"
                       >
@@ -311,7 +311,7 @@ export default function AdminDisputes() {
                     )}
                     <Link
                       to={`/admin/disputes/${dispute.id}`}
-                      className="px-3 py-1.5 bg-orange-900 text-orange-300
+                      className="px-3 py-1.5 bg-orange-900 text-fg-orange
                                  text-xs font-semibold rounded-lg
                                  hover:bg-orange-800 transition"
                     >
@@ -332,7 +332,7 @@ export default function AdminDisputes() {
                     className="w-full px-3 py-2 bg-gray-700 border border-gray-600 rounded-lg text-sm text-white placeholder-gray-500 focus:outline-none focus:border-orange-500 mb-2"
                   />
                   {reopenError && (
-                    <p className="text-xs text-red-400 mb-2">{reopenError}</p>
+                    <p className="text-xs text-fg-red-muted mb-2">{reopenError}</p>
                   )}
                   <div className="flex gap-2">
                     <button
@@ -344,7 +344,7 @@ export default function AdminDisputes() {
                     </button>
                     <button
                       onClick={() => { setReopenFor(null); setReopenReason(''); setReopenError(null); }}
-                      className="px-3 py-1.5 bg-gray-700 text-gray-300 text-xs font-semibold rounded-lg hover:bg-gray-600 transition"
+                      className="px-3 py-1.5 bg-gray-700 text-fg-gray text-xs font-semibold rounded-lg hover:bg-gray-600 transition"
                     >
                       {t('common.cancel')}
                     </button>
@@ -357,8 +357,8 @@ export default function AdminDisputes() {
               {dispute.status === 'open' && dispute.evidence_deadline && (
                 <div className="mt-3 pt-3 border-t border-gray-700
                                 flex items-center gap-2">
-                  <AlertTriangle size={12} className="text-yellow-400" />
-                  <p className="text-xs text-yellow-400">
+                  <AlertTriangle size={12} className="text-fg-yellow-muted" />
+                  <p className="text-xs text-fg-yellow-muted">
                     {t('adminDisputes.evidenceDeadline')}{' '}
                     {adminDate(dispute.evidence_deadline)}
                     {new Date(dispute.evidence_deadline) < new Date() &&

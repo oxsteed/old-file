@@ -115,7 +115,7 @@ export default function InvestMyInvestmentsPage() {
     <PageShell>
       <div className="mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-bold text-white">{t('invest.my.title')}</h1>
-        <p className="mt-2 text-sm text-gray-400 leading-relaxed">{t('invest.my.intro')}</p>
+        <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{t('invest.my.intro')}</p>
 
         {loading ? <InvestLoading label={t('invest.common.loading')} /> : null}
         {error ? <div className="mt-6"><InvestError message={error} retryLabel={t('invest.common.retry')} onRetry={load} /></div> : null}
@@ -127,7 +127,7 @@ export default function InvestMyInvestmentsPage() {
               <InvestNotice tone="warn">{t('invest.my.suspendedNotice')}</InvestNotice>
             ) : null}
             {typeof data.eligibleCreditCents === 'number' ? (
-              <p className="text-sm text-gray-300">
+              <p className="text-sm text-fg-gray">
                 {t('invest.my.eligibleBalance', { amount: formatInvestCents(data.eligibleCreditCents, 'USD') })}
               </p>
             ) : null}
@@ -136,7 +136,7 @@ export default function InvestMyInvestmentsPage() {
               <InvestSection title={t('invest.my.reconfirmation.title')} hint={t('invest.my.reconfirmation.hint')}>
                 {data.reconfirmationRequired.map((item) => (
                   <div key={`${item.amendmentId}-${item.commitmentId}`} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-500/40 bg-amber-500/10 px-4 py-3">
-                    <p className="text-sm text-amber-200">{t('invest.my.reconfirmation.item')}</p>
+                    <p className="text-sm text-fg-amber-strong">{t('invest.my.reconfirmation.item')}</p>
                     <button
                       type="button"
                       disabled={busy || readOnly}
@@ -159,7 +159,7 @@ export default function InvestMyInvestmentsPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="text-sm font-medium text-white">{item.opportunityTitle}</p>
-                      <p className="mt-1 text-sm text-gray-300">
+                      <p className="mt-1 text-sm text-fg-gray">
                         {formatInvestCents(item.amountCents, item.currencyCode || 'USD')}
                         {' - '}
                         {t('invest.my.pending.status')}
@@ -186,7 +186,7 @@ export default function InvestMyInvestmentsPage() {
                 renderItem={(item) => (
                   <div>
                     <p className="text-sm font-medium text-white">{item.opportunityTitle}</p>
-                    <p className="mt-1 text-sm text-gray-300">
+                    <p className="mt-1 text-sm text-fg-gray">
                       {formatInvestCents(item.amountCents, item.currencyCode || 'USD')}
                       {' - '}
                       {t('invest.my.completed.status')}
@@ -207,7 +207,7 @@ export default function InvestMyInvestmentsPage() {
                 renderItem={(item) => (
                   <div>
                     <p className="text-sm font-medium text-white">{item.opportunityTitle}</p>
-                    <p className="mt-1 text-sm text-gray-300">{formatInvestCents(item.amountCents, item.currencyCode || 'USD')}</p>
+                    <p className="mt-1 text-sm text-fg-gray">{formatInvestCents(item.amountCents, item.currencyCode || 'USD')}</p>
                     {item.cancellationReason ? <p className="mt-1 text-xs text-gray-500">{item.cancellationReason}</p> : null}
                   </div>
                 )}
@@ -223,8 +223,8 @@ export default function InvestMyInvestmentsPage() {
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <div>
                       <p className="text-sm font-medium text-white">{item.opportunityTitle}</p>
-                      <p className="mt-1 text-sm text-gray-300">{applicationStatusLabel(item.status, t)}</p>
-                      {item.reviewNote ? <p className="mt-1 text-xs text-amber-200">{item.reviewNote}</p> : null}
+                      <p className="mt-1 text-sm text-fg-gray">{applicationStatusLabel(item.status, t)}</p>
+                      {item.reviewNote ? <p className="mt-1 text-xs text-fg-amber-strong">{item.reviewNote}</p> : null}
                     </div>
                     <Link to={`/invest/apply?opportunityId=${item.opportunityId}`} className={investSecondaryButtonClassName}>
                       {t('invest.my.applications.view')}
@@ -242,7 +242,7 @@ export default function InvestMyInvestmentsPage() {
                 renderItem={(item) => (
                   <div>
                     <p className="text-sm font-medium text-white">{item.title}</p>
-                    <p className="mt-1 text-sm text-gray-300 leading-relaxed">{item.body}</p>
+                    <p className="mt-1 text-sm text-fg-gray leading-relaxed">{item.body}</p>
                     <p className="mt-1 text-xs text-gray-500">
                       {item.status === 'overdue' ? t('invest.my.updates.overdue') : formatInvestDate(item.dueAt) || formatInvestDate(item.publishedAt) || ''}
                     </p>
@@ -259,7 +259,7 @@ export default function InvestMyInvestmentsPage() {
                 renderItem={(item) => (
                   <div>
                     <p className="text-sm font-medium text-white">{item.opportunityTitle}</p>
-                    <p className="mt-1 text-sm text-gray-300">
+                    <p className="mt-1 text-sm text-fg-gray">
                       {formatInvestCents(item.amountCents, item.currencyCode || 'USD')}
                       {' - '}
                       {item.status}
@@ -279,7 +279,7 @@ export default function InvestMyInvestmentsPage() {
                     <p className="text-sm font-medium text-white">
                       {t('invest.my.agreementVersion', { version: item.versionNumber })}
                     </p>
-                    <p className="mt-1 break-all font-mono text-xs text-gray-400">{item.contentHash}</p>
+                    <p className="mt-1 break-all font-mono text-xs text-fg-gray-muted">{item.contentHash}</p>
                     {item.createdAt ? <p className="mt-1 text-xs text-gray-500">{formatInvestDate(item.createdAt)}</p> : null}
                   </div>
                 )}
@@ -302,7 +302,7 @@ export default function InvestMyInvestmentsPage() {
                 <InvestField label={t('invest.my.support.details')}>
                   <textarea rows={4} value={supportDetails} onChange={(e) => setSupportDetails(e.target.value)} className={investInputClassName} disabled={readOnly} />
                 </InvestField>
-                {supportError ? <p className="text-sm text-red-300" role="alert">{supportError}</p> : null}
+                {supportError ? <p className="text-sm text-fg-red" role="alert">{supportError}</p> : null}
                 <div>
                   <button type="submit" disabled={busy || readOnly} className={investButtonClassName}>
                     {t('invest.my.support.submit')}
@@ -316,7 +316,7 @@ export default function InvestMyInvestmentsPage() {
                 renderItem={(item) => (
                   <div>
                     <p className="text-sm font-medium text-white">{item.subject}</p>
-                    <p className="mt-1 text-sm text-gray-300">
+                    <p className="mt-1 text-sm text-fg-gray">
                       {t('invest.my.support.ticket', { number: item.ticketNumber, status: item.status })}
                     </p>
                   </div>

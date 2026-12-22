@@ -78,7 +78,7 @@ export default function RestaurantMediaFlags() {
   return (
     <div className="p-6">
       <h1 className="mb-1 text-xl font-bold text-white">{t('adminRestaurantMediaFlags.title')}</h1>
-      <p className="mb-4 text-sm text-gray-400">{t('adminRestaurantMediaFlags.subtitle')}</p>
+      <p className="mb-4 text-sm text-fg-gray-muted">{t('adminRestaurantMediaFlags.subtitle')}</p>
 
       <div className="mb-4 flex flex-wrap gap-2">
         <select value={status} onChange={applyFilter(setStatus)} className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white">
@@ -102,12 +102,12 @@ export default function RestaurantMediaFlags() {
       </div>
 
       {actionError && (
-        <div className="mb-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{actionError}</div>
+        <div className="mb-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{actionError}</div>
       )}
       {notice && (
-        <div className="mb-4 rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{notice}</div>
+        <div className="mb-4 rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{notice}</div>
       )}
-      {loading && <p className="text-gray-400">{t('common.loading')}</p>}
+      {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
       {loadError && !loading && (
         <AdminErrorState message={serverErrorMessage(loadError, t('adminRestaurantMediaFlags.loadFailed'))} onRetry={reload} />
       )}
@@ -122,29 +122,29 @@ export default function RestaurantMediaFlags() {
                 <span className="font-semibold text-white">
                   {flag.restaurant_name || t('adminRestaurantMediaFlags.restaurant', { id: flag.restaurant_id })}
                 </span>
-                <span className="text-xs text-gray-400">{flag.status} · {flag.reason}</span>
+                <span className="text-xs text-fg-gray-muted">{flag.status} · {flag.reason}</span>
               </div>
-              <p className="mt-1 text-sm text-gray-400">{flag.caption || flag.video_url || ''}</p>
+              <p className="mt-1 text-sm text-fg-gray-muted">{flag.caption || flag.video_url || ''}</p>
               <p className="mt-1 text-xs text-gray-500">
                 {flag.flagged_by_email ? `${t('adminRestaurantMediaFlags.flaggedBy')} ${flag.flagged_by_email} · ` : ''}
                 {adminDateTime(flag.created_at)}
                 {flag.decided_by_email ? ` · ${t('adminRestaurantMediaFlags.decidedBy')} ${flag.decided_by_email}` : ''}
                 {flag.media_status ? ` · ${t('adminRestaurantMediaFlags.mediaStatus', { status: flag.media_status })}` : ''}
               </p>
-              {flag.note && <p className="mt-1 text-sm text-gray-300">{flag.note}</p>}
+              {flag.note && <p className="mt-1 text-sm text-fg-gray">{flag.note}</p>}
               <div className="mt-3 flex flex-wrap gap-2">
                 {flag.status === 'open' && (
                   <>
-                    <button type="button" disabled={busy} onClick={() => setConfirm({ flag, action: 'dismiss', title: t('adminRestaurantMediaFlags.dismiss') })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-gray-200">
+                    <button type="button" disabled={busy} onClick={() => setConfirm({ flag, action: 'dismiss', title: t('adminRestaurantMediaFlags.dismiss') })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
                       {t('adminRestaurantMediaFlags.dismiss')}
                     </button>
-                    <button type="button" disabled={busy} onClick={() => setConfirm({ flag, action: 'remove', title: t('adminRestaurantMediaFlags.remove') })} className="rounded-lg bg-red-900/60 px-3 py-2 text-sm font-semibold text-red-200">
+                    <button type="button" disabled={busy} onClick={() => setConfirm({ flag, action: 'remove', title: t('adminRestaurantMediaFlags.remove') })} className="rounded-lg bg-red-900/60 px-3 py-2 text-sm font-semibold text-fg-red-strong">
                       {t('adminRestaurantMediaFlags.remove')}
                     </button>
                   </>
                 )}
                 {flag.media_status === 'hidden' && (
-                  <button type="button" disabled={busy} onClick={() => setConfirm({ flag, action: 'restore', title: t('adminRestaurantMediaFlags.restore') })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-gray-200">
+                  <button type="button" disabled={busy} onClick={() => setConfirm({ flag, action: 'restore', title: t('adminRestaurantMediaFlags.restore') })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong">
                     {t('adminRestaurantMediaFlags.restore')}
                   </button>
                 )}

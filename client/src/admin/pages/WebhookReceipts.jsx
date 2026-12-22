@@ -97,8 +97,8 @@ export default function WebhookReceipts() {
   return (
     <div className="p-6">
       <h1 className="mb-1 text-xl font-bold text-white">{t('adminWebhookReceipts.title')}</h1>
-      <p className="mb-4 text-sm text-gray-400">{t('adminWebhookReceipts.subtitle')}</p>
-      <p className="mb-4 text-sm text-amber-300">{t('adminWebhookReceipts.resolveWarning')}</p>
+      <p className="mb-4 text-sm text-fg-gray-muted">{t('adminWebhookReceipts.subtitle')}</p>
+      <p className="mb-4 text-sm text-fg-amber">{t('adminWebhookReceipts.resolveWarning')}</p>
 
       <div className="mb-4 flex flex-wrap gap-2">
         <select value={provider} onChange={applyFilter(setProvider)} className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white">
@@ -118,12 +118,12 @@ export default function WebhookReceipts() {
       </div>
 
       {actionError && (
-        <div className="mb-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{actionError}</div>
+        <div className="mb-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{actionError}</div>
       )}
       {notice && (
-        <div className="mb-4 rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{notice}</div>
+        <div className="mb-4 rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{notice}</div>
       )}
-      {loading && <p className="text-gray-400">{t('common.loading')}</p>}
+      {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
       {loadError && !loading && (
         <AdminErrorState message={serverErrorMessage(loadError, t('adminWebhookReceipts.loadFailed'))} onRetry={reload} />
       )}
@@ -136,9 +136,9 @@ export default function WebhookReceipts() {
             <div key={receipt.id} className="rounded-xl border border-slate-800 bg-slate-900 p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="font-semibold text-white">{receipt.event_type}</span>
-                <span className="text-xs text-gray-400">{receipt.provider} · {receipt.status}</span>
+                <span className="text-xs text-fg-gray-muted">{receipt.provider} · {receipt.status}</span>
               </div>
-              <p className="mt-1 text-sm text-gray-400">
+              <p className="mt-1 text-sm text-fg-gray-muted">
                 {receipt.event_id}
                 {receipt.account_id ? ` · ${t('adminWebhookReceipts.account', { id: receipt.account_id })}` : ''}
                 {` · ${t('adminWebhookReceipts.attempts', { count: receipt.attempts })}`}
@@ -159,7 +159,7 @@ export default function WebhookReceipts() {
                 </p>
               )}
               {receipt.resolution_note && (
-                <p className="mt-1 text-sm text-gray-300">{t('adminWebhookReceipts.resolutionNote', { note: receipt.resolution_note })}</p>
+                <p className="mt-1 text-sm text-fg-gray">{t('adminWebhookReceipts.resolutionNote', { note: receipt.resolution_note })}</p>
               )}
               {receipt.status !== 'resolved' && (
                 <div className="mt-3 flex flex-wrap items-center gap-2">
@@ -168,7 +168,7 @@ export default function WebhookReceipts() {
                       {t('adminWebhookReceipts.replay')}
                     </button>
                   ) : (
-                    <span className="text-xs text-amber-300">{t('adminWebhookReceipts.cannotReplay')}</span>
+                    <span className="text-xs text-fg-amber">{t('adminWebhookReceipts.cannotReplay')}</span>
                   )}
                   <input
                     value={resolveNote}
@@ -176,7 +176,7 @@ export default function WebhookReceipts() {
                     placeholder={t('adminWebhookReceipts.resolveNotePlaceholder')}
                     className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white"
                   />
-                  <button type="button" disabled={busyId === receipt.id} onClick={() => setConfirm({ receipt, action: 'resolve', title: t('adminWebhookReceipts.resolve') })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-gray-200 disabled:opacity-50">
+                  <button type="button" disabled={busyId === receipt.id} onClick={() => setConfirm({ receipt, action: 'resolve', title: t('adminWebhookReceipts.resolve') })} className="rounded-lg bg-slate-800 px-3 py-2 text-sm font-semibold text-fg-gray-strong disabled:opacity-50">
                     {t('adminWebhookReceipts.resolve')}
                   </button>
                 </div>

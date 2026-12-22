@@ -36,15 +36,15 @@ function dateTime(value, t) {
 function statusTone(status) {
   switch (status) {
     case 'approved':
-      return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
+      return 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald';
     case 'pending':
-      return 'border-sky-500/30 bg-sky-500/10 text-sky-300';
+      return 'border-sky-500/30 bg-sky-500/10 text-fg-sky';
     case 'rejected':
-      return 'border-red-500/30 bg-red-500/10 text-red-300';
+      return 'border-red-500/30 bg-red-500/10 text-fg-red';
     case 'suspended':
-      return 'border-amber-500/30 bg-amber-500/10 text-amber-300';
+      return 'border-amber-500/30 bg-amber-500/10 text-fg-amber';
     case 'clawed_back':
-      return 'border-red-500/30 bg-red-500/10 text-red-300';
+      return 'border-red-500/30 bg-red-500/10 text-fg-red';
     default:
       return 'border-gray-300 dark:border-gray-700 bg-white/70 dark:bg-gray-900/70 text-gray-600 dark:text-gray-400';
   }
@@ -69,7 +69,7 @@ function SectionHeader({ eyebrow, title, detail, action }) {
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div>
-        {eyebrow && <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-orange-300">{eyebrow}</p>}
+        {eyebrow && <p className="text-[11px] font-semibold uppercase tracking-[0.22em] text-fg-orange">{eyebrow}</p>}
         <h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{title}</h2>
         {detail && <p className="mt-1 text-sm leading-6 text-gray-500">{detail}</p>}
       </div>
@@ -94,7 +94,7 @@ function DecisionDialog({ modal, busy, onChange, onClose, onConfirm, onPreview }
       <div className="w-full max-w-lg rounded-2xl border border-gray-300 dark:border-gray-700 bg-white dark:bg-[#111318] p-5 shadow-2xl sm:p-6">
         <div className="flex items-start justify-between gap-4">
           <div>
-            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-orange-300">{t('restaurantTopups.admin.confirmAction')}</p>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-orange">{t('restaurantTopups.admin.confirmAction')}</p>
             <h2 id="topup-decision-dialog-title" className="mt-2 text-xl font-semibold text-gray-900 dark:text-white">{modal.title}</h2>
           </div>
           <button type="button" onClick={onClose} className="rounded-lg p-2 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800 hover:text-gray-900 dark:hover:text-white" aria-label={t('restaurantTopups.admin.closeDialog')}>
@@ -105,7 +105,7 @@ function DecisionDialog({ modal, busy, onChange, onClose, onConfirm, onPreview }
         {modal.kind === 'clawback' && (
           <>
             <label className="mt-5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-              {t('restaurantTopups.admin.clawbackTopupIdLabel')} <span className="text-orange-300">*</span>
+              {t('restaurantTopups.admin.clawbackTopupIdLabel')} <span className="text-fg-orange">*</span>
               <input
                 value={modal.topupId || ''}
                 onChange={(event) => onChange({ topupId: event.target.value, topupPreview: null, topupPreviewError: '' })}
@@ -124,7 +124,7 @@ function DecisionDialog({ modal, busy, onChange, onClose, onConfirm, onPreview }
               {modal.topupPreviewLoading ? t('restaurantTopups.admin.clawbackPreviewLoading') : t('restaurantTopups.admin.clawbackPreviewButton')}
             </button>
             {modal.topupPreviewError && (
-              <div className="mt-3 rounded-xl border border-red-500/30 bg-red-950/30 px-3 py-2 text-sm text-red-300" role="alert">
+              <div className="mt-3 rounded-xl border border-red-500/30 bg-red-950/30 px-3 py-2 text-sm text-fg-red" role="alert">
                 {modal.topupPreviewError}
               </div>
             )}
@@ -134,7 +134,7 @@ function DecisionDialog({ modal, busy, onChange, onClose, onConfirm, onPreview }
                 <p>{t('restaurantTopups.admin.clawbackPreviewRestaurant', { restaurant: modal.topupPreview.restaurantName || t('restaurantTopups.admin.unknownRestaurant') })}</p>
                 <p>{t('restaurantTopups.admin.clawbackPreviewStatus', { status: modal.topupPreview.status })}</p>
                 {modal.topupPreview.status !== 'succeeded' && (
-                  <p className="font-semibold text-red-300">{t('restaurantTopups.admin.clawbackPreviewNotExecutable')}</p>
+                  <p className="font-semibold text-fg-red">{t('restaurantTopups.admin.clawbackPreviewNotExecutable')}</p>
                 )}
               </div>
             )}
@@ -145,7 +145,7 @@ function DecisionDialog({ modal, busy, onChange, onClose, onConfirm, onPreview }
         )}
         {needsReason && (
           <label className="mt-5 block text-sm font-medium text-gray-700 dark:text-gray-300">
-            {t('restaurantTopups.admin.decisionReasonLabel')} <span className="text-orange-300">*</span>
+            {t('restaurantTopups.admin.decisionReasonLabel')} <span className="text-fg-orange">*</span>
             <textarea
               value={modal.reason || ''}
               onChange={(event) => onChange({ reason: event.target.value })}
@@ -364,8 +364,8 @@ export default function RestaurantTopupApprovals() {
 
   const actionButtonClass = (kind) => {
     if (kind === 'approve') return 'rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500';
-    if (kind === 'reject') return 'rounded-lg border border-red-500/30 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/10';
-    return 'rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-semibold text-amber-300 hover:bg-amber-500/10';
+    if (kind === 'reject') return 'rounded-lg border border-red-500/30 px-3 py-2 text-xs font-semibold text-fg-red hover:bg-red-500/10';
+    return 'rounded-lg border border-amber-500/30 px-3 py-2 text-xs font-semibold text-fg-amber hover:bg-amber-500/10';
   };
 
   const actionIcon = (kind) => {
@@ -400,7 +400,7 @@ export default function RestaurantTopupApprovals() {
                 role="tab"
                 aria-selected={status === value}
                 onClick={() => changeStatus(value)}
-                className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${status === value ? 'border-orange-500/60 bg-orange-500/10 text-orange-200' : 'border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
+                className={`rounded-full border px-3 py-1.5 text-xs font-semibold ${status === value ? 'border-orange-500/60 bg-orange-500/10 text-fg-orange-strong' : 'border-gray-300 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800'}`}
               >
                 {t(`restaurantTopups.admin.filter${value[0].toUpperCase()}${value.slice(1)}`)}
               </button>
@@ -408,13 +408,13 @@ export default function RestaurantTopupApprovals() {
           </div>
 
           {error && (
-            <div className="mt-4 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-950/30 px-3 py-2 text-sm text-red-300" role="alert">
+            <div className="mt-4 flex items-start gap-2 rounded-xl border border-red-500/30 bg-red-950/30 px-3 py-2 text-sm text-fg-red" role="alert">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{error}</span>
             </div>
           )}
           {notice && (
-            <div className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/30 px-3 py-2 text-sm text-emerald-300" role="status">
+            <div className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-500/30 bg-emerald-950/30 px-3 py-2 text-sm text-fg-emerald" role="status">
               <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{notice}</span>
             </div>
@@ -498,7 +498,7 @@ export default function RestaurantTopupApprovals() {
             title={t('restaurantTopups.admin.clawbackTitle')}
             detail={t('restaurantTopups.admin.clawbackCopy')}
             action={(
-              <button type="button" onClick={openClawback} className="inline-flex items-center gap-2 rounded-xl border border-red-500/30 px-3 py-2 text-xs font-semibold text-red-300 hover:bg-red-500/10">
+              <button type="button" onClick={openClawback} className="inline-flex items-center gap-2 rounded-xl border border-red-500/30 px-3 py-2 text-xs font-semibold text-fg-red hover:bg-red-500/10">
                 <AlertTriangle className="h-4 w-4" />
                 {t('restaurantTopups.admin.clawbackButton')}
               </button>

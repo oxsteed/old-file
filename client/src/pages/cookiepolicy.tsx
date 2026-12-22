@@ -20,7 +20,7 @@ export default function CookiePolicyPage({ embedded = false }: { embedded?: bool
       embedded={embedded}
     >
       <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('cookiePolicyPage.section1Title')}
         </h2>
         <p className="mb-3">
@@ -29,7 +29,7 @@ export default function CookiePolicyPage({ embedded = false }: { embedded?: bool
       </section>
 
       <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('cookiePolicyPage.section2Title')}
         </h2>
         <p className="mb-3">
@@ -38,7 +38,7 @@ export default function CookiePolicyPage({ embedded = false }: { embedded?: bool
       </section>
 
       <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('cookiePolicyPage.section3Title')}
         </h2>
         <div style={{ overflowX: 'auto' }} tabIndex={0} role="region" aria-label={t('cookiePolicyPage.section3Title')}><table style={tableStyles.table}>
@@ -80,7 +80,7 @@ export default function CookiePolicyPage({ embedded = false }: { embedded?: bool
       </section>
 
       <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('cookiePolicyPage.section4Title')}
         </h2>
         <p className="mb-3">
@@ -98,7 +98,7 @@ export default function CookiePolicyPage({ embedded = false }: { embedded?: bool
       </section>
 
       <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('cookiePolicyPage.section5Title')}
         </h2>
         <p className="mb-3">
@@ -107,7 +107,7 @@ export default function CookiePolicyPage({ embedded = false }: { embedded?: bool
       </section>
 
       <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('cookiePolicyPage.section6Title')}
         </h2>
         <p className="mb-3">
@@ -120,7 +120,7 @@ export default function CookiePolicyPage({ embedded = false }: { embedded?: bool
       </section>
 
       <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('cookiePolicyPage.section7Title')}
         </h2>
         <p className="mb-3">
@@ -129,12 +129,12 @@ export default function CookiePolicyPage({ embedded = false }: { embedded?: bool
       </section>
 
       <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('cookiePolicyPage.section8Title')}
         </h2>
         <p className="mb-3">
           {t('cookiePolicyPage.section8Text')}
-          <a href="/do-not-sell" className="text-orange-400 underline" data-track="ui.aac235bfd0.2">
+          <a href="/do-not-sell" className="text-fg-orange-muted underline" data-track="ui.aac235bfd0.2">
             {t('cookiePolicyPage.section8Link')}
           </a>
           {t('cookiePolicyPage.section8Suffix')}
@@ -142,7 +142,7 @@ export default function CookiePolicyPage({ embedded = false }: { embedded?: bool
       </section>
 
       <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('cookiePolicyPage.section9Title')}
         </h2>
         <p className="mb-3">
@@ -151,12 +151,12 @@ export default function CookiePolicyPage({ embedded = false }: { embedded?: bool
       </section>
 
       <section className="mb-8">
-        <h2 className="text-lg font-bold text-orange-400 mb-3">
+        <h2 className="text-lg font-bold text-fg-orange-muted mb-3">
           {t('cookiePolicyPage.section10Title')}
         </h2>
         <p className="mb-3">
           {t('cookiePolicyPage.section10Text')}
-          <a href="mailto:privacy@oxsteed.com" className="text-orange-400 underline" data-track="ui.aac235bfd0.3">
+          <a href="mailto:privacy@oxsteed.com" className="text-fg-orange-muted underline" data-track="ui.aac235bfd0.3">
             privacy@oxsteed.com
           </a>
           {t('cookiePolicyPage.section10Suffix')}

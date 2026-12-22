@@ -200,24 +200,24 @@ export default function InternalWorkspaceLoginPage() {
           <h1 className="mt-6 max-w-xl text-4xl font-semibold tracking-tight text-white">
             {meta.label} dashboard access
           </h1>
-          <p className="mt-4 max-w-2xl text-base leading-7 text-slate-300">
+          <p className="mt-4 max-w-2xl text-base leading-7 text-fg-slate">
             {meta.mission}
           </p>
           <div className="mt-8 grid gap-4 md:grid-cols-3">
             <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
-              <Building2 className="mb-3 h-5 w-5 text-slate-200" />
+              <Building2 className="mb-3 h-5 w-5 text-fg-slate-strong" />
               <div className="text-sm font-medium text-white">Department route</div>
-              <div className="mt-2 text-sm text-slate-400">{meta.dashboardPath}</div>
+              <div className="mt-2 text-sm text-fg-slate-muted">{meta.dashboardPath}</div>
             </div>
             <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
-              <KeyRound className="mb-3 h-5 w-5 text-slate-200" />
+              <KeyRound className="mb-3 h-5 w-5 text-fg-slate-strong" />
               <div className="text-sm font-medium text-white">Access pattern</div>
-              <div className="mt-2 text-sm text-slate-400">Assigned internal name + security key, then password / 2FA.</div>
+              <div className="mt-2 text-sm text-fg-slate-muted">Assigned internal name + security key, then password / 2FA.</div>
             </div>
             <div className="rounded-3xl border border-white/10 bg-white/5 p-5">
-              <ShieldCheck className="mb-3 h-5 w-5 text-slate-200" />
+              <ShieldCheck className="mb-3 h-5 w-5 text-fg-slate-strong" />
               <div className="text-sm font-medium text-white">Routing rule</div>
-              <div className="mt-2 text-sm text-slate-400">Department titles unlock department dashboards. Admin roles stay separate.</div>
+              <div className="mt-2 text-sm text-fg-slate-muted">Department titles unlock department dashboards. Admin roles stay separate.</div>
             </div>
           </div>
         </section>
@@ -226,7 +226,7 @@ export default function InternalWorkspaceLoginPage() {
           <div className="mb-6">
             <div className="text-sm uppercase tracking-[0.28em] text-slate-500">Secure sign-in</div>
             <h2 className="mt-3 text-2xl font-semibold text-white">{meta.label} workspace login</h2>
-            <p className="mt-3 text-sm leading-6 text-slate-400">
+            <p className="mt-3 text-sm leading-6 text-fg-slate-muted">
               Use the internal identity assigned to your department workspace before your account password.
             </p>
           </div>
@@ -234,7 +234,7 @@ export default function InternalWorkspaceLoginPage() {
           {!approvedIdentity ? (
             <form onSubmit={handleInternalAccessSubmit} className="space-y-4">
               <div>
-                <label className="mb-2 block text-sm text-slate-300">Internal name</label>
+                <label className="mb-2 block text-sm text-fg-slate">Internal name</label>
                 <input
                   value={internalName}
                   onChange={(event) => setInternalName(event.target.value)}
@@ -243,7 +243,7 @@ export default function InternalWorkspaceLoginPage() {
                 />
               </div>
               <div>
-                <label className="mb-2 block text-sm text-slate-300">Security key</label>
+                <label className="mb-2 block text-sm text-fg-slate">Security key</label>
                 <input
                   type="password"
                   value={securityKey}
@@ -252,7 +252,7 @@ export default function InternalWorkspaceLoginPage() {
                   placeholder="Internal access key"
                 />
               </div>
-              {error && <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">{error}</div>}
+              {error && <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-fg-red-strong">{error}</div>}
               <button
                 type="submit"
                 disabled={loading}
@@ -263,11 +263,11 @@ export default function InternalWorkspaceLoginPage() {
             </form>
           ) : requires2FA ? (
             <form onSubmit={handle2FASubmit} className="space-y-4">
-              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100">
+              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald-strong">
                 Internal access approved for {approvedIdentity.email_masked || approvedIdentity.email}.
               </div>
               <div>
-                <label className="mb-2 block text-sm text-slate-300">2FA code</label>
+                <label className="mb-2 block text-sm text-fg-slate">2FA code</label>
                 <input
                   value={twoFACode}
                   onChange={(event) => setTwoFACode(event.target.value)}
@@ -275,7 +275,7 @@ export default function InternalWorkspaceLoginPage() {
                   placeholder="Authenticator or backup code"
                 />
               </div>
-              {error && <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">{error}</div>}
+              {error && <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-fg-red-strong">{error}</div>}
               <button
                 type="submit"
                 disabled={loading}
@@ -286,11 +286,11 @@ export default function InternalWorkspaceLoginPage() {
             </form>
           ) : (
             <form onSubmit={handlePasswordSubmit} className="space-y-4">
-              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-100">
+              <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald-strong">
                 Internal identity approved for {approvedIdentity.email_masked || approvedIdentity.email}.
               </div>
               <div>
-                <label className="mb-2 block text-sm text-slate-300">Account password</label>
+                <label className="mb-2 block text-sm text-fg-slate">Account password</label>
                 <input
                   type="password"
                   value={password}
@@ -299,7 +299,7 @@ export default function InternalWorkspaceLoginPage() {
                   placeholder="OxSteed account password"
                 />
               </div>
-              {error && <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-200">{error}</div>}
+              {error && <div className="rounded-2xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-fg-red-strong">{error}</div>}
               <button
                 type="submit"
                 disabled={loading}
@@ -311,7 +311,7 @@ export default function InternalWorkspaceLoginPage() {
           )}
 
           <div className="mt-6 text-sm text-slate-500">
-            Global control staff still use <Link to="/admin/login" className="text-slate-300 underline underline-offset-4">/admin/login</Link>.
+            Global control staff still use <Link to="/admin/login" className="text-fg-slate underline underline-offset-4">/admin/login</Link>.
           </div>
         </section>
       </div>

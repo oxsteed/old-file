@@ -97,7 +97,7 @@ export default function RestaurantPayouts() {
       <h1 className="text-white text-xl font-bold mb-1">
         {t('restaurantPayouts.title', 'Restaurant wallet payouts')}
       </h1>
-      <p className="text-gray-400 text-sm mb-4">
+      <p className="text-fg-gray-muted text-sm mb-4">
         {t('restaurantPayouts.subtitleQueued')}
       </p>
 
@@ -106,17 +106,17 @@ export default function RestaurantPayouts() {
           <button
             key={key}
             onClick={() => { setTab(key); setOffset(0); }}
-            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${tab === key ? 'bg-orange-500 text-white' : 'bg-slate-800 text-gray-300 hover:bg-slate-700'}`}
+            className={`px-3 py-1.5 rounded-lg text-sm font-semibold ${tab === key ? 'bg-orange-500 text-white' : 'bg-slate-800 text-fg-gray hover:bg-slate-700'}`}
           >
             {t(`restaurantPayouts.tab.${key}`, key)}
           </button>
         ))}
       </div>
 
-      {loading && <p className="text-gray-400">{t('common.loading', 'Loading…')}</p>}
+      {loading && <p className="text-fg-gray-muted">{t('common.loading', 'Loading…')}</p>}
       {error && <AdminErrorState message={error} onRetry={load} />}
       {notice && (
-        <div className="mb-4 rounded border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-300">
+        <div className="mb-4 rounded border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-fg-amber">
           {notice}
         </div>
       )}
@@ -130,12 +130,12 @@ export default function RestaurantPayouts() {
             <div key={p.id} className="bg-slate-900 border border-slate-700 rounded-xl p-4 flex items-center justify-between gap-4">
               <div>
                 <p className="text-white font-semibold">{p.restaurant_name || `#${p.restaurant_id}`}</p>
-                <p className="text-gray-400 text-sm">
+                <p className="text-fg-gray-muted text-sm">
                   {formatMoney(p.amount_cents, p.currency_code)}
                   {' · '}
                   {p.created_at ? new Date(p.created_at).toLocaleString() : ''}
-                  {p.failure_reason && <span className="text-red-400"> · {p.failure_reason}</span>}
-                  {p.transfer_attempts != null && Number(p.transfer_attempts) > 0 && <span className="text-gray-400"> · {t('restaurantPayouts.transferAttempts', { count: p.transfer_attempts })}</span>}
+                  {p.failure_reason && <span className="text-fg-red-muted"> · {p.failure_reason}</span>}
+                  {p.transfer_attempts != null && Number(p.transfer_attempts) > 0 && <span className="text-fg-gray-muted"> · {t('restaurantPayouts.transferAttempts', { count: p.transfer_attempts })}</span>}
                 </p>
               </div>
               {tab === 'processing' && (

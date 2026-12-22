@@ -60,7 +60,7 @@ export default function LenderStripePayment({ clientSecret, onComplete, onError 
   const { t } = useTranslation();
   if (!clientSecret) return null;
   if (!stripePromise) {
-    return <p className="mt-3 text-sm text-amber-300">{t('lender.payment.stripeUnavailable')}</p>;
+    return <p className="mt-3 text-sm text-fg-amber">{t('lender.payment.stripeUnavailable')}</p>;
   }
   return (
     <Elements stripe={stripePromise} options={{ clientSecret }}>

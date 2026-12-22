@@ -146,19 +146,19 @@ function PayoutMethodsSection() {
   return (
     <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5 space-y-4">
       <h2 className="text-lg font-semibold text-white">{t('helperPayouts.methods.title')}</h2>
-      <p className="text-sm text-gray-400">{t('helperPayouts.methods.copy')}</p>
-      <p className="text-sm text-emerald-300">{t('bonusTender.payoutBoostLine')}</p>
-      {notice && <p role="status" className="text-sm text-emerald-300">{notice}</p>}
+      <p className="text-sm text-fg-gray-muted">{t('helperPayouts.methods.copy')}</p>
+      <p className="text-sm text-fg-emerald">{t('bonusTender.payoutBoostLine')}</p>
+      {notice && <p role="status" className="text-sm text-fg-emerald">{notice}</p>}
       {error && (
-        <p role="alert" className="text-sm text-red-300">
+        <p role="alert" className="text-sm text-fg-red">
           {error}
           {error === t('helperPayouts.methods.totpEnroll') && (
-            <> <Link to="/settings/2fa" className="font-semibold text-orange-400">{t('helperPayouts.methods.totpEnrollCta')}</Link></>
+            <> <Link to="/settings/2fa" className="font-semibold text-fg-orange-muted">{t('helperPayouts.methods.totpEnrollCta')}</Link></>
           )}
         </p>
       )}
-      {loading && <p role="status" className="text-gray-400">{t('helperPayouts.methods.loading')}</p>}
-      {!loading && methods.length === 0 && !error && <p className="text-sm text-gray-400">{t('helperPayouts.methods.empty')}</p>}
+      {loading && <p role="status" className="text-fg-gray-muted">{t('helperPayouts.methods.loading')}</p>}
+      {!loading && methods.length === 0 && !error && <p className="text-sm text-fg-gray-muted">{t('helperPayouts.methods.empty')}</p>}
       {!loading && methods.length > 0 && (
         <ul className="space-y-3">
           {methods.map((method) => (
@@ -166,8 +166,8 @@ function PayoutMethodsSection() {
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="font-semibold text-white">{methodDetail(method, t)}</span>
                 <span className="flex items-center gap-2">
-                  {method.is_primary && <span className="rounded-full bg-orange-500/20 px-2 py-0.5 text-xs font-semibold text-orange-300">{t('helperPayouts.methods.primary')}</span>}
-                  <span className="text-xs text-gray-400">{method.status}</span>
+                  {method.is_primary && <span className="rounded-full bg-orange-500/20 px-2 py-0.5 text-xs font-semibold text-fg-orange">{t('helperPayouts.methods.primary')}</span>}
+                  <span className="text-xs text-fg-gray-muted">{method.status}</span>
                 </span>
               </div>
               <div className="flex flex-wrap gap-2">
@@ -181,7 +181,7 @@ function PayoutMethodsSection() {
                     {t('helperPayouts.methods.deactivate')}
                   </button>
                 )}
-                <button type="button" onClick={() => remove(method)} disabled={busyId === method.id} className="rounded-lg bg-gray-800 px-3 py-1.5 text-xs font-semibold text-red-300 disabled:opacity-50" data-track="ui.ac312e2612.5">
+                <button type="button" onClick={() => remove(method)} disabled={busyId === method.id} className="rounded-lg bg-gray-800 px-3 py-1.5 text-xs font-semibold text-fg-red disabled:opacity-50" data-track="ui.ac312e2612.5">
                   {busyId === method.id ? t('helperPayouts.methods.deleting') : t('helperPayouts.methods.deleteMethod')}
                 </button>
               </div>
@@ -190,7 +190,7 @@ function PayoutMethodsSection() {
         </ul>
       )}
       <form onSubmit={addMethod} className="space-y-3 border-t border-gray-700 pt-4" data-track="ui.ac312e2612.6">
-        <label className="block text-sm text-gray-300">
+        <label className="block text-sm text-fg-gray">
           {t('helperPayouts.methods.methodType')}
           <select value={form.method_type} onChange={setField('method_type')} className="mt-1 w-full rounded-lg bg-gray-800 px-3 py-2 text-white">
             <option value="bank_account">{t('helperPayouts.methods.bankAccount')}</option>
@@ -198,27 +198,27 @@ function PayoutMethodsSection() {
             <option value="stripe_connect">{t('helperPayouts.methods.stripeConnect')}</option>
           </select>
         </label>
-        <label className="block text-sm text-gray-300">
+        <label className="block text-sm text-fg-gray">
           {t('helperPayouts.methods.holderLabel')}
           <input value={form.account_holder_name} onChange={setField('account_holder_name')} placeholder={t('helperPayouts.methods.holderPlaceholder')} className="mt-1 w-full rounded-lg bg-gray-800 px-3 py-2 text-white" />
         </label>
         {form.method_type === 'bank_account' && (
           <>
-            <label className="block text-sm text-gray-300">
+            <label className="block text-sm text-fg-gray">
               {t('helperPayouts.methods.bankLabel')}
               <input value={form.bank_name} onChange={setField('bank_name')} placeholder={t('helperPayouts.methods.bankPlaceholder')} className="mt-1 w-full rounded-lg bg-gray-800 px-3 py-2 text-white" />
             </label>
             <div className="grid grid-cols-2 gap-3">
-              <label className="block text-sm text-gray-300">
+              <label className="block text-sm text-fg-gray">
                 {t('helperPayouts.methods.lastFourLabel')}
                 <input value={form.account_last_four} onChange={(event) => setForm((prev) => ({ ...prev, account_last_four: event.target.value.replace(/\D/g, '').slice(0, 4) }))} inputMode="numeric" placeholder={t('helperPayouts.methods.lastFourPlaceholder')} className="mt-1 w-full rounded-lg bg-gray-800 px-3 py-2 text-white" />
               </label>
-              <label className="block text-sm text-gray-300">
+              <label className="block text-sm text-fg-gray">
                 {t('helperPayouts.methods.routingLastFourLabel')}
                 <input value={form.routing_number_last_four} onChange={(event) => setForm((prev) => ({ ...prev, routing_number_last_four: event.target.value.replace(/\D/g, '').slice(0, 4) }))} inputMode="numeric" placeholder={t('helperPayouts.methods.lastFourPlaceholder')} className="mt-1 w-full rounded-lg bg-gray-800 px-3 py-2 text-white" />
               </label>
             </div>
-            <label className="block text-sm text-gray-300">
+            <label className="block text-sm text-fg-gray">
               {t('helperPayouts.methods.accountTypeLabel')}
               <select value={form.account_type} onChange={setField('account_type')} className="mt-1 w-full rounded-lg bg-gray-800 px-3 py-2 text-white">
                 <option value="checking">{t('helperPayouts.methods.accountChecking')}</option>
@@ -228,15 +228,15 @@ function PayoutMethodsSection() {
           </>
         )}
         {form.method_type === 'paypal' && (
-          <label className="block text-sm text-gray-300">
+          <label className="block text-sm text-fg-gray">
             {t('helperPayouts.methods.paypalEmailLabel')}
             <input type="email" value={form.paypal_email} onChange={setField('paypal_email')} placeholder={t('helperPayouts.methods.paypalEmailPlaceholder')} className="mt-1 w-full rounded-lg bg-gray-800 px-3 py-2 text-white" />
           </label>
         )}
         {form.method_type === 'stripe_connect' && (
-          <p className="text-sm text-gray-400">{t('helperPayouts.methods.stripeNote')}</p>
+          <p className="text-sm text-fg-gray-muted">{t('helperPayouts.methods.stripeNote')}</p>
         )}
-        <label className="block text-sm text-gray-300">
+        <label className="block text-sm text-fg-gray">
           {t('helperPayouts.methods.totpLabel')}
           <input required value={totp} onChange={(event) => setTotp(event.target.value.replace(/[\s-]/g, '').slice(0, 8))} inputMode="numeric" placeholder={t('helperPayouts.methods.totpPlaceholder')} className="mt-1 w-full rounded-lg bg-gray-800 px-3 py-2 text-white" />
           <span className="mt-1 block text-xs text-gray-500">{t('helperPayouts.methods.totpHint')}</span>
@@ -288,26 +288,26 @@ function PayoutReadinessChecklist({ onStartConnect, startingConnect }) {
       key: 'identity',
       done: identityDone,
       label: t('helperPayouts.readiness.identity'),
-      action: identityDone ? null : <Link to="/verify-identity" className="text-sm font-semibold text-orange-400">{t('helperPayouts.readiness.verifyIdentity')}</Link>,
+      action: identityDone ? null : <Link to="/verify-identity" className="text-sm font-semibold text-fg-orange-muted">{t('helperPayouts.readiness.verifyIdentity')}</Link>,
     },
     {
       key: 'terms',
       done: termsDone,
       label: t('helperPayouts.readiness.terms'),
-      action: termsDone ? null : <Link to="/jobs" className="text-sm font-semibold text-orange-400">{t('helperPayouts.readiness.acceptTerms')}</Link>,
+      action: termsDone ? null : <Link to="/jobs" className="text-sm font-semibold text-fg-orange-muted">{t('helperPayouts.readiness.acceptTerms')}</Link>,
     },
     {
       key: 'w9',
       done: w9Done,
       label: t('helperPayouts.readiness.w9'),
-      action: w9Done ? null : <Link to="/settings?tab=tax" className="text-sm font-semibold text-orange-400">{t('helperPayouts.readiness.completeW9')}</Link>,
+      action: w9Done ? null : <Link to="/settings?tab=tax" className="text-sm font-semibold text-fg-orange-muted">{t('helperPayouts.readiness.completeW9')}</Link>,
     },
     {
       key: 'connect',
       done: connectDone,
       label: t('helperPayouts.readiness.connect'),
       action: connectDone ? null : (
-        <button type="button" onClick={onStartConnect} disabled={startingConnect || !identityDone || !termsDone} title={!identityDone || !termsDone ? t('helperPayouts.readiness.connectNeedsBasics') : undefined} className="text-sm font-semibold text-orange-400 disabled:opacity-50" data-track="ui.ac312e2612.3">
+        <button type="button" onClick={onStartConnect} disabled={startingConnect || !identityDone || !termsDone} title={!identityDone || !termsDone ? t('helperPayouts.readiness.connectNeedsBasics') : undefined} className="text-sm font-semibold text-fg-orange-muted disabled:opacity-50" data-track="ui.ac312e2612.3">
           {startingConnect ? t('helperPayouts.readiness.startingConnect') : t('helperPayouts.readiness.startConnect')}
         </button>
       ),
@@ -323,15 +323,15 @@ function PayoutReadinessChecklist({ onStartConnect, startingConnect }) {
   return (
     <section aria-labelledby="payout-readiness-title" className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
       <h2 id="payout-readiness-title" className="text-base font-semibold text-white">{t('helperPayouts.readiness.title')}</h2>
-      <p className="mt-1 text-sm text-gray-400">{t('helperPayouts.readiness.intro', { done: doneCount, total: rows.length })}</p>
+      <p className="mt-1 text-sm text-fg-gray-muted">{t('helperPayouts.readiness.intro', { done: doneCount, total: rows.length })}</p>
       {checklist.status === 'loading' ? (
-        <p role="status" className="mt-3 text-sm text-gray-400">{t('helperPayouts.loading')}</p>
+        <p role="status" className="mt-3 text-sm text-fg-gray-muted">{t('helperPayouts.loading')}</p>
       ) : (
         <ul className="mt-4 space-y-3">
           {rows.map((row) => (
             <li key={row.key} className="flex items-center justify-between gap-3 text-sm">
-              <span className="flex items-center gap-2 text-gray-200">
-                <span className={row.done ? 'font-semibold text-emerald-400' : 'font-semibold text-amber-300'}>
+              <span className="flex items-center gap-2 text-fg-gray-strong">
+                <span className={row.done ? 'font-semibold text-fg-emerald-muted' : 'font-semibold text-fg-amber'}>
                   {row.done ? t('helperPayouts.readiness.done') : t('helperPayouts.readiness.pending')}
                 </span>
                 {row.label}
@@ -342,7 +342,7 @@ function PayoutReadinessChecklist({ onStartConnect, startingConnect }) {
         </ul>
       )}
       {!connectDone && checklist.status === 'ready' && (
-        <p className="mt-4 text-sm text-gray-400">{t('helperPayouts.readiness.creditDefault')}</p>
+        <p className="mt-4 text-sm text-fg-gray-muted">{t('helperPayouts.readiness.creditDefault')}</p>
       )}
     </section>
   );
@@ -452,38 +452,38 @@ export default function HelperPayoutsPage() {
         <PayoutReadinessChecklist onStartConnect={startConnect} startingConnect={startingConnect} />
         {/* Review P2-2-F08: W-9 compliance path when the tax-identity gate blocks payouts. */}
         {showTaxBanner && (
-          <div role="alert" className="rounded-2xl border border-amber-700 bg-amber-950/50 p-5 text-amber-200">
+          <div role="alert" className="rounded-2xl border border-amber-700 bg-amber-950/50 p-5 text-fg-amber-strong">
             <p className="font-semibold text-sm">{t('helperPayouts.taxBlockedTitle')}</p>
-            <p className="text-sm mt-1 text-amber-200/80">{t('helperPayouts.taxBlockedCopy')}</p>
+            <p className="text-sm mt-1 text-fg-amber-strong/80">{t('helperPayouts.taxBlockedCopy')}</p>
             <Link to="/settings?tab=tax" className="mt-3 inline-block rounded-lg bg-amber-500 px-4 py-2 text-sm font-semibold text-white hover:bg-amber-600">
               {t('helperPayouts.taxBlockedCta')}
             </Link>
           </div>
         )}
-        {state.status === 'loading' && <p role="status" className="text-gray-400">{t('helperPayouts.loading')}</p>}
+        {state.status === 'loading' && <p role="status" className="text-fg-gray-muted">{t('helperPayouts.loading')}</p>}
         {state.status === 'error' && (
-          <div role="alert" className="text-gray-300">
+          <div role="alert" className="text-fg-gray">
             <p>{t('helperPayouts.loadFailed')}</p>
-            <button type="button" onClick={load} className="mt-2 text-orange-400" data-track="ui.ac312e2612.1">{t('helperPayouts.retry')}</button>
+            <button type="button" onClick={load} className="mt-2 text-fg-orange-muted" data-track="ui.ac312e2612.1">{t('helperPayouts.retry')}</button>
           </div>
         )}
         {state.status === 'success' && !d?.connected && (
-          <div className="rounded-2xl border border-gray-700 bg-gray-900 p-5 text-gray-300">
+          <div className="rounded-2xl border border-gray-700 bg-gray-900 p-5 text-fg-gray">
             <p>{t('helperPayouts.notConnected')}</p>
-            <button type="button" onClick={startConnect} disabled={startingConnect} className="mt-2 inline-block font-semibold text-orange-400 disabled:opacity-50" data-track="ui.ac312e2612.4">
+            <button type="button" onClick={startConnect} disabled={startingConnect} className="mt-2 inline-block font-semibold text-fg-orange-muted disabled:opacity-50" data-track="ui.ac312e2612.4">
               {startingConnect ? t('helperPayouts.readiness.startingConnect') : t('helperPayouts.setup')}
             </button>
           </div>
         )}
         {state.status === 'success' && d?.connected && (
           <div className="rounded-2xl border border-gray-700 bg-gray-900 p-5 space-y-3">
-            {!d.payouts_enabled && <p role="alert" className="text-amber-300">{t('helperPayouts.notEnabled')}</p>}
-            {d.configured === false && <p className="text-gray-400">{t('helperPayouts.unconfigured')}</p>}
+            {!d.payouts_enabled && <p role="alert" className="text-fg-amber">{t('helperPayouts.notEnabled')}</p>}
+            {d.configured === false && <p className="text-fg-gray-muted">{t('helperPayouts.unconfigured')}</p>}
             {d.configured !== false && (
               <dl className="grid grid-cols-2 gap-3 text-sm">
-                <dt className="text-gray-400">{t('helperPayouts.available')}</dt><dd className="text-white text-end">{cents(d.available_cents)}</dd>
-                <dt className="text-gray-400">{t('helperPayouts.pending')}</dt><dd className="text-white text-end">{cents(d.pending_cents)}</dd>
-                <dt className="text-gray-400">{t('helperPayouts.instantAvailable')}</dt><dd className="text-white text-end">{cents(d.instant_available_cents)}</dd>
+                <dt className="text-fg-gray-muted">{t('helperPayouts.available')}</dt><dd className="text-white text-end">{cents(d.available_cents)}</dd>
+                <dt className="text-fg-gray-muted">{t('helperPayouts.pending')}</dt><dd className="text-white text-end">{cents(d.pending_cents)}</dd>
+                <dt className="text-fg-gray-muted">{t('helperPayouts.instantAvailable')}</dt><dd className="text-white text-end">{cents(d.instant_available_cents)}</dd>
               </dl>
             )}
             <p className="text-xs text-gray-500">{t('helperPayouts.limitNote', { max: cents(d.instant_payout_max_cents || 50000) })}</p>
@@ -496,10 +496,10 @@ export default function HelperPayoutsPage() {
         )}
         <section aria-labelledby="payout-help-title" className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
           <h2 id="payout-help-title" className="text-base font-semibold text-white">{t('helperPayouts.paymentIssueTitle')}</h2>
-          <p className="mt-1 text-sm text-gray-400">{t('helperPayouts.paymentIssueBody')}</p>
+          <p className="mt-1 text-sm text-fg-gray-muted">{t('helperPayouts.paymentIssueBody')}</p>
           <p className="mt-3 flex flex-wrap gap-4 text-sm font-semibold">
-            <Link to="/helper-dashboard?tab=earnings" className="text-orange-400">{t('helperPayouts.paymentIssueCta')}</Link>
-            <Link to="/helper-earnings/statements" className="text-orange-400">{t('helperEarningsV2.statementLink')}</Link>
+            <Link to="/helper-dashboard?tab=earnings" className="text-fg-orange-muted">{t('helperPayouts.paymentIssueCta')}</Link>
+            <Link to="/helper-earnings/statements" className="text-fg-orange-muted">{t('helperEarningsV2.statementLink')}</Link>
           </p>
         </section>
         <PayoutMethodsSection />

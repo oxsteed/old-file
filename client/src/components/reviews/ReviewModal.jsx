@@ -91,7 +91,7 @@ export default function ReviewModal({ jobId, revieweeName, onComplete }) {
                   <button
                     onClick={() => setOpen(false)}
                     aria-label={t('common.aria.closeButton')}
-                    className="p-2 -me-1 text-gray-400 hover:text-gray-600 transition rounded-lg" data-track="ui.f3a0f958a7.2"
+                    className="p-2 -me-1 text-fg-gray-muted hover:text-gray-600 transition rounded-lg" data-track="ui.f3a0f958a7.2"
                   >
                     ✕
                   </button>
@@ -117,8 +117,8 @@ export default function ReviewModal({ jobId, revieweeName, onComplete }) {
                             size={32}
                             className={`transition-colors ${
                               star <= (hovered || rating)
-                                ? 'fill-yellow-400 text-yellow-400'
-                                : 'text-gray-300'
+                                ? 'fill-yellow-400 text-fg-yellow-muted'
+                                : 'text-fg-gray'
                             }`}
                           />
                         </button>
@@ -135,7 +135,7 @@ export default function ReviewModal({ jobId, revieweeName, onComplete }) {
                   <div>
                     <label htmlFor="review-title" className="block text-sm font-medium text-gray-700 mb-1">
                       {t('jobDetail.headline')}
-                      <span className="text-gray-400 font-normal ms-1">
+                      <span className="text-fg-gray-muted font-normal ms-1">
                         ({t('common.optional')})
                       </span>
                     </label>
@@ -156,7 +156,7 @@ export default function ReviewModal({ jobId, revieweeName, onComplete }) {
                   <div>
                     <label htmlFor="review-body" className="block text-sm font-medium text-gray-700 mb-1">
                       {t('jobDetail.writtenReview')}
-                      <span className="text-gray-400 font-normal ms-1">
+                      <span className="text-fg-gray-muted font-normal ms-1">
                         ({t('common.optional')})
                       </span>
                     </label>
@@ -172,7 +172,7 @@ export default function ReviewModal({ jobId, revieweeName, onComplete }) {
                                  focus:ring-orange-400 focus:outline-none
                                  resize-none"
                     />
-                    <p className="text-xs text-gray-400 text-end mt-1">
+                    <p className="text-xs text-fg-gray-muted text-end mt-1">
                       {body.length}/1000
                     </p>
                   </div>

@@ -137,7 +137,7 @@ const ChatTimeline: React.FC<ChatTimelineProps> = ({
                   </button>
                   <button
                     onClick={onEditCancel}
-                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gray-700 hover:bg-gray-600 text-gray-300 text-xs font-medium transition-colors"
+                    className="flex items-center gap-1 px-2.5 py-1 rounded-lg bg-gray-700 hover:bg-gray-600 text-fg-gray text-xs font-medium transition-colors"
                     aria-label={t('common.cancel') || 'Cancel'} data-track-private
                   >
                     <X className="w-3 h-3" /> {t('common.cancel') || 'Cancel'}

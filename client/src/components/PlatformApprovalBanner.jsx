@@ -48,8 +48,8 @@ export default function PlatformApprovalBanner({ mode }) {
         }}
       >
         {isPending
-          ? <Clock size={18} className="text-blue-400 flex-shrink-0" />
-          : <Shield size={18} className="text-orange-500 flex-shrink-0" />}
+          ? <Clock size={18} className="text-fg-blue-muted flex-shrink-0" />
+          : <Shield size={18} className="text-fg-orange-muted flex-shrink-0" />}
         <div className="flex-1 min-w-0">
           <div className="text-sm font-semibold" style={{ color: 'var(--color-text, #f3f4f6)' }}>
             {isPending
@@ -73,7 +73,7 @@ export default function PlatformApprovalBanner({ mode }) {
         <button
           type="button"
           onClick={() => setModalOpen(true)}
-          className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md ${isPending ? 'border border-gray-600 hover:bg-white/5 text-gray-300' : 'bg-orange-500 hover:bg-orange-600 text-white'}`} data-track="ui.b778c88832.1"
+          className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md ${isPending ? 'border border-gray-600 hover:bg-white/5 text-fg-gray' : 'bg-orange-500 hover:bg-orange-600 text-white'}`} data-track="ui.b778c88832.1"
         >
           {isPending
             ? t('platformApproval.banner.viewStatus', { defaultValue: 'View status' })

@@ -126,7 +126,7 @@ const BookingRail: React.FC<BookingRailProps> = ({
             aria-pressed={isSaved}
             className="inline-flex w-full items-center justify-center gap-1.5 rounded-xl border border-gray-300 px-4 py-2.5 text-sm font-semibold text-gray-700 transition-colors hover:bg-gray-100 disabled:opacity-50 dark:border-gray-700 dark:text-gray-200 dark:hover:bg-gray-800" data-track="ui.08eb9952b6.3"
           >
-            <Heart className={`h-4 w-4 ${isSaved ? 'fill-red-500 text-red-500' : ''}`} aria-hidden />
+            <Heart className={`h-4 w-4 ${isSaved ? 'fill-red-500 text-fg-red-muted' : ''}`} aria-hidden />
             {isSaved ? t('helperProfile.header.savedHelper') : t('helperProfile.header.saveHelper')}
           </button>
           {payUrl && (
@@ -145,12 +145,12 @@ const BookingRail: React.FC<BookingRailProps> = ({
             <li
               key={row.text}
               className={`flex items-start gap-2 text-sm ${
-                row.muted ? 'text-gray-400 dark:text-gray-500' : 'text-gray-600 dark:text-gray-300'
+                row.muted ? 'text-fg-gray-muted dark:text-gray-500' : 'text-gray-600 dark:text-gray-300'
               }`}
             >
               <Check
                 className={`mt-0.5 h-4 w-4 flex-shrink-0 ${
-                  row.muted ? 'text-gray-400 dark:text-gray-500' : 'text-emerald-500'
+                  row.muted ? 'text-fg-gray-muted dark:text-gray-500' : 'text-fg-emerald-muted'
                 }`}
                 aria-hidden
               />

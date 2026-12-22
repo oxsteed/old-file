@@ -5,7 +5,7 @@ import api from '../api/axios';
 import { useAuth } from '../hooks/useAuth';
 
 const inputClass = 'w-full rounded-lg border border-gray-700 bg-gray-950 px-3 py-2 text-sm text-white';
-const labelClass = 'block text-sm font-medium text-gray-200';
+const labelClass = 'block text-sm font-medium text-fg-gray-strong';
 
 // INV-04 (2026-12-15 sector audit): an invited person who already has
 // an account used to be stuck. The proof and verification code lived
@@ -181,12 +181,12 @@ export default function InvestorInvitePage() {
           <img src="/icons/icon.svg" alt="" width="36" height="36" className="rounded-lg" />
           <span className="text-lg font-extrabold tracking-tight">OxSteed</span>
         </Link>
-        <p className="mt-5 text-xs uppercase tracking-widest text-orange-400">{t('investorInvite.eyebrow')}</p>
+        <p className="mt-5 text-xs uppercase tracking-widest text-fg-orange-muted">{t('investorInvite.eyebrow')}</p>
         <h1 className="mt-2 text-2xl font-bold">{t('investorInvite.title')}</h1>
 
         {step === 'invite' && (
           <form onSubmit={verify} className="mt-6 space-y-4">
-            <p className="text-sm text-gray-400">{t('investorInvite.intro')}</p>
+            <p className="text-sm text-fg-gray-muted">{t('investorInvite.intro')}</p>
             <div>
               <label htmlFor="investor-invite-email" className={labelClass}>{t('investorInvite.emailLabel')}</label>
               <input
@@ -223,7 +223,7 @@ export default function InvestorInvitePage() {
 
         {step === 'email' && (
           <form onSubmit={complete} className="mt-6 space-y-4">
-            <p className="text-sm text-gray-400">{t('investorInvite.verificationIntro', { email: invitedEmail })}</p>
+            <p className="text-sm text-fg-gray-muted">{t('investorInvite.verificationIntro', { email: invitedEmail })}</p>
             <div>
               <label htmlFor="investor-invite-verification" className={labelClass}>{t('investorInvite.verificationCodeLabel')}</label>
               <input
@@ -243,7 +243,7 @@ export default function InvestorInvitePage() {
             </div>
 
             {signedInAsOther && (
-              <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-amber-200" role="note">
+              <p className="rounded-lg border border-amber-500/40 bg-amber-500/10 p-3 text-sm text-fg-amber-strong" role="note">
                 {t('investorInvite.signedInAsOther', { email: signedInEmail, invitedEmail })}
               </p>
             )}
@@ -266,7 +266,7 @@ export default function InvestorInvitePage() {
                 {!signedInAsInvited && (
                   <button
                     type="button"
-                    className="w-full text-sm text-orange-300 underline"
+                    className="w-full text-sm text-fg-orange underline"
                     onClick={() => { setMode('new'); persist({ mode: 'new' }); }}
                   >
                     {t('investorInvite.createAccountInstead')}
@@ -313,7 +313,7 @@ export default function InvestorInvitePage() {
                     onChange={(e) => setAccount({ ...account, password: e.target.value })}
                   />
                 </div>
-                <div className="flex items-start gap-2 text-sm text-gray-300">
+                <div className="flex items-start gap-2 text-sm text-fg-gray">
                   <input
                     id="investor-invite-age"
                     type="checkbox"
@@ -323,7 +323,7 @@ export default function InvestorInvitePage() {
                   />
                   <label htmlFor="investor-invite-age">{t('investorInvite.ageConfirm')}</label>
                 </div>
-                <div className="flex items-start gap-2 text-sm text-gray-300">
+                <div className="flex items-start gap-2 text-sm text-fg-gray">
                   <input
                     id="investor-invite-terms"
                     type="checkbox"
@@ -338,7 +338,7 @@ export default function InvestorInvitePage() {
                 </button>
                 <button
                   type="button"
-                  className="w-full text-sm text-orange-300 underline"
+                  className="w-full text-sm text-fg-orange underline"
                   onClick={() => { setMode('existing'); persist({ mode: 'existing' }); }}
                 >
                   {t('investorInvite.alreadyHaveAccount')}
@@ -350,11 +350,11 @@ export default function InvestorInvitePage() {
 
         {step === 'done' && (
           <div className="mt-6 space-y-3">
-            <p className="text-sm text-gray-300">
+            <p className="text-sm text-fg-gray">
               {created ? t('investorInvite.doneCreated') : t('investorInvite.doneExisting')}
             </p>
             <Link
-              className="inline-block rounded-lg border border-orange-500 px-4 py-2 text-orange-300"
+              className="inline-block rounded-lg border border-orange-500 px-4 py-2 text-fg-orange"
               to={created ? '/login' : '/investments'}
             >
               {created ? t('investorInvite.signIn') : t('investorInvite.openWorkspace')}
@@ -364,9 +364,9 @@ export default function InvestorInvitePage() {
 
         {message && (
           <div className="mt-4">
-            <p role="alert" className="text-sm text-red-300">{message}</p>
+            <p role="alert" className="text-sm text-fg-red">{message}</p>
             {step === 'email' && (
-              <button type="button" className="mt-2 text-sm text-orange-300 underline" onClick={startOver}>
+              <button type="button" className="mt-2 text-sm text-fg-orange underline" onClick={startOver}>
                 {t('investorInvite.startOver')}
               </button>
             )}
@@ -374,7 +374,7 @@ export default function InvestorInvitePage() {
         )}
         <p className="mt-6 text-xs text-gray-500">
           {t('investorInvite.noInvitation')}{' '}
-          <Link className="text-orange-300" to="/join">{t('investorInvite.createCustomerAccount')}</Link>
+          <Link className="text-fg-orange" to="/join">{t('investorInvite.createCustomerAccount')}</Link>
         </p>
       </div>
     </main>

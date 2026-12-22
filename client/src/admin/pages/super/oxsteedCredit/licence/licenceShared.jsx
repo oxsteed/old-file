@@ -81,8 +81,8 @@ export async function downloadLicenceFile(path, filename, params) {
 export function Notices({ notice, error }) {
   return (
     <>
-      {notice && <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-emerald-300">{notice}</p>}
-      {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-red-300">{error}</p>}
+      {notice && <p role="status" className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-sm text-fg-emerald">{notice}</p>}
+      {error && <p role="alert" className="rounded-xl border border-red-500/30 bg-red-500/10 px-3 py-2 text-sm text-fg-red">{error}</p>}
     </>
   );
 }
@@ -106,7 +106,7 @@ export function ActionButton({ onClick, disabled, children, tone = 'default', ty
   const tones = {
     default: 'border-gray-300 dark:border-gray-700 text-gray-700 dark:text-gray-200 hover:bg-gray-100 dark:hover:bg-gray-800',
     primary: 'border-transparent bg-orange-600 text-white hover:bg-orange-500',
-    danger: 'border-red-500/40 text-red-300 hover:bg-red-500/10',
+    danger: 'border-red-500/40 text-fg-red hover:bg-red-500/10',
   };
   return <button type={type} onClick={onClick} disabled={disabled} className={`rounded-lg border px-3 py-1.5 text-xs font-semibold disabled:opacity-50 ${tones[tone]}`}>{children}</button>;
 }

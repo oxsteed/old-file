@@ -22,9 +22,9 @@ function Section({ title, children, className = '' }) {
 
 function Badge({ text, color = 'gray' }) {
   const colors = {
-    green:  'bg-green-500/15 text-green-400 border-green-500/30',
-    orange: 'bg-orange-500/15 text-orange-400 border-orange-500/30',
-    gray:   'bg-gray-700/40 text-gray-400 border-gray-600/30',
+    green:  'bg-green-500/15 text-fg-green-muted border-green-500/30',
+    orange: 'bg-orange-500/15 text-fg-orange-muted border-orange-500/30',
+    gray:   'bg-gray-700/40 text-fg-gray-muted border-gray-600/30',
   };
   return (
     <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium border ${colors[color] || colors.gray}`}>
@@ -39,7 +39,7 @@ function ContextCards({ ctx, t }) {
     <div className="space-y-4 text-sm">
       <div className="flex flex-wrap items-center gap-2">
         <span className="font-semibold text-white">{ctx.name}</span>
-        {ctx.location && <span className="text-gray-400">{ctx.location}</span>}
+        {ctx.location && <span className="text-fg-gray-muted">{ctx.location}</span>}
         <Badge
           text={ctx.isAvailableNow ? t('aiPreview.badgeAvailable') : t('aiPreview.badgeUnavailable')}
           color={ctx.isAvailableNow ? 'green' : 'gray'}
@@ -47,11 +47,11 @@ function ContextCards({ ctx, t }) {
       </div>
       <div>
         <p className="text-xs font-semibold uppercase tracking-widest text-gray-600 mb-1">{t('aiPreview.availabilityLabel')}</p>
-        <pre className="text-xs text-gray-300 whitespace-pre-wrap font-sans bg-black/30 rounded-lg p-3 border border-gray-800">{ctx.availabilitySummary}</pre>
+        <pre className="text-xs text-fg-gray whitespace-pre-wrap font-sans bg-black/30 rounded-lg p-3 border border-gray-800">{ctx.availabilitySummary}</pre>
       </div>
       <div>
         <p className="text-xs font-semibold uppercase tracking-widest text-gray-600 mb-1">{t('aiPreview.skillsLabel')}</p>
-        <ul className="list-disc list-inside text-gray-300 space-y-0.5">
+        <ul className="list-disc list-inside text-fg-gray space-y-0.5">
           {(ctx.skills || []).map(s => (
             <li key={s.skill_name}>{s.skill_name}{s.hourly_rate != null ? `: $${parseFloat(s.hourly_rate).toFixed(0)}/hr` : ''}</li>
           ))}
@@ -62,8 +62,8 @@ function ContextCards({ ctx, t }) {
         {(ctx.faqs || []).length
           ? (ctx.faqs || []).map(f => (
             <div key={f.id} className="mb-2 border-l-2 border-orange-500/40 pl-3">
-              <p className="font-medium text-gray-200">{f.question}</p>
-              <p className="text-gray-400 text-xs mt-0.5">{f.answer}</p>
+              <p className="font-medium text-fg-gray-strong">{f.question}</p>
+              <p className="text-fg-gray-muted text-xs mt-0.5">{f.answer}</p>
             </div>
           ))
           : <p className="text-gray-600 italic">{t('aiPreview.noFAQs')}</p>}
@@ -72,7 +72,7 @@ function ContextCards({ ctx, t }) {
         <p className="text-xs font-semibold uppercase tracking-widest text-gray-600 mb-1">{t('aiPreview.productsLabel')}</p>
         {(ctx.products || []).length
           ? (ctx.products || []).map(p => (
-            <div key={p.id} className="text-gray-300 text-xs mb-1">
+            <div key={p.id} className="text-fg-gray text-xs mb-1">
               {p.name}: ${((p.price_cents || 0) / 100).toFixed(2)}
             </div>
           ))
@@ -81,7 +81,7 @@ function ContextCards({ ctx, t }) {
       <div>
         <p className="text-xs font-semibold uppercase tracking-widest text-gray-600 mb-1">{t('aiPreview.knowledgeLabel')}</p>
         {ctx.aiKnowledge
-          ? <pre className="text-xs text-gray-300 whitespace-pre-wrap font-sans bg-black/30 rounded-lg p-3 border border-gray-800 max-h-48 overflow-y-auto">{ctx.aiKnowledge}</pre>
+          ? <pre className="text-xs text-fg-gray whitespace-pre-wrap font-sans bg-black/30 rounded-lg p-3 border border-gray-800 max-h-48 overflow-y-auto">{ctx.aiKnowledge}</pre>
           : <p className="text-gray-600 italic">{t('aiPreview.noKnowledge')}</p>}
       </div>
     </div>
@@ -205,7 +205,7 @@ export default function AIPreviewPage({ profileType = 'helper' }) {
   if (!user) {
     return (
       <PageShell>
-        <p className="text-gray-400 p-8">{t('auth.signIn')}</p>
+        <p className="text-fg-gray-muted p-8">{t('auth.signIn')}</p>
       </PageShell>
     );
   }
@@ -213,7 +213,7 @@ export default function AIPreviewPage({ profileType = 'helper' }) {
   if (profileType === 'business' && !businessId) {
     return (
       <PageShell>
-        <p className="text-gray-400 p-8">{t('aiPreview.invalidBusiness')}</p>
+        <p className="text-fg-gray-muted p-8">{t('aiPreview.invalidBusiness')}</p>
       </PageShell>
     );
   }
@@ -221,7 +221,7 @@ export default function AIPreviewPage({ profileType = 'helper' }) {
   if (denied) {
     return (
       <PageShell>
-        <p className="text-gray-400 p-8">{t('aiPreview.notAuthorized')}</p>
+        <p className="text-fg-gray-muted p-8">{t('aiPreview.notAuthorized')}</p>
       </PageShell>
     );
   }
@@ -233,7 +233,7 @@ export default function AIPreviewPage({ profileType = 'helper' }) {
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mb-8">
           <div>
             <h1 className="text-2xl font-bold">{t('aiPreview.title')}</h1>
-            <p className="text-sm text-gray-400 mt-1">{t('aiPreview.subtitle')}</p>
+            <p className="text-sm text-fg-gray-muted mt-1">{t('aiPreview.subtitle')}</p>
           </div>
           <div className="flex gap-2">
             <button type="button" onClick={loadContext} className="px-4 py-2 rounded-lg bg-gray-800 border border-gray-600 text-sm" data-track="ui.02b9f89d71.1">
@@ -245,7 +245,7 @@ export default function AIPreviewPage({ profileType = 'helper' }) {
           </div>
         </div>
 
-        {error && <p className="text-red-400 text-sm mb-4">{error}</p>}
+        {error && <p className="text-fg-red-muted text-sm mb-4">{error}</p>}
         {loading && <p className="text-gray-500">{t('common.loading')}</p>}
 
         {!loading && rawContext && (
@@ -255,7 +255,7 @@ export default function AIPreviewPage({ profileType = 'helper' }) {
             </Section>
 
             <Section title={t('aiPreview.sectionPrompt')}>
-              <pre className="text-xs text-gray-400 whitespace-pre-wrap font-mono max-h-64 overflow-y-auto bg-black/40 p-3 rounded-lg border border-gray-800">{promptPreview}</pre>
+              <pre className="text-xs text-fg-gray-muted whitespace-pre-wrap font-mono max-h-64 overflow-y-auto bg-black/40 p-3 rounded-lg border border-gray-800">{promptPreview}</pre>
               <p className="text-xs text-gray-500 mt-2">{t('aiPreview.promptTruncated')}</p>
             </Section>
 
@@ -263,7 +263,7 @@ export default function AIPreviewPage({ profileType = 'helper' }) {
               <p className="text-xs text-gray-500 mb-3">{t('aiPreview.sandboxDisclaimer')}</p>
               <div className="bg-black/30 rounded-xl border border-gray-800 p-4 min-h-[160px] max-h-72 overflow-y-auto mb-3 space-y-2">
                 {messages.map((m, i) => (
-                  <div key={i} className={`text-sm ${m.role === 'user' ? 'text-orange-200' : 'text-gray-300'}`}>
+                  <div key={i} className={`text-sm ${m.role === 'user' ? 'text-fg-orange-strong' : 'text-fg-gray'}`}>
                     <span className="font-semibold text-gray-500">{m.role === 'user' ? t('aiPreview.sandboxYou') : t('aiPreview.sandboxAI')}: </span>
                     {m.content}
                   </div>

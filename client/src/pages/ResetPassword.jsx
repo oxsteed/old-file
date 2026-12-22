@@ -44,7 +44,7 @@ export default function ResetPasswordPage() {
       <main className="flex-1 flex items-center justify-center px-4">
       <div className="w-full max-w-md space-y-6">
         <div className="text-center">
-          <Link to="/" className="text-3xl font-bold text-orange-500">OxSteed</Link>
+          <Link to="/" className="text-3xl font-bold text-fg-orange-muted">OxSteed</Link>
           <h2 className="mt-6 text-2xl font-bold text-[var(--color-text)]">
             {success ? t('resetPassword.successTitle') : t('resetPassword.title')}
           </h2>
@@ -107,9 +107,9 @@ export default function ResetPasswordPage() {
         {success && (
           <div className="text-center">
             <div className="w-16 h-16 mx-auto bg-green-500/10 rounded-full flex items-center justify-center mb-4">
-              <Lock className="w-8 h-8 text-green-500" />
+              <Lock className="w-8 h-8 text-fg-green-muted" />
             </div>
-            <Link to="/login" className="text-orange-500 hover:text-orange-400 text-sm font-medium transition">
+            <Link to="/login" className="text-fg-orange-muted hover:text-fg-orange-muted text-sm font-medium transition">
               {t('resetPassword.goToSignIn')}
             </Link>
           </div>

@@ -53,7 +53,7 @@ export default function BusinessAuditLog() {
   return (
     <div className="p-6">
       <h1 className="mb-1 text-xl font-bold text-white">{t('adminBusinessAudit.title')}</h1>
-      <p className="mb-4 text-sm text-gray-400">{t('adminBusinessAudit.subtitle')}</p>
+      <p className="mb-4 text-sm text-fg-gray-muted">{t('adminBusinessAudit.subtitle')}</p>
 
       <form onSubmit={submit} className="mb-4 flex flex-wrap gap-2">
         <input value={businessId} onChange={(event) => setBusinessId(event.target.value)} placeholder={t('adminBusinessAudit.businessIdPlaceholder')} inputMode="numeric" className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white" />
@@ -65,7 +65,7 @@ export default function BusinessAuditLog() {
       </form>
       <p className="mb-4 text-xs text-gray-500">{t('adminBusinessAudit.prefixHint')}</p>
 
-      {loading && <p className="text-gray-400">{t('common.loading')}</p>}
+      {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
       {loadError && !loading && (
         <AdminErrorState message={serverErrorMessage(loadError, t('adminBusinessAudit.loadFailed'))} onRetry={reload} />
       )}
@@ -81,14 +81,14 @@ export default function BusinessAuditLog() {
             <div key={row.id} className="rounded-xl border border-slate-800 bg-slate-900 p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="font-semibold text-white">{row.action}</span>
-                <span className="text-xs text-gray-400">{adminDateTime(row.created_at)}</span>
+                <span className="text-xs text-fg-gray-muted">{adminDateTime(row.created_at)}</span>
               </div>
-              <p className="mt-1 text-sm text-gray-400">
+              <p className="mt-1 text-sm text-fg-gray-muted">
                 {row.target_type ? `${row.target_type}:${row.target_id}` : ''}
                 {row.actor_role ? ` · ${row.actor_role}` : ''}
               </p>
               {(row.before_state || row.after_state) && (
-                <pre className="mt-2 overflow-x-auto rounded bg-slate-800 p-2 text-xs text-gray-300">
+                <pre className="mt-2 overflow-x-auto rounded bg-slate-800 p-2 text-xs text-fg-gray">
                   {JSON.stringify({ before: row.before_state, after: row.after_state }, null, 2)}
                 </pre>
               )}

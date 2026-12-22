@@ -50,7 +50,7 @@ export default function InvestDirectoryPage() {
     <PageShell>
       <div className="mx-auto max-w-5xl px-4 py-8">
         <h1 className="text-2xl font-bold text-white">{t('invest.directory.title')}</h1>
-        <p className="mt-2 text-sm text-gray-400 leading-relaxed">{t('invest.directory.intro')}</p>
+        <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{t('invest.directory.intro')}</p>
 
         {!projection && loading ? <InvestLoading label={t('invest.common.loading')} /> : null}
 
@@ -65,7 +65,7 @@ export default function InvestDirectoryPage() {
             {/* Slice 5g, 732: planned participation explanation. */}
             <section className="rounded-2xl border border-gray-700 bg-gray-900 p-5">
               <h2 className="text-base font-semibold text-white">{t('invest.directory.participation.title')}</h2>
-              <ul className="mt-3 flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-gray-300">
+              <ul className="mt-3 flex list-disc flex-col gap-2 pl-5 text-sm leading-relaxed text-fg-gray">
                 <li>{t('invest.directory.participation.creditOnly')}</li>
                 <li>{t('invest.directory.participation.structure')}</li>
                 <li>{t('invest.directory.participation.pending')}</li>
@@ -73,7 +73,7 @@ export default function InvestDirectoryPage() {
               </ul>
             </section>
             <div className="flex flex-wrap items-center gap-3">
-              <label htmlFor="invest-sort" className="text-sm font-medium text-gray-200">
+              <label htmlFor="invest-sort" className="text-sm font-medium text-fg-gray-strong">
                 {t('invest.directory.sort.label')}
               </label>
               <select
@@ -109,32 +109,32 @@ export default function InvestDirectoryPage() {
                       <div className="flex flex-wrap items-start justify-between gap-3">
                         <div>
                           <h2 className="text-lg font-semibold text-white">{opportunity.title}</h2>
-                          <p className="mt-1 text-sm text-gray-300">
+                          <p className="mt-1 text-sm text-fg-gray">
                             {opportunity.entityName || t('invest.directory.entityUnknown')}
                             {opportunity.entityActivity ? ` (${opportunity.entityActivity})` : ''}
                             {opportunity.entityLocation ? ` - ${opportunity.entityLocation}` : ''}
                           </p>
-                          <p className="mt-2 text-sm text-gray-400 leading-relaxed">{opportunity.purpose}</p>
+                          <p className="mt-2 text-sm text-fg-gray-muted leading-relaxed">{opportunity.purpose}</p>
                         </div>
-                        <span className="rounded-full bg-gray-800 px-3 py-1 text-xs font-semibold text-gray-200">
+                        <span className="rounded-full bg-gray-800 px-3 py-1 text-xs font-semibold text-fg-gray-strong">
                           {opportunityStatusLabel(opportunity.status, t)}
                         </span>
                       </div>
                       <dl className="mt-4 grid grid-cols-2 gap-3 text-sm sm:grid-cols-4">
                         <div>
-                          <dt className="text-gray-400">{t('invest.directory.card.target')}</dt>
+                          <dt className="text-fg-gray-muted">{t('invest.directory.card.target')}</dt>
                           <dd className="mt-1 font-semibold text-white">{formatInvestCents(opportunity.targetCents, 'USD')}</dd>
                         </div>
                         <div>
-                          <dt className="text-gray-400">{t('invest.directory.card.minimum')}</dt>
+                          <dt className="text-fg-gray-muted">{t('invest.directory.card.minimum')}</dt>
                           <dd className="mt-1 font-semibold text-white">{formatInvestCents(opportunity.minimumCents, 'USD')}</dd>
                         </div>
                         <div>
-                          <dt className="text-gray-400">{t('invest.directory.card.deadline')}</dt>
+                          <dt className="text-fg-gray-muted">{t('invest.directory.card.deadline')}</dt>
                           <dd className="mt-1 font-semibold text-white">{formatInvestDate(opportunity.deadlineAt) || t('invest.common.notSet')}</dd>
                         </div>
                         <div>
-                          <dt className="text-gray-400">{t('invest.directory.card.structure')}</dt>
+                          <dt className="text-fg-gray-muted">{t('invest.directory.card.structure')}</dt>
                           <dd className="mt-1 font-semibold text-white">{t('invest.common.structure.revenueShare')}</dd>
                         </div>
                       </dl>
@@ -142,17 +142,17 @@ export default function InvestDirectoryPage() {
                         <div className="h-2 w-full overflow-hidden rounded-full bg-gray-800" aria-hidden="true">
                           <div className="h-2 rounded-full bg-orange-500" style={{ width: `${progress.percent}%` }} />
                         </div>
-                        <p className="mt-2 text-xs text-gray-400">
+                        <p className="mt-2 text-xs text-fg-gray-muted">
                           {t('invest.directory.card.progress', { percent: progress.percent })}
                         </p>
-                        <p className="mt-1 text-xs text-gray-400">
+                        <p className="mt-1 text-xs text-fg-gray-muted">
                           {t('invest.directory.card.committed', {
                             reserved: formatInvestCents(progress.reservedCents, 'USD'),
                             completed: formatInvestCents(progress.completedCents, 'USD'),
                           })}
                         </p>
                       </div>
-                      <p className="mt-3 text-xs text-amber-200/90 leading-relaxed">{t('invest.common.riskNotice')}</p>
+                      <p className="mt-3 text-xs text-fg-amber-strong/90 leading-relaxed">{t('invest.common.riskNotice')}</p>
                       <div className="mt-4">
                         <Link
                           to={`/invest/opportunities/${opportunity.id}`}

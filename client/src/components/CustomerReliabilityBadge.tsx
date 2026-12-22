@@ -52,17 +52,17 @@ const CustomerReliabilityBadge: React.FC<CustomerReliabilityBadgeProps> = ({
   const getBadgeColor = () => {
     switch (reliability.reliabilityLevel) {
       case 'excellent':
-        return 'bg-green-900/40 border-green-700/40 text-green-200';
+        return 'bg-green-900/40 border-green-700/40 text-fg-green-strong';
       case 'good':
-        return 'bg-emerald-900/40 border-emerald-700/40 text-emerald-200';
+        return 'bg-emerald-900/40 border-emerald-700/40 text-fg-emerald-strong';
       case 'fair':
-        return 'bg-blue-900/40 border-blue-700/40 text-blue-200';
+        return 'bg-blue-900/40 border-blue-700/40 text-fg-blue-strong';
       case 'caution':
-        return 'bg-yellow-900/40 border-yellow-700/40 text-yellow-200';
+        return 'bg-yellow-900/40 border-yellow-700/40 text-fg-yellow-strong';
       case 'warning':
-        return 'bg-red-900/40 border-red-700/40 text-red-200';
+        return 'bg-red-900/40 border-red-700/40 text-fg-red-strong';
       default:
-        return 'bg-gray-800 border-gray-700 text-gray-300';
+        return 'bg-gray-800 border-gray-700 text-fg-gray';
     }
   };
 
@@ -111,13 +111,13 @@ const CustomerReliabilityBadge: React.FC<CustomerReliabilityBadgeProps> = ({
         </button>
 
         {showTooltip && (
-          <div className="absolute bottom-full start-0 mb-2 bg-gray-950 border border-gray-700 rounded-lg p-3 text-xs text-gray-300 z-10 whitespace-nowrap">
+          <div className="absolute bottom-full start-0 mb-2 bg-gray-950 border border-gray-700 rounded-lg p-3 text-xs text-fg-gray z-10 whitespace-nowrap">
             <div className="font-semibold text-white mb-1">{getLabel()}</div>
             <div className="space-y-0.5">
               <div>{t('customerReliability.completionRate')}: {reliability.completionRate}%</div>
               <div>{t('customerReliability.cancellationRate')}: {reliability.cancellationRate}%</div>
               {reliability.cancellationPattern && (
-                <div className="text-gray-400 italic">{reliability.cancellationPattern}</div>
+                <div className="text-fg-gray-muted italic">{reliability.cancellationPattern}</div>
               )}
             </div>
           </div>
@@ -133,7 +133,7 @@ const CustomerReliabilityBadge: React.FC<CustomerReliabilityBadgeProps> = ({
       {getIcon()}
       <div>
         <p className="font-semibold text-xs">{getLabel()}</p>
-        <p className="text-[10px] text-gray-400">
+        <p className="text-[10px] text-fg-gray-muted">
           {reliability.completionRate}% {t('customerReliability.completion')}
         </p>
       </div>

@@ -50,19 +50,19 @@ const CATEGORY_META = {
 const STATUS_META = {
   live_revenue: {
     labelKey: 'superMoney.statusLive',
-    className: 'border-emerald-500/30 bg-emerald-500/12 text-emerald-300',
+    className: 'border-emerald-500/30 bg-emerald-500/12 text-fg-emerald',
   },
   volume_only: {
     labelKey: 'superMoney.statusVolume',
-    className: 'border-sky-500/30 bg-sky-500/12 text-sky-300',
+    className: 'border-sky-500/30 bg-sky-500/12 text-fg-sky',
   },
   partner_payout_flow: {
     labelKey: 'superMoney.statusPartner',
-    className: 'border-amber-500/30 bg-amber-500/12 text-amber-300',
+    className: 'border-amber-500/30 bg-amber-500/12 text-fg-amber',
   },
   configured_program_economics: {
     labelKey: 'superMoney.statusConfigured',
-    className: 'border-fuchsia-500/30 bg-fuchsia-500/12 text-fuchsia-300',
+    className: 'border-fuchsia-500/30 bg-fuchsia-500/12 text-fg-fuchsia',
   },
 };
 
@@ -103,8 +103,8 @@ function SummaryCard({ icon: Icon, label, value, hint, tone = 'text-white', tren
         {trend ? (
           <div className={`inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold ${
             trend >= 0
-              ? 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300'
-              : 'border-red-500/30 bg-red-500/10 text-red-300'
+              ? 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald'
+              : 'border-red-500/30 bg-red-500/10 text-fg-red'
           }`}>
             {trend >= 0 ? <ArrowUpRight className="h-3.5 w-3.5" /> : <ArrowDownRight className="h-3.5 w-3.5" />}
             {formatPercent(trend)}
@@ -149,11 +149,11 @@ function ChannelCard({ channel }) {
         </div>
         <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/55 dark:bg-gray-900/55 p-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{t('superMoney.colPipeline')}</p>
-          <p className="mt-2 text-lg font-semibold text-amber-300">{formatMoneyFromCents(channel.pendingCents)}</p>
+          <p className="mt-2 text-lg font-semibold text-fg-amber">{formatMoneyFromCents(channel.pendingCents)}</p>
         </div>
         <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white/55 dark:bg-gray-900/55 p-3">
           <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-gray-500">{t('superMoney.colRefunds')}</p>
-          <p className="mt-2 text-lg font-semibold text-red-300">{formatMoneyFromCents(channel.refundsCents)}</p>
+          <p className="mt-2 text-lg font-semibold text-fg-red">{formatMoneyFromCents(channel.refundsCents)}</p>
         </div>
       </div>
 
@@ -247,12 +247,12 @@ export default function MoneyPage() {
   const summary = payload?.summary || {};
 
   return (
-    <div className="min-h-full bg-[#07090d] px-4 py-6 text-gray-100 sm:px-6 lg:px-8">
+    <div className="min-h-full bg-[#07090d] px-4 py-6 text-fg-gray-strong sm:px-6 lg:px-8">
       <div className="mx-auto flex w-full max-w-7xl flex-col gap-6">
         <section className="overflow-hidden rounded-[34px] border border-gray-200 dark:border-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(249,115,22,0.22),_transparent_32%),radial-gradient(circle_at_top_right,_rgba(16,185,129,0.16),_transparent_28%),#0d1016] p-6 lg:p-8">
           <div className="flex flex-col gap-6 xl:flex-row xl:items-end xl:justify-between">
             <div className="max-w-3xl">
-              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-orange-500/25 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-orange-200">
+              <div className="mb-4 inline-flex items-center gap-2 rounded-full border border-orange-500/25 bg-orange-500/10 px-3 py-1 text-xs font-semibold uppercase tracking-[0.22em] text-fg-orange-strong">
                 <Sparkles className="h-3.5 w-3.5" />
                 {t('superMoney.badge')}
               </div>
@@ -290,7 +290,7 @@ export default function MoneyPage() {
         </section>
 
         {error ? (
-          <div className="rounded-[26px] border border-red-500/30 bg-red-500/10 px-5 py-4 text-sm text-red-200">
+          <div className="rounded-[26px] border border-red-500/30 bg-red-500/10 px-5 py-4 text-sm text-fg-red-strong">
             {error}
           </div>
         ) : null}
@@ -315,21 +315,21 @@ export default function MoneyPage() {
             label={t('superMoney.summaryGmv')}
             value={loading ? '...' : formatMoneyFromCents(summary.gmvPeriodCents)}
             hint={t('superMoney.summaryGmvHint')}
-            tone="text-sky-300"
+            tone="text-fg-sky"
           />
           <SummaryCard
             icon={Layers}
             label={t('superMoney.summaryPipeline')}
             value={loading ? '...' : formatMoneyFromCents(summary.pipelineCents)}
             hint={t('superMoney.summaryPipelineHint')}
-            tone="text-amber-300"
+            tone="text-fg-amber"
           />
           <SummaryCard
             icon={Shield}
             label={t('superMoney.summaryOutflow')}
             value={loading ? '...' : formatMoneyFromCents(summary.outflowsLifetimeCents)}
             hint={t('superMoney.summaryOutflowHint')}
-            tone="text-red-300"
+            tone="text-fg-red"
           />
         </section>
 
@@ -499,7 +499,7 @@ export default function MoneyPage() {
                         </p>
                       </div>
 
-                      <div className={`text-right text-lg font-semibold ${positive ? 'text-emerald-300' : 'text-red-300'}`}>
+                      <div className={`text-right text-lg font-semibold ${positive ? 'text-fg-emerald' : 'text-fg-red'}`}>
                         {positive ? '+' : '-'}
                         {formatMoneyFromCents(Math.abs(Number(item.amount_cents) || 0))}
                       </div>

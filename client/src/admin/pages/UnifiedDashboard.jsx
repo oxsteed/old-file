@@ -526,7 +526,7 @@ export default function UnifiedDashboard() {
 
   return (
     <div className="flex min-h-full">
-      <nav aria-label={t(`${K}.nav.label`)} className="hidden w-60 shrink-0 border-r border-gray-200 bg-gray-900 p-3 text-gray-300 md:block dark:border-gray-800">
+      <nav aria-label={t(`${K}.nav.label`)} className="hidden w-60 shrink-0 border-r border-gray-200 bg-gray-900 p-3 text-fg-gray md:block dark:border-gray-800">
         <Link to="/admin/unified-dashboard" className={`mb-1 flex items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold hover:bg-gray-800 hover:text-white ${isHome ? 'bg-gray-800 text-white' : ''}`}>
           <span>{t(`${K}.nav.dashboard`)}</span>
           {accessCount > 0 ? <span className="rounded-full bg-red-600 px-2 py-0.5 text-[11px] font-bold text-white">{accessCount}</span> : null}

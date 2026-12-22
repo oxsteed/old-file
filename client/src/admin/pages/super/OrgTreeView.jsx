@@ -65,7 +65,7 @@ function TreeNode({ node, depth, ancestors, expandCmd, forceOpen }) {
         {hasKids ? (
           <button
             onClick={() => setOpen((o) => !o)}
-            className="text-gray-500 hover:text-gray-300 flex-shrink-0"
+            className="text-gray-500 hover:text-fg-gray flex-shrink-0"
             aria-label={isOpen ? t('adminOrgChart.collapse') : t('adminOrgChart.expand')}
             aria-expanded={isOpen}
           >
@@ -81,7 +81,7 @@ function TreeNode({ node, depth, ancestors, expandCmd, forceOpen }) {
         />
         <div className="min-w-0 flex-1">
           <div className="flex items-center gap-2 min-w-0">
-            {node.is_csuite && <Crown size={12} className="text-yellow-400 flex-shrink-0" />}
+            {node.is_csuite && <Crown size={12} className="text-fg-yellow-muted flex-shrink-0" />}
             <span className="text-white text-sm font-medium truncate">{node.name}</span>
             <span className="text-[10px] text-gray-500 flex-shrink-0">
               {t('adminOrgChart.level', { level: node.seniority_level })}
@@ -97,18 +97,18 @@ function TreeNode({ node, depth, ancestors, expandCmd, forceOpen }) {
                     className="w-4 h-4 rounded-full object-cover inline"
                   />
                 ) : (
-                  <span className="w-4 h-4 rounded-full bg-gray-700 text-gray-300 text-[8px] font-semibold inline-flex items-center justify-center">
+                  <span className="w-4 h-4 rounded-full bg-gray-700 text-fg-gray text-[8px] font-semibold inline-flex items-center justify-center">
                     {initials}
                   </span>
                 )}
-                <span className="text-gray-400">{personName(assignee)}</span>
+                <span className="text-fg-gray-muted">{personName(assignee)}</span>
               </span>
             ) : (
               <span className="inline-flex items-center gap-1 text-gray-600">
                 <UserX size={11} /> {t('adminOrgChart.vacant')}
                 <Link
                   to="/admin/corporate/assignments"
-                  className="ml-1 inline-flex items-center gap-0.5 text-orange-400 hover:text-orange-300 font-medium"
+                  className="ml-1 inline-flex items-center gap-0.5 text-fg-orange-muted hover:text-fg-orange font-medium"
                   onClick={(e) => e.stopPropagation()}
                 >
                   <UserPlus size={11} /> {t('adminOrgChart.assign')}
@@ -178,7 +178,7 @@ export default function OrgTreeView({ titles }) {
   if (!roots.length && !searching) {
     return (
       <div className="bg-gray-900 border border-gray-800 rounded-xl p-10 text-center">
-        <p className="text-gray-300 font-medium mb-1">{t('adminOrgChart.emptyTitle')}</p>
+        <p className="text-fg-gray font-medium mb-1">{t('adminOrgChart.emptyTitle')}</p>
         <p className="text-gray-500 text-sm">{t('adminOrgChart.emptyBody')}</p>
       </div>
     );
@@ -200,13 +200,13 @@ export default function OrgTreeView({ titles }) {
         </div>
         <div className="flex items-center gap-2">
           <div className="relative">
-            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-gray-400 pointer-events-none" />
+            <Search size={14} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-fg-gray-muted pointer-events-none" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder={t('adminOrgChart.searchPlaceholder')}
-              className="pl-8 pr-3 py-1.5 text-sm rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder:text-gray-400 w-44 sm:w-52"
+              className="pl-8 pr-3 py-1.5 text-sm rounded-lg bg-gray-100 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 text-gray-900 dark:text-white placeholder:text-fg-gray-muted w-44 sm:w-52"
             />
           </div>
           <button

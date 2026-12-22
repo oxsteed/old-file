@@ -25,7 +25,7 @@ const FAQItem: React.FC<{ faq: FAQ; isOpen: boolean; onToggle: () => void }> = (
     >
       <span className="text-sm font-medium text-white">{faq.question}</span>
       <ChevronDown
-        className={`w-4 h-4 text-gray-400 flex-shrink-0 transition-transform duration-300 ${
+        className={`w-4 h-4 text-fg-gray-muted flex-shrink-0 transition-transform duration-300 ${
           isOpen ? 'rotate-180' : ''
         }`}
         aria-hidden="true"
@@ -46,7 +46,7 @@ const FAQItem: React.FC<{ faq: FAQ; isOpen: boolean; onToggle: () => void }> = (
     >
       <div className="min-h-0 overflow-hidden">
         <div className="px-4 py-3.5 bg-gray-900/50 border-t border-gray-700/50">
-          <p className="text-sm text-gray-300 leading-relaxed">{faq.answer}</p>
+          <p className="text-sm text-fg-gray leading-relaxed">{faq.answer}</p>
         </div>
       </div>
     </div>

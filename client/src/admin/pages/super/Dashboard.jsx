@@ -50,10 +50,10 @@ function SectionHeading({ children }) {
 function AlertCard({ icon: Icon, title, detail, to, color = 'red' }) {
   const { t } = useTranslation();
   const colors = {
-    red:    { bg: 'bg-red-500/10',    border: 'border-red-500/25',    icon: 'text-red-600 dark:text-red-400',    link: 'text-red-600 dark:text-red-400 hover:text-red-300'    },
-    yellow: { bg: 'bg-yellow-500/10', border: 'border-yellow-500/25', icon: 'text-yellow-600 dark:text-yellow-400', link: 'text-yellow-600 dark:text-yellow-400 hover:text-yellow-300' },
-    indigo: { bg: 'bg-indigo-500/10', border: 'border-indigo-500/25', icon: 'text-indigo-600 dark:text-indigo-400', link: 'text-indigo-600 dark:text-indigo-400 hover:text-indigo-300' },
-    orange: { bg: 'bg-orange-500/10', border: 'border-orange-500/25', icon: 'text-orange-600 dark:text-orange-400', link: 'text-orange-600 dark:text-orange-400 hover:text-orange-300' },
+    red:    { bg: 'bg-red-500/10',    border: 'border-red-500/25',    icon: 'text-red-600 dark:text-red-400',    link: 'text-red-600 dark:text-red-400 hover:text-fg-red'    },
+    yellow: { bg: 'bg-yellow-500/10', border: 'border-yellow-500/25', icon: 'text-yellow-600 dark:text-yellow-400', link: 'text-yellow-600 dark:text-yellow-400 hover:text-fg-yellow' },
+    indigo: { bg: 'bg-indigo-500/10', border: 'border-indigo-500/25', icon: 'text-indigo-600 dark:text-indigo-400', link: 'text-indigo-600 dark:text-indigo-400 hover:text-fg-indigo' },
+    orange: { bg: 'bg-orange-500/10', border: 'border-orange-500/25', icon: 'text-orange-600 dark:text-orange-400', link: 'text-orange-600 dark:text-orange-400 hover:text-fg-orange' },
   };
   const c = colors[color] || colors.red;
   return (
@@ -474,7 +474,7 @@ export default function SuperDashboard() {
         <section>
           <div className="flex items-center justify-between gap-3">
             <SectionHeading>{t('superDashboard.securityIncidents')}</SectionHeading>
-            {incidents.length > 0 && <span className="mb-3 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-xs font-semibold text-red-300">{t('superDashboard.incidentsOpen', { count: incidents.length })}</span>}
+            {incidents.length > 0 && <span className="mb-3 rounded-full border border-red-500/30 bg-red-500/10 px-2.5 py-1 text-xs font-semibold text-fg-red">{t('superDashboard.incidentsOpen', { count: incidents.length })}</span>}
           </div>
           <div className="bg-white dark:bg-[#111318] border border-gray-200 dark:border-gray-800 rounded-2xl p-4 sm:p-5">
             {incidentLoading && <div className="flex items-center justify-center py-6"><Loader2 size={18} className="animate-spin text-gray-600" /></div>}
@@ -486,7 +486,7 @@ export default function SuperDashboard() {
                   <div key={incident.id} className="rounded-xl border border-red-500/20 bg-red-500/5 p-3 sm:p-4">
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                       <div className="flex min-w-0 items-start gap-3">
-                        <AlertTriangle size={17} className="mt-0.5 shrink-0 text-red-400" />
+                        <AlertTriangle size={17} className="mt-0.5 shrink-0 text-fg-red-muted" />
                         <div className="min-w-0">
                           <p className="text-sm font-semibold text-gray-900 dark:text-white">{incident.type}</p>
                           <p className="mt-1 text-sm text-gray-700 dark:text-gray-300">{incident.message}</p>
@@ -494,8 +494,8 @@ export default function SuperDashboard() {
                         </div>
                       </div>
                       <div className="flex shrink-0 gap-2 sm:pt-0.5">
-                        {!incident.acknowledgedAt && <button type="button" onClick={() => acknowledgeIncident(incident.id)} disabled={incidentActionId === incident.id} className="rounded-lg border border-yellow-500/30 px-2.5 py-1.5 text-xs font-semibold text-yellow-300 hover:bg-yellow-500/10 disabled:opacity-50">{t('superDashboard.acknowledge')}</button>}
-                        <button type="button" onClick={() => setResolveTarget(incident.id)} disabled={incidentActionId === incident.id} className="rounded-lg border border-emerald-500/30 px-2.5 py-1.5 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/10 disabled:opacity-50">{t('superDashboard.resolve')}</button>
+                        {!incident.acknowledgedAt && <button type="button" onClick={() => acknowledgeIncident(incident.id)} disabled={incidentActionId === incident.id} className="rounded-lg border border-yellow-500/30 px-2.5 py-1.5 text-xs font-semibold text-fg-yellow hover:bg-yellow-500/10 disabled:opacity-50">{t('superDashboard.acknowledge')}</button>}
+                        <button type="button" onClick={() => setResolveTarget(incident.id)} disabled={incidentActionId === incident.id} className="rounded-lg border border-emerald-500/30 px-2.5 py-1.5 text-xs font-semibold text-fg-emerald hover:bg-emerald-500/10 disabled:opacity-50">{t('superDashboard.resolve')}</button>
                       </div>
                     </div>
                   </div>
@@ -532,12 +532,12 @@ export default function SuperDashboard() {
             <SectionHeading>{t('superDashboard.geoDistribution')}</SectionHeading>
             <div className="bg-white dark:bg-[#111318] border border-gray-200 dark:border-gray-800 rounded-2xl p-4 sm:p-5 space-y-5">
               <div>
-                <p className="text-xs font-medium text-gray-400 mb-3">{t('superDashboard.topCitiesUsers')}</p>
+                <p className="text-xs font-medium text-fg-gray-muted mb-3">{t('superDashboard.topCitiesUsers')}</p>
                 <GeoTable rows={geo.userGeo} loading={geoLoading} label={t('superDashboard.geoUsers')} />
               </div>
               {geo.jobGeo?.length > 0 && (
                 <div>
-                  <p className="text-xs font-medium text-gray-400 mb-3">{t('superDashboard.topCitiesJobs')}</p>
+                  <p className="text-xs font-medium text-fg-gray-muted mb-3">{t('superDashboard.topCitiesJobs')}</p>
                   <GeoTable rows={geo.jobGeo} loading={geoLoading} label={t('superDashboard.geoJobs')} />
                 </div>
               )}

@@ -35,8 +35,8 @@ const RatingDistribution: React.FC<{ reviews: Review[] }> = ({ reviews }) => {
     <div className="space-y-1.5" aria-label={t('helperProfile.reviews.ratingDistribution')}>
       {dist.map(({ star, count }) => (
         <div key={star} className="flex items-center gap-2 text-xs">
-          <span className="text-gray-400 w-3 text-end">{star}</span>
-          <svg className="w-3 h-3 text-orange-400 flex-shrink-0" viewBox="0 0 20 20" aria-hidden="true">
+          <span className="text-fg-gray-muted w-3 text-end">{star}</span>
+          <svg className="w-3 h-3 text-fg-orange-muted flex-shrink-0" viewBox="0 0 20 20" aria-hidden="true">
             <path
               fill="currentColor"
               d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z"
@@ -78,7 +78,7 @@ const ReviewCard: React.FC<{ review: Review }> = ({ review }) => {
               className="w-9 h-9 rounded-full bg-gray-700 flex items-center justify-center flex-shrink-0"
               aria-hidden="true"
             >
-              <span className="text-gray-400 text-sm font-semibold">
+              <span className="text-fg-gray-muted text-sm font-semibold">
                 {review.authorName[0]}
               </span>
             </div>
@@ -88,7 +88,7 @@ const ReviewCard: React.FC<{ review: Review }> = ({ review }) => {
               <p className="text-sm font-medium text-white">{review.authorName}</p>
               {review.verified && (
                 <CheckCircle2
-                  className="w-3.5 h-3.5 text-emerald-400"
+                  className="w-3.5 h-3.5 text-fg-emerald-muted"
                   aria-label={t('helperProfile.reviews.verifiedPurchase')}
                 />
               )}
@@ -100,10 +100,10 @@ const ReviewCard: React.FC<{ review: Review }> = ({ review }) => {
       </header>
 
       {/* Service used */}
-      <p className="text-xs text-brand-400 font-medium">{review.serviceUsed}</p>
+      <p className="text-xs text-fg-brand-muted font-medium">{review.serviceUsed}</p>
 
       {/* Review body */}
-      <p className="text-sm text-gray-300 leading-relaxed">{review.content}</p>
+      <p className="text-sm text-fg-gray leading-relaxed">{review.content}</p>
 
       {/* Helpful */}
       <footer className="flex items-center justify-between pt-1">
@@ -118,7 +118,7 @@ const ReviewCard: React.FC<{ review: Review }> = ({ review }) => {
         {review.helperReply && (
           <button
             onClick={() => setReplyOpen((p) => !p)}
-            className="inline-flex items-center gap-1 text-xs text-brand-400 hover:text-brand-300 transition-colors"
+            className="inline-flex items-center gap-1 text-xs text-fg-brand-muted hover:text-fg-brand transition-colors"
             aria-expanded={replyOpen}
             aria-controls={`reply-${review.id}`} data-track="ui.2509da2f14.1"
           >
@@ -139,8 +139,8 @@ const ReviewCard: React.FC<{ review: Review }> = ({ review }) => {
           id={`reply-${review.id}`}
           className="mt-1 ps-3 border-s-2 border-brand-500/50 space-y-1"
         >
-          <p className="text-xs font-semibold text-brand-400">{t('helperProfile.reviews.responseFromHelper')}</p>
-          <p className="text-xs text-gray-400 leading-relaxed">{review.helperReply.content}</p>
+          <p className="text-xs font-semibold text-fg-brand-muted">{t('helperProfile.reviews.responseFromHelper')}</p>
+          <p className="text-xs text-fg-gray-muted leading-relaxed">{review.helperReply.content}</p>
           <p className="text-xs text-gray-600">{formatReviewDate(review.helperReply.date)}</p>
         </div>
       )}
@@ -169,13 +169,13 @@ const ReviewsSection: React.FC<ReviewsSectionProps> = ({
       {!hasReviews ? (
         <div className="mb-6 p-5 bg-gray-800/40 rounded-xl border border-gray-700/50 flex items-start gap-4">
           <div className="w-11 h-11 rounded-full bg-gray-900 border border-gray-700 flex items-center justify-center flex-shrink-0">
-            <MessageSquare className="w-5 h-5 text-brand-400" aria-hidden="true" />
+            <MessageSquare className="w-5 h-5 text-fg-brand-muted" aria-hidden="true" />
           </div>
           <div>
             <p className="text-sm font-semibold text-white">
               {t('helperProfile.reviews.noVerifiedYet')}
             </p>
-            <p className="text-sm text-gray-400 leading-relaxed mt-1">
+            <p className="text-sm text-fg-gray-muted leading-relaxed mt-1">
               {t('helperProfile.reviews.noVerifiedYetSub')}
             </p>
           </div>
@@ -203,7 +203,7 @@ const ReviewsSection: React.FC<ReviewsSectionProps> = ({
       {hasReviews && reviews.length > INITIAL_DISPLAY && (
         <button
           onClick={() => setShowAll((p) => !p)}
-          className="mt-4 w-full py-2.5 rounded-xl border border-gray-700 text-sm text-gray-300 hover:bg-gray-800 hover:text-white transition-colors flex items-center justify-center gap-2"
+          className="mt-4 w-full py-2.5 rounded-xl border border-gray-700 text-sm text-fg-gray hover:bg-gray-800 hover:text-white transition-colors flex items-center justify-center gap-2"
           aria-expanded={showAll} data-track="ui.2509da2f14.2"
         >
           {showAll ? (

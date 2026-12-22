@@ -116,11 +116,11 @@ export default function MyQuotesPage() {
         {loading ? (
           <p className="text-sm mt-6">{t('common.loading')}</p>
         ) : failed ? (
-          <p role="alert" className="text-sm mt-6 text-red-300">{t('myQuotes.loadFailed')}</p>
+          <p role="alert" className="text-sm mt-6 text-fg-red">{t('myQuotes.loadFailed')}</p>
         ) : requests.length === 0 ? (
           <div className="mt-6">
             <p className="text-sm text-muted">{t('myQuotes.empty')}</p>
-            <Link to="/request-quote" className="text-sm text-orange-400 underline mt-2 inline-block">
+            <Link to="/request-quote" className="text-sm text-fg-orange-muted underline mt-2 inline-block">
               {t('myQuotes.requestQuote')}
             </Link>
           </div>
@@ -213,9 +213,9 @@ export default function MyQuotesPage() {
                     <div className="min-w-0 flex-1">
                       <div className="flex flex-wrap items-center gap-2">
                         <h2 className="font-semibold">{r.service_category || t('myQuotes.untitledRequest')}</h2>
-                        <span className="text-xs px-2 py-0.5 rounded bg-gray-800 text-gray-300">{statusLabel(t, r.status)}</span>
+                        <span className="text-xs px-2 py-0.5 rounded bg-gray-800 text-fg-gray">{statusLabel(t, r.status)}</span>
                         {r.deadline_passed && (
-                          <span className="text-xs px-2 py-0.5 rounded bg-red-900/40 text-red-300">
+                          <span className="text-xs px-2 py-0.5 rounded bg-red-900/40 text-fg-red">
                             {t('myQuotes.deadlinePassed')}
                           </span>
                         )}
@@ -235,7 +235,7 @@ export default function MyQuotesPage() {
                     </div>
                     <Link
                       to={`/direct/quotes/${r.id}`}
-                      className="text-sm text-orange-400 underline shrink-0"
+                      className="text-sm text-fg-orange-muted underline shrink-0"
                     >
                       {t('myQuotes.view')}
                     </Link>

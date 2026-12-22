@@ -113,7 +113,7 @@ const DisputeSubmissionModal: React.FC<DisputeSubmissionModalProps> = ({
         {/* Header */}
         <div className="sticky top-0 px-6 py-4 border-b border-gray-800 flex items-center justify-between bg-gray-900/95">
           <h2 className="text-lg font-semibold text-white flex items-center gap-2">
-            <AlertTriangle className="w-5 h-5 text-amber-500" />
+            <AlertTriangle className="w-5 h-5 text-fg-amber-muted" />
             {t('dispute.submitTitle')}
           </h2>
           <button
@@ -121,7 +121,7 @@ const DisputeSubmissionModal: React.FC<DisputeSubmissionModalProps> = ({
             className="p-1 hover:bg-gray-800 rounded-lg transition-colors"
             aria-label={t('common.close')} data-track-private
           >
-            <X className="w-5 h-5 text-gray-400" />
+            <X className="w-5 h-5 text-fg-gray-muted" />
           </button>
         </div>
 
@@ -130,7 +130,7 @@ const DisputeSubmissionModal: React.FC<DisputeSubmissionModalProps> = ({
           {/* Job info */}
           {jobData?.data && (
             <div className="bg-gray-800/50 border border-gray-700 rounded-lg p-4">
-              <p className="text-sm text-gray-400 mb-1">{t('dispute.jobInfo')}</p>
+              <p className="text-sm text-fg-gray-muted mb-1">{t('dispute.jobInfo')}</p>
               <p className="text-white font-semibold">{jobData.data.title}</p>
             </div>
           )}
@@ -139,7 +139,7 @@ const DisputeSubmissionModal: React.FC<DisputeSubmissionModalProps> = ({
           <div>
             <label className="block text-sm font-semibold text-white mb-3">
               {t('dispute.reasonLabel')}
-              <span className="text-red-500 ms-1">*</span>
+              <span className="text-fg-red-muted ms-1">*</span>
             </label>
             <div className="space-y-2">
               {DISPUTE_REASONS.map((reason) => (
@@ -153,9 +153,9 @@ const DisputeSubmissionModal: React.FC<DisputeSubmissionModalProps> = ({
                     value={reason}
                     checked={selectedReason === reason}
                     onChange={(e) => setSelectedReason(e.target.value)}
-                    className="w-4 h-4 text-brand-500" data-track-private
+                    className="w-4 h-4 text-fg-brand-muted" data-track-private
                   />
-                  <span className="text-sm text-gray-300">
+                  <span className="text-sm text-fg-gray">
                     {t(`dispute.reason.${reason}`)}
                   </span>
                 </label>
@@ -167,7 +167,7 @@ const DisputeSubmissionModal: React.FC<DisputeSubmissionModalProps> = ({
           <div>
             <label className="block text-sm font-semibold text-white mb-2">
               {t('dispute.descriptionLabel')}
-              <span className="text-red-500 ms-1">*</span>
+              <span className="text-fg-red-muted ms-1">*</span>
             </label>
             <textarea
               value={description}
@@ -185,13 +185,13 @@ const DisputeSubmissionModal: React.FC<DisputeSubmissionModalProps> = ({
           {/* Error message */}
           {error && (
             <div className="p-4 bg-red-900/30 border border-red-700 rounded-lg flex items-gap-3">
-              <AlertTriangle className="w-5 h-5 text-red-500 flex-shrink-0" />
+              <AlertTriangle className="w-5 h-5 text-fg-red-muted flex-shrink-0" />
               <div className="flex-1">
-                <p className="text-sm text-red-200">{error}</p>
+                <p className="text-sm text-fg-red-strong">{error}</p>
                 {barrierAgreementId && (
                   <a
                     href={`/agreements/${barrierAgreementId}`}
-                    className="inline-block mt-2 text-sm font-semibold text-orange-400 hover:text-orange-300 underline" data-track-private
+                    className="inline-block mt-2 text-sm font-semibold text-fg-orange-muted hover:text-fg-orange underline" data-track-private
                   >
                     {t('dispute.warrantyClaimRequiredCta')}
                   </a>
@@ -202,8 +202,8 @@ const DisputeSubmissionModal: React.FC<DisputeSubmissionModalProps> = ({
 
           {/* Info box */}
           <div className="bg-blue-900/20 border border-blue-800/50 rounded-lg p-4 flex items-start gap-3">
-            <FileText className="w-5 h-5 text-blue-400 flex-shrink-0 mt-0.5" />
-            <div className="text-xs text-blue-200 space-y-1">
+            <FileText className="w-5 h-5 text-fg-blue-muted flex-shrink-0 mt-0.5" />
+            <div className="text-xs text-fg-blue-strong space-y-1">
               <p className="font-semibold">{t('dispute.info.title')}</p>
               <p>{t('dispute.info.body')}</p>
             </div>
@@ -215,7 +215,7 @@ const DisputeSubmissionModal: React.FC<DisputeSubmissionModalProps> = ({
               type="button"
               onClick={onClose}
               disabled={isSubmitting}
-              className="px-4 py-2 rounded-lg border border-gray-700 text-gray-300 hover:bg-gray-800 transition-colors disabled:opacity-50" data-track-private
+              className="px-4 py-2 rounded-lg border border-gray-700 text-fg-gray hover:bg-gray-800 transition-colors disabled:opacity-50" data-track-private
             >
               {t('common.cancel')}
             </button>

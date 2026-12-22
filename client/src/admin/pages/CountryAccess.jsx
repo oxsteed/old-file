@@ -71,7 +71,7 @@ export default function CountryAccess() {
   if (loading) {
     return (
       <div className="flex h-64 items-center justify-center">
-        <Loader2 className="h-8 w-8 animate-spin text-orange-500" />
+        <Loader2 className="h-8 w-8 animate-spin text-fg-orange-muted" />
       </div>
     );
   }
@@ -80,7 +80,7 @@ export default function CountryAccess() {
     <div className="space-y-5 p-4 sm:p-6" data-testid="country-access-page">
       <header>
         <div className="flex items-center gap-3">
-          <Globe className="h-6 w-6 text-orange-500" aria-hidden="true" />
+          <Globe className="h-6 w-6 text-fg-orange-muted" aria-hidden="true" />
           <h1 className="text-2xl font-bold tracking-tight text-gray-900 dark:text-white">{t(`${K}.title`)}</h1>
         </div>
         <p className={`mt-2 max-w-3xl text-sm ${muted}`}>{t(`${K}.subtitle`)}</p>

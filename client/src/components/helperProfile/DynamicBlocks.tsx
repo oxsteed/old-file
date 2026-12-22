@@ -58,10 +58,10 @@ export const PricingBlock: React.FC<{ helperId: string }> = ({ helperId }) => {
         aria-label={t('helperProfile.chat.pricing')}
       >
         <div className="flex items-center gap-2 mb-2">
-          <DollarSign className="w-4 h-4 text-brand-400" aria-hidden />
+          <DollarSign className="w-4 h-4 text-fg-brand-muted" aria-hidden />
           <h3 className="text-sm font-semibold text-white">{t('helperProfile.chat.pricing')}</h3>
         </div>
-        <p className="text-sm text-gray-400">{t('helperProfile.chat.contactForPricing')}</p>
+        <p className="text-sm text-fg-gray-muted">{t('helperProfile.chat.contactForPricing')}</p>
       </section>
     );
   }
@@ -73,7 +73,7 @@ export const PricingBlock: React.FC<{ helperId: string }> = ({ helperId }) => {
       aria-label={t('helperProfile.chat.pricing')}
     >
       <div className="flex items-center gap-2 mb-3">
-        <DollarSign className="w-4 h-4 text-brand-400" aria-hidden />
+        <DollarSign className="w-4 h-4 text-fg-brand-muted" aria-hidden />
         <h3 className="text-sm font-semibold text-white">{t('helperProfile.chat.pricing')}</h3>
       </div>
       {(data.hourlyRateMin || data.hourlyRateMax) && (
@@ -84,10 +84,10 @@ export const PricingBlock: React.FC<{ helperId: string }> = ({ helperId }) => {
               ? `–${fmtRate(data.hourlyRateMax)}`
               : ''}
           </span>
-          <span className="text-sm text-gray-400 ms-1">{t('helperProfile.chat.perHour')}</span>
+          <span className="text-sm text-fg-gray-muted ms-1">{t('helperProfile.chat.perHour')}</span>
           {!data.rateCurrency && <span className="block text-xs text-gray-500">{t('helperProfile.chat.rateCurrencyNotRecorded')}</span>}
           {data.flatRateAvailable && (
-            <span className="ms-2 text-xs bg-gray-800 text-gray-400 px-2 py-0.5 rounded-full">
+            <span className="ms-2 text-xs bg-gray-800 text-fg-gray-muted px-2 py-0.5 rounded-full">
               {t('helperProfile.chat.flatRatesAvailable')}
             </span>
           )}
@@ -97,8 +97,8 @@ export const PricingBlock: React.FC<{ helperId: string }> = ({ helperId }) => {
         <ul className="space-y-1.5">
           {data.servicePricing.slice(0, 5).map((svc) => (
             <li key={svc.name} className="flex justify-between text-sm">
-              <span className="text-gray-300">{svc.name}</span>
-              <span className="text-gray-400">
+              <span className="text-fg-gray">{svc.name}</span>
+              <span className="text-fg-gray-muted">
                 {svc.hourlyRate ? `${fmtRate(svc.hourlyRate)}${t('helperProfile.chat.perHour')}` : svc.flatRate ? fmtRate(svc.flatRate) : t('helperProfile.chat.contact')}
               </span>
             </li>

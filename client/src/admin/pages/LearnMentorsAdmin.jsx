@@ -318,7 +318,7 @@ export default function LearnMentorsAdmin() {
     <div className="p-6 max-w-5xl mx-auto space-y-6">
       <div>
         <h1 className="text-2xl font-900 text-gray-900 dark:text-white flex items-center gap-2">
-          <Users size={22} className="text-orange-500" />
+          <Users size={22} className="text-fg-orange-muted" />
           {t('adminLearnMentors.title')}
         </h1>
         <p className="text-sm text-gray-500 dark:text-gray-400 mt-0.5">
@@ -358,12 +358,12 @@ export default function LearnMentorsAdmin() {
         {mentorsError ? (
           <div className="px-5 py-4"><AdminErrorState onRetry={reloadMentors} /></div>
         ) : mentorsLoading || !mentorsCurrent ? (
-          <div className="flex items-center justify-center py-8 text-gray-400">
+          <div className="flex items-center justify-center py-8 text-fg-gray-muted">
             <RefreshCw size={16} className="animate-spin mr-2" />
             {t('adminLearnMentors.loading')}
           </div>
         ) : mentors.length === 0 ? (
-          <p className="px-5 py-8 text-center text-sm text-gray-400">
+          <p className="px-5 py-8 text-center text-sm text-fg-gray-muted">
             {t('adminLearnMentors.queueEmpty')}
           </p>
         ) : (
@@ -433,12 +433,12 @@ export default function LearnMentorsAdmin() {
           {mappingsError ? (
             <AdminErrorState onRetry={reloadMappings} />
           ) : mappingsLoading ? (
-            <div className="flex items-center justify-center py-8 text-gray-400">
+            <div className="flex items-center justify-center py-8 text-fg-gray-muted">
               <RefreshCw size={16} className="animate-spin mr-2" />
               {t('adminLearnMentors.loading')}
             </div>
           ) : mappings.length === 0 ? (
-            <p className="text-sm text-gray-400">{t('adminLearnMentors.mappingsEmpty')}</p>
+            <p className="text-sm text-fg-gray-muted">{t('adminLearnMentors.mappingsEmpty')}</p>
           ) : (
             <ul className="divide-y divide-gray-200 dark:divide-gray-700">
               {mappings.map((m) => (
@@ -677,12 +677,12 @@ export default function LearnMentorsAdmin() {
             </select>
           </div>
           {prereqGuide && (prereqLoading ? (
-            <div className="flex items-center justify-center py-8 text-gray-400">
+            <div className="flex items-center justify-center py-8 text-fg-gray-muted">
               <RefreshCw size={16} className="animate-spin mr-2" />
               {t('adminLearnMentors.loading')}
             </div>
           ) : prereqList.length === 0 ? (
-            <p className="text-sm text-gray-400">{t('adminLearnMentors.prerequisitesEmpty')}</p>
+            <p className="text-sm text-fg-gray-muted">{t('adminLearnMentors.prerequisitesEmpty')}</p>
           ) : (
             <ul className="divide-y divide-gray-200 dark:divide-gray-700">
               {prereqList.map((p) => (

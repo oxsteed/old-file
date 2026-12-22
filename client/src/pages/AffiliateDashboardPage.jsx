@@ -33,7 +33,7 @@ import { listMyProvisioningRequests, createPartnerApplicationRequest } from '../
 const PARTNER_PROGRAM_TERMS_VERSION = '2026-11-28';
 
 // ── Icons ─────────────────────────────────────────────────────────────────
-const Ico = ({ children, size = 18, cls = 'text-gray-400' }) => (
+const Ico = ({ children, size = 18, cls = 'text-fg-gray-muted' }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
     strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"
     className={`flex-shrink-0 ${cls}`}>{children}</svg>
@@ -57,13 +57,13 @@ const Card = ({ children, className = '' }) => (
 const CardHeader = ({ icon: IconComp, title, right }) => (
   <div className="flex items-center justify-between mb-4">
     <div className="flex items-center gap-2.5">
-      {IconComp && <IconComp size={16} cls="text-orange-400" />}
+      {IconComp && <IconComp size={16} cls="text-fg-orange-muted" />}
       <h3 className="font-semibold text-white text-sm">{title}</h3>
     </div>
     {right}
   </div>
 );
-const StatTile = ({ label, value, sub, icon: IconComp, color = 'text-orange-400' }) => (
+const StatTile = ({ label, value, sub, icon: IconComp, color = 'text-fg-orange-muted' }) => (
   <Card>
     <div className="flex items-start justify-between mb-3">
       <div className={`p-2 rounded-xl bg-current/10 ${color}`}>
@@ -71,15 +71,15 @@ const StatTile = ({ label, value, sub, icon: IconComp, color = 'text-orange-400'
       </div>
     </div>
     <p className={`text-2xl font-black ${color} mb-0.5`}>{value}</p>
-    <p className="text-xs text-gray-400 font-medium">{label}</p>
+    <p className="text-xs text-fg-gray-muted font-medium">{label}</p>
     {sub && <p className="text-[11px] text-gray-600 mt-0.5">{sub}</p>}
   </Card>
 );
 const Btn = ({ children, onClick, variant = 'primary', className = '', disabled = false, ...rest }) => {
   const v = {
     primary: 'bg-orange-500 hover:bg-orange-600 text-white',
-    secondary: 'bg-gray-800 hover:bg-gray-700 text-gray-300',
-    ghost: 'bg-transparent hover:bg-gray-800 text-gray-400 border border-gray-700',
+    secondary: 'bg-gray-800 hover:bg-gray-700 text-fg-gray',
+    ghost: 'bg-transparent hover:bg-gray-800 text-fg-gray-muted border border-gray-700',
   };
   return (
     <button onClick={onClick} disabled={disabled}
@@ -88,7 +88,7 @@ const Btn = ({ children, onClick, variant = 'primary', className = '', disabled 
   );
 };
 const Badge = ({ text, color = 'orange' }) => {
-  const m = { orange: 'bg-orange-500/15 text-orange-400', green: 'bg-emerald-500/15 text-emerald-400', gray: 'bg-gray-700/40 text-gray-400', yellow: 'bg-yellow-500/15 text-yellow-400', red: 'bg-red-500/15 text-red-400', blue: 'bg-blue-500/15 text-blue-400' };
+  const m = { orange: 'bg-orange-500/15 text-fg-orange-muted', green: 'bg-emerald-500/15 text-fg-emerald-muted', gray: 'bg-gray-700/40 text-fg-gray-muted', yellow: 'bg-yellow-500/15 text-fg-yellow-muted', red: 'bg-red-500/15 text-fg-red-muted', blue: 'bg-blue-500/15 text-fg-blue-muted' };
   return <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-semibold ${m[color] || m.gray}`}>{text}</span>;
 };
 
@@ -97,8 +97,8 @@ const Badge = ({ text, color = 'orange' }) => {
 // re-runs that section's loader only.
 const LoadErrorState = ({ message, retryLabel, onRetry }) => (
   <div role="alert" className="flex items-center justify-between gap-3 rounded-lg border border-red-900/60 bg-red-950/40 px-3 py-2.5">
-    <p className="text-xs text-red-300">{message}</p>
-    <button type="button" onClick={onRetry} className="shrink-0 text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.73">{retryLabel}</button>
+    <p className="text-xs text-fg-red">{message}</p>
+    <button type="button" onClick={onRetry} className="shrink-0 text-xs font-semibold text-fg-orange-muted hover:text-fg-orange" data-track="ui.911eb77e84.73">{retryLabel}</button>
   </div>
 );
 
@@ -139,7 +139,7 @@ function Sparkline({ data, valueKey, color = '#f97316', height = 48, noDataText 
 function FunnelBar({ label, count, pct, color }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="w-28 text-xs text-gray-400 shrink-0 capitalize">{label.replace(/_/g, ' ')}</span>
+      <span className="w-28 text-xs text-fg-gray-muted shrink-0 capitalize">{label.replace(/_/g, ' ')}</span>
       <div className="flex-1 h-5 bg-gray-800 rounded-full overflow-hidden">
         <div className="h-full rounded-full transition-all duration-700" style={{ width: `${Math.max(pct, 1)}%`, backgroundColor: color }} />
       </div>
@@ -1910,7 +1910,7 @@ export default function AffiliateDashboardPage() {
           <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 mb-8">
             <div>
               <h1 className="text-3xl font-black text-white tracking-tight mb-1">{t('affiliateDashboard.title')}</h1>
-              <p className="text-gray-400 text-sm">{t('affiliateDashboard.subtitle')}</p>
+              <p className="text-fg-gray-muted text-sm">{t('affiliateDashboard.subtitle')}</p>
             </div>
             <div className="flex gap-2">
               {programs.length > 0 && (
@@ -1927,9 +1927,9 @@ export default function AffiliateDashboardPage() {
           {/* ── No programs empty state ──────────────────────────────── */}
           {programs.length === 0 && (
             <Card className="text-center py-16">
-              <IcoAward size={40} cls="text-orange-400 mx-auto mb-4" />
+              <IcoAward size={40} cls="text-fg-orange-muted mx-auto mb-4" />
               <h2 className="text-xl font-bold text-white mb-2">{t('affiliateDashboard.empty.title')}</h2>
-              <p className="text-gray-400 text-sm mb-6 max-w-md mx-auto">
+              <p className="text-fg-gray-muted text-sm mb-6 max-w-md mx-auto">
                 {t('affiliateDashboard.empty.description')}
               </p>
               <p className="text-xs text-gray-500 mb-6">
@@ -1937,7 +1937,7 @@ export default function AffiliateDashboardPage() {
               </p>
               {projectionReady && !canCreateProgram ? (
                 <div className="max-w-md mx-auto">
-                  <p className="text-gray-400 text-sm mb-4">{t('affiliateDashboard.partner.inviteOnly')}</p>
+                  <p className="text-fg-gray-muted text-sm mb-4">{t('affiliateDashboard.partner.inviteOnly')}</p>
                   {partnerRequest ? (
                     <p className="text-sm font-semibold text-white">{t('affiliateDashboard.partner.pending')}</p>
                   ) : (
@@ -1946,7 +1946,7 @@ export default function AffiliateDashboardPage() {
                 </div>
               ) : (
                 <div className="flex gap-3 justify-center">
-                  <Link to="/verify-identity" className="text-xs font-semibold px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 transition">{t('affiliateDashboard.empty.verifyIdentity')}</Link>
+                  <Link to="/verify-identity" className="text-xs font-semibold px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-fg-gray transition">{t('affiliateDashboard.empty.verifyIdentity')}</Link>
                   <Btn onClick={() => setCreate(true)}>{t('affiliateDashboard.empty.createProgram')}</Btn>
                 </div>
               )}
@@ -1966,10 +1966,10 @@ export default function AffiliateDashboardPage() {
                 </div>
               )}
               <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                <StatTile label={t('affiliateDashboard.stats.lifetimeEarnings')}  value={fmt$(stats?.lifetime_commission_cents)} icon={IcoDollar} color="text-orange-400" />
-                <StatTile label={t('affiliateDashboard.stats.pendingPayout')}     value={fmt$(stats?.pending_cents)} icon={IcoZap} color="text-yellow-400" sub={t('affiliateDashboard.stats.availableToRequest')} />
-                <StatTile label={t('affiliateDashboard.stats.totalPaidOut')}     value={fmt$(stats?.total_paid_cents)} icon={IcoCheck} color="text-emerald-400" />
-                <StatTile label={t('affiliateDashboard.stats.totalConversions')}  value={fmtNum(stats?.total_conversions)} icon={IcoTrend} color="text-blue-400" sub={`${fmtNum(stats?.total_programs)} ${stats?.total_programs === 1 ? t('affiliateDashboard.stats.programSingle') : t('affiliateDashboard.stats.programPlural')}`} />
+                <StatTile label={t('affiliateDashboard.stats.lifetimeEarnings')}  value={fmt$(stats?.lifetime_commission_cents)} icon={IcoDollar} color="text-fg-orange-muted" />
+                <StatTile label={t('affiliateDashboard.stats.pendingPayout')}     value={fmt$(stats?.pending_cents)} icon={IcoZap} color="text-fg-yellow-muted" sub={t('affiliateDashboard.stats.availableToRequest')} />
+                <StatTile label={t('affiliateDashboard.stats.totalPaidOut')}     value={fmt$(stats?.total_paid_cents)} icon={IcoCheck} color="text-fg-emerald-muted" />
+                <StatTile label={t('affiliateDashboard.stats.totalConversions')}  value={fmtNum(stats?.total_conversions)} icon={IcoTrend} color="text-fg-blue-muted" sub={`${fmtNum(stats?.total_programs)} ${stats?.total_programs === 1 ? t('affiliateDashboard.stats.programSingle') : t('affiliateDashboard.stats.programPlural')}`} />
               </div>
 
               {/* ── Program selector + period picker ─────────────────── */}
@@ -1990,7 +1990,7 @@ export default function AffiliateDashboardPage() {
                 <div className="flex gap-1 bg-gray-800 rounded-lg p-1">
                   {[7, 30, 90].map((d) => (
                     <button key={d} onClick={() => setDays(d)}
-                      className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${days === d ? 'bg-orange-500 text-white' : 'text-gray-400 hover:text-white'}`} data-track="ui.911eb77e84.3">
+                      className={`px-3 py-1.5 rounded-md text-xs font-semibold transition ${days === d ? 'bg-orange-500 text-white' : 'text-fg-gray-muted hover:text-white'}`} data-track="ui.911eb77e84.3">
                       {t('affiliateDashboard.chart.periodButton', { days: d })}
                     </button>
                   ))}
@@ -2001,8 +2001,8 @@ export default function AffiliateDashboardPage() {
                   batch can never pay warns instead of looking ready. */}
               {selectedProgram?.earningsUnavailable && (
                 <div className="bg-yellow-900/40 border border-yellow-700/60 rounded-xl px-4 py-3 mb-4">
-                  <p className="text-xs font-semibold text-yellow-300">{t('affiliateDashboard.earningsUnavailable.title')}</p>
-                  <p className="text-xs text-yellow-200/80 mt-1">{t('affiliateDashboard.earningsUnavailable.body')}</p>
+                  <p className="text-xs font-semibold text-fg-yellow">{t('affiliateDashboard.earningsUnavailable.title')}</p>
+                  <p className="text-xs text-fg-yellow-strong/80 mt-1">{t('affiliateDashboard.earningsUnavailable.body')}</p>
                 </div>
               )}
 
@@ -2023,7 +2023,7 @@ export default function AffiliateDashboardPage() {
                   <div className="space-y-2.5">
                     {selectedProgram.provisioning.steps.map((step) => (
                       <div key={step.key} className="flex items-center gap-3 py-1.5 border-b border-gray-800 last:border-0">
-                        <span className={`shrink-0 ${step.state === 'done' ? 'text-emerald-400' : step.state === 'not_applicable' ? 'text-gray-600' : 'text-gray-500'}`}>
+                        <span className={`shrink-0 ${step.state === 'done' ? 'text-fg-emerald-muted' : step.state === 'not_applicable' ? 'text-gray-600' : 'text-gray-500'}`}>
                           {step.state === 'done' ? <IcoCheck size={16} /> : <span className="inline-block w-4 h-4 rounded-full border-2 border-current" aria-hidden="true" />}
                         </span>
                         <span className="flex-1 text-xs text-white font-medium">{readinessStepLabels[step.key] || step.key}</span>
@@ -2040,13 +2040,13 @@ export default function AffiliateDashboardPage() {
                           </Btn>
                         )}
                         {step.state === 'pending' && step.action === 'identity' && (
-                          <Link to="/verify-identity" className="text-xs font-semibold px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 transition">{t('affiliateDashboard.readiness.verifyIdentity')}</Link>
+                          <Link to="/verify-identity" className="text-xs font-semibold px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-fg-gray transition">{t('affiliateDashboard.readiness.verifyIdentity')}</Link>
                         )}
                         {step.state === 'pending' && step.action === 'tax' && (
-                          <Link to="/settings" className="text-xs font-semibold px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 transition">{t('affiliateDashboard.readiness.completeTax')}</Link>
+                          <Link to="/settings" className="text-xs font-semibold px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-fg-gray transition">{t('affiliateDashboard.readiness.completeTax')}</Link>
                         )}
                         {step.state === 'pending' && step.action === 'payout' && (
-                          <Link to="/helper/payouts" className="text-xs font-semibold px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-gray-300 transition">{t('affiliateDashboard.readiness.setupPayout')}</Link>
+                          <Link to="/helper/payouts" className="text-xs font-semibold px-4 py-2 rounded-lg bg-gray-800 hover:bg-gray-700 text-fg-gray transition">{t('affiliateDashboard.readiness.setupPayout')}</Link>
                         )}
                       </div>
                     ))}
@@ -2077,7 +2077,7 @@ export default function AffiliateDashboardPage() {
                   <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 mb-4">
                     <Card>
                       <CardHeader icon={IcoDollar} title={t('affiliateDashboard.chart.commissionEarned', { days })}
-                        right={<span className="text-orange-400 text-sm font-bold">
+                        right={<span className="text-fg-orange-muted text-sm font-bold">
                           {fmt$(metrics.reduce((s, r) => s + parseFloat(r.commission_earned || 0) * 100, 0))}
                         </span>}
                       />
@@ -2090,7 +2090,7 @@ export default function AffiliateDashboardPage() {
 
                     <Card>
                       <CardHeader icon={IcoTrend} title={t('affiliateDashboard.chart.clicks', { days })}
-                        right={<span className="text-blue-400 text-sm font-bold">
+                        right={<span className="text-fg-blue-muted text-sm font-bold">
                           {fmtNum(metrics.reduce((s, r) => s + parseInt(r.total_clicks || 0), 0))}
                         </span>}
                       />
@@ -2141,7 +2141,7 @@ export default function AffiliateDashboardPage() {
                                 <p className="text-[10px] text-gray-500">{fmtNum(p.total_clicks_30d)} clicks · {fmtNum(p.total_conversions_30d)} {t('affiliateDashboard.metrics.convAbbrev')}</p>
                               </div>
                               <div className="text-end shrink-0">
-                                <p className="text-xs font-semibold text-emerald-400">{fmt$(p.total_commission_30d * 100)}</p>
+                                <p className="text-xs font-semibold text-fg-emerald-muted">{fmt$(p.total_commission_30d * 100)}</p>
                                 <p className="text-[10px] text-gray-500">{fmtPct(p.conversion_rate_30d)}</p>
                               </div>
                             </div>
@@ -2162,7 +2162,7 @@ export default function AffiliateDashboardPage() {
                             const pct = (parseInt(d.total_clicks || 0) / total) * 100;
                             return (
                               <div key={d.device_type} className="flex items-center gap-3">
-                                <span className="w-14 text-xs text-gray-400 capitalize shrink-0">{d.device_type}</span>
+                                <span className="w-14 text-xs text-fg-gray-muted capitalize shrink-0">{d.device_type}</span>
                                 <div className="flex-1 h-3 bg-gray-800 rounded-full overflow-hidden">
                                   <div className="h-full bg-orange-500/70 rounded-full" style={{ width: `${pct}%` }} />
                                 </div>
@@ -2201,7 +2201,7 @@ export default function AffiliateDashboardPage() {
                     {/* Terms block (760): what a referral earns under this program. */}
                     <div className="bg-gray-800/60 rounded-xl px-4 py-3 mb-3">
                       <p className="text-[10px] text-gray-500 uppercase tracking-wide mb-1">{t('affiliateDashboard.referral.termsTitle')}</p>
-                      <p className="text-xs text-gray-300">
+                      <p className="text-xs text-fg-gray">
                         {t('affiliateDashboard.referral.commissionRate', { rate: selectedProgram.commission_rate ?? '—' })}
                         {' · '}
                         {selectedProgram.termsReceipt
@@ -2255,45 +2255,45 @@ export default function AffiliateDashboardPage() {
                                       aria-label={t('affiliateDashboard.referral.labelPlaceholder')}
                                       className="flex-1 min-w-0 bg-gray-900 border border-gray-600 rounded-lg px-2 py-1 text-xs text-white focus:border-orange-500 focus:outline-none"
                                     />
-                                    <button onClick={() => renameReferralLink(l.id)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.13">{t('common.save')}</button>
-                                    <button onClick={() => setRenamingLinkId(null)} className="text-xs text-gray-500 hover:text-gray-300" data-track="ui.911eb77e84.14">{t('common.cancel')}</button>
+                                    <button onClick={() => renameReferralLink(l.id)} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange" data-track="ui.911eb77e84.13">{t('common.save')}</button>
+                                    <button onClick={() => setRenamingLinkId(null)} className="text-xs text-gray-500 hover:text-fg-gray" data-track="ui.911eb77e84.14">{t('common.cancel')}</button>
                                   </span>
                                 ) : (
                                   <p className="text-xs text-white font-medium truncate">{l.label}</p>
                                 )}
-                                <p className="text-xs text-gray-300 truncate font-mono mt-0.5">{l.url}</p>
+                                <p className="text-xs text-fg-gray truncate font-mono mt-0.5">{l.url}</p>
                               </div>
                               <button
                                 onClick={() => copyText(l.url)}
-                                className="p-2 text-gray-500 hover:text-orange-400 transition rounded-lg hover:bg-gray-700"
+                                className="p-2 text-gray-500 hover:text-fg-orange-muted transition rounded-lg hover:bg-gray-700"
                                 title={t('affiliateDashboard.referral.copyLink')} data-track="ui.911eb77e84.9"
                               >
                                 <IcoCopy size={14} />
                               </button>
                               <button
                                 onClick={() => loadLinkPreview(l.id)}
-                                className="px-2 py-1.5 text-[11px] font-semibold text-gray-300 hover:text-white rounded-lg hover:bg-gray-700 transition"
+                                className="px-2 py-1.5 text-[11px] font-semibold text-fg-gray hover:text-white rounded-lg hover:bg-gray-700 transition"
                                 data-track="ui.911eb77e84.10"
                               >
                                 {t('affiliateDashboard.referral.previewButton')}
                               </button>
                               <button
                                 onClick={() => { setRenamingLinkId(l.id); setRenameDraft(l.label); }}
-                                className="px-2 py-1.5 text-[11px] font-semibold text-gray-300 hover:text-white rounded-lg hover:bg-gray-700 transition"
+                                className="px-2 py-1.5 text-[11px] font-semibold text-fg-gray hover:text-white rounded-lg hover:bg-gray-700 transition"
                                 data-track="ui.911eb77e84.11"
                               >
                                 {t('affiliateDashboard.referral.renameButton')}
                               </button>
                               <button
                                 onClick={() => archiveReferralLink(l.id)}
-                                className="px-2 py-1.5 text-[11px] font-semibold text-gray-400 hover:text-red-400 rounded-lg hover:bg-gray-700 transition"
+                                className="px-2 py-1.5 text-[11px] font-semibold text-fg-gray-muted hover:text-fg-red-muted rounded-lg hover:bg-gray-700 transition"
                                 data-track="ui.911eb77e84.12"
                               >
                                 {t('affiliateDashboard.referral.archiveButton')}
                               </button>
                             </div>
                             {linkPreview?.link?.id === l.id && (
-                              <div className="mt-3 pt-3 border-t border-gray-700/60 text-xs text-gray-300 space-y-1">
+                              <div className="mt-3 pt-3 border-t border-gray-700/60 text-xs text-fg-gray space-y-1">
                                 <p>
                                   {linkPreview.attributes
                                     ? t('affiliateDashboard.referral.previewAttributesYes')
@@ -2315,19 +2315,19 @@ export default function AffiliateDashboardPage() {
                           <div>
                             <button
                               onClick={() => setShowArchivedLinks((v) => !v)}
-                              className="text-[11px] font-semibold text-gray-400 hover:text-gray-200" data-track="ui.911eb77e84.15"
+                              className="text-[11px] font-semibold text-fg-gray-muted hover:text-fg-gray-strong" data-track="ui.911eb77e84.15"
                             >
                               {t('affiliateDashboard.referral.archivedTitle', { count: referralLinks.filter((l) => l.status === 'archived').length })}
                             </button>
                             {showArchivedLinks && referralLinks.filter((l) => l.status === 'archived').map((l) => (
                               <div key={l.id} className="flex items-center gap-3 bg-gray-800/40 rounded-xl px-4 py-3 mt-2">
                                 <div className="flex-1 min-w-0">
-                                  <p className="text-xs text-gray-400 font-medium truncate">{l.label}</p>
+                                  <p className="text-xs text-fg-gray-muted font-medium truncate">{l.label}</p>
                                   <p className="text-xs text-gray-600 truncate font-mono mt-0.5">{l.url}</p>
                                 </div>
                                 <button
                                   onClick={() => restoreReferralLink(l.id)}
-                                  className="px-2 py-1.5 text-[11px] font-semibold text-gray-300 hover:text-white rounded-lg hover:bg-gray-700 transition" data-track="ui.911eb77e84.16"
+                                  className="px-2 py-1.5 text-[11px] font-semibold text-fg-gray hover:text-white rounded-lg hover:bg-gray-700 transition" data-track="ui.911eb77e84.16"
                                 >
                                   {t('affiliateDashboard.referral.restoreButton')}
                                 </button>
@@ -2344,17 +2344,17 @@ export default function AffiliateDashboardPage() {
                           <div>
                             <button
                               onClick={() => setShowRetiredLinks((v) => !v)}
-                              className="text-[11px] font-semibold text-gray-400 hover:text-gray-200" data-track="ui.911eb77e84.74"
+                              className="text-[11px] font-semibold text-fg-gray-muted hover:text-fg-gray-strong" data-track="ui.911eb77e84.74"
                             >
                               {t('affiliateDashboard.referral.retiredTitle', { count: referralLinks.filter((l) => l.status === 'retired').length })}
                             </button>
                             {showRetiredLinks && referralLinks.filter((l) => l.status === 'retired').map((l) => (
                               <div key={l.id} className="flex items-center gap-3 bg-gray-800/40 rounded-xl px-4 py-3 mt-2">
                                 <div className="flex-1 min-w-0">
-                                  <p className="text-xs text-gray-400 font-medium truncate">{l.label}</p>
+                                  <p className="text-xs text-fg-gray-muted font-medium truncate">{l.label}</p>
                                   <p className="text-xs text-gray-600 truncate font-mono mt-0.5">{l.url}</p>
                                 </div>
-                                <span className="px-2 py-1 text-[11px] font-semibold text-gray-400 bg-gray-700/60 rounded-full shrink-0">
+                                <span className="px-2 py-1 text-[11px] font-semibold text-fg-gray-muted bg-gray-700/60 rounded-full shrink-0">
                                   {t('affiliateDashboard.referral.retiredBadge')}
                                 </span>
                               </div>
@@ -2401,15 +2401,15 @@ export default function AffiliateDashboardPage() {
                               <Fragment key={row.linkId}>
                                 <tr>
                                   <td className="py-2.5 pe-4 text-white font-medium">{row.label}</td>
-                                  <td className="py-2.5 pe-4 text-gray-300">{row.signups}</td>
-                                  <td className="py-2.5 pe-4 text-gray-300">{row.pending}</td>
-                                  <td className="py-2.5 pe-4 text-gray-300">{row.confirmed}</td>
-                                  <td className="py-2.5 pe-4 text-gray-300">{row.reversed}</td>
+                                  <td className="py-2.5 pe-4 text-fg-gray">{row.signups}</td>
+                                  <td className="py-2.5 pe-4 text-fg-gray">{row.pending}</td>
+                                  <td className="py-2.5 pe-4 text-fg-gray">{row.confirmed}</td>
+                                  <td className="py-2.5 pe-4 text-fg-gray">{row.reversed}</td>
                                   <td className="py-2.5 pe-4 font-semibold text-white">{fmt$(row.earnedCents)}</td>
                                   <td className="py-2.5 text-end">
                                     <button
                                       onClick={() => setOutcomesLinkId((v) => (String(v) === String(row.linkId) ? null : row.linkId))}
-                                      className="px-2 py-1.5 text-[11px] font-semibold text-gray-300 hover:text-white rounded-lg hover:bg-gray-700 transition" data-track="ui.911eb77e84.17"
+                                      className="px-2 py-1.5 text-[11px] font-semibold text-fg-gray hover:text-white rounded-lg hover:bg-gray-700 transition" data-track="ui.911eb77e84.17"
                                     >
                                       {t('affiliateDashboard.referral.outcomesButton')}
                                     </button>
@@ -2438,13 +2438,13 @@ export default function AffiliateDashboardPage() {
                                                   <>
                                                     <button
                                                       onClick={() => { setReverseOpenId(a.id); setCorrectionOpenId(null); }}
-                                                      className="px-2 py-1.5 text-[11px] font-semibold text-gray-300 hover:text-white rounded-lg hover:bg-gray-700 transition" data-track="ui.911eb77e84.18"
+                                                      className="px-2 py-1.5 text-[11px] font-semibold text-fg-gray hover:text-white rounded-lg hover:bg-gray-700 transition" data-track="ui.911eb77e84.18"
                                                     >
                                                       {t('affiliateDashboard.referral.reverseButton')}
                                                     </button>
                                                     <button
                                                       onClick={() => { setCorrectionOpenId(a.id); setReverseOpenId(null); }}
-                                                      className="px-2 py-1.5 text-[11px] font-semibold text-gray-300 hover:text-white rounded-lg hover:bg-gray-700 transition" data-track="ui.911eb77e84.20"
+                                                      className="px-2 py-1.5 text-[11px] font-semibold text-fg-gray hover:text-white rounded-lg hover:bg-gray-700 transition" data-track="ui.911eb77e84.20"
                                                     >
                                                       {t('affiliateDashboard.referral.correctionButton')}
                                                     </button>
@@ -2461,8 +2461,8 @@ export default function AffiliateDashboardPage() {
                                                     aria-label={t('affiliateDashboard.referral.reverseReasonPlaceholder')}
                                                     className="flex-1 min-w-0 bg-gray-900 border border-gray-600 rounded-lg px-2 py-1 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
                                                   />
-                                                  <button onClick={() => reverseAttribution(a.id)} disabled={!(reverseDraft[a.id] || '').trim()} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.19">{t('common.save')}</button>
-                                                  <button onClick={() => setReverseOpenId(null)} className="text-xs text-gray-500 hover:text-gray-300" data-track="ui.911eb77e84.22">{t('common.cancel')}</button>
+                                                  <button onClick={() => reverseAttribution(a.id)} disabled={!(reverseDraft[a.id] || '').trim()} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.19">{t('common.save')}</button>
+                                                  <button onClick={() => setReverseOpenId(null)} className="text-xs text-gray-500 hover:text-fg-gray" data-track="ui.911eb77e84.22">{t('common.cancel')}</button>
                                                 </div>
                                               )}
                                               {correctionOpenId === a.id && (
@@ -2498,11 +2498,11 @@ export default function AffiliateDashboardPage() {
                                                   <button
                                                     onClick={() => requestCorrection(a.id)}
                                                     disabled={!(correctionDraft[a.id] || {}).reason?.trim() || ((correctionDraft[a.id] || {}).action === 'reassign' && !(correctionDraft[a.id] || {}).targetLinkId)}
-                                                    className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.21"
+                                                    className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.21"
                                                   >
                                                     {t('affiliateDashboard.referral.correctionSubmit')}
                                                   </button>
-                                                  <button onClick={() => setCorrectionOpenId(null)} className="text-xs text-gray-500 hover:text-gray-300" data-track="ui.911eb77e84.23">{t('common.cancel')}</button>
+                                                  <button onClick={() => setCorrectionOpenId(null)} className="text-xs text-gray-500 hover:text-fg-gray" data-track="ui.911eb77e84.23">{t('common.cancel')}</button>
                                                 </div>
                                               )}
                                             </div>
@@ -2553,16 +2553,16 @@ export default function AffiliateDashboardPage() {
                       <tbody className="divide-y divide-gray-800">
                         {payouts.map((p) => (
                           <tr key={p.id}>
-                            <td className="py-2.5 pe-4 text-gray-300">
+                            <td className="py-2.5 pe-4 text-fg-gray">
                               {p.period_start?.slice(0, 10)} → {p.period_end?.slice(0, 10)}
                             </td>
                             <td className="py-2.5 pe-4 font-semibold text-white">{fmt$(p.total_commission_cents)}</td>
-                            <td className="py-2.5 pe-4 text-gray-400 capitalize">{p.payout_method || '—'}</td>
+                            <td className="py-2.5 pe-4 text-fg-gray-muted capitalize">{p.payout_method || '—'}</td>
                             <td className="py-2.5 pe-4">
                               <Badge text={p.status} color={payoutStatusColor(p.status)} />
                               {/* Slice 6d (D-829): the stored failure reason was never shown to the owner. */}
                               {p.status === 'failed' && p.failed_reason && (
-                                <p className="text-[11px] text-red-400 mt-1">{t('affiliateDashboard.statements.failedReason', { reason: failedReasonLabel(p.failed_reason) })}</p>
+                                <p className="text-[11px] text-fg-red-muted mt-1">{t('affiliateDashboard.statements.failedReason', { reason: failedReasonLabel(p.failed_reason) })}</p>
                               )}
                             </td>
                             <td className="py-2.5 text-gray-500">{p.sent_at ? new Date(p.sent_at).toLocaleDateString(i18n.language === 'ht' ? 'fr-HT' : i18n.language) : '—'}</td>
@@ -2623,19 +2623,19 @@ export default function AffiliateDashboardPage() {
                         {statements.map((s) => (
                           <Fragment key={s.id}>
                             <tr>
-                              <td className="py-2.5 pe-4 text-gray-300">
+                              <td className="py-2.5 pe-4 text-fg-gray">
                                 {s.period_start?.slice(0, 10)} → {s.period_end?.slice(0, 10)}
                               </td>
                               <td className="py-2.5 pe-4 font-semibold text-white">{fmt$(s.total_commission_cents)}</td>
-                              <td className="py-2.5 pe-4 text-gray-300">{fmt$(s.payable_cents)}</td>
-                              <td className="py-2.5 pe-4 text-gray-300">{s.commission_count}</td>
+                              <td className="py-2.5 pe-4 text-fg-gray">{fmt$(s.payable_cents)}</td>
+                              <td className="py-2.5 pe-4 text-fg-gray">{s.commission_count}</td>
                               <td className="py-2.5 pe-4">
                                 <Badge text={s.status} color={payoutStatusColor(s.status)} />
                                 {s.status === 'failed' && s.failed_reason && (
-                                  <p className="text-[11px] text-red-400 mt-1">{t('affiliateDashboard.statements.failedReason', { reason: failedReasonLabel(s.failed_reason) })}</p>
+                                  <p className="text-[11px] text-fg-red-muted mt-1">{t('affiliateDashboard.statements.failedReason', { reason: failedReasonLabel(s.failed_reason) })}</p>
                                 )}
                               </td>
-                              <td className="py-2.5 pe-4 text-gray-400">{s.payout_reference || '—'}</td>
+                              <td className="py-2.5 pe-4 text-fg-gray-muted">{s.payout_reference || '—'}</td>
                               <td className="py-2.5 text-end">
                                 <Btn variant="ghost" onClick={() => toggleStatementDetail(selectedProgram.id, s.id)}>
                                   {expandedStatementId === String(s.id) ? t('affiliateDashboard.statements.hideDetail') : t('affiliateDashboard.statements.showDetail')}
@@ -2658,7 +2658,7 @@ export default function AffiliateDashboardPage() {
                                   ) : (
                                     <div className="bg-gray-800/60 rounded-xl p-4 space-y-3">
                                       <p className="text-xs font-semibold text-white">{t('affiliateDashboard.statements.detailTitle')}</p>
-                                      <div className="grid grid-cols-2 gap-2 text-xs text-gray-300">
+                                      <div className="grid grid-cols-2 gap-2 text-xs text-fg-gray">
                                         <span>{t('affiliateDashboard.statements.table.method')}</span>
                                         <span className="capitalize">{statementDetail.statement.payout_method || '—'}</span>
                                         <span>{t('affiliateDashboard.statements.table.sent')}</span>
@@ -2667,17 +2667,17 @@ export default function AffiliateDashboardPage() {
                                         <span>{statementDetail.statement.received_at ? new Date(statementDetail.statement.received_at).toLocaleDateString(i18n.language === 'ht' ? 'fr-HT' : i18n.language) : '—'}</span>
                                       </div>
                                       {statementDetail.prorated && (
-                                        <p className="text-[11px] text-yellow-400">{t('affiliateDashboard.statements.proratedNote', { amount: fmt$(statementDetail.proratedCents) })}</p>
+                                        <p className="text-[11px] text-fg-yellow-muted">{t('affiliateDashboard.statements.proratedNote', { amount: fmt$(statementDetail.proratedCents) })}</p>
                                       )}
                                       {statementDetail.voidedCount > 0 && (
-                                        <p className="text-[11px] text-gray-400">{t('affiliateDashboard.statements.voidedNote', { count: statementDetail.voidedCount, amount: fmt$(statementDetail.voidedCents) })}</p>
+                                        <p className="text-[11px] text-fg-gray-muted">{t('affiliateDashboard.statements.voidedNote', { count: statementDetail.voidedCount, amount: fmt$(statementDetail.voidedCents) })}</p>
                                       )}
                                       {/* ── Statement dispute (Slice 6d, D-831) ── */}
                                       {(() => {
                                         const openDispute = disputes.find((d) => String(d.payout_id) === String(s.id) && d.status === 'open');
                                         if (openDispute) {
                                           return (
-                                            <p className="text-[11px] text-gray-400">
+                                            <p className="text-[11px] text-fg-gray-muted">
                                               {t('affiliateDashboard.disputes.alreadyOpen')} {t(`affiliateDashboard.disputes.reasonLabels.${openDispute.reason}`)} — {openDispute.description}
                                             </p>
                                           );
@@ -2725,8 +2725,8 @@ export default function AffiliateDashboardPage() {
                                           <tbody className="divide-y divide-gray-800">
                                             {statementDetail.commissions.map((c) => (
                                               <tr key={c.id}>
-                                                <td className="py-2 pe-4 text-gray-400">#{c.order_id}</td>
-                                                <td className="py-2 pe-4 text-gray-300">{c.product_name}</td>
+                                                <td className="py-2 pe-4 text-fg-gray-muted">#{c.order_id}</td>
+                                                <td className="py-2 pe-4 text-fg-gray">{c.product_name}</td>
                                                 <td className="py-2 pe-4 text-white">{fmt$(c.commission_cents)}</td>
                                                 <td className="py-2"><Badge text={c.status} color={payoutStatusColor(c.status)} /></td>
                                               </tr>
@@ -2785,16 +2785,16 @@ export default function AffiliateDashboardPage() {
                       <tbody className="divide-y divide-gray-800">
                         {adjustments.map((a) => (
                           <tr key={a.id}>
-                            <td className="py-2.5 pe-4 text-gray-300">
+                            <td className="py-2.5 pe-4 text-fg-gray">
                               {a.occurred_at ? new Date(a.occurred_at).toLocaleDateString(i18n.language === 'ht' ? 'fr-HT' : i18n.language) : '—'}
                             </td>
-                            <td className="py-2.5 pe-4 text-gray-300">
+                            <td className="py-2.5 pe-4 text-fg-gray">
                               <span className="font-semibold text-white">{t(`affiliateDashboard.adjustments.kindLabels.${a.kind}`)}</span>
-                              {a.outcome && <span className="ml-2 capitalize text-gray-400">({a.outcome})</span>}
-                              <span className="block text-[11px] text-gray-400 mt-0.5">{adjustmentReasonLabel(a)}</span>
+                              {a.outcome && <span className="ml-2 capitalize text-fg-gray-muted">({a.outcome})</span>}
+                              <span className="block text-[11px] text-fg-gray-muted mt-0.5">{adjustmentReasonLabel(a)}</span>
                               <span className="block text-[11px] text-gray-500 mt-0.5">{a.actor_name || t('affiliateDashboard.adjustments.systemActor')}</span>
                             </td>
-                            <td className={`py-2.5 pe-4 font-semibold ${a.amount_cents != null && a.amount_cents < 0 ? 'text-red-400' : 'text-white'}`}>
+                            <td className={`py-2.5 pe-4 font-semibold ${a.amount_cents != null && a.amount_cents < 0 ? 'text-fg-red-muted' : 'text-white'}`}>
                               {a.amount_cents == null ? '—' : fmt$(a.amount_cents)}
                             </td>
                           </tr>
@@ -2830,12 +2830,12 @@ export default function AffiliateDashboardPage() {
                       <tbody className="divide-y divide-gray-800">
                         {disputes.map((d) => (
                           <tr key={d.id}>
-                            <td className="py-2.5 pe-4 text-gray-300">
+                            <td className="py-2.5 pe-4 text-fg-gray">
                               {d.period_start?.slice(0, 10)} → {d.period_end?.slice(0, 10)}
                             </td>
-                            <td className="py-2.5 pe-4 text-gray-300">
+                            <td className="py-2.5 pe-4 text-fg-gray">
                               <span className="font-semibold text-white">{t(`affiliateDashboard.disputes.reasonLabels.${d.reason}`)}</span>
-                              <span className="block text-[11px] text-gray-400 mt-0.5">{d.description}</span>
+                              <span className="block text-[11px] text-fg-gray-muted mt-0.5">{d.description}</span>
                               {d.decision_note && (
                                 <span className="block text-[11px] text-gray-500 mt-0.5">{t('affiliateDashboard.disputes.decisionNoteLabel')}: {d.decision_note}</span>
                               )}
@@ -2899,14 +2899,14 @@ export default function AffiliateDashboardPage() {
                           <Fragment key={o.id}>
                             <tr>
                               <td className="py-2.5 pe-4 font-semibold text-white">#{o.id}</td>
-                              <td className="py-2.5 pe-4 text-gray-300">{o.created_at?.slice(0, 10)}</td>
-                              <td className="py-2.5 pe-4 text-gray-300">{o.item_count}</td>
-                              <td className="py-2.5 pe-4 text-gray-300">{o.total_quantity}</td>
+                              <td className="py-2.5 pe-4 text-fg-gray">{o.created_at?.slice(0, 10)}</td>
+                              <td className="py-2.5 pe-4 text-fg-gray">{o.item_count}</td>
+                              <td className="py-2.5 pe-4 text-fg-gray">{o.total_quantity}</td>
                               <td className="py-2.5 pe-4 font-semibold text-white">{fmt$(o.program_total_cents)}</td>
                               <td className="py-2.5 pe-4">
                                 <Badge text={o.status} color={o.status === 'completed' ? 'green' : o.status === 'processing' ? 'blue' : 'yellow'} />
                                 {o.has_open_escalation && (
-                                  <span className="block text-[11px] text-yellow-400 mt-1">{t('affiliateDashboard.supplierOrders.escalated')}</span>
+                                  <span className="block text-[11px] text-fg-yellow-muted mt-1">{t('affiliateDashboard.supplierOrders.escalated')}</span>
                                 )}
                               </td>
                               <td className="py-2.5 pe-4">
@@ -2917,7 +2917,7 @@ export default function AffiliateDashboardPage() {
                                 )}
                               </td>
                               <td className="py-2.5 text-end">
-                                <button onClick={() => toggleSupplierOrderDetail(selectedProgram.id, o.id)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.25">
+                                <button onClick={() => toggleSupplierOrderDetail(selectedProgram.id, o.id)} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange" data-track="ui.911eb77e84.25">
                                   {expandedSupplierOrderId === String(o.id) ? t('affiliateDashboard.supplierOrders.hideDetail') : t('affiliateDashboard.supplierOrders.showDetail')}
                                 </button>
                               </td>
@@ -2952,10 +2952,10 @@ export default function AffiliateDashboardPage() {
                                           <tbody className="divide-y divide-gray-800">
                                             {supplierOrderDetail.lines.map((line) => (
                                               <tr key={line.id}>
-                                                <td className="py-2 pe-4 text-gray-300">{line.product_name}</td>
-                                                <td className="py-2 pe-4 text-gray-300">{line.quantity}</td>
-                                                <td className="py-2 pe-4 text-gray-300">{t('affiliateDashboard.supplierOrders.fulfilledLine', { fulfilled: line.fulfilled_quantity ?? 0, quantity: line.quantity })}</td>
-                                                <td className="py-2 pe-4 text-gray-300">{fmt$(line.unit_price_cents)}</td>
+                                                <td className="py-2 pe-4 text-fg-gray">{line.product_name}</td>
+                                                <td className="py-2 pe-4 text-fg-gray">{line.quantity}</td>
+                                                <td className="py-2 pe-4 text-fg-gray">{t('affiliateDashboard.supplierOrders.fulfilledLine', { fulfilled: line.fulfilled_quantity ?? 0, quantity: line.quantity })}</td>
+                                                <td className="py-2 pe-4 text-fg-gray">{fmt$(line.unit_price_cents)}</td>
                                                 <td className="py-2 font-semibold text-white">{fmt$(line.total_price_cents)}</td>
                                               </tr>
                                             ))}
@@ -2966,9 +2966,9 @@ export default function AffiliateDashboardPage() {
                                       {supplierOrderDetail.decision?.decision === 'accepted' && (
                                         <div className="space-y-2">
                                           {fulfillError && (
-                                            <p className="text-xs text-red-400">{fulfillError}</p>
+                                            <p className="text-xs text-fg-red-muted">{fulfillError}</p>
                                           )}
-                                          <p className="text-xs text-gray-300">
+                                          <p className="text-xs text-fg-gray">
                                             {supplierOrderDetail.order.fulfillment?.status === 'full'
                                               ? t('affiliateDashboard.supplierOrders.fulfillmentFull')
                                               : supplierOrderDetail.order.fulfillment?.status === 'partial'
@@ -2977,7 +2977,7 @@ export default function AffiliateDashboardPage() {
                                           </p>
                                           {supplierOrderDetail.lines.filter((line) => (line.remaining_quantity ?? 0) > 0).map((line) => (
                                             <div key={line.id} className="flex items-center gap-2">
-                                              <span className="text-xs text-gray-300 flex-1">{line.product_name}</span>
+                                              <span className="text-xs text-fg-gray flex-1">{line.product_name}</span>
                                               <input
                                                 type="number"
                                                 min={1}
@@ -2990,13 +2990,13 @@ export default function AffiliateDashboardPage() {
                                             </div>
                                           ))}
                                           {supplierOrderDetail.lines.some((line) => (line.remaining_quantity ?? 0) > 0) && (
-                                            <button onClick={() => fulfillSupplierOrderLines(selectedProgram.id, supplierOrderDetail.order.id)} disabled={fulfilling} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.35">
+                                            <button onClick={() => fulfillSupplierOrderLines(selectedProgram.id, supplierOrderDetail.order.id)} disabled={fulfilling} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.35">
                                               {t('affiliateDashboard.supplierOrders.fulfillLabel')}
                                             </button>
                                           )}
                                         </div>
                                       )}
-                                      <div className="grid grid-cols-2 gap-2 text-xs text-gray-300">
+                                      <div className="grid grid-cols-2 gap-2 text-xs text-fg-gray">
                                         <span>{t('affiliateDashboard.supplierOrders.table.total')}</span>
                                         <span className="text-end font-semibold text-white">{fmt$(supplierOrderDetail.order.program_total_cents)}</span>
                                         <span>{t('affiliateDashboard.supplierOrders.age')}</span>
@@ -3027,7 +3027,7 @@ export default function AffiliateDashboardPage() {
                                       )}
                                       {/* ── Accept / decline (Slice 6e, D-834) ── */}
                                       {supplierOrderDetail.decision ? (
-                                        <div className="text-xs text-gray-300 space-y-1">
+                                        <div className="text-xs text-fg-gray space-y-1">
                                           <p>{t('affiliateDashboard.supplierOrders.decidedOn', { date: supplierOrderDetail.decision.decided_at?.slice(0, 10) || '' })}: <span className="font-semibold text-white">{t(`affiliateDashboard.supplierOrders.decision.${supplierOrderDetail.decision.decision}`)}</span></p>
                                           {supplierOrderDetail.decision.reason && (
                                             <p><span className="text-gray-500">{t('affiliateDashboard.supplierOrders.decisionReasonLabel')}: </span>{supplierOrderDetail.decision.reason}</p>
@@ -3036,11 +3036,11 @@ export default function AffiliateDashboardPage() {
                                       ) : (
                                         <div className="space-y-2">
                                           {decideError && (
-                                            <p className="text-xs text-red-400">{decideError}</p>
+                                            <p className="text-xs text-fg-red-muted">{decideError}</p>
                                           )}
                                           <div className="flex gap-3">
-                                            <button onClick={() => decideSupplierOrder(selectedProgram.id, supplierOrderDetail.order.id, 'accept')} disabled={decidingOrder} className="text-xs font-semibold text-emerald-400 hover:text-emerald-300 disabled:text-gray-600" data-track="ui.911eb77e84.26">{t('affiliateDashboard.supplierOrders.accept')}</button>
-                                            <button onClick={() => { setDecideError(''); setDeclineOpenId(String(supplierOrderDetail.order.id)); }} disabled={decidingOrder} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.27">{t('affiliateDashboard.supplierOrders.decline')}</button>
+                                            <button onClick={() => decideSupplierOrder(selectedProgram.id, supplierOrderDetail.order.id, 'accept')} disabled={decidingOrder} className="text-xs font-semibold text-fg-emerald-muted hover:text-fg-emerald disabled:text-gray-600" data-track="ui.911eb77e84.26">{t('affiliateDashboard.supplierOrders.accept')}</button>
+                                            <button onClick={() => { setDecideError(''); setDeclineOpenId(String(supplierOrderDetail.order.id)); }} disabled={decidingOrder} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.27">{t('affiliateDashboard.supplierOrders.decline')}</button>
                                           </div>
                                           {declineOpenId === String(supplierOrderDetail.order.id) && (
                                             <div className="space-y-2">
@@ -3053,8 +3053,8 @@ export default function AffiliateDashboardPage() {
                                                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
                                               />
                                               <div className="flex gap-3">
-                                                <button onClick={() => decideSupplierOrder(selectedProgram.id, supplierOrderDetail.order.id, 'decline', declineDraft[supplierOrderDetail.order.id] || '')} disabled={decidingOrder || !(declineDraft[supplierOrderDetail.order.id] || '').trim()} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.28">{t('common.save')}</button>
-                                                <button onClick={() => setDeclineOpenId(null)} className="text-xs text-gray-500 hover:text-gray-300" data-track="ui.911eb77e84.29">{t('common.cancel')}</button>
+                                                <button onClick={() => decideSupplierOrder(selectedProgram.id, supplierOrderDetail.order.id, 'decline', declineDraft[supplierOrderDetail.order.id] || '')} disabled={decidingOrder || !(declineDraft[supplierOrderDetail.order.id] || '').trim()} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.28">{t('common.save')}</button>
+                                                <button onClick={() => setDeclineOpenId(null)} className="text-xs text-gray-500 hover:text-fg-gray" data-track="ui.911eb77e84.29">{t('common.cancel')}</button>
                                               </div>
                                             </div>
                                           )}
@@ -3064,10 +3064,10 @@ export default function AffiliateDashboardPage() {
                                       {supplierOrderDetail.decision?.decision === 'accepted' && ['paid', 'processing'].includes(supplierOrderDetail.order.status) ? (
                                         <div className="space-y-2">
                                           {shipError && (
-                                            <p className="text-xs text-red-400">{shipError}</p>
+                                            <p className="text-xs text-fg-red-muted">{shipError}</p>
                                           )}
                                           {supplierOrderDetail.order.shipped_at && (
-                                            <p className="text-xs text-gray-300">{t('affiliateDashboard.supplierOrders.shippedOn', { date: supplierOrderDetail.order.shipped_at?.slice(0, 10) || '' })}</p>
+                                            <p className="text-xs text-fg-gray">{t('affiliateDashboard.supplierOrders.shippedOn', { date: supplierOrderDetail.order.shipped_at?.slice(0, 10) || '' })}</p>
                                           )}
                                           <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierOrders.trackingNumberLabel')}</label>
                                           <input
@@ -3086,13 +3086,13 @@ export default function AffiliateDashboardPage() {
                                             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
                                           />
                                           <div className="flex gap-3">
-                                            <button onClick={() => shipSupplierOrder(selectedProgram.id, supplierOrderDetail.order.id)} disabled={shippingOrder} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.34">
+                                            <button onClick={() => shipSupplierOrder(selectedProgram.id, supplierOrderDetail.order.id)} disabled={shippingOrder} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.34">
                                               {supplierOrderDetail.order.status === 'processing' ? t('affiliateDashboard.supplierOrders.saveTracking') : t('affiliateDashboard.supplierOrders.shipLabel')}
                                             </button>
                                           </div>
                                         </div>
                                       ) : supplierOrderDetail.order.shipped_at ? (
-                                        <p className="text-xs text-gray-300">
+                                        <p className="text-xs text-fg-gray">
                                           {t('affiliateDashboard.supplierOrders.shippedOn', { date: supplierOrderDetail.order.shipped_at?.slice(0, 10) || '' })}
                                           {' · '}
                                           {supplierOrderDetail.order.tracking_number
@@ -3105,14 +3105,14 @@ export default function AffiliateDashboardPage() {
                                         const openDelay = (supplierOrderDetail.delays || []).find((d) => d.status === 'open');
                                         if (openDelay) {
                                           return (
-                                            <div className="text-xs text-gray-300 space-y-1">
-                                              <p><span className="font-semibold text-yellow-400">{t('affiliateDashboard.supplierOrders.delayOpen')}</span>: {t(`affiliateDashboard.supplierOrders.delayReasonLabels.${openDelay.reason}`)}</p>
+                                            <div className="text-xs text-fg-gray space-y-1">
+                                              <p><span className="font-semibold text-fg-yellow-muted">{t('affiliateDashboard.supplierOrders.delayOpen')}</span>: {t(`affiliateDashboard.supplierOrders.delayReasonLabels.${openDelay.reason}`)}</p>
                                               <p className="text-gray-500">{openDelay.message}</p>
-                                              <button onClick={() => resolveSupplierOrderDelay(selectedProgram.id, supplierOrderDetail.order.id, openDelay.id)} disabled={delaying} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.37">
+                                              <button onClick={() => resolveSupplierOrderDelay(selectedProgram.id, supplierOrderDetail.order.id, openDelay.id)} disabled={delaying} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.37">
                                                 {t('affiliateDashboard.supplierOrders.delayResolve')}
                                               </button>
                                               {delayError && (
-                                                <p className="text-xs text-red-400">{delayError}</p>
+                                                <p className="text-xs text-fg-red-muted">{delayError}</p>
                                               )}
                                             </div>
                                           );
@@ -3120,7 +3120,7 @@ export default function AffiliateDashboardPage() {
                                         return (
                                           <div className="space-y-2">
                                             {delayError && (
-                                              <p className="text-xs text-red-400">{delayError}</p>
+                                              <p className="text-xs text-fg-red-muted">{delayError}</p>
                                             )}
                                             <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierOrders.delayReasonLabel')}</label>
                                             <select
@@ -3141,7 +3141,7 @@ export default function AffiliateDashboardPage() {
                                               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
                                             />
                                             <div className="flex gap-3">
-                                              <button onClick={() => raiseSupplierOrderDelay(selectedProgram.id, supplierOrderDetail.order.id)} disabled={delaying || !((delayDraft[supplierOrderDetail.order.id] || {}).message || '').trim()} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.36">
+                                              <button onClick={() => raiseSupplierOrderDelay(selectedProgram.id, supplierOrderDetail.order.id)} disabled={delaying || !((delayDraft[supplierOrderDetail.order.id] || {}).message || '').trim()} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.36">
                                                 {t('affiliateDashboard.supplierOrders.delayRaise')}
                                               </button>
                                             </div>
@@ -3158,8 +3158,8 @@ export default function AffiliateDashboardPage() {
                                         const openEscalation = (supplierOrderDetail.escalations || []).find((e) => e.status === 'open');
                                         if (openEscalation) {
                                           return (
-                                            <div className="text-xs text-gray-300 space-y-1">
-                                              <p><span className="font-semibold text-yellow-400">{t('affiliateDashboard.supplierOrders.escalationOpen')}</span>: {t(`affiliateDashboard.supplierOrders.escalationReasonLabels.${openEscalation.reason}`)}</p>
+                                            <div className="text-xs text-fg-gray space-y-1">
+                                              <p><span className="font-semibold text-fg-yellow-muted">{t('affiliateDashboard.supplierOrders.escalationOpen')}</span>: {t(`affiliateDashboard.supplierOrders.escalationReasonLabels.${openEscalation.reason}`)}</p>
                                               <p className="text-gray-500">{openEscalation.description}</p>
                                             </div>
                                           );
@@ -3167,7 +3167,7 @@ export default function AffiliateDashboardPage() {
                                         return (
                                           <div className="space-y-2">
                                             {escalateError && (
-                                              <p className="text-xs text-red-400">{escalateError}</p>
+                                              <p className="text-xs text-fg-red-muted">{escalateError}</p>
                                             )}
                                             {escalateOpenId === String(supplierOrderDetail.order.id) ? (
                                               <div className="space-y-2">
@@ -3190,12 +3190,12 @@ export default function AffiliateDashboardPage() {
                                                   className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
                                                 />
                                                 <div className="flex gap-3">
-                                                  <button onClick={() => raiseSupplierOrderEscalation(selectedProgram.id, supplierOrderDetail.order.id)} disabled={escalating || !((escalateDraft[supplierOrderDetail.order.id] || {}).description || '').trim()} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.31">{t('common.save')}</button>
-                                                  <button onClick={() => setEscalateOpenId(null)} className="text-xs text-gray-500 hover:text-gray-300" data-track="ui.911eb77e84.32">{t('common.cancel')}</button>
+                                                  <button onClick={() => raiseSupplierOrderEscalation(selectedProgram.id, supplierOrderDetail.order.id)} disabled={escalating || !((escalateDraft[supplierOrderDetail.order.id] || {}).description || '').trim()} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.31">{t('common.save')}</button>
+                                                  <button onClick={() => setEscalateOpenId(null)} className="text-xs text-gray-500 hover:text-fg-gray" data-track="ui.911eb77e84.32">{t('common.cancel')}</button>
                                                 </div>
                                               </div>
                                             ) : (
-                                              <button onClick={() => { setEscalateError(''); setEscalateOpenId(String(supplierOrderDetail.order.id)); }} disabled={escalating} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.33">{t('affiliateDashboard.supplierOrders.escalate')}</button>
+                                              <button onClick={() => { setEscalateError(''); setEscalateOpenId(String(supplierOrderDetail.order.id)); }} disabled={escalating} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.33">{t('affiliateDashboard.supplierOrders.escalate')}</button>
                                             )}
                                           </div>
                                         );
@@ -3254,15 +3254,15 @@ export default function AffiliateDashboardPage() {
                           <Fragment key={r.id}>
                             <tr>
                               <td className="py-2.5 pe-4 font-semibold text-white">#{String(r.id).slice(0, 8)}</td>
-                              <td className="py-2.5 pe-4 text-gray-300">#{r.order_id}</td>
-                              <td className="py-2.5 pe-4 text-gray-300">{r.created_at?.slice(0, 10)}</td>
-                              <td className="py-2.5 pe-4 text-gray-300">{r.line_count ? t('affiliateDashboard.supplierReturns.lineCount', { count: r.line_count }) : t('affiliateDashboard.supplierReturns.wholeOrder')}</td>
+                              <td className="py-2.5 pe-4 text-fg-gray">#{r.order_id}</td>
+                              <td className="py-2.5 pe-4 text-fg-gray">{r.created_at?.slice(0, 10)}</td>
+                              <td className="py-2.5 pe-4 text-fg-gray">{r.line_count ? t('affiliateDashboard.supplierReturns.lineCount', { count: r.line_count }) : t('affiliateDashboard.supplierReturns.wholeOrder')}</td>
                               <td className="py-2.5 pe-4">
                                 <Badge text={t(`affiliateDashboard.supplierReturns.statusLabels.${r.status}`)} color={r.status === 'declined' || r.status === 'cancelled' ? 'red' : r.status === 'refunded' || r.status === 'replacement_shipped' ? 'green' : r.status === 'requested' ? 'yellow' : 'blue'} />
                               </td>
-                              <td className="py-2.5 pe-4 text-gray-300">{t(`affiliateDashboard.supplierReturns.trackingStates.${r.tracking_state}`)}</td>
+                              <td className="py-2.5 pe-4 text-fg-gray">{t(`affiliateDashboard.supplierReturns.trackingStates.${r.tracking_state}`)}</td>
                               <td className="py-2.5 text-end">
-                                <button onClick={() => toggleSupplierReturnDetail(selectedProgram.id, r.id)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.47">
+                                <button onClick={() => toggleSupplierReturnDetail(selectedProgram.id, r.id)} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange" data-track="ui.911eb77e84.47">
                                   {expandedSupplierReturnId === String(r.id) ? t('affiliateDashboard.supplierReturns.hideDetail') : t('affiliateDashboard.supplierReturns.showDetail')}
                                 </button>
                               </td>
@@ -3277,8 +3277,8 @@ export default function AffiliateDashboardPage() {
                                   ) : (
                                     <div className="bg-gray-800/60 rounded-xl p-4 space-y-3">
                                       <p className="text-xs font-semibold text-white">{t('affiliateDashboard.supplierReturns.detailTitle')}</p>
-                                      <p className="text-xs text-gray-300"><span className="font-semibold text-white">{t('affiliateDashboard.supplierReturns.reason')}:</span> {supplierReturnDetail.return.reason}</p>
-                                      <div className="text-xs text-gray-300 space-y-1">
+                                      <p className="text-xs text-fg-gray"><span className="font-semibold text-white">{t('affiliateDashboard.supplierReturns.reason')}:</span> {supplierReturnDetail.return.reason}</p>
+                                      <div className="text-xs text-fg-gray space-y-1">
                                         <p>{t('affiliateDashboard.supplierReturns.orderStatus')}: {supplierReturnDetail.order?.status || '—'}</p>
                                         <p>{t('affiliateDashboard.supplierReturns.shippedAt')}: {supplierReturnDetail.order?.shipped_at ? supplierReturnDetail.order.shipped_at.slice(0, 10) : '—'}</p>
                                         <p>{t('affiliateDashboard.supplierReturns.deliveredAt')}: {supplierReturnDetail.order?.delivered_at ? supplierReturnDetail.order.delivered_at.slice(0, 10) : '—'}</p>
@@ -3299,9 +3299,9 @@ export default function AffiliateDashboardPage() {
                                             <tbody className="divide-y divide-gray-800">
                                               {(supplierReturnDetail.lines || []).map((l) => (
                                                 <tr key={l.id}>
-                                                  <td className="py-2 pe-4 text-gray-300">{l.product_name}</td>
-                                                  <td className="py-2 pe-4 text-gray-300">{l.quantity}</td>
-                                                  <td className="py-2 pe-4 text-gray-300">{l.fulfilled_quantity}</td>
+                                                  <td className="py-2 pe-4 text-fg-gray">{l.product_name}</td>
+                                                  <td className="py-2 pe-4 text-fg-gray">{l.quantity}</td>
+                                                  <td className="py-2 pe-4 text-fg-gray">{l.fulfilled_quantity}</td>
                                                 </tr>
                                               ))}
                                             </tbody>
@@ -3309,12 +3309,12 @@ export default function AffiliateDashboardPage() {
                                         </div>
                                       )}
                                       {(supplierReturnDetail.return.supplier_note || supplierReturnDetail.return.admin_note) && (
-                                        <p className="text-xs text-gray-300"><span className="font-semibold text-white">{t('affiliateDashboard.supplierReturns.decisionNote')}:</span> {supplierReturnDetail.return.supplier_note || supplierReturnDetail.return.admin_note}</p>
+                                        <p className="text-xs text-fg-gray"><span className="font-semibold text-white">{t('affiliateDashboard.supplierReturns.decisionNote')}:</span> {supplierReturnDetail.return.supplier_note || supplierReturnDetail.return.admin_note}</p>
                                       )}
                                       <div className="space-y-1">
                                         <p className="text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierReturns.events')}</p>
                                         {(supplierReturnDetail.events || []).map((e) => (
-                                          <p key={e.id} className="text-xs text-gray-300">
+                                          <p key={e.id} className="text-xs text-fg-gray">
                                             {t(`affiliateDashboard.supplierReturns.eventLabels.${e.event}`)} — {e.created_at?.slice(0, 10)}
                                             {e.note ? `: ${e.note}` : ''}
                                           </p>
@@ -3324,7 +3324,7 @@ export default function AffiliateDashboardPage() {
                                       {supplierReturnDetail.return.status === 'return_shipped' && (
                                         <div className="space-y-2">
                                           {receiveError && (
-                                            <p className="text-xs text-red-400">{receiveError}</p>
+                                            <p className="text-xs text-fg-red-muted">{receiveError}</p>
                                           )}
                                           <label className="block text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierReturns.receiveNoteLabel')}</label>
                                           <input
@@ -3335,7 +3335,7 @@ export default function AffiliateDashboardPage() {
                                             className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
                                           />
                                           <div className="flex gap-3">
-                                            <button onClick={() => receiveSupplierReturn(selectedProgram.id, supplierReturnDetail.return.id)} disabled={receivingReturn} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.56">
+                                            <button onClick={() => receiveSupplierReturn(selectedProgram.id, supplierReturnDetail.return.id)} disabled={receivingReturn} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.56">
                                               {t('affiliateDashboard.supplierReturns.receive')}
                                             </button>
                                           </div>
@@ -3345,7 +3345,7 @@ export default function AffiliateDashboardPage() {
                                       {supplierReturnDetail.replacement ? (
                                         <div className="space-y-2">
                                           <p className="text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierReturns.replacement.title')}</p>
-                                          <div className="text-xs text-gray-300 space-y-1">
+                                          <div className="text-xs text-fg-gray space-y-1">
                                             <p>
                                               <span className="font-semibold text-white">{supplierReturnDetail.replacement.product_name || supplierReturnDetail.replacement.kit_name || t('affiliateDashboard.supplierReturns.replacement.unknown')}</span>
                                               {` × ${supplierReturnDetail.replacement.quantity}`}
@@ -3356,7 +3356,7 @@ export default function AffiliateDashboardPage() {
                                             )}
                                           </div>
                                           {replacementShipError && (
-                                            <p className="text-xs text-red-400">{replacementShipError}</p>
+                                            <p className="text-xs text-fg-red-muted">{replacementShipError}</p>
                                           )}
                                           {supplierReturnDetail.replacement.status === 'pending' && (
                                             <div className="flex flex-col sm:flex-row gap-2">
@@ -3366,13 +3366,13 @@ export default function AffiliateDashboardPage() {
                                                 placeholder={t('affiliateDashboard.supplierReturns.replacement.trackingPlaceholder')}
                                                 className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
                                               />
-                                              <button onClick={() => shipSupplierReturnReplacement(selectedProgram.id, supplierReturnDetail.return.id, supplierReturnDetail.replacement.id)} disabled={shippingReplacement} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.54">
+                                              <button onClick={() => shipSupplierReturnReplacement(selectedProgram.id, supplierReturnDetail.return.id, supplierReturnDetail.replacement.id)} disabled={shippingReplacement} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.54">
                                                 {t('affiliateDashboard.supplierReturns.replacement.ship')}
                                               </button>
                                             </div>
                                           )}
                                           {supplierReturnDetail.replacement.status === 'shipped' && (
-                                            <button onClick={() => deliverSupplierReturnReplacement(selectedProgram.id, supplierReturnDetail.return.id, supplierReturnDetail.replacement.id)} disabled={deliveringReplacement} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.55">
+                                            <button onClick={() => deliverSupplierReturnReplacement(selectedProgram.id, supplierReturnDetail.return.id, supplierReturnDetail.replacement.id)} disabled={deliveringReplacement} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.55">
                                               {t('affiliateDashboard.supplierReturns.replacement.deliver')}
                                             </button>
                                           )}
@@ -3381,7 +3381,7 @@ export default function AffiliateDashboardPage() {
                                         <div className="space-y-2">
                                           <p className="text-[10px] uppercase tracking-widest font-semibold text-gray-500">{t('affiliateDashboard.supplierReturns.replacement.title')}</p>
                                           {replacementError && (
-                                            <p className="text-xs text-red-400">{replacementError}</p>
+                                            <p className="text-xs text-fg-red-muted">{replacementError}</p>
                                           )}
                                           <div className="flex flex-col sm:flex-row gap-2">
                                             <select
@@ -3402,7 +3402,7 @@ export default function AffiliateDashboardPage() {
                                               placeholder={t('affiliateDashboard.supplierReturns.replacement.quantityPlaceholder')}
                                               className="w-24 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
                                             />
-                                            <button onClick={() => recordSupplierReturnReplacement(selectedProgram.id, supplierReturnDetail.return.id)} disabled={recordingReplacement} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.53">
+                                            <button onClick={() => recordSupplierReturnReplacement(selectedProgram.id, supplierReturnDetail.return.id)} disabled={recordingReplacement} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.53">
                                               {t('affiliateDashboard.supplierReturns.replacement.record')}
                                             </button>
                                           </div>
@@ -3417,7 +3417,7 @@ export default function AffiliateDashboardPage() {
                                               {(replacementResults[supplierReturnDetail.return.id] || []).length > 0 && (
                                                 <div className="space-y-1">
                                                   {(replacementResults[supplierReturnDetail.return.id] || []).map((p) => (
-                                                    <button key={p.id} onClick={() => { setReplacementPicked((prev) => ({ ...prev, [supplierReturnDetail.return.id]: p })); setReplacementDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { ...(d[supplierReturnDetail.return.id] || {}), search: p.name } })); setReplacementResults((r) => ({ ...r, [supplierReturnDetail.return.id]: [] })); }} className={`block w-full text-start text-xs px-3 py-2 rounded-lg ${replacementPicked[supplierReturnDetail.return.id]?.id === p.id ? 'bg-orange-500/20 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`} data-track="ui.911eb77e84.52">
+                                                    <button key={p.id} onClick={() => { setReplacementPicked((prev) => ({ ...prev, [supplierReturnDetail.return.id]: p })); setReplacementDraft((d) => ({ ...d, [supplierReturnDetail.return.id]: { ...(d[supplierReturnDetail.return.id] || {}), search: p.name } })); setReplacementResults((r) => ({ ...r, [supplierReturnDetail.return.id]: [] })); }} className={`block w-full text-start text-xs px-3 py-2 rounded-lg ${replacementPicked[supplierReturnDetail.return.id]?.id === p.id ? 'bg-orange-500/20 text-white' : 'bg-gray-800 text-fg-gray hover:bg-gray-700'}`} data-track="ui.911eb77e84.52">
                                                       {p.name}{p.price_cents != null ? ` — ${fmt$(p.price_cents)}` : ''}
                                                     </button>
                                                   ))}
@@ -3442,7 +3442,7 @@ export default function AffiliateDashboardPage() {
                                       {supplierReturnDetail.return.status === 'requested' && (
                                         <div className="space-y-2">
                                           {returnDecideError && (
-                                            <p className="text-xs text-red-400">{returnDecideError}</p>
+                                            <p className="text-xs text-fg-red-muted">{returnDecideError}</p>
                                           )}
                                           {returnDeclineOpenId === String(supplierReturnDetail.return.id) ? (
                                             <div className="space-y-2">
@@ -3455,20 +3455,20 @@ export default function AffiliateDashboardPage() {
                                                 className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
                                               />
                                               <div className="flex gap-3">
-                                                <button onClick={() => decideSupplierReturn(selectedProgram.id, supplierReturnDetail.return.id, 'decline', (returnDeclineDraft[supplierReturnDetail.return.id] || {}).note)} disabled={decidingReturn || !((returnDeclineDraft[supplierReturnDetail.return.id] || {}).note || '').trim()} className="text-xs font-semibold text-red-400 hover:text-red-300 disabled:text-gray-600" data-track="ui.911eb77e84.50">
+                                                <button onClick={() => decideSupplierReturn(selectedProgram.id, supplierReturnDetail.return.id, 'decline', (returnDeclineDraft[supplierReturnDetail.return.id] || {}).note)} disabled={decidingReturn || !((returnDeclineDraft[supplierReturnDetail.return.id] || {}).note || '').trim()} className="text-xs font-semibold text-fg-red-muted hover:text-fg-red disabled:text-gray-600" data-track="ui.911eb77e84.50">
                                                   {t('affiliateDashboard.supplierReturns.decline')}
                                                 </button>
-                                                <button onClick={() => { setReturnDeclineOpenId(null); setReturnDecideError(''); }} className="text-xs text-gray-500 hover:text-gray-300" data-track="ui.911eb77e84.51">
+                                                <button onClick={() => { setReturnDeclineOpenId(null); setReturnDecideError(''); }} className="text-xs text-gray-500 hover:text-fg-gray" data-track="ui.911eb77e84.51">
                                                   {t('common.cancel')}
                                                 </button>
                                               </div>
                                             </div>
                                           ) : (
                                             <div className="flex gap-3">
-                                              <button onClick={() => decideSupplierReturn(selectedProgram.id, supplierReturnDetail.return.id, 'approve')} disabled={decidingReturn} className="text-xs font-semibold text-green-400 hover:text-green-300 disabled:text-gray-600" data-track="ui.911eb77e84.48">
+                                              <button onClick={() => decideSupplierReturn(selectedProgram.id, supplierReturnDetail.return.id, 'approve')} disabled={decidingReturn} className="text-xs font-semibold text-fg-green-muted hover:text-fg-green disabled:text-gray-600" data-track="ui.911eb77e84.48">
                                                 {t('affiliateDashboard.supplierReturns.approve')}
                                               </button>
-                                              <button onClick={() => { setReturnDecideError(''); setReturnDeclineOpenId(String(supplierReturnDetail.return.id)); }} disabled={decidingReturn} className="text-xs font-semibold text-red-400 hover:text-red-300 disabled:text-gray-600" data-track="ui.911eb77e84.49">
+                                              <button onClick={() => { setReturnDecideError(''); setReturnDeclineOpenId(String(supplierReturnDetail.return.id)); }} disabled={decidingReturn} className="text-xs font-semibold text-fg-red-muted hover:text-fg-red disabled:text-gray-600" data-track="ui.911eb77e84.49">
                                                 {t('affiliateDashboard.supplierReturns.decline')}
                                               </button>
                                             </div>
@@ -3494,7 +3494,7 @@ export default function AffiliateDashboardPage() {
                   right={<span className="text-[11px] text-gray-500">{t('affiliateDashboard.kits.helper')}</span>}
                 />
                 {kitError && (
-                  <p className="text-xs text-red-400 mb-3">{kitError}</p>
+                  <p className="text-xs text-fg-red-muted mb-3">{kitError}</p>
                 )}
                 <div className="flex flex-col sm:flex-row gap-2 mb-3">
                   <input
@@ -3511,7 +3511,7 @@ export default function AffiliateDashboardPage() {
                     maxLength={2000}
                     className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
                   />
-                  <button onClick={() => createSupplierKit(selectedProgram.id)} disabled={creatingKit || !newKitName.trim()} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.38">
+                  <button onClick={() => createSupplierKit(selectedProgram.id)} disabled={creatingKit || !newKitName.trim()} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.38">
                     {t('affiliateDashboard.kits.create')}
                   </button>
                 </div>
@@ -3547,12 +3547,12 @@ export default function AffiliateDashboardPage() {
                     <p className="text-xs text-gray-500" role="status">{t('affiliateDashboard.kits.skill.searching')}</p>
                   )}
                   {newKitSkillSearchFailed && !newKitSkillPicked && (
-                    <p className="text-xs text-red-400" role="alert">{t('affiliateDashboard.kits.skill.searchFailed')}</p>
+                    <p className="text-xs text-fg-red-muted" role="alert">{t('affiliateDashboard.kits.skill.searchFailed')}</p>
                   )}
                   {newKitSkillResults.length > 0 && !newKitSkillPicked && (
                     <div className="space-y-1">
                       {newKitSkillResults.map((s) => (
-                        <button key={s.id} onClick={() => { newKitSkillSeqRef.current += 1; if (newKitSkillTimerRef.current) clearTimeout(newKitSkillTimerRef.current); setNewKitSkillSearching(false); setNewKitSkillSearchFailed(false); setNewKitSkillPicked(s); setNewKitSkillSearch(s.name); setNewKitSkillResults([]); }} className="block w-full text-start text-xs px-3 py-2 rounded-lg bg-gray-800 text-gray-300 hover:bg-gray-700" data-track="ui.911eb77e84.75">
+                        <button key={s.id} onClick={() => { newKitSkillSeqRef.current += 1; if (newKitSkillTimerRef.current) clearTimeout(newKitSkillTimerRef.current); setNewKitSkillSearching(false); setNewKitSkillSearchFailed(false); setNewKitSkillPicked(s); setNewKitSkillSearch(s.name); setNewKitSkillResults([]); }} className="block w-full text-start text-xs px-3 py-2 rounded-lg bg-gray-800 text-fg-gray hover:bg-gray-700" data-track="ui.911eb77e84.75">
                           {s.name}{s.category ? ` (${s.category})` : ''}
                         </button>
                       ))}
@@ -3586,8 +3586,8 @@ export default function AffiliateDashboardPage() {
                                   <span className="block text-[11px] font-normal text-gray-500 mt-0.5">{k.skillName}</span>
                                 )}
                               </td>
-                              <td className="py-2.5 pe-4 text-gray-300">{k.availability.totalCount}</td>
-                              <td className="py-2.5 pe-4 text-gray-300">
+                              <td className="py-2.5 pe-4 text-fg-gray">{k.availability.totalCount}</td>
+                              <td className="py-2.5 pe-4 text-fg-gray">
                                 {k.availability.status === 'full'
                                   ? t('affiliateDashboard.kits.availabilityFull')
                                   : k.availability.status === 'partial'
@@ -3596,7 +3596,7 @@ export default function AffiliateDashboardPage() {
                               </td>
                               <td className="py-2.5 pe-4 font-semibold text-white">{fmt$(k.availability.estimatedTotalCents)}</td>
                               <td className="py-2.5 text-end">
-                                <button onClick={() => toggleSupplierKitDetail(selectedProgram.id, k.id)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.39">
+                                <button onClick={() => toggleSupplierKitDetail(selectedProgram.id, k.id)} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange" data-track="ui.911eb77e84.39">
                                   {expandedKitId === String(k.id) ? t('affiliateDashboard.kits.hideDetail') : t('affiliateDashboard.kits.showDetail')}
                                 </button>
                               </td>
@@ -3612,15 +3612,15 @@ export default function AffiliateDashboardPage() {
                                     <div className="bg-gray-800/60 rounded-xl p-4 space-y-3">
                                       <p className="text-xs font-semibold text-white">{t('affiliateDashboard.kits.detailTitle')}</p>
                                       {kitDetail.description && (
-                                        <p className="text-xs text-gray-300">{kitDetail.description}</p>
+                                        <p className="text-xs text-fg-gray">{kitDetail.description}</p>
                                       )}
                                       {/* ── Skill (G15-781, D-1931) ── */}
                                       <div className="space-y-2">
                                         <p className="text-xs font-semibold text-white">{t('affiliateDashboard.kits.skill.title')}</p>
                                         {kitSkillError && (
-                                          <p className="text-xs text-red-400">{kitSkillError}</p>
+                                          <p className="text-xs text-fg-red-muted">{kitSkillError}</p>
                                         )}
-                                        <p className="text-xs text-gray-300">
+                                        <p className="text-xs text-fg-gray">
                                           {kitDetail.skillName || t('affiliateDashboard.kits.skill.none')}
                                         </p>
                                         <div className="flex flex-col sm:flex-row gap-2">
@@ -3630,11 +3630,11 @@ export default function AffiliateDashboardPage() {
                                             placeholder={t('affiliateDashboard.kits.skill.searchPlaceholder')}
                                             className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
                                           />
-                                          <button onClick={() => saveKitSkill(selectedProgram.id, kitDetail.id)} disabled={savingKitSkill || !kitSkillPicked[kitDetail.id]} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.77">
+                                          <button onClick={() => saveKitSkill(selectedProgram.id, kitDetail.id)} disabled={savingKitSkill || !kitSkillPicked[kitDetail.id]} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.77">
                                             {t('affiliateDashboard.kits.skill.save')}
                                           </button>
                                           {kitDetail.skillId != null && (
-                                            <button onClick={() => clearKitSkill(selectedProgram.id, kitDetail.id)} disabled={savingKitSkill} className="text-xs text-gray-500 hover:text-gray-300 disabled:text-gray-600" data-track="ui.911eb77e84.78">
+                                            <button onClick={() => clearKitSkill(selectedProgram.id, kitDetail.id)} disabled={savingKitSkill} className="text-xs text-gray-500 hover:text-fg-gray disabled:text-gray-600" data-track="ui.911eb77e84.78">
                                               {t('affiliateDashboard.kits.skill.clear')}
                                             </button>
                                           )}
@@ -3643,12 +3643,12 @@ export default function AffiliateDashboardPage() {
                                           <p className="text-xs text-gray-500" role="status">{t('affiliateDashboard.kits.skill.searching')}</p>
                                         )}
                                         {kitSkillSearchFailed[kitDetail.id] && !kitSkillPicked[kitDetail.id] && (
-                                          <p className="text-xs text-red-400" role="alert">{t('affiliateDashboard.kits.skill.searchFailed')}</p>
+                                          <p className="text-xs text-fg-red-muted" role="alert">{t('affiliateDashboard.kits.skill.searchFailed')}</p>
                                         )}
                                         {(kitSkillResults[kitDetail.id] || []).length > 0 && !kitSkillPicked[kitDetail.id] && (
                                           <div className="space-y-1">
                                             {(kitSkillResults[kitDetail.id] || []).map((s) => (
-                                              <button key={s.id} onClick={() => { kitSkillSeqRef.current[kitDetail.id] = (kitSkillSeqRef.current[kitDetail.id] || 0) + 1; if (kitSkillTimerRef.current[kitDetail.id]) clearTimeout(kitSkillTimerRef.current[kitDetail.id]); setKitSkillSearching((prev) => ({ ...prev, [kitDetail.id]: false })); setKitSkillSearchFailed((prev) => ({ ...prev, [kitDetail.id]: false })); setKitSkillPicked((prev) => ({ ...prev, [kitDetail.id]: s })); setKitSkillSearch((s2) => ({ ...s2, [kitDetail.id]: s.name })); setKitSkillResults((r) => ({ ...r, [kitDetail.id]: [] })); }} className="block w-full text-start text-xs px-3 py-2 rounded-lg bg-gray-800 text-gray-300 hover:bg-gray-700" data-track="ui.911eb77e84.76">
+                                              <button key={s.id} onClick={() => { kitSkillSeqRef.current[kitDetail.id] = (kitSkillSeqRef.current[kitDetail.id] || 0) + 1; if (kitSkillTimerRef.current[kitDetail.id]) clearTimeout(kitSkillTimerRef.current[kitDetail.id]); setKitSkillSearching((prev) => ({ ...prev, [kitDetail.id]: false })); setKitSkillSearchFailed((prev) => ({ ...prev, [kitDetail.id]: false })); setKitSkillPicked((prev) => ({ ...prev, [kitDetail.id]: s })); setKitSkillSearch((s2) => ({ ...s2, [kitDetail.id]: s.name })); setKitSkillResults((r) => ({ ...r, [kitDetail.id]: [] })); }} className="block w-full text-start text-xs px-3 py-2 rounded-lg bg-gray-800 text-fg-gray hover:bg-gray-700" data-track="ui.911eb77e84.76">
                                                 {s.name}{s.category ? ` (${s.category})` : ''}
                                               </button>
                                             ))}
@@ -3659,9 +3659,9 @@ export default function AffiliateDashboardPage() {
                                       <div className="space-y-2">
                                         <p className="text-xs font-semibold text-white">{t('affiliateDashboard.kits.fallback.title')}</p>
                                         {kitFallbackError && (
-                                          <p className="text-xs text-red-400">{kitFallbackError}</p>
+                                          <p className="text-xs text-fg-red-muted">{kitFallbackError}</p>
                                         )}
-                                        <p className="text-xs text-gray-300">
+                                        <p className="text-xs text-fg-gray">
                                           {kitDetail.fallbackLabel
                                             ? kitDetail.fallbackProgram
                                               ? t('affiliateDashboard.kits.fallback.fallsBackTo', { label: kitDetail.fallbackLabel, programType: kitDetail.fallbackProgram.program_type })
@@ -3686,11 +3686,11 @@ export default function AffiliateDashboardPage() {
                                               <option key={p.id} value={String(p.id)}>{p.program_type}</option>
                                             ))}
                                           </select>
-                                          <button onClick={() => saveKitFallback(selectedProgram.id, kitDetail.id)} disabled={savingKitFallback} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.45">
+                                          <button onClick={() => saveKitFallback(selectedProgram.id, kitDetail.id)} disabled={savingKitFallback} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.45">
                                             {t('affiliateDashboard.kits.fallback.save')}
                                           </button>
                                           {kitDetail.fallbackLabel && (
-                                            <button onClick={() => clearKitFallback(selectedProgram.id, kitDetail.id)} disabled={savingKitFallback} className="text-xs text-gray-500 hover:text-gray-300 disabled:text-gray-600" data-track="ui.911eb77e84.46">
+                                            <button onClick={() => clearKitFallback(selectedProgram.id, kitDetail.id)} disabled={savingKitFallback} className="text-xs text-gray-500 hover:text-fg-gray disabled:text-gray-600" data-track="ui.911eb77e84.46">
                                               {t('affiliateDashboard.kits.fallback.clear')}
                                             </button>
                                           )}
@@ -3713,7 +3713,7 @@ export default function AffiliateDashboardPage() {
                                             <tbody className="divide-y divide-gray-800">
                                               {kitDetail.items.map((line) => (
                                                 <tr key={line.id}>
-                                                  <td className="py-2 pe-4 text-gray-300">
+                                                  <td className="py-2 pe-4 text-fg-gray">
                                                     {line.name || t('affiliateDashboard.kits.unknownProduct')}
                                                     {/* Slice 7a (D-875): the lead time rides the line; an unset lead time shows nothing. */}
                                                     {line.leadTimeDays != null && (
@@ -3722,11 +3722,11 @@ export default function AffiliateDashboardPage() {
                                                       </span>
                                                     )}
                                                   </td>
-                                                  <td className="py-2 pe-4 text-gray-300">{line.quantity}</td>
+                                                  <td className="py-2 pe-4 text-fg-gray">{line.quantity}</td>
                                                   {/* G15-B15: the unit price is the effective price the line total is derived from (substitute only when it effectively stands in, pause and stock included), never the substitute's live flag alone. */}
-                                                  <td className="py-2 pe-4 text-gray-300">{line.effectiveUnitPriceCents == null ? '—' : fmt$(line.effectiveUnitPriceCents)}</td>
+                                                  <td className="py-2 pe-4 text-fg-gray">{line.effectiveUnitPriceCents == null ? '—' : fmt$(line.effectiveUnitPriceCents)}</td>
                                                   <td className="py-2 pe-4 font-semibold text-white">{line.effectiveLineTotalCents == null ? '—' : fmt$(line.effectiveLineTotalCents)}</td>
-                                                  <td className="py-2 text-gray-300">
+                                                  <td className="py-2 text-fg-gray">
                                                     {/* Slice 7a (D-876): a paused line reads as paused, never silently unavailable. */}
                                                     {line.paused
                                                       ? <Badge text={t('affiliateDashboard.catalog.paused')} color="yellow" />
@@ -3746,7 +3746,7 @@ export default function AffiliateDashboardPage() {
                                       ) : kitInventory ? (
                                         <div className="space-y-2">
                                           <p className="text-xs font-semibold text-white">{t('affiliateDashboard.kits.inventory.title')}</p>
-                                          <p className="text-xs text-gray-300">
+                                          <p className="text-xs text-fg-gray">
                                             {t('affiliateDashboard.kits.inventory.summary', {
                                               available: kitInventory.summary.availableLines,
                                               substituted: kitInventory.summary.substitutedLines,
@@ -3762,7 +3762,7 @@ export default function AffiliateDashboardPage() {
                                             <div className="space-y-1">
                                               {kitInventory.lines.map((invLine) => (
                                                 <div key={invLine.itemId} className="flex items-center justify-between gap-2 text-xs">
-                                                  <span className="text-gray-300">
+                                                  <span className="text-fg-gray">
                                                     {invLine.name || t('affiliateDashboard.kits.unknownProduct')} × {invLine.quantity}
                                                     {invLine.stockState === 'substituted' && invLine.substitution ? ` → ${invLine.substitution.name || t('affiliateDashboard.kits.unknownProduct')}` : ''}
                                                   </span>
@@ -3779,7 +3779,7 @@ export default function AffiliateDashboardPage() {
                                       {kitDetail.status === 'active' && (
                                         <div className="space-y-2">
                                           {kitItemError && (
-                                            <p className="text-xs text-red-400">{kitItemError}</p>
+                                            <p className="text-xs text-fg-red-muted">{kitItemError}</p>
                                           )}
                                           <div className="flex flex-col sm:flex-row gap-2">
                                             <input
@@ -3797,14 +3797,14 @@ export default function AffiliateDashboardPage() {
                                               placeholder={t('affiliateDashboard.kits.quantityPlaceholder')}
                                               className="w-24 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
                                             />
-                                            <button onClick={() => addSupplierKitItem(selectedProgram.id, kitDetail.id)} disabled={addingKitItem || !kitItemPicked[kitDetail.id]} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.40">
+                                            <button onClick={() => addSupplierKitItem(selectedProgram.id, kitDetail.id)} disabled={addingKitItem || !kitItemPicked[kitDetail.id]} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.40">
                                               {t('affiliateDashboard.kits.addItem')}
                                             </button>
                                           </div>
                                           {(kitItemResults[kitDetail.id] || []).length > 0 && (
                                             <div className="space-y-1">
                                               {(kitItemResults[kitDetail.id] || []).map((p) => (
-                                                <button key={p.id} onClick={() => { setKitItemPicked((prev) => ({ ...prev, [kitDetail.id]: p })); setKitItemSearch((s) => ({ ...s, [kitDetail.id]: p.name })); setKitItemResults((r) => ({ ...r, [kitDetail.id]: [] })); }} className={`block w-full text-start text-xs px-3 py-2 rounded-lg ${kitItemPicked[kitDetail.id]?.id === p.id ? 'bg-orange-500/20 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`} data-track="ui.911eb77e84.43">
+                                                <button key={p.id} onClick={() => { setKitItemPicked((prev) => ({ ...prev, [kitDetail.id]: p })); setKitItemSearch((s) => ({ ...s, [kitDetail.id]: p.name })); setKitItemResults((r) => ({ ...r, [kitDetail.id]: [] })); }} className={`block w-full text-start text-xs px-3 py-2 rounded-lg ${kitItemPicked[kitDetail.id]?.id === p.id ? 'bg-orange-500/20 text-white' : 'bg-gray-800 text-fg-gray hover:bg-gray-700'}`} data-track="ui.911eb77e84.43">
                                                   {p.name}{p.price_cents != null ? ` — ${fmt$(p.price_cents)}` : ''}
                                                 </button>
                                               ))}
@@ -3817,12 +3817,12 @@ export default function AffiliateDashboardPage() {
                                         <div className="space-y-3">
                                           <p className="text-xs font-semibold text-white">{t('affiliateDashboard.kits.substitution.title')}</p>
                                           {kitSubError && (
-                                            <p className="text-xs text-red-400">{kitSubError}</p>
+                                            <p className="text-xs text-fg-red-muted">{kitSubError}</p>
                                           )}
                                           {kitDetail.items.filter((line) => !line.available || line.substitution).map((line) => (
                                             <div key={line.id} className="space-y-2">
                                               {line.substitution ? (
-                                                <div className="text-xs text-gray-300 space-y-1">
+                                                <div className="text-xs text-fg-gray space-y-1">
                                                   <p>
                                                     <span className="font-semibold text-white">{line.name || t('affiliateDashboard.kits.unknownProduct')}</span>
                                                     {' → '}
@@ -3831,14 +3831,14 @@ export default function AffiliateDashboardPage() {
                                                   </p>
                                                   <p className="text-gray-500">{line.substitution.reason}</p>
                                                   {kitDetail.status === 'active' && (
-                                                    <button onClick={() => supersedeKitSubstitution(selectedProgram.id, kitDetail.id, line.id, line.substitution.id)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.44">
+                                                    <button onClick={() => supersedeKitSubstitution(selectedProgram.id, kitDetail.id, line.id, line.substitution.id)} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange" data-track="ui.911eb77e84.44">
                                                       {t('affiliateDashboard.kits.substitution.supersede')}
                                                     </button>
                                                   )}
                                                 </div>
                                               ) : kitDetail.status === 'active' ? (
                                                 <div className="space-y-2">
-                                                  <p className="text-xs text-gray-300">
+                                                  <p className="text-xs text-fg-gray">
                                                     {t('affiliateDashboard.kits.substitution.unavailableLine', { name: line.name || t('affiliateDashboard.kits.unknownProduct') })}
                                                   </p>
                                                   <div className="flex flex-col sm:flex-row gap-2">
@@ -3855,14 +3855,14 @@ export default function AffiliateDashboardPage() {
                                                       maxLength={500}
                                                       className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
                                                     />
-                                                    <button onClick={() => recordKitSubstitution(selectedProgram.id, kitDetail.id, line.id)} disabled={recordingSub || !kitSubPicked[line.id] || !(kitSubReason[line.id] || '').trim()} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.43">
+                                                    <button onClick={() => recordKitSubstitution(selectedProgram.id, kitDetail.id, line.id)} disabled={recordingSub || !kitSubPicked[line.id] || !(kitSubReason[line.id] || '').trim()} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.43">
                                                       {t('affiliateDashboard.kits.substitution.record')}
                                                     </button>
                                                   </div>
                                                   {(kitSubResults[line.id] || []).length > 0 && (
                                                     <div className="space-y-1">
                                                       {(kitSubResults[line.id] || []).map((p) => (
-                                                        <button key={p.id} onClick={() => { setKitSubPicked((prev) => ({ ...prev, [line.id]: p })); setKitSubSearch((s) => ({ ...s, [line.id]: p.name })); setKitSubResults((r) => ({ ...r, [line.id]: [] })); }} className={`block w-full text-start text-xs px-3 py-2 rounded-lg ${kitSubPicked[line.id]?.id === p.id ? 'bg-orange-500/20 text-white' : 'bg-gray-800 text-gray-300 hover:bg-gray-700'}`} data-track="ui.911eb77e84.45">
+                                                        <button key={p.id} onClick={() => { setKitSubPicked((prev) => ({ ...prev, [line.id]: p })); setKitSubSearch((s) => ({ ...s, [line.id]: p.name })); setKitSubResults((r) => ({ ...r, [line.id]: [] })); }} className={`block w-full text-start text-xs px-3 py-2 rounded-lg ${kitSubPicked[line.id]?.id === p.id ? 'bg-orange-500/20 text-white' : 'bg-gray-800 text-fg-gray hover:bg-gray-700'}`} data-track="ui.911eb77e84.45">
                                                           {p.name}{p.price_cents != null ? ` — ${fmt$(p.price_cents)}` : ''}
                                                         </button>
                                                       ))}
@@ -3879,7 +3879,7 @@ export default function AffiliateDashboardPage() {
                                         <div className="space-y-2">
                                           <p className="text-xs font-semibold text-white">{t('affiliateDashboard.catalog.kitPause.title')}</p>
                                           {kitDetail.paused ? (
-                                            <p className="text-xs text-gray-300">
+                                            <p className="text-xs text-fg-gray">
                                               {kitDetail.pauseReason
                                                 ? t('affiliateDashboard.catalog.kitPause.pausedWithReason', { reason: kitDetail.pauseReason })
                                                 : t('affiliateDashboard.catalog.kitPause.paused')}
@@ -3893,18 +3893,18 @@ export default function AffiliateDashboardPage() {
                                               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
                                             />
                                           )}
-                                          <button onClick={() => setKitPaused(selectedProgram.id, kitDetail.id, !kitDetail.paused)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.57">
+                                          <button onClick={() => setKitPaused(selectedProgram.id, kitDetail.id, !kitDetail.paused)} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange" data-track="ui.911eb77e84.57">
                                             {kitDetail.paused ? t('affiliateDashboard.catalog.kitPause.resume') : t('affiliateDashboard.catalog.kitPause.pause')}
                                           </button>
                                         </div>
                                       )}
                                       <div className="flex gap-3">
                                         {kitDetail.status === 'active' ? (
-                                          <button onClick={() => setSupplierKitArchived(selectedProgram.id, kitDetail.id, true)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.41">
+                                          <button onClick={() => setSupplierKitArchived(selectedProgram.id, kitDetail.id, true)} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange" data-track="ui.911eb77e84.41">
                                             {t('affiliateDashboard.kits.archive')}
                                           </button>
                                         ) : (
-                                          <button onClick={() => setSupplierKitArchived(selectedProgram.id, kitDetail.id, false)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.42">
+                                          <button onClick={() => setSupplierKitArchived(selectedProgram.id, kitDetail.id, false)} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange" data-track="ui.911eb77e84.42">
                                             {t('affiliateDashboard.kits.restore')}
                                           </button>
                                         )}
@@ -3932,7 +3932,7 @@ export default function AffiliateDashboardPage() {
                 ) : catalogQuality ? (
                   <div className="space-y-2 mb-4">
                     <p className="text-xs font-semibold text-white">{t('affiliateDashboard.catalog.quality.title')}</p>
-                    <p className="text-xs text-gray-300">
+                    <p className="text-xs text-fg-gray">
                       {catalogQuality.summary.total === 0
                         ? t('affiliateDashboard.catalog.quality.clean')
                         : t('affiliateDashboard.catalog.quality.summary', { attention: catalogQuality.summary.attention, info: catalogQuality.summary.info, total: catalogQuality.summary.total })}
@@ -3941,7 +3941,7 @@ export default function AffiliateDashboardPage() {
                       <div className="space-y-1">
                         {catalogQuality.checks.map((check, idx) => (
                           <div key={`${check.type}-${check.productId || check.kitId || idx}`} className="flex items-center justify-between gap-2 text-xs">
-                            <span className="text-gray-300">
+                            <span className="text-fg-gray">
                               {t(`affiliateDashboard.catalog.quality.types.${check.type}`, {
                                 product: check.productName || t('affiliateDashboard.kits.unknownProduct'),
                                 kit: check.kitName || '',
@@ -3950,12 +3950,12 @@ export default function AffiliateDashboardPage() {
                             <span className="flex items-center gap-2 shrink-0">
                               <Badge text={t(`affiliateDashboard.catalog.quality.severities.${check.severity}`)} color={check.severity === 'attention' ? 'red' : 'blue'} />
                               {check.productId && (
-                                <button onClick={() => loadCatalogProfile(selectedProgram.id, check.productId)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.58">
+                                <button onClick={() => loadCatalogProfile(selectedProgram.id, check.productId)} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange" data-track="ui.911eb77e84.58">
                                   {t('affiliateDashboard.catalog.quality.viewItem')}
                                 </button>
                               )}
                               {!check.productId && check.kitId && (
-                                <button onClick={() => toggleSupplierKitDetail(selectedProgram.id, check.kitId)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.59">
+                                <button onClick={() => toggleSupplierKitDetail(selectedProgram.id, check.kitId)} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange" data-track="ui.911eb77e84.59">
                                   {t('affiliateDashboard.catalog.quality.viewKit')}
                                 </button>
                               )}
@@ -3985,15 +3985,15 @@ export default function AffiliateDashboardPage() {
                       <tbody className="divide-y divide-gray-800">
                         {catalogItems.map((item) => (
                           <tr key={item.productId}>
-                            <td className="py-2.5 pe-4 text-gray-300">
-                              <button onClick={() => loadCatalogProfile(selectedProgram.id, item.productId)} className="font-semibold text-white hover:text-orange-300 text-start" data-track="ui.911eb77e84.60">
+                            <td className="py-2.5 pe-4 text-fg-gray">
+                              <button onClick={() => loadCatalogProfile(selectedProgram.id, item.productId)} className="font-semibold text-white hover:text-fg-orange text-start" data-track="ui.911eb77e84.60">
                                 {item.name}
                               </button>
                             </td>
-                            <td className="py-2.5 pe-4 text-gray-300">{item.unitPriceCents == null ? '—' : fmt$(item.unitPriceCents)}</td>
-                            <td className="py-2.5 pe-4 text-gray-300">{item.program.stockQuantity == null ? '—' : item.program.stockQuantity}</td>
-                            <td className="py-2.5 pe-4 text-gray-300">{item.program.leadTimeDays == null ? '—' : t('affiliateDashboard.catalog.leadTimeDays', { count: item.program.leadTimeDays })}</td>
-                            <td className="py-2.5 text-gray-300">
+                            <td className="py-2.5 pe-4 text-fg-gray">{item.unitPriceCents == null ? '—' : fmt$(item.unitPriceCents)}</td>
+                            <td className="py-2.5 pe-4 text-fg-gray">{item.program.stockQuantity == null ? '—' : item.program.stockQuantity}</td>
+                            <td className="py-2.5 pe-4 text-fg-gray">{item.program.leadTimeDays == null ? '—' : t('affiliateDashboard.catalog.leadTimeDays', { count: item.program.leadTimeDays })}</td>
+                            <td className="py-2.5 text-fg-gray">
                               {item.program.paused
                                 ? <Badge text={t('affiliateDashboard.catalog.paused')} color="yellow" />
                                 : item.effectiveAvailable
@@ -4013,21 +4013,21 @@ export default function AffiliateDashboardPage() {
                   <div className="bg-gray-800/60 rounded-xl p-4 space-y-3 mt-3">
                     <div className="flex items-center justify-between gap-2">
                       <p className="text-xs font-semibold text-white">{selectedCatalogItem.name}</p>
-                      <button onClick={() => setSelectedCatalogItem(null)} className="text-xs text-gray-500 hover:text-gray-300" data-track="ui.911eb77e84.61">
+                      <button onClick={() => setSelectedCatalogItem(null)} className="text-xs text-gray-500 hover:text-fg-gray" data-track="ui.911eb77e84.61">
                         {t('affiliateDashboard.catalog.close')}
                       </button>
                     </div>
-                    <p className="text-xs text-gray-300">
+                    <p className="text-xs text-fg-gray">
                       {selectedCatalogItem.unitPriceCents == null ? '—' : fmt$(selectedCatalogItem.unitPriceCents)}
                       {' — '}
                       {selectedCatalogItem.effectiveAvailable ? t('affiliateDashboard.kits.available') : t('affiliateDashboard.kits.unavailable')}
                       {selectedCatalogItem.marketplaceQuantityAvailable != null ? ` — ${t('affiliateDashboard.catalog.marketplaceStock', { count: selectedCatalogItem.marketplaceQuantityAvailable })}` : ''}
                     </p>
                     {selectedCatalogItem.description && (
-                      <p className="text-xs text-gray-400">{selectedCatalogItem.description}</p>
+                      <p className="text-xs text-fg-gray-muted">{selectedCatalogItem.description}</p>
                     )}
                     {catalogError && (
-                      <p className="text-xs text-red-400">{catalogError}</p>
+                      <p className="text-xs text-fg-red-muted">{catalogError}</p>
                     )}
                     <div className="space-y-2">
                       <p className="text-xs font-semibold text-white">{t('affiliateDashboard.catalog.stock.title')}</p>
@@ -4039,11 +4039,11 @@ export default function AffiliateDashboardPage() {
                           placeholder={t('affiliateDashboard.catalog.stock.placeholder')}
                           className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
                         />
-                        <button onClick={() => saveCatalogStock(selectedProgram.id, selectedCatalogItem.productId)} disabled={savingCatalogItem} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.62">
+                        <button onClick={() => saveCatalogStock(selectedProgram.id, selectedCatalogItem.productId)} disabled={savingCatalogItem} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.62">
                           {t('affiliateDashboard.catalog.stock.save')}
                         </button>
                         {selectedCatalogItem.program.stockQuantity != null && (
-                          <button onClick={() => clearCatalogStock(selectedProgram.id, selectedCatalogItem.productId)} disabled={savingCatalogItem} className="text-xs text-gray-500 hover:text-gray-300 disabled:text-gray-600" data-track="ui.911eb77e84.63">
+                          <button onClick={() => clearCatalogStock(selectedProgram.id, selectedCatalogItem.productId)} disabled={savingCatalogItem} className="text-xs text-gray-500 hover:text-fg-gray disabled:text-gray-600" data-track="ui.911eb77e84.63">
                             {t('affiliateDashboard.catalog.stock.clear')}
                           </button>
                         )}
@@ -4060,11 +4060,11 @@ export default function AffiliateDashboardPage() {
                           placeholder={t('affiliateDashboard.catalog.leadTime.placeholder')}
                           className="flex-1 bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
                         />
-                        <button onClick={() => saveCatalogLeadTime(selectedProgram.id, selectedCatalogItem.productId)} disabled={savingCatalogItem} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.64">
+                        <button onClick={() => saveCatalogLeadTime(selectedProgram.id, selectedCatalogItem.productId)} disabled={savingCatalogItem} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.64">
                           {t('affiliateDashboard.catalog.leadTime.save')}
                         </button>
                         {selectedCatalogItem.program.leadTimeDays != null && (
-                          <button onClick={() => clearCatalogLeadTime(selectedProgram.id, selectedCatalogItem.productId)} disabled={savingCatalogItem} className="text-xs text-gray-500 hover:text-gray-300 disabled:text-gray-600" data-track="ui.911eb77e84.65">
+                          <button onClick={() => clearCatalogLeadTime(selectedProgram.id, selectedCatalogItem.productId)} disabled={savingCatalogItem} className="text-xs text-gray-500 hover:text-fg-gray disabled:text-gray-600" data-track="ui.911eb77e84.65">
                             {t('affiliateDashboard.catalog.leadTime.clear')}
                           </button>
                         )}
@@ -4074,7 +4074,7 @@ export default function AffiliateDashboardPage() {
                     <div className="space-y-2">
                       <p className="text-xs font-semibold text-white">{t('affiliateDashboard.catalog.pause.title')}</p>
                       {selectedCatalogItem.program.paused ? (
-                        <p className="text-xs text-gray-300">
+                        <p className="text-xs text-fg-gray">
                           {selectedCatalogItem.program.pauseReason
                             ? t('affiliateDashboard.catalog.pause.pausedWithReason', { reason: selectedCatalogItem.program.pauseReason })
                             : t('affiliateDashboard.catalog.pause.paused')}
@@ -4088,7 +4088,7 @@ export default function AffiliateDashboardPage() {
                           className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-xs text-white placeholder-gray-600 focus:border-orange-500 focus:outline-none"
                         />
                       )}
-                      <button onClick={() => setCatalogItemPaused(selectedProgram.id, selectedCatalogItem.productId, !selectedCatalogItem.program.paused)} disabled={savingCatalogItem} className="text-xs font-semibold text-orange-400 hover:text-orange-300 disabled:text-gray-600" data-track="ui.911eb77e84.66">
+                      <button onClick={() => setCatalogItemPaused(selectedProgram.id, selectedCatalogItem.productId, !selectedCatalogItem.program.paused)} disabled={savingCatalogItem} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange disabled:text-gray-600" data-track="ui.911eb77e84.66">
                         {selectedCatalogItem.program.paused ? t('affiliateDashboard.catalog.pause.resume') : t('affiliateDashboard.catalog.pause.pause')}
                       </button>
                     </div>
@@ -4096,7 +4096,7 @@ export default function AffiliateDashboardPage() {
                       <div className="space-y-1">
                         <p className="text-xs font-semibold text-white">{t('affiliateDashboard.catalog.kitsUsing.title')}</p>
                         {selectedCatalogItem.kitsUsing.map((k) => (
-                          <p key={k.kitId} className="text-xs text-gray-300">
+                          <p key={k.kitId} className="text-xs text-fg-gray">
                             {k.kitName} × {k.quantity}
                             {k.substitution ? ` → ${k.substitution.name || t('affiliateDashboard.kits.unknownProduct')}` : ''}
                           </p>
@@ -4107,7 +4107,7 @@ export default function AffiliateDashboardPage() {
                       <div className="space-y-1">
                         <p className="text-xs font-semibold text-white">{t('affiliateDashboard.catalog.history.title')}</p>
                         {selectedCatalogItem.events.map((e) => (
-                          <p key={e.id} className="text-xs text-gray-400">
+                          <p key={e.id} className="text-xs text-fg-gray-muted">
                             {t(`affiliateDashboard.catalog.history.eventTypes.${e.eventType}`)}
                             {e.createdByName ? ` — ${e.createdByName}` : ''}
                           </p>
@@ -4128,32 +4128,32 @@ export default function AffiliateDashboardPage() {
                     <p className="text-gray-600 text-xs">{t('affiliateDashboard.loading')}</p>
                   ) : offboardingError ? (
                     <div className="space-y-2">
-                      <p className="text-xs text-red-400">{t('affiliateDashboard.offboarding.loadFailed')}</p>
-                      <button onClick={() => loadOffboarding(selectedProgram.id)} className="text-xs font-semibold text-orange-400 hover:text-orange-300" data-track="ui.911eb77e84.67">
+                      <p className="text-xs text-fg-red-muted">{t('affiliateDashboard.offboarding.loadFailed')}</p>
+                      <button onClick={() => loadOffboarding(selectedProgram.id)} className="text-xs font-semibold text-fg-orange-muted hover:text-fg-orange" data-track="ui.911eb77e84.67">
                         {t('affiliateDashboard.offboarding.retry')}
                       </button>
                     </div>
                   ) : offboarding ? (
                     <>
-                      <p className="text-xs text-gray-400 mb-3">{t('affiliateDashboard.offboarding.description')}</p>
+                      <p className="text-xs text-fg-gray-muted mb-3">{t('affiliateDashboard.offboarding.description')}</p>
                       {offboarding.status === 'closed' && offboarding.closure ? (
                         <div className="space-y-2">
                           <p className="text-xs font-semibold text-white">{t('affiliateDashboard.offboarding.receiptTitle')}</p>
-                          <p className="text-xs text-gray-300">{t('affiliateDashboard.offboarding.closedOn', { date: new Date(offboarding.closure.closedAt).toLocaleDateString(i18n.language === 'ht' ? 'fr-HT' : i18n.language) })}</p>
-                          <p className="text-xs text-gray-300">{t('affiliateDashboard.offboarding.receiptReason', { reason: offboarding.closure.reason })}</p>
-                          <p className="text-xs text-gray-300">{t('affiliateDashboard.offboarding.handoffs', { count: offboarding.closure.handoffCount })}</p>
-                          <p className="text-xs text-gray-300">{t('affiliateDashboard.offboarding.retiredLinks', { count: offboarding.closure.retiredLinkCount })}</p>
+                          <p className="text-xs text-fg-gray">{t('affiliateDashboard.offboarding.closedOn', { date: new Date(offboarding.closure.closedAt).toLocaleDateString(i18n.language === 'ht' ? 'fr-HT' : i18n.language) })}</p>
+                          <p className="text-xs text-fg-gray">{t('affiliateDashboard.offboarding.receiptReason', { reason: offboarding.closure.reason })}</p>
+                          <p className="text-xs text-fg-gray">{t('affiliateDashboard.offboarding.handoffs', { count: offboarding.closure.handoffCount })}</p>
+                          <p className="text-xs text-fg-gray">{t('affiliateDashboard.offboarding.retiredLinks', { count: offboarding.closure.retiredLinkCount })}</p>
                           {offboarding.closure.openItems?.length > 0 ? (
                             <div className="space-y-1 pt-1">
                               <p className="text-xs font-semibold text-white">{t('affiliateDashboard.offboarding.openItemsAcknowledged')}</p>
                               {offboarding.closure.openItems.map((item) => (
-                                <p key={item.type} className="text-xs text-gray-400">
+                                <p key={item.type} className="text-xs text-fg-gray-muted">
                                   {t(`affiliateDashboard.offboarding.checks.${item.type}`)} — {item.count}
                                 </p>
                               ))}
                             </div>
                           ) : (
-                            <p className="text-xs text-gray-400">{t('affiliateDashboard.offboarding.noOpenItems')}</p>
+                            <p className="text-xs text-fg-gray-muted">{t('affiliateDashboard.offboarding.noOpenItems')}</p>
                           )}
                           <p className="text-[11px] text-gray-500 pt-1">{t('affiliateDashboard.offboarding.statementsNote')}</p>
                         </div>
@@ -4162,7 +4162,7 @@ export default function AffiliateDashboardPage() {
                           <div className="space-y-2.5">
                             {offboarding.checks.map((check) => (
                               <div key={check.type} className="flex items-start gap-3 py-1.5 border-b border-gray-800 last:border-0">
-                                <span className={`shrink-0 mt-0.5 ${check.count === 0 ? 'text-emerald-400' : 'text-gray-500'}`}>
+                                <span className={`shrink-0 mt-0.5 ${check.count === 0 ? 'text-fg-emerald-muted' : 'text-gray-500'}`}>
                                   {check.count === 0 ? <IcoCheck size={16} /> : <span className="inline-block w-4 h-4 rounded-full border-2 border-current" aria-hidden="true" />}
                                 </span>
                                 <span className="flex-1 min-w-0">
@@ -4183,20 +4183,20 @@ export default function AffiliateDashboardPage() {
                                     </span>
                                   )}
                                 </span>
-                                <span className="text-xs text-gray-400 shrink-0">
+                                <span className="text-xs text-fg-gray-muted shrink-0">
                                   {check.count === 0 ? t('affiliateDashboard.readiness.stepDone') : check.count}
                                 </span>
                               </div>
                             ))}
                           </div>
                           {offboarding.summary.open === 0 && (
-                            <p className="text-xs text-emerald-400 mt-3">{t('affiliateDashboard.offboarding.clear')}</p>
+                            <p className="text-xs text-fg-emerald-muted mt-3">{t('affiliateDashboard.offboarding.clear')}</p>
                           )}
                           {offboarding.canClose && (
                             <div className="space-y-3 mt-4">
                               <p className="text-[11px] text-gray-500">{t('affiliateDashboard.offboarding.irreversible')}</p>
                               {offboarding.acknowledgementRequired && (
-                                <label className="flex items-start gap-2 text-xs text-gray-300 cursor-pointer">
+                                <label className="flex items-start gap-2 text-xs text-fg-gray cursor-pointer">
                                   <input
                                     type="checkbox"
                                     checked={closeAck}
@@ -4218,7 +4218,7 @@ export default function AffiliateDashboardPage() {
                                 />
                               </div>
                               {closeError && (
-                                <p className="text-xs text-red-400">{closeError}</p>
+                                <p className="text-xs text-fg-red-muted">{closeError}</p>
                               )}
                               {closeConfirmOpen ? (
                                 <div className="flex gap-3 pt-1">
@@ -4270,9 +4270,9 @@ export default function AffiliateDashboardPage() {
             {eligibilityLoading ? (
               <p className="text-xs text-gray-600">{t('affiliateDashboard.loading')}</p>
             ) : eligibility?.rateConfigured ? (
-              <p className="text-xs text-gray-300">{t('affiliateDashboard.create.configuredRate', { rate: eligibility.commissionRate })}</p>
+              <p className="text-xs text-fg-gray">{t('affiliateDashboard.create.configuredRate', { rate: eligibility.commissionRate })}</p>
             ) : (
-              <p className="text-xs text-yellow-400">{t('affiliateDashboard.create.rateNotConfigured')}</p>
+              <p className="text-xs text-fg-yellow-muted">{t('affiliateDashboard.create.rateNotConfigured')}</p>
             )}
           </div>
           <div>
@@ -4287,9 +4287,9 @@ export default function AffiliateDashboardPage() {
           {/* ── Program terms + eligibility (Slice 6a, D-812/D-813/D-815) ── */}
           <div>
             <p className="text-xs font-semibold text-white mb-1">{t('affiliateDashboard.enrollment.termsTitle')}</p>
-            <p className="text-xs text-gray-400 mb-1.5">{t('affiliateDashboard.enrollment.termsSummary')}</p>
+            <p className="text-xs text-fg-gray-muted mb-1.5">{t('affiliateDashboard.enrollment.termsSummary')}</p>
             <p className="text-[11px] text-gray-500 mb-2">{t('affiliateDashboard.enrollment.termsVersion', { version: PARTNER_PROGRAM_TERMS_VERSION })}</p>
-            <label className="flex items-start gap-2 text-xs text-gray-300 cursor-pointer">
+            <label className="flex items-start gap-2 text-xs text-fg-gray cursor-pointer">
               <input
                 type="checkbox"
                 checked={termsAccepted}
@@ -4304,16 +4304,16 @@ export default function AffiliateDashboardPage() {
           ) : eligibility && (
             <div className="bg-gray-800/60 rounded-xl p-4">
               <p className="text-[10px] text-gray-500 uppercase tracking-wide mb-2">{t('affiliateDashboard.enrollment.eligibilityTitle')}</p>
-              <p className="text-xs text-gray-300 mb-2">
+              <p className="text-xs text-fg-gray mb-2">
                 {eligibility.eligible ? t('affiliateDashboard.enrollment.eligible') : t('affiliateDashboard.enrollment.notEligible')}
               </p>
               <div className="space-y-1.5">
                 {eligibility.steps.map((s) => (
                   <div key={s.key} className="flex items-center gap-2 text-xs">
-                    <span className={s.state === 'done' ? 'text-emerald-400' : 'text-gray-500'}>
+                    <span className={s.state === 'done' ? 'text-fg-emerald-muted' : 'text-gray-500'}>
                       {s.state === 'done' ? <IcoCheck size={14} /> : <span className="inline-block w-3.5 h-3.5 rounded-full border-2 border-current" aria-hidden="true" />}
                     </span>
-                    <span className="text-gray-300">{readinessStepLabels[s.key] || s.key}</span>
+                    <span className="text-fg-gray">{readinessStepLabels[s.key] || s.key}</span>
                     <span className="text-gray-500 ml-auto">
                       {s.state === 'done' ? t('affiliateDashboard.readiness.stepDone') : t('affiliateDashboard.readiness.stepPending')}
                     </span>
@@ -4333,18 +4333,18 @@ export default function AffiliateDashboardPage() {
       {/* ── Request payout modal ──────────────────────────────────────── */}
       <Modal open={showPayoutModal} onClose={() => setPayout(false)} title={t('affiliateDashboard.payout.requestTitle')}>
         <div className="space-y-4">
-          <p className="text-sm text-gray-400">
+          <p className="text-sm text-fg-gray-muted">
             {t('affiliateDashboard.payout.description')}
           </p>
           {selectedProgram && (
             <div className="bg-gray-800/60 rounded-xl p-4">
               <p className="text-[10px] text-gray-500 uppercase tracking-wide mb-1">{t('affiliateDashboard.payout.selectedProgram')}</p>
               <p className="text-sm text-white font-semibold">{selectedProgram.program_type}</p>
-              <p className="text-xs text-yellow-400 mt-1">{`${t('affiliateDashboard.payout.pendingLabel')}: ${fmt$(selectedProgram.pending_cents)}`}</p>
+              <p className="text-xs text-fg-yellow-muted mt-1">{`${t('affiliateDashboard.payout.pendingLabel')}: ${fmt$(selectedProgram.pending_cents)}`}</p>
             </div>
           )}
           <div>
-            <label htmlFor="payout-month" className="block text-xs text-gray-400 mb-1">{t('affiliateDashboard.payout.periodMonth')}</label>
+            <label htmlFor="payout-month" className="block text-xs text-fg-gray-muted mb-1">{t('affiliateDashboard.payout.periodMonth')}</label>
             <input
               id="payout-month"
               type="month"
@@ -4354,7 +4354,7 @@ export default function AffiliateDashboardPage() {
               className="w-full bg-gray-800 border border-gray-700 rounded-lg px-3 py-2 text-sm text-white disabled:opacity-40"
             />
           </div>
-          <label className="flex items-center gap-2 text-sm text-gray-300 cursor-pointer">
+          <label className="flex items-center gap-2 text-sm text-fg-gray cursor-pointer">
             <input
               type="checkbox"
               checked={payoutClaimAll}
@@ -4366,7 +4366,7 @@ export default function AffiliateDashboardPage() {
           {/* G15-B13 (D-1930): claiming now forfeits the share of any
           fulfillment recorded after the claim, so the modal says so
           before the owner claims instead of after. */}
-          <p className="text-xs text-amber-400 bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">{t('affiliateDashboard.payout.partialFulfillmentWarning')}</p>
+          <p className="text-xs text-fg-amber-muted bg-amber-500/10 border border-amber-500/30 rounded-lg px-3 py-2">{t('affiliateDashboard.payout.partialFulfillmentWarning')}</p>
           <p className="text-xs text-gray-600">{t('affiliateDashboard.payout.note')}</p>
           <div className="flex gap-3 pt-2">
             <Btn variant="secondary" onClick={() => setPayout(false)} className="flex-1">{t('affiliateDashboard.actions.cancel')}</Btn>

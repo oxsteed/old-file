@@ -102,14 +102,14 @@ export function dateTime(value) {
 }
 
 export function statusClass(status) {
-  if (status === 'enabled') return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
-  if (status === 'active') return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
-  if (status === 'balanced') return 'border-emerald-500/30 bg-emerald-500/10 text-emerald-300';
-  if (status === 'pending' || status === 'pending_approval') return 'border-sky-500/30 bg-sky-500/10 text-sky-300';
-  if (status === 'running') return 'border-sky-500/30 bg-sky-500/10 text-sky-300';
-  if (status === 'difference' || status === 'failed') return 'border-red-500/30 bg-red-500/10 text-red-300';
-  if (status === 'suspended') return 'border-amber-500/30 bg-amber-500/10 text-amber-300';
-  if (status === 'terminated' || status === 'expired' || status === 'revoked') return 'border-red-500/30 bg-red-500/10 text-red-300';
+  if (status === 'enabled') return 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald';
+  if (status === 'active') return 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald';
+  if (status === 'balanced') return 'border-emerald-500/30 bg-emerald-500/10 text-fg-emerald';
+  if (status === 'pending' || status === 'pending_approval') return 'border-sky-500/30 bg-sky-500/10 text-fg-sky';
+  if (status === 'running') return 'border-sky-500/30 bg-sky-500/10 text-fg-sky';
+  if (status === 'difference' || status === 'failed') return 'border-red-500/30 bg-red-500/10 text-fg-red';
+  if (status === 'suspended') return 'border-amber-500/30 bg-amber-500/10 text-fg-amber';
+  if (status === 'terminated' || status === 'expired' || status === 'revoked') return 'border-red-500/30 bg-red-500/10 text-fg-red';
   return 'border-gray-300 dark:border-gray-700 bg-white dark:bg-gray-900 text-gray-600 dark:text-gray-400';
 }
 
@@ -123,13 +123,13 @@ export function IntegritySummary({ integrity }) {
   if (!integrity || typeof integrity !== 'object') return null;
   const failures = Object.entries(integrity).filter(([, value]) => Number(value) > 0);
   if (failures.length) {
-    return <p className="mt-2 inline-flex items-center gap-1.5 font-semibold text-red-300"><AlertTriangle className="h-3.5 w-3.5" /> {t('adminHashIntegrityFailed', { details: failures.map(([key, value]) => `${key.replace(/([A-Z])/g, ' $1').toLowerCase()} ${value}`).join(', ') })}</p>;
+    return <p className="mt-2 inline-flex items-center gap-1.5 font-semibold text-fg-red"><AlertTriangle className="h-3.5 w-3.5" /> {t('adminHashIntegrityFailed', { details: failures.map(([key, value]) => `${key.replace(/([A-Z])/g, ' $1').toLowerCase()} ${value}`).join(', ') })}</p>;
   }
-  return <p className="mt-2 inline-flex items-center gap-1.5 font-semibold text-emerald-300"><CheckCircle2 className="h-3.5 w-3.5" /> {t('adminHashIntegrityVerified')}</p>;
+  return <p className="mt-2 inline-flex items-center gap-1.5 font-semibold text-fg-emerald"><CheckCircle2 className="h-3.5 w-3.5" /> {t('adminHashIntegrityVerified')}</p>;
 }
 
 export function Metric({ icon: Icon, label, value, detail, tone = 'text-white' }) {
-  return <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4"><div className="flex items-center justify-between gap-3"><span className="text-xs font-semibold uppercase tracking-[0.15em] text-gray-500">{label}</span><Icon className="h-4 w-4 text-orange-400" /></div><strong className={`mt-3 block text-2xl font-semibold ${tone}`}>{value}</strong><span className="mt-1 block text-xs text-gray-600">{detail}</span></div>;
+  return <div className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4"><div className="flex items-center justify-between gap-3"><span className="text-xs font-semibold uppercase tracking-[0.15em] text-gray-500">{label}</span><Icon className="h-4 w-4 text-fg-orange-muted" /></div><strong className={`mt-3 block text-2xl font-semibold ${tone}`}>{value}</strong><span className="mt-1 block text-xs text-gray-600">{detail}</span></div>;
 }
 
 export function splitList(value) {
@@ -318,7 +318,7 @@ export const ADMIN_SECTION_TRANSLATIONS = {
 export function Section({ eyebrow, title, detail, children, action }) {
   const { t } = useTranslation('credit');
   const translation = ADMIN_SECTION_TRANSLATIONS[eyebrow];
-  return <section className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-orange-400">{translation ? t(translation.eyebrow, { defaultValue: eyebrow }) : eyebrow}</p><h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{translation ? t(translation.title, { defaultValue: title }) : title}</h2>{detail && <p className="mt-1 max-w-2xl text-xs leading-5 text-gray-500">{translation ? t(translation.detail, { defaultValue: detail }) : detail}</p>}</div>{action}</div>{children}</section>;
+  return <section className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5"><div className="flex flex-wrap items-start justify-between gap-3"><div><p className="text-[10px] font-bold uppercase tracking-[0.18em] text-fg-orange-muted">{translation ? t(translation.eyebrow, { defaultValue: eyebrow }) : eyebrow}</p><h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{translation ? t(translation.title, { defaultValue: title }) : title}</h2>{detail && <p className="mt-1 max-w-2xl text-xs leading-5 text-gray-500">{translation ? t(translation.detail, { defaultValue: detail }) : detail}</p>}</div>{action}</div>{children}</section>;
 }
 
 export const WORKER_TRANSLATION_KEYS = {
@@ -488,7 +488,7 @@ export function CreditSubNav() {
           key={item.routeKey}
           to={adminRoute(item.routeKey).path}
           end={item.routeKey === 'oxsteedCredit'}
-          className={({ isActive }) => `whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-semibold transition ${isActive ? 'border-orange-500/60 bg-orange-500/15 text-orange-200' : 'border-gray-300 dark:border-gray-700 bg-white/60 dark:bg-gray-900/60 text-gray-700 dark:text-gray-300 hover:border-gray-500 hover:text-gray-900 dark:hover:text-white'}`}
+          className={({ isActive }) => `whitespace-nowrap rounded-full border px-3.5 py-2 text-xs font-semibold transition ${isActive ? 'border-orange-500/60 bg-orange-500/15 text-fg-orange-strong' : 'border-gray-300 dark:border-gray-700 bg-white/60 dark:bg-gray-900/60 text-gray-700 dark:text-gray-300 hover:border-gray-500 hover:text-gray-900 dark:hover:text-white'}`}
         >
           {t(item.labelKey)}
         </NavLink>

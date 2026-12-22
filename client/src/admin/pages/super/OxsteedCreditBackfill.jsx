@@ -99,13 +99,13 @@ export default function OxsteedCreditBackfill({ busy = false }) {
   const allSelected = rows.length > 0 && selected.size === rows.length;
 
   return <div className="space-y-6">
-    {error && <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{error}</p>}
-    {notice && <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{notice}</p>}
+    {error && <p className="rounded-xl border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{error}</p>}
+    {notice && <p className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{notice}</p>}
 
     <section className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-white dark:bg-[#111318] p-4 sm:p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-orange-400">{t('adminCreditBackfill.eyebrow')}</p>
+          <p className="text-[10px] font-bold uppercase tracking-[0.18em] text-fg-orange-muted">{t('adminCreditBackfill.eyebrow')}</p>
           <h2 className="mt-1 text-lg font-semibold text-gray-900 dark:text-white">{t('adminCreditBackfill.title')}</h2>
           <p className="mt-1 max-w-2xl text-xs leading-5 text-gray-500">{t('adminCreditBackfill.description')}</p>
         </div>
@@ -114,7 +114,7 @@ export default function OxsteedCreditBackfill({ busy = false }) {
 
       <div className="mt-4 flex flex-wrap items-center gap-2">
         <button type="button" onClick={() => setConfirmMode('selected')} disabled={loading || saving || busy || selected.size === 0} className="inline-flex items-center gap-2 rounded-lg bg-emerald-600 px-3 py-2 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-50"><RotateCcw className="h-3.5 w-3.5" />{t('adminCreditBackfill.requeueSelected', { count: selected.size })}</button>
-        <button type="button" onClick={() => setConfirmMode('all')} disabled={loading || saving || busy || total === 0} className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 px-3 py-2 text-xs font-semibold text-emerald-300 hover:bg-emerald-500/10 disabled:opacity-50"><RotateCcw className="h-3.5 w-3.5" />{t('adminCreditBackfill.requeueAll')}</button>
+        <button type="button" onClick={() => setConfirmMode('all')} disabled={loading || saving || busy || total === 0} className="inline-flex items-center gap-2 rounded-lg border border-emerald-500/30 px-3 py-2 text-xs font-semibold text-fg-emerald hover:bg-emerald-500/10 disabled:opacity-50"><RotateCcw className="h-3.5 w-3.5" />{t('adminCreditBackfill.requeueAll')}</button>
         <span className="text-xs text-gray-500">{t('adminCreditBackfill.selectedCount', { selected: selected.size, total: rows.length })}</span>
         <span className="text-xs text-gray-500">{t('adminCreditBackfill.parkedTotal', { total })}</span>
       </div>
@@ -126,7 +126,7 @@ export default function OxsteedCreditBackfill({ busy = false }) {
       </div>
 
       {confirmMode && <div className="mt-4 rounded-xl border border-amber-500/30 bg-amber-500/5 p-3">
-        <p className="text-xs text-amber-200">{confirmMode === 'selected' ? t('adminCreditBackfill.confirmSelected', { count: selected.size }) : t('adminCreditBackfill.confirmAll', { count: total })}</p>
+        <p className="text-xs text-fg-amber-strong">{confirmMode === 'selected' ? t('adminCreditBackfill.confirmSelected', { count: selected.size }) : t('adminCreditBackfill.confirmAll', { count: total })}</p>
         <p className="mt-1 text-[11px] leading-4 text-gray-500">{t('adminCreditBackfill.confirmDetail')}</p>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <button type="button" onClick={confirmRequeue} disabled={saving || busy} className="rounded-lg bg-amber-600 px-3 py-2 text-xs font-semibold text-white hover:bg-amber-500 disabled:opacity-50">{t('adminCreditBackfill.confirmRequeue')}</button>
@@ -164,7 +164,7 @@ export default function OxsteedCreditBackfill({ busy = false }) {
                     <td className="px-3 py-3 text-gray-700 dark:text-gray-300">{row.reference_type || row.referenceType || t('adminCreditBackfill.notAvailable')}</td>
                     <td className="px-3 py-3 font-semibold text-gray-900 dark:text-white">{money(row.amount_cents ?? row.amountCents, row.currency_code || row.currencyCode)}</td>
                     <td className="px-3 py-3 text-gray-600 dark:text-gray-400">{row.attempts ?? 0}</td>
-                    <td className="max-w-[320px] px-3 py-3 text-[11px] leading-4 text-red-300">{row.last_error || row.lastError || t('adminCreditBackfill.notAvailable')}</td>
+                    <td className="max-w-[320px] px-3 py-3 text-[11px] leading-4 text-fg-red">{row.last_error || row.lastError || t('adminCreditBackfill.notAvailable')}</td>
                     <td className="px-3 py-3 text-gray-500">{dateTime(row.created_at || row.createdAt, t)}</td>
                   </tr>;
                 })}

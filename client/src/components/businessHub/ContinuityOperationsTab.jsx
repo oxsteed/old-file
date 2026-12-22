@@ -61,7 +61,7 @@ function Card({ label, value, hint }) {
     <div className="rounded-3xl border border-gray-800 bg-gray-950/70 p-4">
       <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{label}</p>
       <p className="mt-2 text-3xl font-semibold text-white">{value}</p>
-      {hint ? <p className="mt-1 text-sm text-gray-400">{hint}</p> : null}
+      {hint ? <p className="mt-1 text-sm text-fg-gray-muted">{hint}</p> : null}
     </div>
   );
 }
@@ -72,7 +72,7 @@ function Section({ title, subtitle, actions, children }) {
       <div className="mb-4 flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
         <div>
           <h3 className="text-lg font-semibold text-white">{title}</h3>
-          {subtitle ? <p className="mt-1 text-sm leading-6 text-gray-400">{subtitle}</p> : null}
+          {subtitle ? <p className="mt-1 text-sm leading-6 text-fg-gray-muted">{subtitle}</p> : null}
         </div>
         {actions}
       </div>
@@ -84,7 +84,7 @@ function Section({ title, subtitle, actions, children }) {
 function Input({ label, wide = false, children }) {
   return (
     <label className={`${wide ? 'md:col-span-2' : ''} block`}>
-      <span className="mb-1.5 block text-sm font-medium text-gray-200">{label}</span>
+      <span className="mb-1.5 block text-sm font-medium text-fg-gray-strong">{label}</span>
       {children}
     </label>
   );
@@ -208,11 +208,11 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
       <section className="rounded-[32px] border border-gray-800 bg-[radial-gradient(circle_at_top_left,_rgba(16,185,129,0.16),_transparent_36%),linear-gradient(135deg,rgba(24,24,27,0.98),rgba(15,23,42,0.96))] p-6 shadow-[0_24px_80px_rgba(0,0,0,0.24)] sm:p-8">
         <div className="flex flex-col gap-6 lg:flex-row lg:items-end lg:justify-between">
           <div className="max-w-3xl">
-            <span className="inline-flex rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-emerald-100">
+            <span className="inline-flex rounded-full border border-emerald-400/25 bg-emerald-400/10 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.2em] text-fg-emerald-strong">
               {copy('label')}
             </span>
             <h2 className="mt-4 text-3xl font-semibold text-white">{copy('title')}</h2>
-            <p className="mt-3 text-sm leading-7 text-gray-300">
+            <p className="mt-3 text-sm leading-7 text-fg-gray">
               {copy('description')}
             </p>
           </div>
@@ -242,12 +242,12 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
                 <div className="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
-                      <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-gray-300">{item.template_slug}</span>
-                      <span className="rounded-full bg-emerald-400/10 px-2.5 py-1 text-[11px] font-semibold text-emerald-200">{item.workflow_stage}</span>
-                      <span className="rounded-full bg-sky-400/10 px-2.5 py-1 text-[11px] font-semibold text-sky-200">{item.relationship_type}</span>
+                      <span className="rounded-full bg-gray-800 px-2.5 py-1 text-[11px] font-semibold text-fg-gray">{item.template_slug}</span>
+                      <span className="rounded-full bg-emerald-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-emerald-strong">{item.workflow_stage}</span>
+                      <span className="rounded-full bg-sky-400/10 px-2.5 py-1 text-[11px] font-semibold text-fg-sky-strong">{item.relationship_type}</span>
                     </div>
                     <p className="mt-2 text-sm font-semibold text-white">{item.primary_goal}</p>
-                    <p className="mt-1 text-sm text-gray-400">
+                    <p className="mt-1 text-sm text-fg-gray-muted">
                       {item.progress_target || copy('noProgressTarget')}{item.age_or_level ? ` · ${item.age_or_level}` : ''}{item.contact_name ? ` · ${item.contact_name}` : ''}
                     </p>
                   </div>
@@ -258,7 +258,7 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
                 </div>
               </div>
             ))}
-            {intakeRequests.length === 0 ? <p className="text-sm text-gray-400">{copy('noIntakes')}</p> : null}
+            {intakeRequests.length === 0 ? <p className="text-sm text-fg-gray-muted">{copy('noIntakes')}</p> : null}
           </div>
         </Section>
 
@@ -266,21 +266,21 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
           <div className="space-y-4">
             <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{copy('newQualified')}</p>
-              <p className="mt-2 text-sm text-gray-300">{copy('newQualifiedHint', { count: groupedRequests.intake.length })}</p>
+              <p className="mt-2 text-sm text-fg-gray">{copy('newQualifiedHint', { count: groupedRequests.intake.length })}</p>
             </div>
             <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{copy('activeSupport')}</p>
-              <p className="mt-2 text-sm text-gray-300">{copy('activeSupportHint', { count: groupedRequests.active.length })}</p>
+              <p className="mt-2 text-sm text-fg-gray">{copy('activeSupportHint', { count: groupedRequests.active.length })}</p>
             </div>
             <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{copy('retentionRhythm')}</p>
-              <p className="mt-2 text-sm text-gray-300">{copy('retentionRhythmHint', { count: groupedRequests.retention.length })}</p>
+              <p className="mt-2 text-sm text-fg-gray">{copy('retentionRhythmHint', { count: groupedRequests.retention.length })}</p>
             </div>
             <div className="rounded-2xl border border-gray-800 bg-gray-950 px-4 py-4">
               <p className="text-xs font-semibold uppercase tracking-[0.18em] text-gray-500">{copy('upcomingTitle')}</p>
               <div className="mt-2 space-y-2">
-                {upcomingAppointments.length === 0 ? <p className="text-sm text-gray-400">{copy('noLinkedAppointments')}</p> : upcomingAppointments.slice(0, 4).map((item) => (
-                  <p key={item.id} className="text-sm text-gray-300">{item.service_name || copy('session')} · {new Date(item.start_time).toLocaleString()}</p>
+                {upcomingAppointments.length === 0 ? <p className="text-sm text-fg-gray-muted">{copy('noLinkedAppointments')}</p> : upcomingAppointments.slice(0, 4).map((item) => (
+                  <p key={item.id} className="text-sm text-fg-gray">{item.service_name || copy('session')} · {new Date(item.start_time).toLocaleString()}</p>
                 ))}
               </div>
             </div>
@@ -334,9 +334,9 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-white">{item.plan_name}</p>
-                      <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] font-semibold text-emerald-200">{copy(`planTypes.${item.plan_type}`)}</span>
+                      <span className="rounded-full bg-emerald-400/10 px-2 py-0.5 text-[11px] font-semibold text-fg-emerald-strong">{copy(`planTypes.${item.plan_type}`)}</span>
                     </div>
-                    <p className="mt-2 text-sm text-gray-400">{item.description || copy('noDescription')}</p>
+                    <p className="mt-2 text-sm text-fg-gray-muted">{item.description || copy('noDescription')}</p>
                     <p className="mt-2 text-xs text-gray-500">{formatMoney((item.price_cents || 0) / 100, { currency })}{item.cadence_label ? ` · ${item.cadence_label}` : ''}</p>
                   </div>
                   <div className="flex gap-2">
@@ -367,7 +367,7 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
                 </div>
               </div>
             ))}
-            {plans.length === 0 ? <p className="text-sm text-gray-400">{copy('noPlans')}</p> : null}
+            {plans.length === 0 ? <p className="text-sm text-fg-gray-muted">{copy('noPlans')}</p> : null}
           </div>
         </Section>
 
@@ -392,9 +392,9 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
                   <div>
                     <div className="flex flex-wrap items-center gap-2">
                       <p className="text-sm font-semibold text-white">{item.title}</p>
-                      <span className="rounded-full bg-sky-400/10 px-2 py-0.5 text-[11px] font-semibold text-sky-200">{copy(`statuses.${item.status}`)}</span>
+                      <span className="rounded-full bg-sky-400/10 px-2 py-0.5 text-[11px] font-semibold text-fg-sky-strong">{copy(`statuses.${item.status}`)}</span>
                     </div>
-                    <p className="mt-2 text-sm text-gray-400">{item.record_type}{item.issuer ? ` · ${item.issuer}` : ''}{item.expires_on ? ` · ${copy('expiresOnText', { date: item.expires_on })}` : ''}</p>
+                    <p className="mt-2 text-sm text-fg-gray-muted">{item.record_type}{item.issuer ? ` · ${item.issuer}` : ''}{item.expires_on ? ` · ${copy('expiresOnText', { date: item.expires_on })}` : ''}</p>
                   </div>
                   <div className="flex gap-2">
                     <button className="bh-btn sm" type="button" onClick={() => {
@@ -422,7 +422,7 @@ export default function ContinuityOperationsTab({ businessId, workspace, currenc
                 </div>
               </div>
             ))}
-            {trustRecords.length === 0 ? <p className="text-sm text-gray-400">{copy('noTrustRecords')}</p> : null}
+            {trustRecords.length === 0 ? <p className="text-sm text-fg-gray-muted">{copy('noTrustRecords')}</p> : null}
           </div>
         </Section>
       </div>

@@ -49,7 +49,7 @@ export default function MyCallbacksPage() {
       />
       <div className="max-w-3xl mx-auto px-4 sm:px-6 py-8">
         <div className="flex items-center gap-3">
-          <Phone size={22} className="text-orange-500 shrink-0" aria-hidden="true" />
+          <Phone size={22} className="text-fg-orange-muted shrink-0" aria-hidden="true" />
           <h1 className="text-2xl font-bold text-gray-900 dark:text-white">
             {t('myCallbacks.title')}
           </h1>

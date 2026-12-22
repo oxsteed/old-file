@@ -294,7 +294,7 @@ export default function FranchiseApplicantDashboard() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-6">
               <div className="rounded-2xl border p-4" style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface-translucent)' }}>
                 <div className="text-sm font-semibold flex items-center gap-2">
-                  <Briefcase size={15} className="text-orange-400" />
+                  <Briefcase size={15} className="text-fg-orange-muted" />
                   {copy('capitalProfile')}
                 </div>
                 <div className="mt-3 text-sm" style={{ color: 'var(--color-text-muted)' }}>
@@ -310,7 +310,7 @@ export default function FranchiseApplicantDashboard() {
 
               <div className="rounded-2xl border p-4" style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface-translucent)' }}>
                 <div className="text-sm font-semibold flex items-center gap-2">
-                  <Compass size={15} className="text-orange-400" />
+                  <Compass size={15} className="text-fg-orange-muted" />
                   {copy('nextMilestone')}
                 </div>
                 <p className="mt-3 text-sm" style={{ color: 'var(--color-text-muted)', lineHeight: 1.7 }}>
@@ -322,7 +322,7 @@ export default function FranchiseApplicantDashboard() {
 
           <aside className="rounded-[28px] border p-6" style={{ borderColor: 'var(--color-border)', background: 'var(--color-card-bg)' }}>
             <div className="text-sm font-semibold flex items-center gap-2">
-              <Clock3 size={15} className="text-orange-400" />
+              <Clock3 size={15} className="text-fg-orange-muted" />
               {copy('timeline')}
             </div>
             <div className="mt-4 grid gap-3">

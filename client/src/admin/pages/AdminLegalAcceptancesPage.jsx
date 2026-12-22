@@ -154,7 +154,7 @@ function ActionMenu({ acceptance, onRevoke, revoking }) {
               setOpen(false);
             }}
             disabled={revoking}
-            className="w-full px-4 py-2 text-left text-sm text-red-400 hover:bg-gray-600 transition disabled:opacity-50"
+            className="w-full px-4 py-2 text-left text-sm text-fg-red-muted hover:bg-gray-600 transition disabled:opacity-50"
           >
             {revoking ? t('adminLegalAcceptancesPage.revoking') : t('adminLegalAcceptancesPage.revokeAcceptance')}
           </button>
@@ -280,7 +280,7 @@ export default function AdminLegalAcceptancesPage() {
         <AdminErrorState onRetry={reload} />
       )}
       {exportError && (
-        <div className="bg-red-500/20 border border-red-500/50 text-red-300 px-4 py-3 rounded-lg text-sm flex items-start gap-2">
+        <div className="bg-red-500/20 border border-red-500/50 text-fg-red px-4 py-3 rounded-lg text-sm flex items-start gap-2">
           <AlertTriangle size={16} className="shrink-0 mt-0.5" />
           <span>{exportError}</span>
         </div>

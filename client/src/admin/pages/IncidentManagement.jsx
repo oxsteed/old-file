@@ -20,15 +20,15 @@ const SEVERITIES = ['critical', 'high', 'medium', 'low', 'warning', 'info'];
 function severityTone(severity) {
   switch (String(severity || '').toLowerCase()) {
     case 'critical':
-      return 'border-red-500/50 bg-red-950/50 text-red-300';
+      return 'border-red-500/50 bg-red-950/50 text-fg-red';
     case 'high':
-      return 'border-orange-500/50 bg-orange-950/40 text-orange-300';
+      return 'border-orange-500/50 bg-orange-950/40 text-fg-orange';
     case 'medium':
-      return 'border-amber-500/50 bg-amber-950/40 text-amber-300';
+      return 'border-amber-500/50 bg-amber-950/40 text-fg-amber';
     case 'low':
-      return 'border-sky-500/50 bg-sky-950/40 text-sky-300';
+      return 'border-sky-500/50 bg-sky-950/40 text-fg-sky';
     case 'warning':
-      return 'border-yellow-500/50 bg-yellow-950/40 text-yellow-300';
+      return 'border-yellow-500/50 bg-yellow-950/40 text-fg-yellow';
     case 'info':
       return 'border-gray-500/50 bg-gray-100/60 dark:bg-gray-800/60 text-gray-700 dark:text-gray-300';
     default:
@@ -39,11 +39,11 @@ function severityTone(severity) {
 function statusTone(status) {
   switch (status) {
     case 'resolved':
-      return 'border-emerald-500/50 bg-emerald-950/40 text-emerald-300';
+      return 'border-emerald-500/50 bg-emerald-950/40 text-fg-emerald';
     case 'acknowledged':
-      return 'border-amber-500/50 bg-amber-950/40 text-amber-300';
+      return 'border-amber-500/50 bg-amber-950/40 text-fg-amber';
     default:
-      return 'border-red-500/50 bg-red-950/50 text-red-300';
+      return 'border-red-500/50 bg-red-950/50 text-fg-red';
   }
 }
 
@@ -69,7 +69,7 @@ function severityLabel(t, severity) {
 function SummaryCard({ icon: Icon, label, value, tone = 'text-white' }) {
   return (
     <div className="flex items-center gap-3 rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 px-4 py-3">
-      <span className="rounded-xl bg-orange-500/15 p-2 text-orange-300" aria-hidden="true">
+      <span className="rounded-xl bg-orange-500/15 p-2 text-fg-orange" aria-hidden="true">
         <Icon size={18} />
       </span>
       <div>
@@ -265,11 +265,11 @@ export default function IncidentManagement() {
   const columnCount = 9;
 
   return (
-    <section className="min-h-full bg-white dark:bg-gray-900 p-5 text-gray-100 sm:p-6 lg:p-8" aria-labelledby="incidents-title">
+    <section className="min-h-full bg-white dark:bg-gray-900 p-5 text-fg-gray-strong sm:p-6 lg:p-8" aria-labelledby="incidents-title">
       <div className="mx-auto max-w-7xl">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-orange-300">
+            <div className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.18em] text-fg-orange">
               <Siren size={15} aria-hidden="true" />
               {t('adminIncidents.eyebrow')}
             </div>
@@ -294,8 +294,8 @@ export default function IncidentManagement() {
         </div>
 
         <div className="mt-4 grid gap-4 sm:grid-cols-3">
-          <SummaryCard icon={Bell} label={t('adminIncidents.summaryActiveAlerts')} value={activeAlertCount} tone="text-amber-300" />
-          <SummaryCard icon={ShieldAlert} label={t('adminIncidents.summaryOpenIncidents')} value={openCount} tone="text-red-300" />
+          <SummaryCard icon={Bell} label={t('adminIncidents.summaryActiveAlerts')} value={activeAlertCount} tone="text-fg-amber" />
+          <SummaryCard icon={ShieldAlert} label={t('adminIncidents.summaryOpenIncidents')} value={openCount} tone="text-fg-red" />
           <SummaryCard icon={AlertTriangle} label={t('adminIncidents.summaryWindow', { hours: windowHours })} value={data?.totalIncidentCount ?? data?.durableIncidentCount ?? 0} />
         </div>
 
@@ -393,7 +393,7 @@ export default function IncidentManagement() {
           </div>
         ) : filtered.length === 0 ? (
           <div className="mt-6 rounded-2xl border border-dashed border-gray-300 dark:border-gray-700 bg-gray-50/40 dark:bg-gray-950/40 px-6 py-12 text-center">
-            <CheckCircle2 size={28} className="mx-auto text-emerald-400" aria-hidden="true" />
+            <CheckCircle2 size={28} className="mx-auto text-fg-emerald-muted" aria-hidden="true" />
             <h2 className="mt-3 text-base font-semibold text-gray-900 dark:text-white">{t('adminIncidents.emptyTitle')}</h2>
             <p className="mt-1 text-sm text-gray-600 dark:text-gray-400">{t('adminIncidents.emptyMessage')}</p>
           </div>
@@ -447,7 +447,7 @@ export default function IncidentManagement() {
                             <span className="text-gray-500">{t('adminIncidents.notAcknowledged')}</span>
                           )}
                           {incident.verified_by && (
-                            <div className="mt-0.5 text-emerald-400">
+                            <div className="mt-0.5 text-fg-emerald-muted">
                               {t('adminIncidents.verifiedBy', { id: incident.verified_by })}
                             </div>
                           )}
@@ -465,7 +465,7 @@ export default function IncidentManagement() {
                                   type="button"
                                   onClick={() => acknowledge(incident)}
                                   disabled={Boolean(busy)}
-                                  className="rounded-lg border border-amber-600/60 bg-amber-950/30 px-3 py-1.5 text-xs font-medium text-amber-200 hover:bg-amber-900/40 focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:cursor-wait disabled:opacity-60"
+                                  className="rounded-lg border border-amber-600/60 bg-amber-950/30 px-3 py-1.5 text-xs font-medium text-fg-amber-strong hover:bg-amber-900/40 focus:outline-none focus:ring-2 focus:ring-amber-400 disabled:cursor-wait disabled:opacity-60"
                                 >
                                   {isBusy && busy.action === 'acknowledge' ? t('adminIncidents.acknowledging') : t('adminIncidents.acknowledge')}
                                 </button>
@@ -475,7 +475,7 @@ export default function IncidentManagement() {
                                   type="button"
                                   onClick={() => openPanel(incident, 'verify')}
                                   disabled={Boolean(busy)}
-                                  className="rounded-lg border border-sky-600/60 bg-sky-950/30 px-3 py-1.5 text-xs font-medium text-sky-200 hover:bg-sky-900/40 focus:outline-none focus:ring-2 focus:ring-sky-400 disabled:cursor-wait disabled:opacity-60"
+                                  className="rounded-lg border border-sky-600/60 bg-sky-950/30 px-3 py-1.5 text-xs font-medium text-fg-sky-strong hover:bg-sky-900/40 focus:outline-none focus:ring-2 focus:ring-sky-400 disabled:cursor-wait disabled:opacity-60"
                                 >
                                   {t('adminIncidents.verify')}
                                 </button>
@@ -485,7 +485,7 @@ export default function IncidentManagement() {
                                   type="button"
                                   onClick={() => openPanel(incident, 'resolve')}
                                   disabled={Boolean(busy)}
-                                  className="rounded-lg border border-emerald-600/60 bg-emerald-950/30 px-3 py-1.5 text-xs font-medium text-emerald-200 hover:bg-emerald-900/40 focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:cursor-wait disabled:opacity-60"
+                                  className="rounded-lg border border-emerald-600/60 bg-emerald-950/30 px-3 py-1.5 text-xs font-medium text-fg-emerald-strong hover:bg-emerald-900/40 focus:outline-none focus:ring-2 focus:ring-emerald-400 disabled:cursor-wait disabled:opacity-60"
                                 >
                                   {t('adminIncidents.resolve')}
                                 </button>

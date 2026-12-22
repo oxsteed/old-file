@@ -64,8 +64,8 @@ export default function FranchiseComplianceChecklist({ checklist = null }) {
                   <div className="fr-doc-file-meta">{itemDetail(item)}</div>
                 </div>
                 {item.done
-                  ? <CheckCircle2 size={16} className="text-emerald-400 shrink-0" />
-                  : <Clock size={16} className="text-yellow-400 shrink-0" />}
+                  ? <CheckCircle2 size={16} className="text-fg-emerald-muted shrink-0" />
+                  : <Clock size={16} className="text-fg-yellow-muted shrink-0" />}
               </li>
             ))}
           </ul>

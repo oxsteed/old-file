@@ -45,7 +45,7 @@ const ProfileAccordion: React.FC<ProfileAccordionProps> = ({
         </span>
       </span>
       <ChevronDown
-        className={`h-5 w-5 flex-shrink-0 text-gray-400 transition-transform ${
+        className={`h-5 w-5 flex-shrink-0 text-fg-gray-muted transition-transform ${
           open ? 'rotate-180' : ''
         }`}
         aria-hidden

@@ -64,7 +64,7 @@ export default function FoodFraudSignals() {
   return (
     <div className="p-6">
       <h1 className="mb-1 text-xl font-bold text-white">{t('adminFraudSignals.title')}</h1>
-      <p className="mb-4 text-sm text-gray-400">{t('adminFraudSignals.subtitle')}</p>
+      <p className="mb-4 text-sm text-fg-gray-muted">{t('adminFraudSignals.subtitle')}</p>
 
       <div className="mb-4 flex flex-wrap gap-2">
         <select value={reviewed} onChange={applyFilter(setReviewed)} className="rounded-lg bg-slate-800 px-3 py-2 text-sm text-white">
@@ -88,12 +88,12 @@ export default function FoodFraudSignals() {
       </div>
 
       {actionError && (
-        <div className="mb-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-red-300">{actionError}</div>
+        <div className="mb-4 rounded border border-red-500/30 bg-red-500/10 px-4 py-3 text-sm text-fg-red">{actionError}</div>
       )}
       {notice && (
-        <div className="mb-4 rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-emerald-300">{notice}</div>
+        <div className="mb-4 rounded border border-emerald-500/30 bg-emerald-500/10 px-4 py-3 text-sm text-fg-emerald">{notice}</div>
       )}
-      {loading && <p className="text-gray-400">{t('common.loading')}</p>}
+      {loading && <p className="text-fg-gray-muted">{t('common.loading')}</p>}
       {loadError && !loading && (
         <AdminErrorState message={serverErrorMessage(loadError, t('adminFraudSignals.loadFailed'))} onRetry={reload} />
       )}
@@ -106,9 +106,9 @@ export default function FoodFraudSignals() {
             <div key={signal.id} className="rounded-xl border border-slate-800 bg-slate-900 p-4">
               <div className="flex flex-wrap items-baseline justify-between gap-2">
                 <span className="font-semibold text-white">{signal.signal_type}</span>
-                <span className="text-xs text-gray-400">{signal.severity} · {signal.reviewed ? t('adminFraudSignals.reviewed') : t('adminFraudSignals.unreviewed')}</span>
+                <span className="text-xs text-fg-gray-muted">{signal.severity} · {signal.reviewed ? t('adminFraudSignals.reviewed') : t('adminFraudSignals.unreviewed')}</span>
               </div>
-              <p className="mt-1 text-sm text-gray-400">
+              <p className="mt-1 text-sm text-fg-gray-muted">
                 {signal.restaurant_name || t('adminFraudSignals.restaurant', { id: signal.restaurant_id })}
                 {signal.customer_email ? ` · ${signal.customer_email}` : ''}
                 {` · ${adminDateTime(signal.created_at)}`}
@@ -119,7 +119,7 @@ export default function FoodFraudSignals() {
                   {signal.reviewed_at ? ` · ${adminDateTime(signal.reviewed_at)}` : ''}
                 </p>
               )}
-              {signal.review_note && <p className="mt-1 text-sm text-gray-300">{signal.review_note}</p>}
+              {signal.review_note && <p className="mt-1 text-sm text-fg-gray">{signal.review_note}</p>}
               {!signal.reviewed && (
                 <div className="mt-3 flex flex-wrap gap-2">
                   <input
