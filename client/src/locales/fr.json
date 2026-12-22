@@ -21618,7 +21618,7 @@
     "heroSubtitle": "Un compte. Choisissez comment vous voulez apparaître.",
     "heroNote": "Vous pouvez changer de mode à tout moment depuis le sélecteur.",
     "modeLabel": "Je rejoins en tant que",
-    "termsLabel": "J'accepte les <a href='/terms' target='_blank' class='text-orange-400 underline'>Conditions d'utilisation</a> et la <a href='/privacy' target='_blank' class='text-orange-400 underline'>Politique de confidentialité</a>.",
+    "termsLabel": "J'accepte les <a href='/terms' target='_blank' class='text-fg-orange-muted underline'>Conditions d'utilisation</a> et la <a href='/privacy' target='_blank' class='text-fg-orange-muted underline'>Politique de confidentialité</a>.",
     "submit": "Continuer",
     "submitting": "Envoi du code de vérification...",
     "otpTitle": "Vérifiez votre e-mail",

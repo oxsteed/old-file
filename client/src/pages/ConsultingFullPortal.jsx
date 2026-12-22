@@ -619,7 +619,7 @@ function ParticipatingEngagements({ user }) {
               </button>
             </div>
             {pending.length === 0 ? (
-              <p className="text-xs mt-3 text-[#6ee7b7]">
+              <p className="text-xs mt-3 text-fg-emerald">
                 {t('consultantConfidentiality.ackDone', { defaultValue: 'Everyone on this engagement has acknowledged confidentiality.' })}
               </p>
             ) : (
@@ -645,7 +645,7 @@ function ParticipatingEngagements({ user }) {
               </div>
             )}
             {myAck?.acknowledgedAt && (
-              <p className="text-xs mt-3 text-[#6ee7b7]">
+              <p className="text-xs mt-3 text-fg-emerald">
                 {t('consultantConfidentiality.ackYou', { defaultValue: 'You have acknowledged confidentiality.' })}
               </p>
             )}
@@ -663,7 +663,7 @@ function ParticipatingEngagements({ user }) {
                           <li key={doc.id} className="flex items-center gap-2 text-xs">
                             <span className="flex-1 min-w-0 truncate">{doc.originalName}</span>
                             {doc.expired ? (
-                              <span className="text-[#fca5a5]">{t('consultantConfidentiality.docExpired', { defaultValue: 'Access expired' })}</span>
+                              <span className="text-fg-red">{t('consultantConfidentiality.docExpired', { defaultValue: 'Access expired' })}</span>
                             ) : doc.expiresAt ? (
                               <span className="text-[var(--color-text-muted)]">{t('consultantConfidentiality.docExpiry', { defaultValue: 'Access until {{date}}', date: String(doc.expiresAt).slice(0, 10) })}</span>
                             ) : null}

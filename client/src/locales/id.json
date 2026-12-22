@@ -15104,7 +15104,7 @@
     "heroSubtitle": "Satu akun. Pilih cara Anda tampil.",
     "heroNote": "Anda dapat mengubah mode kapan saja dari pengalih dalam aplikasi.",
     "modeLabel": "Saya bergabung sebagai",
-    "termsLabel": "Saya menyetujui <a href='/terms' target='_blank' class='text-orange-400 underline'>Ketentuan Layanan</a> dan <a href='/privacy' target='_blank' class='text-orange-400 underline'>Kebijakan Privasi</a>.",
+    "termsLabel": "Saya menyetujui <a href='/terms' target='_blank' class='text-fg-orange-muted underline'>Ketentuan Layanan</a> dan <a href='/privacy' target='_blank' class='text-fg-orange-muted underline'>Kebijakan Privasi</a>.",
     "submit": "Lanjutkan",
     "submitting": "Mengirim kode verifikasi...",
     "otpTitle": "Periksa email Anda",

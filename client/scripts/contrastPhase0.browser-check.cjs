@@ -6,10 +6,12 @@ const postcss = require('postcss');
 const tailwind = require('@tailwindcss/postcss');
 const { chromium } = require('playwright-core');
 
-// Contrast Phase 3 fixture: renders the migrated surface patterns (Direct
+// Contrast Phase 5 fixture: renders the migrated surface patterns (Direct
 // chips, business badges, consultant alerts, support status, template island)
-// with the real index.css + Tailwind utilities, then asserts computed
-// contrast >= 4.5:1 in light and dark, desktop, mobile, and RTL.
+// plus a kept dark-surface flip (bg-purple-900) with the real index.css +
+// Tailwind utilities, then asserts computed contrast >= 4.5:1 in light and
+// dark, desktop, mobile, and RTL. The pale text remap is deleted; fg tokens
+// and the remaining live flips carry every pattern here.
 const HUES = ['orange','sky','emerald','amber','red','blue','violet','rose'];
 const chips = HUES.map((h) =>
   `<span data-chip="${h}" class="inline-flex rounded-full border border-${h}-500/20 bg-${h}-500/10 px-3 py-1.5 text-xs font-semibold text-fg-${h}-strong">${h} chip</span>`).join('');
@@ -25,7 +27,7 @@ const html = (dir) => `<!doctype html><html lang="en" dir="${dir}"><head><meta c
     <button disabled class="rounded-2xl bg-orange-500 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">Request quote</button>
     <button disabled data-amber class="rounded-2xl bg-amber-500 px-5 py-3 text-sm font-semibold text-white disabled:opacity-60">Approve</button>
     <button data-fg-hover class="text-fg-gray-muted hover:text-fg-orange-muted px-3 py-2 text-sm">Hover</button><input data-fg-input class="bg-slate-900 text-fg-slate-strong placeholder:text-fg-slate-muted" placeholder="Search"><button data-sat-hover class="bg-red-600 text-white hover:bg-red-700 px-3 py-2">Delete</button><div data-sat800 class="bg-purple-800 text-white p-2">Sat800</div><div data-consultant class="rounded-2xl bg-[#06080d] p-4"><span class="text-fg-orange-strong text-xs font-semibold">Consultant badge</span></div>
-    <div data-gradient class="rounded-2xl bg-[radial-gradient(circle_at_top_left,_rgba(249,115,22,0.14),_transparent_36%),linear-gradient(135deg,rgba(17,24,39,0.98),rgba(15,23,42,0.96))] p-4"><h2 class="text-white font-bold">Gradient hero</h2><span class="text-fg-orange-strong text-xs">Badge</span></div>
+    <div data-flip class="rounded-2xl bg-purple-900 p-4"><span class="text-fg-purple text-sm">Kept flip</span></div><div data-gradient class="rounded-2xl bg-[radial-gradient(circle_at_top_left,_rgba(249,115,22,0.14),_transparent_36%),linear-gradient(135deg,rgba(17,24,39,0.98),rgba(15,23,42,0.96))] p-4"><h2 class="text-white font-bold">Gradient hero</h2><span class="text-fg-orange-strong text-xs">Badge</span></div>
   </section>
   <section data-surface="inverse" class="rounded-3xl p-5" style="background:linear-gradient(135deg,#78350f,#b45309)">
     <span class="text-xs font-bold uppercase tracking-[0.3em] text-fg-amber">Template hero</span>
@@ -34,7 +36,7 @@ const html = (dir) => `<!doctype html><html lang="en" dir="${dir}"><head><meta c
   </section>
 </main></body></html>`;
 
-test('contrast phase 3: fg chips readable light and dark, island preserved', { timeout: 60_000 }, async () => {
+test('contrast phase 5: fg chips readable light and dark, island preserved', { timeout: 60_000 }, async () => {
   const root = path.resolve(__dirname, '..');
   const indexCss = fs.readFileSync(path.join(root, 'src/index.css'), 'utf8');
   const out = await postcss([tailwind({})]).process(
@@ -102,6 +104,8 @@ test('contrast phase 3: fg chips readable light and dark, island preserved', { t
           islandAlphaBg: parse(getComputedStyle(document.querySelector('[data-island-alpha]')).backgroundColor),
           sat800Color: parse(getComputedStyle(document.querySelector('[data-sat800]')).color),
           satHoverBg: window.__satHoverBg || null,
+          flipBg: parse(getComputedStyle(document.querySelector('[data-flip]')).backgroundColor),
+          flipRatio: ratio(parse(getComputedStyle(document.querySelector('[data-flip] span')).color), parse(getComputedStyle(document.querySelector('[data-flip]')).backgroundColor)),
           disabledOpacity: Number(ds.opacity),
           panel: panelRgb,
         };
@@ -124,6 +128,12 @@ test('contrast phase 3: fg chips readable light and dark, island preserved', { t
         assert.ok(results.sat800Color[0] < 80, `${name} saturated 800 text not dark on pale: ${results.sat800Color}`);
         assert.ok(results.islandAlphaBg[0] < 80, `${name} island alpha bg not restored dark: ${results.islandAlphaBg}`);
         assert.ok(results.islandBadgeBg[0] < 80 && results.islandBadgeBg[2] > 50, `${name} island badge bg not restored dark: ${results.islandBadgeBg}`);
+        assert.ok(results.flipBg[0] > 200, `${name} kept dark-surface flip not pale in light: ${results.flipBg}`);
+        assert.ok(results.flipRatio >= 4.5, `${name} kept flip fg ratio ${results.flipRatio.toFixed(2)}:1 below 4.5:1`);
+      }
+      if (dark) {
+        assert.ok(results.flipBg[0] < 120, `${name} flip surface not dark in dark mode: ${results.flipBg}`);
+        assert.ok(results.flipRatio >= 4.5, `${name} dark flip fg ratio ${results.flipRatio.toFixed(2)}:1 below 4.5:1`);
       }
       if (process.env.CONTRAST_SCREENSHOT_DIR) {
         await page.screenshot({ path: path.join(process.env.CONTRAST_SCREENSHOT_DIR, `${name}.png`), fullPage: true });

@@ -15104,7 +15104,7 @@
     "heroSubtitle": "Một tài khoản. Chọn cách quý khách muốn xuất hiện.",
     "heroNote": "Quý khách có thể đổi chế độ bất cứ lúc nào từ bộ chuyển đổi trong ứng dụng.",
     "modeLabel": "Tôi tham gia với tư cách",
-    "termsLabel": "Tôi đồng ý với <a href='/terms' target='_blank' class='text-orange-400 underline'>Điều khoản dịch vụ</a> và <a href='/privacy' target='_blank' class='text-orange-400 underline'>Chính sách bảo mật</a>.",
+    "termsLabel": "Tôi đồng ý với <a href='/terms' target='_blank' class='text-fg-orange-muted underline'>Điều khoản dịch vụ</a> và <a href='/privacy' target='_blank' class='text-fg-orange-muted underline'>Chính sách bảo mật</a>.",
     "submit": "Tiếp tục",
     "submitting": "Đang gửi mã xác minh...",
     "otpTitle": "Kiểm tra email của quý khách",

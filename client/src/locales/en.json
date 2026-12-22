@@ -21618,7 +21618,7 @@
     "heroSubtitle": "One account. Pick how you want to show up.",
     "heroNote": "You can change your mode at any time from the in-app switcher.",
     "modeLabel": "I'm joining as",
-    "termsLabel": "I agree to the <a href='/terms' target='_blank' class='text-orange-400 underline'>Terms of Service</a> and <a href='/privacy' target='_blank' class='text-orange-400 underline'>Privacy Policy</a>.",
+    "termsLabel": "I agree to the <a href='/terms' target='_blank' class='text-fg-orange-muted underline'>Terms of Service</a> and <a href='/privacy' target='_blank' class='text-fg-orange-muted underline'>Privacy Policy</a>.",
     "submit": "Continue",
     "submitting": "Sending verification code...",
     "otpTitle": "Check your email",

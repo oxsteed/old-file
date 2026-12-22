@@ -21629,7 +21629,7 @@
     "heroSubtitle": "حساب واحد. اختر الطريقة التي تريد الظهور بها.",
     "heroNote": "يمكنك تغيير وضعك في أي وقت من مبدّل الأوضاع داخل التطبيق.",
     "modeLabel": "أنضم بصفتي",
-    "termsLabel": "أوافق على <a href='/terms' target='_blank' class='text-orange-400 underline'>شروط الخدمة</a> و<a href='/privacy' target='_blank' class='text-orange-400 underline'>سياسة الخصوصية</a>.",
+    "termsLabel": "أوافق على <a href='/terms' target='_blank' class='text-fg-orange-muted underline'>شروط الخدمة</a> و<a href='/privacy' target='_blank' class='text-fg-orange-muted underline'>سياسة الخصوصية</a>.",
     "submit": "متابعة",
     "submitting": "جارٍ إرسال رمز التحقق...",
     "otpTitle": "تحقق من بريدك الإلكتروني",
