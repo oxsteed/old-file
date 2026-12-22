@@ -120,6 +120,22 @@ class CustomerApi(
         extraHeaders: Map<String, String> = emptyMap(),
     ): JSONObject = parseObject(request("POST", path, body, extraHeaders))
 
+    /** Bare-array endpoints (jobs/me, bids/me) share the same session path. */
+    internal suspend fun getArray(path: String): JSONArray {
+        val body = request("GET", path, null)
+        return try {
+            JSONArray(body)
+        } catch (_: Exception) {
+            throw ApiException(502, null)
+        }
+    }
+
+    internal suspend fun patch(
+        path: String,
+        body: JSONObject,
+        extraHeaders: Map<String, String> = emptyMap(),
+    ): JSONObject = parseObject(request("PATCH", path, body, extraHeaders))
+
     private fun parseObject(text: String): JSONObject = try {
         if (text.isBlank()) JSONObject() else JSONObject(text)
     } catch (_: Exception) {

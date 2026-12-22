@@ -219,13 +219,18 @@ data class Booking(
     companion object {
         fun fromJson(o: JSONObject): Booking? {
             val id = o.optString("id").ifBlank { return null }
+            // The server transform is camelCase (toCalendarBooking); raw
+            // inbox rows are snake_case. Accept both, never drop a real
+            // booking over casing (the snake-only parser hid every row).
+            fun field(camel: String, snake: String): String? =
+                o.optString(camel).ifBlank { o.optString(snake) }.ifBlank { null }
             return Booking(
                 id = id,
-                serviceName = o.optString("service_name").ifBlank { return null },
+                serviceName = field("serviceName", "service_name") ?: return null,
                 status = o.optString("status").ifBlank { "unknown" },
-                requestedDate = o.optString("requested_date").ifBlank { null },
-                requestedStartTime = o.optString("requested_start_time").ifBlank { null },
-                serviceLocation = o.optString("service_location").ifBlank { null },
+                requestedDate = field("requestedDate", "requested_date"),
+                requestedStartTime = field("requestedStartTime", "requested_start_time"),
+                serviceLocation = field("serviceLocation", "service_location"),
             )
         }
     }
@@ -356,7 +361,17 @@ object DeepLinkRouter {
                 }
             }
             "wallet", "credit", "oxsteed-credit" -> "wallet"
-            "orders", "food" -> "orders"
+            "work", "jobs", "helper", "earnings" -> "work"
+            "food" -> when {
+                // /food/orders is the order history surface, not the
+                // restaurant list; keep its established destination.
+                segments.getOrNull(1) == "orders" -> "orders"
+                segments.getOrNull(1) == "restaurants" &&
+                    segments.getOrNull(2)?.all { it.isDigit() } == true ->
+                    "restaurant/${segments[2]}"
+                else -> "food"
+            }
+            "orders" -> "orders"
             "bookings" -> "orders"
             "notifications" -> "notifications"
             "profile", "account" -> "profile"
