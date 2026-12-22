@@ -21,6 +21,7 @@ import { getOxsteedCreditAccount } from '../api/oxsteedCredit';
 import { formatCreditMinorUnits } from '../lib/creditCurrency';
 import '../styles/Dashboard.css';
 import { QuickPostHomeEntry } from '../components/quick/QuickPostFlow';
+import { settleSections } from '../lib/asyncState';
 
 // ── Icons ─────────────────────────────────────────────────────────────────
 const Ico = ({ children, size = 18, cls = 'text-gray-400' }) => (
@@ -628,7 +629,7 @@ export default function Dashboard() {
       setShowSkillModal(false);
       fetchMySkills();
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('dashboard.skillsTools.skillSaveFailed'));
+      toast.error(t('dashboard.skillsTools.skillSaveFailed'));
     }
   };
   const handleDeleteSkill = async (id) => {
@@ -664,7 +665,7 @@ export default function Dashboard() {
       setShowToolModal(false);
       fetchMyTools();
     } catch (err) {
-      toast.error(err?.response?.data?.error || t('dashboard.skillsTools.toolSaveFailed'));
+      toast.error(t('dashboard.skillsTools.toolSaveFailed'));
     }
   };
   const handleDeleteTool = async (id) => {
@@ -821,7 +822,7 @@ export default function Dashboard() {
       setGarageModels([]);
       toast.success(t('dashboard.carCare.vehicleAdded'));
     } catch (err) {
-      toast.error(err.response?.data?.error || t('dashboard.carCare.vehicleAddFailed'));
+      toast.error(t('dashboard.carCare.vehicleAddFailed'));
     } finally { setGarageAdding(false); }
   };
 
@@ -844,7 +845,7 @@ export default function Dashboard() {
       const res = await api.get(`/vehicles/vin/${vin}`);
       setVinResult(res.data);
     } catch (err) {
-      setVinError(err.response?.data?.error || t('dashboard.carCare.vinDecodeError'));
+      setVinError(t('dashboard.carCare.vinDecodeError'));
     } finally { setVinDecoding(false); }
   };
 
@@ -870,7 +871,7 @@ export default function Dashboard() {
       setGarageForm(p => ({...p, nickname:''}));
       toast.success(t('dashboard.carCare.vehicleAddedVin'));
     } catch (err) {
-      toast.error(err.response?.data?.error || t('dashboard.carCare.vehicleAddFailed'));
+      toast.error(t('dashboard.carCare.vehicleAddFailed'));
     } finally { setGarageAdding(false); }
   };
 
@@ -884,7 +885,7 @@ export default function Dashboard() {
       const res = await api.get('/house/lookup', { params: { address: addr } });
       setHomeLookup(res.data);
     } catch (err) {
-      setHomeLookupError(err.response?.data?.error || t('dashboard.home.addressNotFound'));
+      setHomeLookupError(t('dashboard.home.addressNotFound'));
     } finally { setHomeLookupLoading(false); }
   };
 
@@ -917,7 +918,7 @@ export default function Dashboard() {
       setHomeNickname('');
       toast.success(t('dashboard.home.homeAdded'));
     } catch (err) {
-      toast.error(err.response?.data?.error || t('dashboard.home.homeAddFailed'));
+      toast.error(t('dashboard.home.homeAddFailed'));
     } finally { setHomeAdding(false); }
   };
 
@@ -950,18 +951,21 @@ export default function Dashboard() {
     setLoading(true);
     setError(false);
     try {
-      const [jobsRes, foodOrdersRes, walletsRes, creditRes] = await Promise.allSettled([
-        api.get('/jobs/me/list'),
-        listMyFoodOrders(),
-        listMyFoodRestaurantWallets(),
-        getOxsteedCreditAccount().catch(() => null),
-      ]);
-      const anyFailed = [jobsRes, foodOrdersRes, walletsRes].some(r => r.status === 'rejected');
-      if (anyFailed) setError(true);
-      if (jobsRes.status === 'fulfilled') setMyJobs(jobsRes.value.data?.jobs || jobsRes.value.data || []);
-      if (foodOrdersRes.status === 'fulfilled') setFoodOrders(foodOrdersRes.value?.orders || []);
-      if (walletsRes.status === 'fulfilled') setRestaurantWallets(walletsRes.value || []);
-      if (creditRes.status === 'fulfilled') setOxsteedCreditAccount(creditRes.value || null);
+      // Shared async honest state (D-2480): every section settles by
+      // name, loaded sections render, and any failed section (credit
+      // included) raises the load-error banner instead of reading as
+      // empty or as no account.
+      const settled = await settleSections({
+        jobs: api.get('/jobs/me/list'),
+        foodOrders: listMyFoodOrders(),
+        wallets: listMyFoodRestaurantWallets(),
+        credit: getOxsteedCreditAccount(),
+      });
+      if (settled.hasFailure) setError(true);
+      if ('jobs' in settled.values) setMyJobs(settled.values.jobs.data?.jobs || settled.values.jobs.data || []);
+      if ('foodOrders' in settled.values) setFoodOrders(settled.values.foodOrders?.orders || []);
+      if ('wallets' in settled.values) setRestaurantWallets(settled.values.wallets || []);
+      if ('credit' in settled.values) setOxsteedCreditAccount(settled.values.credit || null);
     } catch (e) { console.error(e); setError(true); }
     finally { setLoading(false); }
   }, [user?.id]);

@@ -4,11 +4,11 @@ import { useAuth } from '../context/AuthContext';
 import PageShell from './PageShell';
 import './PageLoadingState.css';
 
-export default function SessionRecoveryBoundary({ children }) {
+export default function SessionRecoveryBoundary({ children, force = false }) {
   const { user, sessionRecovering, refreshUser } = useAuth();
   const [retrying, setRetrying] = useState(false);
   const { t } = useTranslation('common');
-  if (user || !sessionRecovering) return children;
+  if (user || (!sessionRecovering && !force)) return children;
   const retry = async () => {
     setRetrying(true);
     try { await refreshUser(); } catch { /* Keep the recovery action available. */ }

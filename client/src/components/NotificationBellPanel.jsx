@@ -31,7 +31,7 @@ export function notificationTarget(n) {
 export default function NotificationBellPanel() {
   const { t, i18n } = useTranslation();
   const navigate = useNavigate();
-  const { notifications, unreadCount, loading, markAsRead, markAllAsRead, refresh } = useNotifications();
+  const { notifications, unreadCount, loading, error, markAsRead, markAllAsRead, refresh } = useNotifications();
   const [open, setOpen] = useState(false);
   const buttonRef = useRef(null);
   const panelRef = useRef(null);
@@ -136,6 +136,14 @@ export default function NotificationBellPanel() {
             <div className="ox-bell-list" role="list">
               {loading && recent.length === 0 ? (
                 <p className="ox-bell-empty" role="status">{t('notificationPanel.loading')}</p>
+              ) : error && recent.length === 0 ? (
+                <div className="ox-bell-empty" role="alert">
+                  <p className="ox-bell-empty-title">{t('notificationPanel.loadFailedTitle')}</p>
+                  <p>{t('notificationPanel.loadFailedBody')}</p>
+                  <button type="button" className="ox-bell-text-btn" onClick={() => refresh?.()} data-track-private>
+                    {t('notificationPanel.retry')}
+                  </button>
+                </div>
               ) : recent.length === 0 ? (
                 <div className="ox-bell-empty">
                   <p className="ox-bell-empty-title">{t('notificationPanel.emptyTitle')}</p>
