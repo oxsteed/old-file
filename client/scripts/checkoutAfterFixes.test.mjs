@@ -1,0 +1,118 @@
+// D-2468..D-2470 checkout after-fixes contract.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.dirname(fileURLToPath(import.meta.url));
+const read = (rel) => fs.readFileSync(path.join(root, rel), 'utf8');
+const completeAddress = { street: '1200 Main Street', city: 'Springfield', state: 'OH', zip: '45501', country: 'US' };
+const items = [{ id: 1, quantity: 1 }];
+
+test('D-2468: blank address, error, and empty cart disable preparation and manual proof', async () => {
+  const m = await import('../src/utils/checkoutSession.js');
+  const blank = m.createCheckoutSession({ cartId: 'c1' });
+  let state = m.deriveCheckoutState(blank, { items });
+  assert.equal(state.canPrepare, false);
+  assert.equal(state.primaryDisabled, true);
+  assert.equal(state.blockedReason, 'addressRequired');
+  assert.equal(state.canRecordManual, true, 'manual proof is secondary but available before card payment');
+
+  state = m.deriveCheckoutState(blank, { items, error: '503' });
+  assert.equal(state.phase, 'error');
+  assert.equal(state.canPrepare, false);
+  assert.equal(state.canRecordManual, false);
+
+  state = m.deriveCheckoutState(blank, { items: [] });
+  assert.equal(state.phase, 'empty');
+  assert.equal(state.canPrepare, false);
+  assert.equal(state.canRecordManual, false);
+});
+
+test('D-2468: intent snapshot hash invalidates on fulfillment, address, and bonus edits', async () => {
+  const m = await import('../src/utils/checkoutSession.js');
+  let session = m.createCheckoutSession({
+    cartId: 'c1',
+    address: completeAddress,
+    bonus: { useBonus: true, appliedMinor: 500 },
+  });
+  assert.equal(m.deriveCheckoutState(session, { items }).canPrepare, true);
+  session = m.attachCheckoutIntent(session, { orderId: 9, total: 10000, charge_total: 9500 }, {});
+  let state = m.deriveCheckoutState(session, { items });
+  assert.equal(state.phase, 'ready');
+  assert.equal(state.canPay, true);
+  assert.equal(state.canRecordManual, false, 'manual proof never competes with a live card intent');
+
+  for (const patch of [
+    { fulfillmentMethod: 'pickup' },
+    { address: { ...completeAddress, city: 'Dayton' } },
+    { bonus: { useBonus: false, appliedMinor: 0 } },
+    { promoCode: 'SAVE10' },
+  ]) {
+    const edited = m.editCheckoutSession(session, patch);
+    assert.equal(edited.intent, null, JSON.stringify(patch));
+    assert.equal(m.deriveCheckoutState(edited, { items }).canPay, false);
+  }
+  const unchanged = m.editCheckoutSession(session, { address: completeAddress });
+  assert.equal(unchanged.intent.orderId, 9, 'same snapshot keeps the intent');
+  assert.notEqual(
+    m.checkoutSnapshotHash({ cartId: 'c1', address: completeAddress }),
+    m.checkoutSnapshotHash({ cartId: 'c1', address: { ...completeAddress, zip: '45502' } }),
+  );
+});
+
+test('D-2469: page matches mockup truth surfaces and deletes competing paths', () => {
+  const src = read('../src/pages/CheckoutPage.jsx');
+  const app = read('../src/App.jsx');
+  assert.match(src, /editCheckoutSession/, 'edits flow through the state machine');
+  assert.doesNotMatch(src, /setIntent\(/, 'ad-hoc setIntent invalidation is deleted');
+  assert.match(src, /checkout\.fees/, 'fees row is explicit');
+  assert.match(src, /checkout\.promoNone/, 'promo none state is explicit');
+  assert.match(src, /checkout\.creditNone/, 'Credit none state is explicit');
+  assert.match(src, /checkout\.cashbackNone/, 'cashback none state is explicit');
+  assert.match(src, /checkout\.secureStripe/, 'Stripe sits beside Pay');
+  assert.match(src, /checkout\.refundNote/, 'refund truth sits beside Pay');
+  assert.match(src, /legalLinksForSurface\('checkout'/, 'legal links come from the registry');
+  assert.match(src, /<details className="ox-checkout__manual">/, 'manual proof is collapsed secondary');
+  assert.match(src, /disabled=\{!derived\.canRecordManual\}/, 'manual proof is gated by phase');
+  assert.match(src, /ox-checkout__mobile-bar/, 'mobile sticky pay bar exists');
+  assert.match(app, /PageShell hideFooter><CheckoutPage/, 'marketing footer is deleted on checkout');
+  assert.match(src, /ox-checkout__footer/, 'minimal legal footer replaces it');
+});
+
+test('D-2470: credit-terms is a reserved alias to the canonical legal page', async () => {
+  const legal = await import('../src/shared/legalLinks.js');
+  assert.deepEqual(legal.RESERVED_ROUTE_ALIASES, [
+    { alias: '/credit-terms', canonical: '/legal/credit-terms', key: 'creditTerms' },
+  ]);
+  assert.equal(legal.canonicalLegalPath('/credit-terms'), '/legal/credit-terms');
+  assert.ok(legal.legalSitemapPaths().includes('/legal/credit-terms'));
+  assert.ok(!legal.legalSitemapPaths().includes('/credit-terms'), 'alias never enters sitemap');
+  assert.ok(legal.legalLocalizedPaths().includes('/legal/credit-terms'));
+  assert.ok(legal.RESERVED_ROUTE_SLUGS.includes('credit-terms'));
+  const app = read('../src/App.jsx');
+  assert.match(app, /RESERVED_ROUTE_ALIASES\.map/, 'App routes aliases from the registry');
+});
+
+test('D-2469: server summary truth and promo fail-closed', () => {
+  const server = read('../../server/controllers/cartCheckoutController.js');
+  assert.match(server, /shippingIsEstimate/, 'session labels shipping estimate truth');
+  assert.match(server, /promoApplied/, 'intent labels promo truth');
+  assert.match(server, /fees: 0/, 'fees truth rides with amounts');
+  assert.match(server, /discountCode: discountValidation\.message/, 'invalid promo fails closed');
+  assert.match(server, /'cart_empty'/, 'empty cart is a distinct client state');
+});
+
+test('D-2469: checkout strings exist in five locales with no defaultValue masks', () => {
+  const src = read('../src/pages/CheckoutPage.jsx');
+  assert.doesNotMatch(src, /defaultValue/, 'no locale fallback masks on checkout');
+  const keys = [...src.matchAll(/t\('checkout\.([A-Za-z0-9]+)'/g)].map((m) => m[1]);
+  for (const locale of ['en', 'es', 'fr', 'ht', 'ar']) {
+    const catalog = JSON.parse(read(`../src/locales/${locale}.json`));
+    for (const key of new Set(keys)) {
+      assert.ok(catalog.checkout?.[key], `${locale} missing checkout.${key}`);
+    }
+    assert.ok(catalog.seoRoute?.legalCreditTerms?.title, `${locale} missing seoRoute.legalCreditTerms`);
+  }
+});

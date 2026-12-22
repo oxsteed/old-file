@@ -6,7 +6,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const MODULES = ['money', 'countries', 'lenderInterestOnlyReturn'];
+const MODULES = ['money', 'countries', 'lenderInterestOnlyReturn', 'legalLinks'];
 const root = path.resolve(__dirname, '..', '..');
 
 function toCjs(source, name) {

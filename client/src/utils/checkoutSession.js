@@ -1,0 +1,216 @@
+// D-2468: one checkout session state machine.
+//
+// The server session and PaymentIntent are the money authority. This module
+// owns only client phase truth: whether prerequisites are complete, whether
+// an intent still belongs to the exact inputs that created it, and whether
+// card or manual payment may be offered. Every edit to fulfillment, address,
+// pickup window, promo, or Bonus Credit choice changes the snapshot hash and
+// invalidates any intent minted for earlier inputs. No handler clears an
+// intent ad hoc; edits flow through `editCheckoutSession`.
+
+function clean(value) {
+  return String(value ?? '').trim().replace(/\s+/g, ' ');
+}
+
+export function normalizeCheckoutInputs(inputs = {}) {
+  const fulfillmentMethod = inputs.fulfillmentMethod === 'pickup' ? 'pickup' : 'shipping';
+  const address = inputs.address || {};
+  const pickupWindow = inputs.pickupWindow || {};
+  const bonus = inputs.bonus || {};
+  return {
+    cartId: clean(inputs.cartId),
+    fulfillmentMethod,
+    address: fulfillmentMethod === 'shipping' ? {
+      street: clean(address.street),
+      city: clean(address.city),
+      state: clean(address.state).toUpperCase(),
+      zip: clean(address.zip),
+      country: clean(address.country).toUpperCase().slice(0, 2),
+    } : { street: '', city: '', state: '', zip: '', country: '' },
+    pickupWindow: fulfillmentMethod === 'pickup' ? {
+      start: clean(pickupWindow.start),
+      end: clean(pickupWindow.end),
+    } : { start: '', end: '' },
+    promoCode: clean(inputs.promoCode).toUpperCase(),
+    bonus: {
+      useBonus: bonus.useBonus !== false,
+      appliedMinor: Math.max(0, Math.floor(Number(bonus.appliedMinor) || 0)),
+    },
+  };
+}
+
+// Deterministic non-cryptographic hash (FNV-1a over the canonical JSON).
+// It is an invalidation token, not a security boundary: the server re-prices
+// and re-verifies amount, currency, and ownership before marking paid.
+export function checkoutSnapshotHash(inputs = {}) {
+  const canonical = JSON.stringify(normalizeCheckoutInputs(inputs));
+  let hash = 0x811c9dc5;
+  for (let i = 0; i < canonical.length; i += 1) {
+    hash ^= canonical.charCodeAt(i);
+    hash = Math.imul(hash, 0x01000193) >>> 0;
+  }
+  return `chk_${hash.toString(16).padStart(8, '0')}`;
+}
+
+export function checkoutPrerequisites(inputs = {}) {
+  const normalized = normalizeCheckoutInputs(inputs);
+  if (normalized.fulfillmentMethod === 'pickup') {
+    const { start, end } = normalized.pickupWindow;
+    const valid = (!start && !end)
+      || (start && end && new Date(end).getTime() > new Date(start).getTime());
+    return {
+      complete: valid,
+      reason: valid ? null : 'pickupWindowInvalid',
+      completedFields: valid ? 1 : 0,
+      requiredFields: 1,
+    };
+  }
+  const { street, city, state, zip, country } = normalized.address;
+  const checks = [
+    street.length >= 3,
+    city.length >= 2,
+    zip.length >= 3,
+    country.length === 2,
+    country !== 'US' || state.length >= 2,
+  ];
+  const completedFields = checks.filter(Boolean).length;
+  return {
+    complete: completedFields === checks.length,
+    reason: completedFields === checks.length ? null : 'addressRequired',
+    completedFields,
+    requiredFields: checks.length,
+  };
+}
+
+export const CHECKOUT_PHASES = Object.freeze({
+  LOADING: 'loading',
+  ERROR: 'error',
+  EMPTY: 'empty',
+  EDITING: 'editing',
+  PREPARING: 'preparing',
+  READY: 'ready',
+  PAYING: 'paying',
+  CONFIRMED: 'confirmed',
+  PAID: 'paid',
+});
+
+export function createCheckoutSession(inputs = {}) {
+  return {
+    inputs: normalizeCheckoutInputs(inputs),
+    snapshotHash: checkoutSnapshotHash(inputs),
+    intent: null,
+    intentSnapshotHash: null,
+    stripePromise: null,
+    phase: CHECKOUT_PHASES.EDITING,
+    intentError: '',
+    cardPaying: false,
+    cardConfirmed: false,
+    cardPaid: null,
+    paymentRecorded: false,
+  };
+}
+
+// The only edit path. A changed snapshot drops the intent, the Stripe
+// element promise, and any card-confirmed flag; an unchanged snapshot (for
+// example re-rendering the same Bonus Credit quote) keeps them.
+export function editCheckoutSession(session, patch = {}) {
+  const inputs = normalizeCheckoutInputs({ ...session.inputs, ...patch });
+  const snapshotHash = checkoutSnapshotHash(inputs);
+  if (snapshotHash === session.snapshotHash) {
+    return { ...session, inputs };
+  }
+  return {
+    ...session,
+    inputs,
+    snapshotHash,
+    intent: null,
+    intentSnapshotHash: null,
+    stripePromise: null,
+    intentError: '',
+    cardPaying: false,
+    cardConfirmed: false,
+    phase: session.cardPaid ? CHECKOUT_PHASES.PAID : CHECKOUT_PHASES.EDITING,
+  };
+}
+
+export function attachCheckoutIntent(session, intent, stripePromise = null) {
+  if (!intent) return session;
+  return {
+    ...session,
+    intent,
+    intentSnapshotHash: session.snapshotHash,
+    stripePromise,
+    intentError: '',
+    cardConfirmed: false,
+    phase: intent.paidByBonus ? CHECKOUT_PHASES.PAID : CHECKOUT_PHASES.READY,
+    cardPaid: intent.paidByBonus
+      ? { orderId: intent.orderId, status: 'paid', paidByBonus: true }
+      : session.cardPaid,
+  };
+}
+
+export function intentMatchesSnapshot(session) {
+  return Boolean(session?.intent)
+    && session.intentSnapshotHash === session.snapshotHash
+    && checkoutSnapshotHash(session.inputs) === session.snapshotHash;
+}
+
+export function deriveCheckoutState(session, context = {}) {
+  const items = Array.isArray(context.items) ? context.items : [];
+  const prerequisites = checkoutPrerequisites(session.inputs);
+  const intentValid = intentMatchesSnapshot(session);
+  let phase = session.phase;
+  if (context.loading) phase = CHECKOUT_PHASES.LOADING;
+  else if (context.error) phase = CHECKOUT_PHASES.ERROR;
+  else if (session.cardPaid) phase = CHECKOUT_PHASES.PAID;
+  else if (items.length === 0) phase = CHECKOUT_PHASES.EMPTY;
+  else if (session.cardConfirmed) phase = CHECKOUT_PHASES.CONFIRMED;
+  else if (session.cardPaying) phase = CHECKOUT_PHASES.PAYING;
+  else if (context.intentLoading) phase = CHECKOUT_PHASES.PREPARING;
+  else if (intentValid) phase = CHECKOUT_PHASES.READY;
+  else phase = CHECKOUT_PHASES.EDITING;
+
+  const blocked = context.loading || Boolean(context.error) || items.length === 0
+    || Boolean(session.cardPaid) || session.cardPaying || session.cardConfirmed
+    || Boolean(context.intentLoading);
+  const canPrepare = !blocked && prerequisites.complete && !intentValid;
+  const canPay = !blocked && prerequisites.complete && intentValid;
+  // Manual proof is a secondary record of an outside payment. It is never
+  // offered beside a live card payment, an empty cart, an error, or a paid
+  // order, where it would invite a duplicate payment.
+  const canRecordManual = !context.loading && !context.error && items.length > 0
+    && !session.cardPaid && !session.cardPaying && !session.cardConfirmed
+    && !context.intentLoading && !intentValid;
+  return {
+    phase,
+    prerequisites,
+    intentValid,
+    canPrepare,
+    canPay,
+    canRecordManual,
+    primaryDisabled: !(canPrepare || canPay),
+    blockedReason: context.error
+      ? 'sessionError'
+      : items.length === 0
+        ? 'emptyCart'
+        : !prerequisites.complete
+          ? prerequisites.reason
+          : null,
+  };
+}
+
+// Explicit cancel is the only non-edit path that drops an intent. It is
+// refused once the card is confirmed, when the server confirm may still be
+// in flight and cancelling back to preparation would invite a second pay.
+export function cancelCheckoutIntent(session) {
+  if (session.cardConfirmed || session.cardPaid) return session;
+  return {
+    ...session,
+    intent: null,
+    intentSnapshotHash: null,
+    stripePromise: null,
+    intentError: '',
+    cardPaying: false,
+    phase: CHECKOUT_PHASES.EDITING,
+  };
+}
