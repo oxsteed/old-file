@@ -28,6 +28,7 @@ router.get('/orders/:orderId', requireAuth, checkoutController.getMarketplaceOrd
 // Review P2-7-F07: admins must be able to restrict checkout here too.
 // Review P2-7-F06/F08: checkout moves money; require verified email and
 // current terms like the other payment entry points.
+router.post('/:cartId/promo-quote', requireAuth, paymentsLimiter, checkoutController.quotePromo || notAvailable);
 router.post('/:cartId/payment-intent', requireAuth, requireEmailVerified, requireTermsAcceptance, checkRestrictions('checkout'), paymentsLimiter, checkoutController.createPaymentIntent || notAvailable);
 router.post('/:cartId/confirm', requireAuth, requireEmailVerified, requireTermsAcceptance, checkRestrictions('checkout'), paymentsLimiter, checkoutController.confirmPayment || notAvailable);
 

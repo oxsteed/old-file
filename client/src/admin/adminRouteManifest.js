@@ -156,6 +156,7 @@ export const ADMIN_ROUTE_MANIFEST = Object.freeze({
   // Item 28: country allowlist (only opened countries can reach OxSteed).
   countryAccess: defineRoute('/admin/country-access', { grant: 'manage_operations' }),
   writingAssistant: defineRoute('/admin/writing-assistant', { grant: 'manage_operations' }),
+  promoLifecycle: defineRoute('/admin/promo-lifecycle', { grant: 'manage_marketing' }),
   creditCashbackStations: defineRoute('/admin/credit-cashback-stations', { grant: 'manage_operations' }),
   oxsteedVerify: defineRoute('/admin/oxsteed-verify', { grant: 'manage_operations' }),
   oxsteedLogistics: defineRoute('/admin/oxsteed-logistics', { grant: 'manage_operations' }),

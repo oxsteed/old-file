@@ -326,11 +326,33 @@ async function settleRefund(reservation, providerRefund) {
     if (fullRefund) {
       const { restockStockForOrder } = require('./marketplaceStock');
       await restockStockForOrder(client, reservation.order.id);
-      // D-2478: a full refund releases the promo usage slot in the
-      // same transaction; a partial refund keeps the redemption
-      // (the buyer kept part of the discounted order).
-      await require('./promoRedemptionService').reversePromo(client, {
-        surface: 'marketplace', referenceId: reservation.order.id, reason: 'order_refunded' });
+    }
+    // D-2580: every settled refund pro-rates the promo by the
+    // cumulative value returned (cash plus the bonus share restored
+    // at par) against the discounted order total, in this same
+    // transaction. A partial refund reverses that share of the
+    // platform funding and keeps the usage slot (the buyer kept part
+    // of the order); reaching the full total reverses the discount
+    // in full and releases the slot. Idempotent per refund row.
+    {
+      const orderTotal = Number(updatedOrder.rows[0]?.total_cents || 0);
+      const bonusPaid = Math.max(0, Number(updatedOrder.rows[0]?.bonus_paid_minor) || 0);
+      const charge = Number(transaction.amount_cents || 0);
+      const bonusReturned = charge > 0
+        ? Math.floor((bonusPaid * nextRefunded) / charge) : bonusPaid;
+      if (orderTotal > 0) {
+        await require('./promoRedemptionService').applyPromoValueReturn(client, {
+          surface: 'marketplace', referenceId: reservation.order.id,
+          kind: 'refund',
+          cumulativeValueCents: Math.min(orderTotal, nextRefunded + bonusReturned),
+          originalValueCents: orderTotal,
+          currencyCode: transaction.currency || null,
+          reason: fullRefund ? 'order_refunded' : 'order_partially_refunded',
+          sourceReference: providerRefund.id,
+          actorUserId: refund.actor_user_id || null,
+          idempotencyKey: `marketplace-refund:${refund.id}:promo`,
+        });
+      }
     }
     let returnRefunded = null;
     if (fullRefund) {

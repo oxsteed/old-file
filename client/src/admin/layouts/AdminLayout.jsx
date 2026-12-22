@@ -25,7 +25,7 @@ import {
   Search, Key, ClipboardList, Building2, CreditCard, MessageSquare,
   HeartHandshake, Calendar, UserPlus, Map, MapPinned, ShoppingCart, Layers, Fingerprint,
   AlertTriangle, Crown, Globe, Network, Package, Truck, ShieldAlert, BookOpen, Link2, PenLine,
-  Settings2, Check, ChevronDown, Wallet, Activity, Eye, EyeOff, Sparkles, Scale, ShieldCheck, ListChecks, Phone,
+  Settings2, Check, ChevronDown, Wallet, Activity, Eye, EyeOff, Sparkles, Scale, ShieldCheck, ListChecks, Phone, Percent,
 } from 'lucide-react';
 
 const ADMIN_NAV_MODE_KEY = 'oxsteed:admin-nav-mode';
@@ -137,6 +137,7 @@ export const REGULAR_NAV = [
   { group: 'money', tabKey: 'foodOrders', to: routePath('foodOrders'), icon: ShoppingCart, labelKey: 'adminNav.foodOrders', grant: adminRoute('foodOrders').grant },
   { group: 'money', tabKey: 'templates', to: routePath('templates'),            icon: Layers,             labelKey: 'adminNav.templates'       , grant: adminRoute('templates').grant },
   { group: 'money', tabKey: 'consultingPayments', to: routePath('consultingPayments'),  icon: CreditCard,         labelKey: 'adminNav.consultingPay'  , grant: adminRoute('consultingPayments').grant },
+  { group: 'growth', tabKey: 'promoLifecycle', to: routePath('promoLifecycle'), icon: Percent, labelKey: 'adminNav.promoLifecycle', grant: adminRoute('promoLifecycle').grant },
   { group: 'growth', tabKey: 'growthOverview', to: routePath('growthOverview'), icon: TrendingUp, labelKey: 'growthInsights.title', grant: adminRoute('growthOverview').grant },
   { group: 'growth', tabKey: 'growthPartnerTools', to: routePath('growthPartnerTools'), icon: Link2, labelKey: 'growthInsights.partners', grant: adminRoute('growthPartnerTools').grant },
   { group: 'growth', tabKey: 'markets', to: routePath('markets'), icon: Map, labelKey: 'adminNav.markets', grant: adminRoute('markets').grant },
