@@ -43,7 +43,7 @@ export default function CreditCashbackStationsPage() {
   const [notice, setNotice] = useState('');
   const [assisted, setAssisted] = useState(false);
   const [session, setSession] = useState(null);
-  const [form, setForm] = useState({ name: '', countryCode: 'HT', amount: '', currencyCode: 'HTG', kind: 'cash_in', masterStationId: '' });
+  const [form, setForm] = useState({ name: '', countryCode: 'HT', amount: '', currencyCode: 'HTG', kind: 'cash_in', spreadBps: '0', masterStationId: '' });
   const [fxRates, setFxRates] = useState([]);
   const [repay, setRepay] = useState({ amount: '', currencyCode: 'HTG' });
   const [wholesale, setWholesale] = useState({ amount: '', currencyCode: 'HTG' });
@@ -72,26 +72,41 @@ export default function CreditCashbackStationsPage() {
   const [claimForm, setClaimForm] = useState({ amount: '', currencyCode: 'HTG' });
   const [redeem, setRedeem] = useState({ code: '', pin: '' });
   const [retrying, setRetrying] = useState(false);
+  // Selected-station workspace + signed consent preview state.
+  const [selectedStationId, setSelectedStationId] = useState('');
+  const [workspace, setWorkspace] = useState(null);
+  const [myTx, setMyTx] = useState([]);
+  const [preview, setPreview] = useState(null);
+  const [previewing, setPreviewing] = useState(false);
+  const [inventoryForm, setInventoryForm] = useState({ amount: '', currencyCode: 'HTG' });
+  const [feedback, setFeedback] = useState({});
   const autoRetriedRef = useRef(false);
 
   const load = useCallback(async () => {
     try {
-      const [w, f, m, fx, cs] = await Promise.all([
+      const [w, f, m, fx, cs, tx] = await Promise.all([
         api.get('/credit-cashback/wallet').then((r) => r.data).catch(() => null),
         api.get('/credit-cashback/stations/finder').then((r) => r.data.stations || []),
         api.get('/credit-cashback/stations/mine').then((r) => r.data.stations || []).catch(() => []),
         api.get('/credit-cashback/stations/fx-rates').then((r) => r.data.rates || []).catch(() => []),
         api.get('/credit-cashback/circles').then((r) => r.data.circles || []).catch(() => []),
+        api.get('/credit-cashback/stations/my-transactions').then((r) => r.data.transactions || []).catch(() => []),
       ]);
-      setWallet(w); setStations(f); setMine(m); setFxRates(fx); setCircles(cs);
-      if (m[0]) {
-        const c = await api.get(`/credit-cashback/stations/${m[0].id}/claim-codes`)
-          .then((r) => r.data.claims || []).catch(() => []);
-        setClaims(c);
-      }
+      setWallet(w); setStations(f); setMine(m); setFxRates(fx); setCircles(cs); setMyTx(tx);
+      setSelectedStationId((current) => (m.some((st) => st.id === current) ? current : (m[0]?.id || '')));
     } catch { setError(t('cashback.error')); }
   }, [t]);
   useEffect(() => { load(); }, [load]);
+  const selectedStation = mine.find((st) => st.id === selectedStationId) || null;
+  const loadWorkspace = useCallback(async (stationId) => {
+    if (!stationId) { setWorkspace(null); setClaims([]); return; }
+    const [ws, c] = await Promise.all([
+      api.get(`/credit-cashback/stations/${stationId}/workspace`).then((r) => r.data).catch(() => null),
+      api.get(`/credit-cashback/stations/${stationId}/claim-codes`).then((r) => r.data.claims || []).catch(() => []),
+    ]);
+    setWorkspace(ws); setClaims(c);
+  }, []);
+  useEffect(() => { loadWorkspace(selectedStationId); }, [loadWorkspace, selectedStationId]);
   useEffect(() => {
     api.get('/credit-cashback/pin')
       .then((r) => setPinStatus({
@@ -124,7 +139,7 @@ export default function CreditCashbackStationsPage() {
   }, [assisted, i18n.language]);
   const run = async (fn) => {
     setError(''); setNotice('');
-    try { await fn(); setNotice(t('cashback.success')); await load(); }
+    try { await fn(); setNotice(t('cashback.success')); await load(); await loadWorkspace(selectedStationId); }
     catch (e) { setError(e?.response?.data?.error || t('cashback.error')); }
   };
 
@@ -138,12 +153,41 @@ export default function CreditCashbackStationsPage() {
   // never reused as the new PIN. pin_incorrect does not auto-open
   // the reset form. A retry that returns pin_not_set again stops
   // with the manage-PINs link instead of looping.
+  // Consent preview: facts first, PIN fields only after. The
+  // signed consent token from preview is what confirm accepts.
+  const doPreview = useCallback(async (tokenValue) => {
+    const token = String(tokenValue || '').trim();
+    if (!token) return false;
+    setError(''); setPreviewing(true);
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const r = await api.post('/credit-cashback/stations/sessions/preview', {
+        token,
+        sessionId: token === params.get('t') ? (params.get('s') || null) : null,
+      });
+      setPreview(r.data);
+      return true;
+    } catch (e) {
+      setPreview(null);
+      setError(e?.response?.data?.error || t('cashback.error'));
+      return false;
+    } finally { setPreviewing(false); }
+  }, [t]);
+  const initialTokenRef = useRef(confirm.token);
+  useEffect(() => {
+    if (initialTokenRef.current) doPreview(initialTokenRef.current);
+    // QR landing only: preview once for the token in the URL.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   const doConfirm = async (pinValue, isRetry) => {
+    if (!preview?.consentToken) { setError(t('cashback.consentReviewFirst')); return false; }
     setError(''); setNotice(''); setConfirming(true);
     try {
       await api.post('/credit-cashback/stations/sessions/confirm', {
-        ...confirm, pin: pinValue,
+        ...confirm, pin: pinValue, consentToken: preview.consentToken,
       });
+      setPreview(null);
       setConfirm((c) => ({ ...c, pin: '' }));
       setPinRemedy(null);
       autoRetriedRef.current = false;
@@ -166,6 +210,10 @@ export default function CreditCashbackStationsPage() {
         setError(t('cashback.pinLocked'));
       } else if (code === 'pin_incorrect') {
         setError(t('cashback.pinIncorrect'));
+      } else if (code === 'station_consent_required' || code === 'station_consent_invalid'
+        || code === 'station_kind_unavailable' || code === 'station_session_expired') {
+        setPreview(null);
+        setError(t('cashback.consentChanged'));
       } else {
         setError(t('cashback.error'));
       }
@@ -361,61 +409,178 @@ export default function CreditCashbackStationsPage() {
           <button type="submit">{t('cashback.registerStation')}</button>
         </form>
 
-        {mine[0] && (
-          <form onSubmit={(e) => { e.preventDefault(); run(async () => {
-            const r = await api.post(`/credit-cashback/stations/${mine[0].id}/sessions`, {
-              kind: form.kind, amountMinor: toMinor(form.amount, form.currencyCode, i18n.language), currencyCode: form.currencyCode,
-            });
-            setSession(r.data);
-            speak(`${form.amount} ${form.currencyCode}`);
-          }); }}>
-            <label>{t('cashback.amount')}
-              <input inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required />
+        {mine.length > 0 && (
+          <div className="station-workspace">
+            <h3>{t('cashback.workspace')}</h3>
+            <label>{t('cashback.selectStation')}
+              <select value={selectedStationId} onChange={(e) => { setSelectedStationId(e.target.value); setSession(null); }}>
+                {mine.map((st) => (
+                  <option key={st.id} value={st.id}>{st.name} · {st.tier} · {st.status}</option>
+                ))}
+              </select>
             </label>
-            <label>{t('cashback.currency')}
-              <input value={form.currencyCode} maxLength={3} onChange={(e) => setForm({ ...form, currencyCode: e.target.value.toUpperCase() })} required />
-            </label>
-            <button type="button" onClick={() => speak(`${form.amount} ${form.currencyCode}`)}>{t('cashback.speakAmount')}</button>
-            <button type="submit">{t('cashback.createSession')}</button>
-          </form>
-        )}
-        {mine[0] && (
-          <form onSubmit={(e) => { e.preventDefault(); run(async () => {
-            await api.post(`/credit-cashback/stations/${mine[0].id}/float/repay`, {
-              amountMinor: toMinor(repay.amount, repay.currencyCode, i18n.language),
-              currencyCode: repay.currencyCode, idempotencyKey: idem(),
-            });
-          }); }}>
-            <label>{t('cashback.amount')}
-              <input inputMode="decimal" value={repay.amount} onChange={(e) => setRepay({ ...repay, amount: e.target.value })} required />
-            </label>
-            <label>{t('cashback.currency')}
-              <input value={repay.currencyCode} maxLength={3} onChange={(e) => setRepay({ ...repay, currencyCode: e.target.value.toUpperCase() })} required />
-            </label>
-            <button type="submit">{t('cashback.floatRepay')}</button>
-          </form>
-        )}
-        {mine[0]?.master_station_id && mine[0]?.master_consent_state === 'approved' && (
-          <form onSubmit={(e) => { e.preventDefault(); run(async () => {
-            await api.post(`/credit-cashback/stations/${mine[0].id}/master-wholesale`, {
-              amountMinor: toMinor(wholesale.amount, wholesale.currencyCode, i18n.language),
-              currencyCode: wholesale.currencyCode, idempotencyKey: idem(),
-            });
-          }); }}>
-            <label>{t('cashback.amount')}
-              <input inputMode="decimal" value={wholesale.amount} onChange={(e) => setWholesale({ ...wholesale, amount: e.target.value })} required />
-            </label>
-            <label>{t('cashback.currency')}
-              <input value={wholesale.currencyCode} maxLength={3} onChange={(e) => setWholesale({ ...wholesale, currencyCode: e.target.value.toUpperCase() })} required />
-            </label>
-            <button type="submit">{t('cashback.masterWholesale')}</button>
-          </form>
+            {selectedStation && (
+              <>
+                <div>
+                  <label>
+                    <input type="checkbox" checked={Boolean(workspace?.station?.cash_in_available ?? selectedStation.cash_in_available)}
+                      onChange={(e) => run(async () => {
+                        await api.patch(`/credit-cashback/stations/${selectedStation.id}/availability`, { cashInAvailable: e.target.checked });
+                      })} />
+                    {' '}{t('cashback.cashIn')}: {(workspace?.station?.cash_in_available ?? selectedStation.cash_in_available) ? t('cashback.available') : t('cashback.unavailable')}
+                  </label>
+                  <label>
+                    <input type="checkbox" checked={Boolean(workspace?.station?.cash_out_available ?? selectedStation.cash_out_available)}
+                      onChange={(e) => run(async () => {
+                        await api.patch(`/credit-cashback/stations/${selectedStation.id}/availability`, { cashOutAvailable: e.target.checked });
+                      })} />
+                    {' '}{t('cashback.cashOut')}: {(workspace?.station?.cash_out_available ?? selectedStation.cash_out_available) ? t('cashback.available') : t('cashback.unavailable')}
+                  </label>
+                  {workspace?.station?.rating != null && (
+                    <span>{' · '}{workspace.station.rating}/5 ({workspace.station.rating_count})</span>
+                  )}
+                </div>
+                <h4>{t('cashback.inventoryTitle')}</h4>
+                {!workspace?.inventory?.length && <p>{t('cashback.inventoryEmpty')}</p>}
+                <ul>
+                  {(workspace?.inventory || []).map((i) => (
+                    <li key={i.currencyCode}>
+                      {i.currencyCode}: {t('cashback.inventoryAvailable')} {money(i.availableMinor, i.currencyCode, i18n.language)}
+                      {' · '}{t('cashback.inventoryReserved')} {money(i.reservedMinor, i.currencyCode, i18n.language)}
+                      {' · '}{t('cashback.inventoryBalance')} {money(i.balanceMinor, i.currencyCode, i18n.language)}
+                    </li>
+                  ))}
+                </ul>
+                <form onSubmit={(e) => { e.preventDefault(); run(async () => {
+                  await api.post(`/credit-cashback/stations/${selectedStation.id}/inventory`, {
+                    amountMinor: toMinor(inventoryForm.amount, inventoryForm.currencyCode, i18n.language),
+                    currencyCode: inventoryForm.currencyCode, idempotencyKey: idem(),
+                  });
+                }); }}>
+                  <label>{t('cashback.amount')}
+                    <input inputMode="decimal" value={inventoryForm.amount} onChange={(e) => setInventoryForm({ ...inventoryForm, amount: e.target.value })} required />
+                  </label>
+                  <label>{t('cashback.currency')}
+                    <input value={inventoryForm.currencyCode} maxLength={3} onChange={(e) => setInventoryForm({ ...inventoryForm, currencyCode: e.target.value.toUpperCase() })} required />
+                  </label>
+                  <button type="submit">{t('cashback.buyInventory')}</button>
+                </form>
+                <form onSubmit={(e) => { e.preventDefault(); run(async () => {
+                  const r = await api.post(`/credit-cashback/stations/${selectedStation.id}/sessions`, {
+                    kind: form.kind,
+                    amountMinor: toMinor(form.amount, form.currencyCode, i18n.language),
+                    currencyCode: form.currencyCode,
+                    spreadBps: form.kind === 'cash_out' ? Number(form.spreadBps || 0) : 0,
+                  });
+                  setSession(r.data);
+                  speak(`${form.amount} ${form.currencyCode}`);
+                }); }}>
+                  <label>{t('cashback.sessionKind')}
+                    <select value={form.kind} onChange={(e) => setForm({ ...form, kind: e.target.value })}>
+                      <option value="cash_in">{t('cashback.cashIn')}</option>
+                      <option value="cash_out">{t('cashback.cashOut')}</option>
+                    </select>
+                  </label>
+                  <label>{t('cashback.amount')}
+                    <input inputMode="decimal" value={form.amount} onChange={(e) => setForm({ ...form, amount: e.target.value })} required />
+                  </label>
+                  <label>{t('cashback.currency')}
+                    <input value={form.currencyCode} maxLength={3} onChange={(e) => setForm({ ...form, currencyCode: e.target.value.toUpperCase() })} required />
+                  </label>
+                  {form.kind === 'cash_out' && (
+                    <label>{t('cashback.spreadBps')}
+                      <input inputMode="numeric" value={form.spreadBps} onChange={(e) => setForm({ ...form, spreadBps: e.target.value })} required />
+                    </label>
+                  )}
+                  <button type="button" onClick={() => speak(`${form.amount} ${form.currencyCode}`)}>{t('cashback.speakAmount')}</button>
+                  <button type="submit">{t('cashback.createSession')}</button>
+                </form>
+                <form onSubmit={(e) => { e.preventDefault(); run(async () => {
+                  await api.post(`/credit-cashback/stations/${selectedStation.id}/float/repay`, {
+                    amountMinor: toMinor(repay.amount, repay.currencyCode, i18n.language),
+                    currencyCode: repay.currencyCode, idempotencyKey: idem(),
+                  });
+                }); }}>
+                  <label>{t('cashback.amount')}
+                    <input inputMode="decimal" value={repay.amount} onChange={(e) => setRepay({ ...repay, amount: e.target.value })} required />
+                  </label>
+                  <label>{t('cashback.currency')}
+                    <input value={repay.currencyCode} maxLength={3} onChange={(e) => setRepay({ ...repay, currencyCode: e.target.value.toUpperCase() })} required />
+                  </label>
+                  <button type="submit">{t('cashback.floatRepay')}</button>
+                </form>
+                {selectedStation.master_station_id && selectedStation.master_consent_state === 'approved' && (
+                  <form onSubmit={(e) => { e.preventDefault(); run(async () => {
+                    await api.post(`/credit-cashback/stations/${selectedStation.id}/master-wholesale`, {
+                      amountMinor: toMinor(wholesale.amount, wholesale.currencyCode, i18n.language),
+                      currencyCode: wholesale.currencyCode, idempotencyKey: idem(),
+                    });
+                  }); }}>
+                    <label>{t('cashback.amount')}
+                      <input inputMode="decimal" value={wholesale.amount} onChange={(e) => setWholesale({ ...wholesale, amount: e.target.value })} required />
+                    </label>
+                    <label>{t('cashback.currency')}
+                      <input value={wholesale.currencyCode} maxLength={3} onChange={(e) => setWholesale({ ...wholesale, currencyCode: e.target.value.toUpperCase() })} required />
+                    </label>
+                    <button type="submit">{t('cashback.masterWholesale')}</button>
+                  </form>
+                )}
+                <h4>{t('cashback.openSessions')}</h4>
+                {!workspace?.openSessions?.length && <p>{t('cashback.noOpenSessions')}</p>}
+                <ul>
+                  {(workspace?.openSessions || []).map((os) => (
+                    <li key={os.id}>
+                      {os.kind === 'cash_in' ? t('cashback.cashIn') : t('cashback.cashOut')}
+                      {' · '}{money(Number(os.amount_minor), os.currency_code, i18n.language)}
+                      {' · '}{t('cashback.consentExpires', { time: new Date(os.expires_at).toLocaleTimeString(i18n.language) })}
+                    </li>
+                  ))}
+                </ul>
+                <h4>{t('cashback.stationHistory')}</h4>
+                {(workspace?.earnings || []).map((e) => (
+                  <p key={e.currency_code}>{t('cashback.earnings')}: {money(Number(e.spread_and_discount), e.currency_code, i18n.language)}</p>
+                ))}
+                {!workspace?.transactions?.length && <p>{t('cashback.noStationTx')}</p>}
+                <ul>
+                  {(workspace?.transactions || []).map((tx) => (
+                    <li key={tx.id}>
+                      {tx.kind} · {money(Number(tx.amount_minor), tx.currency_code, i18n.language)}
+                      {' · '}{t('cashback.consentFee')}: {money(Number(tx.fee_minor), tx.currency_code, i18n.language)}
+                      {' · '}{tx.status === 'reversed' ? t('cashback.txReversed') : t('cashback.txCompleted')}
+                      {' · '}{new Date(tx.created_at).toLocaleString(i18n.language)}
+                      {['cash_in', 'cash_out'].includes(tx.kind) && tx.status === 'completed'
+                        && new Date(tx.created_at).toDateString() === new Date().toDateString() && (
+                        <>{' '}<button type="button" disabled={Boolean(tx.reversal_confirmed_by_owner)}
+                          onClick={() => run(async () => {
+                            await api.post(`/credit-cashback/stations/transactions/${tx.id}/reverse`, {});
+                          })}>
+                          {tx.reversal_confirmed_by_owner ? t('cashback.reversalWaitingCustomer') : t('cashback.reverseTx')}
+                        </button></>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                <h4>{t('cashback.complaintsTitle')}</h4>
+                {!workspace?.complaints?.length && <p>{t('cashback.noComplaints')}</p>}
+                <ul>
+                  {(workspace?.complaints || []).map((c) => (
+                    <li key={c.id}>{c.category} · {c.status}{c.body ? ` · ${c.body}` : ''}</li>
+                  ))}
+                </ul>
+              </>
+            )}
+          </div>
         )}
         {session && (
           <div>
-            <div ref={(el) => { if (el && !el.firstChild) { new QRCodeStyling({ width: 220, height: 220, data: session.qrPayload }).append(el); } }} />
+            <div key={session.sessionId} ref={(el) => { if (el && !el.firstChild) { new QRCodeStyling({ width: 220, height: 220, data: session.qrPayload }).append(el); } }} />
             <p>{t('cashback.agentCode')}: <strong>{session.agentCode}</strong></p>
-            <p>{money(session.amountMinor, session.currencyCode, i18n.language)}</p>
+            <p>{session.kind === 'cash_in' ? t('cashback.cashIn') : t('cashback.cashOut')}
+              {' · '}{money(session.amountMinor, session.currencyCode, i18n.language)}
+              {' · '}{t('cashback.consentFee')}: {money(session.feeMinor || 0, session.currencyCode, i18n.language)}
+              {' · '}{t('cashback.consentExactCash')}: {money(session.cashMinor, session.currencyCode, i18n.language)}
+              {' · '}{t('cashback.consentExpires', { time: new Date(session.expiresAt).toLocaleTimeString(i18n.language) })}</p>
+            <p><a href={session.qrPayload}>{session.qrPayload}</a></p>
           </div>
         )}
 
@@ -432,17 +597,46 @@ export default function CreditCashbackStationsPage() {
           </div>
         )}
         {retrying && <p role="status">{t('cashback.pinRetrying')}</p>}
+        <div className="station-consent">
+          <h3>{t('cashback.consentTitle')}</h3>
+          <label>{t('cashback.sessionCode')}
+            <input value={confirm.token} onChange={(e) => {
+              autoRetriedRef.current = false;
+              setPreview(null);
+              setConfirm({ ...confirm, token: e.target.value });
+            }} required />
+          </label>
+          <button type="button" disabled={previewing || !confirm.token}
+            onClick={() => doPreview(confirm.token)}>
+            {previewing ? t('cashback.consentReviewing') : t('cashback.consentReview')}
+          </button>
+          {!preview && <p>{t('cashback.consentReviewFirst')}</p>}
+          {preview?.consent && (
+            <div role="status">
+              <p><strong>{preview.consent.stationName}</strong>
+                {' · '}{preview.consent.kind === 'cash_in' ? t('cashback.cashIn') : t('cashback.cashOut')}</p>
+              <p>{preview.consent.kind === 'cash_in'
+                ? t('cashback.consentGiveCash', { amount: money(preview.consent.cashMinor, preview.consent.currencyCode, i18n.language) })
+                : t('cashback.consentReceiveCash', { amount: money(preview.consent.cashMinor, preview.consent.currencyCode, i18n.language) })}</p>
+              <p>{preview.consent.kind === 'cash_in'
+                ? t('cashback.consentReceiveCredit', { amount: money(preview.consent.amountMinor, preview.consent.currencyCode, i18n.language) })
+                : t('cashback.consentGiveCredit', { amount: money(preview.consent.amountMinor, preview.consent.currencyCode, i18n.language) })}</p>
+              <p>{t('cashback.consentFee')}: {money(preview.consent.feeMinor, preview.consent.currencyCode, i18n.language)}
+                {' · '}{t('cashback.consentExactCash')}: {money(preview.consent.cashMinor, preview.consent.currencyCode, i18n.language)}
+                {' · '}{t('cashback.consentExpires', { time: new Date(preview.consent.expiresAt).toLocaleTimeString(i18n.language) })}</p>
+              <button type="button" onClick={() => speak(
+                `${money(preview.consent.amountMinor, preview.consent.currencyCode, i18n.language)} ${money(preview.consent.cashMinor, preview.consent.currencyCode, i18n.language)}`)}>
+                {t('cashback.speakAmount')}
+              </button>
+            </div>
+          )}
+        </div>
+        {preview?.consent && (
         <form onSubmit={(e) => {
           e.preventDefault();
           if (knownPinNotSet || confirming) return;
           doConfirm(confirm.pin, false);
         }}>
-          <label>{t('cashback.sessionCode')}
-            <input value={confirm.token} onChange={(e) => {
-              autoRetriedRef.current = false;
-              setConfirm({ ...confirm, token: e.target.value });
-            }} required />
-          </label>
           <label>{t('cashback.phone')}
             <input value={confirm.phone} inputMode="tel" autoComplete="tel" onChange={(e) => setConfirm({ ...confirm, phone: e.target.value })} />
           </label>
@@ -459,13 +653,14 @@ export default function CreditCashbackStationsPage() {
           <p>{t('cashback.pinWarning')}</p>
           <button type="submit" disabled={knownPinNotSet || confirming}>{t('cashback.confirm')}</button>
         </form>
+        )}
         <p><Link to="/verify">{t('cashback.pinManage')}</Link></p>
 
         <h3>{t('cashback.claimTitle')}</h3>
         <p>{t('cashback.claimNote')}</p>
-        {mine[0] && (
+        {selectedStation && (
           <form onSubmit={(e) => { e.preventDefault(); run(async () => {
-            const r = await api.post(`/credit-cashback/stations/${mine[0].id}/claim-codes`, {
+            const r = await api.post(`/credit-cashback/stations/${selectedStation.id}/claim-codes`, {
               amountMinor: toMinor(claimForm.amount, claimForm.currencyCode, i18n.language),
               currencyCode: claimForm.currencyCode, idempotencyKey: idem(),
             });
@@ -486,7 +681,7 @@ export default function CreditCashbackStationsPage() {
         {issuedCode && (
           <p role="status">{t('cashback.claimCodeOnce')} <strong>{issuedCode}</strong></p>
         )}
-        {!claims.length && mine[0] && <p>{t('cashback.claimEmpty')}</p>}
+        {!claims.length && selectedStation && <p>{t('cashback.claimEmpty')}</p>}
         <ul>
           {claims.map((c) => (
             <li key={c.id}>
@@ -518,6 +713,75 @@ export default function CreditCashbackStationsPage() {
           </label>
           <button type="submit">{t('cashback.claimRedeem')}</button>
         </form>
+      </section>
+      <section aria-label={t('cashback.myStationTx')}>
+        <h2>{t('cashback.myStationTx')}</h2>
+        {!myTx.length && <p>{t('cashback.noStationTx')}</p>}
+        <ul>
+          {myTx.map((tx) => {
+            const fb = feedback[tx.id] || {};
+            const setFb = (patch) => setFeedback({ ...feedback, [tx.id]: { ...fb, ...patch } });
+            return (
+              <li key={tx.id}>
+                <strong>{tx.station_name}</strong>
+                {' · '}{tx.kind === 'cash_in' ? t('cashback.cashIn') : t('cashback.cashOut')}
+                {' · '}{money(tx.amount_minor, tx.currency_code, i18n.language)}
+                {' · '}{t('cashback.consentFee')}: {money(tx.fee_minor, tx.currency_code, i18n.language)}
+                {' · '}{t('cashback.consentExactCash')}: {money(tx.cash_minor, tx.currency_code, i18n.language)}
+                {' · '}{tx.status === 'reversed' ? t('cashback.txReversed') : t('cashback.txCompleted')}
+                {' · '}{new Date(tx.created_at).toLocaleString(i18n.language)}
+                {tx.reversible && (
+                  <>{' '}<button type="button" disabled={Boolean(tx.reversal_confirmed_by_customer)}
+                    onClick={() => run(async () => {
+                      await api.post(`/credit-cashback/stations/transactions/${tx.id}/reverse`, {});
+                    })}>
+                    {tx.reversal_confirmed_by_customer ? t('cashback.reversalWaitingOwner') : t('cashback.reverseTx')}
+                  </button></>
+                )}
+                {tx.my_rating ? (
+                  <div>{t('cashback.alreadyRated', { rating: tx.my_rating })}</div>
+                ) : (
+                  <div>
+                    <label>{t('cashback.ratingLabel')}
+                      <select value={fb.rating || '5'} onChange={(e) => setFb({ rating: e.target.value })}>
+                        {[5, 4, 3, 2, 1].map((r) => <option key={r} value={r}>{r}/5</option>)}
+                      </select>
+                    </label>
+                    <button type="button" onClick={() => run(async () => {
+                      await api.post(`/credit-cashback/stations/${tx.station_id}/rate`, {
+                        transactionId: tx.id, rating: Number(fb.rating || 5),
+                      });
+                    })}>{t('cashback.rateTx')}</button>
+                  </div>
+                )}
+                {tx.has_open_complaint ? (
+                  <div>{t('cashback.openComplaint')}</div>
+                ) : (
+                  <div>
+                    <label>{t('cashback.complaintCategory')}
+                      <select value={fb.category || 'other'} onChange={(e) => setFb({ category: e.target.value })}>
+                        <option value="cash_short">{t('cashback.cashShort')}</option>
+                        <option value="fee_dispute">{t('cashback.feeDispute')}</option>
+                        <option value="counterfeit">{t('cashback.counterfeit')}</option>
+                        <option value="service">{t('cashback.serviceIssue')}</option>
+                        <option value="safety">{t('cashback.safetyIssue')}</option>
+                        <option value="other">{t('cashback.otherIssue')}</option>
+                      </select>
+                    </label>
+                    <label>{t('cashback.complaintBody')}
+                      <input value={fb.body || ''} onChange={(e) => setFb({ body: e.target.value })} />
+                    </label>
+                    <button type="button" onClick={() => run(async () => {
+                      await api.post(`/credit-cashback/stations/${tx.station_id}/complaints`, {
+                        transactionId: tx.id, category: fb.category || 'other', body: fb.body || null,
+                      });
+                    })}>{t('cashback.complaintSubmit')}</button>
+                  </div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
       </section>
       <section aria-label={t('cashback.circles')} className="circle-section">
         <h2>{t('cashback.circles')}</h2>
