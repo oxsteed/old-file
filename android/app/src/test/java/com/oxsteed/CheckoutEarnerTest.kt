@@ -286,6 +286,7 @@ class CheckoutEarnerTest {
         assertEquals("food", DeepLinkRouter.routeFor("/food/restaurants/abc"))
         assertEquals("work", DeepLinkRouter.routeFor("/earnings"))
         assertEquals("orders", DeepLinkRouter.routeFor("/orders"))
+        assertEquals("orders", DeepLinkRouter.routeFor("/food/orders"))
     }
 
     private class FakeTransport(
