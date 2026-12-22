@@ -14,7 +14,7 @@
 
 const S1_KEY = /(^|_)(token|secret|password|api_key|private_key|client_secret|otp|pin|credential|auth_code|access_code|session_key)(_|$)/i;
 const S2_KEY = /(email|phone|mobile|whatsapp|date_of_birth|(^|_)dob(_|$)|ssn|tin|ein|tax_id|passport|document_number|license_number|plate|address|street|postal|zip_code|latitude|longitude|(^|_)lat(_|$)|(^|_)lng(_|$)|bank|account_number|routing|iban|swift|paypal|wage|salary|signature|ip_address|user_agent|device_token|push_token)/i;
-const S3_KEY = /(^|_)(name|first_name|last_name|full_name|legal_name|display_name|contact_name|recipient_name|content|message|body|notes?|description|bio|about|comment|subject|resume|photo|avatar)(_|$)/i;
+const S3_KEY = /(^|_)(name|first_name|last_name|full_name|legal_name|display_name|contact_name|recipient_name|content|message|body|notes?|description|bio|about|comment|subject|resume|photo|avatar|terms)(_|$)/i;
 const O1_KEY = /(^|_)(id|uuid|ref|status|state|type|kind|category|mode|channel|provider|source|method|currency|country|locale|language|timezone|count|attempts|version|sequence|position|priority|rank|score|amount|balance|total|price|cost|fee|quantity|qty|created_at|updated_at|expires_at|timestamp|date|flag|enabled|is_[a-z_]+|has_[a-z_]+)(_|$)/i;
 
 function classifyJsonbKey(key) {

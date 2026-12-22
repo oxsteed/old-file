@@ -5,6 +5,7 @@ const { mockQuery, resetMocks } = require('./setup');
 const { deriveHelperOnboarding, missingFor, isIdentityVerified, CURRENT_HELPER_TERMS_VERSION } = require('../services/helperOnboarding');
 const { requireHelperStep, requireListingEligible } = require('../middleware/helperOnboardingMiddleware');
 const ctrl = require('../controllers/helperRegistrationController');
+const { bearerTokenCandidates } = require('../security/bearerTokens');
 
 function res() {
   const r = { statusCode: 200 };
@@ -132,7 +133,7 @@ describe('controller', () => {
     expect(r.statusCode).toBe(200);
     const [sql, params] = mockQuery.mock.calls[0];
     expect(sql).toMatch(/UPDATE pending_registrations/);
-    expect(params[0]).toBe('t');
+    expect(params[0]).toEqual(bearerTokenCandidates('t'));
     expect(params[2]).not.toBe('1.2.3.4');
     expect(params[3]).toBe('UA');
   });

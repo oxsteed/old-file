@@ -593,15 +593,15 @@ async function createLink(req, res, next) {
       await client.query('ROLLBACK');
       return validationFailed(res, 'items must name work samples and verified skills on this portfolio');
     }
-    const token = record.newLinkToken();
+    const { token, stored: storedToken } = record.newLinkToken();
     const { rows } = await client.query(
       `INSERT INTO learner_portfolio_links (portfolio_id, token, items, created_by, expires_at)
        VALUES ($1, $2, $3, $4, NOW() + ($5 || ' days')::INTERVAL) RETURNING *`,
-      [portfolio.id, token, JSON.stringify(selection), req.user.id, String(record.LINK_TTL_DAYS)],
+      [portfolio.id, storedToken, JSON.stringify(selection), req.user.id, String(record.LINK_TTL_DAYS)],
     );
     await client.query('COMMIT');
     const created = await record.loadLink(pool, rows[0].id);
-    return res.status(201).json({ link: record.serializeLink(created) });
+    return res.status(201).json({ link: record.serializeLink(created, token) });
   } catch (err) {
     await client.query('ROLLBACK').catch(() => {});
     if (err instanceof AppError) return next(err);

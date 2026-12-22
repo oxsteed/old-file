@@ -31438,6 +31438,7 @@
       "linkRevoked": "Lyen an anile.",
       "linkExpired": "Ekspire",
       "linkCopy": "Kopye lyen an",
+      "linkShownOnce": "Lyen an parèt yon sèl fwa lè yo kreye li. Kreye yon nouvo lyen si ou pèdi li.",
       "linkCopied": "Lyen an kopye.",
       "linkExpires": "Li ekspire {{date}}",
       "publicTitle": "Pòtfèy",
@@ -31693,7 +31694,8 @@
       "resultLinkExpires": "Li ekspire {{date}}",
       "resultLinkRevoked": "Revoke",
       "resultLinkRevoke": "Revoke lyen an",
-      "resultLinkCopy": "Kopye lyen an"
+      "resultLinkCopy": "Kopye lyen an",
+      "resultLinkShownOnce": "Lyen an parèt yon sèl fwa lè yo kreye li. Kreye yon nouvo lyen si ou pèdi li."
     },
     "runCohorts": {
       "title": "Kowòt",
@@ -48872,6 +48874,8 @@
   "wsReliability.encryption.errors": "Erè",
   "wsReliability.encryption.sweepFailed": "Wotasyon an echwe; tcheke jounal sèvè a.",
   "wsReliability.encryption.remainderTitle": "Faz chifreman ki rete yo",
+  "wsReliability.encryption.bearerTokensRemaining": "Token pòtè an tèks klè ki rete",
+  "wsReliability.encryption.contactBlindIndexesRemaining": "Kontak an atant ki manke endèks avèg",
   "wsReliability.encryption.remainderNote": "Dèt tèks klè pa faz, soti nan rejis klasifikasyon done a. Se kantite sèlman.",
   "wsReliability.encryption.remainderDebt": "Kolòn dèt tèks klè",
   "wsReliability.encryption.remainderJsonb": "Kolòn JSONB ki gen dèt",

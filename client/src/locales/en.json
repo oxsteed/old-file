@@ -31438,6 +31438,7 @@
       "linkRevoked": "Link revoked.",
       "linkExpired": "Expired",
       "linkCopy": "Copy link",
+      "linkShownOnce": "Link shown once at creation. Create a new link if you lost it.",
       "linkCopied": "Link copied.",
       "linkExpires": "Expires {{date}}",
       "publicTitle": "Portfolio",
@@ -31693,7 +31694,8 @@
       "resultLinkExpires": "Expires {{date}}",
       "resultLinkRevoked": "Revoked",
       "resultLinkRevoke": "Revoke link",
-      "resultLinkCopy": "Copy link"
+      "resultLinkCopy": "Copy link",
+      "resultLinkShownOnce": "Link shown once at creation. Create a new link if you lost it."
     },
     "runCohorts": {
       "title": "Run cohorts",
@@ -48872,6 +48874,8 @@
   "wsReliability.encryption.errors": "Errors",
   "wsReliability.encryption.sweepFailed": "Sweep failed; check server logs.",
   "wsReliability.encryption.remainderTitle": "Encryption remainder phases",
+  "wsReliability.encryption.bearerTokensRemaining": "Plaintext bearer tokens remaining",
+  "wsReliability.encryption.contactBlindIndexesRemaining": "Pending contacts missing blind index",
   "wsReliability.encryption.remainderNote": "Plaintext debt by phase, derived from the data classification registry. Counts only.",
   "wsReliability.encryption.remainderDebt": "Plaintext debt columns",
   "wsReliability.encryption.remainderJsonb": "JSONB debt columns",

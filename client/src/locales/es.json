@@ -31438,6 +31438,7 @@
       "linkRevoked": "Enlace revocado.",
       "linkExpired": "Caducado",
       "linkCopy": "Copiar enlace",
+      "linkShownOnce": "El enlace se muestra una sola vez al crearlo. Crea un enlace nuevo si lo perdiste.",
       "linkCopied": "Enlace copiado.",
       "linkExpires": "Vence el {{date}}",
       "publicTitle": "Portafolio",
@@ -31693,7 +31694,8 @@
       "resultLinkExpires": "Vence el {{date}}",
       "resultLinkRevoked": "Revocado",
       "resultLinkRevoke": "Revocar enlace",
-      "resultLinkCopy": "Copiar enlace"
+      "resultLinkCopy": "Copiar enlace",
+      "resultLinkShownOnce": "El enlace se muestra una sola vez al crearlo. Crea un enlace nuevo si lo perdiste."
     },
     "runCohorts": {
       "title": "Cohortes",
@@ -48872,6 +48874,8 @@
   "wsReliability.encryption.errors": "Errores",
   "wsReliability.encryption.sweepFailed": "La rotación falló; revise los registros del servidor.",
   "wsReliability.encryption.remainderTitle": "Fases restantes de cifrado",
+  "wsReliability.encryption.bearerTokensRemaining": "Tokens al portador en texto plano restantes",
+  "wsReliability.encryption.contactBlindIndexesRemaining": "Contactos pendientes sin índice ciego",
   "wsReliability.encryption.remainderNote": "Deuda en texto plano por fase, derivada del registro de clasificación de datos. Solo conteos.",
   "wsReliability.encryption.remainderDebt": "Columnas con deuda en texto plano",
   "wsReliability.encryption.remainderJsonb": "Columnas JSONB con deuda",
