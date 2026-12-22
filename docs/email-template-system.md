@@ -53,56 +53,33 @@ one. Welcome, privacy, security, notification, invoice, and quote-request
 flows now provide stable keys; OTP sends intentionally remain unique for each
 resend. Email addresses and verification values are never logged.
 
-## Later work: unify the remaining one-off senders (Dec 2 audit batch, D-1108)
+## One-off sender unification (done 2026-12-22, D-2720..D-2722)
 
-Emile approved "fix broken senders now, unify later" (2026-12-02). The broken
-senders were fixed in Tier A (invoice HTML string, consulting `emailParty`
-HTML, CCPA object-form `sendEmail` calls, List-Unsubscribe headers), and the
-shared layout was finished in Tier B (B4: dark-mode classes for body
-paragraphs, detail rows, code blocks and callouts; localized footer links;
-unsubscribe slot via `unsubscribeUrl`; padded preheader). The senders below
-still bypass `renderOxSteedEmail` and are the unification backlog. Each move
-keeps its subject, plain-text part, idempotency key and delivery semantics;
-only the HTML body moves onto the branded layout.
+Branding is a transport invariant, not a caller convention:
+`sendEmail` and `sendEmailBatch` in `server/utils/email.js` pass every
+message through `ensureBrandedEmail`
+(`server/utils/emailTemplate.js`). Unbranded fragments, full HTML
+documents and text-only bodies are unified into the branded layout;
+already-branded mail carries a marker comment and is never
+double-wrapped (pre-marker stored payloads are detected by shell
+class). Subject, provided plain text, idempotency key, headers,
+attachments and reply-to are preserved; callers may pass `language`
+and `unsubscribeUrl`, and internal fields never reach the provider
+payload. Script/style/active content and event handlers are stripped
+from wrapped fragments. There is no opt-out on the platform path.
+Per-user SMTP mail through `emailService.send` with owner credentials
+stays unbranded by design, as do non-email documents (gift-card print
+view, checkout completion web page).
 
-- Booking mail (`server/services/bookingEmailService.js`): raw `<h2>`/`<ul>`
-  HTML, no branded layout. The double-escaping at `:168-169, 189` was fixed
-  in C7 (escape exactly once, at the HTML boundary); only the layout move
-  is still pending.
-- Careers notifications (`server/services/careers/notify.js:48-52`): own
-  `<!doctype html>`; `dir` is `ar`-only.
-- Credit compliance notices (`server/services/creditCompliance/notices.js`,
-  `renderNotice` at `:197`): minimal `<h2>`/`<p>` HTML, no CTA. Wording
-  rewrite rides this move (B5: 13 keys, "bank account … to your OxSteed
-  wallet" / "first cash-out").
-- Digests (`server/jobs/emailDigestBatch.js:239-292`): own HTML, blue
-  `#3b82f6` accent instead of brand orange.
-- Support new-ticket admin mail and received mail
-  (`server/controllers/supportController.js:109-134, 177-199`): one-off HTML,
-  HTML-only (no `text` part). Resolved/reply already use the branded helper
-  (`server/utils/supportTicketEmail.js`).
-- Household invites (`server/controllers/householdController.js:233-238,
-  866-872`): text-only. The invite token was removed from the mail in B6
-  (the invitee accepts from the invitations list after signing in); only
-  the layout move is still pending.
-- Investor invite / OTP (`server/services/investorInvitationService.js:71-75,
-  117`): unbranded HTML+text, OTP forced `'en'`.
-- Audit invites (`server/routes/auditRequests.js:829-833`): unbranded.
-- Step-up codes (`server/services/stepupChallengeService.js:309-317`):
-  HTML-only one-off (B6 leg: codes HTML-only on SMTP only).
-- Scheduled reports (`server/services/restaurantScheduledReports.js:427-432`):
-  text-only.
-- Background-check mail (`server/controllers/verificationController.js:94-99`):
-  one-off HTML+text, English-only.
-- Guest food-order mail (`server/controllers/foodController.js:1612-1640`):
-  dark one-off skin, "Local Food Directory app" copy, unescaped restaurant
-  names (B8 leg).
-- CCPA erasure mail (`server/services/ccpaErasureService.js:24-45`): text-only.
-- Consulting no-show copy (`server/jobs/consultingNoShowFollowup.js:57-58`):
-  English-only, "reply to this email" with nowhere to reply (B7 leg).
-
-C8's third leg (route one-off mail through the branded layout) is this same
-backlog, deferred with B4.
+The Dec 2 backlog senders additionally render through the structured
+layout directly: booking (`bookingEmailService`, detail rows + CTA),
+careers (`careers/notify` + marketplace delivery), Credit compliance
+notices, digests (brand-orange cards, unsubscribe footer slot),
+support new-ticket/received mail, household invites, audit invites
+(code block), step-up codes (code block + text part), background-check
+mail, guest food-order mail, and CCPA erasure mail. Investor,
+scheduled-report and consulting senders were already branded.
+Gate: `server/__tests__/emailSenderUnification.test.js`.
 
 ## Verification evidence
 

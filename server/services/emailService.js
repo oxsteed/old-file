@@ -67,7 +67,7 @@ function buildTransport(cfg) {
  *                                       user's own mail server instead of the
  *                                       platform account.
  */
-async function send({ to, subject, html, text, from, smtpConfig, idempotencyKey, headers }) {
+async function send({ to, subject, html, text, from, smtpConfig, idempotencyKey, headers, language, unsubscribeUrl }) {
   let transporter;
   let fromAddress;
 
@@ -90,6 +90,11 @@ async function send({ to, subject, html, text, from, smtpConfig, idempotencyKey,
       ...(from ? { from: String(from).match(/<([^>]+)>/)?.[1] || from } : {}),
       idempotencyKey,
       headers,
+      // D-2720: platform mail is branded at the transport; language
+      // and the unsubscribe slot ride along. The per-user SMTP path
+      // below is the owner's own mail and stays unbranded.
+      language,
+      unsubscribeUrl,
     });
     if (result?.success === true) {
       logger.info('emailService: sent via Resend', { messageId: result.id });

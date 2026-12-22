@@ -8,6 +8,7 @@ const db = require('../db');
 // webPushService.sendToUser.)
 const { sendNotification } = require('../services/notificationService');
 const { sendEmail } = require('../utils/email');
+const { renderOxSteedEmail } = require('../utils/emailTemplate');
 const logger = require('../utils/logger');
 const { AppError } = require('../middleware/errorHandler');
 const { tNotif } = require('../utils/i18n');
@@ -91,10 +92,16 @@ exports.initiateBackgroundCheck = async (req, res, next) => {
       `UPDATE users SET background_check_status = 'pending' WHERE id = $1`, [userId]
     );
 
+    const rendered = renderOxSteedEmail({
+      language: user.preferred_language,
+      title: 'Your background check is underway',
+      intro: "Results typically arrive in 1-3 business days. We'll notify you when it's complete.",
+    });
     await sendEmail({
       to: user.email,
       subject: 'Background check in progress',
-      html: '<h2>Your background check is underway</h2><p>Results typically arrive in 1-3 business days. We\'ll notify you when it\'s complete.</p>',
+      language: user.preferred_language,
+      html: rendered.html,
       text: 'Your background check is underway. Results typically arrive in 1-3 business days.'
     });
 
