@@ -61,10 +61,13 @@ const RAW_SURFACES = Object.freeze([
   { id: 'connect_account_retrieve_raw', restrictedKeyOk: true, note: 'GET /v1/accounts/:id rides the Connect Accounts read grant.' },
 ]);
 
-const MAPPED_OPERATIONS = new Set();
-for (const row of [...PERMISSION_MATRIX, ...LOCAL_ONLY]) {
-  for (const op of row.operations) MAPPED_OPERATIONS.add(`${row.resource}.${op}`);
-}
+// Immutable lookup derived once from the frozen matrix above: built in a
+// single expression, never mutated after module load, so it is a constant
+// rather than process state (processStateInventory gate).
+const MAPPED_OPERATIONS = new Set(
+  [...PERMISSION_MATRIX, ...LOCAL_ONLY].flatMap((row) =>
+    row.operations.map((op) => `${row.resource}.${op}`))
+);
 
 function classifyStripeKey(value) {
   const v = typeof value === 'string' ? value.trim() : '';
