@@ -132,6 +132,11 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // Pagination internals live in a ref so fetchConversations keeps a stable
   // identity; the button only needs the rendered hasMore/loading flags.
   const convPageRef = useRef({ offset: 0, hasMore: false, loadingMore: false });
+  // D-2465: latest fetch wins. Resume, socket fallback, filter change,
+  // and manual refresh can overlap; a slower earlier response must
+  // never overwrite the newer list or clear its loading state.
+  const convFetchSeqRef = useRef(0);
+  const archivedFetchSeqRef = useRef(0);
   const [convHasMore, setConvHasMore] = useState(false);
   const [convLoadingMore, setConvLoadingMore] = useState(false);
   // Mobile refactor v2: pane, conversation, search, and filter live in
@@ -230,6 +235,26 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     return text ? `?${text}` : '';
   };
 
+  // D-2465: the URL is the list-state truth, so Back/forward and shared
+  // links re-drive query/filter/side instead of leaving the state the
+  // page first mounted with. Local writes use replace, so this only
+  // fires on real navigation.
+  useEffect(() => {
+    if (embedded) return;
+    const nextQuery = searchParams.get('q') || '';
+    const nextFilter = searchParams.get('filter') || 'all';
+    const nextSide = searchParams.get('side') || 'all';
+    setQueryState((value) => (value === nextQuery ? value : nextQuery));
+    setFilterState((value) => {
+      const valid = ['all', 'unread', 'needs-reply', 'bookings', 'guests'].includes(nextFilter) ? nextFilter : 'all';
+      return value === valid ? value : valid;
+    });
+    setSideFilterState((value) => {
+      const valid = ['all', 'helper', 'customer'].includes(nextSide) ? nextSide : 'all';
+      return value === valid ? value : valid;
+    });
+  }, [embedded, searchParams]);
+
   useEffect(() => {
     try { localStorage.setItem('oxs:msg-context-collapsed', contextPanelCollapsed ? 'on' : 'off'); } catch { /* ignore */ }
   }, [contextPanelCollapsed]);
@@ -299,6 +324,8 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   const fetchConversations = useCallback(async ({ append = false } = {}) => {
     const page = convPageRef.current;
     if (append && (page.loadingMore || !page.hasMore)) return;
+    const fetchSeq = ++convFetchSeqRef.current;
+    const isCurrentFetch = () => convFetchSeqRef.current === fetchSeq;
     try {
       setLoadError('');
       if (append) {
@@ -312,6 +339,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           getBusinessConversations(businessId, { limit: 100, offset: 0 }),
           api.get('/messages/guest-inquiries', { params: { business_id: businessId } }).catch(() => ({ data: [] })),
         ]);
+        if (!isCurrentFetch()) return;
         const businessConversations = (data?.conversations || []).map(normalizeBusinessConversation);
         const guestInquiries = Array.isArray(guestRes.data) ? guestRes.data : [];
         setConversations(sortConversationsByActivity([...guestInquiries, ...businessConversations]));
@@ -328,6 +356,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       ]);
       // The paginated shape is { conversations, hasMore }; a bare array is the
       // legacy full-list shape (treated as a single complete page).
+      if (!isCurrentFetch()) return;
       const payload = convRes.data;
       const convList = Array.isArray(payload) ? payload : (payload?.conversations || []);
       const pageHasMore = Array.isArray(payload) ? false : Boolean(payload?.hasMore);
@@ -346,17 +375,24 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       page.hasMore = pageHasMore;
       setConvHasMore(pageHasMore);
     } catch (err) {
+      if (!isCurrentFetch()) return;
       console.error('Failed to load conversations:', err);
       setLoadError(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.loadFailed')));
     } finally {
-      setLoading(false);
-      page.loadingMore = false;
-      setConvLoadingMore(false);
+      if (isCurrentFetch()) {
+        setLoading(false);
+        page.loadingMore = false;
+        setConvLoadingMore(false);
+      }
     }
   }, [businessId, businessFilter, t]);
 
   const fetchArchived = useCallback(async ({ append = false } = {}) => {
-    if (archivedLoading) return;
+    // D-2465: a refresh after archive/restore supersedes an in-flight
+    // archived fetch instead of being dropped by the loading guard,
+    // which left the restored row sitting in the archived list.
+    const fetchSeq = ++archivedFetchSeqRef.current;
+    const isCurrentFetch = () => archivedFetchSeqRef.current === fetchSeq;
     const nextOffset = append ? archivedOffset : 0;
     try {
       setArchivedLoading(true);
@@ -367,26 +403,37 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
           limit: ARCHIVE_PAGE_SIZE,
           offset: nextOffset,
         });
+        if (!isCurrentFetch()) return;
         const incoming = (data?.conversations || []).map(normalizeBusinessConversation);
-        setArchivedConversations((previous) => append ? [...previous, ...incoming] : incoming);
+        setArchivedConversations((previous) => {
+          if (!append) return incoming;
+          const seen = new Set(previous.map((item) => String(item.id)));
+          return [...previous, ...incoming.filter((item) => !seen.has(String(item.id)))];
+        });
         setArchivedOffset(nextOffset + incoming.length);
         setArchivedHasMore(nextOffset + incoming.length < (Number(data?.total) || 0));
       } else {
         const { data } = await api.get('/messages/archived', {
           params: { limit: ARCHIVE_PAGE_SIZE, offset: nextOffset },
         });
+        if (!isCurrentFetch()) return;
         const incoming = Array.isArray(data?.archived) ? data.archived : [];
-        setArchivedConversations((previous) => append ? [...previous, ...incoming] : incoming);
+        setArchivedConversations((previous) => {
+          if (!append) return incoming;
+          const seen = new Set(previous.map((item) => String(item.id)));
+          return [...previous, ...incoming.filter((item) => !seen.has(String(item.id)))];
+        });
         setArchivedOffset(nextOffset + incoming.length);
         setArchivedHasMore(Boolean(data?.hasMore));
       }
     } catch (err) {
-      setArchivedError(err.response?.data?.error || t('messages.loadFailed'));
-      toast.error(err.response?.data?.error || t('messages.loadFailed'));
+      if (!isCurrentFetch()) return;
+      setArchivedError(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.loadFailed')));
+      toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t('messages.loadFailed')));
     } finally {
-      setArchivedLoading(false);
+      if (isCurrentFetch()) setArchivedLoading(false);
     }
-  }, [archivedLoading, archivedOffset, businessId, t]);
+  }, [archivedOffset, businessId, t]);
 
   useAppResume(fetchConversations);
 
@@ -534,12 +581,23 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       }
       if (showArchived) fetchArchived();
     };
+    const handleListFlag = (payload) => {
+      const field = { pinned: 'is_pinned', muted: 'is_muted', starred: 'is_starred' }[payload?.flag];
+      if (!field || !payload?.conversationId) return;
+      const apply = (previous) => previous.map((item) => (
+        String(item.id) === String(payload.conversationId) ? { ...item, [field]: Boolean(payload.value) } : item
+      ));
+      setConversations(apply);
+      setArchivedConversations(apply);
+    };
+    socket.on('conversation:list_flag_updated', handleListFlag);
     socket.on('message:new', handleMessageNew);
     socket.on('profile_chat:new_message', handleProfileChat);
     socket.on('messages:read', handleMessagesRead);
     if (businessId) socket.on('business_inbox:conversation', handleBusinessConversation);
     if (!businessId) socket.on('conversation:archive_updated', handleArchiveUpdated);
     return () => {
+      socket.off('conversation:list_flag_updated', handleListFlag);
       socket.off('message:new', handleMessageNew);
       socket.off('profile_chat:new_message', handleProfileChat);
       socket.off('messages:read', handleMessagesRead);
@@ -689,7 +747,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
       next.delete(String(convId));
       return next;
     });
-    setConversations((previous) => previous.map((item) => String(item.id) === String(convId) ? { ...item, unread_count: 0 } : item));
+    patchConversation(convId, { unread_count: 0 });
     window.dispatchEvent(new CustomEvent('oxsteed:messages-read', { detail: { conversationId: String(convId) } }));
     if (isGuestConversation(conv)) {
       const uuid = String(convId).replace(/^guest-/i, '');
@@ -784,10 +842,15 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
   // workspace rows are business_conversations, not conversations, so the
   // row actions are not offered there; bulk archive still works via the
   // business archive call.
+  // D-2464: one row truth across the active and archived lists. Patching
+  // only the active list left an archived thread's mute state stale, so
+  // the next toggle repeated the same direction and toast.
   const patchConversation = (conversationId, patch) => {
-    setConversations((previous) => previous.map((item) => (
+    const apply = (previous) => previous.map((item) => (
       String(item.id) === String(conversationId) ? { ...item, ...patch } : item
-    )));
+    ));
+    setConversations(apply);
+    setArchivedConversations(apply);
   };
 
   const togglePin = async (conv) => {
@@ -795,9 +858,14 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     const next = !conv.is_pinned;
     patchConversation(id, { is_pinned: next });
     try {
-      if (next) await api.post(`/messages/conversations/${encodeURIComponent(id)}/pin`);
-      else await api.delete(`/messages/conversations/${encodeURIComponent(id)}/pin`);
-      toast.success(t(next ? 'msgList.pinnedToast' : 'msgList.unpinnedToast'));
+      const { data } = next
+        ? await api.post(`/messages/conversations/${encodeURIComponent(id)}/pin`)
+        : await api.delete(`/messages/conversations/${encodeURIComponent(id)}/pin`);
+      // D-2464: the server response names the resulting state; the
+      // toast follows it, never the optimistic guess.
+      const confirmed = typeof data?.pinned === 'boolean' ? data.pinned : next;
+      patchConversation(id, { is_pinned: confirmed });
+      toast.success(t(confirmed ? 'msgList.pinnedToast' : 'msgList.unpinnedToast'));
     } catch (err) {
       patchConversation(id, { is_pinned: !next });
       toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t(next ? 'msgList.pinFailed' : 'msgList.unpinFailed')));
@@ -809,9 +877,14 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     const next = !conv.is_starred;
     patchConversation(id, { is_starred: next });
     try {
-      if (next) await api.post(`/messages/conversations/${encodeURIComponent(id)}/star-conversation`);
-      else await api.delete(`/messages/conversations/${encodeURIComponent(id)}/star-conversation`);
-      toast.success(t(next ? 'msgShell.starredToast' : 'msgShell.unstarredToast'));
+      const { data } = next
+        ? await api.post(`/messages/conversations/${encodeURIComponent(id)}/star-conversation`)
+        : await api.delete(`/messages/conversations/${encodeURIComponent(id)}/star-conversation`);
+      // D-2464: the server response names the resulting state; the
+      // toast follows it, never the optimistic guess.
+      const confirmed = typeof data?.starred === 'boolean' ? data.starred : next;
+      patchConversation(id, { is_starred: confirmed });
+      toast.success(t(confirmed ? 'msgShell.starredToast' : 'msgShell.unstarredToast'));
     } catch (err) {
       patchConversation(id, { is_starred: !next });
       toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t(next ? 'msgList.starFailed' : 'msgList.unstarFailed')));
@@ -823,9 +896,14 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
     const next = !conv.is_muted;
     patchConversation(id, { is_muted: next });
     try {
-      if (next) await api.post(`/messages/conversations/${encodeURIComponent(id)}/mute`);
-      else await api.delete(`/messages/conversations/${encodeURIComponent(id)}/mute`);
-      toast.success(t(next ? 'msgList.mutedToast' : 'msgList.unmutedToast'));
+      const { data } = next
+        ? await api.post(`/messages/conversations/${encodeURIComponent(id)}/mute`)
+        : await api.delete(`/messages/conversations/${encodeURIComponent(id)}/mute`);
+      // D-2464: the server response names the resulting state; the
+      // toast follows it, never the optimistic guess.
+      const confirmed = typeof data?.muted === 'boolean' ? data.muted : next;
+      patchConversation(id, { is_muted: confirmed });
+      toast.success(t(confirmed ? 'msgList.mutedToast' : 'msgList.unmutedToast'));
     } catch (err) {
       patchConversation(id, { is_muted: !next });
       toast.error(err.response?.status === 429 ? t('messages.rateLimitedWait') : (err.response?.data?.error || t(next ? 'msgList.muteFailed' : 'msgList.unmuteFailed')));
@@ -1285,7 +1363,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
                       onClick={() => fetchArchived({ append: true })}
                       disabled={archivedLoading} data-track="ui.ff5a46a66a.12"
                     >
-                      {archivedLoading ? t('common.loading') : t('messages.loadMoreArchived', { defaultValue: 'Load more archived conversations' })}
+                      {archivedLoading ? t('common.loading') : t('messages.loadMoreArchived')}
                     </button>
                   )}
                 </>
@@ -1389,7 +1467,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
             )}
               </>
             )}
-            <MessagesListFooter userId={userId} />
+            <MessagesListFooter key={userId || 'anon'} userId={userId} />
           </div>
 
           <div className="messages-thread-pane" onKeyDown={keyboardNav.handleThreadKeyDown}>
@@ -1478,7 +1556,7 @@ export default function MessagingWorkspace({ role = 'auto', businessId = null, e
         {showStandaloneEmpty && (
           <>
             <h1 className="msg-sr-only">{dualRole ? t('messages.unifiedTitle') : showHelperInbox ? t('messages.helperTitle') : t('messages.title')}</h1>
-            <MessagesListFooter userId={userId} />
+            <MessagesListFooter key={userId || 'anon'} userId={userId} />
           </>
         )}
     </div>
@@ -1541,16 +1619,14 @@ function ConversationRailEmpty({ t, onClose }) {
         <MessageSquare size={20} aria-hidden />
       </div>
       <p className="messages-kicker">
-        {t('messages.currentConversation', { defaultValue: 'Current conversation' })}
+        {t('messages.currentConversation')}
       </p>
-      <h2>{t('messages.noOtherConversations', { defaultValue: 'No other conversations' })}</h2>
+      <h2>{t('messages.noOtherConversations')}</h2>
       <p>
-        {t('messages.noOtherConversationsHint', {
-          defaultValue: 'Your selected conversation is open beside this inbox.',
-        })}
+        {t('messages.noOtherConversationsHint')}
       </p>
       <button type="button" onClick={onClose} data-track="ui.ff5a46a66a.15">
-        {t('messages.backToInbox', { defaultValue: 'Back to inbox' })}
+        {t('messages.backToInbox')}
       </button>
     </div>
   );

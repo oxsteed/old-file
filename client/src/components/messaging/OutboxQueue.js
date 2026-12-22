@@ -101,7 +101,7 @@ export class OutboxQueue {
     this.flushing = false;
   }
 
-  async enqueue({ conversationId, content, attachments = [], clientMessageId, tempId }) {
+  async enqueue({ conversationId, content, attachments = [], clientMessageId, tempId, metadata = null, replyToMessageId = null, replyTo = null }) {
     const entry = {
       id: createEntryId(),
       conversationId: String(conversationId),
@@ -109,6 +109,12 @@ export class OutboxQueue {
       attachments: Array.isArray(attachments) ? attachments : [],
       clientMessageId: clientMessageId || createEntryId(),
       tempId: tempId || null,
+      // D-2466: a queued send keeps its full payload. Dropping metadata
+      // or the reply target turned a queued GIF/location/reply into a
+      // different message on flush.
+      metadata: metadata || null,
+      replyToMessageId: replyToMessageId || null,
+      replyTo: replyTo || null,
       queuedAt: Date.now(),
       attempts: 0,
     };

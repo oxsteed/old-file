@@ -186,21 +186,33 @@ export default function ConversationThread({
   // D-2416: one overlay manager for thread panels. Every opener (menu,
   // context-panel events, composer toolbar, hero) routes through
   // openThreadOverlay so panels can never stack; Escape closes them all.
-  const closeThreadOverlays = () => {
+  const closeThreadOverlays = (keepPayloadFor = null) => {
     setShowAdvisor(false); setShowSettings(false); setShowTrustPanel(false);
     setShowQuoteShare(false); setShowAgreementShare(false); setShowPopShare(false);
     setShowPartsList(false); setShowPaymentRequestShare(false);
     setShowSharedFiles(false); setShowNotifyPanel(false);
     setShowGallery(false); setShowStarred(false);
+    // D-2467: search, schedule, pay, refund, report, and history are
+    // thread overlays too. Leaving them outside the manager let them
+    // stack over panels and survive Escape.
+    setShowThreadSearch(false); setShowQuoteSchedule(false);
+    if (keepPayloadFor !== 'schedule') {
+      setSchedulingQuote(null); setProposingBookingId(null); setReschedulingBooking(null);
+    }
+    setShowHeaderPay(false); setShowCreditRefund(false);
+    if (keepPayloadFor !== 'refund') setRefundTarget(null);
+    setReportMessage(null); setHistoryFor(null);
   };
   const openThreadOverlay = (name, next = true) => {
-    closeThreadOverlays();
+    closeThreadOverlays(next ? name : null);
     const setters = {
       advisor: setShowAdvisor, settings: setShowSettings, trust: setShowTrustPanel,
       quote: setShowQuoteShare, agreement: setShowAgreementShare, pop: setShowPopShare,
       parts: setShowPartsList, payment: setShowPaymentRequestShare,
       files: setShowSharedFiles, notify: setShowNotifyPanel,
       gallery: setShowGallery, starred: setShowStarred,
+      search: setShowThreadSearch, schedule: setShowQuoteSchedule,
+      pay: setShowHeaderPay, refund: setShowCreditRefund,
     };
     setters[name]?.(next);
   };
@@ -345,7 +357,7 @@ export default function ConversationThread({
   // owns the useMessageShortcuts hook and dispatches this event).
   useEffect(() => {
     const open = () => {
-      setShowThreadSearch(true);
+      openThreadOverlay('search');
       setTimeout(() => threadSearchInputRef.current?.focus(), 0);
     };
     window.addEventListener('oxs:msg-open-thread-search', open);
@@ -464,7 +476,7 @@ export default function ConversationThread({
       setSchedulingQuote({ kind: businessId ? 'business' : 'helper', id: null });
       setReschedulingBooking(null);
     }
-    setShowQuoteSchedule(true);
+    openThreadOverlay('schedule');
   };
 
   // v2 slice 4: composer job actions. Insert-text actions only fill the
@@ -478,11 +490,11 @@ export default function ConversationThread({
         setReschedulingBooking(customerHero.rescheduleBooking);
         setSchedulingQuote(null);
         setProposingBookingId(null);
-        setShowQuoteSchedule(true);
+        openThreadOverlay('schedule');
       }
     }
     else if (id === 'sendPhoto') composerRef.current?.openImagePicker?.();
-    else if (id === 'pay') setShowHeaderPay(true);
+    else if (id === 'pay') openThreadOverlay('pay');
     else if (id === 'sendQuote') { if (canUseProviderTools) openThreadOverlay('quote'); }
     else if (id === 'proposeTime') openSchedulePickerForHero();
     else if (id === 'onMyWay') insertComposerText(t('messages.quickReplies.onMyWay'));
@@ -532,7 +544,7 @@ export default function ConversationThread({
         if (!canUseProviderTools) return;
         setProposingBookingId(null);
         setSchedulingQuote((current) => current || { kind: businessId ? 'business' : 'helper', id: null });
-        setShowQuoteSchedule(true);
+        openThreadOverlay('schedule');
       }],
     ];
     for (const [type, handler] of openers) window.addEventListener(type, handler);
@@ -1031,7 +1043,7 @@ export default function ConversationThread({
             <button
               type="button"
               className="msg-money-pay-shortcut"
-              onClick={() => setShowHeaderPay(true)}
+              onClick={() => openThreadOverlay('pay')}
               data-track-private
             >
               {t('msgMoney.pay.shortcut', {
@@ -1048,10 +1060,8 @@ export default function ConversationThread({
             type="button"
             className={`messages-thread-action-icon${showThreadSearch ? ' on' : ''}`}
             onClick={() => {
-              setShowThreadSearch((value) => {
-                if (!value) setTimeout(() => threadSearchInputRef.current?.focus(), 0);
-                return !value;
-              });
+              if (!showThreadSearch) setTimeout(() => threadSearchInputRef.current?.focus(), 0);
+              openThreadOverlay('search', !showThreadSearch);
             }}
             aria-label={t('msgSearch.inThreadSearch')}
             title={t('msgSearch.inThreadSearch')}
@@ -1115,7 +1125,7 @@ export default function ConversationThread({
                     role="menuitem"
                     onClick={(event) => {
                       const latestInbound = [...messages].reverse().find((msg) => String(msg.sender_id) !== String(user?.id));
-                      if (latestInbound) setReportMessage({ id: latestInbound.id, preview: latestInbound.content || '' });
+                      if (latestInbound) { closeThreadOverlays(); setReportMessage({ id: latestInbound.id, preview: latestInbound.content || '' }); }
                       closeThreadMenu(event);
                     }} data-track-private
                   >
@@ -1273,12 +1283,12 @@ export default function ConversationThread({
         businessMeta={businessMeta}
         otherName={otherName}
         jobTitle={jobTitle}
-        onPay={() => setShowHeaderPay(true)}
+        onPay={() => openThreadOverlay('pay')}
         onReschedule={(booking) => {
           setReschedulingBooking(booking);
           setSchedulingQuote(null);
           setProposingBookingId(null);
-          setShowQuoteSchedule(true);
+          openThreadOverlay('schedule');
         }}
         onProposeTime={canUseProviderTools ? openSchedulePickerForHero : null}
         onSendQuote={canUseProviderTools ? () => openThreadOverlay('quote') : null}
@@ -1330,8 +1340,8 @@ export default function ConversationThread({
           onPaymentRequest={() => openThreadOverlay('payment')}
           onAgreement={() => openThreadOverlay('agreement')}
           onPop={() => openThreadOverlay('pop')}
-          onSchedule={() => { setProposingBookingId(null); setSchedulingQuote(schedulingQuote || { kind: businessId ? 'business' : 'helper', id: null }); setShowQuoteSchedule(true); }}
-          onRefund={() => setShowCreditRefund(true)}
+          onSchedule={() => { setProposingBookingId(null); setSchedulingQuote(schedulingQuote || { kind: businessId ? 'business' : 'helper', id: null }); openThreadOverlay('schedule'); }}
+          onRefund={() => openThreadOverlay('refund')}
           showRefund={Boolean(refundTarget)}
         />
       ) : null}
@@ -1339,7 +1349,7 @@ export default function ConversationThread({
 
       {firstRiskyMessage && !scamDismissed ? (
         <ScamWarningBanner
-          onReport={() => setReportMessage({ id: firstRiskyMessage.id, preview: firstRiskyMessage.content || '' })}
+          onReport={() => { closeThreadOverlays(); setReportMessage({ id: firstRiskyMessage.id, preview: firstRiskyMessage.content || '' }); }}
           onDismiss={() => setScamDismissed(true)}
         />
       ) : null}
@@ -1557,14 +1567,14 @@ export default function ConversationThread({
                                 const q = data?.quote || data;
                                 if (q?.kind && q?.id) {
                                   setSchedulingQuote({ kind: q.kind, id: q.id, token: q.token });
-                                  setShowQuoteSchedule(true);
+                                  openThreadOverlay('schedule');
                                 }
                               }}
                               onReschedule={({ booking }) => {
                                 setReschedulingBooking(booking || null);
                                 setSchedulingQuote(null);
                                 setProposingBookingId(null);
-                                setShowQuoteSchedule(true);
+                                openThreadOverlay('schedule');
                               }}
                             />
                           ) : null}
@@ -1575,7 +1585,7 @@ export default function ConversationThread({
                               readOnly={isArchived}
                               onRefundRequest={(target) => {
                                 setRefundTarget(target);
-                                setShowCreditRefund(true);
+                                openThreadOverlay('refund');
                               }}
                             />
                           ) : null}
@@ -1608,13 +1618,13 @@ export default function ConversationThread({
                               onProposeTime={({ booking }) => {
                                 setProposingBookingId(booking?.id || null);
                                 setSchedulingQuote(null);
-                                setShowQuoteSchedule(true);
+                                openThreadOverlay('schedule');
                               }}
                               onReschedule={({ booking }) => {
                                 setReschedulingBooking(booking || null);
                                 setSchedulingQuote(null);
                                 setProposingBookingId(null);
-                                setShowQuoteSchedule(true);
+                                openThreadOverlay('schedule');
                               }}
                             />
                           ) : null}
@@ -1673,7 +1683,7 @@ export default function ConversationThread({
                       }}
                       onEdit={() => handleEditMessage(msg.id)}
                       onDelete={() => handleDeleteMessage(msg.id)}
-                      onReport={() => setReportMessage({ id: msg.id, preview: statusCopyText || parsed.text || msg.content || '' })}
+                      onReport={() => { closeThreadOverlays(); setReportMessage({ id: msg.id, preview: statusCopyText || parsed.text || msg.content || '' }); }}
                       onBlock={handleBlockUser}
                       onUnblock={handleUnblockUser}
                       onReply={() => handleReplyTo(msg)}
