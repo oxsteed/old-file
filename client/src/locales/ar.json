@@ -5810,6 +5810,8 @@
         "name": "اسم العمل",
         "type": "نوع العمل",
         "ein": "رقم تعريف صاحب العمل/المعرف الضريبي",
+        "einOnFile": "المعرف الضريبي المسجل ينتهي بـ {{last4}}",
+        "einKeepHint": "اتركه فارغًا للاحتفاظ بالمعرف الضريبي المسجل. القيمة الجديدة تحل محله وتُخزن مشفرة.",
         "address": "العنوان",
         "street": "عنوان الشارع",
         "city": "المدينة",
@@ -22182,6 +22184,10 @@
       "candidateStatus_scouting": "قيد الاستكشاف",
       "candidateStatus_shortlisted": "في القائمة المختصرة",
       "candidateStatus_approved": "معتمد",
+      "candidatePromote": "ترقية إلى موقع مخطط",
+      "candidatePromoted": "تمت الترقية",
+      "candidatePromoteFailed": "تعذرت ترقية هذا الموقع المرشح.",
+      "listShowing": "عرض {{shown}} من {{total}}",
       "candidateStatus_rejected": "مرفوض",
       "capacityTitle": "سعة الإقليم",
       "capacitySubtitle": "المواقع المستهدفة والمفتوحة والمخططة والمرشحة لكل منطقة، مع عبء التوظيف والاستثناءات.",
@@ -27798,6 +27804,12 @@
     },
     "status": {
       "agreementLabel": "اتفاقية",
+      "agreementValues": {
+        "draft": "مسودة",
+        "sent": "أُرسل",
+        "signed": "موقّع",
+        "waived": "معفى"
+      },
       "trainingLabel": "التدريب"
     },
     "kpis": {

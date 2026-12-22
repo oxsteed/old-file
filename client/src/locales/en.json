@@ -5810,6 +5810,8 @@
         "name": "Business Name",
         "type": "Business Type",
         "ein": "EIN / Tax ID",
+        "einOnFile": "Tax ID on file ending in {{last4}}",
+        "einKeepHint": "Leave blank to keep the tax ID on file. A new value replaces it and is stored encrypted.",
         "address": "Address",
         "street": "Street Address",
         "city": "City",
@@ -22171,6 +22173,10 @@
       "candidateStatus_scouting": "Scouting",
       "candidateStatus_shortlisted": "Shortlisted",
       "candidateStatus_approved": "Approved",
+      "candidatePromote": "Promote to planned location",
+      "candidatePromoted": "Promoted",
+      "candidatePromoteFailed": "Could not promote this candidate location.",
+      "listShowing": "Showing {{shown}} of {{total}}",
       "candidateStatus_rejected": "Rejected",
       "capacityTitle": "Territory capacity",
       "capacitySubtitle": "Target, open, planned, and candidate locations per area, with staffing and exception load.",
@@ -27787,6 +27793,12 @@
     },
     "status": {
       "agreementLabel": "Agreement",
+      "agreementValues": {
+        "draft": "Draft",
+        "sent": "Sent",
+        "signed": "Signed",
+        "waived": "Waived"
+      },
       "trainingLabel": "Training"
     },
     "kpis": {

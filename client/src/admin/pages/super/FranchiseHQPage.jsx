@@ -68,6 +68,16 @@ const RESPONSIBILITY_LABEL_KEYS = {
 };
 
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+// D-2443 (A3): capital in its own stamped currency; legacy unstamped
+// rows show the plain amount, never hardcoded dollars.
+function formatCapital(cents, currencyCode) {
+  if (!/^[A-Za-z]{3}$/.test(String(currencyCode || ''))) {
+    return new Intl.NumberFormat(undefined, { maximumFractionDigits: 0 }).format(Number(cents) / 100);
+  }
+  return new Intl.NumberFormat(undefined, {
+    style: 'currency', currency: String(currencyCode).toUpperCase(), maximumFractionDigits: 0,
+  }).format(Number(cents) / 100);
+}
 
 const pageShell = {
   minHeight: '100%',
@@ -700,6 +710,21 @@ export default function FranchiseHQPage() {
     } catch {
       toast.error(t('dashboards.franchise.candidateRemoveFailed'));
       throw new Error(t('dashboards.franchise.candidateRemoveFailed'));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function promoteTerritoryCandidate(candidateId) {
+    const applicationId = selectedBundle?.application?.id;
+    if (!applicationId) return;
+    setSaving(true);
+    try {
+      await axios.post(`/franchise/applications/${applicationId}/candidate-locations/${candidateId}/promote`);
+      await loadDetail(applicationId);
+    } catch {
+      toast.error(t('dashboards.franchise.candidatePromoteFailed'));
+      throw new Error(t('dashboards.franchise.candidatePromoteFailed'));
     } finally {
       setSaving(false);
     }
@@ -1688,7 +1713,7 @@ export default function FranchiseHQPage() {
 
                   <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(170px, 1fr))', gap: 12 }}>
                     <MetricCard icon={MapPin} label={t('adminFranchiseTerritory')} value={selectedApplication.desired_city || selectedApplication.desired_region || selectedApplication.desired_country} sublabel={selectedApplication.territory_summary || t('adminFranchiseTerritoryFallback')} accent="rgba(59, 130, 246, 0.18)" />
-                    <MetricCard icon={DollarSign} label={t('adminFranchiseCapital')} value={selectedApplication.available_capital_cents ? money.format(selectedApplication.available_capital_cents / 100) : t('adminFranchiseTbd')} sublabel={selectedApplication.liquid_capital_cents ? t('adminFranchiseLiquidAmount', { amount: money.format(selectedApplication.liquid_capital_cents / 100) }) : t('adminFranchiseLiquidityMissing')} accent="rgba(16, 185, 129, 0.18)" />
+                    <MetricCard icon={DollarSign} label={t('adminFranchiseCapital')} value={selectedApplication.available_capital_cents ? formatCapital(selectedApplication.available_capital_cents, selectedApplication.capital_currency) : t('adminFranchiseTbd')} sublabel={selectedApplication.liquid_capital_cents ? t('adminFranchiseLiquidAmount', { amount: formatCapital(selectedApplication.liquid_capital_cents, selectedApplication.capital_currency) }) : t('adminFranchiseLiquidityMissing')} accent="rgba(16, 185, 129, 0.18)" />
                     <MetricCard icon={Users} label={t('adminFranchiseOwner')} value={selectedApplication.owner_email || t('adminFranchiseUnassigned')} sublabel={selectedApplication.owner_user_id ? t('adminFranchiseOwnerLinked') : t('adminFranchiseAssignOwner')} accent="rgba(168, 85, 247, 0.18)" />
                     <MetricCard icon={Building2} label={t('adminFranchiseStoreLink')} value={selectedApplication.linked_business_name || t('adminFranchiseNotLaunched')} sublabel={selectedApplication.linked_business_id ? t('adminFranchiseBusinessRef', { id: selectedApplication.linked_business_id }) : t('adminFranchiseNoStore')} accent="rgba(249, 115, 22, 0.18)" />
                   </div>
@@ -2538,6 +2563,7 @@ export default function FranchiseHQPage() {
                     onPropose={proposeTerritoryCandidate}
                     onStatusChange={updateTerritoryCandidateStatus}
                     onRemove={removeTerritoryCandidate}
+                    onPromote={promoteTerritoryCandidate}
                     busy={saving}
                   />
 

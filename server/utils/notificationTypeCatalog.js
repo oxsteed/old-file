@@ -77,6 +77,9 @@ const NOTIFICATION_TYPES = [
   { type: 'franchise_candidate_proposed', group: 'work' },
   // G12S-A2 (D-2394): agreement economics changed by HQ.
   { type: 'franchise_agreement_updated', group: 'work' },
+  // D-2445 (A5): location added / candidate promoted notices.
+  { type: 'franchise_location_added', group: 'work' },
+  { type: 'franchise_candidate_promoted', group: 'work' },
   { type: 'bid_received', group: 'work' },
   { type: 'bid_reconfirmed', group: 'work' },
   // Group 4 Slice C (166-170): counterparty notices for the helper-quote
