@@ -9,20 +9,20 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1630,
-   "columns": 20124,
-   "jsonbColumns": 546,
+   "tables": 1645,
+   "columns": 20314,
+   "jsonbColumns": 547,
    "byClass": {
-    "O1": 14132,
-    "S1": 325,
+    "O1": 14316,
+    "S1": 330,
     "S3": 4499,
-    "S2": 1168
+    "S2": 1169
    },
    "byProtection": {
-    "plaintext-justified": 14132,
-    "encrypted": 24,
+    "plaintext-justified": 14316,
+    "encrypted": 27,
     "plaintext-debt": 5748,
-    "hashed": 217,
+    "hashed": 220,
     "never-stored": 3
    }
   }
@@ -46862,6 +46862,11 @@
     "plaintext-debt",
     "phase2-personal: unproven text column; encrypt or record a proven O1 justification in overrides"
    ],
+   "quote_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
    "restaurant_id": [
     "O1",
     "plaintext-justified",
@@ -48178,6 +48183,102 @@
     "Aggregate counter needed for limits and reporting; not user content."
    ],
    "unit_price_cents": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.food_order_quotes": {
+   "consumed_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "consumed_order_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "customer_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "expires_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "fulfillment_type": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "location_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "order_source": [
+    "O1",
+    "plaintext-justified",
+    "Closed order-source enum (mobile/web/kiosk/counter/tablet) validated before persisting; not user content."
+   ],
+   "payment_intent_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "payment_mode": [
+    "O1",
+    "plaintext-justified",
+    "Closed canonical payment-mode enum validated by normalizeFoodPaymentMode before persisting; not user content."
+   ],
+   "request_fingerprint": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "restaurant_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "snapshot": [
+    "O1",
+    "plaintext-justified",
+    "Server-priced quote snapshot written by one call site: cent amounts, menu item ids, and quantities only; no user content.",
+    {
+     "jsonb": true,
+     "keyPathStatus": "unclassified-pending-jsonb-phase"
+    }
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "total_cents": [
     "O1",
     "plaintext-justified",
     "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
@@ -60067,6 +60168,889 @@
     "S3",
     "plaintext-debt",
     "phase2-personal: field-encrypt unless proven public-by-design"
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.le_appointments": {
+   "consent_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "facility_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "idempotency_key": [
+    "O1",
+    "plaintext-justified",
+    "Service-generated deduplication key; carries no user content."
+   ],
+   "offering_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "reason_ciphertext": [
+    "S1",
+    "encrypted",
+    "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
+   ],
+   "slot_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.le_audit_events": {
+   "action": [
+    "O1",
+    "plaintext-justified",
+    "Closed audit action label generated by the service; not user content."
+   ],
+   "actor_user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "amount_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "entity_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "entity_kind": [
+    "O1",
+    "plaintext-justified",
+    "Closed entity-kind label generated by the service; not user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.le_capacity_slots": {
+   "booked_count": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "capacity": [
+    "O1",
+    "plaintext-justified",
+    "Coarse operational geography (city/state/country level) needed for service-area matching."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "ends_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "offering_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "starts_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.le_charges": {
+   "amount_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "appointment_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "due_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "facility_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "idempotency_key": [
+    "O1",
+    "plaintext-justified",
+    "Service-generated deduplication key; carries no user content."
+   ],
+   "kind": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "meter_account_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "offering_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "receipt_ref": [
+    "O1",
+    "plaintext-justified",
+    "Operator cash-receipt reference needed to reconcile attested settlement; carries no user content."
+   ],
+   "settled_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "settled_by": [
+    "O1",
+    "plaintext-justified",
+    "Actor user foreign key needed for audit attribution; carries no user content."
+   ],
+   "settlement_kind": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "subsidy_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "subsidy_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "tariff_snapshot_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "usage_quantity": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.le_consent_records": {
+   "consent_kind": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "consent_version_code": [
+    "O1",
+    "plaintext-justified",
+    "Consent text version marker needed to prove which version was granted."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "detail_ciphertext": [
+    "S1",
+    "encrypted",
+    "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
+   ],
+   "granted_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "offering_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "revoked_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.le_facilities": {
+   "capacity": [
+    "O1",
+    "plaintext-justified",
+    "Coarse operational geography (city/state/country level) needed for service-area matching."
+   ],
+   "closes_minute": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by": [
+    "O1",
+    "plaintext-justified",
+    "Actor user foreign key needed for audit attribution; carries no user content."
+   ],
+   "emergency_mode": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "kind": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "name": [
+    "O1",
+    "plaintext-justified",
+    "Public-by-design facility display name in the service directory."
+   ],
+   "opens_minute": [
+    "O1",
+    "plaintext-justified",
+    "Aggregate counter needed for limits and reporting; not user content."
+   ],
+   "operator_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "town_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.le_meter_accounts": {
+   "balance_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "facility_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "idempotency_key": [
+    "O1",
+    "plaintext-justified",
+    "Service-generated deduplication key; carries no user content."
+   ],
+   "meter_ref_hash": [
+    "S1",
+    "hashed",
+    "One-way hash/digest stored for comparison; plaintext is never stored."
+   ],
+   "meter_ref_last4": [
+    "S2",
+    "hashed",
+    "Display last-4 of the meter reference only; the full reference is stored as meter_ref_hash"
+   ],
+   "offering_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "shutoff_protected": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "subsidy_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "tariff_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "utility_kind": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ]
+  },
+  "public.le_operators": {
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by": [
+    "O1",
+    "plaintext-justified",
+    "Actor user foreign key needed for audit attribution; carries no user content."
+   ],
+   "credential_expires_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "credential_status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "kind": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "name": [
+    "O1",
+    "plaintext-justified",
+    "Public-by-design operator display name; tenant identity leads every facility surface."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "town_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.le_service_offerings": {
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by": [
+    "O1",
+    "plaintext-justified",
+    "Actor user foreign key needed for audit attribution; carries no user content."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "facility_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "kind": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "name": [
+    "O1",
+    "plaintext-justified",
+    "Public-by-design service display name in the service directory."
+   ],
+   "price_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "requires_appointment": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "requires_consent": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "stock_item_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.le_stock_items": {
+   "cold_chain_required": [
+    "O1",
+    "plaintext-justified",
+    "Boolean operational flag needed for workflow gating."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "expires_on": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "facility_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "item_code": [
+    "O1",
+    "plaintext-justified",
+    "Operator catalog item code; carries no user content."
+   ],
+   "name": [
+    "O1",
+    "plaintext-justified",
+    "Public-by-design pharmacy stock display name in the service directory."
+   ],
+   "quantity_on_hand": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "unit_kind": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.le_subsidies": {
+   "cap_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by": [
+    "O1",
+    "plaintext-justified",
+    "Actor user foreign key needed for audit attribution; carries no user content."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "ends_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "funder_kind": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "name": [
+    "O1",
+    "plaintext-justified",
+    "Public-by-design subsidy program display name shown beside charges."
+   ],
+   "percent_bps": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "starts_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "town_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.le_tariffs": {
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by": [
+    "O1",
+    "plaintext-justified",
+    "Actor user foreign key needed for audit attribution; carries no user content."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "effective_from": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "effective_to": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "offering_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "unit_kind": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "unit_price_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "utility_kind": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ]
+  },
+  "public.le_tickets": {
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "detail_ciphertext": [
+    "S1",
+    "encrypted",
+    "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
+   ],
+   "facility_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "idempotency_key": [
+    "O1",
+    "plaintext-justified",
+    "Service-generated deduplication key; carries no user content."
+   ],
+   "kind": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "meter_account_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "offering_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "priority": [
+    "O1",
+    "plaintext-justified",
+    "Closed priority enum (low/normal/high/urgent), check-constrained; not user content."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.le_towns": {
+   "country_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by": [
+    "O1",
+    "plaintext-justified",
+    "Actor user foreign key needed for audit attribution; carries no user content."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "name": [
+    "O1",
+    "plaintext-justified",
+    "Public-by-design town display name in the service directory."
+   ],
+   "region_code": [
+    "O1",
+    "plaintext-justified",
+    "Coarse region code needed for service-area matching; not user content."
+   ],
+   "slug": [
+    "O1",
+    "plaintext-justified",
+    "Public-by-design town URL slug in the service directory."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "timezone": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
    ],
    "updated_at": [
     "O1",

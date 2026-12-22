@@ -3,7 +3,7 @@
 /**
  * Access control center: the sector layer above platform_features.
  *
- * The 34 sectors come from the 2026-12-02 sector map (the translator
+ * The 35 sectors come from the 2026-12-02 sector map (the translator
  * sector was deleted 2026-12-11; chat translation is shared plumbing) (one end-to-end journey
  * per kind of participant). The database (platform_sectors) owns each
  * sector's access level; this catalog owns what cannot live in a row: the
@@ -174,6 +174,16 @@ const RAW = [
     apiPrefixes: ['/api/vortex'],
     clientRoutes: ['/vortex', '/network'],
   }],
+  // Local Economy Backbone (D-2496): town/facility/operator registry with
+  // utility, health and education services. The sector seeds public so a
+  // market can open town by town; the localEconomy feature itself seeds
+  // invite_only, and the stricter feature level keeps residents out until
+  // invited. Admin registry paths stay outside the sector prefixes.
+  ['local_economy', 'everyday', {
+    apiPrefixes: ['/api/local-economy'],
+    clientRoutes: ['/local-economy'],
+    navIcon: 'home',
+  }],
 ];
 
 const SECTORS = Object.freeze(RAW.map(([key, group, o], index) => Object.freeze({
@@ -245,6 +255,7 @@ const FEATURE_SECTOR = Object.freeze({
   templates: 'product_marketplace',
   toolRentals: 'tool_rental',
   affiliateRewards: 'partner_affiliate',
+  localEconomy: 'local_economy',
 });
 
 // Recommended new-user starter set (mockup "Recommended starter · 8").

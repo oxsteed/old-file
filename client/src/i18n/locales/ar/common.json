@@ -1707,9 +1707,14 @@
     "services": "الخدمات",
     "help": "المساعدة",
     "compactTagline": "مساعدة محلية وطعام وخدمات للأعمال.",
-    "teamAccess": "دخول الفريق (Vortex)",
+    "teamAccess": "دخول الفريق",
     "creditTerms": "شروط OxSteed Credit",
     "yourAccess": "OxSteed الخاص بك",
+    "verification": "التحقق",
+    "yourBusinessWorkspace": "مساحة عملك التجاري",
+    "needHand": "تحتاج إلى مساعدة؟",
+    "needHandBody": "تحدث مع الدعم، أو تواصل معنا عبر البريد والهاتف أعلاه.",
+    "chatWithSupport": "التحدث مع الدعم",
     "systemStatus": "حالة النظام"
   },
   "nav": {

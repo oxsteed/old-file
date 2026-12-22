@@ -180,6 +180,8 @@ const OxsteedCreditCardsPage = lazyWithRetry(() => import('./pages/food/OxsteedC
 const OxsteedCreditTransactionPage = lazyWithRetry(() => import('./pages/food/OxsteedCreditTransactionPage'));
 // OxSteed Logistics branch
 const LogisticsHomePage = lazyWithRetry(routeLoaders.logistics, { name: 'logistics' });
+// Local Economy Backbone P1: invite-only unseen via FeatureAccessRouteGate.
+const LocalEconomyPage = lazyWithRetry(() => import('./pages/LocalEconomyPage'));
 const DeliveryPage = lazyWithRetry(() => import('./pages/DeliveryPage'));
 const DeliveryDetailPage = lazyWithRetry(() => import('./pages/DeliveryDetailPage'));
 const DriverPayoutHistoryPage = lazyWithRetry(() => import('./pages/DriverPayoutHistoryPage'));
@@ -582,7 +584,13 @@ export default function App() {
     const isMessagesPage = /^\/(?:messages|helper\/messages)(?:\/|$)/.test(pathname)
       || /^\/business\/[^/]+\/workspace\/messages(?:\/|$)/.test(pathname);
     // Item 12: the full page is the chat; no floating panel over it.
-    if (isMediaPage || isMessagesPage || pathname === '/support/chat' || pathname === '/support/chat/') return null;
+    // Merchant operator surfaces carry their own support door and
+    // tenant identity; the consumer launcher overlapped merchant
+    // controls (host stand, orders) there.
+    const isMerchantOperatorPage = /^\/restaurants\/merchant(?:\/|$)/.test(pathname)
+      || /^\/restaurants\/(?:kitchen|queue|kiosk|runner|inventory|pos|screens|support)\//.test(pathname)
+      || /^\/restaurants\/[^/]+\/(?:portal|credit-reconciliation)(?:\/|$)/.test(pathname);
+    if (isMediaPage || isMessagesPage || isMerchantOperatorPage || pathname === '/support/chat' || pathname === '/support/chat/') return null;
     return <SupportWidget />;
   }
 
@@ -1034,6 +1042,7 @@ export default function App() {
                     <Route path="/delivery/operations"          element={<Guarded><LogisticsOperatorGuard><RouteErrorBoundary><DeliveryDispatchPage /></RouteErrorBoundary></LogisticsOperatorGuard></Guarded>} />
                     <Route path="/delivery/operations/tracking/:id" element={<Guarded><LogisticsOperatorGuard><RouteErrorBoundary><DeliveryTrackingOpsPage /></RouteErrorBoundary></LogisticsOperatorGuard></Guarded>} />
                     <Route path="/logistics"                  element={<Guarded><RouteErrorBoundary><LogisticsHomePage /></RouteErrorBoundary></Guarded>} />
+                    <Route path="/local-economy"              element={<Guarded><ProtectedRoute><RouteErrorBoundary><LocalEconomyPage /></RouteErrorBoundary></ProtectedRoute></Guarded>} />
                     <Route path="/logistics/login" element={<Guarded><LogisticsOperatorLoginPage /></Guarded>} />
                     <Route path="/logistics/internal/login" element={<Guarded><LegacyLogisticsLoginRedirect mode="operations" /></Guarded>} />
                     <Route path="/logistics/operations/login" element={<Guarded><LegacyLogisticsLoginRedirect mode="operations" /></Guarded>} />

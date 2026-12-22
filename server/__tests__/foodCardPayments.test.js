@@ -12,6 +12,14 @@ const webhookCtrl = require('../controllers/webhookController');
 const stripe = require('stripe');
 
 const stripeMock = stripe.__mockInstance;
+const QUOTE_ID = '00000000-0000-4000-8000-0000000000aa';
+const QUOTE_ROW = {
+  id: QUOTE_ID, restaurant_id: 1, location_id: null,
+  customer_id: '00000000-0000-4000-8000-000000000123',
+  payment_mode: 'card', total_cents: 2500, currency_code: 'USD',
+  request_fingerprint: 'f'.repeat(64), status: 'active',
+  payment_intent_id: null, expires_at: new Date(Date.now() + 900000),
+};
 const mockSendNotification = jest.fn().mockResolvedValue({ success: true });
 
 jest.mock('../services/notificationService', () => ({
@@ -123,6 +131,10 @@ describe('card payment intent', () => {
     mockQuery.mockImplementation(async (sql, params) => {
       if (/pg_try_advisory_lock/.test(sql)) return { rows: [{ locked: true }], rowCount: 1 };
       if (/pg_advisory_unlock/.test(sql)) return { rows: [{ pg_advisory_unlock: true }], rowCount: 1 };
+      if (/FROM food_order_quotes/.test(sql)) {
+        return { rows: params[0] === QUOTE_ID ? [{ ...QUOTE_ROW }] : [], rowCount: params[0] === QUOTE_ID ? 1 : 0 };
+      }
+      if (/UPDATE food_order_quotes/.test(sql)) return { rows: [], rowCount: 1 };
       if (/FROM food_card_payment_intents/.test(sql)) {
         const rows = intentStore.filter(
           (row) => row.restaurant_id === params[0] && row.idempotency_key === params[1]
@@ -150,11 +162,11 @@ describe('card payment intent', () => {
     stripeMock.paymentIntents.create.mockResolvedValue({ id: 'pi_1', client_secret: 'secret_1' });
     stripeMock.paymentIntents.retrieve.mockResolvedValue({ id: 'pi_1', client_secret: 'secret_1' });
     const app = buildFoodApp();
-    const body = { restaurantId: 1, amountCents: 2500, currency: 'USD', idempotencyKey: 'key-1' };
+    const body = { restaurantId: 1, quoteId: QUOTE_ID, amountCents: 2500, currency: 'USD', idempotencyKey: 'key-1' };
 
     const first = await request(app).post('/api/food/card-payment/intent').send(body);
     expect(first.status).toBe(201);
-    expect(first.body).toEqual({ clientSecret: 'secret_1', paymentIntentId: 'pi_1', amountCents: 2500, grossAmountCents: 2500, bonusPaidMinor: 0 });
+    expect(first.body).toEqual({ clientSecret: 'secret_1', paymentIntentId: 'pi_1', status: null, quoteId: QUOTE_ID, amountCents: 2500, grossAmountCents: 2500, bonusPaidMinor: 0 });
 
     // Destination charge to the restaurant's Connect account with the
     // platform fee from the pricing registry food rule (default 0 -> omitted).
@@ -168,7 +180,7 @@ describe('card payment intent', () => {
 
     const second = await request(app).post('/api/food/card-payment/intent').send(body);
     expect(second.status).toBe(200);
-    expect(second.body).toEqual({ clientSecret: 'secret_1', paymentIntentId: 'pi_1', amountCents: 2500, grossAmountCents: 2500, bonusPaidMinor: 0 });
+    expect(second.body).toEqual({ clientSecret: 'secret_1', paymentIntentId: 'pi_1', status: null, quoteId: QUOTE_ID, amountCents: 2500, grossAmountCents: 2500, bonusPaidMinor: 0 });
     expect(stripeMock.paymentIntents.create).toHaveBeenCalledTimes(1);
   });
 
@@ -177,12 +189,12 @@ describe('card payment intent', () => {
     const app = buildFoodApp();
     await request(app)
       .post('/api/food/card-payment/intent')
-      .send({ restaurantId: 1, amountCents: 2500, currency: 'USD', idempotencyKey: 'key-1' });
+      .send({ restaurantId: 1, quoteId: QUOTE_ID, amountCents: 2500, currency: 'USD', idempotencyKey: 'key-1' });
     const conflict = await request(app)
       .post('/api/food/card-payment/intent')
-      .send({ restaurantId: 1, amountCents: 9999, currency: 'USD', idempotencyKey: 'key-1' });
+      .send({ restaurantId: 1, quoteId: QUOTE_ID, amountCents: 9999, currency: 'USD', idempotencyKey: 'key-1' });
     expect(conflict.status).toBe(409);
-    expect(conflict.body.code).toBe('card_payment_idempotency_conflict');
+    expect(conflict.body.code).toBe('food_quote_total_mismatch');
     expect(stripeMock.paymentIntents.create).toHaveBeenCalledTimes(1);
   });
 
@@ -193,7 +205,7 @@ describe('card payment intent', () => {
 
     const res = await request(buildFoodApp())
       .post('/api/food/card-payment/intent')
-      .send({ restaurantId: 1, amountCents: 2500, currency: 'USD', idempotencyKey: 'key-bad' });
+      .send({ restaurantId: 1, quoteId: QUOTE_ID, amountCents: 2500, currency: 'USD', idempotencyKey: 'key-bad' });
 
     expect(res.status).toBe(502);
     expect(res.body.code).toBe('card_payment_intent_unavailable');
@@ -209,7 +221,7 @@ describe('card payment intent', () => {
 
     const res = await request(buildFoodApp())
       .post('/api/food/card-payment/intent')
-      .send({ restaurantId: 1, amountCents: 2500, currency: 'USD', idempotencyKey: 'key-replay-bad' });
+      .send({ restaurantId: 1, quoteId: QUOTE_ID, amountCents: 2500, currency: 'USD', idempotencyKey: 'key-replay-bad' });
 
     expect(res.status).toBe(502);
     expect(res.body.code).toBe('card_payment_intent_unavailable');
@@ -220,6 +232,7 @@ describe('card payment intent', () => {
 
   test('returns 400 when the restaurant cannot accept charges', async () => {
     mockQuery.mockImplementation(async (sql) => {
+      if (/FROM food_order_quotes/.test(sql)) return { rows: [{ ...QUOTE_ROW }], rowCount: 1 };
       if (/FROM food_restaurants/.test(sql)) {
         return {
           rows: [{ ...RESTAURANT_ROW, business_stripe_charges_enabled: false }],
@@ -231,7 +244,7 @@ describe('card payment intent', () => {
     const app = buildFoodApp();
     const res = await request(app)
       .post('/api/food/card-payment/intent')
-      .send({ restaurantId: 1, amountCents: 2500, currency: 'USD', idempotencyKey: 'key-1' });
+      .send({ restaurantId: 1, quoteId: QUOTE_ID, amountCents: 2500, currency: 'USD', idempotencyKey: 'key-1' });
     expect(res.status).toBe(400);
     expect(res.body.code).toBe('restaurant_card_payments_unavailable');
     expect(stripeMock.paymentIntents.create).not.toHaveBeenCalled();
@@ -241,7 +254,7 @@ describe('card payment intent', () => {
     mockQuery.mockResolvedValueOnce({ rows: [], rowCount: 0 });
     const res = await request(buildFoodApp())
       .post('/api/food/card-payment/intent')
-      .send({ restaurantId: 1, amountCents: 2500, currency: 'USD', idempotencyKey: 'hidden-restaurant' });
+      .send({ restaurantId: 1, quoteId: QUOTE_ID, amountCents: 2500, currency: 'USD', idempotencyKey: 'hidden-restaurant' });
 
     expect(res.status).toBe(404);
     expect(res.body.code).toBe('restaurant_not_found');

@@ -516,14 +516,22 @@ export default function MerchantHomeV2({
   const anyAccepting = truthData
     ? CHANNELS.some((channel) => truthData.channels?.[channel]?.accepting)
     : false;
+  const anyFullyReady = truthData
+    ? CHANNELS.some((channel) => truthData.channels?.[channel]?.fullyReady)
+    : false;
+  const setupBlockers = truthData
+    ? [...new Set(CHANNELS.flatMap((channel) => truthData.channels?.[channel]?.blockers || []))]
+    : [];
   const restaurantStatus = truthData?.restaurantStatus || identity.data?.status || restaurant.status;
   const heroHeadline = restaurantStatus === 'suspended'
     ? t('food.merchantHome.truth.suspended')
     : restaurantStatus !== 'active'
       ? t('food.merchantHome.truth.notLive')
-      : anyAccepting
-        ? t('food.merchantHome.truth.accepting')
-        : t('food.merchantHome.truth.notAccepting');
+      : anyAccepting && !anyFullyReady
+        ? t('food.merchantHome.truth.acceptingSetupIncomplete')
+        : anyAccepting
+          ? t('food.merchantHome.truth.accepting')
+          : t('food.merchantHome.truth.notAccepting');
   const hoursStore = truthData?.hours?.stores?.find(
     (store) => (locationId ? Number(store.locationId) === Number(locationId) : store.isOpen)
   ) || truthData?.hours?.stores?.[0];
@@ -599,6 +607,14 @@ export default function MerchantHomeV2({
                   {heroHeadline}
                 </h3>
                 <p className="mh-hero-sub">{hoursLine}</p>
+                {setupBlockers.length > 0 && (
+                  <p className="mh-hero-sub" role="status">
+                    {setupBlockers.map((blocker) => t(`food.merchantHome.truth.blockers.${blocker}`)).join(' · ')}
+                  </p>
+                )}
+                {hoursStore?.timezoneIsUtcDefault && (
+                  <p className="mh-hero-sub" role="status">{t('food.merchantHome.truth.utcDayWarning')}</p>
+                )}
               </>
             ) : (
               <SectionState t={t} status={truth.status} />
@@ -614,9 +630,11 @@ export default function MerchantHomeV2({
                 <article key={channel} className="mh-channel">
                   <div className="mh-channel-head">
                     <h4>{t(`food.merchantHome.truth.channels.${channel}`)}</h4>
-                    <span className={`mh-badge${state.accepting ? ' mh-badge--ok' : ' mh-badge--bad'}`}>
-                      {state.accepting
-                        ? t('food.merchantHome.truth.channelAccepting')
+                    <span className={`mh-badge${state.fullyReady ? ' mh-badge--ok' : ' mh-badge--bad'}`}>
+                      {state.accepting && !state.fullyReady
+                        ? t('food.merchantHome.truth.channelAcceptingSetup')
+                        : state.accepting
+                          ? t('food.merchantHome.truth.channelAccepting')
                         : state.source === 'hours_closed'
                           ? t('food.merchantHome.truth.channelClosed')
                           : state.source === 'channel_disabled'
@@ -633,6 +651,11 @@ export default function MerchantHomeV2({
                       {t('food.merchantHome.truth.partialBlocked', {
                         count: state.blockedStoreCount,
                       })}
+                    </p>
+                  )}
+                  {(state.blockers || []).length > 0 && (
+                    <p className="mh-channel-meta">
+                      {state.blockers.map((blocker) => t(`food.merchantHome.truth.blockers.${blocker}`)).join(' · ')}
                     </p>
                   )}
                   {channel === 'in_store' && state.accepting && state.anyHoursOpen === false && (
