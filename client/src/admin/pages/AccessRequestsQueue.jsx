@@ -70,9 +70,23 @@ function formatDateTime(value, locale) {
 // Appending a cursor page never duplicates a row already shown, so a
 // double-clicked Load more (or a retry of the same page) cannot render
 // the same case twice.
-function appendUnique(prev, next) {
-  const seen = new Set(prev.map((row) => String(row.id)));
-  return [...prev, ...(next || []).filter((row) => !seen.has(String(row.id)))];
+function appendUnique(prev, next, keyOf = (row) => String(row.id)) {
+  const seen = new Set(prev.map(keyOf));
+  return [...prev, ...(next || []).filter((row) => !seen.has(keyOf(row)))];
+}
+
+// D-2540 (Reviewer 851-900 second re-audit): one honest failed state
+// with retry for every reviewer section. A failed load is never a
+// dead-end message the reviewer can only escape by reloading the page.
+function LoadFailed({ t, onRetry, track }) {
+  return (
+    <div role="alert" className="space-y-2 text-sm">
+      <p className="text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+      <button type="button" onClick={onRetry} className="rounded-lg border border-gray-300 px-3 py-1.5 dark:border-gray-600" data-track={track}>
+        {t('progressiveAccess.actions.retry', { ns: NS })}
+      </button>
+    </div>
+  );
 }
 
 function formatAnswer(value) {
@@ -2263,24 +2277,34 @@ function GrantChangesSection({ t, locale }) {
   const inputCls = 'mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm text-gray-900 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
   const selectCls = 'mt-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
 
+  // D-2541: only the latest grant queue/detail response writes state,
+  // same rule as the access and provisioning queues. A slow earlier
+  // kind must never overwrite the newer one, and a cursor page never
+  // renders the same grant change twice.
+  const gcSeq = useRef(0);
+  const gcDetailSeq = useRef(0);
   const load = useCallback(async (after = null) => {
+    const seq = ++gcSeq.current;
     setLoading(true);
     setFailed(false);
     try {
       const d = await accessAPI.reviewGrantChanges({ kind, after: after || undefined, limit: 25 });
-      setItems((prev) => (after ? [...prev, ...(d.items || [])] : d.items || []));
+      if (seq !== gcSeq.current) return;
+      const keyOf = (item) => `${item.kind}:${item.grant.id}:${item.change ? item.change.id : ''}`;
+      setItems((prev) => (after ? appendUnique(prev, d.items, keyOf) : d.items || []));
       setCursor(d.nextCursor || null);
       setTotal(typeof d.total === 'number' ? d.total : null);
     } catch {
-      setFailed(true);
+      if (seq === gcSeq.current) setFailed(true);
     } finally {
-      setLoading(false);
+      if (seq === gcSeq.current) setLoading(false);
     }
   }, [kind]);
 
   useEffect(() => { load(); }, [load]);
 
   const openDetail = useCallback(async (grantId) => {
+    const seq = ++gcDetailSeq.current;
     setSelectedId(grantId);
     setDetail(null);
     setRelated(null);
@@ -2290,9 +2314,11 @@ function GrantChangesSection({ t, locale }) {
         accessAPI.reviewGrantChangeDetail(grantId),
         accessAPI.reviewRelatedAccess(grantId),
       ]);
+      if (seq !== gcDetailSeq.current) return;
       setDetail(d);
       setRelated(r);
     } catch {
+      if (seq !== gcDetailSeq.current) return;
       setSelectedId(null);
       toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
     }
@@ -2300,8 +2326,16 @@ function GrantChangesSection({ t, locale }) {
 
   const reloadDetail = useCallback(async () => {
     if (!selectedId) return;
-    try { setDetail(await accessAPI.reviewGrantChangeDetail(selectedId)); } catch { /* queue reload covers it */ }
-  }, [selectedId]);
+    const seq = ++gcDetailSeq.current;
+    try {
+      const d = await accessAPI.reviewGrantChangeDetail(selectedId);
+      if (seq === gcDetailSeq.current) setDetail(d);
+    } catch {
+      // D-2541: a failed detail reload is said out loud; the stale
+      // detail on screen must not pass for current state.
+      if (seq === gcDetailSeq.current) toast.error(t('progressiveAccess.loadFailed', { ns: NS }));
+    }
+  }, [selectedId, t]);
 
   const doGrantAction = async (action) => {
     const grant = detail?.grant;
@@ -2345,8 +2379,10 @@ function GrantChangesSection({ t, locale }) {
   const doPreview = async () => {
     if (!selectedId || busy === 'preview') return;
     setBusy('preview');
+    const seq = gcDetailSeq.current;
     try {
-      setPreview(await accessAPI.reviewRevocationPreview(selectedId));
+      const d = await accessAPI.reviewRevocationPreview(selectedId);
+      if (seq === gcDetailSeq.current) setPreview(d);
     } catch {
       toast.error(t('progressiveAccess.errors.generic', { ns: NS }));
     } finally {
@@ -2368,7 +2404,7 @@ function GrantChangesSection({ t, locale }) {
       <div className="mb-3 flex flex-wrap gap-4">
         <label className="text-sm text-gray-700 dark:text-gray-200">
           {t('progressiveAccess.admin.grantChanges.kind', { ns: NS })}
-          <select className={`${selectCls} block`} value={kind} onChange={(e) => { setKind(e.target.value); setSelectedId(null); setDetail(null); }} data-track="ui.admin.access_requests.grant_changes_kind">
+          <select className={`${selectCls} block`} value={kind} onChange={(e) => { setKind(e.target.value); setSelectedId(null); setDetail(null); setRelated(null); setPreview(null); setItems([]); setCursor(null); setTotal(null); gcDetailSeq.current += 1; }} data-track="ui.admin.access_requests.grant_changes_kind">
             {GC_KINDS.map((k) => <option key={k} value={k}>{t(`progressiveAccess.admin.grantChanges.kinds.${k}`, { ns: NS })}</option>)}
           </select>
         </label>
@@ -2600,17 +2636,24 @@ function PolicySection({ t, i18n }) {
   const [rollbackTarget, setRollbackTarget] = useState('');
   const [rollbackPlan, setRollbackPlan] = useState(null);
   const [rollbackPlans, setRollbackPlans] = useState(null);
+  const [rollbackPlansFailed, setRollbackPlansFailed] = useState(false);
   const [rollbackNote, setRollbackNote] = useState('');
   const [rollbackBusy, setRollbackBusy] = useState(false);
   const selectCls = 'mt-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
 
+  // D-2542: capability-scoped policy reads are sequence-guarded and
+  // cleared on capability change, so one capability's versions, copy,
+  // or rollback plans never render under another's name.
+  const policySeq = useRef({});
+  const nextPolicySeq = (key) => { policySeq.current[key] = (policySeq.current[key] || 0) + 1; return policySeq.current[key]; };
   const loadPolicies = useCallback(async () => {
+    const seq = nextPolicySeq('policies');
     setPoliciesFailed(false);
     try {
       const d = await accessAPI.reviewPolicyList();
-      setPolicies(d.policies || []);
+      if (seq === policySeq.current.policies) setPolicies(d.policies || []);
     } catch {
-      setPoliciesFailed(true);
+      if (seq === policySeq.current.policies) setPoliciesFailed(true);
     }
   }, []);
   useEffect(() => { loadPolicies(); }, [loadPolicies]);
@@ -2621,41 +2664,47 @@ function PolicySection({ t, i18n }) {
   const selectedPolicy = (policies || []).find((p) => p.capability === capability) || null;
 
   const loadEligibility = useCallback(async () => {
+    const seq = nextPolicySeq('eligibility');
     setEligibilityFailed(false);
     try {
       const d = await accessAPI.reviewPolicyEligibility();
-      setEligibility(d.capabilities || []);
+      if (seq === policySeq.current.eligibility) setEligibility(d.capabilities || []);
     } catch {
-      setEligibilityFailed(true);
+      if (seq === policySeq.current.eligibility) setEligibilityFailed(true);
     }
   }, []);
   const loadVersions = useCallback(async (cap) => {
     if (!cap) return;
+    const seq = nextPolicySeq('versions');
     setVersionsFailed(false);
     try {
       const d = await accessAPI.reviewPolicyVersions(cap);
-      setVersions(d);
+      if (seq === policySeq.current.versions) setVersions(d);
     } catch {
-      setVersionsFailed(true);
+      if (seq === policySeq.current.versions) setVersionsFailed(true);
     }
   }, []);
   const loadCopy = useCallback(async (cap) => {
     if (!cap) return;
+    const seq = nextPolicySeq('copy');
     setCopyFailed(false);
     try {
       const d = await accessAPI.reviewPolicyApplicantCopy(cap);
-      setCopy(d);
+      if (seq === policySeq.current.copy) setCopy(d);
     } catch {
-      setCopyFailed(true);
+      if (seq === policySeq.current.copy) setCopyFailed(true);
     }
   }, []);
   const loadRollbackPlans = useCallback(async (cap) => {
     if (!cap) return;
+    const seq = nextPolicySeq('rollbackPlans');
+    setRollbackPlansFailed(false);
     try {
       const d = await accessAPI.reviewPolicyRollbackPlans(cap);
-      setRollbackPlans(d.plans || []);
+      if (seq === policySeq.current.rollbackPlans) setRollbackPlans(d.plans || []);
     } catch {
-      setRollbackPlans([]);
+      // D-2542: a failed plans load is not "no plans saved".
+      if (seq === policySeq.current.rollbackPlans) { setRollbackPlans(null); setRollbackPlansFailed(true); }
     }
   }, []);
 
@@ -2670,6 +2719,7 @@ function PolicySection({ t, i18n }) {
   // for the selected capability; the reviewer edits the version and the
   // fields, then previews the blast radius.
   useEffect(() => {
+    setVersions(null); setCopy(null); setRollbackPlans(null); setRollbackPlan(null); setRollbackTarget('');
     if (!selectedPolicy) return;
     setPreviewVersion(selectedPolicy.version);
     setPreviewFields(selectedPolicy.form.fields.map((f) => ({ ...f })));
@@ -2778,7 +2828,7 @@ function PolicySection({ t, i18n }) {
       {tab === 'policies' && (
         <div>
           {policiesFailed ? (
-            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            <LoadFailed t={t} onRetry={() => loadPolicies()} track="ui.admin.access_requests.policy_policies_retry" />
           ) : !policies ? (
             <p className="text-sm text-gray-600" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : policies.length === 0 ? (
@@ -2897,7 +2947,7 @@ function PolicySection({ t, i18n }) {
       {tab === 'eligibility' && (
         <div>
           {eligibilityFailed ? (
-            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            <LoadFailed t={t} onRetry={() => loadEligibility()} track="ui.admin.access_requests.policy_eligibility_retry" />
           ) : !eligibility ? (
             <p className="text-sm text-gray-600" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : eligibility.length === 0 ? (
@@ -2959,7 +3009,7 @@ function PolicySection({ t, i18n }) {
             </button>
           </div>
           {versionsFailed ? (
-            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            <LoadFailed t={t} onRetry={() => loadVersions(capability)} track="ui.admin.access_requests.policy_versions_retry" />
           ) : !versions ? (
             <p className="text-sm text-gray-600" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : (versions.versions || []).length === 0 ? (
@@ -3005,7 +3055,7 @@ function PolicySection({ t, i18n }) {
             </label>
           </div>
           {copyFailed ? (
-            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            <LoadFailed t={t} onRetry={() => loadCopy(capability)} track="ui.admin.access_requests.policy_copy_retry" />
           ) : !copy ? (
             <p className="text-sm text-gray-600" role="status">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : (
@@ -3106,6 +3156,9 @@ function PolicySection({ t, i18n }) {
               </div>
             </div>
           )}
+          {rollbackPlansFailed && (
+            <LoadFailed t={t} onRetry={() => loadRollbackPlans(capability)} track="ui.admin.access_requests.policy_rollback_plans_retry" />
+          )}
           {(rollbackPlans || []).length > 0 && (
             <div>
               <p className="text-xs font-semibold text-gray-700 dark:text-gray-200">{t('progressiveAccess.admin.policy.rollback.plans', { ns: NS })}</p>
@@ -3168,31 +3221,26 @@ function ReportsSection({ t, i18n }) {
   const selectCls = 'mt-1 rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100';
   const locale = i18n.language || 'en';
 
-  const loadQueueAge = useCallback(async () => {
-    setQueueAgeFailed(false);
-    try { setQueueAge(await accessAPI.reviewQueueAge()); }
-    catch { setQueueAgeFailed(true); }
+  // D-2543: report reads are sequence-guarded per report, so a slow
+  // earlier period (or a retry racing a tab revisit) never overwrites
+  // the newer report the reviewer is looking at.
+  const reportSeq = useRef({});
+  const guardedReport = useCallback(async (key, load, setData, setFailed) => {
+    const seq = (reportSeq.current[key] || 0) + 1;
+    reportSeq.current[key] = seq;
+    setFailed(false);
+    try {
+      const d = await load();
+      if (seq === reportSeq.current[key]) setData(d);
+    } catch {
+      if (seq === reportSeq.current[key]) setFailed(true);
+    }
   }, []);
-  const loadVolume = useCallback(async (days) => {
-    setVolumeFailed(false);
-    try { setVolume(await accessAPI.reviewDecisionVolume(days)); }
-    catch { setVolumeFailed(true); }
-  }, []);
-  const loadPendingInfo = useCallback(async () => {
-    setPendingInfoFailed(false);
-    try { setPendingInfo(await accessAPI.reviewPendingInformation()); }
-    catch { setPendingInfoFailed(true); }
-  }, []);
-  const loadDelay = useCallback(async () => {
-    setDelayFailed(false);
-    try { setDelay(await accessAPI.reviewProvisioningDelay()); }
-    catch { setDelayFailed(true); }
-  }, []);
-  const loadSamples = useCallback(async () => {
-    setSamplesFailed(false);
-    try { setSamples(await accessAPI.reviewListQualitySamples({})); }
-    catch { setSamplesFailed(true); }
-  }, []);
+  const loadQueueAge = useCallback(() => guardedReport('queueAge', () => accessAPI.reviewQueueAge(), setQueueAge, setQueueAgeFailed), [guardedReport]);
+  const loadVolume = useCallback((days) => guardedReport('volume', () => accessAPI.reviewDecisionVolume(days), setVolume, setVolumeFailed), [guardedReport]);
+  const loadPendingInfo = useCallback(() => guardedReport('pendingInfo', () => accessAPI.reviewPendingInformation(), setPendingInfo, setPendingInfoFailed), [guardedReport]);
+  const loadDelay = useCallback(() => guardedReport('delay', () => accessAPI.reviewProvisioningDelay(), setDelay, setDelayFailed), [guardedReport]);
+  const loadSamples = useCallback(() => guardedReport('samples', () => accessAPI.reviewListQualitySamples({}), setSamples, setSamplesFailed), [guardedReport]);
 
   useEffect(() => { loadQueueAge(); }, [loadQueueAge]);
   useEffect(() => {
@@ -3258,7 +3306,7 @@ function ReportsSection({ t, i18n }) {
       {tab === 'queueAge' && (
         <div>
           {queueAgeFailed ? (
-            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            <LoadFailed t={t} onRetry={() => loadQueueAge()} track="ui.admin.access_requests.reports_queue_age_retry" />
           ) : !queueAge ? (
             <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : (
@@ -3362,14 +3410,14 @@ function ReportsSection({ t, i18n }) {
         <div>
           <label className="text-sm text-gray-700 dark:text-gray-200">
             {t('progressiveAccess.admin.reports.volume.period', { ns: NS })}
-            <select value={volumeDays} onChange={(e) => setVolumeDays(Number(e.target.value))} className={selectCls} data-track="ui.admin.access_requests.reports_volume_period">
+            <select value={volumeDays} onChange={(e) => { setVolume(null); setVolumeDays(Number(e.target.value)); }} className={selectCls} data-track="ui.admin.access_requests.reports_volume_period">
               {VOLUME_PERIODS.map((d) => (
                 <option key={d} value={d}>{d}</option>
               ))}
             </select>
           </label>
           {volumeFailed ? (
-            <p role="alert" className="mt-3 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            <LoadFailed t={t} onRetry={() => loadVolume(volumeDays)} track="ui.admin.access_requests.reports_volume_retry" />
           ) : !volume ? (
             <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : (
@@ -3411,7 +3459,7 @@ function ReportsSection({ t, i18n }) {
       {tab === 'pendingInformation' && (
         <div>
           {pendingInfoFailed ? (
-            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            <LoadFailed t={t} onRetry={() => loadPendingInfo()} track="ui.admin.access_requests.reports_pending_retry" />
           ) : !pendingInfo ? (
             <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : (
@@ -3458,7 +3506,7 @@ function ReportsSection({ t, i18n }) {
       {tab === 'provisioningDelay' && (
         <div>
           {delayFailed ? (
-            <p role="alert" className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            <LoadFailed t={t} onRetry={() => loadDelay()} track="ui.admin.access_requests.reports_delay_retry" />
           ) : !delay ? (
             <p className="text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : (
@@ -3519,7 +3567,7 @@ function ReportsSection({ t, i18n }) {
             </p>
           )}
           {samplesFailed ? (
-            <p role="alert" className="mt-3 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loadFailed', { ns: NS })}</p>
+            <LoadFailed t={t} onRetry={() => loadSamples()} track="ui.admin.access_requests.reports_samples_retry" />
           ) : !samples ? (
             <p className="mt-3 text-sm text-gray-600 dark:text-gray-300">{t('progressiveAccess.loading', { ns: NS })}</p>
           ) : latestSamples.length === 0 ? (
