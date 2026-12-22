@@ -19,7 +19,7 @@ const EMAIL = /[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,
 const E164 = /\+\d[\d\s-]{6,16}\d/g;
 const NANP = /\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/g;
 const LONG_DIGITS = /\b\d{15,19}\b/g;
-// Spec section 11 (D-2504): a JWT-shaped string anywhere in a log line
+// Spec section 11 (D-2510): a JWT-shaped string anywhere in a log line
 // is a bearer credential, whatever key it arrived under.
 const JWT_SHAPED = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
 // Connection strings with embedded passwords (postgres/redis/amqp...).

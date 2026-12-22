@@ -19,7 +19,7 @@ COOLIFY_CONTAINER="${COOLIFY_CONTAINER:-coolify}"
 CLOUDFLARE_TOKEN_FILE="${CLOUDFLARE_TOKEN_FILE:-/Users/oxsteed/Library/Application Support/OxSteed/cloudflared/tunnel.token}"
 RETENTION_DAYS="${RETENTION_DAYS:-30}"
 BACKUP_MIRROR_ROOT="${BACKUP_MIRROR_ROOT:-}"
-# Encryption Phase 3 (spec section 10, D-2505): asymmetric snapshot
+# Encryption Phase 3 (spec section 10, D-2511): asymmetric snapshot
 # encryption. The production host holds only age public recipients
 # (encrypt-only); the private key custody is Emile's and never touches
 # this host. Data artifacts and the secrets bundle (Coolify env/storage

@@ -9,18 +9,18 @@
    "760_job_edit_scale_foundation.sql: CREATE TABLE public.job_revisions_default without column list (PARTITION OF job_revisions DEFAULT...); columns unknown to inventory"
   ],
   "summary": {
-   "tables": 1649,
-   "columns": 20344,
+   "tables": 1652,
+   "columns": 20389,
    "jsonbColumns": 548,
    "byClass": {
-    "O1": 14458,
-    "S1": 305,
+    "O1": 14501,
+    "S1": 307,
     "S3": 4492,
     "S2": 1089
    },
    "byProtection": {
-    "plaintext-justified": 14458,
-    "encrypted": 33,
+    "plaintext-justified": 14501,
+    "encrypted": 35,
     "plaintext-debt": 5628,
     "hashed": 222,
     "never-stored": 3
@@ -43496,7 +43496,7 @@
    "plate": [
     "S2",
     "plaintext-debt",
-    "phase2-identity-tax: legacy plaintext dual-read only; new writes use plate_encrypted + plate_blind_index + plate_last4 (D-2501), sweeper nulls this column, drop after zero-plaintext proof"
+    "phase2-identity-tax: legacy plaintext dual-read only; new writes use plate_encrypted + plate_blind_index + plate_last4 (D-2507), sweeper nulls this column, drop after zero-plaintext proof"
    ],
    "plate_blind_index": [
     "S2",
@@ -60101,6 +60101,11 @@
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
+   "quantity": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
    "reason_ciphertext": [
     "S1",
     "encrypted",
@@ -60267,6 +60272,11 @@
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ],
+   "milestone_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
    "offering_id": [
     "O1",
     "plaintext-justified",
@@ -60380,6 +60390,155 @@
     "Row identifier or foreign key needed for joins and references; carries no user content."
    ]
   },
+  "public.le_contract_milestones": {
+   "amount_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "charge_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "confirmed_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "detail_ciphertext": [
+    "S1",
+    "encrypted",
+    "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
+   ],
+   "due_on": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "facility_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "idempotency_key": [
+    "O1",
+    "plaintext-justified",
+    "Service-generated deduplication key; carries no user content."
+   ],
+   "offering_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "subsidy_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "user_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ]
+  },
+  "public.le_emergency_alerts": {
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by": [
+    "O1",
+    "plaintext-justified",
+    "Actor user foreign key needed for audit attribution; carries no user content."
+   ],
+   "detail_ciphertext": [
+    "S1",
+    "encrypted",
+    "v2 envelope via utils/encryption; legacy v1 swept by rotation sweeper"
+   ],
+   "ends_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "facility_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "kind": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "operator_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "severity": [
+    "O1",
+    "plaintext-justified",
+    "Closed severity enum (info/warning/critical), check-constrained; not user content."
+   ],
+   "starts_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "title": [
+    "O1",
+    "plaintext-justified",
+    "Public-by-design emergency alert headline published to invited residents of the town."
+   ],
+   "town_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
   "public.le_facilities": {
    "capacity": [
     "O1",
@@ -60440,6 +60599,78 @@
     "O1",
     "plaintext-justified",
     "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "updated_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ]
+  },
+  "public.le_market_prices": {
+   "created_at": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "created_by": [
+    "O1",
+    "plaintext-justified",
+    "Actor user foreign key needed for audit attribution; carries no user content."
+   ],
+   "currency_code": [
+    "O1",
+    "plaintext-justified",
+    "Currency/locale/country code needed for formatting and jurisdiction rules."
+   ],
+   "effective_from": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "effective_to": [
+    "O1",
+    "plaintext-justified",
+    "Operational timestamp needed for ordering, expiry, and audit sequencing."
+   ],
+   "facility_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "item_code": [
+    "O1",
+    "plaintext-justified",
+    "Operator catalog item code; carries no user content."
+   ],
+   "name": [
+    "O1",
+    "plaintext-justified",
+    "Public-by-design market price display name in the service directory."
+   ],
+   "price_minor": [
+    "O1",
+    "plaintext-justified",
+    "Ledger amount/balance/rate needed for money math under integrity protection; people and destinations around it are S2."
+   ],
+   "status": [
+    "O1",
+    "plaintext-justified",
+    "Workflow status/enum needed for state machines and filtering; not user content."
+   ],
+   "town_id": [
+    "O1",
+    "plaintext-justified",
+    "Row identifier or foreign key needed for joins and references; carries no user content."
+   ],
+   "unit_kind": [
+    "O1",
+    "plaintext-justified",
+    "Closed-ish unit label (item/kg/bag) needed to render the published price; not user content."
    ],
    "updated_at": [
     "O1",
@@ -111073,7 +111304,7 @@
    "detail": [
     "S3",
     "plaintext-debt",
-    "phase-jsonb: writer encrypts S2/S3 values per value and fails closed on S1/unknown keys (D-2502); legacy rows dual-read until the JSONB sweep converts them",
+    "phase-jsonb: writer encrypts S2/S3 values per value and fails closed on S1/unknown keys (D-2508); legacy rows dual-read until the JSONB sweep converts them",
     {
      "jsonb": true,
      "keyPathStatus": "unclassified-pending-jsonb-phase"
@@ -111475,7 +111706,7 @@
    "birth_year": [
     "S2",
     "plaintext-debt",
-    "phase2-identity-tax: legacy plaintext dual-read only; new writes use birth_year_encrypted (D-2501), sweeper nulls this column, drop after zero-plaintext proof"
+    "phase2-identity-tax: legacy plaintext dual-read only; new writes use birth_year_encrypted (D-2507), sweeper nulls this column, drop after zero-plaintext proof"
    ],
    "birth_year_encrypted": [
     "S1",
@@ -111885,7 +112116,7 @@
    "signature_data": [
     "S2",
     "plaintext-debt",
-    "phase2-identity-tax: legacy plaintext dual-read only; new writes use signature_data_encrypted (D-2501), sweeper nulls this column, drop after zero-plaintext proof"
+    "phase2-identity-tax: legacy plaintext dual-read only; new writes use signature_data_encrypted (D-2507), sweeper nulls this column, drop after zero-plaintext proof"
    ],
    "signature_data_encrypted": [
     "S1",
@@ -112407,7 +112638,7 @@
    "decider_signature_data": [
     "S2",
     "plaintext-debt",
-    "phase2-identity-tax: legacy plaintext dual-read only; new writes use decider_signature_data_encrypted (D-2501), sweeper nulls this column, drop after zero-plaintext proof"
+    "phase2-identity-tax: legacy plaintext dual-read only; new writes use decider_signature_data_encrypted (D-2507), sweeper nulls this column, drop after zero-plaintext proof"
    ],
    "decider_signature_data_encrypted": [
     "S1",
@@ -112446,7 +112677,7 @@
    "proposer_signature_data": [
     "S2",
     "plaintext-debt",
-    "phase2-identity-tax: legacy plaintext dual-read only; new writes use proposer_signature_data_encrypted (D-2501), sweeper nulls this column, drop after zero-plaintext proof"
+    "phase2-identity-tax: legacy plaintext dual-read only; new writes use proposer_signature_data_encrypted (D-2507), sweeper nulls this column, drop after zero-plaintext proof"
    ],
    "proposer_signature_data_encrypted": [
     "S1",
@@ -112567,7 +112798,7 @@
    "signature_data": [
     "S2",
     "plaintext-debt",
-    "phase2-identity-tax: legacy plaintext dual-read only; new writes use signature_data_encrypted (D-2501), sweeper nulls this column, drop after zero-plaintext proof"
+    "phase2-identity-tax: legacy plaintext dual-read only; new writes use signature_data_encrypted (D-2507), sweeper nulls this column, drop after zero-plaintext proof"
    ],
    "signature_data_encrypted": [
     "S1",

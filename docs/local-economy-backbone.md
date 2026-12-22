@@ -56,6 +56,52 @@ Decisions (flippable):
   tracking routes on purpose; tracking health/utility use would leak
   exactly what invite-only unseen protects.
 
+## P2 (this build, D-2501..D-2505)
+
+Housing/construction, agriculture/food system, safety/emergency and
+social/civic compose the P1 primitives; three new shared primitives join
+them: ContractMilestone, EmergencyAlert and market prices (migration
+`20261222194500_local_economy_p2.sql`). Same invite-only unseen feature,
+orderable-only projection, tenant identity, five locales and
+cash-attested settlement; nothing seeds a town, facility, price or alert.
+
+- Housing/construction: rent charges, maintenance/inspection tickets,
+  materials orders reserving stock by quantity, construction milestones.
+- Agriculture: farm inputs and group buy reserving stock by quantity,
+  produce buyer-contract milestones, storage slot booking, published
+  market prices (active, in-window, verified operator only).
+- Safety/emergency: incident/safety-hazard/missing-person tickets,
+  shelter capacity-slot booking, operator/admin emergency alerts
+  (draft hidden, active in-window only, public title, encrypted detail).
+  No vigilante workflow: only the verified facility operator or an
+  admin publishes or resolves an alert.
+- Social/civic: community events, hall booking, volunteer shifts and
+  permit applications on capacity slots; faith/plaza/sports facilities
+  are directory facilities like any other.
+
+Decisions (flippable):
+
+- D-2501: P2 ships default ON in code inside the same invite-only
+  unseen `localEconomy` surface (D-2496); graduation stays a
+  control-state act per market. Stock-backed kinds (materials, farm
+  inputs, group buy) join pharmacy in the orderable stock projection
+  and reserve quantity atomically, restored on cancel.
+- D-2502: milestone money fails closed. Proposing, approving and
+  completing a construction/produce milestone creates no obligation;
+  only the resident confirming operator-completed work creates the
+  charge (amount + subsidy snapshot, idempotent), settled by the P1
+  exact-amount cash attestation. No escrow rail moves in P2.
+- D-2503: safety, shelter and volunteer flows never create charges,
+  and alerts publish only from a verified operator or admin; alert
+  narrative is encrypted to its creator, the headline is the public
+  directory field.
+- D-2504: market prices are published data, never invented: active,
+  in-window, town active/emergency, facility-backed prices only from
+  an open facility with a verified operator.
+- D-2505: domain (utility/health/education/housing/agriculture/
+  safety/civic) is a server projection on every offering, so the
+  resident filter cannot drift from the registry kinds.
+
 ## Deletions
 
 - Hardcoded town/service lists for these domains: none are introduced;
@@ -65,6 +111,15 @@ Decisions (flippable):
   education: replaced by the shared primitives above.
 - No legacy surface is removed in P1 because none of these domains had
   a live OxSteed surface; P2/P3 deletions are named in their phases.
+- P2 deletes, as the shapes for these domains: the job-only
+  construction flow (replaced by materials stock + contract
+  milestones), retail-only food (farm inputs, group buy, storage,
+  produce contracts, market prices), support-only emergencies
+  (incident tickets, shelter slots, published alerts) and event-only
+  civic pages (events, hall, volunteer and permits on the same
+  capacity-slot primitive). No legacy code surface existed for these
+  domains, so the deletion is of shape, recorded here; no file is
+  removed.
 
 ## Gates
 
@@ -87,8 +142,6 @@ Decisions (flippable):
 
 ## Flagged P2/P3 (not built here)
 
-- P2: housing/construction, agriculture/food system, safety/emergency,
-  social/civic. Each composes the P1 primitives and names its deletions.
 - P3: elder/disability/funeral, local government/NGO partner portal,
   disaster/offline depth, Android customer/operator parity.
 - Settlement rails (Credit/card/station cash-in) behind `le_charges`;

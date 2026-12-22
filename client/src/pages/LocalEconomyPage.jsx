@@ -6,26 +6,43 @@ import TenantIdentity, { PoweredByOxSteed } from '../components/TenantIdentity';
 import { moneyMinor } from '../lib/moneyExact';
 import './LocalEconomyPage.css';
 
-// Local Economy Backbone P1 (D-2496..D-2500). Invite-only unseen via the
+// Local Economy Backbone P1+P2 (D-2496..D-2505). Invite-only unseen via the
 // localEconomy feature gate; this page only ever renders orderable
 // services the server projects. Tenant identity leads every facility
 // card: operator name first, facility second, small Powered by OxSteed
 // footer. Loading, error and empty are distinct states; an error never
 // renders as an empty town.
+const DOMAINS = ['utility', 'health', 'education', 'housing', 'agriculture', 'safety', 'civic'];
+const TICKET_KINDS = [
+  'outage', 'leak', 'meter_fault', 'billing', 'connection', 'maintenance',
+  'inspection', 'safety_hazard', 'incident', 'missing_person', 'permit', 'other',
+];
+const TICKET_OFFERINGS = ['utility_ticket', 'housing_maintenance', 'incident_report'];
+const MILESTONE_OFFERINGS = ['construction_project', 'produce_contract'];
+const STOCK_OFFERINGS = ['pharmacy_order', 'materials_order', 'farm_input', 'group_buy'];
+const ALERT_KINDS = [
+  'weather', 'fire', 'flood', 'security', 'health', 'outage',
+  'missing_person', 'shelter_open', 'other',
+];
+
 export default function LocalEconomyPage() {
   const { t, i18n } = useTranslation();
   const [state, setState] = useState({ phase: 'loading' });
   const [townId, setTownId] = useState('');
+  const [domain, setDomain] = useState('');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [selected, setSelected] = useState(null);
   const [slots, setSlots] = useState([]);
   const [form, setForm] = useState({});
+  const [alertForm, setAlertForm] = useState({ kind: 'weather', severity: 'info', status: 'draft' });
+  const [priceForm, setPriceForm] = useState({ status: 'draft' });
 
   const load = useCallback(async () => {
     setState({ phase: 'loading' });
     try {
-      const [towns, directory, appointments, tickets, accounts, charges, operator] = await Promise.all([
+      const [towns, directory, appointments, tickets, accounts, charges, operator,
+        alerts, marketPrices, milestones] = await Promise.all([
         api.get('/local-economy/towns').then((r) => r.data.items || []),
         api.get('/local-economy/directory').then((r) => r.data.items || []),
         api.get('/local-economy/me/appointments').then((r) => r.data.items || []),
@@ -33,9 +50,13 @@ export default function LocalEconomyPage() {
         api.get('/local-economy/me/meter-accounts').then((r) => r.data.items || []),
         api.get('/local-economy/me/charges').then((r) => r.data.items || []),
         api.get('/local-economy/operator/overview').then((r) => r.data),
+        api.get('/local-economy/alerts').then((r) => r.data.items || []),
+        api.get('/local-economy/market-prices').then((r) => r.data.items || []),
+        api.get('/local-economy/me/milestones').then((r) => r.data.items || []),
       ]);
       setState({
         phase: 'ready', towns, directory, appointments, tickets, accounts, charges, operator,
+        alerts, marketPrices, milestones,
       });
     } catch {
       setState({ phase: 'error' });
@@ -79,19 +100,30 @@ export default function LocalEconomyPage() {
         meterRef: form.meterRef || '',
         idempotencyKey: key,
       }), 'localEconomy.accountSuccess');
-    } else if (selected.kind === 'utility_ticket') {
+    } else if (TICKET_OFFERINGS.includes(selected.kind)) {
       run(() => api.post('/local-economy/tickets', {
         facilityId: selected.facility.id,
         offeringId: selected.offeringId,
         kind: form.ticketKind || 'other',
+        priority: selected.kind === 'incident_report' ? 'urgent' : 'normal',
         detail: form.detail || '',
         idempotencyKey: key,
       }), 'localEconomy.ticketSuccess');
+    } else if (MILESTONE_OFFERINGS.includes(selected.kind)) {
+      run(() => api.post('/local-economy/milestones', {
+        offeringId: selected.offeringId,
+        amountMinor: Number(form.amountMinor),
+        detail: form.detail || '',
+        dueOn: form.dueOn || undefined,
+        idempotencyKey: key,
+      }), 'localEconomy.milestoneSuccess');
     } else {
       run(() => api.post('/local-economy/appointments', {
         offeringId: selected.offeringId,
         slotId: form.slotId || undefined,
         consent: Boolean(form.consent),
+        quantity: STOCK_OFFERINGS.includes(selected.kind)
+          ? Number(form.quantity || 1) : undefined,
         reason: form.reason || '',
         idempotencyKey: key,
       }), 'localEconomy.bookSuccess');
@@ -126,9 +158,9 @@ export default function LocalEconomyPage() {
     );
   }
 
-  const directory = townId
-    ? state.directory.filter((item) => item.town.id === townId)
-    : state.directory;
+  const directory = state.directory.filter((item) => (
+    (!townId || item.town.id === townId) && (!domain || item.domain === domain)
+  ));
   const operator = state.operator || { operators: [] };
 
   return (
@@ -138,6 +170,45 @@ export default function LocalEconomyPage() {
         <p>{t('localEconomy.subtitle')}</p>
         {notice && <p role="status" className="le-notice">{notice}</p>}
         {error && <p role="alert" className="le-error">{error}</p>}
+
+        {state.alerts.length > 0 && (
+          <section aria-label={t('localEconomy.alerts')}>
+            <h2>{t('localEconomy.alerts')}</h2>
+            <ul className="le-list">
+              {state.alerts.map((alert) => (
+                <li key={alert.id} className="le-card" role="alert">
+                  <p>
+                    {t(`localEconomy.severity_${alert.severity}`)}
+                    {' · '}{t(`localEconomy.alert_${alert.kind}`)}
+                    {' · '}<bdi>{alert.townName}</bdi>
+                    {alert.facilityName && <> {' · '} <bdi>{alert.facilityName}</bdi></>}
+                  </p>
+                  <p><bdi>{alert.title}</bdi></p>
+                  {alert.operatorName && <p><bdi>{alert.operatorName}</bdi></p>}
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
+
+        {state.marketPrices.length > 0 && (
+          <section aria-label={t('localEconomy.marketPrices')}>
+            <h2>{t('localEconomy.marketPrices')}</h2>
+            <ul className="le-list">
+              {state.marketPrices.map((price) => (
+                <li key={price.id} className="le-row">
+                  <span>
+                    <bdi>{price.name}</bdi>
+                    {' · '}{money(price.priceMinor, price.currencyCode)}
+                    {' / '}<bdi>{price.unitKind}</bdi>
+                    {' · '}<bdi>{price.townName}</bdi>
+                    {price.facilityName && <> {' · '} <bdi>{price.facilityName}</bdi></>}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
 
         <section aria-label={t('localEconomy.services')}>
           <h2>{t('localEconomy.services')}</h2>
@@ -154,6 +225,17 @@ export default function LocalEconomyPage() {
               </select>
             </label>
           )}
+          <label className="le-field">
+            {t('localEconomy.domain')}
+            <select value={domain} onChange={(e) => setDomain(e.target.value)}>
+              <option value="">{t('localEconomy.domain_all')}</option>
+              {DOMAINS.map((value) => (
+                <option key={value} value={value}>
+                  {t(`localEconomy.domain_${value}`)}
+                </option>
+              ))}
+            </select>
+          </label>
           {directory.length === 0 ? (
             <div className="le-card">
               <h3>{t('localEconomy.emptyTitle')}</h3>
@@ -188,9 +270,11 @@ export default function LocalEconomyPage() {
                   >
                     {item.kind === 'utility_account'
                       ? t('localEconomy.requestAccount')
-                      : item.kind === 'utility_ticket'
+                      : TICKET_OFFERINGS.includes(item.kind)
                         ? t('localEconomy.openTicket')
-                        : t('localEconomy.book')}
+                        : MILESTONE_OFFERINGS.includes(item.kind)
+                          ? t('localEconomy.proposeMilestone')
+                          : t('localEconomy.book')}
                   </button>
                 </li>
               ))}
@@ -231,7 +315,7 @@ export default function LocalEconomyPage() {
                   </label>
                 </>
               )}
-              {selected.kind === 'utility_ticket' && (
+              {TICKET_OFFERINGS.includes(selected.kind) && (
                 <>
                   <label className="le-field">
                     {t('localEconomy.kind')}
@@ -239,7 +323,7 @@ export default function LocalEconomyPage() {
                       value={form.ticketKind || 'other'}
                       onChange={(e) => setForm({ ...form, ticketKind: e.target.value })}
                     >
-                      {['outage', 'leak', 'meter_fault', 'billing', 'connection', 'other'].map((kind) => (
+                      {TICKET_KINDS.map((kind) => (
                         <option key={kind} value={kind}>
                           {t(`localEconomy.ticket_${kind}`)}
                         </option>
@@ -255,7 +339,35 @@ export default function LocalEconomyPage() {
                   </label>
                 </>
               )}
-              {!['utility_account', 'utility_ticket'].includes(selected.kind) && (
+              {MILESTONE_OFFERINGS.includes(selected.kind) && (
+                <>
+                  <p>{t('localEconomy.milestoneNote')}</p>
+                  <label className="le-field">
+                    {t('localEconomy.amount')}
+                    <input
+                      inputMode="numeric"
+                      value={form.amountMinor || ''}
+                      onChange={(e) => setForm({ ...form, amountMinor: e.target.value })}
+                    />
+                  </label>
+                  <label className="le-field">
+                    {t('localEconomy.dueOn')}
+                    <input
+                      type="date"
+                      value={form.dueOn || ''}
+                      onChange={(e) => setForm({ ...form, dueOn: e.target.value })}
+                    />
+                  </label>
+                  <label className="le-field">
+                    {t('localEconomy.detail')}
+                    <textarea
+                      value={form.detail || ''}
+                      onChange={(e) => setForm({ ...form, detail: e.target.value })}
+                    />
+                  </label>
+                </>
+              )}
+              {!['utility_account', ...TICKET_OFFERINGS, ...MILESTONE_OFFERINGS].includes(selected.kind) && (
                 <>
                   {selected.requiresAppointment && (
                     <label className="le-field">
@@ -272,6 +384,16 @@ export default function LocalEconomyPage() {
                         ))}
                       </select>
                       {slots.length === 0 && <span>{t('localEconomy.noSlots')}</span>}
+                    </label>
+                  )}
+                  {STOCK_OFFERINGS.includes(selected.kind) && (
+                    <label className="le-field">
+                      {t('localEconomy.quantity')}
+                      <input
+                        inputMode="numeric"
+                        value={form.quantity || '1'}
+                        onChange={(e) => setForm({ ...form, quantity: e.target.value })}
+                      />
                     </label>
                   )}
                   <label className="le-field">
@@ -381,6 +503,48 @@ export default function LocalEconomyPage() {
           </ul>
         </section>
 
+        <section aria-label={t('localEconomy.milestones')}>
+          <h2>{t('localEconomy.milestones')}</h2>
+          <p>{t('localEconomy.milestoneNote')}</p>
+          <ul className="le-list">
+            {state.milestones.map((item) => (
+              <li key={item.id} className="le-row">
+                <span>
+                  {money(item.amountMinor, item.currencyCode)}
+                  {' · '}{statusLabel(item.status)}
+                  {item.dueOn && <> {' · '} {t('localEconomy.dueOn')}: {item.dueOn}</>}
+                </span>
+                <span className="le-actions">
+                  {item.status === 'completed' && (
+                    <button
+                      type="button"
+                      className="le-button"
+                      onClick={() => run(
+                        () => api.post(`/local-economy/milestones/${item.id}/confirm`),
+                        'localEconomy.milestoneConfirmed',
+                      )}
+                    >
+                      {t('localEconomy.confirmWork')}
+                    </button>
+                  )}
+                  {['proposed', 'approved'].includes(item.status) && (
+                    <button
+                      type="button"
+                      className="le-button le-button-secondary"
+                      onClick={() => run(
+                        () => api.post(`/local-economy/milestones/${item.id}/cancel`),
+                        'localEconomy.cancelSuccess',
+                      )}
+                    >
+                      {t('localEconomy.cancel')}
+                    </button>
+                  )}
+                </span>
+              </li>
+            ))}
+          </ul>
+        </section>
+
         {operator.operators?.length > 0 && (
           <section aria-label={t('localEconomy.operatorWorkspace')}>
             <h2>{t('localEconomy.operatorWorkspace')}</h2>
@@ -447,6 +611,228 @@ export default function LocalEconomyPage() {
                 </li>
               ))}
             </ul>
+            <h3>{t('localEconomy.milestones')}</h3>
+            <ul className="le-list">
+              {(operator.milestones || []).map((item) => (
+                <li key={item.id} className="le-row">
+                  <span>
+                    {money(item.amountMinor, item.currencyCode)}
+                    {' · '}{statusLabel(item.status)}
+                  </span>
+                  <span className="le-actions">
+                    {item.status === 'proposed' && (
+                      <>
+                        <button
+                          type="button" className="le-button le-button-secondary"
+                          onClick={() => run(
+                            () => api.post(`/local-economy/operator/milestones/${item.id}/status`, { status: 'approved' }),
+                            'localEconomy.saved',
+                          )}
+                        >
+                          {t('localEconomy.approve')}
+                        </button>
+                        <button
+                          type="button" className="le-button le-button-secondary"
+                          onClick={() => run(
+                            () => api.post(`/local-economy/operator/milestones/${item.id}/status`, { status: 'rejected' }),
+                            'localEconomy.saved',
+                          )}
+                        >
+                          {t('localEconomy.reject')}
+                        </button>
+                      </>
+                    )}
+                    {item.status === 'approved' && (
+                      <button
+                        type="button" className="le-button le-button-secondary"
+                        onClick={() => run(
+                          () => api.post(`/local-economy/operator/milestones/${item.id}/status`, { status: 'in_progress' }),
+                          'localEconomy.saved',
+                        )}
+                      >
+                        {t('localEconomy.startWork')}
+                      </button>
+                    )}
+                    {item.status === 'in_progress' && (
+                      <button
+                        type="button" className="le-button le-button-secondary"
+                        onClick={() => run(
+                          () => api.post(`/local-economy/operator/milestones/${item.id}/status`, { status: 'completed' }),
+                          'localEconomy.saved',
+                        )}
+                      >
+                        {t('localEconomy.complete')}
+                      </button>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            <h3>{t('localEconomy.activeAlerts')}</h3>
+            <ul className="le-list">
+              {(operator.alerts || []).map((item) => (
+                <li key={item.id} className="le-row">
+                  <span>
+                    {t(`localEconomy.severity_${item.severity}`)}
+                    {' · '}<bdi>{item.title}</bdi>
+                    {' · '}{statusLabel(item.status)}
+                  </span>
+                  {item.status === 'active' && (
+                    <button
+                      type="button" className="le-button le-button-secondary"
+                      onClick={() => run(
+                        () => api.post(`/local-economy/operator/alerts/${item.id}/resolve`),
+                        'localEconomy.saved',
+                      )}
+                    >
+                      {t('localEconomy.resolve')}
+                    </button>
+                  )}
+                </li>
+              ))}
+            </ul>
+            <h3>{t('localEconomy.createAlert')}</h3>
+            <div className="le-form">
+              <label className="le-field">
+                {t('localEconomy.facility')}
+                <select
+                  value={alertForm.facilityId || ''}
+                  onChange={(e) => setAlertForm({ ...alertForm, facilityId: e.target.value })}
+                >
+                  <option value="">{t('localEconomy.facility')}</option>
+                  {operator.facilities.map((facility) => (
+                    <option key={facility.id} value={facility.id}>{facility.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="le-field">
+                {t('localEconomy.titleField')}
+                <input
+                  value={alertForm.title || ''}
+                  onChange={(e) => setAlertForm({ ...alertForm, title: e.target.value })}
+                />
+              </label>
+              <label className="le-field">
+                {t('localEconomy.alertKind')}
+                <select
+                  value={alertForm.kind}
+                  onChange={(e) => setAlertForm({ ...alertForm, kind: e.target.value })}
+                >
+                  {ALERT_KINDS.map((kind) => (
+                    <option key={kind} value={kind}>{t(`localEconomy.alert_${kind}`)}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="le-field">
+                {t('localEconomy.severity')}
+                <select
+                  value={alertForm.severity}
+                  onChange={(e) => setAlertForm({ ...alertForm, severity: e.target.value })}
+                >
+                  {['info', 'warning', 'critical'].map((value) => (
+                    <option key={value} value={value}>{t(`localEconomy.severity_${value}`)}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="le-field">
+                {t('localEconomy.status')}
+                <select
+                  value={alertForm.status}
+                  onChange={(e) => setAlertForm({ ...alertForm, status: e.target.value })}
+                >
+                  {['draft', 'active'].map((value) => (
+                    <option key={value} value={value}>{statusLabel(value)}</option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button" className="le-button"
+                disabled={!alertForm.facilityId || !(alertForm.title || '').trim()}
+                onClick={() => run(
+                  () => api.post('/local-economy/operator/alerts', alertForm),
+                  'localEconomy.saved',
+                )}
+              >
+                {t('localEconomy.create')}
+              </button>
+            </div>
+            <h3>{t('localEconomy.createMarketPrice')}</h3>
+            <div className="le-form">
+              <label className="le-field">
+                {t('localEconomy.facility')}
+                <select
+                  value={priceForm.facilityId || ''}
+                  onChange={(e) => setPriceForm({ ...priceForm, facilityId: e.target.value })}
+                >
+                  <option value="">{t('localEconomy.facility')}</option>
+                  {operator.facilities.map((facility) => (
+                    <option key={facility.id} value={facility.id}>{facility.name}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="le-field">
+                {t('localEconomy.name')}
+                <input
+                  value={priceForm.name || ''}
+                  onChange={(e) => setPriceForm({ ...priceForm, name: e.target.value })}
+                />
+              </label>
+              <label className="le-field">
+                {t('localEconomy.itemCode')}
+                <input
+                  value={priceForm.itemCode || ''}
+                  onChange={(e) => setPriceForm({ ...priceForm, itemCode: e.target.value })}
+                />
+              </label>
+              <label className="le-field">
+                {t('localEconomy.unit')}
+                <input
+                  value={priceForm.unitKind || ''}
+                  onChange={(e) => setPriceForm({ ...priceForm, unitKind: e.target.value })}
+                />
+              </label>
+              <label className="le-field">
+                {t('localEconomy.priceMinor')}
+                <input
+                  inputMode="numeric"
+                  value={priceForm.priceMinor ?? ''}
+                  onChange={(e) => setPriceForm({
+                    ...priceForm,
+                    priceMinor: e.target.value === '' ? undefined : Number(e.target.value),
+                  })}
+                />
+              </label>
+              <label className="le-field">
+                {t('localEconomy.currency')}
+                <input
+                  value={priceForm.currencyCode || ''}
+                  onChange={(e) => setPriceForm({ ...priceForm, currencyCode: e.target.value })}
+                />
+              </label>
+              <label className="le-field">
+                {t('localEconomy.status')}
+                <select
+                  value={priceForm.status}
+                  onChange={(e) => setPriceForm({ ...priceForm, status: e.target.value })}
+                >
+                  {['draft', 'active'].map((value) => (
+                    <option key={value} value={value}>{statusLabel(value)}</option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button" className="le-button"
+                disabled={!priceForm.facilityId || !(priceForm.name || '').trim()
+                  || !(priceForm.itemCode || '').trim() || priceForm.priceMinor === undefined
+                  || !(priceForm.currencyCode || '').trim()}
+                onClick={() => run(
+                  () => api.post('/local-economy/operator/market-prices', priceForm),
+                  'localEconomy.saved',
+                )}
+              >
+                {t('localEconomy.create')}
+              </button>
+            </div>
             <h3>{t('localEconomy.charges')}</h3>
             <ul className="le-list">
               {operator.charges.map((item) => (

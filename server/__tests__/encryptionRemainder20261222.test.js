@@ -1,6 +1,6 @@
 'use strict';
 /**
- * Encryption remainder checkpoint gate (D-2501..D-2506): plate blind
+ * Encryption remainder checkpoint gate (D-2507..D-2512): plate blind
  * index + signatures + birth year field encryption, JSONB per-value
  * gate, classifier type-proven operational guard, signed-URL ceiling,
  * log redaction, backup age-encryption fail-closed flags, and the
@@ -157,7 +157,7 @@ describe('JSONB per-value encryption gate (spec 8)', () => {
   });
 });
 
-describe('registry debt reduction (D-2503)', () => {
+describe('registry debt reduction (D-2509)', () => {
   test('type-proven operational columns are O1, real values stay debt', () => {
     expect(classifyColumn('public.users', 'otp_last_sent_at', 'timestamp with time zone').class).toBe('O1');
     expect(classifyColumn('public.helper_profiles', 'is_background_checked', 'boolean').class).toBe('O1');

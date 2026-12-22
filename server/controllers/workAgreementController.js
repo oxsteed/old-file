@@ -249,7 +249,7 @@ exports.getAgreement = async (req, res) => {
             WHERE version_id = $1::uuid ORDER BY signed_at ASC`,
           [version.id]
         ).then((r) => r.rows.map((row) => {
-          // D-2501: party read decrypts; storage forms never leave.
+          // D-2507: party read decrypts; storage forms never leave.
           const { signature_data, signature_data_encrypted, ...rest } = row;
           return { ...rest, signature_data: decryptSignature('agreement', row.signer_id, row) };
         }))

@@ -394,7 +394,7 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
     }
   }
 
-  // Identity-tax slice (D-2501): plate, drawn signatures, birth year.
+  // Identity-tax slice (D-2507): plate, drawn signatures, birth year.
   // One guarded conversion shape per surface: encrypt from the exact
   // legacy plaintext, null it in the same update, leave error rows
   // untouched. Binding ids match the writers exactly.
@@ -404,7 +404,7 @@ async function sweepPlaintextSecrets(db, { batchSize, maxBatches, delayMs, dryRu
       select: 'id, owner_user_id, plate, label',
       convert: (row) => {
         const cols = encryptPlate(row.owner_user_id, row.plate);
-        // Legacy labels could embed the plate (pre-D-2501 create path);
+        // Legacy labels could embed the plate (pre-D-2507 create path);
         // scrub it so the label stops being a plaintext copy.
         const label = String(row.label || '').split(row.plate).join('').replace(/\s+/g, ' ').trim()
           || 'Vehicle';

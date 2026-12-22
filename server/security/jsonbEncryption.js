@@ -1,7 +1,7 @@
 'use strict';
 /**
  * JSONB per-value encryption (encryption hardening spec section 8,
- * D-2502). The write-time companion to jsonbClassification: a writer
+ * D-2508). The write-time companion to jsonbClassification: a writer
  * passes its payload plus the operational keys it has inventoried, and
  * gets back a payload safe to persist:
  *

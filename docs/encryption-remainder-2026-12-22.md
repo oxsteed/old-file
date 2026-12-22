@@ -1,7 +1,7 @@
 # Encryption remainder checkpoint 2026-12-22
 
 Base: origin/backup 9186afe75. Quality/long-term prioritized, default ON,
-decisions D-2501 to D-2506 (flippable). No merge, deploy, production
+decisions D-2507 to D-2512 (flippable). No merge, deploy, production
 sweep, or custody execution in this checkpoint.
 
 ## Brief
@@ -24,7 +24,7 @@ sweep, or custody execution in this checkpoint.
   checkpoint does not claim otherwise: contact, address, personal
   content, messages, and 540 JSONB columns remain named phase debt.
 
-## Applied Phase 2 slice: identity-tax (spec 6.1/6.4 + 7, D-2501)
+## Applied Phase 2 slice: identity-tax (spec 6.1/6.4 + 7, D-2507)
 
 - `delivery_vehicles.plate` -> `plate_encrypted` (background DEK, AAD
   bound to owner) + `plate_blind_index` (vehicle-plate HMAC purpose,
@@ -39,7 +39,7 @@ sweep, or custody execution in this checkpoint.
   surfaces with remaining-plaintext counts (zero-plaintext proof input).
   A plate row with no owner binding errors and stays untouched.
 
-## JSONB (spec 8, D-2502)
+## JSONB (spec 8, D-2508)
 
 `server/security/jsonbEncryption.js` is the write-time per-value gate:
 S1 keys throw, S2/S3 values encrypt as `{ $enc }` / `{ $encJson }`
@@ -50,7 +50,7 @@ encrypts; operational keys inventoried in the service). Legacy rows
 dual-read. The other 540 JSONB debt columns still need per-surface
 inventory; blanket strict mode would break unclassified legacy writers.
 
-## Registry debt reduction (D-2503)
+## Registry debt reduction (D-2509)
 
 The classifier ran name rules before type rules, counting
 `otp_last_sent_at`, `is_background_checked`, `approver_staff_pin_id`,
@@ -62,7 +62,7 @@ External provider identifiers (Checkr ids, background report id, Stripe
 bank payment method id) keep explicit S2 debt overrides so the guard
 cannot swallow real values. Net: -121 debt, +6 encrypted, zero added.
 
-## Uploads and transport/log hardening (spec 11/12, D-2504)
+## Uploads and transport/log hardening (spec 11/12, D-2510)
 
 - Signed download URLs cap at 900s in `utils/storage.js`; every 3600s
   call site deleted down to 900. App-layer upload encryption and bucket
@@ -72,7 +72,7 @@ cannot swallow real values. Net: -121 debt, +6 encrypted, zero added.
   keys redacted outright. DB/Redis TLS posture already landed (D-2451);
   JWT kid overlap and dedicated peppers remain phase4-hashing debt.
 
-## Backups (spec 10, D-2505)
+## Backups (spec 10, D-2511)
 
 `backup-coolify-production.sh` encrypts each artifact with age when
 `BACKUP_AGE_RECIPIENT` is set (secrets bundle to
@@ -84,7 +84,7 @@ plaintext or single-copy snapshot under the same flags. Key generation,
 recipient values, mirror target, and restore proof are Emile's custody
 domain and were not executed here. PITR/WAL remains his open call.
 
-## Message encryption design (spec 9.1/9.2, D-2506)
+## Message encryption design (spec 9.1/9.2, D-2512)
 
 9.1 cutover sequence stands from the EIN checkpoint (dual-write behind
 one insert helper, decrypt-on-read with audit, scoped word blind index,

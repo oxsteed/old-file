@@ -59,7 +59,7 @@ max_age_seconds=$((MAX_AGE_HOURS * 60 * 60))
 age_seconds=$((now_epoch - snapshot_epoch))
 (( age_seconds >= 0 && age_seconds <= max_age_seconds )) || fail "latest snapshot is ${age_seconds}s old"
 
-# D-2505: an age-encrypted snapshot carries .age artifacts; a plaintext
+# D-2511: an age-encrypted snapshot carries .age artifacts; a plaintext
 # snapshot fails the monitor when BACKUP_REQUIRE_ENCRYPTION=1.
 if [[ -s "$latest_dir/oxsteed-db.dump.age" ]]; then
   for artifact in MANIFEST SHA256SUMS oxsteed-db.dump.age coolify-db.sql.gz.age coolify-config-and-storage.tgz.age cloudflared-tunnel.token.age; do

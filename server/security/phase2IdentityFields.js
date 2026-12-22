@@ -1,7 +1,7 @@
 'use strict';
 /**
  * Encryption remainder Phase 2 identity-tax slice (spec 6.1/6.4 + 7,
- * D-2501). Applied surfaces, all born on the Phase 1 v2 envelope keyring:
+ * D-2507). Applied surfaces, all born on the Phase 1 v2 envelope keyring:
  *
  *   delivery_vehicles.plate        -> plate_encrypted (purpose background,
  *                                     AAD bound to owner_user_id, the stable

@@ -1718,7 +1718,7 @@ exports.internalQueue = async (_req, res, next) => {
 exports.internalVehicles = async (_req, res, next) => {
   try {
     const { rows } = await pool.query('SELECT * FROM delivery_vehicles WHERE active = TRUE ORDER BY label ASC');
-    // D-2501: ops reads never carry plate plaintext or ciphertext.
+    // D-2507: ops reads never carry plate plaintext or ciphertext.
     res.json({ success: true, vehicles: rows.map((row) => serializeVehicle(row)) });
   } catch (error) {
     next(error);
@@ -2200,7 +2200,7 @@ exports.createDriverVehicle = async (req, res, next) => {
     if (!DRIVER_VEHICLE_TYPES.has(vehicleType) || !maxPayloadLbs) {
       throw new AppError('Vehicle type and payload are required', 400, 'delivery_vehicle_invalid');
     }
-    // D-2501: the label never embeds the plate; the plate is stored
+    // D-2507: the label never embeds the plate; the plate is stored
     // only as ciphertext + blind index + last-4.
     const label = text(req.body.label, 120)
       || [text(req.body.make, 80), text(req.body.model, 80)].filter(Boolean).join(' ')
@@ -2246,7 +2246,7 @@ exports.updateDriverVehicle = async (req, res, next) => {
     const nextCargoHeight = pickNumber(req.body.cargoHeightIn ?? req.body.cargo_height_in, vehicle.cargo_height_in);
     const nextMaxPieces = (req.body.maxPieces ?? req.body.max_pieces) === undefined
       ? vehicle.max_pieces : Math.max(1, nonNegativeInteger(req.body.maxPieces ?? req.body.max_pieces, 1));
-    // D-2501: plate updates re-encrypt and null any legacy plaintext;
+    // D-2507: plate updates re-encrypt and null any legacy plaintext;
     // an omitted plate keeps the stored value (decrypt dual-read).
     const plateCols = encryptPlate(
       req.user.id,

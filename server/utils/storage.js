@@ -229,7 +229,7 @@ async function uploadFile(arg1, arg2, arg3, arg4) {
   return key;
 }
 
-// Spec section 12 (D-2504): signed URLs are short-lived bearer
+// Spec section 12 (D-2510): signed URLs are short-lived bearer
 // credentials; 15 minutes is the ceiling for every caller, enforced in
 // this single home so no call site can mint a longer-lived link.
 const MAX_SIGNED_URL_SECONDS = 900;

@@ -154,7 +154,7 @@ async function setConfig({ key, value, actorUserId }) {
   await audit(pool, { actorUserId, action: 'config_set', detail: { key } });
   return getConfig();
 }
-// D-2502: verify audit detail is the first JSONB writer on the strict
+// D-2508: verify audit detail is the first JSONB writer on the strict
 // per-value gate. Operational keys are inventoried here; S2/S3 values
 // (tenant name) encrypt per value, S1/unknown keys fail closed.
 const VERIFY_AUDIT_OPERATIONAL_KEYS = Object.freeze([

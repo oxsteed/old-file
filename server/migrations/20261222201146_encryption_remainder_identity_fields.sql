@@ -1,5 +1,5 @@
 -- Encryption remainder Phase 2 identity-tax slice (spec 6.1/6.4 + 7,
--- D-2501): vehicle plate, drawn signatures, and Verify birth year move
+-- D-2507): vehicle plate, drawn signatures, and Verify birth year move
 -- to v2 envelope ciphertext. New writes populate only the *_encrypted
 -- columns (plus plate blind index + last-4); legacy plaintext columns
 -- stay dual-read until the plaintext sweeper converts and nulls every
@@ -59,14 +59,14 @@ BEGIN
 END $$;
 
 COMMENT ON COLUMN public.delivery_vehicles.plate IS
-  'Legacy plaintext plate, dual-read only (D-2501). New writes use plate_encrypted + plate_blind_index + plate_last4; sweeper nulls this column, later checkpoint drops it.';
+  'Legacy plaintext plate, dual-read only (D-2507). New writes use plate_encrypted + plate_blind_index + plate_last4; sweeper nulls this column, later checkpoint drops it.';
 COMMENT ON COLUMN public.delivery_vehicles.plate_encrypted IS
   'v2 envelope ciphertext of the vehicle plate (purpose background, AAD bound to owner_user_id).';
 COMMENT ON COLUMN public.delivery_vehicles.plate_blind_index IS
   'HMAC blind index of the normalized plate for lookup/dedupe without decryption.';
 COMMENT ON COLUMN public.w9_records.signature_data IS
-  'Legacy plaintext drawn signature, dual-read only (D-2501). New writes use signature_data_encrypted; sweeper nulls this column.';
+  'Legacy plaintext drawn signature, dual-read only (D-2507). New writes use signature_data_encrypted; sweeper nulls this column.';
 COMMENT ON COLUMN public.work_agreement_signatures.signature_data IS
-  'Legacy plaintext drawn signature, dual-read only (D-2501). New writes use signature_data_encrypted; sweeper nulls this column.';
+  'Legacy plaintext drawn signature, dual-read only (D-2507). New writes use signature_data_encrypted; sweeper nulls this column.';
 COMMENT ON COLUMN public.verify_identities.birth_year IS
-  'Legacy plaintext birth year, dual-read only (D-2501). New writes use birth_year_encrypted; sweeper nulls this column.';
+  'Legacy plaintext birth year, dual-read only (D-2507). New writes use birth_year_encrypted; sweeper nulls this column.';
