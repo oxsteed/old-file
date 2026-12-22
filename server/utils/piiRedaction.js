@@ -19,12 +19,20 @@ const EMAIL = /[A-Za-z0-9._%+-]+@([A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)*\.[A-Za-z]{2,
 const E164 = /\+\d[\d\s-]{6,16}\d/g;
 const NANP = /\(?\b\d{3}\)?[\s.-]\d{3}[\s.-]\d{4}\b/g;
 const LONG_DIGITS = /\b\d{15,19}\b/g;
+// Spec section 11 (D-2504): a JWT-shaped string anywhere in a log line
+// is a bearer credential, whatever key it arrived under.
+const JWT_SHAPED = /\beyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\b/g;
+// Connection strings with embedded passwords (postgres/redis/amqp...).
+const DSN_WITH_PASSWORD = /\b([a-z][a-z0-9+.-]*:\/\/[^:\s/@]+:)[^@\s/]+@/gi;
 
 const FINANCIAL_KEYS = new Set([
   'account_number', 'accountnumber', 'bank_account', 'bankaccount', 'bank_account_number',
   'routing_number', 'routingnumber', 'iban', 'swift', 'bic', 'card_number', 'cardnumber',
   'pan', 'cvc', 'cvv', 'ssn', 'tin', 'ein', 'tax_id', 'taxid', 'national_id', 'nationalid',
   'last4_ssn', 'dob', 'date_of_birth',
+  // Spec section 11: secret-bearing key names redacted outright.
+  'private_key', 'privatekey', 'pepper', 'webhook_secret', 'dsn',
+  'signature_data', 'plate', 'ein_encrypted', 'plate_encrypted',
 ]);
 
 function maskPhone(match) {
@@ -38,7 +46,9 @@ function redactPiiInString(value) {
     .replace(EMAIL, (_m, domain) => `***@${domain}`)
     .replace(E164, maskPhone)
     .replace(NANP, maskPhone)
-    .replace(LONG_DIGITS, '[number]');
+    .replace(LONG_DIGITS, '[number]')
+    .replace(JWT_SHAPED, '[jwt]')
+    .replace(DSN_WITH_PASSWORD, '$1[redacted]@');
 }
 
 function isFinancialKey(key) {

@@ -18,6 +18,7 @@ const { sendNotification } = require('../services/notificationService');
 const { withTransaction } = require('../utils/transaction');
 const { AppError } = require('../middleware/errorHandler');
 const { applyApprovedChangeOrder } = require('../services/jobChangeOrderFinance');
+const { encryptSignature, decryptSignature, serializeChangeOrder } = require('../security/phase2IdentityFields');
 
 const MAX_SIGNATURE_CHARS = 2000000;
 const MIN_SIGNATURE_CHARS = 100;
@@ -243,10 +244,15 @@ exports.getAgreement = async (req, res) => {
     const [signatures, changeOrders, versions, evidence, documents, warrantyClaims] = await Promise.all([
       version
         ? db.query(
-          `SELECT id, signer_id, signer_role, signed_at, signature_data FROM work_agreement_signatures
+          `SELECT id, signer_id, signer_role, signed_at, signature_data, signature_data_encrypted
+             FROM work_agreement_signatures
             WHERE version_id = $1::uuid ORDER BY signed_at ASC`,
           [version.id]
-        ).then((r) => r.rows)
+        ).then((r) => r.rows.map((row) => {
+          // D-2501: party read decrypts; storage forms never leave.
+          const { signature_data, signature_data_encrypted, ...rest } = row;
+          return { ...rest, signature_data: decryptSignature('agreement', row.signer_id, row) };
+        }))
         : [],
       db.query(
         `SELECT * FROM work_agreement_change_orders WHERE agreement_id = $1::uuid ORDER BY created_at DESC LIMIT 100`,
@@ -558,11 +564,12 @@ exports.signAgreement = async (req, res) => {
     try {
       await client.query('BEGIN');
       await client.query(
-        `INSERT INTO work_agreement_signatures (agreement_id, version_id, signer_id, signer_role, signature_data)
-         VALUES ($1::uuid, $2::uuid, $3::uuid, $4, $5)
+        `INSERT INTO work_agreement_signatures (agreement_id, version_id, signer_id, signer_role, signature_data, signature_data_encrypted)
+         VALUES ($1::uuid, $2::uuid, $3::uuid, $4, NULL, $5)
          ON CONFLICT (version_id, signer_id) DO UPDATE
-           SET signature_data = EXCLUDED.signature_data, signed_at = now()`,
-        [agreement.id, version.id, req.user.id, role, signatureData.trim()]
+           SET signature_data = NULL, signature_data_encrypted = EXCLUDED.signature_data_encrypted, signed_at = now()`,
+        [agreement.id, version.id, req.user.id, role,
+          encryptSignature('agreement', req.user.id, signatureData.trim())]
       );
       const activated = await maybeActivate(client, agreement.id, version.id);
       await client.query('COMMIT');
@@ -639,9 +646,10 @@ exports.proposeChangeOrder = async (req, res) => {
 
     const version = await currentVersion(agreement.id);
     const { rows: [co] } = await db.query(
-      `INSERT INTO work_agreement_change_orders (agreement_id, version_id, description, price_change_cents, proposed_by, proposer_signature_data)
-       VALUES ($1::uuid, $2::uuid, $3, $4, $5::uuid, $6) RETURNING *`,
-      [agreement.id, version.id, String(description).trim(), cents, req.user.id, signatureData]
+      `INSERT INTO work_agreement_change_orders (agreement_id, version_id, description, price_change_cents, proposed_by, proposer_signature_data, proposer_signature_data_encrypted)
+       VALUES ($1::uuid, $2::uuid, $3, $4, $5::uuid, NULL, $6) RETURNING *`,
+      [agreement.id, version.id, String(description).trim(), cents, req.user.id,
+        encryptSignature('proposer', agreement.id, signatureData)]
     );
     logger.info('change order proposed', { agreementId: agreement.id, changeOrderId: co.id });
     // G4-8: the counterparty must decide, so they hear about it.
@@ -655,7 +663,7 @@ exports.proposeChangeOrder = async (req, res) => {
         idempotencyKey: `wa-co-proposed:${co.id}`,
       }).catch((err) => logger.warn('change order proposal notification failed', { changeOrderId: co.id, error: err.message }));
     }
-    return res.status(201).json({ changeOrder: co });
+    return res.status(201).json({ changeOrder: serializeChangeOrder(co) });
   } catch (err) {
     logger.error('change order propose error', { err, userId: req.user?.id });
     return res.status(500).json({ error: 'Could not propose change order.' });
@@ -689,9 +697,10 @@ async function decideChangeOrder(req, res, decision) {
       }
       const { rows: [updated] } = await client.query(
         `UPDATE work_agreement_change_orders
-            SET status = $2, decided_by = $3::uuid, decided_at = now(), decider_signature_data = $4
+            SET status = $2, decided_by = $3::uuid, decided_at = now(),
+                decider_signature_data = NULL, decider_signature_data_encrypted = $4
           WHERE id = $1::uuid RETURNING *`,
-        [co.id, decision, req.user.id, signatureData]
+        [co.id, decision, req.user.id, encryptSignature('decider', agreement.id, signatureData)]
       );
       let adjustment = null;
       if (decision === 'approved') {
@@ -699,7 +708,7 @@ async function decideChangeOrder(req, res, decision) {
           agreement, changeOrder: updated, actorId: req.user.id, isImpersonated: Boolean(req.isImpersonated),
         }));
       }
-      return { status: 200, body: { changeOrder: { ...updated, payment_adjustment: adjustment || updated.payment_adjustment || null } } };
+      return { status: 200, body: { changeOrder: { ...serializeChangeOrder(updated), payment_adjustment: adjustment || updated.payment_adjustment || null } } };
     }, 'decide_change_order');
     if (outcome.status !== 200) return res.status(outcome.status).json(outcome.body);
     logger.info('change order decided', { changeOrderId: req.params.coId, decision, userId: req.user.id });

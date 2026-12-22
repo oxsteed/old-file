@@ -158,7 +158,7 @@ async function refreshAttachmentUrls(attachments, conversationId) {
       return { ...item, url: null };
     }
     try {
-      const url = await getSignedDownloadUrl(normalized, 3600);
+      const url = await getSignedDownloadUrl(normalized, 900);
       return { ...item, url };
     } catch (err) {
       logger.warn('Failed to re-sign attachment URL', { err: err.message });
@@ -2838,7 +2838,7 @@ async function uploadAttachment(req, res) {
       });
     }
 
-    const url = await getSignedDownloadUrl(uploadedKey, 3600);
+    const url = await getSignedDownloadUrl(uploadedKey, 900);
     if (!url) throw new Error('Signed attachment URL unavailable');
 
     const key = uploadedKey;

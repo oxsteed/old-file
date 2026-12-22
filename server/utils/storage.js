@@ -148,12 +148,12 @@ function localPublicUrl(key) {
   return localRouteBase() ? `${localRouteBase()}${route}` : route;
 }
 
-function localSignedUrl(key, expiresIn = 3600) {
+function localSignedUrl(key, expiresIn = 900) {
   const normalized = normalizeKey(key);
   if (!normalized) return null;
   const secret = signingSecret();
   if (!secret) throw new Error('SIGNED_URL_SECRET is not configured');
-  const exp = Math.floor(Date.now() / 1000) + Math.max(1, Number(expiresIn) || 3600);
+  const exp = Math.floor(Date.now() / 1000) + Math.max(1, Math.min(Number(expiresIn) || 900, 900));
   const sig = crypto.createHmac('sha256', secret).update(`${normalized}:${exp}`).digest('hex');
   const route = `/api/storage/files/${encodeKeyForUrl(normalized)}?exp=${exp}&sig=${sig}`;
   return localRouteBase() ? `${localRouteBase()}${route}` : route;
@@ -229,12 +229,17 @@ async function uploadFile(arg1, arg2, arg3, arg4) {
   return key;
 }
 
-async function getSignedDownloadUrl(key, expiresIn = 3600) {
+// Spec section 12 (D-2504): signed URLs are short-lived bearer
+// credentials; 15 minutes is the ceiling for every caller, enforced in
+// this single home so no call site can mint a longer-lived link.
+const MAX_SIGNED_URL_SECONDS = 900;
+async function getSignedDownloadUrl(key, expiresIn = MAX_SIGNED_URL_SECONDS) {
+  const bounded = Math.max(1, Math.min(Number(expiresIn) || MAX_SIGNED_URL_SECONDS, MAX_SIGNED_URL_SECONDS));
   if (s3) {
     const command = new GetObjectCommand({ Bucket: BUCKET, Key: key });
-    return getSignedUrl(s3, command, { expiresIn });
+    return getSignedUrl(s3, command, { expiresIn: bounded });
   }
-  return localSignedUrl(key, expiresIn);
+  return localSignedUrl(key, bounded);
 }
 
 async function deleteFile(key) {
@@ -533,6 +538,7 @@ async function downloadObjectToFile(key, destPath) {
 module.exports = {
   uploadFile,
   getSignedDownloadUrl,
+  MAX_SIGNED_URL_SECONDS,
   deleteFile,
   LEARN_SUBMISSION_FOLDER,
   listKeysByPrefix,

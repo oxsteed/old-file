@@ -60,6 +60,13 @@ const ENCRYPTED_COLUMNS = new Set([
   'public.business_integrations.auth_refresh_token',
   // Phase 2 identity-tax slice (D-2447).
   'public.businesses.ein_encrypted',
+  // Phase 2 identity-tax slice (D-2501).
+  'public.delivery_vehicles.plate_encrypted',
+  'public.w9_records.signature_data_encrypted',
+  'public.work_agreement_signatures.signature_data_encrypted',
+  'public.work_agreement_change_orders.proposer_signature_data_encrypted',
+  'public.work_agreement_change_orders.decider_signature_data_encrypted',
+  'public.verify_identities.birth_year_encrypted',
 ]);
 
 /**
@@ -76,6 +83,24 @@ const OVERRIDES = {
   'public.businesses.ein': ['S2', 'plaintext-debt', 'phase2-identity-tax: legacy plaintext dual-read only; new writes use ein_encrypted + ein_blind_index + ein_last4 (D-2447), sweeper nulls this column, drop after zero-plaintext proof'],
   'public.businesses.ein_blind_index': ['S2', 'hashed', 'HMAC blind index (identity-tax purpose) for tax-id dedupe/lookup; plaintext never stored'],
   'public.businesses.ein_last4': ['S2', 'hashed', 'Display last-4 of the tax id only; full value is ein_encrypted'],
+  // Phase 2 identity-tax slice (D-2501): legacy plaintext dual-read only.
+  'public.delivery_vehicles.plate': ['S2', 'plaintext-debt', 'phase2-identity-tax: legacy plaintext dual-read only; new writes use plate_encrypted + plate_blind_index + plate_last4 (D-2501), sweeper nulls this column, drop after zero-plaintext proof'],
+  'public.delivery_vehicles.plate_blind_index': ['S2', 'hashed', 'HMAC blind index (vehicle-plate purpose) for plate lookup/dedupe; plaintext never stored'],
+  'public.delivery_vehicles.plate_last4': ['S2', 'hashed', 'Display last-4 of the plate only; full value is plate_encrypted'],
+  'public.w9_records.signature_data': ['S2', 'plaintext-debt', 'phase2-identity-tax: legacy plaintext dual-read only; new writes use signature_data_encrypted (D-2501), sweeper nulls this column, drop after zero-plaintext proof'],
+  'public.work_agreement_signatures.signature_data': ['S2', 'plaintext-debt', 'phase2-identity-tax: legacy plaintext dual-read only; new writes use signature_data_encrypted (D-2501), sweeper nulls this column, drop after zero-plaintext proof'],
+  'public.work_agreement_change_orders.proposer_signature_data': ['S2', 'plaintext-debt', 'phase2-identity-tax: legacy plaintext dual-read only; new writes use proposer_signature_data_encrypted (D-2501), sweeper nulls this column, drop after zero-plaintext proof'],
+  'public.work_agreement_change_orders.decider_signature_data': ['S2', 'plaintext-debt', 'phase2-identity-tax: legacy plaintext dual-read only; new writes use decider_signature_data_encrypted (D-2501), sweeper nulls this column, drop after zero-plaintext proof'],
+  'public.verify_identities.birth_year': ['S2', 'plaintext-debt', 'phase2-identity-tax: legacy plaintext dual-read only; new writes use birth_year_encrypted (D-2501), sweeper nulls this column, drop after zero-plaintext proof'],
+  // External provider identifiers are S2 values, not internal FKs
+  // (D-2503): the _id operational guard must not swallow them.
+  'public.background_checks.checkr_candidate_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
+  'public.background_checks.checkr_invitation_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
+  'public.background_checks.checkr_report_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
+  'public.users.background_check_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
+  'public.users.background_check_report_id': ['S2', 'plaintext-debt', 'phase2-background: field-encrypt per spec section 6.4'],
+  'public.lender_profiles.stripe_bank_payment_method_id': ['S2', 'plaintext-debt', 'phase2-payroll-payout: field-encrypt per spec section 6.4'],
+  'public.verify_audit_log.detail': ['S3', 'plaintext-debt', 'phase-jsonb: writer encrypts S2/S3 values per value and fails closed on S1/unknown keys (D-2502); legacy rows dual-read until the JSONB sweep converts them'],
   // Phase 2 checkpoint 2A (spec 6.5): client secrets and the dead
   // api_webhook_secret are nulled by migration and CHECK-blocked from
   // ever being stored again; checkout resume re-fetches from Stripe.
@@ -232,8 +257,26 @@ function classifyColumn(table, column, type) {
     || name.endsWith('_hash') || name.endsWith('_digest') || name.endsWith('_fingerprint')) {
     return { class: 'S1', protection: 'hashed', note: O1_JUSTIFICATIONS.hash, jsonb: isJsonb };
   }
+  // Type-proven operational columns (D-2503): a timestamp, boolean, or
+  // foreign key cannot carry a usable secret or readable PII whatever
+  // its name contains (otp_last_sent_at, is_background_checked,
+  // approver_staff_pin_id). Name rules below only see value columns.
+  // Birth dates stay S2: a date-typed birth_date/dob is the value itself.
+  if ((isTime && !/birth|dob/.test(name)) || name.endsWith('_at') || name.endsWith('_until')) {
+    return { class: 'O1', protection: 'plaintext-justified', note: O1_JUSTIFICATIONS.timestamp, jsonb: isJsonb };
+  }
+  if (isBool) {
+    return { class: 'O1', protection: 'plaintext-justified', note: O1_JUSTIFICATIONS.flag, jsonb: isJsonb };
+  }
+  if (name.endsWith('_id') || name.endsWith('_uuid') || name.endsWith('_ref') || name.endsWith('_prefix')) {
+    return { class: 'O1', protection: 'plaintext-justified', note: O1_JUSTIFICATIONS.id, jsonb: isJsonb };
+  }
+  if (name.endsWith('_period') || /^routing_(rule|strategy)/.test(name)) {
+    return { class: 'O1', protection: 'plaintext-justified', note: O1_JUSTIFICATIONS.status, jsonb: isJsonb };
+  }
   // S1 secrets: tokens, keys, client secrets, codes.
   if (/(^|_)(token|secret|api_key|private_key|client_secret|otp|pin|password|credential|auth_code|access_code|invite_code|reset_code|verification_code)(_|$)/.test(name)
+    && !isNumeric
     && !/(hash|digest|last4|expires|expiry|status|type|count|attempts|version)/.test(name)) {
     return { class: 'S1', protection: 'plaintext-debt', note: 'phase2-usable-secrets: hash at rest or encrypt; bearer value must not be usable from a DB copy', jsonb: isJsonb };
   }

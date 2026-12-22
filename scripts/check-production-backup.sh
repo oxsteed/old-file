@@ -59,9 +59,22 @@ max_age_seconds=$((MAX_AGE_HOURS * 60 * 60))
 age_seconds=$((now_epoch - snapshot_epoch))
 (( age_seconds >= 0 && age_seconds <= max_age_seconds )) || fail "latest snapshot is ${age_seconds}s old"
 
-for artifact in MANIFEST SHA256SUMS oxsteed-db.dump coolify-db.sql.gz coolify-config-and-storage.tgz cloudflared-tunnel.token; do
-  [[ -s "$latest_dir/$artifact" ]] || fail "latest snapshot is missing $artifact"
-done
+# D-2505: an age-encrypted snapshot carries .age artifacts; a plaintext
+# snapshot fails the monitor when BACKUP_REQUIRE_ENCRYPTION=1.
+if [[ -s "$latest_dir/oxsteed-db.dump.age" ]]; then
+  for artifact in MANIFEST SHA256SUMS oxsteed-db.dump.age coolify-db.sql.gz.age coolify-config-and-storage.tgz.age cloudflared-tunnel.token.age; do
+    [[ -s "$latest_dir/$artifact" ]] || fail "latest encrypted snapshot is missing $artifact"
+  done
+  [[ ! -e "$latest_dir/oxsteed-db.dump" ]] || fail "encrypted snapshot also carries a plaintext database dump"
+else
+  [[ "${BACKUP_REQUIRE_ENCRYPTION:-0}" != "1" ]] || fail "latest snapshot is plaintext but BACKUP_REQUIRE_ENCRYPTION=1"
+  for artifact in MANIFEST SHA256SUMS oxsteed-db.dump coolify-db.sql.gz coolify-config-and-storage.tgz cloudflared-tunnel.token; do
+    [[ -s "$latest_dir/$artifact" ]] || fail "latest snapshot is missing $artifact"
+  done
+fi
+if [[ "${BACKUP_REQUIRE_MIRROR:-0}" == "1" && -z "$BACKUP_MIRROR_ROOT" ]]; then
+  fail "BACKUP_REQUIRE_MIRROR=1 but BACKUP_MIRROR_ROOT is unset"
+fi
 (cd "$latest_dir" && "$SHASUM_BIN" -a 256 -c SHA256SUMS >/dev/null) || fail "latest snapshot checksum validation failed"
 
 if [[ -n "$BACKUP_MIRROR_ROOT" ]]; then
