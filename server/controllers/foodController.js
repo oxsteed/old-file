@@ -3649,7 +3649,7 @@ exports.quoteOrder = async (req, res, next) => {
       oxsteedCreditEligibility,
     };
     // Cashback preview from the real fee math (D-2227): card mode
-    // estimates commission from FOOD_CARD_FEE_BPS, other modes zero
+    // estimates commission from the pricing registry food rule, other modes zero
     // platform bonus; a merchant boost may preview. Best-effort: a
     // preview failure never fails the quote, and absent/zero hides.
     try {
@@ -5658,7 +5658,7 @@ exports.createCardPaymentIntent = async (req, res, next) => {
       }
     }
     const chargeAmountCents = amountCents - bonusPaidMinor;
-    const feeBps = Math.max(0, Math.min(10000, Number(process.env.FOOD_CARD_FEE_BPS ?? 0) || 0));
+    const feeBps = Math.max(0, Math.min(10000, require('../pricing/pricingRegistry').currentRule('food', { currency: 'USD' }).rateBps || 0));
     // Fee stays gross-based: bonus does not shrink the platform fee,
     // and the restaurant settles total minus fee once the top-up
     // transfer lands. Capped at the charge Stripe will carry.

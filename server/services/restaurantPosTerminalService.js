@@ -79,8 +79,8 @@ async function createPaymentIntent({ amountCents, currency, metadata, idempotenc
   const resolvedRestaurantId = restaurantId ?? (metadata && metadata.restaurant_id);
   const destination = await resolveRestaurantConnectAccount(resolvedRestaurantId);
   // Same platform-fee policy as the online destination-charge path
-  // (foodController): FOOD_CARD_FEE_BPS, 0 by default.
-  const feeBps = Math.max(0, Math.min(10000, Number(process.env.FOOD_CARD_FEE_BPS ?? 0) || 0));
+  // (foodController): pricing registry food rule, 0 by default.
+  const feeBps = Math.max(0, Math.min(10000, require('../pricing/pricingRegistry').currentRule('food', { currency: 'USD' }).rateBps || 0));
   const applicationFeeAmount = Math.floor((Number(amountCents) || 0) * feeBps / 10000);
   return client.paymentIntents.create(
     {

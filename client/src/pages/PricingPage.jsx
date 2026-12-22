@@ -9,18 +9,21 @@ import './PricingPage.css';
  * Public /pricing, driven entirely by the server pricing registry
  * (GET /api/pricing + POST /api/pricing/quote). No fee literal lives in
  * this file; scripts/check-hardcoded-fees.cjs fails CI if one appears.
- * Persona tabs and calculator follow the approved mockup shape.
+ * Cards resolve the same scoped rule the quote engine would use for
+ * the selected country/currency, minimum fees are shown next to the
+ * rate, and default/band rates are labeled as such instead of being
+ * presented as exact fixed prices (D-2487).
  */
 const PERSONA_CHANNELS = {
-  customers: ['job', 'food', 'retail'],
+  customers: ['job', 'food', 'retail', 'delivery'],
   helpers: ['job'],
-  businesses: ['consulting_starter', 'consulting_pro', 'consulting_elite', 'qr', 'logistics', 'featured_placement', 'templates'],
+  businesses: ['consulting', 'qr', 'invoice', 'delivery', 'logistics', 'templates'],
   restaurants: ['food'],
   retail: ['retail'],
   stations: ['station_cashout'],
   verify: ['verify_optional', 'verify_optional_credit', 'verify_first_required'],
 };
-const CALC_CHANNELS = ['job', 'food', 'retail', 'qr', 'logistics', 'consulting_starter'];
+const CALC_CHANNELS = ['job', 'qr', 'consulting', 'food', 'retail', 'invoice', 'delivery', 'logistics', 'station_cashout'];
 const CURRENCIES = ['USD', 'HTG', 'JPY', 'KWD'];
 const DECIMALS = { USD: 2, HTG: 2, JPY: 0, KWD: 3 };
 
@@ -32,6 +35,22 @@ function fmtMinor(minor, currency, locale) {
   } catch {
     return `${(minor / (10 ** (DECIMALS[currency] ?? 2))).toFixed(DECIMALS[currency] ?? 2)} ${currency}`;
   }
+}
+
+function rateText(bps) {
+  return `${(bps / 100).toFixed(2).replace(/\.?0+$/, '')}%`;
+}
+
+// Same resolution as the server quote engine: country+currency scope
+// beats currency, beats country, beats global.
+function resolveRule(rules, channel, country, currency) {
+  const candidates = (rules || []).filter((r) => r.channel === channel
+    && (!r.country || r.country === country)
+    && (!r.currency || r.currency === currency));
+  const score = (r) => (r.country === country && r.country ? 2 : 0)
+    + (r.currency === currency && r.currency ? 1 : 0);
+  candidates.sort((a, b) => score(b) - score(a) || (b.version || 0) - (a.version || 0));
+  return candidates[0] || null;
 }
 
 export default function PricingPage() {
@@ -57,7 +76,7 @@ export default function PricingPage() {
 
   const amountMinor = useMemo(() => {
     const n = Number(amount);
-    if (!Number.isFinite(n) || n < 0) return null;
+    if (!Number.isFinite(n) || n <= 0) return null;
     return Math.round(n * (10 ** (DECIMALS[currency] ?? 2)));
   }, [amount, currency]);
 
@@ -74,25 +93,22 @@ export default function PricingPage() {
     return () => { clearTimeout(timer); controller.abort(); };
   }, [channel, amountMinor, currency, country, payment]);
 
-  const rulesByChannel = useMemo(() => {
-    const map = {};
-    (registry?.rules || []).forEach((r) => { map[r.channel] = r; });
-    return map;
-  }, [registry]);
-
   const rateLabel = (rule) => {
     if (!rule) return '';
-    if (rule.inviteOnly) return t('pricingPage.inviteOnly');
     if (rule.feeType === 'flat') {
-      if (rule.flatMinorUsd == null) return t('pricingPage.pricedInDashboard');
       if (rule.flatMinorUsd === 0) return t('pricingPage.free');
       return fmtMinor(rule.flatMinorUsd, 'USD', locale);
     }
     if (rule.feeType === 'band') {
-      return t('pricingPage.upToRate', { rate: ((rule.maxRateBps || 0) / 100).toFixed(2).replace(/\.?0+$/, '') });
+      return t('pricingPage.upToRate', { rate: (rule.maxRateBps || 0) / 100 });
     }
     if (!rule.rateBps) return t('pricingPage.noCommission');
-    return `${(rule.rateBps / 100).toFixed(2).replace(/\.?0+$/, '')}%`;
+    const base = rule.isDefaultRate
+      ? t('pricingPage.defaultRate', { rate: (rule.rateBps / 100).toFixed(2).replace(/\.?0+$/, '') })
+      : rateText(rule.rateBps);
+    return rule.minMinorUsd
+      ? `${base} · ${t('pricingPage.minimumFee', { amount: fmtMinor(rule.minMinorUsd, 'USD', locale) })}`
+      : base;
   };
 
   return (
@@ -102,10 +118,10 @@ export default function PricingPage() {
         <h1>{t('pricingPage.heading')}</h1>
         <p className="pricing-page__sub">{t('pricingPage.subtitle')}</p>
 
-        <div className="pricing-page__tabs" role="tablist" aria-label={t('pricingPage.title')}>
+        <div className="pricing-page__tabs" role="group" aria-label={t('pricingPage.title')}>
           {(registry?.personas || Object.keys(PERSONA_CHANNELS)).map((p) => (
             <button
-              key={p} type="button" role="tab" aria-selected={persona === p}
+              key={p} type="button" aria-pressed={persona === p}
               className={persona === p ? 'is-on' : ''}
               onClick={() => setPersona(p)}
             >
@@ -120,7 +136,7 @@ export default function PricingPage() {
         {registry && (
           <section className="pricing-page__grid" aria-live="polite">
             {PERSONA_CHANNELS[persona].map((ch) => {
-              const rule = rulesByChannel[ch];
+              const rule = resolveRule(registry.rules, ch, country, currency);
               if (!rule) return null;
               return (
                 <article key={ch} className="pricing-page__card">
@@ -169,6 +185,7 @@ export default function PricingPage() {
               <select value={payment} onChange={(e) => setPayment(e.target.value)}>
                 <option value="card">{t('pricingPage.payCard')}</option>
                 <option value="oxsteed_credit">{t('pricingPage.payCredit')}</option>
+                <option value="cash">{t('pricingPage.payCash')}</option>
               </select>
             </label>
           </div>
@@ -178,8 +195,11 @@ export default function PricingPage() {
                 <div className="pricing-page__row"><span>{t('pricingPage.customerPays')}</span><strong>{fmtMinor(quote.customerPaysMinor, currency, locale)}</strong></div>
                 <div className="pricing-page__row"><span>{t('pricingPage.oxsteedFee')}</span><strong>{fmtMinor(quote.feeMinor, currency, locale)}</strong></div>
                 <div className="pricing-page__row"><span>{t('pricingPage.sellerReceives')}</span><strong>{fmtMinor(quote.sellerReceivesMinor, currency, locale)}</strong></div>
-                <div className="pricing-page__row"><span>{t('pricingPage.cashback')}</span><strong>{fmtMinor(quote.cashbackMinor, currency, locale)}</strong></div>
-                <p>{t('pricingPage.payoutTiming')}</p>
+                {quote.cashbackMinor > 0 && (
+                  <div className="pricing-page__row"><span>{t('pricingPage.cashbackEstimate')}</span><strong>{fmtMinor(quote.cashbackMinor, currency, locale)}</strong></div>
+                )}
+                {quote.isDefaultRate && <p>{t('pricingPage.defaultRateNote')}</p>}
+                <p>{t('pricingPage.processingNote')}</p>
               </>
             ) : <p>{t('pricingPage.quoteUnavailable')}</p>}
           </div>

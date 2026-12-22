@@ -143,7 +143,7 @@ function sessionConsentFacts(session, station, cfg = {}) {
   const amountMinor = Number(session.amount_minor);
   const spreadBps = session.kind === 'cash_out' ? Number(session.spread_bps || 0) : 0;
   const cashMinor = session.kind === 'cash_out'
-    ? cashOutCash({ amountMinor, spreadBps, maxSpreadBps: cfg.station_cashout_max_spread_bps ?? 100 })
+    ? cashOutCash({ amountMinor, spreadBps, maxSpreadBps: require('../pricing/pricingRegistry').currentRule('station_cashout').maxRateBps ?? 100 })
     : amountMinor;
   return {
     sessionId: session.id,
@@ -910,7 +910,7 @@ async function createSession({ stationId, ownerUserId, kind, amountMinor, curren
   const spread = kind === 'cash_out' ? Number(spreadBps || 0) : 0;
   if (!Number.isInteger(spread) || spread < 0) fail('spreadBps must be a non-negative integer', 'station_spread_invalid');
   const cfg = await cashback.assertEnabled();
-  if (kind === 'cash_out') cashOutCash({ amountMinor: amount, spreadBps: spread, maxSpreadBps: cfg.station_cashout_max_spread_bps ?? 100 });
+  if (kind === 'cash_out') cashOutCash({ amountMinor: amount, spreadBps: spread, maxSpreadBps: require('../pricing/pricingRegistry').currentRule('station_cashout').maxRateBps ?? 100 });
   const station = await getStation(pool, stationId);
   if (String(station.owner_user_id) !== String(ownerUserId)) fail('Not your station', 'station_forbidden', 403);
   if (station.status !== 'active') fail('Station is not active', 'station_inactive', 409);
@@ -1196,7 +1196,7 @@ async function confirmSession(input) {
     }
     const inv = await inventoryRow(client, session.station_id, session.currency_code);
     const cashMinor = session.kind === 'cash_out'
-      ? cashOutCash({ amountMinor: amount, spreadBps: session.spread_bps, maxSpreadBps: cfg.station_cashout_max_spread_bps ?? 100 })
+      ? cashOutCash({ amountMinor: amount, spreadBps: session.spread_bps, maxSpreadBps: require('../pricing/pricingRegistry').currentRule('station_cashout').maxRateBps ?? 100 })
       : amount;
     const ins = await client.query(
       `INSERT INTO credit_station_transactions
