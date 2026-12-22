@@ -227,4 +227,203 @@ dbDescribe('local economy P1 against the real database', () => {
     expect(bill.body.charge.subsidyMinor).toBe(500);
     expect(bill.body.charge.dueMinor).toBe(500);
   });
+  test('P2 housing/agriculture/safety/civic compose P1 primitives', async () => {
+    const town = (await auth(request(app).post('/api/admin/local-economy/towns'), admin)
+      .send({
+        name: `P2 Town ${tag}`, countryCode: 'HT', slug: `p2-town-${tag}`,
+        timezone: 'America/Port-au-Prince', currencyCode: 'HTG', status: 'active',
+      })).body.town;
+    const operator = (await auth(request(app).post('/api/admin/local-economy/operators'), admin)
+      .send({
+        townId: town.id, userId: operatorUser.id, name: `P2 Operator ${tag}`,
+        kind: 'cooperative', status: 'active', credentialStatus: 'verified',
+      })).body.operator;
+    const facility = (await auth(request(app).post('/api/admin/local-economy/facilities'), admin)
+      .send({
+        townId: town.id, operatorId: operator.id, name: `Depot ${tag}`,
+        kind: 'materials_depot', status: 'open', capacity: 20,
+      })).body.facility;
+    const makeOffering = async (name, kind, extra = {}) => (await auth(
+      request(app).post('/api/admin/local-economy/offerings'), admin,
+    ).send({ facilityId: facility.id, name, kind, status: 'active', ...extra })).body.offering;
+
+    // Housing rent: priced booking creates the rent charge obligation.
+    const rent = await makeOffering(`Rent ${tag}`, 'housing_rent',
+      { priceMinor: 30000, currencyCode: 'HTG' });
+    const rentBooked = await auth(request(app).post('/api/local-economy/appointments'), resident)
+      .send({ offeringId: rent.id, idempotencyKey: `rent-${tag}` });
+    expect(rentBooked.status).toBe(201);
+    expect(rentBooked.body.charge.kind).toBe('rent');
+    expect(rentBooked.body.charge.dueMinor).toBe(30000);
+
+    // Materials: quantity reserves stock atomically, charge is qty x price,
+    // cancel restores the full quantity; over-order fails closed.
+    const stock = (await auth(request(app).post('/api/admin/local-economy/stock'), admin)
+      .send({
+        facilityId: facility.id, itemCode: `cement-${tag}`, name: 'Cement',
+        quantityOnHand: 10, unitKind: 'bag', status: 'active',
+      })).body.stockItem;
+    const materials = await makeOffering(`Cement ${tag}`, 'materials_order',
+      { priceMinor: 1000, currencyCode: 'HTG', stockItemId: stock.id });
+    const directory = (await auth(request(app).get('/api/local-economy/directory'), resident)).body.items;
+    expect(directory.find((i) => i.offeringId === materials.id)?.domain).toBe('housing');
+    const over = await auth(request(app).post('/api/local-economy/appointments'), resident)
+      .send({ offeringId: materials.id, quantity: 11 });
+    expect(over.status).toBe(409);
+    const ordered = await auth(request(app).post('/api/local-economy/appointments'), resident)
+      .send({ offeringId: materials.id, quantity: 3, idempotencyKey: `mat-${tag}` });
+    expect(ordered.status).toBe(201);
+    expect(ordered.body.charge.amountMinor).toBe(3000);
+    let stockRows = (await pool.query(
+      'SELECT quantity_on_hand FROM le_stock_items WHERE id = $1', [stock.id],
+    )).rows;
+    expect(stockRows[0].quantity_on_hand).toBe(7);
+    await auth(request(app).post(`/api/local-economy/appointments/${ordered.body.appointment.id}/cancel`), resident);
+    stockRows = (await pool.query(
+      'SELECT quantity_on_hand FROM le_stock_items WHERE id = $1', [stock.id],
+    )).rows;
+    expect(stockRows[0].quantity_on_hand).toBe(10);
+
+    // Construction milestone: no charge until resident confirms completed
+    // work; wrong-person and out-of-order transitions fail closed.
+    const project = await makeOffering(`Build ${tag}`, 'construction_project');
+    const milestone = await auth(request(app).post('/api/local-economy/milestones'), resident)
+      .send({
+        offeringId: project.id, amountMinor: 50000, currencyCode: 'HTG',
+        detail: 'foundation stage', idempotencyKey: `ms-${tag}`,
+      });
+    expect(milestone.status).toBe(201);
+    expect(milestone.body.milestone.chargeId).toBeNull();
+    const msRows = (await pool.query(
+      'SELECT detail_ciphertext FROM le_contract_milestones WHERE id = $1',
+      [milestone.body.milestone.id],
+    )).rows;
+    expect(msRows[0].detail_ciphertext).not.toContain('foundation stage');
+    // Milestone kinds cannot be booked or charged around confirmation.
+    const bookedProject = await auth(request(app).post('/api/local-economy/appointments'), resident)
+      .send({ offeringId: project.id });
+    expect(bookedProject.status).toBe(400);
+    const directCharge = await auth(request(app).post('/api/local-economy/operator/charges'), operatorUser)
+      .send({ offeringId: project.id, userId: resident.id, amountMinor: 50000, currencyCode: 'HTG' });
+    expect(directCharge.status).toBe(400);
+    const earlyConfirm = await auth(
+      request(app).post(`/api/local-economy/milestones/${milestone.body.milestone.id}/confirm`),
+      resident,
+    );
+    expect(earlyConfirm.status).toBe(409);
+    const skip = await auth(
+      request(app).post(`/api/local-economy/operator/milestones/${milestone.body.milestone.id}/status`),
+      operatorUser,
+    ).send({ status: 'completed' });
+    expect(skip.status).toBe(409);
+    const strangerApprove = await auth(
+      request(app).post(`/api/local-economy/operator/milestones/${milestone.body.milestone.id}/status`),
+      stranger,
+    ).send({ status: 'approved' });
+    expect(strangerApprove.status).toBe(403);
+    for (const status of ['approved', 'in_progress', 'completed']) {
+      const step = await auth(
+        request(app).post(`/api/local-economy/operator/milestones/${milestone.body.milestone.id}/status`),
+        operatorUser,
+      ).send({ status });
+      expect(step.status).toBe(200);
+    }
+    const strangerConfirm = await auth(
+      request(app).post(`/api/local-economy/milestones/${milestone.body.milestone.id}/confirm`),
+      stranger,
+    );
+    expect(strangerConfirm.status).toBe(404);
+    const confirmed = await auth(
+      request(app).post(`/api/local-economy/milestones/${milestone.body.milestone.id}/confirm`),
+      resident,
+    );
+    expect(confirmed.status).toBe(200);
+    expect(confirmed.body.charge.kind).toBe('construction_milestone');
+    expect(confirmed.body.charge.dueMinor).toBe(50000);
+    expect(confirmed.body.milestone.chargeId).toBe(confirmed.body.charge.id);
+    const reconfirm = await auth(
+      request(app).post(`/api/local-economy/milestones/${milestone.body.milestone.id}/confirm`),
+      resident,
+    );
+    expect(reconfirm.body.replayed).toBe(true);
+
+    // Safety: incident ticket, shelter slot booking with no charge,
+    // alert visibility (draft hidden, active shown, resolved hidden).
+    const incident = await makeOffering(`Incident ${tag}`, 'incident_report');
+    const ticket = await auth(request(app).post('/api/local-economy/tickets'), resident)
+      .send({
+        facilityId: facility.id, offeringId: incident.id, kind: 'safety_hazard',
+        priority: 'urgent', detail: 'fallen pole', idempotencyKey: `inc-${tag}`,
+      });
+    expect(ticket.status).toBe(201);
+    const shelter = await makeOffering(`Shelter ${tag}`, 'shelter_booking',
+      { requiresAppointment: true });
+    const slot = (await auth(
+      request(app).post(`/api/local-economy/operator/offerings/${shelter.id}/slots`),
+      operatorUser,
+    ).send({
+      startsAt: new Date(Date.now() + 86400000).toISOString(),
+      endsAt: new Date(Date.now() + 90000000).toISOString(), capacity: 5,
+    })).body.slot;
+    const shelterBooked = await auth(request(app).post('/api/local-economy/appointments'), resident)
+      .send({ offeringId: shelter.id, slotId: slot.id, idempotencyKey: `sh-${tag}` });
+    expect(shelterBooked.status).toBe(201);
+    expect(shelterBooked.body.charge).toBeNull();
+
+    const draftAlert = (await auth(request(app).post('/api/local-economy/operator/alerts'), operatorUser)
+      .send({
+        facilityId: facility.id, kind: 'flood', severity: 'warning',
+        title: `Draft flood ${tag}`, status: 'draft',
+      })).body.alert;
+    let alerts = (await auth(request(app).get(`/api/local-economy/alerts?townId=${town.id}`), resident)).body.items;
+    expect(alerts.some((a) => a.id === draftAlert.id)).toBe(false);
+    const activeAlert = (await auth(request(app).post('/api/local-economy/operator/alerts'), operatorUser)
+      .send({
+        facilityId: facility.id, kind: 'shelter_open', severity: 'info',
+        title: `Shelter open ${tag}`, status: 'active', detail: 'internal note',
+      })).body.alert;
+    alerts = (await auth(request(app).get(`/api/local-economy/alerts?townId=${town.id}`), resident)).body.items;
+    expect(alerts.some((a) => a.id === activeAlert.id)).toBe(true);
+    expect(JSON.stringify(alerts)).not.toContain('internal note');
+    const strangerResolve = await auth(
+      request(app).post(`/api/local-economy/operator/alerts/${activeAlert.id}/resolve`), stranger,
+    );
+    expect(strangerResolve.status).toBe(403);
+    await auth(request(app).post(`/api/local-economy/operator/alerts/${activeAlert.id}/resolve`), operatorUser);
+    alerts = (await auth(request(app).get(`/api/local-economy/alerts?townId=${town.id}`), resident)).body.items;
+    expect(alerts.some((a) => a.id === activeAlert.id)).toBe(false);
+
+    // Agriculture market price + civic event ticket charge.
+    const price = await auth(request(app).post('/api/local-economy/operator/market-prices'), operatorUser)
+      .send({
+        facilityId: facility.id, itemCode: `rice-${tag}`, name: 'Rice',
+        unitKind: 'kg', priceMinor: 250, currencyCode: 'HTG', status: 'active',
+      });
+    expect(price.status).toBe(201);
+    const prices = (await auth(
+      request(app).get(`/api/local-economy/market-prices?townId=${town.id}`), resident,
+    )).body.items;
+    expect(prices.some((x) => x.id === price.body.marketPrice.id && x.priceMinor === 250)).toBe(true);
+    const event = await makeOffering(`Fair ${tag}`, 'civic_event',
+      { priceMinor: 500, currencyCode: 'HTG', requiresAppointment: true });
+    const eventSlot = (await auth(
+      request(app).post(`/api/local-economy/operator/offerings/${event.id}/slots`),
+      operatorUser,
+    ).send({
+      startsAt: new Date(Date.now() + 172800000).toISOString(),
+      endsAt: new Date(Date.now() + 176400000).toISOString(), capacity: 10,
+    })).body.slot;
+    const eventBooked = await auth(request(app).post('/api/local-economy/appointments'), resident)
+      .send({ offeringId: event.id, slotId: eventSlot.id, idempotencyKey: `ev-${tag}` });
+    expect(eventBooked.status).toBe(201);
+    expect(eventBooked.body.charge.kind).toBe('civic_ticket');
+
+    // Admin overview carries P2 registries without ciphertext.
+    const overview = (await auth(request(app).get('/api/admin/local-economy/overview'), admin)).body;
+    expect(overview.alerts.some((a) => a.id === activeAlert.id)).toBe(true);
+    expect(JSON.stringify(overview.alerts)).not.toContain('detail_ciphertext');
+    expect(overview.marketPrices.some((x) => x.id === price.body.marketPrice.id)).toBe(true);
+    expect(overview.milestoneCounts.some((x) => x.status === 'confirmed')).toBe(true);
+  });
+
 });

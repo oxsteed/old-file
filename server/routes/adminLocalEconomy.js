@@ -1,7 +1,7 @@
 'use strict';
 
 /**
- * Local Economy Backbone P1 admin registry.
+ * Local Economy Backbone P1+P2 admin registry.
  * Mounted at /api/admin/local-economy behind requireAdmin plus the
  * manage_operations grant. This is where towns, operators, facilities,
  * offerings, tariffs, subsidies and stock are created and opened; the
@@ -37,7 +37,8 @@ function handle(fn) {
 }
 
 router.get('/overview', handle(async (req, res) => {
-  const [towns, operators, facilities, offerings, tickets, charges] = await Promise.all([
+  const [towns, operators, facilities, offerings, tickets, charges,
+    alerts, marketPrices, milestoneCounts] = await Promise.all([
     pool.query('SELECT * FROM le_towns ORDER BY created_at DESC LIMIT 200'),
     pool.query('SELECT * FROM le_operators ORDER BY created_at DESC LIMIT 200'),
     pool.query('SELECT * FROM le_facilities ORDER BY created_at DESC LIMIT 200'),
@@ -48,6 +49,11 @@ router.get('/overview', handle(async (req, res) => {
       `SELECT status, currency_code, COUNT(*)::int AS n,
               COALESCE(SUM(due_minor), 0)::bigint AS due_minor
          FROM le_charges GROUP BY status, currency_code`),
+    pool.query('SELECT * FROM le_emergency_alerts ORDER BY created_at DESC LIMIT 200'),
+    pool.query('SELECT * FROM le_market_prices ORDER BY created_at DESC LIMIT 200'),
+    pool.query(
+      `SELECT status, COUNT(*)::int AS n
+         FROM le_contract_milestones GROUP BY status`),
   ]);
   res.json({
     towns: towns.rows,
@@ -56,6 +62,11 @@ router.get('/overview', handle(async (req, res) => {
     offerings: offerings.rows,
     ticketCounts: tickets.rows,
     chargeCounts: charges.rows.map((r) => ({ ...r, due_minor: Number(r.due_minor) })),
+    alerts: alerts.rows.map(({ detail_ciphertext, ...row }) => row),
+    marketPrices: marketPrices.rows.map((r) => ({
+      ...r, price_minor: Number(r.price_minor),
+    })),
+    milestoneCounts: milestoneCounts.rows,
   });
 }));
 
@@ -86,7 +97,7 @@ router.post('/operators', handle(async (req, res) => {
     [svc.requireUuid(b.townId, 'townId'),
       b.userId ? svc.requireUuid(b.userId, 'userId') : null,
       svc.requireText(b.name, 'name'),
-      svc.requireEnum(b.kind, ['utility', 'health', 'education', 'municipal', 'cooperative', 'private'], 'kind'),
+      svc.requireEnum(b.kind, svc.OPERATOR_KINDS, 'kind'),
       svc.requireEnum(b.status || 'pending', ['pending', 'active', 'suspended', 'archived'], 'status'),
       svc.requireEnum(b.credentialStatus || 'unverified', ['unverified', 'verified', 'expired'], 'credentialStatus'),
       b.credentialExpiresAt || null, req.user.id],
@@ -197,6 +208,8 @@ const STATUS_TABLES = Object.freeze({
   facilities: ['le_facilities', ['draft', 'open', 'closed', 'emergency', 'archived']],
   offerings: ['le_service_offerings', ['draft', 'active', 'paused', 'archived']],
   subsidies: ['le_subsidies', ['draft', 'active', 'paused', 'archived']],
+  alerts: ['le_emergency_alerts', ['draft', 'active', 'resolved', 'archived']],
+  'market-prices': ['le_market_prices', ['draft', 'active', 'paused', 'archived']],
 });
 
 router.post('/:entity/:id/status', handle(async (req, res) => {
@@ -213,7 +226,21 @@ router.post('/:entity/:id/status', handle(async (req, res) => {
     actorUserId: req.user.id, entityKind: req.params.entity,
     entityId: rows[0].id, action: `status_${status}`,
   }).catch(() => {});
-  return res.json({ item: rows[0] });
+  const { detail_ciphertext, ...item } = rows[0];
+  return res.json({ item });
+}));
+
+router.post('/alerts', handle(async (req, res) => {
+  const alert = await svc.createAlert(req.user, req.body || {}, { admin: true });
+  const { detail_ciphertext, ...row } = alert;
+  res.status(201).json({ alert: row });
+}));
+
+router.post('/market-prices', handle(async (req, res) => {
+  const price = await svc.createMarketPrice(req.user, req.body || {}, { admin: true });
+  res.status(201).json({
+    marketPrice: { ...price, price_minor: Number(price.price_minor) },
+  });
 }));
 
 router.post('/charges', handle(async (req, res) => {

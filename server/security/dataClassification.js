@@ -52,6 +52,10 @@ const ENCRYPTED_COLUMNS = new Set([
   'public.le_tickets.detail_ciphertext',
   'public.le_appointments.reason_ciphertext',
   'public.le_consent_records.detail_ciphertext',
+  // Local Economy P2 (D-2502/D-2503): milestone detail bound to the
+  // resident, alert detail bound to its creator; both ciphertext only.
+  'public.le_contract_milestones.detail_ciphertext',
+  'public.le_emergency_alerts.detail_ciphertext',
   // Phase 2 checkpoint 2A (spec 6.5): writers encrypt, legacy plaintext
   // dual-reads until the plaintext sweeper reports zero remaining.
   'public.ccpa_data_exports.content',
@@ -201,6 +205,17 @@ const OVERRIDES = {
   'public.le_subsidies.created_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
   'public.le_charges.settled_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
   'public.le_tickets.priority': ['O1', 'plaintext-justified', 'Closed priority enum (low/normal/high/urgent), check-constrained; not user content.'],
+  // Local Economy P2: alert titles and market-price names/codes/units are
+  // public-by-design directory fields; idempotency keys and actor FKs are
+  // operational. Milestone/alert narrative is encrypted (above).
+  'public.le_emergency_alerts.title': ['O1', 'plaintext-justified', 'Public-by-design emergency alert headline published to invited residents of the town.'],
+  'public.le_emergency_alerts.created_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_market_prices.name': ['O1', 'plaintext-justified', 'Public-by-design market price display name in the service directory.'],
+  'public.le_market_prices.item_code': ['O1', 'plaintext-justified', 'Operator catalog item code; carries no user content.'],
+  'public.le_market_prices.unit_kind': ['O1', 'plaintext-justified', 'Closed-ish unit label (item/kg/bag) needed to render the published price; not user content.'],
+  'public.le_market_prices.created_by': ['O1', 'plaintext-justified', 'Actor user foreign key needed for audit attribution; carries no user content.'],
+  'public.le_emergency_alerts.severity': ['O1', 'plaintext-justified', 'Closed severity enum (info/warning/critical), check-constrained; not user content.'],
+  'public.le_contract_milestones.idempotency_key': ['O1', 'plaintext-justified', 'Service-generated deduplication key; carries no user content.'],
 };
 
 const O1_JUSTIFICATIONS = {
