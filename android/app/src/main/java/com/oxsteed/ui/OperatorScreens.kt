@@ -399,7 +399,12 @@ fun RunnerSection(
                                                 queueCustody(
                                                     task, "proof",
                                                     JSONObject().put("method", method)
-                                                        .put("note", note),
+                                                        .put("note", note)
+                                                        .apply {
+                                                            if (recipient.isNotBlank()) {
+                                                                put("recipient_name", recipient)
+                                                            }
+                                                        },
                                                 )
                                             } else {
                                                 message = e.serverMessage ?: actionFailed
@@ -1297,19 +1302,24 @@ private fun PortalBody(
                             OutlinedButton(
                                 onClick = {
                                     val entryId = open?.id
-                                    punch(
-                                        if (onBreak) "break_end" else "break_start",
-                                        {
-                                            if (entryId != null) {
+                                    val action =
+                                        if (onBreak) "break_end" else "break_start"
+                                    if (entryId == null) {
+                                        // No server punch yet: queue behind
+                                        // the queued clock-in so chain order
+                                        // stays the apply order.
+                                        queuePunch(action, JSONObject())
+                                    } else {
+                                        punch(
+                                            action,
+                                            {
                                                 api.punchBreak(
                                                     bootstrap.businessId, entryId, !onBreak,
                                                 )
-                                            }
-                                        },
-                                        JSONObject().apply {
-                                            if (entryId != null) put("entry_id", entryId)
-                                        },
-                                    )
+                                            },
+                                            JSONObject().put("entry_id", entryId),
+                                        )
+                                    }
                                 },
                                 modifier = Modifier.heightIn(min = 48.dp),
                             ) {
