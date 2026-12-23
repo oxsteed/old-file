@@ -8,7 +8,7 @@ import { LAUNCH_VISIBILITY } from '../utils/launchScope';
 import { accountWorkspaceStorageKey, businessWorkspacePath } from '../utils/businessProfileForm';
 import { useNavDisclosure } from '../hooks/useNavDisclosure';
 import { ACCESS_CHANGED_EVENT } from '../hooks/useAccessProjection';
-import { TenantMark } from './TenantIdentity';
+import TenantMark from './TenantMark';
 import { normalizeTenantName } from '../utils/tenantNavigation';
 
 /**

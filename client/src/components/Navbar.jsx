@@ -20,7 +20,7 @@ import LanguageSelector from './LanguageSelector';
 const BusinessSwitcher = lazy(() => import('./BusinessSwitcher'));
 import { navbarNavigation, navbarLinkActive } from '../utils/navbarNavigation';
 import { navItemAccessibleLabel, navItemDisplayLabel } from '../utils/tenantNavigation';
-import { TenantMark } from './TenantIdentity';
+import TenantMark from './TenantMark';
 import { footerNavigation } from '../utils/footerNavigation';
 import useAccessProjection from '../hooks/useAccessProjection';
 import { useNavDisclosure } from '../hooks/useNavDisclosure';

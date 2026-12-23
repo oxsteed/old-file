@@ -10,7 +10,7 @@ import { useCookieConsentContext } from '../context/CookieConsentContext';
 import { useTranslation } from 'react-i18next';
 import { footerNavigation, footerYourOxSteed } from '../utils/footerNavigation';
 import { navItemAccessibleLabel, navItemDisplayLabel } from '../utils/tenantNavigation';
-import { TenantMark } from './TenantIdentity';
+import TenantMark from './TenantMark';
 import { useFeatureAccess } from './featureAccess/FeatureAccessContext';
 import { filterNavItems } from '../utils/featureAccess';
 import { JOIN_TEAM_OPEN_EVENT, consumeJoinTeamAfterLogin } from '../utils/joinTeam';

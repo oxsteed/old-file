@@ -25,8 +25,8 @@ generic context). The access projection
 each organization's `logoUrl` and each restaurant location's
 `businessName` and `logoUrl`, so the footer strip, account menu,
 business switcher, and command palette all lead with the tenant's
-real name and logo or initial (`TenantMark` in
-`client/src/components/TenantIdentity.jsx`, broken logos fall back to
+real name and logo or initial (`TenantMark`,
+`client/src/components/TenantMark.jsx`, broken logos fall back to
 the initial, never the OxSteed mark).
 
 ## Decisions (flippable)
