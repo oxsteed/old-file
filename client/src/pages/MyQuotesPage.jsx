@@ -6,6 +6,8 @@ import api from '../api/axios';
 import Navbar from '../components/Navbar';
 import Footer from '../components/Footer';
 import PageMeta from '../components/PageMeta';
+import SectionLoadError from '../components/SectionLoadError';
+import PageLoadingState from '../components/PageLoadingState';
 import './MyQuotesPage.css';
 import { formatMoney, normalizeCurrency, fromMinor } from '../shared/money.js';
 
@@ -75,20 +77,22 @@ export default function MyQuotesPage() {
     setRequests(Array.isArray(r.data?.requests) ? r.data.requests : []);
   }, { notificationTypes: ['quote_*', 'quote'] });
 
-  useEffect(() => {
-    let cancelled = false;
-    api.get('/quote-requests/my')
+  const load = React.useCallback(() => {
+    setLoading(true);
+    setFailed(false);
+    return api.get('/quote-requests/my')
       .then((r) => {
-        if (!cancelled) setRequests(Array.isArray(r.data?.requests) ? r.data.requests : []);
+        setRequests(Array.isArray(r.data?.requests) ? r.data.requests : []);
       })
       .catch(() => {
-        if (!cancelled) setFailed(true);
+        setFailed(true);
       })
       .finally(() => {
-        if (!cancelled) setLoading(false);
+        setLoading(false);
       });
-    return () => { cancelled = true; };
   }, []);
+
+  useEffect(() => { load(); }, [load]);
 
   const toggleSelect = (id) => {
     setSelected((prev) => {
@@ -114,9 +118,9 @@ export default function MyQuotesPage() {
         </p>
 
         {loading ? (
-          <p className="text-sm mt-6">{t('common.loading')}</p>
+          <PageLoadingState />
         ) : failed ? (
-          <p role="alert" className="text-sm mt-6 text-fg-red">{t('myQuotes.loadFailed')}</p>
+          <div className="mt-6"><SectionLoadError onRetry={load} /></div>
         ) : requests.length === 0 ? (
           <div className="mt-6">
             <p className="text-sm text-muted">{t('myQuotes.empty')}</p>
