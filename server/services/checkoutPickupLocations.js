@@ -40,6 +40,7 @@ const PICKUP_COLUMNS = `
   pb.business_name AS pickup_business_name, pb.address_street AS pickup_street,
   pb.address_city AS pickup_city, pb.address_state AS pickup_state,
   pb.address_zip AS pickup_zip, pb.address_country AS pickup_country,
-  pb.phone AS pickup_phone, ph.hours AS pickup_hours, pb.user_id AS pickup_owner_id`;
+  pb.phone AS pickup_phone, ph.hours AS pickup_hours, pb.user_id AS pickup_owner_id,
+  pb.tca_registered AS pickup_tca_registered`;
 
 module.exports = { buildPickupLocations, PICKUP_JOIN, PICKUP_COLUMNS };

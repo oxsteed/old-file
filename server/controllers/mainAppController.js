@@ -2345,7 +2345,7 @@ exports.createPaymentRequest = async (req, res, next) => {
     // D-2581: promo fields are server-owned. A client copy in
     // metadata must never forge a reserved/redeemed promo state.
     for (const key of ['promoCode', 'promoDiscountCents', 'promoStatus', 'promoFundedBy',
-      'checkoutCart', 'checkoutLines', 'sellerBusinessId', 'checkoutTotalCents']) {
+      'checkoutCart', 'checkoutLines', 'sellerBusinessId', 'checkoutTotalCents', 'checkoutTaxSnapshot']) {
       delete clientMetadata[key];
     }
     const promoCode = typeof req.body.promoCode === 'string' && req.body.promoCode.trim()
@@ -2485,6 +2485,7 @@ exports.createPaymentRequest = async (req, res, next) => {
           checkoutLines: checkoutManual.priced.lines,
           sellerBusinessId: checkoutManual.sellerBusinessId,
           checkoutTotalCents: checkoutManual.priced.totalCents,
+          checkoutTaxSnapshot: checkoutManual.priced.taxSnapshot || null,
         } : {}),
         ...(manualPromo ? {
           promoCode: manualPromo.evaluation.code,

@@ -13,8 +13,13 @@ describe('D-3169 checkout tax/shipping fail closed', () => {
     expect(calculateCheckoutTax(10000, { country: 'US', state: 'OR' })).toBe(0);
     expect(() => calculateCheckoutTax(10000, { country: 'US', state: 'XX' }))
       .toThrow(expect.objectContaining({ code: 'checkout_tax_unavailable' }));
+    // Haiti with no proven domestic seller is an estimate only;
+    // the collectible-only wrapper refuses it (batch A).
     expect(() => calculateCheckoutTax(10000, { country: 'HT', state: '' }))
-      .toThrow(expect.objectContaining({ code: 'checkout_tax_unavailable' }));
+      .toThrow(expect.objectContaining({ code: 'checkout_tax_estimate_only' }));
+    expect(calculateCheckoutTax(10000, {
+      country: 'HT', sellerCountry: 'HT', sellerTcaRegistered: true,
+    })).toBe(1000);
     expect(() => calculateCheckoutTax(10000, {}))
       .toThrow(expect.objectContaining({ code: 'checkout_tax_unavailable' }));
   });

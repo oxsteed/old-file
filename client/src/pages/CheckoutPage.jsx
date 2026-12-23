@@ -370,6 +370,15 @@ function CheckoutPageContent() {
     ? (intent.charge_total ?? Math.max(0, totalCents - bonusAppliedCents - creditAppliedCents))
     : Math.max(0, totalCents - bonusAppliedCents - creditAppliedCents);
   const taxIsEstimate = intent ? intent.taxIsEstimate === true : orderDetails?.taxIsEstimate !== false;
+  const taxSnapshot = intent?.tax_snapshot || orderDetails?.tax_snapshot || null;
+  const taxBlockedCode = !intent ? (orderDetails?.taxBlockedCode || null) : null;
+  const taxEstimateOnly = taxSnapshot?.collectible === false;
+  const taxBlocked = Boolean(taxBlockedCode) || taxEstimateOnly;
+  const taxBlockedNote = taxBlockedCode === 'checkout_digital_tax_counsel_gated'
+    ? t('checkout.taxDigitalBlocked')
+    : taxBlockedCode === 'checkout_tax_seller_status_unknown'
+      ? t('checkout.taxSellerStatusUnknown')
+      : t('checkout.taxBlockedNote');
   const shippingIsEstimate = intent
     ? intent.shippingIsEstimate === true
     : fulfillmentMethod === 'shipping' && orderDetails?.shippingIsEstimate !== false;
@@ -379,7 +388,9 @@ function CheckoutPageContent() {
   const legalLinks = legalLinksForSurface('checkout', { isHidden: isPageHiddenCached });
   const footerLinks = legalLinksForSurface('footer', { isHidden: isPageHiddenCached })
     .filter((link) => ['terms', 'creditTerms', 'privacy'].includes(link.key));
-  const payWhy = error
+  const payWhy = taxBlocked && derived.prerequisites.complete
+    ? (taxEstimateOnly ? t('checkout.taxCrossBorderNote') : taxBlockedNote)
+    : error
     ? t('checkout.payWhyError')
     : items.length === 0 && !loading
       ? t('checkout.payWhyEmpty')
@@ -750,7 +761,7 @@ function CheckoutPageContent() {
                         type="button"
                         onClick={startCardPayment}
                         className="ox-checkout__pay-btn"
-                        disabled={!derived.canPrepare}
+                        disabled={!derived.canPrepare || taxBlocked}
                         aria-describedby="ox-checkout-pay-why"
                         data-track="ui.137ad6cada.7"
                       >
@@ -959,14 +970,24 @@ function CheckoutPageContent() {
                         </div>
                         <div className="ox-checkout__row">
                           <span className="k">
-                            {taxIsEstimate ? t('checkout.taxEstimate') : t('checkout.tax')}
-                            <small>{fulfillmentMethod === 'pickup' && !intent
-                              ? t('checkout.pickupTaxNote')
-                              : taxIsEstimate
-                                ? t('checkout.taxEstimateNote')
-                                : t('checkout.taxFinalNote')}</small>
+                            {taxSnapshot?.kind === 'haiti_tca_domestic'
+                              ? t('checkout.taxHaitiTca')
+                              : taxSnapshot?.kind === 'haiti_tca_cross_border_estimate'
+                                ? t('checkout.taxCrossBorderEstimate')
+                                : taxIsEstimate ? t('checkout.taxEstimate') : t('checkout.tax')}
+                            <small>{taxBlockedCode
+                              ? taxBlockedNote
+                              : taxSnapshot?.kind === 'haiti_tca_domestic'
+                                ? t('checkout.taxHaitiTcaNote')
+                                : taxSnapshot?.kind === 'haiti_tca_cross_border_estimate'
+                                  ? t('checkout.taxCrossBorderNote')
+                                  : fulfillmentMethod === 'pickup' && !intent
+                                    ? t('checkout.pickupTaxNote')
+                                    : taxIsEstimate
+                                      ? t('checkout.taxEstimateNote')
+                                      : t('checkout.taxFinalNote')}</small>
                           </span>
-                          <span className="v">{taxCents == null ? t('checkout.taxEstimateNote') : money(taxCents)}</span>
+                          <span className="v">{taxCents == null ? taxBlockedNote : money(taxCents)}</span>
                         </div>
                         <div className="ox-checkout__row">
                           <span className="k">{t('checkout.fees')}</span>
