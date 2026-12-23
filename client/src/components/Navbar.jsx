@@ -19,7 +19,7 @@ import ThemeToggle from './ThemeToggle';
 import LanguageSelector from './LanguageSelector';
 const BusinessSwitcher = lazy(() => import('./BusinessSwitcher'));
 import { navbarNavigation, navbarLinkActive } from '../utils/navbarNavigation';
-import { navItemAccessibleLabel, navItemDisplayLabel } from '../utils/tenantNavigation';
+import { navItemDisplayLabel } from '../utils/tenantNavigation';
 import { footerNavigation } from '../utils/footerNavigation';
 import useAccessProjection from '../hooks/useAccessProjection';
 import { useNavDisclosure } from '../hooks/useNavDisclosure';
@@ -626,7 +626,7 @@ function AccountDisclosure({ items, mode, logout, user, mobile = false, onNaviga
           to={item.to}
           className="ox-acct-cell"
           aria-current={navbarLinkActive(item, location.pathname, mode) ? 'page' : undefined}
-          aria-label={item.tenantName ? navItemAccessibleLabel(item, t) : undefined}
+          aria-label={item.tenantName ? navItemDisplayLabel(item, t, true) : undefined}
           onClick={close}
         >
           <bdi>{navItemDisplayLabel(item, t)}</bdi>

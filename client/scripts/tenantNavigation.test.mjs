@@ -10,7 +10,6 @@ import { deriveAdaptiveNavigation } from '../src/utils/personaNavigation.js';
 import { footerYourOxSteed } from '../src/utils/footerNavigation.js';
 import { derivePalettePages } from '../src/utils/paletteVisibility.js';
 import {
-  navItemAccessibleLabel,
   navItemDisplayLabel,
   normalizeTenantName,
   tenantNavInitial,
@@ -54,7 +53,7 @@ test('footer strip names each tenant, stable destinations, no generic duplicates
   assert.deepEqual(tenants.map((item) => navItemDisplayLabel(item, t)), ['pare food', 'all car']);
   assert.deepEqual(tenants.map((item) => tenantNavInitial(item.tenantName)), ['P', 'A']);
   assert.equal(tenants[1].tenantLogoUrl, 'https://example.test/all-car.png');
-  assert.equal(navItemAccessibleLabel(tenants[0], t), 'pare food · Business workspace');
+  assert.equal(navItemDisplayLabel(tenants[0], t, true), 'pare food · Business workspace');
   const labels = strip.map((item) => navItemDisplayLabel(item, t));
   assert.equal(new Set(labels).size, labels.length, 'duplicate visible label in strip');
   assert.ok(!JSON.stringify(strip).includes('yourBusinessWorkspace'));
@@ -122,7 +121,7 @@ test('restaurant portal links carry the restaurant name plus portal context', ()
 test('palette pages carry tenant identity for named search', () => {
   const pages = derivePalettePages(twoBusinesses);
   const tenants = pages.filter((page) => page.workspace);
-  assert.deepEqual(tenants.map((page) => navItemAccessibleLabel(page, t)), [
+  assert.deepEqual(tenants.map((page) => navItemDisplayLabel(page, t, true)), [
     'pare food · Business workspace',
     'all car · Business workspace',
   ]);

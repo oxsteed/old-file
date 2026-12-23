@@ -32,17 +32,12 @@ export function tenantNavIdentity(scope, name) {
 // Visible label: tenant name leads; a portal link keeps its context
 // (labelParams) so one tenant's workspace and portal never duplicate.
 // Unnamed tenants fall back to the translated generic label.
-export function navItemDisplayLabel(item, t) {
+export function navItemDisplayLabel(item, t, accessible = false) {
   if (!item?.tenantName) return t(item.labelKey, item.labelParams);
-  const base = item.labelParams ? t(item.labelKey, item.labelParams) : item.tenantName;
+  const base = accessible && item.workspace
+    ? t('nav.businessWorkspaceNamed', { name: item.tenantName })
+    : item.labelParams ? t(item.labelKey, item.labelParams) : item.tenantName;
   return item.tenantDisambiguator ? `${base} (${item.tenantDisambiguator})` : base;
-}
-
-// Accessible name: tenant name plus translated context.
-export function navItemAccessibleLabel(item, t) {
-  if (!item?.tenantName || !item.workspace) return navItemDisplayLabel(item, t);
-  const named = t('nav.businessWorkspaceNamed', { name: item.tenantName });
-  return item.tenantDisambiguator ? `${named} (${item.tenantDisambiguator})` : named;
 }
 
 // Same-named tenants are real (two locations, a re-registered
