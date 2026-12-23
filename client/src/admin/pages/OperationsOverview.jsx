@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   Activity, AlertTriangle, CheckCircle2, CreditCard, ExternalLink,
@@ -10,6 +10,7 @@ import { adminRoute } from '../adminRouteManifest';
 import { useAbortableFetch } from '../lib/useAbortableFetch';
 import { useHasGrant } from '../lib/GrantGuard';
 import GovernedKpiPanel from '../components/GovernedKpiPanel';
+import SectionLoadError from '../../components/SectionLoadError';
 
 // Read-only command center: mutations stay inside authoritative modules.
 const ICONS = {
@@ -189,7 +190,7 @@ function SectionCard({ section, title, description, t, canLink }) {
 
 // Domain 8 #30: live fleet worker heartbeats from this API replica.
 // Per-process by design: each replica reports only its own ticks.
-function FleetWorkerHeartbeatsCard({ heartbeats, t }) {
+function FleetWorkerHeartbeatsCard({ heartbeats, heartbeatsError, onRetryHeartbeats, t }) {
   const formatTime = (value) => (value ? new Date(value).toLocaleTimeString() : t('adminOperations.fleetWorkersNever'));
   return (
     <article className="rounded-2xl border border-gray-200 dark:border-gray-800 bg-gray-50/70 dark:bg-gray-950/70 p-5 shadow-sm">
@@ -202,7 +203,8 @@ function FleetWorkerHeartbeatsCard({ heartbeats, t }) {
           <p className="mt-1 text-sm text-fg-gray dark:text-gray-400">{t('adminOperations.fleetWorkersDescription')}</p>
         </div>
       </div>
-      {heartbeats.length === 0 ? (
+      {heartbeatsError && <div className="mt-5"><SectionLoadError compact onRetry={onRetryHeartbeats} /></div>}
+      {heartbeats.length === 0 && !heartbeatsError ? (
         <p className="mt-5 text-sm text-fg-gray dark:text-gray-400">{t('adminOperations.fleetWorkersEmpty')}</p>
       ) : (
         <div className="mt-5 overflow-x-auto">
@@ -246,21 +248,27 @@ export default function OperationsOverview() {
   const { data, loading, error, reload } = useAbortableFetch(async (signal) => {
     try {
       const response = await adminApi.get('/admin/operations/overview', { signal });
-      // Domain 8 #30: fleet heartbeats ride along with the overview
-      // refresh; a heartbeat failure never hides the overview itself.
-      let heartbeats = [];
-      try {
-        const heartbeatResponse = await adminApi.get('/admin/operations/fleet-worker-heartbeats', { signal });
-        heartbeats = Array.isArray(heartbeatResponse?.data?.heartbeats) ? heartbeatResponse.data.heartbeats : [];
-      } catch { /* heartbeats stay empty; the overview is authoritative */ }
-      return { ...response.data, heartbeats };
+      return response.data;
     } catch (err) {
       if (err?.name === 'AbortError' || err?.code === 'ERR_CANCELED') throw err;
-      const wrapped = new Error(err?.response?.data?.error || t('adminOperations.loadError'));
+      const wrapped = new Error(t('adminOperations.loadError'));
       wrapped.cause = err;
       throw wrapped;
     }
   }, [t]);
+
+  // D-3130: heartbeats settle on their own; failure is named with an
+  // exact retry and stale rows stay, never a false empty fleet.
+  const [heartbeats, setHeartbeats] = useState([]);
+  const [sectionErrors, setSectionErrors] = useState({});
+  const loadHeartbeats = useCallback(async () => {
+    try {
+      const heartbeatResponse = await adminApi.get('/admin/operations/fleet-worker-heartbeats');
+      setHeartbeats(Array.isArray(heartbeatResponse?.data?.heartbeats) ? heartbeatResponse.data.heartbeats : []);
+      setSectionErrors((e) => ({ ...e, heartbeats: false }));
+    } catch { setSectionErrors((e) => ({ ...e, heartbeats: true })); }
+  }, []);
+  useEffect(() => { loadHeartbeats(); }, [loadHeartbeats]);
 
   useEffect(() => {
     if (data?.generated_at) setLastUpdated(new Date(data.generated_at));
@@ -276,6 +284,7 @@ export default function OperationsOverview() {
       if (document.visibilityState !== 'visible') return;
       timer = window.setTimeout(() => {
         reload();
+        loadHeartbeats();
         schedule();
       }, 30_000);
     };
@@ -289,7 +298,7 @@ export default function OperationsOverview() {
       window.clearTimeout(timer);
       document.removeEventListener('visibilitychange', onVisibilityChange);
     };
-  }, [reload]);
+  }, [reload, loadHeartbeats]);
 
   const sections = useMemo(() => data?.sections || {}, [data]);
   const cards = [
@@ -383,7 +392,7 @@ export default function OperationsOverview() {
           </div>
         )}
         <div className="mt-8">
-          <FleetWorkerHeartbeatsCard heartbeats={data?.heartbeats || []} t={t} />
+          <FleetWorkerHeartbeatsCard heartbeats={heartbeats} heartbeatsError={sectionErrors.heartbeats} onRetryHeartbeats={loadHeartbeats} t={t} />
         </div>
         <p className="mt-8 text-xs text-fg-gray-muted">{t('adminOperations.sourceDisclaimer')}</p>
       </div>

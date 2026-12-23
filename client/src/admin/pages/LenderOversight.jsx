@@ -24,6 +24,7 @@ import {
 import {
   buildQueueItems, computeKpis, diditLabel, filterLenders,
 } from '../lib/lenderOversightModel';
+import SectionLoadError from '../../components/SectionLoadError';
 
 const OV = 'lender.admin.ov';
 const btn = 'rounded-lg border border-orange-600/60 px-2.5 py-1.5 text-xs font-semibold text-orange-800 hover:bg-orange-500/10 disabled:cursor-not-allowed disabled:opacity-85 dark:border-orange-500/60 dark:text-orange-200';
@@ -93,18 +94,36 @@ export default function LenderOversight() {
   const [raiseTermMonths, setRaiseTermMonths] = useState('12');
   const [draftRaiseId, setDraftRaiseId] = useState(null);
 
+  // D-3132: directory, audit, and sweep failures settle on their own;
+  // named with exact retry, stale rows stay, never false-empty or
+  // all-clear. Raw server English never reaches the user.
+  const [sectionErrors, setSectionErrors] = useState({});
+  const markSectionError = (name) => setSectionErrors((e) => ({ ...e, [name]: true }));
+  const clearSectionError = (name) => setSectionErrors((e) => ({ ...e, [name]: false }));
+  const loadLenders = useCallback(async () => {
+    try { setLenders(await fetchLenderDirectory()); clearSectionError('lenders'); }
+    catch { markSectionError('lenders'); }
+  }, []);
+  const loadAudit = useCallback(async () => {
+    try { setAudit(await fetchLenderAudit()); clearSectionError('audit'); }
+    catch { markSectionError('audit'); }
+  }, []);
+  const loadSweep = useCallback(async () => {
+    try {
+      const d = await fetchLenderPayoutSweepFailures();
+      setSweepFailures(d.failures || []);
+      setSweepRequesterConfigured(d.requesterConfigured !== false);
+      clearSectionError('sweep');
+    } catch { markSectionError('sweep'); }
+  }, []);
   const reload = useCallback(() => {
     setError(null);
-    const side = [
-      fetchLenderDirectory().then(setLenders).catch(() => setLenders([])),
-      fetchLenderAudit().then(setAudit).catch(() => setAudit([])),
-      fetchLenderPayoutSweepFailures().then((d) => {
-        setSweepFailures(d.failures || []);
-        setSweepRequesterConfigured(d.requesterConfigured !== false);
-      }).catch(() => setSweepFailures([])),
-    ];
-    return Promise.all([fetchLenderOversight().then(setSnapshot).catch((e) => setError(e?.response?.data?.error || e.message)), ...side]);
-  }, []);
+    return Promise.all([
+      fetchLenderOversight().then((s) => { setSnapshot(s); clearSectionError('primary'); })
+        .catch(() => { markSectionError('primary'); setError(true); }),
+      loadLenders(), loadAudit(), loadSweep(),
+    ]);
+  }, [loadLenders, loadAudit, loadSweep]);
 
   useEffect(() => { reload(); }, [reload]);
 
@@ -116,8 +135,8 @@ export default function LenderOversight() {
       setMessage({ ok: true, text: t('lender.admin.actionOk') });
       await reload();
       return true;
-    } catch (e) {
-      setMessage({ ok: false, text: e?.response?.data?.error || e.message });
+    } catch {
+      setMessage({ ok: false, text: t('common.failedToUpdate') });
       return false;
     } finally {
       setBusyKey(null);
@@ -131,7 +150,7 @@ export default function LenderOversight() {
   const shownLenders = useMemo(() => filterLenders(lenders, { status: lenderStatus, query: lenderQuery }), [lenders, lenderStatus, lenderQuery]);
   const lender = (lenders || []).find((l) => l.user_id === selectedLender) || null;
 
-  if (error) return <p className="p-4 text-sm text-red-700 dark:text-red-300" role="alert">{error}</p>;
+  if (error && !snapshot) return <div className="p-4"><SectionLoadError onRetry={reload} /></div>;
   if (!snapshot) return <p className={`p-4 text-sm ${muted}`}>{t('common.loading')}</p>;
 
   const typeLabel = (type) => t(`${OV}.type.${type}`);
@@ -255,6 +274,7 @@ export default function LenderOversight() {
         </div>
       </div>
 
+      {sectionErrors.primary && <div className="mt-3"><SectionLoadError compact onRetry={reload} /></div>}
       {message && (
         <p role="status" className={`mt-3 text-sm ${message.ok ? 'text-orange-800 dark:text-orange-200' : 'text-red-700 dark:text-red-300'}`}>{message.text}</p>
       )}
@@ -433,7 +453,7 @@ export default function LenderOversight() {
 
                 <div className="-mx-4 -mb-4 border-t border-gray-200 px-4 py-3 dark:border-gray-800">
                   <h4 className="mb-1 font-semibold">{t(`${OV}.detail.audit`)}</h4>
-                  {entityAudit.length === 0 ? <p className={faint}>{t(`${OV}.auditEmpty`)}</p> : (
+                  {sectionErrors.audit ? <SectionLoadError compact onRetry={loadAudit} /> : entityAudit.length === 0 ? <p className={faint}>{t(`${OV}.auditEmpty`)}</p> : (
                     <ul className="space-y-1.5">
                       {entityAudit.map((e) => (
                         <li key={e.id} className="flex justify-between gap-2">
@@ -508,6 +528,7 @@ export default function LenderOversight() {
 
         <section aria-labelledby="ov-lenders">
           <h2 id="ov-lenders" className="mb-2 text-base font-semibold">{t(`${OV}.lendersTitle`)}</h2>
+          {sectionErrors.lenders && <div className="mb-2"><SectionLoadError compact onRetry={loadLenders} /></div>}
           <div className={`${panel} overflow-hidden`}>
             <div className="flex flex-wrap items-center gap-2 border-b border-gray-200 p-2.5 dark:border-gray-800">
               {['all', 'active', 'pending_activation', 'suspended'].map((s) => (
@@ -519,7 +540,7 @@ export default function LenderOversight() {
               <input className={`${input} !w-52 !py-1.5 text-xs`} type="search" value={lenderQuery} onChange={(e) => setLenderQuery(e.target.value)}
                 placeholder={t(`${OV}.lenderSearch`)} aria-label={t(`${OV}.lenderSearch`)} />
             </div>
-            {lenders === null ? <p className={`p-4 text-sm ${muted}`}>{t('common.loading')}</p> : shownLenders.length === 0 ? (
+            {lenders === null ? (sectionErrors.lenders ? null : <p className={`p-4 text-sm ${muted}`}>{t('common.loading')}</p>) : shownLenders.length === 0 && !sectionErrors.lenders ? (
               <p className={`p-4 text-sm ${faint}`}>{t(`${OV}.lendersEmpty`)}</p>
             ) : (
               <div className="overflow-x-auto">
@@ -552,8 +573,9 @@ export default function LenderOversight() {
 
       <section aria-labelledby="ov-audit" className="mt-6">
         <h2 id="ov-audit" className="text-base font-semibold">{t(`${OV}.auditTitle`)}</h2>
+        {sectionErrors.audit && <div className="mt-2"><SectionLoadError compact onRetry={loadAudit} /></div>}
         <div className={`${panel} mt-2`}>
-          {audit.length === 0 ? <p className={`p-4 text-sm ${faint}`}>{t(`${OV}.auditEmpty`)}</p> : (
+          {audit.length === 0 && !sectionErrors.audit ? <p className={`p-4 text-sm ${faint}`}>{t(`${OV}.auditEmpty`)}</p> : (
             <ul>
               {audit.slice(0, 8).map((e) => (
                 <li key={e.id} className="flex justify-between gap-3 border-b border-gray-200 px-3 py-2 text-xs last:border-0 dark:border-gray-800">
@@ -568,11 +590,12 @@ export default function LenderOversight() {
 
       <section aria-labelledby="ov-sweep-failures" className="mt-6">
         <h2 id="ov-sweep-failures" className="text-base font-semibold">{t(`${OV}.sweepFailures.title`)}</h2>
-        {!sweepRequesterConfigured && (
+        {!sweepRequesterConfigured && !sectionErrors.sweep && (
           <p role="alert" className="mt-2 text-sm text-red-700 dark:text-red-300">{t(`${OV}.sweepFailures.notConfigured`)}</p>
         )}
+        {sectionErrors.sweep && <div className="mt-2"><SectionLoadError compact onRetry={loadSweep} /></div>}
         <div className={`${panel} mt-2`}>
-          {sweepFailures.length === 0 ? <p className={`p-4 text-sm ${faint}`}>{t(`${OV}.sweepFailures.empty`)}</p> : (
+          {sweepFailures.length === 0 && !sectionErrors.sweep ? <p className={`p-4 text-sm ${faint}`}>{t(`${OV}.sweepFailures.empty`)}</p> : (
             <ul>
               {sweepFailures.map((f) => (
                 <li key={f.id} className="flex flex-wrap justify-between gap-3 border-b border-gray-200 px-3 py-2 text-xs last:border-0 dark:border-gray-800">
