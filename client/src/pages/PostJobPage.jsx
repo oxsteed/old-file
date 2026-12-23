@@ -601,7 +601,7 @@ function SkillSearch({ onAddSkill }) {
       />
       {loading && <div style={{ fontSize: '0.75rem', color: 'var(--muted-text)', marginTop: '0.5rem' }}>{t('common.loading')}</div>}
       {searchError && (
-        <div style={{ marginTop: '0.5rem' }}>
+        <div className="mt-2">
           <SectionLoadError compact onRetry={() => handleSearch(query)} />
         </div>
       )}
