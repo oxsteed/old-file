@@ -2346,7 +2346,8 @@ exports.createPaymentRequest = async (req, res, next) => {
     // metadata must never forge a reserved/redeemed promo state.
     for (const key of ['promoCode', 'promoDiscountCents', 'promoStatus', 'promoFundedBy',
       'checkoutCart', 'checkoutLines', 'sellerBusinessId', 'checkoutTotalCents',
-      'marketplaceOrderId', 'guaranteeStatus', 'paymentGuaranteed']) {
+      'marketplaceOrderId', 'guaranteeStatus', 'paymentGuaranteed',
+      'checkoutTaxSnapshot']) {
       delete clientMetadata[key];
     }
     const promoCode = typeof req.body.promoCode === 'string' && req.body.promoCode.trim()
@@ -2519,6 +2520,7 @@ exports.createPaymentRequest = async (req, res, next) => {
           checkoutTotalCents: checkoutManual.priced.totalCents,
           guaranteeStatus: 'not_guaranteed',
           paymentGuaranteed: false,
+          checkoutTaxSnapshot: checkoutManual.priced.taxSnapshot || null,
         } : {}),
         ...(manualPromo ? {
           promoCode: manualPromo.evaluation.code,

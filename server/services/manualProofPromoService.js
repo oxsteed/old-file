@@ -21,7 +21,7 @@
 const { AppError } = require('../middleware/errorHandler');
 const promoRedemption = require('./promoRedemptionService');
 const { parseFulfillment } = require('./checkoutFulfillment');
-const { calculateCheckoutTax } = require('./taxService');
+const { quoteCheckoutTax, assertCollectibleTax } = require('./checkoutTaxEngine');
 const { calculateCheckoutShipping } = require('./shippingService');
 const { buildPickupLocations, PICKUP_JOIN, PICKUP_COLUMNS } = require('./checkoutPickupLocations');
 
@@ -51,7 +51,7 @@ async function priceManualProofCart(db, { userId, cartId, body }) {
   const items = await db.query(
     `SELECT sci.*, mp.id as product_id, mp.price_cents, mp.category,
             mp.business_product_id, mp.source_business_id,
-            mp.is_active, mp.is_available, ${PICKUP_COLUMNS}
+            mp.is_active, mp.is_available, mp.is_digital, ${PICKUP_COLUMNS}
        FROM shopping_cart_items sci
        JOIN marketplace_products mp ON sci.product_id = mp.id
        ${PICKUP_JOIN}
@@ -70,10 +70,21 @@ async function priceManualProofCart(db, { userId, cartId, body }) {
     subtotal += item.quantity * unit;
     eligibleLines.push({ category: item.category, productId: item.product_id, amountCents: item.quantity * unit });
   }
-  // D-3169: same fail-closed tax/shipping as card checkout.
-  let tax; let shipping;
+  // D-3169 + batch A: same fail-closed, funding-source tax as card
+  // checkout. This first quote is collectible-only (estimate-only
+  // cross-border Haiti, digital Haiti, and unknown seller TCA status
+  // refuse); evaluateManualProofPromo re-quotes with the promo
+  // funding source so seller-funded discounts tax the net base.
+  const taxLines = repriced.map((item) => ({
+    amountCents: item.quantity
+      * (item.adjusted_price_cents != null ? item.adjusted_price_cents : item.price_cents),
+    sellerCountry: item.pickup_country || null,
+    sellerTcaRegistered: item.pickup_tca_registered ?? null,
+    isDigital: item.is_digital === true,
+  }));
+  let taxDestination; let shipping;
   if (fulfillment.method === 'shipping') {
-    tax = calculateCheckoutTax(subtotal, fulfillment.shippingAddress);
+    taxDestination = fulfillment.shippingAddress;
     shipping = calculateCheckoutShipping(fulfillment.shippingAddress, items.rows.length, 0);
   } else {
     if (!buildPickupLocations(items.rows).pickupAvailable) {
@@ -85,11 +96,15 @@ async function priceManualProofCart(db, { userId, cartId, body }) {
       throw manualError('checkout_tax_unavailable', 'Pickup tax cannot be calculated for these sellers yet');
     }
     const [country, state] = jurisdictions[0].split(':');
-    tax = calculateCheckoutTax(subtotal, { country, state });
+    taxDestination = { country, state };
     shipping = 0;
   }
+  const taxSnapshot = assertCollectibleTax(
+    quoteCheckoutTax({ lines: taxLines, destination: taxDestination }));
+  const tax = taxSnapshot.taxCents;
   return {
-    fulfillment, subtotalCents: subtotal, taxCents: tax, shippingCents: shipping,
+    fulfillment, subtotalCents: subtotal, taxCents: tax, taxSnapshot,
+    taxLines, taxDestination, shippingCents: shipping,
     totalCents: subtotal + tax + shipping,
     eligibleCategories: items.rows.map((i) => i.category).filter(Boolean),
     eligibleProductIds: items.rows.map((i) => i.product_id),
@@ -124,6 +139,14 @@ async function evaluateManualProofPromo(db, { userId, cartId, body, code, amount
     eligibleProductIds: priced.eligibleProductIds,
     eligibleLines: priced.eligibleLines,
   });
+  const taxSnapshot = assertCollectibleTax(quoteCheckoutTax({
+    lines: priced.taxLines, destination: priced.taxDestination,
+    promoDiscountCents: evaluation.discountCents,
+    promoFundedBy: evaluation.fundedBy,
+  }));
+  priced.taxSnapshot = taxSnapshot;
+  priced.taxCents = taxSnapshot.taxCents;
+  priced.totalCents = priced.subtotalCents + taxSnapshot.taxCents + priced.shippingCents;
   const discountedTotalCents = priced.totalCents - evaluation.discountCents;
   if (Number(amountCents) !== discountedTotalCents) {
     throw manualError('promo_manual_amount_mismatch',

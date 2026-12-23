@@ -5,6 +5,7 @@ require('./setup');
 const { mockQuery, resetMocks } = require('./setup');
 const stripeMock = require('stripe').__mockInstance;
 const controller = require('../controllers/cartCheckoutController');
+const { quoteCheckoutTax } = require('../services/checkoutTaxEngine');
 
 function res() {
   const response = { statusCode: 200 };
@@ -119,6 +120,11 @@ test('retires a pending order whose intent is unusable instead of resuming it', 
     queueThroughPendings({
       pendings: [{
         id: 79, total_cents: 3144, discount_cents: 0, bonus_paid_minor: 0,
+        tax_cents: 144,
+        tax_snapshot: quoteCheckoutTax({
+          lines: [{ amountCents: 2500, sellerCountry: null }],
+          destination: { country: 'US', state: 'OH' },
+        }),
         credit_paid_minor: 0, fulfillment_method: 'shipping',
         shipping_address: {
           street: '1 Main St', unit: null, city: 'Springfield',
