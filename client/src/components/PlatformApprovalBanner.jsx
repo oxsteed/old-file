@@ -54,10 +54,10 @@ export default function PlatformApprovalBanner({ mode }) {
           <div className="text-sm font-semibold" style={{ color: 'var(--color-text, #f3f4f6)' }}>
             {isPending
               ? t(`platformApproval.banner.${mode}.pendingTitle`, {
-                  defaultValue: t('platformApproval.banner.default.pendingTitle', { defaultValue: 'Approval request under review' }),
+                  defaultValue: t('platformApproval.banner.default.pendingTitle'),
                 })
               : t(`platformApproval.banner.${mode}.title`, {
-                  defaultValue: t('platformApproval.banner.default.title', { defaultValue: 'OxSteed approval required' }),
+                  defaultValue: t('platformApproval.banner.default.title'),
                 })}
           </div>
           <div className="text-xs mt-0.5" style={{ color: 'var(--color-text-muted, #94a3b8)' }}>
@@ -66,7 +66,7 @@ export default function PlatformApprovalBanner({ mode }) {
                   defaultValue: t('platformApproval.banner.default.pendingHint', { defaultValue: "We'll email you when it's decided." }),
                 })
               : t(`platformApproval.banner.${mode}.hint`, {
-                  defaultValue: t('platformApproval.banner.default.hint', { defaultValue: 'Submit a quick application to start accepting paying clients.' }),
+                  defaultValue: t('platformApproval.banner.default.hint'),
                 })}
           </div>
         </div>
@@ -76,8 +76,8 @@ export default function PlatformApprovalBanner({ mode }) {
           className={`inline-flex items-center gap-1.5 text-xs font-semibold px-3 py-2 rounded-md ${isPending ? 'border border-line-gray-600 hover:bg-veil/5 text-fg-gray' : 'bg-solid-orange hover:bg-solid-orange-hover text-on-solid'}`} data-track="ui.b778c88832.1"
         >
           {isPending
-            ? t('platformApproval.banner.viewStatus', { defaultValue: 'View status' })
-            : t('platformApproval.banner.requestNow', { defaultValue: 'Request approval' })}
+            ? t('platformApproval.banner.viewStatus')
+            : t('platformApproval.banner.requestNow')}
           {!isPending && <ArrowRight size={12} />}
         </button>
       </div>

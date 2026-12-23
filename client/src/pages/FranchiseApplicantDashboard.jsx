@@ -49,15 +49,15 @@ const READINESS_LABELS = {
 };
 
 const STATUS_LABELS = (t) => ({
-  inquiry: t('dashboards.franchise.statusInquiry', { defaultValue: 'Inquiry received' }),
-  screening: t('dashboards.franchise.statusScreening', { defaultValue: 'Screening' }),
-  application_review: t('dashboards.franchise.statusApplicationReview', { defaultValue: 'Application review' }),
-  diligence: t('dashboards.franchise.statusDiligence', { defaultValue: 'Diligence' }),
-  agreement_pending: t('dashboards.franchise.statusAgreementPending', { defaultValue: 'Agreement pending' }),
-  approved: t('dashboards.franchise.statusApproved', { defaultValue: 'Approved' }),
-  rejected: t('dashboards.franchise.statusRejected', { defaultValue: 'Not approved' }),
-  archived: t('dashboards.franchise.statusArchived', { defaultValue: 'Archived' }),
-  launched: t('dashboards.franchise.statusLaunched', { defaultValue: 'Launched' }),
+  inquiry: t('dashboards.franchise.statusInquiry'),
+  screening: t('dashboards.franchise.statusScreening'),
+  application_review: t('dashboards.franchise.statusApplicationReview'),
+  diligence: t('dashboards.franchise.statusDiligence'),
+  agreement_pending: t('dashboards.franchise.statusAgreementPending'),
+  approved: t('dashboards.franchise.statusApproved'),
+  rejected: t('dashboards.franchise.statusRejected'),
+  archived: t('dashboards.franchise.statusArchived'),
+  launched: t('dashboards.franchise.statusLaunched'),
 });
 
 function formatDate(value) {
@@ -215,10 +215,10 @@ export default function FranchiseApplicantDashboard() {
             </TenantIdentity>
             <div className="flex justify-center gap-3 flex-wrap mt-8">
               <Link to="/franchise/apply" className="inline-flex items-center gap-2 px-5 py-3 rounded-full bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold transition">
-                {t('dashboards.franchise.startApp', { defaultValue: 'Start franchise intake' })} <ArrowRight size={16} />
+                {t('dashboards.franchise.startApp')} <ArrowRight size={16} />
               </Link>
               <Link to="/consulting" className="inline-flex items-center gap-2 px-5 py-3 rounded-full border text-sm font-semibold transition hover:bg-veil/5" style={{ borderColor: 'var(--color-border)' }}>
-                {t('dashboards.franchise.bookCall', { defaultValue: 'Book a strategy call' })}
+                {t('dashboards.franchise.bookCall')}
               </Link>
             </div>
           </section>

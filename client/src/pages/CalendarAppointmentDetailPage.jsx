@@ -75,7 +75,7 @@ export default function CalendarAppointmentDetailPage() {
       const response = await api.get(`/calendar/appointments/${appointmentId}`);
       setAppointment(normalizeAppointment(response.data));
     } catch (err) {
-      setError(err.response?.data?.error || t('calendar.errorLoading', { defaultValue: 'Failed to load appointment.' }));
+      setError(err.response?.data?.error || t('calendar.errorLoading'));
     } finally {
       setLoading(false);
     }
@@ -99,10 +99,10 @@ export default function CalendarAppointmentDetailPage() {
     try {
       setSaving(true);
       await api.post(`/calendar/appointments/${appointmentId}/confirm`);
-      toast.success(t('calendar.appointmentConfirmed', { defaultValue: 'Appointment confirmed.' }));
+      toast.success(t('calendar.appointmentConfirmed'));
       await loadAppointment();
     } catch (err) {
-      toast.error(err.response?.data?.error || t('calendar.errorConfirming', { defaultValue: 'Failed to confirm appointment.' }));
+      toast.error(err.response?.data?.error || t('calendar.errorConfirming'));
     } finally {
       setSaving(false);
     }
@@ -111,18 +111,18 @@ export default function CalendarAppointmentDetailPage() {
   const handleCancel = async () => {
     if (!canCancel) return;
     if (!cancelReason.trim()) {
-      toast.error(t('calendar.provideCancelReason', { defaultValue: 'Please provide a cancellation reason.' }));
+      toast.error(t('calendar.provideCancelReason'));
       return;
     }
     try {
       setSaving(true);
       await api.post(`/calendar/appointments/${appointmentId}/cancel`, { cancellation_reason: cancelReason.trim() });
-      toast.success(t('calendar.appointmentCancelled', { defaultValue: 'Appointment cancelled.' }));
+      toast.success(t('calendar.appointmentCancelled'));
       setCancelReason('');
       setShowCancel(false);
       await loadAppointment();
     } catch (err) {
-      toast.error(err.response?.data?.error || t('calendar.errorCancelling', { defaultValue: 'Failed to cancel appointment.' }));
+      toast.error(err.response?.data?.error || t('calendar.errorCancelling'));
     } finally {
       setSaving(false);
     }
@@ -144,14 +144,14 @@ export default function CalendarAppointmentDetailPage() {
   if (error || !appointment) {
     return (
       <div className="min-h-screen bg-surf-slate-950 text-fg-white">
-        <PageMeta title={t('calendar.appointmentDetails', { defaultValue: 'Appointment Details' })} noIndex />
+        <PageMeta title={t('calendar.appointmentDetails')} noIndex />
         <div className="mx-auto flex min-h-screen max-w-4xl items-center justify-center px-4 py-12">
           <div className="w-full max-w-xl rounded-3xl border border-veil/10 bg-surf-slate-950/80 p-8 text-center shadow-2xl">
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-rose-500/10 text-fg-rose">
               <CalendarDays size={28} />
             </div>
-            <h1 className="text-2xl font-semibold text-fg-white">{t('calendar.appointmentUnavailable', { defaultValue: 'Appointment unavailable' })}</h1>
-            <p className="mt-3 text-fg-slate">{error || t('calendar.appointmentUnavailableBody', { defaultValue: 'We could not load this appointment.' })}</p>
+            <h1 className="text-2xl font-semibold text-fg-white">{t('calendar.appointmentUnavailable')}</h1>
+            <p className="mt-3 text-fg-slate">{error || t('calendar.appointmentUnavailableBody')}</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button
                 type="button"
@@ -159,7 +159,7 @@ export default function CalendarAppointmentDetailPage() {
                 className="inline-flex items-center gap-2 rounded-full bg-solid-orange px-5 py-3 font-semibold text-on-solid transition hover:bg-solid-orange-hover" data-track="ui.5cb56f180c.1"
               >
                 <RefreshCw size={16} />
-                {t('common.retry', { defaultValue: 'Retry' })}
+                {t('common.retry')}
               </button>
               <button
                 type="button"
@@ -167,7 +167,7 @@ export default function CalendarAppointmentDetailPage() {
                 className="inline-flex items-center gap-2 rounded-full bg-veil/5 px-5 py-3 font-semibold text-fg-slate-strong transition hover:bg-veil/10" data-track="ui.5cb56f180c.2"
               >
                 <ArrowLeft size={16} />
-                {t('nav.calendar', { defaultValue: 'Calendar' })}
+                {t('nav.calendar')}
               </button>
             </div>
           </div>
@@ -182,7 +182,7 @@ export default function CalendarAppointmentDetailPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-surf-slate-950 via-surf-slate-950 to-surf-slate-900 text-fg-white">
-      <PageMeta title={t('calendar.appointmentDetails', { defaultValue: 'Appointment Details' })} noIndex />
+      <PageMeta title={t('calendar.appointmentDetails')} noIndex />
 
       <div className="mx-auto max-w-5xl px-4 py-6 sm:py-10">
         <div className="mb-6 flex items-center justify-between gap-4">
@@ -192,7 +192,7 @@ export default function CalendarAppointmentDetailPage() {
             className="inline-flex items-center gap-2 rounded-full border border-veil/10 bg-veil/5 px-4 py-2 text-sm font-semibold text-fg-slate-strong transition hover:bg-veil/10" data-track="ui.5cb56f180c.3"
           >
             <ArrowLeft size={16} />
-            {t('common.back', { defaultValue: 'Back' })}
+            {t('common.back')}
           </button>
           <span className={`rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] ${statusClass(appointment.status)}`}>
             {String(appointment.status || 'requested').replace(/_/g, ' ')}
@@ -201,26 +201,26 @@ export default function CalendarAppointmentDetailPage() {
 
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.95fr)]">
           <div className="space-y-6">
-            <Section title={appointment.service_description || t('calendar.appointmentDetails', { defaultValue: 'Appointment Details' })}>
+            <Section title={appointment.service_description || t('calendar.appointmentDetails')}>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="rounded-2xl border border-veil/10 bg-veil/5 p-4">
-                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('calendar.date', { defaultValue: 'Date' })}</div>
-                  <div className="mt-2 text-lg font-semibold text-fg-white">{startTime ? startTime.toLocaleDateString() : t('common.notSet', { defaultValue: 'Not set' })}</div>
+                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('calendar.date')}</div>
+                  <div className="mt-2 text-lg font-semibold text-fg-white">{startTime ? startTime.toLocaleDateString() : t('common.notSet')}</div>
                 </div>
                 <div className="rounded-2xl border border-veil/10 bg-veil/5 p-4">
-                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('calendar.time', { defaultValue: 'Time' })}</div>
+                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('calendar.time')}</div>
                   <div className="mt-2 text-lg font-semibold text-fg-white">
                     {startTime && endTime
                       ? `${startTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })} – ${endTime.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
-                      : t('common.notSet', { defaultValue: 'Not set' })}
+                      : t('common.notSet')}
                   </div>
                 </div>
                 <div className="rounded-2xl border border-veil/10 bg-veil/5 p-4">
-                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('calendar.duration', { defaultValue: 'Duration' })}</div>
-                  <div className="mt-2 text-lg font-semibold text-fg-white">{durationMinutes ? `${durationMinutes} ${t('calendar.minutes', { defaultValue: 'minutes' })}` : t('common.notSet', { defaultValue: 'Not set' })}</div>
+                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('calendar.duration')}</div>
+                  <div className="mt-2 text-lg font-semibold text-fg-white">{durationMinutes ? `${durationMinutes} ${t('calendar.minutes')}` : t('common.notSet')}</div>
                 </div>
                 <div className="rounded-2xl border border-veil/10 bg-veil/5 p-4">
-                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('calendar.paymentExpectation', { defaultValue: 'Payment' })}</div>
+                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('calendar.paymentExpectation')}</div>
                   <div className="mt-2 text-lg font-semibold text-fg-white">
                     {(appointment.payment_expectation || 'direct_to_helper').replace(/_/g, ' ')}
                   </div>
@@ -228,7 +228,7 @@ export default function CalendarAppointmentDetailPage() {
               </div>
             </Section>
 
-            <Section title={isCustomer ? t('calendar.helperInfo', { defaultValue: 'Helper' }) : t('calendar.customerInfo', { defaultValue: 'Customer' })}>
+            <Section title={isCustomer ? t('calendar.helperInfo') : t('calendar.customerInfo')}>
               <div className="flex items-center gap-3">
                 <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-orange-500/15 text-sm font-semibold text-fg-orange-strong">
                   {(isCustomer ? appointment.helper_name : appointment.customer_name || '?').split(/\s+/).map((part) => part[0]).slice(0, 2).join('').toUpperCase() || '?'}
@@ -242,31 +242,31 @@ export default function CalendarAppointmentDetailPage() {
               </div>
             </Section>
 
-            <Section title={t('calendar.serviceDetails', { defaultValue: 'Service details' })}>
+            <Section title={t('calendar.serviceDetails')}>
               <dl className="grid gap-4 sm:grid-cols-2">
                 <div>
-                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('calendar.location', { defaultValue: 'Location' })}</dt>
-                  <dd className="mt-1 text-fg-slate-strong">{appointment.location_address || t('common.none', { defaultValue: 'None' })}</dd>
+                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('calendar.location')}</dt>
+                  <dd className="mt-1 text-fg-slate-strong">{appointment.location_address || t('common.none')}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('calendar.job', { defaultValue: 'Job' })}</dt>
-                  <dd className="mt-1 text-fg-slate-strong">{appointment.job_title || t('common.none', { defaultValue: 'None' })}</dd>
+                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('calendar.job')}</dt>
+                  <dd className="mt-1 text-fg-slate-strong">{appointment.job_title || t('common.none')}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('calendar.customerNotes', { defaultValue: 'Customer notes' })}</dt>
-                  <dd className="mt-1 whitespace-pre-wrap text-fg-slate-strong">{appointment.customer_notes || t('common.none', { defaultValue: 'None' })}</dd>
+                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('calendar.customerNotes')}</dt>
+                  <dd className="mt-1 whitespace-pre-wrap text-fg-slate-strong">{appointment.customer_notes || t('common.none')}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('calendar.helperNotes', { defaultValue: 'Helper notes' })}</dt>
-                  <dd className="mt-1 whitespace-pre-wrap text-fg-slate-strong">{appointment.helper_notes || t('common.none', { defaultValue: 'None' })}</dd>
+                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('calendar.helperNotes')}</dt>
+                  <dd className="mt-1 whitespace-pre-wrap text-fg-slate-strong">{appointment.helper_notes || t('common.none')}</dd>
                 </div>
               </dl>
             </Section>
 
             {(showCancel || !canCancel) && (
-              <Section title={t('calendar.cancelReason', { defaultValue: 'Cancel appointment' })}>
+              <Section title={t('calendar.cancelReason')}>
                 {!canCancel ? (
-                  <p className="text-fg-slate">{t('calendar.cancelUnavailable', { defaultValue: 'This appointment can no longer be cancelled.' })}</p>
+                  <p className="text-fg-slate">{t('calendar.cancelUnavailable')}</p>
                 ) : (
                   <div className="space-y-3">
                     <textarea
@@ -274,7 +274,7 @@ export default function CalendarAppointmentDetailPage() {
                       onChange={(e) => setCancelReason(e.target.value)}
                       rows={4}
                       className="w-full rounded-2xl border border-veil/10 bg-veil/5 px-4 py-3 text-fg-slate-strong outline-none placeholder:text-fg-slate-muted focus:border-line-orange-400/90"
-                      placeholder={t('calendar.cancelReasonPlaceholder', { defaultValue: 'Tell the other party why you need to cancel.' })}
+                      placeholder={t('calendar.cancelReasonPlaceholder')}
                     />
                     <div className="flex gap-3">
                       <button
@@ -282,7 +282,7 @@ export default function CalendarAppointmentDetailPage() {
                         onClick={() => { setShowCancel(false); setCancelReason(''); }}
                         className="rounded-full border border-veil/10 bg-veil/5 px-4 py-2 text-sm font-semibold text-fg-slate-strong hover:bg-veil/10" data-track="ui.5cb56f180c.4"
                       >
-                        {t('common.close', { defaultValue: 'Close' })}
+                        {t('common.close')}
                       </button>
                       <button
                         type="button"
@@ -290,7 +290,7 @@ export default function CalendarAppointmentDetailPage() {
                         disabled={saving}
                         className="rounded-full bg-solid-rose px-4 py-2 text-sm font-semibold text-on-solid hover:bg-solid-rose-hover disabled:opacity-85" data-track="ui.5cb56f180c.5"
                       >
-                        {saving ? t('common.saving', { defaultValue: 'Saving…' }) : t('calendar.cancelAppointment', { defaultValue: 'Cancel appointment' })}
+                        {saving ? t('common.saving') : t('calendar.cancelAppointment')}
                       </button>
                     </div>
                   </div>
@@ -300,7 +300,7 @@ export default function CalendarAppointmentDetailPage() {
           </div>
 
           <div className="space-y-6">
-            <Section title={t('calendar.quickActions', { defaultValue: 'Quick actions' })}>
+            <Section title={t('calendar.quickActions')}>
               <div className="flex flex-wrap gap-3">
                 {canConfirm && (
                   <button
@@ -310,7 +310,7 @@ export default function CalendarAppointmentDetailPage() {
                     className="inline-flex items-center gap-2 rounded-full bg-solid-emerald px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-emerald-hover disabled:opacity-85" data-track="ui.5cb56f180c.6"
                   >
                     <CheckCircle2 size={15} />
-                    {saving ? t('common.saving', { defaultValue: 'Saving…' }) : t('calendar.confirmAppointment', { defaultValue: 'Confirm' })}
+                    {saving ? t('common.saving') : t('calendar.confirmAppointment')}
                   </button>
                 )}
                 {canCancel && !showCancel && (
@@ -320,7 +320,7 @@ export default function CalendarAppointmentDetailPage() {
                     className="inline-flex items-center gap-2 rounded-full border border-veil/10 bg-veil/5 px-4 py-2.5 text-sm font-semibold text-fg-slate-strong transition hover:bg-veil/10" data-track="ui.5cb56f180c.7"
                   >
                     <XCircle size={15} />
-                    {t('calendar.cancelAppointment', { defaultValue: 'Cancel' })}
+                    {t('calendar.cancelAppointment')}
                   </button>
                 )}
                 {canReschedule && (
@@ -330,7 +330,7 @@ export default function CalendarAppointmentDetailPage() {
                     className="inline-flex items-center gap-2 rounded-full border border-veil/10 bg-veil/5 px-4 py-2.5 text-sm font-semibold text-fg-slate-strong transition hover:bg-veil/10" data-track="ui.5cb56f180c.8"
                   >
                     <Clock3 size={15} />
-                    {t('calendar.reschedule', { defaultValue: 'Reschedule' })}
+                    {t('calendar.reschedule')}
                   </button>
                 )}
                 {appointment.job_id && (
@@ -338,21 +338,21 @@ export default function CalendarAppointmentDetailPage() {
                     to={`/jobs/${appointment.job_id}`}
                     className="inline-flex items-center gap-2 rounded-full bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover"
                   >
-                    {t('calendar.viewJob', { defaultValue: 'View job' })}
+                    {t('calendar.viewJob')}
                     <ExternalLink size={15} />
                   </Link>
                 )}
               </div>
             </Section>
 
-            <Section title={t('calendar.export', { defaultValue: 'Export' })}>
+            <Section title={t('calendar.export')}>
               <div className="flex flex-col gap-3">
                 <a
                   href={icalUrl}
                   download={`oxsteed-appointment-${appointment.id}.ics`}
                   className="inline-flex items-center justify-between rounded-2xl border border-veil/10 bg-veil/5 px-4 py-3 text-sm font-semibold text-fg-slate-strong transition hover:bg-veil/10" data-track="ui.5cb56f180c.9"
                 >
-                  <span>{t('calendar.downloadIcal', { defaultValue: 'Download .ics' })}</span>
+                  <span>{t('calendar.downloadIcal')}</span>
                   <ExternalLink size={15} />
                 </a>
                 <a
@@ -361,7 +361,7 @@ export default function CalendarAppointmentDetailPage() {
                   rel="noreferrer"
                   className="inline-flex items-center justify-between rounded-2xl border border-veil/10 bg-veil/5 px-4 py-3 text-sm font-semibold text-fg-slate-strong transition hover:bg-veil/10" data-track="ui.5cb56f180c.10"
                 >
-                  <span>{t('calendar.addToGoogle', { defaultValue: 'Add to Google Calendar' })}</span>
+                  <span>{t('calendar.addToGoogle')}</span>
                   <ExternalLink size={15} />
                 </a>
               </div>

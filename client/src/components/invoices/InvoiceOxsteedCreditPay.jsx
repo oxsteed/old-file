@@ -97,8 +97,8 @@ export default function InvoiceOxsteedCreditPay({
       const isPartial = payAmountCents < balanceCents;
       toast.success(
         isPartial
-          ? t('invoices.creditPayPartialSuccess', { defaultValue: 'Partial payment applied with OxSteed Credit' })
-          : t('invoices.creditPaySuccess', { defaultValue: 'Invoice paid with OxSteed Credit' }),
+          ? t('invoices.creditPayPartialSuccess')
+          : t('invoices.creditPaySuccess'),
       );
       setPartialAmount('');
       setPayMode('full');
@@ -107,7 +107,7 @@ export default function InvoiceOxsteedCreditPay({
     } catch (err) {
       const message =
         err?.response?.data?.error ||
-        t('invoices.creditPayError', { defaultValue: 'Could not pay with OxSteed Credit' });
+        t('invoices.creditPayError');
       toast.error(message);
     } finally {
       setPaying(false);
@@ -123,7 +123,7 @@ export default function InvoiceOxsteedCreditPay({
         defaultValue: 'Pay with your OxSteed Credit wallet (full balance or a partial amount).',
       })}</p>
 
-      <div className="invoice-credit-pay-modes" role="radiogroup" aria-label={t('invoices.creditPayModeAria', { defaultValue: 'Credit payment amount' })}>
+      <div className="invoice-credit-pay-modes" role="radiogroup" aria-label={t('invoices.creditPayModeAria')}>
         <label className="invoice-credit-pay-mode">
           <input
             type="radio"
@@ -145,7 +145,7 @@ export default function InvoiceOxsteedCreditPay({
             checked={payMode === 'partial'}
             onChange={() => setPayMode('partial')} data-track-private
           />
-          <span>{t('invoices.creditPayPartial', { defaultValue: 'Pay a partial amount' })}</span>
+          <span>{t('invoices.creditPayPartial')}</span>
         </label>
       </div>
 
@@ -180,7 +180,7 @@ export default function InvoiceOxsteedCreditPay({
       >
         {paying ? <Loader2 size={16} className="spin" aria-hidden="true" /> : <Wallet size={16} aria-hidden="true" />}
         {paying
-          ? t('invoices.creditPayProcessing', { defaultValue: 'Processing…' })
+          ? t('invoices.creditPayProcessing')
           : t('invoices.creditPayCta', {
             amount: formatMoneyFromCents(ctaAmount, i18n.language, displayCurrency),
             defaultValue: 'Pay {{amount}} with OxSteed Credit',
@@ -200,7 +200,7 @@ export function InvoiceCreditPaySignInPrompt({ className = '' }) {
   return (
     <p className={className}>
       <Link to="/login" className="piv-button piv-button-secondary">
-        {t('publicInvoice.loginToPayCredit', { defaultValue: 'Sign in to pay with OxSteed Credit' })}
+        {t('publicInvoice.loginToPayCredit')}
       </Link>
     </p>
   );

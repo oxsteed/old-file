@@ -17,21 +17,21 @@ export default function MediaBookmarksPage() {
   useEffect(() => {
     getBookmarks()
       .then((data) => setPosts(data.posts || []))
-      .catch(() => setError(t('media.bookmarks.loadError', { defaultValue: 'Could not load saved posts.' })))
+      .catch(() => setError(t('media.bookmarks.loadError')))
       .finally(() => setLoading(false));
   }, [t]);
 
   return (
     <section className="media-feed media-bookmarks-page">
       <header className="media-timeline-header">
-        <h1>{t('media.bookmarks.title', { defaultValue: 'Saved posts' })}</h1>
+        <h1>{t('media.bookmarks.title')}</h1>
       </header>
       {loading && <div className="media-skeleton"><div className="skeleton-line" /><div className="skeleton-line" /></div>}
       {error && <p className="media-error" role="alert">{error}</p>}
       {!loading && !error && posts.map((post) => (
         <MediaPostCard key={post.id} post={post} onBookmarkChange={handleBookmarkChange} />
       ))}
-      {!loading && !error && !posts.length && <p className="media-empty">{t('media.bookmarks.empty', { defaultValue: 'Posts you save will appear here.' })}</p>}
+      {!loading && !error && !posts.length && <p className="media-empty">{t('media.bookmarks.empty')}</p>}
     </section>
   );
 }

@@ -280,10 +280,10 @@ export default function SupportTeamHierarchy() {
       setShowForm(false);
       setEditingMember(null);
       loadData();
-      toast.success(editingMember ? t('adminSupportTeam.toastUpdated', { defaultValue: 'Team member updated.' }) : t('adminSupportTeam.toastAdded', { defaultValue: 'Team member added.' }));
+      toast.success(editingMember ? t('adminSupportTeam.toastUpdated') : t('adminSupportTeam.toastAdded'));
     } catch (err) {
       console.error('Failed to save member:', err);
-      toast.error(err?.response?.data?.error || t('adminSupportTeam.toastSaveFailed', { defaultValue: 'Failed to save the team member.' }));
+      toast.error(err?.response?.data?.error || t('adminSupportTeam.toastSaveFailed'));
     }
   };
 
@@ -293,11 +293,11 @@ export default function SupportTeamHierarchy() {
     if (!ok) return;
     try {
       await adminApi.delete(`/support/team/members/${memberId}`);
-      toast.success(t('adminSupportTeam.toastRemoved', { defaultValue: 'Team member removed.' }));
+      toast.success(t('adminSupportTeam.toastRemoved'));
       loadData();
     } catch (err) {
       console.error('Failed to remove member:', err);
-      toast.error(err?.response?.data?.error || t('adminSupportTeam.toastRemoveFailed', { defaultValue: 'Failed to remove the team member.' }));
+      toast.error(err?.response?.data?.error || t('adminSupportTeam.toastRemoveFailed'));
     }
   };
 

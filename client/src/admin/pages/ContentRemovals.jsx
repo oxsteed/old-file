@@ -308,9 +308,9 @@ export default function ContentRemovals() {
                     {item.status === 'accepted' && (
                       <span
                         className="text-fg-amber-muted/80 text-xs italic"
-                        title={t('adminContentRemovals.acceptedBidHint', { defaultValue: 'Accepted bids cannot be removed. Cancel the job through the cancellation flow instead.' })}
+                        title={t('adminContentRemovals.acceptedBidHint')}
                       >
-                        {t('adminContentRemovals.acceptedBidProtected', { defaultValue: 'Protected — cancel the job instead' })}
+                        {t('adminContentRemovals.acceptedBidProtected')}
                       </span>
                     )}
                     {item.status === 'removed' && (

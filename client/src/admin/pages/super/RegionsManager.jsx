@@ -114,7 +114,7 @@ function boundaryCount(def) {
 
 function boundaryHighlights(def, t) {
   if (!def || !def.type) return [];
-  const milesUnit = t ? t('adminRegionsMilesUnit', { defaultValue: 'miles' }) : 'miles';
+  const milesUnit = t ? t('adminRegionsMilesUnit') : 'miles';
   switch (def.type) {
     case 'zip_range':
       return (def.ranges || []).slice(0, 3).map((range) => `${range.start}-${range.end}`);

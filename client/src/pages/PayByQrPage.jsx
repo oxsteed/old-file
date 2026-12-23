@@ -56,7 +56,7 @@ function PayForm({ info }) {
     if (code === 'qr_public_url_missing') return t('qrPay.temporarilyUnavailable');
     if (code === 'feature_disabled') return t('qrPay.creditUnavailable');
     const message = err?.response?.data?.error || err?.response?.data?.message;
-    return message || t('qrPay.checkoutError', { defaultValue: 'Could not start checkout. Please try again.' });
+    return message || t('qrPay.checkoutError');
   };
 
   const submitPayment = async (method) => {
@@ -65,13 +65,13 @@ function PayForm({ info }) {
     let cents = amountCents;
     if (!isFixed) {
       if (cents == null || cents < MIN_AMOUNT_CENTS || cents > MAX_AMOUNT_CENTS) {
-        setFormError(t('qrPay.amountInvalid', { defaultValue: 'Enter an amount between $6 and $100,000.' }));
+        setFormError(t('qrPay.amountInvalid'));
         return;
       }
     }
     const trimmedEmail = email.trim();
     if (trimmedEmail && !EMAIL_PATTERN.test(trimmedEmail)) {
-      setFormError(t('qrPay.emailInvalid', { defaultValue: 'Enter a valid email address.' }));
+      setFormError(t('qrPay.emailInvalid'));
       return;
     }
 
@@ -116,9 +116,9 @@ function PayForm({ info }) {
     return (
       <div className="pbq-state" role="status">
         <CheckCircle2 size={56} className="pbq-success-icon" aria-hidden="true" />
-        <h2>{t('qrPay.successTitle', { defaultValue: 'Payment successful' })}</h2>
+        <h2>{t('qrPay.successTitle')}</h2>
         <p>{t('qrPay.creditPaidBody', { amount: formatMoney(creditPaid.amount_cents, info.currency, i18n.language), name: info.recipient_name })}</p>
-        <Link to="/" className="pbq-btn pbq-btn-secondary">{t('qrPay.backHome', { defaultValue: 'Back to home' })}</Link>
+        <Link to="/" className="pbq-btn pbq-btn-secondary">{t('qrPay.backHome')}</Link>
       </div>
     );
   }
@@ -130,7 +130,7 @@ function PayForm({ info }) {
           <BadgeDollarSign size={26} />
         </span>
         <div>
-          <p className="pbq-recipient-label">{t('qrPay.payTo', { defaultValue: 'Pay' })}</p>
+          <p className="pbq-recipient-label">{t('qrPay.payTo')}</p>
           <h2>{info.recipient_name}</h2>
           {info.label && <p className="pbq-for-label">{info.label}</p>}
         </div>
@@ -139,12 +139,12 @@ function PayForm({ info }) {
       <div className="pbq-amount-display" aria-live="polite">
         {isFixed ? (
           <>
-            <span className="pbq-amount-label">{t('qrPay.amountToPay', { defaultValue: 'Amount to pay' })}</span>
+            <span className="pbq-amount-label">{t('qrPay.amountToPay')}</span>
             <strong>{formatMoney(info.amount_cents, info.currency, i18n.language)}</strong>
           </>
         ) : (
           <div className="pbq-field">
-            <label htmlFor="pbq-amount">{t('qrPay.amountInputLabel', { defaultValue: 'Amount (USD)' })}</label>
+            <label htmlFor="pbq-amount">{t('qrPay.amountInputLabel')}</label>
             <div className="pbq-amount-input">
               <span aria-hidden="true">$</span>
               <input
@@ -156,7 +156,7 @@ function PayForm({ info }) {
                 inputMode="decimal"
                 value={amountDollars}
                 onChange={(e) => setAmountDollars(e.target.value)}
-                placeholder={t('qrPay.enterAmount', { defaultValue: 'Enter amount' })}
+                placeholder={t('qrPay.enterAmount')}
                 className="pbq-input"
               />
             </div>
@@ -167,7 +167,7 @@ function PayForm({ info }) {
       <div className="pbq-field">
         <label htmlFor="pbq-email">
           <Mail size={14} aria-hidden="true" />
-          {t('qrPay.emailLabel', { defaultValue: 'Email for receipt (optional)' })}
+          {t('qrPay.emailLabel')}
         </label>
         <input
           id="pbq-email"
@@ -176,7 +176,7 @@ function PayForm({ info }) {
           autoComplete="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          placeholder={t('qrPay.emailPlaceholder', { defaultValue: 'you@example.com' })}
+          placeholder={t('qrPay.emailPlaceholder')}
           className="pbq-input"
         />
       </div>
@@ -191,13 +191,13 @@ function PayForm({ info }) {
       <button type="submit" className="pbq-btn pbq-btn-primary" disabled={starting} data-track="ui.f9b00354a4.2">
         <Lock size={16} aria-hidden="true" />
         {starting
-          ? t('qrPay.paying', { defaultValue: 'Starting secure checkout...' })
+          ? t('qrPay.paying')
           : amountCents
             ? t('qrPay.payButtonAmount', {
                 amount: formatMoney(amountCents, info.currency, i18n.language),
                 defaultValue: 'Pay {{amount}}',
               })
-            : t('qrPay.payButton', { defaultValue: 'Pay' })}
+            : t('qrPay.payButton')}
       </button>
 
       {info.credit_enabled && (
@@ -208,7 +208,7 @@ function PayForm({ info }) {
 
       <p className="pbq-secure-note">
         <Lock size={13} aria-hidden="true" />
-        {t('qrPay.secureNote', { defaultValue: 'Secure payment powered by Stripe. You do not need an account.' })}
+        {t('qrPay.secureNote')}
       </p>
     </form>
   );
@@ -285,7 +285,7 @@ function SuccessView({ code }) {
     return (
       <div className="pbq-state" role="status">
         <Loader2 className="pbq-spin" size={32} aria-hidden="true" />
-        <h2>{t('qrPay.successPending', { defaultValue: 'Confirming your payment...' })}</h2>
+        <h2>{t('qrPay.successPending')}</h2>
       </div>
     );
   }
@@ -294,7 +294,7 @@ function SuccessView({ code }) {
     return (
       <div className="pbq-state">
         <CheckCircle2 size={56} className="pbq-success-icon" aria-hidden="true" />
-        <h2>{t('qrPay.successTitle', { defaultValue: 'Payment successful' })}</h2>
+        <h2>{t('qrPay.successTitle')}</h2>
         <p>
           {t('qrPay.successBody', {
             amount: formatMoney(receipt.amount_cents, receipt.currency, i18n.language),
@@ -305,11 +305,11 @@ function SuccessView({ code }) {
         <div className="pbq-success-actions">
           {user && (
             <Link to="/my-bookings" className="pbq-btn pbq-btn-primary">
-              {t('qrPay.viewMyBookings', { defaultValue: 'View my bookings' })}
+              {t('qrPay.viewMyBookings')}
             </Link>
           )}
           <Link to="/" className="pbq-btn pbq-btn-secondary">
-            {t('qrPay.backHome', { defaultValue: 'Back to home' })}
+            {t('qrPay.backHome')}
           </Link>
         </div>
       </div>
@@ -330,7 +330,7 @@ function SuccessView({ code }) {
   return (
     <div className="pbq-state">
       <Clock3 size={48} aria-hidden="true" />
-      <h2>{t('qrPay.successPending', { defaultValue: 'Confirming your payment...' })}</h2>
+      <h2>{t('qrPay.successPending')}</h2>
       <p>{t('qrPay.stillConfirmingBody')}</p>
       {details}
       <div className="pbq-success-actions">
@@ -340,7 +340,7 @@ function SuccessView({ code }) {
           </button>
         )}
         <Link to="/" className="pbq-btn pbq-btn-secondary">
-          {t('qrPay.backHome', { defaultValue: 'Back to home' })}
+          {t('qrPay.backHome')}
         </Link>
       </div>
     </div>
@@ -385,7 +385,7 @@ export default function PayByQrPage() {
       return (
         <div className="pbq-state" role="status">
           <Loader2 className="pbq-spin" size={32} aria-hidden="true" />
-          <p>{t('qrPay.loading', { defaultValue: 'Loading...' })}</p>
+          <p>{t('qrPay.loading')}</p>
         </div>
       );
     }
@@ -393,10 +393,10 @@ export default function PayByQrPage() {
       return (
         <div className="pbq-state">
           <AlertCircle size={48} aria-hidden="true" />
-          <h2>{t('qrPay.notFoundTitle', { defaultValue: 'Payment link unavailable' })}</h2>
-          <p>{t('qrPay.notFoundBody', { defaultValue: 'This payment link is invalid or no longer active.' })}</p>
+          <h2>{t('qrPay.notFoundTitle')}</h2>
+          <p>{t('qrPay.notFoundBody')}</p>
           <Link to="/" className="pbq-btn pbq-btn-secondary">
-            {t('qrPay.backHome', { defaultValue: 'Back to home' })}
+            {t('qrPay.backHome')}
           </Link>
         </div>
       );
@@ -407,7 +407,7 @@ export default function PayByQrPage() {
 
   return (
     <PageShell>
-      <PageMeta title={t('qrPay.payPageTitle', { defaultValue: 'Pay with QR' })} />
+      <PageMeta title={t('qrPay.payPageTitle')} />
       <div className="pbq-page">
         <Link to="/" className="pbq-back">
           <ArrowLeft size={15} aria-hidden="true" />

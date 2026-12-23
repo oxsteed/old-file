@@ -151,33 +151,33 @@ function ToolOwnerDashboardContent() {
         <section className="flex items-start justify-between gap-4 flex-wrap">
           <div>
             <h1 className="text-3xl font-bold tracking-tight">
-              {t('dashboards.toolOwner.title', { defaultValue: 'Tool rentals' })}
+              {t('dashboards.toolOwner.title')}
             </h1>
             <p className="text-sm mt-1" style={{ color: 'var(--color-text-muted, #9ca3af)' }}>
-              {t('dashboards.toolOwner.subtitle', { defaultValue: 'Manage your listings, approve bookings, track pickups & returns.' })}
+              {t('dashboards.toolOwner.subtitle')}
             </p>
           </div>
           <Link
             to="/dashboard?tab=skills"
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold transition"
           >
-            <Plus size={16} /> {t('dashboards.toolOwner.listTool', { defaultValue: 'List a new tool' })}
+            <Plus size={16} /> {t('dashboards.toolOwner.listTool')}
           </Link>
         </section>
 
         {sectionErrors.bookings && <SectionLoadError compact onRetry={loadBookings} />}
         <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
-          <StatTile icon={<Package size={14} />} label={t('dashboards.toolOwner.activeListings', { defaultValue: 'Active listings' })} value={sectionErrors.listings && listings.length === 0 ? '—' : stats.activeListings} />
+          <StatTile icon={<Package size={14} />} label={t('dashboards.toolOwner.activeListings')} value={sectionErrors.listings && listings.length === 0 ? '—' : stats.activeListings} />
           <StatTile
             icon={<AlertCircle size={14} />}
-            label={t('dashboards.toolOwner.pending', { defaultValue: 'Pending requests' })}
+            label={t('dashboards.toolOwner.pending')}
             value={sectionErrors.bookings && bookings.length === 0 ? '—' : stats.pending}
             accent={stats.pending > 0}
-            hint={stats.pending > 0 ? t('dashboards.toolOwner.pendingHint', { defaultValue: 'Approve or decline' }) : null}
+            hint={stats.pending > 0 ? t('dashboards.toolOwner.pendingHint') : null}
           />
           <StatTile
             icon={<Clock size={14} />}
-            label={t('dashboards.toolOwner.thisWeek', { defaultValue: 'This week' })}
+            label={t('dashboards.toolOwner.thisWeek')}
             value={sectionErrors.bookings && bookings.length === 0 ? '—' : stats.upcomingPickups + stats.upcomingReturns}
             hint={sectionErrors.bookings && bookings.length === 0 ? null : `${stats.upcomingPickups} pickups · ${stats.upcomingReturns} returns`}
           />
@@ -200,7 +200,7 @@ function ToolOwnerDashboardContent() {
             <div className="flex-1">
               <div className="text-sm font-semibold">{stats.avgRating.toFixed(1)} / 5</div>
               <div className="text-[11px]" style={{ color: 'var(--color-text-muted)' }}>
-                {t('dashboards.toolOwner.avgRating', { defaultValue: 'Average rating across your listings' })}
+                {t('dashboards.toolOwner.avgRating')}
               </div>
             </div>
           </div>
@@ -211,11 +211,11 @@ function ToolOwnerDashboardContent() {
             <header className="px-5 pt-4 pb-2 flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <AlertCircle size={16} className="text-fg-orange-muted" />
-                <h3 className="text-sm font-semibold">{t('dashboards.toolOwner.pendingRequests', { defaultValue: 'Pending requests' })}</h3>
+                <h3 className="text-sm font-semibold">{t('dashboards.toolOwner.pendingRequests')}</h3>
               </div>
               {bookings.filter(b => b.status === 'pending').length > 0 && (
                 <Link to="/dashboard?tab=skills" className="text-xs text-fg-orange-muted hover:text-fg-orange">
-                  {t('common.viewAll', { defaultValue: 'View all' })}
+                  {t('common.viewAll')}
                 </Link>
               )}
             </header>
@@ -223,8 +223,8 @@ function ToolOwnerDashboardContent() {
               {pendingRequests.length === 0 && !sectionErrors.bookings ? (
                 <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
                   {loaded
-                    ? t('dashboards.toolOwner.noPending', { defaultValue: 'No pending requests right now.' })
-                    : t('common.loading', { defaultValue: 'Loading...' })}
+                    ? t('dashboards.toolOwner.noPending')
+                    : t('common.loading')}
                 </div>
               ) : (
                 <ul className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
@@ -242,7 +242,7 @@ function ToolOwnerDashboardContent() {
                         to={"/dashboard?tab=skills"}
                         className="text-xs px-2.5 py-1.5 rounded-md bg-solid-orange hover:bg-solid-orange-hover text-on-solid font-semibold flex-shrink-0"
                       >
-                        {t('common.review', { defaultValue: 'Review' })}
+                        {t('common.review')}
                       </Link>
                     </li>
                   ))}
@@ -254,14 +254,14 @@ function ToolOwnerDashboardContent() {
           <section className="rounded-xl border" style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}>
             <header className="px-5 pt-4 pb-2 flex items-center gap-2">
               <Clock size={16} className="text-fg-orange-muted" />
-              <h3 className="text-sm font-semibold">{t('dashboards.toolOwner.upcomingHandoffs', { defaultValue: 'Upcoming pickups & returns' })}</h3>
+              <h3 className="text-sm font-semibold">{t('dashboards.toolOwner.upcomingHandoffs')}</h3>
             </header>
             <div className="px-5 pb-5">
               {upcomingHandoffs.length === 0 && !sectionErrors.bookings ? (
                 <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
                   {loaded
-                    ? t('dashboards.toolOwner.noHandoffs', { defaultValue: 'Nothing scheduled in the next 7 days.' })
-                    : t('common.loading', { defaultValue: 'Loading...' })}
+                    ? t('dashboards.toolOwner.noHandoffs')
+                    : t('common.loading')}
                 </div>
               ) : (
                 <ul className="divide-y" style={{ borderColor: 'var(--color-border)' }}>
@@ -278,7 +278,7 @@ function ToolOwnerDashboardContent() {
                         <div className="min-w-0 flex-1">
                           <div className="text-sm font-medium truncate">
                             <span className={`text-[10px] uppercase tracking-wider mr-2 ${isReturn ? 'text-fg-blue-muted' : 'text-fg-green-muted'}`}>
-                              {isReturn ? t('dashboards.toolOwner.return', { defaultValue: 'Return' }) : t('dashboards.toolOwner.pickup', { defaultValue: 'Pickup' })}
+                              {isReturn ? t('dashboards.toolOwner.return') : t('dashboards.toolOwner.pickup')}
                             </span>
                             {b.tool_name || b.tool_title || `#${b.id}`}
                           </div>
@@ -311,10 +311,10 @@ function ToolOwnerDashboardContent() {
           <header className="px-5 pt-4 pb-2 flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Wrench size={16} className="text-fg-orange-muted" />
-              <h3 className="text-sm font-semibold">{t('dashboards.toolOwner.yourListings', { defaultValue: 'Your listings' })}</h3>
+              <h3 className="text-sm font-semibold">{t('dashboards.toolOwner.yourListings')}</h3>
             </div>
             <Link to="/profile/tool-rentals" className="text-xs text-fg-orange-muted hover:text-fg-orange">
-              {t('common.manage', { defaultValue: 'Manage' })}
+              {t('common.manage')}
             </Link>
           </header>
           <div className="px-5 pb-5">
@@ -322,9 +322,9 @@ function ToolOwnerDashboardContent() {
             {sectionErrors.loadMore && <div className="mb-3"><SectionLoadError compact onRetry={loadMoreListings} /></div>}
             {listings.length === 0 && !sectionErrors.listings ? (
               <div className="text-xs flex items-center gap-3 py-4" style={{ color: 'var(--color-text-muted)' }}>
-                <span>{loaded ? t('dashboards.toolOwner.noListings', { defaultValue: "You haven't listed any tools yet." }) : t('common.loading', { defaultValue: 'Loading...' })}</span>
+                <span>{loaded ? t('dashboards.toolOwner.noListings', { defaultValue: "You haven't listed any tools yet." }) : t('common.loading')}</span>
                 <Link to="/dashboard?tab=skills" className="text-fg-orange-muted hover:text-fg-orange inline-flex items-center gap-1">
-                  {t('dashboards.toolOwner.listFirst', { defaultValue: 'List your first tool' })} <ArrowRight size={12} />
+                  {t('dashboards.toolOwner.listFirst')} <ArrowRight size={12} />
                 </Link>
               </div>
             ) : (
@@ -393,7 +393,7 @@ function ToolOwnerDashboardContent() {
                       )}
                     </div>
                     <Link to={"/dashboard?tab=skills"} className="text-[11px] text-fg-orange-muted hover:text-fg-orange inline-flex items-center gap-1 mt-2">
-                      {t('common.edit', { defaultValue: 'Edit' })} <ArrowRight size={11} />
+                      {t('common.edit')} <ArrowRight size={11} />
                     </Link>
                   </li>
                 ))}

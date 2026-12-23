@@ -165,7 +165,7 @@ export default function ReportsList() {
                       to={`/admin/jobs/${report.target_id}`}
                       className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-fg-orange-muted hover:text-fg-orange transition"
                     >
-                      {t('adminReports.viewReportedJob', { defaultValue: 'View reported job' })} →
+                      {t('adminReports.viewReportedJob')} →
                     </Link>
                   )}
                   {report.target_id && report.target_type === 'user' && (
@@ -173,7 +173,7 @@ export default function ReportsList() {
                       to={`/admin/users/${report.target_id}`}
                       className="mt-2 inline-flex items-center gap-1 text-xs font-medium text-fg-orange-muted hover:text-fg-orange transition"
                     >
-                      {t('adminReports.viewReportedUser', { defaultValue: 'View reported user' })} →
+                      {t('adminReports.viewReportedUser')} →
                     </Link>
                   )}
                   <Link
@@ -244,18 +244,18 @@ export default function ReportsList() {
             disabled={page <= 1}
             className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-surf-gray-800 text-fg-gray hover:bg-surf-gray-700 disabled:opacity-85"
           >
-            {t('common.previous', { defaultValue: 'Previous' })}
+            {t('common.previous')}
           </button>
           <span className="text-xs text-fg-gray-muted">
             {t('adminReports.pageOf', { defaultValue: 'Page {{page}} of {{total}}', page, total: totalPages })}
-            {' '}({total} {t('adminReports.total', { defaultValue: 'total' })})
+            {' '}({total} {t('adminReports.total')})
           </span>
           <button
             onClick={() => setPage(p => Math.min(totalPages, p + 1))}
             disabled={page >= totalPages}
             className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-surf-gray-800 text-fg-gray hover:bg-surf-gray-700 disabled:opacity-85"
           >
-            {t('common.next', { defaultValue: 'Next' })}
+            {t('common.next')}
           </button>
         </div>
       )}

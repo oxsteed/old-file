@@ -68,7 +68,7 @@ export default function RoleMenu({ businessId, activeTab, availableTabs, onSelec
   return (
     <nav
       className="bh-role-menu"
-      aria-label={t('businessHub.menu.aria', { defaultValue: 'Workspace navigation' })}
+      aria-label={t('businessHub.menu.aria')}
       style={{
         display: 'flex',
         flexDirection: 'column',

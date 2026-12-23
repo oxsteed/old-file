@@ -582,38 +582,38 @@ export default function HelperDashboard() {
     const sizeWidth = toolForm.size_width_cm === '' ? null : Number(toolForm.size_width_cm);
     const sizeHeight = toolForm.size_height_cm === '' ? null : Number(toolForm.size_height_cm);
 
-    if (!toolForm.name.trim()) throw new Error(t('dashboard.skillsTools.toolNameRequired', { defaultValue: 'Tool name is required' }));
-    if (!toolForm.category.trim()) throw new Error(t('dashboard.skillsTools.toolCategoryRequired', { defaultValue: 'Tool category is required' }));
-    if (!toolForm.location_city.trim()) throw new Error(t('dashboard.skillsTools.toolCityRequired', { defaultValue: 'City is required so renters know where pickup happens' }));
-    if (!Number.isFinite(dailyRate) || dailyRate <= 0) throw new Error(t('dashboard.skillsTools.dailyRateRequired', { defaultValue: 'Daily rate must be greater than 0' }));
+    if (!toolForm.name.trim()) throw new Error(t('dashboard.skillsTools.toolNameRequired'));
+    if (!toolForm.category.trim()) throw new Error(t('dashboard.skillsTools.toolCategoryRequired'));
+    if (!toolForm.location_city.trim()) throw new Error(t('dashboard.skillsTools.toolCityRequired'));
+    if (!Number.isFinite(dailyRate) || dailyRate <= 0) throw new Error(t('dashboard.skillsTools.dailyRateRequired'));
     // G11R-A2/B4: blank stamps from the owner's preferred currency on
     // create; a supplied code must be ISO 4217 shaped.
     const currency = String(toolForm.currency || '').trim().toUpperCase();
     if (currency && !/^[A-Z]{3}$/.test(currency)) throw new Error(t('dashboard.skillsTools.currencyInvalid'));
-    if (toolForm.hourly_rate !== '' && (!Number.isFinite(hourlyRate) || hourlyRate <= 0)) throw new Error(t('dashboard.skillsTools.hourlyRateInvalid', { defaultValue: 'Hourly rate must be greater than 0' }));
-    if (toolForm.deposit_amount !== '' && (!Number.isFinite(depositAmount) || depositAmount < 0)) throw new Error(t('dashboard.skillsTools.depositInvalid', { defaultValue: 'Deposit cannot be negative' }));
-    if (toolForm.replacement_value !== '' && (!Number.isFinite(replacementValue) || replacementValue < 0)) throw new Error(t('dashboard.skillsTools.replacementInvalid', { defaultValue: 'Replacement value cannot be negative' }));
-    if (toolForm.requires_deposit && !(depositAmount > 0)) throw new Error(t('dashboard.skillsTools.depositRequired', { defaultValue: 'Enter a deposit amount or turn off required deposit' }));
-    if (toolForm.capacity_value !== '' && (!Number.isFinite(capacityValue) || capacityValue < 0)) throw new Error(t('dashboard.skillsTools.capacityInvalid', { defaultValue: 'Capacity must be 0 or more' }));
-    if ((toolForm.capacity_value !== '') !== (toolForm.capacity_unit !== '')) throw new Error(t('dashboard.skillsTools.capacityPairInvalid', { defaultValue: 'Enter both a capacity value and a unit, or leave both blank' }));
-    if (toolForm.capacity_unit !== '' && !TOOL_CAPACITY_UNITS.includes(toolForm.capacity_unit)) throw new Error(t('dashboard.skillsTools.capacityInvalid', { defaultValue: 'Capacity must be 0 or more' }));
-    if (toolForm.weight_kg !== '' && (!Number.isFinite(weightKg) || weightKg < 0)) throw new Error(t('dashboard.skillsTools.weightInvalid', { defaultValue: 'Weight must be 0 or more' }));
+    if (toolForm.hourly_rate !== '' && (!Number.isFinite(hourlyRate) || hourlyRate <= 0)) throw new Error(t('dashboard.skillsTools.hourlyRateInvalid'));
+    if (toolForm.deposit_amount !== '' && (!Number.isFinite(depositAmount) || depositAmount < 0)) throw new Error(t('dashboard.skillsTools.depositInvalid'));
+    if (toolForm.replacement_value !== '' && (!Number.isFinite(replacementValue) || replacementValue < 0)) throw new Error(t('dashboard.skillsTools.replacementInvalid'));
+    if (toolForm.requires_deposit && !(depositAmount > 0)) throw new Error(t('dashboard.skillsTools.depositRequired'));
+    if (toolForm.capacity_value !== '' && (!Number.isFinite(capacityValue) || capacityValue < 0)) throw new Error(t('dashboard.skillsTools.capacityInvalid'));
+    if ((toolForm.capacity_value !== '') !== (toolForm.capacity_unit !== '')) throw new Error(t('dashboard.skillsTools.capacityPairInvalid'));
+    if (toolForm.capacity_unit !== '' && !TOOL_CAPACITY_UNITS.includes(toolForm.capacity_unit)) throw new Error(t('dashboard.skillsTools.capacityInvalid'));
+    if (toolForm.weight_kg !== '' && (!Number.isFinite(weightKg) || weightKg < 0)) throw new Error(t('dashboard.skillsTools.weightInvalid'));
     if ((toolForm.size_length_cm !== '' && (!Number.isFinite(sizeLength) || sizeLength < 0))
       || (toolForm.size_width_cm !== '' && (!Number.isFinite(sizeWidth) || sizeWidth < 0))
-      || (toolForm.size_height_cm !== '' && (!Number.isFinite(sizeHeight) || sizeHeight < 0))) throw new Error(t('dashboard.skillsTools.sizeInvalid', { defaultValue: 'Dimensions must be 0 or more' }));
+      || (toolForm.size_height_cm !== '' && (!Number.isFinite(sizeHeight) || sizeHeight < 0))) throw new Error(t('dashboard.skillsTools.sizeInvalid'));
     // 564: pickup coordinates are a pair; blank means unset.
     const locationLat = toolForm.location_lat === '' ? null : Number(toolForm.location_lat);
     const locationLng = toolForm.location_lng === '' ? null : Number(toolForm.location_lng);
-    if ((toolForm.location_lat !== '') !== (toolForm.location_lng !== '')) throw new Error(t('dashboard.skillsTools.locationPairInvalid', { defaultValue: 'Enter both latitude and longitude, or leave both blank' }));
+    if ((toolForm.location_lat !== '') !== (toolForm.location_lng !== '')) throw new Error(t('dashboard.skillsTools.locationPairInvalid'));
     if ((toolForm.location_lat !== '' && (!Number.isFinite(locationLat) || locationLat < -90 || locationLat > 90))
-      || (toolForm.location_lng !== '' && (!Number.isFinite(locationLng) || locationLng < -180 || locationLng > 180))) throw new Error(t('dashboard.skillsTools.locationInvalid', { defaultValue: 'Latitude must be between -90 and 90; longitude between -180 and 180' }));
+      || (toolForm.location_lng !== '' && (!Number.isFinite(locationLng) || locationLng < -180 || locationLng > 180))) throw new Error(t('dashboard.skillsTools.locationInvalid'));
     // 574: pickup window is a pair; blank means no window. End after start.
-    if ((toolForm.pickup_window_start !== '') !== (toolForm.pickup_window_end !== '')) throw new Error(t('dashboard.skillsTools.pickupWindowPairInvalid', { defaultValue: 'Enter both a pickup window start and end, or leave both blank' }));
-    if (toolForm.pickup_window_start !== '' && toolForm.pickup_window_end <= toolForm.pickup_window_start) throw new Error(t('dashboard.skillsTools.pickupWindowOrderInvalid', { defaultValue: 'Pickup window end must be after the start' }));
+    if ((toolForm.pickup_window_start !== '') !== (toolForm.pickup_window_end !== '')) throw new Error(t('dashboard.skillsTools.pickupWindowPairInvalid'));
+    if (toolForm.pickup_window_start !== '' && toolForm.pickup_window_end <= toolForm.pickup_window_start) throw new Error(t('dashboard.skillsTools.pickupWindowOrderInvalid'));
     // 576: return window is a pair; blank means no window. End after start.
-    if ((toolForm.return_window_start !== '') !== (toolForm.return_window_end !== '')) throw new Error(t('dashboard.skillsTools.returnWindowPairInvalid', { defaultValue: 'Enter both a return window start and end, or leave both blank' }));
-    if (toolForm.return_window_start !== '' && toolForm.return_window_end <= toolForm.return_window_start) throw new Error(t('dashboard.skillsTools.returnWindowOrderInvalid', { defaultValue: 'Return window end must be after the start' }));
-    if (!toolForm.owner_attestation_accepted) throw new Error(t('dashboard.skillsTools.ownerAttestationRequired', { defaultValue: 'Confirm the peer rental acknowledgement before listing this tool' }));
+    if ((toolForm.return_window_start !== '') !== (toolForm.return_window_end !== '')) throw new Error(t('dashboard.skillsTools.returnWindowPairInvalid'));
+    if (toolForm.return_window_start !== '' && toolForm.return_window_end <= toolForm.return_window_start) throw new Error(t('dashboard.skillsTools.returnWindowOrderInvalid'));
+    if (!toolForm.owner_attestation_accepted) throw new Error(t('dashboard.skillsTools.ownerAttestationRequired'));
 
     return {
       ...toolForm,
@@ -674,11 +674,11 @@ export default function HelperDashboard() {
     const valid = [];
     for (const file of files) {
       if (!file.type.startsWith('image/')) {
-        toast.error(t('dashboard.skillsTools.toolImageInvalid', { defaultValue: 'Choose a JPG, PNG, GIF, or WebP image.' }));
+        toast.error(t('dashboard.skillsTools.toolImageInvalid'));
         continue;
       }
       if (file.size > 10 * 1024 * 1024) {
-        toast.error(t('dashboard.skillsTools.toolImageTooLarge', { defaultValue: 'Tool photo must be 10MB or smaller.' }));
+        toast.error(t('dashboard.skillsTools.toolImageTooLarge'));
         continue;
       }
       valid.push(file);
@@ -1450,7 +1450,7 @@ export default function HelperDashboard() {
   const fp = life.financialPulse;
 
   const tabs = [
-    { id: 'pulse',        label: t('helperDashboard.tabs.overview', { defaultValue: 'Overview' }) },
+    { id: 'pulse',        label: t('helperDashboard.tabs.overview') },
     { id: 'editprofile',  label: t('helperDashboard.tabs.editProfile') },
     { id: 'work', label: t('helperWork.boardTitle') },
     { id: 'availability', label: t('helperDashboard.tabs.availability') },
@@ -1464,7 +1464,7 @@ export default function HelperDashboard() {
       { id: 'personalcare', label: t('dashboard.tabs.personalCare') },
       { id: 'carcare',      label: t('dashboard.tabs.carCare') },
     ] : []),
-    { id: 'skills',       label: SHOW_HELPER_TOOL_RENTALS ? t('dashboard.tabs.skillsTools') : t('helperDashboard.tabs.skills', { defaultValue: 'Skills' }) },
+    { id: 'skills',       label: SHOW_HELPER_TOOL_RENTALS ? t('dashboard.tabs.skillsTools') : t('helperDashboard.tabs.skills') },
     ...(SHOW_LEGACY_HELPER_PRODUCTS_TAB ? [
       { id: 'products',     label: t('dashboard.tabs.products') },
     ] : []),
@@ -1515,26 +1515,26 @@ export default function HelperDashboard() {
             <aside className="helper-dashboard-customer-card" aria-labelledby="helper-customer-heading">
               <div className="helper-dashboard-customer-card__eyebrow">
                 <IcoHome size={15} cls="text-fg-sky-muted" />
-                {t('helperDashboard.customerLaneEyebrow', { defaultValue: 'The other side of OxSteed' })}
+                {t('helperDashboard.customerLaneEyebrow')}
               </div>
               <h2 id="helper-customer-heading">
-                {t('helperDashboard.customerLaneTitle', { defaultValue: 'Need a hand yourself?' })}
+                {t('helperDashboard.customerLaneTitle')}
               </h2>
               <p>
-                {t('helperDashboard.customerLaneCopy', { defaultValue: 'Your helper account is also your customer account. Get work done, book local help, or order food without creating another profile.' })}
+                {t('helperDashboard.customerLaneCopy')}
               </p>
               <div className="helper-dashboard-customer-card__actions">
                 <Link to="/helpers" className="helper-dashboard-customer-card__action helper-dashboard-customer-card__action--primary">
                   <IcoSearch size={15} cls="helper-dashboard-customer-card__icon" />
-                  {t('helperDashboard.findAHelper', { defaultValue: 'Find a helper' })}
+                  {t('helperDashboard.findAHelper')}
                 </Link>
                 <Link to="/post-job" className="helper-dashboard-customer-card__action">
                   <IcoFileText size={15} cls="text-fg-orange-muted" />
-                  {t('helperDashboard.postYourJob', { defaultValue: 'Post a job' })}
+                  {t('helperDashboard.postYourJob')}
                 </Link>
                 <Link to="/restaurants" className="helper-dashboard-customer-card__action">
                   <IcoHeart size={15} cls="text-fg-rose-muted" />
-                  {t('helperDashboard.orderFood', { defaultValue: 'Order food' })}
+                  {t('helperDashboard.orderFood')}
                 </Link>
               </div>
             </aside>
@@ -1708,7 +1708,7 @@ export default function HelperDashboard() {
                   <>
                     <p className="text-lg font-bold text-fg-orange-muted mb-1">{t('common.pro')}</p>
                     <Tag
-                      text={`${t('trial.active', { defaultValue: 'Trial Active' })} · ${trialDaysLeft} ${trialDaysLeft === 1 ? t('trial.dayLeft', { defaultValue: 'day left' }) : t('trial.daysLeft', { defaultValue: 'days left' })}`}
+                      text={`${t('trial.active')} · ${trialDaysLeft} ${trialDaysLeft === 1 ? t('trial.dayLeft') : t('trial.daysLeft')}`}
                       color="purple"
                     />
                     <p className="text-xs text-[var(--color-text-faint)] my-2">
@@ -2992,7 +2992,7 @@ export default function HelperDashboard() {
           </Select>
           <div className="grid grid-cols-2 gap-3">
             <Input label={t('dashboard.skillsTools.depositAmtOptLabel')} type="number" step="0.01" min="0" required={toolForm.requires_deposit} placeholder="0.00" value={toolForm.deposit_amount} onChange={e=>setToolForm(p=>({...p,deposit_amount:e.target.value}))}/>
-            <Input label={t('dashboard.skillsTools.replacementValueLabel', { defaultValue: 'Replacement value' })} type="number" step="0.01" min="0" placeholder="0.00" value={toolForm.replacement_value} onChange={e=>setToolForm(p=>({...p,replacement_value:e.target.value}))}/>
+            <Input label={t('dashboard.skillsTools.replacementValueLabel')} type="number" step="0.01" min="0" placeholder="0.00" value={toolForm.replacement_value} onChange={e=>setToolForm(p=>({...p,replacement_value:e.target.value}))}/>
           </div>
           <div className="grid grid-cols-2 gap-3">
             <Input label={t('dashboard.skillsTools.cityOptLabel')} required maxLength={100} placeholder={t('dashboard.skillsTools.cityPlaceholder')} value={toolForm.location_city} onChange={e=>setToolForm(p=>({...p,location_city:e.target.value}))}/>
@@ -3021,18 +3021,18 @@ export default function HelperDashboard() {
             <textarea rows={2} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.toolDescPlaceholderShort')} value={toolForm.description} onChange={e=>setToolForm(p=>({...p,description:e.target.value}))}/>
           </div>
           <div className="qc-adv">
-            <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.ownerRulesLabel', { defaultValue: 'Owner rules / handling notes' })}</label>
-            <textarea rows={3} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.ownerRulesPlaceholder', { defaultValue: 'Example: return clean, use only with wood, do not use in rain, include batteries/charger.' })} value={toolForm.owner_rules} onChange={e=>setToolForm(p=>({...p,owner_rules:e.target.value}))}/>
+            <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.ownerRulesLabel')}</label>
+            <textarea rows={3} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.ownerRulesPlaceholder')} value={toolForm.owner_rules} onChange={e=>setToolForm(p=>({...p,owner_rules:e.target.value}))}/>
           </div>
           {/* 580: cleaning instructions the renter sees at booking and return. */}
           <div className="qc-adv">
-            <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.cleaningInstructionsLabel', { defaultValue: 'Cleaning instructions' })}</label>
-            <textarea rows={3} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.cleaningInstructionsPlaceholder', { defaultValue: 'Example: wipe down with a damp cloth, empty the dust bag, coil the cord.' })} value={toolForm.cleaning_instructions} onChange={e=>setToolForm(p=>({...p,cleaning_instructions:e.target.value}))}/>
+            <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.cleaningInstructionsLabel')}</label>
+            <textarea rows={3} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.cleaningInstructionsPlaceholder')} value={toolForm.cleaning_instructions} onChange={e=>setToolForm(p=>({...p,cleaning_instructions:e.target.value}))}/>
           </div>
           <div className="qc-adv">
-            <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.ownerCustomTermsLabel', { defaultValue: 'Owner-provided rental terms' })}</label>
-            <textarea rows={4} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.ownerCustomTermsPlaceholder', { defaultValue: 'Optional. Add the agreement terms you want renters to accept, such as late return expectations, cleaning rules, missing accessory responsibility, or replacement expectations.' })} value={toolForm.owner_custom_terms} onChange={e=>setToolForm(p=>({...p,owner_custom_terms:e.target.value}))}/>
-            <p className="mt-1 text-[11px] text-[var(--color-text-faint)]">{t('dashboard.skillsTools.ownerCustomTermsHint', { defaultValue: 'Renters will see these as owner-provided terms. OxSteed does not draft, review, validate, or guarantee them.' })}</p>
+            <label className="block text-[10px] uppercase tracking-widest font-semibold text-[var(--color-text-faint)] mb-1.5">{t('dashboard.skillsTools.ownerCustomTermsLabel')}</label>
+            <textarea rows={4} maxLength={4000} className="w-full bg-[var(--color-surface-2)] border border-[var(--color-border)] rounded-lg px-3 py-2 text-sm text-[var(--color-text)] placeholder:text-[var(--color-text-faint)] focus:border-line-orange-500 focus:outline-none transition resize-none" placeholder={t('dashboard.skillsTools.ownerCustomTermsPlaceholder')} value={toolForm.owner_custom_terms} onChange={e=>setToolForm(p=>({...p,owner_custom_terms:e.target.value}))}/>
+            <p className="mt-1 text-[11px] text-[var(--color-text-faint)]">{t('dashboard.skillsTools.ownerCustomTermsHint')}</p>
           </div>
           <div className="space-y-3">
             {[

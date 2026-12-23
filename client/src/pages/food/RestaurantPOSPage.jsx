@@ -159,7 +159,7 @@ function PaymentModal({ total, currency, discounts, serverOrder, onCreateOrder, 
 
   const handleConfirm = async () => {
     if (method === 'oxsteed_credit' && !creditHoldId.trim()) {
-      toast.error(t('food.pos.creditHoldRequired', { defaultValue: 'Enter the customer authorization code to use OxSteed Credit.' }));
+      toast.error(t('food.pos.creditHoldRequired'));
       return;
     }
     setLoading(true);
@@ -222,8 +222,8 @@ function PaymentModal({ total, currency, discounts, serverOrder, onCreateOrder, 
         )}
         <p className="fd-pos-pay-hint">
           {method === 'oxsteed_credit'
-            ? t('food.pos.creditPaymentHint', { defaultValue: 'The customer must have an active OxSteed Credit balance and an agreement that includes this restaurant.' })
-            : t('food.pos.cardTerminalRequired', { defaultValue: 'Card payments require a connected POS terminal. Use the POS app for card checkout.' })}
+            ? t('food.pos.creditPaymentHint')
+            : t('food.pos.cardTerminalRequired')}
         </p>
 
         {serverOrder && (
@@ -262,7 +262,7 @@ function PaymentModal({ total, currency, discounts, serverOrder, onCreateOrder, 
         {serverOrder && method === 'oxsteed_credit' && (
           <div className="fd-pos-credit-fields">
             <div className="fd-field">
-              <label htmlFor="pos-credit-hold">{t('food.pos.creditHoldId', { defaultValue: 'Customer authorization code' })}</label>
+              <label htmlFor="pos-credit-hold">{t('food.pos.creditHoldId')}</label>
               <input
                 id="pos-credit-hold"
                 type="text"
@@ -272,7 +272,7 @@ function PaymentModal({ total, currency, discounts, serverOrder, onCreateOrder, 
                 autoComplete="off"
               />
             </div>
-            <small>{t('food.pos.creditHoldHelp', { defaultValue: 'The customer starts an in-store authorization in OxSteed Credit and gives you the expiring hold ID. Email or phone alone cannot authorize spending.' })}</small>
+            <small>{t('food.pos.creditHoldHelp')}</small>
           </div>
         )}
 
@@ -582,7 +582,7 @@ export default function RestaurantPOSPage() {
   }));
   const requireOpenShift = () => {
     if (activeShift) return true;
-    toast.error(t('food.pos.openShiftRequired', { defaultValue: 'Open a POS shift before taking orders.' }));
+    toast.error(t('food.pos.openShiftRequired'));
     return false;
   };
 
@@ -903,7 +903,7 @@ export default function RestaurantPOSPage() {
             {activeShift ? (
               <>
                 <span className="fd-tag">
-                  {t('food.pos.shiftOpen', { defaultValue: 'POS shift open' })}
+                  {t('food.pos.shiftOpen')}
                 </span>
                 <button type="button" className="fd-btn fd-btn-sm fd-btn-secondary" onClick={() => { setClosingCash(''); setCloseResult(null); setShowCloseShift(true); }} disabled={submitting} data-track="ui.c952aceb7c.12">
                   {t('food.pos.closeShift')}
@@ -912,7 +912,7 @@ export default function RestaurantPOSPage() {
             ) : (
               <>
                 <span className="fd-tag">
-                  {t('food.pos.shiftRequired', { defaultValue: 'Open POS shift required' })}
+                  {t('food.pos.shiftRequired')}
                 </span>
                 <button type="button" className="fd-btn fd-btn-sm" onClick={handleOpenShift} disabled={submitting} data-track="ui.c952aceb7c.10">
                   {submitting ? t('food.common.saving') : t('food.merchant.posOpenShift', 'Open shift')}

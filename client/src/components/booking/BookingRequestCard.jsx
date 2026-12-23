@@ -901,7 +901,7 @@ export default function BookingRequestCard({ booking, onConvertToJob }) {
                 className="booking-btn-secondary"
                 style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
               >
-                {t('booking.viewMyBookings', { defaultValue: 'View my bookings' })}
+                {t('booking.viewMyBookings')}
               </Link>
             </>
           )}
@@ -914,14 +914,14 @@ export default function BookingRequestCard({ booking, onConvertToJob }) {
                   className="booking-btn-primary"
                   style={{ textDecoration: 'none' }} data-track="ui.474702b501.3"
                 >
-                  {t('booking.payNow', { defaultValue: 'Pay now' })}
+                  {t('booking.payNow')}
                 </a>
               )}
               <Link to="/calendar" className="booking-btn-secondary" style={{ textDecoration: 'none' }}>
                 {t('booking.viewCalendar')}
               </Link>
               <Link to="/my-bookings" className="booking-btn-secondary" style={{ textDecoration: 'none' }}>
-                {t('booking.viewMyBookings', { defaultValue: 'View my bookings' })}
+                {t('booking.viewMyBookings')}
               </Link>
             </div>
           )}

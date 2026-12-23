@@ -1538,11 +1538,11 @@ export default function Dashboard() {
             <Card className="mb-6">
               {life.community.view === 'customer' ? (
                 <>
-                  <CardHeader icon={IcoUsers} title={t('dashboard.community.title')} right={<Link to="/helpers" className="text-xs text-fg-orange-muted font-medium">{t('dashboard.community.findHelpers', { defaultValue: 'Find Helpers' })}</Link>}/>
+                  <CardHeader icon={IcoUsers} title={t('dashboard.community.title')} right={<Link to="/helpers" className="text-xs text-fg-orange-muted font-medium">{t('dashboard.community.findHelpers')}</Link>}/>
                   <div className="grid grid-cols-2 sm:grid-cols-4 gap-4">
                     <div className="text-center p-3 bg-surf-gray-800/30 rounded-xl">
                       <p className="text-xl font-bold text-fg-emerald-muted">{life.community.new_helpers_this_week}</p>
-                      <p className="text-[10px] text-fg-gray-muted uppercase tracking-wider mt-1">{t('dashboard.community.newHelpersThisWeek', { defaultValue: 'New Helpers This Week' })}</p>
+                      <p className="text-[10px] text-fg-gray-muted uppercase tracking-wider mt-1">{t('dashboard.community.newHelpersThisWeek')}</p>
                     </div>
                     <div className="text-center p-3 bg-surf-gray-800/30 rounded-xl">
                       <p className="text-xl font-bold text-fg-orange-muted">{life.community.active_helpers}</p>
@@ -1552,18 +1552,18 @@ export default function Dashboard() {
                     <>
                     <div className="text-center p-3 bg-surf-gray-800/30 rounded-xl">
                       <p className="text-xl font-bold text-fg-blue-muted">{life.community.tools_for_rent}</p>
-                      <p className="text-[10px] text-fg-gray-muted uppercase tracking-wider mt-1">{t('dashboard.community.toolsForRent', { defaultValue: 'Tools for Rent' })}</p>
+                      <p className="text-[10px] text-fg-gray-muted uppercase tracking-wider mt-1">{t('dashboard.community.toolsForRent')}</p>
                     </div>
                     <div className="text-center p-3 bg-surf-gray-800/30 rounded-xl">
                       <p className="text-xl font-bold text-fg-purple-muted">{life.community.products_for_sale}</p>
-                      <p className="text-[10px] text-fg-gray-muted uppercase tracking-wider mt-1">{t('dashboard.community.productsForSale', { defaultValue: 'Products for Sale' })}</p>
+                      <p className="text-[10px] text-fg-gray-muted uppercase tracking-wider mt-1">{t('dashboard.community.productsForSale')}</p>
                     </div>
                     </>
                     )}
                   </div>
                   {life.community.top_categories?.length > 0 && (
                     <div className="mt-4 flex items-center gap-2 flex-wrap">
-                      <span className="text-xs text-fg-gray-muted">{t('dashboard.community.topServices', { defaultValue: 'Top services:' })}</span>
+                      <span className="text-xs text-fg-gray-muted">{t('dashboard.community.topServices')}</span>
                       {life.community.top_categories.slice(0,3).map((c,i) => (
                         <Tag key={i} text={c.category_name} color={['orange','green','blue'][i]}/>
                       ))}

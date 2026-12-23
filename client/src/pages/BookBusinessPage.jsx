@@ -25,7 +25,7 @@ export default function BookBusinessPage() {
   if (!id) {
     return (
       <PageShell>
-        <p>{t('booking.invalidBusiness', { defaultValue: 'Business not found.' })}</p>
+        <p>{t('booking.invalidBusiness')}</p>
         <Link to="/helpers">{t('booking.backToDirectory')}</Link>
       </PageShell>
     );

@@ -102,22 +102,22 @@ function BusinessCard({ biz, currency, signals, t }) {
   };
   const roleLabel = t(`dashboards.businessOwner.${roleKeys[biz.role] || 'member'}`);
   const actionLinks = (isRestaurant ? [
-    [restaurantWorkspacePath(biz, 'orders'), ClipboardList, t('dashboards.businessOwner.orders', { defaultValue: 'Orders' }), ['orders.view', 'orders.manage', 'kitchen.view', 'kitchen.update'], 'orders'],
-    [restaurantWorkspacePath(biz, 'menu'), UtensilsCrossed, t('dashboards.businessOwner.menu', { defaultValue: 'Menu' }), ['menu.view', 'menu.manage']],
-    [restaurantWorkspacePath(biz, 'store'), Settings2, t('dashboards.businessOwner.storeDevices', { defaultValue: 'Store & devices' }), ['settings.view', 'settings.manage', 'credit.manage', 'display.manage']],
-    [biz.restaurant_id ? `/restaurants/queue/${biz.restaurant_id}` : restaurantWorkspacePath(biz, 'store'), Monitor, t('dashboards.businessOwner.queueBoard', { defaultValue: 'Queue board' }), ['display.view', 'display.manage'], 'queue'],
-    [`/business/${businessId}/workspace/messages`, MessageSquare, t('dashboards.businessOwner.messages', { defaultValue: 'Messages' }), ['messages.view_all', 'messages.view_assigned', 'messages.reply'], 'messages'],
+    [restaurantWorkspacePath(biz, 'orders'), ClipboardList, t('dashboards.businessOwner.orders'), ['orders.view', 'orders.manage', 'kitchen.view', 'kitchen.update'], 'orders'],
+    [restaurantWorkspacePath(biz, 'menu'), UtensilsCrossed, t('dashboards.businessOwner.menu'), ['menu.view', 'menu.manage']],
+    [restaurantWorkspacePath(biz, 'store'), Settings2, t('dashboards.businessOwner.storeDevices'), ['settings.view', 'settings.manage', 'credit.manage', 'display.manage']],
+    [biz.restaurant_id ? `/restaurants/queue/${biz.restaurant_id}` : restaurantWorkspacePath(biz, 'store'), Monitor, t('dashboards.businessOwner.queueBoard'), ['display.view', 'display.manage'], 'queue'],
+    [`/business/${businessId}/workspace/messages`, MessageSquare, t('dashboards.businessOwner.messages'), ['messages.view_all', 'messages.view_assigned', 'messages.reply'], 'messages'],
   ] : [
-    [`/business/${businessId}/workspace/services`, Wrench, t('dashboards.businessOwner.services', { defaultValue: 'Services' }), ['business.view', 'business.edit_profile']],
-    [`/business/${businessId}/workspace/clients`, Users, t('dashboards.businessOwner.clients', { defaultValue: 'Clients' }), ['clients.view', 'clients.manage', 'business.view']],
-    [`/business/${businessId}/workspace/calendar`, Calendar, t('dashboards.businessOwner.schedule', { defaultValue: 'Schedule' }), ['calendar.view_all', 'calendar.view_self', 'calendar.manage_all', 'calendar.manage_self'], 'schedule'],
-    [`/business/${businessId}/workspace/messages`, MessageSquare, t('dashboards.businessOwner.messages', { defaultValue: 'Messages' }), ['messages.view_all', 'messages.view_assigned', 'messages.reply'], 'messages'],
+    [`/business/${businessId}/workspace/services`, Wrench, t('dashboards.businessOwner.services'), ['business.view', 'business.edit_profile']],
+    [`/business/${businessId}/workspace/clients`, Users, t('dashboards.businessOwner.clients'), ['clients.view', 'clients.manage', 'business.view']],
+    [`/business/${businessId}/workspace/calendar`, Calendar, t('dashboards.businessOwner.schedule'), ['calendar.view_all', 'calendar.view_self', 'calendar.manage_all', 'calendar.manage_self'], 'schedule'],
+    [`/business/${businessId}/workspace/messages`, MessageSquare, t('dashboards.businessOwner.messages'), ['messages.view_all', 'messages.view_assigned', 'messages.reply'], 'messages'],
   ]).filter(([, , , permissions]) => hasPermission(biz, permissions));
   const activeSignals = [
-    signalCount(signals, 'messages') > 0 && { key: 'messages', label: t('dashboards.businessOwner.newMessages', { defaultValue: 'New messages' }), to: `/business/${businessId}/workspace/messages` },
-    isRestaurant && signalCount(signals, 'orders') > 0 && { key: 'orders', label: t('dashboards.businessOwner.newOrders', { defaultValue: 'New orders' }), to: restaurantWorkspacePath(biz, 'orders') },
-    isRestaurant && signalCount(signals, 'queue') > 0 && { key: 'queue', label: t('dashboards.businessOwner.queueActivity', { defaultValue: 'Queue activity' }), to: biz.restaurant_id ? `/restaurants/queue/${biz.restaurant_id}` : restaurantWorkspacePath(biz, 'store') },
-    !isRestaurant && signalCount(signals, 'schedule') > 0 && { key: 'schedule', label: t('dashboards.businessOwner.scheduleRequests', { defaultValue: 'Schedule requests' }), to: `/business/${businessId}/workspace/calendar` },
+    signalCount(signals, 'messages') > 0 && { key: 'messages', label: t('dashboards.businessOwner.newMessages'), to: `/business/${businessId}/workspace/messages` },
+    isRestaurant && signalCount(signals, 'orders') > 0 && { key: 'orders', label: t('dashboards.businessOwner.newOrders'), to: restaurantWorkspacePath(biz, 'orders') },
+    isRestaurant && signalCount(signals, 'queue') > 0 && { key: 'queue', label: t('dashboards.businessOwner.queueActivity'), to: biz.restaurant_id ? `/restaurants/queue/${biz.restaurant_id}` : restaurantWorkspacePath(biz, 'store') },
+    !isRestaurant && signalCount(signals, 'schedule') > 0 && { key: 'schedule', label: t('dashboards.businessOwner.scheduleRequests'), to: `/business/${businessId}/workspace/calendar` },
   ].filter(Boolean);
   return (
     <article
@@ -137,8 +137,8 @@ function BusinessCard({ biz, currency, signals, t }) {
             <span className="inline-flex items-center gap-1 font-semibold" style={{ color: accent }}>
               {isRestaurant ? <UtensilsCrossed size={11} /> : <Wrench size={11} />}
               {isRestaurant
-                ? t('dashboards.businessOwner.restaurant', { defaultValue: 'Restaurant' })
-                : t('dashboards.businessOwner.serviceBusiness', { defaultValue: 'Service business' })}
+                ? t('dashboards.businessOwner.restaurant')
+                : t('dashboards.businessOwner.serviceBusiness')}
             </span>
             {biz.role && (
               <span className="px-1.5 py-0.5 rounded-md uppercase tracking-wider" style={{ background: 'rgba(148,163,184,0.1)' }}>
@@ -146,7 +146,7 @@ function BusinessCard({ biz, currency, signals, t }) {
               </span>
             )}
             {biz.is_primary && (
-              <span className="text-fg-orange-muted">{t('dashboards.businessOwner.primary', { defaultValue: 'Primary' })}</span>
+              <span className="text-fg-orange-muted">{t('dashboards.businessOwner.primary')}</span>
             )}
             {activeSignals.length > 0 && (
               <span
@@ -163,7 +163,7 @@ function BusinessCard({ biz, currency, signals, t }) {
                 className="px-1.5 py-0.5 rounded-md uppercase tracking-wider font-semibold"
                 style={{ background: 'rgba(245,158,11,0.15)', color: '#f59e0b' }}
               >
-                {t('dashboards.businessOwner.draft', { defaultValue: 'Draft' })}
+                {t('dashboards.businessOwner.draft')}
               </span>
             )}
           </div>
@@ -173,7 +173,7 @@ function BusinessCard({ biz, currency, signals, t }) {
       <div className="px-5 pt-4 grid grid-cols-2 gap-3">
         <div>
           <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
-            <AlertCircle size={11} /> {t('dashboards.businessOwner.readiness', { defaultValue: 'Readiness' })}
+            <AlertCircle size={11} /> {t('dashboards.businessOwner.readiness')}
           </div>
           <div className="text-sm font-semibold mt-1" style={{ color: readiness.color }}>
             {t(`dashboards.businessOwner.${readiness.key}`)}
@@ -182,16 +182,16 @@ function BusinessCard({ biz, currency, signals, t }) {
         <div>
           <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
             <Calendar size={11} /> {isRestaurant
-              ? t('dashboards.businessOwner.currency', { defaultValue: 'Currency' })
-              : t('dashboards.businessOwner.openJobs', { defaultValue: 'Open work' })}
+              ? t('dashboards.businessOwner.currency')
+              : t('dashboards.businessOwner.openJobs')}
           </div>
           <div className="text-lg font-semibold mt-0.5">{isRestaurant ? currency : (biz.open_jobs ?? '—')}</div>
         </div>
         <div>
           <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
             {isRestaurant ? <Store size={11} /> : <MessageSquare size={11} />} {isRestaurant
-              ? t('dashboards.businessOwner.customerStore', { defaultValue: 'Customer store' })
-              : t('dashboards.businessOwner.unread', { defaultValue: 'Unread inbox' })}
+              ? t('dashboards.businessOwner.customerStore')
+              : t('dashboards.businessOwner.unread')}
           </div>
           {isRestaurant ? (
             <div className="text-sm font-semibold mt-1" style={{ color: readiness.color }}>
@@ -206,7 +206,7 @@ function BusinessCard({ biz, currency, signals, t }) {
         </div>
         <div>
           <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
-            <Users size={11} /> {t('dashboards.businessOwner.team', { defaultValue: 'Team' })}
+            <Users size={11} /> {t('dashboards.businessOwner.team')}
           </div>
           <div className="text-lg font-semibold mt-0.5">{biz.member_count ?? '—'}</div>
         </div>
@@ -248,8 +248,8 @@ function BusinessCard({ biz, currency, signals, t }) {
             style={{ color: accent }}
           >
             {isRestaurant
-              ? t('dashboards.businessOwner.manageRestaurant', { defaultValue: 'Manage restaurant' })
-              : t('dashboards.businessOwner.openServiceWorkspace', { defaultValue: 'Open service workspace' })} <ArrowRight size={12} />
+              ? t('dashboards.businessOwner.manageRestaurant')
+              : t('dashboards.businessOwner.openServiceWorkspace')} <ArrowRight size={12} />
           </Link>
         ) : <span />}
         {isRestaurant && biz.restaurant_id && biz.is_listed && biz.restaurant_discovery_status === 'visible' ? (
@@ -258,14 +258,14 @@ function BusinessCard({ biz, currency, signals, t }) {
             className="text-xs hover:text-fg-orange inline-flex items-center gap-1"
             style={{ color: 'var(--color-text-muted)' }}
           >
-            <Store size={12} /> {t('dashboards.businessOwner.viewStore', { defaultValue: 'View store' })}
+            <Store size={12} /> {t('dashboards.businessOwner.viewStore')}
           </Link>
         ) : LAUNCH_VISIBILITY.businessHubGrowthTools ? (
           <Link
             to={`/business/${businessId}/workspace/analytics`}
             className="text-xs text-fg-orange-muted hover:text-fg-orange inline-flex items-center gap-1"
           >
-            <BarChart3 size={12} /> {t('dashboards.businessOwner.analytics', { defaultValue: 'Analytics' })}
+            <BarChart3 size={12} /> {t('dashboards.businessOwner.analytics')}
           </Link>
         ) : null}
       </footer>
@@ -480,7 +480,7 @@ export default function BusinessOwnerDashboard() {
               to="/business-hub?create=service"
               className="inline-flex items-center gap-2 px-5 py-3 rounded-lg bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold transition"
             >
-              {t('dashboards.businessOwner.createFirst', { defaultValue: 'Create a business' })} <ArrowRight size={16} />
+              {t('dashboards.businessOwner.createFirst')} <ArrowRight size={16} />
             </Link>
             {LAUNCH_VISIBILITY.vortexWorkspaceEntry && (
               <Link
@@ -488,7 +488,7 @@ export default function BusinessOwnerDashboard() {
                 className="inline-flex items-center gap-2 px-5 py-3 rounded-lg border text-sm font-semibold transition hover:bg-orange-500/5"
                 style={{ borderColor: 'var(--color-border)' }}
               >
-                {t('dashboards.businessOwner.joinExisting', { defaultValue: 'Join with a code' })}
+                {t('dashboards.businessOwner.joinExisting')}
               </Link>
             )}
           </div>
@@ -513,7 +513,7 @@ export default function BusinessOwnerDashboard() {
             to="/business-hub?create=service"
             className="inline-flex items-center gap-2 px-4 py-2 rounded-lg bg-solid-orange hover:bg-solid-orange-hover text-on-solid text-sm font-semibold transition"
           >
-            <Plus size={16} /> {t('dashboards.businessOwner.addBusiness', { defaultValue: 'Add a business' })}
+            <Plus size={16} /> {t('dashboards.businessOwner.addBusiness')}
           </Link>
         </section>
 
@@ -521,19 +521,19 @@ export default function BusinessOwnerDashboard() {
         <section className="grid grid-cols-2 lg:grid-cols-4 gap-3">
           <div className="rounded-xl border p-4" style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}>
             <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
-              <Building2 size={11} /> {t('dashboards.businessOwner.workspaces', { defaultValue: 'Workspaces' })}
+              <Building2 size={11} /> {t('dashboards.businessOwner.workspaces')}
             </div>
             <div className="text-2xl font-bold mt-1">{totals.count}</div>
           </div>
           <div className="rounded-xl border p-4" style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}>
             <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
-              <UtensilsCrossed size={11} /> {t('dashboards.businessOwner.restaurants', { defaultValue: 'Restaurants' })}
+              <UtensilsCrossed size={11} /> {t('dashboards.businessOwner.restaurants')}
             </div>
             <div className="text-2xl font-bold mt-1">{totals.restaurants}</div>
           </div>
           <div className="rounded-xl border p-4" style={{ borderColor: 'var(--color-border)', background: 'var(--color-surface)' }}>
             <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
-              <Wrench size={11} /> {t('dashboards.businessOwner.serviceBusinesses', { defaultValue: 'Service businesses' })}
+              <Wrench size={11} /> {t('dashboards.businessOwner.serviceBusinesses')}
             </div>
             <div className="text-2xl font-bold mt-1">{totals.services}</div>
           </div>
@@ -548,7 +548,7 @@ export default function BusinessOwnerDashboard() {
             aria-haspopup="dialog" data-track="ui.5b334e1ca4.1"
           >
             <div className="text-[10px] uppercase tracking-wider flex items-center gap-1" style={{ color: 'var(--color-text-muted)' }}>
-              <AlertCircle size={11} /> {t('dashboards.businessOwner.needsAttention', { defaultValue: 'Needs attention' })}
+              <AlertCircle size={11} /> {t('dashboards.businessOwner.needsAttention')}
             </div>
             <div className="text-2xl font-bold mt-1">
               {attentionStatus === 'ready'
@@ -583,10 +583,10 @@ export default function BusinessOwnerDashboard() {
             <TrendingUp size={20} className="text-fg-orange-muted" />
             <div className="flex-1 min-w-0">
               <div className="text-sm font-semibold">
-                {t('dashboards.businessOwner.growHero', { defaultValue: 'Looking to grow?' })}
+                {t('dashboards.businessOwner.growHero')}
               </div>
               <div className="text-xs" style={{ color: 'var(--color-text-muted)' }}>
-                {t('dashboards.businessOwner.growSubtitle', { defaultValue: 'Connect with a consultant, open a new market, or apply to franchise OxSteed.' })}
+                {t('dashboards.businessOwner.growSubtitle')}
               </div>
             </div>
           </section>

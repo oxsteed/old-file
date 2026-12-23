@@ -14,7 +14,7 @@ export default function AuthNavbar({ links = [], cta = null }) {
   return (
     <nav
       className="ox-navbar auth-navbar"
-      aria-label={t('nav.mainNavigation', { defaultValue: 'Authentication navigation' })}
+      aria-label={t('nav.mainNavigation')}
     >
       <div className="ox-container ox-navbar-container auth-navbar__row">
         <Link to="/" className="auth-navbar__brand" aria-label="OxSteed">

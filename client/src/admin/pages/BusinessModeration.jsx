@@ -96,10 +96,10 @@ function ReasonModal({ business, actionType, onConfirm, onClose, loading }) {
   const [error,  setError]  = useState('');
 
   const actionLabels = {
-    toggle: business.is_active ? t('adminBusinessModeration.actionDeactivate', { defaultValue: 'Deactivate' }) : t('adminBusinessModeration.actionReactivate', { defaultValue: 'Reactivate' }),
-    suspend: t('adminBusinessModeration.actionSuspend', { defaultValue: 'Suspend' }),
-    delete: t('adminBusinessModeration.actionDelete', { defaultValue: 'Delete' }),
-    flag: t('adminBusinessModeration.actionFlag', { defaultValue: 'Flag for Review' }),
+    toggle: business.is_active ? t('adminBusinessModeration.actionDeactivate') : t('adminBusinessModeration.actionReactivate'),
+    suspend: t('adminBusinessModeration.actionSuspend'),
+    delete: t('adminBusinessModeration.actionDelete'),
+    flag: t('adminBusinessModeration.actionFlag'),
     // P2-1-F08: catalog key exists in all five locales; no defaultValue fallback.
     unflag: t('adminBusinessModeration.actionUnflag'),
   };
@@ -107,7 +107,7 @@ function ReasonModal({ business, actionType, onConfirm, onClose, loading }) {
   const handle = () => {
     // Clearing a flag needs no reason: it is a confirmation, not an accusation.
     if (actionType === 'unflag') { onConfirm(''); return; }
-    if (!reason.trim()) { setError(t('adminBusinessModeration.reasonRequired', { defaultValue: 'A reason is required.' })); return; }
+    if (!reason.trim()) { setError(t('adminBusinessModeration.reasonRequired')); return; }
     onConfirm(reason.trim());
   };
 
@@ -147,13 +147,13 @@ function ReasonModal({ business, actionType, onConfirm, onClose, loading }) {
           ) : (
           <>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1.5">
-            {t('adminBusinessModeration.reasonLabel', { defaultValue: 'Reason' })} <span className="text-fg-red-muted">*</span>
+            {t('adminBusinessModeration.reasonLabel')} <span className="text-fg-red-muted">*</span>
           </label>
           <textarea
             rows={3}
             value={reason}
             onChange={e => { setReason(e.target.value); setError(''); }}
-            placeholder={t('adminBusinessModeration.reasonPlaceholder', { defaultValue: 'Explain why you are taking this action…' })}
+            placeholder={t('adminBusinessModeration.reasonPlaceholder')}
             className="w-full bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg text-gray-900 dark:text-white text-sm p-2.5 placeholder:text-fg-gray-muted focus:border-line-orange-500 focus:outline-none resize-none"
           />
           {error && <p className="text-fg-red-muted text-xs mt-1">{error}</p>}
@@ -198,8 +198,8 @@ function ActionMenu({ business, onToggle, onSuspend, onDelete, onFlag, onUnflag,
       <button
         onClick={() => setOpen(!open)}
         className="px-2 py-1 text-fg-gray dark:text-gray-400 hover:text-gray-900 dark:hover:text-white hover:bg-gray-200 dark:hover:bg-gray-700 rounded transition text-xl"
-        title={t('adminBusinessModeration.moreActions', { defaultValue: 'More actions' })}
-        aria-label={t('adminBusinessModeration.moreActions', { defaultValue: 'More actions' })}
+        title={t('adminBusinessModeration.moreActions')}
+        aria-label={t('adminBusinessModeration.moreActions')}
       >
         ⋯
       </button>
@@ -210,20 +210,20 @@ function ActionMenu({ business, onToggle, onSuspend, onDelete, onFlag, onUnflag,
             onClick={() => { onViewProfile(); setOpen(false); }}
             className="w-full text-left px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 flex items-center gap-2 border-b border-gray-300 dark:border-gray-700"
           >
-            <Eye size={14} /> {t('adminBusinessModeration.viewProfile', { defaultValue: 'View Profile' })}
+            <Eye size={14} /> {t('adminBusinessModeration.viewProfile')}
           </button>
           <button
             onClick={() => { onToggle(); setOpen(false); }}
             className="w-full text-left px-4 py-2.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 flex items-center gap-2 border-b border-gray-300 dark:border-gray-700"
           >
             {business.is_active ? <ToggleLeft size={14} /> : <ToggleRight size={14} />}
-            {business.is_active ? t('adminBusinessModeration.actionDeactivate', { defaultValue: 'Deactivate' }) : t('adminBusinessModeration.actionReactivate', { defaultValue: 'Reactivate' })}
+            {business.is_active ? t('adminBusinessModeration.actionDeactivate') : t('adminBusinessModeration.actionReactivate')}
           </button>
           <button
             onClick={() => { onFlag(); setOpen(false); }}
             className="w-full text-left px-4 py-2.5 text-sm text-fg-yellow-muted hover:bg-gray-200 dark:hover:bg-gray-700 flex items-center gap-2 border-b border-gray-300 dark:border-gray-700"
           >
-            <Flag size={14} /> {t('adminBusinessModeration.actionFlag', { defaultValue: 'Flag for Review' })}
+            <Flag size={14} /> {t('adminBusinessModeration.actionFlag')}
           </button>
           {business.admin_review_reason && (
             <button
@@ -237,7 +237,7 @@ function ActionMenu({ business, onToggle, onSuspend, onDelete, onFlag, onUnflag,
             onClick={() => { onDelete(); setOpen(false); }}
             className="w-full text-left px-4 py-2.5 text-sm text-fg-red-muted hover:bg-gray-200 dark:hover:bg-gray-700 flex items-center gap-2"
           >
-            <Trash2 size={14} /> {t('adminBusinessModeration.actionDelete', { defaultValue: 'Delete' })}
+            <Trash2 size={14} /> {t('adminBusinessModeration.actionDelete')}
           </button>
         </div>
       )}
@@ -335,31 +335,31 @@ export default function BusinessModeration() {
       <div className="flex items-center gap-3 mb-6">
         <Building2 size={24} className="text-fg-orange-muted" />
         <div>
-          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('adminBusinessModeration.title', { defaultValue: 'Business Moderation' })}</h1>
-          <p className="text-fg-gray dark:text-gray-400 text-sm mt-0.5">{t('adminBusinessModeration.subtitle', { defaultValue: 'Manage and monitor all businesses on the platform' })}</p>
+          <h1 className="text-2xl font-bold text-gray-900 dark:text-white">{t('adminBusinessModeration.title')}</h1>
+          <p className="text-fg-gray dark:text-gray-400 text-sm mt-0.5">{t('adminBusinessModeration.subtitle')}</p>
         </div>
       </div>
 
       {/* Stats Bar */}
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4 mb-6">
         <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-4">
-          <p className="text-fg-gray dark:text-gray-400 text-xs font-medium mb-1">{t('adminBusinessModeration.statTotal', { defaultValue: 'TOTAL' })}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-xs font-medium mb-1">{t('adminBusinessModeration.statTotal')}</p>
           <p className="text-gray-900 dark:text-white text-2xl font-bold">{stats.total}</p>
         </div>
         <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-4">
-          <p className="text-fg-gray dark:text-gray-400 text-xs font-medium mb-1">{t('adminBusinessModeration.statActive', { defaultValue: 'ACTIVE' })}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-xs font-medium mb-1">{t('adminBusinessModeration.statActive')}</p>
           <p className="text-fg-green-muted text-2xl font-bold">{stats.active}</p>
         </div>
         <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-4">
-          <p className="text-fg-gray dark:text-gray-400 text-xs font-medium mb-1">{t('adminBusinessModeration.statInactive', { defaultValue: 'INACTIVE' })}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-xs font-medium mb-1">{t('adminBusinessModeration.statInactive')}</p>
           <p className="text-fg-red-muted text-2xl font-bold">{stats.inactive}</p>
         </div>
         <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-4">
-          <p className="text-fg-gray dark:text-gray-400 text-xs font-medium mb-1">{t('adminBusinessModeration.statNewThisMonth', { defaultValue: 'NEW THIS MONTH' })}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-xs font-medium mb-1">{t('adminBusinessModeration.statNewThisMonth')}</p>
           <p className="text-fg-blue-muted text-2xl font-bold">{stats.newThisMonth}</p>
         </div>
         <div className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-xl p-4">
-          <p className="text-fg-gray dark:text-gray-400 text-xs font-medium mb-1">{t('adminBusinessModeration.statDormant', { defaultValue: 'DORMANT' })}</p>
+          <p className="text-fg-gray dark:text-gray-400 text-xs font-medium mb-1">{t('adminBusinessModeration.statDormant')}</p>
           <p className="text-fg-yellow-muted text-2xl font-bold">{stats.dormant}</p>
         </div>
       </div>
@@ -375,8 +375,8 @@ export default function BusinessModeration() {
             onQueryChange={(q) => resetPage(setSearch)(q)}
             onSelect={(item) => resetPage(setSearch)(item.title || '')}
             recentsKey="oxsteed_admin_business_moderation_search_recents"
-            placeholder={t('adminBusinessModeration.searchPlaceholder', { defaultValue: 'Search by name, owner, email…' })}
-            ariaLabel={t('adminBusinessModeration.searchPlaceholder', { defaultValue: 'Search by name, owner, email…' })}
+            placeholder={t('adminBusinessModeration.searchPlaceholder')}
+            ariaLabel={t('adminBusinessModeration.searchPlaceholder')}
             className="sd-admin-dark flex-1"
           />
           <div className="flex gap-2">
@@ -426,21 +426,21 @@ export default function BusinessModeration() {
           <table className="w-full text-sm min-w-[1200px]">
             <thead>
               <tr className="border-b border-gray-300 dark:border-gray-700">
-                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminBusinessModeration.colBusiness', { defaultValue: 'BUSINESS' })}</th>
-                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminBusinessModeration.colOwner', { defaultValue: 'OWNER' })}</th>
-                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminBusinessModeration.colLocation', { defaultValue: 'LOCATION' })}</th>
-                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminBusinessModeration.colCategory', { defaultValue: 'CATEGORY' })}</th>
-                <th className="text-center text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminBusinessModeration.colJobs', { defaultValue: 'JOBS' })}</th>
-                <th className="text-center text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminBusinessModeration.colMembers', { defaultValue: 'MEMBERS' })}</th>
-                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminBusinessModeration.colStatus', { defaultValue: 'STATUS' })}</th>
-                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminBusinessModeration.colCreated', { defaultValue: 'CREATED' })}</th>
-                <th className="text-center text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminBusinessModeration.colActions', { defaultValue: 'ACTIONS' })}</th>
+                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminBusinessModeration.colBusiness')}</th>
+                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminBusinessModeration.colOwner')}</th>
+                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminBusinessModeration.colLocation')}</th>
+                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminBusinessModeration.colCategory')}</th>
+                <th className="text-center text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminBusinessModeration.colJobs')}</th>
+                <th className="text-center text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminBusinessModeration.colMembers')}</th>
+                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminBusinessModeration.colStatus')}</th>
+                <th className="text-left text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminBusinessModeration.colCreated')}</th>
+                <th className="text-center text-fg-gray dark:text-gray-400 font-medium px-4 py-3">{t('adminBusinessModeration.colActions')}</th>
               </tr>
             </thead>
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan={9} className="text-center text-fg-gray dark:text-gray-400 py-12">{t('adminBusinessModeration.loading', { defaultValue: 'Loading…' })}</td>
+                  <td colSpan={9} className="text-center text-fg-gray dark:text-gray-400 py-12">{t('adminBusinessModeration.loading')}</td>
                 </tr>
               ) : error ? (
                 <tr>
@@ -450,7 +450,7 @@ export default function BusinessModeration() {
                 </tr>
               ) : businesses.length === 0 ? (
                 <tr>
-                  <td colSpan={9} className="text-center text-fg-gray dark:text-gray-400 py-12">{t('adminBusinessModeration.noBusinesses', { defaultValue: 'No businesses found.' })}</td>
+                  <td colSpan={9} className="text-center text-fg-gray dark:text-gray-400 py-12">{t('adminBusinessModeration.noBusinesses')}</td>
                 </tr>
               ) : businesses.map(b => (
                 <tr key={b.id} className="border-b border-line-gray-700/80 hover:bg-gray-200/30 dark:hover:bg-gray-700/30 transition-colors">
@@ -459,7 +459,7 @@ export default function BusinessModeration() {
                       <BusinessAvatar business={b} />
                       <div>
                         <p className="text-gray-900 dark:text-white font-medium">{b.business_name}</p>
-                        <p className="text-fg-gray-muted text-xs">{b.business_type || t('adminBusinessModeration.unknownType', { defaultValue: 'Unknown' })}</p>
+                        <p className="text-fg-gray-muted text-xs">{b.business_type || t('adminBusinessModeration.unknownType')}</p>
                       </div>
                     </div>
                   </td>
@@ -483,14 +483,14 @@ export default function BusinessModeration() {
                   </td>
                   <td className={col}>
                     <span className={`px-2 py-1 rounded-full text-xs font-semibold ${statusBadge(b.is_active)}`}>
-                      {b.is_active ? t('adminBusinessModeration.activeBadge', { defaultValue: 'Active' }) : t('adminBusinessModeration.inactiveBadge', { defaultValue: 'Inactive' })}
+                      {b.is_active ? t('adminBusinessModeration.activeBadge') : t('adminBusinessModeration.inactiveBadge')}
                     </span>
                     {b.admin_review_reason ? (
                       <span
                         className="ml-1 px-2 py-1 rounded-full text-xs font-semibold bg-amber-500/20 text-fg-amber-muted"
                         title={b.admin_review_reason}
                       >
-                        {t('adminBusinessModeration.flaggedBadge', { defaultValue: 'Flagged' })}
+                        {t('adminBusinessModeration.flaggedBadge')}
                       </span>
                     ) : null}
                   </td>
@@ -525,14 +525,14 @@ export default function BusinessModeration() {
               disabled={page <= 1}
               className="px-3 py-1 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg disabled:opacity-85 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
             >
-              {t('adminBusinessModeration.previous', { defaultValue: '← Prev' })}
+              {t('adminBusinessModeration.previous')}
             </button>
             <button
               onClick={() => setPage(p => p + 1)}
               disabled={businesses.length < 25}
               className="px-3 py-1 bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg disabled:opacity-85 hover:bg-gray-200 dark:hover:bg-gray-700 transition-colors"
             >
-              {t('adminBusinessModeration.next', { defaultValue: 'Next →' })}
+              {t('adminBusinessModeration.next')}
             </button>
           </div>
         </div>

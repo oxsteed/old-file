@@ -191,7 +191,7 @@ export default function MediaPostDetailPage() {
       setPost(data.post);
       setEditingBody(false);
     } catch (err) {
-      setError(err.response?.data?.error || t('media.post.editError', { defaultValue: 'Could not update this post.' }));
+      setError(err.response?.data?.error || t('media.post.editError'));
     } finally {
       setSavingBody(false);
     }
@@ -208,7 +208,7 @@ export default function MediaPostDetailPage() {
       await deletePost(id);
       navigate('/media');
     } catch (err) {
-      setError(err.response?.data?.error || t('media.post.deleteError', { defaultValue: 'Could not delete this post.' }));
+      setError(err.response?.data?.error || t('media.post.deleteError'));
     }
   };
 
@@ -249,18 +249,18 @@ export default function MediaPostDetailPage() {
               <section className="media-owner-controls">
                 <div className="media-owner-actions">
                   <button type="button" className="media-text-button" onClick={() => setEditingBody((value) => !value)} data-track="ui.1f8d65c440.2">
-                    {editingBody ? t('media.post.cancelEdit', { defaultValue: 'Cancel edit' }) : t('media.post.edit', { defaultValue: 'Edit post' })}
+                    {editingBody ? t('media.post.cancelEdit') : t('media.post.edit')}
                   </button>
                   <button type="button" className="media-text-button media-danger-button" onClick={handleDelete} data-track="ui.1f8d65c440.3">
-                    {t('media.post.delete', { defaultValue: 'Delete post' })}
+                    {t('media.post.delete')}
                   </button>
                 </div>
                 {editingBody && (
                   <form className="media-links-editor-panel" onSubmit={saveBody} data-track="ui.1f8d65c440.4">
-                    <label htmlFor="media-edit-body">{t('media.post.editLabel', { defaultValue: 'Post text' })}</label>
+                    <label htmlFor="media-edit-body">{t('media.post.editLabel')}</label>
                     <textarea id="media-edit-body" value={bodyDraft} onChange={(event) => setBodyDraft(event.target.value)} maxLength={2000} rows={4} />
                     <button type="submit" className="media-primary-button" disabled={savingBody || !bodyDraft.trim()} data-track="ui.1f8d65c440.5">
-                      {savingBody ? t('media.post.saving', { defaultValue: 'Saving…' }) : t('media.post.save', { defaultValue: 'Save changes' })}
+                      {savingBody ? t('media.post.saving') : t('media.post.save')}
                     </button>
                   </form>
                 )}

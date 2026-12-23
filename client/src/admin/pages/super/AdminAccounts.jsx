@@ -390,7 +390,7 @@ export default function AdminAccounts() {
     });
     if (!ok) return;
     try {
-      await adminApi.post(`/admin/super/force-logout/${admin.id}`, { reason: t('adminAdminAccounts.forceLogoutReason', { defaultValue: 'Force logout by super admin' }) });
+      await adminApi.post(`/admin/super/force-logout/${admin.id}`, { reason: t('adminAdminAccounts.forceLogoutReason') });
       showToast(t('admin.sessionsInvalidated'));
     } catch {
       showToast(t('admin.forceLogoutFailed'));

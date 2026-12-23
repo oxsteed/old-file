@@ -126,7 +126,7 @@ export default function SupportAgentOnboarding() {
       }
 
       if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) {
-        setError(t('adminSupportOnboarding.errorInvalidEmail', { defaultValue: 'Enter a valid email address.' }));
+        setError(t('adminSupportOnboarding.errorInvalidEmail'));
         setLoading(false);
         return;
       }

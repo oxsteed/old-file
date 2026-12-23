@@ -1121,7 +1121,7 @@ export default function SupportTickets() {
                   disabled={page <= 1}
                   className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-85"
                 >
-                  {t('common.previous', { defaultValue: 'Previous' })}
+                  {t('common.previous')}
                 </button>
                 <span className="text-xs text-fg-gray dark:text-gray-400">
                   {t('adminSupportTickets.pageOf', { defaultValue: 'Page {{page}} of {{total}}', page, total: Math.ceil(total / PAGE_SIZE) })}
@@ -1131,7 +1131,7 @@ export default function SupportTickets() {
                   disabled={page >= Math.ceil(total / PAGE_SIZE)}
                   className="px-3 py-1.5 rounded-lg text-xs font-semibold bg-gray-100 dark:bg-gray-800 text-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-700 disabled:opacity-85"
                 >
-                  {t('common.next', { defaultValue: 'Next' })}
+                  {t('common.next')}
                 </button>
               </div>
             )}

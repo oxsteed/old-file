@@ -86,21 +86,21 @@ export function ProductManagement({ businessId }) {
       setProducts([res.data.data, ...products]);
       setProductForm({ name: '', category: '', description: '', price: '', cost: '', sku: '' });
       setShowNewProductModal(false);
-      toast.success(t('products.created', { defaultValue: 'Product created' }));
+      toast.success(t('products.created'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('common.errorCreating'));
     }
   };
 
   const handleDeleteProduct = async (productId) => {
-    if (!window.confirm(t('common.confirmDeleteProduct', { defaultValue: 'Delete this product?' }))) return;
+    if (!window.confirm(t('common.confirmDeleteProduct'))) return;
     try {
       await api.delete(`/businesses/${businessId}/products/${productId}`);
       setProducts(products.filter(p => p.id !== productId));
       if (selectedProduct?.id === productId) setSelectedProduct(null);
-      toast.success(t('common.deleted', { defaultValue: 'Deleted' }));
+      toast.success(t('common.deleted'));
     } catch {
-      toast.error(t('common.failedToDelete', { defaultValue: 'Failed to delete' }));
+      toast.error(t('common.failedToDelete'));
     }
   };
 
@@ -124,7 +124,7 @@ export function ProductManagement({ businessId }) {
       setVariantForm({ variantName: '', sku: '', priceAdjustment: 0, stock: 0, reorderLevel: 10 });
       setShowVariantModal(false);
       loadProducts();
-      toast.success(t('products.variantCreated', { defaultValue: 'Variant created' }));
+      toast.success(t('products.variantCreated'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('common.errorCreating'));
     }
@@ -138,7 +138,7 @@ export function ProductManagement({ businessId }) {
       );
       loadProducts();
       loadLowStockAlerts();
-      toast.success(t('inventory.updated', { defaultValue: 'Inventory updated' }));
+      toast.success(t('inventory.updated'));
     } catch (err) {
       toast.error(err?.response?.data?.error || t('common.failedToUpdate'));
     }
@@ -148,9 +148,9 @@ export function ProductManagement({ businessId }) {
     <div className="product-management">
       {/* Header */}
       <div className="pm-header">
-        <h2>{t('products.management', { defaultValue: 'Product Management' })}</h2>
+        <h2>{t('products.management')}</h2>
         <button className="pm-btn-primary" onClick={() => setShowNewProductModal(true)} data-track="ui.4585c3174b.1">
-          + {t('products.addProduct', { defaultValue: 'Add Product' })}
+          + {t('products.addProduct')}
         </button>
       </div>
 
@@ -163,7 +163,7 @@ export function ProductManagement({ businessId }) {
               name, category: category || t('quickAdd.generalCategory'), description: '', price, cost: 0, sku: autoSku(name),
             });
             setProducts((current) => [res.data.data, ...current]);
-            toast.success(t('products.created', { defaultValue: 'Product created' }));
+            toast.success(t('products.created'));
             return true;
           } catch (err) {
             toast.error(err?.response?.data?.error || t('quickAdd.failed'));
@@ -175,7 +175,7 @@ export function ProductManagement({ businessId }) {
       {/* Low Stock Alerts */}
       {lowStockAlerts.length > 0 && (
         <div className="pm-alerts">
-          <h3>⚠️ {t('inventory.lowStockAlerts', { defaultValue: 'Low Stock Alerts' })} ({lowStockAlerts.length})</h3>
+          <h3>⚠️ {t('inventory.lowStockAlerts')} ({lowStockAlerts.length})</h3>
           <div className="pm-alert-list">
             {lowStockAlerts.map(alert => (
               <div key={alert.variantId} className="pm-alert-item">
@@ -193,9 +193,9 @@ export function ProductManagement({ businessId }) {
           <p className="pm-loading">{t('common.loading')}</p>
         ) : products.length === 0 ? (
           <div className="pm-empty">
-            <p>{t('products.noProducts', { defaultValue: 'No products yet' })}</p>
+            <p>{t('products.noProducts')}</p>
             <button className="pm-btn-secondary" onClick={() => setShowNewProductModal(true)} data-track="ui.4585c3174b.2">
-              {t('products.createFirst', { defaultValue: 'Create your first product' })}
+              {t('products.createFirst')}
             </button>
           </div>
         ) : (
@@ -203,10 +203,10 @@ export function ProductManagement({ businessId }) {
             <thead>
               <tr>
                 <th>{t('common.name')}</th>
-                <th>{t('products.category', { defaultValue: 'Category' })}</th>
-                <th>{t('products.sku', { defaultValue: 'SKU' })}</th>
+                <th>{t('products.category')}</th>
+                <th>{t('products.sku')}</th>
                 <th>{t('common.price')}</th>
-                <th>{t('inventory.stock', { defaultValue: 'Stock' })}</th>
+                <th>{t('inventory.stock')}</th>
                 <th>{t('common.actions')}</th>
               </tr>
             </thead>
@@ -224,7 +224,7 @@ export function ProductManagement({ businessId }) {
                   </td>
                   <td className="pm-actions">
                     <button className="pm-btn-small" onClick={() => setSelectedProduct(product)} title={t('common.view')} data-track="ui.4585c3174b.3">👁️</button>
-                    <button className="pm-btn-small" onClick={() => { setSelectedProduct(product); setShowVariantModal(true); }} title={t('products.addVariant', { defaultValue: 'Add Variant' })} data-track="ui.4585c3174b.4">➕</button>
+                    <button className="pm-btn-small" onClick={() => { setSelectedProduct(product); setShowVariantModal(true); }} title={t('products.addVariant')} data-track="ui.4585c3174b.4">➕</button>
                     <button className="pm-btn-small pm-btn-delete" onClick={() => handleDeleteProduct(product.id)} title={t('common.delete')} data-track="ui.4585c3174b.5">🗑️</button>
                   </td>
                 </tr>
@@ -238,13 +238,13 @@ export function ProductManagement({ businessId }) {
       {showNewProductModal && (
         <div className="pm-modal-overlay" onClick={() => setShowNewProductModal(false)}>
           <div className="pm-modal" onClick={e => e.stopPropagation()}>
-            <h3>{t('products.createNew', { defaultValue: 'New Product' })}</h3>
+            <h3>{t('products.createNew')}</h3>
             <form onSubmit={handleCreateProduct} data-track="ui.4585c3174b.6">
               <input type="text" placeholder={`${t('common.name')} *`} value={productForm.name} onChange={e => setProductForm({ ...productForm, name: e.target.value })} required />
-              <input type="text" placeholder={`${t('products.category', { defaultValue: 'Category' })} *`} value={productForm.category} onChange={e => setProductForm({ ...productForm, category: e.target.value })} required />
-              <input type="text" placeholder={`${t('products.sku', { defaultValue: 'SKU' })} *`} value={productForm.sku} onChange={e => setProductForm({ ...productForm, sku: e.target.value })} required />
+              <input type="text" placeholder={`${t('products.category')} *`} value={productForm.category} onChange={e => setProductForm({ ...productForm, category: e.target.value })} required />
+              <input type="text" placeholder={`${t('products.sku')} *`} value={productForm.sku} onChange={e => setProductForm({ ...productForm, sku: e.target.value })} required />
               <input type="number" placeholder={`${t('common.price')} *`} value={productForm.price} onChange={e => setProductForm({ ...productForm, price: e.target.value })} step="0.01" min="0" required />
-              <input type="number" placeholder={t('products.cost', { defaultValue: 'Cost (optional)' })} value={productForm.cost} onChange={e => setProductForm({ ...productForm, cost: e.target.value })} step="0.01" min="0" />
+              <input type="number" placeholder={t('products.cost')} value={productForm.cost} onChange={e => setProductForm({ ...productForm, cost: e.target.value })} step="0.01" min="0" />
               <textarea placeholder={t('common.description')} value={productForm.description} onChange={e => setProductForm({ ...productForm, description: e.target.value })} rows="3" />
               <WritingAssistant value={productForm.description} onChange={(description) => setProductForm((f) => ({ ...f, description }))} surface="listings" businessId={businessId} />
               <div className="pm-modal-actions">
@@ -260,13 +260,13 @@ export function ProductManagement({ businessId }) {
       {showVariantModal && selectedProduct && (
         <div className="pm-modal-overlay" onClick={() => setShowVariantModal(false)}>
           <div className="pm-modal" onClick={e => e.stopPropagation()}>
-            <h3>{t('products.addVariant', { defaultValue: 'Add Variant' })}: {selectedProduct.name}</h3>
+            <h3>{t('products.addVariant')}: {selectedProduct.name}</h3>
             <form onSubmit={handleCreateVariant} data-track="ui.4585c3174b.9">
-              <input type="text" placeholder={`${t('products.variantName', { defaultValue: 'Variant Name' })} *`} value={variantForm.variantName} onChange={e => setVariantForm({ ...variantForm, variantName: e.target.value })} required />
-              <input type="text" placeholder={`${t('products.sku', { defaultValue: 'SKU' })} *`} value={variantForm.sku} onChange={e => setVariantForm({ ...variantForm, sku: e.target.value })} required />
-              <input type="number" placeholder={t('products.priceAdjustment', { defaultValue: 'Price Adjustment ($)' })} value={variantForm.priceAdjustment} onChange={e => setVariantForm({ ...variantForm, priceAdjustment: e.target.value })} step="0.01" />
-              <input type="number" placeholder={`${t('inventory.initialStock', { defaultValue: 'Initial Stock' })} *`} value={variantForm.stock} onChange={e => setVariantForm({ ...variantForm, stock: e.target.value })} min="0" required />
-              <input type="number" placeholder={t('inventory.reorderLevel', { defaultValue: 'Reorder Level' })} value={variantForm.reorderLevel} onChange={e => setVariantForm({ ...variantForm, reorderLevel: e.target.value })} min="0" />
+              <input type="text" placeholder={`${t('products.variantName')} *`} value={variantForm.variantName} onChange={e => setVariantForm({ ...variantForm, variantName: e.target.value })} required />
+              <input type="text" placeholder={`${t('products.sku')} *`} value={variantForm.sku} onChange={e => setVariantForm({ ...variantForm, sku: e.target.value })} required />
+              <input type="number" placeholder={t('products.priceAdjustment')} value={variantForm.priceAdjustment} onChange={e => setVariantForm({ ...variantForm, priceAdjustment: e.target.value })} step="0.01" />
+              <input type="number" placeholder={`${t('inventory.initialStock')} *`} value={variantForm.stock} onChange={e => setVariantForm({ ...variantForm, stock: e.target.value })} min="0" required />
+              <input type="number" placeholder={t('inventory.reorderLevel')} value={variantForm.reorderLevel} onChange={e => setVariantForm({ ...variantForm, reorderLevel: e.target.value })} min="0" />
               <div className="pm-modal-actions">
                 <button type="button" onClick={() => setShowVariantModal(false)} data-track="ui.4585c3174b.10">{t('common.cancel')}</button>
                 <button type="submit" className="pm-btn-primary" data-track="ui.4585c3174b.11">{t('common.create')}</button>
@@ -285,14 +285,14 @@ export function ProductManagement({ businessId }) {
           </div>
           {selectedProduct.variants && selectedProduct.variants.length > 0 && (
             <div className="pm-detail-section">
-              <h4>{t('products.variants', { defaultValue: 'Variants' })} ({selectedProduct.variants.length})</h4>
+              <h4>{t('products.variants')} ({selectedProduct.variants.length})</h4>
               <table className="pm-variant-table">
                 <thead>
                   <tr>
                     <th>{t('common.name')}</th>
                     <th>SKU</th>
-                    <th>{t('inventory.stock', { defaultValue: 'Stock' })}</th>
-                    <th>{t('inventory.reorderLevel', { defaultValue: 'Reorder at' })}</th>
+                    <th>{t('inventory.stock')}</th>
+                    <th>{t('inventory.reorderLevel')}</th>
                     <th></th>
                   </tr>
                 </thead>
@@ -305,7 +305,7 @@ export function ProductManagement({ businessId }) {
                       <td>{variant.reorderLevel}</td>
                       <td>
                         {variant.stock <= variant.reorderLevel && (
-                          <span className="pm-alert-badge">{t('inventory.lowStock', { defaultValue: 'Low' })}</span>
+                          <span className="pm-alert-badge">{t('inventory.lowStock')}</span>
                         )}
                       </td>
                     </tr>

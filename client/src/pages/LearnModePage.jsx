@@ -6748,7 +6748,7 @@ export default function LearnModePage() {
         patchGuideVideos(guideId, (v) => (v.id === video.id ? { ...v, viewerFlagged: true } : v));
         setFlagVideoKey(null);
       } else {
-        setFlagError(t('learn.page.videoFlagError', { defaultValue: 'Could not send the flag. Please try again.' }));
+        setFlagError(t('learn.page.videoFlagError'));
       }
     } finally {
       setFlagSubmitting(false);
@@ -7175,7 +7175,7 @@ export default function LearnModePage() {
                             return (
                               <div className="lrn-video-placeholder">
                                 <PlayCircle size={28} aria-hidden="true" />
-                                <span>{t('learn.page.videoComingSoon', { defaultValue: 'Video coming soon' })}</span>
+                                <span>{t('learn.page.videoComingSoon')}</span>
                                 {guide.video_pending ? (
                                   <span className="lrn-video-pending" role="status">
                                     {t('learn.page.videoPendingNotice')}
@@ -7209,7 +7209,7 @@ export default function LearnModePage() {
                                         className="lrn-video-form-cancel"
                                         onClick={() => { setVideoFormGuideId(null); setVideoError(''); }} data-track="ui.97d473d449.18"
                                       >
-                                        {t('common.cancel', { defaultValue: 'Cancel' })}
+                                        {t('common.cancel')}
                                       </button>
                                     </div>
                                   </form>
@@ -7242,7 +7242,7 @@ export default function LearnModePage() {
                                     type="button"
                                     className="lrn-video-nav-btn"
                                     disabled={idx === 0}
-                                    aria-label={t('learn.page.videoPrev', { defaultValue: 'Previous video' })}
+                                    aria-label={t('learn.page.videoPrev')}
                                     onClick={() => setVideoIdxByGuide((p) => ({ ...p, [guide.id]: idx - 1 }))} data-track="ui.97d473d449.20"
                                   >
                                     <ChevronLeft size={16} aria-hidden="true" />
@@ -7258,7 +7258,7 @@ export default function LearnModePage() {
                                     type="button"
                                     className="lrn-video-nav-btn"
                                     disabled={idx === playlist.length - 1}
-                                    aria-label={t('learn.page.videoNext', { defaultValue: 'Next video' })}
+                                    aria-label={t('learn.page.videoNext')}
                                     onClick={() => setVideoIdxByGuide((p) => ({ ...p, [guide.id]: idx + 1 }))} data-track="ui.97d473d449.21"
                                   >
                                     <ChevronRight size={16} aria-hidden="true" />
@@ -7276,7 +7276,7 @@ export default function LearnModePage() {
                                   >
                                     <ThumbsUp size={14} aria-hidden="true" />
                                     <span>
-                                      {t('learn.page.videoHelpful', { defaultValue: 'Helpful' })}
+                                      {t('learn.page.videoHelpful')}
                                       {` (${current.votes || 0})`}
                                     </span>
                                   </button>
@@ -7293,12 +7293,12 @@ export default function LearnModePage() {
                                     }} data-track="ui.97d473d449.23"
                                   >
                                     <Flag size={14} aria-hidden="true" />
-                                    <span>{t('learn.page.videoFlag', { defaultValue: 'Flag' })}</span>
+                                    <span>{t('learn.page.videoFlag')}</span>
                                   </button>
                                 )}
                                 {!current.pinned && current.viewerFlagged && (
                                   <span className="lrn-video-flagged" role="status">
-                                    {t('learn.page.videoFlagged', { defaultValue: 'Flagged for review' })}
+                                    {t('learn.page.videoFlagged')}
                                   </span>
                                 )}
                               </div>
@@ -7308,10 +7308,10 @@ export default function LearnModePage() {
                                   onSubmit={(e) => { e.preventDefault(); handleFlagSubmit(guide.id, current); }} data-track="ui.97d473d449.24"
                                 >
                                   <span className="lrn-flag-form-title">
-                                    {t('learn.page.videoFlagTitle', { defaultValue: 'Flag this video' })}
+                                    {t('learn.page.videoFlagTitle')}
                                   </span>
                                   <label className="lrn-video-form-label" htmlFor={`lrn-flag-reason-${flagKey}`}>
-                                    {t('learn.page.videoFlagReason', { defaultValue: 'Reason' })}
+                                    {t('learn.page.videoFlagReason')}
                                   </label>
                                   <select
                                     id={`lrn-flag-reason-${flagKey}`}
@@ -7326,7 +7326,7 @@ export default function LearnModePage() {
                                     ))}
                                   </select>
                                   <label className="lrn-video-form-label" htmlFor={`lrn-flag-note-${flagKey}`}>
-                                    {t('learn.page.videoFlagNote', { defaultValue: 'Details (optional)' })}
+                                    {t('learn.page.videoFlagNote')}
                                   </label>
                                   <textarea
                                     id={`lrn-flag-note-${flagKey}`}
@@ -7343,14 +7343,14 @@ export default function LearnModePage() {
                                     <button type="submit" className="lrn-video-form-submit" disabled={flagSubmitting} data-track="ui.97d473d449.25">
                                       {flagSubmitting
                                         ? t('learn.page.videoSubmitting')
-                                        : t('learn.page.videoFlagSubmit', { defaultValue: 'Send flag' })}
+                                        : t('learn.page.videoFlagSubmit')}
                                     </button>
                                     <button
                                       type="button"
                                       className="lrn-video-form-cancel"
                                       onClick={() => { setFlagVideoKey(null); setFlagError(''); }} data-track="ui.97d473d449.26"
                                     >
-                                      {t('common.cancel', { defaultValue: 'Cancel' })}
+                                      {t('common.cancel')}
                                     </button>
                                   </div>
                                 </form>
@@ -7389,7 +7389,7 @@ export default function LearnModePage() {
                                       className="lrn-video-form-cancel"
                                       onClick={() => { setVideoFormGuideId(null); setVideoError(''); }} data-track="ui.97d473d449.29"
                                     >
-                                      {t('common.cancel', { defaultValue: 'Cancel' })}
+                                      {t('common.cancel')}
                                     </button>
                                   </div>
                                 </form>
@@ -7399,7 +7399,7 @@ export default function LearnModePage() {
                                   className="lrn-add-video-btn lrn-add-video-btn--inline"
                                   onClick={() => { setVideoFormGuideId(guide.id); setVideoUrlInput(''); setVideoError(''); }} data-track="ui.97d473d449.30"
                                 >
-                                  {t('learn.page.addAnotherVideo', { defaultValue: 'Add another video' })}
+                                  {t('learn.page.addAnotherVideo')}
                                 </button>
                               ) : null}
                             </div>
@@ -7446,17 +7446,17 @@ export default function LearnModePage() {
                                           className="lrn-kit-rent"
                                           onClick={() => { try { window.gtag && window.gtag('event', 'learn_rent_clicked', { tool_name: tool.name }); } catch(_) {} trackLearnClick(guide.id, 'rent', tool.rent); }}
                                         >
-                                          {t('learn.page.rent', { defaultValue: 'Rent' })}
+                                          {t('learn.page.rent')}
                                         </Link>
                                       )}
                                       {inHouse ? (
                                         <Link
                                           to={inHouse.url}
                                           className="lrn-kit-buy"
-                                          aria-label={`${t('learn.page.buy', { defaultValue: 'Buy' })} ${tool.name}`}
+                                          aria-label={`${t('learn.page.buy')} ${tool.name}`}
                                           onClick={() => { try { window.gtag && window.gtag('event', 'learn_buy_clicked', { tool_name: tool.name, link_type: 'own_inventory' }); } catch(_) {} trackLearnClick(guide.id, 'buy', inHouse.url); }}
                                         >
-                                          {t('learn.page.buy', { defaultValue: 'Buy' })}
+                                          {t('learn.page.buy')}
                                         </Link>
                                       ) : tool.buy && (
                                         <a
@@ -7464,15 +7464,15 @@ export default function LearnModePage() {
                                           target="_blank"
                                           rel="noopener sponsored"
                                           className="lrn-kit-buy"
-                                          aria-label={`${t('learn.page.buy', { defaultValue: 'Buy' })} ${tool.name}`}
+                                          aria-label={`${t('learn.page.buy')} ${tool.name}`}
                                           onClick={() => { try { window.gtag && window.gtag('event', 'learn_buy_clicked', { tool_name: tool.name, link_type: tool.link_type || 'affiliate' }); } catch(_) {} trackLearnClick(guide.id, 'buy', tool.buy); }} data-track="ui.97d473d449.31"
                                         >
-                                          {t('learn.page.buy', { defaultValue: 'Buy' })} <ExternalLink size={11} aria-hidden="true" />
+                                          {t('learn.page.buy')} <ExternalLink size={11} aria-hidden="true" />
                                         </a>
                                       )}
                                       {/* FTC + Amazon: "(paid link)" must appear near each affiliate link */}
                                       {isAffiliate && (
-                                        <span className="lrn-tool-paid-label">{t('learn.page.paidLink', { defaultValue: '(paid link)' })}</span>
+                                        <span className="lrn-tool-paid-label">{t('learn.page.paidLink')}</span>
                                       )}
                                     </span>
                                   </li>
@@ -7482,7 +7482,7 @@ export default function LearnModePage() {
                             {/* Amazon Associates site-wide disclosure, required when any affiliate link is present */}
                             {guide.tools.some((tool) => !inHouseMatches[tool.name] && tool.buy && tool.link_type !== 'own_inventory' && tool.link_type !== 'rental') && (
                               <p className="lrn-affiliate-disclosure">
-                                {t('learn.page.amazonDisclosure', { defaultValue: 'As an Amazon Associate, OxSteed earns from qualifying purchases.' })}
+                                {t('learn.page.amazonDisclosure')}
                               </p>
                             )}
                           </section>
@@ -7552,13 +7552,13 @@ export default function LearnModePage() {
                                 <>
                                   <p className="lrn-cta-label"><User size={13} aria-hidden="true" />{t('learn.page.ctaYouKnowSkill')}</p>
                                   <Link to="/dashboard?tab=skills" className="lrn-cta-primary">{t('learn.page.addToProfile')}</Link>
-                                  <Link to={guide.hireHref} className="lrn-cta-secondary" onClick={() => trackLearnClick(guide.id, 'quote', guide.hireHref)}>{t('jobs.postJob', { defaultValue: 'Post a job in this category' })}</Link>
+                                  <Link to={guide.hireHref} className="lrn-cta-secondary" onClick={() => trackLearnClick(guide.id, 'quote', guide.hireHref)}>{t('jobs.postJob')}</Link>
                                 </>
                               ) : persona === 'customer' ? (
                                 <>
                                   <p className="lrn-cta-label"><User size={13} aria-hidden="true" />{t('learn.page.ctaRatherNotDiy')}</p>
                                   <Link to={guide.hireHref} className="lrn-cta-primary" onClick={() => trackLearnClick(guide.id, 'helper', guide.hireHref)}>{t('learn.page.findHelper')}</Link>
-                                  <Link to={`/direct/services?category=${encodeURIComponent(guide.category || '')}`} className="lrn-cta-secondary" onClick={() => trackLearnClick(guide.id, 'direct', 'direct-services')}>{t('learn.page.bookInstantly', { defaultValue: 'Book instantly' })}</Link>
+                                  <Link to={`/direct/services?category=${encodeURIComponent(guide.category || '')}`} className="lrn-cta-secondary" onClick={() => trackLearnClick(guide.id, 'direct', 'direct-services')}>{t('learn.page.bookInstantly')}</Link>
                                   <Link to={guide.toolsHref} className="lrn-cta-secondary">{t('learn.page.rentTools')}</Link>
                                 </>
                               ) : (

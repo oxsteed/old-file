@@ -59,7 +59,7 @@ function FeeRow({ row, onSave }) {
     const trimmed = rawInput.trim();
     const parsed = parseFloat(trimmed);
     if (!trimmed || Number.isNaN(parsed)) {
-      toast.error(t('superFeeConfig.invalidNumber', { defaultValue: 'Enter a valid number.' }));
+      toast.error(t('superFeeConfig.invalidNumber'));
       return;
     }
     const sendValue = inputToStored(row, parsed);
@@ -72,7 +72,7 @@ function FeeRow({ row, onSave }) {
           max: storedToInput(row, row.max_value),
         }));
       } else {
-        toast.error(t('superFeeConfig.valueOutsideRange', { defaultValue: 'Value is outside the allowed range.' }));
+        toast.error(t('superFeeConfig.valueOutsideRange'));
       }
       return;
     }
@@ -197,7 +197,7 @@ function FeeRow({ row, onSave }) {
       )}
       <ConfirmDialog
         open={confirming}
-        title={t('superFeeConfig.confirmTitle', { defaultValue: 'Save fee change' })}
+        title={t('superFeeConfig.confirmTitle')}
         message={t('superFeeConfig.confirmMessage', { defaultValue: 'Save this fee change for {{label}}? This takes effect immediately.', label: row.label })}
         confirmLabel={t('superPlatformSettings.save')}
         onConfirm={doSave}

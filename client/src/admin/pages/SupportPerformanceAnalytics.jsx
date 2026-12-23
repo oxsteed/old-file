@@ -158,7 +158,7 @@ export default function SupportPerformanceAnalytics() {
           <select
             value={sortBy}
             onChange={e => setSortBy(e.target.value)}
-            aria-label={t('adminSupportPerformance.sortBy', { defaultValue: 'Sort by' })}
+            aria-label={t('adminSupportPerformance.sortBy')}
             className="px-4 py-2 bg-surf-gray-800 border border-line-gray-700 rounded-lg text-fg-gray-muted focus:outline-none focus:border-line-orange-500"
           >
             <option value="rating">{t('adminSupportPerformance.sortByRating')}</option>
@@ -172,7 +172,7 @@ export default function SupportPerformanceAnalytics() {
       {/* Agents Grid */}
       {!loading && loadError ? (
         <div className="mb-8 rounded-xl border border-red-900/40 bg-red-500/12 p-6 text-center">
-          <p className="text-sm text-fg-red">{t('adminSupportPerformance.loadFailed', { defaultValue: 'Failed to load performance data.' })}</p>
+          <p className="text-sm text-fg-red">{t('adminSupportPerformance.loadFailed')}</p>
           <button
             onClick={loadAgents}
             className="mt-3 rounded-lg bg-red-500/15 px-4 py-2 text-sm font-medium text-fg-red-strong transition hover:bg-surf-red-900/70"
@@ -182,7 +182,7 @@ export default function SupportPerformanceAnalytics() {
         </div>
       ) : agents.length === 0 && !loading ? (
         <div className="mb-8 rounded-xl border border-line-gray-700 bg-surf-gray-800 p-12 text-center">
-          <p className="text-sm text-fg-gray-muted">{t('adminSupportPerformance.noAgents', { defaultValue: 'No agent performance data yet.' })}</p>
+          <p className="text-sm text-fg-gray-muted">{t('adminSupportPerformance.noAgents')}</p>
         </div>
       ) : (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-5 mb-8">

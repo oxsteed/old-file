@@ -90,7 +90,7 @@ export default function SupportTicketDetailPage() {
 
   const handleReply = async () => {
     if (!reply.trim()) {
-      toast.error(t('support.replyRequired', { defaultValue: 'Please write a reply first.' }));
+      toast.error(t('support.replyRequired'));
       return;
     }
     const clientMessageId = pendingMessageIdRef.current || createMessageRequestId();
@@ -105,7 +105,7 @@ export default function SupportTicketDetailPage() {
       });
       pendingMessageIdRef.current = null;
       setReply('');
-      toast.success(t('support.replySent', { defaultValue: 'Reply sent.' }));
+      toast.success(t('support.replySent'));
       await loadTicket();
     } catch (err) {
       setReplyError(t('support.replyError'));
@@ -131,14 +131,14 @@ export default function SupportTicketDetailPage() {
   if (!ticket) {
     return (
       <div className="min-h-screen bg-surf-slate-950 text-fg-white">
-        <PageMeta title={t('support.ticketDetails', { defaultValue: 'Support Ticket' })} noIndex />
+        <PageMeta title={t('support.ticketDetails')} noIndex />
         <div className="mx-auto flex min-h-screen max-w-4xl items-center justify-center px-4 py-12">
           <div className="w-full max-w-xl rounded-3xl border border-veil/10 bg-surf-slate-950/80 p-8 text-center shadow-2xl">
             <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-3xl bg-rose-500/10 text-fg-rose">
               <Ticket size={28} />
             </div>
-            <h1 className="text-2xl font-semibold text-fg-white">{t('support.ticketUnavailable', { defaultValue: 'Support ticket unavailable' })}</h1>
-            <p className="mt-3 text-fg-slate">{error || t('support.ticketUnavailableBody', { defaultValue: 'We could not load this ticket.' })}</p>
+            <h1 className="text-2xl font-semibold text-fg-white">{t('support.ticketUnavailable')}</h1>
+            <p className="mt-3 text-fg-slate">{error || t('support.ticketUnavailableBody')}</p>
             <div className="mt-6 flex flex-wrap justify-center gap-3">
               <button
                 type="button"
@@ -146,7 +146,7 @@ export default function SupportTicketDetailPage() {
                 className="inline-flex items-center gap-2 rounded-full bg-solid-orange px-5 py-3 font-semibold text-on-solid transition hover:bg-solid-orange-hover"
               >
                 <RefreshCw size={16} />
-                {t('common.retry', { defaultValue: 'Retry' })}
+                {t('common.retry')}
               </button>
               <button
                 type="button"
@@ -154,7 +154,7 @@ export default function SupportTicketDetailPage() {
                 className="inline-flex items-center gap-2 rounded-full bg-veil/5 px-5 py-3 font-semibold text-fg-slate-strong transition hover:bg-veil/10"
               >
                 <ArrowLeft size={16} />
-                {t('support.supportCenter', { defaultValue: 'Support' })}
+                {t('support.supportCenter')}
               </button>
             </div>
           </div>
@@ -165,7 +165,7 @@ export default function SupportTicketDetailPage() {
 
   return (
     <div className="min-h-screen bg-gradient-to-b from-surf-slate-950 via-surf-slate-950 to-surf-slate-900 text-fg-white">
-      <PageMeta title={`${t('support.ticket', { defaultValue: 'Ticket' })} #${ticket.ticket_number}`} noIndex />
+      <PageMeta title={`${t('support.ticket')} #${ticket.ticket_number}`} noIndex />
 
       <div className="mx-auto max-w-5xl px-4 py-6 sm:py-10">
         <div className="mb-6 flex items-center justify-between gap-4">
@@ -175,7 +175,7 @@ export default function SupportTicketDetailPage() {
             className="inline-flex items-center gap-2 rounded-full border border-veil/10 bg-veil/5 px-4 py-2 text-sm font-semibold text-fg-slate-strong transition hover:bg-veil/10"
           >
             <ArrowLeft size={16} />
-            {t('common.back', { defaultValue: 'Back' })}
+            {t('common.back')}
           </button>
           <span className={`rounded-full border px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] ${statusTone(ticket.status)}`}>
             {String(ticket.status || 'open').replace(/_/g, ' ')}
@@ -185,22 +185,22 @@ export default function SupportTicketDetailPage() {
         {error && <div className="mb-6"><SectionLoadError onRetry={loadTicket} /></div>}
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.45fr)_minmax(320px,0.95fr)]">
           <div className="space-y-6">
-            <Section title={ticket.subject || t('support.ticket', { defaultValue: 'Ticket' })} icon={Ticket}>
+            <Section title={ticket.subject || t('support.ticket')} icon={Ticket}>
               <div className="grid gap-4 sm:grid-cols-2">
                 <div className="rounded-2xl border border-veil/10 bg-veil/5 p-4">
-                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.ticketNumber', { defaultValue: 'Ticket #' })}</div>
+                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.ticketNumber')}</div>
                   <div className="mt-2 text-lg font-semibold text-fg-white">#{ticket.ticket_number}</div>
                 </div>
                 <div className="rounded-2xl border border-veil/10 bg-veil/5 p-4">
-                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.category', { defaultValue: 'Category' })}</div>
+                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.category')}</div>
                   <div className="mt-2 text-lg font-semibold text-fg-white">{String(ticket.category || 'general').replace(/_/g, ' ')}</div>
                 </div>
                 <div className="rounded-2xl border border-veil/10 bg-veil/5 p-4">
-                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.priority', { defaultValue: 'Priority' })}</div>
+                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.priority')}</div>
                   <div className="mt-2 text-lg font-semibold text-fg-white">{ticket.priority}</div>
                 </div>
                 <div className="rounded-2xl border border-veil/10 bg-veil/5 p-4">
-                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.updated', { defaultValue: 'Updated' })}</div>
+                  <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.updated')}</div>
                   <div className="mt-2 text-lg font-semibold text-fg-white">{formatDateTime(ticket.updated_at || ticket.created_at)}</div>
                 </div>
               </div>
@@ -213,7 +213,7 @@ export default function SupportTicketDetailPage() {
               </div>
             )}
 
-            <Section title={t('support.messages', { defaultValue: 'Messages' })} icon={MessageSquare}>
+            <Section title={t('support.messages')} icon={MessageSquare}>
               <div className="space-y-3">
                 {messages.map((message) => (
                   <article
@@ -227,10 +227,10 @@ export default function SupportTicketDetailPage() {
                     <div className="flex items-start justify-between gap-3">
                       <div>
                         <div className="font-semibold text-fg-white">
-                          {message.is_from_admin ? t('support.team', { defaultValue: 'OxSteed Support' }) : (message.sender_name || ticket.name || user?.name || t('common.you', { defaultValue: 'You' }))}
+                          {message.is_from_admin ? t('support.team') : (message.sender_name || ticket.name || user?.name || t('common.you'))}
                         </div>
                         <div className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">
-                          {message.is_from_admin ? t('support.replyFromTeam', { defaultValue: 'Support reply' }) : t('support.yourMessage', { defaultValue: 'Your message' })}
+                          {message.is_from_admin ? t('support.replyFromTeam') : t('support.yourMessage')}
                         </div>
                       </div>
                       <span className="text-xs text-fg-slate-muted">{formatDateTime(message.created_at)}</span>
@@ -240,7 +240,7 @@ export default function SupportTicketDetailPage() {
                 ))}
                 {!messages.length && (
                   <div className="rounded-2xl border border-veil/10 bg-veil/5 p-5 text-fg-slate">
-                    {t('support.noMessages', { defaultValue: 'No messages yet.' })}
+                    {t('support.noMessages')}
                   </div>
                 )}
               </div>
@@ -248,28 +248,28 @@ export default function SupportTicketDetailPage() {
           </div>
 
           <div className="space-y-6">
-            <Section title={t('support.ticketInfo', { defaultValue: 'Ticket info' })} icon={BadgeAlert}>
+            <Section title={t('support.ticketInfo')} icon={BadgeAlert}>
               <dl className="space-y-4">
                 <div>
-                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.subject', { defaultValue: 'Subject' })}</dt>
+                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.subject')}</dt>
                   <dd className="mt-1 text-fg-slate-strong">{ticket.subject}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.created', { defaultValue: 'Created' })}</dt>
+                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.created')}</dt>
                   <dd className="mt-1 text-fg-slate-strong">{formatDateTime(ticket.created_at)}</dd>
                 </div>
                 <div>
-                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.status', { defaultValue: 'Status' })}</dt>
+                  <dt className="text-xs uppercase tracking-[0.18em] text-fg-slate-muted">{t('support.status')}</dt>
                   <dd className="mt-1 text-fg-slate-strong">{String(ticket.status || '').replace(/_/g, ' ')}</dd>
                 </div>
               </dl>
             </Section>
 
-            <Section title={t('support.reply', { defaultValue: 'Reply' })} icon={Clock3}>
+            <Section title={t('support.reply')} icon={Clock3}>
               {isClosed ? (
                 <div className="space-y-3">
                   <p className="text-fg-slate">
-                    {t('support.closedReplyNotice', { defaultValue: 'This ticket is closed. Reopen it from the support center if you need to add more details.' })}
+                    {t('support.closedReplyNotice')}
                   </p>
                   {replyError && <p role="alert" className="text-fg-rose">{replyError}</p>}
                   <button type="button" onClick={handleReopen} disabled={sending || Boolean(error)}
@@ -285,9 +285,9 @@ export default function SupportTicketDetailPage() {
                     onChange={(e) => { setReply(e.target.value); if (replyError) { setReplyError(''); pendingMessageIdRef.current = null; } }}
                     rows={5}
                     className="w-full rounded-2xl border border-veil/10 bg-veil/5 px-4 py-3 text-fg-slate-strong outline-none placeholder:text-fg-slate-muted focus:border-line-orange-400/90"
-                    placeholder={t('support.replyPlaceholder', { defaultValue: 'Write your reply…' })}
+                    placeholder={t('support.replyPlaceholder')}
                   />
-                  {replyError && <div role="alert" className="rounded-2xl border border-line-rose-400/65 bg-rose-500/10 p-3 text-sm text-fg-rose-strong"><div>{replyError}</div><button type="button" onClick={handleReply} disabled={sending || !reply.trim()} className="mt-2 inline-flex items-center gap-2 font-semibold text-fg-white underline disabled:opacity-85"><RefreshCw size={14} /> {t('common.retry', { defaultValue: 'Retry' })}</button></div>}
+                  {replyError && <div role="alert" className="rounded-2xl border border-line-rose-400/65 bg-rose-500/10 p-3 text-sm text-fg-rose-strong"><div>{replyError}</div><button type="button" onClick={handleReply} disabled={sending || !reply.trim()} className="mt-2 inline-flex items-center gap-2 font-semibold text-fg-white underline disabled:opacity-85"><RefreshCw size={14} /> {t('common.retry')}</button></div>}
                   <button
                     type="button"
                     onClick={handleReply}
@@ -295,7 +295,7 @@ export default function SupportTicketDetailPage() {
                     className="inline-flex items-center gap-2 rounded-full bg-solid-orange px-4 py-2.5 text-sm font-semibold text-on-solid transition hover:bg-solid-orange-hover disabled:opacity-85"
                   >
                     <Send size={15} />
-                    {sending ? t('common.sending', { defaultValue: 'Sending…' }) : t('support.sendReply', { defaultValue: 'Send reply' })}
+                    {sending ? t('common.sending') : t('support.sendReply')}
                   </button>
                 </div>
               )}

@@ -145,7 +145,7 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
       toast.success(t('consultantCloseout.confirmedToast'));
       await loadCloseout();
     } catch (err) {
-      toast.error(err.response?.data?.error || t('common.errorUpdating', { defaultValue: 'Could not save that change.' }));
+      toast.error(err.response?.data?.error || t('common.errorUpdating'));
     } finally {
       setCloseoutBusy('');
     }
@@ -159,7 +159,7 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
       await loadCloseout();
       onStatusUpdate();
     } catch (err) {
-      toast.error(err.response?.data?.error || t('common.errorUpdating', { defaultValue: 'Could not save that change.' }));
+      toast.error(err.response?.data?.error || t('common.errorUpdating'));
     } finally {
       setCloseoutBusy('');
     }
@@ -173,7 +173,7 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
       await loadCloseout();
       onStatusUpdate();
     } catch (err) {
-      toast.error(err.response?.data?.error || t('common.errorUpdating', { defaultValue: 'Could not save that change.' }));
+      toast.error(err.response?.data?.error || t('common.errorUpdating'));
     } finally {
       setCloseoutBusy('');
     }
@@ -184,9 +184,9 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
       setConfidentialityBusy('export');
       const { data } = await confidentialityApi.exportAdminRecord(session.id);
       downloadEngagementRecord(data, session.id);
-      toast.success(t('consultantConfidentiality.exported', { defaultValue: 'Engagement record downloaded.' }));
+      toast.success(t('consultantConfidentiality.exported'));
     } catch {
-      toast.error(t('consultantConfidentiality.exportError', { defaultValue: 'Could not export the engagement record.' }));
+      toast.error(t('consultantConfidentiality.exportError'));
     } finally {
       setConfidentialityBusy('');
     }
@@ -206,10 +206,10 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
     try {
       setConfidentialityBusy(`sharing-${doc.id}`);
       await confidentialityApi.updateAdminDocumentSharing(session.id, deliverableId, doc.id, payload);
-      toast.success(t('consultantConfidentiality.sharingUpdated', { defaultValue: 'Document sharing updated.' }));
+      toast.success(t('consultantConfidentiality.sharingUpdated'));
       await Promise.all([loadConfidentiality(), loadDeliverables()]);
     } catch (err) {
-      toast.error(err.response?.data?.error || t('common.errorUpdating', { defaultValue: 'Could not save that change.' }));
+      toast.error(err.response?.data?.error || t('common.errorUpdating'));
     } finally {
       setConfidentialityBusy('');
     }
@@ -226,18 +226,18 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
 
   async function pauseEngagement() {
     if (pauseReason.trim().length < 10) {
-      toast.error(t('consultantChange.reasonRequired', { defaultValue: 'A reason of at least 10 characters is required.' }));
+      toast.error(t('consultantChange.reasonRequired'));
       return;
     }
     try {
       setPauseBusy(true);
       await axios.post(`/consulting/admin/sessions/${session.id}/pause`, { reason: pauseReason.trim() });
-      toast.success(t('consultantChange.paused', { defaultValue: 'Engagement paused.' }));
+      toast.success(t('consultantChange.paused'));
       setPauseReason('');
       await loadChanges();
       onStatusUpdate();
     } catch (err) {
-      toast.error(err.response?.data?.error || t('common.errorUpdating', { defaultValue: 'Could not save that change.' }));
+      toast.error(err.response?.data?.error || t('common.errorUpdating'));
     } finally {
       setPauseBusy(false);
     }
@@ -247,11 +247,11 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
     try {
       setPauseBusy(true);
       await axios.post(`/consulting/admin/sessions/${session.id}/resume`);
-      toast.success(t('consultantChange.resumed', { defaultValue: 'Engagement resumed.' }));
+      toast.success(t('consultantChange.resumed'));
       await loadChanges();
       onStatusUpdate();
     } catch (err) {
-      toast.error(err.response?.data?.error || t('common.errorUpdating', { defaultValue: 'Could not save that change.' }));
+      toast.error(err.response?.data?.error || t('common.errorUpdating'));
     } finally {
       setPauseBusy(false);
     }
@@ -558,11 +558,11 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
           </div>
 
           <div className="csd-deliverables-section">
-            <div className="csd-deliverables-title">{t('consultantDeliverable.title', { defaultValue: 'Milestone board' })}</div>
+            <div className="csd-deliverables-title">{t('consultantDeliverable.title')}</div>
             {deliverablesLoading ? (
-              <p className="csd-deliverables-note">{t('common.loading', { defaultValue: 'Loading…' })}</p>
+              <p className="csd-deliverables-note">{t('common.loading')}</p>
             ) : deliverables.length === 0 ? (
-              <p className="csd-deliverables-note">{t('consultantDeliverable.adminEmpty', { defaultValue: 'No milestones on this engagement yet.' })}</p>
+              <p className="csd-deliverables-note">{t('consultantDeliverable.adminEmpty')}</p>
             ) : (
               deliverables.map((item) => (
                 <div key={item.id} className="csd-deliverable-card">
@@ -586,7 +586,7 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                         <li key={doc.id}>
                           {doc.originalName} • {doc.visibility}
                           {doc.expired ? (
-                            <span>{` • ${t('consultantConfidentiality.docExpired', { defaultValue: 'Access expired' })}`}</span>
+                            <span>{` • ${t('consultantConfidentiality.docExpired')}`}</span>
                           ) : doc.expiresAt ? (
                             <span>{` • ${t('consultantConfidentiality.docExpiry', { defaultValue: 'Access until {{date}}', date: String(doc.expiresAt).slice(0, 10) })}`}</span>
                           ) : null}
@@ -605,10 +605,10 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
           </div>
 
           <div className="csd-deliverables-section">
-            <div className="csd-deliverables-title">{t('consultantChange.title', { defaultValue: 'Changes' })}</div>
+            <div className="csd-deliverables-title">{t('consultantChange.title')}</div>
             {session.status === 'paused' ? (
               <button type="button" onClick={resumeEngagement} disabled={pauseBusy} className="csd-changes-button">
-                {t('consultantChange.resume', { defaultValue: 'Resume engagement' })}
+                {t('consultantChange.resume')}
               </button>
             ) : (
               <div className="csd-changes-pause-row">
@@ -616,18 +616,18 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                   type="text"
                   value={pauseReason}
                   onChange={(event) => setPauseReason(event.target.value)}
-                  placeholder={t('consultantChange.pauseReasonPlaceholder', { defaultValue: 'Why pause? (at least 10 characters)' })}
+                  placeholder={t('consultantChange.pauseReasonPlaceholder')}
                   className="csd-changes-input"
                 />
                 <button type="button" onClick={pauseEngagement} disabled={pauseBusy || pauseReason.trim().length < 10} className="csd-changes-button">
-                  {t('consultantChange.pause', { defaultValue: 'Pause engagement' })}
+                  {t('consultantChange.pause')}
                 </button>
               </div>
             )}
             {changesLoading ? (
-              <p className="csd-deliverables-note">{t('common.loading', { defaultValue: 'Loading…' })}</p>
+              <p className="csd-deliverables-note">{t('common.loading')}</p>
             ) : changeRequests.length === 0 && changeEvents.length === 0 ? (
-              <p className="csd-deliverables-note">{t('consultantChange.empty', { defaultValue: 'No changes yet.' })}</p>
+              <p className="csd-deliverables-note">{t('consultantChange.empty')}</p>
             ) : (
               <>
                 {changeRequests.map((request) => (
@@ -655,7 +655,7 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                 ))}
                 {changeEvents.length > 0 && (
                   <>
-                    <div className="csd-deliverables-title">{t('consultantChange.history', { defaultValue: 'Change history' })}</div>
+                    <div className="csd-deliverables-title">{t('consultantChange.history')}</div>
                     <ul className="csd-deliverable-docs">
                       {changeEvents.map((event) => (
                         <li key={event.id}>
@@ -674,12 +674,12 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
           {/* Group 10 Slice G (536-540): participants, confidentiality
               acknowledgment, document sharing, and the record export. */}
           <div className="csd-deliverables-section">
-            <div className="csd-deliverables-title">{t('consultantConfidentiality.title', { defaultValue: 'Confidentiality' })}</div>
+            <div className="csd-deliverables-title">{t('consultantConfidentiality.title')}</div>
             <button type="button" onClick={exportRecord} disabled={confidentialityBusy === 'export'} className="csd-changes-button">
-              {t('consultantConfidentiality.export', { defaultValue: 'Export engagement record' })}
+              {t('consultantConfidentiality.export')}
             </button>
             {confidentialityLoading ? (
-              <p className="csd-deliverables-note">{t('common.loading', { defaultValue: 'Loading…' })}</p>
+              <p className="csd-deliverables-note">{t('common.loading')}</p>
             ) : (
               <>
                 <ul className="csd-deliverable-docs">
@@ -693,7 +693,7 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                 </ul>
                 {(confidentiality?.parties || []).filter((party) => !party.acknowledgedAt).length === 0 ? (
                   <p className="csd-deliverable-meta">
-                    {t('consultantConfidentiality.ackDone', { defaultValue: 'Everyone on this engagement has acknowledged confidentiality.' })}
+                    {t('consultantConfidentiality.ackDone')}
                   </p>
                 ) : (
                   <p className="csd-deliverable-meta">
@@ -710,11 +710,11 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                       <p className="csd-deliverable-meta">
                         {t(`consultantConfidentiality.visibility${visibility === 'shared' ? 'Shared' : visibility === 'client_only' ? 'ClientOnly' : visibility === 'consultant_only' ? 'ConsultantOnly' : visibility === 'limited' ? 'Limited' : 'Internal'}`, { defaultValue: visibility.replace(/_/g, ' ') })}
                         {doc.expired ? (
-                          <span>{` • ${t('consultantConfidentiality.docExpired', { defaultValue: 'Access expired' })}`}</span>
+                          <span>{` • ${t('consultantConfidentiality.docExpired')}`}</span>
                         ) : doc.expiresAt ? (
                           <span>{` • ${t('consultantConfidentiality.docExpiry', { defaultValue: 'Access until {{date}}', date: String(doc.expiresAt).slice(0, 10) })}`}</span>
                         ) : (
-                          <span>{` • ${t('consultantConfidentiality.docNoExpiry', { defaultValue: 'No expiry' })}`}</span>
+                          <span>{` • ${t('consultantConfidentiality.docNoExpiry')}`}</span>
                         )}
                       </p>
                       <div className="csd-changes-pause-row">
@@ -722,13 +722,13 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                           value={visibility}
                           onChange={(event) => setVisibilityDrafts((prev) => ({ ...prev, [doc.id]: event.target.value }))}
                           className="csd-changes-input"
-                          aria-label={t('consultantConfidentiality.visibility', { defaultValue: 'Who can see this' })}
+                          aria-label={t('consultantConfidentiality.visibility')}
                         >
-                          <option value="shared">{t('consultantConfidentiality.visibilityShared', { defaultValue: 'Shared with client' })}</option>
-                          <option value="client_only">{t('consultantConfidentiality.visibilityClientOnly', { defaultValue: 'Client only' })}</option>
-                          <option value="consultant_only">{t('consultantConfidentiality.visibilityConsultantOnly', { defaultValue: 'Consultant only' })}</option>
-                          <option value="limited">{t('consultantConfidentiality.visibilityLimited', { defaultValue: 'Named people only' })}</option>
-                          <option value="internal">{t('consultantConfidentiality.visibilityInternal', { defaultValue: 'Internal' })}</option>
+                          <option value="shared">{t('consultantConfidentiality.visibilityShared')}</option>
+                          <option value="client_only">{t('consultantConfidentiality.visibilityClientOnly')}</option>
+                          <option value="consultant_only">{t('consultantConfidentiality.visibilityConsultantOnly')}</option>
+                          <option value="limited">{t('consultantConfidentiality.visibilityLimited')}</option>
+                          <option value="internal">{t('consultantConfidentiality.visibilityInternal')}</option>
                         </select>
                         <input
                           type="date"
@@ -738,7 +738,7 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                             setClearedExpiry((prev) => ({ ...prev, [doc.id]: false }));
                           }}
                           className="csd-changes-input"
-                          aria-label={t('consultantConfidentiality.setExpiry', { defaultValue: 'Set expiry' })}
+                          aria-label={t('consultantConfidentiality.setExpiry')}
                         />
                         <button
                           type="button"
@@ -748,7 +748,7 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                           }}
                           className="csd-changes-button"
                         >
-                          {t('consultantConfidentiality.clearExpiry', { defaultValue: 'Clear expiry' })}
+                          {t('consultantConfidentiality.clearExpiry')}
                         </button>
                         <button
                           type="button"
@@ -756,7 +756,7 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
                           disabled={confidentialityBusy === `sharing-${doc.id}`}
                           className="csd-changes-button"
                         >
-                          {t('consultantConfidentiality.saveSharing', { defaultValue: 'Save sharing' })}
+                          {t('consultantConfidentiality.saveSharing')}
                         </button>
                       </div>
                       {visibility === 'limited' && (
@@ -790,7 +790,7 @@ export default function ConsultingSessionDetail({ session, onClose, onStatusUpda
           <div className="csd-deliverables-section">
             <div className="csd-deliverables-title">{t('consultantCloseout.title')}</div>
             {closeoutLoading ? (
-              <p className="csd-deliverables-note">{t('common.loading', { defaultValue: 'Loading…' })}</p>
+              <p className="csd-deliverables-note">{t('common.loading')}</p>
             ) : !closeout ? (
               <p className="csd-deliverables-note">{t('consultantCloseout.loadError')}</p>
             ) : (

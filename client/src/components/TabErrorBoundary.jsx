@@ -60,7 +60,7 @@ function TabErrorFallback({ label, error, onRetry }) {
       }}
     >
       <p style={{ fontWeight: 700, marginBottom: '0.35rem' }}>
-        {t('errorBoundary.title', { defaultValue: 'Something went wrong' })}
+        {t('errorBoundary.title')}
         {label ? `: ${label}` : ''}
       </p>
       <p style={{ color: 'var(--color-text-muted, #9ca3af)', fontSize: '0.9rem', marginBottom: '0.75rem' }}>
@@ -82,7 +82,7 @@ function TabErrorFallback({ label, error, onRetry }) {
         </pre>
       )}
       <button type="button" className="bh-btn primary" onClick={onRetry} data-track="ui.3e9966f47b.1">
-        {t('errorBoundary.tryAgain', { defaultValue: 'Try again' })}
+        {t('errorBoundary.tryAgain')}
       </button>
     </div>
   );
