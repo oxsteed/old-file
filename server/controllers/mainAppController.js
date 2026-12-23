@@ -10,6 +10,7 @@ const { uploadFile, getSignedDownloadUrl, deleteFile } = require('../utils/stora
 const { scheduleSupportMessageNotifications } = require('../services/supportNotificationService');
 const { isDiditVerificationFresh } = require('../utils/diditGate');
 const { presentNotificationDestination } = require('../utils/notificationPresentation');
+const { publicChannelState, onlineChannelPausesSql } = require('../services/restaurantMerchantHomeService');
 
 function parseLimit(value, fallback = 4, max = 12) {
   const parsed = Number.parseInt(String(value), 10);
@@ -549,8 +550,10 @@ async function queryPopularRestaurants(limit) {
             (COALESCE(fr.is_featured, FALSE) AND (fr.featured_until IS NULL OR fr.featured_until > NOW())) AS is_featured,
             CASE WHEN (COALESCE(fr.is_featured, FALSE) AND (fr.featured_until IS NULL OR fr.featured_until > NOW())) THEN COALESCE(fr.featured_rank, 1000) ELSE 1000 END::int AS featured_rank,
             COALESCE(fr.discovery_status, 'visible') AS discovery_status,
+            fr.status,
             COALESCE(fr.is_accepting_orders_now, TRUE) AS is_accepting_orders_now,
-            fr.temporarily_closed_until,
+            fr.temporarily_closed_until, fr.operating_hours, fr.timezone,
+            ${onlineChannelPausesSql('fr')},
             COALESCE(fr.minimum_order_cents, 0)::int AS minimum_order_cents,
             COALESCE(fr.delivery_fee_cents, 0)::int AS delivery_fee_cents,
             fr.settings,
@@ -607,7 +610,12 @@ async function queryPopularRestaurants(limit) {
     [limit]
   );
 
-  return rows.map((row) => ({
+  return rows.map((row) => {
+    // D-3030: isOrderable is the immediate online accepting state
+    // checkout enforces (closed hours / channel pause included); the
+    // shelf may still list a popular closed restaurant, honestly.
+    const accepting = publicChannelState(row, row.online_channel_pauses);
+    return {
     id: String(row.id),
     name: row.name,
     cuisine: row.cuisine,
@@ -618,13 +626,15 @@ async function queryPopularRestaurants(limit) {
     isFeatured: Boolean(row.is_featured),
     featuredRank: Number(row.featured_rank || 1000),
     discoveryStatus: row.discovery_status || 'visible',
-    isAcceptingOrdersNow: Boolean(row.is_accepting_orders_now),
+    isAcceptingOrdersNow: accepting.accepting,
+    acceptingOnlineSource: accepting.source,
+    acceptingOnlinePausedUntil: accepting.pausedUntil,
     temporarilyClosedUntil: row.temporarily_closed_until || null,
     minimumOrderCents: Number(row.minimum_order_cents || 0),
     deliveryFeeCents: resolveDeliveryFeeCents(row),
     currencyCode: row.currency_code || 'USD',
     acceptsOnlineOrders: Boolean(row.accepts_online_orders),
-    isOrderable: Boolean(row.accepts_online_orders) && Boolean(row.is_accepting_orders_now),
+    isOrderable: accepting.accepting,
     pickupEnabled: Array.isArray(row.fulfillment_modes) ? row.fulfillment_modes.includes('pickup') : true,
     deliveryEnabled: Array.isArray(row.fulfillment_modes) ? row.fulfillment_modes.includes('delivery') : false,
     dineInEnabled: Array.isArray(row.fulfillment_modes) ? row.fulfillment_modes.includes('dine_in') : false,
@@ -640,7 +650,8 @@ async function queryPopularRestaurants(limit) {
     longitude: row.longitude === null ? null : Number(row.longitude),
     hasLocation: row.latitude !== null && row.longitude !== null,
     promo: row.promo_title || null,
-  }));
+    };
+  });
 }
 
 async function queryPublicActivity(limit) {

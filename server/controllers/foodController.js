@@ -34,7 +34,9 @@ const storeMenu = require('../services/restaurantStoreMenuService');
 // Merchant home v2 (D-2313): single channel-acceptance gate (legacy
 // pause flags + per-channel pauses) for quote and order creation,
 // which also covers kiosk/screens order paths that funnel here.
-const { assertChannelAccepting } = require('../services/restaurantMerchantHomeService');
+const {
+  assertChannelAccepting, publicChannelState, onlineChannelPausesSql,
+} = require('../services/restaurantMerchantHomeService');
 const orderQuotes = require('../services/restaurantOrderQuoteService');
 const { resolveDeliveryFeeCents, resolveDeliveryRadiusMeters } = require('../services/restaurantDeliveryPricing');
 const { listBusinessCategories } = require('../services/businessCategories');
@@ -979,15 +981,32 @@ function trackingTokenEquals(a, b) {
   return left.length === right.length && crypto.timingSafeEqual(left, right);
 }
 
-function attachRestaurantHours(row) {
+function attachRestaurantHours(row, location = null) {
   if (!row || typeof row !== 'object') return row;
-  const hours = evaluateOperatingHours(row.operating_hours, row.timezone);
-  const closureUntil = row.temporarily_closed_until ? new Date(row.temporarily_closed_until) : null;
+  const { online_channel_pauses: onlinePauses, ...rest } = row;
+  // D-3030: one accepting truth. is_open / is_accepting_online_orders_now
+  // are the immediate online state assertChannelAccepting enforces at
+  // quote/create (status, disabled channel, legacy pause, temporary
+  // closure, per-channel pause, closed hours), evaluated at the
+  // selected store when one is resolved. hours_open keeps the pure
+  // wall-clock signal so a paused-but-open kitchen never reads as
+  // closed hours, and scheduled ordering stays distinguishable.
+  const state = publicChannelState(rest, onlinePauses, { location });
+  const hours = evaluateOperatingHours(
+    location?.operating_hours && Object.keys(location.operating_hours).length
+      ? location.operating_hours
+      : rest.operating_hours,
+    location?.timezone || rest.timezone
+  );
+  const closureUntil = rest.temporarily_closed_until ? new Date(rest.temporarily_closed_until) : null;
   const isTemporarilyClosed = closureUntil && !Number.isNaN(closureUntil.getTime()) && closureUntil > new Date();
-  const acceptsNow = row.is_accepting_orders_now !== false;
   return {
-    ...row,
-    is_open: hours.isOpen && acceptsNow && !isTemporarilyClosed,
+    ...rest,
+    is_open: state.accepting,
+    hours_open: state.hoursOpen,
+    is_accepting_online_orders_now: state.accepting,
+    accepting_online_source: state.source,
+    accepting_online_paused_until: state.pausedUntil,
     hours_message: isTemporarilyClosed
       ? `Temporarily closed until ${closureUntil.toISOString()}`
       : hours.message,
@@ -1001,6 +1020,15 @@ function attachRestaurantHours(row) {
   };
 }
 
+function decorateRestaurantListRow({ total_count: _totalCount, settings: _settings, ...row }) {
+  return attachRestaurantHours({
+    ...row,
+    delivery_fee_cents: resolveDeliveryFeeCents({ ...row, settings: _settings }),
+    delivery_radius_meters: resolveDeliveryRadiusMeters(row),
+    service_area_radius_meters: resolveDeliveryRadiusMeters(row),
+  });
+}
+
 const RESTAURANT_SORTS = new Set(['recommended', 'rating', 'fastest', 'distance']);
 
 function normalizeRestaurantSort(value) {
@@ -1011,12 +1039,7 @@ function normalizeRestaurantSort(value) {
 function restaurantListResponse(rows, limit, offset) {
   const total = Number(rows[0]?.total_count);
   const safeTotal = Number.isSafeInteger(total) && total >= 0 ? total : rows.length;
-  const restaurants = rows.map(({ total_count: _totalCount, settings: _settings, ...row }) => attachRestaurantHours({
-    ...row,
-    delivery_fee_cents: resolveDeliveryFeeCents({ ...row, settings: _settings }),
-    delivery_radius_meters: resolveDeliveryRadiusMeters(row),
-    service_area_radius_meters: resolveDeliveryRadiusMeters(row),
-  }));
+  const restaurants = rows.map(decorateRestaurantListRow);
   const nextOffset = offset + restaurants.length;
   return {
     restaurants,
@@ -1664,8 +1687,15 @@ function publicRestaurantPayload(restaurant) {
     brand_accent_hex: restaurant.brand_accent_hex,
     operating_hours: restaurant.operating_hours,
     timezone: restaurant.timezone,
+    status: restaurant.status,
     is_open: restaurant.is_open,
+    hours_open: restaurant.hours_open,
+    is_accepting_online_orders_now: restaurant.is_accepting_online_orders_now,
+    accepting_online_source: restaurant.accepting_online_source,
+    accepting_online_paused_until: restaurant.accepting_online_paused_until,
     hours_message: restaurant.hours_message,
+    hours_message_code: restaurant.hours_message_code,
+    hours_message_params: restaurant.hours_message_params,
     opens_at: restaurant.opens_at,
     closes_at: restaurant.closes_at,
     is_verified: restaurant.is_verified,
@@ -2546,12 +2576,14 @@ exports.listRestaurants = async (req, res, next) => {
       filters.push(`fr.address_country = $${params.length}`);
     }
 
-    // Open-now uses the platform's accepting-orders signal: the manual
-    // accepting flag plus no active temporary closure. Wall-clock hours
-    // still render per card via attachRestaurantHours; the hours JSON shape
-    // is not evaluated in SQL.
+    // D-3030 open-now: SQL prefilters the cheap indefinite signals;
+    // wall-clock hours and per-channel pauses are evaluated in JS from
+    // the same publicChannelState checkout enforces, scanning ahead in
+    // batches below so a closed-hours or channel-paused restaurant can
+    // never occupy an open-now slot.
     const openNow = String(req.query.open_now || req.query.openNow || '').toLowerCase() === 'true';
     if (openNow) {
+      filters.push(`fr.accepts_online_orders = TRUE`);
       filters.push(`fr.is_accepting_orders_now = TRUE`);
       filters.push(`(fr.temporarily_closed_until IS NULL OR fr.temporarily_closed_until <= NOW())`);
     }
@@ -2598,8 +2630,8 @@ exports.listRestaurants = async (req, res, next) => {
       orderBy = 'fr.featured_rank ASC, fr.avg_rating DESC';
     }
 
-    const { rows } = await pool.query(
-      `SELECT fr.id, fr.business_id, fr.display_name, fr.slug, fr.description,
+    const listSql = (batchLimit, batchOffset) => ({
+      text: `SELECT fr.id, fr.business_id, fr.display_name, fr.slug, fr.description,
               fr.cuisine_tags, fr.cover_photo_url, fr.logo_url,
               fr.address_city, fr.address_state, fr.address_country,
               fr.latitude, fr.longitude, fr.currency_code, fr.fulfillment_modes,
@@ -2608,7 +2640,8 @@ exports.listRestaurants = async (req, res, next) => {
               COALESCE(fr.estimated_delivery_minutes, fr.prep_time_min, 30)::int AS estimated_delivery_minutes,
               fr.price_level,
               fr.is_featured, fr.featured_rank, fr.featured_until, fr.discovery_status,
-              fr.is_accepting_orders_now, fr.temporarily_closed_until,
+              fr.status, fr.is_accepting_orders_now, fr.temporarily_closed_until,
+              ${onlineChannelPausesSql('fr')},
               fr.minimum_order_cents, fr.delivery_fee_cents, fr.settings,
               fr.delivery_radius_meters, fr.service_area_radius_meters, fr.order_count,
               fr.last_ordered_at, fr.last_reviewed_at,
@@ -2633,14 +2666,64 @@ exports.listRestaurants = async (req, res, next) => {
           AND owner.email_verified = TRUE
           AND owner.onboarding_completed = TRUE
         ORDER BY ${orderBy}
-        LIMIT $${params.push(limit)} OFFSET $${params.push(offset)}`,
-      params
-    );
+        LIMIT $${params.length + 1} OFFSET $${params.length + 2}`,
+      values: [...params, batchLimit, batchOffset],
+    });
+    const fetchBatch = async (batchLimit, batchOffset) => {
+      const { text, values } = listSql(batchLimit, batchOffset);
+      const { rows } = await pool.query(text, values);
+      return rows;
+    };
 
-    // Campaign analytics (Item 10): featured placements rendered = impressions.
-    // Fire-and-forget; cannot break the response.
-    trackFeaturedImpressions(req, rows);
-    res.json(restaurantListResponse(rows, limit, offset));
+    if (!openNow) {
+      const rows = await fetchBatch(limit, offset);
+      // Campaign analytics (Item 10): featured placements rendered = impressions.
+      // Fire-and-forget; cannot break the response.
+      trackFeaturedImpressions(req, rows);
+      return res.json(restaurantListResponse(rows, limit, offset));
+    }
+
+    // Open-now scan: collect accepting restaurants until the requested
+    // page plus one lookahead is filled, the candidate set is
+    // exhausted, or the scan cap is hit. The cap bounds per-request
+    // hours evaluation; hitting it reports hasMore with a lower-bound
+    // total instead of inventing an exact count.
+    const OPEN_NOW_SCAN_CAP = 500;
+    const OPEN_NOW_BATCH = 100;
+    const collected = [];
+    let scanned = 0;
+    let exhausted = false;
+    while (collected.length <= offset + limit && scanned < OPEN_NOW_SCAN_CAP) {
+      const batchSize = Math.min(OPEN_NOW_BATCH, OPEN_NOW_SCAN_CAP - scanned);
+      // eslint-disable-next-line no-await-in-loop
+      const batch = await fetchBatch(batchSize, scanned);
+      if (!batch.length) { exhausted = true; break; }
+      scanned += batch.length;
+      for (const row of batch) {
+        const decorated = decorateRestaurantListRow(row);
+        if (decorated.is_accepting_online_orders_now) collected.push(decorated);
+      }
+      if (batch.length < batchSize) { exhausted = true; break; }
+    }
+    const page = collected.slice(offset, offset + limit);
+    // An empty page at the scan cap must not report hasMore with a
+    // nextOffset equal to offset, or load-more loops forever.
+    const hasMore = page.length > 0
+      && (collected.length > offset + limit || !exhausted);
+    trackFeaturedImpressions(req, page);
+    return res.json({
+      restaurants: page,
+      limit,
+      offset,
+      pagination: {
+        limit,
+        offset,
+        total: exhausted ? collected.length : Math.max(collected.length, offset + page.length + (hasMore ? 1 : 0)),
+        totalIsLowerBound: !exhausted,
+        hasMore,
+        nextOffset: hasMore ? offset + page.length : null,
+      },
+    });
   } catch (err) {
     if (!isMissingRelationError(err)) return next(err);
     try {
@@ -2868,7 +2951,7 @@ async function respondRestaurantProfile(req, res, next, adminPreview) {
 
     const selectedLocationId = storeMenu.locationId(req.query?.locationId ?? req.query?.location_id);
     const { rows: restaurants } = await pool.query(
-      `SELECT fr.*, ${storeMenu.locationSql('$2')},
+      `SELECT fr.*, ${storeMenu.locationSql('$2')}, ${onlineChannelPausesSql('fr')},
               (SELECT COALESCE(jsonb_agg(jsonb_build_object('id', ls.id, 'name', ls.name,
                 'address_city', ls.address_city, 'status', ls.status) ORDER BY ls.is_primary DESC, ls.id), '[]'::jsonb)
                 FROM restaurant_locations ls WHERE ls.restaurant_id=fr.id) AS public_locations,
@@ -2919,7 +3002,7 @@ async function respondRestaurantProfile(req, res, next, adminPreview) {
 
     const menuData = await loadRestaurantMenu(restaurantId, { locationId: selectedStore?.id ?? null });
 
-    const payload = publicRestaurantPayload(attachRestaurantHours(restaurant));
+    const payload = publicRestaurantPayload(attachRestaurantHours(restaurant, selectedStore || null));
     if (!adminPreview) payload.oxsteed_pay_url = await getOwnerOxsteedPayUrl(restaurant.business_id);
 
     res.json({

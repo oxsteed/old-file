@@ -46,6 +46,7 @@ import {
 import toast from 'react-hot-toast';
 import PageMeta from '../components/PageMeta';
 import PageShell from '../components/PageShell';
+import SectionLoadError from '../components/SectionLoadError';
 import { useAuth } from '../context/AuthContext';
 import api from '../api/axios';
 import { listBusinesses } from '../api/businesses';
@@ -416,6 +417,7 @@ function StudioTab({
   loading,
   readinessScore,
   helperReadiness,
+  readinessUnknown,
   targetType,
   setTargetType,
   businesses,
@@ -511,6 +513,8 @@ function StudioTab({
             <Star size={18} />
             <h2>{t('promotePage.studio.readyToPromote', { defaultValue: 'Ready to promote' })}</h2>
           </div>
+          {!readinessUnknown && (
+          <>
           <div className="promote-score">
             <strong>{readinessScore}%</strong>
             <span>{t('promotePage.studio.profileReadiness', { defaultValue: 'profile readiness' })}</span>
@@ -523,6 +527,8 @@ function StudioTab({
               <ReadinessRow key={item.label} done={item.done}>{item.label}</ReadinessRow>
             ))}
           </ul>
+          </>
+          )}
         </div>
       </section>
 
@@ -741,22 +747,29 @@ function CampaignsTab({ target, tone, onTrackedClick }) {
 function SlotsTab({ target, tone, onTrackedClick }) {
   const { t } = useTranslation();
   const [appointments, setAppointments] = useState([]);
+  const [appointmentsLoaded, setAppointmentsLoaded] = useState(false);
+  const [appointmentsError, setAppointmentsError] = useState(false);
   const [loading, setLoading] = useState(true);
   const [discount, setDiscount] = useState(15);
 
-  useEffect(() => {
-    let mounted = true;
+  // D-3071: a failed calendar read fails named and keeps stale
+  // appointments; it never renders as seven wide-open days.
+  const loadAppointments = useCallback(async () => {
     setLoading(true);
-    api.get('/calendar/appointments?role=helper')
-      .then((res) => {
-        if (!mounted) return;
-        const list = Array.isArray(res.data) ? res.data : (res.data?.appointments || []);
-        setAppointments(list);
-      })
-      .catch(() => { if (mounted) setAppointments([]); })
-      .finally(() => { if (mounted) setLoading(false); });
-    return () => { mounted = false; };
+    try {
+      const res = await api.get('/calendar/appointments?role=helper');
+      const list = Array.isArray(res.data) ? res.data : (res.data?.appointments || []);
+      setAppointments(list);
+      setAppointmentsLoaded(true);
+      setAppointmentsError(false);
+    } catch {
+      setAppointmentsError(true);
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => { loadAppointments(); }, [loadAppointments]);
 
   const busyByDay = useMemo(() => {
     const map = {};
@@ -811,9 +824,10 @@ function SlotsTab({ target, tone, onTrackedClick }) {
         </div>
       </div>
 
-      {loading ? (
+      {appointmentsError && <SectionLoadError compact onRetry={loadAppointments} />}
+      {loading && !appointmentsLoaded ? (
         <div className="promote-skeleton">Scanning your calendar...</div>
-      ) : (
+      ) : appointmentsLoaded ? (
         <>
           <div className="promote-slot-summary">
               <div><strong>{openDays.length}</strong><span>{t('promotePage.slots.completelyOpen', { defaultValue: 'completely open day(s)' })}</span></div>
@@ -859,7 +873,7 @@ function SlotsTab({ target, tone, onTrackedClick }) {
             </div>
           )}
         </>
-      )}
+      ) : null}
     </section>
   );
 }
@@ -1025,8 +1039,15 @@ export function PerformanceTab({ target }) {
       .then(({ data: body }) => { if (!cancelled) { setData(body); setState('ready'); } })
       .catch((error) => {
         if (cancelled) return;
-        setData(null);
-        setState([403, 404].includes(error?.response?.status) ? 'forbidden' : 'error');
+        // D-3071: generic failure keeps stale performance rows under
+        // the SectionLoadError warning; only a forbidden response
+        // clears them, since access itself is gone.
+        if ([403, 404].includes(error?.response?.status)) {
+          setData(null);
+          setState('forbidden');
+        } else {
+          setState('error');
+        }
       });
     return () => { cancelled = true; };
   }, [endpoint, days, reload]);
@@ -1059,18 +1080,13 @@ export function PerformanceTab({ target }) {
         </div>
       </div>
 
-      {state === 'loading' && <div className="promote-empty-small" role="status">{t('promotePage.performance.loading')}</div>}
+      {state === 'loading' && !data && <div className="promote-empty-small" role="status">{t('promotePage.performance.loading')}</div>}
       {state === 'forbidden' && <div className="promote-empty-small" role="alert">{t('promotePage.performance.forbidden')}</div>}
       {state === 'error' && (
-        <div className="promote-empty-small" role="alert">
-          {t('promotePage.performance.loadError')}{' '}
-          <button type="button" className="promote-btn secondary" onClick={() => setReload((n) => n + 1)} data-track="ui.f0fa5d1ae5.22">
-            <RefreshCw size={14} /> {t('promotePage.performance.retry')}
-          </button>
-        </div>
+        <SectionLoadError compact onRetry={() => setReload((n) => n + 1)} />
       )}
 
-      {state === 'ready' && (
+      {data && state !== 'forbidden' && (
         <>
           <div className="promote-perf-summary">
             <div><strong>{number(data.totals.shares)}</strong><span>{t('promotePage.performance.shares')}</span></div>
@@ -1173,30 +1189,34 @@ function ToolkitTab({ target, qrSrc, tone, seoChecks, setSeoChecks, onTrackedCli
   // P1-312: the business's own request status (requested, contacted,
   // approved, expired, declined, closed) so it is never left guessing.
   const [placementRequest, setPlacementRequest] = useState(null);
+  const [placementRequestError, setPlacementRequestError] = useState(false);
+  const [placementRetry, setPlacementRetry] = useState(0);
+  const [campaignRetry, setCampaignRetry] = useState(0);
   // Campaign performance (Phase 2, Item 10): server-side funnel for this
   // business's featured-placement campaign. Loading/error/empty states.
   const [campaignPerf, setCampaignPerf] = useState(null);
   const [campaignPerfLoading, setCampaignPerfLoading] = useState(false);
   const [campaignPerfError, setCampaignPerfError] = useState(false);
   useEffect(() => {
-    if (!target.businessId) { setPlacementRequest(null); return undefined; }
+    if (!target.businessId) { setPlacementRequest(null); setPlacementRequestError(false); return undefined; }
     let cancelled = false;
+    // D-3071: a failed placement-status read fails named and keeps
+    // the stale request; it never renders as no request on file.
     api.get(`/businesses/${target.businessId}/featured-placement-requests`)
-      .then(({ data }) => { if (!cancelled) setPlacementRequest(data?.request || null); })
-      .catch(() => { if (!cancelled) setPlacementRequest(null); });
+      .then(({ data }) => { if (!cancelled) { setPlacementRequest(data?.request || null); setPlacementRequestError(false); } })
+      .catch(() => { if (!cancelled) setPlacementRequestError(true); });
     return () => { cancelled = true; };
-  }, [target.businessId]);
+  }, [target.businessId, placementRetry]);
   useEffect(() => {
     if (!target.businessId) { setCampaignPerf(null); return undefined; }
     let cancelled = false;
     setCampaignPerfLoading(true);
-    setCampaignPerfError(false);
     api.get(`/businesses/${target.businessId}/campaign-performance`)
-      .then(({ data }) => { if (!cancelled) setCampaignPerf(data?.campaigns || []); })
-      .catch(() => { if (!cancelled) { setCampaignPerf(null); setCampaignPerfError(true); } })
+      .then(({ data }) => { if (!cancelled) { setCampaignPerf(data?.campaigns || []); setCampaignPerfError(false); } })
+      .catch(() => { if (!cancelled) setCampaignPerfError(true); })
       .finally(() => { if (!cancelled) setCampaignPerfLoading(false); });
     return () => { cancelled = true; };
-  }, [target.businessId, placementRequest?.status]);
+  }, [target.businessId, placementRequest?.status, campaignRetry]);
   // Email signature ---------------------------------------------------------
   const sigName = target.providerName;
   const sigTitle = target.serviceText;
@@ -1285,8 +1305,8 @@ function ToolkitTab({ target, qrSrc, tone, seoChecks, setSeoChecks, onTrackedCli
         toast(t(`promotePage.toolkit.featuredStatus.${nextStatus}`));
       }
       onTrackedClick('featured_placement', 'request');
-    } catch (error) {
-      toast.error(error.response?.data?.error || t('promotePage.toolkit.featuredFailed', { defaultValue: 'Failed to request featured placement' }));
+    } catch {
+      toast.error(t('promotePage.toolkit.featuredFailed', { defaultValue: 'Failed to request featured placement' }));
     } finally {
       setRequestingPlacement(false);
     }
@@ -1447,6 +1467,9 @@ function ToolkitTab({ target, qrSrc, tone, seoChecks, setSeoChecks, onTrackedCli
           <p className="promote-help">
             {t('promotePage.toolkit.featuredHelpNoFee')}
           </p>
+          {placementRequestError && (
+            <SectionLoadError compact onRetry={() => setPlacementRetry((n) => n + 1)} />
+          )}
           {placementRequest?.status && (
             <p className="promote-help" role="status" aria-live="polite">
               {t(`promotePage.toolkit.featuredStatus.${placementRequest.status}`, {
@@ -1460,7 +1483,7 @@ function ToolkitTab({ target, qrSrc, tone, seoChecks, setSeoChecks, onTrackedCli
               type="button"
               className="promote-btn primary"
               onClick={requestFeaturedPlacement}
-              disabled={requestingPlacement || !target.businessId} data-track="ui.f0fa5d1ae5.32"
+              disabled={requestingPlacement || !target.businessId || placementRequestError} data-track="ui.f0fa5d1ae5.32"
             >
               <TrendingUp size={14} /> {requestingPlacement ? t('promotePage.common.sending', { defaultValue: 'Sending...' }) : t('promotePage.toolkit.requestReview', { defaultValue: 'Request review' })}
             </button>
@@ -1478,14 +1501,15 @@ function ToolkitTab({ target, qrSrc, tone, seoChecks, setSeoChecks, onTrackedCli
           {target.businessId && (
             <div className="promote-perf" aria-live="polite">
               <h4><BarChart3 size={15} /> {t('promotePage.toolkit.performance.title')}</h4>
-              {campaignPerfLoading ? (
+              {campaignPerfError && (
+                <SectionLoadError compact onRetry={() => setCampaignRetry((n) => n + 1)} />
+              )}
+              {campaignPerfLoading && !campaignPerf ? (
                 <p className="promote-help">{t('food.common.loading')}</p>
-              ) : campaignPerfError ? (
-                <p className="promote-help" role="alert">{t('promotePage.toolkit.performance.loadError')}</p>
-              ) : (campaignPerf || []).length === 0 ? (
+              ) : (campaignPerf || []).length === 0 && !campaignPerfError && !campaignPerfLoading ? (
                 <p className="promote-help">{t('promotePage.toolkit.performance.noData')}</p>
               ) : (
-                campaignPerf.map((c) => (
+                (campaignPerf || []).map((c) => (
                   <div key={c.campaign_id} className="promote-perf-campaign">
                     <p className="promote-help">
                       {c.is_live && <strong>{t('promotePage.toolkit.performance.live')} · </strong>}
@@ -1518,7 +1542,9 @@ export default function PromotePage() {
   const { t } = useTranslation();
   const { user } = useAuth();
   const [helperProfile, setHelperProfile] = useState(null);
+  const [helperProfileError, setHelperProfileError] = useState(false);
   const [businesses, setBusinesses] = useState([]);
+  const [businessesError, setBusinessesError] = useState(false);
   const [targetType, setTargetType] = useState('helper');
   const [selectedBusinessId, setSelectedBusinessId] = useState('');
   const [tone, setTone] = useState('friendly');
@@ -1530,30 +1556,46 @@ export default function PromotePage() {
 
   const isProvider = HELPER_ROLES.has(user?.role);
 
-  useEffect(() => {
-    let mounted = true;
-    async function loadGrowthInputs() {
-      if (!isProvider) {
-        setLoading(false);
-        return;
-      }
-      setLoading(true);
-      try {
-        const [helperRes, businessRows] = await Promise.all([
-          api.get('/helper-profile/me').catch(() => ({ data: null })),
-          listBusinesses().catch(() => []),
-        ]);
-        if (!mounted) return;
-        setHelperProfile(helperRes.data || null);
-        setBusinesses(businessRows);
-        if (businessRows.length > 0) setSelectedBusinessId(String(businessRows[0].id));
-      } finally {
-        if (mounted) setLoading(false);
-      }
+  // D-3071: growth inputs fail named through SectionLoadError and
+  // keep stale profile/business rows; a failed read never renders
+  // as no profile or no businesses. Retry reruns both exact fetches.
+  const loadGrowthInputs = useCallback(async () => {
+    if (!isProvider) {
+      setLoading(false);
+      return;
     }
-    loadGrowthInputs();
-    return () => { mounted = false; };
+    setLoading(true);
+    try {
+      const [helperResult, businessResult] = await Promise.allSettled([
+        api.get('/helper-profile/me'),
+        listBusinesses(),
+      ]);
+      if (helperResult.status === 'fulfilled') {
+        setHelperProfile(helperResult.value.data || null);
+        setHelperProfileError(false);
+      } else {
+        setHelperProfileError(true);
+      }
+      if (businessResult.status === 'fulfilled') {
+        const businessRows = businessResult.value;
+        setBusinesses(businessRows);
+        setBusinessesError(false);
+        if (businessRows.length > 0) {
+          setSelectedBusinessId((prev) => (
+            businessRows.some((biz) => String(biz.id) === String(prev))
+              ? prev
+              : String(businessRows[0].id)
+          ));
+        }
+      } else {
+        setBusinessesError(true);
+      }
+    } finally {
+      setLoading(false);
+    }
   }, [isProvider]);
+
+  useEffect(() => { loadGrowthInputs(); }, [loadGrowthInputs]);
 
   const selectedBusiness = businesses.find((biz) => String(biz.id) === String(selectedBusinessId)) || null;
   const canUseBusiness = targetType === 'business' && selectedBusiness;
@@ -1654,6 +1696,8 @@ export default function PromotePage() {
           </div>
         ) : (
           <>
+            {helperProfileError && <SectionLoadError compact onRetry={loadGrowthInputs} />}
+            {businessesError && <SectionLoadError compact onRetry={loadGrowthInputs} />}
             <nav className="promote-tabs" role="tablist" aria-label={t('promotePage.sectionsLabel', { defaultValue: 'Growth Center sections' })}>
               {[
                 { id: 'studio', label: t('promotePage.tabs.studio', { defaultValue: 'Studio' }), icon: Sparkles },
@@ -1687,6 +1731,7 @@ export default function PromotePage() {
                 loading={loading}
                 readinessScore={readinessScore}
                 helperReadiness={helperReadiness}
+                readinessUnknown={helperProfileError && !helperProfile}
                 targetType={targetType}
                 setTargetType={setTargetType}
                 businesses={businesses}
@@ -1721,6 +1766,7 @@ export default function PromotePage() {
 
             {activeTab === 'toolkit' && (
               <ToolkitTab
+                key={target.businessId || 'helper'}
                 target={target}
                 qrSrc={qrSrc}
                 tone={tone}
