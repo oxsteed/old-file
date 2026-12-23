@@ -222,10 +222,13 @@ ddescribe('G-6 book for another person / G-7 site contact', () => {
     // Delivery is asserted on the notification outbox, not on a URL string.
     const recipientNotes = await notificationsFor(recipient, 'booking_recipient_invite');
     expect(recipientNotes.length).toBeGreaterThanOrEqual(1);
-    expect(recipientNotes[0].action_url).toContain(`/bookings/status/${booking.recipientToken}`);
+    // D-2860: account notifications are authenticated and store no token.
+    expect(recipientNotes[0].action_url).toBe('/my-bookings');
+    expect(recipientNotes[0].action_url).not.toContain(booking.recipientToken);
     const contactNotes = await notificationsFor(siteContact, 'booking_site_contact_link');
     expect(contactNotes.length).toBeGreaterThanOrEqual(1);
-    expect(contactNotes[0].action_url).toContain(`/bookings/status/${booking.statusToken}`);
+    expect(contactNotes[0].action_url).toBe('/my-bookings');
+    expect(contactNotes[0].action_url).not.toContain(booking.statusToken);
   });
 
   test('G-6: email attaches an existing account; unknown email stays named-only', async () => {
