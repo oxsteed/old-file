@@ -444,7 +444,7 @@ const OPEN_INTENT_STATUSES = [
 async function reconcileOrderPaymentBeforeCancel(pool, stripe, orderId) {
   const { rows } = await pool.query(
     `SELECT mt.payment_intent_id, mt.amount_cents, mt.currency, mt.status,
-            mo.status AS order_status, mo.customer_id
+            mo.status AS order_status, mo.customer_id, mo.credit_paid_minor
        FROM marketplace_transactions mt
        JOIN marketplace_orders mo ON mo.id = mt.order_id
       WHERE mt.order_id = $1
@@ -506,7 +506,15 @@ async function reconcileOrderPaymentBeforeCancel(pool, stripe, orderId) {
             WHERE order_id = $1 AND payment_intent_id = $2`,
           [orderId, row.payment_intent_id]
         );
-        if (updated.length) await commitStockForOrder(client, orderId);
+        if (updated.length) {
+          await commitStockForOrder(client, orderId);
+          // D-3167: capture the main Credit hold with paid.
+          await require('./marketplaceCreditTender')
+            .captureCreditTenderInTransaction(client, {
+              orderId,
+              amountMinor: Math.max(0, Number(row.credit_paid_minor) || 0),
+            });
+        }
         // D-2478: a payment proven succeeded redeems the promo.
         await require('./promoRedemptionService').markRedeemed(
           client, { surface: 'marketplace', referenceId: orderId });

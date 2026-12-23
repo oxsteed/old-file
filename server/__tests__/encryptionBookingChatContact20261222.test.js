@@ -48,7 +48,7 @@ describe('booking links (D-2860)', () => {
     }
     const registry = JSON.parse(read('security/dataClassificationRegistry.json'));
     expect(registry.header.summary.byProtection['plaintext-debt']).toBe(5621);
-    expect(registry.header.summary.byProtection.hashed).toBe(259); // +1 le_documents.reference_hash (D-2902)
+    expect(registry.header.summary.byProtection.hashed).toBe(261); // +1 le_documents.reference_hash (D-2902), +2 manual proof fingerprints (batch B)
     expect(registry.header.summary.byProtection.encrypted).toBe(47); // +4 Local Economy (D-2902..D-2905), +2 users contact leg 1 (D-3100)
   });
 

@@ -7,6 +7,7 @@ import adminApi from '../../lib/adminApi';
 import toast from 'react-hot-toast';
 import { useAbortableFetch } from '../lib/useAbortableFetch';
 import AdminErrorState from '../lib/AdminErrorState';
+import SectionLoadError from '../../components/SectionLoadError';
 import { SuggestDropdown } from '../../components/SuggestDropdown';
 import '../lib/suggestDropdownAdmin.css';
 
@@ -15,6 +16,7 @@ const EMPTY_FORM = { name: '', category: '', is_active: true };
 export default function SkillsManager() {
   const { t } = useTranslation();
   const [categories, setCategories] = useState([]);
+  const [categoriesError, setCategoriesError] = useState(false);
   const [filters,   setFilters]   = useState({ q: '', category: '', offset: 0, limit: 50 });
   const [showForm,  setShowForm]  = useState(false);
   const [editing,   setEditing]   = useState(null);
@@ -61,11 +63,14 @@ export default function SkillsManager() {
 
   const fetchSkills = () => reload();
 
+  // D-3133: category failure is named with exact retry; stale
+  // categories stay and the filter never reads as no categories.
   const fetchCategories = useCallback(async () => {
     try {
       const { data } = await adminApi.get('/admin/skills-lookup/categories');
       setCategories(data.categories || []);
-    } catch { /* silent */ }
+      setCategoriesError(false);
+    } catch { setCategoriesError(true); }
   }, []);
 
   useEffect(() => { fetchCategories(); }, [fetchCategories]);
@@ -115,8 +120,8 @@ export default function SkillsManager() {
       setShowForm(false);
       fetchSkills();
       fetchCategories();
-    } catch (err) {
-      toast.error(err?.response?.data?.error || t('adminSkillsManager.saveFailed'));
+    } catch {
+      toast.error(t('adminSkillsManager.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -168,6 +173,8 @@ export default function SkillsManager() {
         </button>
       </div>
 
+      {categoriesError && <div className="mb-4"><SectionLoadError compact onRetry={fetchCategories} /></div>}
+
       {/* Filters */}
       <div className="flex gap-3 mb-4">
         <SuggestDropdown
@@ -182,6 +189,7 @@ export default function SkillsManager() {
           className="sd-admin-dark flex-1"
         />
         <select
+          disabled={categoriesError && categories.length === 0}
           value={filters.category}
           onChange={e => setFilters(p => ({ ...p, category: e.target.value, offset: 0 }))}
           className="bg-gray-100 dark:bg-gray-800 border border-gray-300 dark:border-gray-700 rounded-lg px-3 py-2 text-sm text-gray-900 dark:text-white focus:border-line-orange-500 focus:outline-none"
@@ -196,8 +204,8 @@ export default function SkillsManager() {
         {error ? (
           <div className="p-6">
             <AdminErrorState
-              title={t('adminSkillsManager.loadFailedTitle', { defaultValue: 'Failed to load skills' })}
-              message={error?.response?.data?.error || t('adminSkillsManager.loadFailedMessage', { defaultValue: 'Could not load the skills list.' })}
+              title={t('adminSkillsManager.loadFailedTitle')}
+              message={t('adminSkillsManager.loadFailedMessage')}
               onRetry={reload}
             />
           </div>

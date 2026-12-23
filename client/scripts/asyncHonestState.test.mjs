@@ -732,3 +732,71 @@ test('messaging secondary: panels fail named, stale kept, no raw English (D-3142
   assert.match(prefs, /loadError/);
   assert.doesNotMatch(prefs, /defaults apply/);
 });
+
+test('admin secondary reads: notices, operations, warehouse, credit stations, lender, skills, sector, refunds fail named (D-3130..D-3133)', () => {
+  const owned = {
+    notices: read('src/admin/components/AdminOperationalNotices.jsx'),
+    operations: read('src/admin/pages/OperationsOverview.jsx'),
+    warehouse: read('src/admin/pages/logistics/WarehouseOpsDashboard.jsx'),
+    creditAdmin: read('src/admin/pages/CreditCashbackStationsAdmin.jsx'),
+    lender: read('src/admin/pages/LenderOversight.jsx'),
+    skills: read('src/admin/pages/SkillsManager.jsx'),
+    sector: read('src/admin/components/accessControl/SectorDetail.jsx'),
+    refunds: read('src/admin/pages/logistics/RefundsAdmin.jsx'),
+  };
+  for (const [name, source] of Object.entries(owned)) {
+    assert.match(source, /SectionLoadError/, name);
+    // Deleted failure class: silent secondary catches and raw server
+    // English reaching the user on owned admin surfaces.
+    assert.doesNotMatch(source, /\.catch\(\(\) => \{\}\)/, name);
+    assert.doesNotMatch(source, /\.catch\(\(\) => (null|\[\])\)/, name);
+    assert.doesNotMatch(source, /catch \{ \/\*/, name);
+    assert.doesNotMatch(source, /response\?\.data\?\.error/, name);
+    assert.doesNotMatch(source, /response\?\.data\?\.message/, name);
+  }
+  // D-3130 shell/overview: notices and ack named, heartbeats and
+  // warehouse counts settle alone, unknown totals never capped lengths.
+  assert.match(owned.notices, /markSectionError\('notices'\)/);
+  assert.match(owned.notices, /markSectionError\('ack'\)/);
+  assert.match(owned.notices, /onRetry=\{loadNotices\}/);
+  assert.match(owned.operations, /heartbeats: true/);
+  assert.match(owned.operations, /heartbeats\.length === 0 && !heartbeatsError/);
+  assert.match(owned.operations, /onRetryHeartbeats=\{loadHeartbeats\}/);
+  assert.match(owned.warehouse, /counts: true/);
+  assert.match(owned.warehouse, /onRetry=\{loadCounts\}/);
+  assert.match(owned.warehouse, /totalOrUnknown\(counts\?\.totalWarehouses\)/);
+  assert.doesNotMatch(owned.warehouse, /totalOrLength/);
+  // D-3131 credit stations admin: liquidity, mystery, retail payables
+  // named; kill switch and station actions block while unknown.
+  for (const section of ['liquidity', 'mystery', 'retailPayables', 'primary']) {
+    assert.match(owned.creditAdmin, new RegExp(`markSectionError\\('${section}'\\)`), section);
+    assert.match(owned.creditAdmin, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.match(owned.creditAdmin, /disabled=\{!report \|\| sectionErrors\.primary\}/);
+  assert.match(owned.creditAdmin, /disabled=\{sectionErrors\.mystery\}/);
+  // D-3132 lender oversight: directory, audit, sweep named; empty and
+  // all-clear copy suppresses on error; stale snapshot stays.
+  for (const section of ['lenders', 'audit', 'sweep', 'primary']) {
+    assert.match(owned.lender, new RegExp(`markSectionError\\('${section}'\\)`), section);
+    assert.match(owned.lender, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.match(owned.lender, /shownLenders\.length === 0 && !sectionErrors\.lenders/);
+  assert.match(owned.lender, /audit\.length === 0 && !sectionErrors\.audit/);
+  assert.match(owned.lender, /sweepFailures\.length === 0 && !sectionErrors\.sweep/);
+  assert.match(owned.lender, /error && !snapshot/);
+  // D-3133 skills, sector, refunds: categories, detail/invites, and
+  // refund detail/decisions named; blind actions block while unknown.
+  assert.match(owned.skills, /categoriesError/);
+  assert.match(owned.skills, /onRetry=\{fetchCategories\}/);
+  assert.doesNotMatch(owned.skills, /\/\* silent \*\//);
+  for (const section of ['detail', 'invites']) {
+    assert.match(owned.sector, new RegExp(`markSectionError\\('${section}'\\)`), section);
+    assert.match(owned.sector, new RegExp(`sectionErrors\\.${section}`), section);
+  }
+  assert.match(owned.sector, /if \(sectionErrors\.detail\) return;/);
+  assert.match(owned.sector, /!sectionErrors\.invites \? <p/);
+  assert.match(owned.refunds, /detail: true/);
+  assert.match(owned.refunds, /decisions: true/);
+  assert.match(owned.refunds, /disabled=\{busy \|\| sectionErrors\.detail \|\| sectionErrors\.decisions\}/);
+  assert.doesNotMatch(owned.refunds, /keep the row snapshot/);
+});

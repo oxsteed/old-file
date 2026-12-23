@@ -111,6 +111,8 @@ async function getOrders(req, res) {
         taxCents: o.tax_cents,
         shippingCents: o.shipping_cents,
         discountCents: o.discount_cents,
+        bonusPaidMinor: o.bonus_paid_minor || 0,
+        creditPaidMinor: o.credit_paid_minor || 0,
         createdAt: o.created_at,
         shippedAt: o.shipped_at,
         trackingNumber: o.tracking_number,
@@ -178,6 +180,17 @@ async function getOrder(req, res) {
       [orderId]
     );
 
+    // Batch B reconciliation: children, allocations, manual record,
+    // and every ledger discrepancy, for operator investigation.
+    const reconciliation = await require('../services/marketplaceSuborders')
+      .reconcileOrderAllocations(pool, orderId)
+      .catch(() => ({ legacy: true, discrepancies: [], children: [], allocations: [] }));
+    const manualPayment = await pool.query(
+      `SELECT id, payment_request_id, provider, amount_minor, currency_code,
+              guarantee_status, status, confirmed_at
+         FROM marketplace_manual_payments WHERE order_id = $1`, [orderId])
+      .then((r) => r.rows[0] || null).catch(() => null);
+
     res.json({
       success: true,
       data: {
@@ -195,6 +208,8 @@ async function getOrder(req, res) {
           taxCents: order.tax_cents,
           shippingCents: order.shipping_cents,
           discountCents: order.discount_cents,
+          bonusPaidMinor: order.bonus_paid_minor || 0,
+          creditPaidMinor: order.credit_paid_minor || 0,
           totalCents: order.total_cents
         },
         // ADM-010: shipping_address is JSONB — node-pg already parses it into
@@ -218,6 +233,11 @@ async function getOrder(req, res) {
           totalPriceCents: i.total_price_cents,
           itemStatus: i.status
         })),
+        suborders: reconciliation.children || [],
+        creditAllocations: reconciliation.allocations || [],
+        allocationDiscrepancies: reconciliation.discrepancies || [],
+        manualPayment,
+        paymentGuaranteed: manualPayment ? false : null,
         transaction: transactionResult.rows[0] ? {
           id: transactionResult.rows[0].id,
           paymentIntentId: transactionResult.rows[0].payment_intent_id,
@@ -491,6 +511,12 @@ async function cancelOrder(req, res) {
       await require('../services/bonusTenderService').restoreBonusTenderFull({
         userId: order.customer_id, currencyCode: order.currency_code || 'USD',
         referenceType: 'marketplace_order', referenceId: String(orderId),
+        reason: 'order_cancelled_admin',
+      });
+    }
+    if (Math.max(0, Number(order.credit_paid_minor) || 0) > 0) {
+      await require('../services/marketplaceCreditTender').restoreCreditTender({
+        orderId, creditPaidMinor: Number(order.credit_paid_minor),
         reason: 'order_cancelled_admin',
       });
     }
